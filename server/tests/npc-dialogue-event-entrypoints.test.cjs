@@ -680,12 +680,12 @@ test('What Lies Below: at 5 hitpoints there is no hint and the ring is too soon'
   assert.match(JSON.stringify(variant), /operates-the-ring-too-soon/, 'Zaff speaks of the failed attempt');
 });
 
-test('What Lies Below: at 4 hitpoints the hint shows once and the ring seals Surok, kept through a logout', async t => {
+test('What Lies Below: at 4 hitpoints the ring seals Surok without a hint, kept through a logout', async t => {
   const f = kingFight(t), { player, quest, king } = f;
   king.setHitpoints(7);
   f.hit(3);
   assert.equal(king.getHitpoints(), 4);
-  assert.equal(f.summonHints(), 1);
+  assert.equal(f.summonHints(), 0, 'the hint comes with the attack that leaves him on 1');
   await f.operateRing();
   // Zaff's last line starts the way out; the logout comes during that fade.
   const farewell = () => /^Thank you for your help/.test(player.getDialogueManager().getCurrent()?.getText?.() ?? '');
@@ -1266,8 +1266,8 @@ async function readNatureRecipe(f, quest, first = false) {
   return lines.join(' ').replace(/\s+/g, ' ');
 }
 
-for (const [first, names] of [[1, ['white berries', 'a mort myre pear', 'a mort myre stem']],
-  [29, ['a king worm', 'snape grass', 'a lime']]]) {
+for (const [first, names] of [[1, ['white berries', 'a Mort Myre pear', 'a Mort Myre stem']],
+  [29, ['a kingworm', 'snape grass', 'a lime']]]) {
   test(`Fairytale I native initial and reminder recipes match saved items ${first}-${first + 2}`, async t => {
     const f = fixture(t), other = fixture(t);
     f.player.setUsername(`nature${first}`);

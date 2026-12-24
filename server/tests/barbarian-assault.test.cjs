@@ -194,7 +194,8 @@ test("the lobby forms one team at a time: queued group-mates start together, in 
   const { Lobby } = BarbarianAssault._test;
   const { ATTACKER, COLLECTOR, DEFENDER, HEALER } = data.ROLE;
   const roles = [ATTACKER, COLLECTOR, DEFENDER, HEALER, ATTACKER];
-  const team = roles.map((_role, index) => createPlayer(`lobby${index}`));
+  const visitor = (name) => Object.assign(createPlayer(name), { location: new core.Location(2534, 3570, 0) });
+  const team = roles.map((_role, index) => visitor(`lobby${index}`));
   t.after(() => {
     Lobby.cancelCountdown();
     for (const player of team) Lobby.leave(player);
@@ -202,7 +203,7 @@ test("the lobby forms one team at a time: queued group-mates start together, in 
   team.forEach((player, index) => assert.equal(Lobby.join(player, roles[index]), true));
   assert.ok(Lobby.queue.length === data.TEAM_SIZE && team.every((player, index) => Lobby.queue[index].player === player));
   assert.ok(data.ROLES.every((role) => !Lobby.canAdd(role)), "a full team takes nobody else");
-  const groupMate = createPlayer("lobby-mate");
+  const groupMate = visitor("lobby-mate");
   assert.equal(Lobby.join(groupMate, HEALER), false, "a sixth player waits for the next team");
   assert.ok(!Lobby.inQueue(groupMate), "so the starting team is the whole queue: no pick can split a group");
 });

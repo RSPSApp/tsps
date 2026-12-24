@@ -13,7 +13,7 @@ const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
 const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
 const { MAIN_PROFILE } = require('../dist/game/entity/impl/player/persistence/PlayerProfile');
-let core, mm1, mm2, tunnel, stronghold, serial=0;
+let core, mm1, mm2, tunnel, stronghold, crashSite, serial=0;
 const spawned = [], errors = [], tasks = new Set();
 const dialogueTraces = new WeakMap();
 let originalError, originalSubmit;
@@ -33,7 +33,7 @@ before(async () => {
   originalSubmit = core.TaskManager.submit;
   core.TaskManager.submit = function(task, ...args) { tasks.add(task); return originalSubmit.call(this,task,...args); };
   core.RegionManager.init();
-  for (const [x,y] of [[2804,9145],[2383,3509],[2808,9200],[3055,5484]]) core.RegionManager.loadMapFiles(x,y);
+  for (const [x,y] of [[2804,9145],[2383,3509],[2808,9200],[3055,5484],[2026,5610]]) core.RegionManager.loadMapFiles(x,y);
   PM.emitServerStartup({});
   config.mock.restore();
   const observation = PM.createApi('GreegreeNativeDialogueObservation');
@@ -64,7 +64,7 @@ before(async () => {
     if (existing) return existing;
     const n=PM.spawnNpc({id,x,y,z,wanderRadius:0}); assert.ok(n); spawned.push(n); return n;
   }
-  tunnel=worldNpc(7193,2804,9145,0); stronghold=worldNpc(7194,2383,3509,1);
+  tunnel=worldNpc(7193,2804,9145,0); stronghold=worldNpc(7194,2383,3509,1); crashSite=worldNpc(1458,2026,5610,0);
 });
 after(() => {
   try {
@@ -237,7 +237,8 @@ test('MM2 missing Kruk replacement and postquest stronghold page retain ownershi
   assert.ok(trace.some(e=>e.type==='action' && e.id==='l9BRxu' && e.itemCount===1));
 });
 test('MM2 stage170 aftermath with existing Kruk retains Talk authority and does not accept paid materials',async t=>{
-  const f=actor(t,9,170);add(f,19525);add(f,3179);add(f,4023);await use(f,3179);assert.equal(amount(f,3179),1);await talk(f);
+  // The tunnel's Zooknock is gone by now: he stands at the crash site until the king is told.
+  const f=actor(t,9,170,crashSite);add(f,19525);add(f,3179);add(f,4023);await use(f,3179);assert.equal(amount(f,3179),1);await talk(f);
   assert.ok(f.p.getDialogueManager().isActive());assert.equal(options(f).includes('Can you make another monkey talisman?'),false);assert.equal(amount(f,4023),1);assert.equal(mm2.getStage(f.p),170);
   f.p.closeInterruptibleInterfaces();
 });

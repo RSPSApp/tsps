@@ -99,6 +99,16 @@ test("the open interface's components carry the place, model and hidden flag the
   assert.equal((await drawn()).get(BAR).hidden, false);
 });
 
+test("a puzzle in a side panel is drawn too (Enlightened Journey's Balloon Controls: the guide stayed on the step before the flight)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3222, 0] });
+  const snapshot = async () => (await bot.run(async (sdk) => sdk.client.read.getQuestHelperSnapshot())).result;
+  const controls = async () => (await snapshot()).widgets.find((widget) => widget.id === ((471 << 16) | 1))?.text;
+  assert.equal(await controls(), undefined);
+  bot.player.getPacketSender().sendSubInterface((161 << 16) | 74, 471, 0); // toplevel's side_modal
+  await bot.ticks(1);
+  assert.equal(await controls(), "Balloon Controls");
+});
+
 test("a window's title, which the client's own frame script draws, is in the snapshot as that window's second child (Misthalin Mystery's switch panel was never known to be open)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3222, 0] });
   const sender = bot.player.getPacketSender();

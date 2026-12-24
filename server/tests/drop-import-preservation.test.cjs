@@ -23,7 +23,9 @@ test('the conditional-quantity import preserves upstream table identities and NP
     // #7295's regenerated export (1be854a5cd) adds the Gorak, goblin-village, Ankou, experiment, ghost,
     // hill-giant and icefiend tables and drops six stale NPC ids: 1150 tables, 3237 NPCs.
     // osrsreboxed-db d28e85e741 (Fractured Archive) adds Bork, The Smorks and Xarth and six NPC ids: 1153, 3243.
-    assert.equal(Object.keys(dump.tables).length, 1153);
+    // The Catacombs' magic axes have their own table, and the bloodthirsty nechryarch one for each location: 1155.
+    // Each of the two cave goblin guards has one for each version, by the weapon it drops: 1157.
+    assert.equal(Object.keys(dump.tables).length, 1157);
     // RSPSApp/osrsreboxed-db#228 (imported by #8770) refreshes the Zombie page, which now lists the
     // unused level 24 zombie 53 as its own version: one more NPC, 3244, on the level 24 table.
     assert.equal(Object.keys(dump.npcs).length, 3244);

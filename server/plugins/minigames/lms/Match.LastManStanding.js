@@ -458,6 +458,7 @@ function clearCombat(player) {
   const { TimerKey } = Common.core;
   const combat = player.getCombat();
   combat.reset();
+  combat.setUnderAttack(null); // The game's fight is over: they can wait for the next one at once (rsprox 241/900122).
   combat.getHitQueue().clear();
   player.setPoisonDamage(0);
   player.setVenomed(false);
@@ -518,10 +519,16 @@ function gameOf(player) {
 
 // ---------------------------------------------------------------- hooks
 
-/** Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby. */
+/**
+ * Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby.
+ * Every death starts here, and only one that begins in a game is the game's.
+ */
 function dyingStarts(event) {
   const game = gameOf(event.player);
-  if (!game) return;
+  if (!game) {
+    dying.delete(event.player);
+    return;
+  }
   dying.set(event.player, game);
   event.announce = false;
 }

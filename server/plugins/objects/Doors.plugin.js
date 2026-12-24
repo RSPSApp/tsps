@@ -59,6 +59,7 @@ const DOOR_NAMES = new Set([
 const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   IKOV_LUCIEN_DOOR_OPEN: 11403, // ikov_luciendoor_open: same-model, actionless open leaf of O.DOOR_13
 
+  ELENA_DOOR_OPEN: 2055, // closed O.DOOR_55 (2054), Elena's house in East Ardougne
   DOOR_47_OPEN: 2001, // closed O.DOOR_47 (2000); same models, cache-derived
   DOOR_48_OPEN: 2003, // closed O.DOOR_48 (2002); same models, cache-derived
   // The Forsaken Tower's entrance (33491 at 1382,3817) opens into this actionless, same-model
@@ -72,7 +73,8 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // Clock Tower's cellar (local recording 1002024): the blue cog cell's pushed wall and the
   // white cog room's unhinged gate open into these actionless leaves (pass-through gates).
   CLOCK_TOWER_SECRET_WALL_OPEN: 1599, // inactivesecretdoor2
-  CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
+  PRISON_DOOR_OPEN: 1548, // inactiveprisondoor; Golrie's gate
+  CLOCK_TOWER_RAT_GATE_OPEN: 1548, // the same leaf
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
   DOV_BASE_GATE_OPEN: 50147, // dov_base_gate_open: the actionless open leaf of O.GATE_290 and O.GATE_291
@@ -166,6 +168,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_614, darkmeyerSounds], // darkm_middle_door_closed
     [core.CacheDefinitions.getLocId("fris_palisade_door_l"), palisadeSounds],
     [core.CacheDefinitions.getLocId("fris_palisade_door_r"), palisadeSounds],
+    // Herman's house in Piscatoris (rsprox 235/03414 tick 231).
+    [O.DOOR_305, { open: new Sound(56, 1, 0, 0) }],
     // Jatizso's town wall door opens with synth 71 (rsprox 3027 ticks 3760, 4738); its close is unrecorded.
     [core.CacheDefinitions.getLocId("frisd_town_wall_door"), { open: new Sound(71, 1, 0, 0) }],
     [O.DOOR_529, arceuusSounds], // archeuus_door_double_left_turquoise
@@ -289,6 +293,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Vitur clothing-shop door is a transformed 61840 parent whose visible closed/open
     // children are 61842/61843. The unnamed parent cannot be catalogued by its cache name.
     [O.DOOR_837, O.DOOR_838],
+    // Herman's house in Piscatoris: swan_building_door_open has no Close (rsprox 235/03414 tick 231:
+    // 12657 at 2351,3679 face 2 opens as 12658 at 2352,3679 face 3, sound 56).
+    [O.DOOR_305, O.DOOR_305 + 1],
     // Catacomb outer jail gate: its open cache variant has no Close action.
     [O.GATE_301, O.GATE_302],
     // The Lassar cistern gate opens into its actionless, same-model cache variant.
@@ -354,9 +361,6 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // (live's pass-through); this swing is what a door:open request gets.
   COMPOSITE_DOOR_OPENINGS = new Map([
     [O.GATE_16, [[191, 0, 0, 2], [192, 3, 0, 0]]],
-    // shortcut: the cabinet house's nameless open leaf swings east to keep its
-    // furniture-lined entrance usable; confirm the swing with a live OSRS capture.
-    [O.DOOR_55, [[2055, 0, -1, 2]]],
     // shortcut: swing west past the Rehnison entrance chair; confirm against a live OSRS capture.
     [O.DOOR_85, [[O.DOOR_86, 0, 1, 0]]],
   ]);
@@ -586,6 +590,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       faceTowardDoorOnCross: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
+    // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mourner_hideout_door4"), 2034, 4636, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2034, 4636, 0, 0],
+        [core.CacheDefinitions.getLocId("mourner_hideout_door4_open"), 2033, 4636, 0, 1],
+      ],
+      crossX: 2034,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
     }),
     // The Temple of Marimbo Dungeon's bamboo door to the monkey skull. Not recorded: played as Marim's warehouse door
     // (rsprox 1003132 tick 2113, Village.MonkeyMadnessI.js), whose open leaf (mm_jail_door_inactive) has this door's own
@@ -1459,10 +1476,10 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 62,
     }),
     // Waterfall guide xWBSnGkQTi4 3:53.2-3:54.4: Golrie's panel opens, the player walks
-    // through, then it closes (~1.2s). Cache 1991 is Open-only model609, with no open loc.
+    // through, then it closes (~1.2s). Its open leaf is the nameless prison door (rsprox.com 885e3d5b t3311-3313).
     Object.freeze({
       closed: [[O.DOOR_46, 2515, 9575, 0, 1]],
-      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2515, 9575, 0, 1], [O.DOOR_46, 2515, 9576, 0, 2]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2515, 9575, 0, 1], [NAMELESS_DOOR_LEAF_IDS.PRISON_DOOR_OPEN, 2515, 9576, 0, 2]],
       crossY: 9576,
       walkOver: true,
       closeTicks: 2,
@@ -2122,6 +2139,11 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Its upstairs door to the sickest mourner (mournerstewdoorup 2034 -> 2035 at 2547,3325,1),
     // the same capture's ticks 499 (in) and 586 (out).
     [O.DOOR_49, { open: O.DOOR_50 }],
+    // Elena's front door in East Ardougne (2592,3339): rsprox.com 3dbbd0ed20244e8bbb768da411822849 ticks 1744-1746 (in) and 1795-1797 (out).
+    [O.DOOR_55, { open: NAMELESS_DOOR_LEAF_IDS.ELENA_DOOR_OPEN }],
+    // Guidor's bedroom door in Varrock (3282,3382): the same recording's ticks 1451-1453.
+    // Biohazard decides who may pass and opens it through door:open.
+    [O.BEDROOM_DOOR, { open: O.BEDROOM_DOOR_2 }],
     // Plague City (revision 242 capture 20261110T113734-5ab63b4): the Rehnisons' door (ticks 424-426,
     // 480-482), Bravek's door (614-616, 695-697), the plague house's two doors (734-736, 838-840) and
     // Elena's cell door (752-754, 757-759, 788-790). PlagueCity.Quest decides who may pass (door:toggle).
@@ -2143,6 +2165,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // (door:toggle); the gates have no lock.
     [O.DOOR_699, { open: O.DOOR_698, openSoundId: 71 }],
     [O.GATE_293, { open: O.GATE_292, openSoundId: 71 }],
+    // The Poison Waste Dungeon's gate to its last chamber (pog_sewer_grate_door_instance_closed 49889 at
+    // 1506,4319,1), rsprox 1694 (rev 226): inviswall, open leaf and sound 69 together at tick 4073.
+    [O.METAL_GATE_5, { open: O.METAL_GATE_8, openSoundId: 69 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

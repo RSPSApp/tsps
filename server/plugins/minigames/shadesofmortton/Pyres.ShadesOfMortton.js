@@ -182,7 +182,10 @@ function itemOnPyre(event) {
 /** Build (2024): the best pyre logs the player carries. */
 function build({ player, object }) {
   const carried = woods().filter((w) => player.getInventory().getAmount(w.logs) > 0);
-  if (!carried.length) return true;
+  if (!carried.length) {
+    player.sendMessage(Common.message("noPyreLogs"));
+    return true;
+  }
   putLogs(player, object, carried[carried.length - 1]);
   return true;
 }

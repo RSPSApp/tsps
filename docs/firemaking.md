@@ -41,6 +41,10 @@ confirms the fire/campfire colour pairs, log-specific sequences and graphic. Seq
 selection for other log types follows the corresponding cache names; only willow's
 sequence was observed in the recording.
 
+Lighting logs above the player's level is refused with "You need a Firemaking level of 15 to burn Oak logs."
+([d197c6b7 tick 2109](https://rsprox.com/recordings/d197c6b7bed8405f839e1481e466a95e/?from=2104&to=2119#t2109)), the logs by their item name. Adding such logs to a fire and
+lighting them with a bow use the same line; those refusals aren't recorded.
+
 ## Changes and verification
 
 Previously, the handler accepted `roving_fire` rather than ordinary `fire`, preventing

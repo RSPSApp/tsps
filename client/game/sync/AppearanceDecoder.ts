@@ -24,6 +24,8 @@
  */
 
 const EQUIPMENT_SLOTS = 12;
+/** The beard's wire slot. An item in it (a Clan wars cape) is drawn in the beard's place. */
+const JAW_SLOT = 11;
 const BODY_COLOR_COUNT = 5;
 
 // CP1252 decoding map (reverse of encoding)
@@ -67,6 +69,8 @@ export interface DecodedAppearance {
     headIconPrayer: number;
     npcTransformationId: number;
     equipment: number[];
+    /** The item shown in the beard's place, or -1. */
+    jawItemId: number;
     secondaryEquipment: number[];
     colors: number[];
     kits: number[];
@@ -236,6 +240,7 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
         // 4. Equipment array (12 slots)
         const equipment: number[] = new Array(EQUIPMENT_SLOTS).fill(-1);
         const kits: number[] = new Array(8).fill(-1);
+        let jawItemId = -1;
         let npcTransformationId = -1;
 
         for (let slot = 0; slot < EQUIPMENT_SLOTS; slot++) {
@@ -263,6 +268,8 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
                 const eqIdx = wireToEquipSlot[slot];
                 if (eqIdx !== undefined) {
                     equipment[eqIdx] = result.value;
+                } else if (slot === JAW_SLOT) {
+                    jawItemId = result.value;
                 }
             } else if (result.type === "kit") {
                 // Map wire slot → kit array index (body part index)
@@ -366,6 +373,7 @@ export function decodeAppearanceBinary(buffer: Uint8Array): DecodedAppearance | 
             headIconPrayer,
             npcTransformationId,
             equipment,
+            jawItemId,
             secondaryEquipment,
             colors,
             kits,

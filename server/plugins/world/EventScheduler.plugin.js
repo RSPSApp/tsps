@@ -1,6 +1,7 @@
 "use strict";
 
 const configuredEvents = require("./data/events.json");
+const { freeAtLogin, keepPlayersFree, regionLoaded } = require("./seasonal/Change.SeasonalEvents");
 const TASK_KEY = "event-scheduler:clock";
 const CHECK_INTERVAL_MS = 60_000;
 const COMPLETIONS_ATTRIBUTE = "events:completions";
@@ -65,7 +66,7 @@ function evaluate(api) {
         // Finish notifying every consumer before a reentrant close can publish its stop.
         if (next) active.add(key);
         else active.delete(key);
-        api.emitCustomEvent("events:active", Object.freeze({ key, active: next }));
+        keepPlayersFree(api, () => api.emitCustomEvent("events:active", Object.freeze({ key, active: next })));
       }
     } while (reevaluate && !stopRequested);
   } finally {
@@ -221,8 +222,8 @@ function grantOnce(api, request) {
     request.reason = "no-space";
     return;
   }
+  const unlocking = {player, items: unlock, accepted: false, added: []};
   if (unlock.length) {
-    const unlocking = {player, items: unlock, accepted: false};
     api.emitCustomEvent("holiday-rewards:unlock", unlocking);
     if (!unlocking.accepted) {
       request.reason = "unlock-refused";
@@ -234,6 +235,7 @@ function grantOnce(api, request) {
   player.setAttribute(COMPLETIONS_ATTRIBUTE, [...completions(player), key]);
   request.granted = true;
   request.reason = null;
+  request.announce?.(unlocking.added);
   api.emitCustomEvent("events:completion-recorded", { player, completion: key });
 }
 
@@ -283,6 +285,8 @@ module.exports = {
     api.onServerStartup(start.bind(null, api));
     api.onServerShutdown(shutdown.bind(null, api));
     api.persistAttribute(COMPLETIONS_ATTRIBUTE, []);
+    api.onRegionLoaded(regionLoaded.bind(null, api));
+    api.onPlayerLogin(freeAtLogin.bind(null, api));
     api.onCustomEvent("events:status", answerStatus);
     api.onCustomEvent("events:completed", answerCompleted);
     api.onCustomEvent("events:record-completion", recordCompletion.bind(null, api));

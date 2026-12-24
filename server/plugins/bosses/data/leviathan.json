@@ -17,7 +17,7 @@
     { "npc": "tailRing1", "tile": [2095,6357,0], "face": "NORTH_WEST", "bite": "tailBite1" },
     { "npc": "tailRing3", "tile": [2096,6389,0], "face": "SOUTH_WEST", "bite": "tailBite3" }
   ],
-  "roar": { "flightTicks": 7, "graphicDelayCycles": 50, "debrisRoars": 2, "fallingBreaks": { "min": 11, "max": 30, "delays": [20, 50, 80] }, "cameraShake": { "slots": [0, 1, 2], "min": 5, "max": 8 }, "tellRegions": { "lightning": [[2072,6371,2074,6373], [2088,6371,2090,6373]], "smoke": [[2081,6364,2083,6366], [2080,6378,2082,6380]] } },
+  "roar": { "flightTicks": 7, "graphicDelayCycles": 50, "fallingBreaks": { "min": 11, "max": 30, "delays": [20, 50, 80] }, "cameraShake": { "slots": [0, 1, 2], "min": 5, "max": 8 }, "tellRegions": { "lightning": [[2072,6371,2074,6373], [2088,6371,2090,6373]], "smoke": [[2081,6364,2083,6366], [2080,6378,2082,6380]] } },
   "normalStun": { "messageTicks": 2, "resetTicks": 3, "graphicDelay": 30,"message": "@mes_hl_gre@Your spell stuns the Leviathan!</col>" },
   "rubbleCrumbleTicks": 1,
   "sounds": { "spawn": 7037, "magicLaunch": 7030, "rangedLaunch": 7041, "meleeLaunch": 7040, "roar": 7043, "roarDelay": 5, "roarRumble": 1678, "roarRumbleLoops": 5, "bossHit": 7031, "death": 7034, "rubbleImpact": 7049, "rubbleImpactDelay": 30, "magicImpact": 7023, "rangedImpact": 7026, "meleeImpact": 7025, "rockLand": 7035, "rockLandRumble": 3308, "rockLandRadius": 5, "areaRadius": 15 },

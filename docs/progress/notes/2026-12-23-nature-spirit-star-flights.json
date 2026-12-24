@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: The stars of the transformation, the sickle's blessing and the altar land ten client cycles later for each tile between where they start and where the spirit or player stands, as in rsprox.com b63de824bdba4e69aa92d65753388aa8 t3578, t3591 and t3844 and d30354628ae147f1862ab1a8685d2e2a t493; before, they had one recording's times wherever he stood. The altar's middle star stays at 106, as every recording has it. Verified by server/tests/nature-spirit-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/nature-spirit-rsprox-parity.test.cjs"
+  ]
+}

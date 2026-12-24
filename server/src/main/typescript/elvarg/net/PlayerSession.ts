@@ -989,6 +989,7 @@ export class PlayerSession {
             look[Appearance.FEET],
           ].map((value) => value ?? -1),
           equip: player.getAppearanceEquipmentIds(),
+          jawItem: player.getAppearanceJawItem(),
           npcTransformationId,
           equipQty: equipment.map((item) => item?.getAmount?.() ?? 0),
           customisations: motif.customisations,

@@ -195,8 +195,14 @@ Wiki's:
 - Piano: 698 and script 4321. Entertain sends each clicked note, from enum 3799, to the hall; Play-quietly
   doesn't; Background-music unlocks Rhapsody. **Keyboard keys play only for the player**: they stay in the
   client's script and send nothing.
-- Staff: Banker, Hannibal, Raqueel, Gem and Gardener Jay Jr. **Ours:** where they stand; the Wiki gives only
-  rooms. Stools and benches sit, the dummy hits with no XP, bookcases are searched. **Ours:** those lines.
+- Staff: Banker, Hannibal, Raqueel, Gem and Gardener Jay Jr., where the Wiki's maps mark them; the last three walk
+  as far as the marked squares reach. **Ours:** the banker's tile. Raqueel and Gem are 10738 and 10747, which take the
+  hall's colour from varbit 926 and have the standing and walking animations; the coloured forms have none. Nothing
+  sets 926 yet, so both are blue, as the hall's banners are.
+- Stools (41644) and benches (41646) are sat on as a player-owned house's seats (`House.Construction.js`), with their
+  own poses (9024, 9022) and seatless locs (41733, 41732), until the player moves. **Ours:** they are sat on from the
+  tile behind, the side the cache makes a bench be approached from.
+- The dummy hits with no XP, bookcases are searched. **Ours:** those lines.
 
 Broadcasts: `boss:personal-best` (18 fights, not ToA, Tempoross or the Sepulchre), post-99 XP from
 `onExperienceGained`, `diary:tier-complete`, `ironman:hardcore-death`, `loot-keys:opened`, and combat and total

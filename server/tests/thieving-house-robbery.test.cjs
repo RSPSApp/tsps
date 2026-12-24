@@ -497,6 +497,15 @@ test("Larcenist: ten times the valuables a theft, 140 for the shiny object, XP a
   }
 });
 
+test("every theft from a house can bring Rocky, at the Wiki's base of 206,777", () => {
+  const thief = playerAt(DATA.houses[0].entry);
+  const before = emitted.length;
+  HouseRobbery._test.steal(thief, { stolen: 0 }, 1, 45);
+  const rolls = emitted.slice(before).filter(([name]) => name === "pets:skilling-roll").map(([, event]) => event);
+  assert.deepEqual(rolls.map(({ skill, petBase, handled }) => [skill, petBase, handled]), [[core.Skill.THIEVING, 206777, false]]);
+  assert.equal(rolls[0].player, thief);
+});
+
 test("content may pace the search: a roll every 2 ticks (Flow State)", () => {
   handlers.set("skills:action-interval", [(request) => { if (request.kind === "house-robbery") request.ticks = 2; }]);
   try {

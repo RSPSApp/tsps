@@ -10,7 +10,7 @@
   "noRoomMessage": "You don't have enough inventory space.",
   "outside": {
     "npc": "pvptut_tutor",
-    "callEvery": 50,
+    "callEvery": [20, 34],
     "show": {
       "npc": "pvptut_npc_to_kill_1",
       "victim": [3139, 3628],
@@ -22,7 +22,7 @@
     }
   },
   "invite": { "text": "When you're ready, stand next to me!", "everyTicks": 12 },
-  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count"],
+  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count", "pvptut_special_attack_highest_count"],
   "challenges": {
     "pvptut_prayer": {
       "complete": "pvptut_prayer_complete",
@@ -38,6 +38,11 @@
       "complete": "pvptut_combo_eating_complete",
       "claimed": "pvptut_combo_eating_rewards_claimed",
       "rewards": [["blighted_mantaray", 100], ["blighted_karambwan", 50]]
+    },
+    "pvptut_special_attack": {
+      "complete": "pvptut_special_attack_complete",
+      "claimed": "pvptut_special_attack_rewards_claimed",
+      "rewards": [["blighted_4dose2restore", 20]]
     }
   },
   "locks": { "type": 3, "basics": 6, "basicsAfterMedium": 5, "medium": "pvptut_boss_medium_complete", "needsMedium": "pvptut_boss_expert",
@@ -78,11 +83,6 @@
   "combo": {
     "kitEnum": 6008,
     "crate": "pvptut_combo_eating_supply_crate",
-    "brew": {
-      "name": "Saradomin brew",
-      "doses": ["br_4dosepotionofsaradomin", "br_3dosepotionofsaradomin", "br_2dosepotionofsaradomin", "br_1dosepotionofsaradomin"],
-      "emptyVial": "br_vial_empty"
-    },
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
     "restTicks": 8,
     "back": [
@@ -246,10 +246,97 @@
       "unfrozen": "I'm unfrozen!",
       "tooFar": "Moving too far away will remove my freeze!"
     },
-    "tooFarMessage": "Moving further than ten tiles away from your opponent will remove their freeze."
+    "tooFarMessage": "<col=ef1020>Moving further than ten tiles away from your opponent will remove their freeze.</col>"
+  },
+  "special": {
+    "kitEnum": 6015,
+    "leftOut": ["br_rune_replacement"],
+    "stack": 10000,
+    "combo": ["br_ags", "br_granite_maul"],
+    "comboTicks": 3,
+    "boastEvery": 12,
+    "downTicks": 3,
+    "stages": [
+      {
+        "foes": [["pvptut_sa_npc_partner_1", [2660, 5930]]],
+        "talk": [
+          ["pvptut_tutor_instance", "Welcome! Here you will learn about a few special attacks and how to use them effectively."],
+          ["pvptut_tutor_instance", "We will combine two special attacks into a deadly combination. You'll notice you have an Armadyl godsword and a granite maul."],
+          ["pvptut_tutor_instance", "The granite maul special attack has no delay, so it can be used instantly after using the Armadyl godsword."],
+          ["pvptut_tutor_instance", "Blink here thinks he's unbeatable. Use the Armadyl godsword special attack, quickly switch to the granite maul, then use its special attack. That will show him."]
+        ],
+        "hint": "Use the Armadyl godsword special attack straight into the granite maul special attack!"
+      },
+      {
+        "foes": [
+          ["pvptut_sa_npc_partner_2", [2656, 5930]],
+          ["pvptut_sa_npc_partner_3", [2658, 5931]],
+          ["pvptut_sa_npc_partner_4", [2660, 5932]],
+          ["pvptut_sa_npc_partner_5", [2662, 5931]],
+          ["pvptut_sa_npc_partner_6", [2664, 5930]]
+        ],
+        "reaction": 2,
+        "talk": [
+          ["pvptut_tutor_instance", "Very impressive! It's time to do a different form of special attack now."],
+          ["pvptut_tutor_instance", "Opponents can use prayers to stop your weapons from harming them too much."],
+          ["pvptut_tutor_instance", "If you can change your weapon and special attack at the same time, they will struggle to change their prayers in time."],
+          ["pvptut_tutor_instance", "I've asked five friends to let you practice on them. Change your weapon and special attack each of them in one go to do some damage!"]
+        ],
+        "hint": "Change weapon and special attack the five opponents without them praying correctly!"
+      },
+      {
+        "foes": [["pvptut_sa_npc_partner_7", [2660, 5930]]],
+        "reaction": 1,
+        "goal": 5,
+        "talk": [
+          ["pvptut_tutor_instance", "Now faster!", "overhead"],
+          ["pvptut_tutor_instance", "Swiftly done. Time for your final special attack challenge..."],
+          ["pvptut_tutor_instance", "Do what you just did, but faster. I've brought in a more speedy foe."]
+        ],
+        "caught": ["Nicely done! 1/5.", "Nicely done! 2/5.", "Nicely done! 3/5.", "Good hit! 4/5."]
+      }
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Amazing! Your opponent couldn't see the weapon until it was too late."],
+      ["pvptut_tutor_instance", "Feel free to practice with various weapons or try to mimic what you can see around you!"],
+      [null, "<col=ef1020>You've completed the Special Attack challenge! You can continue to practice against your sparring partner, with or without movement and prayers, if you wish.</col>", "message"]
+    ],
+    "practice": {
+      "partner": "Kevin",
+      "roam": { "everyTicks": 4, "tiles": 3 },
+      "ask": {
+        "explain": "Can you explain the scenario?",
+        "training": "Can I start the extended training?",
+        "stay": "I'd like to keep practising.",
+        "leave": "Let me leave."
+      },
+      "opening": [["pvptut_tutor_instance", "Good luck...", "overhead"]],
+      "notYet": "Finish Pete's challenge first.",
+      "starts": "Your sparring partner starts to defend himself.",
+      "stops": "Your sparring partner stops defending himself.",
+      "prayers": ["Your sparring partner will use prayers.", "Your sparring partner won't use prayers."],
+      "movement": ["Your sparring partner will move around.", "Your sparring partner will stand still."]
+    },
+    "overhead": {
+      "boast": "You can't kill me!",
+      "tooSlow": "Not fast enough!",
+      "beaten": "Noooo!",
+      "farewells": [
+        "Gf",
+        "Good fight",
+        "I tick eat th ose",
+        "Impressive",
+        "My goodness",
+        "Noooo",
+        "Noooooo",
+        "Pleae"
+      ],
+      "notSpecial": "You need to use your special attack to overcome their prayer! Try again.",
+      "seen": "He saw your weapon before the attack! Try again."
+    }
   },
   "ours": [
-    "outside.callEvery (Pete's lines to passers-by), outside.show's tile, ticks and hits, and noRoomMessage",
+    "outside.show's tile, ticks and hits, and noRoomMessage",
     "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
     "freeze.hideTicks (the stay in stage 1 and the count in 2 and 3, a tick a number), freeze.attack, freeze.seedEveryTicks and the side he steps to (random), where the partners stand, that they can't be beaten, and full prayer points for each stage",
     "freeze.again: the Wiki says Pete offers the final challenge again or the way out, not in which words",
@@ -263,6 +350,12 @@
     "'eligible for rewards' in Transcript:Pete Kayer is read as the Wiki's total level of 750 and supplies not yet claimed",
     "which tick each of Pete's calls in combo.stages falls on, combo.extended.cheerEvery and staysTicks (how long the opponents stay once they have won), and invite.everyTicks",
     "that a line marked overhead after a talk's others waits until the chat box is closed, and freeze.staysTicks: how long the last stage's partners stay to be heard, as long as a line shows",
-    "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge"
+    "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge",
+    "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
+    "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
+    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch, which only Vengeance would need; special.stack is how many of each arrow, knife and thrownaxe",
+    "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",
+    "special.practice.ask: the Wiki says that a player who has completed the challenge can go straight to the extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
+    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)"
   ]
 }

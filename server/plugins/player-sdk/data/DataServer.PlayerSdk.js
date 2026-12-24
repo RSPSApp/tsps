@@ -50,6 +50,9 @@ function combatMethods(core) {
   return [...seen.values()];
 }
 
+/** The quest an item is worn after ("Dragon Slayer I" for a rune platebody), null when none: what canWearWithStats' `questDone` is asked. */
+const wearQuest = (itemId) => server().wearQuests?.[itemId] ?? null;
+
 const DataServer = {
   presetsLoadButton: () => server().presetsLoadButton,
   wildernessHotspots: () => copy(server().wildernessHotspots),
@@ -85,4 +88,4 @@ const DataServer = {
   },
 };
 
-module.exports = { DataServer };
+module.exports = { DataServer, wearQuest };

@@ -56,6 +56,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - You need to be in a chat-channel and be at least a Recruit in it to make a party; the channel's owner's party is the channel's.
 - The party page lists the channel's members standing on the mountain.
 - Leaving the channel leaves the party (and the raid). A leader who leaves hands the party to the best-ranked raider who can kick from the channel, or else the party is disbanded.
+- A leader who only logs out hands it on the same way. With no one to take it, the party keeps its leader for as long as anyone is inside its raid; with nobody inside, it is disbanded.
 - The friends chat plugin answers `friends-chat:channel` ({ player } or { key }), `friends-chat:join` and `friends-chat:leave`, and announces `friends-chat:left` when anyone leaves a channel.
 
 **The recruiting board (499)** lists 40 advertised parties. Each row (script 1566) is leader, members, preferred size, combat level and skill total, Challenge Mode, and age in ticks. Its buttons are Refresh, Make party, and each row's View.
@@ -124,7 +125,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The party tab (500) replaces the chat-channel tab:
   - Varbits: 5423 you lead, 5424 raiders, 9540 the scale, 12285 the highest combat level, 5425 the stage (5 once complete, which stops the client's timer), 6386 the timer (sent at least every 7 ticks).
   - Scripts: 1547 the list's size, 1548 a member, 1553 who you can kick.
-- The points overlay (513) is on the HUD: varbit 5431 the total and varp 4609 (`raids_playerscore`) your points.
+- The points overlay (513) is on the HUD: varbit 5431 the total and varp 4609 (`raids_playerscore`) your points. For a raider who logs back in, Play on the welcome screen sends the game window again, without the overlay: the raid opens it once more (`showPoints`).
 
 **Points:**
 - Damage dealt to the raid's NPCs gives 5 points per hitpoint, within a per-room cap of 5 x its NPCs' hitpoints + 5% (unverified). The Vanguards' room counts the three's hitpoints.
@@ -135,7 +136,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 **Deaths are safe** (Wiki):
 - 40% of the player's points are lost; if they had under 5% of the team's total, the team loses 5% instead.
 - Raid-only items drop where they fell, and they wake at the floor's respawn.
-- A death under way finishes as the raid's, whatever happens meanwhile: a raider who leaves while dying (the steps, an escape crystal, leaving the channel) goes once they are up at the respawn, and a raid ending (no one left to lead it) waits for its raiders' deaths. A Reload is refused until the death ends. A death that never ends holds them for 10 ticks at most, as a logout's wait does.
+- A death under way finishes as the raid's, whatever happens meanwhile: a raider who leaves while dying (the steps, an escape crystal, leaving the channel) goes once they are up at the respawn, and a raid ending (its leader left, and no one else can lead it) waits for its raiders' deaths. A Reload is refused until the death ends. A death that never ends holds them for 10 ticks at most, as a logout's wait does.
 - A raider let go by the raid is still the raid's until the fade moves them out: a death begun or under way in that tick is safe and gets up on Mount Quidamortem with everything, and a logout in it saves them there, not on the raid's map. A death that stops on an error before its death hooks ran is handled the same way; one that stops after them has had the raid's death already and is not counted again (`player:death-failed`).
 
 **Crossings** (the tightrope, tendrils, rubble, fires, the Olm's barrier): a crossing belongs to the raid's map. It ends where the raider is once they die or are out of the raid, without its experience, up to the tick that would give it. A climb through a floor's hole or up its rope ends the same way: a raider who leaves the raid during it goes to Mount Quidamortem, and one who dies during it gets up at the respawn, not on the next floor.
@@ -143,8 +144,11 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 **Leaving:**
 - The first room's steps: "You will not be able to rejoin this raid again." (Leave the raid. / Stay.). Out is (1246, 3558) on the mountain.
 - Raid-only items are dropped on the way out, and by a logout. A logout in the Olm's chamber drops none (Wiki, 6 January 2017): the raider still has them on their return, and login takes them if the raid is over by then. What was in Guide prices beside a full inventory waits at the raid's respawn. A raider who is out again before the fade has put them back in leaves the supplies there too.
-- The raid is destroyed when no one left inside can lead it ("As there is no one else eligible to kick players from this channel, the raid has been destroyed.").
-- Logging out inside puts you back in when you log in, if the raid is still going and you were in it from the start; otherwise you are put outside ("Your party could not be re-found.").
+- The raid is destroyed when its leader leaves it for good (the steps, an escape crystal, leaving the channel) and no one left inside can lead it ("As there is no one else eligible to kick players from this channel, the raid has been destroyed."), and when the last raider inside is gone.
+- A leader who logs out ends nobody else's raid (Wiki: a logout takes you out once "the raid party has all left"). The lead passes to a raider inside who can kick from the channel. If there is none, the raid goes on and waits for its leader, whoever else leaves, dies or logs out, for as long as someone is inside. The leader is still its leader on their return. No recording shows this, so what the others see meanwhile is ours: nothing changes for them.
+- A raid takes 100 raiders. Until it begins, a leader who is logged out counts as one of them, and so does whoever it is being built for.
+- When a raid ends and its leader isn't in the party's channel, the party is disbanded, so that the channel can make another.
+- Logging out inside puts you back in when you log in, if the raid is still going and you were in it from the start; otherwise you are put outside ("Your party could not be re-found."). Before the raid has begun, only its leader is put back in, to begin it; the others walk in again, or out by the steps.
 - A raider who is logged out as the Olm falls is still one of the party (Wiki: a logout takes you out once the raid party has all left). They have the target time's points and their own rolls with the rest, kept in the chest while the raid lasts, and their count, messages, best time and Combat Achievements on their return. A unique drawn by someone who left for good is still lost.
 
 **Rules:** no teleporting ("You cannot teleport from the Chambers of Xeric."); no dropping items before the raid starts ("You should keep your raiding dungeon tidy until your raid has begun."); the raid is multi-combat.

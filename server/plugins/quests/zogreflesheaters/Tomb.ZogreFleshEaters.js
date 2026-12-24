@@ -10,7 +10,8 @@
  *   the box, "Urrrgggg." and "Aarrrgghhh!" each held three ticks as a chathead line with no
  *   continue and overhead, then the failure box (Strength drained 1-3, ticks 599-647) or
  *   "Raarrrggggg! Yes!" (488 = 3, coffin_open 54) and the success box two ticks later (591-664).
- * - The other Ogre coffins' Open: the "lid ... won't budge" message box (ticks 349-374, 566).
+ * - The other Ogre coffins' Open: the "lid ... won't budge" message box (ticks 349-374, 566), with their keys and
+ *   locks in OgreCoffins.Thieving.js.
  * - The ogre stone doors: the key line on entering or "You push the gates open." leaving, the
  *   player stepping through as the two leaves swing open (inviswall + the open leaves one tile
  *   south) and shut two ticks later (ticks 2390-2399, 2721-2727).
@@ -40,8 +41,6 @@ const SLASH_BASH_DESPAWN_TICKS = 500;
 
 const SKELETON_ID = 6893;
 const NORTH_WEST_COFFIN_ID = 6843; // zogre_coffin_special_entity, a multiloc on 488
-const LOCKED_COFFIN_IDS = new Set([6848, 6850, 6883]); // ogre_coffin, ogre_wall_coffin, ogre_dark_coffin
-const LOCKED_COFFIN_TEXT = "The lid to the coffin feels very solid, it won't budge. However, you can see a very crude lock mechanism, maybe a key will open it?";
 const STAND_ID = 6897;
 /** ogre_cavedoorl/r, and the open leaves (ogre_cavedoorl_inactive 6874, ogre_cavedoorr_inactive 6873) and inviswall 38848 they swap with. */
 const STONE_DOOR_LEFT = 6872;
@@ -73,7 +72,9 @@ module.exports = function attachTomb(api, ctx) {
   const stage = (player) => ctx.quest().getStage(player);
   const tile = ([x, y, z]) => new Location(x, y, z);
   const later = (player, ticks, callback) => TaskManager.submit(new CountdownTask(player, ticks, callback));
-  const alive = (npc) => npc && npc.isRegistered?.() !== false && !npc.isDying?.() && npc.getHitpoints?.() > 0;
+  /** Still in the world, its death animation included: until it is gone the searches bring up no other. */
+  const standing = (npc) => npc?.isRegistered?.() === true;
+  const alive = (npc) => npc && npc.isRegistered?.() !== false && !npc.isDying && npc.getHitpoints?.() > 0;
 
   function puff(player, at) {
     player.getPacketSender().sendGraphic(new Graphic(SMOKE_PUFF_SPOTANIM), tile(at));
@@ -100,13 +101,13 @@ module.exports = function attachTomb(api, ctx) {
       ctx.skeletonSearched(player);
       return;
     }
-    if (alive(zombieByPlayer.get(player))) {
+    if (standing(zombieByPlayer.get(player))) {
       player.sendMessage("You're in mortal danger, you don't have time to search!");
       return;
     }
     puff(player, BRENTLE_ZOMBIE_TILE);
     later(player, 1, () => {
-      if (alive(zombieByPlayer.get(player))) return;
+      if (standing(zombieByPlayer.get(player))) return;
       player.setAttribute(ctx.SKELETON_ATTRIBUTE, 1);
       ctx.sync(player);
       const rises = ctx.messageText("entering-jiggig-search-skeleton", "-YDgwF");
@@ -186,10 +187,6 @@ module.exports = function attachTomb(api, ctx) {
     ctx.startTranscript(player, ctx.GRISH_NPC_ID, "entering-jiggig-use-knife-on-ogre-coffin");
   }
 
-  function lockedCoffin(player) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, LOCKED_COFFIN_TEXT)));
-  }
-
   // --------------------------------------------------------------------------
   // The ogre stone doors
   // --------------------------------------------------------------------------
@@ -246,7 +243,7 @@ module.exports = function attachTomb(api, ctx) {
   function searchStand(event) {
     const { player } = event;
     event.handled = true;
-    if (alive(slashBashByPlayer.get(player))) {
+    if (standing(slashBashByPlayer.get(player))) {
       player.sendMessage("You're in mortal danger, you don't have time to search!");
       return;
     }
@@ -264,7 +261,7 @@ module.exports = function attachTomb(api, ctx) {
 
   /** The stand transcript's "Slash Bash spawns and attacks." action (1NqRbI). */
   function spawnSlashBash(player) {
-    if (alive(slashBashByPlayer.get(player))) return;
+    if (standing(slashBashByPlayer.get(player))) return;
     puff(player, SLASH_BASH_PUFF_TILE);
     player.getPacketSender().sendAreaSound(SMOKE_PUFF_SOUND, SLASH_BASH_PUFF_TILE[0], SLASH_BASH_PUFF_TILE[1], 0, 1, 0, 10);
     const npc = spawnFor(player, SLASH_BASH_ID, SLASH_BASH_TILE, slashBashByPlayer);
@@ -311,11 +308,6 @@ module.exports = function attachTomb(api, ctx) {
     const { objectId } = event;
     if (objectId === SKELETON_ID && op === "search") return searchSkeleton(event), true;
     if (objectId === NORTH_WEST_COFFIN_ID && op === "search") return searchNorthWestCoffin(event), true;
-    if (LOCKED_COFFIN_IDS.has(objectId) && op === "open") {
-      event.handled = true;
-      lockedCoffin(event.player);
-      return true;
-    }
     if ((objectId === STONE_DOOR_LEFT || objectId === STONE_DOOR_RIGHT) && op === "open") return openStoneDoor(event), true;
     if (objectId === STAND_ID && op === "search") return searchStand(event), true;
     return false;

@@ -11,7 +11,7 @@ const PAGE = "Darkness of Hallowvale";
 function createCommon(api, state) {
   const {
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
-    PlayerDialogue, ActionDialogue, TaskManager, CountdownTask, Animation, Graphic,
+    PlayerDialogue, ActionDialogue, TaskManager, CountdownTask, Animation, Graphic, CacheDefinitions,
   } = api.core;
   const { startTranscript } = require("../QuestRuntime");
 
@@ -19,6 +19,18 @@ function createCommon(api, state) {
   function play(player, npcId, variant, select, page = PAGE, npc = null) {
     return startTranscript(api, player, npcId, page, variant, select, npc);
   }
+
+  function questComplete(player, key) {
+    const request = { player, key, complete: null };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+
+  const wornNames = (player) => (player.getEquipment?.()?.getItems?.() ?? [])
+    .filter((item) => item && item.getId() > 0).map((item) => String(CacheDefinitions.getItem(item.getId())?.name ?? ""));
+
+  /** Wiki Vyrewatch: a full set of vyre noble clothing (top, legs, shoes) makes every vyrewatch tolerant. Ours: any three pieces. */
+  const wearsNobleClothing = (player) => wornNames(player).filter((name) => name.startsWith("Vyre noble")).length >= 3;
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
 
@@ -99,7 +111,7 @@ function createCommon(api, state) {
 
   return {
     PAGE, play, held, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later,
-    anim, gfx, sound, message, camera, cameraReset, state,
+    anim, gfx, sound, message, camera, cameraReset, state, questComplete, wornNames, wearsNobleClothing,
   };
 }
 

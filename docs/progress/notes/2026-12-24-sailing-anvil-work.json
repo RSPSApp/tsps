@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-24, branch feat/dragon-forge-and-cannonballs: An ordinary anvil now makes what Sailing needs: chainshot and incendiary cannonballs of bronze to rune (two at a time, every 3 ticks, up to 28 sets) and their large keel parts, after Pandemonium. The dragon forge makes dragon nails (92), dragon keel parts and large dragon keel parts (94) from dragon metal sheets, after Dragon Slayer II, and no longer opens the bars' interface. Granite dust and steel cannonballs make granite cannonballs at 50 Smithing, any amount at once, and a player's killer gets them as steel ones. Levels, materials, experience, times and the quoted lines are the Wiki's (each item's page, 24 December 2026); no recording of them was found on rsprox.net or, by phrase, on rsprox.com, so the make-X menu, which menu Smith opens first, the first item's 3 ticks and some refusal wording are ours (docs/smithing.md). Verified by server/tests/sailing-smithing.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/smithing/Sailing.Smithing.js",
+    "server/plugins/skills/smithing/Granite.Smithing.js",
+    "server/plugins/skills/data/smithing.json",
+    "server/tests/sailing-smithing.test.cjs"
+  ]
+}

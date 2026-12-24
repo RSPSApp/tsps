@@ -118,6 +118,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /** human_herbing_vial and human_herbing_grind: the brulee mixes and the dramen grind (RFD-SirAmikVarze 1599, 1820, 2107, 2116, 2907). */
   const HERBING_VIAL_ANIMATION = 363;
   const HERBING_GRIND_ANIMATION = 364;
+  const SLICE_BREAD_ANIMATION = 1248;
   // One Small Favour's Rantz stages, Tindel's ask to the comfy mattress (110-135 on varp 416).
   const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
@@ -389,6 +390,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const PIRATE_SWIM_TO_FLOOR_ANIMATION = 3416;
   const PIRATE_FLOOR_TO_SWIM_ANIMATION = 3417;
   const PIRATE_UNDERWATER_OVERLAY = 169; // underwater_shallow
+  const INVENTORY_TAB = 3;
   const GIANT_CRAB_IDS = new Set([NpcIdentifiers.CRAB_3, NpcIdentifiers.CRAB_4]);
   // RFD-PiratePete boat scenes (ticks 556-591 out, 1341-1372 back).
   const PIRATE_BOAT_TILE = [1887, 4827, 1];
@@ -402,6 +404,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const PIRATE_BOAT_JINGLE = 1;
   // A logout on the boat saves at its exit (the dock); no recovery attribute, so the quest keeps one login hook.
   const PirateBoat = createQuestScenes(api, { onEnd: pirateBoatEnded });
+  const Swimming = require("./Swimming.RecipeForDisaster")(api);
   const GOBLIN_PAGE = "Recipe for Disaster/Freeing the Goblin generals";
   const DWARF_PAGE = "Recipe for Disaster/Freeing the Mountain Dwarf";
   const MURPHY_IDS = new Set([NpcIdentifiers.MURPHY, NpcIdentifiers.MURPHY_2, NpcIdentifiers.MURPHY_3, NpcIdentifiers.MURPHY_4]);
@@ -1175,6 +1178,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function hasOrEquipped(player, itemId, slot) {
     return has(player, itemId) || equipmentId(player, slot) === itemId;
   }
+  /** Wiki (Mogre Camp, oldid=15434803): the Medallion of the Deep on the neck stands in for the fishbowl helmet and the diving apparatus. */
+  function wearsMedallion(player) {
+    return equipmentId(player, api.core.Equipment.AMULET_SLOT) === ItemIdentifiers.MEDALLION_OF_THE_DEEP;
+  }
+  function dressedToDive(player) {
+    const { HEAD_SLOT, CAPE_SLOT } = api.core.Equipment;
+    return wearsMedallion(player) || (equipmentId(player, HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
+      && equipmentId(player, CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS);
+  }
+  /** Ours: Murphy has no spare to hand a player who wears the medallion instead. */
+  function lostDivingGear(player, itemId, slot) {
+    return !wearsMedallion(player) && !hasOrEquipped(player, itemId, slot);
+  }
   function carriedWeight(player) {
     let weight = 0;
     for (const container of [player.getInventory(), player.getEquipment()]) {
@@ -1425,25 +1441,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       || (ownPage && value.includes("has a full inventory"))) return !hasSpace(player);
     if (ownPage && value.includes("doesn't have a fishbowl")) return !has(player, ItemIdentifiers.EMPTY_FISHBOWL);
     if (ownPage && value.includes("has a fishbowl")) return has(player, ItemIdentifiers.EMPTY_FISHBOWL);
-    if (ownPage && value.includes("lost their diving helmet")) return !hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
-    if (ownPage && value.includes("lost their diving apparatus")) return !hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("all their equipment")) return hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
-      && hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("doesn't have the diving equipment on")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS;
-    }
+    if (ownPage && value.includes("lost their diving helmet")) return lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
+    if (ownPage && value.includes("lost their diving apparatus")) return lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("all their equipment")) return !lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
+      && !lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("doesn't have the diving equipment on")) return !dressedToDive(player);
     if (stepId === "bPnGSr") return !!follower(player) && !followerIsCat(player);
     if (stepId === "V2XqCw") return !!follower(player) && followerIsCat(player);
     if (stepId === "gnpYPb") return hasPetCarried(player);
     if (ownPage && value.includes("weighs more than 27kg")) return carriedWeight(player) >= 28_000;
-    if (ownPage && value.includes("properly equipped")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
-        && equipmentId(player, Equipment.CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS
-        && carriedWeight(player) < 28_000;
-    }
+    if (ownPage && value.includes("properly equipped")) return dressedToDive(player) && carriedWeight(player) < 28_000;
     if (DWARF_NPCS.has(npcId)) {
       const ingredients = [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG,
         ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
@@ -1570,27 +1577,99 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (equipmentId(player, slot) > 0) EquipPacketListener.unequip(player, slot);
     }
   }
+  /** Whether the pack takes both hands' items, so that swimUnequip leaves nothing worn. */
+  function roomForHands(player) {
+    const { EquipPacketListener, Equipment } = api.core;
+    const inventory = player.getInventory();
+    let slotsNeeded = 0;
+    for (const slot of [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT]) {
+      if (!(equipmentId(player, slot) > 0)) continue;
+      const item = player.getEquipment().getItems()[slot];
+      const joinsStack = item.getDefinition().isStackable()
+        && inventory.getItems().some((held) => EquipPacketListener.sameStack(held, item));
+      if (!joinsStack) slotsNeeded++;
+      // A full stack takes no more, and unequip never starts a second one beside it.
+      else if (inventory.getAddableAmount(item) < item.getAmount()) return false;
+    }
+    return slotsNeeded === 0 || inventory.getFreeSlots() >= slotsNeeded;
+  }
+  /** Ours: no recording leaves the sea bed with a full pack. The player stays there, where the inventory is open. */
+  function handsStuck(player) {
+    if (roomForHands(player)) return false;
+    player.sendMessage(api.core.EquipPacketListener.UNEQUIP_NO_SPACE_MESSAGE);
+    return true;
+  }
   /** Whether the floor change `move` is still the player's latest one, and they are still under the sea. */
   function pirateFloorMoveCurrent(player, move) {
     return PIRATE_FLOOR_MOVES.get(player) === move && inZone(player, UNDERWATER_ZONE);
   }
-  function kickOff(player, message) {
+  /** Players going through a sea-bed door: the movement hold they are under. */
+  const PIRATE_DOOR_HOLDS = new WeakMap();
+  const atSeaBedDoor = (player) => PIRATE_DOOR_HOLDS.has(player);
+  /** Live's busy: from a sea-bed door the player is held `ticks` ticks, and walks clicked meanwhile do nothing (1301-1303). */
+  function holdAtDoor(player, ticks) {
+    const queue = player.getMovementQueue();
+    queue.reset().setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration();
+    PIRATE_DOOR_HOLDS.set(player, hold);
+    PirateBoat.later(player, ticks, () => { if (PIRATE_DOOR_HOLDS.get(player) === hold) releaseAtDoor(player); });
+  }
+  /** Ours: nothing is worn under a door's hold or while swimming, though the inventory tab closes only as the swimming starts. */
+  function refuseWearingAtSea(event) {
+    if (atSeaBedDoor(event.player) || Swimming.swimming(event.player)) event.allow = false;
+  }
+  /** Ours: the diving gear stays on under the sea, also on the sea bed, or its wearer could swim out bareheaded. */
+  function keepDivingGearOn(event) {
+    const { Equipment } = api.core;
+    const gear = event.slot === Equipment.HEAD_SLOT ? ItemIdentifiers.FISHBOWL_HELMET
+      : event.slot === Equipment.CAPE_SLOT ? ItemIdentifiers.DIVING_APPARATUS : null;
+    if (gear !== null && event.item?.getId() === gear && inZone(event.player, UNDERWATER_ZONE)) event.allow = false;
+  }
+  function releaseAtDoor(player) {
+    const hold = PIRATE_DOOR_HOLDS.get(player);
+    if (hold === undefined) return;
+    PIRATE_DOOR_HOLDS.delete(player);
+    const queue = player.getMovementQueue();
+    if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+  }
+  /**
+   * `held`: the ticks from the door until the player can move, 6 at the cave (1045-1051) and 5 at the pen (1298-1303). The
+   * kick-off is three ticks before that at both (1048, 1300). `back`: the sea-bed tile they left, for a pack that filled up
+   * after the door.
+   */
+  function kickOff(player, message, held, back) {
     setPirateFloor(player, false);
+    holdAtDoor(player, held);
     const move = PIRATE_FLOOR_MOVES.get(player);
-    PirateBoat.later(player, 3, () => {
+    PirateBoat.later(player, held - 3, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
+      if (handsStuck(player)) {
+        moveTo(player, ...back);
+        setPirateFloor(player, true);
+        releaseAtDoor(player);
+        return;
+      }
       player.sendMessage(message);
       player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
       swimUnequip(player);
+      // Ticks 1049, 1301: swimming a tick after the kick-off.
+      PirateBoat.later(player, 1, () => {
+        if (!pirateFloorMoveCurrent(player, move)) return;
+        Swimming.swim(player, { kickOff: true });
+      });
     });
   }
   function landOnFloor(player, ticks, messages) {
     setPirateFloor(player, true);
+    holdAtDoor(player, ticks + 4); // 916-921, 1172-1178
     const move = PIRATE_FLOOR_MOVES.get(player);
     PirateBoat.later(player, ticks, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
       for (const line of messages) player.sendMessage(line);
       player.performAnimation(new api.core.Animation(PIRATE_SWIM_TO_FLOOR_ANIMATION));
+      Swimming.land(player);
+      // Ticks 921, 1178, 1582: the tabs four ticks after the landing.
+      PirateBoat.later(player, 4, () => { if (pirateFloorMoveCurrent(player, move)) Swimming.openTabs(player); });
     });
   }
   function showUnderwaterOverlay(player) {
@@ -1631,6 +1710,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
     if (!inZone(player, UNDERWATER_ZONE) || event.clickType !== 1) return;
+    if (atSeaBedDoor(player)) {
+      event.handled = true;
+      return;
+    }
     if ([ObjectIdentifiers.KELP, ObjectIdentifiers.KELP_2].includes(objectId)) {
       // Ticks 620-622: the pick animation and sound, then the kelp and its spam line two ticks on.
       event.handled = true;
@@ -1648,10 +1731,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (caveExits.includes(objectId) || (caveEntrances.includes(objectId) && inZone(player, MUDSKIPPER_CAVE))) {
       // Tick 1045: out through the mouth (five tiles south), then the kick-off three ticks later.
       event.handled = true;
-      const at = player.getLocation();
+      if (handsStuck(player)) return;
+      const at = player.getLocation().clone();
       player.sendMessage("You exit the cave.");
       moveTo(player, at.getX(), 9515, 1);
-      kickOff(player, "You kick off the sea bed and begin swimming again.");
+      kickOff(player, "You kick off the sea bed and begin swimming again.", 6, [at.getX(), at.getY(), 1]);
       return;
     }
     if (caveEntrances.includes(objectId)) {
@@ -1677,8 +1761,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const doorX = objectId === ObjectIdentifiers.PEN_DOOR ? 2974 : 2975;
       if (player.getLocation().getY() >= 9515) {
         // Tick 1298: a step out of the pen, then the kick-off.
+        if (handsStuck(player)) return;
         moveTo(player, doorX, 9514, 1);
-        kickOff(player, "You kick off from the sea bed and begin swimming again.");
+        kickOff(player, "You kick off from the sea bed and begin swimming again.", 5, [doorX, 9515, 1]);
         return;
       }
       const { startTranscript } = require("../QuestRuntime");
@@ -1752,17 +1837,34 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   function checkLeftSea(player) {
     if (inZone(player, UNDERWATER_ZONE) || PirateBoat.get(player)) return;
+    releaseAtDoor(player);
     loseSurfacedHides(player);
     if (pirateRocks(player) > 0) player.sendMessage("You have lost all of the rocks you had collected.");
-    if (pirateRocks(player) > 0 || pirateOnFloor(player)) {
+    if (pirateRocks(player) > 0 || pirateOnFloor(player) || Swimming.active(player)) {
       player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
       setPirateFloor(player, false);
+      Swimming.leave(player);
       player.getPacketSender().closeSubInterface((161 << 16) | 1);
     }
   }
+  /**
+   * A login in the sea carries on swimming or standing on the sea bed. Every gameframe mount (the login's, then Play's on
+   * the welcome screen) opens all the tabs, so this runs after each. No recording logs in there: this part is ours.
+   */
   function handlePirateLogin({ player }) {
-    if (inZone(player, UNDERWATER_ZONE)) showUnderwaterOverlay(player);
-    else checkLeftSea(player);
+    PIRATE_CLIMBERS.delete(player);
+    releaseAtDoor(player);
+    if (!inZone(player, UNDERWATER_ZONE)) return checkLeftSea(player);
+    if (pirateOnFloor(player)) Swimming.land(player);
+    else {
+      swimUnequip(player); // a logout between the pen door and the kick-off
+      Swimming.swim(player, { kickOff: true });
+    }
+    showUnderwaterOverlay(player);
+  }
+  /** Any other way out of the sea (a move that is no teleport): the swimming never follows the player ashore. */
+  function handlePirateSquareChange({ player }) {
+    if (Swimming.active(player)) checkLeftSea(player);
   }
   function handlePirateTeleported({ player }) {
     if (player) PirateBoat.later(player, 1, () => checkLeftSea(player));
@@ -1803,12 +1905,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.getDialogueManager().reset?.();
     player.getPacketSender().sendInterfaceRemoval();
   }
-  /** Murphy's trawler at anchor: an instance of 1872-1903, 4816-4839 (both trips, ticks 559 and 1345). */
-  function openPirateBoat(player) {
+  /**
+   * Murphy's trawler at anchor: an instance of 1872-1903, 4816-4839 (both trips, ticks 559 and 1345). The way out has no
+   * side tabs until the sea; the way back opens them all as the boat appears (`tabs`).
+   */
+  function openPirateBoat(player, { tabs = false } = {}) {
     const scene = PirateBoat.open(player, "pirate-boat", [[1872, 1903, 4816, 4839, 1]], {},
       { instance: { sourceChunk: [234, 602], size: [4, 3] }, at: PIRATE_BOAT_TILE, exit: PIRATE_DOCK_TILE });
     PirateBoat.controls(player, true, true);
-    PirateBoat.hideTabs(player);
+    if (tabs) {
+      PirateBoat.restoreTabs(player);
+      player.getPacketSender().sendTab(INVENTORY_TAB);
+    } else PirateBoat.hideTabs(player);
     return scene;
   }
   function boatShot(player) {
@@ -1854,10 +1962,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
   function arriveUnderwater(player) {
-    player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-    swimUnequip(player);
     PirateBoat.controls(player, false);
     PirateBoat.restoreTabs(player);
+    if (!inZone(player, UNDERWATER_ZONE)) {
+      // Moved away in the dark: no swimming ashore.
+      player.getPacketSender().sendCameraReset();
+      PirateBoat.closeFade(player);
+      return;
+    }
+    player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
+    swimUnequip(player);
+    Swimming.swim(player, { kickOff: false });
     player.performAnimation(new api.core.Animation(PIRATE_SWIM_DIVE_ANIMATION));
     PirateBoat.camera(player, [2963, 9487, 1000], [2963, 9477, 200], { rate: 100, rate2: 100 });
     syncPirateQuestVarbits(player);
@@ -1866,6 +1981,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       showUnderwaterOverlay(player);
     });
   }
+  /** Players on the chain, whose further clicks on it do nothing. */
+  const PIRATE_CLIMBERS = new WeakSet();
   /**
    * Back up the anchor chain (ticks 1341-1372): the rocks go, the climb and a blue dim, the boat at +4 with
    * Murphy's three timed lines, the dock at +26 and "You return to port." at +31.
@@ -1884,13 +2001,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     PirateBoat.later(player, 1, () => player.getPacketSender().mountSubInterface((161 << 16) | 1, 174, 1, {
       postScripts: [{ scriptId: 948, args: [PIRATE_SEA_FADE_COLOUR, 140, 0, 0, 50] }] }));
     PirateBoat.later(player, 4, () => {
-      if (died(player)) {
+      PIRATE_CLIMBERS.delete(player);
+      if (died(player) || !inZone(player, UNDERWATER_ZONE)) {
         PirateBoat.controls(player, false);
         player.getPacketSender().sendCameraReset();
         PirateBoat.fade(player, false);
         return;
       }
-      const scene = openPirateBoat(player);
+      Swimming.leave(player);
+      const scene = openPirateBoat(player, { tabs: true });
       PirateBoat.face(player, [1887, 4826]);
       const at = (ticks, run) => PirateBoat.later(scene, ticks, run);
       at(1, () => { PirateBoat.actor(scene, PORT_MURPHY_ID, [1885, 4827, 1], [1887, 4827]); boatShot(player); });
@@ -1923,8 +2042,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (event.clickType !== 1 || !inZone(player, UNDERWATER_ZONE)
       || ![ObjectIdentifiers.ANCHOR_4, ObjectIdentifiers.ANCHOR_5, ObjectIdentifiers.ANCHOR_6, ObjectIdentifiers.ANCHOR_7].includes(objectId)) return;
     event.handled = true;
-    if (PirateBoat.get(player)) return;
-    climbPirateAnchor(player);
+    if (PirateBoat.get(player) || PIRATE_CLIMBERS.has(player)) return;
+    // Ticks 1339-1341: the last step, the turn to the anchor, then the climb. Started with the turn, the climb plays while
+    // the client is still drawing the last step, off the chain.
+    const from = player.getLocation().clone();
+    PirateBoat.later(player, 1, () => {
+      if (PIRATE_CLIMBERS.has(player) || died(player) || !player.getLocation().equals(from)) return;
+      PIRATE_CLIMBERS.add(player);
+      climbPirateAnchor(player);
+    });
   }
 
   function isItemPair(event, first, second) {
@@ -1939,25 +2065,36 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * through Pirate Pete, gets the make menu; local 1001343, with no Recipe for Disaster, doesn't).
    */
   function handleBreadcrumbsQuery(request) {
-    if (stage(request.player) >= STAGE_OPENING_COMPLETE && !hasFlag(request.player, 4)) request.available = true;
+    const now = stage(request.player);
+    if (now >= STAGE_OPENING_COMPLETE && now < STAGE_COMPLETE && !hasFlag(request.player, 4)) request.available = true;
   }
 
   function handlePirateFoodItems(event) {
     const { player } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 4)) return;
+    if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
+    // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
+    // knife is still the breadcrumbs' own, with Murphy's line.
+    if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
+      const sandwich = { player, known: false };
+      api.emitCustomEvent("below-ice-mountain:knows-sandwich", sandwich);
+      if (sandwich.known) return;
+    }
+    // rsprox c6cf251c t26375, t26382, t27478, t27484: a spam line, the animation and, for the pestle, its sound.
     const recipes = [
-      [ItemIdentifiers.RAW_COD, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_COD, "finishing-up-using-raw-cod-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.GIANT_CRAB_MEAT, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, "finishing-up-using-crab-meat-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.KELP, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_KELP, "finishing-up-using-kelp-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE, ItemIdentifiers.BREADCRUMBS, "finishing-up-using-a-knife-on-bread"],
+      [ItemIdentifiers.RAW_COD, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_COD, "You grind the Cod into a paste."],
+      [ItemIdentifiers.GIANT_CRAB_MEAT, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, "You grind the giant crab meat into a paste."],
+      [ItemIdentifiers.KELP, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_KELP, "You grind the Kelp into flakes."],
+      [ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE, ItemIdentifiers.BREADCRUMBS, "You slice the bread into breadcrumbs."],
     ];
-    for (const [ingredient, tool, output, variant] of recipes) {
+    for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
       player.getInventory().deleteNumber(ingredient, 1);
       player.getInventory().adds(output, 1);
-      const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, variant);
+      const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
+      if (grinding) player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
+      player.performAnimation(new api.core.Animation(grinding ? HERBING_GRIND_ANIMATION : SLICE_BREAD_ANIMATION));
       return;
     }
     const pieces = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,
@@ -2046,9 +2183,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     if (stepId === "azBBMr") {
-      const { Equipment } = api.core;
-      if (equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS
+      if (!dressedToDive(player)
         || carriedWeight(player) >= 28_000 || player.getInventory().getFreeSlots() < 7
         || player.getAttribute("pets:current")?.isRegistered?.() || hasPetCarried(player)) {
         player.sendMessage("To dive, wear the fishbowl helmet and diving apparatus, weigh less than 28 kg, leave seven inventory slots free, and put away any pet.");
@@ -5712,6 +5847,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   refuseTelegrab(api, (_player, groundItem) => groundItem.getItem().getId() === ItemIdentifiers.DRAGON_TOKEN); // Wiki
   api.onServerStartup(installPirateRocks);
   api.onCustomEvent("teleport:landed", handlePirateTeleported);
+  api.onCanEquip(refuseWearingAtSea);
+  api.onCanUnequip(keepDivingGearOn);
+  api.onPlayerMapSquareChange(handlePirateSquareChange);
+  api.onCustomEvent("gameframe:ready", handlePirateLogin);
   api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);
   api.onObjectInteraction(handleAmikObjects);
   api.onObjectInteraction(handleTchikiCourse);

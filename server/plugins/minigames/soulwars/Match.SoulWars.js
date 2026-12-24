@@ -330,6 +330,9 @@ class Game {
     const sender = player.getPacketSender();
     sender.closeSubInterface?.(Common.component("toplevel_osrs_stretch:overlay_hud"));
     if (player.getArea?.() === this.area) this.area.leave(player, false);
+    const combat = player.getCombat?.();
+    combat?.setUnderAttack?.(null); // The game's fight is over: a portal lets them in again at once.
+    combat?.getHitQueue?.()?.clear?.();
     player.moveTo(Common.toLocation(data.lobby.afterGame));
     sender.sendSong?.(data.music.lobby);
     if (!result) return;

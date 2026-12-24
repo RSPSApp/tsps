@@ -67,8 +67,9 @@ test("normal item-on-fence producer reaches the Biohazard transaction", () => {
   UseItemPacketListener.itemOnObject(player, 149, WATCHTOWER, feed, slot, 2562, 3301);
   tick(player);
   assert.equal(quest.getStage(player), 3);
-  assert.equal(amount(player, feed), 1);
+  assert.equal(amount(player, feed), 0, "every copy goes (Wiki, Bird feed)");
   assert.equal(amount(player, core.ItemIdentifiers.PIGEON_CAGE), 1);
+  supplies(player, 1, 0);
   useFeed(player);
   assert.equal(quest.getStage(player), 3);
   assert.equal(amount(player, feed), 1, "repeated use cannot spend more feed");
@@ -111,7 +112,7 @@ test("missing feed and unrelated objects cannot advance or consume feed", () => 
   supplies(caged, 2, 0);
   useFeed(caged);
   assert.equal(quest.getStage(caged), 3);
-  assert.equal(amount(caged, core.ItemIdentifiers.BIRD_FEED), 1);
+  assert.equal(amount(caged, core.ItemIdentifiers.BIRD_FEED), 0);
   const player = actor();
   supplies(player);
   assert.equal(useFeed(player, 2068).handled, false);
@@ -127,6 +128,7 @@ test("the alternative Investigate action shares the one-time feed transaction", 
   PluginManager.emitObjectInteraction({ player, object, objectId: WATCHTOWER,
     definition: core.ObjectDefinition.forId(35947), option: "Investigate", clickType: 1, location: object.getLocation(), handled: false });
   assert.equal(quest.getStage(player), 3);
+  supplies(player, 1, 0);
   useFeed(player);
   assert.equal(amount(player, core.ItemIdentifiers.BIRD_FEED), 1);
 });

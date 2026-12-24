@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: Surok's attempt to teleport away, Zaff's block and the line after it come a tick later, 10 to 18 ticks after Zaff's threat is continued (rsprox.com 3250b988 ticks 17121-17139, 38f9b57f ticks 2239-2257). Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

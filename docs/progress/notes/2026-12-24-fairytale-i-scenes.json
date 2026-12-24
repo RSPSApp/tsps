@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Fairytale I - Growing Pains",
+  "note": "2026-12-24, branch fix/fairytale-i-rsprox-parity: a player moved away or killed during the Nature Spirit's blessing, Malignius's spell or the squeeze through the thorns is let go: nothing is blessed or taken, no mushroom grows and the player is not pulled into the grove's copy. No public recording leaves these scenes, so this is ours. Verified by server/tests/fairytale-i-scenes.test.cjs. Task statuses are unchanged.",
+  "implementedIn": ["server/tests/fairytale-i-scenes.test.cjs"]
+}

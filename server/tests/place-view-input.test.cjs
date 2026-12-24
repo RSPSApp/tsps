@@ -133,6 +133,7 @@ test('a view takes no clicks but Continue', async (t) => {
     { type: 'widget', action: 'close', groupId: 229 },
     { type: 'interface_close' },
     { type: 'chat', messageType: 'public', text: '::home' },
+    { type: 'chat', messageType: 'public', text: '\u0001::home' },
     { type: 'movement_input', dx: 1, dy: 0 },
   ];
   for (const packet of packets) {

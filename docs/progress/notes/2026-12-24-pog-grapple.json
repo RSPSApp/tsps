@@ -1,0 +1,8 @@
+{
+  "implementedIn": [
+    "server/plugins/skills/agility/shortcuts/Kandarin.Agility.js",
+    "server/plugins/skills/data/agility-shortcuts.json"
+  ],
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-24, branch fix/quests-pog-grapple. The Poison Waste tree (49908) offers Grapple once the player learns Longramble's coordinates. The northward crossing follows rsprox 243/970523 and 226/01694. The return mirrors it and has no recording. server/tests/catherby-grapple.test.cjs verifies the quest gate and both crossings. Existing task statuses unchanged."
+}

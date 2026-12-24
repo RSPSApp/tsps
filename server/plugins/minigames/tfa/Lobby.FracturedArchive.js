@@ -42,6 +42,11 @@ function enterLobby(player) {
   Grouping.refreshOverlay(player);
 }
 
+/** "gameframe:ready": Play on the welcome screen sent the game window again, without the lobby's overlay. */
+function showAfterPlay({ player }) {
+  if (Shared.inLobby(player.getLocation())) enterLobby(player);
+}
+
 /** Out of the lobby, other than into the Archive: out of the party and any application. */
 function leaveLobby(player, logout) {
   if (Raid.raidOf(player)) return;
@@ -59,6 +64,7 @@ function fillPronoun(request) {
 module.exports = function registerLobby(api) {
   Shared.bind(api);
   api.registerArea(createLobbyArea(api));
+  api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onCustomEvent("npc-dialogue:line", fillPronoun);
 };
 

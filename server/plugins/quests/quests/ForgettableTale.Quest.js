@@ -35,8 +35,8 @@
  *    Room 1's machinery/box/cart, the listening room, the archive and the cave entrances are
  *    placed). The nine junction configurations are compressed into one solve per chasm:
  *    search the box for stones, use the machinery, then ride the cart.
- *  - The secret minecart object is not placed at the Keldagrim station; once the director has
- *    the boarding removed, the southern cart conductor sends the player into the tunnel.
+ *  - Once the director has the boarding removed, the station's southern cart rides into the tunnel
+ *    as recorded; the southern cart conductor's talk sends the player in too.
  *  - Cutscenes play their transcript lines and move the player; no camera/interface effects.
  *  - The Keldagrim pot and rake ground spawns are the world's; a beer glass must be brought
  *    (pouring the barrel needs one).
@@ -59,6 +59,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Forgettable Tale...";
@@ -288,6 +289,9 @@ module.exports = function registerForgettableTaleQuest(api) {
   const REQUEST_TIME_ATTRIBUTE = "quest.forgettable_tale.item-request-at";
   const STOUT_ATTRIBUTE = "quest.forgettable_tale.had-stout";
   const CONDUCTOR_ATTRIBUTE = "quest.forgettable_tale.conductor";
+/** Set when the Red Axe scene has ended: live sends 105 while it plays and 110 after (rsprox 921059 ticks 15428 and 15556, 911712). */
+const OVERHEARD_ATTRIBUTE = "quest.forgettable_tale.overheard";
+const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe";
 
   const HOP_GROWTH_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
   const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
@@ -302,6 +306,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   const BOARDING_TILE = [2926, 10158, 0];
   const DWARF_HOUSE_TILE = new Location(2913, 10224, 0);
   const ROOM1_TILE = new Location(1861, 4955, 1);
+  const STATION_CART_TILE = new Location(1863, 4956, 1); // off the station's cart (rsprox 242/911712 ticks 6302-6305)
   const LISTENING_TILE = new Location(1888, 4982, 2); // floor beside the 8884 hole at 1889,4982
   const LIBRARY_TILE = new Location(1913, 4965, 2); // floor beside the archive 8884 hole at 1914,4965
   const KELDAGRIM_RETURN_TILE = new Location(2922, 10161, 0);
@@ -604,11 +609,18 @@ module.exports = function registerForgettableTaleQuest(api) {
   // Growth / brewing timers
   // ==========================================================================
 
-  function settleGrowth(player) {
+  /** When the planted hops are grown; 0 with nothing growing. */
+  function hopsDueAt(player) {
     const value = farming(player);
-    if (value < 4 || value >= 8) return false;
     const at = timeAttribute(player, PLANT_TIME_ATTRIBUTE);
-    if (!at || Date.now() - at < HOP_GROWTH_MS) return false;
+    return value >= 4 && value < 8 && at ? at + HOP_GROWTH_MS : 0;
+  }
+
+  const hopGrowth = createPlantGrowth(api.core, { dueAt: hopsDueAt, grow: settleGrowth });
+
+  function settleGrowth(player) {
+    const at = hopsDueAt(player);
+    if (!at || Date.now() < at) return false;
     setFarming(player, 8);
     refreshPatch(player);
     player.sendMessage("Perhaps I should take a look and see if my Kelda hops have grown...");
@@ -625,6 +637,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     shift(PLANT_TIME_ATTRIBUTE);
     shift(REQUEST_TIME_ATTRIBUTE);
     settleGrowth(player);
+    hopGrowth.start(player);
   }
 
   // ==========================================================================
@@ -672,6 +685,7 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function handleLogin({ player }) {
     settleGrowth(player);
+    hopGrowth.start(player);
     migrateBrewing(player);
     syncVarbits(player);
   }
@@ -694,7 +708,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     }
     if (stage >= STAGE_REPORTED) return "finishing-up-talking-to-veldaban-again";
     if (stage >= STAGE_WITNESSED) return "finishing-up-talking-to-veldaban";
-    if (stage >= STAGE_VELDABAN_BRIEFED) {
+    if (stage >= STAGE_STORY_HEARD) {
       if (boardingRemoved(player)) {
         return "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-veldaban-after-talking-to-the-company-director";
       }
@@ -703,7 +717,6 @@ module.exports = function registerForgettableTaleQuest(api) {
       }
       return "brewing-talking-to-veldaban-after-hearing-the-drunken-dwarf-s-story";
     }
-    if (stage >= STAGE_STORY_HEARD) return "brewing-talking-to-veldaban-after-hearing-the-drunken-dwarf-s-story";
     return "starting-out-talking-to-commander-veldaban-again";
   }
 
@@ -803,7 +816,8 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function conductorVariant(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_VELDABAN_BRIEFED || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
+    // The dwarf's story is enough, without a word with Veldaban first (rsprox 921059 ticks 14886-14970, 911712).
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
       return null;
     }
     return boardingRemoved(player)
@@ -896,6 +910,14 @@ module.exports = function registerForgettableTaleQuest(api) {
       event.text = raw.replace(/\[company name\]/g, companyName(player));
     }
 
+    // The player's closing line ends the scene: live moves the progress on from 105 to 110 after it.
+    if (event.playing?.variant === LISTENING_VARIANT && raw.startsWith("Pesky human, huh?")) {
+      event.after = () => {
+        if (stageOf(player) !== STAGE_EAVESDROPPED) return;
+        player.setAttribute(OVERHEARD_ATTRIBUTE, true);
+        player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(STAGE_EAVESDROPPED, player));
+      };
+    }
     if (npcId === RIND && raw.startsWith("That's a little clumsy")) {
       if (!held(player, LETTER) && letterState(player) === LETTER_OFFERED) {
         giveReward(player, LETTER, 1);
@@ -929,7 +951,7 @@ module.exports = function registerForgettableTaleQuest(api) {
       return;
     }
     if (option === "Can you help me with a boarded up tunnel?" && DIRECTOR_IDS.has(npcId)) {
-      if (stageOf(player) >= STAGE_VELDABAN_BRIEFED && stageOf(player) < STAGE_TUNNEL_OPENED) {
+      if (stageOf(player) >= STAGE_STORY_HEARD && stageOf(player) < STAGE_TUNNEL_OPENED) {
         setBoardingRemoved(player);
         quest.setStage(player, STAGE_TUNNEL_OPENED);
         refreshObject(player, BOARDED_TUNNEL, BOARDING_TILE[0], BOARDING_TILE[1], BOARDING_TILE[2]);
@@ -1100,7 +1122,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     const { player, npcId } = event;
     if (!CONDUCTOR_IDS.has(npcId)) return false;
     const stage = stageOf(player);
-    if (stage < STAGE_VELDABAN_BRIEFED || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
       return false; // the normal cart-conductor dialogue
     }
     event.handled = true;
@@ -1140,11 +1162,30 @@ module.exports = function registerForgettableTaleQuest(api) {
   // ==========================================================================
 
   function tunnelEnter(player) {
+    tunnelReached(player, ROOM1_TILE);
+    tunnelSeen(player);
+  }
+
+  function tunnelReached(player, at) {
     quest.setStage(player, STAGE_TUNNEL_ENTERED);
     setPuzzle(player, 0);
-    player.moveTo(ROOM1_TILE);
+    player.moveTo(at);
     player.getPacketSender().sendVarbit(VARBIT_REGION_STATUS, 1);
+  }
+
+  function tunnelSeen(player) {
     play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-entering-the-tunnel");
+  }
+
+  /** The station's southern cart goes in by itself, with no word to the conductor (rsprox.com 3038ef54154c46ea9989051591be23bb tick 6275). */
+  function rideIntoTunnel(event) {
+    const { player } = event;
+    const stage = stageOf(player);
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_WITNESSED || !boardingRemoved(player)) return;
+    // Back in after a teleport or a death: to the room they had got to, with what they had done kept.
+    event.entry = stage < STAGE_TUNNEL_ENTERED
+      ? { land: () => tunnelReached(player, STATION_CART_TILE), arrived: () => tunnelSeen(player) }
+      : { land: () => player.moveTo(puzzle(player) === PUZZLE_LISTENING ? LISTENING_TILE : STATION_CART_TILE), arrived() {} };
   }
 
   function takeStones(player, green, yellow) {
@@ -1236,12 +1277,15 @@ module.exports = function registerForgettableTaleQuest(api) {
     const phase = puzzle(player);
     if (phase === PUZZLE_ROOM1_SET) {
       setPuzzle(player, PUZZLE_LISTENING);
+      player.setAttribute(OVERHEARD_ATTRIBUTE, false);
       quest.setStage(player, STAGE_EAVESDROPPED);
+      player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(STAGE_EAVESDROPPED, player));
       player.moveTo(LISTENING_TILE);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe");
+      play(player, RED_AXE_DIRECTOR_CUTSCENE, LISTENING_VARIANT);
       return;
     }
-    if (phase === PUZZLE_FINAL_SET) {
+    // Again for a player who left the last conversation before its end: only that moves the quest on.
+    if (phase === PUZZLE_FINAL_SET || (phase === PUZZLE_DONE && stageOf(player) < STAGE_WITNESSED)) {
       setPuzzle(player, PUZZLE_DONE);
       play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
       return;
@@ -1392,6 +1436,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     player.getInventory().deleteNumber(KELDA_SEED, 4);
     setFarming(player, 4);
     player.setAttribute(PLANT_TIME_ATTRIBUTE, Date.now());
+    hopGrowth.start(player);
     quest.setStage(player, STAGE_PLANTED);
     refreshPatch(player);
     player.sendMessage("You plant the kelda seeds in the patch.");
@@ -1694,12 +1739,15 @@ module.exports = function registerForgettableTaleQuest(api) {
   api.persistAttribute(REQUEST_TIME_ATTRIBUTE);
   api.persistAttribute(STOUT_ATTRIBUTE);
   api.persistAttribute(CONDUCTOR_ATTRIBUTE);
+  api.persistAttribute(OVERHEARD_ATTRIBUTE);
 
   // QH 06da90's forget_quest brewing/tunnel/memory phases; cache DB completes at 140.
   // The authored compact stages and existing side-varbit saves remain unchanged.
   function nativeProgress(stage, player) {
     stage |= 0;
-    if (stage === STAGE_VELDABAN_BRIEFED && player.getAttribute(CONDUCTOR_ATTRIBUTE)) return 80;
+    if ((stage === STAGE_STORY_HEARD || stage === STAGE_VELDABAN_BRIEFED) && player.getAttribute(CONDUCTOR_ATTRIBUTE)) return 80;
+    // 105 while the Red Axe scene plays, 110 once it has ended (and in saves from before, which had 105 throughout).
+    if (stage === STAGE_EAVESDROPPED) return player.getAttribute(OVERHEARD_ATTRIBUTE) ? 110 : 105;
     const phases = [0, 10, 20, 30, 30, 40, 40, 50, 50, 60, 70, 70, 100, 100, 105, 118, 120, 130, 140];
     return phases[Math.max(0, Math.min(stage, STAGE_COMPLETE))];
   }
@@ -1742,9 +1790,11 @@ module.exports = function registerForgettableTaleQuest(api) {
     api.onNpcInteraction(name, { "Talk-to": talkDirector });
   }
   api.onObjectInteraction(handleObjectInteraction);
+  api.onCustomEvent("minecarts:closed-tunnel", rideIntoTunnel);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction(handleItemAction);
   api.onCanUseItem(interceptPubMeal);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => hopGrowth.stop(player));
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
 };

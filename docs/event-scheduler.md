@@ -2,12 +2,13 @@
 
 The reusable scheduler is the foundation of the Holiday & seasonal events tracker section.
 It does not implement an annual activity. Each activity's window is configured in
-`plugins/world/data/events.json`, and the five holiday events grant their once-per-account
+`plugins/world/data/events.json`, and the six holiday events grant their once-per-account
 rewards through the shared helper below: Christmas Din-Dins (`christmas-2025`), A Change of
 Claus (`christmas-2026`, plus `christmas-2026-tradeables` for accounts that finish it with under
 24 hours of play), Easter 2026
-(`easter-2026`), the 25th Anniversary (`anniversary-2026`) and Halloween 2025
-(`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables).
+(`easter-2026`), the 25th Anniversary (`anniversary-2026`), Halloween 2025
+(`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables) and All Trick,
+No Treats (`halloween-2026`, plus `halloween-2026-tradeables` in the same way).
 
 Each event keeps its own saved progress as the first gate, and its own capacity precheck so
 its refusal messages are unchanged. The helper then re-plans and commits the grant and
@@ -16,8 +17,9 @@ event sends `events:record-completion` when its own progress already shows the c
 (Christmas phase `complete`, the Easter `complete` bit, Birthday `rewarded`, Halloween stage
 `COMPLETE` and `tradeableClaimed`). A rolled-back progress save therefore still cannot claim
 twice, and nobody loses a claim. A window that repeats an event reuses its key, as the events
-themselves never reset per year. Christmas 2025 is not repeated in 2026: live runs only A Change
-of Claus then ([source](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md)).
+themselves never reset per year. The 2025 Christmas and Halloween events are not repeated in 2026:
+live runs only that year's own ([Christmas](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md),
+[Halloween](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2026-source.md)).
 
 ## Configuration and contract
 
@@ -39,11 +41,25 @@ reason, and activates no content. Dates are not extrapolated into future years.
   before rewarding or progressing a player. Do not register new interaction hooks each time
   a window opens. One consumer failing is not an atomic world rollback; consumers must be
   independently idempotent and tested through their own failure/cleanup paths.
+- `seasonal/Change.SeasonalEvents.js` holds what every scene shares:
+  - The scheduler runs each transition through `keepPlayersFree`: a player whom new scenery closes in is moved to the
+    nearest tile they could have walked to before it. Someone who logs in on such a tile is moved the same way:
+    `seasonal/data/closed-in-tiles.json` lists the tiles, and the test below prints the new list when an event changes it.
+    Only the ground floor is looked at.
+  - `change` opens or closes a scene, and tries again every 10 ticks while it can't be done yet. Each reason is logged once.
+  - `layOut`, `replay` and `takeAway` place a scene's rows, put them back after `onRegionLoaded`, and take them away. Nothing
+    a player put down holds a scene up: a fire on one of its tiles burns out for it (`firemaking:burn-out`), and a cannon, a
+    trap or anything else keeps its tile until it is gone, while the rest is placed. The same goes for the map objects that
+    come back when the event closes.
+  - After a reload a scene stands in for whatever the loaded map has, as another event may have given the square its own.
+- `tests/event-window-restores-world.test.cjs` opens and closes every event in `events.json`, alone, twice, by its dates and
+  in pairs, and compares the collision, the objects and the NPCs with the world before. A new event is covered as soon as
+  it has its entry. `tests/event-scene-taken-tiles.test.cjs` does so with a player's fire, cannon and trap on a tile.
 - `events:status` uses a request `{ key, active: false }`; the scheduler writes its answer to
   `active`. Unknown keys and a stopped scheduler are inactive. No internal Set/Map escapes.
 - `events:grant-reward` is the shared once-per-account reward helper. Content sends
   `{ player, eventKey, completion?, rewards: [{ itemId, amount }], take?: [{ itemId, amount }],
-  unlock?: [cache obj names] }`. `take` lists items the event consumes in the same commit
+  unlock?: [cache obj names], announce? }`. `take` lists items the event consumes in the same commit
   (the serving platter, the runaway egg): they leave the planning copy first, so their slots
   are free for the rewards, and an item that is not held refuses with `missing-items`.
   `completion` defaults to `eventKey`; give each annual run its own key (e.g. `christmas-2025`)
@@ -56,6 +72,9 @@ reason, and activates no content. Dates are not extrapolated into future years.
   and `add` rules before changing anything, so a grant is all or nothing and a refusal never
   records the completion. `unlock` names (cache symbols such as `win05_hat1`) are passed to
   `holiday-rewards:unlock` for Diango's retrieval; an unknown name refuses the whole grant.
+  `announce(unlocked)`, when given, runs once the items are in the inventory and before
+  `events:completion-recorded`: chat lines sent there come before the music track that event
+  unlocks, as on live. `unlocked` is the `unlock` names that were still locked.
   The helper does not check that the player is still online: a delayed caller must.
   Item ids come from the content plugin, never from the scheduler, and the content plugin
   chooses the player-facing message for each `reason`.

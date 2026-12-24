@@ -1,0 +1,7 @@
+{
+  "implementedIn": [
+    "server/plugins/quests/quests/TasteOfHope.Quest.js"
+  ],
+  "note": "2026-12-24, branch fix/quests-taste-roof: each obstacle of the theatre roof lands on its own walkable tile past the obstacle; before, the player kept their own tile a floor up or down, sometimes a blocked one. The landings are UNVERIFIED (no recording). Verified by server/tests/taste-of-hope-roof.test.cjs. Existing task statuses unchanged.",
+  "item": "Quests/A Taste of Hope"
+}

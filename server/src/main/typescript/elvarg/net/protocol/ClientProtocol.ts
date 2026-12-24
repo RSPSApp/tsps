@@ -6,6 +6,7 @@ import { SERVER_PACKET_LENGTHS, ServerPacketId } from "./ServerPackets";
 import { EntityInteractionMode, INTERACTION_WORLD_DEFAULT, TileInteractionMode } from "./InteractionMode";
 import { deflateSync } from "zlib";
 import { type LocMergePayload, validateLocMerge } from "./LocMerge";
+import { cp1252 } from "../../util/ClientText";
 
 export const enum ClientPacket {
   NPC_OPTION_2 = 12,
@@ -67,6 +68,8 @@ export type PlayerAppearance = {
   colors: number[];
   kits: number[];
   equip: number[];
+  /** An item in the beard's place (wire slot 11), or -1 for the beard's own kit. */
+  jawItem?: number;
   npcTransformationId?: number;
   equipQty?: number[];
   customisations?: AppearanceCustomisation[];
@@ -1133,7 +1136,7 @@ function packet(opcode: ServerPacket, payload: Buffer, lengthBytes: 0 | 1 | 2 = 
 }
 
 function string(value: string): Buffer {
-  return Buffer.concat([Buffer.from(value, "latin1"), Buffer.from([0])]);
+  return Buffer.concat([cp1252(value), Buffer.from([0])]);
 }
 
 /** Chatbox channels a game message can go to (the cache's chat types, as rsprox names them). */
@@ -3167,7 +3170,7 @@ export function encodePlayerAppearance(
     bytes.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
   };
   const text = (value: string) => {
-    bytes.push(...Buffer.from(value, "latin1"), 0);
+    bytes.push(...cp1252(value), 0);
   };
   const itemSlots: Record<number, number> = {
     0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 7: 7, 9: 9, 10: 10,
@@ -3177,7 +3180,8 @@ export function encodePlayerAppearance(
   };
   const equipmentSlot = (wireSlot: number): number => {
     const itemSlot = itemSlots[wireSlot];
-    const itemId = itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
+    const itemId = wireSlot === 11 ? appearance.jawItem ?? -1
+      : itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
     if (itemId >= 0) return itemId + 2048;
     const kitSlot = kitSlots[wireSlot];
     const kitId = kitSlot === undefined ? -1 : appearance.kits[kitSlot] ?? -1;
@@ -3317,7 +3321,7 @@ function smart(bytes: number[], value: number): void {
 }
 
 function writeText(bytes: number[], value: string): void {
-  bytes.push(...Buffer.from(value, "latin1"), 0);
+  bytes.push(...cp1252(value), 0);
 }
 
 function scaledHealth(health: HealthView): number {

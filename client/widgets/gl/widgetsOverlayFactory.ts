@@ -379,6 +379,9 @@ export function createWidgetsOverlay(host: WidgetsOverlayHost): WidgetsOverlay {
                                                         },
                                                     );
                                                 }
+                                                for (const [slot, item] of appearanceSrc.compositionItems ?? []) {
+                                                    pa.compositionItems.set(slot, item);
+                                                }
 
                                                 // contentType=328 uses KeyHandler.localPlayer.getModel().
                                                 // Our ECS base-model pipeline applies additional alignment (to NPC "man")

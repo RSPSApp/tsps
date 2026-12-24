@@ -91,7 +91,6 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    RegionManager,
     Skill,
     StatementDialogue,
     TaskManager,
@@ -220,12 +219,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const HQ_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38; // 8783 at 2542,3327
   const HQ_LADDER = ObjectIdentifiers.LADDER_84; // 8785 at 2044,4650
   const DEVICE_CHEST = ObjectIdentifiers.CLOSED_CHEST_15; // 8797 at 2039,4633
-  // The torture-chamber doors have no open variant in the cache, so the quest
-  // itself walks the player through them: 8788 at 2037,4633 and 8789 at 2034,4636.
-  const HQ_TORTURE_DOORS = new Set([
-    ObjectIdentifiers.DOOR_204, // 8788
-    ObjectIdentifiers.DOOR_205, // 8789
-  ]);
+  // The torture chamber's door, at 2037,4633: the quest itself walks the player through it.
+  const HQ_TORTURE_DOOR = ObjectIdentifiers.DOOR_204; // 8788
   // The rack is placed as the nameless 8794, which transforms to 8795
   // "Gnome on a rack" (Talk-to / Release) while the gnome sits on it.
   const GNOME_RACK = 8794;
@@ -243,7 +238,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   ]);
 
   const HQ_BASEMENT = { x: 2044, y: 4649, z: 0 };
-  const HQ_TRAPDOOR_TILE = { x: 2542, y: 3328, z: 0 };
+  /** Inside the building, where players go down from (rsprox 243/960001 tick 153); 2542,3328 is behind its north wall. */
+const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const LLETYA_SQUARE = { x: 2352, y: 3170, z: 0 };
   const GNOME_SPAWN = { x: 2036, y: 4630, z: 0 };
 
@@ -1205,12 +1201,14 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     // Basement access is a quest reward, so the completed quest keeps it.
-    if (stage < STAGE_REPORTED) return;
+    if (stage < STAGE_DISGUISE) return;
     event.handled = true;
     if (!wearingFullMournerGear(player)) {
       player.sendMessage("You need to be wearing the full mourner disguise to enter the headquarters.");
       return;
     }
+    // The mended disguise is enough: showing it to Arianwyn first is optional (Wiki, Quest Helper).
+    advance(player, STAGE_REPORTED);
     player.moveTo(new Location(HQ_BASEMENT.x, HQ_BASEMENT.y, HQ_BASEMENT.z));
   }
 
@@ -1244,39 +1242,21 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   }
 
   /**
-   * The torture-chamber doors have no open variant in the cache, so Doors.plugin.js
-   * leaves Open unhandled; once Essyllt has recruited the player the quest walks
-   * them across to the first free tile on the far side (as Curse of Arrav does).
+   * The door is in the chamber's north wall. Its own tile counts as inside for the return trip.
    */
   function passThroughTortureDoor(event) {
     const { player, location } = event;
     if (quest.getStage(player) < STAGE_RECRUIT) return false;
     event.handled = true;
     const from = player.getLocation();
-    const dx = from.getX() - location.x;
-    const dy = from.getY() - location.y;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      const step = dx >= 0 ? -1 : 1;
-      for (let n = 1; n <= 3; n++) {
-        const tile = new Location(location.x + step * n, from.getY(), from.getZ());
-        if (!RegionManager.blocked(tile, null)) {
-          player.moveTo(tile);
-          break;
-        }
-      }
+    const inside = from.getY() <= location.y;
+    if (!inside && !held(player, TARNISHED_KEY)) {
+      player.sendMessage("The door is locked.");
       return true;
     }
-    const step = dy >= 0 ? -1 : 1;
-    for (let n = 1; n <= 3; n++) {
-      const tile = new Location(from.getX(), location.y + step * n, from.getZ());
-      if (!RegionManager.blocked(tile, null)) {
-        player.moveTo(tile);
-        break;
-      }
-    }
+    player.moveTo(new Location(location.x, inside ? location.y + 1 : location.y, from.getZ()));
     return true;
   }
-
   /** Rack clicks talk to the gnome; Release is the same hand-in as the device. */
   function rackGnome(event) {
     const { player } = event;
@@ -1301,7 +1281,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       openHqTrapdoor(event);
       return;
     }
-    if (HQ_TORTURE_DOORS.has(objectId)) {
+    if (objectId === HQ_TORTURE_DOOR) {
       passThroughTortureDoor(event);
       return;
     }

@@ -936,6 +936,21 @@ test('an unlocked inner sigil door opens the same player-local leaf', () => {
   assert.equal(again.handled, true, 'the unlocked inner door stays interactable');
 });
 
+test('once Lazim has said what the body needs, Quest Helper sends the player for the stone', () => {
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  const h = setup();
+  h.quest.setStage(h.player, 4);
+  assert.equal(h.varbits.get(1562), 0, 'Quest Helper: "Talk to Lazim again."');
+  const variant = h.variant(N.LAZIM);
+  assert.equal(variant, 'starting-out-talking-to-lazim-after-placing-the-sandstone-base');
+  realStartTranscript(h.api, h.player, N.LAZIM, "Enakhra's Lament", variant);
+  assert.equal(h.quest.getStage(h.player), 4);
+  assert.equal(h.varbits.get(1562), 1, 'Quest Helper: "Get 20kg of sandstone and give it to Lazim."');
+  h.varbits.clear();
+  h.fire('player:bootstrap-complete');
+  assert.equal(h.varbits.get(1562), 1, 'kept over a login');
+});
+
 test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for Quest Helper', () => {
   const h = setup();
   const I = PluginManager.getCoreApi().ItemIdentifiers;

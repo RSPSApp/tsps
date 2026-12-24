@@ -385,47 +385,137 @@ function startMinions(npc, target) {
   });
 }
 
+/** A spawned titan's opening (captured): it stands, steps to the back of its side, then casts. */
+function openTitan(npc, spawnedAt) {
+  const bounds = Shared.MOBILE_BOUNDS[npc.getId()];
+  const [x, y] = npc.getId() === Shared.BRANDA_ID
+    ? [bounds.minX, Shared.BRANDA_SPAWN[1]] : [bounds.maxX, Shared.ELDRIC_SPAWN[1]];
+  npc.setAttribute(Shared.ATTACKED_AT_ATTRIBUTE, spawnedAt);
+  npc.setAttribute(Shared.ARMED_AT_ATTRIBUTE, spawnedAt + Shared.OPENING_ATTACK_TICKS);
+  walks.set(npc, { startAt: spawnedAt + Shared.OPENING_WALK_TICKS, dest: { x, y }, advance: false, started: false });
+}
+
+/** Whether Eldric is still to appear. */
+function entering(session) {
+  return !!session.eldric && !session.eldric.isRegistered() && session.eldricDown !== true;
+}
+
+/** Eldric's entrance, 2 ticks after the world shows Branda. */
+function openFight(session) {
+  if (!entering(session) || session.over === true || !session.branda?.isRegistered()) return;
+  const now = core.World.getProcessCycle();
+  if (session.eldricAt == null) {
+    // Branda came in on the last cycle, after this ran.
+    session.eldricAt = now - 1 + Shared.ELDRIC_SPAWN_DELAY_TICKS;
+    openTitan(session.branda, now - 1);
+  }
+  if (now < session.eldricAt) return;
+  const { eldric } = session;
+  openTitan(eldric, now);
+  if (session.teleported === true) eldric.setAttribute(Shared.TELEPORT_AT_ATTRIBUTE, teleportTick(eldric, now));
+  require("./Area.RoyalTitans").enterTitan(session, eldric);
+}
+
 /**
- * Crossing 210 HP, or the partner's death, teleports the titans still fighting onto the
- * arena (captured): shouts, teleport anims + arrival grids, telejumps 3 ticks later with
- * spawn anims, floors and blockers. They stay static for the rest of the fight; the blast
- * cycle starts.
+ * When a titan teleports, given the cycle the fight turned (captured: all 57). Still waiting out its
+ * last attack, on its next turn, 7 ticks after that attack; otherwise it is on its way to its next
+ * spot and goes 2 ticks on, no sooner than 10 after the attack (7 after its spawn, before its first)
+ * and no later than the turn it would have attacked on.
  */
-function teleportTitans(trigger) {
+function teleportTick(npc, turned) {
+  const attackedAt = npc.getAttribute(Shared.ATTACKED_AT_ATTRIBUTE) ?? turned;
+  const opening = !(npc.getAttribute(Shared.ATTACKS_ATTRIBUTE) > 0);
+  if (!opening && turned - attackedAt < Shared.ATTACK_SPEED_TICKS) return attackedAt + Shared.ATTACK_SPEED_TICKS;
+  const earliest = attackedAt + (opening ? Shared.ATTACK_SPEED_TICKS : Shared.TELEPORT_WALKING_TICKS);
+  const attackTurn = opening ? npc.getAttribute(Shared.ARMED_AT_ATTRIBUTE) ?? Infinity
+    : core.World.getProcessCycle() + npc.getCombat().getAttackDelay();
+  return Math.min(Math.max(earliest, turned + Shared.TELEPORT_REACTION_TICKS), attackTurn);
+}
+
+/**
+ * Either titan crossing 210 HP, or dying, has those still fighting teleport onto the arena, each on
+ * its own turn (teleportTick), so up to a few ticks apart. They stay static for the rest of the
+ * fight; the blast cycle starts. `turned` is the cycle it happened on.
+ */
+function teleportTitans(trigger, turned = core.World.getProcessCycle()) {
   const session = sessionOfNpc(trigger);
   if (!session || session.over === true || session.teleported === true) return;
   const titans = [session.branda, session.eldric].filter(fighting);
   if (titans.length === 0) return;
   // Only when a titan is at or below the threshold (commands included), or one is down.
   const low = titans.some((npc) => npc.getHitpoints() <= Shared.TELEPORT_THRESHOLD);
-  if (!low && titans.length === 2) return;
+  if (!low && session.brandaDown !== true && session.eldricDown !== true) return;
   session.teleported = true;
   for (const npc of titans) {
-    npc.setAttribute(Shared.TELEPORTED_ATTRIBUTE, true);
-    walks.delete(npc);
-    npc.forceChat(Shared.shoutFor(npc.getId(), Shared.TELEPORT_SHOUTS));
+    const at = teleportTick(npc, turned);
+    npc.setAttribute(Shared.TELEPORT_AT_ATTRIBUTE, at);
+    // It goes before it would have set off; a walk already due runs until it lands.
+    const walk = walks.get(npc);
+    if (walk && at <= walk.startAt) walks.delete(npc);
   }
-  const { branda, eldric } = session;
-  if (fighting(branda)) {
-    branda.performAnimation(new core.Animation(Shared.BRANDA_ANIMATIONS.teleport));
-    branda.performGraphic(new core.Graphic(Shared.BRANDA_CAST_GFX.teleport));
-    for (let x = 2909; x <= 2913; x++) {
-      for (let y = 9571; y <= 9573; y++) arenaTileGraphic(session, x, y, Shared.TELEPORT_GRID_GFX.fire);
+}
+
+/** The teleport itself: shout, animation and the arrival grid, landing 2 ticks later. */
+function startTeleport(session, npc) {
+  const now = core.World.getProcessCycle();
+  const branda = npc.getId() === Shared.BRANDA_ID;
+  npc.forceChat(Shared.shoutFor(npc.getId(), Shared.TELEPORT_SHOUTS));
+  npc.performAnimation(new core.Animation(Shared.animationsFor(npc.getId()).teleport));
+  if (branda) npc.performGraphic(new core.Graphic(Shared.BRANDA_CAST_GFX.teleport));
+  const [fromY, grid] = branda
+    ? [Shared.BRANDA_STATIC[1], Shared.TELEPORT_GRID_GFX.fire] : [Shared.ELDRIC_STATIC[1], Shared.TELEPORT_GRID_GFX.ice];
+  for (let x = Shared.BLAST_AREA.minX; x <= Shared.BLAST_AREA.maxX; x++) {
+    for (let y = fromY; y < fromY + Shared.SIZE; y++) arenaTileGraphic(session, x, y, grid);
+  }
+  npc.setAttribute(Shared.LAND_AT_ATTRIBUTE, now + Shared.TELEPORT_LAND_TICKS);
+  // The first blast comes 10 ticks after the last titan's teleport, for both together.
+  for (const titan of [session.branda, session.eldric]) {
+    titan?.setAttribute(Shared.BLAST_AT_ATTRIBUTE, now + Shared.FIRST_BLAST_TICKS);
+  }
+}
+
+/** Between its teleport and its landing. A titan killed there still arrives, as a corpse. */
+function arriving(npc) {
+  return !!npc?.isRegistered() && npc.getAttribute(Shared.LAND_AT_ATTRIBUTE) != null
+    && npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true;
+}
+
+/** Turns the fight once a titan's hitpoints are down to 35%, then runs each teleport and landing as its tick comes. */
+function tickTeleports(session) {
+  const now = core.World.getProcessCycle();
+  if (session.teleported !== true) {
+    const low = [session.branda, session.eldric].find((npc) => fighting(npc) && npc.getHitpoints() <= Shared.TELEPORT_THRESHOLD);
+    if (!low) return;
+    // Whatever took it there did so on the last cycle, after this ran.
+    teleportTitans(low, now - 1);
+  }
+  for (const npc of [session.branda, session.eldric]) {
+    if (arriving(npc)) {
+      if (now >= npc.getAttribute(Shared.LAND_AT_ATTRIBUTE)) landTitan(session, npc);
+    } else if (fighting(npc) && npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true
+      && now >= (npc.getAttribute(Shared.TELEPORT_AT_ATTRIBUTE) ?? Infinity)) {
+      startTeleport(session, npc);
     }
-    later(3, () => landTitan(session, branda, Shared.BRANDA_STATIC, Shared.BRANDA_ANIMATIONS.spawn, Shared.BRANDA_CAST_GFX.spawn, [Shared.BRANDA_FLOOR_1, Shared.BRANDA_FLOOR_2]));
   }
-  if (fighting(eldric)) {
-    later(1, () => {
-      if (!fighting(eldric)) return;
-      eldric.performAnimation(new core.Animation(Shared.ELDRIC_ANIMATIONS.teleport));
-      for (let x = 2909; x <= 2913; x++) {
-        for (let y = 9561; y <= 9563; y++) arenaTileGraphic(session, x, y, Shared.TELEPORT_GRID_GFX.ice);
-      }
-    });
-    later(4, () => landTitan(session, eldric, Shared.ELDRIC_STATIC, Shared.ELDRIC_ANIMATIONS.spawn, null, [Shared.ELDRIC_FLOOR_1, Shared.ELDRIC_FLOOR_2]));
-  }
-  // The first blast comes 10 ticks after the teleport, for both together.
-  for (const npc of titans) npc.setAttribute(Shared.BLAST_AT_ATTRIBUTE, core.World.getProcessCycle() + Shared.FIRST_BLAST_TICKS);
+}
+
+/**
+ * How long a titan holds its attacks (0 when it may attack): from the fight turning until it has
+ * landed, then until the first blast; and while a blast charges and pulses.
+ */
+function heldTicks(npc) {
+  const session = sessionOfNpc(npc);
+  if (session?.teleported !== true) return 0;
+  if (npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true) return 1;
+  const now = core.World.getProcessCycle();
+  const until = session.blastUntil ? session.blastUntil : npc.getAttribute(Shared.BLAST_AT_ATTRIBUTE) ?? 0;
+  return Math.max(0, until - now);
+}
+
+/** Ticks until a static titan's next blast; null while mobile. */
+function ticksToBlast(npc) {
+  if (npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true) return null;
+  return (npc.getAttribute(Shared.BLAST_AT_ATTRIBUTE) ?? 0) - core.World.getProcessCycle();
 }
 
 /**
@@ -465,10 +555,25 @@ function knockBackFromLanding(session, tile, npc = null) {
   }
 }
 
-function landTitan(session, npc, tile, spawnAnim, spawnGfx, floors) {
-  if (!fighting(npc) || session.area.isDestroyed()) return;
-  knockBackFromLanding(session, tile, npc);
+/**
+ * A teleported titan arrives on its static tile. One killed before this tick only has its corpse moved
+ * there (captured: 3 of 3): no arrival animation or floor, nothing blocked, nobody knocked back. One
+ * killed on this tick lands in full first (captured: 3 of 3), as its hit comes after this.
+ */
+function landTitan(session, npc) {
+  // By the session, not the id: a corpse has another.
+  const branda = npc === session.branda;
+  const tile = branda ? Shared.BRANDA_STATIC : Shared.ELDRIC_STATIC;
+  const floors = branda
+    ? [Shared.BRANDA_FLOOR_1, Shared.BRANDA_FLOOR_2] : [Shared.ELDRIC_FLOOR_1, Shared.ELDRIC_FLOOR_2];
+  walks.delete(npc);
+  npc.setAttribute(Shared.TELEPORTED_ATTRIBUTE, true);
   const staticTile = Shared.instanceTile(session.area, tile[0], tile[1], tile[2]);
+  if (!fighting(npc)) {
+    npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
+    return;
+  }
+  knockBackFromLanding(session, tile, npc);
   npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
   // Static for the rest of the fight: nothing moves it again, not even a player beneath it.
   npc.getMovementQueue().setBlockMovement(true).reset();
@@ -484,8 +589,8 @@ function landTitan(session, npc, tile, spawnAnim, spawnGfx, floors) {
   }
   if (!session.titanTiles) session.titanTiles = new Set();
   for (const key of reserved) session.titanTiles.add(key);
-  npc.performAnimation(new core.Animation(spawnAnim));
-  if (spawnGfx != null) npc.performGraphic(new core.Graphic(spawnGfx));
+  npc.performAnimation(new core.Animation(Shared.animationsFor(npc.getId()).spawn));
+  if (branda) npc.performGraphic(new core.Graphic(Shared.BRANDA_CAST_GFX.spawn));
   const floorTiles = [[staticTile.x - 1, staticTile.y], [staticTile.x + 3, staticTile.y]];
   floors.forEach((id, index) => {
     const [x, y] = floorTiles[index] ?? [staticTile.x, staticTile.y];
@@ -505,21 +610,19 @@ function survivorEnraged(session, npc) {
 }
 
 /** Post-teleport blast turn, every 22/29/36 ticks for the titans together (captured). */
-function takeBlastTurn(npc, target) {
+function takeBlastTurn(npc) {
   if (npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true || !fighting(npc)) return false;
   const now = core.World.getProcessCycle();
   const due = npc.getAttribute(Shared.BLAST_AT_ATTRIBUTE) ?? 0;
   if (now < due) return false;
   const session = sessionOfNpc(npc);
-  if (!session || session.blastLock) return false;
-  // One shared blast: lock this tick, and move both titans to the next cycle together.
-  session.blastLock = npc;
-  later(1, () => {
-    if (session.blastLock === npc) session.blastLock = null;
-  });
+  if (!session) return false;
+  // One shared blast: neither titan attacks again until it is over (heldTicks), and both move to
+  // the next cycle together.
+  session.blastUntil = now + Shared.BLAST_RECOVERY_TICKS;
   const next = now + Shared.pick(Shared.BLAST_INTERVALS);
   for (const titan of [session.branda, session.eldric]) titan?.setAttribute(Shared.BLAST_AT_ATTRIBUTE, next);
-  startBlast(session, target);
+  startBlast(session);
   return true;
 }
 
@@ -529,7 +632,7 @@ function takeBlastTurn(npc, target) {
  * casts and draws its grid: fire north of the safe tile's row, ice on it and south; alone, a
  * titan covers the whole area. Off the safe tile every pulse rolls.
  */
-function startBlast(session, target) {
+function startBlast(session) {
   const casters = [session.branda, session.eldric].filter(fighting);
   if (casters.length === 0) return;
   const safe = blastSafeTile(session);
@@ -595,10 +698,10 @@ function spawnSafeTimer(session, at) {
 }
 
 /**
- * The safe tile, authored: anywhere in the blast area with both titans fighting; with one
- * left, on the row farthest from it (Branda alone: y 9564; Eldric alone: y 9570), random x.
+ * The safe tile, authored: in the middle three rows with both titans fighting (captured, and the
+ * Wiki's 2 tiles from one titan or 3 from both); with one left, on the row farthest from it (Branda alone: y 9564; Eldric alone: y 9570), random x.
  * Never on a live wall tile, nor on one still forming (captured: 0 overlaps in 58 blasts,
- * at charge and at fire); if walls cover every candidate, any tile (never fail).
+ * at charge and at fire); if walls cover every candidate, any tile of those rows (never fail).
  */
 function blastSafeTile(session) {
   const { minX, maxX, minY, maxY } = Shared.BLAST_AREA;
@@ -607,7 +710,7 @@ function blastSafeTile(session) {
   const rows = [];
   if (brandaIn && !eldricIn) rows.push(minY);
   else if (eldricIn && !brandaIn) rows.push(maxY);
-  else for (let y = minY; y <= maxY; y++) rows.push(y);
+  else rows.push(...Shared.BLAST_SAFE_ROWS);
   const targeted = new Set();
   for (const row of session.pendingRows ?? []) {
     for (const [x, y] of row.tiles) targeted.add(Shared.tileKey(x, y));
@@ -624,7 +727,7 @@ function blastSafeTile(session) {
   const x = Shared.randomBetween(minX, maxX);
   if (brandaIn && !eldricIn) return { x, y: minY };
   if (eldricIn && !brandaIn) return { x, y: maxY };
-  return { x, y: Shared.randomBetween(minY, maxY) };
+  return { x, y: Shared.pick(Shared.BLAST_SAFE_ROWS) };
 }
 
 /** Which titan's grid an authored blast tile shows, given the casters. */
@@ -764,6 +867,8 @@ function stepTitans(session) {
 /** Per-tick engine: rows damage + expiry; minion fuse handled in Minions via the same tick. */
 function tickSession(session) {
   if (session.area.isDestroyed()) return;
+  openFight(session);
+  tickTeleports(session);
   stepTitans(session);
   tickRows(session);
   Minions.tickSession(session);
@@ -774,7 +879,7 @@ function tick() {
   sessions ??= require("./Area.RoyalTitans").sessions;
   if (sessions.size === 0) return;
   for (const session of sessions.values()) {
-    const live = fighting(session.branda) || fighting(session.eldric);
+    const live = [session.branda, session.eldric].some((npc) => fighting(npc) || arriving(npc));
     if (!live && session.rows.size === 0 && session.minions.size === 0) continue;
     tickSession(session);
   }
@@ -852,7 +957,8 @@ function attach(api) {
 
 module.exports = {
   attach, areaSounds, telegraphMelee, startRow, clearRowTile, startMinions, teleportTitans,
+  openTitan, entering, heldTicks, ticksToBlast,
   survivorEnraged, takeBlastTurn, blastSafeTile, endFight, addLoc, clearStaticLocs,
   rowAttackAllowed, markRowClearing, rowClearing, planWalk, faceAcross, spotOf, hasOwnMinions, occupantsByTile,
-  _test: { blastSafeTile, rowWeakness, blastPulse, destroyElemental, knockBackFromLanding },
+  _test: { blastSafeTile, rowWeakness, blastPulse, destroyElemental, knockBackFromLanding, teleportTick },
 };

@@ -1,0 +1,12 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-24, branch fix/silent-pick-and-gather: scenery that did nothing when clicked hands out what it holds. The Lady Zay's barrels give apples, rotten apples and swamp tar, Piscatoris's nets seaweed, Cam Torum's barrel a pickaxe, the sack by the Mage Arena a knife, the caerula bushes berries, Ape Atoll's pineapple plants their one pineapple, and Dorgesh-Kaan's wire machine cave goblin wire for 44 Thieving (docs/free-item-scenery.md, docs/picking.md, docs/karamja-pineapple-plants.md, docs/thieving.md). Not covered: Molch Island's king worm and Entrana's candles. Verified by server/tests/take-from-scenery.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/SceneryTake.plugin.js",
+    "server/plugins/objects/data/take-from.json",
+    "server/plugins/objects/BerryBushes.plugin.js",
+    "server/plugins/objects/PineapplePlant.plugin.js",
+    "server/plugins/skills/thieving/WireMachine.Thieving.js",
+    "server/tests/take-from-scenery.test.cjs"
+  ]
+}

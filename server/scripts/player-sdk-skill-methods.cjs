@@ -72,6 +72,52 @@ function questNamesOf(keys) {
 
 let cached = null;
 
+/** What a combat spell does for a caster with no gear, asked of the game's own cast and damage rules. */
+function spellFacts(core) {
+  const dist = (file) => require(`../dist/${file}`);
+  const { PluginManager } = dist("plugins/PluginManager");
+  const { DamageFormulas } = dist("game/content/combat/formula/DamageFormulas");
+  const { Player } = dist("game/entity/impl/player/Player");
+  const { BotPlayerSession } = dist("net/BotPlayerSession");
+  const { Equipment, Item, ItemDefinition, NPC, Location, Skill } = core;
+  const caster = new Player(new BotPlayerSession());
+  const casterAt = (level, weapon = -1) => {
+    const skills = caster.getSkillManager();
+    for (const skill of [Skill.MAGIC, Skill.SLAYER]) { skills.setMaxLevels(skill, level); skills.setCurrentLevel(skill, level, false); }
+    caster.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(weapon, weapon > 0 ? 1 : 0));
+    return caster;
+  };
+  /** The hardest hit from the level it is first cast at, and each Magic level from which it is higher: `[{ level, maxHit }]`. */
+  const hitsOf = (spell, from) => {
+    const steps = [];
+    // Charge and the like are cast, but hit nothing.
+    if (typeof spell.maximumHit !== "function") return steps;
+    for (let level = from; level <= 99; level++) {
+      const maxHit = DamageFormulas.getMagicMaxhit(casterAt(level), spell);
+      if (maxHit > (steps.at(-1)?.maxHit ?? 0)) steps.push({ level, maxHit });
+    }
+    return steps;
+  };
+  // The spell's own staff (Iban Blast, the god spells), or a plugin's refusal without one (Magic Dart). Asked apart: a god spell is
+  // refused outside the Mage Arena until it is learned there, whatever is wielded.
+  const holdsStaff = (spell, weapon) => {
+    const player = casterAt(99, weapon), staff = (spell.equipmentRequired?.(player) ?? []).filter(Boolean);
+    return !staff.length || player.getEquipment().containsAllItem(staff);
+  };
+  const allowed = (spell, weapon) => PluginManager.emitSpellDisabled(casterAt(99, weapon), spell.getSpellbook(), spell.spellId(), spell) !== true;
+  let weapons = null;
+  /** The names of the weapons it is cast with, when it cannot be cast without one of them. */
+  const stavesOf = (spell) => {
+    const casts = !holdsStaff(spell, -1) ? holdsStaff : !allowed(spell, -1) ? allowed : null;
+    if (!casts) return [];
+    weapons ??= [...ItemDefinition.definitions.values()].filter((item) => item.getEquipmentType?.()?.getSlot?.() === Equipment.WEAPON_SLOT && !item.isNoted?.());
+    return [...new Set(weapons.filter((item) => casts(spell, item.getId())).map((item) => item.getName()))].sort();
+  };
+  const cow = NPC.create(2790, new Location(3222, 3218, 0));
+  const refusesSome = (spell) => spell.canCastOnTarget?.(casterAt(99), cow) === false;
+  return { hitsOf, stavesOf, refusesSome };
+}
+
 function build(core) {
   const itemName = (id) => (Number.isInteger(id) && id > 0 ? core.ItemDefinition.forId(id)?.getName?.() ?? null : null);
   const idOf = (gameval) => core.CacheDefinitions.getObjId?.(String(gameval).toLowerCase()) ?? core.ItemIdentifiers?.[String(gameval).toUpperCase()];
@@ -199,7 +245,7 @@ function build(core) {
     // A bone too big for the backpack (bones.json `groundOnly`: bull and giant bones) is buried where it lies, from the ground item's
     // own Bury (Prayer.plugin refuses to pick it up): `at.ground`.
     add({ skill: "prayer", kind: "use", name: named(bone.obj), level: bone.level ?? 1, xp: bone.xp ?? null, inputs: [{ name: named(bone.obj), count: 1 }],
-      at: bone.groundOnly ? { ground: true } : null, option: "Bury" });
+      at: bone.groundOnly ? { ground: true } : null, option: "Bury", members: membersItem(idOf(bone.obj)) });
   }
   // XP as the game awards it: SkillManager.addExperiences keeps tenths, floored (bones on the Chaos altar: 15.7, not 15.75).
   const tenths = (xp) => Math.floor(xp * 10 + 1e-6) / 10;
@@ -433,15 +479,23 @@ function build(core) {
   // Combination runes (Combination.Runecrafting): an elemental rune used on another element's altar (`at.use`, no Craft-rune), one pure
   // essence and one of those runes a rune made; the used rune's talisman is spent once a use (`tools`, any Magic Imbue aside). The altar is
   // entered by its own ruins (`at.entry`), as for its plain rune. Members only (combine refuses a free world). XP is a rune that binds (50%).
+  // Aether runes have no talisman, so Magic Imbue must be active (`spell`), and take a catalyst for each rune made.
   const altarRunes = Runecrafting.altars();
   const pure = itemName(core.ItemIdentifiers?.PURE_ESSENCE);
+  const bindable = { name: pure, count: 1, any: [pure, itemName(core.ItemIdentifiers?.DAEYALT_ESSENCE)].filter(Boolean) };
   for (const recipe of require("../plugins/skills/runecrafting/Combination.Runecrafting").recipes?.() ?? []) {
     const entry = entryOf(entries.get(altarRunes.get(recipe.altarId)?.runeId));
-    add({ skill: "runecrafting", kind: "make", name: itemName(recipe.made), level: recipe.level, xp: recipe.xp, tools: [[itemName(recipe.talisman)].filter(Boolean)],
-      inputs: [{ name: pure, count: 1, any: [pure, itemName(core.ItemIdentifiers?.DAEYALT_ESSENCE)].filter(Boolean) }, { name: itemName(recipe.used), count: 1 }],
+    add({ skill: "runecrafting", kind: "make", name: itemName(recipe.made), level: recipe.level, xp: recipe.xp,
+      tools: recipe.talisman ? [[itemName(recipe.talisman)].filter(Boolean)] : [], ...(recipe.talisman ? {} : { spell: "Magic Imbue" }),
+      inputs: [bindable, { name: itemName(recipe.used), count: 1 }, ...(recipe.catalyst ? [{ name: itemName(recipe.catalyst), count: 1 }] : [])],
       outputs: [itemName(recipe.made)].filter(Boolean), members: true,
       at: { locs: [altarName(recipe.altarId)], npcs: [], use: itemName(recipe.used), locId: recipe.altarId, ...(entry ? { entry } : {}) } });
   }
+  // Sunfire runes (Sunfire.Runecrafting): a fire rune used on any Shrine of Ralos (objectSites lists them), a splinter and an essence a rune.
+  const sunfire = require("../plugins/skills/runecrafting/Sunfire.Runecrafting").recipe(core);
+  add({ skill: "runecrafting", kind: "make", name: itemName(sunfire.made), level: sunfire.level, xp: sunfire.xp, tools: [],
+    inputs: [bindable, ...sunfire.ingredients.map((id) => ({ name: itemName(id), count: 1 }))], outputs: [itemName(sunfire.made)].filter(Boolean), members: true,
+    at: { locs: [sunfire.shrine], npcs: [], use: itemName(sunfire.used) } });
   // Elemental amulets (ElementalAmulets.Runecrafting): the element's gem used on its own altar with an amulet of magic and 100 of its runes.
   // The elemental amulet (all four, 500 of each rune) is left out: any amulet on any altar, a once-only make, not a training method.
   const Amulets = require("../plugins/skills/runecrafting/ElementalAmulets.Runecrafting");
@@ -544,13 +598,20 @@ function build(core) {
   const gated = (keys) => { const quests = questNamesOf(keys); return quests.length ? { quests } : {}; };
   // Wiki (Varrock, Lumbridge and Falador Teleport): the free-to-play teleports; every other teleport, and the Ancient book, is members only.
   const FREE_TELEPORTS = new Set(["varrock teleport", "lumbridge teleport", "falador teleport"]);
+  const { hitsOf, stavesOf, refusesSome } = spellFacts(core);
   for (const name of Data.combatSpellNames?.() ?? []) {
     const spell = Data.combatSpellObject(name);
     const level = Number(spell?.levelRequired?.());
     if (!Number.isFinite(level)) continue;
     let runes = [];
     try { runes = spell.itemsRequired?.(null) ?? []; } catch { runes = []; }
-    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name },
+    // The hardest it hits before gear and weakness; a cursing spell has none.
+    const hits = hitsOf(spell, level), staves = stavesOf(spell);
+    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes),
+      at: { spell: name, spellbook: Data.spellbookName(core, spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) },
+      ...(hits.length ? { maxHit: hits[0].maxHit } : {}), ...(hits.length > 1 ? { maxHits: hits } : {}), ...(staves.length ? { staves } : {}),
+      // A spell that refuses some targets (Crumble Undead: the undead only).
+      ...(refusesSome(spell) ? { limitedTargets: true } : {}),
       // The spell's own flag (Iban Blast, the waves and surges; Bind, Snare and Tele Block are free: Wiki, tests/standard-binding-spells.test.cjs), and every spell of another book (Wiki: the Ancient,
       // Lunar and Arceuus spellbooks are members only), whose definitions do not set it.
       members: spell.members === true || (spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) !== core.MagicSpellbook?.NORMAL,
@@ -656,6 +717,7 @@ function build(core) {
  *              recolour, imbued or not); `protectQuests`: `{ name: [quests] }`, an entry that counts only once those quests are done
  *              (a Slayer helmet against a sourhog: A Porcine of Interest); `grab: true`: only its grab punishes (a wall beast).
  *   `harmWorn` worn names (exact), any one, or its hits do no damage at all (a harpie bug swarm: a Lit bug lantern).
+ *   `harmCarried` inventory item names (exact), any one, or its hits do no damage at all (a warped creature: a Crystal chime).
  *   `harmWith` `{ weapons, ammo, spells }`, the only attacks that hurt it: wielded weapon name prefixes, words in the ammunition's name
  *              (case ignored), spell names (kurask, turoth).
  *   `finish`   `{ threshold, items, consumed, sprays, equipped, weapons }`, item names: at `threshold` hitpoints or below it waits to be
@@ -694,6 +756,7 @@ function slayerNeeds(core) {
   const { KILLERWATT_NAME, INSULATED_BOOTS_NAME } = require("../plugins/npcs/Killerwatt.plugin");
   at(KILLERWATT_NAME).protect = [...new Set([...(at(KILLERWATT_NAME).protect ?? []), INSULATED_BOOTS_NAME])];
   for (const rule of gear.needsWorn ?? []) for (const name of rule.names) at(name).harmWorn = [...rule.worn];
+  for (const rule of gear.needsCarried ?? []) for (const name of rule.names) at(name).harmCarried = [...rule.carried];
   for (const name of gear.immune?.names ?? []) {
     at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells: (gear.immune.spells ?? []).map(spellName) };
   }

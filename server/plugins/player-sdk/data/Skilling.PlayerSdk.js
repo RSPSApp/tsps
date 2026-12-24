@@ -39,10 +39,11 @@ class QueriesDataSkilling {
   /**
    * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
    * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
-   * spells and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
+   * spells (`maxHit`: the hardest one hits before gear and weakness, at the level it is first cast; `maxHits`: `[{ level, maxHit }]`, each Magic level from which it hits harder, when it does; `staves`: the weapons that cast it, any one of them, when it needs one; `limitedTargets`: it refuses some, as Crumble Undead does the living) and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
    * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
    * `makes` is how many one action makes, on a row that makes more than one; where the number is random it is the least, and `makesMax` the most. Rune
    * and farming rows have neither: how many they give depends on level or luck.
+   * `spell` is a spell that must be active while the row is made (Magic Imbue for aether runes).
    * A combat row's `needs` is the Slayer gear its monster asks for (protection, an item to harm it, the attacks that hurt it, a finishing
    * item: scripts/player-sdk-skill-methods.cjs slayerNeeds), and a Slayer task row's `replacesTasks` whether its master replaces a task.
    */
@@ -76,8 +77,11 @@ class QueriesDataSkilling {
 
   /**
    * A monster's wiki facts, as a player looks them up before going near it (static: monsters-complete.json). `query.npc` (an NPC id or
-   * name): `[{ id, name, combatLevel, aggressive, poisonous, maxHit, attackSpeed, members }]`; a name covers every level of it (each
-   * Giant rat), by id one entry. Empty for an unknown monster or no query. `aggressive` is the wiki's flag: whether it attacks a player
+   * name): `[{ id, name, combatLevel, aggressive, poisonous, maxHit, attackSpeed, members, size, hitpoints, attackTypes, levels,
+   * bonuses, elementalWeakness }]`; a name covers every level of it (each Giant rat), by id one entry. Empty for an unknown monster or no
+   * query. The last five are its page's stat block: `levels` (attack, strength, defence, magic, ranged), `bonuses` (attack, strength, magic,
+   * magicDamage, ranged, rangedStrength and `defence`: stab, slash, crush, magic, light, standard, heavy) and `elementalWeakness`
+   * (`{ element: "earth", percent: 25 }`, or null). `aggressive` is the wiki's flag: whether it attacks a player
    * on sight (within the game's level rule, which the caller applies).
    */
   monsters(query = {}) {

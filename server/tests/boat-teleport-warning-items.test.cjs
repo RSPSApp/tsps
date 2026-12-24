@@ -171,6 +171,9 @@ const CASES = [
     name: "a royal seed pod", give: (f) => give(f, I.ROYAL_SEED_POD), start: (f, id) => use(f, id, "Commune"),
   },
   {
+    name: "a grand seed pod", give: (f) => give(f, I.GRAND_SEED_POD), start: (f, id) => use(f, id, "Squash"),
+  },
+  {
     name: "a teleport crystal", give: (f) => give(f, I.TELEPORT_CRYSTAL_1_), start: (f, id) => use(f, id, "Lletya"),
   },
   {
@@ -191,6 +194,10 @@ const CASES = [
   {
     name: "a charged item (giantsoul amulet)", give: (f) => charged(f, I.GIANTSOUL_AMULET, "giantsoul-amulet:charges", 5),
     start: (f, id) => { use(f, id, "Rub"); pick(f, /./); },
+  },
+  {
+    name: "the sailors' amulet", give: (f) => charged(f, I.SAILORS_AMULET, "sailors-amulet:charges", 5),
+    start: (f, id) => use(f, id, "The Pandemonium", { worn: true }),
   },
   {
     name: "Xeric's talisman", give: (f) => charged(f, I.XERICS_TALISMAN, "xerics-talisman:charges", 5),

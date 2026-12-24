@@ -1,5 +1,5 @@
 {
- "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Few quest items are listed: Garden of Tranquillity's list and trolley (recorded, GardenOfTraquility ticks 1788 and 1795), Animal Magnetism's crone-made amulet, blessed axe and undead twigs (recorded, AnimalMagnetism ticks 1451, 3184 and 3443) and its other items' notes from their Wiki item pages (the three recorded ones match the Wiki's), and At First Light's and the damaged soul bearer, whose notes are their Wiki item pages' destroy text (no capture destroys them). Shield of Arrav's are their Wiki item pages'; the shield halves' recorded note differs, sending the player back to the gang's hideout (ShieldOfArrav-PhoenixGang tick 1367, ShieldOfArrav-BlackArmGang tick 1245). The Birds and the Wasps' bee box is recorded with its own question and sound (local 1002658 tick 331: baw_bee_box_destroy_01), its darts and supplies are their Wiki item pages'. The 2020 Christmas event sled's note is recorded (rsprox 911355, rev 240). An item not listed gets DestroyItem's own default note. Crab Quest's seven reward shells are recorded (rsprox local 1003242 ticks 4972-4998); its shell collection's note is its Wiki item page's. Devious Minds' bow-sword, orb and orb-filled large pouch are recorded (rsprox local 1003239, ticks 349, 513 and 643); its slender blade's and colossal pouch's are their Wiki item pages'. The lit abyssal lanterns' is their Wiki item page's. The 2026 Christmas event's items are their Wiki item pages'.",
+ "_source": "The confirmation's note (and its question, where it is not \"Are you sure you want to destroy this item?\") for each item's Destroy, by obj gameval, as live sends them in confirmdestroy_init (rsprox captures). Few quest items are listed: Garden of Tranquillity's list and trolley (recorded, GardenOfTraquility ticks 1788 and 1795), Animal Magnetism's crone-made amulet, blessed axe and undead twigs (recorded, AnimalMagnetism ticks 1451, 3184 and 3443) and its other items' notes from their Wiki item pages (the three recorded ones match the Wiki's), and At First Light's and the damaged soul bearer, whose notes are their Wiki item pages' destroy text (no capture destroys them). Shield of Arrav's are their Wiki item pages'; the shield halves' recorded note differs, sending the player back to the gang's hideout (ShieldOfArrav-PhoenixGang tick 1367, ShieldOfArrav-BlackArmGang tick 1245). The Birds and the Wasps' bee box is recorded with its own question and sound (local 1002658 tick 331: baw_bee_box_destroy_01), its darts and supplies are their Wiki item pages'. The 2020 Christmas event sled's note is recorded (rsprox 911355, rev 240). An item not listed gets DestroyItem's own default note. Crab Quest's seven reward shells are recorded (rsprox local 1003242 ticks 4972-4998); its shell collection's note is its Wiki item page's. Devious Minds' bow-sword, orb and orb-filled large pouch are recorded (rsprox local 1003239, ticks 349, 513 and 643); its slender blade's and colossal pouch's are their Wiki item pages'. The lit abyssal lanterns' is their Wiki item page's. The 2026 Christmas and Halloween events' items are their Wiki item pages', which say the two onions go without asking. The Medallion of the Deep's, its journal's and its fragments' are their Wiki item pages'.",
  "items": {
   "afl_fur": "You can obtain another from Guild Hunter Fox in the Avium Savannah.",
   "afl_fur_prepped": "You can obtain some more from Atza in Outer Fortis.",
@@ -59,6 +59,7 @@
   "league_5_iron_trophy": "You can reclaim this by speaking to the Leagues Tutor or from your League trophy case.",
   "lunar_boots": "The Oneiromancer might be able to help you get another.",
   "makinghistory_key": "Hopefully Erin has a copy!",
+  "medallion_of_the_deep": "You might be able to find it again on the Pandemonium.",
   "midsum_helm16": "You can get a replacement from Diango.",
   "midsummer_fan": "You can get a replacement from Diango.",
   "mm_potion_mal_unfinished": "You'll have to make another from scratch!",
@@ -66,6 +67,15 @@
    "question": "Are you sure you want to destroy the Reagent pouch?",
    "note": "You will need to buy another one. You also lose all items inside"
   },
+  "motd_frag_1": "You might be able to find it again, if you're lucky.",
+  "motd_frag_2": "You might be able to find it again, if you're lucky.",
+  "motd_frag_3": "You might be able to find it again, if you're lucky.",
+  "motd_frag_4": "You might be able to find it again, if you're lucky.",
+  "motd_frag_5": "You might be able to find it again, if you're lucky.",
+  "motd_frag_6": "You might be able to find it again, if you're lucky.",
+  "motd_frag_7": "You might be able to find it again, if you're lucky.",
+  "motd_frag_8": "You might be able to find it again, if you're lucky.",
+  "motd_journal": "You might be able to find it again on the Pandemonium.",
   "oculus": "See Diango in Draynor Village for a replacement.",
   "osb8_banana_weapon": "You can get a replacement from Diango.",
   "osb9_reward_skis": "You can claim a new pair from Diango.",
@@ -137,6 +147,14 @@
   "xmas26_wrapping_paper_3": "You can get a replacement from Diango.",
   "xmas26_wrapping_paper_4": "You can get a replacement from Diango.",
   "xmas26_sleepy_pyjamas_top": "You can get a replacement from Diango.",
-  "xmas26_sleepy_pyjamas_bottoms": "You can get a replacement from Diango."
+  "xmas26_sleepy_pyjamas_bottoms": "You can get a replacement from Diango.",
+  "hw26_sugar": "You can get more from the Chemist near Rimmington.",
+  "hw26_molten_sugar": "You can get more from the Chemist near Rimmington.",
+  "hw26_onion": { "confirm": false },
+  "hw26_candy_onion": { "confirm": false },
+  "hw26_reward_head": "You can get a replacement from Diango.",
+  "hw26_reward_top": "You can get a replacement from Diango.",
+  "hw26_reward_legs": "You can get a replacement from Diango.",
+  "hw26_reward_cape": "You can get a replacement from Diango."
  }
 }

@@ -100,6 +100,7 @@ function makePlayer() {
     }),
     getSkillManager: () => ({
       addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
+      addExperience: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 20,
       getCurrentLevel: () => prayer,
       getMaxLevel: () => 50,
@@ -108,6 +109,8 @@ function makePlayer() {
     }),
     getPacketSender: () => sender,
     getCombat: () => ({
+      getTarget: () => null,
+      getAttacker: () => null,
       getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits) }),
     }),
     getLocation: () => location,
@@ -183,7 +186,7 @@ function harness({ nativeActors = false, player = makePlayer() } = {}) {
     TaskManager: nativeActors ? core.TaskManager : { submit: (task) => task.execute?.(), cancelTasks: noop },
     World: { getObjects: () => worldObjects, getProcessCycle: () => clock.tick },
     MapObjects: { mapObjects: new Map(), getHash: (x, y, z) => `${x},${y},${z}` },
-    RegionManager: { loadMapFiles: noop },
+    RegionManager: { loadMapFiles: noop, blocked: () => false },
     GameObject: FakeGameObject,
     ObjectManager: {
       register: (object) => registered.push(object),
@@ -214,6 +217,8 @@ function harness({ nativeActors = false, player = makePlayer() } = {}) {
     onGroundItemPickup: (handler) => groundPickups.push(handler),
     onPlayerLogin: (handler) => logins.push(handler),
     onPlayerLogout: (handler) => logouts.push(handler),
+    // The death's animation comes first, then the death itself (NPCDeathTask).
+    onNpcDeathAnimation: (handler) => deaths.unshift(handler),
     onNpcDeath: (handler) => deaths.push(handler),
     onCustomEvent(key, handler) {
       const handlers = custom.get(key) ?? [];
@@ -377,7 +382,7 @@ test('mandatory source route reaches completion through the registered handlers'
   assert.equal(h.quest.getStage(p), 5);
   assert.equal(variant(h, N.DREZEL), 'starting-off-talking-to-drezel-again');
 
-  p.setLocation(new core.Location(3444, 3459, 0)); // opening from the north side enters the swamp
+  p.setLocation(new core.Location(3444, 3458, 0)); // opening from the north side enters the swamp
   emit(h, 'door:toggle', { objectId: O.GATE_72 });
   assert.equal(h.quest.getStage(p), 10);
   assert.equal(h.spawned.length, 0, 'entering the swamp does not summon Filliman');
@@ -412,7 +417,7 @@ test('mandatory source route reaches completion through the registered handlers'
   assert.equal(p.inventory.getAmount(JOURNAL), 1);
   emit(h, 'npc-dialogue:action', { npcId: N.FILLIMAN_TARLOCK, stepId: 'JPq1Gd', kind: 'message' });
   assert.equal(h.quest.getStage(p), 25, 'giving it is only the box (capture 541)');
-  line(N.FILLIMAN_TARLOCK, "It's all coming back to me now. It looks like I came to a violent and bitter end but that's not important now.").before();
+  line(N.FILLIMAN_TARLOCK, "It's all coming back to me now. It looks like I came to a violent and bitter end but that's not important now.").after();
   assert.equal(h.quest.getStage(p), 30, 'capture 549');
   assert.equal(p.inventory.getAmount(JOURNAL), 0);
   const papyrus = emit(h, 'npc-dialogue:action', { npcId: N.FILLIMAN_TARLOCK, stepId: 'WT-fQ8', kind: 'message' });
@@ -703,7 +708,7 @@ test('a filled druid pouch spends a charge to reveal an attacking ghast instead 
     // No food either: the pouch still protects, spending the next charge on a fresh reveal.
     death(h, h.spawned.at(-1));
     player.inventory.deleteNumber(I.SHRIMPS, 1);
-    h.clock.tick = 100;
+    h.clock.tick = 110;
     h.area.process(player);
     assert.equal(player.inventory.getAmount(FILLED_POUCH), 1, 'the pouch spends a charge with no food to rot');
     assert.equal(player.damage.length, 0, 'no food does not mean damage while the pouch is charged');
@@ -712,7 +717,7 @@ test('a filled druid pouch spends a charge to reveal an attacking ghast instead 
     // The last charge goes the same way and leaves the empty pouch behind.
     death(h, h.spawned.at(-1));
     player.inventory.adds(I.SHRIMPS, 1);
-    h.clock.tick = 140;
+    h.clock.tick = 160;
     h.area.process(player);
     assert.equal(player.inventory.getAmount(FILLED_POUCH), 0);
     assert.equal(player.inventory.getAmount(EMPTY_POUCH), 1, 'the spent pouch becomes the empty pouch');
@@ -721,7 +726,7 @@ test('a filled druid pouch spends a charge to reveal an attacking ghast instead 
 
     // An empty pouch is no protection: the food rots again.
     death(h, h.spawned.at(-1));
-    h.clock.tick = 180;
+    h.clock.tick = 210;
     h.area.process(player);
     assert.equal(player.inventory.getAmount(I.SHRIMPS), 0, 'without a charged pouch the food rots');
     assert.equal(player.inventory.getAmount(I.ROTTEN_FOOD), 1);
@@ -1061,7 +1066,7 @@ test('native early grotto clicks keep Filliman reachable, recover via the exit a
   assert.ok(player.getLocation().y < 4000, 'before the swamp gate, Enter does not move underground');
   assert.deepEqual(publish(), [], 'no Filliman is granted before the required gate progression');
   const beforeGate = player.getLocation();
-  player.setLocation(new core.Location(3444, 3459, 0)); // opening from the north side enters the swamp
+  player.setLocation(new core.Location(3444, 3458, 0)); // opening from the north side enters the swamp
   emit(h, 'door:toggle', { objectId: O.GATE_72 });
   player.setLocation(beforeGate);
   assert.equal(h.quest.getStage(player), 10);
@@ -1181,9 +1186,13 @@ test('the Mort Myre gate stays shut until Nature Spirit is started, with the not
   assert.equal(emit(h, 'door:toggle', { objectId: O.GATE_73 }).handled, false, 'a player inside can always leave');
   assert.deepEqual(p.messages, ['You skip gladly out of murky Mort Myre.']);
   h.quest.setStage(p, 5);
-  p.setLocation(new core.Location(3443, 3458, 0));
+  p.setLocation(new core.Location(3444, 3458, 0));
   p.messages.length = 0;
-  assert.equal(emit(h, 'door:toggle', { objectId: O.GATE_73 }).handled, false, 'started: it opens');
+  // Started: it opens, after the warning (nature-spirit-rsprox-parity.test.cjs; no warning screens in this harness).
+  const opened = [];
+  h.custom.set('door:open', [({ object }) => opened.push(object.getId())]);
+  assert.equal(emit(h, 'door:toggle', { objectId: O.GATE_73 }).handled, true);
+  assert.deepEqual(opened, [O.GATE_72]);
   assert.deepEqual(p.messages, ['You walk into the gloomy atmosphere of Mort Myre.']);
   assert.equal(h.quest.getStage(p), 10);
 });
@@ -1192,7 +1201,7 @@ test('every Mort Myre gate crossing has its line, after the quest too (rsprox 22
   const h = harness();
   const p = h.player;
   h.quest.setStage(p, 110);
-  p.setLocation(new core.Location(3443, 3458, 0));
+  p.setLocation(new core.Location(3444, 3458, 0));
   emit(h, 'door:toggle', { objectId: O.GATE_73 });
   assert.deepEqual(p.messages, ['You walk into the gloomy atmosphere of Mort Myre.']);
   p.setLocation(new core.Location(3443, 3457, 0));

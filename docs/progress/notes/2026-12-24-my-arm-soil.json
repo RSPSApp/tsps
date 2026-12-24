@@ -1,0 +1,8 @@
+{
+  "item": "Quests/My Arm's Big Adventure",
+  "note": "2026-12-24, branch fix/quests-my-arm-soil: the dung and supercompost go on My Arm's own soil patch (loc 18867 at 2830,3695, rsprox 243/923067 and 242/920247), not the herb patch beside it. Verified by server/tests/my-arms-soil-patch.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MyArmsBigAdventure.Quest.js",
+    "server/tests/my-arms-soil-patch.test.cjs"
+  ]
+}

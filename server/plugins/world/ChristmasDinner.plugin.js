@@ -3,6 +3,7 @@
 const Progress=require('./seasonal/Progress.ChristmasDinner');
 const Dialogue=require('./seasonal/Dialogue.ChristmasDinner');
 const Scene=require('./seasonal/Scene.ChristmasDinner');
+const Change=require('./seasonal/Change.SeasonalEvents');
 const Items=require('./seasonal/Items.ChristmasDinner');
 const Npcs=require('./seasonal/Npcs.ChristmasDinner');
 const Sync=require('./seasonal/Sync.ChristmasDinner');
@@ -14,16 +15,19 @@ const Music=require('./seasonal/Music.ChristmasDinner');
 const Snow=require('./seasonal/Snow.ChristmasDinner');
 
 function calendar(api,event){
-  if(event.key!=='christmas-2025')return;
+  if(event.key==='christmas-2025')Change.change(api,event,'Christmas scene',()=>setScene(api,event));
+}
+function setScene(api,event){
   if(!event.active){Snow.cancelAll();Completion.cancelAll(api);Dialogue.activate(event);Dialogue.cancelAll(api);}
   const result=event.active?Scene.open(api):Scene.close(api);
   if(result.handled){if(event.active)Dialogue.activate(event);}
-  else {Dialogue.activate({key:event.key,active:false});Dialogue.cancelAll(api);api.log('Christmas scene: '+result.error);}
+  else {Dialogue.activate({key:event.key,active:false});Dialogue.cancelAll(api);}
   // A restart mid-event keeps platters in the save; the login sweep takes them
   // only if the event is closed by then. The scheduler's shutdown close says so
   // (shutdown: true), as does our own shutdown hook, whichever runs first.
   if(!event.active&&!event.shutdown)sweepOnline(api);
   Sync.all(api);
+  return result;
 }
 function sweepOnline(api){
   for(const player of api.core.World.getPlayers())if(player?.isRegistered())Items.sweep(api,{player});

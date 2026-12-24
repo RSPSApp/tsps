@@ -89,6 +89,14 @@ export abstract class Area {
     }
 
     /**
+     * Asked of the attacker's area for each target an attack would hit besides its first (a barrage, a
+     * chinchompa). Only false vetoes; `canAttack` is still asked about the same pair.
+     */
+    canHitSecondary(attacker: Mobile, primary: Mobile, candidate: Mobile): boolean | null {
+        return null;
+    }
+
+    /**
      * Pure queued-walking policy on world-coordinate southwest anchors. Only
      * false vetoes the resolved step; null/true cannot bypass clipping or
      * occupancy. Does not govern teleports or direct placement.

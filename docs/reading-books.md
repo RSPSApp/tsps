@@ -52,6 +52,26 @@ Not covered: Buried Alive (22424) has no capture of its Read, so it is not in th
 The deed's scroll arrived one tick after the click in its only capture (391); ours opens it on
 the click, like the long scroll (392, same tick).
 
+## Books in crates and on shelves
+
+`server/plugins/items/FoundBooks.plugin.js`. Search gives a copy to a player who has none: not carried, banked, in their grave or
+still on the ground. The house bookcase also has each of them once it was found.
+
+| Place | Book | Text |
+|---|---|---|
+| Farming Guild: crates (1264,3721), (1235,3738), (1228,3722), (1240,3751); shelves (1251,3733), (1246,3733), (1246,3736) (Wiki, oldid=14850392 and 14850391) | Gielinor's Flora: flowers, herbs, trees, fruit; bushes, hops, allotments | Indexed book (680); transcripts oldid=15097402, 15097404, 15097406, 15437751, 15097401, 15097405, 15402945 |
+| Zul-Andra: crate (2197,3053), after speaking to High Priestess Zul-Harcinqa (Wiki, oldid=15397115 and 15397116) | Ohn's diary | Book (392); transcript oldid=15118442 |
+| Rellekka: boxes (2664,3686) (Wiki, oldid=15313203) | Ballad of the Basilisk | Long scroll (625); transcript oldid=15313192 |
+
+- **Pages.** I found none of them being found or read on rsprox.net or rsprox.com (searched for the places, the items, the titles and the
+  lines). Lines are broken at live's 200 pixels, and pages as in the Wiki's pictures: every
+  chapter of a Flora volume starts on a new page, and each volume has as many spreads as the Wiki has pictures of it. Ohn's diary follows
+  the pictures of all eight of its spreads.
+- **Ours.** "You find a book." and "You search the shelves but find nothing.": the Wiki gives the lines for the Ballad's boxes alone. The
+  crates' empty line is the plain crates'. That a Flora volume is only given to a player without one is ours too; the Wiki says that a lost
+  one can be reclaimed. A full inventory leaves the book there. Ohn's diary is only found once the High Priestess has told of Zulrah
+  ("Tell me about Zulrah."): the server keeps nothing of a talk without it.
+
 ## Brewin' guide (rsprox recording 1849, rev 227)
 
 An indexed book (680, `data/reading-indexed-books.json`) of 14 spreads, with eleven chapter links on its contents page.
@@ -61,3 +81,14 @@ Read is at tick 438, page turns and links at ticks 763-783 and 876-885.
   clicked; the other nine lead to the spread their chapter starts on.
 - **From the Wiki:** pages 19-20 and 25-28, which the player did not turn to. The text is the Wiki transcript's, and the line
   breaks and pictures follow its screenshots of those pages. The whole book matches the transcript word for word.
+
+## From the Wiki's transcripts
+
+I found none of these being read on rsprox.net or rsprox.com (searched for their titles, items and texts). Their lines are broken where live's own books break them: as many words as fit in 200 pixels of
+the book's font (497), 15 lines a page.
+
+- **Mount Karuulm diary** (indexed book, 680): [karuulm-notes.md](karuulm-notes.md).
+- **Waterlogged journal** (indexed book, 680): [medallion-of-the-deep.md](medallion-of-the-deep.md).
+- **Tattered request note, Guild history excerpt and Apatura's note** (the Hunter Guild's three papers, `hg_lore_1` to `hg_lore_3`;
+  transcripts oldid=14609522, 14615148 and 14616231): each transcript has two pages, which fill the two pages of one spread of the
+  book (392). Ours: that book, and the item's name as its title. How they are found is in [key-chests.md](key-chests.md).

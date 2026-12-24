@@ -26,6 +26,7 @@ const Profile = require("./Profile.LastManStanding");
 const Match = require("./Match.LastManStanding");
 const Coffer = require("./Coffer.LastManStanding");
 const Stash = require("./Stash.LastManStanding");
+const Entering = require("../../combat/EnteringInCombat");
 const QuestRuntime = require("../../quests/QuestRuntime");
 
 const MIN_PLAYERS_CONFIG = "LastManStanding:minPlayers";
@@ -232,6 +233,7 @@ function enterWaiting(player, mode, x) {
     refuse(player, refused);
     return;
   }
+  if (Entering.refused(player)) return;
   if (mode.selected != null) Common.varbit(player, "br_mode_selected", mode.selected);
   const at = x ?? Common.randomInt(...Common.data.lobby.entryX);
   // Everyone waits empty-handed; their things come back as they leave or after their game.

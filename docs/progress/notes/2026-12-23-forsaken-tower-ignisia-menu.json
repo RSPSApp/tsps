@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Forsaken Tower",
+  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: Ignisia's first talk offers live's menu, without 'What can I do to help?' and with 'That's all thanks.', as rsprox.com 1782b288b9004348bfb07c657de11ee6 (ticks 26955 to 26962), f99671c50f71449c8822fde429a62191 (ticks 434 to 438), 7880cf747f0049b1a5e6c89c08dac5d5 (tick 377) and cbed7c4d713e4d48982bcdebf46c57e0 (tick 469) have it (revisions 242 and 243, normal worlds). Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
+}

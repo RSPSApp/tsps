@@ -1058,9 +1058,12 @@ export class CombatFactory {
         if (pluginCanAttack === false) {
             return CanAttackResponse.CANT_ATTACK_IN_AREA;
         }
-        return attacker.isPlayer() && target.isPlayer()
-            ? CanAttackResponse.CANT_ATTACK_IN_AREA
-            : CanAttackResponse.CAN_ATTACK;
+        if (!attacker.isPlayer() || !target.isPlayer()) return CanAttackResponse.CAN_ATTACK;
+        // Nothing opened this ground to PvP (rsprox 25ee7e2c t7219: a spell cast on a player in Lumbridge).
+        if (!Wilderness.isIn(attacker)) {
+            CombatFactory.pluginDenialMessages.set(attacker, "You can't attack players when you're not in the Wilderness.");
+        }
+        return CanAttackResponse.CANT_ATTACK_IN_AREA;
     }
 
     /**
@@ -1110,6 +1113,11 @@ export class CombatFactory {
             return false;
         }
         if (candidate.isNpc() && candidate.getTimers().has(TimerKey.ATTACK_IMMUNITY)) {
+            return false;
+        }
+        const area = attacker.getArea();
+        if (typeof area?.canHitSecondary === "function"
+            && PluginManager.callArea(area, "canHitSecondary", attacker, primaryTarget, candidate) === false) {
             return false;
         }
         if (CombatFactory.canAttackByPolicy(attacker, candidate) !== CanAttackResponse.CAN_ATTACK) {

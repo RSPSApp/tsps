@@ -15,7 +15,7 @@ A monster hits a player without the task. A tick later, when the player would hi
 **Said once, then quiet:** the later hits still make the player turn and stop, but bring no more words. The longest quiet run is nine attempts over 35 ticks; the shortest gap between two refusals is 156 ticks. We use 100, which is our number between the two.
 
 ## Ours
-- **A click on Attack:** no recording has a player click a monster here without the task. It is always refused aloud, as Weve does in the [Wyvern Cave](wyvern-cave.md).
+- **A click on Attack:** no recording has a player click a monster here without the task. It is refused aloud, then in silence for the same 100 ticks, as other guards are recorded doing ([Task-only rooms](task-only-slayer-rooms.md)).
 - **Steve:** after Monkey Madness II he stands in for Nieve (Wiki). No recording has him refuse anyone here, so he says her words.
 - **Silent probes:** the dwarf multicannon, a league's minions and the agent's `can_attack` are refused without a word. The multicannon can be used in the cave, but hits only the task's monsters.
 

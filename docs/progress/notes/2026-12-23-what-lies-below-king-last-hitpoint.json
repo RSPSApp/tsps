@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: A hit that would kill King Roald shows only what leaves him on 1 hitpoint, and every hit on him there is a 0 that pays no Hitpoints XP (rsprox.com 38f9b57f ticks 2207-2214, e091c3bf ticks 1750-1767; the damage adds up to 74 of his 75 in both). Before, the splat showed his last hitpoint too, and each later hit was a 1 with its XP. Damage dealt straight to him, such as a thrall's, is held to the same limit and brings the summon message too. Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

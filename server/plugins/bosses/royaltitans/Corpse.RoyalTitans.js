@@ -24,6 +24,7 @@
 const Shared = require("./Shared.RoyalTitans");
 const CombatAchievements = require("./CombatAchievements.RoyalTitans");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 
 /** Desiccated pages (both tables roll this id). */
 const PAGES_ITEM_ID = 30640;
@@ -115,7 +116,7 @@ function titanDied(event) {
   if (npc === session.branda) session.brandaDown = true;
   else session.eldricDown = true;
   if (!session.brandaDown || !session.eldricDown) {
-    // The partner fights on alone from its static tile (captured: it teleports at once).
+    // The partner fights on alone from its static tile (captured: it teleports on its next turn).
     const survivor = npc === session.branda ? session.eldric : session.branda;
     if (survivor) require("./Specials.RoyalTitans").teleportTitans(survivor);
     return;
@@ -130,6 +131,11 @@ function killPair(session) {
   session.killId = (session.killId ?? 0) + 1;
   session.claims = null;
   session.claimedBy = null;
+  // One whose death ends on this very tick is up again and not out yet, but had no part in the kill any more.
+  const party = session.players.filter((player) => !session.left?.has(player.getUsername().toLowerCase()));
+  session.left = new Set(); // the fight is over: whoever left it may come in for the next
+  // Whoever comes in from here on had no part in the kill; someone logged out inside comes back to theirs.
+  session.eligible = new Set(party.filter((player) => alive(player) || !player.isRegistered()).map(keyOf));
   session.corpses = [session.branda, session.eldric].filter(Boolean);
   for (const npc of session.corpses) corpseKills.set(npc, session.killId);
   const now = core.World.getProcessCycle();
@@ -138,7 +144,7 @@ function killPair(session) {
   require("./Hud.RoyalTitans").killed(session);
   // Base respawn even if nobody claims (the claim chain brings it forward).
   session.respawnAt = now + UNCLAIMED_DELAY_TICKS + Shared.CLAIM_SPAWN_TICKS;
-  for (const player of [...session.players]) {
+  for (const player of party) {
     if (!alive(player)) continue;
     recordKill(player, session, ticks);
   }
@@ -209,12 +215,22 @@ function claimPet(drops, rate) {
   if (Math.random() < 1 / rate) drops.push({ itemId: BRAN_ITEM_ID, amount: 1 });
 }
 
+/** Wiki (Branda, Eldric): a prayer scroll is "No longer dropped after reading the scroll". An unread one drops again. */
+function hasRead(player, itemId) {
+  const { ItemIdentifiers, PrayerHandler } = core;
+  const attribute = itemId === ItemIdentifiers.DEADEYE_PRAYER_SCROLL ? PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE
+    : itemId === ItemIdentifiers.MYSTIC_VIGOUR_PRAYER_SCROLL ? PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE : null;
+  return attribute !== null && player.getAttribute(attribute) === true;
+}
+
 /**
- * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet.
+ * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet. The
+ * scroll they have read is not rolled at all, so it takes no main roll with it.
  * `entries` narrows it to some of the table (a Sacrifice or Take pages keeps only its clue scrolls).
  */
 function ownRoll(player, npc, id, entries = () => true) {
-  const request = { player, npc, npcId: id, drops: [], entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && entries(entry) };
+  const request = { player, npc, npcId: id, drops: [],
+    entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && !hasRead(player, entry.item_id) && entries(entry) };
   api.emitCustomEvent("npc-drops:roll-table", request);
   return request.drops;
 }
@@ -231,13 +247,17 @@ function claimClues(player, session, npc, id) {
   return contributed(session, player) ? ownRoll(player, npc, id, clueEntry) : [];
 }
 
-/** The engine's death roll gives nothing: each claim rolls its claimant's own (ownRoll). */
+/**
+ * The engine's death roll gives nothing but a Slayer key, which lies by the corpse: each claim rolls its claimant's own
+ * (ownRoll).
+ */
 function stashGenerated(event) {
   const session = sessionOfNpc(event.npc);
   if (!session || !Array.isArray(event.drops)) return;
   const id = event.npcId ?? event.npc.getId();
   if (id !== Shared.BRANDA_ID && id !== Shared.ELDRIC_ID) return;
   event.handled = true;
+  leaveOnFloor(api, event, session.area);
   // Emptying the roll keeps the collection log (which reads it a microtask later) for the claim's own npc-drops:roll.
   event.drops.length = 0;
 }
@@ -326,7 +346,8 @@ function claim({ player, npc }, option) {
   if (session && session.over !== true) return true;
   if (!validCorpse(npc, session)) return false;
   session.claims = session.claims ?? new Map();
-  if (session.claims.has(keyOf(player))) {
+  // Out of the fight before it ended, then in beside the corpses: refused too (rsprox 235/03402 t1194-1197).
+  if (session.claims.has(keyOf(player)) || !session.eligible.has(keyOf(player))) {
     unworthy(player, npc, option);
     return true;
   }

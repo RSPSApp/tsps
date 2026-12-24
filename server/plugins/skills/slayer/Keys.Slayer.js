@@ -1,9 +1,10 @@
 "use strict";
 
 /**
- * Slayer keys: a kill that counts for a Konar task may drop a brimstone key, one for a
- * Krystilia task a Larran's key. Neither is on any monster's own table; the chance follows the
- * monster's combat level (Wiki: Brimstone key, Larran's key):
+ * Slayer keys and the Slayer's enchantment: a kill that counts for a Konar task may drop a brimstone
+ * key, one for a Krystilia task a Larran's key and, on a roll of its own, a Slayer's enchantment. None is
+ * on any monster's own table; a key's chance follows the monster's combat level (Wiki: Brimstone key,
+ * Larran's key):
  *
  * - Brimstone key: 1 in 100 + floor((100 - L)^2 / 5) below level 100, 1 in 120 - floor(L / 5)
  *   from 100, capped at 1 in 50 from level 350.
@@ -14,12 +15,20 @@
  * - A superior Slayer monster on a Konar task always drops a brimstone key. On a Krystilia
  *   task it guarantees a Larran's key only inside the Wilderness Slayer Cave.
  *
- * The key lands with the kill's loot, on "slayer:task-kill" (Tasks.Slayer.js), which is only
- * sent for kills that count: Konar's in her area, Krystilia's in the Wilderness. It lies where that loot
- * does ("npc-drops:location"), so only the player who gets a shared kill's loot rolls for one (ours). A kill
- * credited before its loot (`lootLater`: the Alchemical Hydra) has its key rolled with the credit and put
- * down with the loot, as its death event comes.
+ * Slayer's enchantment: 1 in 320 - floor(0.8 x hitpoints), capped at 1 in 80 from 300 hitpoints; 1 in 30
+ * from a boss (Wiki, from Mod Ash). No Slayer level, cave or superior changes it.
+ *
+ * Only a kill that counts rolls: Konar's in her area, Krystilia's in the Wilderness. The drop is part of the kill's
+ * own loot, added before "npc-drops:roll". A key stands first in it, a brimstone key before a Larran's: live tells the
+ * loot tracker and the chat of it with the rest (rsprox 2960 tick 1149, main game; 3329 and 821, Grid Master event
+ * worlds: all 182 kills with a key). An enchantment comes after the bones (rsprox 1545 tick 6262, the one such kill
+ * found). Only the player who gets a shared kill's loot rolls for one (ours).
+ *
+ * A kill credited before its loot (`lootLater`: the Alchemical Hydra) has its drop rolled with the credit and added as
+ * its death event comes. A kill whose loot is not rolled on its death (the Maggot King's, a sea creature's) leaves the
+ * drop where it died, on "slayer:task-kill".
  */
+const Data = require("./Data.Slayer");
 const Superiors = require("./Superiors.Slayer");
 const Tasks = require("./Tasks.Slayer");
 
@@ -34,10 +43,14 @@ const KEYS = {
   [KONAR]: { obj: "konar_key", denominator: brimstoneDenominator },
   [KRYSTILIA]: { obj: "slayer_wilderness_key", denominator: larranDenominator, caveBoost: true },
 };
+const ENCHANTMENT = "slayer_enchantment";
+const BOSS_ENCHANTMENT_DENOMINATOR = 30;
 
 let api = null;
 let core = null;
-/** NPC -> the keys waiting for its loot: [{ player, itemId, npcId }]. */
+/** The NPC deaths being handled, innermost last: { npc, killer, rolled }. */
+const deaths = [];
+/** NPC -> the drops of a kill credited before its loot: { player, npcId, items }. */
 const waiting = new WeakMap();
 
 function init(pluginApi) {
@@ -81,23 +94,63 @@ function chance(key, npc) {
   return result;
 }
 
-/** "slayer:task-kill" { player, npc }: sent before the kill is taken off the task (a kill only counted as on task, `offTask`, is no task's). */
-function taskKill({ player, npc, npcId, offTask, lootLater, loot }, random = Math.random) {
-  if (loot === false) return;
+/** 1 in this many Krystilia task kills of this NPC drops a Slayer's enchantment. */
+function enchantmentDenominator(npc, npcId = npc.getId?.()) {
+  if (Data.isBoss(npcId)) return BOSS_ENCHANTMENT_DENOMINATOR;
+  return 320 - Math.floor((Math.min(300, definition(npc)?.getHitpoints?.() ?? 0) * 8) / 10);
+}
+
+/** The items a kill drops for its player's Slayer (a kill only counted as on task, `offTask`, is no task's). */
+function roll({ player, npc, npcId, offTask }, random = Math.random) {
   // A kill that only counts as on task has no master's key, unless a relic gives them (Raging Echoes' Slayer Master:
   // "slayer:keys-anywhere" lists the masters whose key may drop from any kill, on task or not: Wiki "killing monsters").
   const query = { player, npc, offTask: offTask === true, masters: [] };
   api.emitCustomEvent("slayer:keys-anywhere", query);
   const masters = new Set(query.masters);
-  if (!offTask) masters.add(Tasks.current(player)?.masterId);
+  const taskMaster = offTask ? null : Tasks.current(player)?.masterId;
+  if (taskMaster != null) masters.add(taskMaster);
+  const won = [];
   for (const master of masters) {
     const key = KEYS[master];
-    if (!key || random() >= chance(key, npc)) continue;
-    const itemId = core.CacheDefinitions.getObjId(key.obj);
-    if (itemId == null) continue;
-    if (lootLater) waiting.set(npc, [...(waiting.get(npc) ?? []), { player, itemId, npcId }]);
-    else place(player, npc, npcId, itemId);
+    if (key && random() < chance(key, npc)) won.push(key.obj);
   }
+  // Only the task itself: the relics and league rules behind "slayer:keys-anywhere" give keys.
+  if (taskMaster === KRYSTILIA && random() < 1 / enchantmentDenominator(npc, npcId)) won.push(ENCHANTMENT);
+  return won.map((obj) => core.CacheDefinitions.getObjId(obj)).filter((itemId) => itemId != null);
+}
+
+/**
+ * "npc-drops:add", and "slayer:kill-drops" { player, npc, npcId, drops } from a plugin that rolls a kill's loot itself
+ * (revenants, the Wilderness bosses): the killer's drops join the kill's. NpcDrops hears a death before
+ * Tasks.Slayer.js takes it off the task. `slayer` marks them for a monster with loot of its own (SlayerDrops.NpcDrops.js).
+ */
+function joinLoot({ player, npc, npcId, drops }) {
+  const death = deaths.at(-1);
+  if (!npc || death?.npc !== npc || death.killer !== player || death.rolled || !Array.isArray(drops)) return;
+  death.rolled = true;
+  let items = [];
+  const held = waiting.get(npc);
+  if (held?.player === player) {
+    waiting.delete(npc);
+    items = held.items;
+  } else {
+    const kill = Tasks.killFor(player, npc, npcId);
+    if (kill) items = roll({ player, npc, ...kill });
+  }
+  const enchantment = core.CacheDefinitions.getObjId(ENCHANTMENT);
+  for (const itemId of [...items].reverse()) {
+    drops.splice(itemId === enchantment ? 1 : 0, 0, { itemId, amount: 1, noted: false, slayer: true });
+  }
+}
+
+/** "slayer:task-kill", sent before the kill is taken off the task: a kill whose loot these drops did not join. */
+function taskKill(kill, random = Math.random) {
+  const { player, npc, npcId, lootLater, loot } = kill;
+  const death = deaths.at(-1);
+  if (loot === false || (death?.rolled && death.npc === npc)) return;
+  const items = roll(kill, random);
+  if (lootLater) waiting.set(npc, { player, npcId, items });
+  else for (const itemId of items) place(player, npc, npcId, itemId);
 }
 
 function place(player, npc, npcId, itemId) {
@@ -106,17 +159,21 @@ function place(player, npc, npcId, itemId) {
   api.emitCustomEvent("npc-drops:place", { player, npc, drops: [{ itemId, amount: 1 }], location: where.location, area: where.area, exit: where.exit, lostWithDeath: where.lostWithDeath });
 }
 
-/** The death event of a kill credited before it: its key comes with its loot. */
+/** The death event of a kill credited before it: drops its loot did not take are put down now. */
 function npcDied({ npc }) {
-  const keys = waiting.get(npc);
-  if (!keys) return;
+  const held = waiting.get(npc);
+  if (!held) return;
   waiting.delete(npc);
-  for (const { player, itemId, npcId } of keys) place(player, npc, npcId, itemId);
+  for (const itemId of held.items) place(held.player, npc, held.npcId, itemId);
 }
 
 function attach(pluginApi) {
+  pluginApi.onCustomEvent("npc-death:started", ({ npc, killer }) => deaths.push({ npc, killer, rolled: false }));
+  pluginApi.onCustomEvent("npc-death:finished", () => deaths.pop());
+  pluginApi.onCustomEvent("npc-drops:add", joinLoot);
+  pluginApi.onCustomEvent("slayer:kill-drops", joinLoot);
   pluginApi.onCustomEvent("slayer:task-kill", taskKill);
   pluginApi.onNpcDeath(npcDied);
 }
 
-module.exports = { init, attach, taskKill, chance, brimstoneDenominator, larranDenominator };
+module.exports = { init, attach, taskKill, chance, brimstoneDenominator, larranDenominator, enchantmentDenominator };

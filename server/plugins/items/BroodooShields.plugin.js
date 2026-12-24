@@ -23,7 +23,8 @@ let core = null;
 /** Charged item id -> { next, skill, impact }. */
 const shields = new Map();
 
-function fillShields() {
+function initialize(api) {
+  core = api.core;
   shields.clear();
   const { ItemIdentifiers, Skill, CacheDefinitions } = core;
   for (const colour of COLOURS) {
@@ -38,11 +39,14 @@ function statsOf(attacker) {
   return attacker.isNpc() ? attacker.getAsNpc() : attacker.getAsPlayer().getSkillManager();
 }
 
-/** Lowers `skill` by 1 + 5% unless it is already drained; false when it didn't move (drained, or immune). */
+/**
+ * Lowers `skill` by 1 + 5% from its base level; false when it didn't move. The single shields' pages want the skill "at its
+ * base level", so a raised one costs no charge either, and neither does an immune one.
+ */
 function drain(attacker, skill) {
   const stats = statsOf(attacker);
   const level = stats.getCurrentLevel(skill);
-  if (level <= 0 || level < stats.getMaxLevel(skill)) return false;
+  if (level <= 0 || level !== stats.getMaxLevel(skill)) return false;
   const lowered = Math.max(0, level - 1 - Math.floor(level * 0.05));
   if (attacker.isNpc()) stats.setCurrentLevels(skill, lowered);
   else stats.setCurrentLevelCombat(skill, lowered);
@@ -61,6 +65,9 @@ function curse({ attacker, target, hit }) {
   if (!shield || player.getHitpoints() <= 0 || attacker.getHitpoints() <= 0) return;
   if (attacker.getHitpoints() * 2 < maxHitpointsOf(attacker) || Math.random() >= CHANCE) return;
   if (!drain(attacker, shield.skill)) return;
+  if (attacker.isNpc() && shield.skill === core.Skill.DEFENCE) {
+    core.PluginManager.emitCustomEvent("combat:defence-lowered", { npc: attacker.getAsNpc(), player });
+  }
   worn.setId(shield.next);
   player.getEquipment().refreshItems();
   const { Animation, CacheDefinitions, Graphic } = core;
@@ -74,8 +81,7 @@ module.exports = {
   description: "Gives charged Broodoo shields their 10% chance, when you are damaged, to drain the attacker's Attack, Strength or Defence.",
   members: true,
   register(api) {
-    core = api.core;
-    fillShields();
+    api.onServerStartup(initialize.bind(null, api));
     api.onCombatHitResolved(curse);
   },
 };

@@ -8,9 +8,9 @@ Slayer's staff (e) share. The spell itself (animation, projectile, 30 XP, 4 mind
 
 Source: the OSRS Wiki pages for [Magic Dart](https://oldschool.runescape.wiki/w/Magic_Dart),
 [Slayer's staff (e)](https://oldschool.runescape.wiki/w/Slayer%27s_staff_(e)) and
-[Slayer's enchantment](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment). One recording shows the spell:
+[Slayer's enchantment](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment). One recording of the spell was read:
 rsprox.com `ed114ffa542049d097243f741f1093ce`, ticks 5571-5713, another player's green darts (animation 1576,
-projectile 328 from height 172 to 124, starting at 51 and landing at 76 from 3 tiles). None shows a white one.
+projectile 328 from height 172 to 124, starting at 51 and landing at 76 from 3 tiles). No recording of a white one was found.
 
 - **Requirements:** 50 Magic and 55 Slayer to cast, with a Slayer's staff, Slayer's staff (e), Staff of the
   dead, Toxic staff of the dead, Staff of light or Staff of balance wielded. Before this change only the plain

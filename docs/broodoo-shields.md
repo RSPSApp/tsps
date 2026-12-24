@@ -14,7 +14,7 @@ charge and lowers one of the attacker's stats by 1 + 5%
 | Disease (orange) | 6237 to 6257 | Strength |
 | Combat (blue) | 6259 to 6279 | Attack |
 
-- The attacker must have at least 50% of its Hitpoints, and the stat must not already be drained.
+- The attacker must have at least 50% of its Hitpoints, and the stat must be at its base level: neither drained nor raised.
 - It works from any distance and without fighting back.
 - There are ten charges, one item id each, and no way to recharge. An empty shield keeps its bonuses.
 
@@ -32,7 +32,10 @@ At the player's next appearance update they wear the (2) (6231). The other two c
 - A player who attacks counts as an opponent, with the same rule.
 - A monster whose stat can't be lowered costs no charge and shows nothing.
 - 1 + 5% is 1 plus 5% of the level before the drain, rounded down. The pages of the single shields say "by 1, and
-  then 5% of their remaining total", which differs by one level at some values.
+  then 5% of their remaining total", which is one level less at 20, 40, 60, 80 and 100.
+- Exactly 50% Hitpoints is enough, as the group page has it ("at least 50%"); the single pages say "over half".
+- A Defence drain is told to the Combat Achievements' fight tracker (`combat:defence-lowered`), so that Chitin
+  Penetrator credits the wearer.
 - No sound is played: the recording is of another player, so it couldn't show one, and no page names one.
 
 ## Not done

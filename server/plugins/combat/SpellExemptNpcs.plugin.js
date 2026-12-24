@@ -1,14 +1,15 @@
 /**
  * Monsters a spell's effect skips: killing one doesn't set off Death Charge
  * (https://oldschool.runescape.wiki/w/Death_Charge), or a Blood spell doesn't heal from it
- * (https://oldschool.runescape.wiki/w/Blood_spells: "A few enemies are immune to the life leech from blood spells").
+ * (https://oldschool.runescape.wiki/w/Blood_spells: "A few enemies are immune to the life leech from blood spells";
+ * https://oldschool.runescape.wiki/w/Life_leech adds the Nightmare's totems).
  * The lists are data/spell-exempt-npcs.json, by cache name; the spells still hit for their normal damage.
  */
 const EXEMPT = require("./data/spell-exempt-npcs.json");
 
 const BLOOD_SPELLS = ["BLOOD_RUSH", "BLOOD_BURST", "BLOOD_BLITZ", "BLOOD_BARRAGE"];
 
-/** Npc ids of each list, filled at register. */
+/** Npc ids of each list, filled at server startup. */
 const ids = { deathCharge: new Set(), lifeLeech: new Set() };
 let core = null;
 
@@ -39,14 +40,18 @@ function leech(event) {
   if (BLOOD_SPELLS.some((name) => core.CombatSpells[name] === event.spell)) event.allowed = false;
 }
 
+function initialize(api) {
+  core = api.core;
+  ids.deathCharge = resolve(EXEMPT.deathCharge, core.CacheDefinitions);
+  ids.lifeLeech = resolve(EXEMPT.lifeLeech, core.CacheDefinitions);
+}
+
 module.exports = {
   name: "SpellExemptNpcs",
   description: "Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells.",
   members: true,
   register(api) {
-    core = api.core;
-    ids.deathCharge = resolve(EXEMPT.deathCharge, core.CacheDefinitions);
-    ids.lifeLeech = resolve(EXEMPT.lifeLeech, core.CacheDefinitions);
+    api.onServerStartup(initialize.bind(null, api));
     api.onCustomEvent("death-charge:kill", sparkKill);
     api.onCustomEvent("magic:hit-effects", leech);
   },

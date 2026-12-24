@@ -49,12 +49,15 @@ the fade. Yama's Dossier counts a read rite as owned, so it gives chasm teleport
 
 ## Monsters that never set it off
 
-The Wiki's Death Charge page lists them: Amoxliatl's ice blocks, the Moons of Peril, the Nightmare's totems,
-Ba-Ba's boulders, Zebak's jugs, the Wardens' obelisk and Energy Siphons, Vasa Nistirio's glowing crystal, the
-Great Olm's hands, the Abyssal Sire's respiratory systems and every sea creature. `NPCDeathTask` asks
-`death-charge:kill` before the charge is used; `SpellExemptNpcs.plugin.js` answers for
-`plugins/combat/data/spell-exempt-npcs.json` and Sailing for its own creatures. Ours: such a kill leaves the
-charge active for the next one. The Wiki says only that these "will not trigger the effect".
+The Wiki's Death Charge page lists monsters whose death "will not trigger the effect". `NPCDeathTask` asks
+`death-charge:kill` before the charge is used, and these are refused: Amoxliatl's ice blocks, Ba-Ba's boulders,
+Vasa Nistirio's glowing crystal and the Great Olm's hands (`SpellExemptNpcs.plugin.js`, by
+`plugins/combat/data/spell-exempt-npcs.json`), and every sea creature (Sailing). Ours: such a kill leaves the
+charge active for the next one.
+
+The rest of the page's list isn't in that file, because in their fights here they never pay out: the Nightmare's
+totems don't die, and the Moons of Peril, Zebak's jugs, the Wardens' obelisk and Energy Siphons and the Abyssal
+Sire's respiratory systems end without that question being asked.
 
 ## Not covered
 

@@ -53,7 +53,8 @@ damage dealt, and the XP paid for it, stay capped.
   ([bloodbark-armour.md](bloodbark-armour.md)).
 - Monsters immune to life leech, which the Blood spells page lists: Zebak, Sotetseg, Elidinis' and
   Tumeken's Wardens and the Desert Treasure II wights (Persten's Wighted Leech is one, by the Wiki's
-  Wight page). They take the damage, but the cast heals nothing, bloodbark's and the Ancient sceptre's
+  Wight page), and the totems of the Nightmare and Phosani's Nightmare, which the
+  [Life leech](https://oldschool.runescape.wiki/w/Life_leech) page adds. They take the damage, but the cast heals nothing, bloodbark's and the Ancient sceptre's
   extra included, and "You drain some of your opponent's health." isn't sent for them: the page ties that
   line to "activation of the life leech effect". `SpellExemptNpcs.plugin.js` holds the list. The Wardens'
   core and the Wardens of the Deadman breaches aren't on the Wiki's list, so they still heal.
@@ -146,7 +147,7 @@ spell's.
   impact or splash graphic and sound.
 
 - Ice Bursts on large monsters are timed to the south-west tile, in three recordings and with every cast where
-  that differs from the nearest tile: rsprox.net 3273 (revision 234, the Inferno), 17 casts on monsters of size 2
+  that differs from the nearest tile: rsprox.net 3273 (revision 234, a Grid Master event world, the Inferno), 17 casts on monsters of size 2
   to 4 (tick 1897: 86 cycles, 4 tiles to a Jal-ImKot's south-west tile, where the nearest gives 56); rsprox.com
   `4356f05d60654a6da6a829269c3b77e4` (revision 243), ticks 2317, 2322 and 2327 on a Nechryarch (2x2,
   66 cycles, not 56, the hits 3 ticks later, not 2); and `6b833ac5b1b2445d84ece8d8e5d3e9f5` (revision 241),

@@ -1,18 +1,13 @@
 {
-  "_description": "Monsters some Magic spells don't work on, by cache name. deathCharge: killing one restores no special attack energy (https://oldschool.runescape.wiki/w/Death_Charge). lifeLeech: Blood Rush, Burst, Blitz and Barrage don't heal from one (https://oldschool.runescape.wiki/w/Blood_spells). Sea creatures, which Death Charge also excludes, are answered by Sailing.",
+  "_description": "Monsters some Magic spells don't work on, by cache name. deathCharge: killing one restores no special attack energy (https://oldschool.runescape.wiki/w/Death_Charge). lifeLeech: Blood Rush, Burst, Blitz and Barrage don't heal from one (https://oldschool.runescape.wiki/w/Blood_spells, and https://oldschool.runescape.wiki/w/Life_leech for the totems). The page's other Death Charge monsters never set it off here anyway (docs/arceuus-death-charge.md). Sea creatures, which Death Charge also excludes, are answered by Sailing.",
   "deathCharge": {
     "Ice block (Amoxliatl)": ["amoxliatl_ice_block"],
-    "Moons of Peril": ["pmoon_boss_blood_moon_vis", "pmoon_boss_eclipse_moon_vis", "pmoon_boss_blue_moon_vis", "pmoon_blood_boss_invis", "pmoon_blue_boss_invis", "pmoon_eclipse_boss_invis"],
-    "Totem (The Nightmare)": ["nightmare_totem_*"],
     "Boulder (Path of Apmeken)": ["toa_baba_boulder", "toa_baba_boulder_weak"],
-    "Jug (Zebak)": ["toa_zebak_jug", "toa_zebak_jug_rolling"],
-    "Obelisk (The Wardens)": ["toa_wardens_p1_obelisk_npc_inactive", "toa_wardens_p1_obelisk_npc", "toa_wardens_p2_obelisk_npc"],
-    "Energy Siphon (The Wardens)": ["wardens_p3_orb_blue"],
     "Glowing crystal (Vasa Nistirio)": ["raids_vasanistirio_crystal"],
-    "Great Olm's claws": ["olm_hand_right", "olm_hand_right_spawning", "olm_hand_left", "olm_hand_left_spawning"],
-    "Respiratory system (Abyssal Sire)": ["abyssalsire_lung"]
+    "Great Olm's claws": ["olm_hand_right", "olm_hand_right_spawning", "olm_hand_left", "olm_hand_left_spawning"]
   },
   "lifeLeech": {
+    "Totems (The Nightmare, Phosani's Nightmare)": ["nightmare_totem_*"],
     "Zebak": ["toa_zebak", "toa_zebak_enraged", "toa_zebak_transmog"],
     "Sotetseg": ["tob_sotetseg_*", "tobquest_sotetseg"],
     "Elidinis' Warden": ["toa_warden_elidinis_phase*"],

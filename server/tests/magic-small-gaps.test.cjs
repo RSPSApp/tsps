@@ -7,6 +7,7 @@ const world = require("./helpers/boss-world.cjs");
 const { Projectile } = require("../dist/game/model/Projectile");
 const { ArceuusSpells } = require("../dist/game/content/combat/magic/ArceuusSpells");
 const Exempt = require("../plugins/combat/SpellExemptNpcs.plugin")._test;
+const Fights = require("../plugins/achievements/combatachievements/Fights.CombatAchievements");
 const EXEMPT = require("../plugins/combat/data/spell-exempt-npcs.json");
 
 const ROOM = [3440, 3562, 2];
@@ -50,10 +51,10 @@ function chargedKill(t, player, npc) {
   return player.getSpecialPercentage() - 50;
 }
 
-for (const name of ["toa_baba_boulder", "toa_zebak_jug", "abyssalsire_lung", "sailing_bull_shark"]) {
+for (const name of ["toa_baba_boulder", "raids_vasanistirio_crystal", "olm_hand_left", "sailing_bull_shark"]) {
   test(`killing ${name} leaves a Death Charge for the next kill`, (t) => {
     const player = mage(t);
-      assert.equal(chargedKill(t, player, foe(t, player, name)), 0);
+    assert.equal(chargedKill(t, player, foe(t, player, name)), 0);
     assert.equal(ArceuusSpells.hasDeathCharge(player), true);
     assert.equal(chargedKill(t, player, foe(t, player, core.NpcIdentifiers.GIANT_RAT, { dx: 1 })), 15);
     assert.equal(ArceuusSpells.hasDeathCharge(player), false);
@@ -64,10 +65,9 @@ test("every monster on the lists is in the cache under the name the Wiki gives i
   const nameOf = (id) => String(core.NpcDefinition.forId(id)?.getName?.() ?? "").replace(/<[^>]*>/g, "");
   const seen = { deathCharge: new Set(), lifeLeech: new Set() };
   for (const list of Object.keys(seen)) for (const id of Exempt.ids[list]) seen[list].add(nameOf(id));
-  assert.equal(Exempt.ids.deathCharge.size, 33);
-  assert.equal(Object.keys(EXEMPT.deathCharge).length, 10);
-  for (const name of ["Totem", "Boulder", "Jug", "Obelisk", "Energy Siphon", "Glowing crystal", "Respiratory system"]) assert.ok(seen.deathCharge.has(name), `${name} in ${[...seen.deathCharge]}`);
-  for (const name of ["Zebak", "Sotetseg", "Elidinis' Warden", "Tumeken's Warden", "The Forsaken Assassin", "Ketla the Unworthy", "Kasonde the Craven", "Persten the Deceitful"]) assert.ok(seen.lifeLeech.has(name), `${name} in ${[...seen.lifeLeech]}`);
+  assert.equal(Object.keys(EXEMPT.deathCharge).length, 4);
+  for (const name of ["Unstable ice", "Boulder", "Glowing crystal", "Great Olm (Left claw)", "Great Olm (Right claw)"]) assert.ok(seen.deathCharge.has(name), `${name} in ${[...seen.deathCharge]}`);
+  for (const name of ["Totem", "Zebak", "Sotetseg", "Elidinis' Warden", "Tumeken's Warden", "The Forsaken Assassin", "Ketla the Unworthy", "Kasonde the Craven", "Persten the Deceitful"]) assert.ok(seen.lifeLeech.has(name), `${name} in ${[...seen.lifeLeech]}`);
   assert.ok(![...seen.lifeLeech].some((name) => /Core|Lil/.test(name)));
 });
 
@@ -86,7 +86,7 @@ function bloodCast(t, name, spell, gear = []) {
   return { healed: player.getHitpoints() - 40, lines: player.messages.filter((line) => DRAINED.test(line)).length };
 }
 
-for (const name of ["toa_zebak", "tob_sotetseg_combat", "toa_warden_tumeken_phase3", "toa_warden_elidinis_phase3", "dt2_ketla_wight_combat"]) {
+for (const name of ["toa_zebak", "tob_sotetseg_combat", "toa_warden_tumeken_phase3", "toa_warden_elidinis_phase3", "dt2_ketla_wight_combat", "nightmare_totem_1_ready"]) {
   test(`a Blood spell hurts ${name} but heals nothing and gives no line`, (t) => {
     assert.deepEqual(bloodCast(t, name, "BLOOD_BLITZ"), { healed: 0, lines: 0 });
     assert.deepEqual(bloodCast(t, name, "BLOOD_BARRAGE", ["BLOODBARK_BODY", "BLOOD_ANCIENT_SCEPTRE"]), { healed: 0, lines: 0 });
@@ -180,7 +180,7 @@ const SHIELDS = [["BROODOO_SHIELD_10_", "BROODOO_SHIELD", "DEFENCE", 429], ["BRO
 const worn = (player) => player.getEquipment().getItems()[core.Equipment.SHIELD_SLOT].getId();
 /** A hellhound (as recorded) hits the player once for `damage`. */
 function bite(npc, player, damage = 8) {
-  player.setHitpoints(99);
+  if (player.isPlayer()) player.setHitpoints(99);
   const hit = new core.PendingHit(npc, player, core.CombatFactory.getMethod(npc), 0);
   hit.setTotalDamage(damage);
   core.CombatFactory.executeHit(hit);
@@ -236,6 +236,33 @@ test("no charge goes on a miss, a foe under half health, or an unlucky roll", (t
   npc.setHitpoints(Math.ceil(npc.getMaxHitpoints() / 2));
   bite(npc, player);
   assert.equal(worn(player), I.BROODOO_SHIELD_10_ + 2, "exactly half is enough");
+});
+
+test("a raised stat costs no charge: the skill must be at its base level", (t) => {
+  const player = mage(t);
+  const rival = world.player(t, [ROOM[0] + 1, ROOM[1], ROOM[2]]);
+  world.wear(player, "BROODOO_SHIELD_10__5");
+  rival.getSkillManager().setCurrentLevelCombat(S.ATTACK, 118);
+  lucky(t);
+  bite(rival, player);
+  assert.equal(rival.getSkillManager().getCurrentLevel(S.ATTACK), 118);
+  assert.equal(worn(player), I.BROODOO_SHIELD_10__5);
+});
+
+test("the Kalphite Queen's Defence counts as lowered by the shield's wearer, not by whoever hits her next", (t) => {
+  const wearer = mage(t);
+  const friend = world.player(t, [ROOM[0] + 1, ROOM[1] + 1, ROOM[2]]);
+  world.wear(wearer, "BROODOO_SHIELD_10_");
+  const queen = foe(t, wearer, core.NpcIdentifiers.KALPHITE_QUEEN, { dx: 2 });
+  queen.setHitpoints(queen.getMaxHitpoints());
+  const loweredBy = () => Fights._test.defence.get(queen)?.by ?? null;
+  lucky(t);
+  bite(friend, queen);
+  assert.equal(loweredBy(), null);
+  bite(queen, wearer);
+  assert.equal(worn(wearer), I.BROODOO_SHIELD_10_ + 2);
+  bite(friend, queen);
+  assert.equal(loweredBy(), wearer);
 });
 
 test("about one damaging hit in ten sets it off", (t) => {

@@ -165,7 +165,7 @@ function roam(session, npc) {
     const to = at.transform(dx, dy);
     return Session.free(session, at, dx, dy) && to.isWithinDistance(home, tiles) && !others.some((other) => other.getLocation().equals(to));
   }));
-  if (step) Session.step(npc, step);
+  if (step) npc.getMovementQueue().walkStep(step[0], step[1]);
 }
 
 /** Every hit of the blow that beat him has landed: he falls, whatever they came to. */

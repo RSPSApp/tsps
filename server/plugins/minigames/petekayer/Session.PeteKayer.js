@@ -288,15 +288,10 @@ function free({ area }, at, dx, dy) {
 
 const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
-/** An opponent's next step. It replaces one that somebody stood in the way of, which would stay ahead of it for good. */
-function step(npc, [dx, dy]) {
-  npc.getMovementQueue().reset().walkStep(dx, dy);
-}
-
 /**
  * The first step of the shortest way to a tile he reaches the player from: the tile he steps on, or null when there is
  * no way. It goes round walls, and round the tiles `isTaken` names: the engine's own routes lead through whoever stands
- * there.
+ * there, and a step that somebody blocks stays ahead of all later ones.
  */
 function stepTowards(session, npc, isTaken) {
   const to = session.player.getLocation();
@@ -305,7 +300,7 @@ function stepTowards(session, npc, isTaken) {
   const open = [{ at: start, first: null }];
   for (const { at, first } of open) {
     if (first && inReach(session, at, to)) {
-      step(npc, first);
+      npc.getMovementQueue().walkStep(...first);
       return start.transform(...first);
     }
     for (const [dx, dy] of STEPS) {
@@ -502,4 +497,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, step, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };
+  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };

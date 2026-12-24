@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-24, branch fix/quests-forgettable-tale: the cart conductor and the company director answer straight after the drunken dwarf's story, without a visit to Veldaban (rsprox 921059, 911712), and progress is 105 while the meeting is overheard and 110 once it has ended. Verified by server/tests/conductor-after-story-forgettable-tale.test.cjs and in game before the rebase. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ForgettableTale.Quest.js",
+    "server/tests/conductor-after-story-forgettable-tale.test.cjs"
+  ]
+}

@@ -240,13 +240,14 @@ test("Fycie and Bugs swim the boat in: teleports without the jump flag, to 16 ro
   assert.deepEqual(sounds.filter(([id]) => id === 998), [[998, 16, 0, 255]]);
   ticks(1); // 1031, Bugs's line
   const back = [];
-  for (let at = 1032; at <= 1035; at++) {
+  for (let at = 1031; at <= 1035; at++) {
+    if (at > 1031) ticks(1);
+    // NPCs move after the tick's tasks, as in World.process.
     boat.setNeedsPlacement(false);
     boat.getMovementQueue().process();
-    back.push(xy(boat));
-    ticks(1);
+    back.push([at, ...xy(boat)]);
   }
-  assert.deepEqual(back, [[2753, 3080], [2752, 3080], [2751, 3081], [2750, 3082]], "along the shore, then out to sea, over the beach's collision");
+  assert.deepEqual(back, [[1031, 2754, 3080], [1032, 2753, 3080], [1033, 2752, 3080], [1034, 2751, 3081], [1035, 2750, 3082]], "along the shore, then out to sea, over the beach's collision");
   ticks(12);
 });
 

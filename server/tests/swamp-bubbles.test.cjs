@@ -54,7 +54,7 @@ function realPlayer(t) {
 }
 
 const suck = (p) => hooks['Swamp bubbles'].Suck({ player: p, objectId: 684, option: 'suck', clickType: 1, handled: false });
-const tick = (n = 1) => { for (let i = 0; i < n; i++) TaskManager.process(); };
+const tick = (n = 1) => { for (let i = 0; i < n; i++) { TaskManager.process(); TaskManager.processRemainingWalkTo(); } };
 const count = (p, itemId) => p.getInventory().getAmount(itemId);
 
 test('bellows with two loads are full the tick after, with the recorded line, animation, graphic and sound', (t) => {
@@ -97,7 +97,7 @@ test('several empty pairs fill one by one in slot order from one Suck, each with
   assert.deepEqual(p.messages, [], 'and ends without the refusal');
 });
 
-test('a click for each pair fills the next one the tick after the last click (local 1003234 ticks 488-500)', (t) => {
+test('clicks during the run fill one pair, not one each', (t) => {
   const p = threeEmpty(t);
   suck(p);
   tick(3);
@@ -115,6 +115,7 @@ test('a click for each pair fills the next one the tick after the last click (lo
 for (const [name, interrupt] of [
   ['a walk click', (p) => TaskManager.cancelTasks(p.getIndex())],
   ['an inventory action', (p) => events['player:interaction-cleared']({ player: p, reason: 'item' })],
+  ['dying', (p) => { p.getHitpoints = () => 0; }],
   ['being moved', (p) => p.setLocation(p.getLocation().transform(1, 0, 0))],
   ['logging out', (p) => { p.isRegistered = () => false; }],
 ]) {
@@ -129,11 +130,15 @@ for (const [name, interrupt] of [
   });
 }
 
-test('an inventory action between the click and its fill leaves that fill', (t) => {
+test('between the click and its fill, an attack coming in leaves that fill and an inventory action ends it', (t) => {
   const p = threeEmpty(t);
   suck(p);
-  events['player:interaction-cleared']({ player: p, reason: 'item' });
+  events['player:interaction-cleared']({ player: p, reason: 'attack' });
   tick();
+  assert.equal(p.spam.length, 1);
+  suck(p);
+  p.clearPendingAction();
+  tick(3);
   assert.equal(p.spam.length, 1);
 });
 

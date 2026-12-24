@@ -69,14 +69,16 @@ const filling = new WeakMap();
 
 function fillAfter(player, ticks, tile) {
   filling.get(player)?.task.stop();
-  // Keyed to the player: another action (a walk click, a new walk-to) cancels it.
+  // Keyed to the player: another action (a walk click, a new walk-to) cancels it. A WALK_TO task runs after the
+  // tick's clicks, so a Suck on the tick a fill is due replaces it (local 1003234 ticks 491-495).
   const task = new (class extends core.Task {
     constructor() {
       super(ticks, player.getIndex(), false);
+      this.type = core.TaskType.WALK_TO;
     }
     execute() {
       this.stop();
-      if (!player.isRegistered() || !player.getLocation().equals(tile)) return;
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !player.getLocation().equals(tile)) return;
       if (fill(player) && slotToFill(player) >= 0) fillAfter(player, NEXT_FILL_TICKS, tile);
     }
   })();
@@ -84,7 +86,10 @@ function fillAfter(player, ticks, tile) {
   api.getTaskManager().submit(task);
 }
 
-/** An inventory action, an attack or a full stop ends the run of fills; a Suck's own first fill still comes. */
+/**
+ * An attack (auto-retaliate too) ends the run of fills, but not a Suck's own first fill. An inventory action or a
+ * full stop ends either, as it does any WALK_TO task (Player.clearPendingAction, stopAction).
+ */
 function stopRepeating({ player }) {
   const next = filling.get(player);
   if (next?.repeat) next.task.stop();

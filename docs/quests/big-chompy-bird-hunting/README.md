@@ -148,7 +148,7 @@ Suck fills one pair at a time, the first in the pack that isn't full. With three
 tick start the fill over, so the one at 495 came the tick after the last. The Wiki (Ogre bellows) has the player "attempt to
 fill all the bellows in your inventory automatically", so one Suck goes on to the other pairs. Ours: the 5 ticks between them,
 the length of the animation (30 client cycles of delay and 112 of frames). No recording leaves a second empty pair alone for
-more than 3 ticks. A walk, another click, an inventory action or an attack ends it.
+more than 3 ticks. A walk, another click, an inventory action, an attack or dying ends it.
 
 ### Chat heads
 

@@ -95,6 +95,7 @@ module.exports = {
     api.onObjectInteraction("Cattle prod supply", { Take: Goats.takeCattleprod });
     api.onNpcInteraction("Wyrmscraig Goat", { Prod: Goats.prod });
     api.onSpellOnNpc(Goats.cast);
+    api.onCustomEvent("player:world-input", Goats.clicked);
     api.onNpcDialogueVariant(Goats.geoffVariant);
     api.onNpcDialogueCondition(Goats.geoffCondition);
     api.onCustomEvent("npc-dialogue:line", Goats.geoffLine);

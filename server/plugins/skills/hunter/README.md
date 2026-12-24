@@ -143,16 +143,17 @@ Ours, as I found no source:
   the side than it is from it.
 - A goat pulled by a spell without the pit in between comes up to five tiles closer, and no further than beside the caster.
 - A full pit does as an unlined one, and the spells as the prod does: the goat stops at the edge, where the line comes.
+  A pit lined while such a goat is still on its way takes it after all.
 - Dark Lure drags, bleats and leaps as #10149 saw Telekinetic Grab do.
 - A player on the tile a prodded goat leaps from holds it up, as players do any NPC here; after 10 ticks the goat gives up.
 - "You need some wooden spikes to line the pit.", the refusal below 60 Hunter, Inspect on a lined pit with no goats, and what
   the spikes' supply says to a full pack. The spikes can't be banked (Wiki, Wooden spikes); the line for it is the one other such
   items have.
-- A second Telekinetic Grab within five ticks waits for the first to end, unless the player clicks on something else here.
+- A second Telekinetic Grab within five ticks waits for the first to end, unless the player clicks on something else in the world.
   If its goat has wandered more than ten tiles off by then, the player walks up to it first, as for a fresh click.
   The spell's own five ticks are B 4:02's.
 - Dark Lure keeps its 17 ticks between casts here too (Wiki, Dark Lure: "10.2 second cooldown"; the twelve casts of rsprox.net
-  1858 are 19 or more apart), and one clicked sooner does nothing. In Jagex's clip (19) two on goats are about nine ticks apart.
+  1858 are 19 or more apart), and one clicked sooner only stops a walk. In Jagex's clip (19) two on goats are about nine ticks apart.
 - When a player had goats in the pit before talking to Geoff, he has introduced himself as his last line opens.
 
 Left out: a failed prod. Jagex's design post spoke of "roughly 15% at Level 60 Hunter", but nothing since the release shows a

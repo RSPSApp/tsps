@@ -8,6 +8,7 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const Storage = require("../plugins/items/storage/Common.StorageItems");
 const Rumours = require("../plugins/skills/hunter/Rumours.Hunter");
+const Hunter = require("../plugins/skills/hunter/Context.Hunter");
 
 const PIT = [62343, 2571, 2194], SPIKES = [62349, 2578, 2202], PRODS = [62350, 2577, 2203];
 const OP = { line: 1, clear: 1, check: 1, inspect: 2 };
@@ -319,50 +320,105 @@ test("casts keep the spell's five ticks; one clicked early waits, unless the pla
   assert.deepEqual([count(f, I.LAW_RUNE), varbit(f, "goats")], [7, 2]);
 });
 
-// rsprox.net 1858 (rev 227), Dark Lure on implings: t33510 two tiles off, 66 cycles; t34006 five, 96; t33875 seven, 116.
 test("a cast that waited goes as a fresh click on a goat that has wandered off: no runes before the player is within ten tiles", async (t) => {
-  /** Runs until the rune is spent; returns the tick, counted from `from`, and where the player and the goat are then. */
-  const spent = (f, npc, from) => {
-    const before = count(f, I.LAW_RUNE);
-    until(f, () => count(f, I.LAW_RUNE) < before, 12);
-    return [f.tick - from, tileOf(f.player), tileOf(npc)];
-  };
-  const mage = () => {
+  const mage = (t) => {
     const f = actor(t, { at: [2577, 2195], state: { ...LINED } });
     f.player.getInventory().adds(I.LAW_RUNE, 9).adds(I.AIR_RUNE, 9);
     return f;
   };
-  /** The second of two quick casts, on a goat ten tiles off that walks this many further while the cast waits. */
-  const wandered = async (steps) => {
-    const f = mage(), first = goat(f, [2567, 2195]), npc = goat(f, [2567, 2194]);
+  /** The second of two quick casts, on a goat ten tiles off that walks this many further by the tick the wait ends on. */
+  const wandered = async (t, steps, then = () => {}) => {
+    const f = mage(t), first = goat(f, [2567, 2195]), npc = goat(f, [2567, 2194]);
     await cast(f, first, "Telekinetic Grab");
     await cast(f, npc, "Telekinetic Grab");
     for (let i = 0; i < 3; i++) {
       if (i < steps) npc.getMovementQueue().walkStep(-1, 0);
       turn(f);
     }
-    assert.deepEqual(tileOf(npc), [2567 - steps, 2194]);
+    assert.deepEqual([tileOf(npc), tileOf(f.player), count(f, I.LAW_RUNE)], [[2567 - steps, 2194], [2577, 2195], 8]);
+    then(npc);
+    turn(f);
     return { f, npc };
   };
-  const { f, npc } = await wandered(1);
-  assert.deepEqual([tileOf(f.player), count(f, I.LAW_RUNE)], [[2577, 2195], 8]);
-  turn(f); // the first cast is over
-  assert.equal(count(f, I.LAW_RUNE), 8, "eleven tiles off");
-  const waited = spent(f, npc, f.tick);
-  const fresh = mage(), far = goat(fresh, [2566, 2194]);
-  await cast(fresh, far, "Telekinetic Grab");
-  assert.deepEqual(waited, spent(fresh, far, fresh.tick));
-  assert.ok(waited[1][0] - waited[2][0] <= 10);
-  until(f, () => varbit(f, "goats") === 2, 20);
-  // Setting off and then clicking elsewhere: no cast.
-  const left = await wandered(3);
-  turn(left.f);
-  assert.notDeepEqual(tileOf(left.f.player), [2577, 2195]);
-  await send(left.f, { type: "move", worldX: 2580, worldY: 2198, modifierFlags: 0 });
-  turn(left.f, 12);
-  assert.deepEqual([tileOf(left.f.player), count(left.f, I.LAW_RUNE), varbit(left.f, "goats")], [[2580, 2198], 8, 1]);
+  /** Runs until the rune is spent; returns the ticks that took, and where the player and the goat are then. */
+  const spent = (f, npc) => {
+    const before = count(f, I.LAW_RUNE), from = f.tick;
+    until(f, () => count(f, I.LAW_RUNE) < before, 12);
+    return [f.tick - from, tileOf(f.player), tileOf(npc)];
+  };
+
+  await t.test("eleven tiles off", async (t) => {
+    const { f, npc } = await wandered(t, 1);
+    assert.equal(count(f, I.LAW_RUNE), 8);
+    const waited = spent(f, npc);
+    until(f, () => varbit(f, "goats") === 2, 20);
+    await t.test("as a fresh click", async (t) => {
+      const fresh = mage(t), far = goat(fresh, [2566, 2194]);
+      await cast(fresh, far, "Telekinetic Grab");
+      assert.deepEqual(waited, spent(fresh, far));
+    });
+  });
+  await t.test("still ten tiles off: from the spot", async (t) => {
+    const { f } = await wandered(t, 0);
+    assert.deepEqual([tileOf(f.player), count(f, I.LAW_RUNE)], [[2577, 2195], 7]);
+  });
+  await t.test("the player walks elsewhere on the way", async (t) => {
+    const { f } = await wandered(t, 3);
+    assert.notDeepEqual(tileOf(f.player), [2577, 2195]);
+    await send(f, { type: "move", worldX: 2580, worldY: 2198, modifierFlags: 0 });
+    turn(f, 12);
+    assert.deepEqual([tileOf(f.player), count(f, I.LAW_RUNE), varbit(f, "goats")], [[2580, 2198], 8, 1]);
+  });
+  await t.test("the goat is gone by then, into someone else's pit", async (t) => {
+    const { f } = await wandered(t, 3, (npc) => Hunter.hide(npc, 9));
+    turn(f, 5);
+    assert.deepEqual([tileOf(f.player), count(f, I.LAW_RUNE)], [[2577, 2195], 8]);
+  });
+  for (const tick of [1, 2]) await t.test(`the player casts at a nearer goat on tick ${tick} of the way`, async (t) => {
+    const { f, npc } = await wandered(t, 3), nearer = goat(f, [2580, 2198]);
+    turn(f, tick - 1); // on tick 2 they come within ten tiles
+    const at = tileOf(f.player);
+    await cast(f, nearer, "Telekinetic Grab");
+    turn(f, 12);
+    assert.deepEqual([tileOf(f.player), count(f, I.LAW_RUNE), nearer.glides.length, npc.glides.length, texts(f)], [at, 7, 1, 0, []]);
+  });
 });
 
+test("a second grab on a goat that the first one moves costs nothing, from any distance", async (t) => {
+  for (const tiles of [6, 7, 8, 9, 10]) await t.test(`${tiles} tiles`, async (t) => {
+    const f = actor(t, { at: [2577, 2195], state: { ...LINED } });
+    f.player.getInventory().adds(I.LAW_RUNE, 9).adds(I.AIR_RUNE, 9);
+    const npc = goat(f, [2577 - tiles, 2195]);
+    await cast(f, npc, "Telekinetic Grab");
+    await cast(f, npc, "Telekinetic Grab");
+    until(f, () => varbit(f, "goats") === 1, 20);
+    turn(f, 6);
+    assert.deepEqual([count(f, I.LAW_RUNE), varbit(f, "goats")], [8, 1]);
+  });
+});
+
+test("a click on anything else in the world takes the place of a cast that waits; one in the inventory doesn't", async (t) => {
+  const clicks = {
+    "their own tile": [8, () => ({ type: "move", worldX: 2577, worldY: 2201, modifierFlags: 0 })],
+    "Geoff, beside them": [8, (f) => ({ type: "npc_option", index: h.spawn(f, N.GEOFF, [2577, 2202, 0]).getIndex(), clickType: 1 })],
+    "an item under them": [8, () => ({ type: "ground_item_action", itemId: I.BONES, x: 2577, y: 2201, option: "Take" })],
+    "another player": [8, (f, t) => ({ type: "player_option", index: actor(t, { at: [2578, 2201] }).player.getIndex(), option: 2 })],
+    "that item's Examine": [7, () => ({ type: "ground_item_action", itemId: I.BONES, x: 2577, y: 2201, option: "Examine" })],
+    "food": [7, (f) => ({ type: "inventory_action", itemId: I.LOBSTER, slot: f.player.getInventory().getSlotForItemId(I.LOBSTER), widgetId: 149 << 16, option: "Eat" })],
+  };
+  for (const [what, [runes, packet]] of Object.entries(clicks)) await t.test(what, async (t) => {
+    const f = actor(t, { at: [2577, 2201], state: { ...LINED }, items: [I.LOBSTER] });
+    f.player.getInventory().adds(I.LAW_RUNE, 9).adds(I.AIR_RUNE, 9);
+    await cast(f, goat(f, [2582, 2198]), "Telekinetic Grab");
+    await cast(f, goat(f, [2570, 2199]), "Telekinetic Grab");
+    await send(f, packet(f, t));
+    if (what === "food") assert.equal(count(f, I.LOBSTER), 0);
+    turn(f, 8);
+    assert.deepEqual([count(f, I.LAW_RUNE), tileOf(f.player)], [runes, [2577, 2201]]);
+  });
+});
+
+// rsprox.net 1858 (rev 227), Dark Lure on implings: t33510 two tiles off, 66 cycles; t34006 five, 96; t33875 seven, 116.
 test("Dark Lure's hit goes out with the cast, delayed as recorded, and the goat comes on the tick it lands", async (t) => {
   for (const [tiles, landing] of [[2, 66], [5, 96], [7, 116]]) {
     const f = actor(t, { at: [2580, 2199] });
@@ -408,6 +464,17 @@ test("clicking on the pit takes the place of a cast that waits", async (t) => {
     turn(f, 12);
     assert.deepEqual([pit(f), count(f, I.LAW_RUNE)], [after, 8]);
   }
+});
+
+test("a pit lined while a refused goat is on its way takes it after all", async (t) => {
+  const f = actor(t, { at: [2574, 2195], items: [I.WOODEN_SPIKES] });
+  f.player.getInventory().adds(I.LAW_RUNE, 9).adds(I.AIR_RUNE, 9);
+  const npc = goat(f, [2564, 2195]);
+  await cast(f, npc, "Telekinetic Grab");
+  until(f, () => npc.glides.length === 1, 10);
+  await click(f, PIT, OP.line);
+  until(f, () => varbit(f, "goats") === 1, 20);
+  assert.deepEqual(texts(f), ["You line the pit with wooden spikes."]);
 });
 
 test("a pit lined while the spell flies takes the goat; an unlined one does not", async (t) => {

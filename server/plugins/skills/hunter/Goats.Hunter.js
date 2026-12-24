@@ -106,8 +106,8 @@ const TEXT = {
 };
 
 /**
- * Goats on the move: npc -> { player, npc, to, refusal, xp, leap, due, leaping } for the ones bound for the pit, `refusal`
- * when it won't take them; { push, left } for the others; `until` the tick a dragged one gets there; `stuck`.
+ * Goats on the move: npc -> { player, npc, to, refused, xp, leap, due, leaping } for the ones bound for the pit, `refused`
+ * when it wouldn't take them as they set off; { push, left } for the others; `until` the tick a dragged one gets there; `stuck`.
  */
 const drives = new Map();
 /** Spells on their way: { player, npc, due }. */
@@ -162,8 +162,12 @@ function change(player, values) {
   sync(player);
 }
 
-/** The player clicked on something here: a cast that waits for the last one is off. */
-const clicked = (player) => waiting.delete(player);
+/** "player:world-input": a click on something in the world takes the place of a cast that waits; one in the inventory doesn't. */
+function clicked({ player, packet }) {
+  const inInventory = packet.type === "inventory_action" || packet.type === "widget_target" || packet.target?.kind === "inventory";
+  const examine = packet.type === "ground_item_action" && packet.option?.toLowerCase() === "examine";
+  if (!inInventory && !examine) waiting.delete(player);
+}
 
 function questDone(player) {
   if (C.questComplete(player, QUEST)) return true;
@@ -199,13 +203,11 @@ function giveSpikes(player, amount) {
 }
 
 function takeSpikes(amount, { player }) {
-  clicked(player);
   if (questDone(player)) giveSpikes(player, amount);
   return true;
 }
 
 function takeSpikesX({ player, object }) {
-  clicked(player);
   if (!questDone(player)) return true;
   player.setEnteredAmountAction({
     execute: (entered) => {
@@ -218,7 +220,6 @@ function takeSpikesX({ player, object }) {
 }
 
 function takeCattleprod({ player }) {
-  clicked(player);
   if (!questDone(player)) return true;
   const id = H.core.ItemIdentifiers.CATTLEPROD, inventory = player.getInventory();
   const refused = C.hasTool(player, id) ? TEXT.haveCattleprod : inventory.getFreeSlots() <= 0 ? TEXT.noRoomForCattleprod : null;
@@ -230,7 +231,6 @@ function takeCattleprod({ player }) {
 // --- The pit's options
 
 function line({ player }) {
-  clicked(player);
   if (!allowed(player)) return true;
   const spikes = H.core.ItemIdentifiers.WOODEN_SPIKES;
   if (!player.getInventory().contains(spikes)) {
@@ -256,7 +256,6 @@ function use(event) {
 }
 
 function inspect({ player }) {
-  clicked(player);
   const goats = goatsIn(player), holds = capacity(player), { spikes } = pit(player);
   if (look(player) === STATE.empty) {
     player.sendMessage(`The pit is currently empty and needs lining with spikes. The pit can hold ${holds} goats.`);
@@ -267,13 +266,11 @@ function inspect({ player }) {
 }
 
 function check({ player }) {
-  clicked(player);
   player.sendMessage(TEXT.nothing);
   return true;
 }
 
 function clear({ player }) {
-  clicked(player);
   if (C.active(player) && !player.busy()) sortNext(player);
   return true;
 }
@@ -415,7 +412,6 @@ function crossesPit(from, to) {
 
 function prod({ player, npc }) {
   if (!isGoat(npc)) return false;
-  clicked(player);
   if (!allowed(player)) return true;
   const weapon = player.getEquipment().getItems()[H.core.Equipment.WEAPON_SLOT]?.getId() ?? -1;
   if (weapon !== H.core.ItemIdentifiers.CATTLEPROD) {
@@ -427,7 +423,7 @@ function prod({ player, npc }) {
   C.cancel(player);
   player.performAnimation(new H.core.Animation(SEQ.prod));
   bleat({ player, npc }, SOUND.bleat, "BAAAAAH!", SHOUT_CHANCE.prod);
-  drive(player, npc, to ? { to, refusal: refusal(player), xp: DRIVE_XP.prod, leap: SEQ.leap } : { push, left: PUSH_TILES });
+  drive(player, npc, to ? { to, refused: refusal(player) !== null, xp: DRIVE_XP.prod, leap: SEQ.leap } : { push, left: PUSH_TILES });
   return true;
 }
 
@@ -442,7 +438,7 @@ function lureVisuals(player, npc, target) {
   return landing;
 }
 
-/** Casts in place of what the player is doing here. A cast the game refuses (Dark Lure within its 17 ticks) stops nothing. */
+/** Casts in place of what the player is doing here. A cast the game refuses (Dark Lure within its 17 ticks) lets it go on. */
 function castNow({ player, consumeRunes }) {
   const action = H.actions.get(player);
   H.actions.delete(player);
@@ -460,6 +456,7 @@ function cast(event) {
   if (!isGoat(npc) || spellId !== Grab.SPELL_ID && spellId !== DARK_LURE) return;
   event.handled = true;
   waiting.delete(player);
+  H.core.TaskManager.cancelWalkToTasks(player.getIndex()); // still on the way to another goat, or to anything else
   if (!allowed(player) || !free(player, npc)) return;
   if (spellId === Grab.SPELL_ID && H.tick < (nextCast.get(player) ?? 0)) {
     waiting.set(player, { event, location: player.getLocation().clone() });
@@ -477,19 +474,21 @@ function cast(event) {
 function castWaited(event) {
   const { player, npc } = event;
   waiting.delete(player);
+  if (!C.available(npc)) return;
   if (player.getLocation().isWithinDistance(npc.getLocation(), CAST_RANGE)) cast(event);
   else player.getMovementQueue().walkToEntity(npc, () => { if (!player.busy()) cast(event); }, CAST_RANGE, true, false, 1);
 }
 
+/** The ones that land first: a goat already on its way isn't cast at again. */
 function processCasts() {
-  for (const [player, { event, location }] of waiting) {
-    if (!C.active(player) || player.busy() || !player.getLocation().equals(location)) waiting.delete(player);
-    else if (H.tick >= (nextCast.get(player) ?? 0)) castWaited(event);
-  }
   for (const flight of flights) {
     if (H.tick < flight.due) continue;
     flights.delete(flight);
     land(flight);
+  }
+  for (const [player, { event, location }] of waiting) {
+    if (!C.active(player) || player.busy() || !player.getLocation().equals(location)) waiting.delete(player);
+    else if (H.tick >= (nextCast.get(player) ?? 0)) castWaited(event);
   }
 }
 
@@ -498,7 +497,7 @@ function land({ player, npc }) {
   if (!C.active(player) || C.distance(player.getLocation(), npc.getLocation()) > PULL_RANGE || !free(player, npc)) return;
   const at = npc.getLocation(), from = player.getLocation();
   bleat({ player, npc }, SOUND.bleat, "Baaaa?", SHOUT_CHANCE.spell);
-  if (crossesPit(at, from)) drag(player, npc, { to: nearestEdge(at), refusal: refusal(player), xp: DRIVE_XP.spell, leap: SEQ.draggedLeap });
+  if (crossesPit(at, from)) drag(player, npc, { to: nearestEdge(at), refused: refusal(player) !== null, xp: DRIVE_XP.spell, leap: SEQ.draggedLeap });
   else drag(player, npc);
 }
 
@@ -547,8 +546,9 @@ function processDrive(state) {
   }
   if (state.due === undefined) {
     npc.setPositionToFace(new H.core.Location(CENTRE.x, CENTRE.y, at.getZ()));
-    if (state.refusal) {
-      player.sendMessage(state.refusal);
+    const refused = state.refused && refusal(player); // the player may have lined it meanwhile
+    if (refused) {
+      player.sendMessage(refused);
       release(npc);
       return;
     }
@@ -658,7 +658,7 @@ function cleanup({ player }) {
 }
 
 module.exports = {
-  ATTRIBUTE, VARBIT, takeSpikes, takeSpikesX, takeCattleprod, line, use, inspect, check, clear, prod, cast, process,
+  ATTRIBUTE, VARBIT, takeSpikes, takeSpikesX, takeCattleprod, line, use, inspect, check, clear, prod, cast, clicked, process,
   capacity, clearXp, crossesPit, nearestEdge, edgeAhead, geoffVariant, geoffCondition, geoffLine, geoffMessage, canBank, levelUp, login,
   cleanup,
 };

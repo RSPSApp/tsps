@@ -8,6 +8,7 @@
  */
 const { aboard, onTheWay } = require("../../world/Landing");
 const { ignoreInputNow } = require("../../objects/ArriveDelay");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 const STAGE = Object.freeze({
   NOT_STARTED: 0,
@@ -120,11 +121,10 @@ function migrate(player) {
 
 const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
 
-/** Carried or banked (bank tabs only: the search tab repeats them, placeholders hold 0). */
-const owned = (player, itemId) => held(player, itemId) || player.getBanks().some((bank, tab) =>
-  tab !== shared.core.Bank.BANK_SEARCH_TAB_INDEX && Number(bank?.getAmount(itemId) ?? 0) > 0);
+/** Carried, banked, in a grave or at Death's Office, or on the ground as the player's own: not lost (OwnedItems.Quests.js). */
+const owned = (player, itemId, options) => ownsAnywhere(shared.api, player, itemId, options);
 
-const banked = (player, itemId) => !held(player, itemId) && owned(player, itemId);
+const banked = (player, itemId) => !held(player, itemId) && shared.core.Bank.owns(player, itemId);
 
 /** Into the inventory, what does not fit onto the floor. */
 function give(player, itemId, amount = 1) {
@@ -139,6 +139,22 @@ function takeOne(player, itemId) {
 }
 
 const hasRoom = (player) => player.getInventory().getFreeSlots() > 0;
+
+/** Closes a talk whose next line is no longer true: an item it hands over is gone, or one it gives has no room. */
+function endTalk(player) {
+  player.getPacketSender().sendInterfaceRemoval();
+}
+
+/** Players the quest has talked to: a Continue still reaches a talk on the tick its player dies, so the death ends it. */
+const talked = new WeakSet();
+
+function noteTalk({ player, playing }) {
+  if (playing?.page === PAGE || String(playing?.variant ?? "").startsWith("showing-digsite-certificates")) talked.add(player);
+}
+
+function endTalkOnDeath({ player }) {
+  if (talked.delete(player)) endTalk(player);
+}
 
 function dialogue(player, ...entries) {
   const builder = new shared.core.DialogueChainBuilder();
@@ -244,6 +260,6 @@ module.exports = {
   OPAL_ASKED_ATTRIBUTE, EXPERT_LETTER_ATTRIBUTE, WEST_ROPE_ATTRIBUTE, EAST_ROPE_ATTRIBUTE,
   BRICKS_SEARCHED_ATTRIBUTE, TABLET_TAKEN_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
   CLIMB_PAID_ATTRIBUTE, DIG_PAID_ATTRIBUTE, STATE_VERSION,
-  init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne, hasRoom,
+  init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne, hasRoom, endTalk, noteTalk, endTalkOnDeath,
   dialogue, playerSays, npcSays, itemBox, isWorking, isHeld, inChat, mayStart, leaveStep, unmoved, stays, work, payOnce, onArrival,
 };

@@ -120,6 +120,26 @@ function letterLine(request) {
   };
 }
 
+/** Terry writes the letter again as he says so. No capture: a full pack's words are the server's own. */
+const LETTER_REWRITTEN = "I can't believe it! I go to all the effort";
+
+/** For one on the ground or in a grave, which none of his answers speak of. Ours: no recording. */
+const LETTER_ELSEWHERE = "Your letter is still where you left it.";
+
+function rewrittenLetterLine(request) {
+  if (request.npcId !== TERRY_NPC_ID || !String(request.text ?? "").startsWith(LETTER_REWRITTEN)) return;
+  const { player } = request, letter = items().INVITATION_LETTER;
+  request.before = () => {
+    if (S.owned(player, letter)) {
+      player.sendMessage(LETTER_ELSEWHERE);
+      return S.endTalk(player);
+    }
+    if (S.hasRoom(player)) return void player.getInventory().adds(letter, 1);
+    player.getInventory().full();
+    S.endTalk(player);
+  };
+}
+
 function terryVariant(player) {
   if (talismanDue(player)) return TERRY_TALISMAN;
   return S.stageOf(player) >= STAGE.SHAFTS ? TERRY_AFTER_INVITATION : TERRY_INTRO;
@@ -141,7 +161,8 @@ function answerCondition({ player, npcId, stepId }) {
     if (stepId === LETTER_HELD) return S.held(player, I.INVITATION_LETTER);
     if (stepId === LETTER_BANKED) return S.banked(player, I.INVITATION_LETTER);
     if (stepId === LETTER_LOST) {
-      return S.stageOf(player) === STAGE.TALISMAN && expertLetterGiven(player) && !S.owned(player, I.INVITATION_LETTER);
+      return S.stageOf(player) === STAGE.TALISMAN && expertLetterGiven(player) && !S.held(player, I.INVITATION_LETTER)
+        && !S.banked(player, I.INVITATION_LETTER);
     }
   }
   if (npcId === DOUG_NPC_ID) {
@@ -149,10 +170,6 @@ function answerCondition({ player, npcId, stepId }) {
     if (stepId === DOUG_HAS_KEY) return S.owned(player, I.CHEST_KEY_2);
   }
   return null;
-}
-
-function handleChosenCondition({ player, npcId, stepId }) {
-  if (npcId === TERRY_NPC_ID && stepId === LETTER_LOST) S.give(player, items().INVITATION_LETTER);
 }
 
 function finishQuest(player) {
@@ -262,8 +279,14 @@ function handleAction(event) {
   if (npcId === TERRY_NPC_ID && stepId === QUEST_COMPLETE_ACTION) return finishQuest(player);
   // Each comes in a box with its item (rsprox.com f363cd11 ticks 3683 and 4306).
   if (npcId === DOUG_NPC_ID && stepId === DOUG_KEY_MESSAGE) {
-    S.give(player, items().CHEST_KEY_2);
-    event.box = { items: [items().CHEST_KEY_2] };
+    const key = items().CHEST_KEY_2;
+    event.end = S.owned(player, key) || !S.hasRoom(player);
+    if (event.end) {
+      if (!S.hasRoom(player)) player.getInventory().full();
+      return;
+    }
+    player.getInventory().adds(key, 1);
+    event.box = { items: [key] };
     return;
   }
   if (npcId === TERRY_NPC_ID && stepId === GOLD_BARS_MESSAGE) {
@@ -290,7 +313,7 @@ function handleItemOnNpc(event) {
       return play(player, targetId, "making-a-discovery-talking-to-terry-again-using-a-second-invitation-on-a-workman");
     }
     if (S.stageOf(player) !== STAGE.TALISMAN || !expertLetterGiven(player)) return;
-    S.takeOne(player, I.INVITATION_LETTER);
+    if (!S.takeOne(player, I.INVITATION_LETTER)) return;
     S.setStage(player, STAGE.SHAFTS);
     return play(player, targetId, "making-a-discovery-talking-to-terry-again-giving-a-workman-the-invitation");
   }
@@ -398,7 +421,7 @@ function itemOnBricks(player, itemId) {
   const I = items();
   const stage = S.stageOf(player);
   if (itemId === I.CHEMICAL_COMPOUND && stage === STAGE.SHAFTS) {
-    S.takeOne(player, itemId);
+    if (!S.takeOne(player, itemId)) return false;
     player.getInventory().adds(items().VIAL, 1); // f363cd11 tick 4010, 97746f92 tick 1051
     player.performAnimation(new S.shared.core.Animation(POUR_COMPOUND_ANIMATION));
     S.setStage(player, STAGE.FUSE);
@@ -474,10 +497,10 @@ function attach(api) {
   api.onItemAction("Invitation letter", { Read: readInvitation });
   api.onItemAction("Stone tablet", { Read: readTablet });
   api.onCustomEvent("loc-teleports:arrived", animateClimbUp);
-  api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", buckleLine);
   api.onCustomEvent("npc-dialogue:line", letterLine);
+  api.onCustomEvent("npc-dialogue:line", rewrittenLetterLine);
   holdSceneClicks(api, isHeld);
   api.onCustomEvent("teleport:can-start", refuseTeleport);
   for (const leave of [leaveBlast, S.leaveStep]) {

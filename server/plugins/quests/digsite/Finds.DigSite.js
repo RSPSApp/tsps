@@ -387,8 +387,9 @@ function digSoil(player, toolId, dig) {
     const rewards = dig.level === 3 ? soilRewards() : lowDigRewards(dig.level);
     let reward = rewards[Math.floor(Math.random() * rewards.length)];
     if (!reward) return void player.sendMessage("You find nothing.");
+    // Wiki: one dropped can be found again.
     const dueTalisman = S.stageOf(player) === STAGE.TALISMAN &&
-      player.getAttribute(S.EXPERT_LETTER_ATTRIBUTE) !== true && !S.owned(player, I.ANCIENT_TALISMAN);
+      player.getAttribute(S.EXPERT_LETTER_ATTRIBUTE) !== true && !S.owned(player, I.ANCIENT_TALISMAN, { ground: false });
     // The quest-only talisman slot gives ten coins when no talisman is due.
     if (reward[0] === I.ANCIENT_TALISMAN && !dueTalisman) reward = [I.COINS, 10];
     S.give(player, reward[0], reward[1]);

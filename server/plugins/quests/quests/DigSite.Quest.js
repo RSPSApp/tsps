@@ -113,4 +113,6 @@ module.exports = function registerDigSiteQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.registerDefinitionSource("ground_items", { name: "dig-site", load: arceniaSpawns });
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("npc-dialogue:line", S.noteTalk);
+  api.onCustomEvent("player:death-began", S.endTalkOnDeath);
 };

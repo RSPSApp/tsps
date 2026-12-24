@@ -133,6 +133,221 @@ test("levels of 1 start the quest and are stopped at each step that needs more, 
   }
 });
 
+/* ---------------------------------------------------------------- talks */
+
+const RIGHT = ["The study of the earth, its contents and history.", "All that have passed the appropriate Earth Sciences exam.",
+  "Gloves and boots to be worn at all times; proper tools must be used."];
+/** Each exchange: who is spoken to, the last line before it, the item it takes and the one it gives. */
+const EXCHANGES = {
+  "the start": { npc: EXAMINER, picks: ["Can I take an exam?", "Yes."], line: "Of course.", gives: I.UNSTAMPED },
+  "the stamp": { npc: CURATOR, stage: 1, items: [I.UNSTAMPED], line: /don't see why not/, takes: I.UNSTAMPED },
+  "the letter handed in": { npc: EXAMINER, stage: 1, items: [I.SEALED], attributes: STAMPED, line: "Good good, we will begin the exam", takes: I.SEALED },
+  "the examiner's letter again": { npc: EXAMINER, stage: 1, picks: ["I have lost the letter you gave me."], line: "I have lost the letter", gives: I.UNSTAMPED },
+  "the curator's letter again": { npc: CURATOR, stage: 1, attributes: STAMPED, line: "I seem to have lost the letter", gives: I.SEALED },
+  "a second letter stamped": { npc: CURATOR, stage: 1, items: [I.UNSTAMPED], attributes: STAMPED, line: "I have another letter here", takes: I.UNSTAMPED },
+  "the teddy": { npc: PURPLE, stage: 2, items: [I.TEDDY], attributes: lost("teddy"), line: "Guess what I found.", takes: I.TEDDY },
+  "the cup": { npc: ORANGE, stage: 2, items: [I.CUP], attributes: lost("special-cup"), line: "Hello there.", takes: I.CUP },
+  "the skull": { npc: GREEN, stage: 2, items: [I.SKULL], attributes: lost("animal-skull"), line: "Is this your animal skull?", takes: I.SKULL },
+  "the opal": { npc: PURPLE, stage: 4, items: [I.OPAL], attributes: { "dig-site:opal-asked": true }, line: "Wow, great, you've found one.", takes: I.OPAL },
+  "the tea": { npc: GUIDE, stage: 2, items: [I.TEA], line: "I've some here that you can have.", takes: I.TEA },
+  "the first certificate": { npc: EXAMINER, stage: 2, attributes: learnt(1), picks: ["Yes, I certainly am.", ...RIGHT], line: "Let's see how you did", floor: [I.TROWEL, I.CERTIFICATE_1] },
+  "the trowel again": { npc: EXAMINER, stage: 3, picks: ["I have lost my trowel."], line: "I have lost my trowel.", gives: I.TROWEL },
+  "the trowel after the exams": { npc: EXAMINER, stage: 5, picks: ["I have lost my trowel."], line: "I have lost my trowel.", gives: I.TROWEL },
+  "the talisman": { npc: TERRY, stage: 5, items: [I.TALISMAN], line: "You obviously have a keen eye.", takes: I.TALISMAN },
+  "Terry's letter again": { npc: TERRY, stage: 5, attributes: { "dig-site:expert-letter": true }, picks: ["I lost the letter you gave me."], line: "I lost the letter you gave me.", gives: I.INVITATION },
+  "Doug's key": { npc: DOUG, stage: 6, picks: ["How could I move a large pile of rocks?"], line: /chest key he gave me/, gives: I.KEY },
+  "the powder named": { npc: TERRY, use: I.POWDER, stage: 6, items: [I.POWDER], line: "Really, you do find", takes: I.POWDER, silent: true },
+  "the liquid named": { npc: TERRY, use: I.LIQUID, stage: 6, items: [I.LIQUID], line: "This is a VERY dangerous liquid", takes: I.LIQUID, silent: true },
+  "the compound": { stage: 6, items: [I.MIXTURE, I.ROOT], line: "Excellent! This looks just right!", takes: I.ROOT, silent: true,
+    start: (f) => h.dispatch(f, { type: "inventory_use_on", slot: 0, itemId: I.MIXTURE, widgetId: 149 << 16, target: { kind: "inventory", slot: 1, itemId: I.ROOT, widgetId: 149 << 16 } }) },
+  "the barrel opened": { stage: 6, at: [3364, 3379, 0], items: [I.TROWEL], line: "Great! It's opened", start: itemOn(I.TROWEL, 2359, [3364, 3378]) },
+  "the gold bars": { npc: TERRY, use: I.TABLET, stage: 8, items: [I.TABLET], line: "The expert gives you 2 gold bars", takes: I.TABLET, silent: true },
+  "the gold bars' box": { npc: TERRY, use: I.TABLET, stage: 8, items: [I.TABLET], line: "Thanks for your help; your sharp eyes", takes: I.TABLET, talkOnly: true },
+  "the first certificate shown": { npc: CURATOR, use: I.CERTIFICATE_1, stage: 3, items: [I.CERTIFICATE_1], line: "Look what I have been awarded.", takes: I.CERTIFICATE_1 },
+  "the cake": { npc: CURATOR, use: I.CERTIFICATE_3, stage: 5, items: [I.CERTIFICATE_3], line: "What would you prefer", takes: I.CERTIFICATE_3, menu: "Something to eat please." },
+};
+
+/** Plays an exchange up to the line whose Continue makes it. */
+async function upTo(t, row, extra = []) {
+  const f = actor(t, { ...row, items: [...(row.items ?? []), ...extra] }), picks = [...(row.picks ?? [])];
+  if (row.start) { await row.start(f); for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f); }
+  else if (row.use) await itemOnNpc(row.use)(f, row.npc);
+  else await h.talk(f, h.spawn(f, row.npc, [CENTRE[0] + 1, CENTRE[1], 0]));
+  for (let i = 0; i < 80; i++) {
+    const shown = h.shown(f);
+    assert.ok(shown, "the talk closed too soon");
+    if (shown.who !== "menu" && (typeof row.line === "string" ? shown.text.startsWith(row.line) : row.line.test(shown.text))) {
+      if (row.menu) await h.continueLine(f);
+      return f;
+    }
+    if (shown.who === "menu") await h.choose(f, picks.shift());
+    else await h.continueLine(f);
+  }
+  assert.fail("never got there");
+}
+
+for (const [name, row] of Object.entries(EXCHANGES)) {
+  test(`${name}: nothing changes hands once the talk is cut short`, async (t) => {
+    const control = await upTo(t, row), start = state(control);
+    await control.connection.dispatch([answerTo(control, row)]);
+    h.tick(control);
+    if (row.talkOnly) assert.match(h.shown(control).text, /^The expert gives you 2 gold bars/);
+    else assert.notEqual(state(control), start, "the control: the Continue does it");
+    for (const [way, leave] of [["a real death", die], ["a teleport", teleport], ["a logout", logOut], ["a step aside", stepAside], ["Escape", escape], ["the run orb", runOrb]]) {
+      const f = await upTo(t, row), had = state(f), answer = answerTo(f, row);
+      await leave(f);
+      await f.connection.dispatch([answer]);
+      if (f.gone) f.connection.processTurnPackets();
+      else h.tick(f);
+      assert.equal(state(f), had, way);
+      assert.equal(h.shown(f), null, `${way}: no talk left`);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, `${way}: no box left`);
+    }
+  });
+
+  if (row.takes) test(`${name}: ends without a word once its item is gone`, async (t) => {
+    const f = await upTo(t, row);
+    f.player.getInventory().deleteNumber(row.takes, 1);
+    const had = state(f), heard = f.said.length;
+    await f.connection.dispatch([answerTo(f, row)]);
+    h.tick(f);
+    assert.equal(state(f), had);
+    assert.equal(h.shown(f), null);
+    if (!row.silent) assert.equal(f.said.length, heard, JSON.stringify(f.said.slice(heard)));
+  });
+
+  if (row.gives) test(`${name}: nothing starts, shows or drops with a full pack, and the item comes once there is room`, async (t) => {
+    const f = await upTo(t, row, Array(28).fill(I.JUNK).slice((row.items ?? []).length)), had = state(f);
+    await h.continueLine(f);
+    assert.equal(state(f), had);
+    assert.equal(h.shown(f), null);
+    assert.ok(!f.calls.some(({ name: call }) => call === "sendItemOnInterfaces"), "no item box");
+    assert.match(texts(f).filter((text) => !text.includes("|")).at(-1), /space/);
+    const ground = h.core.ItemOnGroundManager.getGroundItem?.(f.player.getUsername(), row.gives, f.player.getLocation());
+    assert.ok(!ground, "none on the ground");
+    f.player.getInventory().deleteNumber(I.JUNK, 1);
+    for (let i = 0; i < 3; i++) {
+      await h.talk(f, h.spawn(f, row.npc, [CENTRE[0] + 1, CENTRE[1], 0]));
+      const picks = [...(row.picks ?? [])];
+      for (let n = 0; n < 60 && h.shown(f); n++) {
+        const shown = h.shown(f);
+        if (shown.who !== "menu") { await h.continueLine(f); continue; }
+        const pick = shown.text.split("|").find((option) => option === picks[0]);
+        if (!pick) { f.player.closeInterruptibleInterfaces(); break; }
+        await h.choose(f, picks.shift());
+      }
+      // Banked, it is still not lost.
+      if (i === 0 && name !== "the start") {
+        assert.equal(count(f, row.gives), 1);
+        f.player.getInventory().deleteNumber(row.gives, 1);
+        f.player.getBank(0).adds(row.gives, 1);
+      }
+    }
+    const banked = f.player.getBank(0).getAmount(row.gives);
+    assert.equal(count(f, row.gives) + banked, 1, "one, however often it is asked for");
+  });
+}
+
+test("the first certificate and trowel lie at the feet of a player with a full pack", async (t) => {
+  const f = await upTo(t, EXCHANGES["the first certificate"], Array(28).fill(I.JUNK));
+  const dropped = [];
+  t.mock.method(h.core.ItemOnGroundManager, "registers", (player, item) => { dropped.push(item.getId()); });
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 3);
+  assert.deepEqual([count(f, I.TROWEL), count(f, I.CERTIFICATE_1)], [0, 0]);
+  assert.deepEqual(dropped, [I.TROWEL, I.CERTIFICATE_1]);
+});
+
+/* An item put by is not lost: dropped from its slot, banked, or left in the grave of a real death. */
+const PUT_BY = {
+  dropped: async (f, id) => { await itemOption(id, 7)(f); h.tick(f); },
+  banked: (f, id) => { f.player.getInventory().deleteNumber(id, 1); f.player.getBank(0).adds(id, 1); },
+  "in a grave": (f, id) => {
+    f.player.getInventory().adds(I.GOLD_BAR, 5); // worth more: the three a death keeps
+    die(f);
+    for (let i = 0; i < 20 && (f.player.isDyingReturn() || count(f, id)); i++) h.tick(f);
+    const stored = { player: f.player, grave: null, office: [] };
+    h.PM.emitCustomEvent("gravestones:state", stored);
+    assert.ok(stored.grave?.items.some((entry) => entry?.id === id), `${id} is in the grave`);
+    f.player.moveTo(new h.core.Location(...CENTRE));
+    h.tick(f);
+  },
+};
+/** Talks to `npc` to the end, choosing each of `picks` where it is offered; whether all were. */
+async function ask(f, npc, picks = []) {
+  await h.talk(f, h.spawn(f, npc, [CENTRE[0] + 1, CENTRE[1], 0]));
+  const left = [...picks];
+  for (let i = 0; i < 60 && h.shown(f); i++) {
+    const shown = h.shown(f);
+    if (shown.who !== "menu") await h.continueLine(f);
+    else if (left.length && shown.text.split("|").includes(left[0])) await h.choose(f, left.shift());
+    else f.player.closeInterruptibleInterfaces();
+  }
+  return !left.length;
+}
+
+for (const name of ["the examiner's letter again", "the curator's letter again", "the trowel again", "the trowel after the exams", "Terry's letter again", "Doug's key"]) {
+  const row = EXCHANGES[name];
+  test(`${name}: none for a player whose own lies on the ground, in the bank or in a grave`, async (t) => {
+    for (const [where, putBy] of Object.entries(PUT_BY)) {
+      const f = actor(t, { ...row, items: [row.gives] });
+      await putBy(f, row.gives);
+      assert.equal(count(f, row.gives), 0, where);
+      const had = state(f);
+      f.messages.length = 0;
+      await ask(f, row.npc, row.picks);
+      assert.equal(state(f), had, where);
+      if (name === "Terry's letter again" && where !== "banked") assert.ok(texts(f).includes("Your letter is still where you left it."), where);
+    }
+  });
+  test(`${name}: none once it turns up during the talk`, async (t) => {
+    const f = await upTo(t, row);
+    f.player.getBank(0).adds(row.gives, 1);
+    const had = state(f);
+    for (let i = 0; i < 6 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+    assert.equal(state(f), had);
+  });
+}
+
+test("the first exam's trowel, left on the ground by a full pack, is not given again", async (t) => {
+  const f = await upTo(t, EXCHANGES["the first certificate"], Array(28).fill(I.JUNK));
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 3);
+  f.player.closeInterruptibleInterfaces();
+  f.player.getInventory().deleteNumber(I.JUNK, 10);
+  await ask(f, EXAMINER, ["I have lost my trowel."]);
+  assert.equal(count(f, I.TROWEL), 0);
+});
+
+const LATER_EXAMS = {
+  second: { stage: 3, level: 2, ready: "I am ready for the next exam.", certificate: I.CERTIFICATE_2,
+    picks: ["Samples taken in rough form; kept only in sealed containers.", "Finds must be carefully handled, and gloves worn.", "Always handle with care; strike cleanly on its cleaving point."] },
+  third: { stage: 4, level: 3, ready: "I am ready for the last exam...", certificate: I.CERTIFICATE_3,
+    picks: ["Samples cleaned, and carried only in specimen jars.", "Brush carefully and slowly using short strokes.", "Handle bones very carefully and keep them away from other samples."] },
+};
+/** What the quest leaves on the ground from here on. */
+function onTheFloor(t) {
+  const dropped = [];
+  t.mock.method(h.core.ItemOnGroundManager, "registers", (player, item) => { dropped.push([item.getId(), item.getAmount()]); });
+  return dropped;
+}
+for (const [name, exam] of Object.entries(LATER_EXAMS)) test(`the ${name} exam is passed with a full pack, its certificate on the ground`, async (t) => {
+  for (const full of [false, true]) {
+    const f = actor(t, { stage: exam.stage, attributes: learnt(exam.level), items: full ? Array(28).fill(I.JUNK) : [] }), dropped = onTheFloor(t);
+    assert.ok(await ask(f, EXAMINER, [exam.ready, ...exam.picks]));
+    assert.equal(h.stage(f), exam.stage + 1);
+    assert.deepEqual([count(f, exam.certificate), dropped], full ? [0, [[exam.certificate, 1]]] : [1, []]);
+    t.mock.restoreAll();
+  }
+});
+
+test("the second gold bar lies on the ground when the tablet leaves the only free slot", async (t) => {
+  const f = await upTo(t, EXCHANGES["the gold bars"], Array(27).fill(I.JUNK)), dropped = onTheFloor(t);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 9);
+  assert.deepEqual([count(f, I.TABLET), count(f, I.GOLD_BAR), dropped], [0, 1, [[I.GOLD_BAR, 1]]]);
+});
+
 test("the clicks on the side tabs and the run orb do what they say for a player at no step", async (t) => {
   for (const [name, act] of DOINGS) {
     const f = actor(t);

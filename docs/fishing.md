@@ -128,6 +128,12 @@ free-world visual coverage.
   A completed quest counts as taught. The quest answers "fishing:unlocked" for `karambwan_vessel`. **Our own:**
   the refusal, "You need to learn from Lubufu how to fish for Karambwan first." It is on none of the
   recordings searched on rsprox.net and rsprox.com, and on no Wiki page.
+- **Lubufu's own spot (4714, by Brimhaven):** before the quest he answers a click with "Keep off my fishing
+  spot, whippersnapper!" ([Transcript:Lubufu](https://oldschool.runescape.wiki/w/Transcript:Lubufu?oldid=15137146)).
+  His apprentice may practise there until the quest is complete: then the spot "becomes inaccessible"
+  ([Karambwan vessel](https://oldschool.runescape.wiki/w/Karambwan_vessel?oldid=15361867)). **Our own:** that he
+  still says his line during the quest, up to his lesson, and the later message, "Lubufu won't let you fish
+  here any more."
 - **Messages (rsprox):** "You lower the Karambwan vessel." on the click, "You catch a Karambwan!",
   "A Karambwan deftly snatches the Karambwanji from your vessel!" on a miss, and the message box
   "You need a Karambwan vessel to fish here." without a vessel.

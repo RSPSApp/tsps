@@ -15,7 +15,8 @@ travel: manual
 
 Aligned with the user's whole-quest rsprox capture `FairyTale1` (revision 242.1, one account,
 start to finish, SHA-256 `a9d52c2ca369a298f03d241d649dfa57f3e375235ee80a7d91a3479db26b1735`) and
-their earlier revision 241 run (rsprox index recording 1001455). Ticks are FairyTale1's unless a
+their earlier revision 241 run (rsprox index recording 1001455, public as
+[b85fec742e26406f99241ade6214c86a](https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/) with the same ticks). Ticks are FairyTale1's unless a
 recording is named; rsprox.net recording 424 (revision 232) shows the grove after the quest. The
 plugin is `server/plugins/quests/quests/FairytaleIGrowingPains.Quest.js` with its journal and scenes
 in `server/plugins/quests/fairytalei/`; the words come from the Wiki transcripts as
@@ -76,7 +77,8 @@ meeting, set after her "What do you do around here?" talk (1602).
 - **Tanglefoot:** only magic secateurs deal damage; a melee swing with anything else sends "I can't
   deal any damage..." and lands a 0 (1001455 ticks 3033, 3037; a baby: 424 tick 18688); a Wind Blast
   lands a 0 with no message (1001455 tick 3064). Its drop is announced "Untradeable drop: Queen's
-  secateurs" (3994).
+  secateurs" (3994). The secateurs stab with human_sword_stab (386), slash with human_sword_slash (390), and
+  swing with synth ft_secateurs (1106) in both (1001455 ticks 2876-2940).
 - **Completion (4181):** the scroll shows the Queen's secateurs (zoom 400, at 78,128) and "Some Magic
   Secateurs", with jingle 154, quest complete 3
   ([39e3bdf7](https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=400&to=411#t408) tick 408).

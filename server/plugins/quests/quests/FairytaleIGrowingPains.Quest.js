@@ -163,6 +163,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const SCROLL_SECATEURS_ZOOM = 400;
   const SCROLL_SECATEURS_POSITION = [78, 128];
   const COMPLETION_JINGLE = 154; // quest complete 3
+  const SYNTH_SECATEURS = 1106; // ft_secateurs
   const SECATEURS_PRICE = 40000;
   const SECATEURS_BUY_OPTION = "Ok, great.";
 
@@ -1126,6 +1127,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
       && quest.getStage(player) === LEGACY_STAGE_COMPLETE) return true;
     return isComplete(player);
   };
+
+  // The magic secateurs swing with a sound of their own, in every style: Stab (b85fec74 ticks 2876-2894, 39e3bdf7
+  // ticks 77-228) and Slash (b85fec74 ticks 2899-2940). The stab's animation is the item's `attackAnim`.
+  api.registerWeaponProfile({ itemIds: [MAGIC_SECATEURS_ITEM_ID], attackSound: new Sound(SYNTH_SECATEURS, 1, 0, 0) });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

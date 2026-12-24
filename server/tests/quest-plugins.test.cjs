@@ -829,7 +829,11 @@ test('Movario rune door checks the symbol and real carried weight before consumi
   assert.equal(removed.length, 0);
   handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
   assert.equal(removed.length, 0, 'empty slots must not contribute their bogus weight');
-  player.items.push({ getId: () => 29527, getAmount: () => 2, getDefinition: () => ({ getWeight: () => 1000 }) });
+  player.items.push({ getId: () => 995, getAmount: () => 100_000 });
+  handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
+  assert.equal(removed.length, 0, 'coins weigh nothing');
+  // Rune platebody, 9.9 kg.
+  player.items.push({ getId: () => 1127, getAmount: () => 1 });
   handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
   assert.deepEqual(removed, [[556, 1]]);
   assert.deepEqual(player.position, [4181, 4964, 0]);
@@ -949,6 +953,7 @@ function movarioFixture() {
     getInventory() { return { getItems: () => this.items, deleteNumber: (id, amount) => removed.push([id, amount]) }; },
     getEquipment: () => ({ getItems: () => [] }),
     moveTo(location) { this.position = [location.getX(), location.getY(), location.getZ()]; },
+    getCarriedWeightGrams: require('../dist/game/entity/impl/player/Player').Player.prototype.getCarriedWeightGrams,
     getPacketSender() { return { sendVarbit: (id, value) => this.varbits.set(id, value) }; },
   };
   api.context = { api, quest: {}, stage: () => 100, advance() {}, held: () => true,

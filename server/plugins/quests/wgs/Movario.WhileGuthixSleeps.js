@@ -26,13 +26,7 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
   const PAINTING=53885, WALL=53884, GAUGE=53937, DRAWERS=53936, PILE=53935;
   const STATUES=[53928,53929,53930,53931,53932,53933], EXIT=53897;
   const areas=new WeakMap();
-  function weight(p){
-    let grams=0;
-    for(const items of [p.getInventory().getItems(),p.getEquipment().getItems()])for(const item of items){
-      if(item&&item.getId()>=0&&item.getAmount()>0)grams+=(Number(item.getDefinition().getWeight())||0)*item.getAmount();
-    }
-    return Math.floor(grams/1000);
-  }
+  const weight=(p)=>Math.floor(p.getCarriedWeightGrams()/1000);
   class MovarioArea extends PrivateArea {
     constructor(player){super([0,1,2].map(z=>new Boundary(4096,4223,4928,4991,z)));this.player=player;this.guards=[];}
     canTeleport(p){return val(p,TRIES_ATTRIBUTE)!==3&&p.getLocation().getX()>=4160?false:null;}

@@ -124,12 +124,12 @@ function giveStats(player, row) {
   BonusManager.update(player);
 }
 
-/** The row's own kit, worn and carried, back in its slots. Anything there that isn't the challenge's stays put. */
-function giveKit(session) {
+/** A kit (the row's own, or `items`), worn and carried, back in its slots. Anything there that isn't the challenge's stays put. */
+function giveKit(session, items = session.row.items) {
   const { player, row } = session;
   const { BonusManager, Flag, Item, WeaponInterfaceManager } = Common.core;
   session.handsOut ??= new Set(row.items.map(([, , id]) => id));
-  for (const [inventory, slot, id, amount] of row.items) {
+  for (const [inventory, slot, id, amount] of items) {
     const container = inventory === WORN ? player.getEquipment() : player.getInventory();
     const held = container.getItems()[slot]?.getId() ?? -1;
     if (held <= 0 || session.handsOut.has(held)) container.setItem(slot, new Item(id, amount));
@@ -139,6 +139,18 @@ function giveKit(session) {
   WeaponInterfaceManager.assign(player);
   BonusManager.update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
+}
+
+/** Another kit in place of the one they have: what the challenge handed out before goes, wherever they put it. */
+function swapKit(session, items) {
+  const { player, handsOut } = session;
+  const { Item } = Common.core;
+  takeBack(player, handsOut);
+  const worn = player.getEquipment();
+  worn.getItems().forEach((item, slot) => {
+    if (handsOut.has(item?.getId())) worn.setItem(slot, new Item(-1, 0));
+  });
+  giveKit(session, items);
 }
 
 /** Starts a challenge; `begin(session)` puts its opponents in. */
@@ -220,6 +232,11 @@ function refill(player) {
 function mend(npc) {
   const full = npc.getDefinition().getHitpoints();
   if (npc.getHitpoints() < full) npc.setHitpoints(full);
+}
+
+/** Whether someone at a tile of the arena can take that step. */
+function free({ area }, at, dx, dy) {
+  return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -376,5 +393,5 @@ function attachSession(api) {
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, despawn,
-  giveKit, hit, refill, mend, beside, sessionOf, stashed: stash.stashed };
+module.exports = { attachSession, besidePete, start, end, spawn, despawn, PROTECTED_SHARE,
+  giveKit, swapKit, hit, refill, mend, free, beside, sessionOf, stashed: stash.stashed };

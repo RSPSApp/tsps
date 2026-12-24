@@ -49,9 +49,9 @@
  * - The nested "no hammer" jumps in Franklin's repair dialogue lost their target in
  *   the dump, so Franklin lends the hammer as soon as the sheets branch is chosen;
  *   Malignius takes every bone the player is carrying in one hand-in.
- * - The Sea Troll Queen is spawned outside the colony gate (2345,3645) during the
- *   final cutscene rather than in front of the player; talking to Herman again at
- *   that stage offers the wiki's replay/teleport-to-her choice.
+ * - The Sea Troll Queen rises from the water at the colony's north shore during the final
+ *   cutscene; talking to Herman again at that stage offers the wiki's replay/teleport-to-her
+ *   choice.
  * - Arnold's bank/trade/collect refusals and the poll booth/deposit box lines are
  *   not wired; Malignius has no post-seed variant in the dump, so the standard
  *   page plays once the seeds are handed over.
@@ -63,13 +63,11 @@ module.exports = function registerSwanSongQuest(api) {
   const { talkMaySetOff } = require("../../world/LastClick");
   const {
     Animation,
-    GameObject,
     ItemDefinition,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    ObjectManager,
     Skill,
   } = api.core;
   const {
@@ -102,13 +100,15 @@ module.exports = function registerSwanSongQuest(api) {
   const STAGE_COMPLETE = 190;
 
   const HERMAN_NPC_ID = NpcIdentifiers.HERMAN_CARANOS; // 4291
+  /** The floor of Herman's house on the near side of his desk. The map blocks every tile round him, so nobody can stand next to him. */
+  const HERMANS_ROOM = { minX: 2352, maxX: 2355, minY: 3678, maxY: 3682 };
   const FRANKLIN_NPC_ID = NpcIdentifiers.FRANKLIN_CARANOS; // 4292
   const PAGE_OF_FRANKLIN = "Franklin Caranos";
   const ARNOLD_NPC_ID = NpcIdentifiers.ARNOLD_LYDSPOR; // 4293
   const RAMARA_NPC_ID = NpcIdentifiers.RAMARA_DU_CROISSANT; // 4296
   const MALIGNIUS_NPC_ID = NpcIdentifiers.MALIGNIUS_MORTIFER; // 1783
   const FRUMSCONE_NPC_ID = NpcIdentifiers.WIZARD_FRUMSCONE; // 3246
-  const HELPFUL_MASTER_CRAFTER_ID = NpcIdentifiers.MASTER_CRAFTER_2; // 5811, southernmost (door side)
+  const HELPFUL_MASTER_CRAFTER_ID = NpcIdentifiers.MASTER_CRAFTER_3; // 5812, the one with dreadlocks nearest the door (Wiki quick guide)
   const MASTER_CRAFTER_IDS = new Set([
     NpcIdentifiers.MASTER_CRAFTER, // 5810
     NpcIdentifiers.MASTER_CRAFTER_2, // 5811
@@ -156,10 +156,15 @@ module.exports = function registerSwanSongQuest(api) {
     ObjectIdentifiers.COLONY_GATE_2, // 12725
   ]);
   const HERMANS_DESK_OBJECT_ID = ObjectIdentifiers.HERMANS_DESK; // 13607
-  const COLONY_RANGE_OBJECT_ID = ObjectIdentifiers.RANGE_7; // 12611
-  const METAL_PRESS_OBJECT_ID = ObjectIdentifiers.METAL_PRESS; // 13592
-  const FIREBOX_OBJECT_ID = ObjectIdentifiers.FIREBOX; // 13594
-  const BROKEN_WALL_OBJECT_ID = ObjectIdentifiers.BROKEN_WALL_3; // 13583
+  // The map holds these as multilocs on the varbits below; a click names the multiloc.
+  const METAL_PRESS_OBJECT_ID = 13701; // 2341,3675
+  const FIREBOX_OBJECT_ID = 13702; // 2343,3675
+  /** The five holes in the west wall (2311,3681-3685), in the order of their varbits. */
+  const BROKEN_WALL_OBJECT_IDS = [13612, 13613, 13614, 13699, 13700];
+  const FISHING_SPOT_OBJECT_ID = 13477; // 2311,3696: a spot in the water, gone once Arnold has his five fish (varbit 2105 at 6)
+  const VARBIT_FRANKLIN = 2099; // swansong_franklin: 1 met, 2 logs in the firebox, 3 lit, 4 walls mended
+  const VARBITS_WALLS = [2100, 2101, 2102, 2103, 2104]; // swansong_wall_1-5: 1 mended
+  const VARBIT_ARNOLD = 2105; // swansong_arnold: 1 met, then one more for each fish handed in
 
   const ONE_SMALL_FAVOUR_KEY = "one_small_favour";
   const GARDEN_OF_TRANQUILLITY_KEY = "garden_of_tranquillity";
@@ -175,22 +180,14 @@ module.exports = function registerSwanSongQuest(api) {
   const CATCH_COUNT_ATTRIBUTE = "quest.swan_song.catch-count";
   const MALIGNIUS_MET_ATTRIBUTE = "quest.swan_song.malignius-met";
   const BONES_GIVEN_ATTRIBUTE = "quest.swan_song.bones-given";
-  const CRAFTER_ASKED_ATTRIBUTE = "quest.swan_song.crafter-asked";
   const CRAFTER_TOLD_ATTRIBUTE = "quest.swan_song.crafter-told";
   const FRUMSCONE_DECLINED_ATTRIBUTE = "quest.swan_song.frumscone-declined";
+  const JOB_ATTRIBUTES = new Set([FRANKLIN_MET_ATTRIBUTE, FIREBOX_LOADED_ATTRIBUTE, FIREBOX_LIT_ATTRIBUTE,
+    WALL_BITS_ATTRIBUTE, ARNOLD_MET_ATTRIBUTE, MONKFISH_GIVEN_ATTRIBUTE]);
   const ENTERED_COLONY_ATTRIBUTE = "quest.swan_song.entered-colony";
   const TROLLS_LEFT_ATTRIBUTE = "quest.swan_song.trolls-left";
 
   // Player tiles are free of map scenery (checked against the cache collision map).
-  const PRESS_TILE = { x: 2334, y: 3674, z: 0 };
-  const FIREBOX_TILE = { x: 2335, y: 3674, z: 0 };
-  const WALL_TILES = [
-    { x: 2312, y: 3665, z: 0 },
-    { x: 2314, y: 3667, z: 0 },
-    { x: 2313, y: 3669, z: 0 },
-    { x: 2314, y: 3671, z: 0 },
-    { x: 2312, y: 3673, z: 0 },
-  ];
   // Outside the colony gate, north of the tunnel hole where the Wise Old Man waits.
   const BATTLE_TILES = [
     { x: 2335, y: 3648, z: 0 },
@@ -204,7 +201,10 @@ module.exports = function registerSwanSongQuest(api) {
     { x: 2346, y: 3658, z: 0 },
     { x: 2340, y: 3660, z: 0 },
   ];
-  const SEA_TROLL_QUEEN_TILE = { x: 2345, y: 3645, z: 0 };
+  // "Emerges from the water" (Wiki), about the Quest Helper's 2347,3704: her five tiles then touch the shore (y 3701),
+  // so she can be meleed. She was put outside the gate (2345,3645), where neither the guide nor a player looks.
+  const SEA_TROLL_QUEEN_TILE = { x: 2345, y: 3702, z: 0 };
+  const QUEEN_SHORE_TILE = { x: 2347, y: 3699, z: 0 };
   const COLONY_LANDING_TILE = { x: 2345, y: 3664, z: 0 };
   const GATE_TILE_SOUTH = { x: 2345, y: 3663, z: 0 }; // inside the colony
   const GATE_TILE_NORTH = { x: 2343, y: 3661, z: 0 }; // outside, by the tunnel hole
@@ -219,7 +219,6 @@ module.exports = function registerSwanSongQuest(api) {
   const BATTLE_TROLLS = new Map();
   const FISHING_TROLLS = new Map();
   const QUEENS = new Map();
-  let objectsInstalled = false;
 
   let quest;
 
@@ -235,6 +234,24 @@ module.exports = function registerSwanSongQuest(api) {
 
   function setFlag(player, attribute, value = 1) {
     player.setAttribute(attribute, value);
+    if (JOB_ATTRIBUTES.has(attribute)) sendJobs(player);
+  }
+
+  /**
+   * How far the two colony jobs are: the press, firebox, walls and fishing spot are drawn from these, and Quest Helper
+   * reads its steps from them (SwanSong.java, FixWall.java, FishMonkfish.java). No recording has the jobs being done.
+   */
+  function sendJobs(player) {
+    const packets = player.getPacketSender();
+    const walls = flag(player, WALL_BITS_ATTRIBUTE);
+    let franklin = 0;
+    if (franklinDone(player)) franklin = 4;
+    else if (flag(player, FIREBOX_LIT_ATTRIBUTE)) franklin = 3;
+    else if (flag(player, FIREBOX_LOADED_ATTRIBUTE)) franklin = 2;
+    else if (flag(player, FRANKLIN_MET_ATTRIBUTE)) franklin = 1;
+    packets.sendVarbit(VARBIT_FRANKLIN, franklin);
+    VARBITS_WALLS.forEach((varbit, index) => packets.sendVarbit(varbit, (walls >> index) & 1));
+    packets.sendVarbit(VARBIT_ARNOLD, flag(player, ARNOLD_MET_ATTRIBUTE) ? 1 + flag(player, MONKFISH_GIVEN_ATTRIBUTE) : 0);
   }
 
   function isQuestComplete(player, key) {
@@ -293,7 +310,7 @@ module.exports = function registerSwanSongQuest(api) {
   }
 
   function franklinDone(player) {
-    return wallsRepaired(player) >= WALL_TILES.length;
+    return wallsRepaired(player) >= BROKEN_WALL_OBJECT_IDS.length;
   }
 
   function arnoldDone(player) {
@@ -308,11 +325,6 @@ module.exports = function registerSwanSongQuest(api) {
       bits >>= 1;
     }
     return count;
-  }
-
-  function wallIndexAt(location) {
-    if (!location) return -1;
-    return WALL_TILES.findIndex((tile) => tile.x === location.x && tile.y === location.y);
   }
 
   function sheetCount(player) {
@@ -511,14 +523,14 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (MASTER_CRAFTER_IDS.has(npcId)) {
+      if (stage === STAGE_CRAFTER && npcId === HELPFUL_MASTER_CRAFTER_ID) {
+        return "talking-to-a-master-crafter-talking-to-the-master-crafter-near-the-door-again";
+      }
       if (stage !== STAGE_MALIGNIUS || flag(player, BONES_GIVEN_ATTRIBUTE) < 7) return null;
-      if (flag(player, CRAFTER_TOLD_ATTRIBUTE)) return null;
       if (npcId !== HELPFUL_MASTER_CRAFTER_ID) {
         return "talking-to-a-master-crafter-talking-to-any-other-master-crafter-including-the-one-with-a-skillcape";
       }
-      return flag(player, CRAFTER_ASKED_ATTRIBUTE)
-        ? "talking-to-a-master-crafter-talking-to-the-master-crafter-near-the-door-again"
-        : "talking-to-a-master-crafter-talking-to-the-non-descript-master-crafter-closest-to-the-door";
+      return "talking-to-a-master-crafter-talking-to-the-non-descript-master-crafter-closest-to-the-door";
     }
 
     return null;
@@ -572,7 +584,7 @@ module.exports = function registerSwanSongQuest(api) {
           flag(player, SHEETS_MADE_ATTRIBUTE) > 0
         );
       case "9KFPTE": // With the correct amount of sheets:
-        return wallsRepaired(player) < WALL_TILES.length && sheetCount(player) >= WALL_TILES.length - wallsRepaired(player);
+        return wallsRepaired(player) < BROKEN_WALL_OBJECT_IDS.length && sheetCount(player) >= BROKEN_WALL_OBJECT_IDS.length - wallsRepaired(player);
       case "ZkXjEJ": // If the player does not have a net:
         return !held(player, SMALL_FISHING_NET_ITEM_ID);
       case "lQlQDc": // With no fish:
@@ -650,9 +662,9 @@ module.exports = function registerSwanSongQuest(api) {
     if (npcId === FRANKLIN_NPC_ID) {
       if (text.includes("give you [amount] gp")) text = text.replace("[amount]", String(sheetCount(player) * 20));
       if (text.includes("[the broken sections/")) {
-        const remaining = WALL_TILES.length - wallsRepaired(player);
+        const remaining = BROKEN_WALL_OBJECT_IDS.length - wallsRepaired(player);
         const label =
-          remaining >= WALL_TILES.length
+          remaining >= BROKEN_WALL_OBJECT_IDS.length
             ? "the broken sections"
             : remaining === 1
               ? "the last piece of wall"
@@ -663,7 +675,7 @@ module.exports = function registerSwanSongQuest(api) {
         );
       }
       if (text.includes("[[Amount] more/another]")) {
-        const missing = Math.max(1, WALL_TILES.length - wallsRepaired(player) - sheetCount(player));
+        const missing = Math.max(1, BROKEN_WALL_OBJECT_IDS.length - wallsRepaired(player) - sheetCount(player));
         const label = missing === 1 ? "another iron sheet" : `${missing} more iron sheets`;
         text = text
           .replace("[[Amount] more/another] iron [sheets/sheet]", label)
@@ -725,9 +737,6 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (MASTER_CRAFTER_IDS.has(npcId)) {
-      if (text === "Yeah?" || text.startsWith("Hello, and welcome to the Crafting Guild")) {
-        setFlag(player, CRAFTER_ASKED_ATTRIBUTE);
-      }
       if (
         npcId === HELPFUL_MASTER_CRAFTER_ID &&
         text === "Yeah, yeah. You need to chill out more, dude."
@@ -847,6 +856,7 @@ module.exports = function registerSwanSongQuest(api) {
           if (taken > 0) {
             player.getInventory().deleteNumber(BONES_ITEM_ID, taken);
             setFlag(player, BONES_GIVEN_ATTRIBUTE, flag(player, BONES_GIVEN_ATTRIBUTE) + taken);
+            player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
           }
         }
         return;
@@ -1005,9 +1015,8 @@ module.exports = function registerSwanSongQuest(api) {
       return;
     }
 
-    if (objectId === BROKEN_WALL_OBJECT_ID) {
-      const index = wallIndexAt(event.location);
-      if (index < 0) return;
+    const index = BROKEN_WALL_OBJECT_IDS.indexOf(objectId);
+    if (index !== -1) {
       event.handled = true;
       const repaired = (flag(player, WALL_BITS_ATTRIBUTE) & (1 << index)) !== 0;
       if (itemId === IRON_SHEET_ITEM_ID) {
@@ -1036,15 +1045,6 @@ module.exports = function registerSwanSongQuest(api) {
       play(player, FRANKLIN_NPC_ID, "helping-franklin-using-any-other-item-on-the-broken-wall");
       return;
     }
-
-    if (objectId === COLONY_RANGE_OBJECT_ID && itemId === FRESH_MONKFISH_ITEM_ID) {
-      if (stage < STAGE_JOBS || stage >= STAGE_JOBS_DONE) return;
-      event.handled = true;
-      if (!held(player, FRESH_MONKFISH_ITEM_ID)) return;
-      player.getInventory().deleteNumber(FRESH_MONKFISH_ITEM_ID, 1);
-      player.getInventory().adds(COOKED_MONKFISH_ITEM_ID, 1);
-      player.sendMessage("You cook the fresh monkfish.");
-    }
   }
 
   /** Net on the quest's fishing spot: fresh monkfish one per click, trolls at 1/3/4. */
@@ -1052,6 +1052,11 @@ module.exports = function registerSwanSongQuest(api) {
     const { player, npcId, clickType, definition } = event;
     if (npcId !== FISHING_SPOT_NPC_ID) return false;
     if (definition?.getActions?.()[clickType - 1] !== "Net") return false;
+    return netFreshMonkfish(event);
+  }
+
+  function netFreshMonkfish(event) {
+    const { player } = event;
     if (quest.getStage(player) !== STAGE_JOBS || !flag(player, ARNOLD_MET_ATTRIBUTE)) return false;
     if (!held(player, SMALL_FISHING_NET_ITEM_ID)) {
       event.handled = true;
@@ -1096,19 +1101,6 @@ module.exports = function registerSwanSongQuest(api) {
   // Objects, doors and the desk
   // ==========================================================================
 
-  function registerObject(objectId, tile) {
-    const object = new GameObject(objectId, new Location(tile.x, tile.y, tile.z), 10, 0, null);
-    ObjectManager.register(object, true);
-  }
-
-  function installObjects() {
-    if (objectsInstalled) return;
-    objectsInstalled = true;
-    registerObject(METAL_PRESS_OBJECT_ID, PRESS_TILE);
-    registerObject(FIREBOX_OBJECT_ID, FIREBOX_TILE);
-    for (const tile of WALL_TILES) registerObject(BROKEN_WALL_OBJECT_ID, tile);
-  }
-
   function handleObjectInteraction(event) {
     const { player, objectId, clickType, definition, location } = event;
 
@@ -1118,6 +1110,11 @@ module.exports = function registerSwanSongQuest(api) {
       const fromInside = player.getLocation().getY() > location.y;
       const target = fromInside ? GATE_TILE_NORTH : GATE_TILE_SOUTH;
       player.moveTo(new Location(target.x, target.y, target.z));
+      return;
+    }
+
+    if (objectId === FISHING_SPOT_OBJECT_ID) {
+      if (clickType === 1) netFreshMonkfish(event);
       return;
     }
 
@@ -1136,6 +1133,25 @@ module.exports = function registerSwanSongQuest(api) {
   // ==========================================================================
   // Battles
   // ==========================================================================
+
+  /**
+   * What the client is sent for a saved stage: what the player does next, as Quest Helper's steps have it (SwanSong.java).
+   * The cache agrees where it can: the colony's Wise Old Man (3365) is there at 65-150 and 180 and gone at 160-170, for the
+   * queen. The recordings hold only the value sent at login, so none shows the quest being played.
+   */
+  function nativeStage(stage, player) {
+    if (stage >= STAGE_COMPLETE) return 200;
+    switch (stage) {
+      case STAGE_BATTLE: return 50; // beat the trolls
+      case STAGE_JOBS: return 70; // Franklin's and Arnold's jobs
+      case STAGE_MALIGNIUS: return flag(player, BONES_GIVEN_ATTRIBUTE) >= 7 ? 120 : 110; // the crafter once he has his bones
+      case STAGE_CRAFTER: return 130; // bring the airtight pot
+      case STAGE_SEEDS: return 140; // back to Herman
+      case STAGE_QUEEN: return 170; // kill the queen
+      case STAGE_QUEEN_DEAD: return 180; // Herman, to finish
+      default: return stage;
+    }
+  }
 
   function startColonyBattle(player) {
     if (quest.getStage(player) !== STAGE_COLONY) return;
@@ -1188,12 +1204,7 @@ module.exports = function registerSwanSongQuest(api) {
   }
 
   function moveToQueen(player) {
-    const queen = QUEENS.get(player);
-    const location = queen?.getLocation?.();
-    const x = location?.getX?.() ?? SEA_TROLL_QUEEN_TILE.x;
-    const y = location?.getY?.() ?? SEA_TROLL_QUEEN_TILE.y;
-    const fromX = player.getLocation().getX();
-    player.moveTo(new Location(x + (fromX <= x ? 3 : -3), y, 0));
+    player.moveTo(new Location(QUEEN_SHORE_TILE.x, QUEEN_SHORE_TILE.y, QUEEN_SHORE_TILE.z));
   }
 
   function handleNpcDeath(event) {
@@ -1251,8 +1262,8 @@ module.exports = function registerSwanSongQuest(api) {
   }
 
   function handleLogin({ player }) {
-    installObjects();
     refreshQuestList(player);
+    sendJobs(player);
     const stage = quest.getStage(player);
     if (stage === STAGE_BATTLE) ensureBattleTrolls(player);
     if (stage === STAGE_QUEEN) ensureQueen(player);
@@ -1420,7 +1431,6 @@ module.exports = function registerSwanSongQuest(api) {
   api.persistAttribute(CATCH_COUNT_ATTRIBUTE);
   api.persistAttribute(MALIGNIUS_MET_ATTRIBUTE);
   api.persistAttribute(BONES_GIVEN_ATTRIBUTE);
-  api.persistAttribute(CRAFTER_ASKED_ATTRIBUTE);
   api.persistAttribute(CRAFTER_TOLD_ATTRIBUTE);
   api.persistAttribute(FRUMSCONE_DECLINED_ATTRIBUTE);
   api.persistAttribute(ENTERED_COLONY_ATTRIBUTE);
@@ -1433,8 +1443,7 @@ module.exports = function registerSwanSongQuest(api) {
     varbitId: VARBIT_SWAN_SONG,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
-    // Keep persisted gameplay stages; publish the cache quest state, including its final reward phase.
-    varpValue: stage => stage >= STAGE_COMPLETE ? 200 : stage,
+    varpValue: nativeStage,
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.MAGIC.getIndex(), amount: 15000, label: "Magic" },
@@ -1452,6 +1461,14 @@ module.exports = function registerSwanSongQuest(api) {
     onReward: grantReward,
   });
 
+  // Inside his house Herman is spoken to across the desk; the nearest free tile would be outside, behind the wall.
+  api.onNpcRoute((event) => {
+    const at = event.npcId === HERMAN_NPC_ID ? event.player.getLocation() : null;
+    if (!at || at.getZ() !== 0 || at.getX() < HERMANS_ROOM.minX || at.getX() > HERMANS_ROOM.maxX
+      || at.getY() < HERMANS_ROOM.minY || at.getY() > HERMANS_ROOM.maxY) return;
+    event.range = 5;
+    event.ignoreProjectileClip = true;
+  });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
@@ -1464,7 +1481,6 @@ module.exports = function registerSwanSongQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onZoneEnter(COLONY_ZONE, handleZoneEnter);
-  api.onServerStartup(installObjects);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

@@ -332,9 +332,8 @@ test('Giant Dwarf boots need Thieving, support Telekinetic Grab and combine once
     p.items.set(I.RIGHT_BOOT, 1);
     const grab = { player: p, itemId: I.RIGHT_BOOT };
     h.emit('magic:telekinetic-grab', grab);
-    assert.equal(p.items.get(I.RIGHT_BOOT), 1, 'a successful grab keeps the boot');
   } finally { Math.random = originalRandom; }
-  h.action(p, N.DROMUND, 'TtgU-I');
+  // Wiki (Left boot): with both boots they turn into the pair by themselves.
   assert.equal(p.items.get(I.LEFT_BOOT), 0);
   assert.equal(p.items.get(I.RIGHT_BOOT), 0);
   assert.equal(p.items.get(I.EXQUISITE_BOOTS), 1);
@@ -549,6 +548,10 @@ test('Giant Dwarf director named dispatch handles company3 tasks and join, and d
   task.items.set(itemId, amount);
   h.line(task, N.BLUE_OPAL_DIRECTOR_2, "I've completed your task! Here are your bars!");
   assert.equal(task.attrs.get('quest.giant_dwarf.points'), 92);
+  const invitation = 'Have you ever considered joining the [company name], [player name]? You would truly make a marvelous member.';
+  assert.equal(h.line(task, N.BLUE_OPAL_DIRECTOR_2, invitation).skip, true, 'no invitation the director would then refuse');
+  task.attrs.set('quest.giant_dwarf.points', 100);
+  assert.notEqual(h.line(task, N.BLUE_OPAL_DIRECTOR_2, invitation).skip, true, 'invited at 100 points');
 
   const join = player(); h.quest.setStage(join, 30);
   join.attrs.set('quest.giant_dwarf.company', 3);

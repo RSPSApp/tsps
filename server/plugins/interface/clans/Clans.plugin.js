@@ -99,6 +99,30 @@ function releaseGuest({ player }) {
   Core.removeGuestViewer(player);
 }
 
+/** The clan setting that holds who may "Initiate Clan Wars". */
+const SETTING_CLAN_WARS = 22;
+
+/**
+ * "clans:channel" - { player } or { key } -> reply `channel`: the clan channel the player talks in as a member, or the
+ * one of the clan with that key, or null: key, name, members (guests apart) and initiatesWars(member). The chat-channels'
+ * counterpart is "friends-chat:channel".
+ */
+function describeChannel(request) {
+  const channel = request.key ? Core.channelFor({ key: request.key }) : Core.channelOf(request.player);
+  if (!channel) {
+    request.channel = null;
+    return;
+  }
+  const { clan, users } = channel;
+  request.channel = {
+    key: clan.key,
+    name: clan.name,
+    members: users.filter((user) => !user.guest).map((user) => user.player),
+    initiatesWars: (member) => (Core.memberOf(clan, Core.accountOf(member))?.rank ?? Core.RANK_ANYONE)
+      >= Core.permissionRank(clan, SETTING_CLAN_WARS),
+  };
+}
+
 function logout({ player }) {
   Formation.endSession(player);
   Contents.playerGone(player);
@@ -452,6 +476,7 @@ module.exports = {
     api.onPlayerLogout(logout);
     api.onCustomEvent("clans:release-guest", releaseGuest);
     api.onCustomEvent("clans:name-taken", Store.answerNameTaken);
+    api.onCustomEvent("clans:channel", describeChannel);
     api.onSocialPacket(chat);
     api.onSocialPacket(channelAction);
     api.onInterfaceActionClick(clickYourClan);

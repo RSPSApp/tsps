@@ -116,12 +116,18 @@ test("hitting back is refused aloud once, then silently until it has been quiet 
   assert.equal(player.chains.length, 2);
 });
 
-test("the player's own click is always answered", () => {
+test("the player's own click is answered, then not again until it has been quiet long enough", () => {
   const npc = fakeNpc("Fire giant");
   const player = fakePlayer({ target: npc });
-  area.canAttack(player, npc, METHOD);
-  area.canAttack(player, npc, METHOD);
-  assert.equal(player.messages.length, 2);
+  const start = now;
+  const clickAt = (offset) => {
+    now = start + offset;
+    assert.equal(area.canAttack(player, npc, METHOD), false, "the attack is refused every time");
+    return player.messages.length;
+  };
+  assert.equal(clickAt(0), 1);
+  for (const offset of [1, 4, 16, 56, QUIET_TICKS - 1]) assert.equal(clickAt(offset), 1, `+${offset}`);
+  assert.equal(clickAt(QUIET_TICKS), 2);
 });
 
 test("a permission probe is refused in silence, also about the monster the player is attacking", () => {

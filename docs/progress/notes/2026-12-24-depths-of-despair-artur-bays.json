@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Depths of Despair",
+  "note": "2026-12-24, branch fix/quests-go-on-after-leaving: Artur goes home once the player leaves the caves with the Accord, so Lord Kandur takes it without a second talk to him, as recorded; and Galana no longer names the bottom floor's south eastern bay, which has no bookshelf. Verified by server/tests/qh728-q019.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DepthsOfDespair.Quest.js",
+    "server/tests/qh728-q019.test.cjs"
+  ]
+}

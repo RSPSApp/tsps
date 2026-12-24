@@ -1041,13 +1041,15 @@ function sendQuestVarps({ player }) {
  *               scrollItemId? (item id or function of player), scrollItemZoom?, scrollItemPosition? ([x, y]),
  *               buildJournal?(player, quest, { row }?), journalSelector?(player, quest, { row }), onReward?(player, quest),
  *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
- *               varpValue?(stage, player) }
+ *               varpValue?(stage, player),
+ *               readStage?(player), writeStage?(player, stage): both, for a quest whose progress is kept elsewhere
+ *               (Barbarian Training's sections); no stage of its own is saved then }
  */
 function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
   registerQuestWidgets(api);
   if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
-  api.persistAttribute(stageAttribute(def.key), 0);
+  if (!def.readStage) api.persistAttribute(stageAttribute(def.key), 0);
   api.persistAttribute(QUEST_POINTS_ATTRIBUTE, 0);
   api.persistAttribute(EXPERIENCE_WITHHELD_ATTRIBUTE, []);
 
@@ -1062,11 +1064,17 @@ function registerQuest(api, def) {
       return def.varbitValue ? def.varbitValue(stage, player) | 0 : quest.varpValue(stage, player);
     },
     getStage(player) {
+      if (def.readStage) return def.readStage(player);
       const value = Number(player.getAttribute(stageKey));
       return Number.isFinite(value) ? value | 0 : 0;
     },
     setStage(player, value) {
-      player.setAttribute(stageKey, value | 0);
+      if (def.writeStage) {
+        def.writeStage(player, value | 0);
+        value = quest.getStage(player);
+      } else {
+        player.setAttribute(stageKey, value | 0);
+      }
       // Quests whose stage lives in a varbit of a shared varp (most post-2007
       // quests) set the varbit, so sibling bits in the same varp survive.
       if (def.varbitId !== undefined) {

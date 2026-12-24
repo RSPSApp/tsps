@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Big Chompy Bird Hunting",
+  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: Rantz's shot at the first chompy always plays to its end. A bird that ate its bait before he spoke or shot used to cut his lines and the shot, or leave the quest at 35 for eight ticks after the miss. The quest now moves to 40 with the miss, also with the bait still down (rsprox.com 60044141b7174d7f9a7f733c17f1a593 t1794-1816, 02541b7d88214cfc913245b3e8d13750 t1220-1235, f918e1293cbf419f9d0074755fabbae4 t762-784, b165e47ccfc4476ba94c1e1085ac7747 t1263-1285). Verified by server/tests/big-chompy-recordings.test.cjs. Existing task statuses are unchanged."
+}

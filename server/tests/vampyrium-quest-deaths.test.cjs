@@ -134,16 +134,18 @@ test("a death on any line after the first fight wakes the player where the story
 
 test("a death during a talk that has no other way back starts it again", async (t) => {
   const ambush = { nativeStage: 96, drawbridgeRepaired: true, firstBloodThresholdReached: true, firstBloodDefeated: true };
-  for (const [name, tile, stage, attributes, lines] of [
+  for (const [name, tile, stage, attributes, lines, secondHalf] of [
     ["the ambush's last line", [2991, 7828, 0], 50, { [`${Q}blood-hunt`]: ambush }, 18],
     ["the mysterious woman", [3168, 7859, 1], 60, {}, 2],
-    ["Sugadinti in the hall", [3168, 7859, 1], 60, {}, 18],
+    // She has led the player into the palace: it goes on there, from Sugadinti's first line.
+    ["Sugadinti in the hall", [3168, 7859, 1], 60, {}, 18, "And so we properly meet at last. Greetings, my child. I'm glad to see you are safe."],
   ]) {
     const first = h.shown(await talkingAt(t, tile, stage, attributes, 0)).text;
     const f = await talkingAt(t, tile, stage, attributes, lines);
     assert.notEqual(h.shown(f).text, first);
     die(f);
-    assert.equal(h.shown(f)?.text, first, name);
+    assert.equal(h.shown(f)?.text, secondHalf ?? first, name);
+    if (secondHalf) assert.equal(at(f), "3168,7830,1", name);
     assert.equal(h.stage(f), stage, name);
   }
 });

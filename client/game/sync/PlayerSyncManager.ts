@@ -674,6 +674,7 @@ export class PlayerSyncManager {
                     npcTransformationId: decoded.npcTransformationId,
                     colors: decoded.colors,
                     kits: decoded.kits,
+                    jawItem: decoded.jawItemId,
                     equip: (() => {
                         // Ammo is not part of the 12-slot composition wire format; splice the
                         // separately-carried ammo item id into slot 10 (EquipmentSlot.AMMO) so

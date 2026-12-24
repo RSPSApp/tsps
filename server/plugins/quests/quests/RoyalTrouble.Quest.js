@@ -474,8 +474,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     "xfoPx0", "YeaEfW", "9yuFB5", "VrAN6W",
   ]);
   const ACTION_SEND_TO_CITIZENS = "mS8Qly";
-  const ACTION_REPORT_TO_VARGAS = "z94pTN";
   const ACTION_ASK_GHRIM = "clSfQu";
+  const GHRIM_NAMES_SAILOR = "The sailor who brought you here from the mainland would be the first to see any suspicious visitors.";
   const ACTION_SCROLL_CONTINUE = "YeaEfW";
   const OWN_ACTION_IDS = new Set([
     ACTION_CUTSCENE_BRAND, ACTION_CUTSCENE_ASTRID, ACTION_CUTSCENE_END_BRAND, ACTION_CUTSCENE_END_ASTRID,
@@ -729,12 +729,22 @@ module.exports = function registerRoyalTroubleQuest(api) {
     return { page, variant: name };
   }
 
+  /**
+   * rsprox 227/00091 ticks through the whole investigation: a Miscellanian's story opens Queen Sigrid (royal_etc 10), an
+   * Etceterian's then King Vargas, who names Ghrim (royal_misc 20), who names the sailor (30). Reporting to Vargas before
+   * Sigrid and going back to her after her citizens are both allowed and change nothing live needs.
+   */
+  const heardMiscellanians = (player) => royalMisc(player) >= MISC_REPORTED
+    || (royalMisc(player) >= MISC_INVESTIGATE && hasAttribute(player, MISC_VILLAGERS_ATTRIBUTE));
+  const heardBoth = (player) => heardMiscellanians(player)
+    && (hasAttribute(player, ETC_VILLAGERS_ATTRIBUTE) || royalEtc(player) >= ETC_REPORTED);
+
   function selectGhrim(player) {
     const stage = quest.getStage(player);
     if (!questComplete(player, "throne_of_miscellania")) return null;
     if (stage >= STAGE_COMPLETE) return variant(GHRIM_PAGE, V_GHRIM_POST);
     if (royalMisc(player) >= MISC_SCROLL) return variant(PAGE, V_GHRIM_DUNGEON_2);
-    if (royalMisc(player) >= MISC_GHRIM) return variant(PAGE, V_GHRIM_DUNGEON);
+    if (royalMisc(player) >= MISC_GHRIM || (royalMisc(player) >= MISC_REPORTED && heardBoth(player))) return variant(PAGE, V_GHRIM_DUNGEON);
     if (stage === STAGE_STARTED) return variant(PAGE, V_GHRIM_WAIT);
     return variant(PAGE, V_GHRIM_MAIN);
   }
@@ -749,17 +759,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (misc >= MISC_SCROLL) return variant(PAGE, V_VARGAS_SCROLL_AGAIN);
     if (misc >= MISC_SAILOR) return variant(PAGE, V_VARGAS_ASK);
     if (misc >= MISC_GHRIM) return variant(PAGE, V_VARGAS_DUNGEON);
-    if (misc >= MISC_REPORTED) {
-      return royalEtc(player) >= ETC_REPORTED
-        ? variant(PAGE, V_VARGAS_DUNGEON)
-        : variant(PAGE, V_VARGAS_REPORT);
-    }
-    if (misc >= MISC_INVESTIGATE) {
-      return hasAttribute(player, MISC_VILLAGERS_ATTRIBUTE)
-        ? variant(PAGE, V_VARGAS_REPORT)
-        : variant(PAGE, V_VARGAS_SPEAK);
-    }
-    return variant(PAGE, V_VARGAS_SPEAK);
+    if (heardBoth(player)) return variant(PAGE, V_VARGAS_DUNGEON);
+    return variant(PAGE, heardMiscellanians(player) ? V_VARGAS_REPORT : V_VARGAS_SPEAK);
   }
 
   function selectSigrid(player) {
@@ -767,17 +768,16 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (stage === 0) return null; // Throne of Miscellania's post-quest Sigrid
     if (stage >= STAGE_COMPLETE) return variant(PAGE, V_SIGRID_POST);
     if (royalEtc(player) >= ETC_BOX) return variant(PAGE, V_SIGRID_AGAIN);
-    if (royalEtc(player) >= ETC_REPORTED) {
-      return held(player, HEAVY_BOX_ITEM_ID) || royalMisc(player) >= MISC_BOSS
-        ? variant(PAGE, V_SIGRID_BOX)
-        : variant(PAGE, V_SIGRID_AGAIN);
+    if (royalEtc(player) >= ETC_SIGRID && (held(player, HEAVY_BOX_ITEM_ID) || royalMisc(player) >= MISC_BOSS)) {
+      return variant(PAGE, V_SIGRID_BOX);
     }
+    if (royalEtc(player) >= ETC_REPORTED) return variant(PAGE, V_SIGRID_AGAIN);
     if (royalEtc(player) >= ETC_SIGRID) {
       return hasAttribute(player, ETC_VILLAGERS_ATTRIBUTE)
         ? variant(PAGE, V_SIGRID_RETURN)
         : variant(PAGE, V_SIGRID_SEARCH);
     }
-    if (royalMisc(player) >= MISC_REPORTED) return variant(PAGE, V_SIGRID_FIRST);
+    if (heardMiscellanians(player)) return variant(PAGE, V_SIGRID_FIRST);
     return null;
   }
 
@@ -952,7 +952,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (npcId === QUEEN_SIGRID_NPC_ID) {
-      if (royalEtc(player) === 0 && royalMisc(player) >= MISC_REPORTED) {
+      if (royalEtc(player) === 0 && heardMiscellanians(player)) {
         if (option === "Of course, it's my duty." || option === "Of course not, it's not my fault.") {
           setRoyalEtc(player, ETC_SIGRID);
         }
@@ -976,6 +976,10 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleDialogueLine(event) {
     const { player, text } = event;
     if (!player || typeof text !== "string") return;
+    // 227/00091: royal_misc turns 30 as this line is continued.
+    if (ADVISOR_GHRIM_NPC_IDS.has(event.npcId) && text === GHRIM_NAMES_SAILOR) {
+      event.after = () => advanceMisc(player, MISC_GHRIM);
+    }
     if (!event.text.includes("[Fremennik name]") && !event.text.includes("Dalkar") &&
       !event.text.includes("[dear/dear friend]") && !event.text.includes("[dear/[Fremennik name]]")) {
       return;
@@ -1009,8 +1013,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!OWN_ACTION_IDS.has(stepId)) return;
     if (ACTION_CONTINUE_CHANGE_HEIRS.has(stepId)) {
       if (stepId === ACTION_SEND_TO_CITIZENS) advanceMisc(player, MISC_INVESTIGATE);
-      if (stepId === ACTION_REPORT_TO_VARGAS) advanceMisc(player, MISC_REPORTED);
-      if (stepId === ACTION_ASK_GHRIM) advanceMisc(player, MISC_GHRIM);
+      if (stepId === ACTION_ASK_GHRIM) advanceMisc(player, MISC_REPORTED);
       if (stepId === ACTION_SCROLL_CONTINUE) advanceMisc(player, MISC_SCROLL);
       event.handled = true;
       event.end = true;
@@ -1745,8 +1748,14 @@ module.exports = function registerRoyalTroubleQuest(api) {
         lines.push("The sailor says the only visitors were some teenagers. I should ask");
         lines.push("<col=800000>King Vargas</col> for permission to enter the dungeons.");
       } else if (misc >= MISC_GHRIM) {
+        lines.push("I should ask the <col=800000>Sailor</col> about recent arrivals to the island.");
+      } else if (misc >= MISC_REPORTED && heardBoth(player)) {
         lines.push("I should ask <col=800000>Advisor Ghrim</col> about the suspicious soldiers.");
-      } else if (misc >= MISC_REPORTED) {
+      } else if (heardBoth(player)) {
+        lines.push("I should report back to <col=800000>King Vargas</col>.");
+      } else if (royalEtc(player) >= ETC_SIGRID) {
+        lines.push("I should ask the citizens of Etceteria about the thefts.");
+      } else if (heardMiscellanians(player)) {
         lines.push("I should speak to <col=800000>Queen Sigrid</col> in Etceteria.");
       } else if (misc >= MISC_INVESTIGATE) {
         lines.push("I should ask the citizens of Miscellania about the thefts,");

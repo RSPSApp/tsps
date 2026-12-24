@@ -74,6 +74,7 @@ const birds = f => [...core.World.getNpcs()].filter(npc =>
 test("native Drop places quest bait instead of opening Destroy", async t => {
   const f = actor(t);
   await inventory(f, "Drop");
+  core.TaskManager.process();
   assert.equal(quest.getStage(f.player), 30);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.BLOATED_TOAD), 0);
   assert.equal(f.player.getAttribute("destroy-item:pending"), undefined);

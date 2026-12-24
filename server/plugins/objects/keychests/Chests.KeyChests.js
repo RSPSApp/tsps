@@ -30,6 +30,7 @@
  * - The Ancient Vault's chest takes a quartz for a key, and each of the four has its own loot: the quartz goes with the
  *   open-chest animation and sound 52; a tick later the line, the loot, sounds 51 and 2582 and a box of the item, and the
  *   chest shows open for a tick (rsprox 1827). Without one, its line comes as spam and in a box, with sound 2402 (3168).
+ * - The Guildmaster's chest (Hunter Guild) keeps Guildmaster Apatura's key and gives her note in a box (Wiki; docs/key-chests.md).
  *
  * A player who walked up opens the chest after live's arrive delay (../ArriveDelay.js): the crystal
  * chest's recording 2963 steps at tick S, faces the chest at S+1 and plays the animation at S+2.
@@ -40,6 +41,7 @@
  */
 const Data = require("./Data.KeyChests");
 const Loot = require("./Loot.KeyChests");
+const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 const { afterArrival, ignoreInputWhenDue } = require("../ArriveDelay");
 const { hold } = require("../HeldOpen");
 
@@ -131,10 +133,10 @@ function holdsKey(chest, player) {
   return player.isRegistered?.() !== false && player.getInventory().contains(chest.keyId);
 }
 
-/** Takes one key; false when it is gone. */
+/** Takes one key, unless the chest leaves it (`keepsKey`); false when it is gone. */
 function takeKey(chest, player) {
   if (!holdsKey(chest, player)) return false;
-  player.getInventory().deleteNumber(chest.keyId, 1);
+  if (!chest.keepsKey) player.getInventory().deleteNumber(chest.keyId, 1);
   return true;
 }
 
@@ -191,7 +193,7 @@ function finish(player) {
 function sayLocked(chest, player) {
   if (chest.lockedSound) player.getPacketSender().sendSound(OPEN_CHEST_SOUND, 1, 0);
   if (!chest.lockedBox) return player.sendMessage(chest.locked);
-  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chest.locked);
+  if (chest.gemChest) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chest.locked);
   const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, chest.locked), new EndDialogue(1)));
 }
@@ -199,6 +201,7 @@ function sayLocked(chest, player) {
 function openChest(chest, player, object) {
   if (player.getAttribute(OPENING_ATTRIBUTE)) return;
   if (!player.getInventory().contains(chest.keyId)) return sayLocked(chest, player);
+  if (chest.taken && chest.loot.always.every(({ itemId }) => ownsAnywhere(api, player, itemId))) return player.sendMessage(chest.taken);
   if (chest.freeSlots && player.getInventory().getFreeSlots() < chest.freeSlots.needs) {
     player.sendMessage(chest.freeSlots.message);
     return;
@@ -443,6 +446,7 @@ const CHEST_OPTIONS = [
   ["Chest", "Open"],
   ["Chest", "Unlock"],
   ["Small chest", "Open"],
+  ["Guildmaster's chest", "Open"],
 ];
 const KEYS = [
   ["Crystal key", "Closed chest"],
@@ -462,6 +466,7 @@ const KEYS = [
   ["Ice quartz", "Chest"],
   ["Shadow quartz", "Chest"],
   ["Smoke quartz", "Chest"],
+  ["Apatura's key", "Guildmaster's chest"],
 ];
 
 function attach(pluginApi) {

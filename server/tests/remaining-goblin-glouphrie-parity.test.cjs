@@ -120,7 +120,7 @@ function harness(pluginName, options = {}) {
           submit(task) { task.setRunning(true); tasks.push(task); },
           cancelTasks(key) { tasks.filter((task) => task.key === key).forEach((task) => task.stop()); },
         },
-        ...(options.realObjects ? {} : { ObjectManager: { register: noop, deregister: noop, objectsAt: () => [] } }),
+        ...(options.realObjects ? {} : { ObjectManager: options.objectManager ?? { register: noop, deregister: noop, objectsAt: () => [] } }),
       },
       persistAttribute: noop,
       registerArea: (area) => areas.push(area),
@@ -154,6 +154,10 @@ function harness(pluginName, options = {}) {
           getLocation: () => location,
           moveTo: (to) => { location = to; },
           exactMove: (to) => { location = to; },
+          following: null,
+          getFollowing: () => npc.following,
+          setFollowing: (who) => { npc.following = who; },
+          setMobileInteraction: noop,
           getOwner: () => definition.owner,
           setAttribute: (key, value) => { npc[key] = value; },
           getAttribute: (key) => npc[key],
@@ -1016,6 +1020,27 @@ test('POG storeroom chests require the actual monolith positions and reset does 
   assert.equal(p.attrs.get('quest.the_path_of_glouphrie.bits') & (0b1111 << 15), 0, 'no stale monolith bits');
 });
 
+test('POG monoliths stand on their owner\'s blocking locs, which move with a push', () => {
+  // RSProx 1694 t2952-3007: loc 49584 (2x2) and 49586 (1x1) under the monoliths, sent again on the new tile after a push.
+  const standing = new Set();
+  const objectManager = { register: (object) => standing.add(object), deregister: (object) => standing.delete(object), objectsAt: () => [] };
+  const h = harness('PathOfGlouphrie', { objectManager });
+  const p = player();
+  h.quest.setStage(p, 6);
+  const locs = () => [...standing].filter((o) => o.getId() === 49584 || o.getId() === 49586)
+    .map((o) => [o.getId(), o.getLocation().getX(), o.getLocation().getY(), o.getOwner() === p]).sort((a, b) => a[2] - b[2] || a[1] - b[1]);
+  h.login(p);
+  assert.deepEqual(locs(), [[49584, 2788, 4245, true], [49584, 2787, 4253, true], [49584, 2790, 4253, true], [49584, 2787, 4256, true], [49586, 2791, 4257, true]]);
+  const monoliths = storeroom(h, p);
+  monoliths.push(0, 2789, 4244);
+  assert.deepEqual(locs()[0], [49584, 2788, 4246, true]);
+  assert.equal(locs().length, 5, 'none is left on the old tile');
+  monoliths.reset();
+  assert.deepEqual(locs()[0], [49584, 2788, 4245, true]);
+  for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
+  assert.deepEqual(locs(), [], 'gone with their owner');
+});
+
 test('POG monolith positions persist across relog and stay owner-local with blocking', () => {
   const h = harness('PathOfGlouphrie');
   const a = player();
@@ -1068,27 +1093,9 @@ test('POG machine, creature and Longramble route uses the real stage values', ()
   h.action(p, N.KING_BOLRIE, 'Lv5xyo');
   assert.equal(h.quest.getStage(p), 16, 'completion cutscene needs the birds stage');
 
-  // Open the real machine interface, read its two targets and solve with three discs.
-  object(h, p, core.ObjectIdentifiers.YEWNOCKS_MACHINE_2);
-  const shown = p.messages.at(-1).match(/shows (\d+) for the first slot and (\d+) for the other two/);
-  assert.ok(shown, p.messages.at(-1));
-  const target1 = Number(shown[1]);
-  const target2 = Number(shown[2]);
-  const values = [1, 3, 4, 8, 9, 16];
-  let pair = null;
-  for (const a of values) for (const b of values) {
-    if (a !== b && a !== target1 && b !== target1 && a + b === target2) pair = [a, b];
-  }
-  assert.ok(pair, `no reachable disc split for ${target2}`);
-  const itemByValue = new Map([[1, I.RED_CIRCLE], [3, I.RED_TRIANGLE], [4, I.RED_SQUARE], [8, I.ORANGE_SQUARE], [9, I.YELLOW_TRIANGLE], [16, I.GREEN_SQUARE]]);
-  p.items.clear();
-  for (const value of [target1, ...pair]) p.items.set(itemByValue.get(value), 1);
-  const use = (itemId) => (h.hooks.onItemOnObject ?? []).forEach((fn) => fn({ player: p, itemId, objectId: core.ObjectIdentifiers.YEWNOCKS_MACHINE_2 }));
-  for (const value of [target1, ...pair]) use(itemByValue.get(value));
-  assert.equal(h.quest.getStage(p), 16, 'inserting discs does not auto-complete the puzzle');
-  for (const fn of h.hooks.onInterfaceActionButton ?? []) fn({ player: p, buttonId: (848 << 16) | 26 });
-  assert.equal(h.quest.getStage(p), 18);
-  assert.ok(p.log.some((row) => row[0] === 'sendCameraMoveTo' && row[1] === 2390 && row[2] === 9819 && row[3] === 370), 'Dumpling reveal camera');
+  // The machine itself is clicked through in yewnocks-machine-path-of-glouphrie.test.cjs.
+  h.quest.setStage(p, 18);
+  h.login(p);
   const evil = h.npcs.find((npc) => npc.getId?.() === N.EVIL_CREATURE_7);
   assert.ok(evil);
   h.api.core.World.getNpcs = () => h.npcs;
@@ -1112,11 +1119,7 @@ test('POG tree, sewer, birds and final cutscene complete at 50', () => {
   h.quest.setStage(p, 26);
   const tree = core.ObjectIdentifiers.SPIRIT_TREE_24;
   (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: tree, location: { x: 2339, y: 3111, z: 0 } }));
-  assert.equal(h.quest.getStage(p), 30);
-  (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: tree, location: { x: 2339, y: 3111, z: 0 } }));
-  assert.equal(h.quest.getStage(p), 32);
-  (h.hooks.onObjectInteraction ?? []).forEach((fn) => fn({ player: p, objectId: tree, location: { x: 2339, y: 3111, z: 0 } }));
-  assert.equal(h.quest.getStage(p), 34);
+  assert.equal(h.quest.getStage(p), 34, 'the first talk goes on to 34 (rsprox 243/970523 tick 5512)');
   const useChime = () => (h.hooks.onItemOnObject ?? []).forEach((fn) => fn({ player: p, itemId: I.CRYSTAL_CHIME, objectId: tree }));
   useChime();
   assert.equal(h.quest.getStage(p), 34, 'early chime does not heal');
@@ -1382,24 +1385,6 @@ test('POG migrates pre-capture stage saves without replaying rewards', () => {
   assert.equal(h.quest.getStage(done), 50);
   assert.equal(h.quest.isComplete(done), true);
   assert.equal(done.items.size, 0);
-});
-
-
-test('POG machine rejects wrong discs and reset returns every inserted disc', () => {
-  const h = harness('PathOfGlouphrie');
-  const p = player();
-  h.quest.setStage(p, 16);
-  p.items.set(I.RED_CIRCLE, 3);
-  object(h, p, core.ObjectIdentifiers.YEWNOCKS_MACHINE_2);
-  const use = () => (h.hooks.onItemOnObject ?? []).forEach((fn) => fn({ player: p, itemId: I.RED_CIRCLE, objectId: core.ObjectIdentifiers.YEWNOCKS_MACHINE_2 }));
-  use(); use(); use();
-  assert.equal(p.items.get(I.RED_CIRCLE), 0);
-  for (const fn of h.hooks.onInterfaceActionButton ?? []) fn({ player: p, buttonId: (848 << 16) | 26 });
-  assert.equal(h.quest.getStage(p), 16, 'wrong discs do not activate the machine');
-  assert.match(p.messages.at(-1), /clunk/);
-  for (const fn of h.hooks.onInterfaceActionButton ?? []) fn({ player: p, buttonId: (848 << 16) | 25 });
-  assert.equal(p.items.get(I.RED_CIRCLE), 3, 'reset returns the inserted discs');
-  assert.equal(h.quest.getStage(p), 16);
 });
 
 

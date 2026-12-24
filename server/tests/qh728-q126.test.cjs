@@ -47,13 +47,14 @@ function makePlayer() {
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: () => null, getItems: () => [], contains: () => false }),
+    getEquipment: () => ({ get: () => null, getItems: () => [], contains: () => false, getAmount: () => 0 }),
     getSkillManager: () => ({
       getMaxLevel: skill => skills.get(`max:${skill.index ?? skill}`) ?? 99,
       getCurrentLevel: skill => skills.get(`cur:${skill.index ?? skill}`) ?? 99,
       addExperience: (skill, amount) => skills.set(`xp:${skill.index ?? skill}`, (skills.get(`xp:${skill.index ?? skill}`) ?? 0) + amount),
     }),
     getUsername: () => 'wgs-test',
+    getBanks: () => [],
     getPrivateArea: () => null,
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: chain => dialogues.push(chain), handleResume: noop, reset: noop }),
@@ -194,8 +195,7 @@ test('the broken table and trapdoor handoff advances to Movario base entry', () 
   p.attrs.set('while-guthix-sleeps:broav-trail', 1);
 
   assert.equal(useObject(h, p, 'Broken table', 'Search', { objectId: 53277 }), true);
-  assert.equal(p.attrs.get('while-guthix-sleeps:broav-trail'), 2);
-  assert.equal(useObject(h, p, 'Trapdoor table', 'Open', { objectId: 53278 }), true);
+  // rsprox 226/01698: the one search opens it, wgs_movario_base_table 1 -> 3.
   assert.equal(p.attrs.get('while-guthix-sleeps:broav-trail'), 3);
   let entered = null;
   h.events['wgs:enter-movario'] = [({ player }) => { entered = player; }];
@@ -530,4 +530,49 @@ test('the druid at the enriched snapdragon patch replaces a lost harvest', () =>
   assert.equal(talkTo(h, p, 'Druid', 13554), true);
   assert.ok(dialogueTexts(p).some(text => text.includes('to Thaerisk')),
     'a held harvest is reported by the druid');
+});
+
+const wire = (p, id = 9653) => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === id).at(-1)?.[2] ?? 0;
+const at = (h, p, stage, attrs = {}) => {
+  for (const [key, value] of Object.entries(attrs)) p.attrs.set(`while-guthix-sleeps:${key}`, value);
+  h.quest.setStage(p, stage);
+  return wire(p);
+};
+
+test('the client is sent live\'s stages, not the saved ones (rsprox 226/01698, 226/01696)', () => {
+  const h = harness(), p = makePlayer();
+  const seen = [
+    at(h, p, 10), at(h, p, 30), at(h, p, 40), at(h, p, 40, { 'broav-bait': 1 }), at(h, p, 40, { 'broav-trained': 1 }),
+    at(h, p, 40, { 'broav-trail': 1 }), at(h, p, 40, { 'broav-trail': 3 }), at(h, p, 100), at(h, p, 100, { 'door-rune': 5 }),
+    at(h, p, 100, { 'door-passed': 1 }), at(h, p, 100, { 'door-passed': 2 }), at(h, p, 100, { wires: 7 }), at(h, p, 100, { 'stairs-safe': 1 }),
+    at(h, p, 100, { 'bookcase-open': 1 }), at(h, p, 100, { 'bed-chest': 1 }), at(h, p, 100, { 'bed-chest': 2 }),
+    at(h, p, 100, { 'bed-chest': 4 }), at(h, p, 100, { 'bed-chest': 5 }), at(h, p, 200), at(h, p, 210), at(h, p, 220),
+    at(h, p, 230), at(h, p, 240), at(h, p, 250), at(h, p, 250, { 'seed-on-counter': 1 }), at(h, p, 250, { 'seed-on-counter': 2 }),
+    at(h, p, 270), at(h, p, 280), at(h, p, 280, { recruits: 1 }), at(h, p, 300), at(h, p, 300, { 'herb-picked': 1 }), at(h, p, 310),
+    at(h, p, 310, { 'spy-sketched': 1 }), at(h, p, 320), at(h, p, 340), at(h, p, 400), at(h, p, 400, { 'tile-inspected': 1 }),
+    at(h, p, 400, { 'catacomb-open': 1 }), at(h, p, 490), at(h, p, 520), at(h, p, 560), at(h, p, 597), at(h, p, 620), at(h, p, 650),
+    at(h, p, 700), at(h, p, 710), at(h, p, 720), at(h, p, 760), at(h, p, 800), at(h, p, 805), at(h, p, 820), at(h, p, 850), at(h, p, 880),
+  ];
+  assert.deepEqual(seen, [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 23, 25, 26, 30, 31, 35, 36, 37, 38, 39, 40, 41, 42,
+    44, 420, 440, 450, 465, 470, 480, 490, 520, 570, 597, 620, 670, 690, 710, 740, 760, 780, 800, 840, 880, 890]);
+});
+
+test('the lit floor wire is the next bookcase, and goes out when its lever is pulled', () => {
+  const h = harness(), p = makePlayer();
+  at(h, p, 100, { 'door-passed': 2 });
+  assert.deepEqual([wire(p, 10763), wire(p, 10764), wire(p, 10797)], [1, 0, 0]);
+  at(h, p, 100, { wires: 1 });
+  h.events['quest:stage-changed'].forEach(fn => fn({ player: p, key: 'while_guthix_sleeps' }));
+  assert.deepEqual([wire(p, 10763), wire(p, 10764), wire(p, 10797)], [0, 1, 0]);
+  p.attrs.set('while-guthix-sleeps:wires', 7);
+  h.events['quest:stage-changed'].forEach(fn => fn({ player: p, key: 'while_guthix_sleeps' }));
+  assert.deepEqual([wire(p, 10769), wire(p, 10797)], [0, 1]);
+});
+
+test('a login sends the saved progress again', () => {
+  const h = harness(), p = makePlayer();
+  at(h, p, 280, { recruits: 0b101 });
+  p.log.length = 0;
+  h.login.forEach(fn => { try { fn({ player: p }); } catch { /* parts this fixture has no player for */ } });
+  assert.deepEqual([wire(p), wire(p, 10785), wire(p, 10787), wire(p, 10786)], [40, 1, 0, 1]);
 });

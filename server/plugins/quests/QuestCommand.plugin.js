@@ -119,6 +119,7 @@ function completeAllQuests(api, player) {
   const routing = routeRewards(api, player);
 
   try {
+    // The Enchanted Key is registered after Making History, so it is completed after it.
     for (const quest of QuestRuntime.getRegisteredQuests()) {
       try {
         // prompts: false: no reward choice pop-ups (The Fremennik Isles' combat XP).
@@ -129,18 +130,6 @@ function completeAllQuests(api, player) {
         console.error(`[quest command] completing ${quest.name} (${quest.key}) failed:`, error);
       }
     }
-    // `quest:complete-all-miniquests` { player, completed }: miniquests outside the quest registry
-    // finish themselves (rewards still routed) and push their names (Barbarian Training). After the
-    // quests, so a miniquest needing another quest sees it complete. The Enchanted Key is registered
-    // after Making History, so the loop above completes it in that order.
-    const miniquests = { player, completed: [] };
-    try {
-      api.emitCustomEvent("quest:complete-all-miniquests", miniquests);
-    } catch (error) {
-      errors.push("miniquests");
-      console.error("[quest command] completing the miniquests failed:", error);
-    }
-    completed += miniquests.completed.length;
   } finally {
     routing.restore();
   }

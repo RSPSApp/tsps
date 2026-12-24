@@ -158,3 +158,37 @@ test("an ornamented godsword's special works on a player in the Wilderness", asy
   assert.ok(seen.left <= 60, `${seen.left} left`);
   assert.ok(seen.animations.includes(7645));
 });
+
+test("a special sees the weapon in hand as itself when it names it, and as the item it stands for when not", async (t) => {
+  const it = World.player(t, TILE);
+  const seenAs = (id) => {
+    it.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1));
+    return core.CombatSpecial.weaponIdFor(it);
+  };
+  const named = new Set(core.CombatSpecial.all().flatMap((special) => special.getIdentifiers()));
+  // The cosmetic forms, and the copies a minigame lends (Last Man Standing).
+  const copies = [...core.CacheDefinitions.getObjNames()].filter(([, gameval]) => /^(br|fake)_/.test(gameval)).map(([id]) => id);
+  const aliases = [...forms().map(([id]) => id), ...copies].filter((id) => isWeapon(id) && core.ItemAliases.baseOf(id) !== null);
+  assert.ok(aliases.filter((id) => named.has(id)).length > 20 && aliases.filter((id) => !named.has(id)).length > 20);
+  const wrong = aliases.filter((id) => seenAs(id) !== (named.has(id) ? id : core.ItemAliases.baseOf(id)));
+  assert.deepEqual(wrong.map(label), []);
+});
+
+test("the forms with a special attack look of their own show it", async (t) => {
+  const it = World.player(t, TILE);
+  const shown = [];
+  for (const name of ["performAnimation", "performGraphic"]) it[name] = (what) => shown.push(what.getId());
+  const looks = [
+    [I.SOULREAPER_AXE_O_, 4008, I.SOULREAPER_AXE, 2430],
+    [I.DRAGON_PICKAXE_3, 334, I.DRAGON_PICKAXE, 7138],
+    [I.DRAGON_PICKAXE_OR__3, 11821, I.DRAGON_PICKAXE, 7138],
+  ];
+  for (const [form, own, plain, theirs] of looks) {
+    for (const [id, look, not] of [[form, own, theirs], [plain, theirs, own]]) {
+      World.wear(it, id);
+      shown.length = 0;
+      core.CombatSpecial.getForWeaponId(id).getCombatMethod().start(it, it);
+      assert.deepEqual([shown.includes(look), shown.includes(not)], [true, false], `${label(id)}: ${shown}`);
+    }
+  }
+});

@@ -113,7 +113,7 @@ test("Charged ice held only in the bank search tab's copy does not count as owne
   assert.deepEqual(roll(player), [], "in a bank tab: no second ice");
 });
 
-test("a Venator shard comes without the main table's loot", () => {
+test("a Venator shard comes without regular loot or supplies", () => {
   const event = {
     npc: { __muspahFight: { lootTicks: 999 } },
     player: fakePlayer(),
@@ -122,12 +122,14 @@ test("a Venator shard comes without the main table's loot", () => {
       { itemId: 1201, amount: 3, noted: true }, // Rune kiteshield, main table
       { itemId: 5321, amount: 49 }, // Watermelon seed, tree and herb seed table
       { itemId: 1462, amount: 1 }, // Nature talisman, gem table of the rare drop table
-      { itemId: ITEMS.ANCIENT_ESSENCE, amount: 560 }, // separate roll
+      { itemId: 217, amount: 6, noted: true }, // Grimy dwarf weed, combat herb table
+      { itemId: 385, amount: 5 }, // Shark, supplies
+      { itemId: 139, amount: 2 }, // Prayer potion(3), supplies
       { itemId: 2722, amount: 1 }, // hard clue, tertiary
     ],
   };
   fakeApi.emitCustomEvent("npc-drops:roll", event);
-  assert.deepEqual(event.drops.map((drop) => drop.itemId), [ITEMS.VENATOR_SHARD, ITEMS.ANCIENT_ESSENCE, 2722]);
+  assert.deepEqual(event.drops.map((drop) => drop.itemId), [ITEMS.VENATOR_SHARD, 2722]);
 });
 
 test("a spike shelters the tiles behind it from the centre, not those beside it", () => {

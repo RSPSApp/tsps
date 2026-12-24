@@ -1,0 +1,13 @@
+{
+  "item": "Quests/Swan Song",
+  "note": "2026-12-24, branch fix/quests-swan-song: Herman's door opens (rsprox 235/03414 tick 231) and Herman is spoken to across the desk, the colony's own press, firebox, walls and fishing spot run the two jobs on varbits 2099-2105, varbit 2098 carries the values Quest Helper reads, the range cooks and can burn the fresh monkfish, the Master Crafter with dreadlocks helps, and the Sea Troll Queen rises at the north shore. Played from start to finish on a local server before the rebase. No recording shows the quest being played: stages, jobs, crafter and the Queen's place follow Quest Helper, the cache and the Wiki. Remains: the Queen's Water Wave and prayer drain. Verified by server/tests/swan-song-native-stages.test.cjs, server/tests/swan-song-herman-desk.test.cjs, server/tests/colony-jobs-swan-song.test.cjs and server/tests/lumbridge-kitchen-ross-doors.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/plugins/quests/quests/SwanSong.Quest.js",
+    "server/plugins/skills/data/cooking.json",
+    "server/tests/colony-jobs-swan-song.test.cjs",
+    "server/tests/lumbridge-kitchen-ross-doors.test.cjs",
+    "server/tests/swan-song-herman-desk.test.cjs",
+    "server/tests/swan-song-native-stages.test.cjs"
+  ]
+}

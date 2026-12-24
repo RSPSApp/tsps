@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Big Chompy Bird Hunting",
+  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: Rantz names a price from 500 to 549 coins for a lost ogre bow, another one each talk, and takes that many; he used to say the transcript's \"[500-549]\" aloud and always took 500. Source: OSRS Wiki, Transcript:Big Chompy Bird Hunting (its Ogre bow page says 500-550); no public recording shows the talk. Verified by server/tests/big-chompy-recordings.test.cjs. Existing task statuses are unchanged."
+}

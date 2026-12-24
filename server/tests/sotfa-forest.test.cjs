@@ -473,6 +473,48 @@ test("a nylocas turns into its fighting form the tick after it lands, and only i
   assert.equal(landed(f.p, ranged, core.CombatFactory.MELEE_COMBAT), 0, "melee does not");
 });
 
+const SPINE = 33790;
+const spines = (f) => f.p.getInventory().getAmount(SPINE);
+const wield = (f, id, amount) => f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
+const wielded = (f) => f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
+
+test("the Dead venator gives fifty spines each time, and says so when the bag is full", (t) => {
+  const f = nylocas(t);
+  const venator = locAt(f, 2903, 7836, [61970]);
+  assert.ok(venator, "the Dead venator is in the copy");
+  for (const total of [50, 100]) {
+    assert.equal(click(f, venator, 1, "harvest-from").handled, true);
+    assert.equal(spines(f), total);
+  }
+  f.p.getInventory().deleteNumber(SPINE, 100);
+  for (let i = 0; i < 28; i++) f.p.getInventory().adds(BRONZE_AXE, 1);
+  click(f, venator, 1, "harvest-from");
+  assert.equal(spines(f), 0);
+  assert.ok(f.messages.includes("You don't have enough inventory space."));
+});
+
+test("no spine leaves the nest, in the bag or in the hand (21002 -> 21004)", (t) => {
+  const f = nylocas(t);
+  f.p.getInventory().adds(SPINE, 48);
+  wield(f, SPINE, 30);
+  useDoor(f, 2912, 7852);
+  assert.deepEqual([spines(f), wielded(f)], [48, SPINE], "a refused door takes nothing");
+  tickScene(f, 100);
+  for (const npc of ny(f, [16234, 16235, 16236, 16237])) kill(f, npc);
+  useDoor(f, 2912, 7852);
+  assert.equal(f.varbits.get(SECTION), 6);
+  assert.deepEqual([spines(f), wielded(f)], [0, -1]);
+});
+
+test("leaving the nest keeps any other weapon in the hand", (t) => {
+  const f = nylocas(t);
+  wield(f, BRONZE_AXE, 1);
+  tickScene(f, 100);
+  for (const npc of ny(f, [16234, 16235, 16236, 16237])) kill(f, npc);
+  useDoor(f, 2912, 7852);
+  assert.equal(wielded(f), BRONZE_AXE);
+});
+
 // ---------------------------------------------------------------- follow-up (#8586): exits, the axe stump, 15604
 
 const kill = (f, npc) => { PM.emitNpcDeath({ npc, killer: f.p }); PM.removeNpc(npc); };

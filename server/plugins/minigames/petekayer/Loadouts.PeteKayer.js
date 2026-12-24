@@ -220,13 +220,14 @@ function kit(player, name) {
 /** Everything a tab's list has to offer. */
 const offered = (name) => [...listOf(tabNamed(name)).values()].map(Number).filter((id) => id > 0);
 
+const clickable = () => tabs.flatMap((tab) => [
+  ...["inventory", "menu", "spellbook_menu"].map((part) => component(tab, part)),
+  ...Object.values(wornSlots).map((slot) => component(tab, `slot${slot}`)),
+]);
+
 function attachLoadouts(api) {
   api.persistAttribute(SAVED, null);
-  const clickable = tabs.flatMap((tab) => [
-    ...["inventory", "menu", "spellbook_menu"].map((part) => component(tab, part)),
-    ...Object.values(wornSlots).map((slot) => component(tab, `slot${slot}`)),
-  ]);
-  api.onInterfaceActionButton(clickable, click);
+  api.onInterfaceActionButton(clickable(), click);
   api.onCustomEvent("player:widget-action", drag);
 }
 

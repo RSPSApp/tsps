@@ -35,18 +35,21 @@ and the scarecrow stay in use while the event runs.
 
 ## Sources
 
-- **Recording:** [rsprox.net 1686](https://rsprox.net/download/1686), revision 226, 24 October 2024: someone plays the
-  whole event. The stages, varbits, tiles, animations, sounds, projectiles, menus, the camera and cues of the three
-  scenes, and the ticks of all of these are read off it. So are these:
+- **Recording:** [rsprox.net 1686](https://rsprox.net/download/1686), revision 226, a normal world, 24 October 2024:
+  someone plays the whole event. The stages, varbits, tiles, animations, sounds, projectiles, menus, the camera and cues
+  of the three scenes, and the ticks of all of these are read off it. So are these:
   - The picture map opens beside whatever the player does (ticks 220 and 237), not as a window that stops them. The
     player did nothing else while it was open; that one can walk and harvest meanwhile follows from how it is opened.
-  - Everybody near sees Marika turn to a player who throws her a pumpkin; the throw, her catch and the bin are sent to
-    that player only. In 1689 and 1693 she faces people whose throws aren't in the recording. She stays turned to a
-    patch until the next throw, and turns back to her field after the last one, the last seed and a talk.
+  - Marika's turn to a player who throws her a pumpkin is in her own update, which everybody near gets; the throw, her
+    catch and the bin are sent to that player only. As she comes into view in 1689 (tick 0) and 1693 (tick 146) she
+    stands turned to the south-east, with no throw sent. That others had thrown to her is worked out from this. She
+    stays turned to a patch until the next throw, and turns back to her field after the last one, the last seed and a
+    talk.
   - The bin gives one pumpkin at a time during the event (tick 488), and as many as fit after it (tick 965).
   [1693](https://rsprox.net/download/1693) (31 October) walks past the field twice; with 1686 it gives each crow's nine by
-  nine tiles. [1689](https://rsprox.net/download/1689) (27 October) only has Marika and the dog on the same tiles. A search
-  by number found no other on rsprox.net. Those on rsprox.com are of revision 241 and later, long after the event.
+  nine tiles. [1689](https://rsprox.net/download/1689) (27 October) only has Marika and the dog on the same tiles. Both are
+  of revision 226 and a normal world too. A search by number found no other on rsprox.net. Those on rsprox.com are of
+  revision 241 and later, long after the event.
 - **Caches:** OpenRS2 [1953](https://archive.openrs2.org/caches/runescape/1953) of 23 October 2024, inside the event,
   and [1943](https://archive.openrs2.org/caches/runescape/1943), the last one before it. Names come from
   Joshua-F/osrs-dumps commit `3744a6e25912a2802d3f98cbe1caecac66aa4687`.

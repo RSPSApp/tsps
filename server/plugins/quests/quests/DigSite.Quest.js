@@ -105,6 +105,9 @@ module.exports = function registerDigSiteQuest(api) {
     journalAsSent: true,
     onReward: grantReward,
   }));
+  // A talk left behind: before the units' handlers, and after them for the lines they fill.
+  for (const step of ["choice", "action"]) api.onCustomEvent(`npc-dialogue:${step}`, S.refuseStaleStep);
+  api.onCustomEvent("npc-dialogue:menu", S.refuseStaleMenu);
   Exams.attach(api);
   Finds.attach(api);
   Shafts.attach(api);
@@ -113,6 +116,6 @@ module.exports = function registerDigSiteQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.registerDefinitionSource("ground_items", { name: "dig-site", load: arceniaSpawns });
   api.onPlayerLogin(handleLogin);
-  api.onCustomEvent("npc-dialogue:line", S.noteTalk);
+  api.onCustomEvent("npc-dialogue:line", S.holdLine);
   api.onCustomEvent("player:death-began", S.endTalkOnDeath);
 };

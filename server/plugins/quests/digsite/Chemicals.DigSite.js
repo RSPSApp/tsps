@@ -23,13 +23,13 @@ let chestOpenings = 0;
 const items = () => S.shared.core.ItemIdentifiers;
 const barrelOpen = (player) => player.getAttribute(S.BARREL_OPEN_ATTRIBUTE) === true;
 
-function play(player, npcId, variant) {
+function play(player, npcId, variant, npc = null) {
   const { startTranscript } = require("../QuestRuntime");
-  startTranscript(S.shared.api, player, npcId, PAGE, variant);
+  startTranscript(S.shared.api, player, npcId, PAGE, variant, null, npc);
 }
 
 const VARIANT_PREFIX = "making-a-discovery-creating-the-explosive-";
-const playOwn = (player, variant) => play(player, TERRY_NPC_ID, `${VARIANT_PREFIX}${variant}`);
+const playOwn = (player, variant, npc) => play(player, TERRY_NPC_ID, `${VARIANT_PREFIX}${variant}`, npc);
 
 function replaceChest(from, to, at) {
   const { GameObject, Location, MapObjects, ObjectManager } = S.shared.core;
@@ -169,6 +169,7 @@ const VIAL_FILLED_MESSAGE = "LDH6dJ";
 const LID_BACK_MESSAGE = "I7_JSu";
 
 function handleBarrelMessage(event) {
+  if (event.end) return;
   if (event.stepId === VIAL_FILLED_MESSAGE) event.box = { items: [items().UNIDENTIFIED_LIQUID] };
   else if (event.stepId === LID_BACK_MESSAGE) S.setFlag(event.player, S.BARREL_OPEN_ATTRIBUTE, false);
 }
@@ -191,13 +192,13 @@ function identify(player, from, to) {
 }
 
 function handleItemOnNpc(event) {
-  const { player, itemId } = event;
-  if ((event.npcId ?? event.target?.getId?.()) !== TERRY_NPC_ID) return;
+  const { player, itemId } = event, npc = event.npc ?? event.target;
+  if ((event.npcId ?? npc?.getId?.()) !== TERRY_NPC_ID) return;
   const I = items();
   if (itemId === I.UNIDENTIFIED_LIQUID) {
-    playOwn(player, "identifying-the-liquid");
+    playOwn(player, "identifying-the-liquid", npc);
   } else if (itemId === I.CHEMICAL_POWDER) {
-    playOwn(player, "identifying-the-powder");
+    playOwn(player, "identifying-the-powder", npc);
   } else {
     return;
   }

@@ -8,6 +8,7 @@
  */
 const { aboard, onTheWay } = require("../../world/Landing");
 const { ignoreInputNow } = require("../../objects/ArriveDelay");
+const { isThere, tileOf } = require("../../world/LastClick");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 const STAGE = Object.freeze({
@@ -148,17 +149,71 @@ function endTalk(player) {
 /** Players the quest has talked to: a Continue still reaches a talk on the tick its player dies, so the death ends it. */
 const talked = new WeakSet();
 
-function noteTalk({ player, playing }) {
-  if (playing?.page === PAGE || String(playing?.variant ?? "").startsWith("showing-digsite-certificates")) talked.add(player);
-}
-
 function endTalkOnDeath({ player }) {
   if (talked.delete(player)) endTalk(player);
 }
 
+/** Where a talk is had: beside its NPC, or on the tile it began on (all that counts once he is gone), until something moves the player from there. */
+function placeHere(player, npc = null) {
+  const from = tileOf(player), notMoved = unmoved(player);
+  return () => notMoved() && isThere(player, { npc: npc?.isRegistered() ? npc : null, from });
+}
+
+/** The talks that are the quest's, or its people's: the pages of the transcripts, and the certificates shown to the curator. */
+const TALK_PAGES = new Set([PAGE, "Digsite workman", "Student", "Terry Balando", "Doug Deeping", "Researcher"]);
+const isOurTalk = (playing) => TALK_PAGES.has(playing?.page)
+  || String(playing?.variant ?? "").startsWith("showing-digsite-certificates");
+
+/** Each talk's place, by the `playing` its events share. */
+const places = new WeakMap();
+
+/** For a talk whose own scene has moved the player: it goes on from here. */
+const moveTalk = ({ player, playing, npc }) => void places.set(playing, placeHere(player, npc));
+
+/** Whether an event is of a quest talk left behind: a line, box or menu still on screen after its player was moved away. */
+function isStale(event) {
+  const { player, playing } = event;
+  if (!isOurTalk(playing)) return false;
+  if (!places.has(playing)) moveTalk(event); // the talk's first event
+  return !places.get(playing)();
+}
+
+/** Nothing of a talk left behind is chosen, handed over or completed. Registered before the quest's own handlers. */
+function refuseStaleStep(event) {
+  if (isStale(event)) event.handled = event.end = true;
+}
+
+/** Nor does it open its next menu. */
+function refuseStaleMenu(event) {
+  if (!isStale(event)) return;
+  event.handled = true;
+  endTalk(event.player);
+}
+
+/** Nor its next line, and no line of it does anything. Registered after the quest's own handlers, whose `before` and `after` it holds. */
+function holdLine(event) {
+  if (!isOurTalk(event.playing)) return;
+  const { player, before, after } = event;
+  talked.add(player);
+  isStale(event); // notes the place
+  event.before = () => (isStale(event) ? endTalk(player) : before?.());
+  if (after) event.after = () => (isStale(event) ? endTalk(player) : after());
+}
+
+/** The quest's own boxes, one after the other for a player who stays. */
 function dialogue(player, ...entries) {
-  const builder = new shared.core.DialogueChainBuilder();
-  entries.forEach((entry, index) => builder.add(entry(index)));
+  const { ActionDialogue, DialogueChainBuilder } = shared.core;
+  const builder = new DialogueChainBuilder(), there = placeHere(player);
+  let index = 0;
+  for (const entry of entries) {
+    if (index > 0) {
+      builder.add(new ActionDialogue(index++, { execute: () => {
+        if (there()) player.getDialogueManager().advance();
+        else endTalk(player);
+      } }));
+    }
+    builder.add(entry(index++));
+  }
   player.getDialogueManager().startDialogues(builder);
 }
 
@@ -260,6 +315,7 @@ module.exports = {
   OPAL_ASKED_ATTRIBUTE, EXPERT_LETTER_ATTRIBUTE, WEST_ROPE_ATTRIBUTE, EAST_ROPE_ATTRIBUTE,
   BRICKS_SEARCHED_ATTRIBUTE, TABLET_TAKEN_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
   CLIMB_PAID_ATTRIBUTE, DIG_PAID_ATTRIBUTE, STATE_VERSION,
-  init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne, hasRoom, endTalk, noteTalk, endTalkOnDeath,
+  init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne, hasRoom, endTalk, endTalkOnDeath,
+  isStale, moveTalk, refuseStaleStep, refuseStaleMenu, holdLine,
   dialogue, playerSays, npcSays, itemBox, isWorking, isHeld, inChat, mayStart, leaveStep, unmoved, stays, work, payOnce, onArrival,
 };

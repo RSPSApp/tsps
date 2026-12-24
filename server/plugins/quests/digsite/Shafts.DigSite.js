@@ -87,9 +87,9 @@ const QUEST_COMPLETE_ACTION = "NwSdYK";
 const items = () => S.shared.core.ItemIdentifiers;
 const expertLetterGiven = (player) => player.getAttribute(S.EXPERT_LETTER_ATTRIBUTE) === true;
 
-function play(player, npcId, variant, page = PAGE) {
+function play(player, npcId, variant, { page = PAGE, npc = null } = {}) {
   const { startTranscript } = require("../QuestRuntime");
-  startTranscript(S.shared.api, player, npcId, page, variant);
+  startTranscript(S.shared.api, player, npcId, page, variant, null, npc);
 }
 
 function moveTo(player, [x, y]) {
@@ -202,6 +202,7 @@ function finishBlast(player, { completed = false } = {}) {
   sender.sendCameraReset();
   if (completed) {
     sender.sendSound(BLAST_EXPLOSION_SOUND, 1, 0);
+    S.moveTalk(blast.talk); // which goes on in the opened temple
     blast.resume();
   } else if (player.getDialogueManager().getCurrent() === blast.chat) {
     player.getDialogueManager().reset(); // the transcript that was waiting for the blast; a box over it is another's
@@ -264,7 +265,7 @@ function blowTheBricks(player, event) {
   event.wait = (resume) => {
     const wasUntargetable = player.isUntargetable?.() === true;
     const chat = player.getDialogueManager().getCurrent();
-    const blast = { wasUntargetable, resume, chat, present: atBlast(player, chat) };
+    const blast = { wasUntargetable, resume, talk: event, chat, present: atBlast(player, chat) };
     activeBlasts.set(player, blast);
     player.setUntargetable?.(true);
     player.delayFor?.(BLAST_END_TICK);
@@ -276,6 +277,7 @@ function blowTheBricks(player, event) {
 
 function handleAction(event) {
   const { player, npcId, stepId } = event;
+  if (event.end) return;
   if (npcId === TERRY_NPC_ID && stepId === QUEST_COMPLETE_ACTION) return finishQuest(player);
   // Each comes in a box with its item (rsprox.com f363cd11 ticks 3683 and 4306).
   if (npcId === DOUG_NPC_ID && stepId === DOUG_KEY_MESSAGE) {
@@ -304,34 +306,34 @@ function handleAction(event) {
 
 /** The letter on a workman, and the talisman, letter or tablet shown to Terry. */
 function handleItemOnNpc(event) {
-  const { player, itemId } = event;
-  const targetId = event.npcId ?? event.target?.getId?.();
+  const { player, itemId } = event, npc = event.npc ?? event.target;
+  const targetId = event.npcId ?? npc?.getId?.();
   const I = items();
   if (itemId === I.INVITATION_LETTER && WORKMAN_NPC_IDS.has(targetId)) {
     event.handled = true;
     if (S.stageOf(player) >= STAGE.SHAFTS) {
-      return play(player, targetId, "making-a-discovery-talking-to-terry-again-using-a-second-invitation-on-a-workman");
+      return play(player, targetId, "making-a-discovery-talking-to-terry-again-using-a-second-invitation-on-a-workman", { npc });
     }
     if (S.stageOf(player) !== STAGE.TALISMAN || !expertLetterGiven(player)) return;
     if (!S.takeOne(player, I.INVITATION_LETTER)) return;
     S.setStage(player, STAGE.SHAFTS);
-    return play(player, targetId, "making-a-discovery-talking-to-terry-again-giving-a-workman-the-invitation");
+    return play(player, targetId, "making-a-discovery-talking-to-terry-again-giving-a-workman-the-invitation", { npc });
   }
   if (targetId !== TERRY_NPC_ID) return;
   if (itemId === I.ANCIENT_TALISMAN && talismanDue(player)) {
     event.handled = true;
-    play(player, targetId, TERRY_TALISMAN);
+    play(player, targetId, TERRY_TALISMAN, { npc });
   } else if (itemId === I.INVITATION_LETTER) {
     event.handled = true;
-    play(player, targetId, "making-a-discovery-talking-to-terry-again-using-the-invitation-on-terry");
+    play(player, targetId, "making-a-discovery-talking-to-terry-again-using-the-invitation-on-terry", { npc });
   } else if (itemId === I.STONE_TABLET && S.stageOf(player) === STAGE.TABLET) {
     event.handled = true;
-    play(player, targetId, TURN_IN);
+    play(player, targetId, TURN_IN, { npc });
   } else if (itemId === I.BELT_BUCKLE) {
     // Recorded (rsprox 227/00090 t7651): the buckle stays, the medium task lands as Terry's line shows,
     // after the player's own line is continued (see buckleLine).
     event.handled = true;
-    play(player, targetId, BUCKLE_VARIANT, "Terry Balando");
+    play(player, targetId, BUCKLE_VARIANT, { page: "Terry Balando", npc });
   }
 }
 
@@ -339,7 +341,7 @@ function handleItemOnNpc(event) {
 function refusedAtWinch(player, winch) {
   if (S.stageOf(player) >= STAGE.SHAFTS) return false;
   if (winch.refusal) for (const line of winch.refusal) player.sendMessage(line);
-  else play(player, WORKMAN_NPC_ID, "standard-dialogue-trying-to-use-the-western-winch-before-getting-permission", WORKMAN_PAGE);
+  else play(player, WORKMAN_NPC_ID, "standard-dialogue-trying-to-use-the-western-winch-before-getting-permission", { page: WORKMAN_PAGE });
   return true;
 }
 

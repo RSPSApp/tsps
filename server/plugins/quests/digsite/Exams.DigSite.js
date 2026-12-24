@@ -343,7 +343,8 @@ function giveCertificateReward(event) {
 }
 
 function handleChoice(event) {
-  const { player, npcId, option, stepId } = event;
+  const { player, npc, npcId, option, stepId } = event;
+  if (event.end) return;
   if (npcId === curatorId()) return giveCertificateReward(event);
   if (!EXAMINER_NPC_IDS.has(npcId)) return;
   if (RIGHT_ANSWERS.has(stepId)) scores.set(player, (scores.get(player) ?? 0) + 1);
@@ -352,12 +353,13 @@ function handleChoice(event) {
   const { startTranscript } = require("../QuestRuntime");
   scores.set(player, 0);
   event.end = true;
-  startTranscript(S.shared.api, player, npcId, PAGE, "the-first-exam-taking-the-exam", fromFirstQuestion);
+  startTranscript(S.shared.api, player, npcId, PAGE, "the-first-exam-taking-the-exam", fromFirstQuestion, npc);
 }
 
 /** The examiner's all-correct branch hands its items over as it begins; what a full pack has no room for lies at the player's feet. */
-function handleChosenCondition({ player, npcId, stepId }) {
-  if (!EXAMINER_NPC_IDS.has(npcId)) return;
+function handleChosenCondition(event) {
+  const { player, npcId, stepId } = event;
+  if (!EXAMINER_NPC_IDS.has(npcId) || S.isStale(event)) return;
   const I = items();
   const pass = PASSES.get(stepId);
   if (!pass || S.stageOf(player) !== pass.stage || (scores.get(player) ?? 0) !== 3) return;
@@ -402,7 +404,7 @@ function handleItemOnNpc(event) {
   const { tea, nettle } = teaItems();
   const play = (variant) => {
     const { startTranscript } = require("../QuestRuntime");
-    startTranscript(S.shared.api, player, targetId, PAGE, variant);
+    startTranscript(S.shared.api, player, targetId, PAGE, variant, null, event.npc ?? event.target);
   };
   if (targetId === PANNING_GUIDE_NPC_ID && (itemId === tea || nettle.includes(itemId))) {
     event.handled = true;

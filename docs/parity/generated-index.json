@@ -1698,7 +1698,7 @@
       }
     },
     "Quests/Fairytale I - Growing Pains": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fairytale_I_-_Growing_Pains",
         "revid": 15432795,
@@ -1706,7 +1706,7 @@
         "latestChangeDate": "2015-11-26"
       },
       "publicArchive": {
-        "query": "text:Fairytale I - Growing Pains",
+        "query": "varbit:1803 OR npc:5848 OR text:Fairytale I - Growing Pains",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,

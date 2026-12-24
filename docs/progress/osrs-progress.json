@@ -22844,62 +22844,407 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varbit:1803",
+              "npc:5848",
               "text:Fairytale I - Growing Pains"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "dab52f7b28487c11d0f09c26a5ee863318c8945d",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Fairytale I - Growing Pains core flows, refusal/failure states, and logout/recovery edge cases."
+                "Start below combat level 50 and below 30 Farming, and try to start without Lost City or Nature Spirit.",
+                "Report to Martin after each gardener; pickpocket him first; ask about the banner.",
+                "Lose the symptoms list, the magic secateurs and the Queen's secateurs, and ask for each again.",
+                "Let Malignius turn you into a mushroom and Zandar send you away, and try to teleport or walk meanwhile.",
+                "Kill the Tanglefoot at known Strength and Farming levels, writing down every hit; kill one with a ring of recoil alone; die in the grove.",
+                "Click through the grove's wall at every stage, and talk to the Gate Keeper there."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10126",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b85fec742e26406f99241ade6214c86a",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-17",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 1803: 10 with Martin's answer (t634), 20 with his \"Hello again\" (t1210), 30 (t1487), 40 (t1573), 50 (t1680), 60 with the three item varbits 1804-1806 (t1940), 70 (t2513), 80 (t3105), 90 with the items cleared (t3247)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/?from=630&to=3250"
+                  },
+                  {
+                    "id": "rsprox.com:e0026b105b1d48278e5baae56c8e26da",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same order (t456, t1023, t1245, t1403, t1586, t2011, t2660, t3504, t3643), and the box about low skill levels before the offer (t433)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=430&to=3645"
+                  },
+                  {
+                    "id": "rsprox.com:6b502198734e43458c1b37e78a9d117d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same up to 70 (t2539 to t5193), with the box before the offer (t2520)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6b502198734e43458c1b37e78a9d117d/?from=2500&to=5196"
+                  },
+                  {
+                    "id": "rsprox.com:cb8f268e2ce7447ab66be3701d09505d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start message (t8095) and the later stages to the end (t11083)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cb8f268e2ce7447ab66be3701d09505d/?from=7990&to=11085"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The 30 Farming under which main warns is from an editor's comment in the source of the Wiki's quest page. Its words for a low combat level are the Wiki's, and those for a low combat level alone are inferred from other quests: no public recording of a combat level under 50. No recording tells the base Farming level from a boosted one; main reads the base level.",
+                  "No public recording of a start refused for Lost City or Nature Spirit.",
+                  "Live also updates the recent-quests varps (6230 and on) with each stage; not on main."
+                ],
+                "notes": "The stages were as recorded already. Now too (#10126): the warning before the offer is a box that says what the player lacks (e0026b10 t433, 6b502198 t2520). b85fec74 has exactly 30 Farming and gets no box, on live as on main."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10126",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b85fec742e26406f99241ade6214c86a",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-17",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk on the quest's path, a gardener asked again (t805), Martin's second talk (t1223), the Nature Spirit without the items (t2468) and asked for another pair (t2520)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/?from=600&to=3247"
+                  },
+                  {
+                    "id": "rsprox.com:e0026b105b1d48278e5baae56c8e26da",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk on the quest's path, with the reminder of the items (t2055)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=356&to=3640"
+                  },
+                  {
+                    "id": "rsprox.com:6b502198734e43458c1b37e78a9d117d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks up to the blessing, with the reminder (t4112)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6b502198734e43458c1b37e78a9d117d/?from=2500&to=5200"
+                  },
+                  {
+                    "id": "rsprox.com:cb8f268e2ce7447ab66be3701d09505d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from Martin to the Godfather's thanks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cb8f268e2ce7447ab66be3701d09505d/?from=7992&to=11080"
+                  },
+                  {
+                    "id": "rsprox.com:39e3bdf7192f4aca8656d74c4aab3351",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Gate Keeper (t29) and the Godfather's thanks (t386-404)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=28&to=408"
+                  },
+                  {
+                    "id": "424",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-06",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Gate Keeper after the quest, on Talk-to (t18452) and at the gap (t18514, t18680); Zanaris's Gatekeeper (t12849-t12853, t12973-t12979), the Godfather (t15172-t15174), Slim Louie (t15287), Fat Rocco (t15330) and the Fairy chef (t17578)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/424"
+                  },
+                  {
+                    "id": "466",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-11",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Malignius's own page after the quest, every option of it (t13-t4466), with the secateurs' sale (t59-t271)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/466"
+                  },
+                  {
+                    "id": "469",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-12",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Zandar's own page, both answers (t1720-t1882, t1938-t1948)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/469"
+                  },
+                  {
+                    "id": "3131",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-13",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Martin's menu with the quest and the skillcape, and the cape's talk (t5557-t5991)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3131"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Of the 31 names for the nature items 13 are recorded and three (\"an uncut ruby\", \"some Jogre bones\", \"a kingworm\") are from a note in the Wiki's transcript. The other 15 are our own.",
+                  "\"Oh dear. I hope you can sort them out by yourself.\" is said aloud on main by inference from the other option of its menu.",
+                  "Lines no public recording shows keep the default chat animation (589). Eleven of the 101 taken from rsprox.net stand behind conditions no test sets up: the market door, Malignius's bone seeds and the end of his Wizards' Tower story.",
+                  "No public recording of Martin between the gardeners, his pickpocket branch, the banner, the Godfather's other answers, Slim Louie during the quest, a lost list or skull, Malignius on the fight again, Nuff at the end, or the Gate Keeper's other lines during the quest.",
+                  "Not built: five gardeners' answers to their quest's No options (Elstan, Frizzy Skernip, Heskel, Dreven, Vasquen), and Nuff's healing for gems. Malignius's \"Nope, not while your bag's full.\" (466 t422) is not on main.",
+                  "Live holds varbit busy (12393) through talks and boxes; not on main."
+                ],
+                "notes": "Now as recorded (#10126): the player says \"Anything I can help with?\" (b85fec74 t605, e0026b10 t371) and \"Where's the Fairy Queen?\" (b85fec74 t1470, e0026b10 t1191) aloud; 277 lines have live's chat animation, 176 from the five recordings on rsprox.com and 101 from the four on rsprox.net; and six more nature items have live's names (e0026b10 t2024, 6b502198 t4069)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10126",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b85fec742e26406f99241ade6214c86a",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-17",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The blessing (t2507-2513), the fight with Stab and Slash, magic and a staff (t2876-3099), the babies as the Tanglefoot goes (t3102-3111) and the way out (t3154-3156)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/?from=2500&to=3160"
+                  },
+                  {
+                    "id": "rsprox.com:39e3bdf7192f4aca8656d74c4aab3351",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The way into the copy (t28-37), the fight (t77-230), the babies (t232-245) and the way out (t274-281)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=28&to=282"
+                  },
+                  {
+                    "id": "rsprox.com:e0026b105b1d48278e5baae56c8e26da",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The blessing (t2651-2660), the fight and the babies (t3498-3507)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=2650&to=3540"
+                  },
+                  {
+                    "id": "rsprox.com:cb8f268e2ce7447ab66be3701d09505d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The fight and the babies, two of which come to the player (t10877-10894)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cb8f268e2ce7447ab66be3701d09505d/?from=10727&to=10941"
+                  },
+                  {
+                    "id": "rsprox.com:6b502198734e43458c1b37e78a9d117d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The blessing (t5187-5193)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6b502198734e43458c1b37e78a9d117d/?from=5180&to=5196"
+                  },
+                  {
+                    "id": "424",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-06",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The grove after the quest: straight in on the Gate Keeper's line (t18518, t18682) and out through the gap (t18591, t18699); a brown baby hit without the secateurs, with its hit sound 827 (t18688-t18695)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/424"
+                  },
+                  {
+                    "id": "466",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-11",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Malignius's mushroom, twice (t1735-t1750, t4463-t4478)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/466"
+                  },
+                  {
+                    "id": "469",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-12",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Zandar sends the player away \"the hard way\" (t1944-t1946)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/469"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Which baby dies as the Tanglefoot goes, and after 0, 1 or 2 ticks, differs between the four recordings; main draws both at random. A second baby comes to the player in one of the four (cb8f268e); on main one time in four.",
+                  "Lunge and Block with the magic secateurs swing as Stab does on main, by inference.",
+                  "The Wiki: the hit on the Tanglefoot depends on Farming as well as Strength. No source gives the formula, and main uses the normal melee roll.",
+                  "Letting go of a player who is moved away or dies during the blessing, the mushroom or the squeeze into the grove is our choice: no public recording leaves these scenes.",
+                  "No public recording of a death in the grove, a kill by a ring of recoil alone or a second pair of the Queen's secateurs. On main such a kill drops nothing, after the Wiki's \"will typically not drop any loot\".",
+                  "Where the Tanglefoot and the babies spawn is where each is first seen, and how far they wander is our choice.",
+                  "As the Tanglefoot goes live also sends the loot tracker's scripts 7191 and 7192, the damage varps 4514 and 4516 and a drop that never turns public (39e3bdf7 t232); not on main. Its attack also has main's generic NPC sound (394) beside the recorded 822."
+                ],
+                "notes": "Now as recorded (#10126): as the Tanglefoot is removed the babies stop and turn to the player, one dies and another attacks (b85fec74 t3102, e0026b10 t3498, 39e3bdf7 t232, cb8f268e t10879); the magic secateurs stab with animation 386 and sound 1106 (39e3bdf7 t77-t228, b85fec74 t2876-t2894); and both babies have their hit sound 827, the tan one its attack sound 825 (b85fec74 t2958-t3002, cb8f268e t10881, 424 t18689, t18694). Also since #10126, not recorded, the blessing, the mushroom and the squeeze let go of a player who has been moved away or has died."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10126",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:39e3bdf7192f4aca8656d74c4aab3351",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with the Queen's secateurs at zoom 400 and 78,128, its five lines, jingle 154 and the XP (t408)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=404&to=411"
+                  },
+                  {
+                    "id": "rsprox.com:b85fec742e26406f99241ade6214c86a",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-17",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t3247), and the journal at stages 10 to 90 (t637 to t3249)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b85fec742e26406f99241ade6214c86a/?from=3243&to=3252"
+                  },
+                  {
+                    "id": "rsprox.com:e0026b105b1d48278e5baae56c8e26da",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The end (t3643)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=3638&to=3647"
+                  },
+                  {
+                    "id": "rsprox.com:cb8f268e2ce7447ab66be3701d09505d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The end (t11083)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cb8f268e2ce7447ab66be3701d09505d/?from=11078&to=11086"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal before the quest is started: no public recording.",
+                  "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, fills the run energy and opens the quest rating prompt (interface 983, varp 6239) (39e3bdf7 t408); not sent by this quest on main."
+                ],
+                "notes": "Now as recorded in all four (#10126): the scroll shows the Queen's secateurs at zoom 400 and 78,128 with jingle 154 (39e3bdf7 t408, b85fec74 t3247, e0026b10 t3643, cb8f268e t11083). The journal's text was as recorded already."
               }
             ]
           }

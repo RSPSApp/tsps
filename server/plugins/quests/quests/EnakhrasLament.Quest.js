@@ -195,6 +195,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_LARGEWALL_NEEDS_TRIMMING = 1620;
   const VARBIT_WHERE_IS_LAZIM = 1604;
   const VARBIT_RUBBLE_TAKEN = 8067;
+  /** The stones the rubble holds: the cache's sixth form of it has no option left. */
+  const RUBBLE_STONES = 5;
   const VARBIT_HEAD_HANDED = 1567;
   const VARBIT_BUSY = 12393;
   const VARBIT_ENAKHRA_FORM = 1605;
@@ -593,6 +595,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const askedAtPedestal = new WeakMap();
   /** Who is asked whether to split a block. */
   const askedToSplit = new WeakSet();
+  /** Who has a stone of the rubble coming to them this tick. */
+  const takingRubble = new WeakSet();
 
   // ==========================================================================
   // State helpers
@@ -684,7 +688,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_RIGHT_LEG_TAKEN, (bitfield & BIT_RIGHT_LEG) !== 0 ? 1 : 0],
       [VARBIT_LARGEWALL_MULTIVAR, stage >= STAGE_COMPLETE ? WALL_FALLEN
         : Math.min(3, attrNumber(player, ATTR_WALL_TAKEN) + (hasBit(player, BIT_WALL_PLACED) ? 1 : 0))],
-      [VARBIT_RUBBLE_TAKEN, Math.min(3, attrNumber(player, ATTR_RUBBLE_TAKEN))],
+      [VARBIT_RUBBLE_TAKEN, Math.min(RUBBLE_STONES, attrNumber(player, ATTR_RUBBLE_TAKEN))],
       [VARBIT_WHERE_IS_LAZIM, lazimPlace(stage)],
       [VARBIT_SEEN_LARGER_BONEGUARD, stage >= STAGE_WALL_AGREED ? 1 : 0],
       [VARBIT_ENAKHRA_FORM, stage >= STAGE_COMPLETE ? 2 : 0],
@@ -2034,8 +2038,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_WALL_AGREED) return;
-    const mayTake = () => attrNumber(player, ATTR_WALL_TAKEN) < 3 || has(player, SANDSTONE_5KG);
-    if (!mayTake()) return;
+    if (attrNumber(player, ATTR_RUBBLE_TAKEN) >= RUBBLE_STONES || takingRubble.has(player)) return;
     if (player.getInventory().getFreeSlots() <= 0) {
       give(player, SANDSTONE_5KG, 1); // says there is no room
       return;
@@ -2043,10 +2046,17 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     // t5263: the animation; t5264: the stone.
     playFeedback(player, { animation: PICK_UP_ANIMATION });
     player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
+    takingRubble.add(player);
+    const stillThere = aboard(player);
     TaskManager.submit(new CountdownTask(player, 1, () => {
+      takingRubble.delete(player);
       if (!player.isRegistered()) return;
       player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
-      if (mayTake() && give(player, SANDSTONE_5KG, 1)) setAttrNumber(player, ATTR_RUBBLE_TAKEN, attrNumber(player, ATTR_RUBBLE_TAKEN) + 1);
+      if (!stillThere()) return;
+      const taken = attrNumber(player, ATTR_RUBBLE_TAKEN) + 1;
+      if (taken > RUBBLE_STONES || !give(player, SANDSTONE_5KG, 1)) return;
+      setAttrNumber(player, ATTR_RUBBLE_TAKEN, taken);
+      if (taken === RUBBLE_STONES) player.sendMessage("You take the last block from the rubble."); // rsprox.net 3021, 3406
     }));
   }
 

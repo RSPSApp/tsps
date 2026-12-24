@@ -76,6 +76,49 @@ test('the map\'s rubble gives a stone', async (t) => {
   assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.SANDSTONE_5KG_), 1);
 });
 
+test('the rubble holds five stones, before or after the quest (rsprox.net 3021, 3330-3406)', async (t) => {
+  for (const stage of [18, 20]) {
+    const f = h.actor(t, { stage, at: [3108, 9296, 1] });
+    const messages = [], send = f.player.sendMessage.bind(f.player);
+    f.player.sendMessage = (text) => { messages.push(text); return send(text); };
+    const stones = () => f.player.getInventory().getAmount(h.core.ItemIdentifiers.SANDSTONE_5KG_);
+    for (let taken = 1; taken <= 6; taken++) {
+      await h.dispatch(f, { type: 'object_option', id: RUBBLE[0], x: RUBBLE[1][0], y: RUBBLE[1][1], clickType: 1 });
+      h.ticks(f, 4);
+      assert.deepEqual([stones(), f.player.getPacketSender().getVarbit(8067)], [Math.min(taken, 5), Math.min(taken, 5)], `stage ${stage}, stone ${taken}`);
+      assert.equal(messages.filter((text) => text === 'You take the last block from the rubble.').length, taken >= 5 ? 1 : 0);
+    }
+    assert.equal(shown(f, RUBBLE), 34666, 'the form with no option');
+  }
+});
+
+test('a stone of the rubble comes only to one who still stands there, and one at a time', async (t) => {
+  const STONE = h.core.ItemIdentifiers.SANDSTONE_5KG_, BUSY = 12393;
+  const click = { type: 'object_option', id: RUBBLE[0], x: RUBBLE[1][0], y: RUBBLE[1][1], clickType: 1 };
+  const leave = {
+    'a teleport': (f) => f.player.moveTo(new h.core.Location(3222, 3218, 0)),
+    'a death': (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+    'a logout': (f) => { h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }); f.player.isRegistered = () => false; },
+    'a full pack': (f) => f.player.getInventory().adds(h.core.ItemIdentifiers.SANDSTONE_1KG_, 28),
+  };
+  for (const [label, out] of Object.entries(leave)) {
+    const f = h.actor(t, { stage: 18, at: [3108, 9296, 1] });
+    await h.dispatch(f, click);
+    for (let i = 0; i < 4 && !f.animations.length; i++) h.tick(f);
+    assert.equal(f.player.getPacketSender().getVarbit(BUSY), 1, label);
+    out(f);
+    h.ticks(f, 3);
+    assert.deepEqual([f.player.getInventory().getAmount(STONE), f.player.getAttribute('quest.enakhras_lament.rubble-taken') ?? 0], [0, 0], label);
+    if (label !== 'a logout') assert.equal(f.player.getPacketSender().getVarbit(BUSY), 0, label);
+  }
+  const f = h.actor(t, { stage: 18, at: [3108, 9296, 1] });
+  await f.connection.dispatch([click, click, click]);
+  await f.connection.dispatch([click]);
+  f.connection.processTurnPackets();
+  h.ticks(f, 1);
+  assert.ok(f.player.getInventory().getAmount(STONE) <= 1);
+});
+
 test('the wall takes no stone and no chisel before it is agreed or once it is built', async (t) => {
   const { CHISEL, SANDSTONE_5KG_: STONE } = h.core.ItemIdentifiers;
   const Q = 'quest.enakhras_lament.';

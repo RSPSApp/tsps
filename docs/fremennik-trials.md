@@ -292,6 +292,9 @@ maze again!" (branch kPL39A); the house's maze-exit trapdoors (loc 100 at 2647,3
 2650,3661) send "You try to open the trapdoor but it won't budge!" / "It looks like the trapdoor
 can only be opened from the other side.".
 
+Ours: a player who dies or is moved on the tick between a climb or portal and its landing stays where they
+are, and Swensen says nothing; the maze counts as finished with the exit ladder's landing.
+
 Ours: the start room's up-ladder 4159 has no capture; it works like an escape rope (seq 828,
 2647,3658, Swensen's rope lines while the trial runs). Swensen's house door (4247 -> 4248) is the
 generic Doors plugin's.

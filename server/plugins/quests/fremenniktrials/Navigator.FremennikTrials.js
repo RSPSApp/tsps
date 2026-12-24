@@ -23,7 +23,7 @@
  * house's two trapdoors (maze exits) say the data's "won't budge" messages.
  */
 
-const { died } = require("../../world/Landing");
+const { onTheWay } = require("../../world/Landing");
 
 module.exports = function attachFremennikTrialsNavigator(api, ctx) {
   const { ObjectIdentifiers: O, Location, Animation } = api.core;
@@ -146,14 +146,18 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
     api.emitCustomEvent("npc-dialogue:start", { player, npcId, npc, variant: INSIDE, select: branch(FINISH_BRANCH) });
   }
 
-  function climb(player, landing, then) {
+  function climb(player, landing, then, onLanding) {
     moving.add(player);
     player.performAnimation(new Animation(SEQ_LADDER));
+    const climbing = onTheWay(player);
     ctx.later(player, TELEPORT_DELAY, () => {
       moving.delete(player);
-      if (died(player)) return;
+      if (!climbing()) return;
       player.moveTo(landing);
-      if (then) ctx.later(player, DIALOGUE_DELAY, then);
+      onLanding?.();
+      if (!then) return;
+      const landed = onTheWay(player);
+      ctx.later(player, DIALOGUE_DELAY, () => { if (landed()) then(); });
     });
   }
 
@@ -180,17 +184,18 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
       climb(player, EXIT_LANDING);
       return;
     }
-    // Saved at once, so a relog before "Thanks!" still lets Swensen finish it on a talk.
-    ctx.setFlag(player, FLAG.NAVIGATOR, true);
-    climb(player, EXIT_LANDING, () => ctx.play(player, SWENSEN, INSIDE, branch(FINISH_BRANCH)));
+    // Saved with the landing, so a relog before "Thanks!" still lets Swensen finish it on a talk.
+    climb(player, EXIT_LANDING, () => ctx.play(player, SWENSEN, INSIDE, branch(FINISH_BRANCH)),
+      () => ctx.setFlag(player, FLAG.NAVIGATOR, true));
   }
 
   function usePortal(player, objectId) {
     const tile = CORRECT_PORTALS.get(objectId) ?? DEAD_END_TILES[Math.floor(Math.random() * DEAD_END_TILES.length)];
     moving.add(player);
+    const inPortal = onTheWay(player);
     ctx.later(player, TELEPORT_DELAY, () => {
       moving.delete(player);
-      if (!died(player)) player.moveTo(new Location(tile[0], tile[1], 0));
+      if (inPortal()) player.moveTo(new Location(tile[0], tile[1], 0));
     });
   }
 

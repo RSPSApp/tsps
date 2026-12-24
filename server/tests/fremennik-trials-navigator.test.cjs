@@ -358,3 +358,44 @@ test("the house's maze-exit trapdoors only open from below; Swensen's door opens
   }
   assert.ok(near.includes(4248), `the open leaf is in place (${near})`);
 });
+
+/** Clicks the exit ladder and stops on the climb's tick, before its landing. */
+async function setOff(f) {
+  await f.connection.dispatch([{ type: "object_option", id: EXIT.id, x: EXIT.x, y: EXIT.y, clickType: 1 }]);
+  for (let i = 0; i < 12; i++) {
+    tick(f);
+    if (f.anims.some((a) => a.id === SEQ_LADDER)) return;
+  }
+  assert.fail("never climbed");
+}
+const EXIT_STAND = [2665, 10038, 0];
+const LUMBRIDGE = [3222, 3218, 0];
+
+test("a player moved or killed while climbing is not pulled to the ladder's landing", async (t) => {
+  for (const leave of ["moved", "one tile", "dead"]) {
+    const f = actor(t, { navigator: 1, at: EXIT_STAND, swensen: true });
+    await setOff(f);
+    const at = leave === "moved" ? LUMBRIDGE : leave === "one tile" ? [EXIT_STAND[0], EXIT_STAND[1] - 1, 0] : here(f);
+    if (leave === "dead") {
+      f.player.setHitpoints(0);
+      f.player.appendDeath();
+    } else place(f, at);
+    ticks(f, 3);
+    assert.deepEqual(here(f), at, leave);
+    assert.equal(shown(f), null, `${leave}: Swensen says nothing`);
+    assert.equal(Number(f.player.getAttribute("quest.fremennik_trials.flags") ?? 0) & (1 << FLAG_NAVIGATOR), 0, `${leave}: the maze is not finished`);
+    assert.equal(trial(f), 1);
+  }
+});
+
+test("a player moved right after the exit ladder hears nothing from Swensen, and finishes on a talk", async (t) => {
+  const f = actor(t, { navigator: 1, at: EXIT_STAND, swensen: true });
+  await use(f, EXIT);
+  assert.deepEqual(here(f), EXIT_LANDING);
+  assert.equal(shown(f), null, "the talk opens a tick after the landing");
+  place(f, LUMBRIDGE);
+  ticks(f, 5);
+  assert.equal(shown(f), null);
+  assert.equal(trial(f), 1);
+  assert.notEqual(Number(f.player.getAttribute("quest.fremennik_trials.flags")) & (1 << FLAG_NAVIGATOR), 0, "the maze is finished");
+});

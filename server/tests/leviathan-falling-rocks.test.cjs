@@ -11,6 +11,8 @@ const { bossVisit } = require("./helpers/boss-visit.cjs");
 const ORB = 10278, LOOP = 10279, ROAR = 10282, RUBBLE = 47590, RUMBLE = 3308, CRASH = 7035, IMPACT = 7049, SHOVED = 1114, AWAKENERS_ORB = 28334;
 /** A Varrock teleport tablet, and the ticks from breaking it to being gone. */
 const TABLET = 8007, TABLET_TICKS = 4;
+/** In Varrock, past the 5x5 square the tablet lands in: every tile of the square can walk towards it. */
+const OUTSIDE = [3218, 3424];
 const SHATTERS = [2475, 2476], STAYS = [2477, 2478, 2479, 2480];
 const CROSS = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]];
 /** A rock's ticks in the air, by its graphic's delay (12,065 landings). */
@@ -267,10 +269,10 @@ test("a player who teleports out on the tick of a shove, or the next, is where t
     assert.deepEqual(shown(), server(), `${late} ticks after the shove`);
     v.ticks(2);
     assert.deepEqual(shown(), server(), "two ticks on");
-    const [x, y] = server();
-    v.input(() => v.walkTo(new core.Location(x + 1, y, 0)));
+    const from = server();
+    v.input(() => v.walkTo(new core.Location(...OUTSIDE, 0)));
     v.ticks(2);
-    assert.notDeepEqual(server(), [x, y]);
+    assert.notDeepEqual(server(), from);
     assert.deepEqual(shown(), server(), "after a walk");
   }
 });

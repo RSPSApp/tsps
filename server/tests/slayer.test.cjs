@@ -88,6 +88,8 @@ function createPlayer({ combat = 126, slayer = 99, levels = {}, points = 0 } = {
     inventory,
     isPlayer: () => true,
     isPlayerBot: () => false,
+    isRegistered: () => true,
+    getHitpoints: () => 99,
     getSession: () => ({ sendClientPacket() {}, write() {} }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),

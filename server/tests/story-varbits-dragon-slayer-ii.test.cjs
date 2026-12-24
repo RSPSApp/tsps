@@ -274,3 +274,37 @@ for (const king of ["King Lathas", "King Thoros"]) {
     assert.deepEqual(at(f), [3222, 3478, 0]);
   });
 }
+
+test("the king on Ardougne's throne answers for Ardougne: Lathas, or Thoros after Song of the Elves", async (t) => {
+  const THREAT = "Talk about the dragon threat.", ARDOUGNE_KING = 9228;
+  const said = async (king, done) => {
+    const f = actor(t, { stage: 11, at: [3222, 3475, 0], attributes: { [D + "leaders"]: 16, [D + "vault-scene-complete"]: true } });
+    for (const key of done) h.quest(key).setStage(f.player, h.quest(key).completionValue);
+    h.ticks(f, 2);
+    const roald = await talk(f, N.KING_ROALD_3, [THREAT]);
+    const again = await talk(f, N.KING_ROALD_3, [THREAT]);
+    const first = await talk(f, ARDOUGNE_KING, [THREAT]);
+    const second = await talk(f, ARDOUGNE_KING, [THREAT]);
+    f.player.setAttribute(D + "leaders", 31);
+    f.player.moveTo(new h.core.Location(3222, 3475, 0));
+    const meeting = await h.converse(f, () => h.clickObject(f, 32464, [3222, 3479]), ["It's a good plan."]);
+    assert.equal(h.stage(f), 12);
+    for (const line of [...roald, ...again, ...meeting]) assert.doesNotMatch(line, /Lathas\/Thoros/);
+    const has = (lines, text) => lines.some((line) => line.includes(text));
+    assert.ok(has(roald, `you will visit ${king}, Chieftain Brundt`));
+    assert.ok(has(again, `Talk to ${king}, Chieftain Brundt`));
+    assert.ok(first.at(-1).endsWith("I'll see you in Varrock."));
+    assert.ok(has(meeting, `${king}: So we amass the fleets?`));
+    return { roald, second, meeting, has };
+  };
+  const lathas = await said("King Lathas", ["regicide"]);
+  assert.ok(lathas.has(lathas.roald, "I'm not sure if we want King Lathas on our side."));
+  assert.ok(lathas.has(lathas.roald, "Enough. This enemy is threatening us directly"));
+  assert.ok(lathas.has(lathas.meeting, "King Arthur: Careful Lathas."));
+  const thoros = await said("King Thoros", ["regicide", "song_of_the_elves", "darkness_of_hallowvale"]);
+  assert.ok(!thoros.has(thoros.roald, "I'm not sure if we want King Lathas"));
+  assert.ok(thoros.has(thoros.roald, "This isn't like Morytania."));
+  assert.ok(!thoros.has(thoros.meeting, "Careful Lathas."));
+  assert.ok(thoros.has(thoros.meeting, "King Thoros: With our forces united"));
+  assert.equal(thoros.second.at(-1), "PLAYER: Fair enough. I'll see you there.");
+});

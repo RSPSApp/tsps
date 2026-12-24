@@ -960,6 +960,20 @@ module.exports = function registerDragonSlayerII(api) {
     if (stepId === "b6EB1q") return false;
     return null;
   }
+  function hasCompleted(p, name) {
+    const request = { player: p, name };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+  /** What the leaders say by the quests done: the king on Ardougne's throne, and Morytania. */
+  function answerLeadersDialogueCondition({ player: p, stepId }) {
+    if (stepId === "MMhh_b") return !hasCompleted(p, "Song of the Elves");
+    if (stepId === "SPYWb5") return hasCompleted(p, "Song of the Elves");
+    if (stepId === "Wyejna") return hasCompleted(p, "Regicide") && !hasCompleted(p, "Song of the Elves");
+    if (stepId === "WAlCRA") return !hasCompleted(p, "Darkness of Hallowvale");
+    if (stepId === "7NbitT") return hasCompleted(p, "Darkness of Hallowvale");
+    return null;
+  }
   function holdsDreamVial(p) {
     return [I.DREAM_VIAL_EMPTY_, I.DREAM_VIAL_WATER_, I.DREAM_VIAL_HERB_].some((id) => has(p, id));
   }
@@ -1263,6 +1277,14 @@ module.exports = function registerDragonSlayerII(api) {
   }
   /** The part of a scene's transcript after `stepId`: what Bob says outside, asked again when it was cut short. */
   const stepsAfter = (stepId) => (steps) => steps.slice(steps.findIndex((step) => step.id === stepId) + 1);
+  /** The Wiki's "King [Lathas/Thoros]" as the king this player's Ardougne has. */
+  function withArdougneKing(p, steps) {
+    const king = hasCompleted(p, "Song of the Elves") ? "King Thoros" : "King Lathas";
+    const named = (value) => typeof value === "string" ? value.replace(/King \[?Lathas\/Thoros\]?/g, king)
+      : Array.isArray(value) ? value.map(named)
+        : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, named(entry)])) : value;
+    return named(steps);
+  }
   const withFleetReady = (steps) => [...steps, { type: "action", text: "", id: ACTION_FLEET_READY }];
   /** Bob and Jardric from Galvek's escape to the fleet: outside the vault, then outside Varrock's dining room. */
   function talkAfterVault(p, npcId, beforeMeeting) {
@@ -1283,7 +1305,7 @@ module.exports = function registerDragonSlayerII(api) {
       || location.y !== DINING_ROOM_DOOR.y || location.z !== DINING_ROOM_DOOR.z || stage(p) !== S.LEADERS
       || (flags(p, ATTR_LEADERS) & (LEADERS_RECRUITED | LEADER.MEETING)) !== LEADERS_RECRUITED) return;
     event.handled = true;
-    talk(p, N.KING_ROALD_5, LEADERS_MEETING, withFleetReady);
+    talk(p, N.KING_ROALD_5, LEADERS_MEETING, (steps) => withFleetReady(withArdougneKing(p, steps)));
   }
   function finishDeepLithkrenCutscene(p, complete) {
     p.setAttribute(ATTR_VAULT_SCENE_ACTIVE, false);
@@ -1680,8 +1702,15 @@ module.exports = function registerDragonSlayerII(api) {
     if (roald && (leaders & LEADERS_RECRUITED) === LEADERS_RECRUITED) {
       return talk(p, npcId, "a-world-united-talking-to-king-roald-after-gathering-the-leaders");
     }
-    if (leaders & leader.bit) return leader.again ? talk(p, npcId, leader.again) : false;
-    return talk(p, npcId, leader.first, name === "King Thoros" ? thorosAnswers : undefined);
+    const thoros = name === "King Thoros";
+    const select = roald ? (steps) => withArdougneKing(p, steps) : undefined;
+    if (leaders & leader.bit) return leader.again ? talk(p, npcId, leader.again, thoros ? endingAtFarewell : select) : false;
+    return talk(p, npcId, leader.first, thoros ? thorosAnswers : select);
+  }
+  /** King Thoros's second talk is over at "I'll see you there"; the export's jump after it plays his first one again. */
+  function endingAtFarewell(steps) {
+    return steps.map((step) => step.options ? { ...step, options: step.options.map((option) => (
+      { ...option, steps: option.steps.filter((entry) => entry.type !== "jump") })) } : step);
   }
   /** The Wiki sends King Thoros's answer to the lines King Lathas has after the same question ("jump above"). */
   function thorosAnswers(steps) {
@@ -3299,6 +3328,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onNpcInteraction("Dallas Jones", { "Talk-to": talkDallas });
   api.onNpcDialogueCondition(answerMapDialogueCondition);
   api.onNpcDialogueCondition(answerDreamDialogueCondition);
+  api.onNpcDialogueCondition(answerLeadersDialogueCondition);
   api.onCustomEvent("npc-dialogue:line", handleDreamDialogueLine);
   api.onNpcDialogueCondition(answerAlecCondition);
   api.onCustomEvent("npc-dialogue:choice", acceptQuest);

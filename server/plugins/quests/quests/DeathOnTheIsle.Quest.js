@@ -153,6 +153,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   // ==========================================================================
 
   const STAGE_VARBIT = 11210; // doti
+  // holding_inventory_location: 5 while the Head Butler holds the player's things (1106 t6102-7067, 1695 t6039-7019).
+  const VARBIT_HOLDING_INVENTORY = 14283;
+  const HELD_BY_BUTLER = 5;
   const VARBIT_FINAL_FIGHT = 11258; // doti_final_fight, varp 4402 bits 25-27
   const VARBIT_MET_XOCOTLA = 11211;
   const VARBIT_MET_COZYAC = 11212;
@@ -556,6 +559,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   }
 
   function ownGear(player) { return !!player.getAttribute(GEAR_ATTRIBUTE); }
+  function sendHeld(player) { player.getPacketSender().sendVarbit(VARBIT_HOLDING_INVENTORY, ownGear(player) ? HELD_BY_BUTLER : 0); }
 
   /** Save both containers, including slots and item metadata, before swapping the held gear. */
   function swapGear(player, outgoing, incoming, defaults) {
@@ -568,6 +572,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     equipment.setItems(saved.equipment.map(([id, amount, meta]) => new Item(id, amount, meta)));
     player.setAttribute(incoming, null);
     inventory.refreshItems(); equipment.refreshItems();
+    sendHeld(player);
     return true;
   }
 
@@ -625,6 +630,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     for (const [name, varbit] of Object.entries(FLAG_BITS)) {
       if (varbit) sender.sendVarbit(varbit, hasFlag(player, name) ? 1 : 0);
     }
+    // Other content holds a player's things on the same varbit: at login each sends only its own hold.
+    if (ownGear(player)) sendHeld(player);
     sender.sendVarbit(VARBIT_MASK_ASSIGNMENT, maskAssignment(player));
     sender.sendVarbit(VARBIT_FINAL_FIGHT, Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0);
     if (quest.isComplete(player)) {
@@ -983,7 +990,6 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     }
     const variant = selectAdalaVariant(player);
     if (!variant) return false;
-    if (variant === "the-investigation-talking-to-adala-or-patzi") setFlag(player, "investigated.patzi");
     return playVariant(player, npcId, variant);
   }
 
@@ -1317,6 +1323,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     at("No, no. I think you're doing more than enough right now, thank you.", 14, 14, () => { setFlag(player, 'initial'); advance(15); });
     at('Alright, one glass of wine coming right up.', 15, 15, () => { if (allMet(player)) advance(16); });
     at('Stradius...', 20, 20, () => advance(21));
+    // Set for the pair as Patzi answers "Are you blaming Livius for his own murder?" (rsprox 1695 t6437; the talk opens at t6429).
+    at("Of course not! I'm just ruing a missed chance to try that wine...", STAGE_INTERROGATED, STAGE_ACCUSATIONS - 1, () => setFlag(player, 'investigated.patzi'));
     at('What if they hired someone to do it for them?', 22, 22, () => { if (allClues(player)) advance(24); });
     at('Hutza!', 24, 24, () => advance(26));
     if (text.startsWith('Alright, [player name], just let us know when you want everyone gathered')) at(text, 26, 26, () => advance(27));

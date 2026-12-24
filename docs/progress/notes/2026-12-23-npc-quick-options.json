@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-23, branch fix/npc-options-that-do-nothing: right-click options that answered \"Nothing interesting happens.\" start the character's own transcript or service: Leon (Ammo), Doug Deeping (Steal-from), both ogre traders and Raum Urda-Stein (Trade), Nia (Fur Clothing), Yrsa (Makeover), Skully (Settings), the Catalytic Guardian (Travel), The Collector (Get-log), Bobawu (Lap-count), the Dark Mage (Staves, with the broken staff's repair), Ru Merald (Directions), Thakkrad Sigmundson (Craft-goods) and Islwyn (Trade). None gives more than the talk would. The Guardian's ride back into the Scar takes 3 ticks without the title, as recorded for the talk (rsprox.net 1703, rev 226, ticks 8235-8238); Travel does the same. It took 16, like the first one. The Dark Mage names the upgraded staff's own recharge price (250,000 coins), by option and by talk. Verified by server/tests/npc-quick-options.test.cjs and dt2-scene-moves.test.cjs. Still open: Istoria's Teleport, the Disciple of Yama's Check, the Retired sailor's Exchange, Skully's Value, The Collector's Claim-log-rewards, Islwyn's crystal halberd, Craft-goods before the King's decree is delivered and the Guardian's Travel between the Leviathan's medallion and the finale (no source for either).",
+  "implementedIn": [
+    "server/plugins/npcs/QuickTalk.plugin.js",
+    "server/plugins/achievements/collectionlog/Collector.CollectionLog.js",
+    "server/tests/npc-quick-options.test.cjs"
+  ]
+}

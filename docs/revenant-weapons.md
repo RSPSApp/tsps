@@ -20,6 +20,26 @@
 - An unpaid chainmace stays unpaid. A preset chainmace or claws are refused with the usual line.
 - "You need a Smithing level of 85 to make that." is ours: no source quotes the refusal.
 
+## Paying for it
+Three adventurers in The Old Nite, Ferox Enclave's pub, do the same for 500,000 coins without the level (`server/plugins/npcs/FeroxWeaponUpgraders.plugin.js`):
+
+| Who | Weapon, uncharged | Boss's drop | Makes |
+| --- | --- | --- | --- |
+| Andros Mai | Viggora's chainmace | Claws of Callisto | Ursine chainmace |
+| Derse Venator | Craw's bow | Fangs of Venenatis | Webweaver bow |
+| Phabelle Bile | Thammaron's sceptre | Skull of Vet'ion | Accursed sceptre |
+
+- **Sources:** what they say is the Wiki's transcript. rsprox 427 shows Andros Mai's menu, his offer refused (tick 1891), too few coins (2493), and the claws, the fangs and the skull used on him (2924, 3281, 3508). I found no recording on rsprox.net or rsprox.com of the exchange itself, or of the other two.
+- **Ask about rare item.** is there with the weapon or the drop in the pack. Without either, the talk starts at once, with no menu (tick 580). What they say of the boss depends on its kill count (Vet'ion for Andros Mai, Callisto for Derse Venator, Venenatis for Phabelle Bile), kills of its singles boss included.
+- **Using an item on them:** their own weapon or drop opens the talk about it, and of two copies the one used is taken. Another boss's drop or a Voidwaker piece gets the line that names who wants it.
+- The new weapon takes the old one's slot, uncharged, and an unpaid one stays unpaid.
+- **Ours:**
+  - A charged weapon doesn't count, as when a player combines them by hand. Neither does a preset copy.
+  - "You no longer have everything needed for that.", and the talk ends, if the items or the coins are gone when the exchange comes.
+  - Kills of the singles boss count for what they say of the big one.
+  - Phabelle Bile keeps the sceptre's form: (u) makes (u) and (au) makes (au). The transcript names one of them.
+  - With both items in the pack, either one used on Derse Venator or Phabelle Bile opens the same talk. Andros Mai's starts from the item used, as recorded.
+
 ## Attacks
 - Each attack spends one ether, hit or miss, in or out of the Wilderness. The chainmaces spend it as the swing starts; Craw's bow as the shot is paid.
 - Emptied, a weapon stays activated. A chainmace then swings as an ordinary mace. Craw's bow needs no arrows but cannot fire without ether: "There is not enough revenant ether left powering your bow."
@@ -58,5 +78,4 @@ Dying to a player in the Wilderness, on a PvP world or in Bounty Hunter's arena 
 The bank's Configure-Charges option is in [bank-configure-charges.md](bank-configure-charges.md).
 
 ## Not covered
-- Andros Mai, who makes the Ursine chainmace for 500,000 coins (Wiki: Ursine chainmace).
 - Deaths to monsters in the Wilderness: the existing Webweaver bow rule (killed by a player) is followed.

@@ -120,6 +120,20 @@ free-world visual coverage.
   if another vessel is already baited. The exact retail slot order has not been captured.
   Fishing stops when no karambwanji are left. The spots never move, so a session runs until
   the inventory is full.
+- **Lubufu's lesson:** the vessel works once Lubufu has made the player his apprentice and handed over
+  the vessel, partway through Tai Bwo Wannai Trio, whoever's vessel is used (Wiki,
+  [Karambwan vessel (15361867)](https://oldschool.runescape.wiki/w/Karambwan_vessel?oldid=15361867),
+  [Raw karambwan (15416610)](https://oldschool.runescape.wiki/w/Raw_karambwan?oldid=15416610) and
+  [the quest page (15385720)](https://oldschool.runescape.wiki/w/Tai_Bwo_Wannai_Trio?oldid=15385720)).
+  A completed quest counts as taught. The quest answers "fishing:unlocked" for `karambwan_vessel`. **Our own:**
+  the refusal, "You need to learn from Lubufu how to fish for Karambwan first." It is on none of the
+  recordings searched on rsprox.net and rsprox.com, and on no Wiki page.
+- **Lubufu's own spot (4714, by Brimhaven):** before the quest he answers a click with "Keep off my fishing
+  spot, whippersnapper!" ([Transcript:Lubufu](https://oldschool.runescape.wiki/w/Transcript:Lubufu?oldid=15137146)).
+  His apprentice may practise there until the quest is complete: then the spot "becomes inaccessible"
+  ([Karambwan vessel](https://oldschool.runescape.wiki/w/Karambwan_vessel?oldid=15361867)). **Our own:** that he
+  still says his line during the quest, up to his lesson, and the later message, "Lubufu won't let you fish
+  here any more."
 - **Messages (rsprox):** "You lower the Karambwan vessel." on the click, "You catch a Karambwan!",
   "A Karambwan deftly snatches the Karambwanji from your vessel!" on a miss, and the message box
   "You need a Karambwan vessel to fish here." without a vessel.
@@ -346,8 +360,6 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
 
 ## Not covered
 
-- Which quest step unlocks karambwan fishing (Lubufu's apprenticeship in Tai Bwo Wannai Trio) is
-  not checked: no recording or Wiki page gives the refusal.
 - What live OSRS says when the karambwanji run out mid-session is not recorded; the loop stops
   with the generic "You do not have the required bait." So do sandworms and dark fishing bait.
 - The missing-tool line ("You don't have the right tool to fish there.") is not recorded.

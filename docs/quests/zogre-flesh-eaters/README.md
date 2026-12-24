@@ -77,7 +77,8 @@ and Grish is told of the cure (2263), so the plugin no longer sends it.
   its box, then "Urrrgggg." and "Aarrrgghhh!" each a player chathead line with no continue plus the
   same overhead, 3 ticks apart, then the failure box 3 ticks later (Strength drained 1-3 each time,
   599-647) or "Raarrrggggg! Yes!" (488 = 3, sound 54) and "You eventually manage to lift the lid." 2
-  ticks later (591-664). The other Ogre coffins' Open: "The lid to the coffin feels very solid..." (349).
+  ticks later (591-664). The other Ogre coffins' Open: "The lid to the coffin feels very solid..." (349); their
+  keys, locks and loot are Thieving's ([thieving.md](../../thieving.md#ogre-coffins)).
 - **Message boxes**: which transcript messages show as message or item boxes is in
   `Boxes.ZogreFleshEaters.js`, step by step from the capture (hand-outs, "You show ..." lines, Sithik's
   room, Grish's bow and key; the key's line also goes to chat, 2330).
@@ -135,7 +136,7 @@ and Grish is told of the cure (2263), so the plugin no longer sends it.
 - After "What are Zogres?" live offers "Can I help in any way?" (123); the dialogue runtime's "previous"
   returns to the first menu, so the offer only follows "What do you mean sickies?".
 - The pages of the journal before the barricade and from the evidence hand-in on (not captured).
-- The ogre coffins' Pick-lock; the smoke puffs as the zombie and Slash Bash die (491, 2650).
+- The smoke puffs as the zombie and Slash Bash die (491, 2650).
 - Ours: Slash Bash's even chance between crush and breath while next to the player.
 - Slash Bash's crush and hit sounds (synth 914 and 917 in the capture): NPC combat sounds come from the
   rsprox.net-mined `npc-combat-sounds.json`, which has no entry for him.

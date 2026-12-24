@@ -66,7 +66,8 @@ GemstoneCrab.register({
   onServerStartup() {},
   onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerDealtDamage: (handler) => hooks.dealt.push(handler),
-  onNpcInteraction: (handler) => hooks.npc.push(handler),
+  onNpcInteraction: (npc, actions) => { if (!actions) hooks.npc.push(npc); }, // Ru Merald's options are registered by name
+  onNpcDialogueCondition() {},
   onObjectInteraction: (name, actions) => { hooks.objects[name] = actions; },
   onCustomEvent: (name, handler) => { hooks.events = { ...hooks.events, [name]: handler }; },
   onZoneEnter: (zone, handler) => hooks.zonesEnter.push({ zone, handler }),

@@ -1,13 +1,13 @@
 {
   "meta": {
-    "generated": "2026-12-23",
+    "generated": "2026-12-24",
     "source": "https://oldschool.runescape.wiki",
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
     "npc_count": 3244,
     "table_count": 1157,
     "table_refs": 3277,
-    "wiki_pages_scanned": 1663,
+    "wiki_pages_scanned": 1662,
     "shared_tables": [
       "allotmentSeed",
       "birdNest",
@@ -90442,10 +90442,12 @@
             44,
             44
           ],
-          "weight": 41,
+          "weight": 59,
           "out_of": 128,
-          "rarity": 0.3203125,
-          "section": "Coins"
+          "rarity": 0.4609375,
+          "section": "Coins",
+          "weight_basis": "remainder",
+          "published_rarity": "41/128"
         },
         {
           "item_id": 995,
@@ -90689,7 +90691,33 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
-      ]
+      ],
+      "south_west_tile": {
+        "in_place_of": {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            44,
+            44
+          ]
+        },
+        "entries": [
+          {
+            "shared_table": "herb",
+            "weight": 5,
+            "out_of": 128,
+            "rarity": 0.0390625,
+            "section": "Herbs"
+          },
+          {
+            "shared_table": "uncommonSeed",
+            "weight": 14,
+            "out_of": 128,
+            "rarity": 0.109375,
+            "section": "Seeds"
+          }
+        ]
+      }
     },
     "giant_skeleton_shadow_dungeon": {
       "table_id": "giant_skeleton_shadow_dungeon",
@@ -180750,7 +180778,33 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
-      ]
+      ],
+      "south_west_tile": {
+        "in_place_of": {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            44,
+            44
+          ]
+        },
+        "entries": [
+          {
+            "shared_table": "herb",
+            "weight": 5,
+            "out_of": 128,
+            "rarity": 0.0390625,
+            "section": "Herbs"
+          },
+          {
+            "shared_table": "uncommonSeed",
+            "weight": 14,
+            "out_of": 128,
+            "rarity": 0.109375,
+            "section": "Seeds"
+          }
+        ]
+      }
     },
     "sea_snake_young": {
       "table_id": "sea_snake_young",
@@ -181048,7 +181102,33 @@
             "Clue scrolls will drop as scroll boxes after the completion of X Marks the Spot."
           ]
         }
-      ]
+      ],
+      "south_west_tile": {
+        "in_place_of": {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            44,
+            44
+          ]
+        },
+        "entries": [
+          {
+            "shared_table": "herb",
+            "weight": 5,
+            "out_of": 128,
+            "rarity": 0.0390625,
+            "section": "Herbs"
+          },
+          {
+            "shared_table": "uncommonSeed",
+            "weight": 14,
+            "out_of": 128,
+            "rarity": 0.109375,
+            "section": "Seeds"
+          }
+        ]
+      }
     },
     "sea_troll_drop_table65": {
       "table_id": "sea_troll_drop_table65",

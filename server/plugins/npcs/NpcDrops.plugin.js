@@ -390,6 +390,20 @@ const MAIN_ROW_QUESTS = new Map([
 const SPEAR_OR_HASTA_NOTE = /^Players who have not completed Barbarian training will receive the spear instead of the hasta\.$/i;
 
 /**
+ * The table as the killer's tile makes it. The sea snakes give herbs and seeds only to a player on their south-west
+ * tile as the loot is rolled, out of the slots that otherwise hold 44 coins (Wiki Fun Facts 2022, day 21; docs/npc-drops.md).
+ */
+function withSouthWestTile(table, player, npc) {
+  const tile = table.south_west_tile;
+  if (!tile || !pluginApi.core.Location.isSameTile(player?.getLocation?.(), npc?.getLocation?.())) return table;
+  const { item_id: itemId, quantity } = tile.in_place_of;
+  const taken = tile.entries.reduce((sum, entry) => sum + entry.weight, 0);
+  const replaced = (entry) => isMainRow(entry) && entry.item_id === itemId && String(entry.quantity) === String(quantity);
+  return { ...table, entries: [...table.entries.map((entry) => (replaced(entry)
+    ? { ...entry, weight: Math.max(0, entry.weight - taken) } : entry)), ...tile.entries] };
+}
+
+/**
  * The table without the main rows this player cannot get. The Wiki lists both sides of a choice on the same slots:
  * a dragon's coins before Monkey Madness II and dragon javelin tips after it, a spear before the smithing part of
  * Barbarian Training and a hasta after it. Rolled side by side they would take twice their slots, so the other
@@ -1279,7 +1293,7 @@ function questItemVerdicts(player, npc, table) {
  * `source` names the kill for npc-drops:chance (the NPC's name unless the caller says otherwise).
  */
 function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc)) {
-  table = withoutOtherPlayers(withoutOtherLocations(table, npc), player);
+  table = withSouthWestTile(withoutOtherPlayers(withoutOtherLocations(table, npc), player), player, npc);
   const chance = chanceRules(player, npc, source);
   const questVerdicts = questItemVerdicts(player, npc, table);
   const selected = OrderedRewards.select(table, player, pluginApi, Math.random,
@@ -1808,5 +1822,5 @@ module.exports = {
   _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest, sharedQuantity },
 
   // Exposed for the smoke test.
-  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
+  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, withSouthWestTile, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
 };

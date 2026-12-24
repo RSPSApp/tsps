@@ -27,6 +27,7 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `WarpedCreatures.Slayer.js` | Warped terrorbirds' shots and bites, and ringing the crystal chime |
 | `SlaughterBracelet.Slayer.js` | Bracelet of slaughter effects, shared charges, Check and Break |
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
+| `Molanisk.Slayer.js` | Molanisks on their walls, and the Slayer bell that brings them down |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
 | `Keys.Slayer.js` | Brimstone and Larran's keys and the Slayer's enchantment from Konar's and Krystilia's task kills |
@@ -296,6 +297,28 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
   Protect from Melee blocks them (Wiki: Magical melee).
 - **Not built:** the Wiki says the scream also hits players standing beside the horror who are not
   already in combat with it; no capture shows it. Cave abominations are not covered.
+
+### Molanisks
+
+Ten molanisks cling to the walls of the Dorgesh-Kaan South Dungeon as locs of the map (22545), on the
+Wiki's ten places (`Molanisk.Slayer.js`, `molanisks.json`). Ringing a Slayer bell within 3 tiles of one
+(Wiki), with the 39 Slayer to fight it, brings it down: the loc plays the jump that starts from its pose
+(6019) and becomes the empty wall (22544), and the molanisk attacks the ringer. A monster already
+fighting them stops (Wiki), and in single combat no longer holds them. Other monsters are kept off until
+the molanisk has them, for 8 ticks at most.
+
+- No recording on rsprox.net or rsprox.com shows a molanisk, on a wall or off it: the ids are the cache's,
+  by their reference names. One shows the bell rung, elsewhere and by another player (rsprox.com
+  `f0c60b96fa0b4c73b4d2818a718b2f39`, revision 242, tick 80): the animation 6083, and no sound or message
+  for the player watching.
+- **Left out:** the bell's chat message. The Wiki mentions that there is one ("resounding loudly
+  throughout the cavern"), not its words.
+- It is aggressive towards the player who rang (Wiki) and leaves everyone else alone, as somebody below 39
+  Slayer could not fight it off. When its ringer leaves it goes home. Another player who attacks it has a
+  fight.
+- **Ours:** a ring calls none while one is already out for that player; below 39 Slayer nothing comes
+  down; the 8 ticks above; it climbs back 20 ticks after it was last fought, and is on its wall again
+  20 ticks after it died or left (Wiki: "relatively quickly").
 
 ### Wall beasts
 

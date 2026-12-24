@@ -28,6 +28,8 @@ const NOT_NOW = "You cannot enter this battle now.";
 const MAX_HUD_KILLS = 65535;
 const active = new Set();
 const dying = new Map();
+/** When the Tele Block a player came in with runs out: player -> performance.now(). */
+const blockedOutside = new WeakMap();
 const joining = new Map();
 let Arena;
 
@@ -210,6 +212,7 @@ class Game {
     this.members.set(player, side);
     C.matches.set(player, this);
     player.setAttribute(C.IN_MATCH_ATTRIBUTE, true);
+    blockedOutside.set(player, performance.now() + player.getCombat().getTeleblockTimer().millisRemaining());
     Capes.wear(player, side);
     player.getCombat().reset();
     this.area.enter(player);
@@ -423,12 +426,13 @@ function start(session) {
 /**
  * Back at Ferox restored, as the free-for-all portal does (approved TSPS policy; the Wiki is silent), and with no freeze
  * or Tele Block. Ferox is no safe ground for the Tele Blocked, so on a PvP world a battle's would leave them open to attack.
+ * One they came in with runs on, so a battle is no way out of it.
  */
 function restore(player) {
   const { TeleBlock, TimerKey } = C.core;
   player.getTimers().cancel(TimerKey.FREEZE);
   player.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
-  if (!player.getCombat().getTeleblockTimer().finished()) TeleBlock.remove(player);
+  if (TeleBlock.isBlocked(player) && performance.now() >= (blockedOutside.get(player) ?? 0)) TeleBlock.remove(player);
   C.api.emitCustomEvent("ferox:restore", { player });
 }
 function enter({ player }) {

@@ -7231,6 +7231,18 @@ test('a freeze or Tele Block from the battle ends with it, by leaving, logging o
   const back=actor();hold(back,out.a);back.setAttribute(C.IN_MATCH_ATTRIBUTE,true);
   PM.emitPlayerLogin({player:back,username:back.getUsername(),isNewAccount:false});assert.deepEqual(held(back),[false,false]);
 });
+test('a Tele Block from outside runs on after the battle, fought or watched; one from the battle does not', async () => {
+  const blocked=p=>core.TeleBlock.isBlocked(p),a=actor(true),b=actor(true),c=actor(true);channel(a);channel(b,[c]);
+  const game=await negotiate(a,b,null,1);core.TeleBlock.apply(b,'mage');core.TeleBlock.apply(c,'mage');
+  await join(a);await join(b);completePreparation(game);assert.equal(game.observe(c),true);
+  for(const p of [b,c])assert.equal(blocked(p),true,'still on inside');
+  core.TeleBlock.apply(a,'mage');game.finish(null);
+  assert.deepEqual([a,b,c].map(blocked),[false,true,true]);for(const p of [a,b,c])lobby(p);
+  // The next battle starts afresh: without the old block, a new one is the battle's.
+  for(const p of [a,b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  core.TeleBlock.remove(b);const next=await negotiate(a,b,null,1);await join(a);await join(b);completePreparation(next);
+  core.TeleBlock.apply(b,'mage');next.finish(null);assert.equal(blocked(b),false);
+});
 
 // "player:death-failed" (PlayerDeathTask): a mark left behind would make the player's next death anywhere a safe one.
 test('a battle death that stops on an error still ends in the jail, and leaves no mark behind', async t => {

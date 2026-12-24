@@ -140,7 +140,15 @@ that moment keeps it until the chat closes, on the same tick (`02541b7d` 760 to 
 Ogre bellows used on swamp bubbles (684) fill the tick after the click just as Suck fills them: "You collect some gas from the
 swamp." (spam), human_chompybird_ogrebellows (1026), ogre_bellows_use (241, height 64) and sound 1454, each 30 client cycles
 late. `f918e1293cbf419f9d0074755fabbae4` ticks 632-633, `4fe63981396c4167881a54e74f08bf79` ticks 4970-4971 and 5488-5489, all
-with one empty pair in the pack. Ours: with several pairs only the one used is filled (Suck fills them all).
+with one empty pair in the pack. Ours: with several pairs only the one used is filled.
+
+Suck fills one pair at a time, the first in the pack that isn't full. With three empty pairs (slots 11-13), local recording
+1003234 (the user's RFD-SkrachUglogwee, revision 243, a normal world) fills slot 11 at tick 488, slot 12 at 495 and slot 13 at
+500, each with its own line, animation, graphic and sound. The player clicked again for each (491-494 and 498); clicks every
+tick start the fill over, so the one at 495 came the tick after the last. The Wiki (Ogre bellows) has the player "attempt to
+fill all the bellows in your inventory automatically", so one Suck goes on to the other pairs. Ours: the 5 ticks between them,
+the length of the animation (30 client cycles of delay and 112 of frames). No recording leaves a second empty pair alone for
+more than 3 ticks. A walk, another click, an inventory action or an attack ends it.
 
 ### Chat heads
 

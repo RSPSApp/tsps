@@ -2137,10 +2137,14 @@ export class CombatFactory {
             return reject(`You can't use that ammo with your ${/crossbow|ballista/i.test(weaponName) ? "crossbow" : "bow"}.`);
         };
         if (ammoData == null) {
-            // Something in the ammo slot that no launcher fires (a blessing, an unlit fire arrow, a grapple) is the
+            // Something in the ammo slot that no launcher fires (a blessing, an unlit fire arrow) is the
             // wrong ammo, not none: rsprox 237/01156.txt:729513, a crossbow with an Honourable blessing.
             const slotItem = player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
             if (!CombatFactory.usesWeaponSlotAmmo(rangedWeapon) && slotItem != null && slotItem.getId() !== -1 && slotItem.getAmount() > 0) {
+                // A crossbow with a mith grapple has its own line (rsprox.com 2325d95e t5823, a dragon crossbow). Ours: a ballista says the same.
+                if (slotItem.getId() === ItemIdentifiers.MITH_GRAPPLE_2 && !CombatFactory.firesArrows(rangedWeapon)) {
+                    return reject("You cannot use grapple-tipped bolts for combat.");
+                }
                 return wrongAmmo();
             }
             return emptyAmmo();

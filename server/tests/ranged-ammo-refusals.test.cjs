@@ -81,12 +81,21 @@ test("an ammo-slot item no launcher fires is the wrong ammo, not an empty quiver
     [I.CROSSBOW, I.HONOURABLE_BLESSING, "crossbow"],
     [I.MAGIC_SHORTBOW, I.HOLY_BLESSING, "bow"],
     [I.MAPLE_SHORTBOW, I.BRONZE_FIRE_ARROW, "bow"], // unlit: only the lit ones (942) fire
-    [I.MITHRIL_CROSSBOW, I.MITH_GRAPPLE_2, "crossbow"],
+    [I.MAGIC_SHORTBOW, I.MITH_GRAPPLE_2, "bow"], // no recording of a bow with one
   ];
   for (const [weapon, ammo, launcher] of cases) {
     const { p, messages } = archer(t, weapon, ammo);
     assert.equal(CombatFactory.checkAmmo(p, 1), false, `${weapon} with ${ammo}`);
     assert.deepEqual([...new Set(messages)], [`You can't use that ammo with your ${launcher}.`], `${weapon} with ${ammo}`);
+  }
+});
+
+// rsprox.com 2325d95e5ef64b31aebeca3c6ba4ca78 t5823, t5832, t5850, t5941: a dragon crossbow against warped terrorbirds.
+test("a crossbow with a mith grapple: 'You cannot use grapple-tipped bolts for combat.'", (t) => {
+  for (const weapon of [I.DRAGON_CROSSBOW, I.MITHRIL_CROSSBOW]) {
+    const { p, messages } = archer(t, weapon, I.MITH_GRAPPLE_2);
+    assert.equal(CombatFactory.checkAmmo(p, 1), false);
+    assert.deepEqual([...new Set(messages)], ["You cannot use grapple-tipped bolts for combat."]);
   }
 });
 

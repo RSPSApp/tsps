@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Wilderness rules",
+  "note": "2026-12-24, branch fix/recorded-chat-lines: Attacking a player where nothing allows it says \"You can't attack players when you're not in the Wilderness.\" (rsprox 25ee7e2c t7219). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
+    "server/tests/recorded-refusal-lines.test.cjs"
+  ]
+}

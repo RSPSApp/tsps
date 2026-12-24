@@ -789,7 +789,7 @@ test("a refused inventory wield interrupts an altar offering and the player can 
   const oldWeapon = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId();
   await wield(runeSword);
   turn();
-  assert.ok(messages.includes("You need an Attack level of at least 40 to wear this."), "real requirement refusal is sent");
+  assert.ok(messages.includes("You are not a high enough level to use this item.<br>You need to have an Attack level of 40."), "real requirement refusal is sent");
   assert.equal(player.getInventory().getAmount(runeSword), 1, "refused sword remains carried");
   assert.equal(player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), oldWeapon, "equipment is unchanged");
   assert.equal(player.getInventory().getAmount(bones), before, "refusal does not consume a bone");

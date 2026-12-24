@@ -17,6 +17,13 @@ function requireLevel(player, required, skill = H.core.Skill.HUNTER) {
   return false;
 }
 
+/** Live's refusal of a creature above the player's Hunter level, for the catches it is recorded on. */
+function requireCatchLevel(player, required, what) {
+  if (level(player) >= required) return true;
+  player.sendMessage(`You need a Hunter level of at least ${required} to catch ${what}.`);
+  return false;
+}
+
 function hasTool(player, id) {
   const I = H.core.ItemIdentifiers;
   // A saw: Saws.js's saws (Amy's saw in either hand), carried or worn like the rest.
@@ -336,5 +343,5 @@ function questStage(player, key) {
   return Number.isFinite(value) ? value : 0;
 }
 
-module.exports = { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, dropMultiplier, rewardItems,
+module.exports = { H, ANIM, level, requireLevel, requireCatchLevel, hasTool, distance, nearby, active, available, roll, dropMultiplier, rewardItems,
   footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, finish, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue, clueItem };

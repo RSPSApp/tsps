@@ -51,6 +51,12 @@ meeting, set after her "What do you do around here?" talk (1602).
   ARE failing..." (856, 957). Journal for 0-5 answers: 1001455 ticks 637-1178, 811.
 - **Martin:** the quest menu (skillcape / quest) first; his "have you noticed" menu before the start
   prompt (126-133); the returning conversation repeats at 20 (1084).
+- **Said aloud:** "Anything I can help with?" and "Where's the Fairy Queen?" are the player's lines before the
+  answers (1001455 ticks 605, 1470); the Wiki's transcript leaves them out.
+- **Warning:** a box right before Martin's offer: "...one or more of your skill levels are lower than recommended."
+  under the recommended 30 Farming
+  ([e0026b10](https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=425&to=445#t433) tick 433; 6b502198734e43458c1b37e78a9d117d tick 2520), the
+  Wiki's words when the combat level is under 50 too, and its first sentence for that alone (Ours).
 - **Godfather:** Slim Louie answers for him from 30 (1374); after the quest a chat message
   "The Godfather is ignoring you." (4201).
 - **Zandar:** his own page outside stage 40; "the hard way" moves the player to 3217,3176 with synth

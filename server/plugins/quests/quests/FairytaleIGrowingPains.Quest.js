@@ -237,6 +237,11 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const COMPLETE_ACTION_ID = "Z_ZWiI";
   const LOST_SECATEURS_CONDITION_ID = "jC0-xh";
 
+  /** Combat from the Wiki's transcript; Farming from an editor's comment in its quest page's source. b85fec74 has 30 and gets no box. */
+  const RECOMMENDED_COMBAT = 50;
+  const RECOMMENDED_FARMING = 30;
+  const START_PROMPT = "Start the Fairytale I - Growing Pains quest?";
+  const START_WARNING_STEP_ID = "i_bts5";
   const START_HOOK = "quest:fairytale-i-growing-pains:start";
   const GARDENER_QUESTION = "Are you a member of the Group of Advanced Gardeners?";
   const GARDENER_REPORTED_ACTION = "fairytale-i-growing-pains:gardener-reported";
@@ -270,6 +275,15 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const NUFF_INITIAL_VARIANT = "initial-dialogue-before-fairytale-part-1";
   const NUFF_SUBSEQUENT_VARIANT = "initial-dialogue-before-fairytale-part-1-subsequent-dialogue";
   const NATURE_SPIRIT_LOST_VARIANT = "in-the-nature-grotto-talking-to-the-nature-spirit-after-losing-the-secateurs";
+
+  /**
+   * Options the player says aloud and the Wiki's transcript leaves unsaid: Martin's (b85fec74 tick 605) and the
+   * Godfather's (tick 1470). "Oh dear..." shares Martin's menu; no public recording picks it (inferred).
+   */
+  const SPOKEN_OPTIONS = {
+    "starting-the-quest": new Set(["Anything I can help with?", "Oh dear. I hope you can sort them out by yourself."]),
+    "entering-zanaris-talking-to-the-fairy-godfather": new Set(["Where's the Fairy Queen?"]),
+  };
 
   /**
    * The transcript's quest=No options, which the export leaves empty: each plays its branch from
@@ -674,12 +688,21 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     return null;
   }
 
+  /** Puts the player's own line before the answer to an option live has them say. */
+  function speakOption(event) {
+    const page = event.pages?.find(({ page: name }) => name === PAGE);
+    const variant = page && Object.keys(SPOKEN_OPTIONS).find((name) => SPOKEN_OPTIONS[name].has(event.option));
+    if (!variant) return;
+    event.steps = [{ player: event.option }, ...findOption(ownPageSteps(PAGE, variant), event.option)];
+  }
+
   function handleDialogueChoice(event) {
     const { player, npc, npcId, option, definition } = event;
     if (npcId === MALIGNIUS_NPC_ID) {
       if (option === SECATEURS_BUY_OPTION) secateursPurse.set(player, readPurse(player));
       else secateursPurse.delete(player);
     }
+    speakOption(event);
     const own = ownPageFor(npcId, definition);
     if (!own?.options.includes(option)) return;
     // Nuff's first-meeting menu shares the subsequent menu's healing and goodbye branches.
@@ -689,8 +712,23 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     if (playOwnOption(player, npc, npcId, own.page, own.variant, option)) event.end = true;
   }
 
+  /**
+   * The box before Martin's offer. Recorded for a low skill (e0026b10 tick 433); the Wiki has the one for both. The
+   * combat sentence alone is other quests' wording for a player who only lacks that (Dragon Slayer I).
+   */
+  function startWarning(player) {
+    const skills = player.getSkillManager();
+    const lowSkill = skills.getMaxLevel(Skill.FARMING) < RECOMMENDED_FARMING;
+    if (skills.getCombatLevel() >= RECOMMENDED_COMBAT) {
+      return lowSkill ? "Before starting this quest, be aware that one or more of your skill levels are lower than recommended." : null;
+    }
+    return `Before starting this quest, be aware that your combat level is lower than the recommended level of ${RECOMMENDED_COMBAT}.`
+      + (lowSkill ? " One or more of your skill levels are also lower than recommended." : "");
+  }
+
   /** Malignius's necromancy questions come back without the one just asked (2031, 2038, 2052). */
   function handleMenu(notice) {
+    if (notice.npcId === MARTIN_NPC_ID && notice.prompt === START_PROMPT) notice.warning = startWarning(notice.player);
     if (notice.npcId !== MALIGNIUS_NPC_ID || !notice.chosen) return;
     const options = notice.options ?? [];
     if (!options.some((option) => option.text === MALIGNIUS_NECROMANCY_LAST)) return;
@@ -749,6 +787,11 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     if (event.action === GARDENER_REPORTED_ACTION) {
       event.handled = true;
       recordGardener(event);
+      return;
+    }
+    if (stepId === START_WARNING_STEP_ID) {
+      // startWarning has shown it, in the words for this player.
+      event.handled = true;
       return;
     }
     if (stepId === GROVE_ENTER_ACTION_ID) {

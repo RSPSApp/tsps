@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/tears-of-guthix.test.cjs
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();

@@ -12,6 +12,7 @@
  */
 
 const Cave = require("./Cave.TearsOfGuthix");
+const Talk = require("../../quests/tearsofguthix/Talk.TearsOfGuthix");
 
 const JUNA_LOC_NAME = "<col=ffff00>Juna</col>";
 const QUEST_COMPLETE_VARBIT = 451;
@@ -157,8 +158,9 @@ function markIntroHeard(player) {
   sender(player).sendVarbit(STORIES_VARBIT, storiesVarbit(player));
 }
 
-function onChoice({ npcId, player, option }) {
-  if (npcId !== junaNpcId) return;
+function onChoice(event) {
+  if (!isJuna(event) || Talk.endsAt(event)) return;
+  const { player, option } = event;
   if (option === OKAY_OPTION) player.setAttribute(VIA_STORY_ATTRIBUTE, false);
   else if (option === NEW_STORY_OPTION) setStories(player, Math.min(3, stories(player) + 1));
   else if (option === REMINDERS_ON_OPTION) player.setAttribute(REMINDERS_OFF_ATTRIBUTE, false);
@@ -170,7 +172,7 @@ function onConditionChosen({ npcId, player, stepId }) {
 }
 
 function onAction(event) {
-  if (!isJuna(event)) return;
+  if (!isJuna(event) || Talk.endsAt(event)) return;
   const { player, stepId } = event;
   if (stepId === STEP.ENTER) {
     event.handled = true;

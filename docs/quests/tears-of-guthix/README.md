@@ -27,6 +27,10 @@ Newest first. One line each, linked to its issue or PR when there is one.
 - **fixed** Juna wakes and sleeps, from the rsprox.com recordings below.
 - **fixed** The lantern used on a light creature more than 8 tiles away is refused: it is "too far away to
   see you clearly". From farther off the player first walks until within 10 tiles. See The crossing's reach below.
+- **fixed** A line or menu of Juna's still on screen after a teleport, a death or any other move goes on to
+  nothing: it no longer starts or finishes the quest, opens the cave or moves the camera (ours; no public
+  recording continues such a line). The start's camera goes back a tick after her box closes or another box takes its
+  place, and that other box stays (ours).
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
   attracting a creature that is already carrying someone, and Attract after this quest but before
   While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.

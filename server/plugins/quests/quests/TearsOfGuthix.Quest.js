@@ -49,7 +49,8 @@
  * - The chasm's rocks (6672 on the south shelf, 6673 by the north ledge) move
  *   the player to the tile beyond the rock (rock x +- 1); 6672 only goes down.
  */
-const { died } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
+const Talk = require("../tearsofguthix/Talk.TearsOfGuthix");
 
 module.exports = function registerTearsOfGuthixQuest(api) {
   const { Animation, ForceMovement, Skill, ItemIdentifiers, NpcIdentifiers,
@@ -61,7 +62,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const Juna = require("../../minigames/tearsofguthix/Juna.TearsOfGuthix");
 
   const JUNA_NPC_ID = NpcIdentifiers.JUNA;
-  const PAGE = "Tears of Guthix";
+  const PAGE = Talk.QUEST_PAGE;
 
   const VARP_TEARS_OF_GUTHIX = 449;
   const STAGE_NOT_STARTED = 0;
@@ -385,7 +386,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /** "Yes." to "Start the Tears of Guthix quest?": a player who cannot start it hears no story. */
   function handleStartHook(hook) {
     const { player, npcId } = hook;
-    if (npcId !== JUNA_NPC_ID || hook.hook !== START_HOOK) return;
+    if (npcId !== JUNA_NPC_ID || hook.hook !== START_HOOK || Talk.endsAt(hook)) return;
     if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
     if (questPoints(player) < MIN_QUEST_POINTS) {
       player.sendMessage(`You need at least ${MIN_QUEST_POINTS} Quest Points to start this quest.`);
@@ -402,12 +403,17 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     player.getPacketSender().sendCameraMoveTo(CAMERA_PAN.x, CAMERA_PAN.y, CAMERA_PAN.height,
       { rate: CAMERA_PAN.rate, rate2: CAMERA_PAN.rate2, heightRelative: false });
     panned.add(player);
-    // Ours: a conversation that closes early (walked away) gives the camera back too.
+    // Ours: a conversation that closes early (walked away), gives way to another box or loses its player gives the camera
+    // back too. Another box, whoever opened it, is left alone.
+    const here = onTheWay(player);
+    const talk = player.getDialogueManager().getOwner();
+    const herBox = () => talk !== undefined && player.getDialogueManager().getOwner() === talk &&
+      player.getPacketSender().getChatboxOwner() === talk;
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, player, false); }
       execute() {
         if (!panned.has(player)) return this.stop();
-        if (player.getDialogueManager?.()?.isActive?.() === true) return;
+        if (here() && herBox()) return;
         this.stop();
         resetCamera(player);
       }
@@ -435,6 +441,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   /** "Congratulations! Quest complete!" from the returning-with-a-stone-bowl variant. */
   function handleAction(event) {
+    if (Talk.endsAt(event)) return;
     if (event.npcId === JUNA_NPC_ID && event.stepId === CAMERA_PAN_STEP_ID) {
       startQuest(event.player);
       event.handled = true;
@@ -933,7 +940,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   /** The random story the player tells, and the box the export lost before it. */
   function handleStoryActions(event) {
-    if (event.npcId !== JUNA_NPC_ID) return;
+    if (event.npcId !== JUNA_NPC_ID || Talk.endsAt(event)) return;
     if (event.stepId === TELL_STORIES_STEP_ID) {
       event.steps = [{ type: "message", id: QUEST_TELL_STORIES_STEP_ID, text: TELL_STORIES_MESSAGE }];
       event.handled = true;
@@ -1000,6 +1007,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   api.onObjectInteraction(climbTogRocks);
   api.onCustomEvent("npc-dialogue:action", handleStoryActions);
   api.onCustomEvent("npc-dialogue:line", handleJunaLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:choice", Talk.endsAt);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onObjectInteraction(JUNA_LOC_NAME, { "Talk-to": talkToJuna });
   api.onObjectInteraction("Magical rocks", { Mine: mineMagicStone });
   api.onCustomEvent("player:interaction-cleared", interruptSwing);

@@ -742,13 +742,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       .some((item) => /(?<!pick)axe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
   }
 
-  function hasAnyPickaxe(player) {
-    return player
-      .getInventory()
-      .getItems()
-      .some((item) => /pickaxe$/i.test(ItemDefinition.forId(item.getId())?.getName?.() ?? ""));
-  }
-
   function itemName(itemId) {
     return ItemDefinition.forId(itemId)?.getName?.() ?? "item";
   }
@@ -2269,7 +2262,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     if (!STALAGMITE_IDS.has(event.objectId)) return false;
     if (stageOf(player) < STAGE_STAFF_GIVEN) return false;
     event.handled = true;
-    if (!hasAnyPickaxe(player)) {
+    // As for any rock: wielded or carried, whatever the pickaxe's name ends in ("Infernal pickaxe (or)").
+    const pickaxe = findBestPickaxe(player);
+    if (!pickaxe) {
       player.sendMessage("You need a pickaxe to mine the stalagmite.");
       return true;
     }
@@ -2279,10 +2274,9 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     // Capture (15251 at 2321,10343): one ore a click, never failing, no XP. The swing line and the pick's
     // swing on the handled tick, the ore and its line three ticks later.
-    const pickaxe = findBestPickaxe(player);
     player.getMovementQueue().reset();
     player.sendMessage("You swing your pick at the rock.");
-    if (pickaxe?.animation) player.performAnimation(pickaxe.animation);
+    if (pickaxe.animation) player.performAnimation(pickaxe.animation);
     Scenes.later(player, ORE_TICKS, () => {
       player.performAnimation(new Animation(-1));
       if (!hasFreeSlots(player)) return;

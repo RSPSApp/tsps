@@ -11,7 +11,7 @@ const actors = [];
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..')); core.RegionManager.init();
   try { room = require('../plugins/minigames/gamesroom/Runtime.GamesRoom'); } catch {}
-  if (room) { api = PM.createApi('GamesRoomTest'); room.attach(api); }
+  if (room) { api = PM.createApi('GamesRoomTest'); room.attach(api); api.onCustomEvent('player:can-answer', require('../plugins/bots/Spawn.Bots').answerForBot); }
 });
 afterEach(() => { for (const p of actors.splice(0)) room?.leave(p); });
 function actor(name) {

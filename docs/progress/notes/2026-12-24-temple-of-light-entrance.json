@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Mourning's End Part II",
+  "note": "2026-12-24, branch fix/quests-temple-of-light-entrance: the beam across the Temple of Light's entrance (1917,4638-4640) walks a player through the map's invisible wall, with its sound (rsprox 243/960001 ticks 656-657 and 1053-1054). Before, nobody could walk in from the Mourner Tunnels. Not checked in game. Remains: the way out is the way in mirrored, as no recording shows it, and the light puzzle. Verified by server/tests/temple-of-light-entrance.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/TempleOfLight.plugin.js",
+    "server/tests/temple-of-light-entrance.test.cjs"
+  ]
+}

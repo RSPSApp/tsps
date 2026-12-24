@@ -278,6 +278,7 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 ### Cave horrors
 
 Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
+[Cave abomination](https://oldschool.runescape.wiki/w/Cave_abomination),
 [Witchwood icon](https://oldschool.runescape.wiki/w/Witchwood_icon) and
 [Magical melee](https://oldschool.runescape.wiki/w/Magical_melee); rsprox captures 4053 and 4066
 (Leagues VI), 3279 (an event world) and 1846 (Leagues V). `CaveHorror.Slayer.js`.
@@ -295,8 +296,16 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
   attack. The kick is the horror's own attack animation (4234/4235 in the captures).
 - **Regular attacks are magical melee:** accuracy rolls against the player's Magic defence, and
   Protect from Melee blocks them (Wiki: Magical melee).
-- **Not built:** the Wiki says the scream also hits players standing beside the horror who are not
-  already in combat with it; no capture shows it. Cave abominations are not covered.
+- **The scream hits everyone beside the horror:** "any players standing next to the cave horror not already in combat
+  with it", even in a single-way area (Wiki). It is the same scream for them: a tenth of their base Hitpoints level, a
+  regular roll with the icon, 0 with Protect from Melee. Ours: "next to" counts corners, and it starts no fight with
+  them: no auto-retaliation, and their own fight goes on. I found no recording of it. Whatever spares the horror's target from
+  a hit spares them (a teleport under way, Spear Wall). Their hit is settled as the horror screams, before their clicks
+  of that tick, so a prayer or teleport clicked on that very tick is too late for them; the target's is in time.
+- **The cave abomination,** its superior (7401), has the same scream and magical melee (Wiki), but the icon nullifies its scream, for
+  its target and for anyone beside it; its other attack still gets through. It has the horror's animations and
+  sound (rsprox.net 75, ticks 35031-35084 and 35145-35207, and 4066). It attacks every 4 ticks (Wiki), after a scream too: seven
+  of nine waits after one in 75, a Leagues V world, where most of the ordinary horror's are 4 as well; the horror keeps its page's 5.
 
 ### Molanisks
 
@@ -500,6 +509,9 @@ its task-kill path now calls.
   Both numbers are asked first on `slayer:task-reward` { player, master, freeTasks, multiplier }
   (Mortimer's completions ask too): a listener may lower the free tasks or multiply the points
   (a league's tier passive, [server/docs/leagues.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/leagues.md)).
+- **A Boss task** also gives 5,000 Slayer XP as it ends, however short it was
+  ([Wiki](https://oldschool.runescape.wiki/w/Boss_Slayer)), but not to a Slayer partner who killed no boss for it (Wiki, Slayer § Changes).
+  Ours: the completion line's XP stays what the kills gave. No recording on rsprox.net or rsprox.com shows a Boss task end.
 
 ### Other rules
 
@@ -654,9 +666,7 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
 - **Not built:** showing how many kills a partner has on the current task; a partner's bracelets
   activating on a kill whose XP is split between the two (Wiki — tsps credits a kill to one player);
   the Slayer helper opening for a partner's kill (it redraws from the varps if already open; no
-  source says it opens). The changelog's "5,000 XP boss task bonus needs the player's own boss
-  kills" has nothing to act on: tsps doesn't pay that bonus yet. Offers don't check the target's
-  ignore list; no source says whether live does.
+  source says it opens). Offers don't check the target's ignore list; no source says whether live does.
 
 ## Captured messages (rsprox captures)
 
@@ -821,10 +831,8 @@ Streak (`slayer:kill-log-bases`), the boss log's model.
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
   the generic line, as for the other masters.
-- **Slayer helmet:** reinforced goggles in the helmet (assembling leaves them in the inventory, so
-  Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
-  making, reverting and disassembling the Radiant helmet.
+- **Slayer helmet:** the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock); making, reverting and disassembling
+  the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** killerwatts, fever spiders, harpie bug swarms and mogres.
-  Zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
+- **Equipment and monsters:** the fever spider's disease; zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
   above).

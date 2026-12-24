@@ -677,6 +677,7 @@ test('swamp bubbles only accept an actual bellows item', () => {
   const bellows = { player: p, objectId: core.ObjectIdentifiers.SWAMP_BUBBLES, itemId: I.OGRE_BELLOWS, handled: false };
   h.hooks.onItemOnObject[0](bellows);
   assert.equal(bellows.handled, true);
+  tickTasks(h, 1);
   assert.equal(p.items.get(I.OGRE_BELLOWS_3_), 1);
 });
 

@@ -60,6 +60,7 @@ rsprox.com recordings of normal worlds that play the quest from its start to its
 | `f918e1293cbf419f9d0074755fabbae4` | 243, 2026-12-13 | 392-1139 |
 | `b165e47ccfc4476ba94c1e1085ac7747` | 242, 2026-11-18 | 610-2154 |
 | `60044141b7174d7f9a7f733c17f1a593` | 242, 2026-11-18 | 816-2428 |
+| `4fe63981396c4167881a54e74f08bf79` | 243, 2026-12-12 | 4754-6134 |
 
 ### The reward scroll
 
@@ -78,11 +79,21 @@ waited for the bait to go, from a reading of the capture's ticks 1014-1018.
 | `f918e1293cbf419f9d0074755fabbae4` | 762 | 782, eaten | 773 | 779 | 781 | 784 |
 | `b165e47ccfc4476ba94c1e1085ac7747` | 1263 | 1264, burst | 1274 | 1280 | 1282 | 1285 |
 | `60044141b7174d7f9a7f733c17f1a593` | 1794 | 1819, eaten | 1805 | 1811 | 1813 | 1816 |
+| `4fe63981396c4167881a54e74f08bf79` | 5744 | 5758, eaten | 5759 | 5765 | 5767 | 5770 |
+
+The last one starts four ticks late (+15) for no reason the recording shows; its own steps are the same distance apart.
 
 His arrow (projectile 242) starts at client cycle 41 and lands at 46 plus 5 a tile between him and the bird: 121 at 15 tiles
 (02541b7d, f918e129), 116 at 14 (60044141), 106 at 12 (b165e47c).
 
 The toad's "!!Croak!!" comes with toad_croak (1458, range 5) on its tile (02541b7d 1229, f918e129 781, 2a829bf8 10326).
+
+### Bellows on the bubbles
+
+Ogre bellows used on swamp bubbles (684) fill the tick after the click just as Suck fills them: "You collect some gas from the
+swamp." (spam), human_chompybird_ogrebellows (1026), ogre_bellows_use (241, height 64) and sound 1454, each 30 client cycles
+late. `f918e1293cbf419f9d0074755fabbae4` ticks 632-633, `4fe63981396c4167881a54e74f08bf79` ticks 4970-4971 and 5488-5489, all
+with one empty pair in the pack. Ours: with several pairs only the one used is filled (Suck fills them all).
 
 ### Recorded differences (Wiki kept)
 
@@ -102,7 +113,7 @@ The toad's "!!Croak!!" comes with toad_croak (1458, range 5) on its tile (02541b
 - A roast whose seasonings left the pack gives the raw chompy back: into the pack, else on the player's tile, or
   into the bank if it ends at logout.
 - The chest locks again 100 ticks after it is opened (Wiki: "it may lock again"); Unlock before stage 15 says
-  "Nothing interesting happens."; using bellows on the bubbles keeps its old two lines.
+  "Nothing interesting happens."; full bellows used on the bubbles say "Your ogre bellows are already full of swamp gas.".
 - The hunting hint arrow is cleared if the bird flies off unkilled.
 - A bird lands only on a tile a walk out from the bait reaches inside the 3-10 tile landing square, never on
   water (#6281). The sea east of Rantz is water overlay with no collision, so a blocked-tile check alone put

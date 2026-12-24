@@ -108,6 +108,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const INFLATE_ANIMATION = 1026;
   const BELLOWS_GRAPHIC = 241;
   const BELLOWS_SOUND = 1455;
+  const SUCK_SOUND = 1454;
   const TOAD_INFLATE_ANIMATION = 1019;
   const EFFECT_DELAY = 30;
   const BELLOWS_GRAPHIC_HEIGHT = 64;
@@ -130,6 +131,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
 
   /** After the toad is clicked: four ticks to the toad in the pack (ticks 721-725). */
   const INFLATE_TICKS = 4;
+  /** Bellows used on swamp bubbles fill the tick after. */
+  const FILL_TICKS = 1;
   /** After plucking starts: two ticks to the drop (1346-1348). */
   const PLUCK_TICKS = 2;
   /** Each spit-roast step two ticks apart (1472, 1474, 1476). */
@@ -428,8 +431,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
 
   /**
    * Bellows on swamp bubbles (Wiki: Ogre bellows, "use the bellows on the swamp bubbles to fill them without
-   * delay"; Suck is SwampBubbles'), and the raw chompy on Rantz's spit-roast. Ours: the use's two lines (no
-   * capture uses the bellows on the bubbles).
+   * delay"; Suck is SwampBubbles'), and the raw chompy on Rantz's spit-roast. Ours: the line for full bellows.
    */
   function handleItemOnObject(event) {
     const { player, objectId } = event;
@@ -442,9 +444,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
         player.sendMessage("Your ogre bellows are already full of swamp gas.");
         return;
       }
-      player.getInventory().deleteNumber(itemId, 1);
-      player.getInventory().adds(OGRE_BELLOWS_3, 1);
-      player.sendMessage("You fill the ogre bellows with thick swamp gas.");
+      // Keyed by the player's index: another walk or click on the next tick calls it off, as it does Suck.
+      const tile = player.getLocation().clone();
+      TaskManager.submit(new CountdownTask(player.getIndex?.() ?? player, FILL_TICKS, () => {
+        if (player.isRegistered?.() !== false && player.getLocation().equals(tile)) fillBellows(player, itemId);
+      }));
       return;
     }
     if (objectId === CHOMPY_SPIT_ROAST && itemId === RAW_CHOMPY) {
@@ -453,6 +457,19 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
       if (location && (x !== SPIT_ROAST_TILE.x || y !== SPIT_ROAST_TILE.y)) return;
       cookChompy(event);
     }
+  }
+
+  /** The tick after bellows are used on the bubbles, the same as a Suck (README, "Bellows on the bubbles"). */
+  function fillBellows(player, itemId) {
+    const inventory = player.getInventory();
+    const slot = inventory.getItems().findIndex((item) => item?.getId?.() === itemId);
+    if (slot < 0) return;
+    inventory.setItem(slot, new Item(OGRE_BELLOWS_3, 1));
+    inventory.refreshItems();
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You collect some gas from the swamp.");
+    player.performAnimation(new Animation(INFLATE_ANIMATION, EFFECT_DELAY));
+    player.performGraphic(new Graphic(BELLOWS_GRAPHIC, EFFECT_DELAY, BELLOWS_GRAPHIC_HEIGHT));
+    player.getPacketSender().sendSound(SUCK_SOUND, 255, EFFECT_DELAY);
   }
 
   const cooking = new WeakMap();

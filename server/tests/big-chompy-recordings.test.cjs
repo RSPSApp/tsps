@@ -140,3 +140,42 @@ test("a bait still down when Rantz misses doesn't hold the quest back", async (t
   assert.equal(at.gone, undefined);
   assert.deepEqual([at[35], at.shoots, at.misses, at[40]], [11, 17, 22, 22]);
 });
+
+const BUBBLES = [2601, 2967], BY_BUBBLES = [2602, 2967, 0];
+const COLLECTS = "You collect some gas from the swamp.";
+
+async function useOnBubbles(f, itemId) {
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId?.() === itemId);
+  await h.dispatch(f, { type: "item_on_object", objectId: core.ObjectIdentifiers.SWAMP_BUBBLES, x: BUBBLES[0], y: BUBBLES[1],
+    itemId, slot, widgetId: core.Inventory.INTERFACE_ID });
+}
+
+test("bellows used on swamp bubbles fill the tick after, with Suck's line, animation, graphic and sound", async (t) => {
+  for (const id of [I.OGRE_BELLOWS, I.OGRE_BELLOWS_1_, I.OGRE_BELLOWS_2_]) {
+    const f = actor(t, { stage: 20, items: [[id, 1]], at: BY_BUBBLES });
+    const sounds = sent(f, "sendSound", "sendTypedMessage"), graphics = [];
+    const draw = f.player.performGraphic.bind(f.player);
+    f.player.performGraphic = (graphic) => { graphics.push([graphic.getId(), graphic.getDelay(), graphic.getHeight()]); return draw(graphic); };
+    await useOnBubbles(f, id);
+    const used = f.tick;
+    for (let i = 0; i < 3 && !amount(f, I.OGRE_BELLOWS_3_); i++) h.tick(f);
+    assert.deepEqual([amount(f, id), amount(f, I.OGRE_BELLOWS_3_)], [0, 1]);
+    assert.ok(f.tick - used <= 1);
+    assert.deepEqual(sounds.map(({ name, args }) => [name, ...args]), [["sendTypedMessage", core.ChatType.SPAM, COLLECTS], ["sendSound", 1454, 255, 30]]);
+    assert.deepEqual(f.animations.map(({ id: animation }) => animation), [1026]);
+    assert.deepEqual(graphics, [[241, 30, 64]]);
+  }
+});
+
+for (const [what, leave] of [["bellows that leave the pack", (f) => f.player.getInventory().deleteNumber(I.OGRE_BELLOWS, 1)],
+  ["a player who is moved away", (f) => f.player.moveTo(new core.Location(...AWAY))]]) {
+  test(`${what} before the bubbles fill them: nothing is filled`, async (t) => {
+    const f = actor(t, { stage: 20, items: [[I.OGRE_BELLOWS, 1]], at: BY_BUBBLES });
+    await useOnBubbles(f, I.OGRE_BELLOWS);
+    assert.equal(amount(f, I.OGRE_BELLOWS_3_), 0);
+    leave(f);
+    h.ticks(f, 3);
+    assert.equal(amount(f, I.OGRE_BELLOWS_3_), 0);
+    assert.ok(!lines(f).some(([, text]) => text === COLLECTS));
+  });
+}

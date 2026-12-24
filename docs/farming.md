@@ -214,8 +214,8 @@ farmer who looks after both, and a diving Tool Leprechaun ([Wiki](https://oldsch
 - **Walking only:** the player cannot run anywhere down there, whatever they wear.
 - **Where they stand:** Chet's tile and his two tiles of wandering are the Wiki's map. The leprechaun, "just north of the two
   coral patches", has no map: 3294,8863 is read off the Wiki's picture of the nurseries.
-- **Not done:** the medallion fragment in the coral reef west of the patches; what happens to a player who takes the diving
-  gear off down there (no source says).
+- **The coral reef** west of the patches has a [Medallion fragment](medallion-of-the-deep.md).
+- **Not done:** what happens to a player who takes the diving gear off down there (no source says).
 
 ## Hespori (recording 3282)
 

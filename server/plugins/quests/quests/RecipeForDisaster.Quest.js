@@ -1178,6 +1178,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function hasOrEquipped(player, itemId, slot) {
     return has(player, itemId) || equipmentId(player, slot) === itemId;
   }
+  /** Wiki (Mogre Camp, oldid=15434803): the Medallion of the Deep on the neck stands in for the fishbowl helmet and the diving apparatus. */
+  function wearsMedallion(player) {
+    return equipmentId(player, api.core.Equipment.AMULET_SLOT) === ItemIdentifiers.MEDALLION_OF_THE_DEEP;
+  }
+  function dressedToDive(player) {
+    const { HEAD_SLOT, CAPE_SLOT } = api.core.Equipment;
+    return wearsMedallion(player) || (equipmentId(player, HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
+      && equipmentId(player, CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS);
+  }
+  /** Ours: Murphy has no spare to hand a player who wears the medallion instead. */
+  function lostDivingGear(player, itemId, slot) {
+    return !wearsMedallion(player) && !hasOrEquipped(player, itemId, slot);
+  }
   function carriedWeight(player) {
     let weight = 0;
     for (const container of [player.getInventory(), player.getEquipment()]) {
@@ -1428,25 +1441,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       || (ownPage && value.includes("has a full inventory"))) return !hasSpace(player);
     if (ownPage && value.includes("doesn't have a fishbowl")) return !has(player, ItemIdentifiers.EMPTY_FISHBOWL);
     if (ownPage && value.includes("has a fishbowl")) return has(player, ItemIdentifiers.EMPTY_FISHBOWL);
-    if (ownPage && value.includes("lost their diving helmet")) return !hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
-    if (ownPage && value.includes("lost their diving apparatus")) return !hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("all their equipment")) return hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
-      && hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("doesn't have the diving equipment on")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS;
-    }
+    if (ownPage && value.includes("lost their diving helmet")) return lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
+    if (ownPage && value.includes("lost their diving apparatus")) return lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("all their equipment")) return !lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
+      && !lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("doesn't have the diving equipment on")) return !dressedToDive(player);
     if (stepId === "bPnGSr") return !!follower(player) && !followerIsCat(player);
     if (stepId === "V2XqCw") return !!follower(player) && followerIsCat(player);
     if (stepId === "gnpYPb") return hasPetCarried(player);
     if (ownPage && value.includes("weighs more than 27kg")) return carriedWeight(player) >= 28_000;
-    if (ownPage && value.includes("properly equipped")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
-        && equipmentId(player, Equipment.CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS
-        && carriedWeight(player) < 28_000;
-    }
+    if (ownPage && value.includes("properly equipped")) return dressedToDive(player) && carriedWeight(player) < 28_000;
     if (DWARF_NPCS.has(npcId)) {
       const ingredients = [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG,
         ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
@@ -2179,9 +2183,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     if (stepId === "azBBMr") {
-      const { Equipment } = api.core;
-      if (equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS
+      if (!dressedToDive(player)
         || carriedWeight(player) >= 28_000 || player.getInventory().getFreeSlots() < 7
         || player.getAttribute("pets:current")?.isRegistered?.() || hasPetCarried(player)) {
         player.sendMessage("To dive, wear the fishbowl helmet and diving apparatus, weigh less than 28 kg, leave seven inventory slots free, and put away any pet.");

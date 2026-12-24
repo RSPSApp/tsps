@@ -1850,6 +1850,7 @@ export interface PluginCoreApi {
   SecondsTimer: typeof import("../game/model/SecondsTimer").SecondsTimer;
   Sound: any;
   Sounds: any;
+  NpcCombatSounds: typeof import("../game/definition/NpcCombatSounds").NpcCombatSounds;
   Location: any;
   Mobile: any;
   encodeCharacterList: typeof import("../net/protocol/ClientProtocol").encodeCharacterList;

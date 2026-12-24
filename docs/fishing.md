@@ -313,10 +313,7 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
   with the generic "You do not have the required bait." So do sandworms and dark fishing bait.
 - The missing-tool line ("You don't have the right tool to fish there.") is not recorded.
 - No recording shows rainbow fish being caught. Bots do not fish rainbow fish: their fly fishing
-  activity carries only plain feathers. The moon key's loop half (1/918 from rainbow fish in
-  Varlamore,
-  [Rod Fishing spot (lure, bait) (15413605)](https://oldschool.runescape.wiki/w/Rod_Fishing_spot_(lure,_bait)?oldid=15413605))
-  drops only at the park pond here.
+  activity carries only plain feathers.
 - When the feathers run out during a session, rsprox 1710 (revision 227) and five main-game
   recordings at revisions 241 and 242 (1001527, 1001787, 1001814, 1001941, and 1002090, as
   reported) show "You don't have any suitable feathers left." after the last catch. A click with no

@@ -43,7 +43,7 @@ function chat(event) {
   }
   const text = FriendsChatManager.cleanMessage(packet.text, MAX_MESSAGE_LENGTH);
   if (!text || !FriendsChatManager.allowChat(player, text)) return;
-  const line = Common.api.core.encodeChatMessage("clan", lineText(text), player.getUsername(), channelName(group), player.getIndex(), CLAN_CHAT_TYPE);
+  const line = Common.api.core.encodeChatMessage("clan", lineText(Common.api.core.Misc.escapeTags(text)), player.getUsername(), channelName(group), player.getIndex(), CLAN_CHAT_TYPE);
   for (const member of group.members) {
     if (!member.online) continue;
     const listener = Common.onlinePlayer(member.account);

@@ -52,6 +52,16 @@ export abstract class Area {
 
     postLeave(character: Mobile, logout: boolean) { }
 
+    /**
+     * Drops an NPC that left the world from this area's list, so the area doesn't keep it and its owner.
+     * Not a leave: that runs the area's hooks, which can end a fight or an activity.
+     */
+    forgetNpc(npc: NPC): void {
+        if (this.npcs[npc.getIndex()] === npc) {
+            delete this.npcs[npc.getIndex()];
+        }
+    }
+
     /** Whether `character` entered this area and has not left it. */
     hasMember(character: Mobile): boolean {
         if (character.isPlayer()) {

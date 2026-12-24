@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-23, branch fix/dt2-scene-movers-2: the boat to the Stranglewood, the ways into Kasonde's hideout, the temple and the ritual site there, the way into Ghorrock Prison, the guard's ambush, the escape from the cell, the Duke's asylum, the Scar's rift, ship burn, neuron-room knockout and memory room, the Whisperer's wake-up and cathedral in Lassar, and the Figure's knockout at the vault no longer move a player who teleported out or died while they played, and open the screen again for them. The Whisperer's sanity HUD goes with a player who leaves Lassar before the fight. Verified by server/tests/dt2-scene-moves.test.cjs. Status unchanged.",
+  "implementedIn": [
+    "server/tests/dt2-scene-moves.test.cjs"
+  ]
+}

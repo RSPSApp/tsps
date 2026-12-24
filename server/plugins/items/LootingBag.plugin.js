@@ -441,6 +441,7 @@ function refuseTelegrab(event) {
 
 /** An open bag in the Wilderness takes what is picked up, unless it is a supply the player keeps out. */
 function pickUp(event) {
+  if (event.source === "telegrab") return;
   const { player } = event;
   const bag = bagFor(player);
   const item = event.groundItem.getItem();

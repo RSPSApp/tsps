@@ -231,10 +231,11 @@ test("the guild's top floor covers its walls on plane 2 only", () => {
 
 test("a noose-wand catch puts its fur in an open fur pouch", (t) => {
   const Tracking = require("../plugins/skills/hunter/Tracking.Hunter");
-  const { player, messages } = actor(t, [[I.NOOSE_WAND, 1], [I.SMALL_FUR_POUCH, 1]]);
+  const { player, messages } = actor(t, [[I.SMALL_FUR_POUCH, 1]]);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.NOOSE_WAND, 1));
   player.getSkillManager().setCurrentLevels(core.Skill.HUNTER, 99).setMaxLevel(core.Skill.HUNTER, 99);
   option(player, I.SMALL_FUR_POUCH, "Open");
-  player.getInventory().adds(I.LOGS, 23); // three slots left: room for the whole catch
+  player.getInventory().adds(I.LOGS, 23); // four slots left: room for the whole catch
   const varbits = new Map();
   t.mock.method(player.getPacketSender(), "sendVarbit", (id, value) => { varbits.set(id, value); return player.getPacketSender(); });
   const at = ([x, y, z]) => new core.GameObject(1, new core.Location(x, y, z), 10, 0, null);
@@ -310,7 +311,8 @@ test("Piscatoris tracking assigns the Falconry-side burrows to razor-backed kebb
     assert.deepEqual(sorted(starts), sorted(row.starts), row.creature + " starting burrows");
     assert.deepEqual(sorted(Tracking.data.creatures[row.creature].finals), sorted(row.finals), row.creature + " hiding bushes");
     for (const start of row.starts) {
-      const { player, messages } = actor(t, [[I.NOOSE_WAND, 1]], new core.Location(...start));
+      const { player, messages } = actor(t, [], new core.Location(...start));
+      player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.NOOSE_WAND, 1));
       player.getSkillManager().setCurrentLevels(core.Skill.HUNTER, row.level).setMaxLevel(core.Skill.HUNTER, row.level);
       const updates = [];
       t.mock.method(player.getPacketSender(), "sendVarbit", (id, value) => { if (value) updates.push({ id, value }); return player.getPacketSender(); });

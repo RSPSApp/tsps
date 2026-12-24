@@ -1543,6 +1543,9 @@
       "at": [3422,3550,1],
       "level": 61,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "the failure's chance (12 of 29 recorded climbs up failed at levels 61-67; the curve is the Edgeville Dungeon pipe's, which fits them) and a failure on the way down (none in the one recorded)",
+      "note": "rsprox.com recordings c679dce0, 8eeff57c, 140b18fe, cdb37597, 5bab5cc4, f6a43a7e, 7b53bcc8, 72d0bbd4",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},
@@ -1555,6 +1558,9 @@
       "at": [3422,3550,0],
       "level": 61,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "the failure's chance (12 of 29 recorded climbs up failed at levels 61-67; the curve is the Edgeville Dungeon pipe's, which fits them) and a failure on the way down (none in the one recorded)",
+      "note": "rsprox.com recordings c679dce0, 8eeff57c, 140b18fe, cdb37597, 5bab5cc4, f6a43a7e, 7b53bcc8, 72d0bbd4",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},
@@ -1567,6 +1573,8 @@
       "at": [3447,3576,2],
       "level": 71,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "every part of the failure on this chain (none recorded): the medium chain's, as the Wiki gives both the same XP and damage",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},
@@ -1579,6 +1587,8 @@
       "at": [3447,3576,1],
       "level": 71,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "every part of the failure on this chain (none recorded): the medium chain's, as the Wiki gives both the same XP and damage",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},

@@ -296,6 +296,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const TIMEBUBBLE_EXPOSITION_VARBIT = 1854;
   const TIMEBUBBLE_ATTRIBUTE = "recipe-for-disaster:timebubble-exposition";
   const { createQuestScenes } = require("../QuestScenes");
+  const { refuseTelegrab } = require("../../items/NoTelegrab");
   const { died } = require("../../world/Landing");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
   // RFD-KingAwowogei ticks 4532-4632: the scene after the last council member is freed.
@@ -1585,12 +1586,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function takePirateRock(event) {
     const { player, groundItem, groundItemId } = event;
     if (groundItemId !== ItemIdentifiers.ROCK_7 || !inZone(player, UNDERWATER_ZONE)) return;
+    if (event.casting && pirateRocks(player) < 5) return;
     event.handled = true;
     if (pirateRocks(player) >= 5) {
       player.sendMessage("You have enough rocks to stand on the sea bed if you need to.");
       return;
     }
-    player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
+    if (event.source !== "telegrab") player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
     player.getPacketSender().sendSound(PIRATE_UNDERWATER_PICK_SOUND, 1, 0);
     PirateBoat.later(player, 2, () => {
       const { ItemOnGroundManager, World } = api.core;
@@ -3213,7 +3215,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function takeDwarfCake(event) {
     const { player, groundItem } = event;
     // The table or wherever a juggled cake was dropped (rsprox 3250 tick 7285 takes it from the floor).
-    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE) return;
+    // Wiki (Dwarven rock cake): Telekinetic Grab brings a hot one as gloves do.
+    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || event.source === "telegrab") return;
     const hands = equipmentId(player, api.core.Equipment.HANDS_SLOT);
     const gloved = hands != null && hands >= 0;
     if (gloved && !hasSpace(player)) return;
@@ -4686,11 +4689,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return request.claimed === true;
   }
 
+  /** The council members freed: the subquests the chest's stock and its weapons count (Wiki: Culinaromancer's Chest). */
+  const rescueCount = (player) => (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
+
+  /** "recipe-for-disaster:subquests" { player, count }: 0 to 8; a finished quest means every rescue. */
+  function answerSubquests(request) {
+    if (request?.player) request.count = quest.isComplete(request.player) ? 8 : rescueCount(request.player);
+  }
+
   function chestShopName(player, food) {
     const variants = food ? CHEST_FOOD_VARIANTS : CHEST_ITEM_VARIANTS;
     if (quest.isComplete(player)) return `${CHEST_SHOP} (${variants[chestDiscount(player) ? 1 : 0]})`;
-    const rescued = (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
-    return `${CHEST_SHOP} (${variants[rescued + 2]})`;
+    return `${CHEST_SHOP} (${variants[rescueCount(player) + 2]})`;
   }
 
   // Apply the canonical full-stock coefficients before rounding. Stock-dependent
@@ -5567,6 +5577,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("recipe-for-disaster:subquests", answerSubquests);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:line", handleStartLine);
   api.onCustomEvent("recipe-for-disaster:rescue-status", handleRescueStatusQuery);
@@ -5669,7 +5680,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Iwazaru", { "Talk-to": handleWiseMonkey });
   api.onObjectInteraction(handlePirateObjects);
   api.onObjectInteraction(handlePirateAnchor);
-  api.onGroundItemPickup(takePirateRock);
+  api.onGroundItemPickup(takePirateRock, { atCast: true });
+  refuseTelegrab(api, (_player, groundItem) => groundItem.getItem().getId() === ItemIdentifiers.DRAGON_TOKEN); // Wiki
   api.onServerStartup(installPirateRocks);
   api.onCustomEvent("teleport:landed", handlePirateTeleported);
   api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);

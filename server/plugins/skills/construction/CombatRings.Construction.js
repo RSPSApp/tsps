@@ -282,7 +282,7 @@ function describeSafePvp(event) {
   const house = House.houseFor(attacker);
   if (house && !house.isDestroyed() && House.houseFor(target) === house
     && attacker.getArea() === house && target.getArea() === house
-    && canFight(attacker, target, house)) event.safe = true;
+    && canFight(attacker, target, house)) Object.assign(event, { safe: true, place: "Combat room" });
 }
 
 function attachCombatRings(api) {

@@ -96,6 +96,7 @@ An **Ultimate Ironman** keeps nothing on an unsafe death ([Ultimate Ironman Mode
 Untradeable quest rewards with combat stats that are bought from an NPC turn into coins for the killer on a PvP death, unless they are among the kept items. The item is lost, and the coins drop for the killer as the rest of the loot does (an Ironman killer's go to the victim). A preset copy gives no coins.
 
 - **Items** (`QuestRewardDeathCoins.plugin.js`, ids and amounts in `plugins/items/data/quest-reward-death-coins.json`): barrows gloves, 78,000 coins; the barrelchest anchor, 230,000 coins. They are matched by id: the broken barrelchest anchor and a second barrows gloves item share the names but give no coins.
+- **The infernal axe and harpoon** follow the same rule from level 20 Wilderness on: 11,976 coins for the axe ([revision 15372562](https://oldschool.runescape.wiki/w/Infernal_axe?oldid=15372562)) and 11,000 for the harpoon ([revision 15372684](https://oldschool.runescape.wiki/w/Infernal_harpoon?oldid=15372684)), "if lost on death in level 20 or higher Wilderness". Level 20 counts, unlike the breakable items' rule, which starts above it. Ours: the uncharged ones give the same, as each page covers both forms and names no other amount. A Trailblazer kit comes off first and goes to the killer ([ornamented items](#ornamented-items)). The [infernal pickaxe's page](https://oldschool.runescape.wiki/w/Infernal_pickaxe?oldid=15386395) has no such rule, so it is left as any other untradeable, and so are the axe and harpoon below level 20.
 - **PvM deaths** leave them to the grave, as any other untradeable.
 - **Not covered:** the Wiki names no other items or amounts for this rule. It also says metal gloves become a cash drop, without an amount, so they are left as they were.
 
@@ -139,12 +140,14 @@ Refs #6002 partially: the six cleaning-cloth recolours and their paint inputs on
 
 An unprotected ornamented item lost on a [PvP death](#which-deaths-are-pvp-deaths) comes apart as its Dismantle option would have it, into the plain item and the kit. Each is then lost by its own rule ([Items Kept on Death, revision 15433911](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15433911), Mechanics table; [Elder chaos robes ornament kit, revision 15333757](https://oldschool.runescape.wiki/w/Elder_chaos_robes_ornament_kit?oldid=15333757): "the item will be lost to the killer but the kit will be sent to the gravestone").
 
-- **The kit** goes to the killer when it is tradeable (an Armadyl godsword ornament kit). The victim keeps an untradeable one (elder chaos robes, heavy ballista, elder maul and the Bounty Hunter ornament kit). On live it goes to a gravestone; a PvP death here has none, so it stays in the inventory as other untradeable items do.
+- **The kit** goes to the killer when it is tradeable (an Armadyl godsword ornament kit). The victim keeps an untradeable one (elder chaos robes, heavy ballista, elder maul and the Bounty Hunter ornament kit, the cursed phalanx, the Menaphite ornament kit and the Masori crafting kit). On live it goes to a gravestone; a PvP death here has none, so it stays in the inventory as other untradeable items do.
 - **The plain item** goes to the killer when it is tradeable. An untradeable one follows its own rule: a Fighter torso (or) or a Void piece (or) leaves the victim the broken plain item and the killer its repair cost ([broken items](broken-items.md)). Charges and other metadata stay on the plain item, and an ornamented Barrows piece breaks as a plain one does.
+- **The Tombs of Amascut's three** ([25 March 2026 update](https://oldschool.runescape.wiki/w/Update:Easter_2026_%26_PvP_QoL_Improvements?oldid=15159986)): the killer gets the Osmumten's fang and the victim keeps the phalanx. An Elidinis' ward (or) leaves the victim the Elidinis' ward (f), which is untradeable, and its kit. A Masori assembler, or its max cape, leaves the broken plain Ava's assembler or Assembler max cape and one kit, and the killer gets the 240,000 coin repair cost. It doesn't become a broken Masori assembler, which is repaired with its kit still on.
+- **Locked Void (l)(or)** leaves the victim the broken or mangled locked piece, and its tradeable kit goes to the killer. In a death to no player it stays with its owner whole, kit and all, as the plain locked piece does ([broken items](broken-items.md)).
 - **How:** `OrnamentKits.plugin.js` answers `player-death:components` { player, killer, item, components }, which the death asks for each unkept item. Other content can answer it too; `deathComponents` in `item-gameplay.json` is its first answer.
 - **The preview** of a PvP death shows an ornamented item as it shows the plain one.
 - Before, every ornamented item with an untradeable form stayed whole with the victim, and the killer got nothing for it.
-- **Not covered:** items whose kit, dye or paint is not given back when they are dismantled here (`refund` in `ornament-kits.json`): the dark graceful dye, recoloured graceful, Osmumten's fang (or), Elidinis' ward (or), the Masori assembler, imbued god capes with ancient fabric, Sanguine torva, the upgraded dragon pickaxe, the steam and lava staffs, the ward upgrades, the granite clamp, the abyssal dyes and the purifying sigils. They stay as they were.
+- **Not covered:** items whose kit, dye or paint is not given back when they are dismantled here (`refund` in `ornament-kits.json`): the dark graceful dye, recoloured graceful, imbued god capes with ancient fabric, Sanguine torva, the upgraded dragon pickaxe, the steam and lava staffs, the ward upgrades, the granite clamp, the abyssal dyes and the purifying sigils. They stay as they were. So do the locked Masori assembler and its locked max cape: they have no Dismantle option, and the Wiki doesn't say what becomes of their kit.
 
 ## Bounty Hunter equipment
 
@@ -170,6 +173,16 @@ There are no captures of either staff, so these come from the cache's names:
 - **Immolate's animation never showed before:** ending the special reset combat with the reset animation on the same tick, which cancelled `nightmare_staff_special`. It now resets without it.
 - Immolate has no projectile (Wiki).
 - **Inferred:** the Wiki gives Invocate its own attack animation; `nightmare_staff_special` is the only special attack animation the cache has for these staffs. Before, Invocate had no animation or graphics, and Immolate no graphics.
+
+## Input while dying
+
+Recordings: what a player clicks on the tick their hitpoints reach 0 is still answered (rsprox 237/01148, 237/01161, 237/01168); from the next tick until the respawn nothing is (237/01141, 237/01150, 237/01168). Prayer clicks are kept, and act on the tick after the respawn in the order they were made (227/00086 ticks 26128 to 26135). The other clicks made meanwhile are not answered later either.
+
+- `Player.isInputHeldByDeath` says when: from the tick after the killing blow for as long as the death runs, 10 ticks at most. A death that content prevents holds nothing.
+- `ClientConnection.dispatch` is the one place that asks it. Connection upkeep, logging out, chat, examining and closing a window go on working. Ours: so do the side tabs, the music tab and the settings tab's own choices (volume, layout, attack options, Accept Aid, skull prevention), but not its buttons that open a window (All Settings, House Options, the bond pouch).
+- What the client already changed for a click that is not answered is sent back: a dragged item, the run orb, the attack style, auto retaliate, the special attack bar.
+- **Not known:** what live does with a run orb click made while dying. In 237/04095 run comes on eight ticks after one, and in 241/911426 it comes on after a respawn with no click at all.
+- Ours: the quick-prayer orb is kept as the prayers are. A bot's clicks follow the same rule.
 
 ## Not covered
 

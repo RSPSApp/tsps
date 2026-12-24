@@ -414,7 +414,7 @@ export class PluginManager {
   private static spellCastHooks: PluginHook<PluginSpellCastEvent>[] = [];
   private static groundItemInteractionHooks: PluginHook<PluginGroundItemInteractionEvent>[] =
     [];
-  private static groundItemPickupHooks: PluginHook<PluginGroundItemInteractionEvent>[] = [];
+  private static groundItemPickupHooks: (PluginHook<PluginGroundItemInteractionEvent> & { atCast: boolean })[] = [];
   private static itemActionHooks: PluginHook<PluginItemActionEvent>[] = [];
   /** Named item actions registered with `fallback`: run when no other handler took the click. */
   private static itemActionFallbackHooks: PluginHook<PluginItemActionEvent>[] = [];
@@ -2008,6 +2008,7 @@ export class PluginManager {
 
   public static emitGroundItemPickup(event: PluginGroundItemInteractionEvent): boolean {
     for (const hook of PluginManager.groundItemPickupHooks) {
+      if (event.casting && !hook.atCast) continue;
       PluginManager.executeHook(hook, event, "ground_item_pickup", "ground_item_pickup");
     }
     return event.handled === true;
@@ -4271,10 +4272,11 @@ export class PluginManager {
 
         registerGroundItemClickHook(clickType, itemIds, handler, "ground-item");
       },
-      onGroundItemPickup: (handler) => {
+      onGroundItemPickup: (handler, options) => {
         if (typeof handler !== "function") return;
         PluginManager.groundItemPickupHooks.push({
           ...hookProfile(handler),
+          atCast: options?.atCast === true,
           handler: (event) => {
             if (!event || event.handled || !event.player || !event.groundItem) return;
             handler(event);

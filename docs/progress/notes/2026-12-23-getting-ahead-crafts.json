@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: sewing keeps the thread, the bent-nail line and the silent last nail follow the public recordings listed in docs/quests/getting-ahead/README.md (rsprox.com d0223739d69a4713837459ba56e6bf40 t8897 and t9122, 157fad2b7c7049c39bd04be6af5c4207 t1603-1605); the costume needle, the refusals and the banked head follow the Wiki. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-crafts.test.cjs"
+  ]
+}

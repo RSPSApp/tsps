@@ -204,6 +204,7 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist.
 - **The injured Guild Hunter Fox** in the Avium Savannah is spawned as live does, as the multinpc `afl_hunter_fox_multi` (13400) at (1623, 2982), facing south and standing still; clients show him (12932) at *At First Light* stages 4-10 only (rev 243 capture ticks 542-1120). A spawn of 12932 itself would show him to everyone at any stage.
 - **The two Aranei scouts who guide players** on Vampyrium are spawned as live does, as the multinpcs 15751 (2577,7818) and 15753 (2655,7817), facing west (a recording of revision 243). Varbit 15446 shows them as 15752 and 15754 once the player has saved a scout; both are skipped in `npc-spawn-sync.json`. See [aranei-scouts.md](aranei-scouts.md).
+- **The two Aranei bucket dealers** on Vampyrium are spawned as the multinpc 15736, which varbit 15451 (`bucket_aranei_met`) shows as 15737 before the player has talked to one and as 15738, with Take and Take-many, after it (cache rev 243; the Wiki lists both ids). Both are skipped in `npc-spawn-sync.json`. See [fletching.md](fletching.md#bloodwood-sap-and-seeking-arrows).
 - **Achilka:** one per boat stop, each with that stop's id (14727 Kastori, 14728 Tal Teklan, 14729 the Gloomthorn Trail); there had been two or three per stop with the wrong ids.
 - **Added:** Primio's Varrock end (12888), lost when the Civitas one took its id.
 - **Auburnvale's Renu:** normal-game RSProx recording 3127 (revision 232, 13 August 2025) adds parent 14690 twice at 1410,3362,0. Cache 241 transforms her on `quetzal_auburnvalley` (17756): 0 hides her, 1–5 show Renu's colours. The transport table's player landing at 1411,3361 and the Wiki map marker are not NPC spawn coordinates. The stationary row uses the cache's default south facing, matching the capture; login restores missing automatic-site visibility for existing Renu owners without changing their colour, built sites or Fortis feeding state.
@@ -555,3 +556,9 @@ boats sailing by. No recording shows a spawn tile or a radius as such: each row 
 The two live recordings each show one crab, for a tick or a few, so which of the three it was is read from its tile. The Wiki pins Jim's
 Limbo version at 2018,2665, inside his box. The sync had skipped him as a quest stage, which he isn't: he is there for everyone. The duck
 was the common one (1839), placed from the Wiki.
+
+## Scruffy (Hazeel Cult)
+
+Scruffy (11979) is a row placed by hand at 2562,3278, facing south, `wanderRadius` 0. The recording is
+rsprox.com d4cf049a51874054b417a1a712bddfcc (tick 1745). The client shows and hides him by `hazeelcult` (varbit 14779). See
+[Hazeel Cult](quests/hazeel-cult/README.md).

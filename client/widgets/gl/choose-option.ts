@@ -218,10 +218,11 @@ export function menuIconsWidth(s: string): number {
 
 function stripTagsForMeasure(s: string): string {
     if (!s) return "";
-    // <gt>/<lt> are glyph escapes, not formatting tags - they contribute width.
+    // <gt>/<lt>/<at> are glyph escapes, not formatting tags - they contribute width.
     return String(s)
         .replace(/<gt>/gi, ">")
         .replace(/<lt>/gi, "<")
+        .replace(/<at>/gi, "@")
         .replace(/<[^>]*>/g, "");
 }
 
@@ -599,6 +600,31 @@ function updateMenuHover(
     return over;
 }
 
+/** True when a menu is open and the input point is off it, its open submenu included. */
+export function isOffOpenMenu(canvas: HTMLCanvasElement | undefined, x: number, y: number): boolean {
+    const ui = (canvas as any)?.__ui;
+    const rt = ui?.__menuRt as ChooseOptionMenuRuntime | undefined;
+    if (!canvas || !ui?.menu?.open || ui.menu.follow || !rt?.mainRect) return false;
+    const point = scaleInputPoint(canvas, x, y);
+    return !isPointInRect(rt.mainRect, point.x, point.y, rt.closeMargin) &&
+        !(rt.openSubMenuIndex !== -1 && isPointInRect(rt.subRect, point.x, point.y, rt.closeMargin));
+}
+
+/** Closes the menu for a long press off it, so that the press opens its own menu. */
+export function closeMenuForLongPress(
+    canvas: HTMLCanvasElement | undefined,
+    x: number,
+    y: number,
+    closeWorldMenu: () => void,
+): void {
+    if (!isOffOpenMenu(canvas, x, y)) return;
+    const ui = (canvas as any).__ui;
+    ui.menu.open = false;
+    ui.menu = undefined;
+    ui.__menuRt = undefined;
+    closeWorldMenu();
+}
+
 export function drawChooseOptionMenu(
     glr: GLRenderer,
     opts: {
@@ -866,7 +892,9 @@ export function drawChooseOptionMenu(
             const over = updateMenuHover(rt, menu.entries, menuRect, mx, my, hostH, s);
             // Hover may have opened or switched the submenu this frame.
             openSubEntry = refreshSubMenu();
-            if (!over) {
+            // A finger puts the pointer off the menu as it lands, but its click comes only when it
+            // lifts: closing now would leave that click to whatever is under the finger.
+            if (!over && !inputManager.isTouchTapPending?.()) {
                 // If a right-click happened this frame, also consume it so it doesn't open a new menu.
                 if (lastButton === ClickMode.RIGHT) {
                     try {

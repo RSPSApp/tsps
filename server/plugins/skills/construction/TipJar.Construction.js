@@ -51,6 +51,7 @@ function say(player, text) {
 }
 
 function withdraw(player, house, toBank) {
+  if (toBank && !Bank.takesDeliveries(player)) return;
   const jar = jarOf(house);
   for (const [field, itemId] of [["coins", COINS], ["platinum", PLATINUM]]) {
     const amount = jar[field];
@@ -137,7 +138,7 @@ function setup(event) {
 function bankOnLogout({ player }) {
   const saved = House.houseStateFor(player);
   const jar = saved?.tipJar;
-  if (!jar?.bankOnLogout || (!jar.coins && !jar.platinum)) return;
+  if (!jar?.bankOnLogout || (!jar.coins && !jar.platinum) || !Bank.takesDeliveries(player)) return;
   if (jar.coins) jar.coins -= bank(player, COINS, jar.coins);
   if (jar.platinum) jar.platinum -= bank(player, PLATINUM, jar.platinum);
   player.setAttribute(Data.HOUSE_ATTRIBUTE, saved);

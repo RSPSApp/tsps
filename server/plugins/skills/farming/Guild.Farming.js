@@ -141,6 +141,7 @@ function rewardItem(event) {
     let rewards = item.getMetaValue("farming:rewards");
     if (!rewards) { rewards = name === "Seed pack" ? contents(3, false, event.player) : Array.from({ length: 7 }, () => roll(HERBS)); item.setMetaValue("farming:rewards", rewards); }
     if (action === "check") { event.player.sendMessage(`There are ${rewards.length} rewards remaining.`); return; }
+    if (action === "bank-all" && !core.Bank.takesDeliveries(event.player)) return;
     const initialCount = rewards.length;
     do {
         const reward = rewards[0];
@@ -277,7 +278,7 @@ const herbPickupItems = new WeakSet();
 const herbPickupPlayers = new WeakSet();
 /** A plain, single grimy herb picked up from the ground goes into an open sack that has room for it. */
 function pickup(event) {
-    if (event.handled) return;
+    if (event.handled || event.source === "telegrab") return;
     const { player, groundItem } = event, item = groundItem.getItem();
     if (herbPickupItems.has(groundItem) || herbPickupPlayers.has(player)) { event.handled = true; return; }
     // Stored by id: preserve metadata and use ordinary pickup for non-unit stacks.
@@ -468,7 +469,7 @@ function herbSackGather(event) {
 const seedPickupItems = new WeakSet();
 const seedPickupPlayers = new WeakSet();
 function seedBoxPickup(event) {
-    if (event.handled) return;
+    if (event.handled || event.source === "telegrab") return;
     const { player, groundItem } = event, item = groundItem.getItem();
     const box = openSeedBox(player), manager = core.ItemOnGroundManager;
     const amount = item.getAmount(), itemId = item.getId();

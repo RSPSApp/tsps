@@ -11,6 +11,7 @@ const path = require("node:path");
 const { discover, fits } = require("./addins.cjs");
 const Ids = require("./ids.cjs");
 const Data = require("./data.cjs");
+const { readLayers } = require("../../server/plugins/world/MapEditFiles.js");
 const Code = require("./code.cjs");
 
 const hashOf = (value) => crypto.createHash("sha256").update(typeof value === "string" ? value.replace(/\r\n/g, "\n") : Buffer.isBuffer(value) ? value : JSON.stringify(value) ?? "").digest("hex").slice(0, 16);
@@ -330,6 +331,11 @@ function combine(active, { root, installed, config, report }, switchOff) {
       const locked = addin.lock?.parts?.[part];
       if (locked && locked !== hash) report("warning", addin.name, `main changed ${part} since the addin was tested. It still runs; check it and run "yarn addin lock ${addin.name}"`);
     }
+  }
+  // What the owner saved in the map editor is on top of main's file, and so on top of an addin's.
+  const edited = readLayers(path.join(root, "server/data")).effective;
+  for (const [target, owner] of owners) {
+    if (edited.has(target.replace("server/data/", ""))) report("warning", owner.addin, `${target} was also changed in the map editor (server/data/map-edits); that version is used, not the addin's`);
   }
   const assets = active.flatMap((addin) => addin.cache.assets.map((asset) => ({ ...asset, links: resolve(asset.links ?? {}), addin: addin.name, id: ids.get(asset.name) })));
   return { owners, reads, extended, styles, rows, stats, assets, ids, names, fingerprints };

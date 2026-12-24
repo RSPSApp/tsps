@@ -16,6 +16,7 @@
     "reflect-metadata": "^0.1.13",
     "require-all": "^3.0.0",
     "socket.io-client": "^4.8.1",
+    "typescript": "^5.7.3",
     "ws": "^8.13.0",
     "zod": "^3.25.0"
   },
@@ -26,8 +27,7 @@
     "@types/ws": "^8.5.4",
     "nodemon": "^3.1.9",
     "treemap": "^1.0.4",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.7.3"
+    "ts-node": "^10.9.2"
   },
   "scripts": {
     "build": "node ../scripts/client-version.mjs && node scripts/prepare-editor-generation.cjs && tsc --build",

@@ -257,6 +257,15 @@ test("a change in main is a warning until the addin is locked again; a removed p
   assert.match(off(repo.plan(), "mine"), /"roll" doesn't exist there/);
 });
 
+test("a file that the owner changed in the map editor is reported: that version is used", () => {
+  const repo = repository({ any: { "server/data/definitions/object-spawns.extend.json": "{ \"add\": [] }" } });
+  repo.write("server/data/definitions/object-spawns.json", "[]");
+  assert.deepEqual(repo.plan().problems, []);
+  const layer = "server/data/map-edits/2026-01-01T00-00-00-000Z-aa";
+  repo.write(`${layer}/manifest.json`, JSON.stringify([{ path: "definitions/object-spawns.json", exists: true }]));
+  assert.match(repo.plan().problems[0].message, /object-spawns\.json was also changed in the map editor/);
+});
+
 test("bot scripts and plans are read again without a restart; the rest waits for one", () => {
   const repo = repository({ bots: { "server/plugins/bots/plans/one.json": "{ \"id\": \"one\" }" } });
   assert.deepEqual(run(repo, `const plans = () => fs.readdirSync(at("server/plugins/bots/plans")); const before = plans();

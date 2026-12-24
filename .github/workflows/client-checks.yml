@@ -2,7 +2,7 @@ name: Client checks
 
 on:
     pull_request:
-        paths: ['client/**', '.github/workflows/client-checks.yml']
+        paths: ['client/**', 'addins/engine/**', '.github/workflows/client-checks.yml']
 
 permissions:
     contents: read
@@ -22,5 +22,5 @@ jobs:
             - run: node scripts/client-version.mjs
             - run: yarn typecheck
               working-directory: client
-            - run: yarn test desktop- cache-manifest-sparse cache-browser-policy custom-interface-first-open edit-mode-custom-content engine-event-hooks widget-action-dispatch widget-primary-op widget-script-inventory widget-menu-use menu-click menu-swapper widget-drag map-square-cache runelite item-stats-plugin item-prices-plugin first-person-reticle-input combat-level game-container-sidebar-lifecycle bank-value firemaking-mesh-handoff
+            - run: yarn test addin-client desktop- cache-manifest-sparse cache-browser-policy custom-interface-first-open edit-mode-custom-content engine-event-hooks widget-action-dispatch widget-primary-op widget-script-inventory widget-menu-use menu-click menu-swapper widget-drag map-square-cache runelite item-stats-plugin item-prices-plugin first-person-reticle-input combat-level game-container-sidebar-lifecycle bank-value firemaking-mesh-handoff
               working-directory: client

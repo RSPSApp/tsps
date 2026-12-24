@@ -2,6 +2,17 @@
 
 Server rules and plugin conventions are in [server/AGENTS.md](server/AGENTS.md).
 
+## Custom content goes in an addin
+
+TSPS main is for native OSRS content, the engine and bug fixes. **Anything OSRS doesn't have**
+(a custom skill, boss, item, area, look or rule, or a changed version of existing content) is an
+**addin** in `addins/installed/<name>/`. Never edit main for it, and never open its PR here: it goes
+to `RSPSApp/tsps-plugins`, in `addins/`. Before you start, read the
+[`tsps-addins` skill](.agents/skills/tsps-addins/SKILL.md).
+
+- **Not sure whether it's custom?** If the OSRS Wiki describes it as normal game content, it belongs in main. Otherwise ask.
+- **An addin can't do what you need?** Report it as a gap in the addin engine. Don't work around it by editing main.
+
 ## Content progress
 
 Before selecting missing content, read [docs/progress/README.md](docs/progress/README.md)

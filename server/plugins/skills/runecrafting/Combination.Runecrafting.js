@@ -191,7 +191,8 @@ function combine(event) {
   // "runecrafting:rune-multiplier" (a Deadman charm): the bound runes, not the extracts'; 1 with no listener.
   const base = Math.min(bound * craftMultiplier(api, player, rune.made, event.objectId), catalysts);
   const lantern = Lantern.roll(player, rune.made, base);
-  const bonusRunes = Math.min(Raiments.bonusRunes(player, base) + lantern.amount, catalysts - base);
+  const bonus = Raiments.bonusRunes(player, base) + lantern.amount;
+  const bonusRunes = Math.min(bonus, catalysts - base);
   const extracts = Extracts.plan(player, rune.made, bound, catalysts - base - bonusRunes);
   const made = base + bonusRunes + extracts.runes;
 
@@ -227,7 +228,8 @@ function combine(event) {
   const outcome = bound === amount ? "bind" : bound > 0 ? "partially succeed to bind" : "fail to bind";
   player.sendMessage(`You ${outcome} the temple's power into ${nameOf(rune.made)}.`);
   if (bound > 0) {
-    Lantern.announce(player, lantern);
+    // The lantern's one more is the last of the bonus: a short stack of catalysts drops it first, and its line with it.
+    if (bonusRunes === bonus) Lantern.announce(player, lantern);
     const xp = bound * rune.xp * (daeyalt ? DAEYALT_XP_SCALE : 1);
     player.getSkillManager().addExperiences(core.Skill.RUNECRAFTING, actionExperience(api, player, "RUNECRAFTING", rune.made, xp));
   }

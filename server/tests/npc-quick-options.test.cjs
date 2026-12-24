@@ -345,3 +345,21 @@ test("every member of the Warriors' Guild staff pays the tokens out, Sloane and 
     assert.deepEqual([m.held(ITEMS.TOKEN), m.player.getAttribute(LEDGER_ATTRIBUTE)], [7, 0], `${id} paying out`);
   }
 });
+
+test("tokens that no longer fit on the stack stay with the Warriors' Guild staff", async (t) => {
+  const { LEDGER_ATTRIBUTE, ITEMS } = require("../plugins/areas/warriors-guild/Common.WarriorsGuild");
+  const most = 2147483647;
+  const m = await meet(t, 6073, [2855, 3553]);
+  m.player.getInventory().adds(ITEMS.TOKEN, most - 3);
+  m.player.setAttribute(LEDGER_ATTRIBUTE, 7);
+  for (const packed of [false, true]) {
+    if (packed) m.fillPack();
+    for (const how of [["Claim-Tokens"], ["Talk-to", "May I claim my tokens please?"]]) {
+      assert.ok((await m.talk(...how)).includes("You don't have space to carry them."), `${how[0]}, ${packed ? "a full pack" : "free slots"}`);
+      assert.deepEqual([m.held(ITEMS.TOKEN), m.player.getAttribute(LEDGER_ATTRIBUTE)], [most - 3, 7], how[0]);
+    }
+  }
+  m.player.setAttribute(LEDGER_ATTRIBUTE, 3);
+  await m.talk("Claim-Tokens");
+  assert.deepEqual([m.held(ITEMS.TOKEN), m.player.getAttribute(LEDGER_ATTRIBUTE)], [most, 0], "three still fit, in a full pack too");
+});

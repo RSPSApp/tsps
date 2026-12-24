@@ -32,11 +32,6 @@ function staff() {
 
 let STAFF;
 
-function hasRoom(player) {
-  const inventory = player.getInventory();
-  return inventory.contains(Guild.ITEMS.TOKEN) || inventory.getFreeSlots() > 0;
-}
-
 function claimTokens({ player, npc }) {
   const npcId = npc.getContentId(player);
   const lines = STAFF.get(npcId);
@@ -45,7 +40,7 @@ function claimTokens({ player, npc }) {
   const ask = { player: "May I claim my tokens please?" };
   if (amount <= 0) {
     Guild.talk(player, [ask, { npc: npcId, text: lines.none }, { player: lines.noneReply }]);
-  } else if (!hasRoom(player)) {
+  } else if (!Guild.hasRoom(player)) {
     Guild.talk(player, [ask, { npc: npcId, text: lines.full }, ...(lines.fullReply ? [{ player: lines.fullReply }] : [])]);
   } else {
     Guild.talk(player, [ask, { npc: npcId, text: lines.paid(amount) }, () => Guild.payOut(player), { player: "Thanks!" }]);
@@ -59,19 +54,19 @@ function tokenCondition({ player, npcId, text }) {
   switch (text) {
     case "If the player has earned Warrior guild tokens, but has no inventory space:":
     case "If the player's inventory is full:":
-      return earned && !hasRoom(player);
+      return earned && !Guild.hasRoom(player);
     case "If the player has earned Warrior guild tokens:":
     case "If the player has tokens to claim:":
       return earned;
     case "If the player is eligible to receive tokens:":
-      return earned && hasRoom(player);
+      return earned && Guild.hasRoom(player);
     case "If the player has not earned Warrior guild tokens:":
     case "If the player has no tokens to claim:":
     case "If the player is not eligible to receive tokens:":
       return !earned;
     case "If the player has no inventory space:":
       // Sloane's and Yadech's token branch; Gamfred asks the same about his shield (Catapult).
-      return npcId === Guild.NPCS.SLOANE || npcId === Guild.NPCS.YADECH_STRONGARM ? !hasRoom(player) : null;
+      return npcId === Guild.NPCS.SLOANE || npcId === Guild.NPCS.YADECH_STRONGARM ? !Guild.hasRoom(player) : null;
     default:
       return null;
   }

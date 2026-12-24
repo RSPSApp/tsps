@@ -68,12 +68,17 @@ function credit(player, amount) {
   player.setAttribute(LEDGER_ATTRIBUTE, ledger(player) + award.points * tokenMultiplier(player));
 }
 
+/** Whether everything in the ledger fits: a stack near its limit takes no more, whatever slots are free. */
+function hasRoom(player) {
+  const amount = Math.max(1, Math.floor(ledger(player)));
+  return player.getInventory().getAddableAmount(new core.Item(ITEMS.TOKEN, amount)) >= amount;
+}
+
 /** Pays the ledger out as tokens; false when there is nowhere to put them. */
 function payOut(player) {
   const amount = ledger(player);
-  const inventory = player.getInventory();
-  if (amount <= 0 || (!inventory.contains(ITEMS.TOKEN) && inventory.getFreeSlots() === 0)) return false;
-  inventory.adds(ITEMS.TOKEN, amount);
+  if (amount <= 0 || !hasRoom(player)) return false;
+  player.getInventory().adds(ITEMS.TOKEN, amount);
   player.setAttribute(LEDGER_ATTRIBUTE, 0);
   return true;
 }
@@ -223,7 +228,7 @@ function damage(player, amount) {
 }
 
 module.exports = {
-  init, ITEMS, NPCS, LEDGER_ATTRIBUTE, ledger, credit, tokenMultiplier, payOut, baseLevel, later, every, tile, at,
+  init, ITEMS, NPCS, LEDGER_ATTRIBUTE, ledger, credit, tokenMultiplier, hasRoom, payOut, baseLevel, later, every, tile, at,
   npcNear, talk, npcSays, playTranscript, crossDoor, spawnFor, despawn, wearing, wearsAttackCape, random, damage,
   get core() { return core; },
   /** A custom event for content outside the guild (a league's Warriors' Guild tasks). */

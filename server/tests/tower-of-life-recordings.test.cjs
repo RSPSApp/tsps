@@ -227,6 +227,7 @@ function watchScene(f) {
   });
   return sent;
 }
+const valuesOf = (sent, what) => sent.filter((entry) => entry.what === what).map(({ value }) => value);
 
 /** The harness sends no NPC updates, so the player's local list is filled with the scene's own actors here. */
 function seeActors(f) {
@@ -289,4 +290,19 @@ test("the creation: its cry, the form that breaks the cage and the way out (2251
     stage: 11,
   });
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()], [2648, 3221, 2]);
+});
+
+test("the Homunculus is heard in its cage (2502, 2507, 2545)", async (t) => {
+  const f = builder(t, 12, { at: [2649, 3220, 3] });
+  const sent = watchScene(f);
+  await h.talk(f, h.spawn(f, 6155, [2649, 3219, 3]));
+  const heard = [];
+  for (let i = 0; i < 40 && h.stage(f) === 12; i++) {
+    const text = h.shown(f)?.text;
+    if (valuesOf(sent, "sound").includes(CRY_SOUND)) heard.push(text);
+    sent.length = 0;
+    if (text) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.deepEqual(heard, ["Leeet mwwe free. Argyyghh.", "Lieees. Grahhh", "No so sure it is easy to do. No one canna 'elp. Arghhh."]);
 });

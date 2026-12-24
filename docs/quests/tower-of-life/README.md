@@ -152,6 +152,8 @@ after it (2251-2257); on "Oh no..." it takes its form out of the cage, 3590 (233
 
 ## The Homunculus
 
+- Caged, it is heard (sound 3424) with "Leeet mwwe free...", "Lieees..." and "No so sure it is easy to do..."
+  (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2502, 2507, 2545).
 - Mind puzzle (tol_prog 12): the message box sets tol_prog 14 and tol_homon_align (3358) to 7, opens overlay 508
   and moves the camera. The fourteen questions run round in a loop, each answer moving the bar +1 (logic), -1
   (magic) or not at all, with the overlay's fifteen arrows hidden and the one at the bar shown, until it reaches 0

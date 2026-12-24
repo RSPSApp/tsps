@@ -121,7 +121,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
     RUMMAGE: 5819, YES: 855, SEARCH_PLANT: 5216, SHRUG: 2113, FIX_MACHINE: 5846, PICK_UP: 827,
   });
   const RUMMAGE_GFX = 1025; // tol_player_rummage02, delay 20, height 20 on the crate
-  const SOUND = Object.freeze({ FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91 });
+  const SOUND = Object.freeze({ FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91, HOMUNCULUS_CRY: 3424 });
+  /** The Homunculus's lines before the mind puzzle it is heard with (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2502, 2507, 2545). */
+  const MIND_CRIES = ["Leeet mwwe free.", "Lieees.", "No so sure it is easy to do."];
   const CRATE_TICKS = 8;
   const PLANT_TICKS = 5;
   const BUILD_TICKS = 4;
@@ -548,6 +550,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Good on you! I knew you would help us!")) withLine(request, () => advanceOn(player, STAGE.CREATED, STAGE.HELPING));
     else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Wait! What about-") && stageOf(player) === STAGE.ENTERED) Scenes.toTheTop(request);
     else if (HOMUNCULUS_NPC_IDS.has(npcId) && text.startsWith("Easy. You run down")) withLine(request, () => advanceOn(player, STAGE.MIND, STAGE.MIND_FIXED));
+    else if (HOMUNCULUS_NPC_IDS.has(npcId) && MIND_CRIES.some((cry) => text.startsWith(cry))) withLine(request, () => player.getPacketSender().sendSound(SOUND.HOMUNCULUS_CRY, 1, 0));
     else if (text === "Stay calm, let's do this." && stageOf(player) === STAGE.MIND) {
       // The re-talk's "jump above" goes back to the message box and the questions (capture ticks 3145-3152).
       request.after = () => api.emitCustomEvent("npc-dialogue:start", {

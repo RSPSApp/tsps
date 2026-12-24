@@ -510,7 +510,7 @@
         "date": "2026-12-24",
         "result": "Four expert bots from Rellekka's docks killed Vorkath, left when supplies ran low, sailed back, restocked at Seers' Village without a shortage and returned to fight again"
       },
-      "notes": "Expert 30/30 before and 10/10 after the walking fix; average 3/8 and learner 0/8 (measured before that fix; they mostly miss a bomb). Banks at Seers' Village. Crumble Undead needs a magic attack bonus above -64, so the expert wears Barrows gloves."
+      "notes": "Expert 10/10 after the walking fix (30/30 before it, headless); average 4/8 and learner 0/8. Banks at Seers' Village. Crumble Undead needs a magic attack bonus above -64, so the expert wears Barrows gloves."
     },
     {
       "id": "wintertodt",

@@ -2364,7 +2364,7 @@
       }
     },
     "Quests/Sleeping Giants": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Sleeping_Giants",
         "revid": 15241064,
@@ -2372,8 +2372,8 @@
         "latestChangeDate": "2024-09-25"
       },
       "publicArchive": {
-        "query": "text:Sleeping Giants",
-        "totalHits": 1,
+        "query": "varbit:13902 OR varbit:13903 OR varbit:13904 OR varbit:13905 OR varbit:13906 OR npc:11467 OR npc:11468 OR npc:11472 OR loc:44773 OR loc:44774 OR loc:44775 OR loc:44776 OR loc:44777 OR loc:44779",
+        "totalHits": 4,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

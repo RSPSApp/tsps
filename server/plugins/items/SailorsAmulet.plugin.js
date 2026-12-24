@@ -105,8 +105,7 @@ function charge(player, amulet) {
   }
   const most = chargeable(player, amulet);
   if (most <= 0) {
-    // Ours: the line when a law rune or ten water runes are missing.
-    player.sendMessage(`You need at least ${LAW_RUNES_PER_SET} law rune and ${WATER_RUNES_PER_SET} water runes to charge the amulet.`);
+    player.sendMessage("You need one law rune and ten water runes to charge the sailors' amulet.");
     return;
   }
   player.setEnteredAmountAction({ execute: (amount) => {

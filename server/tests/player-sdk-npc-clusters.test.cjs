@@ -52,6 +52,11 @@ test("a spawn that several of the asked ids name is one NPC", async (t) => {
   assert.deepEqual(ids([10477, 10478]), [[3204, 3417, 1]]);
   assert.deepEqual(ids([534, 10477, 10478]), [[3204, 3417, 1]]);
   assert.deepEqual(ids([534, 10477, 10478, 2880]), [[3205, 3419, 2]], "each spawn weighs the same");
+  // The order of the ids moves nothing, also where their groups overlap and round differently.
+  const crowd = worldWith(s.core, [[534, 3200, 3417], [10477, 3201, 3417], [10478, 3200, 3417]]);
+  const inOrder = (keys) => nearestClusters(npcClustersFor(crowd, "ids", NPC_CLUSTER_KINDS.ids, clusterForms("ids")), keys, { x: 3200, y: 3417, z: 0 }).map((c) => [c.x, c.y, c.count, c.distance]);
+  assert.deepEqual(inOrder([10477, 10478]), [[3200, 3417, 3, 0]]);
+  assert.deepEqual(inOrder([10478, 10477]), [[3200, 3417, 3, 0]]);
   assert.deepEqual(Object.keys(nearestClusters(npcClustersFor(world, "ids", NPC_CLUSTER_KINDS.ids, clusterForms("ids")), [534], at)[0]).sort(), ["count", "distance", "key", "x", "y", "z"]);
 });
 

@@ -24,7 +24,7 @@ const groupKey = (key) => String(key).toLowerCase();
  * @param entries [{ key, x, y, z, spawn }] - key groups spawns (NPC name, combat level...); `spawn`, the same object on every
  *   entry of one spawn, so a query of several of its keys counts it once
  * @param exclude (x, y, z) => true drops a spawn (members land on a F2P world)
- * @returns Map(group key -> Map(cell key -> { key, x, y, z, count }))
+ * @returns Map(group key -> Map(cell key -> { key, z, spawns: Map(spawn -> its entry) }))
  */
 function buildNpcClusters(entries, exclude = () => false) {
   const byName = new Map();
@@ -41,18 +41,9 @@ function buildNpcClusters(entries, exclude = () => false) {
     const key = `${x >> CELL_SHIFT},${y >> CELL_SHIFT},${z}`;
     let cell = cells.get(key);
     if (!cell) {
-      cells.set(key, (cell = { key, sumX: 0, sumY: 0, z, count: 0, spawns: new Map() }));
+      cells.set(key, (cell = { key, z, spawns: new Map() }));
     }
-    cell.count += 1;
-    cell.sumX += x;
-    cell.sumY += y;
     cell.spawns.set(entry.spawn ?? entry, entry);
-  }
-  for (const cells of byName.values()) {
-    for (const cell of cells.values()) {
-      cell.x = Math.round(cell.sumX / cell.count);
-      cell.y = Math.round(cell.sumY / cell.count);
-    }
   }
   return byName;
 }
@@ -71,23 +62,18 @@ function nearestClusters(index, keys, from) {
       }
       const into = merged.get(cell.key);
       if (into) {
-        const added = [...cell.spawns].filter(([spawn]) => !into.spawns.has(spawn));
-        if (!added.length) continue;
-        const sum = (axis) => added.reduce((total, [, at]) => total + at[axis], 0);
-        into.x = Math.round((into.x * into.count + sum("x")) / (into.count + added.length));
-        into.y = Math.round((into.y * into.count + sum("y")) / (into.count + added.length));
-        into.count += added.length;
-        for (const [spawn, at] of added) into.spawns.set(spawn, at);
+        for (const [spawn, at] of cell.spawns) into.spawns.set(spawn, at);
       } else {
-        merged.set(cell.key, { key: cell.key, x: cell.x, y: cell.y, z: cell.z, count: cell.count, spawns: new Map(cell.spawns) });
+        merged.set(cell.key, { key: cell.key, z: cell.z, spawns: new Map(cell.spawns) });
       }
     }
   }
-  const clusters = [...merged.values()];
-  for (const cluster of clusters) {
-    delete cluster.spawns;
-    cluster.distance = Math.max(Math.abs(cluster.x - from.x), Math.abs(cluster.y - from.y));
-  }
+  // The middle is worked out once, from the spawns themselves, so the order of the keys does not move it.
+  const clusters = [...merged.values()].map(({ key, z, spawns }) => {
+    const middle = (axis) => Math.round([...spawns.values()].reduce((sum, at) => sum + at[axis], 0) / spawns.size);
+    const x = middle("x"), y = middle("y");
+    return { key, x, y, z, count: spawns.size, distance: Math.max(Math.abs(x - from.x), Math.abs(y - from.y)) };
+  });
   return clusters.sort((a, b) => a.distance - b.distance);
 }
 

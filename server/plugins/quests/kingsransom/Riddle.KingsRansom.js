@@ -33,7 +33,6 @@ module.exports = function createGrailBoxes(api, { onChoose, isActive }) {
   function show(player) {
     open.add(player);
     player.getPacketSender().sendInterface(GROUP);
-    player.getPacketSender().sendClientScript(SHOW_RIDDLE_SCRIPT);
   }
 
   function click({ player, buttonId }) {

@@ -38,7 +38,7 @@ const DOG = ["Dog handler"], BUTLER = ["Butler"], MAID = ["Next page", "Maid"], 
 test("the opening: seated in a copy, the cameras in order, the gavel, the case and the witness menu", async (t) => {
   const f = await enterCourt(t);
   assert.notDeepEqual(f.at, [0, 0], "a copy, not the shared room");
-  assert.deepEqual([PROSECUTOR, ANNA, STAND, JURY].map((id) => npcsOf(f, id).length), [1, 1, 1, 1]);
+  assert.deepEqual([PROSECUTOR, ANNA, STAND, JURY].map((id) => npcsOf(f, id).length), [1, 1, 0, 1], "nobody on the stand yet");
   assert.equal(varbit(f, 6719), 2, "the minimap is off");
   assert.equal(f.calls.findLast((c) => c.name === "sendHideNpcOps").args[0], false, "the witnesses can be clicked");
   await until(f, () => h.shown(f), 20);
@@ -126,4 +126,12 @@ test("a logout in court is saved upstairs", async (t) => {
   const f = await enterCourt(t);
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.deepEqual(tile(f), [2737, 3471, 0]);
+});
+
+test("a save from the courtroom that was not a copy wakes at the top of the stairs", (t) => {
+  for (const stage of [30, 35]) {
+    const f = actor(t, stage, [1821, 4271, 0]);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.deepEqual(tile(f), [2737, 3471, 0]);
+  }
 });

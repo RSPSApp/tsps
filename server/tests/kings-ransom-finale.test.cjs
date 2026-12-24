@@ -79,6 +79,9 @@ test("the fortress wall opens for a Black Knight and nobody else", async (t) => 
   await push(plain);
   assert.equal(knight.getCombat().getTarget() === plain.player, true);
   assert.deepEqual(tile(plain), [3016, 3516, 0]);
+  const inside = actor(t, 75, [3016, 3518, 0]);
+  await push(inside);
+  assert.ok(says(inside, "You push against the wall. You find a secret passage."), "nobody is kept in");
   // Plain, trimmed, gold-trimmed, elite, and a plateskirt (Wiki, items required).
   for (const [helm, body, legs] of [[1165, 1125, 1077], [2587, 2583, 2585], [2595, 2591, 2593], [29560, 29562, 29564], [1165, 1125, 1089]]) {
     const dressed = actor(t, 75, [3016, 3516, 0]);

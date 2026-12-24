@@ -7,6 +7,8 @@ const { says, playerSays } = require("./Script.KingsRansom");
 const { BASEMENT, within } = require("./Talk.KingsRansom");
 
 const SCENE = "kings-ransom-arthur";
+/** bksecretdoor (2341) is pushed from this row on the way out, and from the row south of it on the way in. */
+const WALL_Y = 3517;
 const COPY = { sourceChunk: [232, 528], size: [3, 4] };
 const BOUNDS = [[1856, 1879, 4224, 4255, 0]];
 const ARRIVE = [1863, 4235, 0];
@@ -33,6 +35,7 @@ module.exports = function createFortress(api, state, script, Scenes, blackArmour
   function pushWall(request) {
     const { player } = request;
     const stage = state.stage(player);
+    if (player.getLocation().getY() >= WALL_Y) return; // the way out is anybody's
     if (request.handled || stage < STAGE.CROMPERTY || stage >= STAGE.ARTHUR_FREED || blackArmour(player)) return;
     request.handled = true;
     const knight = World.getNpcsNear(player.getLocation(), GUARD_REACH, player.getPrivateArea())
@@ -40,7 +43,7 @@ module.exports = function createFortress(api, state, script, Scenes, blackArmour
     if (knight) {
       knight.forceChat("Die intruder!");
       knight.getCombat().attack(player);
-    } else script.alone(player, N.GUARD, [says("Guard", 4773, "Hey, what are you doing? You can't go in there.")]);
+    } else script.alone(player, N.GUARD, [says("Guard", N.FORTRESS_GUARD_2, "Hey, what are you doing? You can't go in there.")]);
   }
 
   function ladder(request) {
@@ -116,4 +119,3 @@ module.exports = function createFortress(api, state, script, Scenes, blackArmour
 
   return { object, useOnStatue, ladder, pushWall };
 };
-Object.assign(module.exports, { SCENE });

@@ -110,8 +110,6 @@ function createState(api, quest) {
   function sync(player) {
     const now = stage(player);
     const done = now >= STAGE.COMPLETE;
-    // A logout as the knights lifted Merlin, and the saves from before this stage was told apart.
-    if (now === STAGE.LIFTING) advance(player, STAGE.MERLIN_OUT);
     syncEvidence(player);
     varbit(player, VARBIT.CHAT_CHOICE, !done && number(player, ATTRIBUTE.SCROLL) ? 1 : 0);
     varbit(player, VARBIT.WINDOW, done ? 2 : number(player, ATTRIBUTE.WINDOW));

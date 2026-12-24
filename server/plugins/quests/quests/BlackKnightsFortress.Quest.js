@@ -341,6 +341,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     if (!FORTRESS_GUARD_NPC_IDS.has(event.npcId)) return;
     const action = String(event.definition?.getActions?.()[event.clickType - 1] ?? "").toLowerCase();
     if (action !== "talk-to") return;
+    pluginApi.emitCustomEvent("black-knights-fortress:guard-talk", event); // King's Ransom gives them news
+    if (event.handled) return;
     if (playVariant(pluginApi, event.player, event.npcId, BKF_PAGE, guardVariant(event.player))) event.handled = true;
   }
 

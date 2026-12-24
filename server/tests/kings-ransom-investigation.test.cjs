@@ -128,3 +128,45 @@ test("the courthouse guards know Anna's visitor", async (t) => {
   const f = actor(t, 25, [2737, 3472, 0]);
   assert.ok((await talkTo(f, COURT_GUARD)).length > 1);
 });
+
+test("Louisa and Donovan are asked from one menu of five, which comes back", async (t) => {
+  for (const id of [h.core.NpcIdentifiers.LOUISA, h.core.NpcIdentifiers.DONOVAN_THE_FAMILY_HANDYMAN]) {
+    const f = actor(t, 30, [2740, 3560, 0]);
+    const topics = ["Tell me about the dagger.", "Tell me about the night of the murder.", "Tell me about the poison."];
+    const said = await converse(f, () => h.talk(f, h.spawn(f, id, [2741, 3560, 0])), topics);
+    for (const asked of ["embedded in Lord Sinclair's body?", "What can you tell me about the night", "What can you tell me about the poison?"]) {
+      assert.ok(said.some((line) => line.includes(asked)), asked);
+    }
+  }
+});
+
+test("Yes to Gossip starts the quest and says so", async (t) => {
+  const f = actor(t, 0, YARD);
+  const { questNamed } = require("../plugins/quests/QuestRuntime");
+  for (const skill of h.core.Skill.values()) f.player.getSkillManager().setMaxLevels(skill, 80, false).setCurrentLevels(skill, 80, false);
+  for (const name of ["Black Knights' Fortress", "Holy Grail", "Murder Mystery", "One Small Favour"]) {
+    questNamed(name).setStage(f.player, questNamed(name).completedStage ?? 1000);
+  }
+  h.PM.emitCustomEvent("npc-dialogue:hook", { player: f.player, npcId: h.core.NpcIdentifiers.GOSSIP, hook: "quest:king-s-ransom:start" });
+  assert.equal(questNamed("King's Ransom").getStage(f.player), 5);
+  assert.ok(f.messages.some((m) => m.text.startsWith("You've started a new quest: ") && m.text.includes("King's Ransom")));
+});
+
+test("the fortress guards have news of the King for one of their own", async (t) => {
+  const I = h.core.ItemIdentifiers, { Equipment, Item } = h.core;
+  const f = actor(t, 75, [3012, 3515, 0]);
+  const talk = () => converse(f, () => h.talk(f, h.spawn(f, h.core.NpcIdentifiers.FORTRESS_GUARD_3, [3013, 3515, 0])));
+  f.player.getEquipment().setItem(Equipment.HEAD_SLOT, new Item(I.BRONZE_MED_HELM, 1));
+  f.player.getEquipment().setItem(Equipment.BODY_SLOT, new Item(I.IRON_CHAINBODY, 1));
+  assert.ok((await talk()).some((l) => l.includes("I heard something happened to King Arthur")));
+  h.quest().setStage(f.player, 25);
+  assert.ok((await talk()).some((l) => l.includes("Get back on duty")));
+});
+
+test("Kay thanks the player once the King is free, before the quest is over", async (t) => {
+  const f = actor(t, 80, [2760, 3500, 0]);
+  const kay = h.spawn(f, h.core.NpcIdentifiers.SIR_KAY, [2761, 3500, 0]);
+  const quests = require("../plugins/quests/QuestRuntime");
+  quests.questNamed("Merlin's Crystal").setStage(f.player, quests.questNamed("Merlin's Crystal").completedValue ?? 7);
+  assert.ok((await converse(f, () => h.talk(f, kay))).some((l) => l.includes("We owe you a great debt")));
+});

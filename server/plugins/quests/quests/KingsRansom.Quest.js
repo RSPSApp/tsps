@@ -11,7 +11,7 @@
  * lists what is neither.
  */
 module.exports = function registerKingsRansomQuest(api) {
-  const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const { createState, varbitValue, STAGE, VARBIT, VARP_STAGE, ATTRIBUTE } = require("../kingsransom/State.KingsRansom");
   const { buildJournal } = require("../kingsransom/Journal.KingsRansom");
   const { ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O, Skill } = api.core;
@@ -34,7 +34,7 @@ module.exports = function registerKingsRansomQuest(api) {
   const keep = require("../kingsransom/Keep.KingsRansom")(api, state, script, scenes, capture);
   const fortress = require("../kingsransom/Fortress.KingsRansom")(api, state, script, scenes, talk.blackArmour);
 
-  for (const key of Object.values(ATTRIBUTE)) api.persistAttribute(key);
+  for (const key of Object.values(ATTRIBUTE)) api.persistAttribute(key, 0);
 
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
 
@@ -52,7 +52,10 @@ module.exports = function registerKingsRansomQuest(api) {
       return request.complete !== true;
     });
     for (const [, name] of missing) player.sendMessage(`You must complete ${name} to start this quest.`);
-    if (!missing.length) state.advance(player, STAGE.STARTED);
+    if (!missing.length) {
+      state.advance(player, STAGE.STARTED);
+      player.sendMessage(questStartMessage(player, "King's Ransom")); // t174
+    }
   }
 
   function complete(player) {
@@ -93,14 +96,16 @@ module.exports = function registerKingsRansomQuest(api) {
   // --- clicks -----------------------------------------------------------------------------------------------------------
 
   const CAMELOT_GATES = new Set([O.GATE_175, O.GATE_176]);
-  const SINCLAIR_GATES = new Set([O.STURDY_WOODEN_GATE, O.STURDY_WOODEN_GATE_2]);
+  const CAMELOT_GATE_Y = 3482;
+  /** The mansion's front gates (murder_qip_metalgateclosedl, _r). */
+  const SINCLAIR_GATES = new Set([O.GATE_177, O.GATE_178]);
 
-  /** The gates Morgan watches, and Camelot's before she has the player: "The gate is locked tight." (t1078). */
+  /** The gates Morgan watches, and Camelot's before she has the player: "The gate is locked tight." from outside (t1078). */
   function gate(request) {
     const { player, objectId } = request;
     if (!CAMELOT_GATES.has(objectId) && !SINCLAIR_GATES.has(objectId)) return false;
     if (state.hunted(player)) capture.backToJail(player);
-    else if (CAMELOT_GATES.has(objectId) && state.stage(player) >= STAGE.STARTED && state.stage(player) < STAGE.JAIL) {
+    else if (CAMELOT_GATES.has(objectId) && player.getLocation().getY() <= CAMELOT_GATE_Y && state.stage(player) >= STAGE.STARTED && state.stage(player) < STAGE.JAIL) {
       script.alone(player, N.GUARD_61, [require("../kingsransom/Script.KingsRansom").statement("The gate is locked tight.")]);
     } else return false;
     request.handled = true;
@@ -157,6 +162,9 @@ module.exports = function registerKingsRansomQuest(api) {
   }
 
   function login({ player }) {
+    // A logout as the knights lifted Merlin, and the saves from before this stage was told apart.
+    if (state.stage(player) === STAGE.LIFTING) state.advance(player, STAGE.MERLIN_OUT);
+    court.wake(player);
     state.sync(player);
     mansion.syncDoors(player);
     mansion.placePaper(player);
@@ -225,6 +233,7 @@ module.exports = function registerKingsRansomQuest(api) {
   api.onCustomEvent("ladders:climb", climb);
   api.onCustomEvent("door:toggle", door);
   api.onCustomEvent("black-knights-fortress:push-wall", fortress.pushWall);
+  api.onCustomEvent("black-knights-fortress:guard-talk", (event) => { if (talk.fortressGuard(event)) event.handled = true; });
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onPlayerLogin(login);
   api.onPlayerLogout(({ player }) => mansion.clearDoors(player, false));

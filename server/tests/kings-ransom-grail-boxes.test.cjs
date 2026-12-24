@@ -28,9 +28,9 @@ const scripts = (f) => f.calls.filter((c) => c.name === "sendClientScript" && c.
 test("Search opens the boxes; the riddle button toggles and the close button closes", async (t) => {
   const f = await searching(t);
   assert.ok(open(f));
-  const drawn = scripts(f);
+  assert.equal(scripts(f), 0, "only the button shows the riddle");
   await press(f, uid(8));
-  assert.deepEqual([scripts(f), open(f)], [drawn + 1, true]);
+  assert.deepEqual([scripts(f), open(f)], [1, true]);
   await press(f, uid(18));
   assert.ok(!open(f));
   await press(f, box(2));
@@ -64,7 +64,7 @@ for (const number of [2, 5, 9]) {
     assert.deepEqual([tile(f), has(f, GRAIL), open(f), h.stage(f)], [[2589, 3231, 0], 0, false, 65]);
     assert.ok(says(f, "A powerful magic seizes you and throws you from Keep Le Faye."));
     const lost = levels().map((level, index) => before[index] - level).filter((n) => n > 0);
-    assert.deepEqual(lost.sort(), [5, 5], "hitpoints and one other skill");
+    assert.deepEqual(lost.sort((a, b) => a - b), [5, 15], "hitpoints, and a quarter of one other skill");
   });
 }
 

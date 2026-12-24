@@ -13,6 +13,8 @@ const Common = require("./Common.KnightWaves");
 const SCENE = "knight-waves";
 const MERLIN = 3529;
 const PUFF = { graphic: 1180, height: 124, delay: 34 };
+/** Ticks he stands in his smoke before he comes for the player: the first knight, and the ones after him (t407-410). */
+const STANDS = { first: 0, next: 2 };
 const DEATH_JINGLE = 90;
 const DOOR_X = 2751;
 
@@ -49,26 +51,30 @@ function enterRoom(player) {
   }
   const { ROOM } = Common;
   const scene = Scenes.open(player, SCENE, [[ROOM.minX, ROOM.maxX, ROOM.minY, ROOM.maxY, ROOM.z]],
-    { canTeleport: () => true, npcAggression: () => null, musicTrack: Common.MUSIC, process: () => tick(player) },
+    { canTeleport: () => true, npcAggression: () => null, allowSummonPet: false, barsFollowers: true, musicTrack: Common.MUSIC, process: () => tick(player) },
     { instance: Common.COPY, at: Common.INSIDE, exit: Common.OUTSIDE });
+  // What the Hardcore groups' and the Ring of Life's lists (modes/data) know the room by.
+  player.getPrivateArea().pluginName = "KnightWaves";
   const session = { scene, npc: null, index: Common.completed(player), deadline: Infinity, won: false };
   sessions.set(player, session);
   Common.core.PrayerHandler.resetAll(player);
   player.getPacketSender().sendVarbit(Common.KNIGHT_WAVES_STATE_VARBIT, session.index);
   player.sendMessage(Common.MESSAGES.enter);
-  Scenes.later(scene, Common.FIRST_KNIGHT_TICKS, () => summon(player, session, 0));
+  Scenes.later(scene, Common.FIRST_KNIGHT_TICKS, () => summon(player, session, 0, STANDS.first));
   return true;
 }
 
-function summon(player, session, delay) {
+function summon(player, session, delay, stands) {
   if (sessions.get(player) !== session || died(player)) return;
   session.index = Common.completed(player);
   const npc = Scenes.actor(session.scene, Common.knightAt(session.index).id, Common.SPAWN, [Common.SPAWN[0], Common.SPAWN[1] - 1]);
   if (!npc) return;
   session.npc = npc;
   session.deadline = Common.core.World.getProcessCycle() + Common.TIMEOUT_TICKS;
-  player.getPacketSender().sendGraphic(Common.core.Graphic.atHeight(PUFF.graphic, PUFF.height, delay), Scenes.tileFor(player, Common.SPAWN));
-  npc.getCombat().attack(player);
+  npc.performGraphic(Common.core.Graphic.atHeight(PUFF.graphic, PUFF.height, delay));
+  Scenes.later(npc, stands + 1, () => {
+    if (session.npc === npc && npc.getHitpoints() > 0 && !died(player)) npc.getCombat().attack(player);
+  });
 }
 
 /** The knight gives up waiting without a word. */
@@ -87,7 +93,7 @@ function knightFalls({ npc }) {
   session.npc = null;
   if (session.index + 1 < Common.COMPLETE) {
     Common.setCompleted(player, session.index + 1);
-    summon(player, session, PUFF.delay);
+    summon(player, session, PUFF.delay, STANDS.next);
     return;
   }
   // Lancelot's fall is a win however the room is left from here.
@@ -114,6 +120,8 @@ function sceneEnded(player, scene, logout) {
 
 function congratulate(player) {
   if (player.isRegistered?.() === false) return;
+  // Someone who left another way as he fell has their reward, not his farewell.
+  if (!player.getLocation().equals(Common.tile(Common.OUTSIDE))) return;
   const [x, y, z] = Common.MERLIN_AT;
   const merlin = Common.api.spawnNpc({ id: MERLIN, x, y, z, owner: player, ownerOnly: true, wanderRadius: 0 });
   if (merlin) {
@@ -133,6 +141,11 @@ function talkToMerlin(event) {
     { player: ["Hello."] },
     { npc: ["Excuse me for rushing off like this, but I must get back to my workroom."] },
   ]);
+}
+
+/** Nothing is said of a death in here. */
+function dying(event) {
+  if (sessions.has(event.player)) event.announce = false;
 }
 
 function playerDied(event) {
@@ -178,6 +191,7 @@ function attachRoom(api) {
   api.onCustomEvent("door:toggle", door);
   api.onNpcDeathAnimation(knightFalls);
   api.onNpcInteraction(talkToMerlin);
+  api.onPlayerBeforeDeath(dying);
   api.onPlayerDeath(playerDied);
   api.onShouldDropItemsOnDeath(keepItems);
   api.onPlayerLogin(login);

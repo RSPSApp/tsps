@@ -44,23 +44,25 @@ are saved too, and live clears them on completion (the window goes to 2). The tr
 - **Mansion.** Both front doors are locked for the whole quest. The window breaks with `kr_human_smashing_glass` and is
   climbed under a fade. The helmet is in the upstairs bookcase, the address form upstairs and the scrap of paper
   downstairs. After Murder Mystery the study's dagger and pot stay for the guards (t381, t386).
-- **Trial.** The courtroom is the player's own copy, argued from 1821,4271. Four witnesses are on the first page of the
-  menu and three on the second. A good answer has the jury nod, a bad one has it shake its heads (`kr_court_good`,
+- **Trial.** The courtroom is the player's own copy, argued from 1821,4271. Three witnesses are on each page of
+  the menu. A good answer has the jury nod, a bad one has it shake its heads (`kr_court_good`,
   `kr_court_bad`); three good ones and the thread acquit her. The camera cuts, the gavel and the jingle are the recording's.
 - **Capture.** Pulling the statue's arm opens the way down to the Sinclairs, and Morgan's staff ends it in the cell at
   1905,4278. While she hunts the player she sends them back from the statue, Camelot's gate and the keep's front door.
 - **Escape.** Six knights empty their pockets. A guard's hair clip comes through the bars with Telekinetic Grab. The lock is
-  interface 588: four tumblers of five heights, with coloured picks for the feedback.
+  interface 588: four tumblers of six heights (0-5). Each guess fills a row of its chart with a pick per tumbler: green for
+  the right height, blue for a height that is another tumbler's, red for neither (t2509, t2543).
 - **Keep.** Stairs, ladder, Mordred, and nine boxes (interface 390): 1, 4 and 7 are empty, 3 and 6 hold junk, 8 is the
   Grail, and 2, 5 and 9 throw the player to 2589,3231 for five damage.
-- **King.** The fortress wall opens only for full black armour. The scene costs the scroll, the Grail and one piece of granite.
+- **King.** The fortress wall opens inwards only for full black armour. The scene costs the scroll, the Grail and one piece of granite.
 
 ## Not in the recording
 
 - From the Wiki: the wall's refusals, "Why would you want to go back to jail?" on the keep's ladder, a ring of stone
   in place of the granite, trimmed and elite black armour, Kay's pockets, and a scroll in the bank not being doubled.
 - **Ours:** the gardener in court only answers for the thread; a trapped box drains five levels; "The tumbler can't go any
-  higher."; the messages for a second hair clip and a full pack; the journal at values 0, 30, 45, 50, 80 and 85.
+  higher."; the messages for a second hair clip and a full pack; the lock's
+  chart redrawn when it is opened again, and started over after ten guesses; the journal at values 0, 30, 45, 50, 80 and 85.
 - **Open:** a guilty verdict. Neither source has one, so three bad answers change nothing but the jury.
 
 ## Findings

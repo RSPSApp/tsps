@@ -68,6 +68,8 @@ test("the vent: a hint, then Merlin out over the knights' backs, then the player
   h.quest().setStage(f.player, 50);
   await converse(f, reach);
   h.ticks(f, 14);
+  const at = (stage) => f.calls.findLast((c) => c.name === "sendVarbit" && c.args[0] === 3888 && c.args[1] === stage).tick;
+  assert.equal(at(60) - at(55), 3, "t2182-2185");
   assert.deepEqual(varbits(f, 3888).slice(-2), [55, 60]);
   assert.ok(f.calls.some((c) => c.name === "sendInterface" && c.args[0] === 585));
   assertRestored(f);
@@ -131,4 +133,35 @@ test("the door: Merlin first, then a pick, then open for good", async (t) => {
   h.ticks(picked, 6);
   assert.ok(says(picked, "The door is already unlocked."));
   assert.deepEqual(tile(picked), KEEP);
+});
+
+test("the lock's chart: live's two guesses and their colours, kept when it is opened again", async (t) => {
+  const f = actor(t, 60, [1904, 4273, 0], { items: [CLIP] });
+  const random = Math.random;
+  const answer = [3, 1, 3, 4]; // the recording's (t2450)
+  let next = 0;
+  Math.random = () => (new Error().stack.includes("Keep.KingsRansom") ? (answer[next++] + 0.5) / 6 : random());
+  try { await h.clickObject(f, ...DOOR); } finally { Math.random = random; }
+  assert.deepEqual([3894, 3895, 3896, 3897].map((id) => varbit(f, id)), answer);
+  const chart = () => f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] >> 16 === 588).map((c) => [c.args[0] & 0xffff, c.args[1]]);
+  const set = async (index, times, button = UP) => { await press(f, TUMBLER[index]); for (let i = 0; i < times; i++) await press(f, button); };
+  await set(1, 1); await set(2, 2); await set(3, 4);
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendInterfaceColour").slice(-4).map((c) => c.args[1]), [12611, 12611, 12611, 27974]);
+  await press(f, CHECK);
+  const first = [[24, 11684], [25, 11685], [26, 11684], [27, 11685]], second = [[28, 11685], [29, 11685], [30, 11683], [31, 11685]];
+  assert.deepEqual(chart(), first, "t2509");
+  await set(0, 3); await set(2, 1, DOWN);
+  await press(f, CHECK);
+  assert.deepEqual(chart(), [...first, ...second], "t2543");
+  f.calls.length = 0;
+  await h.clickObject(f, ...DOOR);
+  assert.deepEqual(chart(), [...first, ...second]);
+});
+
+test("a logout as Morgan sends them back leaves no Morgan behind", async (t) => {
+  const f = actor(t, 60, [2781, 3508, 0]);
+  await h.dispatch(f, { type: "object_option", id: 26073, x: 2780, y: 3508, clickType: 1 });
+  await until(f, () => npcsOf(f, 3528).length === 1, 5);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(npcsOf(f, 3528).length, 0);
 });

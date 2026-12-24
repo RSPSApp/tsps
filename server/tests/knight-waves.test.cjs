@@ -31,7 +31,9 @@ const wave = (f) => f.player.getAttribute(WAVE);
 /** The knight starts to fall. */
 const fell = (f) => h.PM.emitNpcDeathAnimation({ npc: knight(f), killer: f.player });
 const level = (f, name) => f.player.getSkillManager().getCurrentLevel(h.core.Skill[name]);
-const hit = (f, accurate, damage) => h.PM.emitCombatHitResolved({ attacker: knight(f), target: f.player, hit: { isAccurate: () => accurate, getTotalDamage: () => damage } });
+const hit = (f, accurate, damage) => h.PM.emitCombatHitResolved({ attacker: knight(f), target: f.player, hit: {
+  isAccurate: () => accurate, getTotalDamage: () => damage, getHits: () => [], getCombatType: () => h.core.CombatType.MELEE, getHandleAfterHitEffects: () => false,
+} });
 
 for (const y of [3507, 3508]) {
   test(`the door at ${y}: a private room, its warning, and Bedivere two ticks later`, async (t) => {
@@ -41,6 +43,7 @@ for (const y of [3507, 3508]) {
     assert.ok(says(f, "Remember, only melee combat is allowed in here."));
     assert.ok(f.player.getPrivateArea(), "a copy of the room");
     assert.equal(knight(f), null);
+    assert.equal(f.player.getPrivateArea().allowSummonPet(f.player), false);
     h.ticks(f, 3);
     assert.equal(knight(f).getId(), 4361);
     assert.equal(knight(f).getCombat().getTarget() === f.player, true);
@@ -100,7 +103,8 @@ test("leaving, logging out or teleporting as Lancelot falls still wins", async (
     const f = await enter(t, { wave: 7 });
     fell(f);
     leave(f);
-    assert.deepEqual([wave(f), f.player.getAttribute(REWARDS)], [8, true]);
+    await Promise.resolve();
+    assert.deepEqual([wave(f), f.player.getAttribute(REWARDS), npcsOf(f, MERLIN).length, h.shown(f)?.text], [8, true, 0, undefined]);
   }
 });
 
@@ -129,13 +133,35 @@ test("Ranged and Magic: Merlin says so, then the chat does; melee is fought and 
   const first = attack(CombatType.RANGED);
   assert.deepEqual([first.allow, first.message ?? null], [false, null]);
   assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["Merlin", "Only melee combat is permitted in this training ground."]);
-  assert.deepEqual([attack(CombatType.MAGIC).message], ["Only melee combat is permitted in this training ground."]);
+  const refused = "Only melee combat is permitted in this training ground.";
+  assert.equal(attack(CombatType.MAGIC).allow, false);
+  assert.equal(says(f, refused), false, "not before he is continued");
+  await h.converse(f, () => {});
+  assert.ok(says(f, refused), "t1021");
   assert.equal(h.PM.emitPrayerDisabled(f.player, 0)?.message, "Prayer isn't allowed during this hand to hand combat.");
+});
+
+test("a knight stands in his smoke before he comes: two ticks after another's fall, none for the first", async (t) => {
+  const comesAfter = (f) => {
+    const npc = knight(f);
+    let ticks = 0;
+    while (!npc.getCombat().getTarget() && ticks < 8) { h.ticks(f, 1); ticks++; }
+    return ticks;
+  };
+  const f = visitor(t);
+  await door(f);
+  await until(f, () => knight(f), 12);
+  assert.equal(comesAfter(f), 1);
+  fell(f);
+  assert.equal(comesAfter(f), 3, "t407-410");
 });
 
 test("a death is safe: the west wall, the items and the knight kept", async (t) => {
   const f = await enter(t, { wave: 3 });
   assert.equal(h.PM.emitShouldDropItemsOnDeath(f.player, null), false);
+  const before = { player: f.player, preventDeath: false };
+  h.PM.emitPlayerBeforeDeath(before);
+  assert.equal(before.announce, false);
   assert.equal(h.PM.emitPlayerDeath({ player: f.player, killer: null, itemsLost: false, handled: false }), true);
   assert.deepEqual([tile(f), wave(f), Room.sessionOf(f.player)], [[2751, 3503, 2], 3, null]);
   assert.equal(npcsOf(f, 4358).length, 0);

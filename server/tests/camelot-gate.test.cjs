@@ -442,6 +442,16 @@ for (const [index, row] of recoveryStages.entries()) {
   });
 }
 
+test("King's Ransom: the locked gate still lets out who is inside", async (t) => {
+  settle();
+  const f = nativeActor(t, [2757, NORTH_Y], false);
+  kingsRansom().setStage(f.player, 25);
+  await f.connection.dispatch([{ type: "object_option", id: LEFT, x: 2757, y: GATE_Y, clickType: 1 }]);
+  for (let turn = 0; turn < 3; turn++) core.World.process();
+  assert.deepEqual(at(f.player), [2757, GATE_Y]);
+  settle();
+});
+
 for (const route of ["Camelot door toggle", "Camelot object dispatch", "Sinclair object dispatch"]) {
   test("King's Ransom recovery agrees across " + route, (t) => {
     for (const row of recoveryStages) {
@@ -450,7 +460,7 @@ for (const route of ["Camelot door toggle", "Camelot object dispatch", "Sinclair
       kingsRansom().setStage(player, row.stage);
       player.setAttribute(QUEST_DISGUISE_ATTRIBUTE, row.disguise === true);
       const object = route.startsWith("Sinclair")
-        ? new core.GameObject(core.ObjectIdentifiers.STURDY_WOODEN_GATE, new core.Location(2757, GATE_Y, 0), 0, 1)
+        ? new core.GameObject(core.ObjectIdentifiers.GATE_177, new core.Location(2757, GATE_Y, 0), 0, 1)
         : locAt(LEFT, 2757, GATE_Y);
       const definition = core.ObjectDefinition.forPlayer(object.getId(), player);
       const event = { player, object, objectId: object.getId(), definition, clickType: 1,

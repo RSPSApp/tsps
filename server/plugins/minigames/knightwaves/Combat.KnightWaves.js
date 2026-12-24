@@ -2,7 +2,7 @@
 
 /**
  * The knights' hits and the ground's rules: every accurate hit drains (Common.KNIGHTS), and only melee is fought.
- * Merlin speaks up for the first Ranged or Magic attack (t1018), and the chat repeats him while he is on screen.
+ * Merlin speaks up for the first Ranged or Magic attack (t1018), and the chat repeats him once he is continued (t1021).
  */
 const Common = require("./Common.KnightWaves");
 const Room = require("./Room.KnightWaves");
@@ -26,8 +26,8 @@ function meleeOnly(event) {
   const { CombatType } = Common.core;
   if (method?.type?.() !== CombatType.RANGED && method?.type?.() !== CombatType.MAGIC) return;
   event.allow = false;
-  if (attacker.getDialogueManager().isActive()) event.message = Common.MESSAGES.meleeOnly;
-  else Room.merlinSays(attacker, MERLIN, Common.MESSAGES.meleeOnly);
+  if (attacker.getDialogueManager().isActive()) return;
+  Room.merlinSays(attacker, MERLIN, Common.MESSAGES.meleeOnly, () => attacker.sendMessage(Common.MESSAGES.meleeOnly));
 }
 
 function noPrayer(event) {

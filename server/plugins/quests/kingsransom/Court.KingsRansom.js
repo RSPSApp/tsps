@@ -98,8 +98,13 @@ module.exports = function createCourt(api, state, script, Scenes) {
   }
 
   function seat(player, value) {
-    trialOf(player).witness = value;
+    const trial = trialOf(player);
+    trial.witness = value;
+    if (trial.stand) Scenes.removeActor(trial.scene, trial.stand);
+    trial.stand = null;
     state.varbit(player, VARBIT.WITNESS, value);
+    // Live takes the servant off the map between witnesses: a multi NPC the client met as nobody stays unseen (t1343).
+    if (value) trial.stand = Scenes.actor(trial.scene, WITNESS, STAND, [1821, 4274]);
   }
 
   function clearVarbits(player) {
@@ -135,11 +140,10 @@ module.exports = function createCourt(api, state, script, Scenes) {
       player.getPacketSender().sendHideObjOps(false);
       Scenes.face(player, STAND);
       clearVarbits(player);
-      trials.set(player, { scene, witness: 0, good: 0, bad: 0, thread: false, proofs: new Set(),
+      trials.set(player, { scene, stand: null, witness: 0, good: 0, bad: 0, thread: false, proofs: new Set(),
         jury: Scenes.actor(scene, N.JURY, [1814, 4270, 0]) });
       Scenes.actor(scene, N.ANNA_2, [1822, 4271, 0], [1821, 4272]);
       Scenes.actor(scene, N.PROSECUTOR, [1817, 4271, 0], [1818, 4272]);
-      Scenes.actor(scene, WITNESS, STAND, [1821, 4274]);
       for (const [ticks, at, look, rates] of OPENING) Scenes.later(scene, ticks, () => Scenes.camera(player, at, look, rates));
       Scenes.later(scene, 1, () => Scenes.fade(player, false));
       Scenes.later(scene, 13, () => openSession(player));
@@ -342,6 +346,14 @@ module.exports = function createCourt(api, state, script, Scenes) {
     } });
   }
 
+  /** Saved in the courtroom when it was not a copy yet: they wake at the top of the stairs. */
+  function wake(player) {
+    const at = player.getLocation();
+    if (!trialOf(player) && !player.getPrivateArea() && BOUNDS.some(([x1, x2, y1, y2, z]) => at.getZ() === z && at.getX() >= x1 && at.getX() <= x2 && at.getY() >= y1 && at.getY() <= y2)) {
+      player.moveTo(new api.core.Location(...EXIT));
+    }
+  }
+
   function object(event) {
     const { player, objectId } = event;
     if (!trialOf(player) || (objectId !== JUDGE_LOC.id && objectId !== GATE_LOC)) return false;
@@ -369,6 +381,6 @@ module.exports = function createCourt(api, state, script, Scenes) {
     if (!logout) clearVarbits(player);
   });
 
-  return { stairs, enter, talk, object, route, npcRoute, trialOf };
+  return { stairs, wake, enter, talk, object, route, npcRoute, trialOf };
 };
 Object.assign(module.exports, { BALLOONS, DESK, EXIT });

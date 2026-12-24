@@ -16,13 +16,13 @@ const OUT_OF_THE_KEEP = [2763, 3401, 0];
 const KEEP_DOOR_SOUND = 62;
 const CLIMB_UP = 828;
 const LOCK = { tumblers: ["kr_tumb_1", "kr_tumb_2", "kr_tumb_3", "kr_tumb_4"], up: "kr_arrow_up", down: "kr_arrow_down", check: "kr_check_btn", top: 5,
-  pick: 3823, checked: 3819 };
+  pick: 3823, checked: 3819, chosen: 27974, other: 12611, rows: 10 };
 /** Stairs: [loc, plane climbed from, y of the loc] -> [plane, y] landed on; the column is kept. */
 const STAIRS = new Map([["25786,0,4259", [1, 4262]], ["25786,1,4253", [2, 4256]], ["25787,1,4260", [0, 4258]], ["25787,2,4254", [1, 4252]]]);
 const THROWN_TO = [2589, 3231, 0];
 const TRAP_DAMAGE = 5;
-/** Wiki: "a random skill drained several levels"; the amount is ours. */
-const TRAP_DRAIN = 5;
+/** The share of a random skill's current level a trap takes: 73 to 55, 58 to 44, 59 to 45, 46 to 35 (recorded). */
+const TRAP_DRAIN = 0.25;
 const GRAIL_BOX = 8;
 const JUNK_BOXES = new Set([3, 6]);
 const TRAPPED_BOXES = new Set([2, 5, 9]);
@@ -70,8 +70,11 @@ module.exports = function createKeep(api, state, script, Scenes, capture) {
 
   const GROUP = CacheDefinitions.getInterfaceId("kr_picklock");
   const uid = (name) => CacheDefinitions.getComponentId(`kr_picklock:${name}`);
+  /** kr_chart_<tumbler>_<guess>: a pick for each tumbler of each guess. */
+  const CHART = Array.from({ length: LOCK.rows }, (_, row) => LOCK.tumblers.map((_name, index) => uid(`kr_chart_${index + 1}_${row + 1}`)));
+  const RIGHT = 11685, ELSEWHERE = 11683, NOWHERE = 11684; // kr_lockpick_green, _blue, _red
   const TUMBLERS = LOCK.tumblers.map(uid), UP = uid(LOCK.up), DOWN = uid(LOCK.down), CHECK = uid(LOCK.check);
-  /** player -> { answer, at, current, guesses } from the lock's first look until it opens (live keeps it for a second try). */
+  /** player -> { answer, at, current, guesses, chart } from the lock's first look until it opens (live keeps it for a second try). */
   const locks = new Map();
 
   function cellDoor(player, option, itemId = null) {
@@ -98,11 +101,30 @@ module.exports = function createKeep(api, state, script, Scenes, capture) {
   function openLock(player) {
     let lock = locks.get(player);
     if (!lock) {
-      lock = { answer: LOCK.tumblers.map(() => random(LOCK.top)), at: LOCK.tumblers.map(() => 0), current: 1, guesses: 0 };
+      lock = { answer: LOCK.tumblers.map(() => random(LOCK.top)), at: LOCK.tumblers.map(() => 0), current: 1, guesses: 0, chart: [] };
       locks.set(player, lock);
     }
     lock.answer.forEach((value, index) => state.varbit(player, VARBIT.ANSWER_1 + index, value));
     player.getPacketSender().sendInterface(GROUP);
+    // Ours: opened again, it shows what was tried (live was only seen to open it fresh).
+    lock.chart.forEach((_marks, row) => drawGuess(player, lock, row));
+    if (lock.guesses || lock.current > 1) drawChosen(player, lock);
+  }
+
+  /** The chosen tumbler is lit, on every click (t2455, t2486). */
+  function drawChosen(player, lock) {
+    TUMBLERS.forEach((id, index) => player.getPacketSender().sendInterfaceColour(id, index === lock.current - 1 ? LOCK.chosen : LOCK.other));
+  }
+
+  function drawGuess(player, lock, row) {
+    lock.chart[row].forEach((pick, index) => player.getPacketSender().sendItemOnInterfaces(CHART[row][index], pick, 0));
+  }
+
+  /** Green for the right height, blue for one that is another tumbler's, solved or not, red for neither (t2509, t2543). */
+  function markGuess(player, lock) {
+    const row = (lock.guesses - 1) % LOCK.rows; // ours: an eleventh guess starts the chart over
+    lock.chart[row] = lock.at.map((height, index) => (height === lock.answer[index] ? RIGHT : lock.answer.includes(height) ? ELSEWHERE : NOWHERE));
+    drawGuess(player, lock, row);
   }
 
   function press({ player, buttonId }) {
@@ -114,6 +136,7 @@ module.exports = function createKeep(api, state, script, Scenes, capture) {
     if (tumbler >= 0) {
       lock.current = tumbler + 1;
       state.varbit(player, VARBIT.TUMBLER, lock.current);
+      drawChosen(player, lock);
       return true;
     }
     const index = lock.current - 1;
@@ -133,6 +156,7 @@ module.exports = function createKeep(api, state, script, Scenes, capture) {
       lock.guesses = Math.min(lock.guesses + 1, 255);
       state.varbit(player, VARBIT.GUESSES, lock.guesses);
       player.sendMessage("That wasn't the correct combination of tumblers. Try again.");
+      markGuess(player, lock);
       return true;
     }
     state.advance(player, STAGE.CELL_OPEN);
@@ -252,7 +276,8 @@ module.exports = function createKeep(api, state, script, Scenes, capture) {
       player.getCombat().getHitQueue().addPendingDamage([new HitDamage(TRAP_DAMAGE, HitMask.RED)]);
       const skills = player.getSkillManager();
       const drained = Misc.randomElement(Object.values(Skill).filter((skill) => skill?.getIndex && skill !== Skill.HITPOINTS && skill !== Skill.PRAYER));
-      skills.setCurrentLevel(drained, Math.max(1, skills.getCurrentLevel(drained) - TRAP_DRAIN), true);
+      const level = skills.getCurrentLevel(drained);
+      skills.setCurrentLevel(drained, level - Math.floor(level * TRAP_DRAIN), true);
     });
   }
 
@@ -285,6 +310,6 @@ module.exports = function createKeep(api, state, script, Scenes, capture) {
     api.onPlayerLogout(({ player }) => locks.delete(player));
   }
 
-  return { register, object, door, stairs, useOnDoor, mordred, press, locks };
+  return { register, object, door, stairs, useOnDoor, mordred };
 };
 Object.assign(module.exports, { INSIDE_KEEP, THROWN_TO, LOCK });

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const h = require("./quest-capture-harness.cjs");
 
 h.key = "kings_ransom";
-const EXTRA = ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendObjectAnimation", "sendInterface",
+const EXTRA = ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendObjectAnimation", "sendInterface", "sendInterfaceColour",
   "sendClientScript", "closeInterface", "sendHideNpcOps", "sendHideObjOps", "sendSound", "sendObject"];
 
 function actor(t, stage, at, { items = [], attributes = {}, done = ["murder_mystery"] } = {}) {

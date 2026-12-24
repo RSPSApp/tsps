@@ -25,7 +25,7 @@ module.exports = function createCapture(api, state, script, Scenes) {
   const { Graphic, Location, NpcIdentifiers: N, CacheDefinitions } = api.core;
   const PYRAMID = CacheDefinitions.getInterfaceId("kr_pyramid_escape");
   /** Players Morgan is sending back. */
-  const caught = new Set();
+  const caught = new Map();
 
   // --- the statue -------------------------------------------------------------------------------------------------------
 
@@ -122,15 +122,21 @@ module.exports = function createCapture(api, state, script, Scenes) {
 
   // --- "Back to jail!" --------------------------------------------------------------------------------------------------
 
+  function letGo(player) {
+    const morgan = caught.get(player);
+    if (morgan) api.removeNpc(morgan);
+    caught.delete(player);
+  }
+
   function backToJail(player) {
     if (caught.has(player) || Scenes.held(player)) return;
-    caught.add(player);
     Scenes.hold(player);
     player.getMovementQueue().reset();
     const at = player.getLocation();
     const beside = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dx, dy]) => new Location(at.getX() + dx, at.getY() + dy, at.getZ()))
       .find((tile) => !api.core.RegionManager.blocked(tile, player.getPrivateArea())) ?? at;
     const morgan = api.spawnNpc({ id: N.MORGAN_LE_FAYE, x: beside.getX(), y: beside.getY(), z: beside.getZ(), owner: player, ownerOnly: true, wanderRadius: 0 });
+    caught.set(player, morgan);
     if (morgan) {
       morgan.__skipDefaultRespawn = true;
       morgan.setPositionToFace(at);
@@ -142,13 +148,9 @@ module.exports = function createCapture(api, state, script, Scenes) {
       Scenes.animate(player, TELEPORT.seq);
       player.performGraphic(Graphic.atHeight(TELEPORT.graphic, TELEPORT.height));
     });
-    const arrive = () => {
-      caught.delete(player);
-      if (morgan) api.removeNpc(morgan);
-      Scenes.release(player);
-    };
     Scenes.later(player, 4, () => {
-      arrive();
+      letGo(player);
+      Scenes.release(player);
       if (Scenes.alive(player)) player.moveTo(new Location(...CELL));
     });
   }
@@ -198,7 +200,7 @@ module.exports = function createCapture(api, state, script, Scenes) {
     });
   }
 
-  api.onPlayerLogout(({ player }) => caught.delete(player));
+  api.onPlayerLogout(({ player }) => letGo(player));
   return { statue, vent, backToJail };
 };
-Object.assign(module.exports, { CELL, SCENE });
+Object.assign(module.exports, { CELL });

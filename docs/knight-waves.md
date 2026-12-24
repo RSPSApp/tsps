@@ -36,11 +36,12 @@ hits took any.
 
 - **Entry:** King's Ransom complete, no follower. Either door, or "Yes" to the squire once a wave is done. The room is the
   player's own copy of the top floor, entered at 2753,3507 with "Remember, only melee combat is allowed in here."
-- **Knights:** the first comes two ticks later at 2758,3508. The next comes on the tick the last one starts to fall.
+- **Knights:** the first comes two ticks later at 2758,3508. The next comes on the tick the last one starts to fall, and
+  stands in his smoke until the third tick after (t407-410).
 - **Melee only:** a prayer answers "Prayer isn't allowed during this hand to hand combat."; Ranged and Magic bring up
-  Merlin, and the chat repeats him while he is on screen (t1018-1025).
+  Merlin, and the chat repeats him once he is continued (t1018-1025).
 - **Leaving:** either door puts the player at 2750,3506 at once. The knight reached is kept, also after a teleport or logout.
-- **Death:** safe. The player wakes at 2751,3503 with everything they had.
+- **Death:** safe, and nothing is said of it. The player wakes at 2751,3503 with everything they had.
 - **Timeout:** a knight leaves without a word about 1,000 ticks into his fight; only a new visit brings him back.
 - **Ending:** four ticks after Lancelot falls the player is outside with Merlin, who stays 17 ticks. 20,000 XP each in Attack,
   Strength, Defence and Hitpoints, Chivalry and Piety, and the Camelot respawn on offer. Merlin sets it when asked,
@@ -67,4 +68,7 @@ Persistence: `knight-waves:wave` (0-8, varbit 3909), `knight-waves:instructed` (
 ## Limits
 
 - Gawain's and Lancelot's drains are the Wiki's: no recorded hit of theirs shows one.
+- Throwing knives are refused from the first throw. The recording fought with rune knives in hand from t985, with Attack XP and
+  none used up, before Merlin objected at t1018; one sample, not followed.
+- Merlin's box comes back on each attack auto-retaliate makes with a bow in hand: the recording had auto-retaliate off.
 - Winning counts however the room is left once Lancelot falls (logout, teleport): ours.

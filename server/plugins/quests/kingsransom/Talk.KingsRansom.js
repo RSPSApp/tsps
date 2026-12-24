@@ -5,9 +5,11 @@
  */
 const { giveReward } = require("../QuestRuntime");
 const { STAGE, EVIDENCE, ATTRIBUTE, VARBIT } = require("./State.KingsRansom");
-const { npcSays, playerSays, says, menu, run, pick, box, boxes, linesOf, textOf, END } = require("./Script.KingsRansom");
+const { npcSays, playerSays, says, menu, run, pick, box, boxes, linesOf, isLine, textOf, END } = require("./Script.KingsRansom");
 
 const GOSSIP_PAGE = "Gossip";
+/** The multi NPCs a click may name in place of the form they show. */
+const MULTI = { ANNA: 1995, MERLIN: 4341, ARTHUR: 4339, CROMPERTY: 5314 };
 const GUARD_PAGE = "Guard (Sinclair Mansion)";
 const JAIL = { minX: 1895, maxX: 1912, minY: 4260, maxY: 4286 };
 const KEEP = { minX: 1689, maxX: 1701, minY: 4250, maxY: 4264 };
@@ -30,7 +32,7 @@ const within = (location, box, levels = [0]) => {
 };
 
 module.exports = function createTalk(api, state, script, { complete }) {
-  const { Animation, Equipment, ItemIdentifiers: I, NpcIdentifiers: N, NpcDefinition } = api.core;
+  const { Animation, Equipment, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const THREAD = I.CRIMINALS_THREAD_2;
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
   const owns = (player, id) => api.core.Bank.owns(player, id);
@@ -161,10 +163,24 @@ module.exports = function createTalk(api, state, script, { complete }) {
     [N.STANFORD, "stanford"],
   ]);
 
+  /** Their pages lost the indentation that makes the five questions one menu, as the other servants' have it. */
+  const FLAT_TESTIMONY = new Set(["louisa", "donovan"]);
+  function oneMenu(steps) {
+    const first = steps.findIndex((step) => step.type === "choice");
+    const options = [];
+    for (const step of steps.slice(first)) {
+      if (step.type === "choice") options.push(...step.options.map((option) => ({ text: option.text, steps: linesOf(option.steps ?? []) })));
+      else if (isLine(step)) options.at(-1).steps.push(step);
+    }
+    const ask = () => [menu(options.map((option) => ({ text: option.text, steps: [...option.steps, pick(ask)] })))];
+    return [...steps.slice(0, first), pick(ask)];
+  }
+
   function servant(event) {
     const name = SERVANTS.get(event.npcId);
     const stage = state.stage(event.player);
     if (stage < STAGE.STARTED || stage >= STAGE.COMPLETE) return false;
+    if (stage >= STAGE.ATTORNEY && FLAT_TESTIMONY.has(name)) return script.play(event, oneMenu(script.variant(`ace-detective-part-2-${name}-s-testimony`)));
     if (stage >= STAGE.ATTORNEY) return script.page(event, `ace-detective-part-2-${name === "hobbes" ? name : `${name}-s`}-testimony`);
     if (stage >= STAGE.EVIDENCE_SHOWN) return script.page(event, `snooping-around-${name}`);
     const asked = stage >= STAGE.INVESTIGATE;
@@ -259,7 +275,8 @@ module.exports = function createTalk(api, state, script, { complete }) {
     kay: { head: N.SIR_KAY_3, items: [I.LAW_RUNE, I.VODKA], thanks: "Err, thanks.",
       ask: "The quickest way is through the cell door, but I don't have anything to pick the lock with. Have you got any useful objects in your pockets?" },
   };
-  const ON_THE_WALL = new Map([[25667, "bedivere"], [25889, "tristram"], [25665, "palomedes"], [25666, "lancelot"], [25664, "lucan"]]);
+  const ON_THE_WALL = new Map([[O.SIR_BEDIVERE, "bedivere"], [O.SIR_TRISTRAM, "tristram"], [O.SIR_PALOMEDES, "palomedes"], [O.SIR_LANCELOT, "lancelot"],
+    [O.SIR_LUCAN, "lucan"]]);
   const IN_THE_CELL = new Map([[N.SIR_PELLEAS_3, "pelleas"], [N.SIR_GAWAIN_3, "gawain"], [N.SIR_KAY_3, "kay"]]);
 
   function pockets(player, name) {
@@ -446,14 +463,14 @@ module.exports = function createTalk(api, state, script, { complete }) {
     [N.GOSSIP, gossip], [N.GUARD_63, courtGuard], [N.GUARD_64, courtGuard], [N.SQUIRE_13, squire],
     // Murder Mystery's own talks run on this guard until it is done.
     [N.GUARD_61, (event) => questDone(event.player, "murder_mystery") && mansionGuard(event)],
-    ...[1995, N.ANNA, N.ANNA_2, N.ANNA_3].map((id) => [id, anna]),
-    ...[4341, N.MERLIN, N.MERLIN_2].map((id) => [id, merlin]),
-    ...[4339, N.KING_ARTHUR, N.ARTHUR, N.KING_ARTHUR_2, N.KING_ARTHUR_3].map((id) => [id, arthur]),
-    ...[5314, N.WIZARD_CROMPERTY, N.WIZARD_CROMPERTY_2].map((id) => [id, cromperty]),
+    ...[MULTI.ANNA, N.ANNA, N.ANNA_2, N.ANNA_3].map((id) => [id, anna]),
+    ...[MULTI.MERLIN, N.MERLIN, N.MERLIN_2].map((id) => [id, merlin]),
+    ...[MULTI.ARTHUR, N.KING_ARTHUR, N.ARTHUR, N.KING_ARTHUR_2, N.KING_ARTHUR_3].map((id) => [id, arthur]),
+    ...[MULTI.CROMPERTY, N.WIZARD_CROMPERTY, N.WIZARD_CROMPERTY_2].map((id) => [id, cromperty]),
     ...[...SERVANTS.keys()].map((id) => [id, servant]),
     ...[...IN_THE_CELL].map(([id, name]) => [id, (event) => knight(event, name)]),
     ...[...IN_THE_KEEP.keys()].map((id) => [id, keepKnight]),
-    ...[4773, 4774, 4775, 4776].map((id) => [id, fortressGuard]),
+    ...[N.FORTRESS_GUARD_2, N.FORTRESS_GUARD_3, N.FORTRESS_GUARD_4, N.FORTRESS_GUARD_5].map((id) => [id, fortressGuard]),
   ]);
 
   function talk(event) {
@@ -485,6 +502,6 @@ module.exports = function createTalk(api, state, script, { complete }) {
     if (!owns(event.player, I.HAIR_CLIP)) giveReward(event.player, I.HAIR_CLIP, 1);
   }
 
-  return { talk, hungKnight, snub, itemOnNpc, condition, hairClip, blackArmour, npcName: (id) => NpcDefinition.forId(id)?.getName?.() };
+  return { talk, hungKnight, snub, itemOnNpc, condition, hairClip, blackArmour, fortressGuard };
 };
 Object.assign(module.exports, { JAIL, KEEP, BASEMENT, within });

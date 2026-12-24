@@ -275,7 +275,7 @@ test('retrieving an abandoned falcon gives no second bird, and leaving clears ev
   assert.equal(falconsOut(f.player).length, 2);
   PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.equal(falconsOut(f.player).length, 0);
-  assert.equal(weapon(f.player), -1);
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE, 'the empty glove stays on at a logout on the grounds');
 });
 
 test('a glove lost while his answer is open is not given a bird', async (t) => {

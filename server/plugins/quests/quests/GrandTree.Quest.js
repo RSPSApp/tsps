@@ -123,6 +123,8 @@ module.exports = function registerGrandTreeQuest(api) {
     NpcIdentifiers.GLOUGH_7,
   ]);
   const CHARLIE_IDS = new Set([NpcIdentifiers.CHARLIE]);
+  /** The King in the cell: his own talk, or Charlie's, which brings him in and runs on under Charlie's id. */
+  const PRISON_KING_IDS = new Set([...NARNODE_IDS, ...CHARLIE_IDS]);
   /**
    * The lines varp 150 moves on with (capture ticks): [speakers, line, from stage, to stage]. The lumber order
    * stays with Charlie's clue (the capture's player still banks it after the quest).
@@ -132,7 +134,7 @@ module.exports = function registerGrandTreeQuest(api) {
     [GLOUGH_IDS, "Your type can't be trusted!", STAGE_RELAYED_MESSAGE, STAGE_SPOKEN_GLOUGH], // t10906
     [NARNODE_IDS, "Certainly. He's on the top level", STAGE_SPOKEN_GLOUGH, STAGE_FOUND_PRISONER], // t11000
     [CHARLIE_IDS, "I don't know what he's up to.", STAGE_FOUND_PRISONER, STAGE_SPOKEN_PRISONER], // t11056
-    [NARNODE_IDS, "I'm afraid Glough has placed guards", STAGE_FOUND_JOURNAL, STAGE_RELEASED], // t11205
+    [PRISON_KING_IDS, "I'm afraid Glough has placed guards", STAGE_FOUND_JOURNAL, STAGE_RELEASED], // t11205
     [CHARLIE_IDS, "Hmm... you could be in luck!", STAGE_LUMBER_ORDER, STAGE_CHARLIE_CLUE], // t11723
     [NARNODE_IDS, "A reward will have to wait though", STAGE_DEMON_DEFEATED, STAGE_SEARCHING_DACONIA], // t12553
   ];
@@ -575,7 +577,7 @@ module.exports = function registerGrandTreeQuest(api) {
     }
     event.expression = recordedHead(event) ?? event.expression;
     const stage = quest.getStage(player);
-    if (event.npc && event.npc === scenes.prisonKing(player) && text === "I'm sorry again Traveller!") {
+    if (scenes.prisonKing(player) && text === "I'm sorry again Traveller!") {
       event.after = () => scenes.removePrisonKing(player);
     }
     // Each line only advances the stage window its conversation belongs to, so a shared NPC talked to before
@@ -807,7 +809,11 @@ module.exports = function registerGrandTreeQuest(api) {
       return;
     }
     if (stepId === PRISON_KING_ACTION_ID || stepId === RELEASE_ACTION_ID) {
-      if (stage !== STAGE_FOUND_JOURNAL || !inCell(player)) return;
+      if (stage !== STAGE_FOUND_JOURNAL || !inCell(player)) {
+        // The King only comes for a prisoner: from outside the cell Charlie's talk ends before him.
+        event.handled = event.end = true;
+        return;
+      }
       if (stepId === PRISON_KING_ACTION_ID) scenes.kingAppears(event);
       else scenes.release(event);
       return;
@@ -1192,6 +1198,10 @@ module.exports = function registerGrandTreeQuest(api) {
   function handleLogin({ player }) {
     syncPillarDisplays({ player });
     refreshQuestList(player);
+    // Completed by a game mode from inside the cell, whose door has no option and which only the King opens: outside it.
+    if (quest.isComplete(player) && inCell(player) && player.getLocation().getX() === CELL_DESTINATION.x) {
+      teleport(player, { ...CELL_DESTINATION, x: CELL_DESTINATION.x + 1 });
+    }
     if (quest.getStage(player) === STAGE_TRAPDOOR) demonEncounter.resume(player);
     if (quest.getStage(player) === STAGE_RELEASED && player.getLocation().isWithinDistance(at(SHIPYARD_OFFICE), 3)) {
       ensureOfficeForeman(player);

@@ -13,6 +13,7 @@ require(root + '/dist/Server').Server.installProductionPathResolver();
 const core = require(root + '/dist/plugins/PluginManager').PluginManager.getCoreApi();
 const runtime = require(root + '/plugins/quests/QuestRuntime');
 const { PluginManager } = require(root + '/dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
 const noop = () => {};
 
 const I = core.ItemIdentifiers;
@@ -108,7 +109,7 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
   const { DialogueManager } = require(root + '/dist/game/model/dialogues/DialogueManager');
   p.manager = new DialogueManager(p);
   p.getDialogueManager = () => p.manager;
-  return p;
+  return freeToAct(p);
 }
 
 function register() {
@@ -413,13 +414,9 @@ test('Kruk remains recover a destroyed paw and keep a full bag retryable', () =>
   const p = makePlayer({ freeSlots: 0 });
   harness.quest.setStage(p, 66); // Fixture: Kruk killed, paw lost.
   login(harness, p);
-  const remains = () => harness.objects.find(object => object.getId() === 28675);
-  assert.ok(remains(), 'Kruk remains are registered for recovery');
-
   object(harness, p, 28675, 'Take-remains');
   assert.equal(p.items.get(I.KRUKS_PAW) ?? 0, 0);
   assert.equal(stage(harness, p), 66);
-  assert.ok(remains(), 'a failed take leaves the remains retryable');
 
   p.setFreeSlots(1);
   object(harness, p, 28675, 'Take-remains');
@@ -428,11 +425,6 @@ test('Kruk remains recover a destroyed paw and keep a full bag retryable', () =>
   p.getInventory().deleteNumber(I.KRUKS_PAW, 1);
   object(harness, p, 28675, 'Take-remains');
   assert.equal(p.items.get(I.KRUKS_PAW) ?? 0, 1, 'destroying the paw can be recovered from the remains');
-  assert.ok(remains(), 'the remains stay until the stage moves past Kruk');
-
-  harness.quest.setStage(p, 70);
-  login(harness, p);
-  assert.equal(remains(), undefined, 'leaving stage 66 clears the remains');
 });
 
 test('lost greegree recovery ignores a banked greegree and refuses a full bag without success', () => {
@@ -559,6 +551,9 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(15);
 
     object(harness, p, O.GNOME_STATUE_7, 'Investigate');
+    drive(p);
+    object(harness, p, O.GNOME_STATUE_7, 'Investigate');
+    assert.equal(p.messages.at(-1), 'You have already activated the statue.');
     object(harness, p, O.CUPBOARD_68, 'Search');
     object(harness, p, O.GNOME_CRATES_2, 'Search');
     object(harness, p, O.FIRE_REMAINS_8, 'Investigate');
@@ -686,6 +681,10 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     object(harness, p, O.BARREL_136, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);
     assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'the barrel converts the six satchels to explosive-filled satchels');
+    let platformTargets;
+    const sender = p.getPacketSender(), sendVarbit = sender.sendVarbit;
+    p.getPacketSender = () => new Proxy(sender, { get: (target, key) => key !== 'sendVarbit' ? target[key]
+      : (id, value) => { if (id === 5047) platformTargets = value; return sendVarbit(id, value); } });
     for (const id of [
       O.COMPROMISED_SUPPORT, O.COMPROMISED_SUPPORT_2,
       O.COMPROMISED_FLOORBOARDS, O.COMPROMISED_FLOORBOARDS_2,
@@ -700,6 +699,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     });
     drive(p);
     assert.deepEqual(p.moves.at(-1), [2694, 2784, 0], 'the ladder leads to the boat');
+    assert.equal(platformTargets, 63, 'mm2_platform_targets: every charge is down');
     expected(82);
 
     talk(harness, p, N.GARKOR_3);
@@ -810,8 +810,6 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     assert.equal(p.items.get(I.ROYAL_SEED_POD) ?? 0, 1);
     assert.equal(harness.spawned.some(npc => npc.id === 6812 && npc.isRegistered()), false,
       'completion releases the owner-only Awowogei');
-    assert.equal(harness.objects.some(object => object.getId() === 28675), false,
-      'leaving stage 66 clears Kruk remains');
 
     const xpAfter = p.xp.length;
     const seedAfter = p.items.get(I.ROYAL_SEED_POD) ?? 0;

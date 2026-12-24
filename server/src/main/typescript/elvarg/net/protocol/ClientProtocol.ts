@@ -6,6 +6,7 @@ import { SERVER_PACKET_LENGTHS, ServerPacketId } from "./ServerPackets";
 import { EntityInteractionMode, INTERACTION_WORLD_DEFAULT, TileInteractionMode } from "./InteractionMode";
 import { deflateSync } from "zlib";
 import { type LocMergePayload, validateLocMerge } from "./LocMerge";
+import { cp1252 } from "../../util/ClientText";
 
 export const enum ClientPacket {
   NPC_OPTION_2 = 12,
@@ -61,6 +62,8 @@ export type PlayerAppearance = {
   colors: number[];
   kits: number[];
   equip: number[];
+  /** An item in the beard's place (wire slot 11), or -1 for the beard's own kit. */
+  jawItem?: number;
   npcTransformationId?: number;
   equipQty?: number[];
   headIcons?: { skull: number; prayer: number };
@@ -1126,7 +1129,7 @@ function packet(opcode: ServerPacket, payload: Buffer, lengthBytes: 0 | 1 | 2 = 
 }
 
 function string(value: string): Buffer {
-  return Buffer.concat([Buffer.from(value, "latin1"), Buffer.from([0])]);
+  return Buffer.concat([cp1252(value), Buffer.from([0])]);
 }
 
 /** Chatbox channels a game message can go to (the cache's chat types, as rsprox names them). */
@@ -1576,16 +1579,35 @@ export function encodeGroundItemsDelta(serial: number, upserts: GroundItemView[]
 
 /**
  * A loc added or changed. `opFlags` (live's loc_add_change_v2) shows only the ops whose bit is set
- * (bit 0 is op1); without it the client shows every op.
+ * (bit 0 is op1); without it the client shows every op. `ops` overrides named ops by 0-based index
+ * (live loc_add_change_v3: the portal nexus sends `{ 0: "Grand Exchange" }`); unspecified ops keep
+ * their cache names.
  */
-export function encodeLocAddChange(id: number, x: number, y: number, level: number, shape: number, rotation: number, opFlags?: number): Buffer {
-  const payload = Buffer.alloc(opFlags === undefined ? 8 : 9);
-  payload.writeUInt16BE(id & 0xffff);
-  payload.writeUInt16BE(x & 0xffff, 2);
-  payload.writeUInt16BE(y & 0xffff, 4);
-  payload[6] = level;
-  payload[7] = (shape << 2) | (rotation & 3);
-  if (opFlags !== undefined) payload[8] = opFlags & 0xff;
+export function encodeLocAddChange(
+  id: number, x: number, y: number, level: number, shape: number, rotation: number,
+  opFlags?: number, ops?: Record<number, string> | null,
+): Buffer {
+  const overrides = ops ? Object.entries(ops).filter(([, text]) => text) : [];
+  const flags = overrides.length ? (opFlags ?? 0x1f) : opFlags;
+  const header = Buffer.alloc(flags === undefined ? 8 : 9);
+  header.writeUInt16BE(id & 0xffff);
+  header.writeUInt16BE(x & 0xffff, 2);
+  header.writeUInt16BE(y & 0xffff, 4);
+  header[6] = level;
+  header[7] = (shape << 2) | (rotation & 3);
+  if (flags === undefined) return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, header);
+  header[8] = flags & 0xff;
+  if (!overrides.length) return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, header);
+  const names = overrides.map(([index, text]) => [Number(index) & 0xff, String(text)] as const);
+  const payload = Buffer.alloc(9 + 1 + names.reduce((size, [, text]) => size + 1 + Buffer.byteLength(text, "latin1") + 1, 0));
+  header.copy(payload);
+  let at = 9;
+  payload[at++] = names.length & 0xff;
+  for (const [index, text] of names) {
+    payload[at++] = index;
+    at += payload.write(text, at, "latin1");
+    payload[at++] = 0;
+  }
   return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, payload);
 }
 
@@ -3115,7 +3137,7 @@ export function encodePlayerAppearance(
     bytes.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
   };
   const text = (value: string) => {
-    bytes.push(...Buffer.from(value, "latin1"), 0);
+    bytes.push(...cp1252(value), 0);
   };
   const itemSlots: Record<number, number> = {
     0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 7: 7, 9: 9, 10: 10,
@@ -3125,7 +3147,8 @@ export function encodePlayerAppearance(
   };
   const equipmentSlot = (wireSlot: number): number => {
     const itemSlot = itemSlots[wireSlot];
-    const itemId = itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
+    const itemId = wireSlot === 11 ? appearance.jawItem ?? -1
+      : itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
     if (itemId >= 0) return itemId + 2048;
     const kitSlot = kitSlots[wireSlot];
     const kitId = kitSlot === undefined ? -1 : appearance.kits[kitSlot] ?? -1;
@@ -3265,7 +3288,7 @@ function smart(bytes: number[], value: number): void {
 }
 
 function writeText(bytes: number[], value: string): void {
-  bytes.push(...Buffer.from(value, "latin1"), 0);
+  bytes.push(...cp1252(value), 0);
 }
 
 function scaledHealth(health: HealthView): number {

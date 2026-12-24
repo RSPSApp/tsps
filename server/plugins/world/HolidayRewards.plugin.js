@@ -1,15 +1,26 @@
 "use strict";
 
-// rev241 rareitems_diango: enum_708 indices, script450's eight unlock masks.
-const REWARDS_ENUM = 708, RETRIEVAL_SCRIPT = 450, SLOT_LIMIT = 228;
+// rareitems_diango: enum_708 indices, all that script450's eight 32-bit unlock masks can hold.
+const REWARDS_ENUM = 708, RETRIEVAL_SCRIPT = 450, SLOT_LIMIT = 8 * 32;
 const UNLOCKED_ATTRIBUTE = "holiday-rewards:unlocked";
 const TITLE = "Diango's Holiday Item Retrieval";
 const NO_SPACE = "You don't have enough inventory space to take that.";
-const UNLOCK_MESSAGE = "You've unlocked a holiday item: ";
+const UNLOCK_MESSAGE = "You've unlocked a holiday item: ", RECEIVED_MESSAGE = "You've received a holiday item: ";
+/** How live ends the unlock line for an item that waits at Diango (rsprox.net 2375 and 3915; Gilbert.HolidayRewards.js). */
+const COLLECT = " - collect it from Diango.";
+/** His answer to Holiday-items with nothing to give back (recording 911348, see BananaHat.HolidayRewards.js). */
+const HAS_EVERYTHING = "It looks as if you already have everything!";
 const sessions = new WeakMap();
 const HouseRetrieval = require("../skills/construction/Retrieval.Construction");
 const HouseState = require("../skills/construction/StorageState.Construction");
 const registerThessalia = require("./holidayrewards/Thessalia.HolidayRewards");
+const registerGilbert = require("./holidayrewards/Gilbert.HolidayRewards");
+const registerBananaHat = require("./holidayrewards/BananaHat.HolidayRewards");
+/**
+ * What Holiday-items gives every account (OSRS Wiki). Runefest shield: "Players no longer need to redeem the code
+ * runefest17 to unlock the item from Diango". Oculus orb: "claimed for free from Diango's Holiday Item Retrieval".
+ */
+const UNLOCKED_BY_DEFAULT = ["runefest17_shield", "oculus"];
 let catalogue;
 
 function data(api) {
@@ -51,15 +62,16 @@ function data(api) {
   return catalogue;
 }
 
-function unlocked(player) {
+function saved(player) {
   const value=player.getAttribute(UNLOCKED_ATTRIBUTE);
   return Array.isArray(value) ? value.filter(name=>typeof name === "string") : [];
 }
+function unlocked(player) { return [...new Set([...saved(player),...UNLOCKED_BY_DEFAULT])]; }
 function unlock(api, request) {
   if (!request?.player || !Array.isArray(request.items)) return;
   const d=data(api);
   if (!request.items.every(name=>typeof name === "string" && d.byName.has(name))) {request.accepted=false;return;}
-  request.player.setAttribute(UNLOCKED_ATTRIBUTE,[...new Set([...unlocked(request.player),...request.items])]);
+  request.player.setAttribute(UNLOCKED_ATTRIBUTE,[...new Set([...saved(request.player),...request.items])]);
   request.accepted=true;
 }
 // Rev 232 recording 3200: wearing or playing with a holiday item you hold but never
@@ -87,9 +99,19 @@ function used(api, {player, itemId}) {
   const entry=catalogueEntry(api,itemId);
   if (entry==null) return;
   const d=data(api), name=d.names.get(entry);
+  register(api,player,name,true);
+}
+/** `end` is COLLECT for an item Diango now holds. */
+function announceItem(api, player, start, id, end="") {
+  player.sendMessage(`${start}<col=ef1020>${api.core.CacheDefinitions.getItem(id).name}</col>${end}`);
+}
+/** Adds one item to what Diango gives back. `announce` sends live's line for it, the first time only. */
+function register(api, player, name, announce=false, end="") {
+  const id=data(api).byName.get(name);
+  if (id==null) throw new Error(`${name} is not in Diango's holiday catalogue`);
   if (unlocked(player).includes(name)) return;
-  player.setAttribute(UNLOCKED_ATTRIBUTE,[...unlocked(player),name]);
-  player.sendMessage(`${UNLOCK_MESSAGE}<col=ef1020>${api.core.CacheDefinitions.getItem(entry).name}</col>`);
+  player.setAttribute(UNLOCKED_ATTRIBUTE,[...saved(player),name]);
+  if (announce) announceItem(api,player,UNLOCK_MESSAGE,id,end);
 }
 function equipped(api, event) {
   if (event?.equipped === true) used(api, event);
@@ -120,9 +142,25 @@ function refresh(api,player) {
 }
 function open(api,{player}) {
   if (player.busy() || player.getHitpoints() <= 0) return;
+  if (!unlocked(player).some(name=>lost(api,player,data(api).byName.get(name)))) {
+    const {DialogueChainBuilder,NpcDialogue,NpcIdentifiers}=api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0,NpcIdentifiers.DIANGO,HAS_EVERYTHING)));
+    return;
+  }
   player.getPacketSender().sendInterface(data(api).group);
   sessions.set(player,true);
   refresh(api,player);
+}
+/** The Wiki has him say this before the list opens; recording 911348 goes from the player's line straight to it. */
+const NOT_SAID = "Sure thing, let me just see what you're missing.";
+function talkSkips(api,event) {
+  if (event.npcId===api.core.NpcIdentifiers.DIANGO && event.playing?.page==="Diango" && event.text===NOT_SAID) event.skip=true;
+}
+/** "I'd like to check holiday items please!": the talk ends and the list opens. */
+function talkOpens(api,event) {
+  if (event.action!=="open_interface" || event.target!==TITLE) return;
+  event.player.getPacketSender().sendInterfaceRemoval();
+  open(api,event);
 }
 function eligible(api,player) {
   return sessions.has(player) && player.getInterfaceId()===data(api).group && player.getStatus()===api.core.PlayerStatus.NONE && player.getHitpoints()>0;
@@ -132,20 +170,25 @@ function lost(api,player,id) {
   const d=data(api);
   return unlocked(player).includes(d.names.get(id)) && !owns(api,player,d.families.get(id));
 }
+/** The costume room's answer for this item or another style of it: `count` is how many it keeps. */
+function stored(api,player,id) {
+  const query={player,itemIds:data(api).families.get(id),outputId:id,mode:"inspect",count:0};
+  api.emitCustomEvent("construction:costume-retrieve",query);
+  return query;
+}
 /** Gives a lost item back, from the costume room if it is kept there. `resume` runs after a bank PIN it needs. */
 function reclaim(api,player,id,resume) {
   if (!lost(api,player,id)) return null;
   const item=new api.core.Item(id,1),inventory=player.getInventory();
   if (inventory.getAddableAmount(item)!==1) {player.sendMessage(NO_SPACE);return "full";}
-  const stored={player,itemIds:data(api).families.get(id),outputId:id,mode:"inspect",count:0};
-  api.emitCustomEvent("construction:costume-retrieve",stored);
-  if (stored.count>0) {
+  const kept=stored(api,player,id);
+  if (kept.count>0) {
     const guard={player,feature:"poh-costume-room",resume};
     api.emitCustomEvent("bank-pin:guard",guard);
     if (guard.locked) return "locked";
-    stored.mode="retrieve";
-    api.emitCustomEvent("construction:costume-retrieve",stored);
-    if (!stored.taken) return null;
+    kept.mode="retrieve";
+    api.emitCustomEvent("construction:costume-retrieve",kept);
+    if (!kept.taken) return null;
   } else inventory.addItem(item);
   return "given";
 }
@@ -156,6 +199,22 @@ function take(api,event) {
   if ((event.opId??event.action)!==1 || !eligible(api,player)) return;
   const id=d.rows.get(event.slot);
   if (id) reclaim(api,player,id,open.bind(null,api,{player}));
+}
+/**
+ * Hands over each of these items the player does not own, registering them all with Diango first, so what does not
+ * fit now is his to give later. "given" once nothing is missing, else why it stopped (reclaim's "full" or "locked").
+ * `announce` sends live's "You've received a holiday item: " line for each one handed over.
+ */
+function give(api,player,names,announce=false) {
+  const ids=names.map(name=>data(api).byName.get(name));
+  for (const name of names) register(api,player,name);
+  for (const id of ids) {
+    if (!lost(api,player,id)) continue;
+    const result=reclaim(api,player,id,()=>give(api,player,names,announce));
+    if (result!=="given") return result;
+    if (announce) announceItem(api,player,RECEIVED_MESSAGE,id);
+  }
+  return "given";
 }
 /** Thessalia names her two items by cache name; after a PIN she hands the item straight over. */
 function reclaimNamed(api,player,name) {
@@ -181,12 +240,12 @@ function redeem(api,player,npc,text) {
   const code=CODES.get(String(text ?? "").trim().toLowerCase());
   if (!code || player.getHitpoints() <= 0) return player.sendMessage(CODE_UNKNOWN);
   const d=data(api),id=d.byName.get(code.item),name=code.item;
-  if (!unlocked(player).includes(name)) player.setAttribute(UNLOCKED_ATTRIBUTE,[...unlocked(player),name]);
+  register(api,player,name);
   // Ours: the cards are handed over as the conversation starts. With a set already owned
   // nothing more is given; with no room the unlock stays for Holiday-items.
   if (!owns(api,player,d.families.get(id))) {
     if (player.getInventory().getAddableAmount(new api.core.Item(id,1))===1) player.getInventory().adds(id,1);
-    else player.sendMessage(`${UNLOCK_MESSAGE}<col=ef1020>${api.core.CacheDefinitions.getItem(id).name}</col>`);
+    else announceItem(api,player,UNLOCK_MESSAGE,id);
   }
   api.emitCustomEvent("npc-dialogue:start",{player,npc,npcId:npc?.getId?.() ?? api.core.NpcIdentifiers.DIANGO,variant:code.variant,exact:true});
 }
@@ -194,7 +253,7 @@ function closed(api,{player,interfaceId}) {if(interfaceId===data(api).group)sess
 function changed(api,{player,interfaceId}) {if(interfaceId!==data(api).group)sessions.delete(player);}
 function logout({player}) {sessions.delete(player);}
 
-module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interface to reclaim lost holiday items, tracking which rare holiday items and alternate styles a player has unlocked, and his Redeem-code prompt.",register(api){
+module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interface to reclaim lost holiday items, tracking which rare holiday items and alternate styles a player has unlocked, his Redeem-code prompt and banana hat, and Gilbert's rainbow items.",register(api){
   api.persistAttribute(UNLOCKED_ATTRIBUTE,[]);
   api.persistAttribute(HouseState.HOUSE_ATTRIBUTE,HouseState.defaultHouse());
   api.persistAttribute(HouseState.DECORATIONS_ATTRIBUTE,{});
@@ -205,7 +264,20 @@ module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interf
   api.onCustomEvent("construction:planted",HouseRetrieval.planted.bind(null,api));
   api.onNpcInteraction("Diango",{"Holiday-items":open.bind(null,api),"Redeem-code":redeemPrompt.bind(null,api)});
   api.onCustomEvent("holiday-rewards:open",open.bind(null,api));
+  api.onCustomEvent("npc-dialogue:line",talkSkips.bind(null,api));
+  api.onCustomEvent("npc-dialogue:action",talkOpens.bind(null,api));
   registerThessalia(api,{lost:(player,name)=>lost(api,player,data(api).byName.get(name)),reclaim:reclaimNamed.bind(null,api)});
+  const handouts={
+    unlocked:(player,name)=>unlocked(player).includes(name),
+    unlock:register.bind(null,api),
+    unlockAtDiango:(player,name)=>register(api,player,name,true,COLLECT),
+    owns:(player,name)=>owns(api,player,data(api).families.get(data(api).byName.get(name))),
+    stored:(player,name)=>stored(api,player,data(api).byName.get(name)).count>0,
+    give:give.bind(null,api),
+    itemId:name=>data(api).byName.get(name),
+  };
+  registerGilbert(api,handouts);
+  registerBananaHat(api,handouts);
   api.onInterfaceActionClick(take.bind(null,api));
   api.onCustomEvent("interface:closed",closed.bind(null,api));
   api.onCustomEvent("interface:changed",changed.bind(null,api));

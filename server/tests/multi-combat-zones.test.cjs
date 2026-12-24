@@ -335,6 +335,39 @@ test('single-way ground once listed as multi-combat', () => check([
   [1352, 3115, 0, true, 'the Gemstone Crab east mine'],
 ]));
 
+test("each Gryphon Cave is multi-combat in its southern room only", () => check([
+  // Wiki (Gryphon, Gryphon Caves); no source has the edges, so these are tiles well inside each room.
+  [3110, 8850, 0, true, 'north-western cave, southern room'],
+  [3112, 8857, 0, true, 'north-western cave, southern room, by the passages'],
+  [3092, 8870, 0, false, 'north-western cave, western room'],
+  [3117, 8872, 0, false, 'north-western cave, eastern room'], // off in a local recording, x 3117-3125
+  [3125, 8880, 0, false, 'north-western cave, the entrance'], // off in the same recording
+  [3214, 8848, 0, true, 'south-eastern cave, south-western room'],
+  [3219, 8854, 0, true, 'south-eastern cave, south-western room, by the passage'],
+  [3220, 8870, 0, false, 'south-eastern cave, north-western room'],
+  [3240, 8861, 0, false, 'south-eastern cave, eastern room'],
+  [3237, 8882, 0, false, 'south-eastern cave, the entrance'],
+]));
+
+test("Kruk's Dungeon and the Ape Atoll Dungeon are multi-combat, bar the trapdoor's and exit rope's rooms", () => check([
+  // rsprox.net recording 1156 (Leagues VI) through varp 1021.
+  [2509, 9173, 1, false, "under the trapdoor"], [2511, 9179, 1, false, "under the trapdoor, north"],
+  [2509, 9169, 1, false, "the last single-way tile captured"], [2509, 9167, 1, true, "the first multi-combat one"],
+  [2508, 9165, 1, true, "towards the first hole"], [2316, 9158, 1, true, "the lower floor, by the first rope"],
+  [2371, 9155, 1, true, "the lower floor, among the maniacal monkeys"], [2360, 9150, 1, true, "where it teleported out"],
+  // The Wiki's "the tunnels are all multi-combat"; in no capture.
+  [2380, 9210, 1, true, "the lower floor, the archers' cave"], [2350, 9250, 1, true, "the lower floor, north"],
+  [2640, 9060, 1, true, "the tanking route, south-east"], [2658, 9175, 1, true, "the tanking route, east"],
+  [2580, 9265, 1, true, "the northern corridor"],
+  [2637, 9114, 0, true, "the tanking route, down the steps in the east"], [2653, 9119, 1, true, "up those steps"],
+  [2504, 9064, 0, true, "down the steps in the south-west"], [2675, 9038, 0, true, "down the steps in the south-east"],
+  [2631, 9265, 0, true, "down the steps in the north"], [2455, 9163, 1, true, "the lower floor, its eastern end"],
+  // Ours: live fights Kruk in an instance, and nothing shows the exit rope's room, left single-way.
+  [2530, 9215, 1, true, "Kruk's room"], [2510, 9208, 1, false, "the exit rope's room"],
+  // rsprox c083e0bca0444119b7e065a14d8b64d3 through the Ape Atoll Dungeon.
+  [2764, 9103, 0, true, "the Ape Atoll Dungeon, by its entrance"], [2700, 9120, 0, true, "its western end"],
+]));
+
 test('the Wilderness is multi-combat only where the captures show it', () => {
   check([
     [3100, 3630, 0, false, 'west of Ferox Enclave'], // off in 136 recordings from here to x 3186

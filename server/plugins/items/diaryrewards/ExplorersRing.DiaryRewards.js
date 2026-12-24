@@ -111,7 +111,7 @@ function actionsFor(tier) {
 module.exports = function attachExplorersRing(api) {
   Daily.attach(api);
   Alchemy.attach(api);
-  for (const { name, tier } of Rewards.tierNames(ring().objs))
+  for (const { name, tier } of Rewards.tierNames(ring()))
     api.onItemAction(name, actionsFor(tier));
   api.onPlayerLogin(syncOnLogin);
 };

@@ -112,7 +112,8 @@ highest). Every charted food stops burning by 150 on every cooker.
   `brimstone_lava_crater` (34335, "Sulphur Vent") powers bottled dragonbreath and is not a
   cooker.
 - **Lines** (spam channel). "You successfully cook a shark." / "an anglerfish" / "some shrimps"
-  for most fish; "You cook a bass.", "You manage to cook a tuna.", "You cook the rabbit.", "You
+  for most fish; "You cook a bass.", "You roast a lobster."
+  ([`d1b4ac36` t503](https://rsprox.com/recordings/d1b4ac363f014e87bfe3a96ee29a6fde/?from=502&to=504#t503)), "You manage to cook a tuna.", "You cook the rabbit.", "You
   cook a piece of meat.", "You cook the thin snail.", "You successfully bake some bread.", and for
   a karambwan before Tai Bwo Wannai Trio "You cook the karambwan. It looks very dodgy." The
   Sailing fish: "You successfully cook the giant krill." (and the haddock, yellowfin, halibut,
@@ -352,8 +353,7 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
     mushrooms and fried onions. Tuna and corn at 67: a bowl of sweetcorn and tuna with a knife,
     a bowl of sweetcorn and chopped tuna (one bowl back), or cooked sweetcorn and chopped tuna.
     None of these mixes gives XP but spicy sauce;
-  - without the knife the pair does nothing and says nothing (item-on-item has no fallback line
-    here; live presumably says "Nothing interesting happens."). The Wiki quotes no line
+  - without the knife the pair gets the usual "Nothing interesting happens.". The Wiki quotes no line
     for any of them, so they are made silently.
 - Leaping fish (`server/plugins/skills/cooking/LeapingFish.Cooking.js`), the only source of roe
   and caviar for Barbarian Herblore, cut with a knife at any Cooking level, Mod Ash's rates:
@@ -440,9 +440,9 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
   it runs out. Used on the churn,
   an input offers only its own products.
 - The level refusal ("You need a Cooking level of 48 to make a cheese.") follows the recipes';
-  Churn with nothing to churn says "You have nothing to churn." On a free world Churn says "To
+  Churn with nothing to churn says "You need some milk, cream or butter to use in the churn." On a free world Churn says "To
   use this item please login to a members' world." and an item used on a churn gets the usual
-  fallback. None of these is captured.
+  fallback. Only the empty Churn is captured (local 1003265, t323).
 
 ## Not covered
 

@@ -267,6 +267,7 @@ test("targeting: singles only what fights you; never through walls or at cannon-
   assert.notEqual(Firing.targetFor(cannon, p), behindWall, "the wall row blocks the shot");
   const kurask = core.NpcDefinition.forId(core.NpcIdentifiers.KURASK);
   assert.ok(Data.NO_CANNON_NPCS.includes(kurask.getName()), "Kurask by its cache name");
+  assert.ok(Data.NO_CANNON_NPCS.includes(core.NpcDefinition.forId(9293).getName()), "Basilisk Knight by its cache name");
 });
 
 test("the Mage Arena's battle mages and Kolodion are never targeted (Wiki)", () => {

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Gertrude's Cat",
-  "note": "2026-12-23, branch fix/gertrudes-cat-kitten-sale-rsprox-parity: buying another kitten from Gertrude reads and looks as three rsprox.com recordings have it (revision 243, normal worlds; docs/quests/gertrudes-cat/README.md): before Ratcatchers she asks \"Is there anything I can do for you?\", her and the player's lines have their recorded chat heads, and the bought kitten says \"Miaow!\" once as it appears, not two lines over the next two ticks. With Ratcatchers complete her question about the ratcatchers and its answer have the heads of rsprox.net 3219 (revision 232, normal world), as has the right-click Kitten option's refusal without coins. A completed right-click sale is in no public recording and hands the kitten over the same way. Verified by server/tests/gertrudes-cat-kitten-sale.test.cjs. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/tests/gertrudes-cat-kitten-sale.test.cjs"
-  ]
-}

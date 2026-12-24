@@ -335,6 +335,20 @@ class PresentationTest {
     }
   }
 
+  /** The Forsaken Tower's PotionPuzzle has no words of its own: exported itself, it left a player with an empty step. */
+  @Test
+  void theActiveStepIsTheOneAnOwnerThatShadowsCurrentStepHasStarted() throws Exception {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(BridgeTest.request("active", 1, "CooksAssistant"));
+      var s = engine.sessions.get("active");
+      var child = new DetailedQuestStep(s.helper, "Leave the tower's basement.");
+      assertSame(child, PresentationExport.activeStep(new ShadowingOwner(s.helper, child)));
+      var idle = new ShadowingOwner(s.helper, null);
+      assertSame(idle, PresentationExport.activeStep(idle));
+      assertSame(child, PresentationExport.activeStep(child));
+    }
+  }
+
   @Test
   void requirementCarriesItsWikiUrlForTheItemSourcesLink() {
     try (var engine = new BridgeEngine()) {

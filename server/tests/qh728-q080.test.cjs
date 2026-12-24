@@ -25,8 +25,10 @@ const core = PluginManager.getCoreApi();
 
 const transcripts = [];
 const originalStartTranscript = runtime.startTranscript;
-runtime.startTranscript = (_api, _player, npcId, page, variant) => {
+let played = null;
+runtime.startTranscript = (_api, _player, npcId, page, variant, steps) => {
   transcripts.push({ npcId, page, variant });
+  played = steps;
   return true;
 };
 after(() => { runtime.startTranscript = originalStartTranscript; });
@@ -245,7 +247,7 @@ test('King\'s Ransom registered first leaves the mansion guard to unfinished Mur
     quest.setStage(player, 2);
     assert.equal(firstClick(player, 4218).handled, true);
     assert.equal(transcripts.at(-1).page, "King's Ransom");
-    assert.equal(transcripts.at(-1).variant, 'peril-at-the-end-house-talking-to-the-guard');
+    assert.match(played()[0].text, /^Good day, .* I'm afraid we meet under strange circumstances again\.$/);
   } finally { cleanup(); }
 });
 const stage = (quest, player) => quest.getStage(player);

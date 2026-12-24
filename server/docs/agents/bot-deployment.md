@@ -351,7 +351,7 @@ drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler 
 |---|---|---|
 | `publicBotLoot` | what a bot leaves after a bot killed it stays the killer's alone | it goes public after the usual time, as a player's does. The *killer's* run decides, settled on the killing blow. Currency is still `noBotDrops` |
 | `randomEvents` | the bots get no random events | they get them like a player. Use it only with a script that can deal with one |
-| `fullSpeed` | an idle bot gets fewer game turns when no player is near, and its area is checked every third turn while it stands still | every turn, always. Meant for tests or a few bots: it costs server time for each one |
+| `fullSpeed` | an idle bot gets fewer game turns when no player is near, and its area is checked every third turn while it stands still. Not in an instance (`PrivateArea`) or an area whose `runsEveryTurnForBots()` says so: its clock runs every turn for a bot too | every turn, always. Meant for tests or a few bots: it costs server time for each one |
 
 `randomEvents` and `fullSpeed` are put on the run's bots by the plan keeper (`syncBotRules`, `Player.setBotRules`) within 5 ticks of a bot's login or a live edit, and taken off when the run ends. They never touch a real player a row names.
 

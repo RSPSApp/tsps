@@ -18,6 +18,7 @@ const Dragonfire = require("../plugins/combat/DragonfireProtection");
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const { START_BUTTON, starters } = require("../plugins/minigames/petekayer/Menu.PeteKayer");
+const Completion = require("../plugins/minigames/petekayer/Completion.PeteKayer");
 
 const { data } = Common;
 const PETE = [3139, 3630];
@@ -123,7 +124,13 @@ async function startPrayer(t, f) {
   const session = Session.sessionOf(f.p);
   assert.equal(session !== null, true, "the challenge is running");
   arrive(f);
+  clickAway(f);
   return session;
+}
+
+/** Closes what Pete is saying, as walking off does. */
+function clickAway(f) {
+  if (f.sender.getChatboxGroupId() >= 0) f.sender.sendInterfaceRemoval();
 }
 
 const BESIDE_PARTNER = [2660, 5929];
@@ -132,6 +139,7 @@ const pace = (session) => (session.endless ? data.prayer.fasterTicks : data.pray
 /** Runs to just after the partner's next attack, praying against it (or against nothing). */
 function nextAttack(f, session, protect = true) {
   const { PrayerHandler } = core;
+  clickAway(f);
   f.p.setLocation(session.area.at(BESIDE_PARTNER));
   do {
     ticks();
@@ -149,6 +157,25 @@ test("Pete's Challenges opens the menu, and Start does nothing without it or on 
   assert.equal(menuOpen(f), true);
   await pressStart(f, EXPERT_INDEX);
   assert.equal(inChallenge(f), false, "the final challenge is locked");
+});
+
+test("Start pressed twice at once, and on every tick after, starts one challenge", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+  await openMenu(t, f);
+  const widgetId = D().getComponentId(START_BUTTON);
+  const press = { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, opId: 1, slot: PRAYER_INDEX, itemId: -1 };
+  await f.c.dispatch([press, { ...press }]);
+  f.c.processTurnPackets();
+  const session = Session.sessionOf(f.p);
+  assert.equal(session !== null, true);
+  for (let i = 0; i < 4; i++) {
+    ticks();
+    await send(f, { ...press });
+    assert.equal(Session.sessionOf(f.p) === session, true);
+  }
+  Session.end(f.p);
+  assert.deepEqual([f.inv.getAmount(core.ItemIdentifiers.COAL), inChallenge(f)], [3, false]);
 });
 
 test("a challenge holds the player's things and stats, and gives them back at Pete's side", async (t) => {
@@ -214,7 +241,23 @@ test("poison, an unused Vengeance and a Tele Block wait outside, and nobody tele
   assert.equal(f.p.getPoisonDamage(), 6);
   assert.equal(f.p.hasVengeanceReturn(), true);
   assert.ok(f.p.getCombat().getTeleblockTimer().secondsRemaining() > 0);
-  assert.equal(f.sender.isSubInterfaceOpen(D().getInterfaceId("pvp_icons")), true, "the Wilderness block is back in its slot");
+});
+
+test("the scoreboard has the slot beside the minimap, leaves the Wilderness block alone, and goes with the challenge", async (t) => {
+  const f = actor(t);
+  const open = (name) => f.sender.isSubInterfaceOpen(D().getInterfaceId(name));
+  const slots = [];
+  const mount = f.sender.sendSubInterface;
+  f.sender.sendSubInterface = function (target, group, ...rest) {
+    if (group === D().getInterfaceId("pvptut_scoreboard_ui")) slots.push(target);
+    return mount.call(this, target, group, ...rest);
+  };
+  f.sender.sendSubInterface(D().getComponentId("toplevel_osrs_stretch:pvp_icons"), D().getInterfaceId("pvp_icons"), 1);
+  await startPrayer(t, f);
+  assert.deepEqual(slots, [D().getComponentId("toplevel_osrs_stretch:overlay_hud")]);
+  assert.deepEqual([open("pvptut_scoreboard_ui"), open("pvp_icons")], [true, true]);
+  Session.end(f.p);
+  assert.deepEqual([open("pvptut_scoreboard_ui"), open("pvp_icons")], [false, true]);
 });
 
 test("a fight stays locked until the basics are complete, whatever the client sends", async (t) => {
@@ -311,7 +354,18 @@ function plain(p) {
   return save;
 }
 
+/** Holds the clock still: the antifire and Vengeance timers run on real seconds, and a busy machine takes some. */
+function holdClock(t) {
+  for (const clock of [performance, Date]) {
+    const at = clock.now();
+    const own = Object.getOwnPropertyDescriptor(clock, "now");
+    clock.now = () => at;
+    t.after(() => (own ? Object.defineProperty(clock, "now", own) : delete clock.now));
+  }
+}
+
 test("a save made in a challenge is the one made just before it, but for the tile", async (t) => {
+  holdClock(t);
   const f = actor(t);
   const { Item, ItemIdentifiers: Ids, Skill, WeaponInterfaceManager } = core;
   const skills = f.p.getSkillManager();
@@ -496,7 +550,7 @@ test("the Pete in the arena doesn't start the conversation he has outside", asyn
     core.TaskManager.processWalkTo(f.p.getIndex());
     ticks();
   }
-  assert.equal(f.sender.getChatboxGroupId(), -1);
+  assert.equal(f.p.getDialogueManager().getCurrent().getText(), data.prayer.talk[1][1], "he explains the challenge again");
   assert.equal(inChallenge(f), true);
 });
 
@@ -573,7 +627,7 @@ test("stepping away puts an attack off and doesn't call it off", async (t) => {
   assert.equal(queue.hasPendingWork(), true);
 });
 
-test("the first completion's supplies wait for a total level of 750, and come once", async (t) => {
+test("the first completion's supplies are due from a total level of 750, and come once", async (t) => {
   const f = actor(t);
   const restore = D().getObjId("cert_blighted_4dose2restore");
   const finishOne = async () => {
@@ -581,13 +635,17 @@ test("the first completion's supplies wait for a total level of 750, and come on
     assert.equal(session.endless, false, "every visit counts to seven again");
     for (let i = 0; i < data.prayer.goal; i++) nextAttack(f, session);
     Session.end(f.p);
+    assert.equal(f.inv.getAmount(restore), 0, "nothing on the way out");
+    Completion.claim(f.p);
   };
   await finishOne();
   assert.equal(f.inv.getAmount(restore), 0, "below 750");
   const skills = f.p.getSkillManager();
   for (const skill of core.Skill.values()) if (skills.getTotalLevel() < data.claimTotalLevel) skills.setMaxLevels(skill, 99, false);
-  await finishOne();
+  assert.equal(Completion.due(f.p).length, 1, "it waited");
+  Completion.claim(f.p);
   assert.equal(f.inv.getAmount(restore), 20);
+  f.inv.delete(restore, 20);
   await finishOne();
-  assert.equal(f.inv.getAmount(restore), 20, "once");
+  assert.equal(f.inv.getAmount(restore), 0, "once");
 });

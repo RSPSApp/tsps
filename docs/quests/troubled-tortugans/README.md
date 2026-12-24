@@ -42,7 +42,8 @@ Newest first.
   handles the trees. The repair materials and seaweed were private spawns; they are world spawns.
 - **fixed** The quest journal was our own text; it now uses the captured pages.
 - **fixed** Both quest gryphons rolled drop tables. Neither drops anything.
-- **fixed** The west gryphon cave could be entered before the quest was done.
+- **fixed** Both gryphon caves are shut until the quest is done. The east cave uses the west cave's
+  refusal line; no source has its own ([gryphons.md](../../gryphons.md#the-caves)).
 - **open** The lair gryphon has no knockback special (OSRS Wiki). The capture shows none.
 - **open** No journal page was captured for stages 40 and 42, so those lines are ours.
 - **open** The cutscene's crewmate line ("Er... Problem over here, Captain!") is not played; the

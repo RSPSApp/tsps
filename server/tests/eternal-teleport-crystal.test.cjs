@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/eternal-teleport-crystal.test.cjs
 // The Eternal teleport crystal: Lletya and Prifddinas with no charge used, and Toggle swapping which
-// is the first option (mourning_teleport_destination_toggle).
+// is the first option (mourning_teleport_destination_toggle). The charged crystals, which share its plugin, are tested
+// on the real engine in charged-teleport-crystals.test.cjs.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
@@ -9,7 +10,7 @@ const Crystal = require("../plugins/items/EternalTeleportCrystal.plugin");
 const { TOGGLE_ATTRIBUTE, TELEPORTED_EVENT, PRIFDDINAS_DEFAULT_MESSAGE, LLETYA, PRIFDDINAS, PRIFDDINAS_RADIUS } = Crystal._test;
 const TOGGLE_VARBIT = 9666;
 
-const hooks = { name: null, actions: null, login: null, persisted: [] };
+const hooks = { items: new Map(), login: null, persisted: [] };
 const teleports = [];
 const confirms = [];
 const events = [];
@@ -19,6 +20,7 @@ const catalogueHandlers = new Map();
 Crystal.register({
   onCustomEvent: (name, handler) => catalogueHandlers.set(name, handler),
   core: {
+    ItemIdentifiers: require("../dist/util/ItemIdentifiers").ItemIdentifiers,
     Location: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } },
     CacheDefinitions: { getVarbitId: (name) => (name === "mourning_teleport_destination_toggle" ? TOGGLE_VARBIT : -1) },
     Misc: { randomInclusive: (min, max) => { const value = offsets.length ? offsets.shift() : 0; assert.ok(value >= min && value <= max); return value; } },
@@ -31,7 +33,7 @@ Crystal.register({
   },
   persistAttribute: (key, value) => hooks.persisted.push([key, value]),
   emitCustomEvent: (name, payload) => events.push({ name, payload }),
-  onItemAction: (name, actions) => Object.assign(hooks, { name, actions }),
+  onItemAction: (name, actions) => hooks.items.set(name, actions),
   onPlayerLogin: (handler) => { hooks.login = handler; },
 });
 
@@ -55,12 +57,11 @@ function createPlayer() {
 const ITEM = 23946;
 function click(player, clickType) {
   const option = ["Lletya", "Prifddinas", "Toggle"][clickType - 1];
-  return hooks.actions[option]({ player, itemId: ITEM, clickType });
+  return hooks.items.get("Eternal teleport crystal")[option]({ player, itemId: ITEM, clickType });
 }
 
 test("its three cache options are answered and the toggle is saved, Lletya first for a new player", () => {
-  assert.equal(hooks.name, "Eternal teleport crystal");
-  assert.deepEqual(Object.keys(hooks.actions), ["Lletya", "Prifddinas", "Toggle"]);
+  assert.deepEqual(Object.keys(hooks.items.get("Eternal teleport crystal")), ["Lletya", "Prifddinas", "Toggle"]);
   assert.deepEqual(hooks.persisted, [[TOGGLE_ATTRIBUTE, false]]);
 });
 
@@ -124,7 +125,9 @@ test("the destination provider reads canonical landing data without RNG or playe
   const player = new Proxy({}, { get(_target, key) { throw new Error(`catalogue read player.${String(key)}`); } });
   const request = { player, list: [] };
   catalogueHandlers.get("adminpanel:teleport-destinations")(request);
-  assert.deepEqual(request.list.map(place => place.tile), [[LLETYA.x, LLETYA.y, LLETYA.z], [PRIFDDINAS.x, PRIFDDINAS.y, PRIFDDINAS.z]]);
-  assert.ok(request.list.every(place => place.path.join("/") === "Items/Eternal teleport crystal"));
+  const tiles = [[LLETYA.x, LLETYA.y, LLETYA.z], [PRIFDDINAS.x, PRIFDDINAS.y, PRIFDDINAS.z]];
+  assert.deepEqual(request.list.map(place => place.tile), [...tiles, ...tiles]);
+  assert.deepEqual(request.list.map(place => place.path.join("/")), ["Items/Eternal teleport crystal", "Items/Eternal teleport crystal",
+    "Items/Teleport crystal", "Items/Teleport crystal"]);
   assert.match(request.list[1].name, /area centre/);
 });

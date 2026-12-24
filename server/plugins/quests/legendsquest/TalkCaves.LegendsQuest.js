@@ -577,16 +577,32 @@ function register(api, common) {
     return play(player, "ungadulu", V.DAGGER, { npc, data: { used: itemId } });
   }
 
+  const CAST_TICKS = 5;
   // Wiki: Transcript, "Casting Confuse, Weaken, or Curse on Ungadulu" (before the demon is out of him).
+  function isUngaduluSpell({ player, npc, spellId }) {
+    if (!player || realId(npc) !== NPC.UNGADULU) return false;
+    const spells = [CombatSpells?.CONFUSE, CombatSpells?.WEAKEN, CombatSpells?.CURSE].map((spell) => spell?.spellId?.());
+    const s = stage(player);
+    return spells.includes(spellId) && s >= STAGE.FOUND_CAVE && s < STAGE.DEMON_FIRE;
+  }
+
+  /** He can be attacked, so without this the cast would start a fight instead of the scene. */
+  function claimUngaduluSpell(request) {
+    if (isUngaduluSpell(request)) request.scripted = true;
+  }
+
   function spellOnUngadulu(event) {
     const { player, npc } = event;
-    if (!player || realId(npc) !== NPC.UNGADULU) return;
-    const spells = [CombatSpells?.CONFUSE, CombatSpells?.WEAKEN, CombatSpells?.CURSE].map((spell) => spell?.spellId?.());
-    if (!spells.includes(event.spellId)) return;
-    const s = stage(player);
-    if (s < STAGE.FOUND_CAVE || s >= STAGE.DEMON_FIRE) return;
+    if (!isUngaduluSpell(event)) return;
+    const combat = player.getCombat();
+    // Nothing is cast once the demon is out. Ours: the scene is paced like the same cast in a fight.
+    if (common.findSpawn(player, NPC.NEZIKCHENED) || combat.getAttackDelay() > 0) {
+      event.handled = true;
+      return;
+    }
     if (!event.consumeRunes()) return;
     event.handled = true;
+    combat.setAttackDelay(CAST_TICKS);
     play(player, "ungadulu", V.SPELL, { npc, data: { spell: Math.random() < 0.5 } });
   }
 
@@ -791,6 +807,7 @@ function register(api, common) {
   api.onNpcInteraction(npcInteraction);
   api.onItemOnNpc(itemOnNpc);
   api.onNpcAttackOption(attackOption);
+  api.onCustomEvent("magic:npc-spell-route", claimUngaduluSpell);
   api.onSpellOnNpc(spellOnUngadulu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);

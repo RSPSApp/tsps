@@ -146,6 +146,17 @@ inventory while it holds planks and otherwise empties into the bank (Wiki). Sinc
 its label follows: script 2576 shows "Fill" for every slot whose bit is set in varp 264 (`if4`),
 which the plugin sets on each `bank:refreshed` (emitted by `Bank.refreshItems`).
 
+**Coal bag** (bank and deposit box alike, open or closed): with coal in the inventory op9 is Fill, and it says what
+the bag then contains (395 times in the recordings, e.g. 243/923607 t6412). Without coal it is Empty: the coal goes
+into the bank and "The coal bag is now empty." (bank: 227/910554 t20422 and seven more; deposit box: 227/910554 t296,
+t326, t1304, t1324). Ours, as no recording shows them: "The coal bag is empty." for an empty bag (recorded from the
+inventory only), "still contains" when the bank has no room for all of it, and one of those two lines from the Empty containers
+button when a bag gave up coal.
+
+The deposit box emits `bank:deposit-box-refreshed` `{ player }` before its items redraw and `bank:deposit-box-op`
+`{ player, item, slot, handled, deposited }` for op9. A family with `depositBox: true` answers both; the coal bag is
+the only one so far.
+
 The client used to send any item op named "Empty", "Fill", "Check" and so on as a plain
 inventory option, even from the bank panel; it now leaves the bank panel's ops to the bank.
 
@@ -153,7 +164,7 @@ inventory option, even from the bank panel; it now leaves the bank panel's ops t
 
 | Container | Line | Source |
 | --- | --- | --- |
-| Coal bag | "The coal bag contains # pieces of coal." / "The coal bag is empty." / "The coal bag is now empty." / "The coal bag can hold only # pieces of coal." | parsed from live chat |
+| Coal bag | "The coal bag contains # pieces of coal." (one: "one piece") / "The coal bag still contains one piece of coal." after an Empty that filled the inventory (`74bcbb87` t506; several pieces as in the Coal Bag client plugin) / "The coal bag is empty." / "The coal bag is now empty." / "The coal bag can hold only # pieces of coal." | parsed from live chat |
 | Gem bag | "You just found a/an [gem]!" / "You put it straight into your open gem bag." / "You open your gem bag, ready to fill it." / "You close your gem bag." / "Sapphires: # / Emeralds: # / Rubies: #" / "Diamonds: # / Dragonstones: #" / "Only uncut gems can be stored in the bag." / "Your bag is too full to hold all your gems." / "You have nothing suitable for storing in the bag." | Wiki; Fill itself has no line |
 | Fish barrel | "The barrel is full. It may be emptied at a bank." | Wiki |
 | Log basket | "The basket is full." / "Your basket is empty." / "The basket is empty." / "You empty your basket." / "You empty as many logs as you can carry." / "You empty your basket into the bank." | parsed from live chat |
@@ -363,7 +374,7 @@ rev 238; the pouch has no league rule of its own).
 
 ## Not done
 
-- The deposit box's container options; the Ultimate Ironman bank-booth emptying of the fish
+- The deposit box's container options, except the coal bag's; the Ultimate Ironman bank-booth emptying of the fish
   barrel.
 - The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).
 

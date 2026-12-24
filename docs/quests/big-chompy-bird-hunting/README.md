@@ -49,6 +49,108 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
 | 1528-1668 | Post-quest menus: "What are the hats like?/Can you show me the hats please?/How many chompies do I have to stick?/Can I have a hat please?/Ok, thanks."; after "What are the hats like?": "How many chompies do I have to stick?/How do I get a hat?/Can I have a hat please?/Can you show me the hats please?/Ok, thanks."; after "How many..." the first again. Each hat shows in an item box. The bow on Rantz (1643) goes straight to "You show Rantz the marks on your bow.". |
 | 103-130, 1759-1765 | The cave entrance and both exits: "You walk through the cave entrance into a dimly lit cave." / "You walk back out of the darkness of the cave into daylight."; the right exit 3380 lands where 3381 does. |
 
+## Public recordings
+
+rsprox.com recordings of normal worlds that play the quest from its start to its reward, compared with this server on
+2026-12-23. `server/tests/big-chompy-recordings.test.cjs` checks what they add to the capture above.
+
+| Recording | Revision, date | Start to completion |
+| --- | --- | --- |
+| `02541b7d88214cfc913245b3e8d13750` | 243, 2026-12-19 | 397-1629 |
+| `f918e1293cbf419f9d0074755fabbae4` | 243, 2026-12-13 | 392-1139 |
+| `b165e47ccfc4476ba94c1e1085ac7747` | 242, 2026-11-18 | 610-2154 |
+| `60044141b7174d7f9a7f733c17f1a593` | 242, 2026-11-18 | 816-2428 |
+| `4fe63981396c4167881a54e74f08bf79` | 243, 2026-12-12 | 4754-6134 |
+| `2a829bf8edd8456d8be2fd037d3ea0a7` | 242, 2026-11-12 | 9267-11229 |
+
+### The reward scroll
+
+The bow is drawn at zoom 400 and placed at (78, 128), and the jingle is 154 ("quest complete 3"): on the completion tick of
+every recording above.
+
+### The demonstration
+
+Rantz's show runs to its end whatever happens to the bait: 293 = 35 eleven ticks after the landing (or later, below), his line at +17, the shot
+at +19, the miss at +22 and 293 = 40 with it, whether the bait has been eaten, has burst or is still down. This server first
+waited for the bait to go, from a reading of the capture's ticks 1014-1018.
+
+| Recording | Landing | Bait gone | 35 | Line | Shot | Miss and 40 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `02541b7d88214cfc913245b3e8d13750` | 1213 (the bird's spawn cycle; out of view until 1220) | 1230, eaten | 1224 | 1230 | 1232 | 1235 |
+| `f918e1293cbf419f9d0074755fabbae4` | 762 | 782, eaten | 773 | 779 | 781 | 784 |
+| `b165e47ccfc4476ba94c1e1085ac7747` | 1263 | 1264, burst | 1274 | 1280 | 1282 | 1285 |
+| `60044141b7174d7f9a7f733c17f1a593` | 1794 | 1819, eaten | 1805 | 1811 | 1813 | 1816 |
+| `4fe63981396c4167881a54e74f08bf79` | 5744 | 5758, eaten | 5759 | 5765 | 5767 | 5770 |
+| `2a829bf8edd8456d8be2fd037d3ea0a7` | 10313 | 10327, eaten | 10328 | 10334 | 10336 | 10339 |
+
+In the last two the bird is still eating eleven ticks after it landed ("Sqwark!" at +9), and 293 = 35 comes the tick after the
+bait goes (+15); the rest keeps its distance from there.
+
+His arrow (projectile 242) starts at client cycle 41 and lands at 46 plus 5 a tile between him and the bird: 121 at 15 tiles
+(02541b7d, f918e129), 116 at 14 (60044141), 106 at 12 (b165e47c).
+
+The toad's "!!Croak!!" comes with toad_croak (1458, range 5) on its tile (02541b7d 1229, f918e129 781, 2a829bf8 10326).
+
+### The bait
+
+The tick after a toad is put down the player walks one tile west off it and 293 goes from 25 to 30 (`02541b7d` 782-783,
+`f918e129` 713-714, `b165e47c` 988-989, `60044141` 1322-1323, `4fe63981` 5063-5064); the same step follows every later toad.
+Counted from the tick the toad appears:
+
+| What | Ticks later | Seen at |
+| --- | --- | --- |
+| First try | 24 | `60044141` 1770 to 1794 |
+| Second try | 49 | `02541b7d` 1352 to 1401, `f918e129` 713 to 762, `b165e47c` 1884 to 1933, `4fe63981` 5695 to 5744 |
+| Third try | 74 | `2a829bf8` 10239 to 10313 |
+| Fourth try, and the burst on the same tick | 99 | `b165e47c` 1164 to 1263, `60044141` 1999 to 2098 |
+| Burst unanswered | 99 | `02541b7d` 782 to 881 and 977 to 1076, `b165e47c` 988 to 1087, `60044141` 1322 to 1421 |
+| The toad itself goes | 100 | the tick after each burst |
+
+"You're hit by bits of exploding toad!" is a spam message, with a hit of 1 or 2, for the player on the next tile
+(`60044141` 2098, `4fe63981` 5162, 5308, 5460 and 5631). Ours: a player who can't step west takes the east, south or north side.
+
+### A bird backs away
+
+A bird that comes within two tiles of its hunter mostly backs off before it goes on to its bait. The tick after, also
+while it is still landing, it says "Screech!" with sound 1448 for that player, faces them and stands; from the next tick it walks
+away, one to six tiles in what is recorded, then returns (`60044141` 1795-1799, `b165e47c` 1357-1365 and 1936-1939, `4fe63981`
+5747-5750, `2a829bf8` 10996-11006, `d8882e6aa9424079a7a6d8545c9a9a13` 234-236; rsprox.net 1694 ticks 3719-3722 and
+3739-3742). It mostly faces them for the whole retreat; in `60044141` only on the tick it speaks. A bird that has been hit does
+the same (rsprox.net 948 ticks 20865-20868), and none is seen to hit back. Twice a bird backs off without a word (`02541b7d`
+1411-1419, `f918e129` 767-770) and once it walks straight past the player (`2a829bf8` 10597-10598). That is the word on 9 of
+12 first approaches.
+
+Ours: three first approaches in four bring the word, once in a bird's visit, and each of one to six tiles is as likely.
+Not made: the silent retreats, and the way live often goes. Ours walks straight away from the hunter; live does so in `2a829bf8`
+10998-10999, but goes sideways in `60044141` 1797-1798 (hunter north-east, bird south-east), `4fe63981` 5749 (hunter south-west,
+bird east) and twice in 1694, and turns between south-west and west in `b165e47c` 1359-1364. No rule for it is known.
+
+### A bird leaves
+
+A bird left alone says "Rawk!" 106 ticks after it lands and is gone three later: `60044141` 1794 to 1900, `2a829bf8` 10313 to
+10419 and 10592 to 10698, and the capture's 992 to 1098. In `b165e47c` it was 102 (1263 to 1365), the tick after it was shot at.
+
+### The clearing's arrow
+
+It goes 50 ticks after it is drawn (`f918e129` 694 to 744, `60044141` 1290 to 1340, `4fe63981` 5049 to 5099). A talk open at
+that moment keeps it until the chat closes, on the same tick (`02541b7d` 760 to 817, `b165e47c` 971 to 1022).
+
+### Bellows on the bubbles
+
+Ogre bellows used on swamp bubbles (684) fill the tick after the click just as Suck fills them: "You collect some gas from the
+swamp." (spam), human_chompybird_ogrebellows (1026), ogre_bellows_use (241, height 64) and sound 1454, each 30 client cycles
+late. `f918e1293cbf419f9d0074755fabbae4` ticks 632-633, `4fe63981396c4167881a54e74f08bf79` ticks 4970-4971 and 5488-5489, all
+with one empty pair in the pack. Ours: with several pairs only the one used is filled (Suck fills them all).
+
+### Chat heads
+
+`server/plugins/quests/data/big-chompy-bird-hunting-chatheads.json` holds the chat animation of each line the recordings above
+show, by speaker and our transcript's words; they agree on every line they share. Rantz's first line after the quest (567) is from
+`6b502198734e43458c1b37e78a9d117d` (revision 243, 2026-12-17, normal world) tick 755. A line no recording shows keeps the
+default, 589: the talk without arrows, the children's shops and their "talk to Dad" lines, the lost bow, the talk without a
+toad, "Not yet!", and the hats. Rantz's "...did bad things to food...and belly." is live's "food... and belly." with one space
+fewer in the transcript.
+
 ### Recorded differences (Wiki kept)
 
 - Dialogue wording is the Wiki transcript's where the capture differs: the hat item boxes ("1 Feather white" for
@@ -56,8 +158,6 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
   ("...for a hat. ~ Rantz flashes fingers at you, you think he means 30. ~" for "...for a hat: ~ Rantz flashes
   his fingers. You think he means 30. ~"). Of the transcript's two "What are the hats like?" answers, the one
   live plays (colons) is used.
-- The capture's hint arrow went at tick 836, 50 ticks after it was drawn and a tick after the player started to
-  walk. We clear it on the 50-tick timer; the capture can't tell the two apart.
 
 ### Ours (no source)
 
@@ -66,9 +166,11 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
 - Taking bellows from a chest someone else opened still moves stage 15 to 20.
 - A roast whose seasonings left the pack gives the raw chompy back: into the pack, else on the player's tile, or
   into the bank if it ends at logout.
+- A player in combat can't inflate a toad: "You can't inflate a toad while in combat.". The rule is the Wiki's (Ogre bellows and
+  Bloated toad, Changes, 25 February 2016: "It is no longer possible to make bloated toads with ogre bellows while in combat.");
+  no public recording shows the refusal, so its words are ours.
 - The chest locks again 100 ticks after it is opened (Wiki: "it may lock again"); Unlock before stage 15 says
-  "Nothing interesting happens."; using bellows on the bubbles keeps its old two lines.
-- The demonstration moves on to 40 eight ticks after Rantz's miss if the bird never reaches the bait.
+  "Nothing interesting happens."; full bellows used on the bubbles say "Your ogre bellows are already full of swamp gas.".
 - The hunting hint arrow is cleared if the bird flies off unkilled.
 - A bird lands only on a tile a walk out from the bait reaches inside the 3-10 tile landing square, never on
   water (#6281). The sea east of Rantz is water overlay with no collision, so a blocked-tile check alone put
@@ -76,12 +178,12 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
 - Rantz's spit-roast is the map's one multiloc (multi_chompybird_spitroast_entity 6895 at 2630,2990, varbit
   ogre_spit_roaster; the capture's use at 1472 names 6895). Freeing Skrach's raw jubbly and skewered chompy cook
   on it too; Recipe for Disaster no longer spawns a second roast at 2632,2985 (#6281).
-- A bait bursting next to the player says "You're hit by bits of exploding toad!" (the Wiki transcript's line; no
-  capture stood beside a burst).
 - An escaped bloated toad's swamp toad leaves again after 100 ticks; inflating with a full pack (and fewer than
   three toads) keeps the old "You need an empty inventory slot for the bloated toad.".
 - Rantz's first seasoning line is rewritten to the player's own pick (the transcript's stage-50 page always says
   Onion; its repeat page picks at random).
+- Rantz's price for a lost bow is rolled evenly from 500 to 549 each time he names it (Wiki: "[500-549]" in the transcript,
+  "500-550" on the Ogre bow page, "changes each time"); no public recording shows the talk. After buying, the player's "No thanks..." is the transcript's.
 - Post-quest Check kills rank lines: only 0 kills ("You've not even started.", rsprox 243/923344 t423) and the
   Ogre Expert band ("~ You're an Ogre Expert! ~", 243/950003 t386) are recorded. The other 17 hat bands' lines are
   ours, on the Ogre Expert pattern with the Wiki's rank names and "a"/"an" by first letter (for example "~ You're a

@@ -74,6 +74,8 @@ import { type LocMergeBounds, validateLocMerge } from "../../../../net/protocol/
 import { Music } from "../../../Music";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
+/** The cache's wearpos for the beard: a helm with it as its second or third hides the face. */
+const JAW_WEAR_POS = 11;
 /** All Settings: this server's main interface, but an overlay on live (IF_OPENSUB type 1), so play goes on behind it. */
 const ALL_SETTINGS_INTERFACE_ID = 134;
 const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
@@ -172,6 +174,8 @@ export class Player extends Mobile {
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
+    /** Cycle the latest death began (`isInputHeldByDeath`). */
+    private deathBeganCycle = 0;
     private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
@@ -239,6 +243,8 @@ export class Player extends Mobile {
     /** Equipment slot -> item id shown in the appearance instead of the worn item (-1 shows the slot empty). */
     private displayedEquipment: Map<number, number> | null = null;
     private displayedKits: Map<number, number> | null = null;
+    /** Items shown in the beard's place: `shown`, or `covered` while a helm hides the face. */
+    private displayedJaw: { shown: number; covered: number } | null = null;
     private drainingPrayer = false;
     private prayerPointDrain = 0;
     /**
@@ -317,6 +323,30 @@ export class Player extends Mobile {
     public resetUpdating(): void {
         super.resetUpdating();
         this.temporaryMovementType = undefined;
+        const location = this.getLocation();
+        // A respawn or a teleport is no way across, however near it ends.
+        this.stoodAt.alive = this.isRegistered() && this.getHitpoints() > 0 && !this.isDying && !this.isTeleportingReturn();
+        this.stoodAt.x = location.getX();
+        this.stoodAt.y = location.getY();
+        this.stoodAt.z = location.getZ();
+        this.stoodAt.privateArea = this.getPrivateArea();
+    }
+
+    /** Where the last tick left the player. */
+    private readonly stoodAt: { alive: boolean; x: number; y: number; z: number; privateArea: object | null } =
+        { alive: false, x: 0, y: 0, z: 0, privateArea: null };
+    /** How far a way across takes a player at most (rsprox: hits land on the tick of moves of 1 to 13 tiles). */
+    private static readonly CROSSING_TILES = 15;
+
+    /**
+     * Whether this tick's placement only took the player across something: a door, a barrier, an Agility
+     * obstacle, a push. They are still in view, on the same floor and in the same private area.
+     */
+    public isCrossing(): boolean {
+        const { alive, x, y, z, privateArea } = this.stoodAt;
+        const location = this.getLocation();
+        return alive && location.getZ() === z && this.getPrivateArea() === privateArea
+            && Math.max(Math.abs(location.getX() - x), Math.abs(location.getY() - y)) <= Player.CROSSING_TILES;
     }
 
     // Rights
@@ -411,7 +441,7 @@ export class Player extends Mobile {
         // combat or for a death, can.
         if (this.loggingOut) return;
         if (!this.isDying) {
-            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
+            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string; delay?: number } =
                 { player: this, preventDeath: false, announce: true };
             if (PluginManager.emitPlayerBeforeDeath(beforeDeath)) {
                 return;
@@ -425,9 +455,11 @@ export class Player extends Mobile {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
             this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined,
+                typeof beforeDeath.delay === "number" ? beforeDeath.delay : PlayerDeathTask.DEATH_DELAY_TICKS);
             TaskManager.submit(this.deathTask);
             this.isDying = true;
+            this.deathBeganCycle = World.getProcessCycle();
         }
     }
 
@@ -668,6 +700,7 @@ export class Player extends Mobile {
         const shouldProcessArea =
             !isBot ||
             this.botRule("fullSpeed") ||
+            this.getArea()?.runsEveryTurnForBots?.() === true ||
             this.getMovementQueue().isMovings() ||
             this.getForceMovement() != null ||
             ((this.botAreaProcessTick = (this.botAreaProcessTick + 1) % 3) === 0);
@@ -904,6 +937,17 @@ export class Player extends Mobile {
         const cycle = World.getProcessCycle();
         if (this.deathHoldCycle < 0) this.deathHoldCycle = cycle;
         return cycle - this.deathHoldCycle < Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
+     * Whether a death has the player's input (`ClientConnection.dispatch`): from the tick after the hitpoints reach 0
+     * until the respawn. A click on the tick they reach 0 is still answered, as live's is (rsprox 237/01148, 237/01161),
+     * since a tick's input comes before its hits. A death that never ends lets go after DEATH_HOLD_TICKS.
+     */
+    isInputHeldByDeath(): boolean {
+        if (!this.isDying || !this.isFinishingDeath()) return false;
+        const since = World.getProcessCycle() - this.deathBeganCycle;
+        return since > 0 && since <= Player.DEATH_HOLD_TICKS;
     }
 
     /**
@@ -1222,6 +1266,8 @@ export class Player extends Mobile {
      * drops the attack with the rest (docs/weapon-switching.md).
      */
     clearPendingAction(): void {
+        // As walkToReset: a cast still waiting for the cooldown ends with the attack, or the next one would be that spell.
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         TaskManager.cancelWalkToTasks(this.getIndex());
         // Following is an interaction too, so an inventory item action ends it.
@@ -1245,6 +1291,7 @@ export class Player extends Mobile {
      * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         // As a walk click (MovementQueue.walkToReset): every task keyed to the player ends, the
         // walk-to route and a make-X loop (fletching, herblore) with it.
@@ -1727,6 +1774,25 @@ export class Player extends Mobile {
         const shown = look.slice();
         for (const [slot, kit] of this.displayedKits) shown[slot] = kit;
         return shown;
+    }
+
+    /**
+     * Shows an item in the beard's place, as live shows a Clan wars cape (its cache wearpos is the jaw): `shown`, or
+     * `covered` while a helm hides the face. Nothing is worn; null shows the player's own beard again.
+     */
+    public setDisplayedJaw(items: { shown: number; covered: number } | null): Player {
+        this.displayedJaw = items;
+        this.getUpdateFlag().flag(Flag.APPEARANCE);
+        return this;
+    }
+
+    /** The item id shown in the beard's place, or -1 for the player's own beard. */
+    public getAppearanceJawItem(): number {
+        if (!this.displayedJaw) return -1;
+        const head = this.getAppearanceEquipmentIds()[Equipment.HEAD_SLOT];
+        const helm = head >= 0 ? CacheDefinitions.getItem(head) : null;
+        const covered = helm?.wearPos2 === JAW_WEAR_POS || helm?.wearPos3 === JAW_WEAR_POS;
+        return covered ? this.displayedJaw.covered : this.displayedJaw.shown;
     }
 
     /** The item id each equipment slot shows in the appearance. */

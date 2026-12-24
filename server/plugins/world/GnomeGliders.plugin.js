@@ -22,6 +22,7 @@ const { Location } = require("../../src/main/typescript/elvarg/game/model/Locati
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const QuestRuntime = require("../quests/QuestRuntime");
 const { maySetOff, tileOf } = require("./LastClick");
+const { aboard } = require("./Landing");
 
 const GLIDER_MAP = 138;
 const PILOT_JOURNEY_VARP = 153;
@@ -123,6 +124,7 @@ class FlightTask extends Task {
     this.from = from;
     this.to = to;
     this.quick = quick;
+    this.aboard = aboard(player);
     this.elapsed = 0;
   }
 
@@ -131,6 +133,7 @@ class FlightTask extends Task {
     const sender = player.getPacketSender();
     this.elapsed++;
     if (this.elapsed === 1) {
+      if (!this.aboard()) return void this.close(false);
       if (this.quick) sender.sendVarbit(BUSY_VARBIT, 1);
       player.moveTo(to.location.clone());
       api.emitCustomEvent("gnome-gliders:arrived", { player, destination: to });
@@ -139,19 +142,25 @@ class FlightTask extends Task {
       player.setAttribute(PREVIOUS_ATTRIBUTE, to.index);
       fade(player, false);
     } else if (this.elapsed === 4) {
-      this.stop();
-      sender.sendConfig(PILOT_JOURNEY_VARP, -1);
-      sender.sendVarbit(BUSY_VARBIT, 0);
-      if (to.multinpcVar) {
-        sender.sendVarbit(MULTINPC_VISIBLE_VARBIT, 1);
-        sender.sendVarbit(MULTINPC_DEST_VARBIT, to.index);
-        player.setAttribute(MULTINPC_ATTRIBUTE, to.index);
-      }
-      sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-      sender.sendInterfaceRemoval();
-      player.getMovementQueue().setBlockMovement(false);
-      player.setAttribute(FLYING_ATTRIBUTE, null);
+      this.close(true);
     }
+  }
+
+  close(landed) {
+    const { player, to } = this;
+    const sender = player.getPacketSender();
+    this.stop();
+    sender.sendConfig(PILOT_JOURNEY_VARP, -1);
+    sender.sendVarbit(BUSY_VARBIT, 0);
+    if (landed && to.multinpcVar) {
+      sender.sendVarbit(MULTINPC_VISIBLE_VARBIT, 1);
+      sender.sendVarbit(MULTINPC_DEST_VARBIT, to.index);
+      player.setAttribute(MULTINPC_ATTRIBUTE, to.index);
+    }
+    sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    sender.sendInterfaceRemoval();
+    player.getMovementQueue().setBlockMovement(false);
+    player.setAttribute(FLYING_ATTRIBUTE, null);
   }
 }
 

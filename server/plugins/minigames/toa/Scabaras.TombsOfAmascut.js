@@ -480,9 +480,10 @@ class ScabarasPuzzleRoom extends Raid.Room {
     player.performAnimation(new Animation(ANIMATION.FLIP));
     Shared.sound(player, SOUND.FLIP);
     player.getMovementQueue().setBlockMovement(true);
-    this.later(FLIP_TICKS, () => {
+    // The player's own timer: the room drops its own when it is completed, failed or left, and the player stayed rooted.
+    Shared.later(player, FLIP_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      if (player.getHitpoints() <= 0 || !this.inChallenge(player)) return;
+      if (this.destroyed || !this.isStarted() || player.getHitpoints() <= 0 || !this.inChallenge(player)) return;
       if (this.stepLight(player, tile, true)) {
         player.sendMessage("You manage to flip the tile over.");
         this.puzzleHit(player, FLIP_DAMAGE);

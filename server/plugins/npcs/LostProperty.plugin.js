@@ -278,6 +278,8 @@ function buy(player, entry, row, count) {
       if (bought === 0) player.sendMessage(`That costs ${entry.price.toLocaleString("en-US")} coins.`);
       break;
     }
+    // Vorkath's head goes with the coins (rsprox 227/910530 t34186).
+    if (row.carrying !== null) player.getInventory().deleteNumber(row.carrying, 1);
     player.getInventory().add(item);
     bought++;
   }

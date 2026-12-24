@@ -86,6 +86,7 @@ function free(f) {
   assert.equal(f.p.isUntargetable(), false, 'can be a target again');
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, 'can walk again');
   assert.equal(f.p.getDialogueManager().isActive(), false, 'the view\'s line is gone');
+  assert.deepEqual([f.p.isAppearanceHidden(), f.p.getNpcTransformationId()], [false, -1], 'is seen again');
 }
 
 test('a view takes no clicks but Continue', async (t) => {
@@ -132,6 +133,7 @@ test('a view takes no clicks but Continue', async (t) => {
     { type: 'widget', action: 'close', groupId: 229 },
     { type: 'interface_close' },
     { type: 'chat', messageType: 'public', text: '::home' },
+    { type: 'chat', messageType: 'public', text: '\u0001::home' },
     { type: 'movement_input', dx: 1, dy: 0 },
   ];
   for (const packet of packets) {

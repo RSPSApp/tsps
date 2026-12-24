@@ -10,10 +10,12 @@
  * completed (varp 2353, the entrance's multiloc).
  */
 
+const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.Gauntlet");
 const Run = require("./RunState.Gauntlet");
 const Rewards = require("./Rewards.Gauntlet");
 const Scoreboard = require("./Scoreboard.Gauntlet");
+const { died } = require("../../world/Landing");
 
 const CURRENT_PET_ATTRIBUTE = "pets:current";
 
@@ -45,7 +47,7 @@ function startRun(player, corrupted) {
 }
 
 function tryStart(player, corrupted) {
-  if (Run.runOf(player)) return true;
+  if (Run.runOf(player) || Entering.refused(player)) return true;
   // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
   const lock = { player: player, name: "Crystalline Hunllef", notify: true, locked: false };
   Shared.api().emitCustomEvent("league:boss-locked", lock);
@@ -76,14 +78,14 @@ function tryStart(player, corrupted) {
 
 /** Down from Prifddinas. */
 function enterPortal(event) {
-  Shared.portalMove(event.player, () => event.player.moveTo(Shared.loc(Shared.LOBBY_ENTRY)));
+  Shared.portalMove(event.player, () => died(event.player) || event.player.moveTo(Shared.loc(Shared.LOBBY_ENTRY)));
   return true;
 }
 
 /** The lobby's platform channels you back up to the city; the maze's ones are exits (Run). */
 function channelUp(event) {
   if (event.objectId !== Shared.OBJECT.LOBBY_PLATFORM) return false;
-  Shared.portalMove(event.player, () => event.player.moveTo(Shared.loc(Shared.PRIFDDINAS)));
+  Shared.portalMove(event.player, () => died(event.player) || event.player.moveTo(Shared.loc(Shared.PRIFDDINAS)));
   return true;
 }
 

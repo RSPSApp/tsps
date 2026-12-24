@@ -11,6 +11,9 @@
  * - Cutscenes, the telescope view, the fire and Ithoi's fight are corsaircurse/Scenes.CorsairCurse.js;
  *   the journal is corsaircurse/Journal.CorsairCurse.js.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerCorsairCurseQuest(api) {
   const {
     Animation, GameObject, MagicCombatMethod, CombatSpells, Projectile,
@@ -758,7 +761,7 @@ module.exports = function registerCorsairCurseQuest(api) {
   function climbVine(player, entering) {
     const north = player.getLocation().getY() > (entering ? 2861 : 9005);
     player.performAnimation(new Animation(entering ? 827 : 828));
-    later(player, 1, () => moveTo(player, entering
+    later(player, 1, () => died(player) || moveTo(player, entering
       ? { x: 2012, y: north ? 9006 : 9004, z: 1 }
       : { x: 2523, y: north ? 2862 : 2860, z: 0 }));
   }
@@ -1051,7 +1054,6 @@ module.exports = function registerCorsairCurseQuest(api) {
     removeDoll(player);
     burning.delete(player);
     endVoyage(player);
-    TaskManager.cancelTasks(player);
   }
 
   // ==========================================================================

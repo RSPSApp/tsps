@@ -7,6 +7,7 @@ import {
     WORLD_MAP_ELEMENT_TOOLTIP_SCRIPT_ID,
     type WorldMapRenderedIcon,
     type WorldMapStateHolder,
+    type WorldMapViewport,
 } from "./WorldMapTypes";
 
 export type WorldMapIconDeps = {
@@ -22,6 +23,16 @@ export function getWorldMapIconKey(icon: WorldMapRenderedIcon): string {
     return `${icon.elementId | 0}:${icon.coord1 | 0}:${icon.coord2 | 0}`;
 }
 
+/** True when a screen position is on the part of the world map that is drawn. */
+export function isInWorldMapViewport(
+    view: WorldMapViewport | undefined,
+    screenX: number,
+    screenY: number,
+): view is WorldMapViewport {
+    return !!view && screenX >= view.x && screenY >= view.y &&
+        screenX < view.x + view.width && screenY < view.y + view.height;
+}
+
 export function getWorldMapIconsAt(
     state: WorldMapStateHolder,
     screenX: number,
@@ -30,6 +41,8 @@ export function getWorldMapIconsAt(
     const hits: WorldMapRenderedIcon[] = [];
     const x = screenX | 0;
     const y = screenY | 0;
+    // Icons cut off by the map's edges keep their full box, which lies under the panels around it.
+    if (!isInWorldMapViewport(state.worldMapViewport, x, y)) return hits;
     for (let i = state.renderedWorldMapIcons.length - 1; i >= 0; i--) {
         const icon = state.renderedWorldMapIcons[i];
         if (x >= icon.x0 && x <= icon.x1 && y >= icon.y0 && y <= icon.y1) {

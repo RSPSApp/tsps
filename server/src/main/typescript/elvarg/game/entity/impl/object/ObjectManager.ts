@@ -5,6 +5,7 @@ import { Location } from "../../../model/Location";
 import { GameObject } from "./GameObject";
 import { MapObjects } from "./MapObjects";
 import { PluginContext } from "../../../../plugins/PluginContext";
+import { NativeClientMap } from "../../../collision/NativeClientMap";
 
 import type { PrivateArea } from "../../../model/areas/impl/PrivateArea";
 export class ObjectManager {
@@ -234,14 +235,17 @@ export class ObjectManager {
     }
 
     /** The area whose objects a player sees: the main world for someone on a boat deck. */
-    private static viewedArea(player: Player): PrivateArea | null {
+    public static viewedArea(player: Player): PrivateArea | null {
         const area = player.getPrivateArea();
         return area?.countsAsMainWorld() ? null : area;
     }
 
     public static onRegionChange(player: Player, baseX: number, baseY: number) {
         const viewedArea = this.viewedArea(player);
-        if (!viewedArea) this.sendMissedRemovals(player, baseX, baseY);
+        if (!viewedArea) {
+            this.sendMissedRemovals(player, baseX, baseY);
+            NativeClientMap.show(player, baseX, baseY);
+        }
         // Region sync should only target the requesting player.
         // Broadcasting every object spawn globally here causes redundant updates.
         // Apply base-map removals before additions, including replacements with a different shape.
@@ -307,7 +311,7 @@ export class ObjectManager {
             if (o.getType() === object.getType() && object.getPrivateArea() == o.getPrivateArea()
                 && object.getOwner() === o.getOwner()) {
                 // Replacing a solid loc with an empty form must clear its old clipping too.
-                if (playerUpdate) MapObjects.remove(o);
+                if (playerUpdate) ObjectManager.takeClippingOut(o, () => MapObjects.remove(o));
                 if (o !== object) o.getPrivateArea()?.detach(o);
                 ObjectManager.removeFromWorld(o);
             }
@@ -325,12 +329,15 @@ export class ObjectManager {
             if (removed.getPrivateArea() !== object.getPrivateArea()) {
                 continue;
             }
-            RegionManager.removeObjectClipping(removed);
+            ObjectManager.takeClippingOut(removed, () => RegionManager.removeObjectClipping(removed));
             // A fresh scene still needs to remove the cached loc before adding a different shared loc.
             if (!removed.getPrivateArea() && !ObjectManager.sameObjectIdentity(removed, object)) {
                 continue;
             }
-            World.getRemovedObjects().splice(index, 1);
+            // The map's own wall stays gone from an instance that puts another in its place (a gate, then a damaged one).
+            const anotherWall = removed.getType() <= 3 && !ObjectManager.sameObjectIdentity(removed, object)
+                && ObjectManager.matchesBaseMapObject(removed);
+            if (!anotherWall) World.getRemovedObjects().splice(index, 1);
             // It takes a removed map object's place (a door closed again): removing it later must
             // hide that spot on scene reloads, as for the original.
             object.markBaseMap();
@@ -377,8 +384,27 @@ export class ObjectManager {
         return placed != null && placed.isBaseMap() && placed.getType() === object.getType();
     }
 
+    /** A wall the map (or an instance's template) does not have there, such as an open door leaf. */
+    private static isSpawnedWall(object: GameObject): boolean {
+        if (object.getType() > 3 || object.getOwner()) return false;
+        // An instance marks whatever takes a removed loc's tile as the map's (register), an open leaf included.
+        if (object.isBaseMap() && !object.getPrivateArea()) return false;
+        const at = object.getLocation();
+        const map = MapObjects.mapObjects.get(MapObjects.getHash(at.getX(), at.getY(), at.getZ()))?.filter((loc) => loc.isBaseMap());
+        // The face too: a door that keeps its id when it opens turns on its own tile.
+        return ![...(map ?? []), ...(object.getPrivateArea()?.getTemplateObjects(at) ?? [])].some((loc) =>
+            loc.getId() === object.getId() && loc.getType() === object.getType() && loc.getFace() === object.getFace());
+    }
+
+    /** Runs `remove`, which takes an object's clipping out; a spawned wall leaves the walls beside it as they were. */
+    private static takeClippingOut(object: GameObject, remove: () => void, spawnedWall = ObjectManager.isSpawnedWall(object)): void {
+        if (spawnedWall) RegionManager.keepWallsStanding(object, remove);
+        else remove();
+    }
+
     public static deregister(object: GameObject, playerUpdate: boolean) {
-        // Before the despawn takes it out of MapObjects.
+        // Both before the despawn takes it out of MapObjects.
+        const spawnedWall = playerUpdate && ObjectManager.isSpawnedWall(object);
         const mapObject = object.getPrivateArea() != null || ObjectManager.standsForMapObject(object);
         for (const existing of [...ObjectManager.objectsAt(object.getLocation())]) {
             if (ObjectManager.sameObjectIdentity(existing, object)) {
@@ -391,7 +417,8 @@ export class ObjectManager {
         object.getPrivateArea()?.removeTemplateObject(object);
 
         if (playerUpdate) {
-            ObjectManager.perform(object, OperationType.DESPAWN);
+            const despawn = () => ObjectManager.perform(object, OperationType.DESPAWN);
+            ObjectManager.takeClippingOut(object, despawn, spawnedWall);
         }
 
         // Only map objects have to stay hidden when a scene reloads. Runtime objects (fires,

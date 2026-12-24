@@ -2,6 +2,7 @@
 
 const Common = require("./Common.MaggotKing");
 const Achievements = require("./CombatAchievements.MaggotKing");
+const { died } = require("../../world/Landing");
 
 const INSTANCE_ATTRIBUTE = "maggot-king:instance";
 /** Set by the first entry in the lair: from then on the entrance board's "Read" op is unlocked. */
@@ -172,7 +173,9 @@ class Session {
       if (alive()) sender.sendVarbit(Common.MINIMAP_STATE_VARBIT, 2);
     });
     Common.later(3, () => {
-      if (alive()) this.place();
+      if (!alive()) return;
+      if (died(player)) this.area.destroy();
+      else this.place();
     });
     Common.later(4, () => {
       // The lair's song follows the area change a tick after the rebuild (the held area music, released here, goes
@@ -225,7 +228,7 @@ class Session {
       sender.sendVarbit(Common.BUSY_VARBIT, 1);
     });
     Common.later(2, () => {
-      if (!player.isRegistered() || this.ended) return;
+      if (!player.isRegistered() || this.ended || died(player)) return;
       // Live sends the surface song a tick after the rebuild, not on it: hold the area music one tick.
       player.setAttribute(musicHold(), true);
       player.moveTo(Common.loc(Common.data.outside));

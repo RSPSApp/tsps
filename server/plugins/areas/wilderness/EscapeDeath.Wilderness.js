@@ -61,6 +61,10 @@ function sincePlayerCombat(player) {
 function deathBegan({ player, killer }) {
   const hit = hits.get(player);
   forget({ player });
+  settle(player, killer, hit);
+}
+
+function settle(player, killer, hit) {
   if (!killer || killer === player) return;
   if (onWildernessMap(player)) {
     if (sincePlayerCombat(player) > WINDOW_TICKS) deaths.set(player, "pvm");
@@ -74,6 +78,15 @@ function deathBegan({ player, killer }) {
 
 function forget({ player }) {
   hits.delete(player);
+  deaths.delete(player);
+}
+
+/** `player-death:preview-began` and `-over`: the same for a death that is only asked about (PlayerDeathTask.wouldBePvpKill). */
+function previewBegan({ player, killer }) {
+  settle(player, killer, hits.get(player));
+}
+
+function previewOver({ player }) {
   deaths.delete(player);
 }
 
@@ -106,6 +119,8 @@ module.exports = function attachEscapeDeath(api) {
   api.onCustomEvent("bank:deposit-box-deposited", endWindow);
   api.onCustomEvent("skills:current-level-changed", hitpointsChanged);
   api.onCustomEvent("player:death-began", deathBegan);
+  api.onCustomEvent("player-death:preview-began", previewBegan);
+  api.onCustomEvent("player-death:preview-over", previewOver);
   api.onCustomEvent("player-death:pvp-ground", claimPvpGround);
   api.onCustomEvent("player-death:treat-as-pvm", treatAsPvm);
   api.onCustomEvent("loot-keys:eligible-kill", allowLootKeys);

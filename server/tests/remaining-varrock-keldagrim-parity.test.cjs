@@ -11,6 +11,7 @@ const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManage
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const runtime = require('../plugins/quests/QuestRuntime');
+const freeToAct = require('./free-to-act.cjs');
 const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
 const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { TaskManager } = require('../dist/game/task/TaskManager');
@@ -127,7 +128,7 @@ function harness(name) {
     quests: runtime.getRegisteredQuests(),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
     line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId }; h.emit('npc-dialogue:action', event); return event; },
+    action(p, npcId, stepId) { const event = { player: p, npcId, stepId, startedOn: p.getLocation() }; h.emit('npc-dialogue:action', event); return event; },
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
     choose(p, text) {
       const prompt = p.prompt; assert.ok(prompt, `no menu for ${text}`);
@@ -202,7 +203,7 @@ function player() {
     setPositionToFace: noop, forceChat: noop, sendMessage: text => p.messages.push(text),
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return freeToAct(p);
 }
 
 // ---------------------------------------------------------------- Giant Dwarf
@@ -331,9 +332,8 @@ test('Giant Dwarf boots need Thieving, support Telekinetic Grab and combine once
     p.items.set(I.RIGHT_BOOT, 1);
     const grab = { player: p, itemId: I.RIGHT_BOOT };
     h.emit('magic:telekinetic-grab', grab);
-    assert.equal(p.items.get(I.RIGHT_BOOT), 1, 'a successful grab keeps the boot');
   } finally { Math.random = originalRandom; }
-  h.action(p, N.DROMUND, 'TtgU-I');
+  // Wiki (Left boot): with both boots they turn into the pair by themselves.
   assert.equal(p.items.get(I.LEFT_BOOT), 0);
   assert.equal(p.items.get(I.RIGHT_BOOT), 0);
   assert.equal(p.items.get(I.EXQUISITE_BOOTS), 1);
@@ -548,6 +548,10 @@ test('Giant Dwarf director named dispatch handles company3 tasks and join, and d
   task.items.set(itemId, amount);
   h.line(task, N.BLUE_OPAL_DIRECTOR_2, "I've completed your task! Here are your bars!");
   assert.equal(task.attrs.get('quest.giant_dwarf.points'), 92);
+  const invitation = 'Have you ever considered joining the [company name], [player name]? You would truly make a marvelous member.';
+  assert.equal(h.line(task, N.BLUE_OPAL_DIRECTOR_2, invitation).skip, true, 'no invitation the director would then refuse');
+  task.attrs.set('quest.giant_dwarf.points', 100);
+  assert.notEqual(h.line(task, N.BLUE_OPAL_DIRECTOR_2, invitation).skip, true, 'invited at 100 points');
 
   const join = player(); h.quest.setStage(join, 30);
   join.attrs.set('quest.giant_dwarf.company', 3);

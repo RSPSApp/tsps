@@ -52,6 +52,8 @@
  * A chop before then plays Elder Katt's captured line, "Excuse me! You don't have permission to
  * touch those trees!" The trees outside the grove are not those eight tiles.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, questClosed, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
@@ -867,7 +869,7 @@ module.exports = function registerRedReefQuest(api) {
     if (!canDive(player) || !wearingDivingGear(player) || !aboardZenith(player)) return;
     Scenes.fade(player, true);
     Scenes.later(player, DIVE_TICKS, () => {
-      if (!canDive(player) || !aboardZenith(player)) return Scenes.fade(player, false);
+      if (died(player) || !canDive(player) || !aboardZenith(player)) return Scenes.fade(player, false);
       player.getArea().leave(player, false);
       player.moveTo(new Location(SEABED_DIVE_TILE.x, SEABED_DIVE_TILE.y, SEABED_DIVE_TILE.z));
       sendDiving(player, 1);
@@ -1417,6 +1419,9 @@ module.exports = function registerRedReefQuest(api) {
   }
 
   class BethelArea extends api.core.Area {
+    /** Bethel waits, and sweeps every nineteenth tick. */
+    runsEveryTurnForBots() { return true; }
+
     /** Her greeting opens as the player reaches the top of the lighthouse (tick 1374). */
     postEnter(mobile) {
       if (!mobile.isPlayer?.() || !quest || quest.getStage(mobile) !== STAGE_PIRATES_DEAD) return;

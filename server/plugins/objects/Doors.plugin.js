@@ -1,5 +1,7 @@
 "use strict";
 
+const { landing } = require("../world/Landing");
+
 let api;
 let core;
 
@@ -164,6 +166,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_614, darkmeyerSounds], // darkm_middle_door_closed
     [core.CacheDefinitions.getLocId("fris_palisade_door_l"), palisadeSounds],
     [core.CacheDefinitions.getLocId("fris_palisade_door_r"), palisadeSounds],
+    // Herman's house in Piscatoris (rsprox 235/03414 tick 231).
+    [O.DOOR_305, { open: new Sound(56, 1, 0, 0) }],
     // Jatizso's town wall door opens with synth 71 (rsprox 3027 ticks 3760, 4738); its close is unrecorded.
     [core.CacheDefinitions.getLocId("frisd_town_wall_door"), { open: new Sound(71, 1, 0, 0) }],
     [O.DOOR_529, arceuusSounds], // archeuus_door_double_left_turquoise
@@ -287,6 +291,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Vitur clothing-shop door is a transformed 61840 parent whose visible closed/open
     // children are 61842/61843. The unnamed parent cannot be catalogued by its cache name.
     [O.DOOR_837, O.DOOR_838],
+    // Herman's house in Piscatoris: swan_building_door_open has no Close (rsprox 235/03414 tick 231:
+    // 12657 at 2351,3679 face 2 opens as 12658 at 2352,3679 face 3, sound 56).
+    [O.DOOR_305, O.DOOR_305 + 1],
     // Catacomb outer jail gate: its open cache variant has no Close action.
     [O.GATE_301, O.GATE_302],
     // The Lassar cistern gate opens into its actionless, same-model cache variant.
@@ -584,6 +591,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       faceTowardDoorOnCross: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
+    // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mourner_hideout_door4"), 2034, 4636, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2034, 4636, 0, 0],
+        [core.CacheDefinitions.getLocId("mourner_hideout_door4_open"), 2033, 4636, 0, 1],
+      ],
+      crossX: 2034,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
     }),
     // The Temple of Marimbo Dungeon's bamboo door to the monkey skull. Not recorded: played as Marim's warehouse door
     // (rsprox 1003132 tick 2113, Village.MonkeyMadnessI.js), whose open leaf (mm_jail_door_inactive) has this door's own
@@ -1424,6 +1444,23 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3012, 3204, 0, 0], [NAMELESS_DOOR_LEAF_IDS.WYDIN_DOOR_OPEN, 3011, 3204, 0, 1]],
       crossX: 3012,
       walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    // The house north of Varrock's Zamorakian chapel (vmq1_bandit_door 50048, east edge), rsprox_transcripts
+    // 232/03218.txt ticks 1664-1668 (in) and 1765-1767 (out), 226/01629.txt ticks 69-73 and 74-76: Open plays sound 62,
+    // puts inviswall 38848 on the doorway and vmq1_bandit_door_open (50049) on the tile inside, the player steps across
+    // and the door is back two ticks later. Going in, the player waits on the doorstep for two ticks after the sound.
+    // Children of the Sun's eavesdrop runs before this (door:toggle).
+    Object.freeze({
+      closed: [[O.DOOR_695, 3259, 3400, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3259, 3400, 0, 2],
+        [core.CacheDefinitions.getLocId("vmq1_bandit_door_open"), 3260, 3400, 0, 3],
+      ],
+      crossX: 3260,
+      walkOver: true,
+      crossDelay: (from) => (from.getX() < 3260 ? 2 : 0),
       closeTicks: 2,
       openSoundId: 62,
     }),
@@ -3241,9 +3278,9 @@ function carryAcrossGate(player, gate, y, z) {
   if (Math.abs(here.getX() - from.getX()) > 1 || Math.abs(here.getY() - from.getY()) > 1) return;
   if (!here.equals(from)) player.moveTo(from.clone());
   const span = high - low;
-  core.TaskManager.submit(new core.ForceMovementTask(player, span,
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, span,
     new core.ForceMovement(from.clone(), new core.Location(eastward ? span : -span, 0, 0), 0, 30 * span,
-      eastward ? 1 : 3, GATE_WALK_ANIMATION)));
+      eastward ? 1 : 3, GATE_WALK_ANIMATION)), player));
 }
 
 /**
@@ -3259,9 +3296,9 @@ function carryOneTile(player, gate, x, y, z) {
   const delta = (position < cross ? cross : cross - 1) - position;
   if (Math.abs(delta) !== 1) return;
   const direction = acrossX ? (delta > 0 ? 1 : 3) : (delta > 0 ? 0 : 2);
-  const task = new core.ForceMovementTask(player, 1,
+  const task = landing(new core.ForceMovementTask(player, 1,
     new core.ForceMovement(cloneLocation(here.getX(), here.getY(), z),
-      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION));
+      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION)), player);
   if (gate.guardCarry) {
     const start = here.clone(), area = player.getArea(), privateArea = player.getPrivateArea();
     const teleportSerial = player.getTeleportSerial();
@@ -3503,11 +3540,12 @@ function holdStandStepInput(event) {
 
 /**
  * Holds the opener still (on the diagonal's corner tile) for `ticks`, then runs `open`. With a `stand`
- * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there; an
- * opener who is not on it when the hold ends leaves the gate shut.
+ * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there. An
+ * opener who is not on that tile, or without one not where the hold began, when it ends (a teleport) leaves the gate shut.
  */
 function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) {
   PENDING_PASS_THROUGH_GATES.add(anchorKey);
+  const heldAt = stand ?? player.getLocation().clone();
   const queue = player.getMovementQueue();
   const wasBlocked = queue.isMovementBlocked() === true;
   const stepping = stand != null && !player.getLocation().equals(stand);
@@ -3534,7 +3572,7 @@ function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) 
     if (generation != null && !wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
     // An opener who logged out (or died) while held, or never reached the stand tile, leaves it shut.
     if (player.isRegistered?.() === false || player.getHitpoints?.() === 0) return;
-    if (stand && !player.getLocation().equals(stand)) return;
+    if (!player.getLocation().equals(heldAt)) return;
     open();
   };
   core.TaskManager.submit(hold);

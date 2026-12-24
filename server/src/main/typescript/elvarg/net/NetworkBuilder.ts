@@ -28,6 +28,7 @@ import { CachePipeline } from "../game/cache/CachePipeline";
 import { ContentApi } from "./http/ContentApi";
 import { GatewayTarget } from "./http/GatewayTarget";
 import { CacheDefinitions } from "../game/cache/CacheDefinitions";
+import { SIDE_TAB_STONE_CHILDREN } from "./protocol/SideTabStones";
 import {
   CREATION_MENU_GROUP_ID,
   CREATION_MENU_FIRST_ITEM_COMPONENT,
@@ -410,6 +411,31 @@ const SERVER_UPDATING_MESSAGE = "The server is being updated. Please wait 1 minu
 const BEING_RESTORED = 24;
 const BEING_RESTORED_MESSAGE = "Your character is being restored. Please contact staff.";
 
+/**
+ * What a dying player's client is still answered on (`Player.isInputHeldByDeath`): connection upkeep, leaving, chat,
+ * examining and closing a window. Free movement answers its own input for a player with no hitpoints left.
+ */
+const DYING_PACKETS = new Set([
+  "hello", "ping", "raw", "login", "login_forget", "character_select", "character_create", "character_delete", "handshake",
+  "logout", "plugin_message", "movement_input", "chat", "clan_chat", "clan_channel_action", "friends_chat_action",
+  "private_message", "chat_filter", "report_abuse", "examine_npc", "examine_object", "interface_close", "widget",
+]);
+
+/**
+ * Ours, they work while dying as always: the side tabs, the music tab, and the settings tab's own choices, which touch
+ * nothing but the player's preferences. The settings tab's buttons that open a window (All Settings, House Options, the
+ * bond pouch) are not among them.
+ */
+const DYING_SETTINGS = [
+  "skull_prevention", "acceptaid", "attack_priority_player_buttons", "attack_priority_npc_buttons", "display_dynamic_setting_1_buttons",
+  ...["master", "music", "sound", "areasounds"].map((volume) => `${volume}_slider_bobble`),
+  "master_icon", "music_icon", "sound_icon", "areasound_icon",
+];
+let dyingButtons: Set<number> | undefined;
+
+/** The run toggle, the attack style and auto retaliate: varps a click changes in the client before the server hears of it. */
+const VARP_RUN = 173, VARP_ATTACK_STYLE = 43, VARP_AUTO_RETALIATE = 172, VARP_SPECIAL_ATTACK = 301;
+
 /** Packets the client sends on its own, which don't count as the player's input. */
 const NON_INPUT_PACKETS = new Set([
   "hello",
@@ -655,6 +681,7 @@ export class ClientConnection {
 
   private bindControlledPlayer(player: Player): void {
     this.turnPackets = [];
+    this.clicksForRespawn = [];
     this.stalledInput = null;
     this.player = player;
     const session = new PlayerSession(this.channel);
@@ -823,7 +850,7 @@ export class ClientConnection {
    */
   /** Clicks are waiting for this player's next turn. */
   public hasTurnInput(): boolean {
-    return this.turnPackets.length > 0 || this.stalledInput != null;
+    return this.turnPackets.length > 0 || this.stalledInput != null || this.clicksForRespawn.length > 0;
   }
 
   /**
@@ -847,7 +874,63 @@ export class ClientConnection {
     return kind ? { kind, npc } : null;
   }
 
+  /**
+   * Prayer clicks made while dying, which act on the tick after the respawn, in the order they were made (rsprox
+   * 227/00086 ticks 26128-26135).
+   */
+  private clicksForRespawn: ClientMessages = [];
+  /** The first turn after the death that `clicksForRespawn` waited for. */
+  private respawnCycle = -1;
+
+  private worksWhileDying(packet: ClientMessages[number]): boolean {
+    if (DYING_PACKETS.has(packet.type)) return true;
+    if (packet.type === "varp_transmit") {
+      return packet.varpId !== VARP_RUN && packet.varpId !== VARP_ATTACK_STYLE && packet.varpId !== VARP_AUTO_RETALIATE;
+    }
+    if (packet.type !== "widget_action" && packet.type !== "widget_drag" && packet.type !== "local_trigger") return false;
+    dyingButtons ??= new Set([
+      ...DYING_SETTINGS.map((name) => CacheDefinitions.getComponentId(`settings_side:${name}`)).filter((id): id is number => id !== null),
+      ...Object.entries(SIDE_TAB_STONE_CHILDREN).flatMap(([root, stones]) => stones.map((stone) => (Number(root) << 16) | stone)),
+    ]);
+    const widgetId = packet.type === "widget_drag" ? packet.sourceWidgetId : packet.widgetId;
+    return dyingButtons.has(widgetId) || widgetId >>> 16 === CacheDefinitions.getInterfaceId("music");
+  }
+
+  /** A click made while dying: kept for the respawn, or dropped with what the client changed by itself sent back. */
+  private holdForRespawn(player: Player, packet: ClientMessages[number]): void {
+    const prayer = packet.type === "widget_action" && (QuickPrayers.isToggleClick(packet.groupId, packet.childId, packet.buttonNum ?? 0) ||
+      (packet.groupId === PRAYER_BOOK_GROUP_ID && PrayerHandler.prayerIdForChild(packet.childId, player) !== null));
+    if (prayer) {
+      if (this.clicksForRespawn.length < NetworkConstants.PACKET_QUEUE_LIMIT) this.clicksForRespawn.push(packet);
+      return;
+    }
+    const sender = player.getPacketSender();
+    if (packet.type === "inventory_move" || packet.type === "widget_drag") {
+      player.getInventory().refreshItems();
+    } else if (packet.type === "varp_transmit" && packet.varpId === VARP_RUN) {
+      sender.sendRunStatus();
+    } else if (packet.type === "varp_transmit") {
+      sender.sendConfig(packet.varpId, sender.getVarp(packet.varpId));
+    } else if (packet.type === "widget_action" && (packet.groupId === COMBAT_INTERFACE || isSpecialAttackOrb(packet.widgetId))) {
+      for (const varp of [VARP_ATTACK_STYLE, VARP_AUTO_RETALIATE, VARP_SPECIAL_ATTACK]) sender.sendConfig(varp, sender.getVarp(varp));
+    }
+  }
+
+  /** The clicks a death held, on the tick after its respawn. */
+  private takeClicksForRespawn(): ClientMessages {
+    if (this.player?.isInputHeldByDeath?.() === true) this.respawnCycle = -1;
+    if (this.clicksForRespawn.length === 0 || this.player?.isInputHeldByDeath?.() === true) return [];
+    const cycle = World.getProcessCycle();
+    if (this.respawnCycle < 0) this.respawnCycle = cycle;
+    if (cycle === this.respawnCycle) return [];
+    const clicks = this.clicksForRespawn;
+    this.clicksForRespawn = [];
+    this.respawnCycle = -1;
+    return clicks;
+  }
+
   public processTurnPackets(): void {
+    this.turnPackets.unshift(...this.takeClicksForRespawn());
     if (this.turnPackets.length === 0 && this.stalledInput == null) {
       this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
       return;
@@ -907,6 +990,10 @@ export class ClientConnection {
       }
       // The world stands still during a shutdown. Queued clicks wait for a turn, so only these could act on it.
       if (!turn && Server.isShuttingDown() && !SHUTDOWN_PACKETS.has(packet.type)) continue;
+      if (this.player?.isInputHeldByDeath?.() === true && !this.worksWhileDying(packet)) {
+        this.holdForRespawn(this.player, packet);
+        continue;
+      }
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
@@ -1106,7 +1193,7 @@ export class ClientConnection {
           if (this.player) {
             const target = packet.target;
             if (target.kind === "inventory") {
-              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot);
+              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot, packet.itemId, target.itemId);
             } else if (target.kind === "npc") {
               UseItemPacketListener.itemOnNpc(this.player, 3214, target.id, packet.itemId, packet.slot);
             } else if (target.kind === "player") {

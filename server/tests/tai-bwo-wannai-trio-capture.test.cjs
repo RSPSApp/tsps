@@ -309,6 +309,24 @@ test("Lubufu: the apprentice offer on the third 'What do you use to catch Karamb
   await until(f, "Feel free to practise on my fishing spot.");
 });
 
+for (const [excuse, answer] of [
+  ["... a shark ate it!", "Well you'd better hope for your sake that this shark is never caught!"],
+  ["... a Karambwan stole it!", "Well you'd better hope for your sake that this Karambwan is never caught!"],
+  ["... it floated away!", "Well you'd better hope for your sake that it never floats back!"],
+]) {
+  test(`Lubufu: a lost vessel is replaced after "${excuse}" (the shark: ticks 5953-5990)`, async (t) => {
+    const f = actor(t, { at: BY_LUBUFU, stage: 3, attributes: { [STATE.LUBUFU]: 31 } });
+    const lub = h.spawn(f, h.core.NpcIdentifiers.LUBUFU, LUBUFU);
+    const fishing = xp(f, S.FISHING);
+    const from = await converse(f, () => h.talk(f, lub), ["Actually, I've lost my Karambwan vessel.", excuse]);
+    const lines = said(f, from);
+    assert.deepEqual(lines.slice(lines.indexOf(answer)),
+      [answer, "In the meantime, you can practise with this.", "Lubufu hands you a Karambwan vessel.", "Thank you so much.", "Don't mention it. I mean that."]);
+    assert.equal(count(f, I.KARAMBWAN_VESSEL), 1);
+    assert.equal(xp(f, S.FISHING), fishing, "no second reward");
+  });
+}
+
 // ------------------------------------------------------------------ Tiadeche
 
 test("Tiadeche: varp 321 1 on the talk, 2 as 'I will return only...' shows; the baited vessel 3, his attempt pause and his catch (local 1001562 ticks 6182-6257, 75 3688-3769)", async (t) => {

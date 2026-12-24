@@ -5,6 +5,7 @@
  * (rsprox local capture 106000, ticks 25976-26214).
  */
 
+const { settleAtShutdown } = require("../QuestShutdown");
 const OBJECTS = {
   rareFlowers: 5006,
   caveEntrance: 5007,
@@ -220,7 +221,7 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
     setStance(player, sitting(player) ? SITTING : null);
   }
 
-  /** A ride cut short (logout, death): the player ends where it would have put them. */
+  /** A ride cut short (logout, server stop, death): the player ends where it would have put them. */
   function abandonRide(player) {
     const ride = riding.get(player);
     if (!ride) return;
@@ -336,6 +337,7 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
   api.onCustomEvent("equipment:changed", syncStance);
   api.onPlayerLogin(syncStance);
   api.onPlayerLogout(({ player }) => player && abandonRide(player));
+  settleAtShutdown(api, abandonRide);
   api.onCustomEvent("player:died", ({ player }) => player && abandonRide(player));
   api.onCanUnequip(blockWhileRiding);
 };

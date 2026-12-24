@@ -125,15 +125,3 @@ for (const entry of CASES) {
     logout(other);
   });
 }
-
-test("Monkey Madness II: Kruk's remains, an object of the player's own, go too", () => {
-  const remains = (player) => core.ObjectManager.objectsAt(new core.Location(2535, 9213, 1))
-    .filter((object) => object.getId() === 28675 && object.getOwner() === player).length;
-  const atKruk = { setup: (p) => quest("monkey_madness_ii").setStage(p, 66) };
-  const player = login(`questnpc${next++}`, atKruk);
-  const other = login(`questnpc${next++}`, atKruk);
-  assert.deepEqual([remains(player), remains(other)], [1, 1]);
-  logout(player);
-  assert.deepEqual([remains(player), remains(other)], [0, 1]);
-  logout(other);
-});

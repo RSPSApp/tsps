@@ -30,7 +30,17 @@ const MORE_PAIRS = [
   ["chestclosedgold", "chestopengold"], // 376, 379; issue 8022 (chestclosedgold_noop 34942 stays inert)
   ["burgh_chest_closed", "burgh_chest_open"], // 12768, 12769; Burgh.InAidOfTheMyreque.js answers its Search
   ["shutcandlechest", "opencandlechest"], // 2632, 2633: Scarface Pete's treasure room; HeroesQuest.Quest.js answers its Search
+  // The Observatory dungeon's, Chests.ObservatoryQuest.js answers their Search
+  ["qip_obs_keep_chest_closed", "qip_obs_keep_chest_open"], // 25391, 25392
+  ["shutdungeonchest", "opendungeonchest"], // 2191, 2194
+  ["sote_trinket_chest", "sote_trinket_chest_open"], // 35835, 35836: Lletya; MourningsEndPartII.Quest.js answers its Search
 ];
+/**
+ * What the Observatory dungeon's chests say and play besides: the lid (chest_kicked_open, chest_closes) and a message, as its
+ * three key chests of the same models do (rsprox.com 6fda120df59944eb819955286a075c63 t735, revision 243).
+ */
+const DUNGEON_CHEST = { open: { message: "You open the chest.", lid: 6851 }, shut: { message: "You close the chest.", lid: 6850 } };
+const EXTRAS = { qip_obs_keep_chest_closed: DUNGEON_CHEST, shutdungeonchest: DUNGEON_CHEST };
 
 const SEARCH_NOTHING = "You search the chest but find nothing.";
 /** The client's BUSY varbit while the opening animation plays (captures: set and cleared a tick apart). */
@@ -45,6 +55,8 @@ const SWAPPING = new WeakSet();
 let core;
 let openByClosed = null;
 let closedByOpen = null;
+/** Closed and open loc id -> what its Open or Shut adds (EXTRAS). */
+let extras = null;
 
 function addPair(closedId, openId) {
   if (closedId == null || openId == null) return;
@@ -59,7 +71,13 @@ function buildPairs() {
     if (!GENERIC_CLOSED.test(name)) continue;
     addPair(id, core.CacheDefinitions.getLocId(name.replace("chestclosed", "chestopen")));
   }
-  for (const pair of MORE_PAIRS) addPair(...pair.map((name) => core.CacheDefinitions.getLocId(name)));
+  extras = new Map();
+  for (const pair of MORE_PAIRS) {
+    const [closedId, openId] = pair.map((name) => core.CacheDefinitions.getLocId(name));
+    addPair(closedId, openId);
+    const extra = EXTRAS[pair[0]];
+    if (extra) extras.set(closedId, extra.open).set(openId, extra.shut);
+  }
 }
 
 function pairs() {
@@ -92,6 +110,11 @@ function swap({ player, object, objectId }, map, { animation, sound, busy }) {
   if (busy) sender.sendVarbit(BUSY_VARBIT, 1);
   player.performAnimation(new core.Animation(animation));
   sender.sendSoundEffect(sound, 1, 0);
+  const extra = extras.get(objectId);
+  if (extra) {
+    player.sendMessage(extra.message);
+    sender.sendObjectAnimation(object, new core.Animation(extra.lid));
+  }
   core.TaskManager.submit(new core.CountdownTask(null, 1, () => {
     SWAPPING.delete(object);
     if (busy) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
@@ -133,8 +156,9 @@ module.exports = {
   register(api) {
     core = api.core;
     ignoreInputWhenDue(api);
-    api.onObjectInteraction("Closed chest", { Open: openChest });
+    // Handlers go by the exact name: Lletya's chest is a "Closed Chest" and an "Open Chest".
+    for (const name of ["Closed chest", "Closed Chest"]) api.onObjectInteraction(name, { Open: openChest });
     api.onObjectInteraction("Chest", { Open: openChest, Search: searchChest, Shut: shutChest, Close: shutChest });
-    api.onObjectInteraction("Open chest", { Search: searchChest, Shut: shutChest, Close: shutChest });
+    for (const name of ["Open chest", "Open Chest"]) api.onObjectInteraction(name, { Search: searchChest, Shut: shutChest, Close: shutChest });
   },
 };

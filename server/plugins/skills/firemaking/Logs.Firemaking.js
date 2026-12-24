@@ -346,17 +346,24 @@ function spawnFire(player, location, log) {
 function processFires() {
   for (const [object, state] of activeFires) {
     state.remainingTicks--;
-    if (state.remainingTicks > 0) {
-      continue;
-    }
-    activeFires.delete(object);
-    // Instanced (private area) objects stay in the area's entity list after deregister, so
-    // MapObjects.exists keeps reporting them; sessions check this flag instead.
-    state.expired = true;
-    ObjectManager.deregister(object, true);
-    if (state.baseObject) ObjectManager.register(state.baseObject, true);
-    dropAshes(state.ownerPlayer, state.location);
+    if (state.remainingTicks <= 0) burnOut(object, state);
   }
+}
+
+function burnOut(object, state) {
+  activeFires.delete(object);
+  // Instanced (private area) objects stay in the area's entity list after deregister, so
+  // MapObjects.exists keeps reporting them; sessions check this flag instead.
+  state.expired = true;
+  ObjectManager.deregister(object, true);
+  if (state.baseObject) ObjectManager.register(state.baseObject, true);
+  dropAshes(state.ownerPlayer, state.location);
+}
+
+/** "firemaking:burn-out" { object }: a fire whose tile is needed burns down at once, with its ashes. */
+function burnOutNow({ object }) {
+  const state = activeFires.get(object);
+  if (state) burnOut(object, state);
 }
 
 /** Wiki Barbarian Training: bow lighting adds 20 levels, capped at 99 for high-tier logs. */
@@ -835,15 +842,9 @@ function handleItemOnItem(event, activeSessions) {
     return;
   }
 
-  const started = startFiremakingAttempt(
-    player,
-    log,
-    { mode: SESSION_MODE.INVENTORY, bow, bowId },
-    activeSessions
-  );
-  if (started) {
-    event.handled = true;
-  }
+  // A refusal (the level, a blocked tile) says why itself.
+  event.handled = true;
+  startFiremakingAttempt(player, log, { mode: SESSION_MODE.INVENTORY, bow, bowId }, activeSessions);
 }
 
 function handleItemOnGroundItem(event, activeSessions) {
@@ -1105,6 +1106,7 @@ module.exports = {
   lightingSuccessChance,
   // Tai Bwo Wannai Trio's jogre bones are lit on the same tiles as logs.
   canLightFireAt,
+  spawnFire,
   firemakingXpMultiplier,
   rollFireLifetimeTicks,
   createCampfireTicks,
@@ -1206,6 +1208,7 @@ function attach(api) {
   sessionTick = 0;
   TaskManager.submit(createFiremakingTask(activeSessionsRef));
   api.onCustomEvent("firemaking:log-xp", answerLogXp);
+  api.onCustomEvent("firemaking:burn-out", burnOutNow);
   api.onCustomEvent("firemaking:xp-multiplier", answerXpMultiplier);
   api.onCustomEvent("equipment:effects", addPyromancerSetText);
   api.onPlayerDisconnect(handlePlayerDisconnect);

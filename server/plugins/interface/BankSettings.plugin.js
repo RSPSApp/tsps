@@ -6,8 +6,8 @@
  * - Release all placeholders: asks first (popupoverlay, script 4212), then releases every
  *   placeholder in every tab.
  * - Bank fillers: 1, 10, 50, X or All picks bank_fillermode; Fill adds that many fillers to the
- *   main tab, up to the bank space left. A filler can't be withdrawn: its op 8 asks to clear
- *   every filler in the bank.
+ *   main tab, up to the bank space left. A filler can't be withdrawn: its op 7 ("Clear") removes
+ *   that one, and its op 8 ("Clear-All") asks to clear every filler in the bank.
  * - Potion storage: ./banksettings/PotionStorage.BankSettings.js.
  * - Deposit locks: ./banksettings/DepositLocks.BankSettings.js.
  */
@@ -40,7 +40,8 @@ const FILLER_BUTTONS = [["bank_filler_all", 0], ["bank_filler_1", 1], ["bank_fil
 const FILLER_MODE_ALL = 0;
 const FILLER_MODE_X = 4;
 const FILLER_AMOUNTS = { 1: 1, 2: 10, 3: 50 };
-/** A filler's op in the bank that asks to clear them all. */
+/** A filler's ops in the bank: "Clear" and "Clear-All". */
+const FILLER_CLEAR_OP = 7;
 const FILLER_CLEAR_ALL_OP = 8;
 
 /** The cache's script 2076 puts choice N at sub-component 1 + 2N (each row's text follows it). */
@@ -154,15 +155,22 @@ function releasePlaceholders(player) {
   confirm(player, TEXT.releasePlaceholders, () => core.Bank.releasePlaceholders(player, 0));
 }
 
-function clearFillers(player) {
-  const filler = lookup().filler;
-  for (const item of bankItems(player, (item) => item.getId() === filler)) {
-    item.setId(-1);
-    item.setAmount(0);
-    item.setMeta(null);
-  }
+function emptySlot(item) {
+  item.setId(-1);
+  item.setAmount(0);
+  item.setMeta(null);
+}
+
+/** Takes `fillers` out of the bank. Their slots stay empty until it is opened again, as a released placeholder's does. */
+function removeFillers(player, fillers) {
+  fillers.forEach(emptySlot);
   player.getBank(0).refreshItems();
   api.emitCustomEvent("persistence:save", { player, reason: "bank-filler-clear" });
+}
+
+function clearFillers(player) {
+  const filler = lookup().filler;
+  removeFillers(player, bankItems(player, (item) => item.getId() === filler));
 }
 
 function addFillers(player, wanted) {
@@ -229,11 +237,12 @@ function chooseTabDisplay(player, sub) {
   if (Number.isInteger(choice) && choice >= 0 && choice < TAB_DISPLAY_CHOICES) save(player, TAB_DISPLAY, choice);
 }
 
-/** Bank.ITEM_OP_EVENT: a filler is never withdrawn; its op 8 asks to clear them all. */
+/** Bank.ITEM_OP_EVENT: a filler is never withdrawn; its op 7 clears it, and its op 8 asks to clear them all. */
 function fillerOp(event) {
   if (event.item.getId() !== lookup().filler) return;
   event.handled = true;
-  if (event.op === FILLER_CLEAR_ALL_OP) confirm(event.player, TEXT.clearFillers, () => clearFillers(event.player));
+  if (event.op === FILLER_CLEAR_OP) removeFillers(event.player, [event.item]);
+  else if (event.op === FILLER_CLEAR_ALL_OP) confirm(event.player, TEXT.clearFillers, () => clearFillers(event.player));
 }
 
 function init(pluginApi) {

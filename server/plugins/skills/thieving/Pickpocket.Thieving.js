@@ -119,6 +119,14 @@ function questComplete(player, key) {
   return typeof request.complete === "boolean" ? request.complete : Number(player.getAttribute(`quest.${key}.stage`)) >= 2;
 }
 
+/** Started and not yet complete. */
+function questInProgress(player, key) {
+  const request = { player, key, started: null };
+  pluginApi.emitCustomEvent("quest:is-started", request);
+  const started = typeof request.started === "boolean" ? request.started : Number(player.getAttribute(`quest.${key}.stage`)) >= 1;
+  return started && !questComplete(player, key);
+}
+
 function wearsThievingCape(player) {
   const request = { player, skill: "THIEVING", result: false };
   pluginApi?.emitCustomEvent("skillcape:has-perk", request);
@@ -262,6 +270,13 @@ function rollLoot(player, target, random = Math.random) {
       const id = awardClue(pluginApi, player, entry.clue, core.ItemIdentifiers[`CLUE_SCROLL_${entry.clue.toUpperCase()}_`]);
       return id === null ? loot : [...loot, { id, amount: 1, clue: true }];
     }
+    return [...loot, rolled(entry, roll(entry.amount, random))];
+  }
+  // Wiki (H.A.M. Member): during the quest, one time in five one of these table items, each as likely.
+  const { duringQuest } = target;
+  if (duringQuest && questInProgress(player, duringQuest.key) && random() < rateOf(duringQuest.rate)) {
+    const id = duringQuest.ids[Math.floor(random() * duringQuest.ids.length)];
+    const entry = target.table.find((row) => row.id === id);
     return [...loot, rolled(entry, roll(entry.amount, random))];
   }
   let pick = random();
@@ -806,7 +821,7 @@ function pickpocket(event) {
   // The stun's last tick still holds the player in place but no longer stops a pickpocket.
   if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return remark(player, npc);
   if (core.CombatFactory.inCombat(player)) {
-    player.sendMessage("You must wait a few seconds after being in combat to do this.");
+    player.sendMessage("You can't pickpocket during combat.");
     return;
   }
   if (core.CombatFactory.inCombat(npc)) {

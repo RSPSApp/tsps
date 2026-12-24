@@ -1315,11 +1315,11 @@ test('damage taken: the wave total, Blasphemy drains prayer, Doom stacks and kil
   run.hurt(5);
   assert.equal(player.messages.length, lines, 'no stack line after "doomed" (R1: none past 5/5)');
   assert.deepEqual(player.splats.map(([stacks]) => stacks), [1, 2, 3, 4, 5]);
-  ticks(3);
+  ticks(1);
   assert.equal(player.deaths.length, 0, 'the scene itself is not the death');
   ticks(1);
   assert.equal(player.deaths.length, 1,
-    'R1 t1025 -> t1034: the death goes out at scene+4, and the engine\'s PlayerDeathTask spends its five ticks landing it on the ninth');
+    'R1 t1025 -> t1034: the death goes out at scene+2, and the engine\'s PlayerDeathTask spends its seven ticks landing it on the ninth');
   hooks.emitted.length = 0;
   run.completeWave();
   assert.equal(run.doomStacks, 0, 'stacks clear with the wave');
@@ -2784,7 +2784,7 @@ test('forfeiting between waves brings out the chest; teleporting out loses it al
   const first = runWith({}, 'FirstDeath');
   first.run.completeWave();
   const glory = first.run.glory;
-  hooks.custom['player:dying'].forEach((handler) => handler({ player: first.player }));
+  hooks.custom['player:death-held'].forEach((handler) => handler({ player: first.player }));
   const taken = first.player.damage.length;
   first.run.hurt(8);
   assert.equal(first.player.damage.length, taken, 'nothing more lands on a dying player (it landed after the respawn)');

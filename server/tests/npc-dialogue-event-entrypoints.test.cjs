@@ -1224,7 +1224,7 @@ test('Fairytale I pending dig cannot grant a skull after native Drop or override
   inventory.add(new core.Item(core.ItemIdentifiers.SPADE));
   await nativeDig(f); advanceDig(f, 2);
   player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
-  player.appendDeath(); advanceDig(f, 1);
+  player.appendDeath(); advanceDig(f, 3);
   const deathAnimation = player.getAnimation()?.getId();
   assert.equal(deathAnimation, 836, 'the real PlayerDeathTask starts its death pose');
   advanceDig(f, 1);
@@ -1266,8 +1266,8 @@ async function readNatureRecipe(f, quest, first = false) {
   return lines.join(' ').replace(/\s+/g, ' ');
 }
 
-for (const [first, names] of [[1, ['white berries', 'a mort myre pear', 'a mort myre stem']],
-  [29, ['a king worm', 'snape grass', 'a lime']]]) {
+for (const [first, names] of [[1, ['white berries', 'a Mort Myre pear', 'a Mort Myre stem']],
+  [29, ['a kingworm', 'snape grass', 'a lime']]]) {
   test(`Fairytale I native initial and reminder recipes match saved items ${first}-${first + 2}`, async t => {
     const f = fixture(t), other = fixture(t);
     f.player.setUsername(`nature${first}`);

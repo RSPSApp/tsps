@@ -64,7 +64,8 @@ module.exports = function registerGiantDwarfQuest(api) {
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
-  const { maySetOff, placeOf } = require("../../world/LastClick");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
   const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
@@ -128,6 +129,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const BOOT_BEFORE_VARIANT = "boots-fit-for-a-king-trying-to-take-the-boots-before-talking-to-dromund";
   const LEFT_BOOT_VARIANT = "boots-fit-for-a-king-taking-the-left-boot";
   const RIGHT_BOOT_VARIANT = "boots-fit-for-a-king-taking-the-right-boot";
+  const SIMILAR_BOOT_VARIANT = "boots-fit-for-a-king-trying-to-pick-up-a-boot-while-already-having-one-that-looks-similar";
   const BOOTS_DONE_VARIANT =
     "boots-fit-for-a-king-trying-to-pick-up-the-left-or-right-boot-while-already-having-the-exquisite-boots";
   const WEARING_BOOTS_VARIANT = "boots-fit-for-a-king-wearing-the-boots";
@@ -772,7 +774,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     sender.sendVarbit(VARBIT_RED_AXE_GONE, complete ? 1 : 0);
     sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelState(player));
     sender.sendVarbit(VARBIT_ORIGINAL_COMPANY, stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0);
-    sender.sendVarbit(VARBIT_CURRENT_COMPANY, companyId(player) || (stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0));
+    // The company counts from joining it, not from running errands for it: Quest Helper takes any company here as joined
+    // and sent the player to the director after the secretary's first task.
+    const company = joined(player) || complete ? companyId(player) : 0;
+    sender.sendVarbit(VARBIT_CURRENT_COMPANY, company || (stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0));
     sender.sendVarbit(VARBIT_PIE_GIVEN, flag(player, PIE_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_VERMUNDI_BOOK, flag(player, BOOK_GIVEN_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_FIXED_AXE, !complete && flag(player, FIXED_AXE_ATTRIBUTE) ? 1 : 0);
@@ -1196,6 +1201,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       if (event.step) event.step.steps = [];
       return;
     }
+    // The invitation is for a player the director would now accept, not for every delivery.
+    if (DIRECTOR_NPC_IDS.has(npcId) && text.startsWith("Have you ever considered joining") &&
+      (points(player, npcId) < JOIN_POINTS || joined(player))) {
+      event.skip = true;
+      return;
+    }
     applyLineEffects(player, npcId, text);
     const speaker = event.step?.speaker;
     if (speaker?.includes("[company name]")) event.speakerName = fillPlaceholders(player, npcId, speaker);
@@ -1254,7 +1265,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       }
       out = out.split("[number]").join(String(task.amount));
       out = out.replace("[copper ore/tin ore/clay/iron ore/silver ore/coal/gold ore/mithril ore]", task.name);
-      out = out.replace("[bronze/iron/steel/silver/gold/mithril]", task.name);
+      out = out.replace("[bronze/iron/steel/silver/gold/mithril]", task.name.replace(/ bar$/, ""));
     }
     const company =
       companyForNpc(npcId) ?? (VELDABAN_NPC_IDS.has(npcId) ? COMPANY_BY_ID.get(companyId(player)) : null);
@@ -1605,6 +1616,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     const { player, stepId } = event;
     switch (stepId) {
       case "RV7CMp":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         if (!startBoatOpening(player)) event.end = true;
         return;
@@ -1616,6 +1628,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         // Retain the existing optional Skip policy; it is not a universal retail-world claim.
         event.handled = true;
         if (stageOf(player) !== STAGE_STARTED) { event.end = true; return; }
+        if (!talkMaySetOff(event)) return;
         player.moveTo(BLACK_GUARD_HQ_TILE.clone());
         const remainder = veldabanOfferRemainder();
         if (remainder) event.steps = remainder;
@@ -1665,11 +1678,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         return;
       case "TtgU-I":
         event.handled = true;
-        player.getInventory().deleteNumber(LEFT_BOOT_ITEM, 1);
-        player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
-        if (!hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().adds(EXQUISITE_BOOTS_ITEM, 1);
-        player.setAttribute(PAIR_ATTRIBUTE, true);
-        syncVarbits(player);
+        pairBoots(player);
         return;
       case "zNGGt4":
         event.handled = true;
@@ -1689,7 +1698,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
           skipReturnState.delete(player);
           return;
         }
-        player.moveTo(BLASIDAR_HOUSE_TILE);
+        if (talkMaySetOff(event)) player.moveTo(BLASIDAR_HOUSE_TILE);
         return;
       case "hd3pA-":
         event.handled = true;
@@ -1903,11 +1912,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     mq.setBlockMovement(true).reset();
     const hold = mq.getBlockMovementGeneration();
     const here = () => player.isRegistered?.() !== false;
+    const stillAboard = aboard(player);
     fade(player, true);
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
       // A death or teleport that took its own hold ends the ride where the player is.
-      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
+      if (!here() || mq.getBlockMovementGeneration() !== hold || !stillAboard()) return;
       player.sendMessage(message);
       player.moveTo(destination.clone());
     }));
@@ -2142,9 +2152,14 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return;
     }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    // The spell on the right boot is handleTelekineticGrab's.
+    if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;
-    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) return;
+    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) {
+      joinBootsAfterPickup(player);
+      return;
+    }
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
       event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOTS_DONE_VARIANT);
@@ -2155,7 +2170,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOT_BEFORE_VARIANT);
       return;
     }
-    if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) return;
+    if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) {
+      event.handled = true;
+      startTranscript(api, player, DROMUND_NPC_ID, PAGE, SIMILAR_BOOT_VARIANT);
+      return;
+    }
+    if (event.casting) return;
     if (groundItemId === LEFT_BOOT_ITEM) {
       if (skillLevel(player, Skill.THIEVING) < BOOT_THIEVING_LEVEL) {
         event.handled = true;
@@ -2167,6 +2187,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       if (watching) event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, LEFT_BOOT_VARIANT);
       watchState.delete(player);
+      if (!watching) joinBootsAfterPickup(player);
       return;
     }
     // The right boot never comes by hand: the cat guards it, only Telekinetic Grab through the window gets it.
@@ -2174,6 +2195,27 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     bootCase.set(player, "inside");
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
+  }
+
+  function pairBoots(player) {
+    player.getInventory().deleteNumber(LEFT_BOOT_ITEM, 1);
+    player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
+    if (!hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().adds(EXQUISITE_BOOTS_ITEM, 1);
+    player.setAttribute(PAIR_ATTRIBUTE, true);
+    syncVarbits(player);
+  }
+
+  /** "After obtaining both boots, they automatically turn into exquisite boots" (Wiki: Left boot). */
+  function joinBoots(player) {
+    if (!hasItem(player, LEFT_BOOT_ITEM) || !hasItem(player, RIGHT_BOOT_ITEM)) return;
+    pairBoots(player);
+    player.sendMessage("You now have the perfect pair of boots to bring to the sculptor's model!");
+  }
+
+  /** The pickup itself comes after this event, with its own sound and reach: the pair is made on the next tick. */
+  function joinBootsAfterPickup(player) {
+    const { TaskManager, CountdownTask } = api.core;
+    TaskManager.submit(new CountdownTask({}, 1, () => joinBoots(player)));
   }
 
   /** Return a boot the telekinetic grab should not have awarded. */
@@ -2207,7 +2249,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     }
     // The core already added the boot; a second one would duplicate it.
     if (player.getInventory().getAmount(RIGHT_BOOT_ITEM) > 1) {
-      return reject(RIGHT_BOOT_VARIANT);
+      return reject(SIMILAR_BOOT_VARIANT);
     }
     const watching = Math.random() < 0.5;
     bootCase.set(player, watching ? "los" : "clear");
@@ -2216,6 +2258,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     }
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
+    joinBoots(player);
   }
 
   // ==========================================================================
@@ -2373,7 +2416,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction(handleItemAction);
-  api.onGroundItemPickup(handleGroundItemPickup);
+  api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onCustomEvent("magic:telekinetic-grab", handleTelekineticGrab);
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLogin(handleLogin);

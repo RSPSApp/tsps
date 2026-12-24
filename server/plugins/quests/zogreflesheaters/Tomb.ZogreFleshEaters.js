@@ -73,7 +73,9 @@ module.exports = function attachTomb(api, ctx) {
   const stage = (player) => ctx.quest().getStage(player);
   const tile = ([x, y, z]) => new Location(x, y, z);
   const later = (player, ticks, callback) => TaskManager.submit(new CountdownTask(player, ticks, callback));
-  const alive = (npc) => npc && npc.isRegistered?.() !== false && !npc.isDying?.() && npc.getHitpoints?.() > 0;
+  /** Still in the world, its death animation included: until it is gone the searches bring up no other. */
+  const standing = (npc) => npc?.isRegistered?.() === true;
+  const alive = (npc) => npc && npc.isRegistered?.() !== false && !npc.isDying && npc.getHitpoints?.() > 0;
 
   function puff(player, at) {
     player.getPacketSender().sendGraphic(new Graphic(SMOKE_PUFF_SPOTANIM), tile(at));
@@ -100,13 +102,13 @@ module.exports = function attachTomb(api, ctx) {
       ctx.skeletonSearched(player);
       return;
     }
-    if (alive(zombieByPlayer.get(player))) {
+    if (standing(zombieByPlayer.get(player))) {
       player.sendMessage("You're in mortal danger, you don't have time to search!");
       return;
     }
     puff(player, BRENTLE_ZOMBIE_TILE);
     later(player, 1, () => {
-      if (alive(zombieByPlayer.get(player))) return;
+      if (standing(zombieByPlayer.get(player))) return;
       player.setAttribute(ctx.SKELETON_ATTRIBUTE, 1);
       ctx.sync(player);
       const rises = ctx.messageText("entering-jiggig-search-skeleton", "-YDgwF");
@@ -246,7 +248,7 @@ module.exports = function attachTomb(api, ctx) {
   function searchStand(event) {
     const { player } = event;
     event.handled = true;
-    if (alive(slashBashByPlayer.get(player))) {
+    if (standing(slashBashByPlayer.get(player))) {
       player.sendMessage("You're in mortal danger, you don't have time to search!");
       return;
     }
@@ -264,7 +266,7 @@ module.exports = function attachTomb(api, ctx) {
 
   /** The stand transcript's "Slash Bash spawns and attacks." action (1NqRbI). */
   function spawnSlashBash(player) {
-    if (alive(slashBashByPlayer.get(player))) return;
+    if (standing(slashBashByPlayer.get(player))) return;
     puff(player, SLASH_BASH_PUFF_TILE);
     player.getPacketSender().sendAreaSound(SMOKE_PUFF_SOUND, SLASH_BASH_PUFF_TILE[0], SLASH_BASH_PUFF_TILE[1], 0, 1, 0, 10);
     const npc = spawnFor(player, SLASH_BASH_ID, SLASH_BASH_TILE, slashBashByPlayer);

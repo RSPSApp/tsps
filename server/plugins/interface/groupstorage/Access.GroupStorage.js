@@ -18,6 +18,7 @@
  *   "group-storage:limit" { player, groupId, remaining } is shown as %if1 (coins' worth, null for
  *   none), "group-storage:can-withdraw" { player, groupId, items, allowed, reason } is asked at Save
  *   with what the Save takes out, and "group-storage:withdrawn" { player, groupId, items } follows it.
+ *   "group-storage:can-deposit" (the same fields) is asked with what it puts in (a group not formed yet).
  * - Content may count what a player's group keeps there: "group-storage:amount" { player, itemId, amount }.
  * - Content may give a group more spaces: "group-storage:capacity" { player, groupId, capacity }
  *   is asked at each opening (Group Ironman's storage unlocks), from Store.CAPACITY up to
@@ -180,11 +181,19 @@ function limitOf(player, groupId) {
   return Number.isFinite(request.remaining) ? request.remaining : null;
 }
 
+const totals = (slots) => slots.reduce((sum, item) => (item ? sum.set(item.id, (sum.get(item.id) ?? 0) + item.amount) : sum), new Map());
+
 /** What the session takes out of storage, as [{ id, amount }] by item (moving slots isn't taking). */
 function takenOut(session) {
-  const totals = (slots) => slots.reduce((sum, item) => (item ? sum.set(item.id, (sum.get(item.id) ?? 0) + item.amount) : sum), new Map());
-  const before = totals(Store.slotsOf(session.groupId));
-  const after = totals(session.storage);
+  return missing(totals(Store.slotsOf(session.groupId)), totals(session.storage));
+}
+
+/** What it puts in, the same way. */
+function putIn(session) {
+  return missing(totals(session.storage), totals(Store.slotsOf(session.groupId)));
+}
+
+function missing(before, after) {
   return [...before].filter(([id, amount]) => (after.get(id) ?? 0) < amount)
     .map(([id, amount]) => ({ id, amount: amount - (after.get(id) ?? 0) }));
 }
@@ -209,6 +218,8 @@ function save(player, closeAfter = false) {
     }
     const check = { player, groupId: session.groupId, items: taken, allowed: true, reason: null };
     if (taken.length) api.emitCustomEvent("group-storage:can-withdraw", check);
+    const added = putIn(session);
+    if (check.allowed !== false && added.length) api.emitCustomEvent("group-storage:can-deposit", Object.assign(check, { items: added }));
     if (check.allowed === false) {
       if (check.reason) player.getPacketSender().sendMessage(check.reason);
       View.refresh(player, Session.refill(session));

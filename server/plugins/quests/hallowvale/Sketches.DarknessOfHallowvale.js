@@ -28,7 +28,9 @@
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { giveReward, loadTranscripts } = require("../QuestRuntime");
+const { talkMaySetOff } = require("../../world/LastClick");
 const ROUTE = require("../quests/data/darkness-of-hallowvale-route.json");
+const { died } = require("../../world/Landing");
 
 module.exports = function attachSketches(context) {
   const { api, state, common, requirements, STAGE, VARBIT, PAGE } = context;
@@ -434,12 +436,12 @@ module.exports = function attachSketches(context) {
   /** "Vertida leads you through the ghetto.": fade, held box, the landing upstairs (t6005-6017). */
   function leadMessage(event) {
     const { player } = event;
-    if (!within(player, STAGE.SENT_BACK, STAGE.SKETCHING - 1)) return;
+    if (!within(player, STAGE.SENT_BACK, STAGE.SKETCHING - 1) || !talkMaySetOff(event)) return;
     event.handled = true;
     event.box = { statement: true, holdTicks: LEAD_TICKS.HOLD };
     Scenes.fade(player, true);
     common.later(player, LEAD_TICKS.MINIMAP, (p) => Scenes.controls(p, true));
-    common.later(player, LEAD_TICKS.LAND, (p) => p.moveTo(tile(LEAD_LANDING)));
+    common.later(player, LEAD_TICKS.LAND, (p) => { if (!died(p)) p.moveTo(tile(LEAD_LANDING)); });
     common.later(player, LEAD_TICKS.HOLD, (p) => {
       Scenes.fade(p, false);
       Scenes.controls(p, false);
@@ -557,7 +559,7 @@ module.exports = function attachSketches(context) {
     common.anim(player, animation);
     common.later(player, LADDER_TICKS, (p) => {
       climbing.delete(p);
-      p.moveTo(tile(destination));
+      if (!died(p)) p.moveTo(tile(destination));
     });
     return true;
   }

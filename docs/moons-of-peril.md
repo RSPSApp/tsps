@@ -327,7 +327,7 @@ cold (3276 tick 30293, 1104 tick 24201), not damage every tick.
 | 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
 
 Not breaking the block in time does up to 28 damage. With no weapon equipped, the player gets "With no weapon in hand, your hands
-begin to freeze over!" and takes 3-15 damage (Wiki; 9 in the rev-243 local recording, the only one with this message: no archive recording has it), and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki).
+begin to freeze over!" and takes 3-15 damage (Wiki; 9 in the rev-243 local recording, the only one with this message: no archive recording has it), and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki). Ours: with room in the hands, the inventory or the bank it comes back as the player leaves; without any it is saved and comes back at the login, at their feet if there is still no room. A lost connection that still holds them in the fight counts as leaving.
 
 ### Frost Storm (New Moon)
 

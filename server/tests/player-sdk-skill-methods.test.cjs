@@ -302,7 +302,7 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   assert.deepEqual(["Fire Blast", "Smoke Rush", "Ghostly Grasp"].map((n) => named(n).at.spellbook), ["normal", "ancient", "arceuus"], "the book each is cast from");
   // The staff a cast cannot do without, and a spell only some targets take (Wiki: Iban Blast, Saradomin Strike; Crumble Undead).
   for (const [name, some] of [["Iban Blast", ["Iban's staff", "Iban's staff (u)"]], ["Saradomin Strike", ["Saradomin staff", "Staff of Light"]],
-    ["Claws of Guthix", ["Guthix staff", "Staff of Balance", "Void knight mace"]], ["Flames of Zamorak", ["Staff of the Dead", "Zamorak staff"]], ["Magic Dart", ["Slayer's staff", "Slayer's staff (e)", "Staff of the Dead"]]]) {
+    ["Claws Of Guthix", ["Guthix staff", "Staff of Balance", "Void knight mace"]], ["Flames Of Zamorak", ["Staff of the Dead", "Zamorak staff"]], ["Magic Dart", ["Slayer's staff", "Slayer's staff (e)", "Staff of the Dead"]]]) {
     for (const staff of some) assert.ok(named(name).staves?.includes(staff), `${name}: ${staff} in ${named(name).staves}`);
     assert.ok(!named(name).staves.includes("Staff of fire"), name);
   }

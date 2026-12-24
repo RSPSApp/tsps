@@ -60,7 +60,8 @@ meeting, set after her "What do you do around here?" talk (1602).
   rotation 1) there, the player as desert_treasure_invisible_npc (716), synth 907, a held "MMMmmph!";
   twelve ticks later spotanim 78 again, the loc goes, synth 908, the chat closes. After the quest: his
   three-option menu with no greeting (4455), until Swan Song reaches him (its stage 110). The blessing and
-  the mushroom keep their own time, so a click during either cannot leave the player blocked.
+  the mushroom keep their own time, so a click during either cannot leave the player blocked; a player moved
+  away or killed during them, or during the squeeze into the grove, is let go on the next tick with nothing done (Ours).
 - **Blessing (3265-3271):** on the continue past "Then let us begin...": human_fairy_kneel_and_offer
   (3256), the spirit's human_fairy_take_and_hold_up (3257) and spotanim fairy_flower_enchant (568) at
   height 100, cam_moveto 6 east/4 south of the spirit and cam_lookat the spirit (height 375, rates

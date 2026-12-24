@@ -79,6 +79,24 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
   const BLESSING_CAMERA_RATES = { rate: 100, rate2: 100 };
   const BLESSING_TICKS = 6;
 
+  /** Whether the player a scene waited for is still in the world, alive and on the tile it began on. */
+  const stillThere = (player, tile) => player.isRegistered?.() !== false && player.getHitpoints() > 0 && !player.isDying
+    && Location.isSameTile(player.getLocation(), tile);
+
+  /** Gives the player their legs back, unless a death or a teleport holds them now: each lets go of them itself. */
+  function release(player) {
+    if (!player.isFinishingDeath?.() && !player.isTeleportingReturn?.()) player.getMovementQueue().setBlockMovement(false);
+  }
+
+  /** `onDone` after `ticks`, or `onLeft` on the first tick the player is dead or no longer on `state.tile`. */
+  function whileThere(player, state, ticks, onDone, onLeft) {
+    const task = new CountdownTask(state, ticks, () => (stillThere(player, state.tile) ? onDone() : onLeft()));
+    task.onTick = () => {
+      if (task.isRunning() && !stillThere(player, state.tile)) onLeft();
+    };
+    TaskManager.submit(task);
+  }
+
   const mushrooms = new Map();
 
   // ==========================================================================
@@ -94,11 +112,9 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
     malignius?.performAnimation?.(new Animation(HUMAN_CASTING()));
     synth(player, SYNTH_ZAMORAK_FLAME);
     player.getMovementQueue().reset().setBlockMovement(true);
-    const state = { casting: true };
+    const state = { casting: true, tile: player.getLocation().clone() };
     mushrooms.set(player, state);
-    TaskManager.submit(new CountdownTask(state, MUSHROOM_CAST_TICKS, () => {
-      if (mushrooms.get(player) === state) becomeMushroom(player);
-    }));
+    whileThere(player, state, MUSHROOM_CAST_TICKS, () => becomeMushroom(player), () => endMushroom(player));
   }
 
   /** The player is a mushroom for twelve ticks, saying a held "MMMmmph!" (1954-1966). */
@@ -119,7 +135,7 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
       } }, true)));
     const state = { object, tile };
     mushrooms.set(player, state);
-    TaskManager.submit(new CountdownTask(state, MUSHROOM_TICKS, () => endMushroom(player, true)));
+    whileThere(player, state, MUSHROOM_TICKS, () => endMushroom(player, true), () => endMushroom(player, true));
   }
 
   function endMushroom(player, natural = false, keepBlocked = false) {
@@ -128,15 +144,17 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
     mushrooms.delete(player);
     TaskManager.cancelTasks(state);
     if (state.casting) {
-      if (!keepBlocked) player.getMovementQueue().setBlockMovement(false);
+      if (!keepBlocked) release(player);
       return;
     }
-    if (natural) player.getPacketSender().sendGraphic(new Graphic(ZAMORAK_FLAME()), state.tile);
+    // Only the player still standing in it sees and hears it go.
+    const seen = natural && stillThere(player, state.tile);
+    if (seen) player.getPacketSender().sendGraphic(new Graphic(ZAMORAK_FLAME()), state.tile);
     ObjectManager.deregister(state.object, true);
     player.setNpcTransformationId(-1);
-    player.getMovementQueue().setBlockMovement(false);
+    release(player);
     if (natural) {
-      synth(player, SYNTH_OUT_OF_MUSHROOM);
+      if (seen) synth(player, SYNTH_OUT_OF_MUSHROOM);
       player.getDialogueManager().reset?.();
       const sender = player.getPacketSender();
       const open = sender.getChatboxGroupId?.() ?? -1;
@@ -161,7 +179,8 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
 
   /**
    * `onDone` runs six ticks on (the secateurs, then "It is done!"); the scene keeps its own time, so
-   * a click during it cannot strand the player blocked or the camera moved.
+   * a click during it cannot strand the player blocked or the camera moved. A player who is moved away or
+   * dies meanwhile is let go with nothing blessed.
    */
   function startBlessing(player, spirit, onDone) {
     endBlessing(player);
@@ -178,13 +197,12 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
       BLESSING_CAMERA_HEIGHT, BLESSING_CAMERA_RATES);
     sender.sendCameraLookAt(at.getX(), at.getY(), BLESSING_CAMERA_HEIGHT, BLESSING_CAMERA_RATES);
     synth(player, SYNTH_ENCHANT_FLOWER);
-    const state = { start: player.getLocation().clone() };
+    const state = { tile: player.getLocation().clone() };
     blessings.set(player, state);
-    TaskManager.submit(new CountdownTask(state, BLESSING_TICKS, () => {
-      if (blessings.get(player) !== state) return;
+    whileThere(player, state, BLESSING_TICKS, () => {
       endBlessing(player);
       onDone?.();
-    }));
+    }, () => endBlessing(player));
   }
 
   function endBlessing(player) {
@@ -192,7 +210,7 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
     if (!state) return false;
     blessings.delete(player);
     TaskManager.cancelTasks(state);
-    player.getMovementQueue().setBlockMovement(false);
+    release(player);
     player.getPacketSender().sendCameraReset();
     return true;
   }
@@ -240,11 +258,12 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
   function enterGroveCopy(player) {
     squeezeBox(player, () => {
       sidestep(player);
+      const tile = player.getLocation().clone();
       player.getMovementQueue().reset().setBlockMovement(true);
-      TaskManager.submit(new CountdownTask(player, 1, () => {
-        player.getMovementQueue().setBlockMovement(false);
-        if (player.isRegistered?.() === false) return;
-        openGrove(player);
+      // Its own key: another system's cancelTasks(player) must not leave the player held at the gap.
+      TaskManager.submit(new CountdownTask({}, 1, () => {
+        release(player);
+        if (stillThere(player, tile)) openGrove(player);
       }));
     });
   }

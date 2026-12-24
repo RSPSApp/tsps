@@ -32,6 +32,7 @@ relog. A few things no capture shows are still inferred.
 - **fixed** Logging out while swimming or crossing no longer saves the player on the river, and teleporting out of the water ends the swim or crossing where it lands. A save that skipped the logout hook (shutdown, tick error) is cleaned up at the next login.
 - **fixed** The tomb's chest gives another Glarial's amulet while one is only worn (885e3d5b); it said it was empty.
 - **fixed** The urn on the completion scroll is drawn at live's zoom, 400 (262164b0 and e5579b81); it was drawn at 1.
+- **fixed** Hudon's talk sets the stage as he says "I'm fine alone.", Gerald's flag (9108) comes with "You could ask Hadley the tourist guide." and Golrie's (9110) with "Oh that. Yes, have it." (885e3d5b). Hudon's came one Continue late, the other two early, so a talk with Gerald cut short was never offered again.
 - **open** Not in any capture, so inferred: the rope crossing back north; the statue before the runes are placed (it reuses the chalice's flood); the raised room's way out; how long the tomb chest stays open; the full-pack words for the bookcase and Golrie's crate; that the fall cannot kill.
 - **open** "Hello, are you okay?" keeps another quest's chat head animation (567; Waterfall's capture has 588), as animations are keyed by speaker and words.
 - **fixed** Dismissing the raft or downstream arrival message left movement blocked until logout. The player is free as soon as that message shows.

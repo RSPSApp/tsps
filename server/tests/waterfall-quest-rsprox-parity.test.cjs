@@ -144,3 +144,56 @@ test("the completion scroll draws the urn at zoom 400 (262164b0 t17856, e5579b81
   const scroll = f.calls.find((call) => call.name === "sendItemOnInterfaces" && call.args[0] === (153 << 16 | 5));
   assert.deepEqual(scroll?.args.slice(1), [I.urn, 400]);
 });
+
+// 4. When a talk counts.
+/** Continues the talk, checking `value` before the line starting `at` shows and after it does. */
+async function countsAt(f, at, value) {
+  for (let i = 0; i < 20; i++) {
+    const text = h.shown(f)?.text ?? "";
+    if (text.startsWith(at)) {
+      assert.equal(value(), true, `counted as "${at}" is shown`);
+      return;
+    }
+    assert.equal(value(), false, `counted too early, at "${text}"`);
+    await h.continueLine(f);
+  }
+  assert.fail(`never said: ${at}`);
+}
+const lastVarbit = (f, id) => sent(f, "sendVarbit", id).at(-1) === 1;
+
+test("Hudon's talk moves the quest on as he says he's fine alone (885e3d5b t2645)", async (t) => {
+  const f = actor(t, { stage: 1, at: [2512, 3481, 0] });
+  await h.talk(f, h.spawn(f, NPC.hudon, [2511, 3482, 0]));
+  await countsAt(f, "I'm fine alone.", () => h.stage(f) === 2);
+  assert.equal(sent(f, "sendConfig", VARP).at(-1), 2);
+});
+
+test("Gerald's talk counts as he names Hadley (885e3d5b t2708), and is told again until then", async (t) => {
+  const f = actor(t, { stage: 2, at: [2527, 3413, 0] });
+  const gerald = h.spawn(f, NPC.gerald, [2528, 3413, 0]);
+  await h.talk(f, gerald);
+  await h.continueLine(f);
+  await walk(f, [2527, 3415]);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null, "cut short");
+  await h.talk(f, gerald);
+  assert.match(h.shown(f)?.text ?? "", /^Blimey!/);
+  await countsAt(f, "You could ask Hadley the tourist guide.", () => lastVarbit(f, GERALD_CHAT));
+});
+
+test("Golrie's talk counts as he gives the pebble away (885e3d5b t3344)", async (t) => {
+  const f = actor(t, { stage: 3, at: [2515, 9580, 0], items: [I.golrieKey] });
+  await h.talk(f, h.spawn(f, NPC.golrie, [2516, 9580, 0]));
+  await countsAt(f, "Oh that. Yes, have it.", () => lastVarbit(f, GOLRIE_CHAT));
+  assert.equal(held(f, I.pebble), 1);
+});
+
+test("Golrie's talk doesn't count with no room for the pebble", async (t) => {
+  const f = actor(t, { stage: 3, at: [2515, 9580, 0], items: Array(28).fill(385) });
+  const golrie = h.spawn(f, NPC.golrie, [2516, 9580, 0]);
+  await h.converse(f, () => h.talk(f, golrie));
+  assert.equal(held(f, I.pebble), 0);
+  assert.equal(lastVarbit(f, GOLRIE_CHAT), false);
+  await h.talk(f, golrie);
+  assert.equal(h.shown(f)?.text, "Who are you, and what are you doing here?");
+});

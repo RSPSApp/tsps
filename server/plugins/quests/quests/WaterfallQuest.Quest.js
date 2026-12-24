@@ -925,6 +925,13 @@ module.exports = function registerWaterfallQuest(api) {
     if (inRiver) player.moveTo(ROCK_ROUTE_TILE);
   }
 
+  /** Remembers a talk for good, with its varbit. */
+  function meet(player, attribute) {
+    if (flag(player, attribute)) return;
+    setFlag(player, attribute);
+    sendWaterfallVarbits(player);
+  }
+
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== ALMERA_NPC_ID || hook !== START_HOOK) return;
     if (stageOf(player) < STAGE_STARTED) {
@@ -933,27 +940,30 @@ module.exports = function registerWaterfallQuest(api) {
     }
   }
 
+  /** Hudon's, Gerald's and Golrie's talks count as their last line of news is shown, not once it is continued. */
   function handleLine(request) {
     const { player, npcId } = request;
     const text = String(request.text ?? "");
     if (npcId === HUDON_NPC_ID && text.includes("I'm fine alone")) {
-      request.after = () => {
+      request.before = () => {
         if (stageOf(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_HUDON);
       };
       return;
     }
     if (npcId === GERALD_NPC_ID) {
-      if (!flag(player, GERALD_MET_ATTRIBUTE)) {
-        setFlag(player, GERALD_MET_ATTRIBUTE);
-        sendWaterfallVarbits(player);
+      if (text.includes("You could ask Hadley")) request.before = () => meet(player, GERALD_MET_ATTRIBUTE);
+      return;
+    }
+    if (GOLRIE_IDS.has(npcId)) {
+      if (text.includes("Yes, have it")) {
+        request.before = () => {
+          if (hasPebble(player)) meet(player, GOT_PEBBLE_ATTRIBUTE);
+        };
       }
       return;
     }
     if (npcId === HADLEY_NPC_ID) {
-      if (!flag(player, HADLEY_MET_ATTRIBUTE)) {
-        setFlag(player, HADLEY_MET_ATTRIBUTE);
-        sendWaterfallVarbits(player);
-      }
+      meet(player, HADLEY_MET_ATTRIBUTE);
     }
   }
 
@@ -972,8 +982,6 @@ module.exports = function registerWaterfallQuest(api) {
           if (!player.getInventory().isFull()) {
             player.getInventory().adds(GLARIALS_PEBBLE_ITEM_ID, 1);
             event.box = { items: [GLARIALS_PEBBLE_ITEM_ID] };
-            setFlag(player, GOT_PEBBLE_ATTRIBUTE);
-            sendWaterfallVarbits(player);
           }
         }
         break;

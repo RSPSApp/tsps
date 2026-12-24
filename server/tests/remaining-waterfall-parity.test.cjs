@@ -181,8 +181,10 @@ const itemOnObject = (p, objectId, itemId, x, y, z = 0) => ({
 const say = (q, p, npcId, text) => {
   const request = { player: p, npcId, text };
   q.emit('npc-dialogue:line', request);
+  request.before?.();
   request.after?.();
 };
+const GIVES_PEBBLE = "Oh that. Yes, have it. It's just some old elven junk I believe.";
 
 function startToPebble(q, p) {
   q.emit('npc-dialogue:hook', { player: p, npcId: NPC.almera, hook: 'quest:waterfall-quest:start' });
@@ -194,6 +196,7 @@ function startToPebble(q, p) {
   q.call('onObjectInteraction', objectEvent(p, ID.golrieCrate, 2548, 9565));
   q.call('onObjectInteraction', objectEvent(p, ID.golrieGate, 2515, 9575));
   q.emit('npc-dialogue:action', { player: p, npcId: NPC.golrie, stepId: '2-d8NO', kind: 'message', handled: false });
+  say(q, p, NPC.golrie, GIVES_PEBBLE);
   q.emit('npc-dialogue:action', { player: p, npcId: NPC.golrie, stepId: '2HNViG', kind: 'message', handled: false });
 }
 
@@ -243,6 +246,7 @@ test('start, raft, Hudon, bookcase, Golrie key and pebble use only normal intera
   assert.equal(p.attributes.get('waterfall-quest:golrie-gate'), 1, 'key unlocks the shared physical door');
 
   q.emit('npc-dialogue:action', { player: p, npcId: NPC.golrie, stepId: '2-d8NO', kind: 'message', handled: false });
+  say(q, p, NPC.golrie, GIVES_PEBBLE);
   assert.equal(p.count(ID.pebble), 1);
   assert.equal(q.quest.getStage(p), STAGE.book, 'the pebble itself does not advance the varp');
   assert.equal(p.attributes.get('waterfall-quest:got-pebble'), 1);

@@ -295,10 +295,19 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   assert.deepEqual(result.filter((m) => !m.inputs.length).map((m) => m.name), [], "every cast takes runes");
   // The hardest a spell hits (Wiki: Wind Strike 2, Fire Bolt 12, Ice Barrage 30); one that only curses, and a teleport, has none.
   assert.deepEqual(["Wind Strike", "Fire Bolt", "Ice Barrage", "Confuse", "Varrock Teleport"].map((n) => named(n).maxHit), [2, 12, 30, undefined, undefined]);
+  // It grows with the Magic level (Wiki: a strike hits as hard as the best strike the caster has the level for; Magic Dart 10 + a tenth).
+  const hitAt = (n, level) => (named(n).maxHits ?? [{ level: 1, maxHit: named(n).maxHit }]).filter((s) => s.level <= level).at(-1).maxHit;
+  assert.deepEqual(["Wind Strike", "Wind Bolt", "Wind Blast", "Wind Wave", "Wind Surge", "Fire Strike", "Ice Barrage"].map((n) => hitAt(n, 99)), [8, 12, 16, 20, 24, 8, 30]);
+  assert.deepEqual([hitAt("Wind Strike", 12), hitAt("Wind Strike", 13), hitAt("Magic Dart", 50), hitAt("Magic Dart", 99)], [6, 8, 15, 19]);
   assert.deepEqual(["Fire Blast", "Smoke Rush", "Ghostly Grasp"].map((n) => named(n).at.spellbook), ["normal", "ancient", "arceuus"], "the book each is cast from");
   // The staff a cast cannot do without, and a spell only some targets take (Wiki: Iban Blast, Saradomin Strike; Crumble Undead).
-  assert.deepEqual(["Iban Blast", "Saradomin Strike", "Fire Blast"].map((n) => named(n).staff), ["Iban's staff", "Saradomin staff", undefined]);
-  assert.deepEqual(["Crumble Undead", "Fire Bolt"].map((n) => named(n).limitedTargets), [true, undefined]);
+  for (const [name, some] of [["Iban Blast", ["Iban's staff", "Iban's staff (u)"]], ["Saradomin Strike", ["Saradomin staff", "Staff of Light"]],
+    ["Claws of Guthix", ["Guthix staff", "Staff of Balance", "Void knight mace"]], ["Flames of Zamorak", ["Staff of the Dead", "Zamorak staff"]], ["Magic Dart", ["Slayer's staff", "Slayer's staff (e)", "Staff of the Dead"]]]) {
+    for (const staff of some) assert.ok(named(name).staves?.includes(staff), `${name}: ${staff} in ${named(name).staves}`);
+    assert.ok(!named(name).staves.includes("Staff of fire"), name);
+  }
+  assert.equal(named("Fire Blast").staves, undefined);
+  assert.deepEqual(result.filter((m) => m.limitedTargets).map((m) => m.name).sort(), ["Crumble Undead", "Dark Demonbane", "Inferior Demonbane", "Superior Demonbane"]);
   // Varrock Teleport: level 25, 35 XP, 1 Law, 3 Air, 1 Fire, landing in Varrock's square.
   const varrock = named("Varrock Teleport");
   assert.equal(varrock.level, 25);

@@ -32,4 +32,7 @@ test("sdk.data.item says whether an item can be traded", async (t) => {
   const { sdk } = await scenario(t, { at: [3222, 3218, 0] });
   const { item, items } = sdk.data;
   assert.deepEqual([item(items.RUNE_PICKAXE).tradeable, item(items.DRAMEN_STAFF).tradeable, item(items.RUNECRAFT_CAPE).tradeable], [true, false, false]);
+  // Burnt fish and a broken pickaxe go to another player, not to the Exchange (Wiki).
+  for (const id of [items.BURNT_FISH, items.BROKEN_PICKAXE]) assert.deepEqual([item(id).tradeable, item(id).onGrandExchange], [true, false], item(id).name);
+  assert.equal(item(items.RUNE_PICKAXE).onGrandExchange, true);
 });

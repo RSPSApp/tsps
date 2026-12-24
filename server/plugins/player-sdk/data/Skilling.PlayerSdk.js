@@ -39,7 +39,7 @@ class QueriesDataSkilling {
   /**
    * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
    * products, herbs and potions, bones buried, offered on an altar or worshipped at the Ectofuntus, pickpockets, stalls, Agility courses, combat
-   * spells (`maxHit`: the hardest one hits before gear and weakness; `staff`: the one it cannot be cast without; `limitedTargets`: it refuses some, as Crumble Undead does the living) and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
+   * spells (`maxHit`: the hardest one hits before gear and weakness, at the level it is first cast; `maxHits`: `[{ level, maxHit }]`, each Magic level from which it hits harder, when it does; `staves`: the weapons that cast it, any one of them, when it needs one; `limitedTargets`: it refuses some, as Crumble Undead does the living) and the spellbook teleports with the runes each cast takes and where a teleport lands), with level, XP, tools, inputs,
    * outputs and what to click (DataServer.PlayerSdk.js reads the committed skill-methods.json that scripts/player-sdk-data.cjs exports). `{ skill, level }` keeps one skill and what that level allows.
    * `makes` is how many one action makes, on a row that makes more than one; where the number is random it is the least, and `makesMax` the most. Rune
    * and farming rows have neither: how many they give depends on level or luck.

@@ -209,7 +209,7 @@ function build(core) {
      * weaponInterface, value, actions, members }`. members is true for a members-only item;
      * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
-     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; attackSpeed is a weapon's ticks
+     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; tradeable is whether players can trade it, onGrandExchange whether the Exchange takes it (burnt fish: only the first); attackSpeed is a weapon's ticks
      * between attacks (a scimitar 4, a two-handed sword 7), else null; ranged is a ranged weapon's
      * ammunition and range, as the wiki lists them (`{ ammo, selfAmmo, distance, longRange }`: a shortbow fires bronze and iron
      * arrows), else null.
@@ -224,7 +224,8 @@ function build(core) {
         bonuses: definition.getBonuses?.() ?? [],
         twoHanded: definition.isDoubleHanded?.() === true,
         stackable: definition.isStackable?.() === true,
-        tradeable: definition.isTradeable?.() === true,
+        tradeable: definition.isPlayerTradeable?.() === true,
+        onGrandExchange: definition.isTradeable?.() === true,
         equipSlot: definition.getEquipmentType?.()?.getSlot?.() ?? -1,
         weaponInterface: interfaces.get(definition.getWeaponInterface?.()) ?? null,
         attackSpeed: weaponSpeed(core, itemId, definition),
@@ -237,6 +238,8 @@ function build(core) {
     /**
      * Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. With `questDone(name)`,
      * the quest it is worn after too (a rune platebody, a dragon scimitar); without it only the levels are judged.
+     * Part of a quest, or training, is not judged either: the game also asks for that before some items (hastae, the dragonfire
+     * shield, the comp ogre bow, the gadderhammer, the Recipe for Disaster weapons).
      */
     canWearWithStats(stats, itemId, questDone = null) {
       const quest = questDone ? require("./DataServer.PlayerSdk").wearQuest(itemId) : null;

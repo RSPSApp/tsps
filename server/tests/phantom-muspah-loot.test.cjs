@@ -8,6 +8,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Location } = require("../dist/game/model/Location");
 const Drops = require("../plugins/npcs/NpcDrops.plugin");
+const { buildDrops } = require("../plugins/interface/monsterexamine/Drops.MonsterExamine");
 
 const { rollTable, tablesByNpc, loadDrops } = Drops.__internals;
 const ESSENCE = 27616, CACHE = 27622, ICON = 27627, SHARD = 27614;
@@ -92,4 +93,16 @@ test("a world's boss rare multiplier raises the cache, icon and shard, still one
   }
   bossMultiplier = 1;
   near(rares / 20_000, 70 / 163, "7 in 100, ten times as heavy");
+});
+
+test("the drop viewer shows a group's items at the chance of reaching the group times the choice within it", () => {
+  const shown = (id, items) => {
+    const table = [...tablesByNpc.values()].flat().find((candidate) => candidate.table_id === id);
+    const { rows } = buildDrops({ table: structuredClone(table) }, (item) => `Item ${item}`);
+    return items.map((item) => rows.filter((row) => row.icon === item && row._path.length === 0).map((row) => row.detail.split("base ")[1]));
+  };
+  // One row for each supply, not one for each of the eight bundles it could come in.
+  assert.deepEqual(shown("phantom_muspah", PAIRS.flat()), Array(6).fill(["1/9"]));
+  assert.deepEqual(shown("corporeal_beast", [12823, 12827, 12819]), [["1/1,365"], ["1/1,365"], ["1/4,095"]], "the sigils");
+  assert.deepEqual(shown("alchemical_hydra", [22971, 22973, 22969]), [["1/540"], ["1/540"], ["1/540"]], "the ring pieces");
 });

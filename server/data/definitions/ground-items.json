@@ -1794,7 +1794,6 @@
   {"id":1171,"location":{"x":3204,"y":3515,"z":0},"amt":1,"respawn":50,"description":"UNDIFINED"},
   {"id":7155,"location":{"x":1822,"y":4827,"z":1},"amt":1,"respawn":0,"description":"Cabin Fever enemy-ship rope"},
   {"id":7156,"location":{"x":1814,"y":4825,"z":0},"amt":1,"respawn":0,"description":"Cabin Fever ship tinderbox"},
-  {"id":7156,"location":{"x":3806,"y":2873,"z":1},"amt":1,"respawn":20,"members":true,"description":"Harmony Island: crashed ship tinderbox (rsprox 3032)"},
   {"id":526,"location":{"x":1636,"y":2934,"z":0},"amt":1,"respawn":100,"members":true,"description":"Colossal Wyrm Remains"},
   {"id":526,"location":{"x":1625,"y":2924,"z":0},"amt":1,"respawn":100,"members":true,"description":"Colossal Wyrm Remains"},
   {"id":526,"location":{"x":1643,"y":2905,"z":0},"amt":1,"respawn":100,"members":true,"description":"Colossal Wyrm Remains"},

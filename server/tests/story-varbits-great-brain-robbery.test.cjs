@@ -109,6 +109,12 @@ test("the crate is the map's own and one use puts every cat held in it", async (
   assert.deepEqual([varbit(f, "cats"), amount(f, I.WOODEN_CAT), h.stage(f), shown(f, 22489)], [10, 2, 12, 22455]);
 });
 
+test("the ship's deck has a tinderbox that comes back (rsprox 231/03032)", () => {
+  const found = h.core.World.getItems().filter((item) => item.getItem().getId() === I.TINDERBOX_3
+    && item.getPosition().getX() === 3806 && item.getPosition().getY() === 2873 && item.getPosition().getZ() === 1);
+  assert.deepEqual(found.map((item) => item.respawns()), [true]);
+});
+
 test("the tinderbox from the ship's deck lights the fuse at the door", async (t) => {
   const f = actor(t, { stage: 15, items: [I.KEG_2, I.FUSE_2, I.TINDERBOX_3] });
   use(f, I.KEG_2, DOOR, [3805, 2844, 0]);

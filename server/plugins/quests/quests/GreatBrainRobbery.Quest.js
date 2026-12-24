@@ -201,6 +201,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
   const PLANK_ITEM_ID = ItemIdentifiers.PLANK; // 960
   const TINDERBOX_ITEM_IDS = [ItemIdentifiers.TINDERBOX, ItemIdentifiers.TINDERBOX_3]; // 590, and 7156 (fever_tinderbox) from the ship's deck
+  const SHIP_TINDERBOX = { x: 3806, y: 2873, z: 1, respawnTicks: 20 }; // on the crashed ship's deck (rsprox 231/03032); the 20 ticks are ours
   const FISHBOWL_HELMET_ITEM_ID = ItemIdentifiers.FISHBOWL_HELMET; // 7534
   const DIVING_APPARATUS_ITEM_ID = ItemIdentifiers.DIVING_APPARATUS; // 7535
   const MEDALLION_OF_THE_DEEP_ITEM_ID = ItemIdentifiers.MEDALLION_OF_THE_DEEP;
@@ -1098,6 +1099,13 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
    * id, so broken stairs are claimed through ladders:climb as well. Fixed stairs go on to the recorded
    * crossing.
    */
+  /** The Wiki's item spawns, which ground-items.json is imported from, do not list it. */
+  function placeShipTinderbox() {
+    const { GroundItemState, Item, ItemOnGround, ItemOnGroundManager, Location } = api.core;
+    ItemOnGroundManager.register(new ItemOnGround(GroundItemState.SEEN_BY_EVERYONE, undefined, new Location(SHIP_TINDERBOX.x, SHIP_TINDERBOX.y, SHIP_TINDERBOX.z),
+      new Item(ItemIdentifiers.TINDERBOX_3), false, SHIP_TINDERBOX.respawnTicks, null, true));
+  }
+
   function claimStairsClimb(request) {
     const { object, player } = request;
     if (climbLibraryLadder(request)) return;
@@ -2148,6 +2156,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onNpcDialogueCondition(answerRepairCondition);
   api.onCustomEvent("npc-dialogue:choice", repairAnchor);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onServerStartup(placeShipTinderbox);
   api.onCustomEvent("ladders:climb", claimStairsClimb);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("gravestones:grave-location", graveOutsideMonastery);

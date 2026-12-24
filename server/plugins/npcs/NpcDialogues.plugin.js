@@ -1350,7 +1350,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       }
       if (step.type === "condition_chosen") {
         chain.add(new ActionDialogue(index++, { execute: () => {
-          api.emitCustomEvent("npc-dialogue:condition", { player, npc: event.npc, npcId, definition, text: step.text, stepId: step.id });
+          api.emitCustomEvent("npc-dialogue:condition", { player, npc: event.npc, npcId, definition, playing: context.playing, text: step.text, stepId: step.id });
           run(rest, currentRecord);
         } }));
         startChain(chain);

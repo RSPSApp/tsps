@@ -2150,12 +2150,6 @@
     "While waiting for a response by the player:": 1
    }
   },
-  "Geoff": {
-   "quest": {
-    "If the player has never trapped goats before:": 1,
-    "If the player has trapped goats before first speaking to Geoff:": 1
-   }
-  },
   "Ghommal": {
    "scene": {
     "If the player does not have free inventory space:": 1,

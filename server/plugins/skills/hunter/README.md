@@ -64,12 +64,16 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   rare-part pity/outfit rates, four loot sacks, quetzal-whistle blueprints and guild armour.
 - **Broavs** (`Broavs.Hunter.js`): While Guthix Sleeps pit trapping, wild broav capture, hunting-expert
   training, release and pick-up.
+- **Goats** (`Goats.Hunter.js`): the goat pit on Wyrmscraig, from 60 Hunter and Sheep Herder. Spikes and a cattleprod
+  from the supplies beside Geoff, one set of spikes a pit, goats driven in with the cattleprod (20 XP) or dragged across
+  with Telekinetic Grab or Dark Lure (10 XP), 16 to 24 to a pit by Hunter level, then 100 to 179 XP and a horn or a fur
+  for each goat cleared, one a tick. See [Goat hunting](#goat-hunting).
 - **Free bird snare** (`Supplies.Hunter.js`): Take on the Isle of Souls bird snare loc
   (`hunting_bird_snare_for_taking`, 2167,2981) plays human_pickupfloor and gives one bird snare with
   sound 2582 a tick later; holding three it says "You already have plenty of those." (rsprox.net
   recording 70, rev 227 Leagues V, ticks 2603-2627). Only the inventory counts, and the cap of three is
   the one recorded boundary (refused at 3, taken at 2); the full-inventory reply is not recorded.
-- **Pets**: baby chinchompas, Herbi and Quetzin roll from `hunter:success`; spawns for the
+- **Pets**: baby chinchompas, Herbi, Quetzin and Mr McGroot roll from `hunter:success`; spawns for the
   Varlamore creatures/moths, guild NPCs and tecu salamanders live in `npc-spawns.json`.
 
 ## Approximations and known limits
@@ -87,12 +91,71 @@ interpolation in `Context.probability`. Where the Wiki publishes no numbers, the
   (larupia capture: teased at 252, gave up at 355). Ours: the 16-tile range. Sunlight/moonlight antelopes
   use the Wiki's flat 255/255 chart.
 - Lucky jars only give one clue-table roll; another plugin may answer `hunter:lucky-loot`.
-- Wyrmscraig goats, Letvek and Stymphalak have no usable rev237 assets and are excluded. Aerial
+- Letvek and Stymphalak have no usable rev237 assets and are excluded. Aerial
   fishing uses king worms/fish offcuts because fish chunks and javelin heads are absent.
 - Box traps need Eagles' Peak from stage 6, when Nickolaus teaches them at the camp (the Wiki asks
   for partial completion); quest plugins answer `quest:is-complete`, or the fallback reads
   `quest.<key>.stage >= 2`. Tracking, box traps, Herbiboar and a full drift-net cycle have been
   played through with the agent MCP; most other methods have not.
+
+## Goat hunting
+
+Sources: the Wiki ([Goat hunting](https://oldschool.runescape.wiki/w/Goat_hunting),
+[Goat Pit](https://oldschool.runescape.wiki/w/Goat_Pit), [Wyrmscraig Goat](https://oldschool.runescape.wiki/w/Wyrmscraig_Goat),
+Geoff and his transcript), the cache, a rev 243 recording that dkmako made and described in
+[#10149](https://github.com/RSPSApp/tsps/issues/10149) (the supplies, 6 goats prodded in, 23 dragged in with Telekinetic Grab,
+29 cleared, Geoff's first talk), and these videos read frame by frame, as no recording of the pit was found on rsprox.net or
+rsprox.com: [A](https://www.youtube.com/watch?v=wc0hPraqFVs), [B](https://www.youtube.com/watch?v=-vwOJXV4JOE),
+[C](https://www.youtube.com/watch?v=M6AFjSvRW3U), [D](https://www.youtube.com/watch?v=vqsyNaqv2sg),
+[E](https://www.youtube.com/watch?v=YaEaYKDkKh8), [F](https://www.youtube.com/watch?v=coR3ZnzgqM8).
+
+- **The pit** is the player's own: loc 62343 (`goat_pit`) turns on varbit 15726 (`goat_pit_state`: 0 empty, 1 lined, 2 one
+  goat, 3 some, 4 full). It shares varp 5706 with the spikes (15724), the count (15725) and Geoff's introduction (15727).
+  All of it is saved, as Geoff's bit has to be.
+- **The goats** are shared, and somebody else's goat can't be taken over while it moves. They live where #10149 saw them, within
+  three tiles of home, and are back there nine ticks after they go. Their options are off from the edge of the pit until then.
+- **The supplies** (#10149): animation 832, sound 2582, the item and the line on one tick.
+- **Lining** (#10149): the line comes with animation 14474; two ticks later one set of spikes is used, with sound 12044.
+- **Prod** (#10149; A 2:43 to 2:53, B 4:10 and 6:33): the goat bleats (12037) and runs from the tick after, two tiles a tick, to
+  the middle of the pit's side. A tick after it gets there it screams (12042), the tick after that it leaps (14461), and two
+  ticks later it counts. It goes in from a row beside the pit too. A goat not sent at the pit runs up to five tiles, less when
+  the ground stops it: #10149's two went five tiles to the water and four to a blocked tile.
+- **Spells** (#10149; C 6:36 to 7:14, B 7:01 to 9:00): when the spell lands and the line from the goat to the caster crosses
+  the pit, the goat bleats (12037) and is dragged to the side of the pit nearest to it, 30 client cycles a tile (an exact
+  move), and leaps with 14463 a tick after it gets there, without a scream. The pit may be lined while the spell flies. Dark
+  Lure lands when Telekinetic Grab would, 46 client cycles after the cast and 10 more a tile, its hit (1884, height 124) and
+  sound (5031) sent with the cast: rsprox.net 1858 (rev 227, on implings), ticks 33510, 33875 and 34006. Its leap is the one
+  in Jagex's launch clip (Wiki file "Wyrmscraig Launches July 29! (19).gif"), compared with the cache's frames.
+- **No sharp spikes** (#10149): a prodded goat goes to the edge and stops there; the tick after, as it turns to the pit, comes
+  "You need to replace the spikes in the pit."
+- **Shouts:** the sounds go to the player alone and come every time (#10149), the shouts only sometimes. Counted in #10149
+  and A to C: "BAAAAAH!" 8 of 15, "Baaaaaaaaaaa!" 5 of 11 and "Baaaa?" 10 of 37, here one in two, one in two and one in four.
+- **On its way** a goat goes in whatever happens to the pit: 25 can end up in a pit for 24 (B 7:41 to 8:08).
+- **Clearing** (#10149; A 2:03 to 2:14): the first goat on the click's own tick, breaking the spikes, then one a tick, each with
+  animation 827 and sound 2582. A full pack ends it, and the rest stay in the pit.
+- **Geoff** has introduced himself as the player's last line opens (#10149), so leaving before that starts him over.
+- **Rumours:** Gilman, Cervus and Teco, with Sheep Herder and 62 Sailing; a hoof at 1/48, sure by the 96th goat (90 in the
+  guild hunter outfit). Never in a league, as the Wiki names no region for it.
+
+Ours, as I found no source:
+
+- A prod reaches a pit up to five tiles off (as far as a goat runs; four is the furthest seen), when the goat is no further to
+  the side than it is from it.
+- A goat pulled by a spell without the pit in between comes up to five tiles closer, and no further than beside the caster.
+- A full pit does as an unlined one, and the spells as the prod does: the goat stops at the edge, where the line comes.
+- Dark Lure drags, bleats and leaps as #10149 saw Telekinetic Grab do.
+- A player on the tile a prodded goat leaps from holds it up, as players do any NPC here; after 10 ticks the goat gives up.
+- "You need some wooden spikes to line the pit.", the refusal below 60 Hunter, Inspect on a lined pit with no goats, and what
+  the spikes' supply says to a full pack. The spikes can't be banked (Wiki, Wooden spikes); the line for it is the one other such
+  items have.
+- A second Telekinetic Grab within five ticks waits for the first to end, unless the player clicks on something else here.
+  The spell's own five ticks are B 4:02's.
+- Dark Lure keeps its 17 ticks between casts here too (Wiki, Dark Lure: "10.2 second cooldown"; the twelve casts of rsprox.net
+  1858 are 19 or more apart), and one clicked sooner does nothing. In Jagex's clip (19) two on goats are about nine ticks apart.
+- When a player had goats in the pit before talking to Geoff, he has introduced himself as his last line opens.
+
+Left out: a failed prod. Jagex's design post spoke of "roughly 15% at Level 60 Hunter", but nothing since the release shows a
+well-aimed goat refusing. Also left out: shipping a goat to Port Sarim for 1,000 Sailing XP (Wiki, Wyrmscraig Goat).
 
 ## Trap, catch and trail feedback
 

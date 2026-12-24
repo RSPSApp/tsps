@@ -344,6 +344,15 @@ test("a watched hunt ends by the mine wherever the player set off from (ec55f06b
   assert.deepEqual(at(f), [2843, 3048, 0]);
 });
 
+for (const [name, spear] of [["before the spear (fbeb42e0 t7155)", 0], ["after it (8c29c761 t17905-17911)", 7]]) test(`his first potion, ${name}: one line, then its box`, async (t) => {
+  const f = actor(t, { at: BY_TAMAYU, stage: 3, items: [POTION], attributes: { [K("tamayu")]: 3, [K("spear")]: spear } });
+  const npc = h.spawn(f, TAMAYU, [2841, 3044, 0]);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: POTION, slot: 0, widgetId: 149 << 16 });
+  await until(f, "I've noticed you commenting on the Shaikahan's agility.");
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "You hand over the agility potion to Tamayu.");
+});
+
 test("the beast's blows: his parry, its attack, sound 1262 and one of his four cries (fbeb42e0 t7098, ec55f06b t1887, f4b5faa8 t1893)", async (t) => {
   const f = await setOff(t, { luck: 0.6 });
   pass(f, 1);

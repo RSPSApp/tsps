@@ -182,9 +182,9 @@ module.exports = function attachTamayu(api, t) {
   function line(event) {
     const { player, npcId, text } = event;
     if (!IDS.has(npcId) || !t.isPage(event)) return;
-    // Both captures hand a four-dose potion before any spear: the player says only "I've noticed you
-    // commenting on the Shaikahan's agility. Try drinking this potion." (local 1001562 tick 7155).
-    if (text === MORE_POTION && !(flags(player) & 1)) event.skip = true;
+    // His first potion, before the spear (fbeb42e0 t7155) or after it (8c29c761 t17906): the player says only "I've
+    // noticed you commenting on the Shaikahan's agility. Try drinking this potion."
+    if (text === MORE_POTION && !agility(player)) event.skip = true;
     // His word on the first hunt is one of two (8c29c761 t17868); how often each comes is ours. With a spear it is the Wiki's.
     if (text === TOO_AGILE && !(flags(player) & 1) && Math.random() < 0.5) event.text = CANNOT_MATCH;
     if (text === JOIN) {

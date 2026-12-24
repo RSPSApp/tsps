@@ -109,7 +109,7 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   t2010-2045, 8c29c761 t17952-17980, ad3d17b3 t21290-21328). About the arena: two pelicans, a cormorant and seaweed at
   2529,4583, 2542,4582, 2512,4591, 2555,4545 and 2556,4574 (the last two fbeb42e0 t7237). The potion and the spear are item boxes;
   after the potion's "Thank you Bwana. Now I must prepare for my next hunt." he drinks it (human_eat) and speaks
-  4 ticks later (t7168-7172); with a four-dose potion before any spear the player says only "I've noticed you
+  4 ticks later (t7168-7172); with his first potion, before the spear or after it (8c29c761 t17905-17911), the player says only "I've noticed you
   commenting on the Shaikahan's agility. Try drinking this potion." (t7155; 75 t4569). The monkey corpse box:
   he skins it (human_cooking, 896) as it is continued and "Tamayu hands you some monkey skin and bones." comes 4
   ticks later with them (t7316-7324). After the quest: "Tamayu trains you in fighting technique." is a message

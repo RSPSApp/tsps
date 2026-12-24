@@ -182,7 +182,7 @@ for (const [who, spare] of [["who is teleporting", breakTablet], ["behind Spear 
 test("a dragonfire shield takes a charge from a breath that lands on its wearer, not from one that can't hurt them", async (t) => {
   const { charges } = require("../plugins/items/DragonfireShield.plugin")._test;
   const held = (it) => charges(it.getEquipment().get(core.Equipment.SHIELD_SLOT));
-  for (const [charged, spare] of [[1, () => {}], [0, breakTablet], [0, (it, drake) => drake.setHitpoints(0)]]) {
+  for (const [charged, spare] of [[1, () => {}], [0, breakTablet], [0, (it, drake) => { drake.__skipDefaultRespawn = true; drake.setHitpoints(0); }]]) {
     const drake = spawn(t, DRAKE, FIELD);
     const it = watcher(t, [3258, 3279]);
     World.wear(it, "DRAGONFIRE_SHIELD_2");
@@ -297,14 +297,33 @@ function iconWearer(t, at) {
   return it;
 }
 
-/** What each player lost on every attack of the monster, over `ticks` ticks: `howls` and `kicks`, one list per attack. */
-function byAttack(monster, players, ticks) {
-  const seen = { howls: [], kicks: [] };
+/**
+ * What each player took on every attack of the monster, over `ticks` ticks: `howls` and `kicks`, one list per attack. The
+ * damage is read as it comes off their Hitpoints, since they can heal by themselves later in that tick; with `healing`
+ * they do so every tick, and `healed` counts the howls it hid a point of.
+ */
+function byAttack(monster, players, ticks, { healing = false } = {}) {
+  const seen = { howls: [], kicks: [], healed: 0 };
+  let taken = [];
+  players.forEach((it, i) => {
+    const decrement = it.decrementHealth.bind(it);
+    it.decrementHealth = (hit) => {
+      const applied = decrement(hit);
+      taken[i] += applied.getHealthLost();
+      return applied;
+    };
+  });
   let made = monster.played.length;
   for (let i = 0; i < ticks; i++) {
+    taken = players.map(() => 0);
+    if (healing) for (const it of players) it.hitpointsTimerStart = core.World.getProcessCycle() - 100;
     World.tick();
-    const taken = players.map(lost);
-    if (monster.played.length > made) seen[monster.played[made][1] === HOWL ? "howls" : "kicks"].push(taken);
+    const net = players.map(lost);
+    if (monster.played.length > made) {
+      const howl = monster.played[made][1] === HOWL;
+      seen[howl ? "howls" : "kicks"].push(taken);
+      if (howl && sum(net) < sum(taken)) seen.healed++;
+    }
     made = monster.played.length;
   }
   return seen;
@@ -320,6 +339,17 @@ test("a witchwood icon nullifies the cave abomination's howl, for its target and
   assert.ok(howls.length > 5 && kicks.length > 5, `${howls.length} howls, ${kicks.length} other attacks`);
   for (const taken of howls) assert.deepEqual(taken, [0, 0, 9]);
   assert.ok(kicks.some(([taken]) => taken > 0), "its magical melee still gets through");
+});
+
+test("the abomination's howl takes 9 on the tick a player heals by themselves too", (t) => {
+  const abomination = spawn(t, core.NpcIdentifiers.CAVE_ABOMINATION, FIELD);
+  const target = iconWearer(t, [FIELD[0] - 1, FIELD[1]]);
+  const bare = World.player(t, [FIELD[0], FIELD[1] - 1]);
+  World.tick(); // their healing starts to count
+  abomination.getCombat().attack(target);
+  const { howls, healed } = byAttack(abomination, [target, bare], 60, { healing: true });
+  assert.ok(howls.length > 0 && healed === howls.length, `${healed} of ${howls.length} howls`);
+  for (const taken of howls) assert.deepEqual(taken, [0, 9]);
 });
 
 test("beside a player without the icon, the abomination's howl spares the one who wears it", (t) => {

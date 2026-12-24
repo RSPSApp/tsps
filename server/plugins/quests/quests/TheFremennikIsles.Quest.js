@@ -1031,12 +1031,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return menu !== undefined && startTranscript(api, player, npcId, PAGE, variant, (steps) => [...steps.slice(0, -1), menu], npc);
   }
 
-  /**
-   * Tax merchants: NpcDialogues' default for an indexed NPC
-   * is the first variant on "The Fremennik Isles" page, so this Talk-to hook
-   * plays their own-page dialogue instead when the round selector has no quest
-   * variant to offer.
-   */
   /** Raum's Window Tax talk, said by Hring. */
   function hringsWords(steps) {
     return JSON.parse(JSON.stringify(steps), (key, value) => {
@@ -1045,6 +1039,12 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     });
   }
 
+  /**
+   * Tax merchants: NpcDialogues' default for an indexed NPC
+   * is the first variant on "The Fremennik Isles" page, so this Talk-to hook
+   * plays their own-page dialogue instead when the round selector has no quest
+   * variant to offer.
+   */
   function handleSpecialTalk(event) {
     const { player, npcId } = event;
     const option = event.definition?.getActions?.()[event.clickType - 1];

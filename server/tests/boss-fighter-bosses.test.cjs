@@ -19,6 +19,7 @@ const FIGHTS = {
   bryophyta: { at: [3174, 9899] },
   sarachnis: { at: [1842, 9914], boss: 8713 },
   "giant-mole": { at: [2987, 3385], boss: 5779 },
+  "deranged-archaeologist": { at: [3682, 3715], boss: 7806 },
 };
 
 test("every boss of the script has its fight here", () => {
@@ -64,6 +65,11 @@ test("a whole trip: from Hosidius through the Forthos Dungeon's webs to Sarachni
 
 test("a whole trip: from Falador down a mole hill with a spade to the Giant Mole, out by the rope and back", async (t) => {
   const food = await twoTrips(t, "giant-mole", { at: [2946, 3368], minFood: 19 });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: from the bank island by rowboat and through the Tar Swamp to the Deranged archaeologist, home and back", async (t) => {
+  const food = await twoTrips(t, "deranged-archaeologist", { at: [3766, 3899], minFood: 19 });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 

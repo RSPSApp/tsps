@@ -449,7 +449,19 @@
       "covers": [
         "Bosses/Deranged archaeologist"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit rowed from the bank island, cut its way through the Tar Swamp and killed the archaeologist nine times in one trip."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. The kit carries an axe and a rake for the swamp. It banks at the chest on the island to the north, as the Museum Camp's bank has to be built. Melee kits, fought from beside the boss."
     },
     {
       "id": "mad-angel",

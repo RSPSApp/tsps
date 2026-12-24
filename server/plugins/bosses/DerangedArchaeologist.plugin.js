@@ -261,7 +261,17 @@ function derangedDeath({ npc }) {
   npc.forceChat(DEATH_LINE);
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Deranged archaeologist",
+  projectiles: {
+    [BOOK_PROJECTILE]: { style: "ranged" },
+    [SPECIAL_PROJECTILE]: { area: 1, landsAfter: SPECIAL_IMPACT_DELAY_TICKS },
+  },
+};
+
 module.exports = {
+  bossFight,
   name: "DerangedArchaeologist",
   description: "The Deranged archaeologist on Fossil Island: melee up close, ranged books at distance, and the 'Learn to Read!' exploding-book special.",
   members: true,

@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "9b33eec038b1e1ed7f91b46cb7c8f2b8da62036077a947e55f212b275e8d4f86"
+      "sha256": "0ec1575bcc6b40c86c2664d624a6c7d1cbb1221244586b5309fce66da35a7803"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6658,6 +6658,24 @@
       [[1833,9943,0],[1833,9944,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
       [[1841,9934,0],[1841,9933,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
       [[1841,9933,0],[1841,9934,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
+      [[3672,3803,0],[3672,3800,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[3672,3800,0],[3672,3803,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[3671,3794,0],[3669,3793,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3669,3793,0],[3671,3794,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3672,3782,0],[3673,3779,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3673,3779,0],[3672,3782,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3674,3772,0],[3674,3770,0],"Clear Vines",30644,null,"5341=1",null,null,null,4],
+      [[3674,3770,0],[3674,3772,0],"Clear Vines",30644,null,"5341=1",null,null,null,4],
+      [[3673,3766,0],[3672,3763,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3672,3763,0],[3673,3766,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3672,3762,0],[3670,3760,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3670,3760,0],[3672,3762,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3670,3748,0],[3670,3745,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3670,3745,0],[3670,3748,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3680,3743,0],[3677,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[3677,3743,0],[3680,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[3682,3717,0],[3682,3715,0],"Climb Decaying trunk",31842,null,null,null,null,null,3],
+      [[3682,3715,0],[3682,3717,0],"Climb Decaying trunk",31842,null,null,null,null,null,3],
       [[2709,3495,0],[2709,3496,0],"Open Odd looking wall",26115,null,"2887=1|4446=1",null,null,null,2],
       [[2709,3496,0],[2709,3495,0],"Open Odd looking wall",26115,null,null,null,null,null,2],
       [[2710,3495,0],[2710,3496,0],"Open Odd looking wall",26114,null,"2887=1|4446=1",null,null,null,2],

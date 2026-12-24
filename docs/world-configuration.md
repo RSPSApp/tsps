@@ -1109,6 +1109,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Elsie` | Elsie | npcs | yes | Elsie takes a cup of tea and tells her story. |
 | `ElunedEnchant` | ElunedEnchant | npcs | yes | Eluned's Enchant: recharges carried crystal teleport seeds into teleport crystals (3 charges, 5 after the hard Western Provinces Diary) for 750 coins falling to 150. (members only) |
 | `Entrana` | Entrana | npcs | yes | Enforces Entrana's item restrictions on every way there and on arrival: the monks search for armour, weapons, jars and supplies, with the Wiki's exceptions. (members only) |
+| `FeroxWeaponUpgraders` | FeroxWeaponUpgraders | npcs | yes | Andros Mai, Derse Venator and Phabelle Bile in the Ferox Enclave pub upgrade a revenant weapon with a Wilderness boss's drop for 500,000 coins. (members only) |
 | `ForgottenFourRewards` | ForgottenFourRewards | npcs | yes | Saves each player's Forgotten Four reward state, using combat-achievement kill counts, for the ordered boss drop tables. (members only) |
 | `GeDecanters` | GeDecanters | npcs | yes | Adds the Grand Exchange decanting service, which swaps potion doses between vials in a player's inventory for a fee. (members only) |
 | `GelatinnothMother` | GelatinnothMother | npcs | yes | The Gelatinnoth Mother (Recipe for Disaster, Nightmare Zone): her 18-second colour cycle, damage only from the colour's weakness, and her paired ranged and magic attack. (members only) |

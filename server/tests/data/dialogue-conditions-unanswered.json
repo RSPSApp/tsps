@@ -253,22 +253,6 @@
     "If the player has not paid Andras 1,000,000 coins for permanent access:": 1
    }
   },
-  "Andros Mai": {
-   "quest": {
-    "With at least one Vet'ion kill:": 1,
-    "With no Vet'ion kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Viggora's chainmace in the inventory:": 1,
-    "With only the Claws of Callisto in the inventory:": 1
-   },
-   "state": {
-    "If the player has Viggora's chainmace or the Claws of Callisto:": 1
-   }
-  },
   "Another Slice of H.A.M.": {
    "scene": {
     "If that was the sixth artefact handed in:": 6,
@@ -1379,22 +1363,6 @@
     "If the player selects herbs:": 1,
     "If the player selects logs:": 1,
     "If the player selects ore:": 1
-   }
-  },
-  "Derse Venator": {
-   "quest": {
-    "With at least one Callisto kill:": 1,
-    "With no Callisto kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Craw's bow in the inventory:": 1,
-    "With only the Fangs of Venenatis in the inventory:": 1
-   },
-   "state": {
-    "If the player has Craw's bow or the Fangs of Venenatis:": 1
    }
   },
   "Desert Treasure II - The Fallen Empire": {
@@ -3910,22 +3878,6 @@
     "If the player has enough numulite:": 1,
     "If the player has not paid the entry fee:": 1,
     "If the player has paid the entry fee:": 1
-   }
-  },
-  "Phabelle Bile": {
-   "quest": {
-    "With at least one Venenatis kill:": 1,
-    "With no Venenatis kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Thammaron's sceptre in the inventory:": 1,
-    "With only the Skull of Vet'ion in the inventory:": 1
-   },
-   "state": {
-    "If the player has Thammaron's sceptre or the Skull of Vet'ion:": 1
    }
   },
   "Pillory Guard": {

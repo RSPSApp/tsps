@@ -105,6 +105,16 @@ in five recorded tails only a stray dog (2922) is ever in his way: he steps onto
 t8535, `077a870d` t378). What he does at a person is in no public recording found. Held up here, by a townsperson or December's
 Christmas crowd, he could end the tail for a player who did nothing wrong.
 
+### The house and the cell
+
+- **The eavesdrop** (`fd0123f7` t367-419): the player walks to the window a tile a tick, whatever their run setting, from the scene's
+  first tick (t367-372). The shot from outside the window starts a tick into the scene, the one inside the room
+  comes with "You're late.", the first again with the player's last line, and the camera goes back as the player does. The house's
+  south wall is cut away with the shot inside (t377) until the scene ends, on this player's screen only. In all five recordings the song stops 23 ticks into the scene and starts again two ticks later.
+- **The cell** (t657-778): three ticks in, the gate opens with sound 71 and Itzla is put at (3205, 3471), a tick later at
+  (3204, 3470); the gate closes at seven with sound 70. The one shot holds until the player is back on the roof, and the area's
+  song comes with the fade in (t781).
+
 ## Runs
 
 ### 2026-12-09 · agent · claude-opus-5-5

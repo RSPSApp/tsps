@@ -291,8 +291,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     { key: "eavesdrop-bandit-4", id: EAVESDROP_BANDIT_IDS[3], x: 3261, y: 3402, face: FACE_SOUTH },
   ];
   const EAVESDROP_PLAYER_TILE = { x: 3259, y: 3398 };
-  // The capture's scene opens with the player five steps back, then walks them to the window (ticks 7968-7973).
+  // The scene opens with the player five steps back and walks them to the window, a tile a tick whatever their run setting, the
+  // same in all five recordings (fd0123f7 t367-372).
   const EAVESDROP_APPROACH_TILE = { x: 3254, y: 3397 };
+  const EAVESDROP_APPROACH = [{ x: 3255, y: 3397 }, { x: 3256, y: 3397 }, { x: 3257, y: 3398 }, { x: 3258, y: 3398 }, EAVESDROP_PLAYER_TILE];
 
   // The bag guard in the delegation scene (RSProx 1637 ticks 7783-7805, mapped from the
   // instance by -4448/+416): out of the castle gate to Sergeant Tobyn, then past Alina and Noah.
@@ -333,6 +335,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const CELL_CUTAWAY_OBJECT_ID = 44066;
   const CELL_WALL_OBJECT_ID = 23818;
   const CELL_GATE_OBJECT_ID = ObjectIdentifiers.GATE_287; // 50053, the non-interactive scene gate
+  const CELL_GATE_OPENS = 3, CELL_GATE_CLOSES = 7; // ticks into the scene
+  const CELL_GATE_OPEN_SOUND = 71, CELL_GATE_CLOSE_SOUND = 70;
   const CELL_SCENERY = [
     [CELL_CUTAWAY_OBJECT_ID, 3207, 3471, 0, 0],
     [CELL_CUTAWAY_OBJECT_ID, 3207, 3470, 1, 0],
@@ -376,17 +380,31 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const CAMERA_DELEGATION = [[3, [3213, 3433, 460], [3225, 3427, 260]]];
   const CAMERA_GUARD_OUT = [[0, [3216, 3434, 390], [3211, 3438, 190]]];
   const CAMERA_GUARD_PASSES = [[4, [3223, 3434, 390], [3225, 3425, 190]]];
-  const CAMERA_EAVESDROP = [
-    [1, [3252, 3396, 490], [3260, 3400, 290]],
-    [8, [3263, 3395, 340], [3260, 3403, 300]],
-    [16, [3252, 3396, 490], [3260, 3400, 290]],
-    [19, null],
+  // The eavesdrop shows the player at the window for their own lines and the room while the bandits talk; the shot changes with the
+  // line, however long it is read, and goes back to the player once the talk has ended.
+  const SHOT_WINDOW = [[3252, 3396, 490], [3260, 3400, 290]];
+  const SHOT_ROOM = [[3263, 3395, 340], [3260, 3403, 300]];
+  const CAMERA_EAVESDROP = [[1, ...SHOT_WINDOW]];
+  // The house's south wall is cut away with the shot inside, until the scene ends (fd0123f7 t377-419): [id, x, y, type, rotation].
+  const HOUSE_CUTAWAY_ORNAMENT_ID = 50055;
+  const HOUSE_CUTAWAYS = [
+    [CELL_CUTAWAY_OBJECT_ID, 3262, 3396, 0, 3],
+    [CELL_CUTAWAY_OBJECT_ID, 3263, 3396, 0, 3],
+    [HOUSE_CUTAWAY_ORNAMENT_ID, 3263, 3398, 4, 2],
+    [HOUSE_CUTAWAY_ORNAMENT_ID, 3262, 3396, 5, 3],
+    [HOUSE_CUTAWAY_ORNAMENT_ID, 3263, 3396, 5, 3],
   ];
-  // Played while the interrogation runs in the roof cell (RSProx 1637, 8103).
-  const CAMERA_CELL = [
-    [1, [3207, 3471, 311], [3197, 3469, 300]],
-    [34, null],
-  ];
+  const EAVESDROP_SHOTS = new Map([
+    ["You're late.", SHOT_ROOM],
+    ["This doesn't sound good. I'd better let that sergeant know.", SHOT_WINDOW],
+  ]);
+  // The song breaks off for two ticks, 23 ticks into the eavesdrop, in each of the five recordings of it.
+  const MUSIC_SILENCE = 147;
+  const EAVESDROP_SONG_STOPS = 23, EAVESDROP_SONG_AGAIN = 25;
+  const SONG_STOP_FADES = { fadeOutDelay: 0, fadeOutSpeed: 20, fadeInDelay: 0, fadeInSpeed: 0 };
+  const SONG_NO_FADES = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
+  // Held until the player leaves the roof cell (RSProx 1637, 8103).
+  const CAMERA_CELL = [[1, [3207, 3471, 311], [3197, 3469, 300]]];
 
   // His talk after the quest is shorter for one who has been to Varlamore (rsprox.net 3220 t11691-11695).
   const TOBYN_PAGE = "Sergeant Tobyn";
@@ -431,10 +449,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /** One-shot "already marked enough" decision for the marking transcript. */
   const markRejections = new WeakMap();
   const cellScenery = new WeakMap();
+  /** Players who are shown the house without its south wall. */
+  const houseCutaways = new WeakSet();
   /** Bumped by each scene (and logout) so a superseded scene's queued steps stop. */
   const sceneGenerations = new WeakMap();
-  /** Set while the automatic eavesdrop plays its own camera, so the transcript's step doesn't restart it. */
-  const eavesdropCameras = new WeakSet();
   /** Players whose controls a scene has taken, and the scene steps still to run for them. */
   const lockedScenes = new WeakSet();
   const pendingSteps = new WeakMap();
@@ -597,7 +615,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function releaseScene(player) {
     lockedScenes.delete(player);
     newScene(player);
-    eavesdropCameras.delete(player);
     Scenes.closeFade(player);
     Scenes.controls(player, false);
     resetCamera(player);
@@ -818,7 +835,27 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     }
   }
 
+  /** The shot inside the room, with the wall before the camera cut away on this player's screen only. */
+  function showRoom(player) {
+    if (quest.getStage(player) !== STAGE_TAILED) return;
+    houseCutaways.add(player);
+    for (const [id, x, y, type, rotation] of HOUSE_CUTAWAYS) {
+      player.getPacketSender().sendObject(new GameObject(id, new Location(x, y, 0), type, rotation, null));
+    }
+    Scenes.camera(player, ...SHOT_ROOM);
+  }
+
+  function restoreHouse(player) {
+    if (!houseCutaways.delete(player)) return;
+    for (const [id, x, y, type, rotation] of HOUSE_CUTAWAYS) {
+      const original = MapObjects.getType(new Location(x, y, 0), type, null);
+      if (original) player.getPacketSender().sendObject(original);
+      else player.getPacketSender().sendObjectRemoval(new GameObject(id, new Location(x, y, 0), type, rotation, null));
+    }
+  }
+
   function removeEavesdropScene(player) {
+    restoreHouse(player);
     for (const key of EAVESDROP_KEYS) removeTracked(player, key);
   }
 
@@ -871,8 +908,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     });
   }
 
-  function walkScene(npc, tiles) {
-    const queue = npc.getMovementQueue();
+  function walkScene(mobile, tiles) {
+    const queue = mobile.getMovementQueue();
     for (const tile of tiles) queue.addCheckpoint(new Location(tile.x, tile.y, 0));
   }
 
@@ -882,20 +919,25 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     const objects = new Map();
     cellScenery.set(player, objects);
     for (const placement of CELL_SCENERY) setCellScenery(player, objects, placement);
-    later(player, 3, () => {
-      if (cellScenery.get(player) !== objects) return;
+    const inCell = (ticks, step) => later(player, ticks, () => { if (cellScenery.get(player) === objects) step(); });
+    // The gate opens for Itzla, who steps in, and closes behind him (fd0123f7 t657-664).
+    inCell(CELL_GATE_OPENS, () => {
       setCellScenery(player, objects, [CELL_CUTAWAY_OBJECT_ID, 3205, 3471, 0, 1]);
       setCellScenery(player, objects, [CELL_GATE_OBJECT_ID, 3205, 3472, 0, 2]);
+      player.getPacketSender().sendSoundEffect(CELL_GATE_OPEN_SOUND, 1, 0);
+      itzla?.moveTo?.(new Location(CELL_ITZLA_TILE.x, CELL_ITZLA_TILE.y - 2, 2));
+    });
+    inCell(CELL_GATE_OPENS + 1, () => itzla?.moveTo?.(new Location(CELL_ITZLA_BARS.x, CELL_ITZLA_BARS.y, 2)));
+    inCell(CELL_GATE_OPENS + 2, () => itzla?.setPositionToFace?.(new Location(CELL_BANDIT_TILE.x, CELL_BANDIT_TILE.y, 2)));
+    inCell(CELL_GATE_CLOSES, () => {
+      setCellScenery(player, objects, [CELL_CUTAWAY_OBJECT_ID, 3205, 3472, 0, 2]);
+      setCellScenery(player, objects, [CELL_GATE_OBJECT_ID, 3205, 3471, 0, 1]);
+      player.getPacketSender().sendSoundEffect(CELL_GATE_CLOSE_SOUND, 1, 0);
     });
     spawnTracked(player, "cell-bandit", { id: CELL_BANDIT_ID, ...CELL_BANDIT_TILE, z: 2, face: FACE_EAST, wanderRadius: 0 });
     spawnTracked(player, "cell-tobyn", { id: CELL_TOBYN_ID, ...CELL_TOBYN_TILE, z: 2, wanderRadius: 0 });
     const itzla = spawnTracked(player, "cell-itzla", { id: CELL_ITZLA_ID, ...CELL_ITZLA_TILE, z: 2, wanderRadius: 0 });
     place(player, { ...CELL_PLAYER_TILE, z: 2 });
-    later(player, 1, () => itzla?.moveTo?.(new Location(CELL_ITZLA_TILE.x, CELL_ITZLA_TILE.y - 2, 2)));
-    later(player, 2, () => {
-      itzla?.moveTo?.(new Location(CELL_ITZLA_BARS.x, CELL_ITZLA_BARS.y, 2));
-      itzla?.setFace?.(3); // turns west to the bandit in the cell
-    });
   }
 
   function leaveCellScene(player) {
@@ -1079,7 +1121,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /**
    * Live plays the eavesdrop as soon as the guard is at the house, with no click (RSProx 1637:
    * stage 8 and the fade at 7966, the scene at 7968, the camera at 7969, the fade in at 7970, the
-   * player's walk to the window until 7973 and "What are you up to in there...?" at 7974).
+   * player at the window at 7973 and "What are you up to in there...?" at 7974).
    */
   function startEavesdrop(player) {
     const generation = newScene(player);
@@ -1089,15 +1131,16 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       removeDoorGuard(player);
       enterEavesdropScene(player, true);
       playSceneSong(player, MUSIC_PLOTS_AND_PLANS);
-      // The track's offsets count from here: the first shot lands on 7969.
-      eavesdropCameras.add(player);
+      // The offsets count from here: the first shot lands on 7969. The camera's reset cancels the song's as well.
       playCamera(player, CAMERA_EAVESDROP);
+      Scenes.later(player, EAVESDROP_SONG_STOPS, () => player.getPacketSender().sendSong?.(MUSIC_SILENCE, SONG_STOP_FADES));
+      Scenes.later(player, EAVESDROP_SONG_AGAIN, () => player.getPacketSender().sendSong?.(MUSIC_PLOTS_AND_PLANS, SONG_NO_FADES));
     });
-    sceneLater(player, generation, 4, () => {
-      fadeIn(player, false);
-      player.getMovementQueue().setBlockMovement(false);
-      player.getMovementQueue().addCheckpoint?.(new Location(EAVESDROP_PLAYER_TILE.x, EAVESDROP_PLAYER_TILE.y, 0));
-    });
+    EAVESDROP_APPROACH.forEach((tile, step) => sceneLater(player, generation, 3 + step, () => {
+      player.getMovementQueue().reset().setBlockMovement(false);
+      walkScene(player, [tile]);
+    }));
+    sceneLater(player, generation, 4, () => fadeIn(player, false));
     sceneLater(player, generation, 8, () => {
       player.getMovementQueue().reset().setBlockMovement(true);
       playTranscript(player, BAG_GUARD_NPC_ID, V_EAVESDROP);
@@ -1336,6 +1379,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       event.speakerId = head.id;
       event.speakerName = head.name;
     }
+    const shot = isQuestPage(event.pages) && quest.getStage(player) === STAGE_TAILED ? EAVESDROP_SHOTS.get(text) : undefined;
+    if (shot) event.before = () => (shot === SHOT_ROOM ? showRoom(player) : Scenes.camera(player, ...shot));
     if ((ALINA_NPC_IDS.has(npcId) || NOAH_NPC_IDS.has(npcId)) && !metAlina(player)) {
       setMetAlina(player);
       return;
@@ -1419,11 +1464,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         sceneLater(player, generation, 5, () => fadeIn(player));
         return;
       }
-      case EAVESDROP_BEGIN_STEP:
-        event.handled = true;
-        // The automatic scene already runs the camera; a door-started one (a stage-8 save) starts it here.
-        if (!eavesdropCameras.has(player)) playCamera(player, CAMERA_EAVESDROP);
-        return;
+      case EAVESDROP_BEGIN_STEP: // startEavesdrop has set the scene
       case INTERROGATION_BEGIN_STEP:
         event.handled = true;
         return;
@@ -1431,7 +1472,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         // 1637: stage 10 and the fade at 7985, back on the real map at the window at 7987, the fade in at 7989.
         holdTranscript(event, 4);
         const generation = newScene(player);
-        eavesdropCameras.delete(player);
         if (quest.getStage(player) < STAGE_REPORT) quest.setStage(player, STAGE_REPORT);
         syncGuardVarbits(player);
         fadeOut(player);
@@ -1497,9 +1537,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         fadeOut(player);
         sceneLater(player, generation, 2, () => {
           leaveCellScene(player);
-          restoreAreaSong(player);
         });
-        sceneLater(player, generation, 4, () => fadeIn(player));
+        sceneLater(player, generation, 4, () => {
+          restoreAreaSong(player);
+          fadeIn(player);
+        });
         return;
       }
       case ITZLA_DEPARTS_STEP: {
@@ -1623,7 +1665,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     if (!player) return;
     newScene(player);
     lockedScenes.delete(player);
-    eavesdropCameras.delete(player);
     resetCamera(player);
     removeTailGuard(player);
     removeDoorGuard(player);

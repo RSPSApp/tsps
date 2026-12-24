@@ -92,10 +92,10 @@ marker, so a new native stage 20/22 is never reinterpreted as old progress.
   collision route to the bandit door; his look-backs, what he sees and a failed
   tail are in [the quest's page](../../docs/quests/children-of-the-sun/README.md#the-tail).
   The cell walls and gate use the captured personal scenery replacements.
-- Camera tracks use the captured move/look coordinates and reset ticks, but
+- Sins' camera tracks use the captured move/look coordinates and reset ticks, but
   dialogue-driven shot changes are scheduled by tick offset rather than bound
   to individual line confirmations, so a very fast/slow reader sees them at a
-  slightly different line.
+  slightly different line. Children's follow the lines.
 - Native MCP has been attempted: Sins reached native3 stage 6 and native4 stage 16 before the
   clipped crypt landing; Children reached native3 stage 6 and native4 is ongoing. Focused tests
   exercise the real plugin/dialogue handlers but do not substitute for full native acceptance.

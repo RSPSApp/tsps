@@ -190,7 +190,7 @@ function player() {
       // The tomes spend a chapter only when the XP lands (#4159), so they read it before and after.
       getExperience: (skill) => xp.filter(([index]) => index === skill?.getIndex?.()).reduce((sum, [, amount]) => sum + amount, 0),
     }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement: noop }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement: noop, addCheckpoint: noop }),
     getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; },
     getIndex: () => p.index, isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p,
@@ -795,7 +795,7 @@ test('Children cell scene places captured actors, walks Itzla and recovers on re
   assert.deepEqual([bandit.getLocation().getX(), bandit.getLocation().getY()], [3201, 3470]);
   const itzla = h.npcs.find(npc => npc.getId() === N.PRINCE_ITZLA_ARKAN_2);
   assert.ok(itzla);
-  h.tick(2);
+  h.tick(4); // the gate opens three ticks in (rsprox.com fd0123f7 t657-661)
   assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3204, 3470], 'Itzla walks to the bars');
 
   const relog = player();
@@ -1045,12 +1045,15 @@ test('Children replay sends the captured delegation, eavesdrop and cell cameras 
   assert.ok(resets() > delegationResets, 'the tail\'s fade resets the delegation camera (7805)');
 
   h.quest.setStage(p, 8);
-  h.action(p, N.GUARD_185, 'V-D092');
-  h.tick(1);
+  h.emit('door:toggle', { player: p, objectId: 50048, location: { x: 3259, y: 3400 }, handled: false });
+  h.tick(3);
   assert.ok(moves().some(row => row[1] === 3252 && row[2] === 3396), 'mapped eavesdrop camera');
   const eavesdropResets = resets();
   h.tick(30);
-  assert.ok(resets() > eavesdropResets, 'eavesdrop camera resets');
+  assert.equal(resets(), eavesdropResets, 'the eavesdrop shot holds while its lines are read');
+  h.action(p, N.GUARD_185, 'HrKPFI');
+  h.tick(2);
+  assert.ok(resets() > eavesdropResets, 'eavesdrop camera resets as the player is let out');
 
   h.quest.setStage(p, 14);
   h.action(p, N.SERGEANT_TOBYN, 'PiLgte');
@@ -1060,8 +1063,11 @@ test('Children replay sends the captured delegation, eavesdrop and cell cameras 
   h.tick(3);
   assert.ok(moves().some(row => row[1] === 3207 && row[2] === 3471 && row[3] === 311), 'cell camera');
   const cellResets = resets();
-  h.tick(34);
-  assert.ok(resets() > cellResets, 'cell camera resets');
+  h.tick(60);
+  assert.equal(resets(), cellResets, 'the cell shot holds while its lines are read');
+  h.action(p, N.SERGEANT_TOBYN, '4aa1xN');
+  h.tick(2);
+  assert.ok(resets() > cellResets, 'cell camera resets as the cell is left');
 });
 
 test('Children camera timeline is cancelled and reset on logout', () => {

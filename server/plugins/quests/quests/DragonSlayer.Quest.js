@@ -1691,7 +1691,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (scenes.has(player) || actions.has(player)) return;
     const entering = player.getLocation().getX() < 2846;
     if (entering && quest.getStage(player) < STAGE_OZIACH) { player.sendMessage("You have no reason to enter the dragon's lair."); return; }
-    if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:false});
+    // Killed once and for all: a completed quest counts too, as it can be completed without the kill marked (an account setup, an old save).
+    const meetsElvarg = entering && quest.getStage(player) < STAGE_COMPLETE && !saved(player, ELVARG_KILLED_ATTRIBUTE);
+    if (meetsElvarg) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:false});
     // rev242 capture ticks 3488, 3493, 3547: every crossing, on the filterable spam channel.
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You climb over the low wall.");
     // The wall is two tiles long (rev242: clicked at 2846,9636 and 2846,9635); cross on the clicked row.
@@ -1704,7 +1706,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     // RSProx 900232 (rev 242): climb_wall starts with seq 839 on entry (3488) and exit (3493).
     player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
     // Live moves the player as the jump starts, and Elvarg breathes the next tick (rev242 ticks 3488-3489).
-    if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) later(token, 1, () => {
+    if (meetsElvarg) later(token, 1, () => {
       if (actions.get(player) === token) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true, entering:true});
     });
     later(token, 4, () => {
@@ -1712,7 +1714,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       actions.delete(player); player.setForceMovement(null); player.getMovementQueue().setBlockMovement(false);
       if (died(player)) return;
       player.moveTo(end);
-      if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
+      if (meetsElvarg) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
       else if (!entering) api.emitCustomEvent("elvarg:leave", {player});
     });
   }

@@ -175,7 +175,12 @@ function createInfiltration(api, ctx) {
     }
     if (zanik.getFollowing()) zanik.setFollowing(null);
     const at = here(zanik);
-    if ((at.x !== tile[0] || at.y !== tile[1]) && !zanik.getMovementQueue().isMovings?.()) Scenes.walk(zanik, tile);
+    if (at.x !== tile[0] || at.y !== tile[1]) {
+      if (!zanik.getMovementQueue().isMovings?.()) Scenes.walk(zanik, tile);
+      return;
+    }
+    // Waiting, she faces nobody once the talk is over: whether she faces the player is how a client tells that she follows them.
+    if (zanik.getInteractingMobile() === player && !player.getDialogueManager().isActive()) zanik.setMobileInteraction(null);
   }
 
   function walkPatrol(state) {

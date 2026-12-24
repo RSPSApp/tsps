@@ -1,0 +1,60 @@
+// What Lies Below against public recordings: rsprox.com 3250b988 (the whole quest) and seven more, rsprox.net 3172, 3216,
+// 3221 and 1636. Each test names the ticks it follows. Talks and clicks are packets; each tick runs as World.process does.
+const { before, after, test } = require("node:test");
+const { h, assert, RAT, SHOP, STATUE, setup, enter, beside, play } = require("./what-lies-below-harness.cjs");
+
+before(setup);
+after(h.teardown);
+
+const BRIEFED = 50, COMPLETE = 150;
+const STATUE_LOC = 23096, STATUE_LOC_TILE = [3283, 3468]; // the multiloc on the map
+const EXCAVATE = 1;
+const TUNNEL_ATTRIBUTE = "what-lies-below:tunnel";
+/** Each line's chat head and words, as the client's packets had them. */
+const heads = (lines) => lines.map(({ sent, head }) => [head, sent]);
+
+test("Rat's talk after the quest has the recorded chat heads (3172 ticks 1989-1994)", async (t) => {
+  const f = enter(t, { stage: COMPLETE, at: RAT, name: "ratfriend" });
+  await h.talk(f, beside(f, h.core.NpcIdentifiers.RAT_BURGISS));
+  assert.deepEqual(heads(await play(f)), [
+    [567, "Hi, Rat!"],
+    [569, "Ah! ratfriend! You did a fine service for us. You might make a good member of the VPSG one day, with a little training and a bit more muscle!"],
+    [554, "So, do you have any more jobs for me to do?"],
+    [591, "At the moment, no. Things seem pretty quiet. However, I have heard a rumour about something strange going on in...hmm, no, I think we can handle this one for now."],
+    [568, "But, who knows? We may need your assistance again soon. Thank you, ratfriend."],
+    [567, "Any time, Rat!"],
+  ]);
+});
+
+test("the talk as the tunnel opens has the recorded chat heads (28f8b7c0 ticks 1384-1388, 71635062 ticks 1429-1433)", async (t) => {
+  const f = enter(t, { stage: BRIEFED, at: STATUE, items: ["BRONZE_PICKAXE"] });
+  await h.clickObject(f, STATUE_LOC, STATUE_LOC_TILE, EXCAVATE);
+  assert.deepEqual(heads(await play(f)), [
+    [567, "You did it! Oh, well done! How exciting!"],
+    [567, "Right, well, I better see what's down there, then."],
+  ]);
+});
+
+test("Anna's talk after the dig has the recorded chat heads (3221 ticks 1908-1912)", async (t) => {
+  const f = enter(t, { stage: COMPLETE, at: STATUE, attributes: { [TUNNEL_ATTRIBUTE]: 1 } });
+  await h.talk(f, beside(f, h.core.NpcIdentifiers.ANNA_JONES));
+  assert.deepEqual(heads(await play(f)), [
+    [567, "You opened the tunnel; well done!"],
+    [554, "Aren't you going to go inside?"],
+    [613, "I'd better not. My orders were to open up the entrance and wait for Surok to arrive. When he gets here, we'll go in together. He promised me a lot of gold for this job!"],
+    [588, "Okay, then. I'm going in to have a look!"],
+  ]);
+});
+
+test("Zaff's talk about battlestaves after the quest has the recorded chat heads (3216 ticks 1286-1287)", async (t) => {
+  const battlestaves = "Have you any extra stock of battlestaffs I can buy?";
+  const f = enter(t, { stage: COMPLETE, at: SHOP });
+  await h.talk(f, beside(f, h.core.NpcIdentifiers.ZAFF));
+  const opening = await play(f);
+  assert.ok(opening.menu?.split("|").includes(battlestaves), opening.menu);
+  const lines = heads(await play(f, [battlestaves]));
+  assert.deepEqual(lines.slice(0, 2), [
+    [554, battlestaves],
+    [593, "For you, my friend, maybe. Take a look in the barrel in the corner."],
+  ]);
+});

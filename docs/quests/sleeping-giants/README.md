@@ -32,6 +32,7 @@ The original failure and the ordinary successful route were checked through actu
 - **open** Live Kovac sometimes walks after the player in the workshop; only the scripted walk to the trip hammer is played.
 - **fixed** (2026-12-23) Lines OSRS appends to one chatbox ("Wait... / Do not attack!") build up in one, with their recorded chat heads.
 - **fixed** (2026-12-23) A teleport or death during a fade, the cutscene or a repair pulled the player back, repaired the tool anyway or left the screen black; cancelled tasks left it black too, and Escape in the introduction's talk held the player there.
+- **fixed** (2026-12-23) A login played the introduction again wherever the player had logged out, once it had been cut short. Now it does so only after a logout inside it; a player who was taken out stays where they are and enters the cave to see it.
 - **fixed** (2026-12-23) The completion scroll's preform has its recorded size.
 - **fixed** (2026-12-23) With the sword out of the mould jig the player leaves the jig alone; it opened for a second setting up.
 

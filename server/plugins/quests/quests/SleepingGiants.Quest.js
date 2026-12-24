@@ -314,6 +314,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
   /** rsprox: entering the cave lands the player here, and leaving it puts them outside it (captures 105403, 105406). */
   const FOUNDRY_LANDING_TILE = { x: 3366, y: 11483 };
   const SURFACE_RETURN_TILE = { x: 3361, y: 3148 };
+  const FOUNDRY_BOUNDARY = new Boundary(3328, 3391, 11456, 11519, 0);
   /** 33309 is also the My Arm throne room's pile (2867,3934); only this one is ours. */
   const BUCKET_PILE_TILE = { x: 3361, y: 11483 };
 
@@ -565,7 +566,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
   const playerLine = (text) => (index) => new PlayerDialogue(index, text);
 
   class SleepingWorkshop extends PrivateArea {
-    constructor(player) { super([new Boundary(3328, 3391, 11456, 11519, 0)]); this.owner = player; this.scene = false; }
+    constructor(player) { super([FOUNDRY_BOUNDARY]); this.owner = player; this.scene = false; }
     canAttack() { return false; }
     canTeleport() { return this.scene ? false : null; }
     process(mobile) { if (mobile === this.owner) api.emitCustomEvent("giants-foundry:process", { player: mobile }); }
@@ -1527,12 +1528,11 @@ module.exports = function registerSleepingGiantsQuest(api) {
     refreshQuestList(player);
     syncSurfaceKovac(player);
     const stage = quest.getStage(player);
+    // Taken out of the introduction before the logout, the player stays where they are: the cave plays it again.
+    if (!FOUNDRY_BOUNDARY.inside(player.getLocation()) || !quest.isStarted(player) || stage >= STAGE_COMMISSION) return;
     // A logout inside the cutscene plays it again.
-    if (stage === STAGE_STARTED && intro(player) === INTRO_CUTSCENE) {
-      workshopIntroduction(player);
-      return;
-    }
-    if (player.getLocation().getY() >= 11456 && player.getLocation().getY() <= 11519 && quest.isStarted(player) && stage < STAGE_COMMISSION) enterWorkshop(player);
+    if (stage === STAGE_STARTED && intro(player) === INTRO_CUTSCENE) workshopIntroduction(player);
+    else enterWorkshop(player);
   }
 
   quest = registerQuest(api, {

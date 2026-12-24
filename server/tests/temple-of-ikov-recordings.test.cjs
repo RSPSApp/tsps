@@ -9,6 +9,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const [WINELDA, WINELDA_AT] = [3447, [2655, 9876, 0]];
 const [LUCIEN, LUCIEN_AT, BY_LUCIEN] = [13644, [3122, 3484, 0], [3122, 3485, 0]];
+const GUARDIAN = 3446;
 const LUCIEN_VIS = 10753; // ikov_lucien_vis: 1 shows him at his house, Talk-to only
 const HELPING_LUCIEN = { "quest.temple_of_ikov.side": 2 };
 const MESSAGE_BOX = 229, MESSAGE_BOX_TEXT = (MESSAGE_BOX << 16) | 3;
@@ -138,3 +139,28 @@ for (const [name, id, tile, at, words] of [
     assert.ok(f.player.getLocation().getY() >= tile[1], "they have not gone through");
   });
 }
+
+// 20d69018: the words on 1607, the Guardian after the player on 1608; 7746f46d: 2786 and 2787.
+test("taking the staff: the Guardian turns on the player the tick after its words", async (t) => {
+  const f = actor(t, { stage: 60, at: [2638, 9907, 0] });
+  f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(I.PENDANT_OF_LUCIEN, 1));
+  const guardian = h.spawn(f, GUARDIAN, [2639, 9911, 0]);
+  f.player.getLocalNpcs().push(guardian);
+  const { ItemOnGround, State } = require("../dist/game/entity/impl/grounditem/ItemOnGround");
+  const staff = new ItemOnGround(State.SEEN_BY_EVERYONE, null, new core.Location(2638, 9906, 0), new core.Item(I.STAFF_OF_ARMADYL, 1), false, 100, null, true);
+  core.ItemOnGroundManager.register(staff);
+  t.after(() => core.ItemOnGroundManager.deregister(staff));
+  let said, attacked;
+  const forceChat = guardian.forceChat.bind(guardian);
+  guardian.forceChat = (text) => { if (text === "That is not thine to take!") said ??= f.tick; return forceChat(text); };
+  h.ticks(f, 3);
+  await new Promise((resolve) => setTimeout(resolve, 400)); // the 300 ms between two pickups
+  await h.dispatch(f, { type: "ground_item_action", itemId: I.STAFF_OF_ARMADYL, x: 2638, y: 9906, option: "Take" });
+  for (let i = 0; i < 12 && attacked === undefined; i++) {
+    h.ticks(f, 1);
+    if (guardian.getCombat().getTarget() === f.player) attacked = f.tick;
+  }
+  assert.ok(said !== undefined, "it speaks");
+  assert.equal(attacked - said, 1);
+  assert.equal(f.player.getInventory().getAmount(I.STAFF_OF_ARMADYL), 0);
+});

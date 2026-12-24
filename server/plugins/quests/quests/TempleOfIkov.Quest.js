@@ -652,6 +652,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
       return;
     }
     if (!GUARDIAN_NPC_IDS.has(event.npcId)) return;
+    if (event.step?.presentation === "overhead"
+      && event.pages?.some(page => page.page === PAGE && page.variants?.includes(STAFF_CHALLENGE_VARIANT))) {
+      // rsprox.com 20d69018 t1607-1608, 7746f46d t2786-2787: the Guardian turns on the player a tick after the words.
+      event.overheadTicks = 1;
+      return;
+    }
     // Wiki (Armadyl pendant): a guardian gives another to a player helping them; the transcript's
     // lost-pendant branch shows no hand-over, so this reuses the recorded wording (Ours, as a game message).
     if (event.text === LOST_ARMADYL_PENDANT_LINE && event.step?.player === LOST_ARMADYL_PENDANT_LINE) {

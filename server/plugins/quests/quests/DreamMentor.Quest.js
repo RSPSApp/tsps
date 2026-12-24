@@ -96,7 +96,7 @@ module.exports = function registerDreamMentorQuest(api) {
   const VARBIT_SPIRIT = 3622; // dream_spirit, bits 16-22
   const VARBIT_ARMAMENT = 3623; // dream_armament, bits 23-29
   const VARBIT_BANKER_INTRO = 3624; // dream_banker_intro, bit 30
-  /** Set from the first dream on: Quest Helper then sends the dreamer back in by the brazier and Cyrisus, not to make another potion. */
+  /** Set as the first dream begins (rsprox.com 5ec3ef854ec5496cb5149b778364657c t3869) and kept: Quest Helper then sends the dreamer back in by the brazier and Cyrisus, not to make another potion. */
   const VARBIT_DREAM_SEEN = 3625; // dream_cutscene_seen
   const VARBIT_CYRIS_MULTI = 3634; // dream_cyris_multi, varp 1005 bits 8-10
   const VARBIT_BRAZIER_LIT = 2430; // lunar_brazier_lit, varp 675 bit 9
@@ -239,7 +239,6 @@ module.exports = function registerDreamMentorQuest(api) {
     { x: 1824, y: 5152, z: 2 },
   ];
   const ONEIROMANCER_TILE = { x: 2149, y: 3867 };
-  const BRAZIER_TILE = { x: 2074, y: 3911 };
   const JACK_BANK_TILE = { x: 2099, y: 3919 };
   /** Jack's own booth in the Lunar Isle bank; the Sirsal Bankers serve the two west of it. */
   const JACK_BOOTH = { id: 16700, x: 2099, y: 3920 }; // lunar_moonclan_bankbooth
@@ -359,13 +358,6 @@ module.exports = function registerDreamMentorQuest(api) {
     if (typeof event.definition?.getId === "function") return event.definition.getId();
     const resolved = ObjectDefinition.forPlayer(event.objectId, event.player);
     return resolved?.getId?.() ?? event.objectId;
-  }
-
-  function nearTile(location, tile, radius = 4) {
-    if (!location?.getX) return false;
-    return (
-      Math.abs(location.getX() - tile.x) <= radius && Math.abs(location.getY() - tile.y) <= radius
-    );
   }
 
   /**
@@ -764,26 +756,16 @@ module.exports = function registerDreamMentorQuest(api) {
   function talkCyrisus(event) {
     const { player, npcId } = event;
     if (!OUTSIDE_CYRISUS_IDS.has(npcId)) return false;
-    const location = event.npc?.getLocation?.() ?? player.getLocation();
     const stage = stageOf(player);
-    if (nearTile(location, BRAZIER_TILE)) {
-      if (stage === STAGE_POTION) {
-        startTranscript(api, player, npcId, PAGE, "dream-mentoring-talking-to-cyrisus-next-to-the-brazier");
-        return;
-      }
-      if (stage === STAGE_DREAM) {
-        startTranscript(
-          api,
-          player,
-          npcId,
-          PAGE,
-          isBrazierLit(player)
-            ? "cyrisus-courage-re-entering-the-dream-after-leaving"
-            : "cyrisus-courage-trying-to-re-enter-with-the-brazier-unlit"
-        );
-        return;
-      }
-      startTranscript(api, player, npcId, PAGE, "finishing-up-talking-to-cyrisus-after-conquering-his-fears");
+    // From the potion until his fears are conquered the one by the brazier is the only one shown (dream_cyris_multi 4-6).
+    if (stage === STAGE_POTION) {
+      startTranscript(api, player, npcId, PAGE, "dream-mentoring-talking-to-cyrisus-next-to-the-brazier");
+      return;
+    }
+    if (stage === STAGE_DREAM) {
+      startTranscript(api, player, npcId, PAGE, isBrazierLit(player)
+        ? "cyrisus-courage-re-entering-the-dream-after-leaving"
+        : "cyrisus-courage-trying-to-re-enter-with-the-brazier-unlit");
       return;
     }
     if (stage === STAGE_FEAR || stage === STAGE_VIAL) {

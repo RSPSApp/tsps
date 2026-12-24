@@ -13,7 +13,7 @@ const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY()
 
 before(async () => {
   h.key = "dream_mentor";
-  await h.setup([[2335, 10346], [2341, 10356], [2073, 3912]], { definitions: true });
+  await h.setup([[2335, 10346], [2341, 10356], [2073, 3912], [2069, 3911]], { definitions: true });
 });
 after(h.teardown);
 
@@ -112,4 +112,16 @@ test("the world's own Inadequacy does not come beside the dreamer's when somebod
   NpcSpawnDefinitionLoader.activateNear(new h.core.Location(1824, 5150, 2), 20);
   const worldOwn = [...h.core.World.getNpcs()].filter((npc) => npc?.getId?.() === h.core.NpcIdentifiers.THE_INADEQUACY && !npc.getOwner?.());
   assert.equal(worldOwn.length, 0);
+});
+
+test("Cyrisus offers the dream wherever he has wandered to by the brazier", async (t) => {
+  // He walks up to five tiles from his place; past four he sent the player to the Oneiromancer again, who had nothing more to say.
+  const f = h.actor(t, { at: [2070, 3912, 0], stage: 24, done: [], items: [h.core.ItemIdentifiers.DREAM_POTION] });
+  const cyrisus = h.spawn(f, h.core.NpcIdentifiers.CYRISUS_7, [2069, 3911, 0]);
+  await h.talk(f, cyrisus);
+  for (let i = 0; i < 40 && at(f)[0] !== 1824; i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, "Yes, let's go!");
+    else await h.continueLine(f);
+  }
+  assert.equal(at(f)[0], 1824, "in the dream");
 });

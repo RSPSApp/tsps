@@ -35,8 +35,8 @@
  *   1694 anchors and 2x2/1x1 sizes, persist their positions per player, push one tile
  *   away from the player, and validate room clipping/other monoliths. Each chest is
  *   gated on the captured position/order and the previous chest; Reset restores the
- *   anchors without relooting. Unlocking the strongroom removes the shared base-map
- *   gate instead of swapping it, and login/region load reconcile that earned state.
+ *   anchors without relooting. The strongroom gate opens for the player who may pass and
+ *   shuts behind them (Doors.plugin), so every player unlocks it for themselves.
  * - the chests hand out the Quest Helper shape sets. Yewnock's machine and exchanger are in
  *   pathofglouphrie/Machine.PathOfGlouphrie.js.
  * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
@@ -59,7 +59,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     GameObject,
     ItemIdentifiers,
     Location,
-    MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
@@ -180,7 +179,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_TUNNEL_ENTRY_OBJECT_ID = ObjectIdentifiers.TUNNEL_59; // 49619
   const STOREROOM_TUNNEL_EXIT_OBJECT_ID = ObjectIdentifiers.TUNNEL_61; // 49623
   const STRONGROOM_GATE_OBJECT_ID = ObjectIdentifiers.GATE_283; // 49657
-  const STRONGROOM_GATE_OPEN_OBJECT_ID = ObjectIdentifiers.GATE_284; // 49658
   const MACHINE_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_MACHINE_2; // 49662
   const EXCHANGER_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_EXCHANGER; // 49663
   const LECTERN_OBJECT_ID = ObjectIdentifiers.LECTERN_16; // 49673
@@ -336,7 +334,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const WARPED_DEPTHS_ZONE = { minX: 1495, maxX: 1525, minY: 4305, maxY: 4350, levels: [1] };
 
   let quest;
-  let gateUnlocked = false;
   const cuteByPlayer = new Map();
   const evilByPlayer = new Map();
   const monolithsByPlayer = new Map();
@@ -984,56 +981,29 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ],
   ]);
 
-  function strongroomGateObjects() {
-    RegionManager.loadMapFiles(GATE_TILE.getX(), GATE_TILE.getY());
-    const gateHash = MapObjects.getHash(GATE_TILE.getX(), GATE_TILE.getY(), GATE_TILE.getZ());
-    return [...(MapObjects.mapObjects.get(gateHash) ?? [])].filter(
-      (object) =>
-        object.getId() === STRONGROOM_GATE_OBJECT_ID ||
-        object.getId() === STRONGROOM_GATE_OPEN_OBJECT_ID
-    );
-  }
-
-  /** Removes the shared base-map gate and its wall clipping. Safe to call repeatedly. */
-  function removeStrongroomGate() {
-    const objects = strongroomGateObjects();
-    if (gateUnlocked && objects.length === 0) return;
-    // The gate is a base-map loc, so it is not in ObjectManager.objectsAt (which only holds
-    // runtime objects). Pull it out of MapObjects and deregister it: that removes its wall
-    // clipping, sends the DESPAWN removal to nearby scenes, and records it in
-    // World.getRemovedObjects so ObjectManager.onRegionChange re-sends the removal on scene
-    // rebuilds (the same pattern DesertTreasureI uses for its ice cave).
-    for (const object of objects) ObjectManager.deregister(object, true);
-    MapObjects.clear(GATE_TILE, -1);
-    gateUnlocked = true;
-  }
-
-  function unlockGate(player) {
+  /**
+   * Whether the player may pass: those inside leave freely, those outside with the key once the monoliths are out of the
+   * way, which the gate remembers. It opens for them and shuts again (Doors.plugin), so the next player unlocks it too.
+   */
+  function mayPassGate(player) {
+    if (hasBit(player, BIT_GATE)) return true;
+    const inside = player.getLocation().getX() < GATE_TILE.getX();
     if (!held(player, STRONGROOM_KEY_ITEM_ID)) {
-      player.sendMessage("The gate is locked; you need a key.");
-      return;
+      if (!inside) player.sendMessage("The gate is locked; you need a key.");
+      return inside;
     }
     if (monolithProgress(player) < MONOLITH_STEPS.length) {
-      player.sendMessage("The way to the gate is still blocked by a monolith.");
-      return;
+      if (!inside) player.sendMessage("The way to the gate is still blocked by a monolith.");
+      return inside;
     }
-    const alreadyEarned = hasBit(player, BIT_GATE);
-    if (!alreadyEarned) {
-      setBit(player, BIT_GATE);
-      sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
-      if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
-    }
-    // Reconcile the shared world to the earned state: the live map may have been rebuilt
-    // since the key was used (login/region reload), which put the solid gate back.
-    removeStrongroomGate();
-    player.sendMessage(alreadyEarned ? "The strongroom gate is already open." : "You unlock the strongroom gate.");
+    setBit(player, BIT_GATE);
+    sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
+    if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
+    return true;
   }
 
   function handleGateToggle(event) {
-    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID) return;
-    const { player } = event;
-    if (!held(player, STRONGROOM_KEY_ITEM_ID)) return;
-    unlockGate(player);
+    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID || mayPassGate(event.player)) return;
     event.handled = true;
   }
 
@@ -1163,7 +1133,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (objectId === STRONGROOM_GATE_OBJECT_ID) {
       if (itemId !== STRONGROOM_KEY_ITEM_ID) return;
-      unlockGate(player);
+      event.handled = true;
+      if (mayPassGate(player)) api.emitCustomEvent("door:open", { player, object: event.object, handled: false });
       return;
     }
     if (objectId === MACHINE_OBJECT_ID) {
@@ -1756,7 +1727,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     migrateSave(player);
     migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
-    if (hasBit(player, BIT_GATE)) removeStrongroomGate();
     refreshQuestList(player);
     syncVarbits(player);
     if (stage >= STAGE_STARTED && stage < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);
@@ -1770,13 +1740,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   function handleLogout({ player }) {
     finishCutscene(player);
     despawnQuestNpcs(player);
-  }
-
-  function handleRegionLoaded({ absX, absY }) {
-    if (!gateUnlocked) return;
-    if (GATE_TILE.getX() < absX || GATE_TILE.getX() >= absX + 64) return;
-    if (GATE_TILE.getY() < absY || GATE_TILE.getY() >= absY + 64) return;
-    removeStrongroomGate();
   }
 
   quest = registerQuest(api, {
@@ -1846,5 +1809,4 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onZoneEnter(WARPED_DEPTHS_ZONE, handleWarpedDepthsZone);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onRegionLoaded(handleRegionLoaded);
 };

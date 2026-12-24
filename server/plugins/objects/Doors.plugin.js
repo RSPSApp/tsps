@@ -1008,6 +1008,17 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The Path of Glouphrie's strongroom gate (rsprox 1694 ticks 3051-3053 going in, 3347-3349 coming out): inviswall
+    // 38848 in the doorway and the open leaf the tile west with iron_door_open (71); the player walks over and the gate is
+    // back two ticks later. PathOfGlouphrie.Quest decides who may pass (door:toggle).
+    Object.freeze({
+      closed: [[O.GATE_283, 2782, 4255, 0, 0]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2782, 4255, 0, 0], [O.GATE_284, 2781, 4255, 0, 1]],
+      crossX: 2782,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
     // Death Plateau: Harold's door (233/03247.txt:4726-4744, and leaving at :5755-5783). The doorway gets inviswall
     // 38848 and the open door the tile south; the player walks over, and the door is back two ticks later. Entering,
     // the quest knocks first ("You knock on the door.", "Harold: Come in!") and opens it through door:open.

@@ -1,5 +1,5 @@
 {
-  "$comment": "https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15433911, \"Items that are always kept\". By name; `ids` where other items share the name. The old school bond and the steel key ring keep their own rule.",
+  "$comment": "https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15433911, \"Items that are always kept\". By name; `ids` where other items share the name. The old school bond and the steel key ring keep their own rule. The list is of untradeable items, so a full strange old lockpick, which is tradeable, is not on it.",
   "items": [
     "Blisterwood stake",
     "Amulet of the Eye",
@@ -17,7 +17,6 @@
     "Sapphire lantern",
     "Skavid map",
     "Strange old lockpick",
-    "Strange old lockpick (full)",
     "Captain's log",
     "Spyglass",
     "Crowbar",

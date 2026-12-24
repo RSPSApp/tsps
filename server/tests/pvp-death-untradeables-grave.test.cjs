@@ -118,6 +118,7 @@ test("a locked Void piece with an ornament kit stays with its owner in a player'
     assert.deepEqual([death.held, death.grave], [[id], [I.GHOSTSPEAK_AMULET]], String(id));
   }
 });
+
 test("a second death to a player adds to the uncollected grave and moves it in the Wilderness", (t) => {
   const victim = actor(t, SHALLOW);
   die(t, victim, [I.GHOSTSPEAK_AMULET]);
@@ -170,7 +171,8 @@ function markers(t, player, toggles) {
 }
 
 test("the Items Kept on Death screen marks each item as the death then treats it", (t) => {
-  const items = [I.ABYSSAL_WHIP, ...LOST(), I.BRACELET_OF_ETHEREUM, I.MAX_CAPE, I.SKAVID_MAP, I.FIRE_CAPE_BROKEN_];
+  const FULL_LOCKPICK = 24740; // tradeable, unlike a used one, which is always kept
+  const items = [I.ABYSSAL_WHIP, ...LOST(), I.BRACELET_OF_ETHEREUM, I.MAX_CAPE, I.SKAVID_MAP, I.FIRE_CAPE_BROKEN_, I.BOLT_POUCH, FULL_LOCKPICK];
   for (const [tile, toggles] of [[SHALLOW, [2]], [DEEP, [2, 3]]]) {
     const victim = actor(t, tile);
     items.forEach((id) => victim.getInventory().addItem(new core.Item(id, 1)));

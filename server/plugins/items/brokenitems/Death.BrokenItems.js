@@ -121,7 +121,6 @@ function staysWithOwner(query) {
   else if (breakable(item) && PlayerDeathTask.isPvpDeath(player, killer)) query.stays = true;
 }
 
-
 /** A locked item, or one with an ornament kit on it: a Void knight top (l)(or) (Items Kept on Death, "Locked items with tradeable ornament kit"). */
 function isLocked(item) {
   const query = { itemId: item.getId(), plainId: null };

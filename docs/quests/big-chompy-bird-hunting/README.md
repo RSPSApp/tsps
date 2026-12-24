@@ -61,6 +61,7 @@ rsprox.com recordings of normal worlds that play the quest from its start to its
 | `b165e47ccfc4476ba94c1e1085ac7747` | 242, 2026-11-18 | 610-2154 |
 | `60044141b7174d7f9a7f733c17f1a593` | 242, 2026-11-18 | 816-2428 |
 | `4fe63981396c4167881a54e74f08bf79` | 243, 2026-12-12 | 4754-6134 |
+| `2a829bf8edd8456d8be2fd037d3ea0a7` | 242, 2026-11-12 | 9267-11229 |
 
 ### The reward scroll
 
@@ -116,6 +117,15 @@ Ogre bellows used on swamp bubbles (684) fill the tick after the click just as S
 swamp." (spam), human_chompybird_ogrebellows (1026), ogre_bellows_use (241, height 64) and sound 1454, each 30 client cycles
 late. `f918e1293cbf419f9d0074755fabbae4` ticks 632-633, `4fe63981396c4167881a54e74f08bf79` ticks 4970-4971 and 5488-5489, all
 with one empty pair in the pack. Ours: with several pairs only the one used is filled (Suck fills them all).
+
+### Chat heads
+
+`server/plugins/quests/data/big-chompy-bird-hunting-chatheads.json` holds the chat animation of each line the recordings above
+show, by speaker and our transcript's words; they agree on every line they share. Rantz's first line after the quest (567) is from
+`6b502198734e43458c1b37e78a9d117d` (revision 243, 2026-12-17, normal world) tick 755. A line no recording shows keeps the
+default, 589: the talk without arrows, the children's shops and their "talk to Dad" lines, the lost bow, the talk without a
+toad, "Not yet!", and the hats. Rantz's "...did bad things to food...and belly." is live's "food... and belly." with one space
+fewer in the transcript.
 
 ### Recorded differences (Wiki kept)
 

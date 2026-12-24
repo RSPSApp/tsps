@@ -18,6 +18,8 @@
  * Revision 241+ spawns Rantz as the nameless parent 1470; interaction events carry the varbit-resolved
  * content id 14793 / 14794, so all are accepted alongside the historical 4855-4857 ids.
  */
+const CHATHEADS = require("../data/big-chompy-bird-hunting-chatheads.json");
+
 module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const { Skill, Item, ItemIdentifiers, NpcIdentifiers, Animation, Graphic, Location, TaskManager, CountdownTask,
     ItemStatementDialogue, Sounds } = api.core;
@@ -27,6 +29,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const RANTZ_PAGE = "Rantz";
   const FYCIE_PAGE = "Fycie";
   const BUGS_PAGE = "Bugs";
+  const TALK_PAGES = new Set([PAGE, RANTZ_PAGE, FYCIE_PAGE, BUGS_PAGE]);
+  const OGRE_NAMES = { rantz: "Rantz", fycie: "Fycie", bugs: "Bugs" };
 
   const VARP_CHOMPY_BIRD = 293;
   const VARP_CHOMPY_KILLS = 294;
@@ -1095,6 +1099,15 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     }
   }
 
+  /** The recorded chat head of a line on the four ogres' pages; a line no recording shows keeps the default. */
+  function recordedHead(event) {
+    const { step, playing, npcId } = event;
+    if (!TALK_PAGES.has(playing?.page) || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? OGRE_NAMES[ogreOf(npcId)];
+    const head = CHATHEADS[speaker]?.[String(event.text).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()];
+    if (head !== undefined) event.expression = head;
+  }
+
   /** Rantz's two seasoning lines, read once from the transcript's again-before-cooking random. */
   const seasoningLines = new Map();
   function loadSeasoningLines(player, npcId) {
@@ -1328,6 +1341,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  // After it: Rantz's seasoning line is rewritten to the player's own pick there.
+  api.onCustomEvent("npc-dialogue:line", recordedHead);
   api.onCustomEvent("npc-dialogue:random", handleRandom);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:choice", hatTopicChoice);

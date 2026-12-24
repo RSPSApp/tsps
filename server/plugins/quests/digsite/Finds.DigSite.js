@@ -37,6 +37,7 @@ const DIGS = [
 const NO_CERTIFICATE = "You can only use a site you have the appropriate exam level for.";
 
 const PANNING_TRAY_ANIMATION = 4593; // RSProx 232/03231, tick 2625
+const PANNING_SOUND = 2377; // rsprox.com f363cd11 tick 1108
 const SEARCH_ANIMATION = 832; // RSProx 232/03228, tick 1081
 const SIFT_ANIMATION = 827; // RSProx 232/03231, tick 917
 const SIFT_SOUND = 2608; // RSProx 232/03231, tick 917
@@ -111,6 +112,7 @@ function pan({ player }) {
   const { Animation, Item, Skill } = S.shared.core;
   const tray = inventory.forSlot(slot);
   player.performAnimation(new Animation(PANNING_TRAY_ANIMATION));
+  player.getPacketSender().sendSound(PANNING_SOUND, 1, 0);
   stayAndWork(player, 4, () => {
     if (inventory.forSlot(slot) !== tray) return;
     inventory.setItem(slot, new Item(I.PANNING_TRAY_3, 1));
@@ -131,7 +133,7 @@ function panRewards() {
     [11, I.OYSTER, "You find an oyster within the mud!"],
     [14, I.UNCUT_OPAL, "You find a gem within the mud!"],
     [17, I.UNCUT_JADE, "You find a gem within the mud!"],
-    [20, I.SPECIAL_CUP, "You find a special cup in the mud."],
+    [20, I.SPECIAL_CUP, "You find a shiny cup covered in mud."],
   ];
 }
 

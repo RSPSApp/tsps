@@ -180,3 +180,16 @@ test("the bush gives the teddy, the player's line, then the box (f363cd11 t1023-
   assert.equal(h.shown(f).text, "You find... something.");
   assert.deepEqual(boxItem(f), [TEDDY, 400]);
 });
+
+test("panning plays its sound, and the cup comes up covered in mud (f363cd11 t1111, t1140)", async (t) => {
+  const f = actor(t, { stage: 2, items: [677], at: [3378, 3377, 0], attributes: { "dig-site:panning-permission": true } }), seen = watch(f);
+  await h.dispatch(f, { type: "object_option", id: 2363, x: 3379, y: 3377, clickType: 1 });
+  assert.deepEqual([f.animations.at(-1).id, seen.sounds.map(({ id }) => id)], [4593, [2377]]);
+  h.ticks(f, 5);
+  assert.equal(h.shown(f).text, "You lift the full tray from the water.");
+  const inventory = f.player.getInventory(), slot = inventory.getSlotForItemId(679);
+  t.mock.method(Math, "random", () => 19 / 40);
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 3, opId: 3, slot, itemId: 679 });
+  assert.equal(h.shown(f).text, "You find a shiny cup covered in mud.");
+  assert.deepEqual([count(f, CUP), boxItem(f)], [1, [CUP, 400]]);
+});

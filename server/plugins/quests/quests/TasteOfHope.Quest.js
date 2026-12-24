@@ -62,6 +62,9 @@ module.exports = function registerTasteOfHopeQuest(api) {
     NpcIdentifiers,
     Skill,
     TaskManager,
+    DialogueChainBuilder,
+    ItemStatementDialogue,
+    StatementDialogue,
   } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
 
@@ -226,6 +229,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const EMERALD_SICKLE_B_ITEM_ID = ItemIdentifiers.EMERALD_SICKLE_B_; // 22433
   const ENCHANTED_EMERALD_SICKLE_B_ITEM_ID = ItemIdentifiers.ENCHANTED_EMERALD_SICKLE_B_; // 22435
   const IVANDIS_FLAIL_ITEM_ID = ItemIdentifiers.IVANDIS_FLAIL; // 22398
+  const FLAIL_PARTS_MISSING = "You do not have the required items to create the Ivandis Flail. You need the Rod of " +
+    "Ivandis along with some chain and an enchanted emerald sickle.";
   const DRAKANS_MEDALLION_ITEM_ID = ItemIdentifiers.DRAKANS_MEDALLION; // 22400
 
   // ---------------------------------------------------------------------------
@@ -1722,23 +1727,33 @@ module.exports = function registerTasteOfHopeQuest(api) {
       player.sendMessage("You enchant the emerald sickle with the tablet.");
       return;
     }
-    if (pair.has(CHAIN_ITEM_ID) && (pair.has(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) || hasRodInPair(pair))) {
+    // Any two of the three parts: Quest Helper has the sickle used on the rod, 237/1140 the chain on the sickle.
+    const parts = [pair.has(CHAIN_ITEM_ID), pair.has(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID), hasRodInPair(pair)];
+    if (parts.filter(Boolean).length === 2) {
       event.handled = true;
-      if (!held(player, ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) || !held(player, CHAIN_ITEM_ID) || !hasRod(player)) {
-        player.sendMessage("You need the chain, an enchanted emerald sickle (b) and the Rod of Ivandis.");
+      if (!hasFlailParts(player)) {
+        player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, FLAIL_PARTS_MISSING)));
         return;
       }
-      player.getInventory().deleteNumber(CHAIN_ITEM_ID, 1);
-      player.getInventory().deleteNumber(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID, 1);
-      deleteRod(player);
-      player.getInventory().adds(IVANDIS_FLAIL_ITEM_ID, 1);
-      setBit(player, BIT_FLAIL_CREATED);
-      advance(player, STAGE_FLAIL);
-      narrate(player, [
-        "You join the enchanted sickle to the rod with the chain.",
-        "You have created the Ivandis flail.",
-      ]);
+      api.sendMultiChatboxPrompt(player, "Create the Ivandis Flail?", "Yes.", () => makeFlail(player), "No.", () => {});
     }
+  }
+
+  function hasFlailParts(player) {
+    return held(player, ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) && held(player, CHAIN_ITEM_ID) && hasRod(player);
+  }
+
+  // rsprox 237/1140 ticks 16422 (a part missing) and 16590-16592 (the question, then the flail in an item box).
+  function makeFlail(player) {
+    if (!hasFlailParts(player)) return;
+    player.getInventory().deleteNumber(CHAIN_ITEM_ID, 1);
+    player.getInventory().deleteNumber(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID, 1);
+    deleteRod(player);
+    player.getInventory().adds(IVANDIS_FLAIL_ITEM_ID, 1);
+    setBit(player, BIT_FLAIL_CREATED);
+    advance(player, STAGE_FLAIL);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, IVANDIS_FLAIL_ITEM_ID, "You combine the components into the Ivandis Flail.")));
   }
 
   function provideSickleEnchantRecipe(request) {

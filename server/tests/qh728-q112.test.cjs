@@ -241,6 +241,7 @@ function harness() {
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(handler => handler(event)),
     spawnNpc: spawn,
     removeNpc: npc => { if (npc) npc.removed = true; },
+    sendMultiChatboxPrompt: (_player, _title, _yes, accept) => accept(),
   }, { get: (target, key) => target[key] ?? noop });
   require('../plugins/quests/quests/TasteOfHope.Quest')(api);
   // PluginManager registers Quests.plugin.js before skills/EnchantJewellery.plugin.js.

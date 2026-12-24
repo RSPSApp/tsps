@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: Dig on a part's grave walks to its tile and digs there 2 ticks after the player reaches it, 6 ticks for the part, with the looped sound alone; it dug from wherever the player stood. The spade's own Dig sounds once and three times (it had a sound too many), and a second Dig during a dig does nothing. The gardener's guide stays behind any box that replaces the head's and goes once none is up. From rsprox.com recordings 6358fd9ecf394b8d9339fe19af6e3a97 (ticks 10030-10053), 062f9a696a544b7aaf2d622c1e1929ff (ticks 7100-7109, 7339-7350, 7717-7739), 4a4ce68a55b8468fa6927b09363e2835 (ticks 10622-10632, 10874-10922) and f7b90a4870f943268c4ce094d791a998 (ticks 1019-1025), revision 243, normal worlds. Verified by server/tests/creature-of-fenkenstrain-digging.test.cjs. Task statuses are unchanged.",
+  "implementedIn": []
+}

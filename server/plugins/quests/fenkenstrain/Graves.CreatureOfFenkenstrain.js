@@ -22,6 +22,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   ];
   /** Digging takes 6 ticks from "You start digging..." (ticks 928-934; rsprox.net 366, 370). */
   const DIG_TICKS = 6;
+  /** Dig is the graves' second option (oploc2). */
+  const GRAVE_DIG_CLICK = 2;
 
   /**
    * Inscriptions. From the capture (the mausoleum, ticks 1137-1163), rsprox.net 366 (3541,3471) and the
@@ -85,14 +87,13 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       player.sendMessage("You don't have anything to dig with.");
       return;
     }
-    const sender = player.getPacketSender();
     const finds = part && state.stage(player) === STAGE.PARTS && !partHeld(player, part) && !state.get(player, part.field);
     // An empty grave clears the last part's value as the dig starts (f7b90a48 tick 1290).
     state.set(player, FIELD.DIG_RESULT, finds ? part.result : 0);
     player.sendMessage("You start digging...");
     player.performAnimation(new Animation(SEQ.DIG));
-    sender.sendSoundEffect(SOUND.DIG, 1, 0);
-    sender.sendSoundEffect(SOUND.DIG, 3, 25);
+    // The spade's own Dig sounds once before this (Spade.plugin); a grave's Dig has the looped sound alone.
+    player.getPacketSender().sendSoundEffect(SOUND.DIG, 3, 25);
     holdFor(player, DIG_TICKS, () => {
       player.performAnimation(new Animation(-1));
       if (!hasSpade(player)) return; // gone during the dig (ours)
@@ -110,7 +111,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       // The box first, the same words in the chat as it is continued (ticks 934-937); none when something else
       // closes the box, such as the next dig (f7b90a48 ticks 1289-1290).
       box(player, part.text, part.itemId, (continued) => {
-        if (continued) player.sendMessage(part.text);
+        if (!continued) return;
+        player.sendMessage(part.text);
         gone?.();
       });
     });
@@ -124,6 +126,11 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   function partByGrave(location) {
     const [x, y] = tileOf(location);
     return PARTS.find(({ grave: [gx, gy] }) => gx === x && gy === y) ?? null;
+  }
+
+  /** Dig again during a dig does nothing at all (f7b90a48 tick 1022). */
+  function refuseSecondDig(event) {
+    if (common.busy(event.player)) event.refused = true;
   }
 
   /** The spade's Dig, standing on a part's tile; anywhere else is someone else's dig (return false). */
@@ -141,6 +148,16 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     return objectId === LOC.GRAVE || objectId === LOC.GRAVE_POOR;
   }
 
+  /**
+   * A part's grave is dug from its tile, wherever the player clicks it from: they walk there first (6358fd9e ticks
+   * 10030-10039, 062f9a69 7100-7109, 7339-7350 and 7717-7739, 4a4ce68a 10622-10632).
+   */
+  function routeToDigTile(event) {
+    const digging = event.itemId === undefined ? event.clickType === GRAVE_DIG_CLICK : ITEM.SPADES.includes(event.itemId);
+    const part = digging && isQuestGrave(event.objectId) ? partByGrave(event.object.getLocation()) : null;
+    if (part) event.destination = { x: part.dig[0], y: part.dig[1], z: 0 };
+  }
+
   function digGrave(event) {
     const { player, objectId, location } = event;
     if (!isQuestGrave(objectId)) return false;
@@ -151,7 +168,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   function spadeOnGrave(event) {
     if (!ITEM.SPADES.includes(event.itemId) || !isQuestGrave(event.objectId)) return false;
     event.handled = true;
-    dig(event.player, partByGrave(event.location));
+    dig(event.player, partByGrave(event.location)); // ours: no recording uses the spade on a grave
     return true;
   }
 
@@ -374,7 +391,9 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     return true;
   }
 
+  api.onCustomEvent("spade:before-dig", refuseSecondDig);
   api.onItemAction("Spade", { Dig: digWithSpade });
+  api.onObjectRoute(routeToDigTile);
   api.onObjectInteraction("Grave", { Dig: digGrave, Read: readGrave });
   api.onItemOnObject(spadeOnGrave, { noted: false });
   api.onObjectInteraction("Memorial", { Push: pushMemorial, Search: searchMemorial });

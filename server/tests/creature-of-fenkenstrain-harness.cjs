@@ -90,6 +90,7 @@ const slotOf = (f, item) => f.player.getInventory().getSlotForItemId(itemId(item
 const amount = (f, item) => f.player.getInventory().getAmount(itemId(item));
 const spadeDig = (f) => send(f, { type: "inventory_action", slot: slotOf(f, "SPADE"), itemId: itemId("SPADE"), widgetId: 149 << 16, option: "Dig" });
 const useOnLoc = (f, item, id, [x, y]) => send(f, { type: "item_on_object", itemId: itemId(item), slot: slotOf(f, item), widgetId: 149 << 16, objectId: id, x, y });
+const useOnItem = (f, item, onto) => send(f, { type: "inventory_use_on", slot: slotOf(f, item), itemId: itemId(item), target: { kind: "inventory", slot: slotOf(f, onto) } });
 const clickLoc = (f, id, [x, y], clickType = 1) => send(f, { type: "object_option", id, x, y, clickType });
 /** The item boxes (193) and message boxes (229) the client was told to open in the chat, from tick `from` on: their groups. */
 const CHAT_MODAL = (162 << 16) | 568, BOXES = [193, 229];
@@ -102,4 +103,4 @@ const fill = (f, free = 0) => { while (f.player.getInventory().getFreeSlots() > 
 /** The game messages in the chat, without those a box copies there (their type is the box's). */
 const said = (f, from = 0) => f.messages.filter(({ tick, type }) => tick >= from && type === undefined).map(({ text }) => text);
 
-module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnLoc, clickLoc, amount, boxesSent, drop, fill, said, itemId, npcId, locId, seqId };
+module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnItem, useOnLoc, clickLoc, amount, boxesSent, drop, fill, said, itemId, npcId, locId, seqId };

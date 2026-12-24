@@ -75,7 +75,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     }
     npc.__skipDefaultRespawn = true;
     npc.setFollowing?.(player);
-    const guide = { npc, leaving: false, task: null, tile: null, previous: null };
+    const guide = { npc, leaving: false, found: false, task: null, tile: null, previous: null };
     guides.set(player, guide);
     guide.task = new (class extends Task {
       constructor() { super(1, player, false); }
@@ -94,6 +94,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     if (guide.tile && !guide.tile.equals(here)) guide.previous = guide.tile;
     guide.tile = here;
     if (here.getZ() !== npc.getLocation().getZ() || here.getDistance(npc.getLocation()) > 64) return endGuide(player);
+    if (guide.found && !player.getDialogueManager().getCurrent?.()) return endGuide(player);
     if (guide.leaving) return;
     if (!onRoute(here)) return leave(player, guide);
     if (here.getDistance(npc.getLocation()) > CATCH_UP_DISTANCE) catchUp(player, guide);
@@ -133,11 +134,15 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     if (state.get(player, FIELD.GARDENER_DIRECTIONS)) state.set(player, FIELD.GARDENER_DIRECTIONS, 0);
   }
 
-  /** The head is dug up with him there: his line as it comes up, gone as its box is continued (ticks 934, 937). */
+  /**
+   * The head is dug up with him there: his line as it comes up, gone as its box is continued (ticks 934, 937), or once
+   * no box is up when something else has closed it (6358fd9e ticks 10039-10053: another box first, then a walk).
+   */
   function atGrave(player) {
     const guide = guides.get(player);
     if (!guide) return null;
     guide.leaving = true;
+    guide.found = true;
     guide.npc.forceChat(LINES.GRAVE);
     return () => endGuide(player);
   }

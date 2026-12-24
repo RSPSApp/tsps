@@ -18,11 +18,12 @@
 
 const Common = require("./Common.ManagingMiscellania");
 const Interface = require("./Interface.ManagingMiscellania");
+const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 
 const PAGE = "Advisor Ghrim";
 const AFTER_ROYAL_TROUBLE = "standard-dialogue-after-completing-royal-trouble";
 /** Transcript step anchors (npc-dialogues.json, Advisor Ghrim). */
-const COND = { nothingToCollect: "XLIotr", bankFull: "yRsN6h", bankHasRoom: "O7CPft" };
+const COND = { nothingToCollect: "XLIotr", bankFull: "yRsN6h", bankHasRoom: "O7CPft", lacksBook: "2bJa5p" };
 const ACTION = {
   continuesFaring: "Cv2DrM", seeManage: "a5Xk0V", resourcesCollected: "gppDQ5", nothingCollectedManage: "749o3v",
 };
@@ -148,6 +149,8 @@ function deliverClue(player) {
 function onDialogueCondition(event) {
   if (!isGhrim(event.definition) && event.npcId !== undefined && !isGhrimId(event.npcId)) return null;
   switch (event.stepId) {
+    // His book can't be had by NPC Contact (Wiki: Advisor Ghrim), so he doesn't offer it there.
+    case COND.lacksBook: return event.npc === null ? false : null;
     case COND.nothingToCollect: return isUltimate(event.player) || hasNothing(event.player);
     case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) > 0;
     case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === 0;
@@ -201,7 +204,7 @@ function onDialogueAction(request) {
     if (!bankRefused(request.player)) collect(request.player);
   } else if (!request.handled && request.action === "open_interface" && request.target === MANAGE_TARGET) {
     request.handled = true;
-    Interface.open(request.player);
+    Interface.open(request.player, request.npc === null);
   }
 }
 
@@ -225,12 +228,45 @@ function onDialogueChoice({ player, npc, npcId, option }) {
   })());
 }
 
+const pageVariant = (player) => ({ page: PAGE, variant: Common.royalTrouble(player) ? AFTER_ROYAL_TROUBLE : BEFORE_ROYAL_TROUBLE });
+
+/**
+ * By NPC Contact (docs/npc-contact.md): his greeting, then his page's two questions about the kingdom. His last line is the
+ * RuneScape Wiki's Transcript:NPC_Contact, as the Old School one stops at the option.
+ */
+function contacted({ player, near }) {
+  const greeting = [
+    { player: "Good day Ghrim!" },
+    { npc: "What? Who is this?" },
+    { player: "Aha, you've gone crazy, Ghrim. I am your alternate personality... Ghrom!" },
+  ];
+  if (near) return { steps: [...greeting, { npc: "Very amusing, Your Royal Highness. I can see you talking." }, { player: "Oops." }] };
+  return {
+    variant: pageVariant(player),
+    select(steps) {
+      const { options } = steps.find((step) => step.type === "choice");
+      return [
+        ...greeting,
+        { npc: "...Is that you, Your Royal Highness?" },
+        { player: "Er... yes, it is. I'm using magic to communicate with you." },
+        { npc: "Very amusing, Your Royal Highness. How can I help you?" },
+        { type: "choice", options: [
+          ...options.filter(({ text }) => KINGDOM_QUESTIONS.has(text)),
+          { text: "That's all, thanks.", steps: [
+            { player: "That's all, thanks." },
+            { npc: "Very well, your Royal Highness. If you have any further problems, please talk to me in person." },
+          ] },
+        ] },
+      ];
+    },
+  };
+}
+
 function answerKingdomQuestion(player, npc, npcId, option) {
-  const variant = Common.royalTrouble(player) ? AFTER_ROYAL_TROUBLE : BEFORE_ROYAL_TROUBLE;
   const select = (steps) => steps.find((step) => step.type === "choice")
     ?.options?.find((entry) => entry.text === option)?.steps ?? [];
   Common.getApi().emitCustomEvent("npc-dialogue:start", {
-    player, npc, npcId, variant: { page: PAGE, variant }, select, handled: false,
+    player, npc, npcId, variant: pageVariant(player), select, handled: false,
   });
 }
 
@@ -277,6 +313,7 @@ module.exports = function registerGhrim(api) {
   api.onCustomEvent("npc-dialogue:action", onDialogueAction);
   api.onCustomEvent("npc-dialogue:choice", onDialogueChoice);
   api.onNpcInteraction(PAGE, { Collect: collectOption });
+  api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.ADVISOR_GHRIM, contacted));
   api.onCustomEvent("miscellania:collect", collectRequest);
   api.onCustomEvent("miscellania:check", checkRequest);
   api.onPlayerLogout(onLogout);

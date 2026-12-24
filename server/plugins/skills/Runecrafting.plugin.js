@@ -21,6 +21,7 @@ let RUINS_BY_ID;
 const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
+const DarkMage = require("./runecrafting/DarkMage.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
@@ -1385,6 +1386,7 @@ module.exports = {
     api.onObjectInteraction("Portal", { Use: handleExitPortal });
 
     Pouches.attach(api);
+    DarkMage.attach(api);
     Combination.attach(api, { standIns });
     ElementalAmulets.attach(api);
     Raiments.attach(api);

@@ -1564,6 +1564,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           if (current && manager.getCurrent() !== current) return;
           return hook.end ? close() : run(rest, currentRecord);
         }
+        // A plugin's own talk (`steps` on npc-dialogue:start) works out what comes next here.
+        if (step.type === "play") return run([...(step.play(player) ?? []), ...rest], currentRecord);
         // Quest actions ("Quest complete!", "receive", ...) let a plugin drive
         // state through the mutable payload, then the branch continues.
         // Message steps are their own event (`kind: "message"`); emitting the
@@ -1996,6 +1998,8 @@ module.exports = {
      * guard speak, an item used on an NPC): { player, npc?, npcId, variant, select?, exact?, handled }.
      * `select(steps)` can narrow the variant to the steps that apply (a right-click shortcut).
      * A missing variant plays the NPC's default transcript unless `exact` is set.
+     * `steps` instead of a variant: talk the NPC has no page for (NPC Contact's), in the transcripts' own step types plus
+     * { type: "play", play(player) }, whose steps are worked out when the talk gets there. No page's conditions apply.
      */
     /**
      * An item's own transcript (Haunted wine bottle, Magic egg ball): no NPC speaks it, so it
@@ -2030,6 +2034,12 @@ module.exports = {
       const definition = NpcDefinition.forId(request.npcId);
       if (!request.player || !definition) return;
       const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true };
+      if (Array.isArray(request.steps)) {
+        if (!request.steps.length) return;
+        request.cancel = startDialogue(api, event, request.steps, undefined, { pages: [], speakerIdByName: load().speakerIdByName });
+        request.handled = true;
+        return;
+      }
       const resolved = resolveTranscript(event);
       const wanted = typeof request.variant === "string" ? request.variant : request.variant?.variant;
       const wantedPage = typeof request.variant === "object" ? request.variant?.page : undefined;

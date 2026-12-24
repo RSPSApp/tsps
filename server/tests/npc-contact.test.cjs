@@ -50,8 +50,10 @@ function caster() {
     getIndex: () => 7,
     isRegistered: () => true,
     getPrivateArea: () => null,
-    getAttribute: () => null,
-    setAttribute() {},
+    attributes: new Map(),
+    getAttribute(key) { return this.attributes.get(key) ?? null; },
+    setAttribute(key, value) { this.attributes.set(key, value); },
+    getLocalNpcs: () => [],
     performAnimation(animation) { this.animations.push(animation.getId()); },
     performGraphic(graphic) { this.graphics.push(graphic.getId()); },
     getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, addExperiences: (skill, xp) => player.xp.push(xp) }),
@@ -136,9 +138,15 @@ test("runes gone by the time the list would open: no XP, no list", () => {
 
 test("the list opens in the main modal as captured", () => {
   const player = caster();
+  NpcContact._test.init({ core: PluginManager.getCoreApi(), emitCustomEvent() {} });
   NpcContact._test.open({ player });
   assert.deepEqual(player.sent, [["sendInterfaceScript", 2524, [-1, -1]], ["sendInterface", 75]]);
 });
+
+/** The contacts the list calls something else than their NPC. */
+const LONGER_OR_SHORTER = {
+  "Bert the Sandman": "Bert", Konar: "Konar quo Maten", Ginea: "Captain Ginea", "Barbarian Guard": "Barbarian guard",
+};
 
 test("every cache contact loads, and the configured ones name an NPC with a conversation", () => {
   NpcContact._test.init({ core: PluginManager.getCoreApi(), emitCustomEvent() {} });
@@ -150,7 +158,7 @@ test("every cache contact loads, and the configured ones name an NPC with a conv
   for (const contact of contacts.values()) {
     if (contact.npcId === null) continue;
     const npcName = NpcDefinition.forId(contact.npcId).getName();
-    assert.ok(npcName === contact.name || contact.name === "Konar" && npcName === "Konar quo Maten", `${contact.name}: ${npcName}`);
+    assert.equal(npcName, LONGER_OR_SHORTER[contact.name] ?? contact.name);
   }
 });
 
@@ -180,17 +188,14 @@ test("a Slayer master contact sets the last contact, closes the list and opens t
   assert.deepEqual(player.messages, []);
 });
 
-test("contacts whose Wiki astral-contact talk can't play yet (Honest Jimmy, Murphy, Cyrisus) get the fallback line", () => {
-  // Their Wiki variants branch on unanswered conditions ("If the player is near Murphy:") or cycle
-  // "Dialogue 1..4" as a menu, so the first refusal branch or a meta menu would always play.
+test("a contact nobody answers for (their plugin turned off) gets the fallback line", () => {
   const starts = [];
   NpcContact._test.init({ core: PluginManager.getCoreApi(), emitCustomEvent: (name, event) => {
     if (name === "npc-dialogue:start") { starts.push(event); event.handled = true; }
   } });
-  for (const [contactId, name] of [[1, "Honest Jimmy"], [12, "Murphy"], [13, "Cyrisus"]]) {
+  for (const [contactId, name] of [[1, "Honest Jimmy"], [12, "Murphy"]]) {
     const player = caster();
     player.interfaceId = 75;
-    player.varbits.set(CacheDefinitions.getVarbitId("dream_prog"), 28);
     assert.equal(trigger(player, contactId).handled, true);
     assert.deepEqual(player.sent, [["sendVarbit", 5006, contactId], ["sendInterfaceRemoval"]]);
     assert.deepEqual(player.messages, [`You contact ${name}.`]);

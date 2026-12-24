@@ -1,3 +1,5 @@
+const { CONTACT_SELECTED, CONTACTS, answerContact, live } = require("../../interface/npccontact/Contacts.NpcContact");
+
 const DIARY = "ardougne";
 const TASK = "claim-buckets-of-sand-from-bert-in-yanille";
 const QUEST_STAGE_ATTRIBUTE = "quest.hand_in_the_sand.stage";
@@ -17,6 +19,9 @@ const DELIVERED_MESSAGE = `<col=dc143c>Bert has delivered ${SAND_AMOUNT} buckets
 const INTRO_VARIANT = "after-the-hand-in-the-sand";
 const DAILY_VARIANT = "subsequent-times-following-completion-of-the-hand-in-the-sand";
 const DISABLED_VARIANT = "subsequent-times-following-completion-of-the-hand-in-the-sand-if-sand-deliveries-are-disabled";
+
+/** Wiki (Dragon Inn): the building by his house, from where Transcript:Astral_Contact has him refuse to talk by magic. */
+const DRAGON_INN = { minX: 2548, maxX: 2557, minY: 3077, maxY: 3082, z: 0 };
 
 function isComplete(player) {
   return Number(player?.getAttribute?.(QUEST_STAGE_ATTRIBUTE)) >= QUEST_COMPLETE_STAGE;
@@ -112,6 +117,49 @@ function sandOption(api, now, { player, npcId }) {
   return true;
 }
 
+/** What he answers when asked for the sand by NPC Contact, once the player has asked. */
+function contactAnswer(api, now, player) {
+  if (payClaim(api, player, now)) {
+    // The RuneScape Wiki's Transcript:NPC_Contact; the Old School one has only the day's sand already taken.
+    return [
+      { npc: "Ah, keep yer 'air on, I'll leg I' to tha bank wit' some sand fer ya." },
+      { player: "Thanks!" },
+      { type: "message", text: "Bert delivers the sand to your bank." },
+    ];
+  }
+  if (player.getAttribute(LAST_DELIVERY_ATTRIBUTE) === today(now)) {
+    return [
+      { npc: "I be a wee bi' busy to 'elp wit' yon sand, come back tomorra." },
+      { player: "Ok Bert, I'll come back for my sand a bit later on then!" },
+    ];
+  }
+  // His own page's words for a full bank, or an Ultimate Ironman.
+  return [
+    { npc: "Eeee, ye've go' no free space in yon bank [player name]. Make some room 'tween the fishes 'n boots fore ye come back ta me." },
+    { player: "Ok, I'll make some more space in my bank and come back!" },
+  ];
+}
+
+/** By NPC Contact (docs/npc-contact.md): the day's sand. With deliveries turned off he gets his own page's menu for that instead. */
+function contacted(api, now, { player }) {
+  if (!isComplete(player)) return null;
+  const { x, y, z } = player.getLocation();
+  const inside = z === DRAGON_INN.z && x >= DRAGON_INN.minX && x <= DRAGON_INN.maxX && y >= DRAGON_INN.minY && y <= DRAGON_INN.maxY;
+  const greeting = [
+    { player: "Hi there Bert." },
+    { npc: "Huh? What tha doin' in marn ed?" },
+    { player: "This is the voice of your conscience. Hand all your money to [player name]! Wooo wooo!" },
+    { npc: "Be away with ya!" },
+    { player: "Just kidding, I'm just using magic to talk to you. I'm totally 'armless." },
+    { npc: inside ? "Oh ar. Hey, then why ya standon' so close? Speak in person please!" : "Oh ar. So wha' do thee want?" },
+  ];
+  if (inside) return { steps: greeting };
+  if (player.getAttribute(ENABLED_ATTRIBUTE) === false) {
+    return { variant: DISABLED_VARIANT, select: (steps) => [...greeting, ...steps.filter((step) => step.type === "choice")] };
+  }
+  return { steps: [...greeting, { player: "Could you hand some sand into my bank?" }, live(() => contactAnswer(api, now, player))] };
+}
+
 /** Wiki (Bert): with the elite Ardougne Diary he sends the day's sand by himself when the player logs in. */
 function onLogin(api, now, { player }) {
   if (!isComplete(player) || !hasEliteDiary(api, player) || !payClaim(api, player, now)) return;
@@ -131,6 +179,7 @@ function register(api, options = {}) {
   api.onCustomEvent("npc-dialogue:action", onDialogueAction);
   api.onCustomEvent("npc-dialogue:line", onDialogueLine.bind(null, api));
   api.onCustomEvent("sand-pit:filled", onSandPitFilled.bind(null, api));
+  api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.BERT, contacted.bind(null, api, options.now)));
   api.onNpcInteraction("Bert", { Sand: sandOption.bind(null, api, options.now) });
 }
 

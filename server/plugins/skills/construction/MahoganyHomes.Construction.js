@@ -7,6 +7,7 @@ const {
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
+const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 
 // Mahogany Homes (Wiki; rsprox captures: the user's rev 241/242 contract runs, see docs/construction.md,
 // for Amy's introduction, the tier menu, assignments, reminders, hotspot displays and their areas, the
@@ -97,6 +98,8 @@ const AMY = ["con_contractor", "con_contractor_1op", "con_contractor_3op"].map(I
 const CONSTRUCTION_CAPES = [Items.CONSTRUCT_CAPE, Items.CONSTRUCT_CAPE_T_];
 const CONTRACT_ATTRIBUTE = "construction:contract";
 const LAST_TIER_ATTRIBUTE = "construction:contract-last-tier";
+const LAST_TIER_ALT = 1;
+const LIST_TIER_VARP = 261; // if1, which each interface uses for its own
 const POINTS_ATTRIBUTE = "construction:carpenter-points";
 const COMPLETED_ATTRIBUTE = "construction:contracts-completed";
 const DISCUSSED_ATTRIBUTE = "construction:contract-discussed";
@@ -329,6 +332,20 @@ function lastTier(event) {
   if (tier == null) return chooseTier(player, event.npcId), true;
   assign(player, event.npcId, tier);
   return true;
+}
+
+/** By NPC Contact (docs/npc-contact.md): Amy goes straight to the contracts, or her row's and the spell's "Last-tier contract". */
+function contacted({ player, npcId, alt }) {
+  if (alt === LAST_TIER_ALT) return lastTier({ player, npcId });
+  if (contractOf(player)) remind(player, npcId);
+  else askForContract(player, npcId);
+  return true;
+}
+
+/** The contact list names Amy's second option after this ("Expert Contract", cs2 9734); nothing in Construction reads it. */
+function sendLastTier({ player }) {
+  const tier = player.getAttribute(LAST_TIER_ATTRIBUTE);
+  player.getPacketSender().sendConfig(LIST_TIER_VARP, tier == null ? 0 : tier + 1);
 }
 
 function article(word) {
@@ -622,6 +639,8 @@ function attachMahoganyHomes(api) {
   api.onInterfaceActionClick(shopClick);
   api.onItemAction("Supply crate", { Open: openCrate });
   api.onPlayerLogin(({ player }) => sendHotspots(player));
+  api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.AMY, contacted));
+  api.onCustomEvent("magic:npc-contact-opening", sendLastTier);
   api.onCustomEvent("mahogany-homes:joined", joinedRequest);
   api.onCustomEvent("mahogany-homes:contract", contractRequest);
   for (const home of HOMES) api.onZoneEnter(home.area, enterHome);

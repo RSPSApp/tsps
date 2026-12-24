@@ -153,6 +153,8 @@ const coinsBelow = (n) => (player) => coins(player) < n;
 const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
 /** Carried, worn or banked; a bank placeholder is not the item. */
 const owns = (player, ...keys) => core().Bank.owns(player, keys.map((key) => ids()[key]));
+/** Whole or decayed. */
+const ownsColossalPouch = (player) => owns(player, "COLOSSAL_POUCH", "COLOSSAL_POUCH_3");
 const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
 const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
 
@@ -367,12 +369,20 @@ const SCRIPTED = new Map([
     conditions: { "6lki0i": coinsBelow(100), ezWCks: noRoomFor("YIN_YANG_AMULET", 100), CfWavq: canBuy("YIN_YANG_AMULET", 100) },
     steps: { XHjd3R: { pay: 100, give: [["YIN_YANG_AMULET", 1]], box: ["YIN_YANG_AMULET"] } },
   }],
-  // Abyss: another Abyssal book, free; the pouch lines are not built.
-  // The Wiki gives a replacement "if it is lost", so the option is offered only to someone with no book (carried, worn or banked).
+  // Abyss: another Abyssal book or small pouch, free. The Wiki gives a replacement "if lost", so each is offered only to
+  // someone without one (carried, worn or banked). A Colossal pouch's owner is offered the pouch and refused it (rsprox
+  // 1840 tick 9778 has the option in the menu).
   ["Dark Mage (Abyss)", {
-    offer: { "Can I have another Abyssal book?": (p) => !owns(p, "ABYSSAL_BOOK") },
-    conditions: { jN6foC: fullBag, "1YGw3u": (p) => !fullBag(p) },
-    steps: { lEu8nw: { give: [["ABYSSAL_BOOK", 1]] } },
+    offer: {
+      "Can I have another Abyssal book?": (p) => !owns(p, "ABYSSAL_BOOK"),
+      "Can I have a new essence pouch?": (p) => ownsColossalPouch(p) || !owns(p, "SMALL_POUCH"),
+    },
+    conditions: {
+      jN6foC: fullBag, "1YGw3u": (p) => !fullBag(p),
+      // No room comes first, a Colossal pouch in it or not (rsprox 1850 tick 734).
+      "hYNoY-": (p) => ownsColossalPouch(p) && !fullBag(p), eYvhQV: fullBag, n0byFG: (p) => !ownsColossalPouch(p) && !fullBag(p),
+    },
+    steps: { lEu8nw: { give: [["ABYSSAL_BOOK", 1]] }, jCkMif: { give: [["SMALL_POUCH", 1]] } },
   }],
   // Great Kourend salt mine: a free spare spade to anyone without one.
   ["Konoo", {

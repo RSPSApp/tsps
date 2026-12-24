@@ -116,7 +116,7 @@ yarn sync:loc-teleports --captures loc-teleports.json --report report.json   # e
 - **Already right:** tsps already goes there.
 - **Another plugin's loc:** Agility, quests, the Stronghold of Security, the Werewolf course. Content that claims a ladder through `ladders:climb` counts as its owner.
 - **Travel networks:** one loc with far-apart destinations and no dialogue, where an interface picks the destination: spirit trees and the Magic Mushtrees have their own plugins ([spirit-trees.md](spirit-trees.md)); the shipyard portal is Sailing's.
-- **Dialogue choices:** "Climb up or down?" where the captures saw only one answer. Ladders keeps asking.
+- **Dialogue choices:** "Climb up or down?" where the captures saw only one answer. Ladders keeps asking there ([climbing.md](climbing.md#a-plain-climb)).
 - **Several destinations from one tile:** something other than where the player stands decides.
 - **Decisions:**
   - Sailing and the shipyard;
@@ -146,6 +146,13 @@ Examples:
 - **Ladders and stairs:** Varrock Museum's basement stairs, the Lunar galleon's pier, cellar ladders that led to the wrong floor (the one at 3084,9672 went up a floor underground instead of to the surface), the Arceuus library stairs (Ladders asked "which way?" where the game goes one way).
 
 Every entry was clicked again with the plugin loaded, and all 346 land where live OSRS does (the open trapdoors in their opened state).
+
+## One-way stairs without a capture (2026-12-23)
+
+A plain "Climb" goes the one way the map pairs it up ([climbing.md](climbing.md#a-plain-climb)). Three need an entry, because the map gives no landing or the wrong one:
+- **The ladder out of the Ourania Cave** (29636, at 3015, 5630): up to (2453, 3231), beside the ladder in. The landing is Shortest Path's (its [transports.tsv](https://github.com/Skretzo/shortest-path/blob/cc41b0674ef11d9ac29709014ba6d6faca72e06a/src/main/resources/transports/transports.tsv)); no recording on rsprox.net or rsprox.com has it.
+- **Mount Karuulm's lower steps down** (34531, at 1330, 10205): the recorded way up beside them (rsprox 3013) walked back, each side to its own tile, with the timing and line of the recorded steps one floor higher.
+- **The Ferox Enclave stairs at 3142, 3635 on the first floor** (39643): up to (3142, 3637, 2), as in Shortest Path and like the recorded stairs beside them (3141, 3635).
 
 ## Gates
 

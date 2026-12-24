@@ -80,10 +80,11 @@ function interactObjectName(event) {
  * Staircases are walked, not climbed: live sends no animation for any of them, only the
  * teleport, on the tick a ladder would start its climb animation (rsprox captures: Varrock,
  * Falador, Civitas, Keldagrim, Paterdomus and Dark Wizards' Tower staircases, e.g. local
- * 1001607, 1001580, 1002048, 1002089). Ladders, trapdoors and ropes keep the climb.
+ * 1001607, 1001580, 1002048, 1002089). Steps are walked too (rsprox 3013, 3250, 331 and 75).
+ * Ladders, trapdoors and ropes keep the climb.
  */
 function isStaircase(name) {
-  return typeof name === "string" && /stair/i.test(name);
+  return typeof name === "string" && /stair|^steps$/i.test(name);
 }
 
 /** The climb animation for this op: none when the caller says so or the object is a staircase. */
@@ -232,8 +233,22 @@ function claimedElsewhere(event) {
   return request.handled;
 }
 
+/**
+ * The one way a plain "Climb" leads, or null. Live asks "Climb up or down the stairs?" only at the
+ * middle of a flight, a loc that has Climb-up and Climb-down too (16672 and 12965, rsprox.com
+ * 3fb34705@3556 and 4055). One whose only option is "Climb" just goes (rsprox 1049, 1702, 2320, 3013).
+ */
+function onlyWay(object, loadMaps = true) {
+  if (!object || !ClimbLinks.climbsUnnamed(object.getId())) return null;
+  const ways = ClimbLinks.directions(object, loadMaps);
+  return ways.length === 1 ? ways[0] : null;
+}
+
 function climbOption(event) {
-  return claimedElsewhere(event) || promptClimb(event);
+  if (claimedElsewhere(event)) return true;
+  const way = onlyWay(event.object);
+  if (way === null) return promptClimb(event);
+  return way === ClimbLinks.UP ? climbUp(event) : climbDown(event);
 }
 
 function climbUpOption(event) {
@@ -269,7 +284,7 @@ function travelDestinations(object, action) {
     return at ? [{ label: action, to: [at.getX(), at.getY(), at.getZ()] }] : [];
   }
   if (!CLIMBABLE_NAMES.includes(name)) return [];
-  const directions = label === "climb" ? [1, -1]
+  const directions = label === "climb" ? [onlyWay(object, false) ?? [1, -1]].flat()
     : [...UP_OPTIONS, ...TOP_FLOOR_OPTIONS].some(option => option.toLowerCase() === label) ? [1]
     : [...DOWN_OPTIONS, ...BOTTOM_FLOOR_OPTIONS].some(option => option.toLowerCase() === label) ? [-1] : [];
   return directions.flatMap(direction => {

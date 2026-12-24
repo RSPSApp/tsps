@@ -12,7 +12,7 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { GameObject } = require('../dist/game/entity/impl/object/GameObject');
 const { Item } = require('../dist/game/model/Item');
 
-const STAGE = 1103, ARIANWYN_TOLD = 1104, ALTAR_DOOR_PASSED = 1330;
+const STAGE = 1103, ARIANWYN_TOLD = 1104;
 const OBSIDIAN_CRYSTAL = 9750, DEATH_ALTAR = 34770;
 let core, quest, index = 4700;
 
@@ -48,18 +48,16 @@ function use(player, itemId, objectId, x, y, z) {
 
 test('each saved stage sends its live value and keeps its saved value', t => {
   const player = actor(t, 0);
-  // saved, live 1103, live 1104 (told what the crystal is for), live 1330 (been through the altar door)
-  const rows = [[0, 0, 0, 0], [1, 5, 0, 0], [2, 10, 0, 0], [3, 20, 0, 0], [4, 20, 0, 0], [5, 40, 1, 0], [6, 40, 1, 0],
-    [7, 40, 1, 1], [8, 40, 1, 1], [9, 40, 1, 1], [10, 40, 1, 1], [11, 50, 1, 1], [60, 60, 1, 1]];
-  for (const [saved, live, told, passed] of rows) {
+  // saved, live 1103, live 1104 (told what the crystal is for); 1330 belongs to the light-door mark
+  const rows = [[0, 0, 0], [1, 5, 0], [2, 10, 0], [3, 20, 0], [4, 20, 0], [5, 40, 1], [6, 40, 1],
+    [7, 40, 1], [8, 40, 1], [9, 40, 1], [10, 40, 1], [11, 50, 1], [60, 60, 1]];
+  for (const [saved, live, told] of rows) {
     quest.setStage(player, saved);
-    assert.deepEqual([varbit(player, STAGE), varbit(player, ARIANWYN_TOLD), varbit(player, ALTAR_DOOR_PASSED)],
-      [live, told, passed], `saved stage ${saved}`);
+    assert.deepEqual([varbit(player, STAGE), varbit(player, ARIANWYN_TOLD)], [live, told], `saved stage ${saved}`);
     assert.equal(quest.getStage(player), saved);
     assert.equal(quest.isComplete(player), saved === 60);
   }
 });
-
 test('walking up to the temple finds the dig team (tick 256), only with tunnel access', t => {
   const step = player => {
     const previous = new core.Location(1944, 4635, 0), location = new core.Location(1942, 4635, 0);

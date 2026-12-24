@@ -125,6 +125,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   ]);
   const DEATH_ALTAR = ObjectIdentifiers.ALTAR_56; // 34770, inside the Death Altar
   const DEATH_ALTAR_RUINS = 34823; // deathtemple_ruined, the 3x3 ruins at 1859,4638 (no identifier)
+  const TUNNEL_DOOR = ObjectIdentifiers.DOOR_205; // 8789 at 2034,4636, the HQ basement's door to the Mourner Tunnels
   const PILLAR_OF_LIGHT = ObjectIdentifiers.PILLAR_OF_LIGHT_41; // 9973
   const GUARD_INSIDE = ObjectIdentifiers.GUARD; // 9763, by the crystal dispenser
   const GUARD_WITH_JOURNAL = ObjectIdentifiers.GUARD_4; // 34963, outside the entrance
@@ -144,7 +145,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const VARP_MOURNINGS_END_PART_II = 574; // mourning_quest_part2
   const VARBIT_STAGE = 1103; // mourning_quest_main, base varp 574 bits 0-7
   const VARBIT_ARIANWYN_TOLD = 1104; // mourning_arianwyn_told; 1 = he explained what the new crystal is for
-  const VARBIT_ALTAR_DOOR_PASSED = 1330; // mourning_light_door_1_c_first_time; 1 = has been through the altar door
   const VARBIT_ALTAR_DOOR = 1158; // mourning_door_1_c, base varp 579 bit 9; 1 = light door open
   const VARBIT_THORGEL_APPEARS = 8467; // varp 594 bits 27-28; 1 = altar dwarf 6184 is Thorgel
 
@@ -354,14 +354,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   }
 
   /**
-   * The two sibling bits that tell live 40's long stretch apart: until Arianwyn has explained the
-   * crystal the next step is still to talk to him, and past the altar door it is the altar's.
+   * The sibling bit that tells live 40's long stretch apart: until Arianwyn has explained the
+   * crystal the next step is still to talk to him. (Varbit 1330, past the altar door, is the light-door mark's.)
    */
   function syncProgressBits(player) {
-    const stage = stageOf(player);
-    const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_ARIANWYN_TOLD, stage >= STAGE_CRYSTAL_MADE ? 1 : 0);
-    sender.sendVarbit(VARBIT_ALTAR_DOOR_PASSED, stage >= STAGE_ALTAR ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_ARIANWYN_TOLD, stageOf(player) >= STAGE_CRYSTAL_MADE ? 1 : 0);
   }
 
   /**
@@ -783,6 +780,18 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // Object + item interactions
   // ==========================================================================
 
+  /**
+   * The Mourner HQ basement's door to the tunnels (8789, opened by Doors.plugin.js) is locked until Essyllt's new key is
+   * in hand, which is the saved tunnel-access stage. Live's line for a locked door is the one at tick 166 (the other
+   * door); the keyless click on this one is not recorded.
+   */
+  function guardTunnelDoor(request) {
+    if (request.handled || request.objectId !== TUNNEL_DOOR) return;
+    if (stageOf(request.player) >= STAGE_TUNNEL_ACCESS) return;
+    request.handled = true;
+    request.player.sendMessage("The door is locked.");
+  }
+
   function findDigTeam(player) {
     setStage(player, STAGE_TEMPLE_FOUND);
     playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple");
@@ -872,7 +881,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const fromWest = player.getLocation().getX() < location.x;
     const offset = fromWest ? ALTAR_DOOR_OFFSET : -ALTAR_DOOR_OFFSET;
     syncThorgelAppearance(player);
-    player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR_PASSED, 1); // with 8467, 960001 tick 4327
     player.moveTo(new Location(location.x + offset, location.y, 0));
   }
 
@@ -1151,6 +1159,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLocationChange(reachTemple);
+  api.onCustomEvent("door:toggle", guardTunnelDoor);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

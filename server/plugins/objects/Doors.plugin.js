@@ -588,6 +588,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 62,
     }),
     // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
+    // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).
     Object.freeze({
       closed: [[core.CacheDefinitions.getLocId("mourner_hideout_door4"), 2034, 4636, 0, 0]],
       opened: [

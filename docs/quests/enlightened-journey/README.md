@@ -94,6 +94,11 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
   bcc1c3e9 ticks 1337, 1398, 2192). After an experiment Entrana's music comes back as the fade in's overlay closes
   (1374, 1427; ours with the usual fades, live without); after the basket nothing brings it back until the next area.
 
+## Completion
+
+The scroll (bcc1c3e9 tick 2712) shows the bomber cap at size 400 on (76,128), with jingle 152 (quest_complete_1) on the
+same tick, the cap in the inventory before the jacket, and the six reward lines.
+
 ## The flight (balloon controls)
 
 Every route's screens are the capture's (plugins/world/data/balloon-routes.json): Taverley (the quest's, maps 1-3,

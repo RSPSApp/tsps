@@ -84,3 +84,26 @@ test("the basket: silence under the test jingle, and no music back with the scen
   assert.equal(h.stage(f), 90);
   assert.deepEqual(f.music.map(([, ...sent]) => sent), [["song", SILENCE, 0, 0, 0, 0], ["jingle", TEST_JINGLE]]);
 });
+
+/** Continues Auguste's landing talk to the completion scroll. */
+async function finishQuest(f) {
+  await h.talk(f, h.spawn(f, AUGUSTE, [2940, 3420, 0]));
+  for (let i = 0; i < 40 && h.stage(f) !== 200; i++) await (h.shown(f) ? h.continueLine(f) : h.tick(f));
+  h.ticks(f, 3);
+}
+
+// Recording bcc1c3e9 tick 2712: if_setobject zep_bomber_cap 400, if_setposition 76,128, jingle 152, the cap before the jacket.
+test("the end: the scroll's bomber cap at its recorded size and place, the lines, the jingle, the cap then the jacket", async (t) => {
+  const f = actor(t, { stage: 100, at: [2939, 3420, 0] });
+  const sender = f.player.getPacketSender(), place = sender.sendInterfacePosition.bind(sender), places = [];
+  sender.sendInterfacePosition = (...args) => { places.push(args); return place(...args); };
+  await finishQuest(f);
+  assert.equal(h.stage(f), 200);
+  const model = (153 << 16) | 5;
+  assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === model).map(({ args }) => args), [[model, I.BOMBER_CAP, 400]]);
+  assert.deepEqual(places.filter(([uid]) => uid === model), [[model, 76, 128]]);
+  assert.ok(f.music.some(([, kind, id]) => kind === "jingle" && id === 152), JSON.stringify(f.music));
+  const lines = f.calls.filter(({ name, args }) => name === "sendString" && args[1] >> 16 === 153 && (args[1] & 0xffff) >= 9 && args[0]).map(({ args }) => args[0]);
+  assert.deepEqual(lines, ["1 Quest Point", "4,000 Firemaking XP", "3,000 Farming XP", "2,000 Crafting XP", "1,500 Woodcutting XP", "Balloon Transport Access"]);
+  assert.deepEqual(f.player.getInventory().getItems().filter((item) => item?.getId() > 0).map((item) => item.getId()), [I.BOMBER_CAP, I.BOMBER_JACKET]);
+});

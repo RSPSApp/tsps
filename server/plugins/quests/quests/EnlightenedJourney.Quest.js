@@ -1529,7 +1529,9 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     // The scroll as live words it (capture tick 2122): the cap's model, no line for the jacket and cap.
     rewardText: ["1 Quest Point", "4,000 Firemaking XP", "3,000 Farming XP", "2,000 Crafting XP", "1,500 Woodcutting XP", "Balloon Transport Access"],
     scrollItemId: BOMBER_CAP,
+    scrollItemZoom: 400, // live's if_setobject size (rsprox bcc1c3e9 tick 2712)
     scrollItemPosition: [76, 128],
+    completionJingleId: 152, // quest_complete_1, the same tick
     buildJournal,
     onReward: grantReward,
   });

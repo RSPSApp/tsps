@@ -183,6 +183,7 @@ module.exports = function registerLassar(api, ctx) {
       p.moveTo(new core.Location(destination[0], destination[1], 0));
       here = onTheWay(p);
       const state = update(p, { ...patch, inShadow: toShadow });
+      if (toShadow) drainsFrom.set(p, Infinity);
       syncScene(p, state);
     });
     nextTicks(p, 3, () => {
@@ -192,6 +193,7 @@ module.exports = function registerLassar(api, ctx) {
     });
     nextTicks(p, 4, () => {
       switching.delete(p);
+      if (toShadow) drainsFrom.set(p, now() + 1);
       if (here()) {
         showQuestHud(p);
         if (!toShadow) restoring.set(p, null);
@@ -225,6 +227,8 @@ module.exports = function registerLassar(api, ctx) {
   let fallbackTick = 0;
   const now = () => core.World?.getProcessCycle?.() ?? fallbackTick;
   const sanityLostAt = new WeakMap(); // player -> the tick the realm last took sanity (live's varbit 15069)
+  // rsprox 1703, sixteen ways in (12433-15749): the realm takes the first point the tick after the HUD is up (14588, 14589).
+  const drainsFrom = new WeakMap(); // player -> that tick; Infinity while the screen is still covered
   const loseSanity = (p, sanity) => { sanityLostAt.set(p, now()); update(p, { sanity }); };
   const whispers = new WeakMap(); // player -> { next, queue }
   // The transcript's sixteen lines and the one more heard in rsprox 1703 (the king).
@@ -280,6 +284,7 @@ module.exports = function registerLassar(api, ctx) {
     const sanity = Math.max(0, Math.min(100, Number(state.sanity ?? 100)));
     if (sanity > 0 || !state.inShadow) insanity.delete(p);
     if (state.inShadow) {
+      if (now() < (drainsFrom.get(p) ?? 0)) return;
       if (shielded(p, state)) return; // next to a shadow blocker (Wiki)
       // shortcut: a conversation holds the drain (1703: 43 at t14627, 42 at t14637, over the remnant's talk).
       if (p.getDialogueManager?.()?.isActive?.()) return;
@@ -1328,6 +1333,7 @@ module.exports = function registerLassar(api, ctx) {
     questHud.delete(p);
     restoring.delete(p);
     sanityLostAt.delete(p);
+    drainsFrom.delete(p);
   }
 
   [I.SHADOW_BLOCKER, I.REVITALISING_IDOL, I.ANIMA_PORTAL, I.BASIC_SHADOW_TORCH, I.SUPERIOR_SHADOW_TORCH, I.PERFECTED_SHADOW_TORCH]

@@ -208,6 +208,16 @@ const from = (seen, tick) => seen.slice(tick - 1).map(([, sanity]) => sanity);
 const hudTicks = (seen) => seen.flatMap(([up], i) => up ? [i + 1] : []);
 const span = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
 
+test("the Shadow Realm takes the first sanity the tick after the HUD is up", (t) => {
+  // Used on tick 14584, the HUD up on 14588, 99 on 14589 and one less on each tick after.
+  const v = byPuddle(t);
+  usePuddle(v);
+  const seen = [];
+  for (let i = 1; i <= 8; i++) { v.ticks(1); seen.push([v.overlay() === SANITY_HUD, v.lassar().sanity ?? 100]); }
+  assert.deepEqual(from(seen, 1), [100, 100, 100, 100, 99, 98, 97, 96]);
+  assert.deepEqual(hudTicks(seen), span(4, 8));
+});
+
 test("back from the Shadow Realm sanity returns by tens and the HUD closes three ticks after it is full", (t) => {
   // 262004-263059: used at 24 on tick 12520, the HUD back on 12524, 34 on 12529, 100 on 12536, closed on 12539.
   const v = backWith(t, 24);

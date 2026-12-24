@@ -329,7 +329,7 @@ test('the death preview does not protect unkept untradeables that a PvM grave ta
     assert.equal(sent.inventories[584].slots.length, items.length - count);
 
     handlers.get((4 << 16) | 12)({ player, action: 2 });
-    assert.deepEqual(untradeableStates(), new Array(6).fill(323), 'the existing PvP preview stays unchanged');
+    assert.deepEqual(untradeableStates(), new Array(6).fill(367), 'a death to a player sends them to the grave too');
   }
   const player = {
     ...fakePlayer({ items }),

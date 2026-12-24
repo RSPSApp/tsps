@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Farming",
+  "note": "2026-12-23, branch feat/juniper-charcoal-dynamite: The two Hosidius charcoal furnaces burn up to 60 juniper logs each into 50 charcoal a log: 600 coins and a tinderbox light them, and the burn gains 1% on each 10-minute farming tick, logged in or not. Smoggy answers an Astral Contact with how far they are. A pot, saltpetre, juniper charcoal and volcanic sulphur make a dynamite pot, and a ball of wool makes it dynamite, 3 ticks each. Sources: the OSRS Wiki (Charcoal furnace oldid 15201190, Dynamite pot oldid 15187324, Dynamite oldid 15256675, Smoggy's transcript), cache revision 243 for the furnace stages, RSProx 1698 for Smoggy's contact line; no recording of a furnace or the mixing exists, and docs/farming.md and docs/firemaking.md list what is ours. Verified by server/tests/charcoal-dynamite.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/farming/Charcoal.Farming.js",
+    "server/plugins/skills/firemaking/Dynamite.Firemaking.js",
+    "server/tests/charcoal-dynamite.test.cjs"
+  ]
+}

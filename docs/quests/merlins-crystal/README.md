@@ -41,7 +41,7 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
 
 - **Progress:** varp 14 (`arthur`) 0 → 7 at ticks 423 (Yes to Arthur), 649 (Gawain's "She lives in
   her stronghold..." continued), 731 (Lancelot's "two ways in" line as it shows), 1216 (Morgan's
-  last ritual line continued), 1576 (Thrantax's deed line continued), 2053 (the crystal shatters),
+  last ritual line continued), 1968 (Thrantax's deed line as it shows), 2053 (the crystal shatters),
   2097 (Arthur's line continued). Nothing else the quest does moves a varp or varbit.
 - **Start:** "You've started a new quest" comes between the Yes and "I will see what I can do
   then." (423).

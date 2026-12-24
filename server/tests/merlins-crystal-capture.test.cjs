@@ -1253,3 +1253,32 @@ test("two players in the crate at once: each has a copy, and one getting out lea
   assert.deepEqual(at(second), [2778, 3401, 0]);
   assert.equal(varbit(second, MINIMAP_STATE), 0);
 });
+
+test("the stage moves with the line, not with the option: a chat closed before it leaves stages 2 and 4", async (t) => {
+  const f = actor(t, { stage: S.GAWAIN, tile: [2760, 3513, 1] });
+  const lancelot = h.spawn(f, NPC.LANCELOT, [2759, 3513, 1]);
+  await h.talk(f, lancelot);
+  await h.continueLine(f);
+  await h.choose(f, "Any ideas on how to get into Morgan Le Faye's stronghold?");
+  for (let i = 0; i < 10 && !h.shown(f)?.text.startsWith("There are two ways"); i++) {
+    assert.equal(stage(f), S.GAWAIN, h.shown(f)?.text);
+    await h.continueLine(f);
+  }
+  assert.equal(stage(f), S.LANCELOT, "with the line");
+
+  for (const how of ["dropped candle", "teleport"]) {
+    const g = ritualActor(t);
+    await dropItem(g, I.BAT_BONES);
+    h.ticks(g, 3);
+    await h.continueLine(g);
+    for (let i = 0; i < 10 && !h.shown(g)?.text.includes("Snarthon Candtrick Termanto"); i++) await h.continueLine(g);
+    await h.choose(g, "Snarthon Candtrick Termanto");
+    await h.continueLine(g);
+    assert.equal(h.shown(g)?.text, "Candtrick...");
+    if (how === "teleport") teleportAway(g); else await dropItem(g, I.LIT_BLACK_CANDLE);
+    h.ticks(g, 40);
+    assert.equal(h.shown(g), null, how);
+    assert.equal(stage(g), S.MORGAN, `${how}: nothing is bound`);
+    assert.equal(npcsNear(g, NPC.THRANTAX, [2780, 3515, 0]).filter((npc) => npc.getOwner() === g.player).length, 0, how);
+  }
+});

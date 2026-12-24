@@ -570,8 +570,8 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       return;
     }
     if (speaker === "Sir Lancelot" && text.startsWith("There are two ways in that I know of")) {
-      // 2 -> 3 as the line shows (tick 731, the same tick as the line).
-      advanceTo(player, STAGE_SPOKEN_LANCELOT);
+      // 2 -> 3 as the line shows (tick 731, the same tick as the line), not when the question is picked.
+      event.before = () => advanceTo(player, STAGE_SPOKEN_LANCELOT);
       return;
     }
     if (speaker === "Morgan Le Faye" && text === MORGAN_RITUAL_LINE) {
@@ -592,8 +592,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       return;
     }
     if (speaker === "Thrantax the Mighty" && text === THRANTAX_DEED_LINE) {
-      // varp 14 4 -> 5 the tick before the line shows (1967 -> 1968); he goes once it is continued.
-      advanceTo(player, STAGE_EXCALIBUR_BOUND);
+      // varp 14 4 -> 5 as the player's last word is continued (1967 -> 1968), not when the words are picked: a chat
+      // closed while they are being said binds nothing. He goes once the line is continued.
+      event.before = () => advanceTo(player, STAGE_EXCALIBUR_BOUND);
       event.after = () => removeThrantax(player);
       return;
     }

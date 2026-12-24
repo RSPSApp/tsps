@@ -443,7 +443,7 @@ From a capture of building and removing a range on a sloop in the shipyard.
 5. sets the hotspot varbits and `facilities_unaltered` 0;
 6. replaces the placeholder with the facility's loc (range 59682) on the deck.
 
-Without a saw and a hammer, the same tick resets the customisation varbits, closes 939 and opens `objectbox_double` with the saw (8794) and hammer (2347): "You need a saw and a hammer in order to build a<br>facility." (rsprox 960). The yard's Crate of saws (59733) and Crate of hammers (59732) Take-from gives one a tick after reaching it, with sound 2582 and an item box "You take a saw from the crate." (rsprox 960, 3448, 3651).
+Without a saw and a hammer, the same tick resets the customisation varbits, closes 939 and opens `objectbox_double` with the saw (8794) and hammer (2347): "You need a saw and a hammer in order to build a<br>facility." (rsprox 960). The yard's Crate of saws (59733) and Crate of hammers (59732) Take-from gives one a tick after reaching it, with sound 2582 and an item box "You take a saw from the crate." (rsprox 960, 3448, 3651). A player who carries one gets only the box "The crate is full of saws, but you leave them as you already have one." ([Wiki](https://oldschool.runescape.wiki/w/Transcript:Crate_of_saws)).
 
 There's no message.
 

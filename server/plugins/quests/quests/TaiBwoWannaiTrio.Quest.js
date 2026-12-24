@@ -94,7 +94,17 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     journalAsSent: true,
   });
 
+  /**
+   * "fishing:unlocked" (Fishing.plugin.js): the vessel works from Lubufu's apprenticeship on (Wiki, the quest page:
+   * "You can now catch raw karambwan"). A complete quest counts too, for one completed without his talk.
+   */
+  function answerFishingUnlock(request) {
+    if (!request?.player || request.unlock !== "karambwan_vessel") return;
+    request.allowed = t.state(request.player, KEY.LUBUFU) >= t.LUBUFU.APPRENTICE || t.quest.isComplete(request.player);
+  }
+
   api.onCustomEvent("npc-dialogue:line", line);
+  api.onCustomEvent("fishing:unlocked", answerFishingUnlock);
   api.onPlayerLogout(logout);
   settleAtShutdown(api, t.flushPending);
   api.onPlayerLogin(login);

@@ -34,12 +34,24 @@ The cache carries two copies of the arena:
 | `x 1864-1910, y 5448-5490` | southern copy | waves 1-9 |
 | `x 1864-1910, y 5384-5426` | northern copy | wave 10 (craters and mushrooms) |
 
-Each match gets a `PrivateArea` covering both copies. The map already places the
+Each match gets a `PrivateArea` covering both copies (Wiki, revision 15404822: "in an
+instanced area"), so any number of games run at once. The map already places the
 launchers, traps, spring, lure cave, machines and caves; the match swaps the two
-runner traps for the 2/1/0-charge objects and rebuilds them between waves.
+runner traps for the 2/1/0-charge objects and rebuilds them between waves. All matches
+stand on the same tiles and use the same NPC ids: a match touches only objects in its
+own area, and sets a wave's hitpoints and levels on each Penance it spawns, never on
+the NPC's shared definition.
 
 Entry is object 20226 (Barbarian Outpost ladder). The lobby is the surface around
-Commander Connad (`2534, 3572`). The Commander's generated `Talk-to` transcript owns
+Commander Connad (`2534, 3572`; `LOBBY_BOUNDS`). It is no `Area`: the Outpost stays an
+ordinary place for everything else that happens there. Each member of the team is checked
+on every tick instead, and is off it as soon as they have left the bounds by any way (on
+foot, a teleport, another activity), log out or lose their connection, also while a fight
+still keeps them in the world. The game starts after that tick's logouts and drops
+whoever is teleporting or dying as well. Leaving during the countdown stops it, and the
+others are told. The start closes any open window. One team forms at a time; the next can
+form as soon as it has gone in, whatever games are on. The Wiki doesn't say what live
+does when somebody leaves before the start, so the messages are ours. The Commander's generated `Talk-to` transcript owns
 that menu option, so the ladder opens the role prompt (the prompt is titled from
 Commander Connad); his `Get-rewards` option opens the reward shop. This is the one
 place where the generated dialogue constrains the intended flow.

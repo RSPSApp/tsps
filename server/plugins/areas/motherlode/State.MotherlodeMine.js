@@ -27,13 +27,15 @@ const SACK_TRANSMIT_MAX = 255;
 /**
  * What each pay-dirt washes into, rolled top-down until one succeeds (coal when none do). The
  * levels and bonus XP are the Wiki's; the success rates are OpenRune's (ISC), which give the
- * Wiki's 1/32 nugget rate at every level.
+ * Wiki's 1/32 nugget rate at every level. `elite` is what the elite Falador Diary adds to the chance (Mod Ash, 27 January
+ * 2022, on the Wiki: "About 1% more likely to get runite, 2% more likely to get adamant and 1% more likely to get mithril,
+ * roughly", "added to the existing percentage chance"); no lower tier adds any.
  */
 const ORES = [
   { key: "nugget", item: GOLDEN_NUGGET, level: PAY_DIRT_LEVEL, xp: 0, low: 7, high: 7 },
-  { key: "runite", item: ItemIds.RUNITE_ORE, level: 85, xp: 75, low: -20, high: 5 },
-  { key: "adamantite", item: ItemIds.ADAMANTITE_ORE, level: 70, xp: 45, low: -90, high: 50 },
-  { key: "mithril", item: ItemIds.MITHRIL_ORE, level: 55, xp: 30, low: -19, high: 90 },
+  { key: "runite", item: ItemIds.RUNITE_ORE, level: 85, xp: 75, low: -20, high: 5, elite: 0.01 },
+  { key: "adamantite", item: ItemIds.ADAMANTITE_ORE, level: 70, xp: 45, low: -90, high: 50, elite: 0.02 },
+  { key: "mithril", item: ItemIds.MITHRIL_ORE, level: 55, xp: 30, low: -19, high: 90, elite: 0.01 },
   { key: "gold", item: ItemIds.GOLD_ORE, level: 40, xp: 15, low: -40, high: 126 },
   { key: "coal", item: ItemIds.COAL, level: PAY_DIRT_LEVEL, xp: 15 },
 ];
@@ -89,11 +91,12 @@ function successChance(low, high, level) {
   return Math.min(1, Math.max(0, chance));
 }
 
-/** `nuggets` multiplies the golden nugget's chance (a league fragment's). */
-function rollOre(level, random = Math.random, nuggets = 1) {
+/** `nuggets` multiplies the golden nugget's chance (a league fragment's); `elite` is the elite Falador Diary's. */
+function rollOre(level, random = Math.random, nuggets = 1, elite = false) {
   for (const ore of ORES) {
     if (ore.low === undefined) return ore;
-    const chance = successChance(ore.low, ore.high, level) * (ore.item === GOLDEN_NUGGET ? Math.max(1, nuggets) : 1);
+    const chance = successChance(ore.low, ore.high, level) * (ore.item === GOLDEN_NUGGET ? Math.max(1, nuggets) : 1)
+      + (elite ? ore.elite ?? 0 : 0);
     if (level >= ore.level && random() < chance) return ore;
   }
   return ORES[ORES.length - 1];
@@ -134,11 +137,18 @@ function space(state) {
  * The ores of `count` deposited pay-dirt: those rolled as it was mined, then a roll now for any
  * pay-dirt that came from elsewhere. Once none is carried, nothing is left held.
  */
-function takeHeld(player, state, count) {
+function takeHeld(player, state, count, elite = false) {
   const ores = state.held.splice(0, count);
-  while (ores.length < count) ores.push(rollOre(miningLevel(player)).key);
+  while (ores.length < count) ores.push(rollOre(miningLevel(player), Math.random, 1, elite).key);
   if (player.getInventory().getAmount(PAY_DIRT) === 0) state.held = [];
   return ores;
+}
+
+/** The elite Falador Diary, which adds to the better ores' chances. */
+function hasEliteDiary(api, player) {
+  const diary = { player, diary: "falador", tier: "elite", complete: false };
+  api?.emitCustomEvent?.("diary:is-complete", diary);
+  return diary.complete === true;
 }
 
 function miningLevel(player) {
@@ -163,5 +173,5 @@ module.exports = {
   MINE, PAY_DIRT, GOLDEN_NUGGET, PAY_DIRT_LEVEL, UPPER_LEVEL_LEVEL, SACK_CAPACITY, BIGGER_SACK_CAPACITY,
   VARBIT_SACK, VARBIT_BIGGER_SACK, VARBIT_UPPER_LEVEL, ORES, ORE_BY_KEY, STATE_ATTRIBUTE,
   isUpperLevel, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
-  miningLevel, baseMiningLevel, syncVarbits,
+  miningLevel, baseMiningLevel, hasEliteDiary, syncVarbits,
 };

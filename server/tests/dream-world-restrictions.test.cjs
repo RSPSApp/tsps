@@ -151,6 +151,12 @@ const modeOf = (f) => {
   h.PM.emitCustomEvent("ironman:mode", query);
   return query.mode;
 };
+/** The message over the Items Kept on Death screen's items. */
+function deathScreen(f) {
+  const { message } = require("./helpers/death-screen.cjs")(h.PM, f.player);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  return message;
+}
 const grave = (f) => f.player.getAttribute("gravestones:grave")?.items?.length ?? 0;
 const carried = (f) => CARRIED.filter((id) => f.player.getInventory().contains(id)).length;
 const wearing = (f) => CEREMONIAL.filter((id) => f.player.getEquipment().contains(id)).length;
@@ -158,6 +164,7 @@ const wearing = (f) => CEREMONIAL.filter((id) => f.player.getEquipment().contain
 // Wiki (Ironman Mode 15430731): among the safe deaths of a Hardcore Ironman is "the Dream World during Lunar Diplomacy".
 test("a death in Lunar Diplomacy's dream is safe: Hardcore status, items and worn gear all stay", async (t) => {
   const f = await inLunarDream(t, CARRIED);
+  assert.match(deathScreen(f), /^You're in a <col=ff0000>safe area<\/col>\./, "as the Items Kept on Death screen says");
   assert.equal(die(f, "hardcore"), false);
   assert.equal(modeOf(f), "hardcore");
   assert.ok(!f.messages.some(({ text }) => text === REVOKED));
@@ -165,6 +172,7 @@ test("a death in Lunar Diplomacy's dream is safe: Hardcore status, items and wor
   assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the dream");
   // Only there: his next death outside is a Hardcore's last.
   h.ticks(f, 3);
+  assert.equal(deathScreen(f), "");
   assert.equal(die(f), true);
   assert.equal(modeOf(f), "ironman");
 });
@@ -187,6 +195,7 @@ test("a death in Lunar Diplomacy's dream still costs a Hardcore group a life, an
 // Wiki (Dream Mentor): "as opposed to the dream world in Lunar Diplomacy", its dream is not safe.
 test("a death in Dream Mentor's arena still ends Hardcore status", (t) => {
   const f = inArena(t);
+  assert.equal(deathScreen(f), "", "the Items Kept on Death screen doesn't call it safe");
   assert.equal(die(f, "hardcore"), true);
   assert.equal(modeOf(f), "ironman");
 });

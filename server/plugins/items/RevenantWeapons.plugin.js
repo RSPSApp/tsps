@@ -13,11 +13,13 @@
  * back into Viggora's chainmace and the Claws of Callisto, which 85 Smithing puts together again (rsprox
  * recording 4096). Both ask on the destroy prompt first. Dying in the Wilderness drops the
  * ether even when the weapon is protected. The Webweaver bow, its sibling, is WebweaverBow.plugin.js
- * and the accursed sceptre is AccursedSceptre.plugin.js, both built from rsprox captures. No other capture
- * shows these four weapons, so their messages follow those two (the bow's "Your bow has N charges left
- * powering it.") with the weapon's own word.
+ * and the accursed sceptre is AccursedSceptre.plugin.js, both built from rsprox captures. No capture shows
+ * the charge messages of these four, so theirs follow those two (the bow's "Your bow has N charges left
+ * powering it.") with the weapon's own word. The Ursine chainmace's special, Bear Down, is recorded (4095
+ * and 4096): combat/specials/UrsineChainmace.SpecialAttack.js.
  */
 const { restricted, plainAmount, takePlain, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther } = require("./PoweredStaff");
+const { ID: BEAR_DOWN } = require("../combat/specials/UrsineChainmace.SpecialAttack");
 
 const CHARGES_META = "revenant-weapon:charges";
 // Set only when addEther takes the activation ether: a weapon from a shop, spawn or older save has no
@@ -263,11 +265,22 @@ function attackStarted({ attacker, method }) {
   payCharge(attacker.getAsPlayer(), item);
 }
 
+/** Wiki: Bear Down "is only usable whilst charged". Ours: the line, which is Craw's bow's. */
+function specialDisabled(event) {
+  if (event.specialAttackId !== BEAR_DOWN) return;
+  const item = weaponOf(event.player);
+  if (weaponFor(item)?.style !== MELEE || chargesOf(item) > 0) return;
+  event.disabled = true;
+  event.message = noEther(item);
+}
+
+const noEther = (item) => `There is not enough revenant ether left powering your ${weaponFor(item).label}.`;
+
 function checkAmmo(player, _amount, silent = false) {
   const item = weaponOf(player);
   if (weaponFor(item)?.style !== RANGED) return null;
   if (activated(item) && chargesOf(item) > 0) return true;
-  if (!silent) player.sendMessage(`There is not enough revenant ether left powering your ${weaponFor(item).label}.`);
+  if (!silent) player.sendMessage(noEther(item));
   return false;
 }
 
@@ -344,6 +357,7 @@ module.exports = {
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
     pluginApi.onItemOnItem(combineParts, { noted: false });
     pluginApi.onCustomEvent("combat:attack-started", attackStarted);
+    pluginApi.onSpecialAttackDisabled(specialDisabled);
     pluginApi.onCustomEvent("slayer:imbued-ranged-bonus", addToSlayerBonus);
     pluginApi.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });
     pluginApi.registerRangedCombatModifier({ modifyMaxHit: rangedDamageBoost, modifyAttackRoll: rangedBoost });

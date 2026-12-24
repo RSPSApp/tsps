@@ -1645,7 +1645,7 @@ export class PluginManager {
     return null;
   }
 
-  public static emitShouldDropItemsOnDeath(player: any, killer: any): boolean | null {
+  public static emitShouldDropItemsOnDeath(player: any, killer: any, preview = false): boolean | null {
     if (PluginManager.shouldDropItemsOnDeathHooks.length === 0) {
       return null;
     }
@@ -1653,6 +1653,7 @@ export class PluginManager {
       player,
       killer,
       shouldDrop: null,
+      preview,
     };
     for (const hook of PluginManager.shouldDropItemsOnDeathHooks) {
       PluginManager.executeHook(
@@ -2853,6 +2854,7 @@ export class PluginManager {
       SecondsTimer: require(`${model}/SecondsTimer`).SecondsTimer,
       Sound: require("../game/Sound").Sound,
       Sounds: require("../game/Sounds").Sounds,
+      NpcCombatSounds: require("../game/definition/NpcCombatSounds").NpcCombatSounds,
       Location: require(`${model}/Location`).Location,
       Mobile: require("../game/entity/impl/Mobile").Mobile,
       ActorVisuals: require("../game/model/ActorVisuals").ActorVisuals,

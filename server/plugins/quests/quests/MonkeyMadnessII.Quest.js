@@ -965,7 +965,8 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   function handleAugusteTalk(event) {
     const { player, npcId } = event;
     const stage = stageOf(player);
-    if (stage < STAGE_LORI_ASKED || stage >= STAGE_AUGUSTE_ASKED) return false;
+    // Assistant Lori is a hint, not a gate: mm2_progress stays 9 before and after asking her.
+    if (stage < STAGE_KING_TOLD || stage >= STAGE_AUGUSTE_ASKED) return false;
     event.handled = true;
     play(player, npcId, "chapter-i-talking-to-auguste");
     return true;

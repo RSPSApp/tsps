@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-24, branch fix/quests-guardian-fight: the Ancient Guardian's blows roll to hit, its rock attack strikes too, and melee misses hold its shield off (rsprox 1703). Verified by server/tests/dt2-guardian-fight.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/dt2/Opening.DesertTreasureII.js",
+    "server/tests/dt2-guardian-fight.test.cjs"
+  ]
+}

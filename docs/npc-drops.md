@@ -106,7 +106,7 @@ cp docs/drops-json/subtables.json ../tsps/server/data/definitions/npc-drop-subta
 
 - **Never edit generated files or repair them through an override:** fix the canonical source/parser, add a regression, regenerate twice, and import exact output. Generated conflicts are resolved by regeneration.
 - **The drop dumper reads monster pages** already fetched by the monster updater (`scripts.monsters.update`), and takes NPC ids from osrsreboxed-db's monster database. A monster that's new since the last monster update gets no table until that runs.
-- **One pool per table:** every weighted row of the main roll, shared tables included, has `out_of` equal to the table's `main_max_roll`; `tests/npc-drops-main-pool.test.cjs` fails otherwise. Until December 2026 51 tables had shared tables over another number, which the roller read as slots of the pool (the bloodveld's gem table came at 1/128 for 4/128).
+- **One pool per table:** every weighted row of the main roll, shared tables included, has `out_of` equal to the table's `main_max_roll`; `tests/npc-drops-main-pool.test.cjs` fails otherwise. Until December 2026 51 tables had shared tables over another number, which the roller read as slots of the pool (the bloodveld's gem table came at 1/128 for 4/128). A page's half slots make the pool larger instead of being rounded: a drake's raw shark is 3 of 186, its page's 1.5/93, and the Phantom Muspah's 235 are 940.
 - **Noted drops:** the dump marks entries the Wiki shows as "(noted)" (`noted: true`).
 
 ## Forthos tattered pages

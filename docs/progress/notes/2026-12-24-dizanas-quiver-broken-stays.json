@@ -1,0 +1,9 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-24, branch fix/quiver-broken-stays (refs https://github.com/RSPSApp/tsps/issues/6002): an unlocked Dizana's quiver that a monster's kill breaks at Wilderness levels 1 to 20 stays in the player's inventory, as it does after a player's kill (Wiki, Dizana's quiver, revision 15376019: \"it will remain in the player's inventory\"). Ours: so does one that was broken before. It went to the grave, and the Items Kept on Death screen showed 1,000 coins for it though the grave charged nothing for a plain one. The screen now marks it downgraded, with no fee. An Ultimate Ironman still keeps nothing, and permanent Deadman's grave still takes it, for the broken one's fee, which the screen now shows there too. Verified by server/tests/wilderness-escape-death.test.cjs, and deadman-death-screen.test.cjs, which compare the screen with real deaths. No recording of a broken quiver was found: none on rsprox.net, and rsprox.com's item search did not answer. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/DizanasQuiver.plugin.js",
+    "server/plugins/world/gravestones/Death.Gravestones.js",
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js"
+  ]
+}

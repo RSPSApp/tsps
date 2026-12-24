@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC spawns",
+  "note": "2026-12-24, branch feat/great-conch-wildlife: the Great Conch has its crabs (36), green skinks (14), eagles (5), 14 more snakes and scorpions, and the Tool Leprechaun by Guppa's patch. Its scorpions are the level 1 kind instead of level 14, and its snakes and flies the Varlamore ones live uses. Homes and ranges from 35 public rsprox recordings (939, 3456 and 3724 most) and one of our own. Verified by server/tests/great-conch-wildlife.test.cjs. Task statuses unchanged; the island's fishing spots still use the ordinary ids.",
+  "implementedIn": [
+    "server/data/definitions/npc-spawns.json",
+    "server/tests/great-conch-wildlife.test.cjs",
+    "docs/npc-spawns.md"
+  ]
+}

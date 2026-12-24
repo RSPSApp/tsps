@@ -1,0 +1,5 @@
+{
+  "item": "Core engine/Movement & pathfinding",
+  "note": "2026-12-24, branch fix/held-poses: an animation that keeps its last frame, or loops, for eight ticks or more no longer stays on a player who can walk again; their next step ends it. The scenes, teleports and actions found to leave one behind now end it themselves, on the recorded tick where a recording shows it. Verified by server/tests/held-pose.test.cjs and the scenes' own tests. Task statuses unchanged.",
+  "implementedIn": ["server/tests/held-pose.test.cjs"]
+}

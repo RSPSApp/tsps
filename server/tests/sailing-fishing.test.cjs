@@ -390,18 +390,19 @@ test("when the diabolic worms run out, fishing goes on with sandworms, and stops
   }));
 });
 
-test("each island's lantern spots have its own id, and the boat spots stand at their Wiki pins", () => {
+test("each island's lantern spots have its own id, and the boat spots stand where recordings or their Wiki pins put them", () => {
   const spawns = require("../data/definitions/npc-spawns.json");
   const lanterns = spawns.filter((spawn) => [15074, 15078, 15081, 15085].includes(spawn.id));
   const square = (spawn) => `${Math.floor(spawn.x / 64)}_${Math.floor(spawn.y / 64)}`;
   // The cache names each id by its map square: 0_46_35_lanternfish (15074), 0_32_40 (15078), 0_18_42 (15081), 0_32_57 (15085).
   const expected = { 15074: "46_35", 15078: "32_40", 15081: "18_42", 15085: "32_57" };
-  assert.equal(lanterns.length, 18);
+  assert.equal(lanterns.length, 11);
   for (const spawn of lanterns) assert.equal(square(spawn), expected[spawn.id], `${spawn.id} at ${spawn.x},${spawn.y}`);
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map((id) => [id, lanterns.filter((spawn) => spawn.id === Number(id)).length])),
-    { 15074: 5, 15078: 5, 15081: 6, 15085: 2 });
+    { 15074: 2, 15078: 2, 15081: 6, 15085: 1 }, "as many as recordings show; 15081's six are the Wiki's pins");
   const boats = spawns.filter((spawn) => spawn.id >= 16338 && spawn.id <= 16343).map(({ id, x, y }) => [id, x, y]);
+  // The south-west tile of each 5x5 spot. 16343 is on no recording and stands at its pin.
   assert.deepEqual(boats.sort((a, b) => a[0] - b[0]), [
-    [16338, 3097, 3192], [16339, 2885, 3194], [16340, 2827, 3413], [16341, 2892, 3134], [16342, 1885, 3762], [16343, 2343, 3719],
+    [16338, 3097, 3192], [16339, 2885, 3194], [16340, 2826, 3412], [16341, 2890, 3132], [16342, 1885, 3762], [16343, 2343, 3719],
   ]);
 });

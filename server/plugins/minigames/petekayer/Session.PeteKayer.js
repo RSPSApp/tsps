@@ -255,6 +255,11 @@ function neverDie(event) {
   session.fallen = true;
 }
 
+/** The Items Kept on Death screen: a safe area. */
+function deathNotice(notice) {
+  if (sessionOf(notice.player)) notice.safe = true;
+}
+
 /** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
 function clearCombat(player) {
   const { TimerKey } = Common.core;
@@ -383,6 +388,7 @@ function attachSession(api) {
   api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCanShop(noShops);
   api.onCanBank(noBanking);
   api.onCanBankItem(noBanking);

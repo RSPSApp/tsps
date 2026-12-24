@@ -91,7 +91,6 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    RegionManager,
     Skill,
     StatementDialogue,
     TaskManager,
@@ -239,7 +238,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   ]);
 
   const HQ_BASEMENT = { x: 2044, y: 4649, z: 0 };
-  const HQ_TRAPDOOR_TILE = { x: 2542, y: 3328, z: 0 };
+  /** Inside the building, where players go down from (rsprox 243/960001 tick 153); 2542,3328 is behind its north wall. */
+const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const LLETYA_SQUARE = { x: 2352, y: 3170, z: 0 };
   const GNOME_SPAWN = { x: 2036, y: 4630, z: 0 };
 
@@ -1242,38 +1242,21 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   }
 
   /**
-   * Doors.plugin.js leaves this door's Open unhandled; once Essyllt has recruited the player the quest walks
-   * them across to the first free tile on the far side (as Curse of Arrav does).
+   * The door is in the chamber's north wall. Its own tile counts as inside for the return trip.
    */
   function passThroughTortureDoor(event) {
     const { player, location } = event;
     if (quest.getStage(player) < STAGE_RECRUIT) return false;
     event.handled = true;
     const from = player.getLocation();
-    const dx = from.getX() - location.x;
-    const dy = from.getY() - location.y;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      const step = dx >= 0 ? -1 : 1;
-      for (let n = 1; n <= 3; n++) {
-        const tile = new Location(location.x + step * n, from.getY(), from.getZ());
-        if (!RegionManager.blocked(tile, null)) {
-          player.moveTo(tile);
-          break;
-        }
-      }
+    const inside = from.getY() <= location.y;
+    if (!inside && !held(player, TARNISHED_KEY)) {
+      player.sendMessage("The door is locked.");
       return true;
     }
-    const step = dy >= 0 ? -1 : 1;
-    for (let n = 1; n <= 3; n++) {
-      const tile = new Location(from.getX(), location.y + step * n, from.getZ());
-      if (!RegionManager.blocked(tile, null)) {
-        player.moveTo(tile);
-        break;
-      }
-    }
+    player.moveTo(new Location(location.x, inside ? location.y + 1 : location.y, from.getZ()));
     return true;
   }
-
   /** Rack clicks talk to the gnome; Release is the same hand-in as the device. */
   function rackGnome(event) {
     const { player } = event;

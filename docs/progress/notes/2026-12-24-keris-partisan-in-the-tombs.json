@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Partisans",
+  "note": "2026-12-24, branch feat/keris-partisan-in-the-tombs: the keris partisan of Amascut has its +108 stab and +67 strength inside the Tombs of Amascut (OSRS Wiki), and its +58 and +45 elsewhere. Verified by server/tests/keris-partisan-amascut-stats.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/Keris.plugin.js",
+    "server/tests/keris-partisan-amascut-stats.test.cjs"
+  ]
+}

@@ -18,6 +18,8 @@ const ThickVines = require("./woodcutting/ThickVines.Woodcutting");
 const Shrine = require("./woodcutting/Shrine.Woodcutting");
 const SplitLogs = require("./woodcutting/SplitLogs.Woodcutting");
 const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
+const Bloodwood = require("./woodcutting/Bloodwood.Woodcutting");
+const EngorgedBloodwood = require("./woodcutting/EngorgedBloodwood.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
 const FellingAxe = require("./woodcutting/FellingAxe.Woodcutting");
 const SecateursAttachment = require("./woodcutting/SecateursAttachment.Woodcutting");
@@ -269,6 +271,8 @@ const AXES = [
   axe(ItemIds.DRAGON_FELLING_AXE, 61, 7, 10071, { felling: true }),
   axe(ItemIds._3RD_AGE_AXE, 61, 7, 7264),
   axe(ItemIds.DRAGON_AXE, 61, 7, 2846, { standard: true }),
+  axe(ItemIds.DRAGON_AXE_OR_, 61, 7, 24), // human_woodcutting_trailblazer_axe_no_infernal
+  axe(ItemIds.DRAGON_AXE_OR__3, 61, 7, 11940), // human_woodcutting_trailblazer_reloaded_axe_no_infernal
   axe(ItemIds.INFERNAL_AXE_UNCHARGED_, 61, 7, 2117, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 8778, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 8778, { requiredFiremaking: 85 }),
@@ -789,6 +793,12 @@ function canUseAxe(player, axe) {
     skills.getCurrentLevel(Skill.AGILITY) >= (axe.requiredAgility ?? 1) &&
     skills.getCurrentLevel(Skill.FIREMAKING) >= (axe.requiredFiremaking ?? 1)
   );
+}
+
+/** Every axe the player holds or wields and can use, in the order of AXES_BEST_FIRST. */
+function usableAxes(player, eligible = choppingAxeEligible) {
+  const worn = getEquippedWeaponId(player);
+  return AXES_BEST_FIRST.filter((axe) => (worn === axe.id || player.getInventory().contains(axe.id)) && canUseAxe(player, axe) && eligible(axe));
 }
 
 // The default skips members axes on free worlds, as every chop does (Forestry's roots, Wintertodt and the Ent
@@ -1809,6 +1819,28 @@ function endWoodcuttingSession({ player }) {
   clearSkillingTimer(player);
 }
 
+function sendSwing(player) {
+  sendSpam(player, SWING_MESSAGE);
+}
+
+function useCrystalCharge(player, axeId) {
+  return CrystalAxe.tryUseCharge(player, Math.random, axeId);
+}
+
+/** What Vampyrium's bloodwood trees share with the trees here. */
+const BLOODWOOD_HELPERS = {
+  findBestUsableAxe,
+  usableAxes,
+  calculateCutChance,
+  lumberjackXpMultiplier,
+  useFellingRation,
+  rollForesterRationEnergy,
+  levelMessage,
+  noAxeMessage: NO_AXE_MESSAGE,
+  sendSwing,
+  useCrystalCharge,
+};
+
 module.exports = {
   name: "Woodcutting",
   config: {
@@ -1816,7 +1848,7 @@ module.exports = {
   },
   AXES_BEST_FIRST,
   TREES,
-  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds.",
+  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, Varlamore's ent seeds, and Vampyrium's bloodwood trees.",
   register(api) {
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
@@ -1849,6 +1881,8 @@ module.exports = {
       startChopping: (player, object, tree) => startWoodcutting(player, object, tree, activeSessions),
       stopChopping: (player) => stopWoodcutting(activeSessions, player),
     });
+    Bloodwood.attach(api, BLOODWOOD_HELPERS);
+    EngorgedBloodwood.attach(api, BLOODWOOD_HELPERS);
 
     api.onPlayerDisconnect(endWoodcuttingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);

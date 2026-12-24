@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-24, branch fix/chambers-leader-logout: a leader who logs out no longer ends the raid for everyone else. The lead passes to a raider inside who can kick from the chat-channel, as before; with no one to take it, the others play on for as long as someone is inside, and the leader can log back in and still lead it, also before the raid has begun. A leader who leaves by the steps, an escape crystal or the channel still ends a raid that no one else can lead. Source: the OSRS Wiki's Chambers of Xeric page (a logout takes a raider out once the raid party has all left). Ours: that nothing is announced while the leader is away; no recording shows a leader's logout. Verified by server/tests/cox-leader-logout.test.cjs (real logins, logouts, clicks and World ticks) and in the game with three raiders. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/cox-leader-logout.test.cjs"
+  ]
+}

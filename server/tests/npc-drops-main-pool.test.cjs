@@ -108,3 +108,78 @@ test("a lizard's 42 fire runes come alone or with its herb, as the drop viewer s
   assert.deepEqual(shown.map((row) => row._rate).sort(), [4 / 128, 10 / 128]);
   assert.ok(shown.some((row) => /together with a roll of the herb table/.test(row.terms)));
 });
+
+const BRONZE_DEFENDER = 8844, RUNE_DEFENDER = 8850, IRON_TWO_HANDED = 1309, BONE_CLUB = 5018, BONE_SPEAR = 5016;
+const share = (id, itemId) => tableOf(id).entries.filter((row) => isMain(row) && row.item_id === itemId)
+  .reduce((sum, row) => sum + row.weight / tableOf(id).main_max_roll, 0);
+const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} for ${expected}`);
+
+test("a half slot on the Wiki is a half slot here", () => {
+  const RAW_SHARK = 383, IRON_ORE = 440, RUNE_MED_HELM = 1147, RUSTY_SWORD = 686, HAM_SHIRT = 4298, MANTA_RAY = 391;
+  near(share("drake", RAW_SHARK), 1.5 / 93, "drake, raw shark");
+  near(share("guardian_drake", RAW_SHARK), 1.5 / 93, "guardian drake, raw shark");
+  near(share("sulphur_lizard", IRON_ORE), 21.5 / 128, "sulphur lizard, iron ore");
+  near(share("cave_kraken", RUNE_MED_HELM), 6.5 / 200, "cave kraken, rune med helm");
+  near(share("kraken", RUSTY_SWORD), 1.75 / 128, "kraken, rusty sword");
+  near(share("h_amguard", HAM_SHIRT), 1.33 / 110, "H.A.M. Guard, ham shirt");
+  near(share("phantom_muspah", RAW_SHARK), 3.75 / 235, "Phantom Muspah, raw shark");
+  near(share("phantom_muspah", MANTA_RAY), 2.5 / 235, "Phantom Muspah, manta ray");
+});
+
+test("items the Wiki drops together come in one roll, and never one without the other", (t) => {
+  t.mock.method(Math, "random", seeded(1224));
+  quests = { monkey_madness_ii: true };
+  for (const [id, chance, first, second] of [
+    ["chaos_fanatic", 5 / 128, [1622, 6], [1624, 4]],
+    ["crazy_archaeologist", 5 / 128, [1622, 6], [1624, 4]],
+    ["zombie_sepulchre_of_death", 5 / 256, [526, 3], [532, 6]],
+  ]) {
+    const kills = 30_000, table = tableOf(id), npc = npcAt(LUMBRIDGE);
+    const has = (drops, [itemId, amount]) => drops.some((drop) => (drop.itemId === itemId || drop.itemId === itemId - 1 && drop.noted) && drop.amount === amount);
+    let together = 0;
+    for (let kill = 0; kill < kills; kill++) {
+      const drops = rollTable(table, player, npc);
+      if (!has(drops, first)) continue;
+      assert.ok(has(drops, second), `${id}: ${JSON.stringify(drops)}`);
+      together++;
+    }
+    assert.ok(Math.abs(together / kills - chance) < 0.006, `${id}: ${together / kills}`);
+  }
+  const [axe] = tableOf("mithril_dragon").entries.filter((row) => row.bonus_drops?.length);
+  assert.deepEqual([axe.name, axe.weight, axe.bonus_drops.map((row) => row.name)], ["Rune battleaxe", 4, ["Shark"]]);
+  assert.equal(slots(eligible("mithril_dragon")), 128);
+});
+
+test("a rate over thousands is read past its comma: the Sepulchre zombie's curved bone is 1/5,012.5, not 1/5", () => {
+  const CURVED_BONE = 10977;
+  const [bone] = tableOf("zombie_sepulchre_of_death").tertiary.filter((row) => row.item_id === CURVED_BONE);
+  assert.deepEqual([bone.weight, bone.out_of], [1, 5013]);
+});
+
+test("a table holds no more than its one roll", () => {
+  quests = { monkey_madness_ii: true };
+  for (const [id, size] of [["chaos_fanatic", 128], ["crazy_archaeologist", 128], ["mithril_dragon", 128], ["sea_snake_hatchling", 128],
+    ["sea_snake_young", 128], ["giant_sea_snake", 128], ["zombie_sepulchre_of_death", 256], ["cyclops_drop_table_warriors_guild_top_floor", 100]]) {
+    assert.equal(tableOf(id).main_max_roll, size, id);
+    assert.ok(slots(eligible(id)) <= size, id);
+  }
+});
+
+test("each cave goblin guard drops the weapon of its own version", () => {
+  for (const [npcId, own, other] of [[5335, BONE_CLUB, BONE_SPEAR], [5334, BONE_SPEAR, BONE_CLUB], [2316, BONE_CLUB, BONE_SPEAR], [2317, BONE_SPEAR, BONE_CLUB]]) {
+    const [table, ...more] = tablesByNpc.get(npcId);
+    assert.deepEqual([more.length, table.main_max_roll, weights(table, own), weights(table, other)], [0, 128, [20], []], String(npcId));
+  }
+});
+
+test("a top-floor cyclops's defenders take nothing from its other drops, and the drop viewer still lists them", () => {
+  const id = "cyclops_drop_table_warriors_guild_top_floor";
+  near(share(id, IRON_TWO_HANDED), 2 / 100, "iron 2h sword");
+  const [npcId] = [...tablesByNpc].find(([, tables]) => tables[0].table_id === id);
+  const request = { npcId, npc: npcAt(LUMBRIDGE), player };
+  customEvents.get("npc-drops:describe")(request);
+  const { rows } = buildDrops(request.source, (itemId) => `Item ${itemId}`);
+  for (const defender of [BRONZE_DEFENDER, RUNE_DEFENDER]) {
+    near(rows.find((row) => row.icon === defender)._rate, 2 / 100, `defender ${defender}`);
+  }
+});

@@ -113,3 +113,16 @@ test("the camera on the Mother Mallum looks at rate 1/10 while it moves at 1/1",
   assert.deepEqual(move.args[3], { rate: 1, rate2: 1 });
   assert.deepEqual(look.args[3], { rate: 1, rate2: 10 });
 });
+
+test("the player lands in Falador on their feet, not folded away by the Queen's teleport", async (t) => {
+  const f = await killThePrince(t);
+  const away = () => f.player.getPrivateArea?.()?.getName?.() !== "prince-death scene";
+  let played = false;
+  for (let i = 0; i < 200 && !(played && away()); i++) {
+    if (H.shown(f)) await H.continueLine(f);
+    else H.tick(f);
+    played ||= f.player.heldPose?.forcedPriority === 6;
+  }
+  assert.ok(played && away(), "teleported out");
+  assert.equal(f.player.heldPose, null);
+});

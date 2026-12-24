@@ -224,7 +224,7 @@ function deposit({ player, objectId, location }) {
     return;
   }
   player.getInventory().delete(Mine.PAY_DIRT, count);
-  const ores = Mine.takeHeld(player, state, count);
+  const ores = Mine.takeHeld(player, state, count, Mine.hasEliteDiary(pluginApi, player));
   state.machine.push(...ores);
   Mine.save(player, state);
   player.performAnimation(new Animation(DEPOSIT_ANIMATION));

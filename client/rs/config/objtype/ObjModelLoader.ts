@@ -1,3 +1,4 @@
+import { clanMotifRevision, clanMotifTextures } from "../../../common/social/ClanMotif";
 import { DEBUG_MODEL_ID, dumpModelColors } from "../../../custom/items/ColorDebugUtil";
 import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../../custom/items/CustomModelRegistry";
@@ -49,7 +50,8 @@ export class ObjModelLoader {
             }
         }
 
-        const key=GearVisualRegistry.dynamic(id)?`${id}~${GearVisualRegistry.frame}`:id;
+        const motif = clanMotifTextures(id);
+        const key = `${GearVisualRegistry.dynamic(id) ? `${id}~${GearVisualRegistry.frame}` : id}${motif ? `~m${clanMotifRevision()}` : ""}`;
         let model = this.modelCache.get(key);
         if (model) {
             return model;
@@ -82,7 +84,7 @@ export class ObjModelLoader {
 
         if (objType.retextureFrom) {
             for (let i = 0; i < objType.retextureFrom.length; i++) {
-                modelData.retexture(objType.retextureFrom[i], objType.retextureTo[i]);
+                modelData.retexture(objType.retextureFrom[i], motif?.[i] ?? objType.retextureTo[i]);
             }
         }
 

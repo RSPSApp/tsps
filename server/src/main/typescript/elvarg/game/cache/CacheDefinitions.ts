@@ -333,6 +333,7 @@ export class CacheDefinitions {
                 const config = FILE_CONFIGS[kind];
                 if (config !== undefined) return fileArchive(config).getFile(id)?.data;
                 const index = indexOf(kind === "model" ? IndexType.DAT2.models : IndexType.DAT2.clientScript);
+                if (index.getArchiveCount() <= 0) return null;
                 return index.archiveExists(id) ? index.getFile(id, 0)?.data : undefined;
             },
             counts: {

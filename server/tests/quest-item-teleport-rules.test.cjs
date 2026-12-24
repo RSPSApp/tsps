@@ -89,7 +89,7 @@ const worn = (f, option, clickType) => PM.emitItemAction({
 const prompt = (f) => core.MultiChatboxPrompt.getPending(f.p).options.filter((o) => o !== "Cancel").map((o) => o.replace(/\.$/, ""));
 
 test("Drakan's medallion lists only the destinations the player has, and lands where live OSRS does", async (t) => {
-  // Recordings 396, 403, 1429 (Ver Sinhaza), 396, 411, 1636, 1637 (Darkmeyer). Slepe: the Wiki's map pin.
+  // Recordings 396, 403, 1429 (Ver Sinhaza), 396, 411, 1636, 1637 (Darkmeyer), 3389 (Slepe).
   const f = actor(t, WILDERNESS, MEDALLION());
   use(f, MEDALLION(), "Teleport");
   assert.deepEqual(prompt(f), ["Ver Sinhaza"], "Ver Sinhaza needs no quest; Darkmeyer and Slepe are locked");

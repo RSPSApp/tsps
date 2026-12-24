@@ -1256,6 +1256,19 @@ test('HOD start, Queen, room payment and sleep follow the captured checkpoints a
   p.manager.advance(); assert.equal(h.quest.getStage(p), 18);
 });
 
+test('HOD sends live\'s follower_npc for Itzla (14053) while he follows, keeps a pet\'s slot, and clears it when he goes (rsprox 237/01140)', () => {
+  const { h, p } = hod(); const process = () => h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  h.quest.setStage(p, 28); process();
+  const itzla = h.npcs.find(npc => npc.id === 14053 && !npc.removed);
+  assert.equal(p.configs.get(447), (14053 << 16) | itzla.getIndex());
+  h.quest.setStage(p, 32); process();
+  assert.equal(itzla.removed, true); assert.equal(p.configs.get(447), -1);
+  p.configs.set(447, (12345 << 16) | 7); h.quest.setStage(p, 54); process();
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
+  h.quest.setStage(p, 60); h.hooks.onPlayerLogout.forEach(fn => fn({ player: p }));
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
+});
+
 test('HOD reclaims only missing robes when other pieces are equipped', () => {
   const { h, p, action } = hod(); h.quest.setStage(p, 50);
   p.equipment = [29868,29870,29872].map(id => new core.Item(id));

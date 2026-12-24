@@ -12,7 +12,7 @@
  * - Ver Sinhaza (3649,3230) has no unlock, so A Taste of Hope's reward works at once;
  * - Darkmeyer (3592,3337) is added by Sins of the Father, Castle Drakan by The Blood Moon Rises,
  *   through the "drakan-medallion:destinations" event;
- * - Slepe (3808,9700 on plane 1, the Sisterhood Sanctuary, the Wiki's map pin) is unlocked by using a Slepey tablet on the
+ * - Slepe (3808,9700 on plane 1, the Sisterhood Sanctuary: rsprox 3389 tick 1933) is unlocked by using a Slepey tablet on the
  *   medallion, which uses the tablet up (Wiki: Slepey tablet); a second tablet picked up while one is
  *   held crumbles to dust (Wiki: Slepey tablet). The use sets varbit `slepe_teleport_unlocked`, plays
  *   synth sounds 581 and 3146 (delay 10) and shows both items in objectbox_double; the tablet's

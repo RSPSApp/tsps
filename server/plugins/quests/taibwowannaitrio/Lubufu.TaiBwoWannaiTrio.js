@@ -8,7 +8,7 @@
  *   emote as it is continued, and 3 ticks later his apprentice offer.
  * - "Lubufu teaches you a new fishing technique." is an item box of raw Karambwanji; "Lubufu hands you a
  *   Karambwan vessel." an item box of the vessel, with the vessel and the 1,500 Fishing XP as it shows.
- *   A lost vessel's replacement comes with its box too.
+ *   A lost vessel's replacement comes with its box too, whatever became of the old one (tick 5978, after the shark).
  */
 module.exports = function attachLubufu(api, t) {
   const { NPC, ITEM, KEY, LUBUFU } = t;
@@ -28,6 +28,8 @@ module.exports = function attachLubufu(api, t) {
   const VESSEL_REWARD = "SwVHKY";
   const REPLACEMENT_BOX = "_L3Q5c";
   const REPLACEMENT = "Pl7-5H";
+  const FLOATED_AWAY = "... it floated away!";
+  const OTHER_EXCUSES = new Set(["... a shark ate it!", "... a Karambwan stole it!"]);
   const THINK_EMOTE = 857; // emote_think
   const WANTED = 20;
 
@@ -82,9 +84,18 @@ module.exports = function attachLubufu(api, t) {
     event.text = String(event.text).replace("[#]", String(Math.max(0, WANTED - delivered(event.player))));
   }
 
-  function choice({ player, npcId, option }) {
+  /** The Wiki writes what follows every excuse once, under the last; the other two carry on into it ({{tact|continue}}). */
+  function replaced(excuse) {
+    const steps = (text) => t.findStep((step) => step?.text === text && Array.isArray(step.steps))?.steps ?? [];
+    const own = steps(excuse).filter((step) => step?.type !== "jump");
+    return [...own, ...steps(FLOATED_AWAY).slice(own.length)];
+  }
+
+  function choice(event) {
+    const { player, npcId, option } = event;
     if (npcId !== NPC.LUBUFU) return;
     const text = String(option);
+    if (OTHER_EXCUSES.has(text)) event.steps = replaced(text);
     if (text === "What do you do with your Karambwan?") t.raise(player, KEY.LUBUFU, LUBUFU.HEARD_KARAMBWAN);
     else if (text === "You sound like you could do with the help.") t.raise(player, KEY.LUBUFU, LUBUFU.FETCH);
     else if (text === "No." && progress(player) >= LUBUFU.GIVEN && progress(player) < LUBUFU.APPRENTICE) {

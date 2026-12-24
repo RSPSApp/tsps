@@ -44,6 +44,32 @@ class SnapshotStateTest {
     assertEquals(2, t.getGroundItems().get(0).getQuantity());
   }
 
+  /** A client has a wide object on each tile it covers: The Path of Glouphrie looks for a monolith on its far one. */
+  @Test
+  void anObjectSentWithItsSizeIsOnEveryTileItCovers() {
+    var state = BridgeTest.snapshot();
+    state.add(
+        "objects",
+        JsonParser.parseString(
+            "[{\"id\":100,\"x\":3206,\"y\":3214,\"plane\":0,\"type\":10,\"orientation\":1,\"sizeX\":1,\"sizeY\":2},"
+                + "{\"id\":101,\"x\":3200,\"y\":3214,\"plane\":0,\"type\":10,\"orientation\":0},"
+                + "{\"id\":102,\"x\":3255,\"y\":3214,\"plane\":0,\"type\":10,\"orientation\":0,\"sizeX\":2,\"sizeY\":1}]"));
+    var snapshot = new SnapshotClient(state);
+    var tiles = snapshot.client.getScene().getTiles()[0];
+    var wide = tiles[54][62].getGameObjects()[0];
+    assertSame(wide, tiles[55][62].getGameObjects()[0]);
+    assertTrue(tiles[54][63] == null || tiles[54][63].getGameObjects().length == 0);
+    assertEquals(new Point(55, 62), wide.getSceneMaxLocation());
+    assertTrue(tiles[49][62] == null || tiles[49][62].getGameObjects().length == 0);
+    assertEquals(102, tiles[103][62].getGameObjects()[0].getId(), "over the edge: the part in the scene");
+    snapshot.update(state.deepCopy());
+    assertEquals(0, snapshot.deltaEvents.size());
+    var gone = state.deepCopy();
+    gone.getAsJsonArray("objects").remove(0);
+    snapshot.update(gone);
+    assertEquals(1, snapshot.deltaEvents.size(), "one object, one event");
+  }
+
   @Test
   void objectsHaveTheSizeOfTheirDefinitionTurnedWithThem() {
     var state = BridgeTest.snapshot();
@@ -115,6 +141,24 @@ class SnapshotStateTest {
         ((net.runelite.api.events.GameObjectDespawned) snapshot.deltaEvents.get(0))
             .getGameObject());
     assertInstanceOf(net.runelite.api.events.GameObjectSpawned.class, snapshot.deltaEvents.get(1));
+  }
+
+  /** A client's scene has no tile past its 104 by 104, so an object there is not in it. */
+  @Test
+  void anObjectOutsideTheSceneIsLeftOut() {
+    var state = BridgeTest.snapshot();
+    var snapshot = new SnapshotClient(state);
+    var next = state.deepCopy();
+    next.add(
+        "objects",
+        JsonParser.parseString(
+            "[{\"id\":100,\"x\":3206,\"y\":3214,\"plane\":0,\"type\":\"game\"},"
+                + "{\"id\":100,\"x\":" + (state.get("baseX").getAsInt() + 104) + ",\"y\":3214,\"plane\":0,\"type\":\"game\"},"
+                + "{\"id\":100,\"x\":" + (state.get("baseX").getAsInt() - 1) + ",\"y\":3214,\"plane\":0,\"type\":\"game\"}]"));
+    snapshot.update(next);
+    assertEquals(1, snapshot.deltaEvents.size());
+    snapshot.update(state.deepCopy());
+    assertEquals(1, snapshot.deltaEvents.size());
   }
 
   @Test

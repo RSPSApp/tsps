@@ -65,6 +65,13 @@ function state(query) {
   query.ironman = Common.ironmanMode(player);
 }
 
+/** The Items Kept on Death screen's message while a grave stands (rsprox 2508, 2510). */
+const GRAVE_NOTICE = "Some of your items are being held in a gravestone. If you die again before collecting them, in a place where gravestones are used, your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
+
+function deathNotice({ player, held }) {
+  if (Storage.grave(player)) held.push(GRAVE_NOTICE);
+}
+
 function worldMapMarkers(markers) {
   const held = Storage.grave(markers.player);
   if (held) markers.grave = { x: held.x, y: held.y, z: held.z };
@@ -171,6 +178,7 @@ function attach(api) {
   api.onCustomEvent("gravestones:fee", feeFor);
   api.onCustomEvent("gravestones:state", state);
   api.onCustomEvent("world-map:markers", worldMapMarkers);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCustomEvent("gravestones:expire", expire);
   api.onCustomEvent("gravestones:forfeit", forfeit);
   api.onCustomEvent("gravestones:discard", discard);

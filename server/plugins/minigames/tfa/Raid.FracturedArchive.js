@@ -84,7 +84,7 @@ function exitArchive({ player }) {
 /** Items stay with the dead until the party wipes (then they go as a death takes them). */
 function keepItemsOnDeath(event) {
   if (raidIn(event.player)) event.shouldDrop = false;
-  else warnOutside(event.player, "items");
+  else if (!event.preview) warnOutside(event.player, "items");
 }
 
 /** Wiki (The Fractured Archive, Death mechanics): "always a dangerous death" for Hardcore Ironmen. */

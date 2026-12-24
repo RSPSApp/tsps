@@ -115,6 +115,7 @@ A death in these quest fights stores every lost item with the quest's keeper ins
 - **Items** are listed as recorded: the inventory in slot order, what was worn, then what came out of a container; two of the same item are one entry (237/01161 t18456, 227/01762 t18819, 237/01162 t15153).
 - **The login line** names Torfinn, Sister Senga and the Slayer Tower's chest, as recorded, and Orrvor (ours). The others get the general one, "Please visit the last location you died." (27 recordings).
 - **Ultimate Ironmen** pay with coins they carry or left there: they have no bank and can't use Death's Coffer (Wiki, [Death's Coffer](https://oldschool.runescape.wiki/w/Death%27s_Coffer)). Zul-Gwenwynig hands theirs over free.
+- **The Items Kept on Death screen** says what a service holds while it does ([the message over the items](items-kept-on-death.md#the-items-kept-on-death-interface-rsprox-captures)), with the service's `retrieved` line; one that keeps items in its own way answers `items-kept-on-death:notice` with `heldNotice(line)`.
 - **Nex, Hespori's Arno and Petrified Pete** hold items for a fee too, but still in their own way, without 602. Live opens 602 for all three: `if1` 36 / 37 (227/910540), 15 / 16 (227/910496) and 1 / 2 (227/01858).
 
 ### The Grotesque Guardians' magical chest

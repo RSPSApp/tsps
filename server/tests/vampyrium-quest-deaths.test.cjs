@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const openDeathScreen = require("./helpers/death-screen.cjs");
 
 const Q = "quest.the_blood_moon_rises.";
 const GROUP = "2633,7827,0", HALL = "3168,7837,1";
@@ -47,6 +48,8 @@ test("a death in the quest's Vampyrium keeps every item, wakes at the checkpoint
   ]) {
     const f = actor(t, tile, stage, attributes);
     const before = held(f);
+    assert.match(openDeathScreen(h.PM, f.player).message, /keep all the items you brought/, `${name}: the Items Kept on Death screen`);
+    f.player.getPacketSender().sendInterfaceRemoval();
     assert.deepEqual(die(f), ["Oh dear, you are dead!"], name);
     assert.equal(at(f), checkpoint, name);
     assert.deepEqual(held(f), before, `${name}: the items`);

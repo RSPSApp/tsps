@@ -17,10 +17,10 @@ module.exports = function registerVampyriumDeaths({ api, inVampyrium, wake, fini
   const dying = new WeakSet();
 
   function keepItems(event) {
-    const { player, killer } = event;
-    dying.delete(player);
+    const { player, killer, preview } = event;
+    if (!preview) dying.delete(player);
     if (killer && killer !== player || !inVampyrium(player)) return;
-    dying.add(player);
+    if (!preview) dying.add(player);
     event.shouldDrop = false;
   }
 

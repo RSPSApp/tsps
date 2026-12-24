@@ -188,7 +188,14 @@ function describeSafePvp(event) {
 function keepItems(event) {
   if (!inArena(event.player?.getLocation?.())) return;
   event.shouldDrop = false;
+  if (event.preview) return;
   savedSkulls.set(event.player, { timer: event.player.getSkullTimer(), type: event.player.getSkullType?.() });
+}
+
+/** The Items Kept on Death screen's message here (rsprox 430 t1886). */
+function deathNotice(notice) {
+  if (!inArena(notice.player.getLocation())) return;
+  notice.place = "You're in <col=ff0000>Clan Wars</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items.";
 }
 
 function respawn(event) {
@@ -250,6 +257,7 @@ module.exports = function attachFreeForAll(api) {
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
   api.onShouldDropItemsOnDeath(keepItems);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerDeath(respawn);
   api.onPlayerLogin(sendXpSetting);
   api.onCustomEvent("clan-wars:xp-setting", xpSetting);

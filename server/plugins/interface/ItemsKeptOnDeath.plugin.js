@@ -26,6 +26,8 @@ const DELETED_ITEM_STATE = 368;
 const LOOTING_BAG = "Looting bag";
 // Priced at face value in the guide risk value.
 const CURRENCY = new Set(["Coins", "Platinum token"]);
+// Recorded in Pest Control (rsprox 4030 t29).
+const SAFE_AREA = "You're in a <col=ff0000>safe area</col>.<br>If you die you will keep all the items you brought with you.";
 const previewSettings = new WeakMap();
 
 /**
@@ -62,6 +64,27 @@ function costsHere(player, settings) {
   }
   return { ...settings, playerKill: true, byPlayer: settings.playerKill === true,
     wildernessLevel: Math.max(1, settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
+}
+
+/**
+ * The message over the items, "" for none. The items under it are an ordinary death's, in a safe area too, as recorded.
+ * `items-kept-on-death:notice` { player, place, held }: a safe area with words of its own sets `place` (a house, Clan
+ * Wars), and what keeps items of an earlier death adds its line to `held` (the gravestone, a retrieval service).
+ * Ours: the safe area's comes first, and alone; a gravestone's and a chest's are shown together.
+ */
+function noticeFor(player) {
+  const notice = { player, place: "", held: [] };
+  pluginApi.emitCustomEvent("items-kept-on-death:notice", notice);
+  if (notice.place) return notice.place;
+  return losesNothing(player) ? SAFE_AREA : notice.held.join("<br>");
+}
+
+/** A death to nobody here would lose no items, by the death's own questions. A raid that takes them itself later calls it dangerous. */
+function losesNothing(player) {
+  if (core.PluginManager.emitShouldDropItemsOnDeath(player, null, true) !== false) return false;
+  const danger = { player, killer: null, itemsLost: false, dangerous: false, groupDangerous: false };
+  pluginApi.emitCustomEvent("player:death-dangerous", danger);
+  return !danger.dangerous;
 }
 
 function getAmountToKeep(player, settings) {
@@ -266,7 +289,7 @@ function open(player, settings = getSettings(player)) {
         settings.protectItemPrayer ? 1 : 0,
         settings.wildernessLevel,
         settings.playerKill ? 1 : 0,
-        "",
+        noticeFor(player),
         toKeep.length,
         ...keptItemIds,
       ],

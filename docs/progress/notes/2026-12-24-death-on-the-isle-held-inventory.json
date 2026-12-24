@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-24, The Head Butler's hold on the player's things now shows to the client: holding_inventory_location (varbit 14283) is 5 from entering Villa Lucens until they are handed back, and after a login, as recorded in RSProx 1106 and 1695. Asking Patzi about the murder now counts for the pair as asking Adala did (varbit 11234 to 1, RSProx 1695 tick 6437). Verified by server/tests/p2p-varlamore-group-2-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js",
+    "server/tests/p2p-varlamore-group-2-parity.test.cjs"
+  ]
+}

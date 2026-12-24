@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: Surok is no longer in the palace library once Defender of Varrock's invasion has begun (varbit surok_vis 2: rsprox.net 1636 tick 3534; 3172 and 482 at login). Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

@@ -52,11 +52,14 @@ function getSettings(player) {
  * ground makes a death to anything cost what a player's kill does (the Revenant Caves) answers true. The toggles still
  * show as the player set them; with the PvP one off, clientscript 974 heads the lost items "DROPPED near where you die".
  * A PvP death has the level of the ground, and at least 1 (recorded: the PvP toggle alone downgrades a locked cape, 1463).
+ * `monsterLevel`: the level of a death to no player, the higher of the level toggle's and the ground's.
  */
 function costsHere(player, settings) {
   const place = { player, pvp: false };
   pluginApi.emitCustomEvent("items-kept-on-death:place", place);
-  if (!place.pvp && !settings.playerKill) return settings;
+  if (!place.pvp && !settings.playerKill) {
+    return { ...settings, monsterLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, false)) };
+  }
   return { ...settings, playerKill: true, byPlayer: settings.playerKill === true,
     wildernessLevel: Math.max(1, settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
 }
@@ -100,11 +103,12 @@ function graveFee(player, item, parts) {
 }
 
 /**
- * Destroyed by a death that does not protect it: `items:never-kept-on-death` { item, playerKill, neverKept }, answered by
- * the plugin whose death hook destroys it (NeverKeptOnDeath; the enchanted symbol, the Shadow sword).
+ * Destroyed by a death that does not protect it: `items:never-kept-on-death` { item, playerKill, wildernessLevel,
+ * neverKept }, answered by the plugin whose death hook destroys it (NeverKeptOnDeath; the enchanted symbol, the Shadow
+ * sword; an unlocked Dizana's quiver in a monster's kill above level 20).
  */
 function neverKept(item, settings) {
-  const query = { item, playerKill: settings.playerKill === true, neverKept: false };
+  const query = { item, playerKill: settings.playerKill === true, wildernessLevel: settings.monsterLevel ?? settings.wildernessLevel, neverKept: false };
   pluginApi.emitCustomEvent("items:never-kept-on-death", query);
   return query.neverKept === true;
 }
@@ -155,16 +159,17 @@ function itemState(player, item, { lostOnDeath, makesGrave, left, parts }, setti
 }
 
 /**
- * What one lost item adds to the guide risk value: coins and platinum tokens at their face value,
- * any other item at the price a death ranks it by (Grand Exchange price, else its alchemy value),
- * untradeables included. Ours: the Wiki gives no formula for untradeables.
+ * What one lost item adds to the guide risk value: coins and platinum tokens at their face value, any other at the price
+ * a death ranks it by (Grand Exchange price, else its alchemy value), and an untradeable at what `gravestones:risk-worth`
+ * answers: what it is made of, if that is more. Recorded: the untradeables of rsprox 2979 and 4266 (a Ring of suffering
+ * (ri), crystal armour) add 49.7m and 62.1m, where their alchemy values come to 1.9m and 2.0m.
  */
 function riskValue(item) {
   const definition = item.getDefinition();
-  const value = CURRENCY.has(definition.getName())
-    ? definition.getValue()
-    : core.PlayerDeathTask.keepValue(item);
-  return Math.max(0, Number(value) || 0);
+  if (CURRENCY.has(definition.getName())) return Math.max(0, Number(definition.getValue()) || 0);
+  const query = { itemId: item.getId(), worth: Math.max(0, Number(core.PlayerDeathTask.keepValue(item)) || 0) };
+  if (!definition.isTradeable()) pluginApi.emitCustomEvent("gravestones:risk-worth", query);
+  return query.worth;
 }
 
 /**

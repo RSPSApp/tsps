@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-24, branch fix/quests-blood-moon-book-stages: varbit 15464 is 38 after the talk with Ivan upstairs, 40 with the six books placed, 42 with Ivandis' writings, 44 once read and 46 on leaving for the tomb (rsprox 239/04288 ticks 2158-2489). Verified by server/tests/remaining-blood-moon-parity.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/remaining-blood-moon-parity.test.cjs"
+  ]
+}

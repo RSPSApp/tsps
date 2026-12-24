@@ -199,6 +199,7 @@ test("the Mysterious Figure's six shouts come in turn, worded by her hitpoints a
   world(f, 4);
   const figure = [...h.core.World.getNpcs()].find((npc) => npc?.__dt2FinalFigure && npc.getOwner() === f.player);
   assert.ok(figure, "she is there");
+  figure.pauseRegeneration(); // a hitpoint back between the setting and the shout would make 120 into 121
   const known = new Set(SHOUTS.flat());
   const shouts = [];
   const forceChat = figure.forceChat.bind(figure);

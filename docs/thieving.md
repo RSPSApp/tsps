@@ -50,6 +50,8 @@ Named Talk-to/Trade hooks stop recent thieves reaching ordinary dialogue or a sh
 
 In combat a theft is refused with "You can't steal from the market stall during combat!": the thief turns to the stall, with no attempt line, animation or shout. rsprox recordings [46207335](https://rsprox.com/recordings/46207335612e4541830a922cd657a7d8?from=15565&to=15600#t15593), [0672f69c](https://rsprox.com/recordings/0672f69c74914d948d2ab6f21ac3a0d4?from=4715&to=4730#t4726), [c9aaaec8](https://rsprox.com/recordings/c9aaaec82ae14a35bdc026da90473702?from=865&to=880#t875), [b5ba1796](https://rsprox.com/recordings/b5ba1796990f4e22b5060b900e569288?from=5950&to=5965#t5960) and [bf2e2b97](https://rsprox.com/recordings/bf2e2b972c004660a48d69b33f596e77?from=5100&to=5115#t5110) show it at the Ardougne baker's stall; others show it at Keldagrim's baker's (227/00075 tick 6778), gem (227/01851 tick 19726), crafting (227/910449 tick 8845) and crossbow (227/910316 tick 16923) stalls and Rellekka's fish stall (227/910220 tick 25336). In 46207335 the thief is caught at t15570 and still steals at t15579 and t15586 while the guard walks over; the refusal comes at t15593, with the guard's first hit. A hit for 0 counts too (227/01851), and a theft goes through on the tick after the attacker dies (227/910481 ticks 17475-17476). Live refuses for 9 ticks after the last hit: hit at tick 8841, refused at 8850, stolen at 8851 (227/910449). So does ours: the hold everything shares, which runs out before a click on the 8th tick, and two ticks more that only the stalls count (`Stalls.Thieving.js`). Ours: the same line at stalls outside a market (Mor Ul Rek's shop counters, Ape Atoll's stalls), where no recording shows it.
 
+The attempt line is per stall. Seed: "You attempt to steal some seeds from the seed merchant's stall." ([80acaac9 tick 9160](https://rsprox.com/recordings/80acaac968e048b783354933a3e92d69/?from=9155&to=9170#t9160)). Wine: "You attempt to steal some wine from the wine merchant's stall." ([86a230fd tick 5050](https://rsprox.com/recordings/86a230fdbb2f4499abfb537cad8c2fa3/?from=5045&to=5060#t5050)). Spice: "You attempt to steal some spice from the spice stall." ([00e42ea4 tick 499](https://rsprox.com/recordings/00e42ea4d42e4150a5588fbb7e209377/?from=494&to=509#t499)). Keldagrim's baker: "You attempt to steal some bread from the baker's stall." ([f1c93c9e tick 22736](https://rsprox.com/recordings/f1c93c9e645e41b1966c927cb6dc36c0/?from=22731&to=22746#t22736)); Ardougne's baker says nothing before the steal line ([0ced99ab tick 3922](https://rsprox.com/recordings/0ced99abe6c245cab031e622b7e68db4/?from=3917&to=3932#t3922)). Below level 65 the spice stall still sends its attempt line and then refuses in a message box, "You need to be level 65 to steal from the spice stall." ([b7fa5bfe tick 4517](https://rsprox.com/recordings/b7fa5bfe48cd4263b692c9ec65f09a9e/?from=4512&to=4527#t4517)). The other stalls' low-level refusal isn't recorded and keeps the server's own line.
+
 ### Validation and limits
 
 Earlier validation of the previous stall implementation recorded an Ardougne knight catching silver theft without loot/XP; unseen Kourend silver gave 205 XP and restocked after 32 ticks; Fortis spice and Draynor wine dispatched their cache options and could be caught. Those are historical checks, separate from the current checks below.
@@ -231,6 +233,20 @@ box "You are not a high enough level to pick this lock.", with no sound.
 
 Ours: the lockpick and full-inventory refusals (the rich chest's, a hair clip included), the level being the unboosted one, amounts in a range being
 uniform, and Open on an emptied chest not being answered.
+
+## Dorgesh-Kaan's wire machine
+
+`plugins/skills/thieving/WireMachine.Thieving.js`: Grab on the wire (loc `dorgesh_wire_machine_spool` 22730, 2716,5274).
+
+From the Wiki (Wire machine, revision 15410406): 44 Thieving, one cave goblin wire, or two with the elite Lumbridge & Draynor
+Diary, and 22 experience; the success chart 50 at level 1 and 250 at 99 (54% at 44, 98% at 99); the wire back after 8 ticks,
+"a total of 10 ticks per wire stolen", so a grab takes one tick; a failure costs 5 hitpoints and can kill. The stun is the 4
+seconds of Cave goblin wire, revision 15430162. The wire is gone for everybody while it is away (`dorgesh_wire_machine_spool_empty`
+22731).
+
+Ours, as I found no grab on rsprox.net or rsprox.com (searched by object number, item and words): animation 832, the stalls' line for the
+level, "You haven't got room to hold that.", "You catch your hand in the mechanism." with pickpocketing's stun sound and graphic,
+4 seconds as 7 ticks, and no line for a success. The machine's other parts don't move.
 
 ## Isle of Souls Dungeon chest
 

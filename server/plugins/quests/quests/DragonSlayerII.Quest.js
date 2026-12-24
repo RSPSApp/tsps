@@ -900,17 +900,19 @@ module.exports = function registerDragonSlayerII(api) {
     if (!source) return false;
     let found = Number(p.getAttribute(ATTR_MAP_FOUND)) || 0;
     const handed = Number(p.getAttribute(ATTR_MAP_HANDED_IN)) || 0;
-    let amount = 0;
+    let amount = 0, full = false;
     for (let index = source.first; index < source.first + source.count; index++) {
       const bit = 1 << index;
       if (handed & bit) continue;
       if (!(found & bit) || !has(p, MAP_PIECES[index])) {
-        if (!give(p, MAP_PIECES[index])) break;
+        if (!give(p, MAP_PIECES[index])) { full = true; break; }
         found |= bit;
         amount++;
       }
     }
     p.setAttribute(ATTR_MAP_FOUND, found);
+    // A full pack has said so; the pieces left behind are not collected.
+    if (full && !amount) return true;
     p.sendMessage(amount ? `You search the ${source.label} and find ${amount} map piece${amount === 1 ? "" : "s"}.`
       : `You have already collected all the map pieces from the ${source.label}.`);
     return true;

@@ -90,7 +90,16 @@
       ],
       "fadeTick": 16, "landTick": 19, "to": [2876, 9869], "fadeInTick": 25, "closeTick": 28, "cartBackTick": 3
     },
-    { "track": 2, "y": 10164, "closed": true }
+    {
+      "track": 2, "route": "tunnel", "y": 10164, "front": [2919, 10164], "ticket": null, "closed": true, "_recorded": "rsprox.com 3038ef54154c46ea9989051591be23bb ticks 6278-6305: the closed tunnel, once a quest lets the player in",
+      "steps": [
+        [1, [2922, 10164], [2919, 10164, 30, 2922, 10164, 135, 1536]],
+        [4, [2925, 10164], [2922, 10164, 30, 2925, 10164, 90, 1536]],
+        [6, [2926, 10160], [2925, 10164, 30, 2925, 10161, 75, 0]],
+        [7, [2926, 10158], [2926, 10160, 30, 2926, 10158, 80, 0]]
+      ],
+      "fadeTick": 8, "landTick": 15, "fadeInTick": 27, "closeTick": 30, "cartBackTick": 11
+    }
   ],
   "_refusals": "The Ice Mountain pick's refusals, which the Tickets menus' other picks repeat (\"Same as ...\").",
   "refusals": {

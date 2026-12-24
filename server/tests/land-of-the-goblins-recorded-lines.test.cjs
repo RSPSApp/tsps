@@ -149,3 +149,20 @@ test("High Priest Bighead stands at 3744,4328", async (t) => {
   const [bighead] = [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && npc.getId() === BIGHEAD);
   assert.deepEqual([bighead.getLocation().getX(), bighead.getLocation().getY()], [3744, 4328]);
 });
+
+test("Aggie is asked about black or white dye once the priests' keys are wanted, and tells of the whitefish", async (t) => {
+  const picks = ["Can you make dyes for me please?", "Can you make black or white dye?"];
+  const ask = async (stage) => {
+    const f = actor(t, { stage, at: [3084, 3260, 0] });
+    const aggie = h.spawn(f, AGGIE_OUTSIDE, [3085, 3260, 0]);
+    const said = await h.converse(f, () => h.talk(f, aggie), picks.slice(0, 1));
+    const menu = said.filter((line) => line.startsWith("MENU")).at(-1);
+    if (!menu.includes(picks[1])) return { f, menu, said };
+    return { f, menu, said: await h.converse(f, async () => {}, picks.slice(1)) };
+  };
+  const { f, menu, said } = await ask(KEYS_STAGE);
+  assert.match(menu, /blue dye\?.*Can you make black or white dye\?/, "live asks it at stage 34");
+  assert.ok(said.some((line) => /just bring me a Hemenster Whitefish and five coins/.test(line)), JSON.stringify(said));
+  assert.equal(f.player.getPacketSender().getVarbit(13602), 1, "lotg_know_about_fish, with that line");
+  assert.ok(!(await ask(TEMPLE_STAGE)).menu.includes(picks[1]), "before the keys she only has her dyes");
+});

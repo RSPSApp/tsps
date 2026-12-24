@@ -345,7 +345,7 @@ import { MusicSystem } from "./audio/MusicSystem";
 import { AmbientSoundCollector } from "./audio/AmbientSoundCollector";
 import { type SequenceSoundContext, SoundEffectSystem } from "./audio/SoundEffectSystem";
 import { ChatTextMetrics } from "./chat/ChatTextMetrics";
-import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
+import { cancelTouchDrag, touchDragAt } from "./widgets/input/widgetTouchDrag";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
@@ -2207,49 +2207,7 @@ export class OsrsClient {
             setViewportClampFov: (fovClampMin, fovClampMax, zoomClampMin, zoomClampMax) => {
                 this.camera.setClampFov(fovClampMin, fovClampMax, zoomClampMin, zoomClampMax);
             },
-            setDragSource: (widget) => {
-                this.dragSourceWidget = widget;
-                if (widget) this.widgetInteraction.isDraggingWidget = true;
-                // Initialize drag state for programmatic drag (cc_dragpickup)
-                if (widget) {
-                    // Set clickedWidget to the dragged widget so drag handling works
-                    this.widgetInteraction.clickedWidget = widget;
-                    this.widgetInteraction.clickedWidgetParent =
-                        this.widgetInteraction.resolveClickedWidgetParent(widget);
-                    // Use the pickup offset as the click offset within the widget.
-                    // cc_dragpickup provides offsets in logical (widget) coordinates, but
-                    // clickedWidgetX/Y are subtracted from pixel-space mouse coordinates,
-                    // so scale them to pixel space.
-                    const [pickupScaleX, pickupScaleY] = this.widgetInteraction.getUiRenderScale();
-                    this.widgetInteraction.clickedWidgetX =
-                        ((widget as any)._dragPickupOffsetX ?? 0) * pickupScaleX;
-                    this.widgetInteraction.clickedWidgetY =
-                        ((widget as any)._dragPickupOffsetY ?? 0) * pickupScaleY;
-
-                    // Determine the drag render area for coordinate calculations
-                    // Priority: explicit dragRenderArea > parent widget > widget itself
-                    const renderArea = this.widgetInteraction.clickedWidgetParent ?? widget;
-
-                    // Calculate absolute position of drag render area
-                    let renderAreaAbsX: number;
-                    let renderAreaAbsY: number;
-                    if (renderArea._absX !== undefined && renderArea._absY !== undefined) {
-                        // Use the render area's computed absolute position
-                        renderAreaAbsX = renderArea._absX;
-                        renderAreaAbsY = renderArea._absY;
-                    } else if (widget._absX !== undefined && widget._absY !== undefined) {
-                        // Derive parent's position from dragger's absolute position
-                        renderAreaAbsX = widget._absX - (widget.x ?? 0);
-                        renderAreaAbsY = widget._absY - (widget.y ?? 0);
-                    } else {
-                        // Fallback to relative positions
-                        renderAreaAbsX = renderArea.x ?? 0;
-                        renderAreaAbsY = renderArea.y ?? 0;
-                    }
-                    this.widgetInteraction.dragRenderAreaAbsX = renderAreaAbsX;
-                    this.widgetInteraction.dragRenderAreaAbsY = renderAreaAbsY;
-                }
-            },
+            setDragSource: (widget) => this.widgetInteraction.pickUp(widget),
             getTextWidth: (text: string, fontId: number) => {
                 if (!this.fontCache.has(fontId)) {
                     const font = BitmapFont.tryLoad(this.cacheSystem, fontId);
@@ -2728,17 +2686,9 @@ export class OsrsClient {
         };
         this.inputManager.onCanvasTouchStart = (x, y) => {
             if (!this.isLoggedIn() || this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open) return false;
-            const hits = collectInputWidgetsAtPoint(this.widgetManager, x, y);
-            for (let i = hits.length - 1; i >= 0; i--) {
-                const widget = hits[i];
-                if (this.widgetManager.isEffectivelyHidden(widget.uid)) continue;
-                if (!(widget.itemId >= 0) || !this.widgetInteraction.isWidgetDraggable(widget)) continue;
-                // Scrolling lists (the bank) keep swipe scrolling; their items drag after a short hold.
-                return isInTouchScrollLayer(widget, this.widgetManager) ? "afterHold" : true;
-            }
-            return false;
+            return touchDragAt(collectInputWidgetsAtPoint(this.widgetManager, x, y), this.widgetManager);
         };
-        this.inputManager.onCanvasTouchCancel = () => this.widgetInteraction.clearWidgetInteractionState();
+        this.inputManager.onCanvasTouchCancel = () => cancelTouchDrag(this.widgetInteraction, this.cs2Vm);
         // Safari 27 opens the keyboard only for a focus made inside the tap's click, not its
         // touchend. Keeping the default lets the browser deliver that click for keyboard taps.
         let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;

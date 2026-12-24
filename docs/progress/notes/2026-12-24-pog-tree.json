@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "implementedIn": [
+    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js"
+  ],
+  "note": "2026-12-24, branch fix/quests-pog-tree: the Poison Waste spirit tree is the map's 49598, drawn per player from varbit 15288, instead of one shared copy that the first healing changed for everyone (rsprox 243/970523 tick 5655). Live's healing animation on the tree is not implemented. Verified by server/tests/path-of-glouphrie-tree.test.cjs. Existing task statuses unchanged."
+}

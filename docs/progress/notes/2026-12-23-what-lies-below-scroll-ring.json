@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: The reward scroll shows the beacon ring at live's model zoom, 400 (rsprox.com 3250b988 tick 17373). Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

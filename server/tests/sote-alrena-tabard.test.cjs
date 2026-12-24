@@ -16,6 +16,8 @@ const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/Play
 const { startTranscript } = require('../plugins/quests/QuestRuntime');
 
 const TABARD_PAID = 'quest.song_of_the_elves.tabard-paid';
+const TABARD_PROGRESS = 'quest.song_of_the_elves.tabard-progress';
+const BRIEFED = 'song-of-the-elves:disguise-briefed';
 let api, c, alrena;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -94,4 +96,83 @@ test('a tabard paid for before a logout is saved, and given next time without ta
   assert.equal(f.player.getInventory().getAmount(I().SILK), 1, 'the spare silk is kept');
   assert.equal(f.player.getInventory().getAmount(I().PURPLE_DYE), 1, 'the spare dye is kept');
   assert.notEqual(f.player.getAttribute(TABARD_PAID), true);
+});
+
+test('progress changes as each disguise line appears, even when closed there (rsprox 236/911323)', async (t) => {
+  const I = c.ItemIdentifiers;
+  const f = fixture(t, { [I.SILK]: 1, [I.PURPLE_DYE]: 1 });
+  f.player.setAttribute('quest.song_of_the_elves.stage', 20);
+  const sent = [];
+  const sendVarbit = f.player.getPacketSender().sendVarbit.bind(f.player.getPacketSender());
+  t.mock.method(f.player.getPacketSender(), 'sendVarbit', (id, value) => { if (id === 9016) sent.push(value); return sendVarbit(id, value); });
+  assert.equal(startTranscript(api, f.player, c.NpcIdentifiers.EDMOND_2, 'Song of the Elves',
+    'making-a-knightly-disguise-talking-to-edmond-after-completing-the-disguise'), true);
+  for (let n = 0; n < 50 && !text(f)?.startsWith('My wife should'); n++) {
+    assert.deepEqual(sent, []);
+    await resume(f);
+  }
+  assert.match(text(f), /^My wife should/);
+  assert.deepEqual(sent, [10]);
+  f.player.closeInterruptibleInterfaces();
+  assert.equal(f.player.getAttribute(BRIEFED), true);
+
+  assert.equal(startTranscript(api, f.player, alrena, 'Song of the Elves', 'making-a-knightly-disguise-talking-to-alrena'), true);
+  for (let n = 0; n < 4; n++) {
+    assert.deepEqual(sent, [10]);
+    await resume(f);
+  }
+  assert.match(text(f), /Could you bring me some silk/);
+  assert.deepEqual(sent, [10, 12]);
+  f.player.closeInterruptibleInterfaces();
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 12);
+  await talk(f);
+  assert.equal(tabards(f), 1);
+  assert.deepEqual(sent, [10, 12, 14, 16]);
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 16);
+  assert.ok(PlayerSave.persistentAttributeKeys.has(TABARD_PROGRESS), 'kept over a logout');
+});
+
+async function payForTabard(t) {
+  const I = c.ItemIdentifiers;
+  const f = fixture(t, { [I.SILK]: 1, [I.PURPLE_DYE]: 1 });
+  f.player.setAttribute('quest.song_of_the_elves.stage', 20);
+  f.player.setAttribute(BRIEFED, true);
+  assert.equal(startTranscript(api, f.player, alrena, 'Song of the Elves', 'making-a-knightly-disguise-talking-to-alrena'), true);
+  for (let n = 0; n < 15 && !text(f)?.includes('Here you go, one tabard'); n++) await resume(f);
+  assert.match(text(f), /Here you go, one tabard/);
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 14);
+  assert.equal(f.player.getAttribute(TABARD_PAID), true);
+  assert.equal(f.player.getInventory().getFreeSlots(), 28);
+  return f;
+}
+
+test('closing after paying with the last silk and dye still allows collection', async (t) => {
+  const f = await payForTabard(t);
+  f.player.closeInterruptibleInterfaces();
+  await talk(f);
+  assert.equal(tabards(f), 1);
+  assert.equal(f.player.getAttribute(TABARD_PAID), false);
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 16);
+});
+
+test('an owed tabard survives a full inventory and is delivered once a slot is free', async (t) => {
+  const I = c.ItemIdentifiers;
+  const f = await payForTabard(t);
+  f.player.getInventory().adds(I.SILK, 28);
+  await resume(f);
+  assert.equal(tabards(f), 0);
+  assert.equal(f.player.getAttribute(TABARD_PAID), true);
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 14);
+  const shown = await talk(f);
+  assert.ok(!shown.some(line => /Here you go, one tabard/.test(line)));
+  assert.ok(!f.messages.some(line => /gives you a Knight/.test(line)));
+  assert.equal(tabards(f), 0);
+  assert.equal(f.player.getAttribute(TABARD_PAID), true);
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 14);
+  f.player.getInventory().deleteNumber(I.SILK, 1);
+  await talk(f);
+  assert.equal(tabards(f), 1);
+  assert.equal(f.player.getInventory().getAmount(I.SILK), 27);
+  assert.equal(f.player.getAttribute(TABARD_PAID), false);
+  assert.equal(f.player.getAttribute(TABARD_PROGRESS), 16);
 });

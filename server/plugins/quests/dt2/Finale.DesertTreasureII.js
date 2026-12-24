@@ -229,12 +229,21 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   }
 
   // ---------------------------------------------------------------- varbits
+  /** Players whose client shows the chest's hold. Other content holds things on the same varbit, so only its own hold is cleared. */
+  const heldShown = new WeakSet();
+  function syncHeld(p) {
+    if (p.getAttribute(A.FINAL_CELL_GEAR)) {
+      heldShown.add(p);
+      sender(p).sendVarbit(HOLDING_INVENTORY_VARBIT, 3);
+    } else if (heldShown.delete(p)) sender(p).sendVarbit(HOLDING_INVENTORY_VARBIT, 0);
+  }
+
   /** The finale's varbits that the main file's progress sync does not send. */
   function syncVarbits(p) {
     const out = sender(p);
     const complete = dt2.quest().isComplete?.(p) === true;
     out.sendVarbit(CELL_LOCK_PICKED_VARBIT, p.getAttribute(A.FINAL_CELL_OPEN) === true ? 1 : 0);
-    out.sendVarbit(HOLDING_INVENTORY_VARBIT, p.getAttribute(A.FINAL_CELL_GEAR) ? 3 : 0);
+    syncHeld(p);
     out.sendVarbit(HORN_ROOM_VARBIT, hornRoom.has(p) ? 1 : 0);
     out.sendVarbit(QUEST_FINISHED_VARBIT, complete ? 1 : 0);
     out.sendVarbit(BANDIT_VISIBLE_VARBIT, complete && p.getAttribute(BANDIT_VISIBLE) === true ? 1 : 0);

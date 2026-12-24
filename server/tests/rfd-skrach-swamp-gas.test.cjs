@@ -44,6 +44,7 @@ function player(t, skrachStarted) {
 function suck(p) {
   Bubbles.suck({ player: p, objectId: core.ObjectIdentifiers.SWAMP_BUBBLES, option: "Suck", clickType: 1, handled: false });
   TaskManager.process();
+  TaskManager.processWalkTo(p.getIndex()); // the player's own turn, as World.process runs it
 }
 
 test("Suck filling the bellows during Skrach's part leaves his progress alone (capture)", (t) => {

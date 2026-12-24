@@ -1,0 +1,24 @@
+// Run after `yarn build`: node --test tests/taste-of-hope-rubble.test.cjs
+// A Taste of Hope: being turned back at the rubble by the bank is what sends the player to Harpert.
+// Quest Helper has "climb the rubble" at the quest's value 20 and "talk to Harpert" at 30.
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+h.key = "taste_of_hope";
+const RUBBLE = 32650, HARPERT = 8212;
+
+before(() => h.setup([[3642, 3207]], { definitions: true }));
+after(() => h.teardown());
+
+test("after the guard turns the player back at the rubble, Harpert offers his help", async (t) => {
+  const f = h.actor(t, { stage: 5, at: [3643, 3207, 0], items: [[995, 1000]], done: ["darkness_of_hallowvale"] });
+  await h.converse(f, async () => {
+    await h.clickObject(f, RUBBLE, [3642, 3207]);
+    h.ticks(f, 3);
+  });
+  assert.ok(f.said.some((line) => /distract them somehow/.test(line.text ?? line)), "the guard's lines");
+  const harpert = h.spawn(f, HARPERT, [3644, 3207, 0]);
+  const lines = await h.converse(f, () => h.talk(f, harpert));
+  assert.match(lines.join(), /money|coins/, "Harpert names his price");
+});

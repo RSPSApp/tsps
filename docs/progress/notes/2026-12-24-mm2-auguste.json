@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-24, branch fix/quests-mm2-auguste: Auguste answers about Le Smith once Narnode has read the note, without asking Assistant Lori first. Verified by server/tests/mm2-auguste-without-lori.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MonkeyMadnessII.Quest.js",
+    "server/tests/mm2-auguste-without-lori.test.cjs"
+  ]
+}

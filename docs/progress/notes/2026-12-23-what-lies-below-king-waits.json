@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: King Roald attacks once \"Uh oh! King Roald looks evil!\" has been continued or closed by a click such as Attack on him (rsprox.com e091c3bf ticks 1709-1711), not four ticks after it appears. His shouts come every 25 ticks from that line (3250b988 ticks 16994-17044, 38f9b57f ticks 2159-2209), also while Zaff cures him (4a6117eb tick 2303, 28f8b7c0 tick 2185, 5d4fad13 tick 12670), and the minimap stays off through the fight (e091c3bf ticks 1691-1830). Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

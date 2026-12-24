@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: A ghast whose attack the filled pouch answers strikes as it is revealed (rsprox.com d30354628ae147f1862ab1a8685d2e2a t27, t186, t342, rsprox.net 1635 t1055-1347); one the player uses the pouch on stands still, and the player turns to it (rsprox.com b63de824bdba4e69aa92d65753388aa8 t3683, t3734, t3768). Before, it struck in both. Verified by server/tests/mort-myre-ghasts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/mort-myre-ghasts.test.cjs"
+  ]
+}

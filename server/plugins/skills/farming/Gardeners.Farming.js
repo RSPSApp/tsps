@@ -16,6 +16,8 @@
 const QuestRuntime = require("../../quests/QuestRuntime");
 
 const LOOK_AFTER = "Would you look after my crops for me?";
+/** The question in a page's own words: Chet's is "Would you look after my coral for me?" (Transcript:Chet). */
+const LOOK_AFTER_PATTERN = /^Would you look after my .+ for me\?$/;
 const CHOP = "Would you chop my tree down for me?";
 const ADVICE = "Can you give me any farming advice?";
 const SELL = "Can you sell me something?";
@@ -30,6 +32,10 @@ const CHOP_ACTION = "farming:gardener-chop";
  * Taria's pages share; no recording has a gardener's advice.
  */
 const ADVICE_FALLBACK_PAGE = "Kragen";
+const MENU_VARIANT = "standard-dialogue";
+/** Pages whose menu has another heading: Chet has his once Troubled Tortugans is done. */
+const MENU_VARIANTS = { Chet: "after-completing-troubled-tortugans-subsequent-dialogue" };
+const menuVariant = (page) => MENU_VARIANTS[page] ?? MENU_VARIANT;
 
 let api = null;
 
@@ -48,7 +54,7 @@ function findOption(steps, text) {
 
 function pageSteps(page) {
     const variants = QuestRuntime.loadTranscripts(api)?.[page]?.variants;
-    return variants?.["standard-dialogue"] ?? null;
+    return variants?.[menuVariant(page)] ?? null;
 }
 
 /** The gardener's own random tip, else the shared one; a tip that has no random draw is not a tip. */
@@ -76,15 +82,17 @@ function pageOptions(steps, found = new Set()) {
  * The menu. `chop` (a tree of the gardener's has grown) asks "Would you chop my tree down for me?"; `lookAfter` (a
  * patch of theirs is not a grown tree) keeps the protection question, so a gardener with both offers both, as
  * Alexandra's Wiki menu does. Each answer is the player's line, then what it leads to. A gardener whose Wiki
- * transcript has no advice question (Guppa, Argo) does not offer it.
+ * transcript has no advice question (Guppa, Argo, Chet) does not offer it.
  */
 function menu(name, { chop = false, lookAfter = true } = {}) {
     const page = pageSteps(name);
-    const advises = !page || pageOptions(page).has(ADVICE);
+    const offered = pageOptions(page);
+    const advises = !page || offered.has(ADVICE);
+    const question = [...offered].find((text) => LOOK_AFTER_PATTERN.test(text)) ?? LOOK_AFTER;
     return [{
         type: "choice",
         options: [
-            ...lookAfter || !chop ? [{ text: LOOK_AFTER, steps: [{ player: LOOK_AFTER }, { type: "action", action: LOOK_AFTER_ACTION }] }] : [],
+            ...lookAfter || !chop ? [{ text: question, steps: [{ player: question }, { type: "action", action: LOOK_AFTER_ACTION }] }] : [],
             ...chop ? [{ text: CHOP, steps: [{ player: CHOP }, { type: "action", action: CHOP_ACTION }] }] : [],
             ...advises ? [{ text: ADVICE, steps: adviceSteps(name) }] : [],
             { text: SELL, steps: [{ player: SELL }, { npc: SELL_REPLY }, { type: "action", action: "open_shop", target: SHOP }] },
@@ -97,10 +105,11 @@ function menu(name, { chop = false, lookAfter = true } = {}) {
 function play(player, npc, definition, steps) {
     definition ??= npc.getDefinition?.();
     const name = definition?.getName?.() ?? "";
-    const npcId = npc.getId();
+    // A gardener shown through a multinpc (Marcellus, Chet) is spawned as its nameless parent.
+    const npcId = npc.getContentId?.(player) ?? npc.getId();
     const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
     const record = QuestRuntime.loadTranscripts(api)?.[name];
-    const context = { player, npc, npcId, definition, pages: [{ page: name, variants: ["standard-dialogue"] }] };
+    const context = { player, npc, npcId, definition, pages: [{ page: name, variants: [menuVariant(name)] }] };
     startDialogue(api, { player, npcId, npc, definition }, steps, record?.branches ?? {}, context);
 }
 

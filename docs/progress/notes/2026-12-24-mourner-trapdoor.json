@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Mourning's End Part I",
+  "note": "2026-12-24, branch fix/quests-mourner-trapdoor: the finished mourner disguise opens the HQ trapdoor without another visit to Arianwyn (Wiki, Quest Helper). Verified by server/tests/mourner-hq-without-report.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MourningsEndPartI.Quest.js",
+    "server/tests/mourner-hq-without-report.test.cjs"
+  ]
+}

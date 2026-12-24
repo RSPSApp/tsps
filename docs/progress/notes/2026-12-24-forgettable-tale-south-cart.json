@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-24, Once the boarding is off the closed tunnel, the southern cart of Keldagrim's station rides into it, with the recorded track, fade and landing (rsprox.com 3038ef54154c46ea9989051591be23bb ticks 6275-6308, landing at 1863,4956); before, it answered \"That tunnel is inaccessible.\" and only the conductor's talk led in. A player who left the tunnel by a teleport or a death rides back to the room they had got to; before, there was no way back in. A player who left the last conversation there before its end hears it again from the cart inside; before, the quest was stuck. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ForgettableTale.Quest.js",
+    "server/plugins/world/keldagrimminecarts/Ride.KeldagrimMinecarts.js",
+    "server/plugins/world/data/keldagrim-minecarts.json",
+    "server/tests/forgettable-tale-south-cart.test.cjs"
+  ]
+}

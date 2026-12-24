@@ -345,7 +345,12 @@ function createScenes(api, ctx) {
       state.done = true;
       playing.delete(player);
       for (const key of Object.keys(state.cast)) drop(state, key);
-      for (const object of state.locs.splice(0)) ObjectManager.deregister(object, true);
+      // What the copy itself has there (the first gate) is drawn again in its place.
+      for (const object of state.locs.splice(0)) {
+        const own = state.scene.area.getTemplateObject(object.getLocation(), object.getType());
+        if (own) ObjectManager.replaceInPlace(object, own);
+        else ObjectManager.deregister(object, true);
+      }
       const last = state.kind === "balcony-2";
       if (!last) castBase(player, state.scene);
       closeChat(player);

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Making Friends with My Arm",
+  "implementedIn": [
+    "server/plugins/quests/quests/MakingFriendsWithMyArm.Quest.js",
+    "server/plugins/quests/coldwar/World.ColdWar.js"
+  ],
+  "note": "2026-12-24, branch fix/quests-myarm-larry: the client is sent the guide's value from the roof talk to Larry's boat (10, 20, 25, 30), so My Arm stands by the boat once he arrives, and the lent boat sails to Weiss. No recording of this part; from the cache's transforms and Quest Helper. Verified by server/tests/mfwma-larrys-boat.test.cjs. Existing task statuses unchanged."
+}

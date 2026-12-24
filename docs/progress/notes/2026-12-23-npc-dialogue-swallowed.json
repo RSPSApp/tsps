@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-23, branch fix/npc-dialogue-swallowed: a transcript that opens with an editor's note plays from its first real line instead of answering \"That conversation isn't available right now.\" (the ogre merchant, the Warrens' thieves, Trufitus once Zadimus' corpse is buried); the four Factory Workers, Siamun after Icthlarin's Little Helper, the Meiyerditch citizens outside Darkness of Hallowvale and the vyrewatch in Slepe talk (Slepe's undisguised lines are those of rsprox 391, not the Wiki's). After every greeting a citizen agrees before the menu (rsprox 395). The ghetto's rectangle ends where Ver Sinhaza begins, so the citizen at the Theatre of Blood and the bank's vyrewatch keep their own words (rsprox 409). A second speaker without a page of their own is drawn with their own head (Pipistrelle Draynar, Mord Gunnars). Verified by server/tests/npc-dialogue-swallowed.test.cjs. Still open: pages that only say \"see the quest\" (the Carpenter and Siamun before Icthlarin's Little Helper, Meiyerditch's vyrewatch before Darkness of Hallowvale), and one vyrewatch in Darkmeyer (NPC 9590).",
+  "implementedIn": [
+    "server/plugins/npcs/FactoryWorkers.plugin.js",
+    "server/tests/npc-dialogue-swallowed.test.cjs"
+  ]
+}

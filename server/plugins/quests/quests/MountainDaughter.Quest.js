@@ -201,6 +201,8 @@ module.exports = function registerMountainDaughterQuest(api) {
     ObjectIdentifiers.SHINING_POOL_2, // 5897
   ]);
 
+  const CAIRN_ROCKS = 5;
+
   // Landing tiles are the recorder's tiles in rsprox 105827 (rev 242, 2026-11-06).
   const ROCKSLIDE_TILE = new Location(2760, 3658, 0);
   const CAMP_ENTRY_AGILITY_LEVEL = 10;
@@ -214,8 +216,6 @@ module.exports = function registerMountainDaughterQuest(api) {
   const CAVE_MOUTH_TILE = new Location(2808, 3703, 0);
 
   // Animations seen in rsprox 105827.
-  const CROUCH_SEQ = 1767; // cairn (t24417)
-  const BURY_SEQ = 1768; // t24402
   // The white pearl eaten (rsprox.com a9ef97797f5b42799d7db87cf93980b7 t96, ef167fcf0e574c6e8a2779b2f3f738b0 t112).
   const EAT_SEQ = 829;
   const EAT_SOUND = 2393;
@@ -239,9 +239,9 @@ module.exports = function registerMountainDaughterQuest(api) {
   /**
    * Message steps live shows as a statement box (MessageGame type 115) rather than a chat line:
    * the voice in the centre pool (t20820-t20954, t23359-t23438), the ancient rock (t21651)
-   * and the burial (t24403).
+   * and the burial without her necklace (as the other two; no recording has it).
    */
-  const STATEMENT_BOX_STEP_IDS = new Set(["zff_6e", "JV0dSu", "rJwhi8"]);
+  const STATEMENT_BOX_STEP_IDS = new Set(["zff_6e", "rJwhi8"]);
   const STATEMENT_BOX_VARIANTS = [
     "crisis-using-the-mud-on-the-tree-listening-to-the-center-shining-pool",
     "crisis-using-the-mud-on-the-tree-talking-to-asleif-again",
@@ -266,6 +266,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   const KENDAL_DEAD_ATTRIBUTE = "mountain-daughter:kendal-dead";
   const BURIAL_TASK_ATTRIBUTE = "mountain-daughter:burial-task";
   const BURIED_ATTRIBUTE = "mountain-daughter:buried";
+  const CAIRN_ATTRIBUTE = "mountain-daughter:cairn-built";
   const KENDAL_MET_ATTRIBUTE = "mountain-daughter:kendal-met"; // varbit 274
   const KENDAL_UNMASKED_ATTRIBUTE = "mountain-daughter:kendal-unmasked"; // varbit 267
   const KENDAL_CHALLENGED_ATTRIBUTE = "mountain-daughter:kendal-challenged"; // varbit 268
@@ -364,7 +365,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     sender.sendVarbit(VARBIT_KENDAL_ATTACKED, bit(stage >= STAGE_CORPSE || kendalByPlayer.has(player)));
     sender.sendVarbit(VARBIT_HAMAL_CONVINCED, bit(stage >= STAGE_BURIAL || flag(player, HAMAL_CONVINCED_ATTRIBUTE)));
     sender.sendVarbit(VARBIT_NECKLACE, bit(flag(player, NECKLACE_ATTRIBUTE) || complete));
-    sender.sendVarbit(VARBIT_BURIAL, complete ? 2 : flag(player, BURIED_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_BURIAL, complete || flag(player, CAIRN_ATTRIBUTE) ? 2 : flag(player, BURIED_ATTRIBUTE) ? 1 : 0);
   }
 
   function animate(player, seq) {
@@ -669,9 +670,9 @@ module.exports = function registerMountainDaughterQuest(api) {
       case "XI3-HI":
         return hasNecklace(player);
       case "Zr6BI1":
-        return rockCount(player) < 5;
+        return rockCount(player) < CAIRN_ROCKS;
       case "2Yki-x":
-        return rockCount(player) >= 5;
+        return false; // useRocksOnMound builds it
       // Post-quest Hamal "have you seen my helmet?" option.
       case "3OkZxS":
         return !has(player, BEARHEAD_ITEM_ID);
@@ -805,21 +806,15 @@ module.exports = function registerMountainDaughterQuest(api) {
       case "n7WQai":
         if (!has(player, BEARHEAD_ITEM_ID)) give(player, BEARHEAD_ITEM_ID);
         return;
-      case "JV0dSu":
-        buryCorpse(player);
-        return;
-      case "q_5aqc":
-        buildCairnNow(player);
+      case "JV0dSu": // a9ef9779 t1160; she is laid down as the box is continued (t1168)
+        event.box = { items: [CORPSE_ITEM_ID] };
+        event.after = () => buryCorpse(player);
         return;
       case "O22xXE":
         event.handled = true;
         player.sendMessage(
-          `You don't have enough rocks to build a cairn. You need ${5 - rockCount(player)} more rock(s).`
+          `You don't have enough rocks to build a cairn. You need ${CAIRN_ROCKS - rockCount(player)} more rock(s).`
         );
-        return;
-      case "rpqdYE":
-        event.handled = true;
-        if (quest.getStage(player) >= STAGE_BURIAL) quest.complete(player);
         return;
       // Brundt's missing Fremennik line (Talks.MountainDaughter.js says it) must not close the talk.
       case "uFH9MS":
@@ -834,30 +829,35 @@ module.exports = function registerMountainDaughterQuest(api) {
   // Hamal's burial
   // ==========================================================================
 
+  const burialAsked = (player) => flag(player, BURIAL_TASK_ATTRIBUTE) || quest.getStage(player) >= STAGE_BURIAL;
+
+  /** The corpse and the necklace go together, or nothing does. */
   function buryCorpse(player) {
-    if (!has(player, CORPSE_ITEM_ID)) return;
+    if (!has(player, CORPSE_ITEM_ID) || !hasNecklace(player) || !onIsland(player)) return;
     player.getInventory().deleteNumber(CORPSE_ITEM_ID, 1);
-    if (has(player, NECKLACE_ITEM_ID)) player.getInventory().deleteNumber(NECKLACE_ITEM_ID, 1);
+    player.getInventory().deleteNumber(NECKLACE_ITEM_ID, 1);
     // The necklace flag stays set, as live's does. Once she is buried Ragnar has no other to give.
     // The varbit draws the mound on this player's client only (5861 multiloc).
     setFlag(player, BURIED_ATTRIBUTE, true);
-  }
-
-  function buildCairnNow(player) {
-    player.getInventory().deleteNumber(MUDDY_ROCK_ITEM_ID, 5);
-    animate(player, CROUCH_SEQ);
   }
 
   function buryAsleif(event) {
     const { player, itemId } = event;
     if (itemId !== CORPSE_ITEM_ID) return false;
     event.handled = true;
-    if (flag(player, BURIAL_TASK_ATTRIBUTE) && hasNecklace(player) && onIsland(player)) animate(player, BURY_SEQ);
-    if (!flag(player, BURIAL_TASK_ATTRIBUTE)) {
+    if (!burialAsked(player)) {
       playVariant(player, KENDAL_NPC_ID, "fighting-the-kendal-the-kendal-trying-to-bury-the-corpse-before-talking-to-hamal");
       return;
     }
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-laying-asleif-to-rest-burying-the-corpse");
+    const play = () => playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-laying-asleif-to-rest-burying-the-corpse");
+    // Hamal asks for "the island at the center of the pool"; what the option says elsewhere is not recorded.
+    if (!onIsland(player)) player.sendMessage("Nothing interesting happens.");
+    else if (!hasNecklace(player)) play();
+    else scenes.bury(player, play);
+  }
+
+  function finishCairn(player) {
+    if (quest.getStage(player) === STAGE_BURIAL) quest.complete(player);
   }
 
   // ==========================================================================
@@ -1376,8 +1376,21 @@ module.exports = function registerMountainDaughterQuest(api) {
     const { player, objectId, itemId } = event;
     if (!BURIAL_SITE_OBJECT_IDS.has(objectId) || itemId !== MUDDY_ROCK_ITEM_ID) return;
     event.handled = true;
-    if (!flag(player, BURIED_ATTRIBUTE) || quest.getStage(player) < STAGE_BURIAL) return;
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-listening-to-the-shining-pool-before-building-the-cairn-building-the-cairn");
+    if (!flag(player, BURIED_ATTRIBUTE) || quest.getStage(player) !== STAGE_BURIAL) return;
+    if (rockCount(player) < CAIRN_ROCKS) {
+      playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-listening-to-the-shining-pool-before-building-the-cairn-building-the-cairn");
+      return;
+    }
+    scenes.buildCairn(player, {
+      place() {
+        if (rockCount(player) < CAIRN_ROCKS) return false;
+        player.getInventory().deleteNumber(MUDDY_ROCK_ITEM_ID, CAIRN_ROCKS);
+        setFlag(player, CAIRN_ATTRIBUTE, true);
+        player.sendMessage("You think you can hear a soft 'thank you' as the singing quietens down.");
+        return true;
+      },
+      end: () => { if (player.isRegistered()) finishCairn(player); }, // a logout finishes it at the next login
+    });
   }
 
   function enterCave(event) {
@@ -1467,6 +1480,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     endFight(player);
     if (insideLair(player.getLocation())) handleLairEnter({ player });
     sendNativeVarbits(player);
+    if (flag(player, CAIRN_ATTRIBUTE)) finishCairn(player); // logged out between the last rock and the scroll
   }
 
   function handleStageChanged({ player, key }) {
@@ -1579,6 +1593,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.persistAttribute(KENDAL_DEAD_ATTRIBUTE);
   api.persistAttribute(BURIAL_TASK_ATTRIBUTE);
   api.persistAttribute(BURIED_ATTRIBUTE);
+  api.persistAttribute(CAIRN_ATTRIBUTE);
   for (const key of [KENDAL_MET_ATTRIBUTE, KENDAL_UNMASKED_ATTRIBUTE, KENDAL_CHALLENGED_ATTRIBUTE,
     HAMAL_BRIEFED_ATTRIBUTE, HAMAL_TOLD_PEACE_ATTRIBUTE, HAMAL_CONVINCED_ATTRIBUTE]) api.persistAttribute(key);
 
@@ -1595,9 +1610,12 @@ module.exports = function registerMountainDaughterQuest(api) {
       { skillId: Skill.PRAYER.getIndex(), amount: 2000, label: "Prayer" },
       { skillId: Skill.ATTACK.getIndex(), amount: 1000, label: "Attack" },
     ],
+    // The scroll and its jingle: rsprox.com a9ef97797f5b42799d7db87cf93980b7 t1175.
     scrollItemId: BEARHEAD_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 166,
     rewardItemLabel: "A Bearhead",
-    otherRewards: ["The ability to pass into the Mountain Camp"],
     buildJournal,
     onReward: grantReward,
   });

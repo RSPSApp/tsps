@@ -326,12 +326,35 @@ const TORCH_SWAP = new Map([
   [Shared.ITEM.BRUMA_TORCH_OFFHAND, Shared.ITEM.BRUMA_TORCH],
 ]);
 
-/** "Swap" turns the bruma torch between its weapon and off-hand forms, in the same slot. */
+/** "Swap" turns the bruma torch between its weapon and off-hand forms: in the same slot of the pack, or in the other hand. */
 function swapTorch(event) {
-  const { player, slot, itemId } = event;
+  const { player, item, slot, itemId, interfaceId } = event;
   const other = TORCH_SWAP.get(itemId);
   if (other == null) return false;
-  player.getInventory().setItem(slot, newItem(other)).refreshItems();
+  const { Equipment, Item } = Shared.core();
+  const torch = new Item(other, 1, item?.getMeta());
+  if (interfaceId === Equipment.INVENTORY_INTERFACE_ID) return swapHands(player, slot, torch);
+  player.getInventory().setItem(slot, torch).refreshItems();
+  return true;
+}
+
+/**
+ * A worn torch moves to the other hand (update post "Slayer Partners", 14 August 2024: Swap works "from both the
+ * Inventory and the Equipment tab", and its clip). With something in that hand it stays: no source shows that.
+ */
+function swapHands(player, slot, torch) {
+  const { Equipment, EquipPacketListener, PluginManager, BonusManager, Flag, Item } = Shared.core();
+  const equipment = player.getEquipment();
+  const hand = slot === Equipment.WEAPON_SLOT ? Equipment.SHIELD_SLOT : Equipment.WEAPON_SLOT;
+  if (player.getHitpoints() <= 0 || equipment.isSlotOccupied(hand)) return false;
+  if (PluginManager.emitCanUnequip(player, slot, equipment.getItems()[slot]) === false ||
+    PluginManager.emitCanEquip(player, hand, torch) === false) return true;
+  equipment.setItem(slot, new Item(-1, 0));
+  equipment.setItem(hand, torch);
+  EquipPacketListener.resetWeapon(player, true);
+  BonusManager.update(player);
+  equipment.refreshItems();
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
   return true;
 }
 

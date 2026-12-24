@@ -107,6 +107,8 @@ The client draws a tab from the `pvptut_loadout_*` varbits, where a slot holds a
 scripts: a click in the list adds to the first free slot, a click on something held discards it, a drag swaps two slots
 if both things fit, and one onto a full slot from the list goes to the next free one. A two-handed weapon has no worn
 slot in the cache, so it is only ever carried. Until the player changes a tab it holds the challenge's own kit.
+The cache's kits for the fights have 11 and 12 sharks; the Wiki shows both with ten, an anglerfish and mithril seeds, so
+that is what the extra slots hold.
 
 The limits are the cache's (enums 5999 and 6000): 10 sharks, 3 Saradomin brews, 2 super restores and 2 karambwan for the
 fights, 9 of each food for Combo Eating, and one of anything else. The menu takes more than that, marks it and asks for it
@@ -285,9 +287,8 @@ at 1; Justine and the crate read the same varbit on the server.
   cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
-- That what is over an item's limit in a load-out stays behind, and that both fights' own kits start without the shark
-  or two they have too many; the value that shows Standard Spellbook; the sound of a click that discards
-  (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
+- That what is over an item's limit in a load-out stays behind; the value that shows Standard Spellbook; the sound of
+  a click that discards (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.

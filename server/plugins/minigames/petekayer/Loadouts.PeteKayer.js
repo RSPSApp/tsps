@@ -52,13 +52,19 @@ function withinLimits(tab, { worn, inventory, spellbook }) {
   return { worn: Object.fromEntries(slots.map((slot) => [slot, allowed(worn[slot])])), inventory: inventory.map(allowed), spellbook };
 }
 
-/** What a tab holds until the player changes it: its challenge's own kit, from the cache (both fights' have a shark or two too many). */
+/**
+ * What a tab holds until the player changes it: its challenge's own kit, from the cache. Both fights' have a shark or two
+ * over the limit there, and the Wiki shows ten sharks and the tab's `instead` in the slots those would take.
+ */
 function original(tab) {
   const places = new Map([...listOf(tab)].map(([value, id]) => [Number(id), Number(value)]));
   const kit = tab.kit ? [...cache().getEnumValues(tab.kit)].map(([slot, id]) => [0, Number(slot), Number(id)]) : Common.row(tab.row).items;
   const loadout = { worn: {}, inventory: Array(INVENTORY_SIZE).fill(0), spellbook: loadouts.startingSpellbook };
   for (const [inventory, slot, id] of kit) (inventory === WORN ? loadout.worn : loadout.inventory)[slot] = places.get(id) ?? 0;
-  return withinLimits(tab, loadout);
+  const kept = withinLimits(tab, loadout);
+  const instead = (tab.instead ?? []).map((name) => places.get(cache().getObjId(name)));
+  kept.inventory = kept.inventory.map((value, slot) => (value === 0 && loadout.inventory[slot] !== 0 ? instead.shift() ?? 0 : value));
+  return kept;
 }
 
 /** A saved load-out, without what the cache's list no longer has or no longer lets be worn there: the client draws those slots empty. */

@@ -32,7 +32,6 @@ const EXAMINE = 10;
 const LUNAR = 2;
 const ANCIENT = 1;
 const MOST_SHARKS = 10;
-const EMPTY = -1;
 
 let core;
 let next = 6900;
@@ -100,16 +99,20 @@ function opened(t, tab = 0) {
 
 /** The kit a challenge's row hands out, as [slot, item id]. */
 const rowItems = (tab, inventory) => Common.row(tab.row).items.filter(([where]) => where === inventory).map(([, slot, item]) => [slot, item]);
-/** The carried half as the menu shows it: the row's, up to ten sharks. */
+/** The carried half as the menu shows it: the row's, but the Wiki's kits have ten sharks and these for the rest. */
 function carriedKit(tab) {
+  const instead = ["br_anglerfish", "br_mithril_seed"].map(id);
   let sharks = 0;
-  return rowItems(tab, 93).map(([, item]) => (item === id("br_shark") && ++sharks > MOST_SHARKS ? EMPTY : item));
+  return rowItems(tab, 93).map(([, item]) => (item === id("br_shark") && ++sharks > MOST_SHARKS ? instead.shift() : item));
 }
 
 test("each tab starts as its challenge's own kit", (t) => {
   const f = opened(t);
   for (const tab of [EXPERT, INTERMEDIATE]) {
     assert.deepEqual(all(f, tab), carriedKit(tab));
+    for (const [name, amount] of [["br_shark", MOST_SHARKS], ["br_anglerfish", 1], ["br_mithril_seed", 1]]) {
+      assert.equal(all(f, tab).filter((item) => item === id(name)).length, amount, `${tab.name}: ${name}`);
+    }
     const names = new Map(Object.entries(wornSlots).map(([name, slot]) => [slot, name]));
     const expected = rowItems(tab, 94);
     assert.equal(expected.length, Object.keys(wornSlots).length);
@@ -171,6 +174,7 @@ test("a click in the list adds to the first free slot, and a click on what is he
   const f = opened(t);
   const [bag, menu] = [component(EXPERT, "inventory"), component(EXPERT, "menu")];
   const fish = value(EXPERT, "br_anglerfish");
+  await press(f, bag, 16);
   await press(f, menu, fish);
   assert.deepEqual([carried(f, EXPERT, 16), varbit(f, "pvptut_loadout_a_inv_04") > 0], [id("br_anglerfish"), true], "where the eleventh shark was");
   const full = all(f, EXPERT);
@@ -318,6 +322,7 @@ test("what is over its limit isn't handed out: the later ones, counting what is 
   assert.deepEqual(sharks(Loadouts.kit(f.p, "combo")), [0, 1, 2, 3, 6, 9, 12, 15, 18], "nine");
 
   const fight = component(EXPERT, "inventory");
+  await press(f, fight, 16);
   await press(f, component(EXPERT, "menu"), value(EXPERT, "br_torva_helm"));
   assert.equal(carried(f, EXPERT, 16), id("br_torva_helm"));
   const { worn: on, inventory } = Loadouts.kit(f.p, "expert");

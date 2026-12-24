@@ -312,6 +312,42 @@ test("walking off, teleporting and logging out undo the tree; a placed bucket st
   }
 });
 
+test("a teleport undoes the trees however short it is, also onto the same tile", async (t) => {
+  for (const to of [[2599, 7779, 0], TREES[0].from]) {
+    const f = player(t, { at: TREES[1].from });
+    await open(f, TREES[1], 2);
+    h.ticks(f, 5);
+    teleport(f, TREES[0].from);
+    assert.deepEqual(treeVarbits(f, 2), [0, 0, 1, 0], "a bleeding tree");
+    await click(f, TREES[0]);
+    h.ticks(f, 2);
+    await chop(f, TREES[0]);
+    assert.equal(varbit(f, "bloodwood_tree_chopping_progress1"), 175);
+    teleport(f, to);
+    assert.deepEqual(treeVarbits(f, 1), [0, 0, 1, 0], `a chopped tree, to ${to}`);
+    assert.deepEqual([own(f, BAR).length, own(f, AXE).length], [0, 0]);
+    assert.equal(f.player.getDisplayedEquipment(), null);
+  }
+});
+
+test("a death stops the sap at once: the last of it never fills the bucket", async (t) => {
+  for (const left of [19, 5, 1]) {
+    const f = player(t);
+    await open(f, TREES[0], 1);
+    for (let i = 0; i < 120 && varbit(f, "bloodwood_tree_bleeding_progress1") > left; i++) {
+      if (varbit(f, "bloodwood_tree_visual_state1") !== 1) await click(f, TREES[0]);
+      else h.tick(f);
+    }
+    assert.deepEqual([varbit(f, "bloodwood_tree_bleeding_progress1"), varbit(f, "bloodwood_tree_visual_state1")], [left, 1], "on the last tap");
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    h.ticks(f, 15);
+    assert.ok(f.player.getHitpoints() > 0, "back alive");
+    assert.deepEqual(treeVarbits(f, 1), [0, 0, 1, 0], `${left} sap left`);
+    assert.equal(own(f, BAR).length, 0);
+  }
+});
+
 test("a death takes the axe away and undoes the tree, but keeps the bucket and the engorged tree's bar", async (t) => {
   const die = (f) => {
     f.player.setHitpoints(0);

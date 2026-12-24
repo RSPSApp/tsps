@@ -87,12 +87,12 @@ let core = null;
 let helpers = null;
 let tick = 0;
 
-/** player -> { trees: Map(index -> state), axe, focus }. Only players with something under way are in it. */
+/** player -> { trees: Map(index -> state), axe, focus, teleports }. Only players with something under way are in it. */
 const sessions = new Map();
 
 function sessionOf(player) {
   let session = sessions.get(player);
-  if (!session) sessions.set(player, session = { trees: new Map(), axe: null, focus: null });
+  if (!session) sessions.set(player, session = { trees: new Map(), axe: null, focus: null, teleports: player.getTeleportSerial() });
   return session;
 }
 
@@ -453,15 +453,21 @@ function away(player, index) {
   return at.getZ() !== 0 || Math.max(Math.abs(at.getX() - tree.x), Math.abs(at.getY() - tree.y)) > LEAVE_DISTANCE;
 }
 
+/**
+ * A death ends everything at the trees, before the sap of that tick runs. So does a teleport, however short: "teleporting or
+ * walking away far enough" (Wiki). The server takes no clicks on the tick of either.
+ */
+const isOver = (player, session) => player.getHitpoints() <= 0 || player.getTeleportSerial() !== session.teleports;
+
 function processPlayer(player, session) {
-  if (!player.isRegistered()) return end({ player });
+  if (!player.isRegistered() || isOver(player, session)) return end({ player });
   for (const [index, state] of [...session.trees]) {
     if (away(player, index)) resetTree(player, session, index);
     else drip(player, session, index, state);
   }
   const axe = session.axe;
   if (axe) {
-    if (player.getHitpoints() <= 0 || !player.getLocation().equals(axe.at)) dropAxe(player, session);
+    if (!player.getLocation().equals(axe.at)) dropAxe(player, session);
     else {
       if (axe.pulls > 0 && tick - axe.pulledTick >= HOLD_TICKS) {
         letAxeGo(axe);

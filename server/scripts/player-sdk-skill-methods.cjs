@@ -16,7 +16,8 @@
  *                                                              molten glass (Data.Smithing off-menu)
  *   runecrafting Runecrafting.plugin altars(),     hunter      hunter/Data.Hunter creatures
  *                combination runes, elemental amulets
- *   farming      farming/Data.Farming CROPS        magic       the combat spells (Data.PlayerSdk)
+ *   farming      farming/Data.Farming CROPS        magic       the combat spells (Data.PlayerSdk), the teleports, and every other
+ *                                                              spell (player-sdk-spells.cjs)
  *   construction the cache's furniture table       slayer      data/slayer-masters.json
  *   sailing      the salvage wrecks                combat      attack, strength, defence, ranged, magic, hitpoints: the
  *                                                              monsters the world spawns (kind "fight", `trains`), with
@@ -35,13 +36,23 @@
  * `at.menu`, on a pottery row, the label its make menu shows (the wheel's "Set of cups" makes an Unfired cup; else the recipe's name).
  * `at.via`, on the essence rows, how the mine is reached: `{ npcs, option }`, a wizard's Teleport.
  * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
- * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards).
+ * `at.npcIds`, when only some NPCs of those names count (a pickpocket target that claims only its ids: the H.A.M. storeroom guards; a fishing
+ * spot whose options mean other fish than elsewhere: Piscatoris' monkfish). `at.wear`, on a fishing row, what must be worn there, any one.
+ * `at.lanternIds`, on a lantern harpooning row, the item ids of the lit lanterns, one carried or worn (an unlit one can have the same name).
+ * `at.tool`, on a fishing row, the name sdk.data.server.npcClusters("fishingSpots") knows its spots by ("LOBSTER_POT"); Camdozaal's have none.
  * `at.entry`, on a rune behind Mysterious ruins, how its altar is entered: `{ locs, locIds, tile, use, wear }`, the ruins, the tile
  * beside them, a talisman used on them or a tiara worn (any one of each).
  * `at.house`, on a furniture row: built in your own house in building mode; `at.spaces`, `[{ name, rooms, slot }]`, the hotspot locs it is
  * built on (Build), the rooms that have them, and its one-based row in that space's furniture menu (sdk.client.actions.buildFurniture).
+ * `at.upgrades`, the `at.furniture` of the piece that must stand there first: this one is that piece's Upgrade, not a Build on the space.
  * Kind "room": a room for the house, its coins the input, `at.room` `{ id, key }` (sdk.client.actions.buildRoom), `at.outdoors`, `at.basement`.
+ * Kind "spell" (Magic): a spell that is not cast at a monster. `name` is what it makes, else the spell's own; `at.spell` the spell, `at.cast`
+ * what it is cast on: "self" (clicked in the spellbook), "item" (`at.on` in the inventory; none, any item), "loc" (`at.locs`), "ground" (an
+ * item on the floor), "patch" (a farming patch), "npc" or "player"; `at.menu` the entry to pick in the menu it opens; `at.area` the only place it
+ * works, `{ x1, y1, x2, y2 }`. `inputs` are the most one cast uses. `skills`: levels of other skills it needs. A combat spell row with
+ * `at.cast` "self" is primed on the caster, not cast at a target.
  * A sawmill plank row: `at.npcs` with `at.option` "Buy-plank", and `at.menu` the log picked from its make menu.
+ * `duringQuest`: the quest that must be under way, started and not done. `skills`: levels of other skills it needs (`{ Firemaking: 20 }`).
  * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
@@ -51,8 +62,9 @@
  * that needs a quest only started, or a quest stage, lists the quest (done first is enough). `unlocks`: the gates that are not quests, by
  * the name TSPS's data gives them, only on a row that has one: herblore.json `unlock` (Mixing.chooseRecipe asks "herblore:unlocked":
  * "barbarian_herblore" every barbarian mix once Otto has taught them, "barbarian_herblore:started" the attack mix once he has asked for it,
- * "super_antifire" Primula in the Myths' Guild, "relicyms_balm" Sithik in Zogre Flesh Eaters) and fletching.json `unlock` (a Slayer reward,
- * "Broader Fletching"). A script that cannot tell it has one leaves the row alone.
+ * "super_antifire" Primula in the Myths' Guild, "god_spell" a hundred casts in the Mage Arena, "relicyms_balm" Sithik in Zogre Flesh Eaters), cooking.json `rumours` ("hunter_rumours:25": Hunters' Rumours finished), "cooked_karambwan" Tinsay after Tai Bwo Wannai Trio and fletching.json `unlock` (a Slayer reward,
+ * "Broader Fletching"), and for the spells "fremennik_hard_diary", "bones_to_peaches" (the Mage Training Arena's reward) and "digsite_pendant"
+ * (the Varrock Museum's clean necklace). A script that cannot tell it has one leaves the row alone.
  */
 
 // Skills the game refuses until a quest is done, as TSPS gates them: herblore/Common.Herblore canUseHerblore checks druidic_ritual
@@ -115,13 +127,30 @@ function spellFacts(core) {
   };
   const cow = NPC.create(2790, new Location(3222, 3218, 0));
   const refusesSome = (spell) => spell.canCastOnTarget?.(casterAt(99), cow) === false;
-  return { hitsOf, stavesOf, refusesSome };
+  /** The names of the monsters a spell with limited targets takes: those it takes most of (a holiday's or a costume's Skeleton is no undead). */
+  let monsters = null;
+  const targetsOf = (spell) => {
+    monsters ??= Array.from({ length: core.CacheDefinitions.getCounts().npcs }, (_, id) => core.NpcDefinition.forId(id))
+      .filter((npc) => npc?.isAttackable?.() === true && npc.getCombatLevel?.() > 0 && npc.getName?.() && npc.getName() !== "null")
+      .map((npc) => NPC.create(npc.getId(), new Location(3222, 3218, 0)));
+    const caster = casterAt(99), balance = new Map();
+    for (const npc of monsters) {
+      const name = npc.getDefinition().getName();
+      balance.set(name, (balance.get(name) ?? 0) + (spell.canCastOnTarget(caster, npc) ? 1 : -1));
+    }
+    return [...balance].filter(([, count]) => count > 0).map(([name]) => name).sort();
+  };
+  return { hitsOf, stavesOf, refusesSome, targetsOf };
 }
 
 function build(core) {
   const itemName = (id) => (Number.isInteger(id) && id > 0 ? core.ItemDefinition.forId(id)?.getName?.() ?? null : null);
   const idOf = (gameval) => core.CacheDefinitions.getObjId?.(String(gameval).toLowerCase()) ?? core.ItemIdentifiers?.[String(gameval).toUpperCase()];
-  const named = (gameval) => itemName(idOf(gameval));
+  /** The item's name; where the cache's gameval of that name is an item called "null" (opal_bolts), the game's own identifier's. */
+  const named = (gameval) => {
+    const name = itemName(idOf(gameval));
+    return name === "null" ? itemName(core.ItemIdentifiers?.[String(gameval).toUpperCase()]) : name;
+  };
   /** Whether an item is members' (the cache's own flag), for rows whose data says nothing: a free world cannot make or use it. */
   const membersItem = (id) => Number.isInteger(id) && id > 0 && core.CacheDefinitions.getItem?.(id)?.isMembers === true;
   const methods = [];
@@ -175,7 +204,36 @@ function build(core) {
         seen.add(key);
         add({ skill: "fishing", kind: "gather", name: itemName(fish.id), level: fish.level ?? null, xp: fish.experience ?? null,
           tools: [[itemName(tool.id)].filter(Boolean)], inputs: baits(tool),
-          outputs: [itemName(fish.id)].filter(Boolean), at: { locs: [], npcs: ["Fishing spot", "Rod Fishing spot"], option, spot: options } });
+          outputs: [itemName(fish.id)].filter(Boolean), at: { locs: [], npcs: ["Fishing spot", "Rod Fishing spot"], option, spot: options, tool: Fishing.TOOL_NAMES.get(tool) }, ...(tool.quest ? { quests: [tool.quest] } : {}) });
+      }
+    }
+  }
+  // Spots whose options mean other fish than elsewhere go by NPC (monkfish, anglerfish, the eels, karambwan, minnows, Camdozaal): the row
+  // names them in `at.npcIds`. Not the spots fished from a boat, nor those that land one item off a table (the Fortis pond's junk).
+  const special = new Map();
+  for (const [npcId, byOption] of Fishing.SPOT_TOOLS_BY_NPC ?? []) {
+    if (Fishing.BOAT_SPOTS?.has(npcId)) continue;
+    const spot = core.NpcDefinition?.forId?.(npcId);
+    const actions = (spot?.getActions?.() ?? []).filter(Boolean);
+    for (const [option, tool] of Object.entries(byOption)) {
+      if (tool.table || !actions.includes(option)) continue;
+      for (const fish of tool.fish ?? []) {
+        const key = `${option.toLowerCase()}|${tool.id}|${fish.id}`;
+        const known = special.get(key);
+        if (known) { known.at.npcIds.push(npcId); continue; }
+        if (seen.has(key)) continue;
+        // A karambwan vessel is baited with a karambwanji first; the infernal eel's gloves are worn, any one.
+        const inputs = tool.vessel ? [{ name: itemName(core.ItemIdentifiers.RAW_KARAMBWANJI), count: 1 }] : baits(tool);
+        const worn = (tool.worn ?? []).map(itemName).filter(Boolean);
+        // Lantern harpooning: any lit lantern, carried or worn. A lit and an unlit candle lantern share a name, so the ids say which.
+        const lanterns = tool.lantern ? [...Fishing.LIT_LANTERNS] : [];
+        const lit = [...new Set(lanterns.map(itemName).filter(Boolean))];
+        const row = { skill: "fishing", kind: "gather", name: itemName(fish.id), level: Math.max(fish.level ?? 1, tool.level ?? 1), xp: fish.experience ?? null,
+          tools: [[itemName(tool.id)].filter(Boolean), ...(worn.length ? [worn] : []), ...(lit.length ? [lit] : [])], inputs, outputs: [itemName(fish.id)].filter(Boolean),
+          at: { locs: [], npcs: [spot.getName()], option, spot: actions.join("/"), tool: Fishing.TOOL_NAMES.get(tool), npcIds: [npcId], ...(worn.length ? { wear: worn } : {}), ...(lanterns.length ? { lanternIds: lanterns } : {}) },
+          members: membersItem(fish.id), ...(tool.quest ? { quests: [tool.quest] } : {}) };
+        add(row);
+        special.set(key, methods.at(-1));
       }
     }
   }
@@ -186,13 +244,21 @@ function build(core) {
   }
 
   const cooking = require("../plugins/skills/data/cooking.json");
+  // Where a food cooks, as Cookers.Cooking decides: the one facility it names (Camdozaal's fish), a fire only, a range only, or either.
+  const locNamed = (gameval) => core.ObjectDefinition.forId(core.CacheDefinitions.getLocId(gameval))?.getName?.();
+  const cookers = (food) => (food.facility ? [locNamed(food.facility)] : food.fireOnly ? ["Fire"] : food.rangeOnly ? ["Range", "Cooking range"] : ["Range", "Cooking range", "Fire"]);
   for (const food of cooking.cookables ?? []) {
     const raw = typeof food.raw === "number" ? itemName(food.raw) : named(food.raw);
     const cooked = typeof food.cooked === "number" ? itemName(food.cooked) : named(food.cooked);
     if (!raw || !cooked) continue;
     add({ skill: "cooking", kind: "make", name: cooked, level: food.level ?? null, xp: food.xp ?? null, inputs: [{ name: raw, count: 1 }],
-      outputs: [cooked], ...makes(food.cookedAmount), at: { locs: food.rangeOnly ? ["Range", "Cooking range"] : ["Range", "Cooking range", "Fire"], npcs: [], use: raw },
-      members: food.members === true });
+      outputs: [cooked], ...makes(food.cookedAmount), at: { locs: cookers(food), npcs: [], use: raw },
+      // A food cooked only while its quest is under way (Tai Bwo Wannai Trio's karambwanji).
+      // The better hunter meats want Hunters' Rumours finished first.
+      // Karambwan comes out poisoned until Tinsay has taught the cooking (Cookers.Cooking untrainedKarambwan).
+      ...(food.raw === "tbwt_raw_karambwan" ? { quests: questNamesOf(["tai_bwo_wannai_trio"]), unlocks: ["cooked_karambwan"] } : {}),
+      ...(food.rumours ? { unlocks: [`hunter_rumours:${food.rumours}`] } : {}),
+      members: food.members === true, ...(food.firemaking ? { skills: { Firemaking: food.firemaking } } : {}), ...(food.duringQuest ? { duringQuest: questNamesOf([food.duringQuest])[0] } : {}) });
   }
 
   const Smithing = require("../plugins/skills/smithing/Data.Smithing");
@@ -351,7 +417,9 @@ function build(core) {
     const group = fletching.groups?.[recipe.group] ?? {};
     // fletching.json `quest` ([key, "started"]), as Shared.Fletching refuses the recipe without it: ogre and brutal arrows.
     const quests = questNamesOf([recipe.quest?.[0]]);
-    const tools = group.tool ? [(fletching.tools?.[group.tool] ?? [group.tool]).map(named).filter(Boolean)] : [];
+    // The tool it cuts with and those it must only hold (`held`, its own or its group's: a hammer for crossbows and brutal arrows).
+    const held = recipe.held ?? group.held ?? [];
+    const tools = [recipe.tool ?? group.tool, ...held].filter(Boolean).map((tool) => (fletching.tools?.[tool] ?? [tool]).map(named).filter(Boolean));
     add({ skill: "fletching", kind: "make", name: named(recipe.output), level: recipe.level ?? null, xp: recipe.xp ?? null, tools,
       inputs: (recipe.materials ?? []).map(([gameval, count]) => {
         // A group ("FEATHERS") is any one of its items (fletching.json alternatives).
@@ -466,6 +534,8 @@ function build(core) {
   const entryOf = (ruins) => ruins ? { locs: ["Mysterious ruins"], locIds: ruins.ruinsIds, tile: ruins.outside, use: ruins.talismans.map(itemName).filter(Boolean),
     wear: ruins.tiaras.map(itemName).filter(Boolean) } : null;
   const altarName = (altarId) => core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar";
+  // Kourend's Blood and Soul Altars say Bind.
+  const altarOption = (altarId) => core.ObjectDefinition?.forId?.(altarId)?.getInteractions?.()?.find((option) => option === "Bind") ?? "Craft-rune";
   for (const [altarId, altar] of Runecrafting.altars()) {
     const quests = altar.runeId === deathRune ? questNamesOf(["mournings_end_part_ii"]) : [];
     const essence = (altar.essence?.ids ?? []).map(itemName).filter(Boolean);
@@ -475,7 +545,7 @@ function build(core) {
       members: !F2P_RUNES.has(itemName(altar.runeId)),
       inputs: essence.length ? [{ name: essence[0], count: 1, any: essence }] : [], outputs: [itemName(altar.runeId)].filter(Boolean),
       ...(quests.length ? { quests } : {}),
-      at: { locs: [altarName(altarId)], npcs: [], option: "Craft-rune", locId: altarId, ...(entry ? { entry } : {}) } });
+      at: { locs: [altarName(altarId)], npcs: [], option: altarOption(altarId), locId: altarId, ...(entry ? { entry } : {}) } });
   }
   // Combination runes (Combination.Runecrafting): an elemental rune used on another element's altar (`at.use`, no Craft-rune), one pure
   // essence and one of those runes a rune made; the used rune's talisman is spent once a use (`tools`, any Magic Imbue aside). The altar is
@@ -542,13 +612,16 @@ function build(core) {
     if (trap === "pit") return { tools: [...knife, [itemName(I.TEASING_STICK), itemName(I.HUNTERS_SPEAR)].filter(Boolean)], inputs: [logInput], ids: pitIds, option: "Trap", tease: true };
     return null;
   };
+  // Nickolaus teaches box traps during Eagles' Peak; the monkeys are Monkey Madness II's (Traps.Hunter canLay).
+  const trapQuests = { box: questNamesOf(["eagles_peak"]), monkey: questNamesOf(["monkey_madness_ii"]) };
   for (const { npc, trap, level, xp, loot } of hunter.creatures ?? []) {
     const laid = itemName(hunter.traps?.[trap]?.item);
     const at = site(trap);
     const where = at ? { locs: [...new Set(at.ids.map(objName).filter(Boolean))], ...(at.ids.length ? { locIds: at.ids } : {}), option: at.option,
       ...(at.bait ? { bait: at.bait } : {}), ...(at.tease ? { tease: true } : {}) } : { locs: [] };
     add({ skill: "hunter", kind: "gather", name: npcName(npc), level, xp, tools: laid ? [[laid]] : at?.tools ?? [], inputs: at?.inputs ?? [],
-      outputs: (loot ?? []).map(([id]) => itemName(id)).filter(Boolean), at: { ...where, npcs: [npcName(npc)].filter(Boolean), trap } });
+      outputs: (loot ?? []).map(([id]) => itemName(id)).filter(Boolean), at: { ...where, npcs: [npcName(npc)].filter(Boolean), trap },
+      ...(trapQuests[trap]?.length ? { quests: trapQuests[trap] } : {}) });
   }
   // The net trap a young tree takes: a rope used with a small fishing net (Traps.Hunter combineNet), no XP.
   if (itemName(I.NET_TRAP)) add({ skill: "hunter", kind: "make", name: itemName(I.NET_TRAP), level: require("../plugins/skills/hunter/Traps.Hunter").NET_TRAP_LEVEL, xp: 0,
@@ -599,7 +672,10 @@ function build(core) {
   const gated = (keys) => { const quests = questNamesOf(keys); return quests.length ? { quests } : {}; };
   // Wiki (Varrock, Lumbridge and Falador Teleport): the free-to-play teleports; every other teleport, and the Ancient book, is members only.
   const FREE_TELEPORTS = new Set(["varrock teleport", "lumbridge teleport", "falador teleport"]);
-  const { hitsOf, stavesOf, refusesSome } = spellFacts(core);
+  const { hitsOf, stavesOf, refusesSome, targetsOf } = spellFacts(core);
+  const { AKD_QUEST, OPEN_SPELLS } = require("../plugins/combat/ArceuusQuestLock.plugin");
+  // Refused outside the Mage Arena until cast a hundred times in it (Spells.MageArena).
+  const GOD_SPELLS = new Set(require("../plugins/minigames/magearena/Spells.MageArena").GODS.map((god) => god.name.toLowerCase()));
   for (const name of Data.combatSpellNames?.() ?? []) {
     const spell = Data.combatSpellObject(name);
     const level = Number(spell?.levelRequired?.());
@@ -612,11 +688,15 @@ function build(core) {
       at: { spell: name, spellbook: Data.spellbookName(core, spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) },
       ...(hits.length ? { maxHit: hits[0].maxHit } : {}), ...(hits.length > 1 ? { maxHits: hits } : {}), ...(staves.length ? { staves } : {}),
       // A spell that refuses some targets (Crumble Undead: the undead only).
-      ...(refusesSome(spell) ? { limitedTargets: true } : {}),
+      ...(refusesSome(spell) ? { limitedTargets: true, targets: targetsOf(spell) } : {}),
       // The spell's own flag (Iban Blast, the waves and surges; Bind, Snare and Tele Block are free: Wiki, tests/standard-binding-spells.test.cjs), and every spell of another book (Wiki: the Ancient,
       // Lunar and Arceuus spellbooks are members only), whose definitions do not set it.
       members: spell.members === true || (spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) !== core.MagicSpellbook?.NORMAL,
-      ...gated([bookQuest(spell.getSpellbook?.())]) });
+      ...gated([bookQuest(spell.getSpellbook?.()), name === "Charge" ? "mage_arena_i" : null,
+        spell.getSpellbook?.() === core.MagicSpellbook?.ARCEUUS && !OPEN_SPELLS.has(name.toLowerCase()) ? AKD_QUEST.key : null]),
+      ...(GOD_SPELLS.has(name.toLowerCase()) ? { unlocks: ["god_spell"] } : {}) });
+    // Charge is cast on yourself, and only by who has had a god cape from the arena's statues (CombatSpells ChargeSpell).
+    if (name === "Charge") methods.at(-1).at.cast = "self";
   }
   // The teleports of the normal and Ancient spellbooks (SpellTeleports): runes, level, experience, and where each lands, as the
   // spellbook's tooltip and the wiki give them. `teleport` is the centre of the 5x5 square a standard teleport lands in (the
@@ -631,6 +711,8 @@ function build(core) {
       ...gated([bookQuest(teleport.spellbook), teleportLocks.get(teleport.name)?.key, TELEPORT_QUESTS[teleport.name]]),
       at: { spell: name, spellbook: Data.spellbookName(core, teleport.spellbook), teleport: to && !house ? { x: to.getX(), y: to.getY(), z: to.getZ() } : null } });
   }
+
+  require("./player-sdk-spells.cjs").addSpells({ core, add, methods, itemName, named, membersItem, runesOf, gated, bookQuest });
 
   // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it. Nails are any nails, cheapest
   // first (House.Construction NAIL_IDS). `at.spaces`: the hotspots it is built on (Build on the loc named `name`), in which rooms, and
@@ -659,12 +741,17 @@ function build(core) {
     if (furniture.hidden || furniture.invalidLevels || !inputs.length || inputs.some((i) => !i.name)) continue;
     const nailCount = ConstructionHouse.nailsOf(furniture);
     if (nailCount > 0 && nails.length) inputs.push({ name: nails[0], count: nailCount, any: nails });
+    const needs = (furniture.secondaryLevels ?? []).map(({ statId, level }) => [core.Skill.values().find((skill) => skill.getClientId() === statId)?.getName(), level]);
+    if (needs.some(([name]) => !name)) continue;
+    // A material that is itself a piece: it stands there first, and its Upgrade makes this one.
+    const before = (furniture.materials ?? []).find((m) => ConstructionData.BUILDABLE_BY_KEY.has(m.source))?.source;
     add({ skill: "construction", kind: "make", name: furniture.name, level: furniture.level ?? null, xp: furniture.experience ?? null,
+      ...(needs.length ? { skills: Object.fromEntries(needs) } : {}),
       tools: [
         ...(GardenPlants.needsOnlyWater(furniture) ? [] : [[named("hammer")].filter(Boolean), [named("saw")].filter(Boolean)]),
         ...(GardenPlants.needsWater(furniture) ? [gardenCans] : []),
       ], inputs,
-      at: { house: true, furniture: furniture.key, spaces: spacesOf.get(furniture.key) ?? [] } });
+      at: { house: true, furniture: furniture.key, spaces: spacesOf.get(furniture.key) ?? [], ...(before && { upgrades: before }) } });
   }
   // Rooms (kind "room"): built through a doorway in building mode for coins, no XP (sdk.client.actions.buildRoom takes `at.room.id`,
   // the cache's poh_room room_type). A hall's lower and upper halves are one room to build: the upper half is left out.

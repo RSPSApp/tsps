@@ -229,6 +229,8 @@ const groupTeleportPlace = (name: string) => name === "tele group ice plateau" ?
 /** Lunar spells that can be fulfilled by the current server primitives. */
 export class LunarSpells {
     public static readonly CASTS = CASTS;
+    /** What the item spells work on, and the spells Dream Mentor teaches: read by the skill catalogue (scripts/player-sdk-spells.cjs). */
+    public static readonly MATERIALS = { PIES, WATER_CONTAINERS, UNSTRUNG, PLANKS, HUNTER_KIT, DREAM_MENTOR_SPELLS };
     /** Spells cast straight from the spellbook (op 1, Cast). */
     private static readonly SELF = new Map<string, LunarSpell>([
         ["vengeance", spell("vengeance", 112)],

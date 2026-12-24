@@ -20,6 +20,9 @@ test("skillMethods: runecrafting rows name their ruins, the talismans that open 
   assert.ok(air.at.entry.locIds.includes(near.id) && near.distance <= 5, JSON.stringify(near));
   // Altars in the open have no entry: the Astral altar, and Kourend's Blood Altar (dark essence), while the true Blood Altar has ruins.
   assert.equal(rows.find((m) => m.name === "Astral rune").at.entry, undefined);
+  // Each altar is worked by the option it shows: Kourend's two say Bind.
+  const optionAt = (loc) => rows.find((m) => m.at.locs[0] === loc)?.at.option;
+  assert.deepEqual(["Altar", "Blood Altar", "Soul Altar"].map(optionAt), ["Craft-rune", "Bind", "Bind"]);
   const blood = rows.filter((m) => m.name === "Blood rune");
   assert.deepEqual(blood.map((m) => Boolean(m.at.entry)).sort(), [false, true]);
   assert.deepEqual(blood.find((m) => !m.at.entry).inputs[0].any, ["Dark essence fragments"]);

@@ -65,6 +65,9 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // Which talk each person plays
   // ------------------------------------------------------------------------------------------
 
+  /** Whether a door's key is still to be given: not in its lock, and not kept anywhere. */
+  const needsKey = (player, itemId, unlocked) => !state.get(player, unlocked) && !common.keeps(player, itemId);
+
   function fenkenstrainVariant(player) {
     const stage = stageOf(player);
     if (stage === STAGE.NOT_STARTED) return "dr-fenkenstrain-talking-to-dr-fenkenstrain";
@@ -82,8 +85,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (stage === STAGE.CONDUCTOR_REPAIRED) return "talking-to-dr-fenkenstrain-after-using-the-conductor";
     if (stage === STAGE.CREATURE_LOOSE) {
       // Ours: no source says how a lost tower key comes back; his first talk, which hands it over, plays again.
-      const lostKey = !held(player, ITEM.TOWER_KEY) && !state.get(player, FIELD.UNLOCKED_TOWER);
-      return lostKey ? "talking-to-dr-fenkenstrain-after-using-the-conductor" : "talking-to-dr-fenkenstrain-after-using-the-conductor-talking-to-dr-fenkenstrain-again";
+      return needsKey(player, ITEM.TOWER_KEY, FIELD.UNLOCKED_TOWER) ? "talking-to-dr-fenkenstrain-after-using-the-conductor" : "talking-to-dr-fenkenstrain-after-using-the-conductor-talking-to-dr-fenkenstrain-again";
     }
     if (stage === STAGE.CREATURE_CONVINCED) return "convincing-dr-fenkenstrain-to-stop-his-experiments";
     return null;
@@ -252,14 +254,19 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const text = String(event.text ?? "");
     if (id === NPC.FENKENSTRAIN && text.startsWith("Destroy it!!! Take the key to the Tower")) {
       // The stage as the line shows, the key as it is continued (ticks 1882, 1885).
-      event.before = () => {
+      const sendAfterCreature = () => {
         if (stageOf(player) === STAGE.CONDUCTOR_REPAIRED) quest().setStage(player, STAGE.CREATURE_LOOSE);
       };
+      let promised = false;
+      event.before = () => {
+        // Ours: with no room for the key neither comes, and he says it all again next time.
+        promised = player.getInventory().getFreeSlots() > 0;
+        if (promised) sendAfterCreature();
+      };
       event.after = () => {
-        // A full pack gets no key; his next talk hands it over (fenkenstrainVariant).
-        if (stageOf(player) === STAGE.CREATURE_LOOSE && !held(player, ITEM.TOWER_KEY) && common.room(player)) {
-          player.getInventory().adds(ITEM.TOWER_KEY, 1);
-        }
+        if (!needsKey(player, ITEM.TOWER_KEY, FIELD.UNLOCKED_TOWER) || (!promised && !common.room(player))) return;
+        sendAfterCreature();
+        giveReward(player, ITEM.TOWER_KEY, 1); // on the ground if the pack has filled up since the line showed
       };
       return;
     }
@@ -290,9 +297,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (lower === "obsidian amulet") return give(ITEM.OBSIDIAN_AMULET);
     if (lower === "a letter") return give(ITEM.LETTER);
     if (lower.startsWith("a shed key")) {
-      // "in their inventory or on the ground with no inventory space" (Wiki).
-      event.handled = true;
-      if (!held(player, ITEM.SHED_KEY)) giveReward(player, ITEM.SHED_KEY, 1);
+      event.handled = true; // given with its box
       return;
     }
     if (lower === "the gardener ghost follows the player") {
@@ -319,7 +324,16 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       event.after = () => state.set(player, FIELD.SPOKEN_TO_GARDENER, 1);
       return;
     }
-    if (text.startsWith("The headless gardener hands you a rusty key")) return itemBox(ITEM.SHED_KEY);
+    if (text.startsWith("The headless gardener hands you a rusty key")) {
+      // Ours: nothing more is handed over while the first is kept, on the ground too, or once the shed is open.
+      if (!needsKey(player, ITEM.SHED_KEY, FIELD.UNLOCKED_SHED)) {
+        event.handled = true;
+        return;
+      }
+      // The key comes as its box opens (f7b90a48 tick 1545); "on the ground with no inventory space" (Wiki).
+      giveReward(player, ITEM.SHED_KEY, 1);
+      return itemBox(ITEM.SHED_KEY);
+    }
     if (text.startsWith("As you pull the book a hidden latch")) {
       // The latch and the compartment swinging open (ticks 473, 517): an item box on the north-east
       // bookcase, a message box on the north-west one.

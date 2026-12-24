@@ -5,6 +5,7 @@
  */
 const { aboard, died } = require("../../world/Landing");
 const { holdSceneClicks } = require("../QuestScenes");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 const PAGE = "Creature of Fenkenstrain";
 
@@ -132,6 +133,9 @@ module.exports = function createCommon(api, state) {
   function inBank(player, itemId) {
     return (player.getBanks?.() ?? []).some((bank) => bank?.getAmount?.(itemId) > 0);
   }
+
+  /** One of the quest's keys kept anywhere: carried, banked, on the ground, in a grave or at Death's Office (ours). */
+  const keeps = (player, itemId) => ownsAnywhere(api, player, itemId);
 
   function wearing(player, slot, ids) {
     const id = player.getEquipment?.().get?.(slot)?.getId?.();
@@ -311,7 +315,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND,
-    room, held, heldAny, inBank, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, box, holdFor, busy, at, questComplete,
+    room, held, heldAny, keeps, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, box, holdFor, busy, at, questComplete,
   };
 };
 

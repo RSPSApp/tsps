@@ -241,14 +241,14 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     if (request.itemId !== ITEM.CAVERN_KEY) return;
     const stage = request.player ? state.stage(request.player) : STAGE.NOT_STARTED;
     request.allowed = request.npcId === NPC.KEY_EXPERIMENT && stage >= STAGE.PARTS && stage < STAGE.COMPLETE
-      && !held(request.player, ITEM.CAVERN_KEY) && !state.get(request.player, FIELD.UNLOCKED_CAVERN);
+      && !state.get(request.player, FIELD.UNLOCKED_CAVERN) && !common.keeps(request.player, ITEM.CAVERN_KEY);
   }
 
   const SPARE_MESSAGE = "You don't have the heart to kill the poor creature again.";
 
-  /** Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and Cavern key). */
+  /** Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and Cavern key); one kept elsewhere counts too (ours). */
   function experimentSpared(player) {
-    return held(player, ITEM.CAVERN_KEY) || !!state.get(player, FIELD.UNLOCKED_CAVERN) || state.stage(player) >= STAGE.COMPLETE;
+    return !!state.get(player, FIELD.UNLOCKED_CAVERN) || state.stage(player) >= STAGE.COMPLETE || common.keeps(player, ITEM.CAVERN_KEY);
   }
 
   /** The Attack option: refused with the Wiki's line. */
@@ -329,11 +329,11 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     if (player) pendingDoorCrossings.delete(player);
   }
 
-  /** The chest by the mausoleum's ladder holds another key (tick 1117), and is empty while one is carried (Wiki). */
+  /** The chest by the mausoleum's ladder holds another key (tick 1117), and is empty while one is carried (Wiki) or kept elsewhere (ours). */
   function searchChest(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.CHEST_OPEN) return false;
-    if (held(player, ITEM.CAVERN_KEY)) {
+    if (common.keeps(player, ITEM.CAVERN_KEY)) {
       player.sendMessage("The chest is empty.");
       return true;
     }

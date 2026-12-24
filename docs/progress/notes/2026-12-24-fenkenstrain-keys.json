@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: Dr Fenkenstrain's tower key and the stage it comes with stay together on a full pack, the gardener's shed key comes as its box opens (it came as the box was continued, and the box was shown again without a key), and none of the tower, shed and cavern keys is handed over again while one is carried, banked, on the ground, in a grave or at Death's Office; the tower's and the shed's never again once they are in their locks (the mausoleum's door takes a cavern key each time). The shed key's tick is from rsprox.com recording f7b90a4870f943268c4ce094d791a998 (tick 1545), revision 243, a normal world; its place on the ground with a full pack is the Wiki's. Asked again while it lies there, the gardener gives no second one: live's cupboard does drop another brush at every search (rsprox.net 369 ticks 2716 and 2721), and we do not carry that over to the key. The rest is our choice too (no public recording). Verified by server/tests/creature-of-fenkenstrain-keys.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-keys.test.cjs"
+  ]
+}

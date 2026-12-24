@@ -42,6 +42,9 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
   2676,9805 lands on 2676,3405.
 - **Double doors (ticks 657-658):** castledoubledoor 1521/1524 at 2645,9828-9829 swing west to
   2644 with `door_open` (62) and stay open.
+- **Refusals (Wiki transcript; no public recording):** the dark stairs without a light and the locked ice gate
+  answer with a message box, as the transcript marks them; it marks the recorded boxes and chat lines
+  right.
 - **Door of fear (94/95 at y 9815):** from the south without the worn Pendant of Lucien, a message
   and a stumble back (anim 846); worn, a walk-over gate with `grate_open` (69), shut two ticks later.
 - **Fire Warrior (ticks 1353-1444):** camera move to 2641,9868,1000 and look at the door, then pan

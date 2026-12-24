@@ -1477,8 +1477,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || !sameTile(event.object?.getLocation(), BOOTS_STAIRS_DOWN_TILE)) return;
     if (require("../../world/Darkness.plugin.js").hasLightSource(event.player)) return;
     event.handled = true;
-    // Wiki transcript (going downstairs without a light source); not recorded.
-    event.player.sendMessage("It's a bit dark down here! You decide not to venture far.");
+    // Wiki transcript (going downstairs without a light source), a box there; no public recording.
+    api.core.StatementDialogue.send(event.player, "It's a bit dark down here! You decide not to venture far.");
   }
 
   function removeBracket(player) {
@@ -1676,8 +1676,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || (location.y !== 9803 && location.y !== 9802) || location.z !== 0) return;
     if (quest.isComplete(player) || player.getAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE) === 1) return;
     event.handled = true;
-    // Wiki transcript (opening the south gate while it's still locked); not recorded.
-    player.sendMessage("The door won't open!");
+    // Wiki transcript (opening the south gate while it's still locked), a box there; no public recording.
+    api.core.StatementDialogue.send(player, "The door won't open!");
   }
 
   function handleObjectInteraction(event) {

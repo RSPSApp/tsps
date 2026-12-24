@@ -990,10 +990,10 @@ test('Ikov real southern gate refuses both leaves until Pull then opens through 
   const snapshot = objects => objects.map(o => [o.getId(), ...ikovAt(o), o.getType(), o.getFace()]);
   const closed = snapshot(gateBases);
   for (const gate of gateBases) {
-    const items = ikovItems(a.player), refusals = a.plain.filter(row => row.args[0] === "The door won't open!").length;
+    const items = ikovItems(a.player), refusals = a.strings.filter(row => row.args[0] === "The door won't open!").length;
     await h.operate(a, gate, 'Open');
     assert.deepEqual(snapshot(current()), closed); assert.deepEqual(ikovItems(a.player), items);
-    assert.equal(a.plain.filter(row => row.args[0] === "The door won't open!").length, refusals + 1, 'the Wiki refusal');
+    assert.equal(a.strings.filter(row => row.args[0] === "The door won't open!").length, refusals + 1, 'the Wiki refusal');
     assert.ok(a.player.getLocation().getY() >= 9803, 'refusal has not crossed the closed gate');
   }
   a.player.getInventory().adds(I.LEVER, 1); await h.use(a);

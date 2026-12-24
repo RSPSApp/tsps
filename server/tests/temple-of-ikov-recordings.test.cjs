@@ -11,12 +11,13 @@ const [WINELDA, WINELDA_AT] = [3447, [2655, 9876, 0]];
 const [LUCIEN, LUCIEN_AT, BY_LUCIEN] = [13644, [3122, 3484, 0], [3122, 3485, 0]];
 const LUCIEN_VIS = 10753; // ikov_lucien_vis: 1 shows him at his house, Talk-to only
 const HELPING_LUCIEN = { "quest.temple_of_ikov.side": 2 };
+const MESSAGE_BOX = 229, MESSAGE_BOX_TEXT = (MESSAGE_BOX << 16) | 3;
 const SCROLL_MODEL = (153 << 16) | 5;
 let core, I;
 
 before(async () => {
   h.key = "temple_of_ikov";
-  await h.setup([[2655, 9876], [2643, 9892], [3122, 3486], [2574, 3322]], { definitions: true });
+  await h.setup([[2655, 9876], [2643, 9892], [3122, 3486], [2574, 3322], [2661, 9803], [2649, 9804]], { definitions: true });
   ({ core } = h);
   I = core.ItemIdentifiers;
 });
@@ -119,3 +120,21 @@ test("Lucien at his house: no pendant from him once While Guthix Sleeps is over,
   await h.converse(f, async () => {});
   assert.equal(f.player.getInventory().getAmount(I.PENDANT_OF_LUCIEN), 0);
 });
+
+// Wiki, Transcript:Temple of Ikov: both are {{tbox}}, as every box recorded in this dungeon is, and the chat lines are {{mes}}.
+for (const [name, id, tile, at, words] of [
+  ["the dark stairs without a light", 98, [2650, 9804], [2649, 9804, 0], "It's a bit dark down here! You decide not to venture far."],
+  ["the ice gate while it is locked", 90, [2661, 9803], [2661, 9804, 0], "The door won't open!"],
+]) {
+  test(`${name}: the refusal is a box`, async (t) => {
+    const f = actor(t, { stage: 10, at });
+    await h.clickObject(f, id, tile);
+    h.ticks(f, 6);
+    const chatbox = () => f.player.getPacketSender().getChatboxGroupId();
+    assert.equal(chatbox(), MESSAGE_BOX);
+    assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendString" && args[1] === MESSAGE_BOX_TEXT).map(({ args }) => args[0]), [words]);
+    await h.continueLine(f);
+    assert.notEqual(chatbox(), MESSAGE_BOX);
+    assert.ok(f.player.getLocation().getY() >= tile[1], "they have not gone through");
+  });
+}

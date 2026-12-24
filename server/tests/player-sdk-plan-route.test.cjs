@@ -262,3 +262,21 @@ test("a bot inside an instance plans no long route; out again it does", async (t
   await s.ticks(3);
   assert.ok(hops(), "and out again it plans");
 });
+
+// Elemental Workshop II: the extractor gun stands behind the mind doors, whose copies in the player's own instance
+// the map does not have, so the shut doors were a wall and every walk to the gun was "No route".
+test("inside an instance a shut door is a way through, as it is on the main map", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218, 0] });
+  const { TemplatedInstanceArea } = s.core;
+  const area = new TemplatedInstanceArea(4, 4);
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) area.setChunk(0, x, y, { sourceChunkX: 242 + x, sourceChunkY: 641 + y, sourcePlane: 0, rotation: 0 });
+  area.enter(s.player);
+  const at = (x, y) => area.tile(x - 242 * 8, y - 641 * 8, 0);
+  s.player.moveTo(at(1949, 5150));
+  await s.ticks(3);
+  const goal = at(1956, 5150);
+  const route = s.sdk.client.queries.planTravel(goal.getX(), goal.getY(), 0, { teleports: false });
+  assert.equal(route.result, "planned", JSON.stringify(route).slice(0, 300));
+  assert.ok(route.legs.some((leg) => leg.transport?.menu === "Open Mind Door"), JSON.stringify(route.legs).slice(0, 300));
+  area.leave(s.player, false);
+});

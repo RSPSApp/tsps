@@ -86,7 +86,10 @@ function createTravel(core) {
   // Collision as the player's client knows it: its scene's, and the cache map's beyond (ClientCollision).
   const flagsOf = (p) => {
     const known = require("../mirror/ClientCollision.PlayerSdk").flagsFor(p, { RegionManager, World });
+    // An instance lies where the map has no squares: there the scene alone says what is floor.
+    const base = p && inInstance(p) ? require("../mirror/ClientCollision.PlayerSdk").sceneBase(p, { World }) : null;
     return (x, y, z) => {
+      if (base) return x >= base.baseX && x < base.baseX + 104 && y >= base.baseY && y < base.baseY + 104 ? known(x, y, z) : BLOCKED;
       const region = (x >> 6) * 256 + (y >> 6);
       if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
       return regions.get(region) ? known(x, y, z) : BLOCKED;
@@ -104,6 +107,27 @@ function createTravel(core) {
     let Doors = null, vars = null;
     const base = p ? require("../mirror/ClientCollision.PlayerSdk").sceneBase(p, { World }) : null;
     const inScene = (x, y) => base == null || x >= base.baseX && x < base.baseX + 104 && y >= base.baseY && y < base.baseY + 104;
+    // In an instance the doors are the scene's own (the palette's template locs and the frames sent over them), a private one with them:
+    // the map has none there, so a shut door was a wall (Elemental Workshop II's mind doors).
+    if (p && inInstance(p)) {
+      const scene = require("../mirror/ClientView.PlayerSdk").track(p, World).scene;
+      let shut = null;
+      return (x, y, z) => {
+        if (!shut) {
+          shut = new Map();
+          Doors = require("./Doors.PlayerSdk");
+          vars = Doors.clientVars(p, World, CacheDefinitions);
+          const own = require("../mirror/ClientScene.PlayerSdk").ownTile(p);
+          for (const loc of require("../mirror/ClientWorld.PlayerSdk").locsAround(core, scene, own, 52, scene.region).values()) {
+            const definition = loc.id < 0 ? null : ObjectDefinition.forPlayer(loc.id, vars);
+            const name = definition?.getName?.() ?? "";
+            const option = Doors.passName(definition?.getInteractions?.(), name);
+            if (Doors.isDoor(name, loc.type) && option) shut.set(key(loc.x, loc.y, loc.z), { type: "map-door", menu: `${option} ${name}`, id: loc.id, object: { x: loc.x, y: loc.y, z: loc.z } });
+          }
+        }
+        return shut.get(key(x, y, z)) ?? null;
+      };
+    }
     return (x, y, z) => {
     RegionManager.getClipping(x, y, z, null);
     for (const object of inScene(x, y) ? MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? [] : RegionManager.mapObjectsAt(x, y, z)) {

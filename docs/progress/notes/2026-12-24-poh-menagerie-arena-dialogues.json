@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-24, branch cursor/poh-integration-ace1: menagerie arena pets speak the overhead lines from each Wiki pet transcript's arena section. Pets whose transcript lists only the generic growls still use *slap*, Grrr!, Grrrr! and Grarrr!. The pet rock also says ? and :-(, and the thermonuclear smoke devil uses its Skrrr! set while the regular smoke devil keeps the generic growls. Wiki transcripts: Kraken, Hellpuppy, Bloodhound, Smoke Devil, Pet rock and the other pet dialogue pages. rsprox 2779-2781 still match the pets those recordings show. Verified by server/tests/menagerie-pet-arena.test.cjs. Pets whose Wiki transcript has no arena section, including dogs, the great blue heron and the damaged ToA guardians, still use the generic growls. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Menagerie.Construction.js",
+    "server/tests/menagerie-pet-arena.test.cjs",
+    "docs/construction.md"
+  ]
+}

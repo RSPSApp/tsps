@@ -305,6 +305,13 @@ Two quest plugins handled a loc by id alone, so every placement of it went to th
 
 The sync had left these ladders and tunnels alone as another plugin's. With the quests fixed, the captures cover them.
 
+**Dragon Slayer II** did the same with a loc that has one placement: it answered every click on the Shayzien Crypts' entrance
+(32403) and refused outside Camorra's step, so nobody could enter the crypts, which are open to everyone
+([Wiki](https://oldschool.runescape.wiki/w/Shayzien_Crypts?oldid=15419251)). It now takes the click only on
+Camorra's step, while the player doesn't hold his key piece. The entrance and the ladder out (32401) have rows added by
+hand, with a `source` on each: rsprox's LOC search finds neither in any recording (2026-12-23), so the landings are the
+agent `transports.json`'s and the timing is ours.
+
 ## The Karamja volcano
 
 The Karamja and TzHaar plugins skipped the volcano dungeon: the rocks went straight to the TzHaar city, and the city's exit straight to the surface. Now it goes as in the game:
@@ -330,10 +337,11 @@ the tile it was clicked from (`loc-teleports.test.cjs`).
   tower ladder, Enakhra's temple ladder, the Clock Tower cellar ladder, the Last Light and Lovakengj
   quest spiral staircases.
 
-**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped: it leads into the
-Slayer-only area (Wiki), and the one recording (local 1001569) only crosses in, leaving by teleport,
-so an entry would be one-way and strand the player. The Fremennik warrior ladder (4187) is skipped for the
-same reason: only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
+**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped by the sync: the one
+recording (local 1001569) only crosses in, leaving by teleport. It leads into the Slayer-only area
+(Wiki), so its rows were added by hand, both ways, together with that area's guard
+([task-only-slayer-rooms.md](task-only-slayer-rooms.md)). The Fremennik warrior ladder (4187) is skipped
+because only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
 (`enterPrison`); its one capture is the quest's prison-entry scene. The Taverley Dungeon cave into Cerberus's lair is skipped (`skip.names`): the lair is
 a boss area tsps has no plugin for, and the one capture is a Leagues world's.
 
@@ -568,6 +576,20 @@ animation, sound or fade.
 The way out isn't captured: none of the recordings in the dungeon leaves through the Tunnel. The Tunnel lands on
 2796,3615, the tile the agent `transports.json` gives and the one captured players stood on to enter,
 and it takes the entrance's one-tick move with nothing played (ours).
+
+## Crossings with no recording of their own
+
+Added by hand on 2026-12-23, with a `source` on each row. Ladders asked "Which way would you like to climb?" for the
+stairs and ropes and then found nothing on the map either way; the tower's ladder did nothing. Every landing is the agent
+`transports.json`'s:
+
+- **Tarn's Lair:** the stairs 17098 at 3144,4548, 3158,4556 and 3184,4556 and 18973 at 3141,4554. The same stairs are
+  recorded elsewhere in the lair and land four tiles on, a floor down, as these do; the sound (775) and ticks are theirs.
+- **Stalker Den:** the ropes 57275 and 57276, each from either side. The two ticks are ours, as nearly
+  every two-way row takes (in one, a double click can lead straight back).
+- **Ranging Guild:** the tower ladder 11661, past the middle floor to plane 2, and its ladder down (11662), back to the
+  ground. Ladders left the player going down on the middle floor, whose ladder only climbs up. They play the ordinary
+  ladder's climbs (828 and 827) and ticks.
 
 ## Jatizso's wall towers
 

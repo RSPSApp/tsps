@@ -47,6 +47,7 @@ function register() {
       TaskManager: {
         submit: (task) => { task.setRunning(true); tasks.push(task); },
         cancelTasks: (key) => tasks.filter((task) => task.key === key).forEach((task) => task.stop()),
+        hasWalkToTask: () => false,
       },
     },
     persistAttribute() {},
@@ -122,6 +123,7 @@ function player({ holdDialogue = false } = {}) {
     setAttribute: (key, value) => attributes.set(key, value),
     hasFlag: (flag) => flags.has(flag),
     setFlag: (flag, enabled = true) => { if (enabled) flags.add(flag); else flags.delete(flag); return p; },
+    getIndex: () => 1,
     removeFlag: (flag) => { flags.delete(flag); return p; },
     getInventory: () => inventory,
     getEquipment: () => equipment,

@@ -3498,7 +3498,8 @@ Some content makes an item without a skill's make-X loop and says so with `items
 amount }. It is not `skills:produced`, which production relics add to. Its makers: `SunfireWine.RalosRise.js`,
 `Saturate.ImbuedHeart.js`, `MagicFang.plugin.js`, `CelestialRing.ShootingStars.js` (the signet),
 `DragonShields.Smithing.js`, the divine rune pouch in `Items.TombsOfAmascut.js`, Animal Wrangler's cooked catch
-(`AnimalWrangler.LeagueRelics.js`) and the bars and cooked fish of Infernal Gathering's pickaxe and harpoon
+(`AnimalWrangler.LeagueRelics.js`), the juniper charcoal emptied from a furnace (`Charcoal.Farming.js`), dynamite and its pot
+(`Dynamite.Firemaking.js`), and the bars and cooked fish of Infernal Gathering's pickaxe and harpoon
 (`InfernalGathering.LeagueRelics.js`, with Endless Harvest's extras). The tools' burnt logs are sent as
 `league:log-burnt` { player, itemId, amount, tasks: true }, as Woodsman's are, for the Burn tasks. The 5 November 2020
 update (Update:Revenant_Cave_Tweaks_and_Leagues_II_Fixes) made the cook, smelt and burn tasks track progress when the
@@ -3523,4 +3524,4 @@ listener of `league:log-burnt` is that fragment. In Trailblazer
 - "Catch a wild kebbit", "Catch a Pyre fox" and the sunlight and moonlight antelope tasks count the catch
   (`hunt`), not the raw meat, which no event names.
 - No trigger can fire yet for these, since nothing on the server makes the item: the Catherby and Ghorrock
-  teleport tablets, dynamite, juniper charcoal and the silklined herb sack.
+  teleport tablets and the silklined herb sack.

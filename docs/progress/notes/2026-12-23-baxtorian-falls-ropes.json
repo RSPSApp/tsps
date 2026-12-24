@@ -1,0 +1,7 @@
+{
+  "item": "Clues, achievements & collections/Achievement diaries",
+  "note": "2026-12-23, branch fix/baxtorian-falls-ropes: the two ropes the medium Kandarin Diary leaves at Baxtorian Falls answer Take once the reward is claimed and Waterfall Quest is complete. The first carries the player to the island and stops there, the second leads down to the dungeon entrance's ledge, with no rope used or given. Source: Rope (Baxtorian Falls) (revision 15333276). Ours: each is taken as a carried rope is used, as no recording has them. Tests: server/tests/baxtorian-falls-ropes.test.cjs.",
+  "implementedIn": [
+    "server/tests/baxtorian-falls-ropes.test.cjs"
+  ]
+}

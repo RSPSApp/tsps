@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Castle Wars",
+  "note": "2026-12-24, branch fix/activity-entry-in-combat: the waiting room is refused during combat with another player, until 16 ticks after their last attack; leaving a game or the waiting room ends the fight and drops hits on their way. Ours: live's answer there isn't recorded. Verified by server/tests/entering-during-combat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/castlewars/Lobby.CastleWars.js",
+    "server/plugins/minigames/castlewars/Game.CastleWars.js",
+    "server/tests/entering-during-combat.test.cjs"
+  ]
+}

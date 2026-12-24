@@ -18,6 +18,9 @@ const PeteCommon = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Unranked = require("../plugins/minigames/duelarena/UnrankedDuel.DuelArena");
 const Battle = require("../plugins/minigames/duelarena/Battle.DuelArena");
 const Matchmaking = require("../plugins/minigames/duelarena/Matchmaking.DuelArena");
+const Legacy = require("../plugins/minigames/DuelArena.plugin")._test;
+const SoulWars = require("../plugins/minigames/soulwars/Match.SoulWars");
+const { ObjectIdentifiers } = require("../dist/util/ObjectIdentifiers");
 
 const FIGHT_TICKS = 16;
 const DAMAGE = 5;
@@ -75,6 +78,19 @@ const ENTRANCES = {
     enter: ({ core, player }) => object(core, player, core.CacheDefinitions.getLocId("pvpa_stagingarea_entry"), [3366, 3271]),
     inside: ({ player, match }) => match.arrived.has(player),
   },
+  "a Legacy Duel": {
+    at: [3366, 3270],
+    line: "That player is currently busy.",
+    ready: ({ player, other }) => Legacy.legacyChallenge(other, player),
+    enter: ({ player, other }) => Legacy.legacyChallenge(player, other),
+    inside: ({ player }) => Legacy.sessions.has(player),
+  },
+  "the Nomad's camp through a Soul Wars Portal": {
+    at: [3082, 3476],
+    ready() {},
+    enter: ({ core, player }) => object(core, player, core.CacheDefinitions.getLocId("soul_wars_edgeville_portal"), [3081, 3476]),
+    inside: ({ player }) => player.getLocation().getX() < 2300,
+  },
 };
 
 /** A player at an entrance, someone to duel, and a fighter of the hits: all in the world, with 99 Hitpoints. */
@@ -98,12 +114,13 @@ for (const [name, entrance] of Object.entries(ENTRANCES)) {
     entrance.enter(s);
     await s.ticks(1);
     assert.equal(entrance.inside(s), false);
-    assert.ok(s.lines.includes(Entering.UNDER_ATTACK), s.lines.join(" | "));
+    assert.ok(s.lines.includes(entrance.line ?? Entering.UNDER_ATTACK), s.lines.join(" | "));
     await s.ticks(4);
     assert.equal(99 - s.player.getHitpoints(), DAMAGE);
+    await s.ticks(10);
     entrance.ready(s);
     entrance.enter(s);
-    assert.equal(entrance.inside(s), false, "just hit");
+    assert.equal(entrance.inside(s), false, "some ticks after the hit");
   });
 
   test(`entering ${name} is open to everyone else`, async (t) => {
@@ -163,6 +180,33 @@ test("a fight that is over leaves no wait: a death or the end of a duel", async 
   fight.area.leave(s.player, false);
   fight.area.leave(s.other, false);
   assert.equal(Entering.inPlayerFight(s.player), false);
+});
+
+test("leaving Castle Wars or a Soul Wars game that is over leaves no wait and no hit", async (t) => {
+  const castle = await visit(t, [2440, 3089]);
+  CastleWars.recruit(castle.player, null);
+  await castle.ticks(1);
+  const waiting = castle.player.getLocation();
+  assert.ok(waiting.getY() > 9000);
+  hit(castle);
+  castle.player.getCombat().setUnderAttack(castle.foe);
+  object(castle.core, castle.player, ObjectIdentifiers.PORTAL_8, [waiting.getX(), waiting.getY(), waiting.getZ()]);
+  await castle.ticks(4);
+  assert.deepEqual([castle.player.getLocation().getY() < 9000, castle.player.getHitpoints()], [true, 99]);
+  CastleWars.recruit(castle.player, null);
+  await castle.ticks(1);
+  assert.ok(castle.player.getLocation().getY() > 9000, castle.lines.join(" | "));
+
+  const soul = await visit(t, [3082, 3476]);
+  const game = new SoulWars.Game([soul.player, soul.other]);
+  game.start();
+  await soul.ticks(1);
+  hit(soul);
+  soul.player.getCombat().setUnderAttack(soul.other);
+  game.finish(null);
+  assert.equal(Entering.inPlayerFight(soul.player), false);
+  await soul.ticks(4);
+  assert.equal(soul.player.getHitpoints(), 99);
 });
 
 test("a monster's attack keeps nobody out of a game or a duel", async (t) => {

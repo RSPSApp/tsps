@@ -1,7 +1,8 @@
 /**
  * The Soul Wars lobby, as recorded (rsprox 229/00668, 227/00078, 00129, 00079; soul-wars.json
  * `lobby`):
- * - the Soul Wars Portals in Edgeville and the Ferox Enclave bring players to the Nomad's camp;
+ * - the Soul Wars Portals in Edgeville and the Ferox Enclave bring players to the Nomad's camp
+ *   (ours: not during combat with another player, EnteringInCombat.js);
  *   the leave portal asks "Where would you like to go?" (Edgeville / Ferox Enclave / Nowhere);
  * - the waiting-area barrier lets players in (not "while wearing something on your back") and out
  *   ("Are you sure you want to leave?");
@@ -14,6 +15,7 @@
  */
 const Common = require("./Common.SoulWars");
 const Match = require("./Match.SoulWars");
+const Entering = require("../../combat/EnteringInCombat");
 
 const MIN_PLAYERS_CONFIG = "SoulWars:minPlayers";
 const LEAVE_PORTAL = "soul_wars_leave_soulwars_portal";
@@ -60,6 +62,7 @@ function waitingPlayers() {
 
 function enterPortal({ player, object }) {
   if (!ENTRY_PORTALS.some((name) => locId(name) === object?.getId())) return false;
+  if (Entering.refused(player)) return true;
   player.moveTo(Common.toLocation(Common.data.lobby.arrive));
   player.getPacketSender().sendSong?.(Common.data.music.lobby);
   return true;

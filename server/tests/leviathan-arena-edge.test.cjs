@@ -1,0 +1,67 @@
+// Run after `yarn build`: node --test tests/leviathan-arena-edge.test.cjs
+// The Leviathan's aimed rocks reach a player at every edge of the arena. Every plugin is loaded and the world ticks: rowed out
+// from the camp, climbed in over the brain holds, the Awakener's orb used at its prompt, and each edge tile walked to.
+// Supplied, not played: the account, its finished quest, its hitpoints between ticks, when the boss roars or spits, and the
+// player's place beside the brain holds and back on the edge tile between the two attacks.
+const assert = require("node:assert/strict");
+const { before, test } = require("node:test");
+const { boot } = require("./helpers/scenario.cjs");
+const { bossVisit } = require("./helpers/boss-visit.cjs");
+
+const AWAKENERS_ORB = 28334;
+/** The outermost tiles a player can walk to on each side, and one by each corner. */
+const EDGES = [
+  [2075, 6382], [2077, 6382], [2083, 6382], [2088, 6382], [2085, 6383], [2076, 6362], [2078, 6362], [2080, 6362],
+  [2070, 6371], [2071, 6374], [2092, 6372], [2091, 6375], [2072, 6381], [2090, 6380], [2073, 6363], [2090, 6364],
+];
+
+before(async () => {
+  await boot();
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+});
+
+/** In the arena with the boss risen: every plugin loaded, rowed out from the camp and climbed in over the brain holds. */
+async function visit(t, awakened) {
+  const v = await bossVisit(t, { at: [2063, 6435], quests: { all: "complete" }, inventory: awakened ? [{ item: AWAKENERS_ORB, amount: 1 }] : [] });
+  const { player } = v;
+  v.input(() => v.clickObject(49212, [2065, 6435], "Travel"));
+  v.ticks(8);
+  const session = require("../plugins/bosses/leviathan/Site.Leviathan").sessionOf(player);
+  v.stand(session.tile([2069, 6368]));
+  v.ticks(1);
+  v.input(() => v.clickObject(47593, session.tile([2070, 6368]), "Climb"));
+  if (awakened) {
+    const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+    v.until(() => MultiChatboxPrompt.getPending(player), 6, "the orb's prompt");
+    v.input(() => MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: MultiChatboxPrompt.INTERFACE_ID, childId: 1, slot: 1 }));
+  }
+  v.until(() => session.fight?.boss?.isRegistered(), 14, "the Leviathan rises");
+  assert.equal(session.fight.awakened, awakened);
+  const source = (location) => session.sourceTile(location).slice(0, 2).join();
+  return Object.assign(v, {
+    session, fight: session.fight, at: () => source(player.getLocation()),
+    rubble: () => session.area.getObjects().filter((object) => object.getId() === 47590).map((object) => source(object.getLocation())),
+  });
+}
+
+for (const awakened of [false, true]) test(`the ${awakened ? "awakened" : "ordinary"} boss's roar and smoke attack drop their rocks on a player at any edge`, async (t) => {
+  const v = await visit(t, awakened), { fight, session } = v, { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
+  for (const spot of EDGES) {
+    const where = `at ${spot}`, tile = session.tile(spot);
+    fight.nextAttack = fight.tick + 100; // the rocks alone: no volley meanwhile
+    fight.hazards.clearRubble();
+    v.input(() => PathFinder.calculateWalkRoute(v.player, tile.getX(), tile.getY()));
+    v.until(() => v.at() === spot.join(), 40, `the player walks there, ${where}`);
+    fight.roar();
+    v.ticks(6);
+    assert.ok(!v.rubble().includes(spot.join()), `still falling, ${where}`);
+    v.ticks(1);
+    assert.ok(v.rubble().includes(spot.join()), `the roar's rock lies ${where}`);
+    fight.hazards.clearRubble();
+    v.stand(tile);
+    fight.nextSpecial = "smoke";
+    fight.beginSpecial();
+    v.until(() => fight.special !== "smoke", 40, `the smoke attack ends, ${where}`);
+    assert.ok(v.rubble().includes(spot.join()), `a smoke boulder lies ${where}`);
+  }
+});

@@ -262,6 +262,18 @@ test("every roar drops a rock on the player's tile that stays, and the rocks tha
   assert.ok(v.hurt >= Data.damage.debris, `hurt ${v.hurt}`);
 });
 
+test("the roar's rock falls on a player at the arena's north and south edges too", async (t) => {
+  const v = await lair(t);
+  v.enter();
+  v.climb();
+  // The recorded fight's shattering rocks reach this north row (rsprox 1703, ticks 8460 and 8569: 2075,6382); no recorded player stood there.
+  for (const [spot, roar] of [[[2075, 6382], 8387], [[2080, 6362], 8412]]) {
+    v.stand(v.at(spot));
+    while (v.now() < roar - 8366 + 7) v.tick();
+    assert.ok(v.rubble().some((tile) => `${tile}` === `${spot}`), `at ${spot}`);
+  }
+});
+
 test("shadow spells always land and stun, melee can't reach, and the pathfinder helps only who stands by it", async (t) => {
   const v = await lair(t);
   const { core, player } = v, { CombatType } = core;

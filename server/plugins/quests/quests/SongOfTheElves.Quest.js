@@ -841,13 +841,15 @@ module.exports = function registerSongOfTheElves(api) {
     sendProgress(player);
   }
   function askForTabardMaterials(event) {
-    if (event?.player && event.npcId === NpcIdentifiers.ALRENA && event.text?.includes("Could you bring me some silk and some purple dye")) advanceTabard(event.player, TABARD.asked);
+    if (event?.player && event.npcId === NpcIdentifiers.ALRENA && event.text?.includes("Could you bring me some silk and some purple dye")) {
+      event.before = () => advanceTabard(event.player, TABARD.asked);
+    }
   }
   function finishDisguiseBriefing(event) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 1 || ![NpcIdentifiers.EDMOND, NpcIdentifiers.EDMOND_2].includes(event.npcId)) return;
     if (event.text?.startsWith("My wife should be able to help you with the tabard.")) {
-      event.after = () => {
+      event.before = () => {
         player.setAttribute(DISGUISE_BRIEFED, true);
         sendProgress(player);
       };
@@ -910,7 +912,14 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.adds(DISGUISE.BODY, 1);
     } else if (["tNiXqt", "0nVxB-"].includes(event.stepId)) {
       // A tabard already paid for (the player logged out before it was given) is given now, not paid for again.
-      if (player.getAttribute(TABARD_PAID) === true) return;
+      if (player.getAttribute(TABARD_PAID) === true) {
+        event.handled = true;
+        if (inventory.getFreeSlots() < 1) {
+          event.end = true;
+          player.sendMessage("Make room in your inventory for the tabard.");
+        }
+        return;
+      }
       // Alrena makes the tabard from the silk and purple dye handed over here: without them there is no tabard, and
       // the conversation ends here (`handled` alone only hides this line; her "Here you go" would still follow).
       if (!hasItems(player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE])) {
@@ -926,8 +935,14 @@ module.exports = function registerSongOfTheElves(api) {
     } else if (["Y45282", "bGd6H8"].includes(event.stepId)) {
       // Only the tabard paid for at the step before; the silk and dye were taken there, not a second set here.
       if (player.getAttribute(TABARD_PAID) !== true) return;
-      player.setAttribute(TABARD_PAID, false);
+      const held = inventory.getAmount(DISGUISE.TABARD);
       inventory.adds(DISGUISE.TABARD, 1);
+      if (inventory.getAmount(DISGUISE.TABARD) === held) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      player.setAttribute(TABARD_PAID, false);
       advanceTabard(player, TABARD.made);
     } else if (["QMXa3C", "taCC98"].includes(event.stepId)) {
       if (!CHEMICALS.some(id => inventory.getAmount(id) > 0) && inventory.getFreeSlots() < 1) {

@@ -226,7 +226,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const SQUEEZE_SOUND = 2489;
   const WEISS_ARRIVAL_LOCATION = new Location(2851, 3965, 0);
   const CLIFF2_LOCATION = new Location(2855, 3964, 0);
-  const CLIFF3_LOCATION = new Location(2856, 3962, 0);
+  // The near end of the ledge, inside Quest Helper's third cliff zone: where the tied rope is climbed to.
+  const CLIFF3_LOCATION = new Location(2853, 3961, 0);
   const CLIFF4_LOCATION = new Location(2858, 3961, 0);
   const CLIFF5_LOCATION = new Location(2858, 3958, 0);
   // Both ends of each climb between the shore and the town, for a player who has already made the way through.

@@ -78,6 +78,16 @@ test("the tied rope shows on the tree, and Boulder's talk moves the client on to
   assert.equal(sent(), 50);
 });
 
+test("the rope used on the trail is tied, and lands the player where the ledge is next", async (t) => {
+  const f = h.actor(t, { stage: 40, at: [2855, 3964, 0], done: DONE, items: [954] });
+  await h.dispatch(f, { type: "item_on_object", itemId: 954, slot: 0, objectId: 33328, x: 2854, y: 3962, widgetId: 149 << 16 });
+  h.ticks(f, 4);
+  const at = f.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2853, 3961, 0]);
+  assert.equal(f.player.getInventory().getAmount(954), 0);
+  assert.equal(f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === STATUS).at(-1).args[1], 45);
+});
+
 test("a player back on the shore climbs by the rope already tied, and without one it is still wanted", async (t) => {
   const f = h.actor(t, { stage: 41, at: [2855, 3964, 0], done: DONE });
   const at = () => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };

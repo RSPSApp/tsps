@@ -36,7 +36,8 @@ padlock rule, and Start on a challenge that isn't built does nothing.
 `server/plugins/minigames/petekayer/Session.PeteKayer.js`. The player is moved to a private copy of the
 arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
 December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
-ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook, energy, timers, poison and unused Vengeance are held by
+ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook,
+attack styles, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
@@ -144,8 +145,9 @@ restores.
 A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
 gives a copy the special attack, ammunition and potion of the item it copies. Last Man Standing and these challenges
 both register them, so either works in a world without the other. A special that asks which weapon is held
-(`CombatSpecial.weaponIdFor`) is told the original, so the dragon knives' special works with the copies as well. The
-noxious halberd's needs poison or venom, which nothing in the challenges gives.
+(`CombatSpecial.weaponIdFor`) is told the original, so the dragon knives' special works with the copies as well. A
+weapon the special itself names stays itself, as an ornamented one with a look of its own does. The noxious halberd's
+needs poison or venom, which nothing in the challenges gives.
 
 ## Rewards
 

@@ -1109,3 +1109,37 @@ test("nothing of either kit leaves, not a dose or a vial of its potions, and the
   assert.deepEqual(f.inv.getValidItems().map((item) => [item.getId(), item.getAmount()]), [[core.ItemIdentifiers.COAL, 3]]);
   assert.equal(f.p.getEquipment().getValidItems().length, 0);
 });
+
+test("a combat style picked with a lent weapon stays with it: the player's own is as they left it", async (t) => {
+  const { ItemIdentifiers: Ids, Item, WeaponInterfaceManager } = core;
+  const STYLES = "combat:style-by-category";
+  const COMBAT_TAB = 593;
+  const [ACCURATE, CONTROLLED, DEFENSIVE] = [6, 10, 18];
+  const pick = (childId) => () => ({ type: "widget_action", widgetId: (COMBAT_TAB << 16) | childId, groupId: COMBAT_TAB, childId, buttonNum: 1, slot: -1, itemId: -1 });
+  for (const leave of ["Quick-exit", "a logout"]) {
+    const f = actor(t);
+    f.p.getEquipment().setItem(WEAPON, new Item(Ids.ABYSSAL_WHIP, 1));
+    WeaponInterfaceManager.assign(f.p);
+    await f.c.dispatch([pick(CONTROLLED)()]);
+    f.c.processTurnPackets();
+    const [style, whip] = [f.p.getFightType(), f.p.getWeapon().getCategory()];
+    const own = { ...f.p.getAttribute(STYLES) };
+
+    const session = await reach(f, 2);
+    await tick(f, session, wield("br_abyssal_whip"));
+    assert.equal(f.p.getFightType() === style, true, "the lent whip starts on the style the player uses");
+    for (const button of [ACCURATE, DEFENSIVE]) await tick(f, session, pick(button));
+    assert.equal(f.p.getFightType() === style, false, "another is picked");
+    assert.notEqual(f.p.getAttribute(STYLES)[whip], own[whip]);
+
+    const saved = PlayerSave.fromPlayer(f.p);
+    assert.equal(saved.attributes[STYLES][whip], own[whip], "a save made there");
+    if (leave === "a logout") f.p.onLogout();
+    else Session.end(f.p);
+    assert.equal(f.p.getFightType() === style, true, leave);
+    assert.deepEqual(f.p.getAttribute(STYLES), own, leave);
+    const g = loggedInAgain(t, f);
+    WeaponInterfaceManager.assign(g.p);
+    assert.equal(g.p.getFightType() === style, true, `${leave}, then a login`);
+  }
+});

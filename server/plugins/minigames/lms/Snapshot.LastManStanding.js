@@ -6,6 +6,7 @@
  */
 const Common = require("./Common.LastManStanding");
 const { stashed, fit, COMBAT_SKILLS } = require("./Stash.LastManStanding");
+const { snapshotStyles } = require("../belongings/Stash.Belongings");
 const Dragonfire = require("../../combat/DragonfireProtection");
 
 const DIVINE_STATE_ATTRIBUTE = "potions:divine:state";
@@ -70,6 +71,7 @@ function snapshot({ player, save }) {
     else attributes[key] = value;
   }
   save.attributes = attributes;
+  snapshotStyles(save, stash);
   const [x, y] = Common.pick(Common.data.lobby.afterGame);
   save.setPosition(new Location(x, y, 0));
 }

@@ -66,6 +66,8 @@ module.exports = function attachTinsay(api, t) {
   const RETCH = 1196; // human_wretch
   const BONES_JINGLE = 188;
   const MANUAL_DELAY = 4;
+  /** Vessels handed over whose manual has not come yet: player -> gives it. */
+  const manualDue = new WeakMap();
 
   const VARIANT = {
     FIRST: "reaching-tinsay-talking-to-tinsay",
@@ -119,13 +121,16 @@ module.exports = function attachTinsay(api, t) {
     if (!player || !stepId) return;
     if (BONE_BOXES.has(stepId)) {
       const [itemId, taken] = BONE_BOXES.get(stepId);
+      if (!t.handsIn(event, itemId)) return;
       if (taken) t.take(player, itemId);
       event.box = { items: [itemId] };
       return;
     }
     if (VESSEL_BOXES.has(stepId)) {
       const itemId = VESSEL_BOXES.get(stepId);
+      if (!t.handsIn(event, itemId)) return;
       t.take(player, itemId);
+      manualDue.set(player, t.giveInTalk(player, () => giveManual(player)));
       event.box = { items: [itemId] };
       return;
     }
@@ -135,35 +140,36 @@ module.exports = function attachTinsay(api, t) {
         event.handled = true; // sent by the pause after "Right ... what do you need?"
         return;
       case RUM_BOX:
+        if (!t.handsIn(event, ITEM.SLICED_BANANA_RUM)) return;
         t.take(player, ITEM.SLICED_BANANA_RUM);
         t.raise(player, KEY.TINSAY, TINSAY.SANDWICH);
         event.box = { items: [ITEM.SLICED_BANANA_RUM], pauseTicks: 4 };
         event.after = () => t.npcAnimation(npc, DRINK_RUM);
         return;
       case WHOLE_BANANA_BOX:
-        event.box = { items: [ITEM.BANANA_RUM] };
+        if (t.handsIn(event, ITEM.BANANA_RUM)) event.box = { items: [ITEM.BANANA_RUM] };
         return;
       case PONDER:
-        event.wait = (resume) => t.later(player, 4, resume);
+        event.wait = t.hold(player, 4);
         return;
       case DANCE:
         event.handled = true;
         return;
       case SANDWICH_BOX:
+        if (!t.handsIn(event, ITEM.SEAWEED_SANDWICH)) return;
         t.take(player, ITEM.SEAWEED_SANDWICH);
         t.raise(player, KEY.TINSAY, TINSAY.BONES);
         event.box = { items: [ITEM.SEAWEED_SANDWICH] };
         return;
       case STUFFED_MONKEY_BOX:
-        event.box = { items: [ITEM.STUFFED_MONKEY] };
+        if (t.handsIn(event, ITEM.STUFFED_MONKEY)) event.box = { items: [ITEM.STUFFED_MONKEY] };
         return;
       case EATS_SANDWICH:
-        event.wait = (resume) => {
-          t.later(player, 1, () => t.npcAnimation(npc, EAT));
-          t.later(player, 5, resume);
-        };
+        t.later(player, 1, () => t.npcAnimation(npc, EAT));
+        event.wait = t.hold(player, 5);
         return;
       case PERFECT_BONES_BOX:
+        if (!t.handsIn(event, ITEM.MARINATED_BONES)) return;
         t.take(player, ITEM.MARINATED_BONES);
         t.raise(player, KEY.TINSAY, TINSAY.DONE);
         event.box = { items: [ITEM.MARINATED_BONES], pauseTicks: 9 };
@@ -179,10 +185,8 @@ module.exports = function attachTinsay(api, t) {
       case MANUAL_BOX:
         // The manual and varp 321 4 -> 5 come as its box shows (local 1001562 tick 7761).
         event.box = { items: [ITEM.CRAFTING_MANUAL], delayTicks: MANUAL_DELAY };
-        t.giveLater(player, MANUAL_DELAY, () => {
-          t.give(player, ITEM.CRAFTING_MANUAL);
-          if (t.state(player, KEY.TIADECHE) >= TIADECHE.ASKED_MANUAL) t.raise(player, KEY.TIADECHE, TIADECHE.HAS_MANUAL);
-        });
+        manualDue.get(player)?.(MANUAL_DELAY);
+        manualDue.delete(player);
         return;
       case MANUAL:
         event.handled = true; // came with the box
@@ -200,6 +204,11 @@ module.exports = function attachTinsay(api, t) {
       case COOKING_XP:
         event.handled = true; // came with the box
     }
+  }
+
+  function giveManual(player) {
+    t.give(player, ITEM.CRAFTING_MANUAL);
+    if (t.state(player, KEY.TIADECHE) >= TIADECHE.ASKED_MANUAL) t.raise(player, KEY.TIADECHE, TIADECHE.HAS_MANUAL);
   }
 
   /** What he asked for goes straight into its box (fbeb42e0 t7502-7505, 7572-7575); his reply to the rest is the Wiki's. */

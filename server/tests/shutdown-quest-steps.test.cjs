@@ -226,10 +226,11 @@ const STEPS = {
     saved: (player) => assert.deepEqual([count(player, 3219), quest("regicide").getStage(player), where(player)], [0, 12, [2183, 3185, 0]]),
   },
   "Tai Bwo Wannai Trio: the monkey skin and bones": {
-    actor: () => ({ key: "tai_bwo_wannai_trio", stage: 3, at: [2845, 3041, 0] }),
+    actor: () => ({ key: "tai_bwo_wannai_trio", stage: 3, at: [2845, 3041, 0], items: { [I.MONKEY_CORPSE]: 1 } }),
     start: (client) => {
-      PM.emitCustomEvent("npc-dialogue:action", { player: client.player, stepId: "cFhcr_", pages: ["Tai Bwo Wannai Trio"] });
-      assert.equal(count(client.player, I.MONKEY_SKIN), 0);
+      quest("tai_bwo_wannai_trio").state.lastUsedItem.set(client.player, I.MONKEY_CORPSE);
+      for (const stepId of ["ytBoha", "cFhcr_"]) PM.emitCustomEvent("npc-dialogue:action", { player: client.player, stepId, pages: ["Tai Bwo Wannai Trio"] });
+      assert.deepEqual([count(client.player, I.MONKEY_CORPSE), count(client.player, I.MONKEY_SKIN)], [0, 0]);
     },
     saved: (player) => assert.deepEqual([count(player, I.MONKEY_SKIN), count(player, I.MONKEY_BONES)], [1, 1]),
   },

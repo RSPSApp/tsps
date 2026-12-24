@@ -212,7 +212,7 @@ test("the reward: 4 -> 5 and 2,000 coins at Timfraku's coin box, 5 -> 6 as it is
   assert.equal(xp(f, S.FISHING), fishing, "the brothers hand out the XP later");
   h.ticks(f, 3);
   assert.equal(h.shown(f), null, "the talk waits for the scroll");
-  f.player.getPacketSender().sendInterfaceRemoval();
+  await f.connection.dispatch([{ type: "interface_close" }]);
   const tail = await until(f, "You should go and see my sons in the village. I think they have something for you.");
   assert.ok(tail);
   await until(f, "What do you do here?|Is there anything interesting to do here?|I've been doing some work around the village.|Ok, thanks.");

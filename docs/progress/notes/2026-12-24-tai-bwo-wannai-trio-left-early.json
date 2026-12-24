@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: every hand-in, hand-out and pause can be left at any step (a walk, Escape, a teleport, a death, a logout) with nothing lost, free or stuck: a box takes its item only if the player still has it, Tinsay's manual and Tamayu's monkey skin come even if the talk is closed before their box, Tiadeche with the manual already his asks for no second one, and talks no longer start again behind a player who has gone or is teleporting away. Ours, as no recording leaves these scenes. Verified by server/tests/tai-bwo-wannai-trio-interrupted.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/tai-bwo-wannai-trio-interrupted.test.cjs"
+  ]
+}

@@ -37,7 +37,7 @@ async function hear(t, { npc: id, luck = null, use, items = [], picks = [], stag
     const shown = h.shown(f);
     if (!shown) {
       idle++;
-      if (f.player.getInterfaceId() === SCROLL) sender.sendInterfaceRemoval();
+      if (f.player.getInterfaceId() === SCROLL) await f.connection.dispatch([{ type: "interface_close" }]);
       h.tick(f);
       continue;
     }

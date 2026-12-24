@@ -16,7 +16,8 @@
  */
 module.exports = function attachTimfraku(api, t) {
   const { STAGE, NPC, ITEM, KEY } = t;
-  const { questStartMessage } = require("../QuestRuntime");
+  const { questStartMessage, afterCompletionScroll } = require("../QuestRuntime");
+  const { aboard } = require("../../world/Landing");
 
   const START_HOOK = "quest:tai-bwo-wannai-trio:start";
   const START_PROMPT = "Start the Tai Bwo Wannai Trio quest?";
@@ -36,9 +37,6 @@ module.exports = function attachTimfraku(api, t) {
   const CONCENTRATE_MESSAGE = "dgX3n1";
   const SENT_AWAY = /^Well then \w+, you would do better to/;
   const TITLES = [/roving adventurer/i, /travelling explorer/i, /wandering wayfarer/i, /nobody/i];
-  const SCROLL_GROUP = 153;
-  /** Ticks to wait for the completion scroll to open before carrying on without it. */
-  const SCROLL_WAIT = 5;
 
   const VARIANT = {
     START: "starting-off-talking-to-timfraku",
@@ -147,17 +145,16 @@ module.exports = function attachTimfraku(api, t) {
     }
   }
 
-  /** Once the completion scroll is closed: "You should go and see my sons..." and the village menu (tick 8103). */
+  /**
+   * As the player closes the completion scroll (its button, the rating's or Escape): "You should go and see my sons..." and
+   * the village menu (tick 8103), for one still standing there. One who walks off, teleports, dies or opens something else
+   * instead has left the talk.
+   */
   function afterScroll(player, npc) {
-    let seen = false;
-    let waited = 0;
-    const poll = () => t.later(player, 1, () => {
-      const open = player.getInterfaceId?.() === SCROLL_GROUP;
-      seen ||= open;
-      if (open || (!seen && ++waited < SCROLL_WAIT)) return poll();
-      t.play(player, NPC.TIMFRAKU, VARIANT.REWARD, rewardTail, npc);
+    const stillThere = aboard(player);
+    afterCompletionScroll(player, () => {
+      if (stillThere() && !t.leaving(player)) t.play(player, NPC.TIMFRAKU, VARIANT.REWARD, rewardTail, npc);
     });
-    poll();
   }
 
   function rewardTail(steps) {

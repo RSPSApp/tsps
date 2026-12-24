@@ -1,0 +1,375 @@
+// Run after `yarn build`: node --test tests/tai-bwo-wannai-trio-interrupted.test.cjs
+// Tai Bwo Wannai Trio's hand-ins, hand-outs and timed talks, each left at every one of its steps in every way a player can:
+// real packets for a step, a far walk, a teleport spell, a broken tablet, Escape, the run orb, an emote and a side tab, a real
+// death and a logout. Nothing handed in
+// is lost, nothing comes free or twice, no talk goes on without the player, and the quest can be finished afterwards.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const Graves = require("../plugins/world/gravestones/Storage.Gravestones");
+h.key = "tai_bwo_wannai_trio";
+
+const TIMFRAKU = 4698, TIADECHE = 4699, TINSAY = 4701, TAMAYU = 4703, LUBUFU = 4707;
+const AT = {
+  [TIMFRAKU]: [2782, 3088, 1], [TIADECHE]: [2911, 3117, 0], [TINSAY]: [2767, 2971, 0], [TAMAYU]: [2842, 3044, 0], [LUBUFU]: [2773, 3171, 0],
+};
+const [KARAMBWANJI, KARAMBWAN, VESSEL, BAITED, MANUAL, RUM] = [3150, 3142, 3157, 3159, 3161, 3164];
+const [CORPSE, SKIN, MONKEY_BONES, SANDWICH, BONES, POTION, SPEAR, SPEAR_KP, COINS] = [3166, 3167, 3183, 3168, 3130, 3032, 3171, 3175, 995];
+const RUNES = [556, 557, 554, 563], TABLET = 8007;
+const SCROLL = 153, FILLER = 1925, RUN = 173;
+const K = (name) => `quest.tai_bwo_wannai_trio.${name}`;
+const attrs = (values) => Object.fromEntries(Object.entries(values).map(([name, value]) => [K(name), value]));
+let S, varrock;
+
+before(async () => {
+  await h.setup([[2782, 3089], [2773, 3170], [2912, 3118], [2841, 3044], [2766, 2971], [2919, 3065]]);
+  S = h.core.Skill;
+  for (const [id, [x, y, z]] of Object.entries(AT)) partners.set(Number(id), h.spawn({ npcs: [] }, Number(id), [x + 1, y, z]));
+  for (let child = 0; child < 400; child++) if (h.core.CacheDefinitions.getSpellName((218 << 16) | child, -1) === "Varrock Teleport") varrock = child;
+});
+after(() => h.teardown());
+
+const state = (f, name) => Number(f.player.getAttribute(K(name))) || 0;
+const stage = (f) => h.stage(f);
+const xp = (f, skill) => f.player.getSkillManager().getExperience(S[skill]);
+const pack = (f, id) => f.player.getInventory().getAmount(id);
+/** How many of `id` the player has: carried, in their grave, or theirs on the floor. */
+function owned(f, id) {
+  const grave = (Graves.grave(f.player)?.items ?? []).reduce((sum, item) => sum + (item?.id === id ? item.amount : 0), 0);
+  const floor = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getItem().getId() === id && !item.isPendingRemoval())
+    .reduce((sum, item) => sum + item.getItem().getAmount(), 0);
+  return pack(f, id) + grave + floor;
+}
+
+/**
+ * The scenes: who, how it starts, the answers it gives, and what must hold however it was left (`sound`) and once it has
+ * been played again to its end (`done`; `again` hands over a new one of what a death or the scene may have taken).
+ */
+const SCENES = {
+  "Tiadeche's catch": {
+    npc: TIADECHE, use: BAITED, attributes: { tiadeche: 2 }, picks: ["Yes"],
+    sound: (f) => assert.equal(owned(f, BAITED), state(f, "tiadeche") >= 3 ? 0 : 1),
+    done: (f) => { assert.equal(state(f, "tiadeche"), 4); },
+  },
+  "Tiadeche's empty vessel": {
+    npc: TIADECHE, use: VESSEL, attributes: { tiadeche: 2 },
+    sound: (f) => assert.equal(owned(f, VESSEL), 1),
+  },
+  "the manual, the last of the three": {
+    npc: TIADECHE, items: [MANUAL], attributes: { tiadeche: 5, karambwan: 1, tinsay: 7, tamayu: 4 },
+    sound: (f) => { assert.equal(owned(f, MANUAL), state(f, "tiadeche") >= 6 ? 0 : 1); },
+    done: (f) => { assert.equal(state(f, "tiadeche"), 6); assert.equal(stage(f), 4); assert.equal(owned(f, MANUAL), 0); },
+  },
+  "the rum": {
+    npc: TINSAY, items: [RUM], attributes: { tinsay: 2 }, picks: ["Yes."],
+    sound: (f) => assert.equal(owned(f, RUM), state(f, "tinsay") >= 4 ? 0 : 1),
+    done: (f) => assert.equal(state(f, "tinsay"), 4),
+  },
+  "the sandwich": {
+    npc: TINSAY, items: [SANDWICH], attributes: { tinsay: 4 }, picks: ["Yes."],
+    sound: (f) => assert.equal(owned(f, SANDWICH), state(f, "tinsay") >= 6 ? 0 : 1),
+    done: (f) => assert.equal(state(f, "tinsay"), 6),
+  },
+  "the marinated bones, the last of the three": {
+    npc: TINSAY, items: [BONES], attributes: { tinsay: 6, tiadeche: 6, tamayu: 4 }, picks: ["Yes."],
+    sound: (f) => assert.equal(owned(f, BONES), state(f, "tinsay") >= 7 ? 0 : 1),
+    done: (f) => { assert.equal(state(f, "tinsay"), 7); assert.equal(stage(f), 4); },
+  },
+  "the vessel studied": {
+    npc: TINSAY, use: BAITED, attributes: { tinsay: 7, tiadeche: 4 },
+    sound: (f) => {
+      assert.equal(owned(f, BAITED) + owned(f, MANUAL), 1, "the vessel, or the manual for it");
+      assert.equal(state(f, "tiadeche"), owned(f, MANUAL) ? 5 : 4);
+    },
+    done: (f) => assert.equal(state(f, "tiadeche"), 5),
+  },
+  "the potion": {
+    npc: TAMAYU, use: POTION, attributes: { tamayu: 3 },
+    sound: (f) => assert.equal(owned(f, POTION), state(f, "agility") >= 4 ? 0 : 1),
+    done: (f) => assert.equal(state(f, "agility"), 4),
+  },
+  "the spear": {
+    npc: TAMAYU, use: SPEAR, attributes: { tamayu: 3 },
+    sound: (f) => assert.equal(owned(f, SPEAR), state(f, "spear") ? 0 : 1),
+    done: (f) => assert.equal(state(f, "spear"), 7),
+  },
+  "the monkey": {
+    npc: TAMAYU, use: CORPSE, attributes: { tamayu: 4 },
+    sound: (f) => {
+      assert.equal(owned(f, CORPSE) + owned(f, SKIN), 1, "the corpse, or its skin");
+      assert.equal(owned(f, MONKEY_BONES), owned(f, SKIN));
+    },
+    done: (f) => assert.equal(owned(f, SKIN), 1),
+  },
+  "twenty Karambwanji": {
+    npc: LUBUFU, items: Array(20).fill(KARAMBWANJI), attributes: { lubufu: 5 },
+    sound: (f) => assert.equal(owned(f, KARAMBWANJI), state(f, "lubufu") >= 25 ? 0 : 20),
+    done: (f) => assert.equal(state(f, "lubufu"), 25),
+  },
+  "the apprentice's vessel": {
+    npc: LUBUFU, attributes: { lubufu: 27 }, picks: ["What do you use to catch Karambwan?", "Yes!"],
+    sound: (f) => { const has = state(f, "lubufu") >= 31 ? 1 : 0; assert.equal(owned(f, VESSEL), has); assert.equal(xp(f, "FISHING") - f.fishing, has * 1500); },
+    done: (f) => assert.equal(state(f, "lubufu"), 31),
+  },
+  "the reward": {
+    npc: TIMFRAKU, stage: 4, picks: ["Oh it was nothing really.", "Ok, thanks."],
+    sound: (f) => assert.equal(owned(f, COINS), stage(f) >= 5 ? 2000 : 0),
+    done: (f) => assert.equal(stage(f), 6),
+  },
+  "Tiadeche home": {
+    npc: TIADECHE, stage: 6, attributes: { tiadeche: 6 },
+    sound: (f) => assert.equal(xp(f, "FISHING") - f.fishing, state(f, "tiadeche") >= 7 ? 5000 : 0),
+    done: (f) => assert.equal(state(f, "tiadeche"), 7),
+  },
+  "Tinsay home": {
+    npc: TINSAY, stage: 6, attributes: { tinsay: 7 },
+    sound: (f) => assert.equal(xp(f, "COOKING") - f.cooking, state(f, "tinsay") >= 8 ? 5000 : 0),
+    done: (f) => assert.equal(state(f, "tinsay"), 8),
+  },
+  "Tamayu home": {
+    npc: TAMAYU, stage: 6, attributes: { tamayu: 4 },
+    sound: (f) => { const has = state(f, "tamayu") >= 5 ? 1 : 0; assert.equal(owned(f, SPEAR_KP), has); assert.equal(xp(f, "ATTACK") - f.attack, has * 2500); },
+    done: (f) => assert.equal(state(f, "tamayu"), 5),
+  },
+};
+
+/** One of each for the whole file: without World.process, a slot of the NPC list is never free again. */
+const partners = new Map();
+
+function begin(t, scene, { full = false } = {}) {
+  const items = [...(scene.use ? [scene.use] : []), ...(scene.items ?? [])];
+  const f = h.actor(t, { done: ["jungle_potion"], at: scene.at ?? AT[scene.npc], stage: scene.stage ?? 3, items, attributes: attrs(scene.attributes ?? {}) });
+  const sender = f.player.getPacketSender();
+  f.sent = [];
+  for (const name of ["sendSound", "sendJingle"]) {
+    const original = sender[name];
+    sender[name] = function (...args) { f.sent.push([f.tick, name, args[0]]); return original.apply(this, args); };
+  }
+  h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+  f.player.getSkillManager().setMaxLevels(S.MAGIC, 99).setCurrentLevel(S.MAGIC, 99, false);
+  if (full) while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().add(new h.core.Item(FILLER, 1), false);
+  else if (f.player.getInventory().getFreeSlots() >= RUNES.length + 3) for (const id of [...RUNES, TABLET]) f.player.getInventory().add(new h.core.Item(id, id === TABLET ? 1 : 100), false);
+  [f.fishing, f.cooking, f.attack] = [xp(f, "FISHING"), xp(f, "COOKING"), xp(f, "ATTACK")];
+  h.tick(f);
+  f.partner = partners.get(scene.npc);
+  return f;
+}
+
+async function start(f, scene, use = scene.use) {
+  f.queue = [...(scene.picks ?? [])];
+  if (!use || !pack(f, use)) return h.talk(f, f.partner);
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === use);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: f.partner.getIndex(), itemId: use, slot, widgetId: 149 << 16 });
+}
+
+/** One step of the scene: a line continued, a menu answered, the scroll closed, or a tick waited; false once it is over. */
+async function step(f) {
+  const line = h.shown(f);
+  if (!line) {
+    if (f.player.getInterfaceId() === SCROLL) await f.connection.dispatch([{ type: "interface_close" }]);
+    h.tick(f);
+    f.idle = h.shown(f) || f.player.getDialogueManager().isActive() ? 0 : (f.idle ?? 0) + 1;
+    return f.idle < 8;
+  }
+  f.idle = 0;
+  if (line.who !== "menu") await h.continueLine(f);
+  else if (f.queue.length) await h.choose(f, f.queue.shift());
+  else return false;
+  return true;
+}
+async function finish(f) {
+  for (let i = 0; i < 150; i++) if (!await step(f)) return;
+  assert.fail("the scene never ends");
+}
+
+const button = (groupId, childId, extra) => ({ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, slot: -1, itemId: -1, buttonNum: 1, ...extra });
+const send = (f, packet) => f.connection.dispatch([packet]);
+const move = (f, dx, dy) => send(f, { type: "move", worldX: f.player.getLocation().getX() + dx, worldY: f.player.getLocation().getY() + dy, modifierFlags: 0, run: false });
+const breakTablet = (f) => send(f, { type: "inventory_action", itemId: TABLET, slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === TABLET), widgetId: 149 << 16, option: "Break" });
+const WAYS = {
+  "a step": (f) => move(f, -1, 0),
+  "a far walk": (f) => move(f, -6, 0),
+  "a teleport spell": (f) => send(f, button(218, varrock, { option: "Cast" })),
+  "a teleport tablet": breakTablet,
+  Escape: (f) => send(f, { type: "interface_close" }),
+  "the run orb": (f) => send(f, { type: "varp_transmit", varpId: RUN, value: f.player.isRunningReturn() ? 0 : 1 }),
+  "an emote": (f) => send(f, button(216, 2, { slot: 0 })),
+  "a side tab": (f) => send(f, button(399, 7, { slot: 0 })),
+  "a real death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "a logout": (f) => f.player.onLogout(),
+};
+
+function isDone(f, scene) {
+  try { scene.done(f); } catch { return false; }
+  return true;
+}
+
+for (const [name, scene] of Object.entries(SCENES)) test(`${name}: left at every step in every way`, async (t) => {
+  const faults = [];
+  for (const [way, leave] of Object.entries(WAYS)) {
+    for (let at = 0; at < 150; at++) {
+      const over = [], f = begin({ after: (leave) => over.push(leave) }, scene), where = `${way} at step ${at}`;
+      await start(f, scene);
+      let going = true;
+      for (let i = 0; i < at && going; i++) going = await step(f);
+      if (!going) {
+        over[0]();
+        break;
+      }
+      const left = h.shown(f), scroll = f.player.getInterfaceId() === SCROLL;
+      await leave(f);
+      const mark = f.said.length;
+      const settled = way === "a logout" ? 0 : 20;
+      h.ticks(f, settled);
+      try {
+        if (way === "a side tab") {
+          // It leaves the chat as it is, and the talk goes on to its end.
+          assert.equal(h.shown(f)?.text ?? null, left?.text ?? h.shown(f)?.text ?? null, "still there");
+          await finish(f);
+          scene.done?.(f);
+        }
+        scene.sound(f);
+        if (way === "a teleport spell" || way === "a teleport tablet") {
+          // The spell is refused over the scroll; a tablet closes it and goes.
+          if (!(scroll && way === "a teleport spell")) assert.notDeepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], AT[scene.npc].slice(0, 2), "teleported");
+        }
+        // The run orb and an emote close a chatbox; with none up (a pause), the player is still there and the talk goes on.
+        // Timfraku goes on once Escape has closed the scroll.
+        if (way !== "a side tab" && settled && (left || !["the run orb", "an emote"].includes(way)) && !(scroll && way === "Escape")) {
+          assert.equal(h.shown(f), null, "no menu either");
+          assert.equal(f.player.getDialogueManager().isActive(), false, `the talk is over (left at ${JSON.stringify(left?.text)})`);
+          assert.deepEqual(f.said.slice(mark).map((line) => line.text).filter((text) => text !== left?.text), [], "nothing more is said");
+        }
+        if (scene.done && !["a real death", "a logout"].includes(way) && !isDone(f, scene)) {
+          f.player.moveTo(new h.core.Location(...AT[scene.npc]));
+          h.ticks(f, 2);
+          await start(f, scene);
+          await finish(f);
+          scene.sound(f);
+          scene.done(f);
+        }
+      } catch (error) {
+        faults.push(`${where} (${JSON.stringify(left?.text ?? null)}): ${error.message.replace(/\s+/g, " ")}`);
+      }
+      over[0]();
+    }
+  }
+  assert.deepEqual(faults, []);
+});
+
+/** Timfraku's reward up to the open scroll. */
+async function toScroll(t) {
+  const f = begin(t, SCENES["the reward"]);
+  await start(f, SCENES["the reward"]);
+  for (let i = 0; i < 30 && f.player.getInterfaceId() !== SCROLL; i++) await step(f);
+  assert.equal(f.player.getInterfaceId(), SCROLL);
+  return f;
+}
+const SONS = "You should go and see my sons in the village. I think they have something for you.";
+test("Timfraku's words after the scroll: as it is closed by its button, the rating's or Escape, on that turn (ec55f06b t2988)", async (t) => {
+  for (const close of [button(SCROLL, 16), button(983, 5), { type: "interface_close" }]) {
+    const f = await toScroll(t);
+    await send(f, close);
+    h.ticks(f, 1);
+    assert.equal(h.shown(f)?.text, SONS, JSON.stringify(close));
+  }
+});
+
+test("Timfraku's words after the scroll never open over another screen: the equipment stats opened over it", async (t) => {
+  const f = await toScroll(t), mark = f.said.length;
+  await send(f, button(387, 1));
+  h.ticks(f, 10);
+  assert.equal(f.player.getInterfaceId(), 84);
+  assert.deepEqual([h.shown(f), f.player.getPacketSender().getChatboxGroupId()], [null, -1]);
+  await send(f, { type: "interface_close" });
+  h.ticks(f, 10);
+  assert.deepEqual(f.said.slice(mark), [], "nor once that is closed");
+});
+
+/** The line before each box that takes something. */
+const BEFORE_THE_BOX = {
+  "Tiadeche's catch": "Tiadeche, instead of using your net, try using this vessel.",
+  "Tiadeche's empty vessel": "Tiadeche, instead of using your net, try using this vessel.",
+  "the manual, the last of the three": "Yes. He gave me this.",
+  "the rum": "Yes, I have it right here.",
+  "the sandwich": "Yes, I have it right here.",
+  "the marinated bones, the last of the three": "Yes, I have it right here.",
+  "the vessel studied": "Very well - hand it over.",
+  "the potion": "I've noticed you commenting on the Shaikahan's agility. Try drinking this potion.",
+  "the spear": "Tamayu, try using this weapon.",
+  "the monkey": "Let me guess - you want me to skin that monkey. Very well: I shall, since you have assisted me.",
+  "twenty Karambwanji": "Yes, I have some here.",
+};
+for (const [name, before] of Object.entries(BEFORE_THE_BOX)) test(`${name}: gone from the pack on the line before its box, nothing is taken, given or told`, async (t) => {
+  const scene = SCENES[name], f = begin(t, scene), item = scene.use ?? scene.items[0];
+  const progress = () => ["tiadeche", "tinsay", "tamayu", "lubufu", "agility", "spear", "karambwan"].map((key) => state(f, key));
+  await start(f, scene);
+  for (let i = 0; i < 20 && h.shown(f)?.text !== before; i++) await step(f);
+  assert.equal(h.shown(f)?.text, before);
+  const from = f.said.length, messages = f.messages.length, was = progress();
+  f.player.getInventory().deleteNumber(item, pack(f, item));
+  await finish(f);
+  assert.deepEqual(progress(), was);
+  for (const id of [MANUAL, SKIN, MONKEY_BONES, KARAMBWAN, VESSEL, item]) assert.equal(owned(f, id), 0, `item ${id}`);
+  assert.ok(!f.said.slice(from).concat(f.messages.slice(messages)).some(({ text }) => /You hand|\[#\]|Thank you/.test(text)), JSON.stringify(f.said.slice(from)));
+  assert.deepEqual(f.sent.filter(([, sent]) => sent === "sendJingle"), []);
+});
+
+for (const name of ["Tiadeche's catch", "the vessel studied", "the monkey", "the apprentice's vessel", "the reward", "Tamayu home"]) test(`${name}, with a full pack: what does not fit lies at the player's feet, once`, async (t) => {
+  const scene = SCENES[name], f = begin(t, scene, { full: true });
+  await start(f, scene);
+  await finish(f);
+  scene.sound(f);
+  scene.done(f);
+  if (name === "Tiadeche's catch") assert.equal(owned(f, KARAMBWAN), 1);
+});
+
+test("the manual is his, but the player left before \"I will meet you in the village\": he asks for no second one, and that line ends it", async (t) => {
+  const scene = SCENES["the manual, the last of the three"], f = begin(t, scene);
+  await start(f, scene);
+  for (let i = 0; i < 20 && h.shown(f)?.text !== "You hand over the crafting manual to Tiadeche."; i++) await step(f);
+  await send(f, { type: "interface_close" });
+  h.ticks(f, 3);
+  assert.deepEqual([state(f, "tiadeche"), stage(f), pack(f, MANUAL)], [6, 3, 0]);
+  const from = f.said.length;
+  await start(f, scene);
+  await finish(f);
+  assert.deepEqual(f.said.slice(from).map(({ text }) => text), [
+    "Will you return to the village now?", "Yes. I will do as I promised.", "I am glad to hear this. Let us go.",
+    "Not yet. I will stay here a while to catch more Karambwan.",
+    "I will meet you in the village once you have helped my brothers and spoken to my father.",
+  ]);
+  assert.equal(stage(f), 4);
+});
+
+// ------------------------------------------------------------------ the items' own timers
+
+const [TINDERBOX, JOGRE_BONES, BURNT_BONES] = [590, 3125, 3127];
+const useOn = (itemId, slot, targetItemId, targetSlot) => ({ type: "inventory_use_on", itemId, slot, target: { kind: "inventory", itemId: targetItemId, slot: targetSlot } });
+for (const [name, items, use, left] of [
+  ["the jogre bones lit", [TINDERBOX, JOGRE_BONES], useOn(TINDERBOX, 0, JOGRE_BONES, 1),
+    (f) => assert.equal(owned(f, JOGRE_BONES) + owned(f, BURNT_BONES), 1, "the bones, or the burnt ones")],
+  ["three vessels baited", [KARAMBWANJI, KARAMBWANJI, KARAMBWANJI, VESSEL, VESSEL, VESSEL], useOn(KARAMBWANJI, 0, VESSEL, 1), (f) => {
+    assert.equal(owned(f, VESSEL) + owned(f, BAITED), 3);
+    assert.equal(owned(f, KARAMBWANJI) + owned(f, BAITED), 3);
+  }],
+]) test(`${name}: left on every tick in every way, nothing is lost or doubled, and one dead or on the way out with a teleport does no more`, async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  for (const [way, leave] of Object.entries(WAYS)) for (let at = 0; at < 8; at++) {
+    const over = [], f = begin({ after: (done) => over.push(done) }, { at: [2919, 3065, 0], items });
+    f.player.getSkillManager().setMaxLevels(S.FIREMAKING, 99).setCurrentLevel(S.FIREMAKING, 99, false);
+    await f.connection.dispatch([use]);
+    h.ticks(f, at);
+    await leave(f);
+    if (way.startsWith("a teleport")) {
+      h.tick(f); // the tick the cast is taken up
+      assert.ok(f.player.isTeleportingReturn(), `${way} at tick ${at}: on the way out`);
+    }
+    const firemaking = xp(f, "FIREMAKING"), baited = owned(f, BAITED);
+    // The fire is the world's: it burns on without the player.
+    for (let i = 0; i < 50; i++) if (way === "a logout") h.core.TaskManager.process(); else h.tick(f);
+    try { left(f); } catch (error) { assert.fail(`${way} at tick ${at}: ${error.message}`); }
+    if (["a real death", "a teleport spell", "a teleport tablet"].includes(way)) assert.deepEqual([xp(f, "FIREMAKING"), owned(f, BAITED)], [firemaking, baited], `${way} at tick ${at}`);
+    over[0]();
+  }
+});

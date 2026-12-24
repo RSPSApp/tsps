@@ -113,6 +113,8 @@ module.exports = function attachTamayu(api, t) {
   const BIRDS = [[PELICAN, 2530, 4578], [CORMORANT, 2547, 4580], [PELICAN, 2550, 4577]];
   const BIRD_RADIUS = 5;
   const SEAWEED_TILES = [[2529, 4583], [2542, 4582], [2512, 4591], [2555, 4545], [2556, 4574]];
+  /** Monkeys handed over whose skin and bones have not come yet: player -> gives them. */
+  const skinDue = new WeakMap();
   const returnTiles = new WeakMap();
   /** The held entry of the talk a watched hunt plays in the middle of. */
   const heldTalks = new WeakMap();
@@ -199,13 +201,13 @@ module.exports = function attachTamayu(api, t) {
     const { player, stepId, npc } = event;
     if (!player || !stepId) return;
     if (POTION_BOXES.has(stepId)) {
-      const item = drinkPotion(player);
-      if (item) event.box = { items: [item] };
+      if (!t.handsIn(event, used(player))) return;
+      event.box = { items: [drinkPotion(player)] };
       return;
     }
     if (stepId === SPEAR_BOX) {
       const item = used(player);
-      if (!isSpear(item) || !t.held(player, item)) return;
+      if (!t.handsIn(event, item)) return;
       t.take(player, item);
       t.setState(player, KEY.SPEAR, spearFlags(item));
       event.box = { items: [item] };
@@ -228,8 +230,12 @@ module.exports = function attachTamayu(api, t) {
     }
     if (CORPSE_BOXES.has(stepId)) {
       const item = used(player);
-      if (item !== ITEM.MONKEY_CORPSE && item !== ITEM.STUFFED_MONKEY) return;
+      if (!t.handsIn(event, item)) return;
       t.take(player, item);
+      skinDue.set(player, t.giveInTalk(player, () => {
+        t.give(player, ITEM.MONKEY_SKIN);
+        t.give(player, ITEM.MONKEY_BONES);
+      }));
       if (item === ITEM.STUFFED_MONKEY) t.give(player, ITEM.SEAWEED);
       event.box = { items: [ITEM.MONKEY_CORPSE] };
       event.after = () => t.later(player, 1, () => t.npcAnimation(npc, SKINNING));
@@ -237,10 +243,8 @@ module.exports = function attachTamayu(api, t) {
     }
     if (SKIN_BOXES.has(stepId)) {
       event.box = { items: [ITEM.MONKEY_SKIN], delayTicks: 4 };
-      t.giveLater(player, 4, () => {
-        t.give(player, ITEM.MONKEY_SKIN);
-        t.give(player, ITEM.MONKEY_BONES);
-      });
+      skinDue.get(player)?.(4);
+      skinDue.delete(player);
       t.lastUsedItem.delete(player);
       return;
     }

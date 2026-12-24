@@ -67,7 +67,7 @@ module.exports = function attachCrafting(api, t) {
   function loadVessels(player) {
     const from = player.getLocation().clone();
     const step = () => {
-      if (!t.held(player, ITEM.VESSEL) || !t.held(player, ITEM.RAW_KARAMBWANJI) || !player.getLocation().equals(from)) return;
+      if (!t.held(player, ITEM.VESSEL) || !t.held(player, ITEM.RAW_KARAMBWANJI) || !player.getLocation().equals(from) || t.leaving(player)) return;
       swap(player, ITEM.VESSEL, ITEM.LOADED_VESSEL, ITEM.RAW_KARAMBWANJI);
       t.later(player, LOAD_TICKS, step);
     };
@@ -97,8 +97,8 @@ module.exports = function attachCrafting(api, t) {
     const roll = () => {
       if (lighting.get(player) !== attempt) return;
       const ground = ItemOnGroundManager.getGroundItem(player.getUsername(), ITEM.JOGRE_BONES, tile, area);
-      if (!player.getLocation().equals(tile) || !ground) {
-        lighting.delete(player); // walked off, or the bones were picked up: they stay as they are
+      if (!player.getLocation().equals(tile) || t.leaving(player) || !ground) {
+        lighting.delete(player); // walked off, died, teleporting, or the bones were picked up: they stay as they are
         return;
       }
       if (Math.random() >= lightingSuccessChance(t.level(player, Skill.FIREMAKING))) {

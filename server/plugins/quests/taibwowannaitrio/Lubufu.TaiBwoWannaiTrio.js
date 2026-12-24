@@ -181,13 +181,14 @@ module.exports = function attachLubufu(api, t) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
     if (stepId === HANDED_TWENTY) {
+      if (!t.handsIn(event, ITEM.RAW_KARAMBWANJI, WANTED)) return;
       handOver(player, WANTED);
       event.box = { items: [ITEM.RAW_KARAMBWANJI] };
       return;
     }
     if (HANDED_SOME.has(stepId)) {
       const amount = Math.min(player.getInventory().getAmount(ITEM.RAW_KARAMBWANJI), WANTED - delivered(player));
-      if (amount <= 0) return;
+      if (!t.handsIn(event, ITEM.RAW_KARAMBWANJI, Math.max(1, amount))) return;
       handOver(player, amount);
       event.text = String(event.text).replace("[#]", String(amount));
       event.box = { items: [ITEM.RAW_KARAMBWANJI] };

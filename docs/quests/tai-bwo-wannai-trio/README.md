@@ -135,6 +135,21 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   poisons spears (Karambwan paste); cooked-paste bones explode for 2 damage (Pasty jogre bones); a tinderbox's
   failed light retries (Burnt jogre bones), on Firemaking's lighting chance.
 
+## Left half-way
+
+Ours, as no recording leaves a scene: every hand-in, hand-out and pause can be walked away from, closed with Escape, left by
+a teleport, a death or a logout at any step.
+
+- A box takes its item only if the player still has it; otherwise the talk ends there with nothing changed.
+- What a hand-in is exchanged for comes at once if the talk is closed before its box: Tinsay's manual for the vessel, the
+  skin and bones for the monkey. The empty vessel Tiadeche gives back never leaves the pack.
+- "I'm thinking...", the sandwich, and Timfraku's words after the scroll do not start again behind a player who has left,
+  nor during a teleport's wind-up (a broken tablet closes the scroll at once and lands three ticks later).
+- Tiadeche with the manual already his takes the talk up at "Will you return to the village now?", so the last brother's
+  goodbye is always reached and he asks for no second manual.
+- A player who is dead, or on the way out with a teleport, lights no bones and baits no vessels.
+- What a full pack has no room for lies at the player's feet (the transcript).
+
 ## Hut doors and the tribal statue
 
 Bamboo Door (loc 779) at 2782,3057 (Tiadeche), 2792,3054 (Tinsay) and 2802,3058 (Tamayu) is a wall on the east
@@ -231,6 +246,8 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 - The scroll, the brothers' XP, Tinsay's hand-ins, Lubufu's questions, the burning bones, the hunts and the chat heads
   against the public recordings, with real packets: `server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs` and
   `server/tests/tai-bwo-wannai-trio-chat-heads.test.cjs`. Not played in a client.
+- Every hand-in, hand-out and pause left at each step by a step, a far walk, a teleport spell, Escape, the run orb, a death
+  and a logout, and with the item gone or a full pack: `server/tests/tai-bwo-wannai-trio-interrupted.test.cjs`.
 
 ### 2026-12-21 · agent · claude-sonnet-5-5
 

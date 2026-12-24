@@ -19,6 +19,7 @@
 module.exports = function createState(api) {
   const { ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O, Skill, Item, CountdownTask, TaskManager } = api.core;
   const { startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { taken, onTheWay } = require("../../world/Landing");
 
   const t = {
     api,
@@ -144,8 +145,17 @@ module.exports = function createState(api) {
   t.sendTiadecheVarp = (player) => {
     player.getPacketSender().sendConfig(t.TIADECHE_VARP, t.state(player, t.KEY.TIADECHE));
   };
+  /** Dead or teleporting, from the blow or the cast on: gone from what they were doing, though still on its tile. */
+  t.leaving = taken;
   t.held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   t.take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
+  /** Before a hand-in's box: whether the player still has what it takes. Without it the talk ends there, and nothing changes. */
+  t.handsIn = (event, itemId, amount = 1) => {
+    if (t.held(event.player, itemId, amount)) return true;
+    event.handled = true;
+    event.end = true;
+    return false;
+  };
   t.give = (player, itemId, amount = 1) => player.getInventory().forceAdd(player, new Item(itemId, amount));
   t.level = (player, skill) => player.getSkillManager().getCurrentLevel(skill);
   t.addXp = (player, skill, amount) => player.getSkillManager().addExperiences(skill, amount);
@@ -158,23 +168,49 @@ module.exports = function createState(api) {
   /** A timer not tied to a player: it runs on through a logout (a fire left burning). */
   const worldKey = {};
   t.worldLater = (ticks, callback) => TaskManager.submit(new CountdownTask(worldKey, ticks, callback));
-  /**
-   * A hand-out due `ticks` from now (an item box live shows a few ticks later): given then, or at once if the
-   * player logs out first, so nothing taken from them is lost in the gap.
-   */
+  /** Hand-outs still to come, per player; a logout or a server stop gives them (flushPending), so nothing taken is lost. */
   const pending = new WeakMap();
-  t.giveLater = (player, ticks, give) => {
+  function owe(player, give) {
     const list = pending.get(player) ?? [];
     const entry = { give, done: false };
     list.push(entry);
     pending.set(player, list);
-    t.later(player, ticks, () => {
+    return entry;
+  }
+  function settle(player, entry) {
+    if (entry.done) return;
+    entry.done = true;
+    entry.give();
+    const left = (pending.get(player) ?? []).filter((other) => !other.done);
+    if (left.length) pending.set(player, left);
+    else pending.delete(player);
+  }
+  /**
+   * What a hand-in is exchanged for a few boxes later: given at the box that shows it (the returned function, called there
+   * `ticks` early), or as soon as the talk is closed before it.
+   */
+  t.giveInTalk = (player, give) => {
+    const entry = owe(player, give);
+    const watch = () => t.later(player, 1, () => {
       if (entry.done) return;
-      entry.done = true;
-      give();
-      const left = (pending.get(player) ?? []).filter((other) => !other.done);
-      if (left.length) pending.set(player, left);
-      else pending.delete(player);
+      if (player.getDialogueManager().isActive()) watch();
+      else settle(player, entry);
+    });
+    watch();
+    return (ticks) => t.later(player, ticks, () => settle(player, entry));
+  };
+  /**
+   * Holds the talk for `ticks` (an action's `event.wait`). Closed meanwhile (a walk, Escape, a teleport, a death), it stays
+   * closed; moved away with it open, it ends.
+   */
+  t.hold = (player, ticks) => (resume) => {
+    const dialogues = player.getDialogueManager();
+    const held = dialogues.getCurrent();
+    const stillThere = onTheWay(player);
+    t.later(player, ticks, () => {
+      if (dialogues.getCurrent() !== held) return;
+      if (stillThere()) resume();
+      else dialogues.reset();
     });
   };
   t.flushPending = (player) => {

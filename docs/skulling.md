@@ -30,13 +30,15 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
   the cape gives a warning"); the cape goes on and skulls only on "Yes", and "No" changes
   nothing.
 - **Abyss:** a skull from entering the Abyss lasts 10 minutes after leaving it, and entering again
-  restarts it. Inside, its timer stands at 10 minutes (`Runecrafting.plugin.js`, over
-  `player:skull-hold`), through a logout as well, and runs from the tick the player is out: a rift, a
-  teleport or anything else. An abyssal bracelet worn on entering prevents the skull for a charge;
-  already skulled, it leaves that skull running and uses none
-  ([Abyssal bracelet](https://oldschool.runescape.wiki/w/Abyssal_bracelet)). **Ours:** a longer skull
-  the player already had is not shortened, runs down to 10 minutes inside and keeps its colour, and
-  the Abyssal Nexus counts as the Abyss.
+  restarts it. It comes on the landing, five ticks after the Mage's Teleport, with no chat line (rsprox
+  1636, ticks 6877-6882). Inside, its timer stands at 10 minutes (`Runecrafting.plugin.js`, over
+  `player:skull-hold`), through a logout as well, and runs from the tick the player is out by a rift, a
+  teleport or the Nexus's way out. A death inside takes the skull, as any death does. An abyssal
+  bracelet worn on landing prevents the skull for a charge; already skulled, it leaves that skull
+  running and uses none ([Abyssal bracelet](https://oldschool.runescape.wiki/w/Abyssal_bracelet)).
+  **Ours:** the bracelet's charge goes on the landing, with the skull it prevents; a longer skull the
+  player already had is not shortened, runs down to 10 minutes inside and keeps its colour; and the
+  Abyssal Nexus counts as the Abyss for a player the Mage sent. By fairy ring DIP it gives no skull.
 - **PK Skull Prevention:** the `settings_side:skull_prevention` toggle (setting 206, varbit
   `skull_prevent_enabled` 13131) blocks an attack that would skull the player with
   "You cannot attack this target as it would result in you getting skulled." (rsprox recording

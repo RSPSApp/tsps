@@ -4,6 +4,7 @@
 // they were partly or wholly gone by the time a player came out.
 // Wiki (Abyssal bracelet): "If already skulled when entering the Abyss while wearing the bracelet, the bracelet will prevent
 // the duration of the skull from resetting to 10 minutes. This does not consume any charges."
+// rsprox 1636 (revision 226, a normal world): Teleport clicked at tick 6877, skulled from the landing at 6882, with no chat line.
 // Real clicks (Teleport on the Mage, Exit-through on a rift) with every plugin loaded; each tick runs the tasks, then the player.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -24,6 +25,8 @@ const AIR_RIFT = [3047, 4825];
 const TEN_MINUTES = 1000;
 const THIRTY_MINUTES = 3000;
 const BRACELET = { FIVE: 11095, FOUR: 11097 };
+/** Where fairy ring DIP leads, in the Abyssal Nexus (Wiki: the way in without a skull). */
+const NEXUS = [3037, 4763];
 let core, realProcessCycle, cycle = 1000, next = 1;
 
 before(async () => {
@@ -54,6 +57,8 @@ function actor(t, at = [MAGE[0] + 1, MAGE[1]]) {
   p.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 99).setCurrentLevel(core.Skill.HITPOINTS, 99, true);
   const c = new ClientConnection(channel);
   c.player = p;
+  const messages = [], send = p.sendMessage.bind(p);
+  p.sendMessage = (text) => { messages.push(text); return send(text); };
   const mage = new core.NPC(MAGE_ID, new core.Location(MAGE[0], MAGE[1], 0));
   core.World.getNpcs().add(mage);
   t.after(() => {
@@ -63,7 +68,7 @@ function actor(t, at = [MAGE[0] + 1, MAGE[1]]) {
     core.World.getPlayers().remove(p);
     p.setRegistered(false);
   });
-  return { p, c, mage };
+  return { p, c, mage, messages };
 }
 
 async function tick(f, packet) {
@@ -76,19 +81,23 @@ async function tick(f, packet) {
     f.c.processTurnPackets();
   }
   f.p.process();
-  f.p.setHitpoints(99); // the Abyss's creatures are not what is tested
+  if (!f.dying) f.p.setHitpoints(99); // the Abyss's creatures are not what is tested
 }
 const ticks = async (f, n) => { for (let i = 0; i < n; i++) await tick(f); };
 const at = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY()];
 /** The Abyss's own map square; the altars its rifts lead to lie west of it. */
 const inside = (f) => at(f)[0] >> 6 === 47 && at(f)[1] >> 6 === 75;
 
-/** The Mage's own Teleport option, and the ticks until the player stands in the outer ring. */
-async function enter(f) {
+async function clickTeleport(f) {
   f.p.moveTo(new core.Location(MAGE[0] + 1, MAGE[1], 0));
   await tick(f);
   const { actions } = core.CacheDefinitions.getNpc(f.mage.getId());
   await tick(f, { type: "npc_option", index: f.mage.getIndex(), clickType: actions.indexOf("Teleport") + 1 });
+}
+
+/** The Mage's own Teleport option, and the ticks until the player stands in the outer ring. */
+async function enter(f) {
+  await clickTeleport(f);
   for (let i = 0; i < 12 && !inside(f); i++) await tick(f);
   assert.ok(inside(f), `the Mage's teleport: ${at(f)}`);
 }
@@ -173,17 +182,49 @@ test("an abyssal bracelet prevents the skull for a charge; already skulled, it l
   assert.equal(f.p.isSkulled(), false, "it ran out inside");
 });
 
-test("a death inside takes the skull, and a later skull outside runs as usual", async (t) => {
+async function die(f) {
+  f.dying = true;
+  f.p.setHitpoints(0);
+  f.p.appendDeath();
+  for (let i = 0; i < 20 && (f.p.isDyingReturn() || inside(f)); i++) await tick(f);
+  f.dying = false;
+  await tick(f);
+  assert.ok(!inside(f) && !f.p.isDyingReturn(), `respawned: ${at(f)}`);
+}
+
+test("the skull comes on the landing, not at the click, and without a chat line", async (t) => {
+  const f = actor(t);
+  await clickTeleport(f);
+  let cast = 0;
+  for (; cast < 12 && !inside(f); cast++) {
+    assert.equal(f.p.isSkulled(), false, `${cast} ticks after the click`);
+    await tick(f);
+  }
+  assert.equal(cast, 5);
+  assert.deepEqual([f.p.isSkulled(), f.p.getSkullTimer()], [true, TEN_MINUTES]);
+  assert.deepEqual(f.messages.filter((text) => /skull/i.test(text)), []);
+});
+
+test("a death during the cast leaves no skull, and nobody lands", async (t) => {
+  const f = actor(t);
+  await clickTeleport(f);
+  await tick(f);
+  await die(f);
+  await ticks(f, 10);
+  assert.deepEqual([f.p.isSkulled(), inside(f)], [false, false]);
+});
+
+test("a death inside takes the skull, and a later skull runs as usual, in the Nexus too", async (t) => {
   const f = actor(t);
   await enter(f);
-  f.p.resetAttributes();
+  await die(f);
   assert.equal(f.p.isSkulled(), false);
-  f.p.moveTo(new core.Location(3222, 3218, 0));
-  core.CombatFactory.skull(f.p, core.SkullType.WHITE_SKULL, 60);
-  await ticks(f, 40);
-  assert.equal(f.p.getSkullTimer(), 60);
-  // Nor does it wait in the Abyss's own square for someone the Mage didn't skull.
-  f.p.moveTo(new core.Location(...INNER_RING, 0));
-  await ticks(f, 60);
-  assert.equal(f.p.isSkulled(), false);
+  for (const place of [[3222, 3218], NEXUS, INNER_RING]) {
+    f.p.moveTo(new core.Location(...place, 0));
+    core.CombatFactory.skull(f.p, core.SkullType.WHITE_SKULL, 60);
+    await ticks(f, 40);
+    assert.equal(f.p.getSkullTimer(), 60, `${place}`);
+    await ticks(f, 60);
+    assert.equal(f.p.isSkulled(), false, `${place}`);
+  }
 });

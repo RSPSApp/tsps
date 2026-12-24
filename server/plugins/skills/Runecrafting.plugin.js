@@ -69,7 +69,7 @@ const BLOOD_RIFT_UNLOCK_ATTRIBUTE = "runecrafting:blood-rift-kourend";
 const ABYSS_SKULL_SECONDS = 10 * 60;
 /** Set while the player's skull waits for them to leave the Abyss: saved, so a logout inside doesn't start its 10 minutes. */
 const ABYSS_SKULL_ATTRIBUTE = "runecrafting:abyss-skull";
-/** `[minX, minY, maxX, maxY]`: the Abyss with the Abyssal Nexus, which is reached through it. */
+/** `[minX, minY, maxX, maxY]`: the Abyss with the Abyssal Nexus, which a passage inside leads to. */
 const ABYSS_BOXES = require("./data/slayer-areas.json").areas["38"].boxes;
 /**
  * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line, animation
@@ -1139,13 +1139,10 @@ function teleportToAbyss(player, mage) {
   if (!TeleportHandler.checkReqs(player, ABYSS_OUTER_RING_LANDING)) {
     return;
   }
-  // The Mage of Zamorak skulls the player (Wiki), unless a worn abyssal bracelet prevents it.
-  const skulls = !abyssalBraceletProtects(player);
-  if (skulls) skullForAbyss(player);
   player.getPacketSender().sendInterfaceRemoval();
   // The outer ring: its obstacles (the inner ring's way in) and its monsters come first.
   const leave = { [ABYSS_LEAVE_TICK]: () => leaveForAbyss(player) };
-  travel(player, ABYSS_TELEPORT_TICKS, ABYSS_OUTER_RING_LANDING.clone(), leave, undefined, () => landInAbyss(player, skulls));
+  travel(player, ABYSS_TELEPORT_TICKS, ABYSS_OUTER_RING_LANDING.clone(), leave, undefined, () => landInAbyss(player));
   mage?.forceChat?.(ABYSS_TELEPORT_LINE);
   mage?.performAnimation?.(new Animation(ABYSS_CAST_ANIMATION));
   mage?.performGraphic?.(new Graphic(ABYSS_CAST_GRAPHIC));
@@ -1153,11 +1150,19 @@ function teleportToAbyss(player, mage) {
   player.getPacketSender().sendSound(ABYSS_CAST_SOUND, 1, 0);
 }
 
-/** A skull the player already has keeps its colour, and is never shortened (as in CombatFactory.handleSkull). */
+/**
+ * The Mage of Zamorak skulls the player (Wiki): on the landing, with no chat line (rsprox 1636, ticks 6877-6882). A skull
+ * the player already has keeps its colour, and is never shortened (as in CombatFactory.handleSkull).
+ */
 function skullForAbyss(player) {
-  const { CombatFactory, SkullType } = pluginApi.core;
-  if (player.isSkulled?.()) CombatFactory.extendSkull(player, ABYSS_SKULL_SECONDS);
-  else CombatFactory.skull(player, SkullType.WHITE_SKULL, ABYSS_SKULL_SECONDS);
+  const { CombatFactory, Flag, Misc, SkullType } = pluginApi.core;
+  if (player.isSkulled()) {
+    CombatFactory.extendSkull(player, ABYSS_SKULL_SECONDS);
+    return;
+  }
+  player.setSkullType(SkullType.WHITE_SKULL);
+  player.setSkullTimer(Misc.getTicks(ABYSS_SKULL_SECONDS));
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
 }
 
 const inAbyss = (location) => ABYSS_BOXES.some(([x1, y1, x2, y2]) =>
@@ -1165,7 +1170,7 @@ const inAbyss = (location) => ABYSS_BOXES.some(([x1, y1, x2, y2]) =>
 
 /**
  * "player:skull-hold" { player, hold }, each tick a skulled player's timer would run: inside, the Abyss's skull never
- * falls under its 10 minutes, so they run from the tick the player is out, whichever way they went.
+ * falls under its 10 minutes, so they run from the tick the player is out. A death takes the skull, and the wait with it.
  */
 function holdAbyssSkull(request) {
   const { player } = request;
@@ -1179,14 +1184,20 @@ function holdAbyssSkull(request) {
   if (player.getSkullTimer() <= Misc.getTicks(ABYSS_SKULL_SECONDS)) request.hold = true;
 }
 
+function endAbyssSkullHold({ player }) {
+  player.setAttribute(ABYSS_SKULL_ATTRIBUTE, false);
+}
+
 function leaveForAbyss(player) {
   player.performGraphic(new Graphic(ABYSS_LEAVE_GRAPHIC, 0, 92));
   player.performAnimation(new Animation(ABYSS_LEAVE_ANIMATION));
   player.getPacketSender().sendSound(ABYSS_LEAVE_SOUND, 1, 0);
 }
 
-function landInAbyss(player, skulled) {
-  player.setAttribute(ABYSS_SKULL_ATTRIBUTE, skulled);
+function landInAbyss(player) {
+  const skulls = !abyssalBraceletProtects(player);
+  if (skulls) skullForAbyss(player);
+  player.setAttribute(ABYSS_SKULL_ATTRIBUTE, skulls);
   player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   player.getSkillManager().setCurrentLevels(Skill.PRAYER, 0);
   // The Wilderness Diary's "Have the Mage of Zamorak teleport you to the Abyss."
@@ -1404,6 +1415,7 @@ module.exports = {
     api.onCustomEvent("equipment:changed", syncTiaraOptions);
     api.onCustomEvent("runecrafting:dark-altar-venerate", venerateDarkAltar);
     api.onCustomEvent("player:skull-hold", holdAbyssSkull);
+    api.onCustomEvent("player:died", endAbyssSkullHold);
     for (const [index] of ABYSSAL_BRACELETS.entries()) {
       api.onItemAction(`Abyssal bracelet(${ABYSSAL_BRACELETS.length - index})`, { Check: checkAbyssalBracelet });
     }

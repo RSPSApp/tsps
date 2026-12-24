@@ -83,6 +83,10 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   opens and he waits there (1617). The bread goes as "You give the bread to the beggar." is continued
   (1635), the beggar becomes the Lady on her box (1637), the sword arrives as her last line is
   continued and she is gone (1642). 1001800 gives the bread on the first visit.
+- **A lost Excalibur (N1 1352-1368, N2 814-859):** after the quest she says "Good day to you." (the Wiki: "sir"),
+  and two lines the Wiki leaves out: "I would want to give it away only to one who is worthy and good." and a
+  second "...And how can I do that?". The 500 coins and the sword change hands as her last line is continued;
+  without the coins "Well, come back when you do." (N1 1676-1689).
 - **The words (1836):** Check on the chaos altar (61) shows the inscription box; the same each time.
 - **The ritual (1945-1958):** bat bones dropped on 2780,3515 are not dropped; the player walks two
   tiles west, and three ticks after the drop Thrantax (3518) appears on the symbol facing south, with
@@ -105,7 +109,7 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
 
 - The wrong-incantation Thrantax fight's length is one sample (32 ticks); the Wiki says only that he
   despawns shortly.
-- The beehive's stings (Transcript:Beehive), the Excalibur reclaim for 500 coins (Excalibur), Mordred
+- The beehive's stings (Transcript:Beehive), Mordred
   regaining his hitpoints when the plea is walked away from (Sir Mordred), the smash failures
   (the quest transcript), the ritual's two refusals (the quest transcript).
 - Gawain's answer to "Any idea how to get into Morgan Le Faye's stronghold?" at stage 2 is the Wiki's

@@ -672,6 +672,7 @@
     "*Sighs*... Fine. If I go get you this sandwich, will you help Willow?": 615,
     "*Sighs*... would you like me to get you something to eat, to help jog your memory?": 615,
     "...": 614,
+    "...And how can I do that?": 554,
     "A chance to uncover ancient ruins doesn't happen every day! Of course I'll help! I'm Blurite Rock by the way. How do you plan to get in?": 590,
     "A door? I see doors all the time. What makes this one so special?": 555,
     "Aber...": 588,
@@ -717,6 +718,7 @@
     "I could do it! I'm quite strong myself.": 567,
     "I do try.": 588,
     "I don't care. I'm going in anyway.": 588,
+    "I don't have that kind of money...": 610,
     "I don't understand...": 588,
     "I found Sir Prysin. Unfortunately I haven't got the sword yet. He's made it complicated for me.": 611,
     "I guess I didn't help with that. Sorry about breaking into your home and killing your guardian.": 611,
@@ -763,6 +765,7 @@
     "Oh... uhm... no. It's for me?": 592,
     "Ok! I'll see you later!": 567,
     "Ok, I'll go and find him.": 588,
+    "Ok, here you go.": 567,
     "Okay then... I guess the first round goes to me.": 554,
     "Okay, I won't.": 588,
     "Okay, I'll speak to you when I've got some bones.": 588,
@@ -3161,6 +3164,8 @@
   },
   "The Lady of the Lake": {
     "'Tis very valuable, and not an artefact to be given away lightly.": 589,
+    "...But you have already proved thyself to be worthy of wielding it once already. I shall return it to you if you can prove yourself to still be worthy.": 590,
+    "500 gold coins ought to do it.": 567,
     "Aye, I have that artefact in my possession.": 588,
     "First I need you to travel to Port Sarim. Then go to the upstairs room of the jeweller's shop there.": 589,
     "Good day to you.": 588,
@@ -3168,7 +3173,10 @@
     "I am the Lady of the Lake.": 588,
     "I shall set a test for you.": 588,
     "I would want to give it away only to one who is worthy and good.": 589,
-    "Well done. You have passed my test.": 588
+    "Well done. You have passed my test.": 588,
+    "Well, come back when you do.": 588,
+    "Why, by proving yourself to be above material goods.": 588,
+    "You are still worthy to wield Excalibur! And thanks for the cash! I felt like getting a new haircut!": 568
   },
   "Beggar": {
     "Could you find it in your heart to spare me a simple loaf of bread?": 611,

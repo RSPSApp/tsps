@@ -1328,3 +1328,76 @@ test("Mordred brought to 0 by a ring of recoil or Vengeance alone: Morgan appear
     if (other) assert.equal(npcsNear(other, NPC.MORGAN).filter((npc) => npc.getOwner() === other.player).length, 0, how);
   }
 });
+
+const RUSTY_ANCHOR_BARTENDER = 1313;
+
+/** Plays a talk, answering menus with `picks` (then "Yes."): every spoken line with the head animation it shows. */
+async function talkWithHeads(f, npc, picks, onLine) {
+  const HEADS = [231, 217].map((chat) => (chat << 16) | 2);
+  const lines = [];
+  let head = null;
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation;
+  sender.sendInterfaceAnimation = (uid, animation) => {
+    if (HEADS.includes(uid)) head = animation;
+    return animate.call(sender, uid, animation);
+  };
+  await h.talk(f, npc);
+  for (let i = 0, idle = 0; i < 80 && idle < 8; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.who === "menu") { await h.choose(f, picks.shift() ?? "Yes."); continue; }
+    // The warning about the combat level is a box, with no head.
+    if (line.who !== "StatementDialogue") lines.push([line.who, line.text, head]);
+    onLine?.(line.text);
+    await h.continueLine(f);
+  }
+  sender.sendInterfaceAnimation = animate;
+  return lines;
+}
+
+test("after the quest: the Lady's price for a lost Excalibur, paid and refused, every line with its recorded chat head", async (t) => {
+  const PRICE = [
+    ["The Lady of the Lake", "Good day to you.", 588],
+    ["PLAYER", "I seek the sword Excalibur.", 575],
+    ["The Lady of the Lake", "Aye, I have that artefact in my possession.", 588],
+    ["The Lady of the Lake", "'Tis very valuable, and not an artefact to be given away lightly.", 589],
+    ["The Lady of the Lake", "I would want to give it away only to one who is worthy and good.", 589],
+    ["The Lady of the Lake", "...But you have already proved thyself to be worthy of wielding it once already. I shall return it to you if you can prove yourself to still be worthy.", 590],
+    ["PLAYER", "...And how can I do that?", 554],
+    ["The Lady of the Lake", "Why, by proving yourself to be above material goods.", 588],
+    ["PLAYER", "...And how can I do that?", 554],
+    ["The Lady of the Lake", "500 gold coins ought to do it.", 567],
+  ];
+  const f = actor(t, { stage: S.COMPLETE, tile: [2924, 3405, 0], items: [[I.COINS, 600]] });
+  const lady = h.spawn(f, NPC.LADY, [2925, 3405, 0]);
+  // The sword and the coins change hands as her last line is continued.
+  const paid = await talkWithHeads(f, lady, ["I seek the sword Excalibur."], () => {
+    assert.equal(count(f, I.EXCALIBUR), 0);
+    assert.equal(count(f, I.COINS), 600);
+  });
+  assert.deepEqual(paid, [...PRICE,
+    ["PLAYER", "Ok, here you go.", 567],
+    ["The Lady of the Lake", "You are still worthy to wield Excalibur! And thanks for the cash! I felt like getting a new haircut!", 568],
+  ]);
+  assert.equal(count(f, I.EXCALIBUR), 1);
+  assert.equal(count(f, I.COINS), 100);
+
+  const g = actor(t, { stage: S.COMPLETE, tile: [2924, 3405, 0], items: [[I.COINS, 499]] });
+  const refused = await talkWithHeads(g, h.spawn(g, NPC.LADY, [2925, 3405, 0]), ["I seek the sword Excalibur."]);
+  assert.deepEqual(refused, [...PRICE,
+    ["PLAYER", "I don't have that kind of money...", 610],
+    ["The Lady of the Lake", "Well, come back when you do.", 588],
+  ]);
+  assert.equal(count(g, I.EXCALIBUR), 0);
+  assert.equal(count(g, I.COINS), 499);
+});
+
+test("a beer at the Rusty Anchor: the player's \"Ok, here you go.\" has the same head as at the Lady", async (t) => {
+  const f = actor(t, { tile: [3045, 3256, 0], items: [[I.COINS, 10]] });
+  const lines = await talkWithHeads(f, h.spawn(f, RUSTY_ANCHOR_BARTENDER, [3045, 3257, 0]), ["Could I buy a beer please?"]);
+  assert.deepEqual(lines.slice(-2).map(([, text]) => text), ["Sure, that will be 2 gold coins please.", "Ok, here you go."]);
+  assert.deepEqual(lines.at(-1), ["PLAYER", "Ok, here you go.", 567]);
+  assert.equal(count(f, I.COINS), 8);
+});

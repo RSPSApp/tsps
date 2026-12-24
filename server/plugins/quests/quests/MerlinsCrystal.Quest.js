@@ -178,6 +178,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   const BREAD_GIVEN_TEXT = "You give the bread to the beggar.";
   const BEGGAR_TURNS_TEXT = "The beggar has turned into the Lady of the Lake!";
   const EXCALIBUR_GIVEN_LINE = "Here is Excalibur, guard it well.";
+  const LADY_WORTHY_LINE = "I would want to give it away only to one who is worthy and good.";
+  const LADY_HOW_LINE = "...And how can I do that?"; // said twice
+  const CHATNEU1 = 588; // her head for the greeting
   const LADY_TEST_OPTION = "I seek the sword Excalibur.";
   const LADY_TEST_LINE = "First I need you to travel to Port Sarim. Then go to the upstairs room of the jeweller's shop there.";
   const ALTAR_TEXT = "You find a small inscription at the bottom of the altar. It reads: 'Snarthon Candtrick Termanto'.";
@@ -568,6 +571,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     if (!player || !step) return;
     const text = String(event.text ?? "");
     const speaker = step.speaker ?? event.definition?.getName?.();
+    if (event.npcId === LADY_NPC_ID && stageOf(player) === STAGE_COMPLETE) return ladyAfterQuest(event, text);
     if (speaker === "Sir Gawain" && text.startsWith("She lives in her stronghold to the south of here")) {
       // varp 14 1 -> 2 as the line is continued (tick 649).
       event.after = () => advanceTo(player, STAGE_SPOKEN_GAWAIN);
@@ -1054,6 +1058,15 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       giveReward(player, EXCALIBUR_ITEM_ID, 1);
     }
     clearBeggar(player);
+  }
+
+  /** Her own page after the quest as live says it (rsprox.net 2774, 3249): no "sir", and two lines the Wiki leaves out. */
+  function ladyAfterQuest(event, text) {
+    if (/^Good day to you \[sir\/madam\]\.$/.test(text)) {
+      event.text = "Good day to you.";
+      event.expression = CHATNEU1;
+    } else if (text.startsWith("'Tis very valuable")) event.steps = [{ npc: LADY_WORTHY_LINE }];
+    else if (text.startsWith("Why, by proving yourself")) event.steps = [{ player: LADY_HOW_LINE }];
   }
 
   /** Lost after the quest: 500 coins on her own page (Wiki, Excalibur), the sword in the coins' place. */

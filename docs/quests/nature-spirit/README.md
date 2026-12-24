@@ -105,6 +105,10 @@ altar's middle star is always 106.
 - **The fungus** (933-939): with it in the pack the player shows it, in its box; with it already on its stone they say "I picked a
   fungus that grew when I cast the bloom spell." instead (b63de824 3506-3509, bf485a95 2043-2051).
 
+- **Chat heads**: each line the public recordings show has its recorded head (`server/plugins/quests/data/nature-spirit-chatheads.json`,
+  for Drezel's talks and Filliman's apart; `server/tests/nature-spirit-chat-heads.test.cjs` lists every line with its ticks). The
+  recordings agree on every line. A line none of them shows keeps the default head.
+
 ## Items and places
 
 - **Swamp gate**: every way in shows the Mort Myre warning first (interface 580, varbit 3870 counting the showings). On "Enter" the

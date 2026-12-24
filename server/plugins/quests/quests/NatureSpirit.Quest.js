@@ -28,6 +28,7 @@
  */
 
 const { died, aboard } = require("../../world/Landing");
+const CHATHEADS = require("../data/nature-spirit-chatheads.json");
 
 module.exports = function registerNatureSpiritQuest(api) {
   const {
@@ -1170,6 +1171,16 @@ module.exports = function registerNatureSpiritQuest(api) {
     else farewells.delete(request.player);
   }
 
+  /** Each line's recorded chat head (data/nature-spirit-chatheads.json); the lines no recording shows keep the default. */
+  function animateHead(event) {
+    const { playing, step, npcId } = event;
+    if (playing?.page !== PAGE || !step || event.expression !== undefined) return;
+    const heads = npcId === DREZEL_NPC_ID ? CHATHEADS.drezel : CHATHEADS.spirit;
+    event.expression = typeof step.player === "string"
+      ? CHATHEADS.variants[playing.variant]?.[step.player] ?? heads.player[step.player]
+      : heads.npc[step.npc ?? step.text];
+  }
+
   /** `before`/`after`/`pauseTicks` on the lines live moves the quest on at (NpcDialogues' line event). */
   function handleSpiritLine(event) {
     const { player, text, npcId } = event;
@@ -1943,6 +1954,7 @@ module.exports = function registerNatureSpiritQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleSpiritLine);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("skill-level-up:hold", holdLevelUps);
   api.onCustomEvent("door:toggle", handleSwampGate);
   api.onCustomEvent("swamp-decay:protect", campWardsDecay);

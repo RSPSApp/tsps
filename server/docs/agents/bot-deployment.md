@@ -89,7 +89,8 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   Setups are data: parts that depend on the script's params use
   `when: [{ params: { style: "melee", kit: { not: "none" } }, setup: {...} }]` (a value, a list, `{ not }`
   or `{ matches: "regex" }`, tested on the params with their defaults), and `pvpKit` (`"random"`, a kit id
-  or `"$param"`) rolls a PvP kit per bot. `sdk.plan.expandSetup` shows what a row hands out; the plan
+  or `"$param"`) rolls a PvP kit per bot. A `pvpKit` draw with `escape: true` packs a way to teleport out: a Varrock
+  teleport tablet, or on a free-to-play kit the runes for the spell and at least 25 Magic. `sdk.plan.expandSetup` shows what a row hands out; the plan
   preview lists it.
 - **Post-quest gear requirements.** PvP and Bounty Hunter use `postQuestEquipment: true` alongside
   `pvpKit` and `quests: { all: "complete" }`. Once the required quest is complete, this grants the
@@ -243,7 +244,7 @@ The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is a **dumb 
 | --- | --- | --- |
 | Who plays which script, where, how many, when | rows, variables, trigger | logs the bots in and out (`deployBots`, `removeBot`) |
 | What a bot carries and its levels at login | the row's `setup`, a kit draw (`rollKit`) | applies the setup it was handed (`setup`) |
-| What happens after a death or a kill | `onDeath`, `onKill` | puts the loadout back **when asked** (`restoreLoadout`) |
+| What happens after a death, a kill or the last of its food | `onDeath`, `onKill`, `onOutOfFood` | puts the loadout back **when asked** (`restoreLoadout`) |
 | Whether a new bot is onboarded (welcome screen, Death's tutorial, designer, Tutorial Island, Ironman choice done) | the `onboarded` setup field, default true for new bots | sets it before login; with `false`, logs a new account in as a new player and a saved one where it left off |
 | A changed goal for a running script | `params`, live edits | hands the parameters in (`setParams`) |
 | Anything about combat, items, hits, restocking | the plan, or the script as a player | **nothing**: no hook, no refill, no restock |
@@ -340,6 +341,8 @@ Without `onDeath` a death changes nothing, exactly as before (the shipped PvP pl
 drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler is gone).
 
 **What happens after a bot kills a player: `onKill` (the plan's too).** The same two places (a row, or the plan for every row without its own), a list of `"restore"` and/or `{ "restock": { ...an account setup } }`. It runs once the killer has been out of combat for 50 ticks (30 seconds) after the kill, and an attack on it puts the wait back to 50: no target, no attacker, 50 ticks since it was last attacked and no hit on its way. The script does not hold still for it (there is no `restoreWait`). **The PvP refill lives here now:** the shipped `plans/default/default-pvp_fighter.json` carries `"onKill": ["restore"]` for every `pvp_fighter` run, and the bots host no longer has any kill, refill or restock logic: it only keeps what a bot logged in with and puts it back when the plan asks (`Host.restoreLoadout`, the one primitive; a player the host does not run is never restored). Machinery: `Plans.killActions` / `runKill` / `runKills` (`tests/plan-on-kill.test.cjs`, the host primitive in `tests/bot-host-allowlist.test.cjs`).
+
+**What happens when a bot has run out of food: `onOutOfFood` (the plan's too).** The same places (a row, the plan, the script's default plan), a list of `"restore"`, `"return"` (to the row's location, or where the plan was deployed) and/or `{ "restock": { ...an account setup } }`. It runs once for a bot that had food and has none left, when it has been out of combat as long as after a kill (50 ticks), so a PvP fighter that fled or teleported away comes back to its post instead of standing in a town. A bot of a `near` row has no post: out of the Wilderness it is replaced, as after a death; in it, it is restored where it stands. Off unless named; the shipped `default-pvp_fighter.json` has `["restore", "return"]`. Machinery: `Plans.runOutOfFood` (`tests/plan-on-kill.test.cjs`).
 
 **What a failing script does next: `retry` (the plan's, so you can adjust it).** `{ "max": 6, "backoffSeconds": [5, 15, 30, 60] }` on a row, the plan or a script's default plan (`row ?? plan ?? default plan ?? built-in`, each part on its own: a row can set only `max`). `max` is how many failures **in a row** end the bot's run (it is shown as failed in `::bots`); `backoffSeconds` is the wait before each next start, and the last wait repeats. A script that ends normally resets the count. The supervisor (`runtime/ScriptRuntime`, started by the host) only asks `sdk.plan` (`retryOf`); it has no constants of its own beyond the built-in default above. Tests: `tests/plan-retry.test.cjs`.
 

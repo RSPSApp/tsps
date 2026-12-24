@@ -1,5 +1,6 @@
 // onKill: what a plan does for a bot that has killed a player (restore its loadout, restock), once it has been out of combat for
 // 50 ticks, restarted by an attack on it. Run by the plan machinery, never by a script or the host. A plan without onKill behaves as before.
+// And onOutOfFood: the same for a bot that has eaten the last of its food and got away.
 // Run after `yarn build`: node --test tests/plan-on-kill.test.cjs
 const assert = require("node:assert/strict");
 const { test, beforeEach } = require("node:test");
@@ -136,4 +137,68 @@ test("the shipped PvP default plan carries the refill: every pvp_fighter is rest
   assert.deepEqual(shipped.onKill, ["restore"]);
   assert.deepEqual(shipped.onDeath, ["restore", "return"], "the plan re-gears a fighter after a death");
   assert.deepEqual(Plans.normalizeOnKill(shipped.onKill, "default"), ["restore"]);
+});
+
+// ---- onOutOfFood ----
+
+const SHARK = 385;
+/** A bot with `food` sharks whose combat says `fighting`, and the pass over the runs. */
+function hungry(plan, at = { x: 3213, y: 3424, z: 0 }) {
+  start(plan);
+  const world = { food: 2, fighting: false, at };
+  const bot = player("Bot1", {
+    getInventory: () => ({ getItems: () => Array.from({ length: world.food }, () => ({ getId: () => SHARK })) }),
+    getCombat: () => ({ getTarget: () => null, getAttacker: () => (world.fighting ? {} : null), ticksSinceAttacked: () => (world.fighting ? 1 : 999), getHitQueue: () => ({ hasIncomingPlayerHit: () => false }) }),
+  });
+  const S = { resolve: (h) => h, playerNamed: (name) => (name === "Bot1" ? bot : null), location: () => world.at, wildernessTile: (tile) => tile.y >= 3525, log: () => {} };
+  log.length = 0;
+  const passes = (state) => { Object.assign(world, state); Plans.runOutOfFood(S, deps(), (id) => id === SHARK); return [...log]; };
+  return passes;
+}
+const RETURN = JSON.stringify({ teleport: AT });
+
+test("out of food and out of combat, a bot is restored and returned, once", () => {
+  const pass = hungry({ onOutOfFood: ["restore", "return"], rows: [{ script: "fighter", count: 1, location: AT }] });
+  assert.deepEqual(pass({}), [], "it has food");
+  assert.deepEqual(pass({ food: 0, fighting: true }), [], "still in a fight");
+  assert.deepEqual(pass({ fighting: false }), [["restore", "Bot1"], ["setup", "Bot1", RETURN]]);
+  assert.equal(pass({}).length, 2, "once, whether the restore brought food or not");
+  pass({ food: 2 });
+  assert.equal(pass({ food: 0 }).length, 4, "again the next time it runs out");
+});
+
+test("a bot whose kit never had food is left alone, and so is every bot of a plan without onOutOfFood", () => {
+  assert.deepEqual(hungry({ onOutOfFood: ["restore"], rows: [{ script: "fighter", count: 1 }] })({ food: 0 }), []);
+  Plans.reset();
+  n = 0;
+  const pass = hungry({ rows: [{ script: "fighter", count: 1 }] });
+  pass({});
+  assert.deepEqual(pass({ food: 0 }), []);
+});
+
+test("a roaming bot that got out of the Wilderness is replaced; one still in it is restored where it stands", () => {
+  const plan = { onOutOfFood: ["restore", "return"], rows: [{ script: "fighter", count: 1, near: "wilderness-players", perRegion: 1 }] };
+  Plan.save({ id: "roam", name: "Roam", ...plan });
+  Plans._state.deployed.set("roam", { bots: ["Bot1"], players: [], setUp: [], onOutOfFood: plan.onOutOfFood, rows: plan.rows, rowOf: new Map([["Bot1", 0]]), at: AT });
+  Plans._keeper.died.clear();
+  const world = { food: 1, y: 3424 };
+  const bot = player("Bot1", { getInventory: () => ({ getItems: () => (world.food ? [{ getId: () => SHARK }] : []) }) });
+  const S = { resolve: (h) => h, playerNamed: () => bot, location: () => ({ x: 3213, y: world.y, z: 0 }), wildernessTile: (tile) => tile.y >= 3525, log: () => {} };
+  const pass = () => Plans.runOutOfFood(S, deps(), (id) => id === SHARK);
+  pass(); world.food = 0; pass();
+  assert.deepEqual(log, []);
+  assert.ok(Plans._keeper.died.has("bot1"), "the next keep pass logs it out and brings another");
+  Plans._keeper.died.clear();
+  world.food = 1; world.y = 3600; pass(); world.food = 0; pass();
+  assert.deepEqual(log, [["restore", "Bot1"]]);
+  assert.equal(Plans._keeper.died.size, 0);
+});
+
+test("onOutOfFood is checked, and the shipped PvP plan has it", () => {
+  assert.deepEqual(Plans.normalizeOnOutOfFood("return", "x"), ["return"]);
+  assert.throws(() => Plans.normalizeOnOutOfFood(["stop"], "x"), /onOutOfFood/);
+  assert.equal(Plans.normalizeOnOutOfFood(undefined, "x"), undefined);
+  const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/default/default-pvp_fighter.json"), "utf8"));
+  assert.deepEqual(shipped.onOutOfFood, ["restore", "return"]);
+  assert.equal(shipped.rows[0].setup.pvpKit.escape, true);
 });

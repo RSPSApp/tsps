@@ -213,8 +213,8 @@ function deploy(api, body) {
 
 // ---- plans -----------------------------------------------------------------------------------
 
-/** What a plan says beside what the editor shows: its actions after a death or a kill, its on/off options and its retries. */
-const PLAN_OPTIONS = ["onDeath", "onKill", ...BOT_FLAGS, "retry"];
+/** What a plan says beside what the editor shows: its actions after a death, a kill or its last food, its on/off options and its retries. */
+const PLAN_OPTIONS = ["onDeath", "onKill", "onOutOfFood", ...BOT_FLAGS, "retry"];
 const optionsOf = (plan) => Object.fromEntries(PLAN_OPTIONS.filter((key) => plan?.[key] !== undefined).map((key) => [key, plan[key]]));
 const savedPlan = (api, id) => control(api, "plans").find((entry) => entry.id === String(id ?? "").trim().toLowerCase());
 

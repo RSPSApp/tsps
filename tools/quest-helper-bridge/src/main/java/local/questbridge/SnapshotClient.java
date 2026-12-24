@@ -28,6 +28,7 @@ public final class SnapshotClient {
   private final Map<Integer, NPC> previousNpcsByEcs = new HashMap<>();
   private final Map<Integer, Widget> widgets = new HashMap<>();
   private int[] scriptStack = new int[1];
+  private static final int NEARBY_TILES = 24;
   private Tile[][][] tiles;
   private final Map<String, List<TileObject>> tileObjects = new HashMap<>();
   /** The tile each object was sent on: its south-west one, which getWorldLocation is not for a large object. */
@@ -291,6 +292,17 @@ public final class SnapshotClient {
             d.addProperty("plane", p);
             tile(d);
           }
+    } else {
+      // The game has a tile wherever the scene is loaded; a snapshot that does not say where has the ones round the player.
+      int here = local.get("x").getAsInt(), there = local.get("y").getAsInt();
+      for (int x = here - NEARBY_TILES; x <= here + NEARBY_TILES; x++)
+        for (int y = there - NEARBY_TILES; y <= there + NEARBY_TILES; y++) {
+          JsonObject d = new JsonObject();
+          d.addProperty("x", x);
+          d.addProperty("y", y);
+          d.addProperty("plane", local.get("plane").getAsInt());
+          tile(d);
+        }
     }
     deltaEvents.clear();
     var currentObjects = objectIdentities();

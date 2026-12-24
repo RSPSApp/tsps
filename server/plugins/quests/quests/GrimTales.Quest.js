@@ -161,6 +161,7 @@ module.exports = function registerGrimTalesQuest(api) {
     [ItemIdentifiers.WATERING_CAN_2_, ItemIdentifiers.WATERING_CAN_1_],
     [ItemIdentifiers.WATERING_CAN_1_, ItemIdentifiers.WATERING_CAN],
   ]);
+  const GRICOLLERS_CAN_ITEM_ID = ItemIdentifiers.GRICOLLERS_CAN; // 13353, its water is Farming's to keep
 
   // Objects (ObjectIdentifiers.ts).
   const TOWER_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_500; // 24759
@@ -399,8 +400,13 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   /** Uses one watering-can dose; false when no can carries water. */
-  function useWateringCan(player) {
+  function useWateringCan(player, itemId) {
     const inventory = player.getInventory();
+    if (itemId === GRICOLLERS_CAN_ITEM_ID) {
+      const pour = { player, slot: inventory.getSlotForItemId(itemId), used: false };
+      api.emitCustomEvent("farming:use-water", pour);
+      return pour.used;
+    }
     for (const [canId, nextId] of WATERING_CAN_DOSES) {
       if (held(player, canId)) {
         inventory.deleteNumber(canId, 1);
@@ -1113,17 +1119,17 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function waterMound(event) {
-    const { player } = event;
+    const { player, itemId } = event;
     const objectId = shownObjectId(event);
     if (objectId === BEAN_MOUND_OBJECT_ID) {
-      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player)) return;
+      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player, itemId)) return;
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
-    if (!useWateringCan(player)) return;
+    if (!useWateringCan(player, itemId)) return;
     event.handled = true;
     playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-mound-before-planting-the-bean");
   }
@@ -1283,7 +1289,7 @@ module.exports = function registerGrimTalesQuest(api) {
   function handleItemOnObject(event) {
     const { itemId } = event;
     const objectId = shownObjectId(event);
-    if (WATERING_CAN_DOSES.has(itemId) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
+    if ((WATERING_CAN_DOSES.has(itemId) || itemId === GRICOLLERS_CAN_ITEM_ID) && (objectId === EARTH_MOUND_OBJECT_ID || objectId === BEAN_MOUND_OBJECT_ID)) {
       waterMound(event);
       return;
     }

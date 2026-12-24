@@ -48,6 +48,7 @@ function fakePlayer(x, y) {
     sendMessage: (message) => player.messages.push(message),
     performGraphic() {}, performAnimation() {},
     busy: () => false,
+    isLocked: () => player.locked === true,
     hasBlockingInterface: () => player.interfaceOpen,
     getPacketSender: () => ({ sendSoundEffect: (id) => player.sounds.push(id) }),
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => player.hits.push(...hits) }) }),
@@ -198,6 +199,33 @@ test("coming back in by the north gate starts a running timer again (rsprox.com 
   decay(player);
   assert.deepEqual(player.messages, ["The swamp decays you!"]);
   assert.equal(timers.has(player), true);
+});
+
+test("a decay strike waits for an open chat or a jump, comes as it ends and counts on from there (rsprox.com e4757109 t1616-1650, rsprox 1638 t2909-2913)", () => {
+  const { decay } = SwampDecay._test;
+  for (const state of ["interfaceOpen", "locked"]) {
+    const player = fakePlayer(3440, 3340);
+    repeat(190, () => decay(player));
+    player[state] = true;
+    repeat(40, () => decay(player));
+    assert.deepEqual(player.messages, [], state);
+    player[state] = false;
+    decay(player);
+    assert.deepEqual(player.messages, ["The swamp decays you!"], state);
+    repeat(199, () => decay(player));
+    assert.equal(player.messages.length, 1);
+    decay(player);
+    assert.equal(player.messages.length, 2);
+  }
+  const away = fakePlayer(3440, 3340);
+  decay(away);
+  away.at = new Location(3222, 3218, 0);
+  away.interfaceOpen = true;
+  repeat(210, () => decay(away));
+  assert.deepEqual(away.messages, []);
+  away.interfaceOpen = false;
+  decay(away);
+  assert.deepEqual(away.messages, ["The swamp decay effect is now over."], "b63de824 t3309-3317");
 });
 
 test("the cold drains every skill by 1 each ten ticks, never below 1, empties run first and special every time, and hits 1 a tick on", () => {

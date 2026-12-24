@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: A swamp decay strike due while a chat, a window or a jump is under way comes the tick that ends, as in rsprox.com e4757109cfba4f7b90d7db9c82e2833d t1616-1650 and 7be30aa0934f4aec9d0b9a04a7b9769f t7432-7510 (chats) and rsprox.net 1638 t2909-2913 (a jump); before, it came during them. Windows other than chats are an inference. Verified by server/tests/swamp-decay-chill.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/SwampDecay.plugin.js",
+    "server/tests/swamp-decay-chill.test.cjs"
+  ]
+}

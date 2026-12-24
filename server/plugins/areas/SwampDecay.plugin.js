@@ -11,6 +11,10 @@
  * from starting. Content may protect against a strike ("swamp-decay:protect" { player, protected }:
  * Filliman's camp, the Thousand-dragon ward).
  *
+ * A strike due while the player is busy, a chat or a window up or a jump under way, comes the tick that ends (rsprox.com
+ * bf485a95 t1773-1801, e4757109 t972-1041, t1616-1650, 7be30aa0 t7432-7510, f2d78b67 t10579-10637, t11188-11207, rsprox 1638
+ * t2909-2913), and the next 200 ticks count from there.
+ *
  * Captures (rsprox 1635, 1638): strikes come 200 ticks apart; the message, the gas cloud and the
  * flinch share a tick (spotanim 267 and sequence 8017, both delayed 30 client cycles), and the
  * damage and one of the four human hit sounds come a tick later. Filliman's camp turns a strike
@@ -114,6 +118,11 @@ function wound(player, random = Math.random) {
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
 }
 
+/** Whether a strike has to wait. */
+function occupied(player) {
+  return player.getHitpoints() > 0 && (player.busy() || player.isLocked() || player.hasBlockingInterface());
+}
+
 /** One player's tick. A ward stops the timer from counting, including one already running. */
 function decay(player) {
   const location = player.getLocation();
@@ -141,7 +150,7 @@ function decay(player) {
     return;
   }
   state.y = location.getY();
-  if (--state.left > 0) return;
+  if (--state.left > 0 || occupied(player)) return;
   timers.delete(player);
   if (!inDecayArea(location)) {
     player.sendMessage(OVER_MESSAGE);

@@ -508,7 +508,9 @@ module.exports = function registerHazeelCultQuest(api) {
     return null;
   }
 
-  function answerCondition({ player, npcId, text }) {
+  function answerCondition({ player, npcId, text, playing }) {
+    // Secrets of the North has the same household and words of its own ("has no inventory space").
+    if (playing?.page === "Secrets of the North") return null;
     if (![CERIL_IDS, CLIVET_IDS, ALOMONE_IDS, JONES_IDS, GUARD_IDS, HENRYETA_IDS, PHILIPE_IDS, CLAUS_IDS, CULTIST_IDS].some(ids => ids.has(npcId))) return null;
     const value = String(text).toLowerCase();
     const full = player.getInventory().isFull?.() === true;

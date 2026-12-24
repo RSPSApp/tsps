@@ -173,12 +173,15 @@ function loot(client) {
   return client.messages.includes(UNWORTHY);
 }
 
-/** Both titans down, by the hand of `killer`: a titan nobody hurt leaves no corpse. */
-function killBoth(fight, { player }) {
-  for (const titan of [fight.branda, fight.eldric]) {
-    titan.getCombat().addDamage(player, Shared.MAX_HITPOINTS);
-    titan.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(Shared.MAX_HITPOINTS, core.HitMask.RED)]);
-  }
+/** The last blow to a titan, by the hand of `killer`: one that nobody hurt leaves no corpse. */
+function fell(titan, { player }) {
+  titan.getCombat().addDamage(player, Shared.MAX_HITPOINTS);
+  titan.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(Shared.MAX_HITPOINTS, core.HitMask.RED)]);
+}
+
+/** Both titans down, by the hand of `killer`. */
+function killBoth(fight, killer) {
+  for (const titan of [fight.branda, fight.eldric]) fell(titan, killer);
   for (let i = 0; i < 40 && !fight.over; i++) ticks(1);
   assert.equal(fight.over, true, "both are down");
 }
@@ -250,6 +253,36 @@ test("the refusal follows the warning; with both titans down a leaver comes in, 
   assert.equal(fightOf(friend), fight, "back with the pair nobody has hurt");
   killBoth(fight, friend);
   assert.equal(loot(friend), false, "their own kill");
+});
+
+test("a friend whose death ends as the last titan goes down has no share, also on the very same tick", async (t) => {
+  const [owner, friend] = await atTheDoor(t, 2);
+  let sameTick = false;
+  for (const lead of [2, 3, 4]) { // ticks into the death at the last blow
+    owner.player.moveTo(new core.Location(DOOR.x, DOOR.y, 0));
+    ticks(2);
+    const fight = await start(owner);
+    await join(friend, owner.name);
+    fell(fight.eldric, owner);
+    for (let i = 0; i < 20 && !fight.eldricDown; i++) ticks(1);
+    friend.messages.length = 0;
+    friend.player.setHitpoints(0);
+    let [out, over] = [null, null];
+    for (let i = 0; i < 20; i++) {
+      if (i === lead) fell(fight.branda, owner);
+      ticks(1, friend);
+      if (out === null && fightOf(friend) === null) out = i;
+      if (over === null && fight.over) over = i;
+    }
+    assert.ok(out !== null && over !== null, "dead, and the titans down");
+    sameTick ||= out === over;
+    assert.deepEqual(friend.messages.filter((message) => /kill count|eligible/.test(message)), []);
+    assert.deepEqual(await join(friend, owner.name), []);
+    assert.equal(loot(friend), true, `not worthy, ${lead} ticks into the death`);
+    await WAYS_OUT["by a teleport"](friend);
+    await WAYS_OUT["by a teleport"](owner);
+  }
+  assert.equal(sameTick, true, "one of them is on the same tick");
 });
 
 test("a member logged out as the titans go down still has a share", async (t) => {

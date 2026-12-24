@@ -131,9 +131,11 @@ function killPair(session) {
   session.killId = (session.killId ?? 0) + 1;
   session.claims = null;
   session.claimedBy = null;
+  // One whose death ends on this very tick is up again and not out yet, but had no part in the kill any more.
+  const party = session.players.filter((player) => !session.left?.has(player.getUsername().toLowerCase()));
   session.left = new Set(); // the fight is over: whoever left it may come in for the next
   // Whoever comes in from here on had no part in the kill; someone logged out inside comes back to theirs.
-  session.eligible = new Set(session.players.filter((player) => alive(player) || !player.isRegistered()).map(keyOf));
+  session.eligible = new Set(party.filter((player) => alive(player) || !player.isRegistered()).map(keyOf));
   session.corpses = [session.branda, session.eldric].filter(Boolean);
   for (const npc of session.corpses) corpseKills.set(npc, session.killId);
   const now = core.World.getProcessCycle();
@@ -142,7 +144,7 @@ function killPair(session) {
   require("./Hud.RoyalTitans").killed(session);
   // Base respawn even if nobody claims (the claim chain brings it forward).
   session.respawnAt = now + UNCLAIMED_DELAY_TICKS + Shared.CLAIM_SPAWN_TICKS;
-  for (const player of [...session.players]) {
+  for (const player of party) {
     if (!alive(player)) continue;
     recordKill(player, session, ticks);
   }

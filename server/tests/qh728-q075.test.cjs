@@ -789,11 +789,11 @@ test('Monkey Madness I claims only its own climbs, in the direction the option n
   assert.equal(climbs.at(-1).direction, 'up');
   assert.deepEqual(tile(climbs.at(-1)), [2807, 2784, 0]);
 
-  // The mould-room rope in the cavern climbs up to the denture house.
+  // The mould-room rope in the cavern climbs up into the western building.
   const mouldRope = climbRequest(p, O.CLIMBING_ROPE_8, 2764, 9165, 0);
   h.emit('ladders:climb', mouldRope);
   assert.equal(mouldRope.handled, true);
-  assert.deepEqual(tile(climbs.at(-1)), [2770, 2767, 0]);
+  assert.deepEqual(tile(climbs.at(-1)), [2749, 2767, 0]);
 
   // The watchtower's top ladder is on the tower's upper floor and climbs down.
   const watchtower = climbRequest(p, O.BAMBOO_LADDER_7, 2729, 2766, 2);

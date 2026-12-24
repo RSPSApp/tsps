@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death to the Dorgeshuun",
+  "note": "2026-12-24, branch fix/quests-death-to-the-dorgeshuun: Zanik notices the trapdoor once Johanhus has been spoken to, without a guard, and Johanhus offers the cave goblin question in the first menu of a talk only (rsprox 923654 and another recording). Verified by server/tests/ham-base-order-death-to-the-dorgeshuun.test.cjs, not in game. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/deathtothedorgeshuun/Hideout.DeathToTheDorgeshuun.js",
+    "server/tests/ham-base-order-death-to-the-dorgeshuun.test.cjs"
+  ]
+}

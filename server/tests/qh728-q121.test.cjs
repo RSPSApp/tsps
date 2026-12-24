@@ -143,6 +143,7 @@ function harness({ registerFinalDawn = false } = {}) {
         def,
         getId: () => def.id,
         getContentId: () => def.id,
+        getIndex: () => 1,
         getLocation: () => new core.Location(def.x, def.y, def.z ?? 0),
         isRegistered: () => true,
         setFollowing: noop,

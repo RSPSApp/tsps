@@ -151,9 +151,8 @@ test("a miss sends the recorded out-and-back pair, launch sounds 2633/2634, and 
     Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
     assert.equal(recording.sent.length, 6);
     PM.emitPlayerLogout({ player, username: player.getUsername() });
-    for (let i = 0; i < 4; i++) tick();
-    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1,
-      "cleanup cancels a pending return instead of putting the glove back on");
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE_2,
+      "a logout on the grounds ends the flight with the falcon back on the glove");
   } finally {
     Math.random = random;
     recording.restore();

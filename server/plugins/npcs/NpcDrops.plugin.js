@@ -47,9 +47,10 @@ const LOOT_TRACKER_SCRIPT = 7192;
  * dueling below (8) trade but are not on the Exchange, and burnt meat drops at despawn=200 too (224/01463.txt tick 2092).
  */
 const TRADEABLE_DROP_DESPAWN_TICKS = 200;
+const BIRD_NEST_TABLE = "birdNest";
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
-/** Brimstone key, Larran's key. */
-const SLAYER_KEYS = new Set([23083, 23490]);
+/** Brimstone key, Larran's key, Slayer's enchantment. */
+const SLAYER_TASK_DROPS = new Set([23083, 23490, 21257]);
 const KALPHITE_QUEEN_NOTED_ITEMS = new Set([
   1391, 3049, 207, 3051, 219, 2363, 1783, 444, 1513, 1621, 1619, 1617, 245, 3138, 1987, 5940, 6016,
 ]);
@@ -349,23 +350,36 @@ function inRequiredLocation(entry, npc) {
   return inside !== requirement.not;
 }
 
+/** Whether the player had Peter turn this fossil off (docs/fossil-drop-toggles.md); anything else is never off. */
+function fossilTurnedOff(entry, player) {
+  const request = { player, itemId: entry.item_id, blocked: false };
+  pluginApi?.emitCustomEvent("fossil-island:fossil-drop", request);
+  return request.blocked === true;
+}
+
 /** The table without the rows limited to a place the NPC is not in. */
 function withoutOtherLocations(table, npc) {
   const rows = (field) => (table[field] || []).filter((entry) => inRequiredLocation(entry, npc));
   const entries = rows("entries");
   const tertiary = rows("tertiary");
+  // An exclusive group states each row's own chance, so a row left out for another place leaves the rest as they are
+  // (the ancient zygomite's fossils are the island's only).
+  const groups = (table.tertiary_groups || []).map((group) => ({ ...group, entries: (group.entries || []).filter((entry) => inRequiredLocation(entry, npc)) }));
+  const groupRows = (list) => list.reduce((sum, group) => sum + (group.entries || []).length, 0);
   return entries.length === (table.entries || []).length && tertiary.length === (table.tertiary || []).length
+    && groupRows(groups) === groupRows(table.tertiary_groups || [])
     ? table
-    : { ...table, entries, tertiary };
+    : { ...table, entries, tertiary, ...(table.tertiary_groups ? { tertiary_groups: groups.filter((group) => group.entries.length > 0) } : {}) };
 }
 
 function applyWikiCorrections(tableById) {
   // Brimstone and Larran's keys drop from Konar's and Krystilia's task kills at a chance set by
   // the monster's combat level (plugins/skills/slayer/Keys.Slayer.js). The Wiki lists them on
-  // some tables as "Always" (Konar task bonus) or a fixed rate, which dropped them on any kill.
+  // some tables as "Always" (Konar task bonus) or a fixed rate, which dropped them on any kill. The Slayer's
+  // enchantment is Krystilia's too, by hitpoints; the export has it for the level 130 bandit and the ent alone.
   for (const table of Object.values(tableById)) {
     for (const field of ["entries", "tertiary"]) {
-      if (table[field]) table[field] = table[field].filter((entry) => !SLAYER_KEYS.has(entry.item_id));
+      if (table[field]) table[field] = table[field].filter((entry) => !SLAYER_TASK_DROPS.has(entry.item_id));
     }
   }
   // Each bronze piece survives on its own 9/10 roll (Wiki: 72.9% to get all three back); the
@@ -388,6 +402,7 @@ function applyWikiCorrections(tableById) {
   correctAmoxliatl(tableById.amoxliatl);
   correctAlchemicalHydra(tableById.alchemical_hydra);
   correctAraxxor(tableById.araxxor);
+  correctPhantomMuspah(tableById.phantom_muspah);
   const kalphiteQueen = tableById.kalphite_queen;
   if (!kalphiteQueen) {
     return;
@@ -533,6 +548,61 @@ function correctAraxxor(table) {
   }
 }
 
+const MUSPAH_UNIQUE = "phantom_muspah_unique";
+/** The supplies' three choices: super restore or prayer potion, ancient brew or ranging potion, shark or summer pie. */
+const MUSPAH_SUPPLIES = [[3026, 139], [26342, 169], [385, 7218]];
+/** Kwuarm, dwarf weed, cadantine, lantadyme: the combat herb table's rows. */
+const MUSPAH_HERBS = new Set([213, 217, 215, 2485]);
+/** Raw shark 3/8, shark lure 3/8 and manta ray 2/8 of the shark table's 10/235. */
+const MUSPAH_SHARK_TABLE = new Map([[383, 3.75], [30900, 3.75], [391, 2.5]]);
+
+/**
+ * The Phantom Muspah (Wiki, Drops). A kill has one roll of 100 among the uniques, whose rows fill it, and "two rolls on
+ * the Phantom Muspah's secondary drop table". "There is a 2/9 chance to roll the supplies table. It replaces one of the
+ * normal loot rolls" and gives three items, one of each pair in MUSPAH_SUPPLIES. Every recorded kill (Leagues worlds)
+ * has one unique, and nearly all then two regular items, or one with the three supplies (rsprox 227/01767, 235/03329).
+ * The export has every unique, supply and combat herb as a separate roll and the main table once, with the shark table's
+ * rows rounded up. The shared 5/235 combat herb access is part of the main roll, which then fills its 235.
+ * The two larger essence amounts come in multiples of 5 and 10 (Wiki, and every recorded amount).
+ */
+function correctPhantomMuspah(table) {
+  // Already corrected: the supplies' own rows are gone.
+  if (!table || (table.entries || []).some((entry) => entry.roll_group === MUSPAH_UNIQUE)) return;
+  const supplies = MUSPAH_SUPPLIES.map((pair) => pair.map((id) =>
+    table.entries.find((entry) => entry.section === "Supplies" && entry.item_id === id)));
+  if (supplies.flat().some((entry) => !entry)) return;
+  table.rolls = 2;
+  table.entries = table.entries.filter((entry) => entry.section !== "Supplies");
+  for (const entry of table.entries) {
+    if (entry.section === "Unique") {
+      Object.assign(entry, { roll_group: MUSPAH_UNIQUE, once_per_kill: true });
+      if (entry.quantity[0] === 885) entry.quantity_step = 5;
+      if (entry.quantity[0] === 1970) entry.quantity_step = 10;
+    } else if (entry.section === "Herbs" && MUSPAH_HERBS.has(entry.item_id)) {
+      delete entry.separate_roll;
+      Object.assign(entry, { weight: entry.weight * table.main_max_roll / entry.out_of, out_of: table.main_max_roll });
+    } else if (entry.section === "Shark drop table") {
+      entry.weight = MUSPAH_SHARK_TABLE.get(entry.item_id) ?? entry.weight;
+    }
+  }
+  const [restores, potions, foods] = supplies;
+  const bundle = ({ item_id, name, quantity }) => ({ item_id, name, quantity });
+  for (const restore of restores) for (const potion of potions) for (const food of foods) {
+    table.entries.push({
+      ...bundle(restore),
+      section: "Supplies",
+      pre_roll: true,
+      once_per_kill: true,
+      roll_group: "phantom_muspah_supplies",
+      group_access_weight: 2,
+      group_access_out_of: 9,
+      weight: 1,
+      out_of: 8,
+      bonus_drops: [bundle(potion), bundle(food)],
+    });
+  }
+}
+
 function loadDrops() {
   tablesByNpc.clear();
   sharedTables.clear();
@@ -611,6 +681,7 @@ function loadDrops() {
       } else if (Number.isInteger(entry.item_id)) {
         entries.push({
           itemId: entry.item_id,
+          sourceName: entry.name,
           quantity: parseQuantityRaw(entry.quantity_raw) || [1, 1],
           noted: isNotedQuantity(entry.quantity_raw),
           weight: rarity.weight,
@@ -707,7 +778,8 @@ function rollQuantity(entry, context = null) {
   if (!Number.isInteger(min) || !Number.isInteger(max) || max < min) {
     return 1;
   }
-  return min + randomInt(max - min + 1);
+  const step = Number.isInteger(entry.quantity_step) && entry.quantity_step > 0 ? entry.quantity_step : 1;
+  return min + step * randomInt(Math.floor((max - min) / step) + 1);
 }
 
 /** Independent `weight / out_of` chance, `multiplier` times as likely. */
@@ -886,8 +958,29 @@ function locationTalisman(player) {
   return mapY(player) >= UNDERGROUND_Y ? ItemIdentifiers.CHAOS_TALISMAN : ItemIdentifiers.NATURE_TALISMAN;
 }
 
+/**
+ * A shared-table row can carry the amounts one monster takes from it: `quantity_multiplier` [min, max] times
+ * every item's own amount (the Wiki's `multiplier=2-3`), and `quantity_overrides` { item name: [min, max] },
+ * which state an item's whole amount (`OverrideWatermelonQuantity=30-45`).
+ */
+function sharedQuantity(entry, scale) {
+  const [min, max] = entry.quantity;
+  const override = scale?.overrides?.[entry.sourceName];
+  if (Array.isArray(override)) return override;
+  return Array.isArray(scale?.multiplier) ? [min * scale.multiplier[0], max * scale.multiplier[1]] : [min, max];
+}
+
+function wearsRabbitFoot(player) {
+  return player?.getEquipment?.()?.getAmount(pluginApi.core.ItemIdentifiers.STRUNG_RABBIT_FOOT) > 0;
+}
+
+/** Wiki (Drop table, bird nests): a worn strung rabbit foot takes 5 of the 65 seed nest slots out, as it does for trees. */
+function fewerSeedNests(entries) {
+  return entries.map((entry) => (entry.sourceName === "Bird nest (seeds)" ? { ...entry, weight: entry.weight - 5 } : entry));
+}
+
 /** `ringOfWealth: false` rolls the full pool even with a ring of wealth worn. */
-function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatLevel = null, sourceEntity = null } = {}) {
+function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatLevel = null, sourceEntity = null, scale = null } = {}) {
   // Shared tables reference each other (rare -> gem -> mega-rare), so cap the chain.
   if (depth > 4) {
     return [];
@@ -901,7 +994,7 @@ function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatL
   }
   const pool = ringOfWealth && isWearingRingOfWealth(player) && RING_OF_WEALTH_TABLES.has(name)
     ? entries.filter((entry) => !entry.nothing)
-    : entries;
+    : name === BIRD_NEST_TABLE && wearsRabbitFoot(player) ? fewerSeedNests(entries) : entries;
   // Published as per-item n/outOf slots sharing one pool, so roll the pool once and walk
   // cumulative weights. A roll past the last slot is a miss, which is the empty part of the pool.
   const outOf = pool === entries
@@ -921,9 +1014,9 @@ function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatL
         if (name === GEM_TABLE && entry.ref === MEGA_RARE_TABLE && !legendsQuestComplete(player)) {
           return [{ itemId: locationTalisman(sourceEntity ?? player), amount: 1, noted: false }];
         }
-        return rollSharedTable(entry.ref, player, depth + 1, { ringOfWealth, combatLevel, sourceEntity });
+        return rollSharedTable(entry.ref, player, depth + 1, { ringOfWealth, combatLevel, sourceEntity, scale });
       }
-      const [min, max] = entry.quantity;
+      const [min, max] = sharedQuantity(entry, scale);
       return [{
         itemId: entry.itemId,
         amount: min + randomInt(Math.max(1, max - min + 1)),
@@ -942,7 +1035,9 @@ function resolveEntry(entry, player, context = null) {
     // A row the Wiki gives several rolls of its shared table (the spectres' herb roll) rolls it that many times.
     const drops = [];
     for (let roll = RollCounts.pick(entry.roll_count_weights, randomInt); roll > 0; roll--) {
-      drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null }));
+      const scale = entry.quantity_multiplier || entry.quantity_overrides
+        ? { multiplier: entry.quantity_multiplier, overrides: entry.quantity_overrides } : null;
+      drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null, scale }));
     }
     pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
       player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
@@ -1053,8 +1148,9 @@ function rollOnce(table, entries, player, first = true, context = null, rules = 
     // A group whose rows are all uniques is one rarity roll with alternative outcomes, so it still
     // takes the boss rare multiplier row by row (Araxxor's halberd pieces). A quantity group like
     // Skotizo's ancient shards always rolls and only varies the amount: boosting its rare rows
-    // would lift the quantity distribution, so it keeps the rates it had before grouping.
-    const bonus = group.every((entry) => isUniqueEntry(entry))
+    // would lift the quantity distribution, so it keeps the rates it had before grouping. In a group
+    // of different items (the Muspah's essence, cache, icon and shard) only the uniques take it.
+    const bonus = group.every((entry) => isUniqueEntry(entry)) || new Set(group.map((entry) => entry.item_id)).size > 1
       ? (candidate) => rareMultiplier(table, candidate)
       : null;
     const entry = rollWeighted(group, Number(group[0]?.out_of), rules, bonus ?? undefined);
@@ -1153,7 +1249,7 @@ function rollTable(table, player, npc, context = killContext(player, npc), sourc
   for (const group of table.tertiary_groups || []) {
     if (group.type !== "exclusive") throw new Error("Unsupported tertiary group");
     const entry = OrderedRewards.group(group.entries, row => rulesMultiplier(row, rules) * entryMultiplier(table, row, chance));
-    if (entry) drops.push(...resolveEntry(entry, player, context));
+    if (entry && !fossilTurnedOff(entry, player)) drops.push(...resolveEntry(entry, player, context));
   }
   const hitNames = new Set();
   for (const entry of table.tertiary || []) {
@@ -1636,7 +1732,7 @@ module.exports = {
 
     api.log("registered", { lazy: true });
   },
-  _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest },
+  _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest, sharedQuantity },
 
   // Exposed for the smoke test.
   __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },

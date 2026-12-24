@@ -105,6 +105,7 @@ function die(t, tile, items, { killer = actor(t, tile), skulled = true, bot = fa
     loot: loot.map(([, id]) => nameOf(id)).sort(),
     lootMeta: new Map(loot.map(([, id, , meta]) => [id, meta])),
     coins: floor.filter(([owner, id]) => owner === killer && id === I.COINS).reduce((sum, [, , amount]) => sum + amount, 0),
+    graveAmount: (victim.getAttribute("gravestones:grave")?.items ?? []).reduce((sum, item) => sum + item.amount, 0),
     grave: (victim.getAttribute("gravestones:grave")?.items ?? []).map((item) => nameOf(item.id)).sort(),
   };
 }
@@ -132,10 +133,12 @@ test("an imbued barrelchest anchor pays the coins a plain one does", (t) => {
   assert.deepEqual([imbued.held, imbued.loot, imbued.coins], [names([I.BARRELCHEST_ANCHOR_IMBUE_SCROLL]), [], ANCHOR_COINS]);
 });
 
-test("ornamented elder chaos robes are lost and their kits stay with the victim", (t) => {
+test("ornamented elder chaos robes are lost and their kits go to the victim's grave", (t) => {
   const robes = ELDER_CHAOS();
   const death = die(t, WILDERNESS, robes.map(([id]) => id));
-  assert.deepEqual([death.held, death.loot], [names(robes.map(() => I.ELDER_CHAOS_ROBES_ORNAMENT_KIT)), names(robes.map(([, plain]) => plain))]);
+  assert.deepEqual([death.held, death.grave, death.loot],
+    [[], [nameOf(I.ELDER_CHAOS_ROBES_ORNAMENT_KIT)], names(robes.map(([, plain]) => plain))], "one stack of kits");
+  assert.equal(death.graveAmount, robes.length);
 });
 
 test("they come apart at any Wilderness level and on a PvP world as in the arena", (t) => {
@@ -143,10 +146,13 @@ test("they come apart at any Wilderness level and on a PvP world as in the arena
   const arena = die(t, ARENA, items);
   assert.deepEqual(arena.held, names([I.VESTAS_LONGSWORD_BH_INACTIVE_, I.DARK_BOW_IMBUE_SCROLL, I.ELDER_CHAOS_ROBES_ORNAMENT_KIT]));
   assert.deepEqual(arena.loot, names([I.DARK_BOW, I.ELDER_CHAOS_TOP, I.ARMADYL_GODSWORD, I.ARMADYL_GODSWORD_ORNAMENT_KIT]));
-  for (const tile of [WILDERNESS, DEEP_WILDERNESS]) assert.deepEqual(die(t, tile, items), arena);
+  // The arena makes no grave, so what goes to one elsewhere stays with the victim there.
+  const kit = nameOf(I.ELDER_CHAOS_ROBES_ORNAMENT_KIT);
+  const elsewhere = { ...arena, held: arena.held.filter((name) => name !== kit), grave: [kit], graveAmount: 1 };
+  for (const tile of [WILDERNESS, DEEP_WILDERNESS]) assert.deepEqual(die(t, tile, items), elsewhere);
   const world = new Boundary(0, 0x3fff, 0, 0x3fff, 0);
   WORLD_ZONE_BOUNDARIES.pvp.push(world);
-  try { assert.deepEqual(die(t, OUTSIDE, items), arena); } finally { WORLD_ZONE_BOUNDARIES.pvp.splice(WORLD_ZONE_BOUNDARIES.pvp.indexOf(world), 1); }
+  try { assert.deepEqual(die(t, OUTSIDE, items), elsewhere); } finally { WORLD_ZONE_BOUNDARIES.pvp.splice(WORLD_ZONE_BOUNDARIES.pvp.indexOf(world), 1); }
 });
 
 test("every ornamented item is lost as its plain item is, and its kit goes by whether it is tradeable", (t) => {

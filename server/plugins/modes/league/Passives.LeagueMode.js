@@ -284,10 +284,16 @@ function pvpKeepsItems(event) {
 /** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
 const pvpAsPvm = new WeakMap();
 
-/** `player-death:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
+/**
+ * `player-death:treat-as-pvm` { player, killer, preview, pvm }: a Wilderness PvP death is a PvM death (items to a grave).
+ * `preview`: only the Items Kept on Death screen asks. It has no PvP losses to show where such a death loses nothing either.
+ */
 function wildernessPvm(request) {
-  if (!passive(request.player, "lootKeysOff") || !isWildernessDeath(request.player)) return;
+  const { player, preview } = request;
+  if (!passive(player, "lootKeysOff") && !(preview && passive(player, "pvpKeepsItems"))) return;
+  if (!isWildernessDeath(player)) return;
   request.pvm = true;
+  if (preview) return;
   pvpAsPvm.set(request.player, { time: Date.now() });
 }
 

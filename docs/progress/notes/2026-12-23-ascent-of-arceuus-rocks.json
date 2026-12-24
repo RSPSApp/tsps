@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Ascent of Arceuus",
-  "note": "2026-12-23, branch fix/ascent-of-arceuus-rsprox-parity: the device is in one of the two rocks live uses (varbit 7865: 1 at 1722,3881, 2 at 1713,3892), an empty rock answers with live's message box, the smash is live's item box with glass_break, and Lord Trobin awake is the map's own (varbit 12147) instead of a second, private one: rsprox.com c8df92f4cf4b4463ae64a527ce666da5 ticks 1757-1786 and 1856, ec0ac4a8dcc448f7881f9295ec3c5f49 ticks 4777-4785, 58d96786c5ea4535bc5b0f6f51a45e55 ticks 2004-2036 and 2199-2206, f9557f420da644d390b337c3608a4ee9 ticks 15962-16005, 3191da8428044e688cba2c652e1a1eee ticks 5984-6271 and 521d9861c8cf4d6b88f819b244ae9ee6 ticks 1700-1729 (revisions 242 and 243, normal worlds). Ours: either rock is as likely. Verified by server/tests/ascent-of-arceuus-rocks.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/tests/ascent-of-arceuus-rocks.test.cjs"]
-}

@@ -199,10 +199,22 @@ test("monsters: a monster's wiki facts (combat level, aggressive, poisonous), by
     rat: sdk.data.db.monsters({ npc: 2510 }),
     rats: sdk.data.db.monsters({ npc: "Giant rat" }),
     cow: sdk.data.db.monsters({ npc: "Cow" })[0],
+    giant: sdk.data.db.monsters({ npc: 2098 })[0],
     nobody: sdk.data.db.monsters({ npc: "No such monster" }),
     none: sdk.data.db.monsters(),
   }), { maxTicks: 5 });
-  assert.deepEqual(result.rat, [{ id: 2510, name: "Giant rat", combatLevel: 26, aggressive: true, poisonous: false, maxHit: 3, attackSpeed: 4, members: false }]);
+  const { size, hitpoints, attackTypes, levels, bonuses, elementalWeakness, ...facts } = result.rat[0];
+  assert.deepEqual([result.rat.length, facts], [1, { id: 2510, name: "Giant rat", combatLevel: 26, aggressive: true, poisonous: false, maxHit: 3, attackSpeed: 4, members: false }]);
+  // The stat block of its wiki page, enough to compare weapons and styles against it.
+  const dump = require("../data/definitions/monsters-complete.json")["2510"];
+  assert.deepEqual([size, hitpoints, attackTypes], [dump.size, dump.hitpoints, dump.attack_type]);
+  assert.deepEqual(levels, { attack: dump.attack_level, strength: dump.strength_level, defence: dump.defence_level, magic: dump.magic_level, ranged: dump.ranged_level });
+  assert.deepEqual(bonuses, {
+    attack: dump.attack_bonus, strength: dump.strength_bonus, magic: dump.attack_magic, magicDamage: dump.magic_bonus, ranged: dump.attack_ranged, rangedStrength: dump.ranged_bonus,
+    defence: { stab: dump.defence_stab, slash: dump.defence_slash, crush: dump.defence_crush, magic: dump.defence_magic, light: dump.defence_ranged_light, standard: dump.defence_ranged_standard, heavy: dump.defence_ranged_heavy },
+  });
+  assert.equal(elementalWeakness, null);
+  assert.deepEqual(result.giant.elementalWeakness, { element: "earth", percent: 25 });
   assert.ok(result.rats.length > 1 && result.rats.every((m) => m.name === "Giant rat"), "a name covers every level of it");
   assert.equal(result.cow.aggressive, false);
   assert.deepEqual(result.nobody, []);

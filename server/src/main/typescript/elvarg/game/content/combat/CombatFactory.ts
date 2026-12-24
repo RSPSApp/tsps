@@ -1112,6 +1112,11 @@ export class CombatFactory {
         if (candidate.isNpc() && candidate.getTimers().has(TimerKey.ATTACK_IMMUNITY)) {
             return false;
         }
+        const area = attacker.getArea();
+        if (typeof area?.canHitSecondary === "function"
+            && PluginManager.callArea(area, "canHitSecondary", attacker, primaryTarget, candidate) === false) {
+            return false;
+        }
         if (CombatFactory.canAttackByPolicy(attacker, candidate) !== CanAttackResponse.CAN_ATTACK) {
             return false;
         }
@@ -2132,15 +2137,17 @@ export class CombatFactory {
         const BOW_NEEDS_ARROWS = resolveChatHighlights("@mes_hl_red@You'll need to equip some suitable arrows to use the bow you're holding.</col>");
         const emptyAmmo = () => reject(CombatFactory.firesArrows(rangedWeapon) ? BOW_NEEDS_ARROWS : NO_AMMO);
         // rsprox 230/00356.txt:8615 "You can't use that ammo with your crossbow.", 227/00550.txt:395792 "...your bow.".
-        const wrongAmmo = () => {
-            const weaponName = String(player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getDefinition().getName() ?? "");
-            return reject(`You can't use that ammo with your ${/crossbow|ballista/i.test(weaponName) ? "crossbow" : "bow"}.`);
-        };
+        const isCrossbow = () => /crossbow|ballista/i.test(String(player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getDefinition().getName() ?? ""));
+        const wrongAmmo = () => reject(`You can't use that ammo with your ${isCrossbow() ? "crossbow" : "bow"}.`);
         if (ammoData == null) {
-            // Something in the ammo slot that no launcher fires (a blessing, an unlit fire arrow, a grapple) is the
+            // Something in the ammo slot that no launcher fires (a blessing, an unlit fire arrow) is the
             // wrong ammo, not none: rsprox 237/01156.txt:729513, a crossbow with an Honourable blessing.
             const slotItem = player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
             if (!CombatFactory.usesWeaponSlotAmmo(rangedWeapon) && slotItem != null && slotItem.getId() !== -1 && slotItem.getAmount() > 0) {
+                // A crossbow with a mith grapple has its own line (rsprox.com 2325d95e t5823, a dragon crossbow). Ours: a ballista says the same.
+                if (slotItem.getId() === ItemIdentifiers.MITH_GRAPPLE_2 && isCrossbow()) {
+                    return reject("You cannot use grapple-tipped bolts for combat.");
+                }
                 return wrongAmmo();
             }
             return emptyAmmo();

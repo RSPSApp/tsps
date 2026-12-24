@@ -40,7 +40,7 @@ class ActionsActionsGettingAbout {
   /**
    * queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick
    * whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns,
-   * first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line.
+   * first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer lets short ones past and is finished in order with the other long ones.
    * Use it for any plan whose route may be long or not exist; a script waits for it as for any action.
    */
   async planRoute(x, y, z, options = {}) {
@@ -151,13 +151,13 @@ class SdkActionsGettingAbout {
    * Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its
    * origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click
    * opened a closed loc and the transport's own click is still to come. `{ error }` when nothing
-   * near offers it.
+   * near offers it, with `down: true` while the plant it cuts through is a stump.
    */
   clickTransport(transport) {
     const p = this.player();
     const travel = travelFor(this.core);
     const click = travel.resolveClick(p, transport);
-    if (click.error) return { error: click.error };
+    if (click.error) return { error: click.error, ...(click.down ? { down: true } : {}) };
     this.send(travel.clickPacket(p, click));
     // An "Open trapdoor" multiloc only opens: its descent is a second click (the Edgeville trapdoor 12266,
     // which now opens only from its east side, #7942). The floor check keeps multiloc doors stepping through.

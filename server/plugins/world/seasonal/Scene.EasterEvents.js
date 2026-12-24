@@ -5,6 +5,7 @@
 // Bunny and the vault Archibald. Everything here is installed when the window opens and
 // restored exactly when it closes, a restart included. Pattern: Scene.ChristmasDinner.js.
 const source = require("./data/easter-2026-archive.json");
+const Change = require("./Change.SeasonalEvents");
 const BUNDLE = "easter-2026";
 // RSProx rev237 recordings 03988-04042: npc_info adds easter26_easter_bunny (15578) at
 // 3159,3458,0 with spawnangle east (Wiki map pin 3159,3458).
@@ -15,14 +16,7 @@ const BUNNY = Object.freeze({ symbol: "easter26_easter_bunny", x: 3159, y: 3458,
 const VAULT_EGG = Object.freeze({ symbol: "easter26_egg_last_spot", x: 3191, y: 9827, z: 0, face: "SOUTH" });
 let scene = null;
 
-function sameTile(object, row) {
-  const p = object.getLocation();
-  return p.getX() === row.x && p.getY() === row.y && p.getZ() === row.z && object.getType() === row.shape;
-}
 function globalObject(object) { return !object.getPrivateArea() && !object.getOwner(); }
-function standingAt(core, row) {
-  return [...(core.MapObjects.mapObjects.get(core.MapObjects.getHash(row.x, row.y, row.z)) ?? [])].filter(globalObject);
-}
 function install(api, bundles) {
   const request = { bundles };
   api.emitCustomEvent("definition-archives:install", request);
@@ -56,22 +50,19 @@ function bundleFor(core) {
   for (const row of bundle.definitions) row.id = next[row.kind]++;
   return bundle;
 }
-function originals(core, row) {
-  // Exactly the ordinary map rows the event row replaced in the event-active cache.
-  return standingAt(core, row).filter(object => object.getLocation().getZ() === row.z &&
-    row.replaces.some(rep => rep.id === object.getId() && rep.shape === object.getType() && rep.rotation === object.getFace()));
-}
-function plan(core) {
+function plan(api) {
+  const { core } = api;
   return source.placements.map(row => {
     core.RegionManager.loadMapFiles(row.x, row.y, false);
     const region = core.RegionManager.getRegionid(core.RegionManager.regionIdForTile(row.x, row.y));
     if (!region?.isLoaded()) throw new Error("Original Easter scene region is not loaded");
-    if (standingAt(core, row).some(object => sameTile(object, row) && !object.isMapOriginal())) {
-      throw new Error("Runtime scenery occupies an original Easter tile");
+    // Exactly the ordinary map rows the event row replaced in the event-active cache.
+    const covers = object => row.replaces.some(rep => rep.id === object.getId() && rep.shape === object.getType() && rep.rotation === object.getFace());
+    const planned = { ...row, location: new core.Location(row.x, row.y, row.z), covers };
+    if (!Change.taken(api, planned) && Change.covered(core, planned).length !== row.replaces.length) {
+      throw new Error("Native scenery differs at an Easter tile " + row.x + "," + row.y + "," + row.z);
     }
-    const normal = originals(core, row);
-    if (normal.length !== row.replaces.length) throw new Error("Native scenery differs at an Easter tile " + row.x + "," + row.y + "," + row.z);
-    return { ...row, location: new core.Location(row.x, row.y, row.z), normal };
+    return planned;
   });
 }
 function spawn(api, row) {
@@ -87,17 +78,12 @@ function open(api) {
   try {
     const existing = [...c.CacheDefinitions.getDefinitionArchiveBundles()];
     if (existing.some(bundle => bundle.id === BUNDLE)) throw new Error("Another owner has installed the Easter archive");
-    const rows = plan(c), bundle = bundleFor(c);
+    const rows = plan(api), bundle = bundleFor(c);
     c.CacheDefinitions.getDefinitionArchiveChanges([...existing, bundle]);
     install(api, [...existing, bundle]);
     scene = { bundle, rows: [], npcs: [], ready: false };
-    for (const row of rows) {
-      const object = new c.GameObject(row.id, row.location, row.shape, row.rotation, null);
-      scene.rows.push({ ...row, object });
-      for (const original of row.normal) c.ObjectManager.deregister(original, true);
-      c.ObjectManager.register(object, true);
-    }
-    repairClipping(c, scene.rows);
+    scene.rows = rows.map(row => ({ ...row, object: new c.GameObject(row.id, row.location, row.shape, row.rotation, null) }));
+    Change.layOut(api, BUNDLE, "Easter 2026 scene", scene.rows, changed => repairClipping(c, changed));
     scene.npcs.push(spawn(api, BUNNY), spawn(api, VAULT_EGG));
     scene.ready = true;
     return { handled: true };
@@ -118,11 +104,7 @@ function close(api) {
     for (const npc of scene.npcs) if (npc) api.removeNpc(npc);
     scene.npcs = [];
     // Deregister while the archived types still exist, then put back the exact originals.
-    for (const row of scene.rows) if (c.World.getObjects().includes(row.object)) c.ObjectManager.deregister(row.object, true);
-    for (const row of scene.rows) for (const original of row.normal) {
-      if (c.MapObjects.get(original.getId(), original.getLocation(), null) !== original) c.ObjectManager.register(original, true);
-    }
-    repairClipping(c, scene.rows);
+    Change.takeAway(api, BUNDLE, scene.rows, changed => repairClipping(c, changed));
     install(api, c.CacheDefinitions.getDefinitionArchiveBundles().filter(bundle => bundle.id !== BUNDLE));
     scene = null;
     return { handled: true };
@@ -133,18 +115,7 @@ function close(api) {
 
 function replay(api, { regionId }) {
   if (!scene?.ready) return { handled: true };
-  const c = api.core, rows = scene.rows.filter(row => c.RegionManager.regionIdForTile(row.x, row.y) === regionId);
-  // A reloaded region recreates its native objects; take them down again and replay ours.
-  for (const row of rows) {
-    for (const object of standingAt(c, row)) {
-      if (object === row.object || !object.isMapOriginal()) continue;
-      if (row.replaces.some(rep => rep.id === object.getId() && rep.shape === object.getType() && rep.rotation === object.getFace())) {
-        c.ObjectManager.deregister(object, true);
-      }
-    }
-    if (!c.World.getObjects().includes(row.object)) c.ObjectManager.register(row.object, true);
-  }
-  repairClipping(c, rows);
+  Change.replay(api, scene.rows, regionId, changed => repairClipping(api.core, changed));
   return { handled: true };
 }
 

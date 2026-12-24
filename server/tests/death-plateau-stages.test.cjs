@@ -198,3 +198,23 @@ test("with a full pack the replacement pair drops to the floor too, and can be t
   assert.deepEqual([boots(f), onFloor(f).length, h.stage(f)], [0, 1, 72]);
   await takeFromFloor(f);
 });
+
+test("Harold, given a Blurberry Special before he was asked about the guard duty: he can still be asked", async (t) => {
+  for (const [from, to] of [[20, 30], [30, 30]]) {
+    const { f, npc } = meet(t, N.HAROLD, HAROLD, from, [I.PREMADE_BLURB_SP]);
+    const given = await play(f, npc, ["Can I buy you a drink?"]);
+    assert.ok(given.some(([text]) => text === "You give Harold a Blurberry Special."), "the drink is his");
+    h.ticks(f, 12);
+    while (h.shown(f)) await h.continueLine(f);
+    const seen = await play(f, npc, DUTY);
+    assert.ok(seen.some(([text]) => text.includes(DUTY[0])), JSON.stringify(seen));
+    assert.equal(h.stage(f), to);
+  }
+  // Told his weakness and given his ale, he is the drunk Harold of the recordings.
+  const { f, npc } = meet(t, N.HAROLD, HAROLD, 50, [I.PREMADE_BLURB_SP]);
+  await play(f, npc, ["Can I buy you a drink?"]);
+  h.ticks(f, 12);
+  while (h.shown(f)) await h.continueLine(f);
+  const seen = await play(f, npc);
+  assert.ok(seen.at(-1)[0].includes("Would you like to gamble?"), JSON.stringify(seen));
+});

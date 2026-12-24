@@ -1472,6 +1472,7 @@ export class OsrsClient {
         });
         this.clientScripts = new ClientScriptLoader({
             getCacheSystem: () => this.cacheSystem,
+            getArchivedScript: (id) => this.loaderFactory?.getArchivedFile?.("script", id),
         });
         this.chatTextMetrics = new ChatTextMetrics({
             getCacheSystem: () => this.cacheSystem,
@@ -2078,7 +2079,7 @@ export class OsrsClient {
             npcTypeLoader: this.npcTypeLoader,
             locTypeLoader: this.locTypeLoader,
             mapElementTypeLoader: this.mapElementTypeLoader,
-            dbRepository: new DbRepository(this.cacheSystem),
+            dbRepository: new DbRepository(this.cacheSystem, () => this.loaderFactory.getArchivedDbRows?.()),
             // Stat functions - read from skillsMap populated by server
             getStatLevel: (skillId: number) => {
                 const skill = self.skillsMap.get(skillId);
@@ -5625,7 +5626,8 @@ export class OsrsClient {
             this.playerEcs.setHeadIconPk(ecsIndex, pa.headIcons.skull ?? -1);
             let team = 0;
             try {
-                const equip = Array.isArray(pa?.equip) ? pa.equip : [];
+                // The composition's last slot is the beard's, where a Clan wars cape is worn.
+                const equip = [...(Array.isArray(pa?.equip) ? pa.equip : []), ...pa.compositionItems.values()];
                 for (let i = 0; i < equip.length; i++) {
                     const itemId = Number(equip[i]) | 0;
                     if (itemId < 0) continue;
@@ -5735,6 +5737,7 @@ export class OsrsClient {
         }
         const appearance = new PlayerAppearance(gender, colors, kits, equip, headIcons, payload?.npcTransformationId);
         appearance.pronouns = Number.isInteger(payload?.pronouns) ? payload.pronouns : gender;
+        if (Number(payload?.jawItem) >= 0) appearance.compositionItems.set(11, payload.jawItem | 0);
         return appearance;
     }
 

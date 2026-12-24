@@ -136,6 +136,20 @@ STALLS.set("Scimitar Stall", { ...APE_ATOLL_STALL, respawnTicks: 32, petBase: 36
   rewards: [["IRON_SCIMITAR", 1, 23], ["STEEL_SCIMITAR", 1, 13], ["MITHRIL_SCIMITAR", 1, 3], ["ADAMANT_SCIMITAR", 1, 1]] });
 const MISSED_THEFT_MESSAGE = "You attempt to steal from the stall but you miss your chance...";
 const MONKEY_FORM_MESSAGE = "You wouldn't like to blow your cover by getting caught stealing.";
+const COMBAT_MESSAGE = "You can't steal from the market stall during combat!";
+
+/**
+ * Live refuses a theft through 9 ticks after a monster's last hit and allows it on the 10th (rsprox 910449: hit at
+ * t8841, refused at t8850, stolen at t8851). The 8-tick hold other combat checks read runs out on the 8th, before that
+ * turn's click on a stall, so the 8th and 9th are added here. A monster that dies lets go at once (rsprox 910481
+ * t17475-17476), so only a hold that ran out by itself counts for those two.
+ */
+const TICKS_AFTER_HOLD = 2;
+
+function heldByCombat(player) {
+  return core.CombatFactory.inCombat(player) || player.getCombat().ticksSinceMonsterHoldExpired() < TICKS_AFTER_HOLD;
+}
+
 const CLOTHES_STALL_MESSAGE = "You don't really see anything you'd want to steal from this stall.";
 
 STALLS.set("Baker's stall", STALLS.get("Bakery stall"));
@@ -473,6 +487,13 @@ function handleStealFromStall(event) {
   if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < stall.level) {
     player.sendMessage(`You need a Thieving level of at least ${stall.level} to do this.`);
     event.handled = true;
+    return;
+  }
+  // Live: refused once an attacker has swung, not while a guard is still walking over. The thief only turns
+  // to the stall: no theft animation, and no guard or owner calls out (rsprox.com 46207335 t15570-15593).
+  if (heldByCombat(player)) {
+    player.setPositionToFace(event.object.getLocation());
+    player.sendMessage(COMBAT_MESSAGE);
     return;
   }
   if (!event.repeat && !player.getClickDelay().elapsedTime(stall.stealDelayMs ?? STEAL_DELAY_MS)) {

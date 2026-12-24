@@ -89,6 +89,14 @@ export abstract class Area {
     }
 
     /**
+     * Asked of the attacker's area for each target an attack would hit besides its first (a barrage, a
+     * chinchompa). Only false vetoes; `canAttack` is still asked about the same pair.
+     */
+    canHitSecondary(attacker: Mobile, primary: Mobile, candidate: Mobile): boolean | null {
+        return null;
+    }
+
+    /**
      * Pure queued-walking policy on world-coordinate southwest anchors. Only
      * false vetoes the resolved step; null/true cannot bypass clipping or
      * occupancy. Does not govern teleports or direct placement.
@@ -155,6 +163,14 @@ export abstract class Area {
 
     /** Whether this area is singles-plus combat (docs/single-combat.md). Multi-combat wins where both apply. */
     public isSinglesPlus(): boolean {
+        return false;
+    }
+
+    /**
+     * Whether a bot in here gets every turn, as a player does, idle and unwatched too. For areas whose `process` is a
+     * clock (a machine that strikes every fifth tick): the turns a bot skips elsewhere would be missed beats.
+     */
+    public runsEveryTurnForBots(): boolean {
         return false;
     }
 

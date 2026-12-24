@@ -13,7 +13,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  const MERCENARIES=[13535,13536,13537],SPY=13545,CAPTIVE=13546,OUTSIDER=13555,DRUID=13554;
  const TELEORB=29536,SEED=5300,ENRICHED_SEED=29538,ENRICHED_HERB=29530;
  const DYE=6955,LENS=4542,ROSE_LENS=6956,SERUM=29532,SUPER_SERUM=29531,SKETCH=29533;
- const PAPYRUS=970,CHARCOAL=973,COINS=995,DIBBER=5343;
+ const PAPYRUS=970,CHARCOAL=973,COINS=995;
  const COUNTERS=[53285,53286,53287],PATCHES=[53290,53291,53292],CELL=53281,DRAWERS=[53306,53307];
  const FIRST=['Turael','Mazchna','Duradel','Cyrisus'],SECOND=['Ghommal','Harrallak Menarous','Sloane'];
  const RECRUIT_IDS=[13618,13620,13622,13559,13613,13615,13616];
@@ -194,7 +194,9 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  function plant({player,itemId,objectId}){
   objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
   if(itemId!==ENRICHED_SEED||!PATCHES.includes(objectId)||stage(player)!==270)return false;
-  if(!held(player,DIBBER)&&!player.getAttribute('barbarian-training:farming')){player.sendMessage('You need a seed dibber to plant this seed.');return true;}
+  // A dibber, unless Otto's planting lesson is finished (Wiki, While Guthix Sleeps); Farming's own check, required at use: it loads core classes.
+  const {requireTool}=require('../../skills/farming/Patches.Farming.js');
+  if(!requireTool(player,'Seed dibber','You need a seed dibber to plant this seed.'))return true;
   player.getInventory().deleteNumber(ENRICHED_SEED,1);advance(player,280);sync(player);player.sendMessage('You plant the enriched snapdragon seed.');return true;
  }
  function harvest({ player, objectId, definition }) {

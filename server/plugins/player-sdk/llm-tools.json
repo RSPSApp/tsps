@@ -86,7 +86,7 @@
   },
   "actions_clickTransport": {
     "signature": "sdk.client.actions.clickTransport(transport)",
-    "description": "Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click opened a closed loc and the transport's own click is still to come. `{ error }` when nothing near offers it.",
+    "description": "Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click opened a closed loc and the transport's own click is still to come. `{ error }` when nothing near offers it, with `down: true` while the plant it cuts through is a stump.",
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_closeBank": {
@@ -286,7 +286,7 @@
   },
   "actions_planRoute": {
     "signature": "sdk.client.actions.planRoute(x, y, z, options = {})",
-    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
+    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer lets short ones past and is finished in order with the other long ones. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
     "section": "Getting about"
   },
   "actions_questHelper": {
@@ -711,7 +711,7 @@
   },
   "queries_unmetRequirements": {
     "signature": "sdk.client.queries.unmetRequirements(requirement = {})",
-    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"`, `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"` (`\"WORN_616=1\"`: worn, not only carried), `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
     "section": "queries"
   },
   "queries_weaponInterface": {
@@ -1371,7 +1371,7 @@
   },
   "read_spellbook": {
     "signature": "sdk.client.read.spellbook(handle)",
-    "description": "The player's spellbook: \"normal\", \"ancient\" or \"lunar\".",
+    "description": "The player's spellbook: \"normal\", \"ancient\", \"lunar\" or \"arceuus\".",
     "section": "read"
   },
   "read_takeClient": {

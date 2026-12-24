@@ -5,9 +5,17 @@
 
 const { MAIN_MODAL_UID, cacheDefinitions, track } = require("../../runtime/Sdk.PlayerSdk").shared;
 const { PLAYER_INTERACTION_OFFSET } = require("../mirror/ClientScene.PlayerSdk");
+const SCENE_TILES = 104;
 
 /** The child of a window's frame that the client's frame script writes the title in. */
 const TITLE_CHILD = 1;
+
+/** A loc's size in the cache, when it covers more than its own tile: a client's scene has it on each of them, and Quest Helper looks there. */
+function wideSize({ id, type }) {
+  if (type !== 10 && type !== 11) return null;
+  const { sizeX = 1, sizeY = 1 } = cacheDefinitions().getObject(id) ?? {};
+  return sizeX > 1 || sizeY > 1 ? { sizeX, sizeY } : null;
+}
 
 /** An open interface's components as the client draws them: the cache's look (a piano's key letters are never sent), then what the server sent. */
 function drawnComponents(view, group) {
@@ -51,6 +59,13 @@ class SdkReadQuestHelper {
     const region = view.scene?.region;
     const copy = region?.instance ? region : null;
     const base = (zone) => (zone - 6) * 8;
+    // The scene's corner stays where the client last built its map while the player walks in it (Quest Helper reads scene tiles).
+    const holds = (zone, tile) => zone != null && tile >= base(zone) && tile < base(zone) + SCENE_TILES;
+    const built = region && holds(region.regionX, me.x) && holds(region.regionY, me.y) ? region : null;
+    const baseX = base(copy?.regionX ?? built?.regionX ?? me.x >> 3);
+    const baseY = base(copy?.regionY ?? built?.regionY ?? me.y >> 3);
+    // A client has nothing past its scene's edge, and a bridge built before it left such objects out fails on the first one.
+    const inScene = ({ x, y }) => x >= baseX && x < baseX + SCENE_TILES && y >= baseY && y < baseY + SCENE_TILES;
     const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
     const skills = {};
     for (const skill of this.getSkills()) skills[String(skill.name).toUpperCase()] = { real: skill.baseLevel, boosted: skill.level, xp: skill.experience };
@@ -79,10 +94,10 @@ class SdkReadQuestHelper {
         index: npc.index, ecsIndex: npc.index, id: npc.id, transformedId: npc.shownId, name: npc.name ?? "", x: npc.x, y: npc.y, plane: npc.z,
         animation: npc.animation ?? -1, orientation: 0, combatLevel: npc.combatLevel ?? 0, interactingIndex: faced(npc),
       })),
-      objects: this.getNearbyLocs({ radius }).map((loc) => ({ id: loc.id, x: loc.x, y: loc.y, plane: loc.z ?? me.z, type: loc.type ?? 10, orientation: loc.orientation ?? 0 })),
-      groundItems: this.getGroundItems({ radius }).map((item) => ({ id: item.id, quantity: item.amount, x: item.x, y: item.y, plane: item.z })),
+      objects: this.getNearbyLocs({ radius }).filter(inScene).map((loc) => ({ id: loc.id, x: loc.x, y: loc.y, plane: loc.z ?? me.z, type: loc.type ?? 10, orientation: loc.orientation ?? 0, ...wideSize(loc) })),
+      groundItems: this.getGroundItems({ radius }).filter(inScene).map((item) => ({ id: item.id, quantity: item.amount, x: item.x, y: item.y, plane: item.z })),
       widgets, weight: Math.trunc(view.weightKg ?? 0),
-      baseX: base(copy?.regionX ?? me.x >> 3), baseY: base(copy?.regionY ?? me.y >> 3), ...(copy && { instanceTemplateChunks: copy.instance }), plane: me.z, tick: this.tick(),
+      baseX, baseY, ...(copy && { instanceTemplateChunks: copy.instance }), plane: me.z, tick: this.tick(),
     };
   }
 }

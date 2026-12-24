@@ -92,10 +92,10 @@ function createHideout(api, ctx) {
     return false;
   }
 
-  /** Captured: he is not asked about the cave goblins until Zanik has heard the deacon. */
+  /** The cave goblins are asked about in the first menu of a talk, not in those after an answer (rsprox 923654 and another recording). */
   function menu(notice) {
     const { player } = notice;
-    if (ctx.stage(player) !== STAGE.INFILTRATING || ctx.hasBit(player, BIT.HEARD_DEACON)) return;
+    if (ctx.stage(player) !== STAGE.INFILTRATING || typeof notice.chosen !== "string") return;
     const options = notice.options ?? notice.step?.options;
     if (!options?.some((option) => option.text === GOBLIN_QUESTION)) return;
     notice.options = options.filter((option) => option.text !== GOBLIN_QUESTION);
@@ -170,7 +170,8 @@ function createHideout(api, ctx) {
       ctx.tour.once(player, "deacon", near(player, DEACON, SPEAKER_RANGE), () => hearDeacon(player));
       return;
     }
-    if (!ctx.hasBit(player, BIT.TALKED_JOHANHUS) || !ctx.hasBit(player, BIT.TALKED_GUARD)) return;
+    // Neither player in the recordings (rsprox 923654 and another recording) spoke to a guard first.
+    if (!ctx.hasBit(player, BIT.TALKED_JOHANHUS)) return;
     ctx.tour.once(player, "rubble", near(player, TRAPDOOR_TILE, RUBBLE_RANGE), () => spotTrapdoor(player));
   }
 

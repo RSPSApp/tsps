@@ -236,8 +236,9 @@ function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, u
  * "AXE=1&MACHETE=1" (all of), "AIR_RUNE=3|DUST_RUNE=3" (any of), a quantity of 0 meaning
  * none held; quests by name; varbits/varps "538=1", ">", "<", "&" (bits set), "@" (a
  * cooldown, not checked); an item alternative UNLOCK_<NAME> is an account unlock (a stored
- * canoe axe, a diary). `player` reads the state: level(skill name) (undefined when unknown),
- * count(item ids), unlocked(name without UNLOCK_; false when the server doesn't track it),
+ * canoe axe, a diary), and WORN_<item group or id> asks for the item worn, not only carried
+ * (the beads of the dead at the ancient metal gate). `player` reads the state: level(skill name) (undefined when unknown),
+ * count(item ids) carried or worn, worn(item ids), unlocked(name without UNLOCK_; false when the server doesn't track it),
  * questComplete(name), varbit(id), varp(id).
  */
 function unmetRequirements(transport, itemGroups, player) {
@@ -253,9 +254,11 @@ function unmetRequirements(transport, itemGroups, player) {
     const met = all.split("|").filter(Boolean).some((option) => {
       const [name, quantity] = option.split("=");
       if (name.startsWith("UNLOCK_")) return player.unlocked(name.slice("UNLOCK_".length)) === true;
-      const ids = itemGroups[name] ?? (Number.isInteger(Number(name)) ? [Number(name)] : []);
+      const worn = name.startsWith("WORN_");
+      const item = worn ? name.slice("WORN_".length) : name;
+      const ids = itemGroups[item] ?? (Number.isInteger(Number(item)) ? [Number(item)] : []);
       const required = Number(quantity) || 0;
-      const held = player.count(ids);
+      const held = worn ? player.worn(ids) : player.count(ids);
       return required === 0 ? held === 0 : held >= required;
     });
     if (!met) reasons.push(`items ${all}`);

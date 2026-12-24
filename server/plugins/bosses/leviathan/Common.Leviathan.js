@@ -38,12 +38,18 @@ function normalKills(player) {
   return Math.max(count(player, KILLS_ATTRIBUTE), Math.max(0, Math.trunc(Number(request.total) || 0)));
 }
 const location = ([x, y, z = 0]) => new core.Location(x, y, z);
+/** The source tile a copy's south-west corner stands for: the quest's copy starts a chunk further east than the island's. */
+function corner(area) {
+  const { sourceChunkX, sourceChunkY } = area.getChunk(0, 0, 0) ?? data.instance;
+  return [sourceChunkX * 8, sourceChunkY * 8];
+}
 function tile(area, [x, y, z = 0]) {
-  return area.tile(x - data.instance.sourceChunkX * 8, y - data.instance.sourceChunkY * 8, z);
+  const [west, south] = corner(area);
+  return area.tile(x - west, y - south, z);
 }
 function sourceTile(area, at) {
-  return [at.getX() - area.getBaseX() + data.instance.sourceChunkX * 8,
-    at.getY() - area.getBaseY() + data.instance.sourceChunkY * 8, at.getZ()];
+  const [west, south] = corner(area);
+  return [at.getX() - area.getBaseX() + west, at.getY() - area.getBaseY() + south, at.getZ()];
 }
 function later(ticks, action) {
   const { Task, TaskManager } = core;
@@ -67,10 +73,15 @@ function tileGraphic(player, area, at, name, delay = 0, height = 0) {
 function sound(player, name, delay = 0, loops = 1) {
   player.getPacketSender().sendSoundEffect(data.sounds[name], loops, delay, 0);
 }
+/** A game message in live's highlight colours, which follow the player's chatbox (opaque or transparent). */
+function message(player, text) {
+  const transparent = player.getPacketSender().getVarbit(4608) === 1; // chatbox_transparency
+  player.sendMessage(core.resolveChatHighlights(text, transparent));
+}
 /** A positioned sound at an arena source tile (the boss's hit and death sounds, radius 15). */
-function areaSound(player, area, at, name) {
+function areaSound(player, area, at, name, radius = data.sounds.areaRadius) {
   const where = tile(area, at);
-  player.getPacketSender().sendAreaSound(data.sounds[name], where.getX(), where.getY(), where.getZ(), 1, 0, data.sounds.areaRadius);
+  player.getPacketSender().sendAreaSound(data.sounds[name], where.getX(), where.getY(), where.getZ(), 1, 0, radius);
 }
 /**
  * Swaps the loc of a shape on an arena tile (the handholds, the island rowboat) for another, as one
@@ -108,19 +119,20 @@ function trackDamage(fight, hit, avoidable = true, reason = null) {
     if (taken > 0 && avoidable && !fight.stopped && !fight.over && !fight.session.ended && fight.session.fight === fight) {
       const wasPerfect = fight.perfect;
       fight.perfect = false;
-      if (wasPerfect && reason && !fight.awakened)
+      if (wasPerfect && reason && !fight.awakened && !fight.quest)
         api.emitCustomEvent("combat-achievements:failed", { player: fight.player, task: "Perfect Leviathan", reason });
     }
   });
 }
-function biteDamage(fight, amount) {
+/** The engine reads the prayer in the player's turn on the bite's own tick (CombatFactory.addPendingHit), whenever it lands. */
+function biteDamage(fight, amount, delay = 0) {
   if (!fight.alive()) return;
   const { CombatMethod, CombatType, PendingHit, CombatFactory } = core;
   const method = new (class extends CombatMethod { type() { return CombatType.MELEE; } hits() { return []; } })();
   // Only the physical bite enters ordinary combat resolution: its recoil and
   // Vengeance are part of the documented normal speed-running strategy.
   const hit = new PendingHit(fight.boss, fight.player, method,
-    { delay: 0, damage: amount, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    { delay, damage: amount, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
   for (const part of hit.getHits()) trackDamage(fight, part);
   // Area processing follows the player's HP pass. Resolve through the next
   // actual player queue pass, so HP/perfect grading precedes a lethal reflected
@@ -159,7 +171,7 @@ function shadowSpell(spell) {
   return ["SHADOW_RUSH", "SHADOW_BURST", "SHADOW_BLITZ", "SHADOW_BARRAGE"].some(name =>
     core.CombatSpells[name].getSpell().spellId() === spell?.spellId?.());
 }
-module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, replaceLoc, damage, biteDamage, protectedFrom, projectile, tileProjectile,
+module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, message, replaceLoc, damage, biteDamage, protectedFrom, projectile, tileProjectile,
   shadowSpell,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, AWAKENED_BEST_ATTRIBUTE, DEATHS_ATTRIBUTE,
   get api() { return api; }, get core() { return core; }, get data() { return data; }, get ids() { return ids; } };

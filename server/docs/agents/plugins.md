@@ -262,6 +262,9 @@ api.onCustomEvent("slayer:assignment", (request) => {
   `event.handled`), and the emitter reads it straight after.
 - The emitter owns the event name and payload shape; the listener owns the handler. Adding
   a new cross-plugin interaction means a new event name, not new `PluginManager` surface.
+- Before a plugin asks another player something (an invitation, a challenge, a window to accept), it emits
+  `player:can-answer` `{ player, canAnswer: true }` and refuses when `canAnswer` comes back false. The bots
+  plugin answers for bots, so no other plugin checks for one there.
 
 ## Turning plugins on and off
 

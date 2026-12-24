@@ -178,17 +178,21 @@ class ActionsActionsQuestHelper {
     const cache = this.sdk.data?.cache;
     qh.locs ??= new Set();
     qh.varbitTypes ??= new Set();
+    // The interfaces opened since the last ask that was answered, as RuneLite posts WidgetLoaded: a helper reads some only then.
+    const open = new Set(this.sdk.client.read.getInterfaces().map((group) => group.groupId));
+    const loaded = [...open].filter((groupId) => !qh.open?.has(groupId)).map((groupId) => ({ type: "widgetLoaded", groupId }));
     let reply = null;
     for (let round = 0; round < QUEST_HELPER_ROUNDS; round++) {
       const sequence = (qh.sequence += 1);
       const before = read().error;
       const snapshot = withCacheDefinitions(this.sdk.client.read.getQuestHelperSnapshot({ radius }), qh, cache);
-      send({ type: "evaluate", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }), sequence, snapshot, events });
+      send({ type: "evaluate", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }), sequence, snapshot, events: [...loaded, ...events] });
       reply = await wait(() => read().results.find((r) => r.session === session && r.sequence === sequence), before);
       if (!reply || reply.code || !learnRequests(reply.requests, qh, cache)) break;
     }
     if (!reply) return fail("timeout", "Quest Helper sent no step within " + timeoutTicks + " ticks");
     if (reply.code) { qh.questKey = null; return fail("error", "Quest Helper: " + (reply.message ?? reply.code), { error: reply }); }
+    qh.open = open;
     return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step: reply.activeStep ?? null, result: reply });
   }
 }

@@ -307,6 +307,13 @@ Two quest plugins handled a loc by id alone, so every placement of it went to th
 
 The sync had left these ladders and tunnels alone as another plugin's. With the quests fixed, the captures cover them.
 
+**Dragon Slayer II** did the same with a loc that has one placement: it answered every click on the Shayzien Crypts' entrance
+(32403) and refused outside Camorra's step, so nobody could enter the crypts, which are open to everyone
+([Wiki](https://oldschool.runescape.wiki/w/Shayzien_Crypts?oldid=15419251)). It now takes the click only on
+Camorra's step, while the player doesn't hold his key piece. The entrance and the ladder out (32401) have rows added by
+hand, with a `source` on each: rsprox's LOC search finds neither in any recording (2026-12-23), so the landings are the
+agent `transports.json`'s and the timing is ours.
+
 ## The Karamja volcano
 
 The Karamja and TzHaar plugins skipped the volcano dungeon: the rocks went straight to the TzHaar city, and the city's exit straight to the surface. Now it goes as in the game:
@@ -332,10 +339,11 @@ the tile it was clicked from (`loc-teleports.test.cjs`).
   tower ladder, Enakhra's temple ladder, the Clock Tower cellar ladder, the Last Light and Lovakengj
   quest spiral staircases.
 
-**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped: it leads into the
-Slayer-only area (Wiki), and the one recording (local 1001569) only crosses in, leaving by teleport,
-so an entry would be one-way and strand the player. The Fremennik warrior ladder (4187) is skipped for the
-same reason: only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
+**Decisions:** the Brimhaven Dungeon's metal dragon crevice (30198) is skipped by the sync: the one
+recording (local 1001569) only crosses in, leaving by teleport. It leads into the Slayer-only area
+(Wiki), so its rows were added by hand, both ways, together with that area's guard
+([task-only-slayer-rooms.md](task-only-slayer-rooms.md)). The Fremennik warrior ladder (4187) is skipped
+because only the way down is captured, and its exit ladder (4188) has no handler. The Ardougne prison staircase (35791) is Song of the Elves'
 (`enterPrison`); its one capture is the quest's prison-entry scene. The Taverley Dungeon cave into Cerberus's lair is skipped (`skip.names`): the lair is
 a boss area tsps has no plugin for, and the one capture is a Leagues world's.
 
@@ -498,12 +506,48 @@ conversation is the one branch the captures show (the player has "killed a few o
 Not part of this: the cave's darkness and insects without a light source, and the Witchwood
 icon's protection.
 
+## Dead exits and entrances (2026-12-23)
+
+Locs whose click did nothing, although `transports.json`, the cache or the Wiki has them lead somewhere.
+Captured are Ver Sinhaza's doors and Molch's Strange hole and two of its dwellings. Of the others neither rsprox.net nor
+rsprox.com has a crossing (searched by object, and on rsprox.com by words and by the tiles players were moved from and
+to too); each row says where its landing, animation and ticks come from.
+
+- **Ways out that stranded the player**: Entrana Dungeon's Magic door (2407, to the Wilderness at
+  3250,3772), the Ancient Cavern's Aged logs (25216), the Iorwerth Dungeon's Steps (36691), the Chasm of
+  Fire's Rope (30234), two of the Ice Troll Caves' three Cave openings (21597, 21599), Trollweiss
+  Mountain's Tunnels (5011, 5013), the Lizardman Temple's Strange hole (34422), and ladders and stairs under
+  Yanille (15657), Sophanem (20356, 20357), the Ice Queen's Lair (17385) and the Abandoned Mine (4968).
+- **Areas nobody could walk into**: the Kurask Lair (60202, 60203), Minotaurs' Rest Cave (60173, 60174),
+  Sunbleak Cave (60129, 60144), and the cave between the Wrath Altar's island and the Myths' Guild (31606,
+  31807). The Wiki pins both ends; the landings are the walkable tiles in front of them.
+- **Molch**: all four Lizard dwellings lead into the Lizardman Temple (Wiki), and the Strange hole in it (34422) out
+  onto the step pyramid at 1292,3676. 34402 (rsprox 3276), 34404 and 34422 (rsprox.com, rev 243,
+  9405d6837b8244138374f753124a1f84@7296-7441) are captured; 34403 and 34405 land under themselves as the captured two
+  do. Each opens a message box with its sound as the screen fades out. Live closes that box as it moves the player and
+  shows a second one with the fade back in ("You land in a puddle. There is no way back.", "After many twists and
+  turns, you find your way out of the temple."); a row has one box, so that second one is missing.
+- **The Grand Tree**: the Trapdoor (2446) down to the mine and the Roots (2451) in it ask for The Grand
+  Tree's completion (Wiki). The refusals are TSPS's wording, and the two ticks the roots take are TSPS's.
+- **The Death Altar's back way**: the Cave (9974) in the dwarves' camp and the Tunnel (9977) at the altar.
+  9974 is a multiloc on `mourning_light_door_1_c_first_time` (varbit 1330), which nothing set; Mourning's End
+  Part II sets it once the player has been through the altar's light door, and keeps that in the save. The map
+  has the Cave twice: in the camp (2311, 9792) and in Song of the Elves' copy of it (2439, 6080).
+- **Other**: Ver Sinhaza's castle doors (32659, 32660; rsprox 395 and 396), Dorgesh-Kaan's Agility ladder
+  up (22600, which stopped on an empty floor), the Observatory's Stairs down (25434), the Stalker Den's
+  Caves (57273, 57274) and the Tower of Voices' and Grand Library's Teleport Platforms (36614, 36615).
+
+Three more have their own handlers: Ungael's boat back (31989, `ferries.json`), the way out of Dragon Slayer
+II's laboratory (32047, `DragonSlayerII.Quest.js`) and the Wrath Altar's portal (34759,
+`Runecrafting.plugin.js`). The Stranglewood's rowboats (48720, 49491) run after Desert Treasure II too; the way in
+after the quest is captured (rsprox 3285 t18197-18205, 3344 t103-118).
+
 ## Wizards' Guild portals
 
 The Wizards' Guild's top floor has three one-way portals, Enter only, with no return portal at the other end ([Wiki: Wizards' Guild](https://oldschool.runescape.wiki/w/Wizards%27_Guild)). Getting in needs 66 Magic, so the portals check nothing more.
 
 - **Sorcerer's Tower Portal** (`thormacportal`, 2158, west wall, 2585,3087,2): user's rsprox recording local 1001616 (rev 241), ticks 362-364. On the tick after arriving: "You enter the magic portal..." and "You teleport to the Sorcerer's Tower." (spam), then the teleport to 2703,3406,0, with no animation, sound or fade.
-- **Wizards' Tower Portal** (`wiztowerportal`, 2156) and **Dark Wizards' Tower Portal** (`darkwizportal`, 2157): not captured, so they still do nothing. Their messages and landing tiles are unknown.
+- **Wizards' Tower Portal** (`wiztowerportal`, 2156) to 3109,3159 and **Dark Wizards' Tower Portal** (`darkwizportal`, 2157) to 2907,3333: not captured. The landings are the agent's `transports.json`; the tick and the two lines are the recorded portal's, with their own tower's name.
 
 ## Waterbirth Island cave warning
 
@@ -527,6 +571,17 @@ Wiki (Doomsayer) calls warning 1 "Dagannoth Kings' Ladder", triggered by "Enteri
 lair"; every capture of screen 574 follows this entrance, and none follows the Kings' ladder
 (`dagannoth_ladder_base_ext2`), so the recordings decide where it shows. All the captures are from
 Leagues V worlds.
+
+## Jormungand's Prison
+
+The Fremennik Exiles answered every click on the Island of Stone's cave (37433) and did nothing from the Jormungand's
+death on, though the prison stays open ([Wiki](https://oldschool.runescape.wiki/w/Jormungand%27s_Prison?oldid=15271568)).
+The quest now takes the click only until then. The cave, the exit steps (37411) and the inner steps (37417) have rows
+added by hand, with a `source` on each. The way in is recording 1862's (revision 227, a Leagues world), of a player who
+has finished the quest: the fade out two ticks after arriving, the landing on the fourth and the fade back in on the
+fifth. No recording clicks either pair of steps, so their landings are the agent `transports.json`'s and their timing is
+ours: one tick for the exit, and two for the inner steps, as nearly every two-way row takes (in one, a double click can
+lead straight back). An old save left at Brundt's talk finds him inside.
 
 ## Araxxor's web tunnels
 
@@ -571,6 +626,20 @@ The way out isn't captured: none of the recordings in the dungeon leaves through
 2796,3615, the tile the agent `transports.json` gives and the one captured players stood on to enter,
 and it takes the entrance's one-tick move with nothing played (ours).
 
+## Crossings with no recording of their own
+
+Added by hand on 2026-12-23, with a `source` on each row. Ladders asked "Which way would you like to climb?" for the
+stairs and ropes and then found nothing on the map either way; the tower's ladder did nothing. Every landing is the agent
+`transports.json`'s:
+
+- **Tarn's Lair:** the stairs 17098 at 3144,4548, 3158,4556 and 3184,4556 and 18973 at 3141,4554. The same stairs are
+  recorded elsewhere in the lair and land four tiles on, a floor down, as these do; the sound (775) and ticks are theirs.
+- **Stalker Den:** the ropes 57275 and 57276, each from either side. The two ticks are ours, as nearly
+  every two-way row takes (in one, a double click can lead straight back).
+- **Ranging Guild:** the tower ladder 11661, past the middle floor to plane 2, and its ladder down (11662), back to the
+  ground. Ladders left the player going down on the middle floor, whose ladder only climbs up. They play the ordinary
+  ladder's climbs (828 and 827) and ticks.
+
 ## Jatizso's wall towers
 
 Jatizso's five wall towers each have a ladder (`frisd_izso_ladder_bottom`, 21395, Climb-up) on
@@ -585,3 +654,20 @@ tower's animation and ticks, and lands on the tile in front of the ladder (west 
 north of the other two), as the captured tower does and as the agent `transports.json` gives both
 ways. rsprox's LOC search finds 21395 and 21396 only in recordings 3027 and 1858, and the sync took
 no entry for these four from either, so none of them is captured.
+
+## Miscellania and Etceteria dungeon
+
+Royal Trouble answered the dungeon's crevices during the quest only, and the hole in Etceteria (15203) had no code, so
+from the quest's completion on neither end led in, though the dungeon stays open
+([Wiki](https://oldschool.runescape.wiki/w/Miscellania_and_Etceteria_dungeon?oldid=15395716)). The crevices
+(15186, 15187, 15194, 15195) and the tunnel's way out (15189) are now the quest's until it is complete and have rows
+from then on; the quest still asks for the Agility level on the ways in. The Giant Sea Snake's crevice (15196) stays the
+quest's, and shut.
+
+The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cache shows it from the snake's death on
+(120); until the quest is done, clicking it brings the guard's "You can't go down there."
+([Wiki](https://oldschool.runescape.wiki/w/Hole_(Etceteria)?oldid=14728822)).
+
+Recording 91 (revision 227, a Leagues world) shows the way in from Miscellania as far as the exit by the rope (15193). It
+shows none of the ways out nor the climb down the hole, so those landings are the agent `transports.json`'s, played as
+the captured other side of each. Each row says so in its `source`.

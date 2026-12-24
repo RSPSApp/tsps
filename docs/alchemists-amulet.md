@@ -48,7 +48,8 @@ lost worn untradeables and filters nominated references against that original se
 nominates only the lost worn copy, converts it to uncharged and clears charges. The grave
 owner snapshots the original worn slot and ID before the query, then updates a copied layout
 only for accepted transformed items so auto-equip retrieval restores the correct slot. Other PvP
-loot, protected/carried amulets and third-party items retain the existing routing. Disabled
+loot, protected amulets and third-party items retain the existing routing. A carried amulet goes to the
+grave with the other untradeables, its charges kept. Disabled
 graves and Ultimate Ironmen retain the shared no-grave policy. PvM and protected items retain
 their charges. Existing grave persistence stores item metadata; PlayerSave restores it too.
 

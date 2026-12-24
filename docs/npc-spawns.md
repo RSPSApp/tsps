@@ -277,6 +277,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 
 The fix was applied to the data: those NPCs' Wiki spawns in the 7 affected map squares (126) were removed and synced again with the fixed script, which added back only 5 bloodvelds, where the God Wars Dungeon really lacks them; the 9 same-tile copies elsewhere were removed. The three bards at each camp stay: three different NPCs on one Wiki pin.
 
+**The desert crevice's snakes** (3544) stood two to a tile a second way: the rows by hand were named "Desert snake", so the sync's name match missed them and added its own fourteen "Snake" rows on the same tiles. The fourteen copies are gone and all 33 hand rows carry the cache's name, so another sync pairs them. 37 are left, the Wiki's count: 14 in the crevice, 19 in the desert and 4 by Uzer. A hand row's `name` should be the cache name.
+
 
 ## Fight Arena
 
@@ -358,8 +360,39 @@ where, so all use 11241. No capture fights 11239 or 11241: they take the ordinar
 Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
-Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
+Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head, at a click or a swing back, and quiet
+for 100 ticks after. Peeve (11237)
 himself isn't spawned.
+
+Three more were short of the Wiki's pins, added on 23 December 2026 with their cave ids:
+
+| Monster | Was | Now | Checked against |
+| --- | --- | --- | --- |
+| Ankou | 10 | 16 × 7864 | rsprox 2948: 15 of 16 consecutive NPC indices seen |
+| Hellhound | 5 | 9 × 7877 | the Wiki's page and cave table only; no recording found on rsprox.net shows 7877 |
+| Ice giant | 6 | 10: 3 × 7878, 3 × 7879, 4 × 7880 | rsprox 2948: ten NPC indices with the same three, three and four ids |
+
+The Ice giant page has three further pins round 3356, 10055. They are left out, with a skip in `npc-spawn-sync.json`: the
+cave's own page says ten, and the recorder of 2948 stood by those tiles and saw none. The Wiki's pin at 3339, 10059 has a
+wall in the ice giant's north-east corner, so that one spawns a tile west, where rsprox 821 (a Grid Master event world, 679)
+shows a 7878 walking.
+They return 49 ticks (ankou, hellhound) and 29 ticks (ice giant) after they're gone: the Wiki's 50 and 30, less the one
+that recorded waits run short of it ([npc-respawns.md](npc-respawns.md)).
+
+## Wilderness Agility Course and Grimstone
+
+**The course's skeletons.** The course has sixteen level 18 skeletons of its own (13495-13501) and one ordinary level 25
+one (81 at 2982, 3947). The server had two more level 25 ones (77, 79) and none of its own. The sixteen stand on the
+Wiki's pins, and rsprox 448-461 (rev 233, main game) show each id on its pin; in 451 none goes more than five tiles from it.
+
+- They hunt 3 tiles (13495-13499) or 5 (13500, 13501): [npc-hunt-range.md](npc-hunt-range.md).
+- They are back 14 ticks after they're gone, all seven ids in the recordings.
+
+**Grimstone's Wallasalki.** Ten 5938 on the Wiki's pins; there were none. rsprox 948 (rev 235, main game, from a ship)
+shows nine of ten consecutive NPC indices on them, all 5938; the Wiki's page lists 5938 and 5939 without saying which
+stands where.
+
+Check: `node --test tests/duplicate-and-missing-spawns.test.cjs`.
 
 ## Defender of Varrock
 
@@ -557,8 +590,52 @@ The two live recordings each show one crab, for a tick or a few, so which of the
 Limbo version at 2018,2665, inside his box. The sync had skipped him as a quest stage, which he isn't: he is there for everyone. The duck
 was the common one (1839), placed from the Wiki.
 
+## The flower meadow (Gilbert and Sir Kit Breaker)
+
+Two rows south-east of Barbarian Village, where the client's map has had the meadow since the 2022 Pride event:
+Gilbert (`pride22_gilbert`, 11658) at 3127,3399 and Sir Kit Breaker (`pride24_kit_glade`, 13442) at 3128,3400, both
+standing still. On rsprox.net, 227/01718 (tick 3319), 227/01858 (tick 32453), 232/03219 (which also talks to Gilbert,
+ticks 13957-13967) and 234/03275 (tick 6902) have them on these tiles, and the Wiki's pin for Gilbert is the same tile. They come
+into view facing north or south, whichever way a player last turned them, so `direction` 1 is the usual south.
+
 ## Scruffy (Hazeel Cult)
 
 Scruffy (11979) is a row placed by hand at 2562,3278, facing south, `wanderRadius` 0. The recording is
 rsprox.com d4cf049a51874054b417a1a712bddfcc (tick 1745). The client shows and hides him by `hazeelcult` (varbit 14779). See
 [Hazeel Cult](quests/hazeel-cult/README.md).
+
+## The Eyes of Glouphrie's creatures (Gnome Stronghold)
+
+Eight "Cute Creature" rows placed by hand, one for each place the recordings show one. Each is a multinpc on a varbit of its own, so
+everybody has it there and sees their own form of it. The recordings are public rsprox.com ones on normal worlds, revision 243, with
+the tick each first shows it; the `source` in the row names one recording.
+
+| Id | Place | Row | `wanderRadius` | Recordings |
+| --- | --- | --- | --- | --- |
+| 1239 | Brimstail's cave | 2407,9820,0 (inferred) | 5 | dcbee996 tick 321, 458c9b60 601, 7b489d53 11520, 7f956b11 9830, 0854cee5 384 |
+| 1239 | south of the Grand Tree | 2466,3479,0 (inferred) | 5 | dcbee996 272, 458c9b60 1867, 7b489d53 14479, 7f956b11 12836 |
+| 1239 | the Grand Tree, plane 2 | 2466,3480,2 (inferred) | 5 | dcbee996 2614, 458c9b60 503 |
+| 1242 | by King Narnode | 2466,3496,0 | 5 | dcbee996 261, 458c9b60 1852, 7b489d53 14479, 7f956b11 12849 |
+| 1245 | the Grand Tree, plane 3 | 2466,3497,3 (inferred) | 5 | dcbee996 250, 458c9b60 493, 7b489d53 14516, 7f956b11 12879 |
+| 1248 | tortoise pen | 2421,3526,0 | 5 | dcbee996 2549, 458c9b60 2899, 7b489d53 14562, 7f956b11 12926; rsprox.net 4155 and 4263 |
+| 1251 | Stronghold entrance | 2461,3385,0 (inferred) | 4 | dcbee996 2457, 458c9b60 2806, 7b489d53 12923, 7f956b11 9759, 0854cee5 1777 |
+| 1254 | Stronghold spirit tree | 2462,3444,0 (inferred) | 5 | dcbee996 2498, 458c9b60 2843, 7b489d53 11470, 7f956b11 12803, 0854cee5 345 |
+
+An inferred tile is the middle of where the creature was seen. The ranges and the links are in
+[the quest's page on them](quests/eyes-of-glouphrie-creatures.md).
+
+## Roving Elves
+
+Islwyn, Eluned and Ilfeen are rows set by hand, each the multinpc parent live adds. Every player has them there, whatever their stage in
+[Roving Elves](quests/roving-elves/README.md).
+
+| NPC | Row | `wanderRadius` | Seen on | Recordings |
+| --- | --- | --- | --- | --- |
+| Islwyn, `roving_bowyer` (890, shown as 7780) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
+| Eluned, `roving_female_woodelf` (1116, shown as 8766) | 2205,3159 | 3 | 2203-2208, 3156-3162 | the same |
+| Ilfeen, `roving_update_female_woodelf` (4003, shown as 8676), west | 2224,3211 | 3 | 2221-2227, 3209-3213 | 237/01149, 243/923091, 243/923738 |
+| Ilfeen (4003), east | 2260,3213 | 3 | 2257-2263, 3210-3216 | 237/01107, 243/923738, 243/970866, 243/970874 |
+
+Each tile is about the middle of where the NPC was seen, and each radius reaches the edges. 243/923738 shows Ilfeen in both clearings, as two
+NPCs. The pair is at the camp with the quest not started, at stages 1 to 3 and complete. Islwyn and Eluned had rows at 2291,3147 and
+2289,3145, by the cache's start point for the quest; no recording has them there. The four revision 237 recordings are Leagues VI; the others are normal worlds.

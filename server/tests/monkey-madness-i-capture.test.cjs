@@ -1024,3 +1024,175 @@ test("the denture and mould crates ask with the box's own No and Yes buttons", a
     assert.ok(sounds.includes(2582), `both crates sound as the item is taken (317dacf4 ticks 2130 and 2182, c083e0bc tick 2294): ${sounds}`);
   }
 });
+
+test("the rope at the foot of the hole leads back up into the eastern building", async (t) => {
+  const f = await onAtoll(t, [2797, 9169, 0], { monkey: true });
+  await h.clickObject(f, 4728, [2798, 9169]);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [2764, 2768, 0]);
+});
+
+test("the rope of the mould's room leads up into the western building, whose ladder is the way on", async (t) => {
+  const f = await onAtoll(t, [2764, 9166, 0], { monkey: true });
+  await h.clickObject(f, 4889, [2764, 9165]);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [2749, 2767, 0]);
+  await h.clickObject(f, 4772, [2752, 2767]);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [2752, 2768, 1]);
+});
+
+/** Closed and open trapdoor, its tile, the tile below; the crack back up, its tile and the platform's tile. */
+const PLATFORM_CORNERS = [
+  [5799, 5803, [2696, 9212], [2696, 9210, 0], 5794, [2696, 9211]],
+  [5800, 5804, [2741, 9205], [2739, 9205, 0], 5795, [2740, 9205]],
+  [5801, 5805, [2690, 9163], [2692, 9163, 0], 5796, [2691, 9163]],
+  [5802, 5806, [2736, 9159], [2736, 9161, 0], 5797, [2736, 9160]],
+];
+
+test("the platform's four trapdoors lead down to the banana trees and the cracks back up, or to Bonzara and out again", async (t) => {
+  for (const [closed, open, at, below, crack, crackAt] of PLATFORM_CORNERS) {
+    const f = await onAtoll(t, [...at, 1], { stage: 8 });
+    const said = () => f.messages.filter(({ text }) => text === "The trapdoor opens...").length;
+    await h.clickObject(f, closed, at);
+    for (let i = 0; i < 6 && !said(); i++) h.tick(f);
+    assert.equal(said(), 1, `${closed} opens`);
+    h.ticks(f, 8);
+    assert.deepEqual(tile(f), [...at, 1], `opening ${closed} goes nowhere`);
+    await h.clickObject(f, open, at);
+    h.ticks(f, 10);
+    assert.deepEqual(tile(f), below, `down ${open}`);
+    await h.clickObject(f, crack, crackAt);
+    h.ticks(f, 10);
+    assert.deepEqual(tile(f), [...at, 1], `up ${crack}`);
+  }
+  const f = await onAtoll(t, [2715, 9184, 0], { stage: 8 });
+  await h.clickObject(f, 5798, [2715, 9185]);
+  h.ticks(f, 10);
+  assert.deepEqual(tile(f), [2415, 9908, 0], "into the statue");
+  await h.clickObject(f, 5793, [2415, 9907]);
+  h.ticks(f, 10);
+  assert.deepEqual(tile(f), [2715, 9184, 0], "out of it");
+});
+
+const SIGIL_READY = { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true };
+const fighters = (f) => [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && npc.isRegistered?.() !== false);
+const demonOf = (f) => fighters(f).find((npc) => npc.getId() === 1443);
+async function inBattle(t) {
+  const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil], attributes: SIGIL_READY });
+  await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"], 70);
+  assert.ok(demonOf(f), "the Jungle Demon is unleashed");
+  return f;
+}
+async function downTheTrapdoor(f) {
+  f.player.moveTo(new h.core.Location(2690, 9164, 1));
+  h.tick(f);
+  await h.clickObject(f, 5801, [2690, 9163]);
+  await h.clickObject(f, 5805, [2690, 9163]);
+}
+const held = (f) => f.player.getMovementQueue().isMovementBlocked();
+/** Opens the trapdoor and starts down it, two ticks into the trip. */
+async function stepDown(f) {
+  f.player.moveTo(new h.core.Location(2690, 9163, 1));
+  h.tick(f);
+  await h.clickObject(f, 5801, [2690, 9163]);
+  await h.dispatch(f, { type: "object_option", id: 5805, x: 2690, y: 9163, clickType: 1 });
+  h.ticks(f, 2);
+}
+async function upTheCrack(f) {
+  await h.clickObject(f, 5796, [2691, 9163]);
+  h.ticks(f, 10);
+  assert.deepEqual(tile(f), [2690, 9163, 1]);
+}
+
+test("the squad is gone once the player goes down; a living demon waits for the way back up, a beaten one leaves nobody", async (t) => {
+  const f = await inBattle(t);
+  await downTheTrapdoor(f);
+  h.ticks(f, 10);
+  assert.deepEqual([tile(f), fighters(f).length], [[2692, 9163, 0], 0]);
+  await upTheCrack(f);
+  assert.ok(demonOf(f), "the fight goes on");
+  f.player.setAttribute(ATTRIBUTE("demon-killed"), true);
+  await downTheTrapdoor(f);
+  h.ticks(f, 10);
+  await upTheCrack(f);
+  assert.equal(fighters(f).length, 0, "nobody is left on the platform (Wiki, Bonzara)");
+});
+
+test("a player struck down on the way through the trapdoor is not carried on", async (t) => {
+  const f = await inBattle(t);
+  await stepDown(f);
+  const visited = [];
+  assert.deepEqual([tile(f), held(f)], [[2690, 9163, 1], true], "on the way");
+  f.player.setHitpoints(0);
+  for (let i = 0; i < 12; i++) { h.tick(f); visited.push(tile(f).join()); }
+  assert.ok(!visited.includes("2692,9163,0"), visited.join(" | "));
+  assert.equal(held(f), false, "nor left held still");
+});
+
+test("a player who goes down mid-fight is held until the screen is back", async (t) => {
+  const f = await inBattle(t);
+  await stepDown(f);
+  for (let i = 0; i < 6 && tile(f)[2] === 1; i++) h.tick(f);
+  assert.deepEqual(tile(f), [2692, 9163, 0]);
+  h.ticks(f, 2);
+  assert.equal(fighters(f).length, 0, "the squad is gone");
+  assert.equal(held(f), true, "the screen is still black");
+  h.ticks(f, 4);
+  assert.equal(held(f), false);
+});
+
+test("the Jungle Demon casts at a player who has not moved, from where it stands, and comes after one who has", async (t) => {
+  const f = await inBattle(t);
+  const demon = demonOf(f);
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 99).setCurrentLevel(h.core.Skill.HITPOINTS, 99, false);
+  const casts = [];
+  const animate = demon.performAnimation.bind(demon);
+  demon.performAnimation = (animation) => { casts.push(animation.getId()); return animate(animation); };
+  const home = demon.getLocation().clone();
+  const round = (count) => {
+    for (let i = 0; i < count; i++) {
+      f.player.setHitpoints(99);
+      h.tick(f);
+      demon.process(); // the harness turns only the player
+      demon.resetUpdating?.();
+    }
+  };
+  round(14);
+  assert.ok(casts.filter((id) => id === 69).length >= 2, `casts: ${casts}`);
+  assert.ok(demon.getLocation().equals(home), "it stands its ground");
+  f.player.moveTo(new h.core.Location(2702, 9168, 1));
+  round(8);
+  assert.ok(!demon.getLocation().equals(home), "it comes after the player");
+});
+
+test("Glough sells the way round the hangar's panel in his house, only once Daero has told of it", async (t) => {
+  const GLOUGH = 1425, COINS = 995;
+  const f = h.actor(t, { at: [2478, 3463, 1], stage: 4, done: [] });
+  f.player.getInventory().adds(COINS, 200000);
+  let lines = await talk(f, GLOUGH);
+  assert.ok(!lines.some((line) => line.includes("You look frustrated")), lines.join("\n"));
+  f.player.setAttribute(ATTRIBUTE("mm-daero"), 5);
+  lines = await talk(f, GLOUGH, undefined, ["Yes, I suppose I do.", "Ok then. You win again, Glough."]);
+  assert.ok(lines.some((line) => line.includes("You look frustrated")), lines.join("\n"));
+  assert.deepEqual([h.stage(f), has(f, COINS)], [5, 0]);
+});
+
+test("Lumo greets a second talk as his first again, and every later one the same", async (t) => {
+  const f = await onAtoll(t, [2770, 2795, 0]);
+  const greeting = async () => (await talk(f, 7160)).find((line) => line.startsWith("Lumo: "));
+  assert.equal(await greeting(), "Lumo: Hello - Who are you?");
+  assert.equal(await greeting(), "Lumo: So human, what can we do for you?");
+  for (let i = 0; i < 2; i++) assert.equal(await greeting(), "Lumo: What can I do for you, human?");
+});
+
+test("Garkor hears of a lost sigil only from a player without one", async (t) => {
+  for (const items of [[ITEM.sigil], []]) {
+    const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items, attributes: { ...SIGIL_READY, [ATTRIBUTE("garkor-met")]: true,
+      [ATTRIBUTE("garkor-disguised")]: true, [ATTRIBUTE("monkey-delivered")]: true, [ATTRIBUTE("awowogei-met")]: true } });
+    const lines = await talk(f, 7158);
+    const menu = lines.find((line) => line.startsWith("menu: ")) ?? lines.join("\n");
+    assert.ok(menu.includes("What should I do now?"), menu);
+    assert.equal(menu.includes("I've lost the sigil."), items.length === 0, menu);
+  }
+});

@@ -1,7 +1,0 @@
-{
-  "item": "Minigames/Rogues' Den",
-  "note": "2026-12-23, branch fix/stash-charges-barman-kraken: flash powder used on a guard who is around a corner is thrown once the guard is in sight, instead of \"I can't reach that!\". Verified by server/tests/npc-long-reach.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/model/movement/MovementQueue.ts"
-  ]
-}

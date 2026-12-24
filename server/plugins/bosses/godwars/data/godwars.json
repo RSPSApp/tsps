@@ -50,6 +50,7 @@
       "general": 3162,
       "bodyguards": [3163, 3164, 3165],
       "followers": [[3162, 3183]],
+      "flying": [[3162, 3165], [3169, 3183]],
       "protectionItems": [
         "Armadyl godsword", "The dogsword", "Armadyl crossbow", "Armadyl crozier", "Craw's bow", "Webweaver bow", "Book of Law",
         "Armadyl kiteshield", "Armadyl d'hide shield", "Armadyl helmet", "Armadyl coif", "Armadyl full helm",

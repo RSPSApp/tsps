@@ -348,6 +348,12 @@
     "If the player has two or more feathers stored:": 1
    }
   },
+  "Aranei bucket dealer": {
+   "scene": {
+    "If there are empty inventory slot(s):": 2,
+    "If there is no empty inventory slot(s):": 2
+   }
+  },
   "Archmage Sedridor": {
    "quest": {
     "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
@@ -1991,6 +1997,10 @@
    }
   },
   "Fossegrimen": {
+   "scene": {
+    "If the player does not have an unenchanted lyre:": 1,
+    "If the player has an unenchanted lyre:": 1
+   },
    "quest": {
     "If the player has completed the Fremennik Easy Diary:": 1,
     "If the player has completed the Fremennik Elite Diary:": 1,
@@ -1999,7 +2009,6 @@
     "If the player has not completed any part of the Fremennik Diary:": 1
    },
    "items": {
-    "If the player has a raw manta ray:": 1,
     "If the player has an unenchanted lyre:": 1
    },
    "state": {
@@ -2242,24 +2251,6 @@
     "Trainer Nacklepen:": 1,
     "Wingstone:": 1,
     "Wurbel:": 1
-   }
-  },
-  "Gilbert": {
-   "items": {
-    "If the player already has a cape:": 1,
-    "If the player already has a flower crown:": 1,
-    "If the player already has a jumper:": 1,
-    "If the player already has a scarf:": 1,
-    "If the player already has a shirt:": 1
-   },
-   "account": {
-    "If the player completed the 2022 Pride event:": 1,
-    "If the player did not complete the 2022 Pride event:": 1,
-    "If the player has completed the 2024 Pride event": 1
-   },
-   "state": {
-    "If the player has already received a flower crown:": 1,
-    "If the player has not yet received a flower crown:": 1
    }
   },
   "Giles": {
@@ -2944,6 +2935,13 @@
     "If the player has completed Shield of Arrav:": 2
    }
   },
+  "King's Ransom": {
+   "own": {
+    "After showing all 3 pieces of evidence to the guard:": 1,
+    "If the player already has an animate rock scroll": 1,
+    "If the player has lost the scrap paper": 1
+   }
+  },
   "Knight of Varlamore (Kourend Castle)": {
    "quest": {
     "If the player completed In Search of Knowledge:": 1
@@ -3512,11 +3510,6 @@
    "scene": {
     "With a forbidden item dedicated to Saradomin:": 2,
     "With a full inventory:": 1
-   }
-  },
-  "Monkey Madness I": {
-   "scene": {
-    "If the player lost the 10th squad sigil:": 1
    }
   },
   "Morgiana": {
@@ -4455,11 +4448,6 @@
     "If the player has not talked to the Servant previously:": 1
    }
   },
-  "Shades of Mort'ton": {
-   "chat": {
-    "If the player has chose one of the above options in this conversation": 1
-   }
-  },
   "Shadow of the Storm": {
    "scene": {
     "If you did the incantation backwards:": 1,
@@ -5318,7 +5306,6 @@
   },
   "The Fremennik Exiles": {
    "scene": {
-    "If the player has a raw manta ray:": 1,
     "If the player has an unenchanted lyre:": 1,
     "If the player has completed the Fremennik Easy Diary:": 1,
     "If the player has completed the Fremennik Elite Diary:": 1,

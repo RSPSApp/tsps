@@ -95,13 +95,35 @@ test('the other Regular and Blue Moon fountainheads (Fortis crypt, Kualti headqu
   }
 });
 
-test('Blood Moon, Eclipse Moon and Mokhaiotl fountainheads are not water sources', () => {
-  for (const objectId of [O.ANCIENT_FOUNTAINHEAD_5, O.ANCIENT_FOUNTAINHEAD_6, O.ANCIENT_FOUNTAINHEAD_7,
-    O.ANCIENT_FOUNTAINHEAD_8, O.ANCIENT_FOUNTAINHEAD_10, O.ANCIENT_FOUNTAINHEAD_11]) {
+test('Blood Moon and Eclipse Moon fountainheads: the player remarks and nothing is filled', () => {
+  const lines = [
+    [I.VIAL, "That water doesn't look great... Best not to do that."],
+    [I.EMPTY_VIAL, "The Moon Clan probably wouldn't be very happy with me if I did that."],
+    [I.WATERSKIN_3_, "If I had that water in the middle of the desert it would probably end poorly."],
+    [I.WATERING_CAN, "I don't think there are many plants that would appreciate that kind of water..."],
+  ];
+  for (const objectId of [51428, 51429, 51430, 51431]) {
+    for (const [itemId, line] of lines) {
+      const h = harness();
+      const p = player([itemId]);
+      const said = [];
+      p.getDialogueManager = () => ({
+        startDialogues: (chain) => said.push(...[...chain.getDialogues().values()].map((d) => d.text ?? d.getText?.()).filter(Boolean)),
+      });
+      assert.equal(use(h, p, itemId, objectId).handled, true);
+      assert.deepEqual(said, [line]);
+      assert.equal(p.count(itemId), 1);
+      assert.deepEqual(p.spam, []);
+    }
+  }
+});
+
+test('Mokhaiotl fountainheads, and a full waterskin on a red one, do nothing', () => {
+  for (const [itemId, objectId] of [[I.VIAL, 56853], [I.VIAL, 56854], [I.WATERSKIN_4_, 51428]]) {
     const h = harness();
-    const p = player([I.VIAL]);
-    assert.equal(use(h, p, I.VIAL, objectId).handled, undefined);
-    assert.equal(p.count(I.VIAL), 1);
+    const p = player([itemId]);
+    assert.equal(use(h, p, itemId, objectId).handled, undefined);
+    assert.equal(p.count(itemId), 1);
     assert.deepEqual(p.spam, []);
   }
 });

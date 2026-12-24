@@ -48,7 +48,8 @@ function resolveIds(cache) {
   };
   const items = {};
   for (const name of ["MAPLE_LOGS", "COAL", "RAW_TUNA", "RAW_SWORDFISH", "TUNA", "SWORDFISH", "FLAX",
-    "MAHOGANY_LOGS", "TEAK_LOGS", "COINS", "TRAIL_CLUE_EASY_SIMPLE001", "RAW_LOBSTER"]) items[name] = item(name);
+    "MAHOGANY_LOGS", "TEAK_LOGS", "COINS", "TRAIL_CLUE_EASY_SIMPLE001", "RAW_LOBSTER",
+    "RAKE", "WEEDS", "BUCKET_COMPOST", "BUCKET_SUPERCOMPOST", "BUCKET_EMPTY"]) items[name] = item(name);
   const tables = {};
   for (const [key, rows] of Object.entries(DATA.tables)) {
     tables[key] = rows.map(([name, weight, max]) => ({

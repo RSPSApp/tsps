@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Hunter",
-  "note": "2026-12-23, branch fix/polar-kebbit-inspect: Inspect on the two holes of the Rellekka Hunter area (19640, 19641) starts a polar kebbit trail; before, it did nothing, so no polar kebbit could be tracked. Its lines, animation and sounds, and the catch in one tick, are from rsprox 75 (Leagues V). The noose wand must now be worn to catch any tracked creature; otherwise it runs off (Wiki, Noose wand; rsprox 75). Sources: also the Wiki's Polar kebbit and Hole (Hunter) pages. Verified by server/tests/hunter-polar-kebbit-tracking.test.cjs: from each hole along the trail to the catch. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/Hunter.plugin.js",
-    "server/plugins/skills/hunter/Tracking.Hunter.js",
-    "server/tests/hunter-polar-kebbit-tracking.test.cjs"
-  ]
-}

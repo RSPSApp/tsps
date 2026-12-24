@@ -277,8 +277,10 @@ test('the guide risk value counts Perdu repair costs for what a PvP Wilderness d
   const toggle = action => handlers.get((4 << 16) | 12)({ player, action });
   handlers.get((387 << 16) | 5)({ player });
   assert.equal(risk, value(fire) + value(infernal) + value(locked), 'a PvM preview: nothing breaks');
-  toggle(2); // killed by a player outside the Wilderness: nothing breaks, and the untradeables stay
-  assert.equal(risk, 0);
+  // Killed by a player: each breaks, as up to level 20. Recorded in 1463 outside the Wilderness too: a locked infernal max
+  // cape is "a downgraded version" there (343).
+  toggle(2);
+  assert.equal(risk, 150_000 + 225_000 + 225_000, 'three repairs');
   toggle(3); // and beyond level 20 Wilderness: each breaks, is lost or mangles
   assert.equal(risk, 150_000 + 225_000 + 500_000, 'fire cape repair, unlocked infernal repair, locked infernal mangled');
   toggle(2); // a monster in the Wilderness: nothing breaks
@@ -329,7 +331,7 @@ test('the death preview does not protect unkept untradeables that a PvM grave ta
     assert.equal(sent.inventories[584].slots.length, items.length - count);
 
     handlers.get((4 << 16) | 12)({ player, action: 2 });
-    assert.deepEqual(untradeableStates(), new Array(6).fill(323), 'the existing PvP preview stays unchanged');
+    assert.deepEqual(untradeableStates(), new Array(6).fill(367), 'a death to a player sends them to the grave too');
   }
   const player = {
     ...fakePlayer({ items }),

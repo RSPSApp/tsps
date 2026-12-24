@@ -171,6 +171,8 @@ function claim(event) {
     addKill(player, lair);
     if (entry === mvp) addDiscount(player);
     const drops = shares.get(player);
+    // A Slayer key or enchantment is part of the killer's share.
+    api.emitCustomEvent("slayer:kill-drops", { player, npc, npcId, drops });
     // The kill's own extra loot (a Deadman sigil) is rolled once, for the top damager, as NpcDrops does for any kill.
     // Deadman only: an ordinary world's boss loot emits nothing new.
     const deadman = entry === mvp && api.getPluginConfig("DeadmanMode:enabled", false) === true;
@@ -179,7 +181,8 @@ function claim(event) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops, damagers: [player] });
     if (deadman) api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
     api.emitCustomEvent("npc-drops:place", { player, drops, location, npcId });
-    for (const drop of drops) announce(lair, player, drop);
+    // Not a Slayer key: its owner alone reads of it (rsprox 829 tick 2901, 3376 tick 2796).
+    for (const drop of drops) if (!drop.slayer) announce(lair, player, drop);
   }
 }
 

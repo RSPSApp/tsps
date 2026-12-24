@@ -2,6 +2,7 @@
 // sdk.llm (ScriptLlm.PlayerSdk.js): a saved script on a granted bot thinks with a model that acts only through the bot's own client
 // groups. Runs on test doubles: no network, no credential. Run: node --test tests/player-sdk-llm-script.test.cjs
 const assert = require("node:assert/strict");
+const { core } = require("./helpers/sdk-core.cjs");
 const { clientOf } = require("./helpers/client-fake.cjs");
 const { test, beforeEach } = require("node:test");
 const Llm = require("../plugins/player-sdk/plan/Llm.PlayerSdk");
@@ -232,9 +233,7 @@ test("a tick script a bot runs at its turn gets the script view: no server playe
 });
 
 test("an answer wrapped in < > or spaces still cannot form a command once the server strips the tags", async () => {
-  // What ChatPacketListener does before it looks for "::".
-  const asServer = (text) => String(text).replace(/[<>]/g, "").trim();
-  const answers = ["<::item 995 1", " <>::tele 3093 3493", "<b>::master</b>", "> : ::bank", "<<::>>::item 1 1"];
+  const answers = ["<::item 995 1", " <>::tele 3093 3493", "<b>::master</b>", "> : ::bank", "\u0001::bank", "<<::>>::item 1 1"];
   Llm.useProvider(scripted([...answers]));
   Llm.grant("Bot One", { limits: loose });
   const llm = llmFor("Bot One", botSdk());
@@ -247,7 +246,7 @@ test("an answer wrapped in < > or spaces still cannot form a command once the se
 
 // ---- Astra's audit of 5930745861: each case below failed before its fix ----
 
-const asServer = (text) => String(text).replace(/[<>]/g, "").trim(); // ChatPacketListener's reading, before "::" runs a command
+const asServer = (text) => core.Misc.commandText(text); // the server's own reading, before "::" runs a command
 
 test("llm_chat never says a command, whatever the model's line becomes after the script's own clean-up", async () => {
   const { script } = require("../plugins/bots/bot-scripts/LlmChat.script.js");

@@ -440,9 +440,9 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
   it runs out. Used on the churn,
   an input offers only its own products.
 - The level refusal ("You need a Cooking level of 48 to make a cheese.") follows the recipes';
-  Churn with nothing to churn says "You have nothing to churn." On a free world Churn says "To
+  Churn with nothing to churn says "You need some milk, cream or butter to use in the churn." On a free world Churn says "To
   use this item please login to a members' world." and an item used on a churn gets the usual
-  fallback. None of these is captured.
+  fallback. Only the empty Churn is captured (local 1003265, t323).
 
 ## Not covered
 

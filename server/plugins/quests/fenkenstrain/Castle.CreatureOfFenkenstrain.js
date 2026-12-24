@@ -8,7 +8,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
   const { PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND, held, heldAny, ownsRing, baseId, box, later } = common;
   const { Skill, Animation, GameObject, Location } = api.core;
-  const { startTranscript, openBook, openLongScroll, bookPagesFromSpreads, giveReward, questStartMessage } = require("../QuestRuntime");
+  const { startTranscript, openBook, bookPagesFromSpreads, giveReward, questStartMessage } = require("../QuestRuntime");
 
   const GARDENER_PAGE = "Gardener Ghost";
   const ROLOGARTH_PAGE = "Lord Rologarth";
@@ -486,29 +486,77 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     return true;
   }
 
-  /** The letter from the clock (Wiki, Transcript:Letter (Creature of Fenkenstrain)); ours: the long scroll it opens in. */
+  /**
+   * The letter from the clock, line by line as live fills its scroll, double spaces and all (rsprox.net 369 tick 3801).
+   */
+  const LETTER_TITLE = "Rologarric, ";
   const LETTER_LINES = [
-    "Rologarric,",
-    "I am writing to you, my brother, to ask for your aid, and to forgive me on behalf of all the poor souls that I have sacrificed to save my own neck. I have no doubt that my own soul lies forfeit, but I would wish to see you once again before I am cast into the eternal fire. You well know the history of our noble ancestors, who have stood against the wave of darkness covering all of Morytania, protecting the inhabitants of this castle by sheer force of personality. I, however, stand lacking in their all too dominating shadow. I have been weak, my brother, letting him rule in my stead.",
+    "I am writing to you, my brother, to ask for your aid,",
+    "and to forgive me on behalf of all the poor souls that I",
+    "have sacrificed to save my own neck. I have no doubt",
+    "that my own soul lies forfeit, but I would wish to see",
+    "you once again before I am cast into the eternal fire.",
+    "You well know the history of our noble ancestors, who",
+    "have stood against the wave of darkness covering all of",
+    "Morytania, protecting the inhabitants of this castle by",
+    "sheer force of personality.  I, however, stand lacking in",
+    "their all too dominating shadow.  I have been weak, my",
+    "brother, letting Him rule in my stead.",
     "",
-    "You know of whom I speak but dare not name - my 'doctor' of many years, the very same creature you sought to escape ten years ago. He advised me that the power in the South was rising, and soon our ancestral home would fall to the growing evil. He advised me to send a gift of tribute to the vampires, to satisfy their hunger for at least a while. I regret to say that I acceded to this request. I ordered a young girl out into the forest to pick mushrooms, knowing that I was sending her to her death, or worse, her undeath.",
+    "You know of whom I speak but dare not name - my",
+    "'doctor' of many years, the very same creature you",
+    "sought to escape ten years ago.  He advised me that",
+    "the power in the South was rising, and that soon our",
+    "ancestral home would fall to the growing evil. He",
+    "advised me to send a gift of tribute to the vampyres, to",
+    "satisfy their hunger for at least a while. I regret to say",
+    "that I acceded to this request. I ordered a young girl",
+    "out into the Forest to pick mushrooms, knowing that I",
+    "was sending her to her death, or worse, her undeath.",
     "",
-    "Of course, soon after my advisor told me that the vampires were again restive, and to send another 'gift' And of course, this I did, to ensure the safety of everyone in the castle.",
+    "Of course, soon after my advisor told me that the",
+    "vampyres were again restive, and to send another 'gift'.",
+    "And of course, this I did, to ensure the safety of",
+    "everyone in the castle.",
     "",
-    "But a vampire's hunger can never be sated. Every innocent soul I have sent into the Forest to their doom both strengthens their power and increases their hunger.",
+    "But a vampyre's hunger can never be sated.  Every",
+    "innocent soul I have sent into the Forest to their doom",
+    "both strengthens their power and increases their",
+    "hunger.",
     "",
-    "He knows this. I look into his eyes and see amusement. In his eyes I see the truth - that he must have struck a deal with them some time ago. He sold my people to them in exchange for... this castle.",
+    "He knows this.  I look into his eyes and see",
+    "amusement. In his eyes I see the truth - that he must",
+    "have struck a deal with them some time ago.  He sold",
+    "my people to them, in exchange for ... this castle.",
     "",
-    "I have sent them all to their doom, and now I fear my own.",
+    "I have sent them all to their doom, and now I fear my",
+    "own.",
     "",
     "Your brother,",
+    "",
     "Rologarth,",
+    "",
     "15th Lord of the North Coast",
   ];
+  const LETTER_SCROLL_GROUP = 70; // letterscroll
+  const LETTER_SCROLL = Object.freeze({ TITLE: 2, FIRST_LINE: 3, LAST_LINE: 102 });
+  const SCRIPT_MAIN_MODAL_OPEN = 2524;
+
+  const scrollUid = (child) => (LETTER_SCROLL_GROUP << 16) | child;
 
   function readLetter({ player, itemId }) {
     if (itemId !== ITEM.LETTER) return false;
-    openLongScroll(player, "", LETTER_LINES);
+    const sender = player.getPacketSender();
+    if (player.getInterfaceId() > 0) sender.sendInterfaceRemoval();
+    player.sendMessage("You read the letter.");
+    // Live's order: every text, then the script and the scroll. The client keeps them for a scroll that is not open yet.
+    player.getFrameUpdater().clearGroup(LETTER_SCROLL_GROUP);
+    sender.sendString(LETTER_TITLE, scrollUid(LETTER_SCROLL.TITLE));
+    for (let child = LETTER_SCROLL.FIRST_LINE; child <= LETTER_SCROLL.LAST_LINE; child++) {
+      sender.sendString(LETTER_LINES[child - LETTER_SCROLL.FIRST_LINE] ?? "", scrollUid(child));
+    }
+    sender.sendInterfaceScript(SCRIPT_MAIN_MODAL_OPEN, [-1, -1]);
+    sender.sendInterface(LETTER_SCROLL_GROUP);
     return true;
   }
 

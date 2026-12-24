@@ -763,7 +763,7 @@ test('from the Wiki: the signpost, the clock and its letter, the zombie head, a 
   s.step(2);
   assert.deepEqual(s.read(), ['box', null, "The signpost has a note pinned onto it. The note says:<br>'AAARRGGGHHHHH!!!!!'"]);
 
-  // The clock: the letter once, then just a wind; the letter reads in the long scroll.
+  // The clock: the letter once, then just a wind; the letter reads in the letter scroll.
   const c = fixture(t, [3541, 3545, 1]);
   setStage(c, 1);
   await c.clickLoc(locId('fenk_clock'), 3540, 3545, 1);
@@ -777,7 +777,7 @@ test('from the Wiki: the signpost, the clock and its letter, the zombie head, a 
   assert.equal(c.amount(I().LETTER), 1);
   await c.itemOption(I().LETTER, 'Read');
   c.step();
-  assert.equal(c.p.getInterfaceId(), 625, 'the long scroll');
+  assert.equal(c.p.getInterfaceId(), 70, 'the letter scroll (creature-of-fenkenstrain-letter)');
 
   // A zombie head on him, a needle alone, and no Thieving.
   const f = fixture(t, [3552, 3551, 0]);

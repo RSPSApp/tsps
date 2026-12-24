@@ -2472,7 +2472,7 @@
       }
     },
     "Quests/Tale of the Righteous": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tale_of_the_Righteous",
         "revid": 15402882,
@@ -2480,13 +2480,13 @@
         "latestChangeDate": "2026-11-03"
       },
       "publicArchive": {
-        "query": "text:Tale of the Righteous",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "1512",
-        "newestQualifyingDate": "2024-09-02",
-        "newestQualifyingRevision": 224,
-        "newestQualifyingWorldActivity": "1500 skill total"
+        "query": "varp:1729 OR varbit:6358 OR npc:7596 OR npc:7598 OR npc:8000 OR loc:32502 OR loc:32507 OR loc:31962",
+        "totalHits": 0,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Quests/Tears of Guthix": {

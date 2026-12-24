@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-23, branch fix/dead-agility-shortcuts: nine shortcuts that did nothing when clicked now work: the east log in Tirannwn (45 Agility and Regicide started), the rocks up to the Tlati Rainforest's hardwood grove (43), Falador's two rough walls (52), Yanille's two (69), the swims from the Water Obelisk Island (72) and to and from Karamja's volcano (78), and Pollnivneach's ditch (83). Only the log is recorded, going south (rsprox.com 6cbc34148cb44d7a987e99ce44e5965a and e64712f207864d4583157f584958b2fd). They take their levels from the Wiki, or for the ditch from server/plugins/agent/data/transports.json, their ends from that list and their movement from the shortcut beside them, for the log the other two logs there, which are recorded (rsprox 359, 1441 and 2969; docs/agility-shortcuts.md). Verified by server/tests/dead-agility-shortcuts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/dead-agility-shortcuts.test.cjs"
+  ]
+}

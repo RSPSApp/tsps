@@ -624,6 +624,32 @@ test("a blow lands from the side only, a halberd's from two tiles, and none thro
   assert.equal(reaches(tentacle, 1, 0), false, "the wall between them");
 });
 
+test("a player who never stands still is struck too: he strikes on the tick he steps up, and only within reach", async (t) => {
+  for (const [name, weapon] of [[MEDIUM, "tentacle"], [EXPERT, "voidwaker"]]) {
+    const f = actor(t);
+    const session = await fighting(f, name);
+    const { rival } = session;
+    assert.equal(fights.weapons[weapon].reach, 1);
+    const start = f.p.getLocation().clone();
+    const spots = [start, start.transform(1, 0)];
+    let struck = 0;
+    for (let i = 1; i <= 40; i++) {
+      heal(f);
+      if (i % 4 === 0) Object.assign(rival, { plan: { name: weapon, from: rival.outfit, wornAt: session.tick - 1, look: null }, due: session.tick });
+      const before = rival.struck;
+      const to = f.p.getLocation().clone();
+      const next = spots[i % 2];
+      await tick(f, session, () => ({ type: "move", worldX: next.getX(), worldY: next.getY(), modifierFlags: 0, run: false }));
+      assert.equal(f.p.getLocation().equals(next), true, "the player is never still");
+      if (rival.struck === before) continue;
+      struck++;
+      const at = rival.npc.getLocation();
+      assert.equal(Math.abs(at.getX() - to.getX()) + Math.abs(at.getY() - to.getY()), 1);
+    }
+    assert.equal(struck >= 8, true, `${name}: ${struck} of 10`);
+  }
+});
+
 test("frozen beside the player, Pete at full strength may plant a seed and step away, once a tile", async (t) => {
   const f = actor(t);
   const session = await fighting(f, EXPERT);

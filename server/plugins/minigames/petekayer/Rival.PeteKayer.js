@@ -78,9 +78,12 @@ function act(session, rival) {
   npc.setPositionToFace(session.player.getLocation());
   if (!eat(session, rival)) {
     prepare(session, rival);
-    if (ready(session, rival)) strike(session, rival);
+    if (ready(session, rival, npc.getLocation())) strike(session, rival);
   }
-  move(session, rival);
+  const at = move(session, rival);
+  // Hand to hand he strikes on the tick he steps up, as the engine's own NPCs do: a tick later, a player who keeps
+  // moving is out of reach again.
+  if (rival.plan !== null && weapons[rival.plan.name].reach <= HALBERD_REACH && ready(session, rival, at)) strike(session, rival);
 }
 
 /** The style a weapon in the player's hand is feared for: a staff for magic, and a special only with the energy for it. */
@@ -153,11 +156,11 @@ function choose(session, rival) {
 }
 
 /** The outfit has been seen for a tick, and the player is where the blow can land. One he can't get to land he gives up. */
-function ready(session, rival) {
-  const { plan, due, npc } = rival;
+function ready(session, rival, at) {
+  const { plan, due } = rival;
   const { tick } = session;
   if (plan === null || plan.wornAt === null || plan.wornAt >= tick || tick < due) return false;
-  if (inReach(session, weapons[plan.name], npc.getLocation())) return true;
+  if (inReach(session, weapons[plan.name], at)) return true;
   if (tick - due >= fights.patience) rival.plan = null;
   return false;
 }
@@ -293,11 +296,18 @@ function blow(weapon, landed) {
   return new PetesBlow(weapon.style, landed);
 }
 
-/** Up to two tiles nearer to where he wants to be: in reach for a blow that is due, under a frozen player, or close by. */
+/**
+ * Up to two tiles nearer to where he wants to be: in reach for a blow that is due, under a frozen player, or close by.
+ * Returns the tile he ends on.
+ */
 function move(session, rival) {
   const { player } = session;
   const { npc } = rival;
-  if (Freeze.frozen(npc)) return breakOut(session, rival);
+  const from = npc.getLocation().clone();
+  if (Freeze.frozen(npc)) {
+    breakOut(session, rival);
+    return from;
+  }
   const to = player.getLocation();
   const { plan, due } = rival;
   const under = rival.kind.walksUnder && Freeze.frozen(player);
@@ -307,7 +317,9 @@ function move(session, rival) {
     return under ? at.equals(to) : !at.equals(to) && distance(at, to) <= fights.keepsWithin;
   };
   const queue = npc.getMovementQueue().reset();
-  for (const tile of Session.wayTo(session, npc.getLocation().clone(), wanted, inRoom(session)).slice(0, STEPS_A_TICK)) queue.addSteps(tile);
+  const way = Session.wayTo(session, from, wanted, inRoom(session)).slice(0, STEPS_A_TICK);
+  for (const tile of way) queue.addSteps(tile);
+  return way.at(-1) ?? from;
 }
 
 /** Whether a tile is on the floor of the room they fight in. */

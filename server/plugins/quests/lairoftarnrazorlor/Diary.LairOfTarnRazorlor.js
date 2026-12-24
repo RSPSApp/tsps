@@ -91,7 +91,8 @@ module.exports = function createDiary(api) {
     for (let i = 0; i < count; i++) {
       const slot = inventory.getSlotForItemId(amulet);
       if (slot < 0) break;
-      inventory.setItem(slot, new Item(product, 1));
+      // The amulet keeps what it carries: whether its imbue is paid back, a preset's restriction.
+      inventory.setItem(slot, new Item(product, 1, inventory.getItems()[slot].getMeta()));
     }
     inventory.refreshItems();
     player.sendMessage(count === 1 ? ENCHANT_ONE : ENCHANT_MANY);

@@ -49,6 +49,22 @@ outside the repo. `server/tests/big-chompy-capture.test.cjs` checks these agains
 | 1528-1668 | Post-quest menus: "What are the hats like?/Can you show me the hats please?/How many chompies do I have to stick?/Can I have a hat please?/Ok, thanks."; after "What are the hats like?": "How many chompies do I have to stick?/How do I get a hat?/Can I have a hat please?/Can you show me the hats please?/Ok, thanks."; after "How many..." the first again. Each hat shows in an item box. The bow on Rantz (1643) goes straight to "You show Rantz the marks on your bow.". |
 | 103-130, 1759-1765 | The cave entrance and both exits: "You walk through the cave entrance into a dimly lit cave." / "You walk back out of the darkness of the cave into daylight."; the right exit 3380 lands where 3381 does. |
 
+## Public recordings
+
+rsprox.com recordings of normal worlds that play the quest from its start to its reward, compared with this server on
+2026-12-23. `server/tests/big-chompy-recordings.test.cjs` checks what they add to the capture above.
+
+| Recording | Revision, date | Start to completion |
+| --- | --- | --- |
+| `02541b7d88214cfc913245b3e8d13750` | 243, 2026-12-19 | 397-1629 |
+| `f918e1293cbf419f9d0074755fabbae4` | 243, 2026-12-13 | 392-1139 |
+| `b165e47ccfc4476ba94c1e1085ac7747` | 242, 2026-11-18 | 610-2154 |
+
+### The reward scroll
+
+The bow is drawn at zoom 400 and placed at (78, 128), and the jingle is 154 ("quest complete 3"): on the completion tick of
+every recording above.
+
 ### Recorded differences (Wiki kept)
 
 - Dialogue wording is the Wiki transcript's where the capture differs: the hat item boxes ("1 Feather white" for

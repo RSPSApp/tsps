@@ -143,6 +143,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const ESCAPED_TOAD_TICKS = 100;
   const ESCAPED_TOAD_WANDER = 3;
   const PLUCK_HUNTER_XP = 30;
+  /** The completion scroll's bow and the "quest complete 3" jingle (README, "The reward scroll"). */
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 154;
 
   const BAIT_HINT_TILE = { x: 2636, y: 2966, z: 0, height: 32 };
   const BAIT_CAMERA_LOOK = { x: 2636, y: 2966, height: 25, rate: 7 };
@@ -1272,6 +1276,9 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     // The bow is handed over by Rantz at the hunt step, not added again at completion;
     // the completion scroll still shows it as the quest's item reward.
     scrollItemId: OGRE_BOW,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     rewardItemLabel: "An Ogre Bow",
     otherRewards: ["Ability to make Ogre Arrows"],
     buildJournal,

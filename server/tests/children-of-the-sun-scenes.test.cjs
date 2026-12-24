@@ -160,6 +160,24 @@ test("the house's south wall is cut away with the shot inside and is back after 
   assert.equal(wall().at(-1)[1], 444);
 });
 
+test("the delegation's scene puts the player beside Alina and Noah as it opens, wherever they talked (t137; f5e4a7bb t8367)", async (t) => {
+  for (const tile of [[3224, 3426, 0], [3225, 3425, 0]]) {
+    const f = actor(t, 2, tile);
+    await h.talk(f, own(f).find((npc) => npc.getId() === N.ALINA));
+    while (h.shown(f)?.who !== "menu") await h.continueLine(f);
+    await h.choose(f, "When will this delegation arrive?");
+    await readTo(f, "Wait! That's them! They're here!");
+    const talked = String(f.player.getLocation());
+    const tiles = [];
+    await h.continueLine(f);
+    for (let i = 0; i < 6; i++) {
+      tiles.push(String(f.player.getLocation()));
+      tick(f);
+    }
+    assert.deepEqual(tiles, [talked, talked, ...Array(4).fill("[3225, 3427, 0]")], `from ${talked}`);
+  }
+});
+
 const CUTSCENE = 542, GRAVESTONE = 12139, MINIMAP = 6719, INVENTORY = 149;
 /** The last of each the client has been sent: [cutscene_status, gravestone marker, minimap, NPC menus hidden, inventory tab up]. */
 function screen(f) {

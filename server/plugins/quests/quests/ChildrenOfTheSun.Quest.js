@@ -239,8 +239,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const TAIL_SEEN_SHOUT = "Hey! What are you doing?";
   const TAIL_SEEN_MESSAGE = "You failed to stay hidden from the guard.";
   const TAIL_FAR_MESSAGE = "You failed to stay close enough to the guard.";
-  /** Where a failed tail leaves the player, beside Alina and Noah. */
-  const TAIL_FAILED_TILE = { x: 3225, y: 3427 };
+  /** Beside Alina and Noah: where the delegation's scene puts the player (fd0123f7 t137, the same in all five recordings), and a failed tail. */
+  const SQUARE_PLAYER_TILE = { x: 3225, y: 3427 };
   const TAIL_PLAYER_TILE = { x: 3226, y: 3428 };
 
   const BANDIT_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_695; // 50048 at (3259,3400)
@@ -1255,7 +1255,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     });
     sceneLater(player, generation, 3, () => {
       removeDoorGuard(player);
-      place(player, TAIL_FAILED_TILE);
+      place(player, SQUARE_PLAYER_TILE);
     });
     sceneLater(player, generation, 4, () => restoreAreaSong(player));
     sceneLater(player, generation, 5, () => {
@@ -1639,6 +1639,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         playCamera(player, CAMERA_DELEGATION);
         sceneLater(player, generation, 2, () => {
           startCutscene(player);
+          place(player, SQUARE_PLAYER_TILE);
+          player.getMovementQueue().setBlockMovement(true);
           playSceneSong(player, MUSIC_CHILDREN_OF_THE_SUN);
           ensureDelegation(player, true);
         });

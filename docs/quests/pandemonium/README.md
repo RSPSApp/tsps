@@ -40,6 +40,8 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   and item menus are hidden.
 - **open** The client draws the deck without its players and NPCs for one frame shortly after the sails
   are set and after the helm is let go. The ship itself stays. Seen in a 10 fps clip; cause not traced.
+- **fixed** Jim sent a player who already had a hammer and saw to the crates.
+- **fixed** With a full pack the shipyard crates showed the box of a tool they had not given (ours; no public recording).
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
   message. General Sailing.
 - **open** The dump has "notice boards found *in* various ports" (VOIS_P) where live says "*at*",
@@ -67,6 +69,21 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   crew's trim reply. Whether a recent line holds the call back isn't known; ours always calls it.
 
 ## Capture facts (rsprox 242, 20261104T121356-9573646)
+
+Full runs on rsprox.com, all on normal worlds, with the ticks the quest starts and completes on. The first four are read
+whole; in the others only what a line below names.
+
+| Recording | Revision | Ticks |
+| --- | --- | --- |
+| `ef724086e59c45818cc3bb4adb258ec6` | 243 | 460-1860 |
+| `a145a237f5f14560ae864201f0964f71` | 243 | 476-1834 |
+| `a175222901e649a08d121105f208a899` | 243 | 3885-5608 |
+| `969d56336a174496917a0bb9b8be8295` | 242 | 485-2673 |
+| `ece7460bb26a43fa997f550bff4bd456` | 242 | 13331-15139 |
+| `8019e2417b6b4e9db865a36d8f699471` | 242 | 1270-3408 |
+| `794d75e127824e3688e6fb8e62f55fe8` | 242 | 1602-3308 |
+| `7923a6abbf9d4a8999700bcbebfd562a` | 242 | 3161-5023 |
+| `ebbf322b7f144439b1a7068ad81c0c4a` | 242 | 3190-4591 |
 
 Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree):
 

@@ -282,6 +282,8 @@ module.exports = function registerPandemoniumQuest(api) {
   const STEVE_RIBS_LINE = "speak to Ribs";
   const RIBS_END_LINE = "You should talk to Steve. He already put out a bounty";
   const STEVE_BOUNTY_END_LINE = "Jolly Roger!";
+  const JIM_FETCH_TOOLS_LINE = "You'll want to grab yourself some tools from the crates over there, mate. After that, just use the gangplank to hop onto your raft. Once you're on board, you can get to work.";
+  const JIM_HAS_TOOLS_LINE = "Just use the gangplank over there to hop onto your raft. Once you're on board, you can use your tools to build a cargo hold. Don't worry about the materials, mate. I'm supplying those this time.";
   const JIM_CUP_LINE = "Er... I do have this cup I found.";
   const SIGH_LINE = "*sigh*";
   const JIM_CARGO_HOLD_GIFTS_LINE = "I've also chucked some useful bits and bobs in your cargo hold.";
@@ -1289,6 +1291,8 @@ module.exports = function registerPandemoniumQuest(api) {
   /** No requirements, but a league has no Sailing: Will and Anne turn the player away and their ship stays shut. */
   const closed = (player) => questClosed(api, player, "pandemonium");
 
+  const hasTools = (player) => held(player, HAMMER_ITEM_ID) && held(player, SAW_ITEM_ID);
+
   /** Answers the wiki prose conditions, scoped by the page's own step ids. */
   function answerCondition({ player, stepId }) {
     switch (stepId) {
@@ -1311,9 +1315,9 @@ module.exports = function registerPandemoniumQuest(api) {
       case HAS_CUP_CONDITION_ID:
         return held(player, OLD_CUP_ITEM_ID);
       case NO_BOTH_TOOLS_CONDITION_ID:
-        return !(held(player, HAMMER_ITEM_ID) && held(player, SAW_ITEM_ID));
+        return !hasTools(player);
       case HAS_BOTH_TOOLS_CONDITION_ID:
-        return held(player, HAMMER_ITEM_ID) && held(player, SAW_ITEM_ID);
+        return hasTools(player);
       case NO_HAMMER_CONDITION_ID:
         return !held(player, HAMMER_ITEM_ID);
       case HAS_HAMMER_CONDITION_ID:
@@ -1387,9 +1391,16 @@ module.exports = function registerPandemoniumQuest(api) {
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
 
+  /** Whoever arrives at the shipyard with a hammer and saw isn't sent to the crates (rsprox.com ef724086e59c45818cc3bb4adb258ec6 tick 1192). */
+  function skipToolCrates(event) {
+    if (event.text !== JIM_FETCH_TOOLS_LINE || !hasTools(event.player)) return;
+    event.text = JIM_HAS_TOOLS_LINE;
+    event.step = { ...event.step, text: JIM_HAS_TOOLS_LINE };
+  }
 
   /** The transcript has no end-of-branch action for these; their lines carry the stage. */
   function handleDialogueLine(event) {
+    skipToolCrates(event);
     if (handleSalvageLine(event)) return;
     handleTutorialDialogueLine(event);
     const { player, npcId, text, step } = event;
@@ -1591,6 +1602,21 @@ module.exports = function registerPandemoniumQuest(api) {
     player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, on ? JIM_FOV_CLAMP : 0).sendHideNpcOps(on).sendHideObjOps(on);
   }
 
+  /** Gives an item unless `had`. Ours: a full pack ends the talk with the usual line, with no box and no stage. */
+  function handOut(event, itemId, had = held(event.player, itemId)) {
+    if (had) return true;
+    const inventory = event.player.getInventory();
+    if (freeSlots(event.player) < 1) {
+      inventory.full();
+      event.box = undefined;
+      event.handled = true;
+      event.end = true;
+      return false;
+    }
+    inventory.adds(itemId, 1);
+    return true;
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     showMessageBox(event);
@@ -1676,32 +1702,22 @@ module.exports = function registerPandemoniumQuest(api) {
         if (quest.getStage(player) < STAGE_CUP_GIVEN) quest.setStage(player, STAGE_CUP_GIVEN);
         return;
       case TAKE_HAMMER_MESSAGE_ID:
-        if (!held(player, HAMMER_ITEM_ID)) player.getInventory().adds(HAMMER_ITEM_ID, 1);
-        shipyardHint(player);
+        if (handOut(event, HAMMER_ITEM_ID)) shipyardHint(player);
         return;
       case TAKE_SAW_MESSAGE_ID:
-        if (!held(player, SAW_ITEM_ID)) player.getInventory().adds(SAW_ITEM_ID, 1);
-        shipyardHint(player);
+        if (handOut(event, SAW_ITEM_ID)) shipyardHint(player);
         return;
       case LOG_GIVEN_MESSAGE_ID:
-        if (!held(player, CAPTAINS_LOG_ITEM_ID)) player.getInventory().adds(CAPTAINS_LOG_ITEM_ID, 1);
-        if (quest.getStage(player) < STAGE_LOG_GIVEN) quest.setStage(player, STAGE_LOG_GIVEN);
+        if (handOut(event, CAPTAINS_LOG_ITEM_ID) && quest.getStage(player) < STAGE_LOG_GIVEN) quest.setStage(player, STAGE_LOG_GIVEN);
         return;
       case LOG_AGAIN_GIVEN_MESSAGE_ID:
-        if (!held(player, CAPTAINS_LOG_ITEM_ID)) player.getInventory().adds(CAPTAINS_LOG_ITEM_ID, 1);
-        if (assignCargoTask(player) && quest.getStage(player) < STAGE_JOB_ACCEPTED) quest.setStage(player, STAGE_JOB_ACCEPTED);
+        if (handOut(event, CAPTAINS_LOG_ITEM_ID) && assignCargoTask(player) && quest.getStage(player) < STAGE_JOB_ACCEPTED) quest.setStage(player, STAGE_JOB_ACCEPTED);
         return;
       case CARGO_REQUEST_MESSAGE_ID:
         if (quest.getStage(player) === STAGE_LOG_GIVEN && assignCargoTask(player)) quest.setStage(player, STAGE_JOB_ACCEPTED);
         return;
       case TAKE_CARGO_MESSAGE_ID:
-        if (!held(player, CRATE_OF_SHIP_PARTS_ITEM_ID)) {
-          if (freeSlots(player) < 1) {
-            player.sendMessage("You don't have enough inventory space.");
-            return;
-          }
-          player.getInventory().adds(CRATE_OF_SHIP_PARTS_ITEM_ID, 1);
-        }
+        handOut(event, CRATE_OF_SHIP_PARTS_ITEM_ID);
         return;
       case DELIVER_CARGO_MESSAGE_ID:
         if (held(player, CRATE_OF_SHIP_PARTS_ITEM_ID)) {

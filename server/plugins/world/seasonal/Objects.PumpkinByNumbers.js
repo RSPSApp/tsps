@@ -8,6 +8,7 @@ const Scene = require("./Scene.PumpkinByNumbers");
 const Actors = require("./Actors.PumpkinByNumbers");
 const Dialogue = require("./Dialogue.PumpkinByNumbers");
 const Sync = require("./Sync.PumpkinByNumbers");
+const MapWindow = require("./MapWindow.PumpkinByNumbers");
 const { VARIANTS, MESSAGES, conversation, message } = require("./Transcript.PumpkinByNumbers");
 const { harvest: HARVEST, menus: MENUS, carve: CARVE, affix: AFFIX, plant: PLANT } = require("./data/halloween-2024-scene.json");
 const { STAGE, COLOURS, PIXELS, SEEDS, PUMPKIN } = Progress;
@@ -207,6 +208,9 @@ function wrongSeed(steps, chosen, right) {
   return options[pick].steps.map(step => ({ ...step, text: step.text.replace("[colour]", named.name.toLowerCase()).replace("[x]", Progress.number(right)) }));
 }
 
+/** The picture map's Look-at. */
+function look({ player }) { if (Scene.active()) MapWindow.open(player); }
+
 /** Outside the event its items are nameless here: any left over, carried, banked or in a grave, are taken. */
 function sweep(api, { player }) {
   if (Scene.active()) return;
@@ -224,4 +228,4 @@ function empty(container, items) {
   return found.length > 0;
 }
 
-module.exports = { interact, useItem, sweep };
+module.exports = { interact, useItem, look, sweep };

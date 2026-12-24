@@ -136,10 +136,11 @@ for (const rescue of RESCUES) {
     await clicks(s)([button, close]); // the web client's order
     const lines = [];
     for (let i = 0; i < 115; i++) {
-      const { text } = shown(s.player);
+      const text = s.sdk.client.read.getDialog()?.text;
       if (text && lines.at(-1) !== text) lines.push(text);
       await s.ticks(1);
     }
+    assert.match(lines[0] ?? "", /^Now you've freed them all, I'll restart time/);
     assert.equal(lines.some((text) => /council members? left/.test(text)), false, JSON.stringify(lines));
     assert.deepEqual(xyz(s.player.getLocation()), [3211, 3223, 0], "the all-freed scene ends in the castle (RFD-KingAwowogei tick 4632)");
     assert.equal(s.player.getMovementQueue().isMovementBlocked(), false);
@@ -147,3 +148,33 @@ for (const rescue of RESCUES) {
     assert.equal(s.sdk.client.read.getVarbit(1852), 8);
   });
 }
+
+test("the Guide in Lumbridge and Sir Amik in Falador aren't frozen: their dish does nothing there (#8302)", async (t) => {
+  for (const [id, at, item, flag, quests] of [[306, [3238, 3220, 0], "CAKE_OF_GUIDANCE", 8, GUIDE_QUESTS],
+    [4771, [2960, 3336, 2], "BRULEE_SUPREME", 64, { all: "complete" }]]) {
+    const s = await scenario(t, { at: [at[0], at[1] - 1, at[2]], quests: { ...quests, "Recipe for Disaster": 4 }, skills: { cooking: 75 } });
+    s.player.setAttribute("recipe-for-disaster:feast-seen", true);
+    s.player.setAttribute(FLAGS, 255 & ~flag);
+    const npc = s.core.NPC.create(id, new s.core.Location(...at));
+    s.core.World.getNpcs().add(npc);
+    t.after(() => s.core.World.getNpcs().remove(npc));
+    s.player.getInventory().adds(s.core.ItemIdentifiers[item], 1);
+    await s.ticks(2);
+    s.sdk.client.write.useItemOnNpc(0, npc.getIndex());
+    await s.ticks(6);
+    assert.equal(s.player.getInventory().contains(s.core.ItemIdentifiers[item]), true, `${id} doesn't take it`);
+    assert.equal(Number(s.player.getAttribute(FLAGS)), 255 & ~flag);
+    assert.notEqual(s.player.getInterfaceId(), SCROLL);
+  }
+});
+
+test("a window opened over the last scroll doesn't stay over Aris's scene", async (t) => {
+  const s = await handIn(t, RESCUES.find(({ flag }) => flag === 8), 247);
+  await clicks(s)([{ type: "widget_action", groupId: 387, childId: 1, widgetId: (387 << 16) | 1, buttonNum: 1 }], 1);
+  assert.equal(s.player.getInterfaceId(), 84, "Equipment stats takes the scroll's place");
+  await s.ticks(6);
+  assert.equal(s.player.getInterfaceId(), -1);
+  assert.match(s.sdk.client.read.getDialog()?.text ?? "", /^Now you've freed them all/);
+  await s.ticks(105);
+  assert.deepEqual(xyz(s.player.getLocation()), [3211, 3223, 0]);
+});

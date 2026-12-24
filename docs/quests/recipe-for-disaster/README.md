@@ -377,9 +377,10 @@ From RFD-LumbridgeGuide and RFD-KingAwowogei, both revision 243.
 - **In the vision:** the player lands at (2579,4625) and one tick later turns to (2580,4630), where the person hatches, as the camera moves (ticks 635-636, 791-792, 821-822, 854-855). It holds for the whole vision.
 - **Back in the tower:** the player turns to Traiborn (3112,3162) with "Name that person!", and he turns to the player on the next tick (657-658, 813-814, 843-844).
 - **The last rescue:** whichever guest is freed eighth, the scroll's close starts Aris's all-freed scene ("Now you've freed them all, I'll restart time..."). Only King Awowogei's and Evil Dave's did; the other six had her say "You only have 0 council members left to protect!" and time stayed stopped. The recording has the King last (scroll closed at 4532, her line at 4537). That the scene follows any last guest is the Wiki transcript's (Defeating the Culinaromancer): "A cutscene starts right after freeing the last council member." The reward's level-ups wait for the scene to end.
+- **Only the frozen guests take their dish:** the Lumbridge Guide in Lumbridge (306) took the cake too, and Sir Amik in Falador (4771) the brulee supreme. Out there the last rescue could not start the scene.
 - **Aris's count after every other scroll** holds with IF_CLOSE then the button (tick 2407), the button then IF_CLOSE (the web client), and either alone. That was fixed by #9363.
 
-Not covered: the recording's first vision starts from (3111,3162) and comes back to (3111,3163), and every later one starts and ends there. We bring the player back to where they stood.
+Not covered: the recording's first vision starts from (3111,3162) and comes back to (3111,3163), and every later one starts and ends there. We bring the player back to where they stood. Logging out with the last scroll open skips the scene: the player logs back in at its exit (3211,3223), with time running.
 
 Checked in game (agent, claude-opus-5-6, slot 93, headless web client): three egg rounds, and the Guide freed last through Aris's scene to (3211,3223).
 

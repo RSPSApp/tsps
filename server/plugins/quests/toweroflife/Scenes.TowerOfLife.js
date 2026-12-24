@@ -15,6 +15,7 @@
  *   frames Effigy as the talk starts; the Homunculus appears (tol_homonc_pres) with its "Boo."; after its last line
  *   the screen fades, and three ticks later tol_prog is 17, it is gone, and the tabs and camera come back.
  */
+const { died } = require("../../world/Landing");
 const { createQuestScenes } = require("../QuestScenes");
 
 const SCENE_EXIT_ATTRIBUTE = "tower-of-life:scene-exit";
@@ -64,7 +65,7 @@ const CRY_TICKS = 4;
 
 /** `ctx`: { setStage(player, stage), sendVarbit(player, id, value), startTranscript(player, npcId, variant) }. */
 function createScenes(api, ctx) {
-  const { Animation, Graphic, Location } = api.core;
+  const { Animation, Graphic, Location, TaskManager } = api.core;
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE, onEnd: sceneEnded });
   const playing = new Map();
 
@@ -96,6 +97,11 @@ function createScenes(api, ctx) {
     }
   }
 
+  /** Whether a teleport is under way: its cast closes the chat some ticks before it lands. */
+  const teleporting = (player) => player.isTeleportingReturn?.() === true;
+  /** Whether `state` still plays for a player who is there for its next step: alive, and not on their way out. */
+  const goesOn = (player, state) => playing.get(player) === state && !died(player) && !teleporting(player);
+
   function endPlaying(player) {
     playing.delete(player);
     Scenes.controls(player, false);
@@ -114,8 +120,13 @@ function createScenes(api, ctx) {
   function toTheTop(request) {
     const { player } = request;
     request.after = () => {
+      if (died(player)) return;
+      const state = { name: "to the top", scene: null };
+      playing.set(player, state);
       Scenes.fade(player, true, 15);
       Scenes.later(player, 2, () => {
+        if (!goesOn(player, state)) return;
+        playing.delete(player);
         ctx.setStage(player, 10);
         Scenes.fade(player, false);
       });
@@ -138,8 +149,10 @@ function createScenes(api, ctx) {
     player.performAnimation(new Animation(ANIM.CLIMB));
     Scenes.fade(player, true);
     Scenes.later(player, 5, () => {
-      if (playing.get(player) !== state) return;
-      state.scene = Scenes.open(player, "creation", TOP_FLOOR_BOUNDS, { musicTrack: CREATURE_CRUELTY_TRACK }, { instance: TOWER, at: TOP_FLOOR_ARRIVAL, exit: TOP_FLOOR_EXIT });
+      if (!goesOn(player, state)) return;
+      ownMove(state, () => {
+        state.scene = Scenes.open(player, "creation", TOP_FLOOR_BOUNDS, { musicTrack: CREATURE_CRUELTY_TRACK }, { instance: TOWER, at: TOP_FLOOR_ARRIVAL, exit: TOP_FLOOR_EXIT });
+      });
       Scenes.controls(player, true, true);
       Scenes.hideTabs(player);
       Scenes.face(player, CAGE_TILE);
@@ -152,6 +165,7 @@ function createScenes(api, ctx) {
       Scenes.later(state.scene, 11, () => cameraMove(player, [2663, 3207, 1450], 4));
       Scenes.later(state.scene, 16, () => cameraMove(player, [2647, 3207, 1450], 4));
       Scenes.later(state.scene, 21, () => {
+        if (!goesOn(player, state)) return;
         camera(player, [2642, 3211, 1275], [2650, 3218, 25], 4);
         ctx.startTranscript(player, NPC.EFFIGY_STILL, CREATION_VARIANT);
       });
@@ -189,15 +203,18 @@ function createScenes(api, ctx) {
     const { player } = request;
     request.before = () => player.getPacketSender().sendSound(SOUND.EXPLOSIONS, 1, 0);
     request.after = () => {
-      if (playing.get(player) !== state) return;
+      if (!goesOn(player, state)) return;
       Scenes.fade(player, true);
       Scenes.later(player, 3, () => {
-        Scenes.end(player, false);
-        Scenes.place(player, [...TOP_FLOOR_EXIT]);
+        if (!goesOn(player, state)) return;
+        ownMove(state, () => {
+          Scenes.end(player, false);
+          Scenes.place(player, [...TOP_FLOOR_EXIT]);
+        });
         Scenes.controls(player, true, true);
       });
       Scenes.later(player, 5, () => {
-        if (playing.get(player) !== state) return;
+        if (!goesOn(player, state)) return;
         ctx.setStage(player, 11);
         endPlaying(player);
         Scenes.fade(player, false);
@@ -278,10 +295,10 @@ function createScenes(api, ctx) {
       // (3384 -> 3385 -> 3388), with the same three ticks from the fade to the end. Started as the chain was built, this ended the scene mid-talk and left the fade
       // out on (#6485).
       request.after = () => {
-        if (playing.get(player) !== state) return;
+        if (!goesOn(player, state)) return;
         Scenes.fade(player, true);
         Scenes.later(player, 3, () => {
-          if (playing.get(player) !== state) return;
+          if (!goesOn(player, state)) return;
           ctx.setStage(player, 17);
           ctx.sendVarbit(player, VARBIT_HOMONC_PRES, 0);
           endPlaying(player);
@@ -309,22 +326,61 @@ function createScenes(api, ctx) {
     playing.delete(player);
   }
 
+  /** The scene's own move: the player is not leaving it (see `moved`). */
+  function ownMove(state, move) {
+    state.moving = true;
+    try {
+      move();
+    } finally {
+      state.moving = false;
+    }
+  }
+
   /**
-   * A death mid-scene (a poison pulse queued before the talk, say) drops the chat, so the last line's continue that
-   * ends the scene never comes: the scene goes now, with its timers, and the controls, tabs, camera and screen come
-   * back. So it does for a player moved out of the copy. The stage stays, so the scene plays again from its start.
-   * Ours: no capture shows either in these scenes.
+   * A player who dies or is moved away mid-scene loses the chat whose last continue ends it: the scene goes, with its
+   * timers and its line, and the controls, tabs, camera and screen come back. The stage stays, so the scene plays again
+   * from its start. Ours: no public recording shows either in these scenes.
    */
   function breakOff(player) {
-    if (!playing.has(player)) return;
+    const state = playing.get(player);
+    if (!state) return;
+    // A death or a teleport under way holds the player itself, and lets go when it is over.
+    const held = died(player) || teleporting(player);
     Scenes.cancel(player);
-    if (Scenes.get(player)) Scenes.end(player, false);
-    ctx.sendVarbit(player, VARBIT_HOMONC_PRES, 0);
-    endPlaying(player);
+    if (state.name === "to the top") {
+      playing.delete(player); // it holds nothing but the screen
+    } else {
+      if (Scenes.get(player)) ownMove(state, () => Scenes.end(player, false));
+      ctx.sendVarbit(player, VARBIT_HOMONC_PRES, 0);
+      endPlaying(player);
+    }
+    Scenes.closeFade(player);
+    if (held) {
+      player.getMovementQueue().setBlockMovement(true);
+      player.setUntargetable(true);
+    }
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /**
+   * `player:death-held`: the death has the player, ticks before `player:died`, and no timer may outrun it. In the copy
+   * they stay where they fell until the respawn takes them out, so that their grave goes to its exit.
+   */
+  function dying({ player }) {
+    if (!playing.has(player)) return;
+    if (!Scenes.get(player)) return breakOff(player);
+    Scenes.cancel(player);
+    TaskManager.cancelTasks(playing.get(player).scene);
     Scenes.closeFade(player);
   }
 
-  return { toTheTop, creation, scare, handleLine, isPlaying, logout, breakOff, Location };
+  /** Before any move but a walk: one that takes the player out of the scene ends it. */
+  function moved(mobile, target) {
+    const state = playing.get(mobile);
+    if (state && !state.moving && !Scenes.get(mobile)?.area?.contains(target)) breakOff(mobile);
+  }
+
+  return { toTheTop, creation, scare, handleLine, isPlaying, logout, breakOff, dying, moved, Location };
 }
 
 module.exports = { createScenes, SCENE_EXIT_ATTRIBUTE, TOP_FLOOR_EXIT };

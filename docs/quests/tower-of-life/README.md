@@ -151,8 +151,9 @@ Each scene's timers start when its line is continued, not when the line event co
 dialogue chain is built, often before the line is shown, so a player who read slowly got the fade in before the
 fade out and a black screen, and the scare ended (tabs and camera back, tol_prog 17) while its talk still played
 (issue #6485). What a line shows with (camera, sounds, tol_homonc_pres) plays as that line is shown. While a scene
-plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death
-mid-scene (ours: none captured) lets the scene go, with its timers, and the scene plays again.
+plays, a close (Esc) or a world click keeps the chat, since the scene ends only from its last line's continue. A death,
+from the tick after the blow, or any move out of the scene (a teleport, once it lands) lets the scene go with its timers and
+its line, tol_prog as it was, and the scene plays again (ours: none captured).
 
 Every scene fades on the tick its last line is continued: the hand-off (tol_prog 10 and the fade in two ticks on), Flee
 (out of the copy three on, tol_prog 11 two after that; live waits for the client's map there, 2355-2360) and the scare
@@ -185,9 +186,9 @@ upstairs or a loop, is not built.
 - Trapdoor before tol_prog 17: "It seems to be locked." (2628, 3043, 3331). Open: seq 827 and sound 91 (delay
   40), tol_trapdoor_open (3372) a tick later; Climb-down: seq 827, a tick later (3038,4376,0) (3414-3422).
 - The dungeon Homunculus's "Thrank you..." completes the quest and clears the pressure varbits and
-  tol_homon_align (3442). The scroll shows the builder's shirt (zoom 400, at
-  (78,128)) and "Creature Creation Access", with jingle 152 (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791). The dungeon ladder
-  goes back to (2649,3212,0) (3493).
+  tol_homon_align (3442). The scroll shows the builder's shirt (zoom 400, at (78,128)) and "Creature Creation
+  Access", with jingle 152 (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791). The dungeon ladder goes back to
+  (2649,3212,0) (3493).
 
 ## Recorded differences
 
@@ -207,8 +208,7 @@ The capture has these talks, which the dialogue data does not; the plugin plays 
 Effigy at tol_prog 2 ("Hi, Effigy." / "My favorite builder! Any luck?") and 4 ("Hey, Effigy. I've spoken with
 Bonafido!"); Transmute at 2 ("Do you know where I can find Bonafido?") and 4 ("Why do they call you
 'Transmute'?"); Currency at 2 ("I've agreed to help you with this tower; what's it for?") and 4 ("Hi, I've just
-spoken with Bonafido. Interesting chap."); No fingers after the boots ("Still looking for boots?"); the pipe
-machine's "Looks like the pipes need connecting, to allow the liquid to travel further up the tower!". They
+spoken with Bonafido. Interesting chap."); No fingers after the boots ("Still looking for boots?"). They
 belong in osrsreboxed-db's dialogue corrections.
 
 ## Ours
@@ -222,7 +222,7 @@ belong in osrsreboxed-db's dialogue corrections.
 - After the quest, a crate gives one missing costume piece, hat first, and says it has no need once none is missing.
   A search gives one item, as during the quest; the order is the cache's costume enum's, and the line is the quest's
   own for crates with nothing left to give.
-- Crates never come up empty (the Wiki says they can; none of the capture's 35 did).
+- Crates never come up empty (the Wiki says they can; none of the capture's 35 did, nor of the public recordings' 70).
 - Pipe rotations 1 and 3 show the grey of rotations 0 and 2 when not in hand.
 - A cage bar stops at size 4; a full pressure pipe ignores another raise.
 - A worn-off outfit at the door gets Bonafido's reminder as a chat message.

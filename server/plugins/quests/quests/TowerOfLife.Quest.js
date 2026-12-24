@@ -1339,6 +1339,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   api.onCustomEvent("npc-dialogue:line", Talks.speak);
   // A scene ends from its last line's continue, so no other click closes one.
   require("../QuestScenes").holdSceneClicks(api, Scenes.isPlaying, Scenes.breakOff);
+  api.onCustomEvent("player:death-held", Scenes.dying);
+  api.core.Mobile.onBeforeTeleport(Scenes.moved);
   api.registerArea(upperFloorsArea());
   api.onCustomEvent("thieving:pickpocket-target", bootsPickpocket);
   api.onCustomEvent("thieving:looted", bootsLooted);

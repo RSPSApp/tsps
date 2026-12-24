@@ -80,10 +80,13 @@ Compared on 23 December 2026.
    delay and is shown to both.
 3. After both Accept, the confirmation lists every term. After both confirm, both teams are told
    and preparation starts: two minutes behind a wall (the Wiki).
-4. Members enter by the Challenge portal, after a confirmation that lists the terms again.
+4. Members enter by the Challenge portal, after a confirmation that lists the terms again. As at the
+   other activities, joining and watching are refused during combat with another player, until 16
+   ticks after their last attack (ours; live's answer isn't recorded).
 5. The wall goes and the battle runs until its objective is met or a team has nobody left. The
    portal at either landing lets a fighter forfeit.
-6. The result screen shows, and everybody is back in the lobby with their stats restored.
+6. The result screen shows, and everybody is back in the lobby with their stats restored. Leaving a
+   battle ends its fight, so the next activity is open at once.
 
 Death is safe. Items stay with the player, exactly as they were; nothing is copied or rebuilt.
 Food, runes, ammunition and charges that were used stay used. Arrows still on the ground vanish
@@ -277,7 +280,7 @@ No source settles these. A recording of a team battle would replace them.
 | Chat-channel or clan | The chat-channel first, for somebody in both |
 | Magic Disabled | Also shuts the other spellbooks' spells on oneself and friends, such as Vengeance and Heal Other |
 | Spells from the jail | The jailed and the watching can cast the standard spellbook only, so nobody heals or empowers a fighter from outside the team |
-| Hits in the air | Dropped when somebody goes in, to fight or to watch, and when they die, leave or the battle ends, so none lands at Ferox. What they cost stays spent |
+| Hits in the air | Another player's hit on its way keeps somebody out until it has landed and the fight is over. Any others are dropped when somebody goes in, to fight or to watch. All are dropped when they die, leave or the battle ends, so none lands at Ferox. What they cost stays spent |
 | Bleeds and burns | End there too: a Morrigan's javelin's bleed, burning claws' burn. A Blood Sacrifice ends by its own rule: it "will no longer be affected upon teleporting or leaving an instance" ([Wiki, Ancient godsword](https://oldschool.runescape.wiki/w/Ancient_godsword?oldid=15318997)). Ours is what counts as teleporting: every teleport cast, any other move of five tiles or more (a ladder or a cave entrance too) and a death's own move. A hop over the Wilderness Ditch, an Agility shortcut and the Chaos Elemental's or an Elder Chaos druid's teleport of under five tiles don't count: they go by the distance alone |
 | Freezes and Tele Blocks | End on leaving, with the restore. Ferox doesn't protect a Tele Blocked player, so on a PvP world a battle's would leave its target open to attack there. There a Tele Block from before the battle runs on, through a death in it too, until its time is up or its target logs out, which ends any Tele Block. Elsewhere it ends on entering, as it does wherever one leaves the Wilderness (`server/plugins/combat/TeleBlock.plugin.js`) |
 | A corruption spell | What is left of its Prayer drain (12 points at most) runs on after leaving. A death ends it, as anywhere |

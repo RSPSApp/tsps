@@ -64,7 +64,7 @@ const xy = (location) => [location.getX(), location.getY()];
 const crashSite = (key) => Controls.data().crashSites[key];
 const taverley = () => Common.data.stations.find((entry) => entry.key === 'taverley');
 
-function fakePlayer({ stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
+function fakePlayer({ firemaking = 20, stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
   let tile = loc(2808, 3354);
   const inventory = new Map([[I.LOGS, logs], [I.TINDERBOX, 1]]);
   const equipment = Array.from({ length: 14 }, () => new core.Item(-1, 0));
@@ -79,7 +79,7 @@ function fakePlayer({ stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
     sendMessage: (m) => player.messages.push(m),
-    getSkillManager: () => ({ addExperience: (skill, amount) => { player.xp += amount; } }),
+    getSkillManager: () => ({ getCurrentLevel: () => firemaking, addExperience: (skill, amount) => { player.xp += amount; } }),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
       delete: (id, n) => inventory.set(id, (inventory.get(id) ?? 0) - n),
@@ -341,6 +341,14 @@ test('a crash on the final screen comes down in the woods; the dirt leads out ea
   assert.deepEqual(xy(player.getLocation()), crashSite('falador'));
   assert.ok(leaving.some((w) => w.includes("I'm near Falador!")), leaving.join(' / '));
   assert.equal(player.attributes[STAGE_KEY], BALLOON_READY);
+});
+
+test("the first flight needs level 20 Firemaking (Wiki), checked as Auguste's offer is taken: the logs stay", () => {
+  const player = fakePlayer({ firemaking: 19 });
+  fly(player);
+  assert.equal(atControls(player), false);
+  assert.equal(player.inventory.get(I.LOGS), 10);
+  assert.ok(player.messages.includes('You need a Firemaking level of 20 to fly there.'), player.messages.join(' | '));
 });
 
 test("the crash sites' Auguste talks about the crash, not a flight", () => {

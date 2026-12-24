@@ -58,7 +58,8 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
   seven dyes make their own colour (not capture-verified).
 - A tinderbox on a balloon: "You light the origami balloon.", zep_set_off_balloon 5142, the colour's set-off spotanim
   (886 for blue) and zep_balloon_float 3245, five cycles late, and 20 Firemaking XP; three ticks later its on-fire
-  projectile from two tiles south to eight (2583-2586).
+  projectile from two tiles south to eight (2583-2586). It needs level 20 Firemaking, boostable (Wiki: Origami balloon),
+  and so does the first flight (Wiki: quest page, "a further skill check"); the refusals' words are ours.
 - An empty sack on any sand pit (the cache's "Sand pit" and "Sandpit" locs, Sailing's charting landmark apart): one sandbag
   a use, "You fill the bag with sand." (spam), zep_fill_sandbag 5155 and
   sand_bucket 2584 (799-825). Neither this nor a bucket of sand on an empty sack needs the quest, and a bucket on a

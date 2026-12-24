@@ -21,7 +21,7 @@
  * 1,500 Woodcutting XP, the bomber jacket and cap, and the balloon transport system.
  *
  * Gaps (each also in the docs page):
- * - Ours: the Crafting-level refusal for a balloon (no source has its words); a sandbag's Empty has no message.
+ * - Ours: the words of the Crafting and Firemaking refusals for a balloon (no source has them); a sandbag's Empty has no message.
  * - Auguste's sapling is planted by the Farming plugin and grows into an ordinary willow tree (Wiki: Auguste's sapling),
  *   its branches cut as any willow's; the capture bought its branches, so the planting is Wiki-only.
  * - The crash sites past Entrana are calibrated (no recording crashes there).
@@ -891,12 +891,16 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     return request.canPay === true;
   }
 
+  /** Firemaking 20, boostable, for the balloon's fire and an origami balloon's (Wiki: Enlightened Journey, Origami balloon). */
+  const canLight = (player) => player.getSkillManager().getCurrentLevel(Skill.FIREMAKING) >= FIREMAKING_REQUIREMENT;
+
   /** The same requirements when an offered flight is committed, before any fuel is taken. */
   function canStartFlight(player) {
     if (stageOf(player) !== STAGE.BALLOON_READY) return false;
     let refusal = null;
     if (hasFollower(player)) refusal = "You need to put your pet into your inventory before the flight.";
     else if (carriedWeight(player) > MAX_FLIGHT_WEIGHT) refusal = "You have too much weight in your bag. You may only bring 40kg of weight.";
+    else if (!canLight(player)) refusal = `You need a Firemaking level of ${FIREMAKING_REQUIREMENT} to fly there.`;
     else if (!held(player, TINDERBOX)) refusal = "You need a tinderbox.";
     else if (!hasFlightFuel(player)) refusal = "You don't have enough logs. You need ten normal logs.";
     if (refusal) player.sendMessage(refusal);
@@ -1225,6 +1229,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
    */
   function release(player, { balloon, setOff, onFire }) {
     if (!held(player, balloon)) return;
+    if (!canLight(player)) {
+      player.sendMessage(`You need a Firemaking level of ${FIREMAKING_REQUIREMENT} to light the origami balloon.`); // Ours: no source words it.
+      return;
+    }
     player.getInventory().deleteNumber(balloon, 1);
     player.sendMessage("You light the origami balloon.");
     player.performAnimation(new Animation(ANIM_SET_OFF));

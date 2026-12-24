@@ -173,3 +173,19 @@ test("a sack used on Entrana's sand pit with a click, before the quest", async (
   h.ticks(f, 3);
   assert.deepEqual(carried(f), [I.SANDBAG]);
 });
+
+// Wiki, Origami balloon: level 20 Firemaking. The words are ours.
+test("an origami balloon is lit from level 20 Firemaking on, a boost counting", async (t) => {
+  const f = actor(t, { stage: 200, items: [I.ORIGAMI_BALLOON, I.TINDERBOX] });
+  const skills = f.player.getSkillManager(), { FIREMAKING } = h.core.Skill;
+  const xp = skills.getExperience(FIREMAKING);
+  skills.setCurrentLevel(FIREMAKING, 19, false);
+  await useOn(f, I.TINDERBOX, I.ORIGAMI_BALLOON);
+  assert.deepEqual(carried(f), [I.ORIGAMI_BALLOON, I.TINDERBOX]);
+  assert.equal(skills.getExperience(FIREMAKING), xp);
+  assert.ok(f.messages.some(({ text }) => text === "You need a Firemaking level of 20 to light the origami balloon."));
+  skills.setCurrentLevel(FIREMAKING, 20, false);
+  await useOn(f, I.TINDERBOX, I.ORIGAMI_BALLOON);
+  assert.deepEqual(carried(f), [I.TINDERBOX]);
+  assert.ok(skills.getExperience(FIREMAKING) > xp);
+});

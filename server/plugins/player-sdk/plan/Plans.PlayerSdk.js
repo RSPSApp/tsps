@@ -1191,7 +1191,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
 
 /** How long a death settled at its start still withholds: the death task lasts seven ticks. */
 const WITHHELD_TICKS = 20;
-const keeper = { died: new Set(), dead: new Map(), kills: new Map(), fed: new WeakSet(), withheld: new WeakMap(), publicLoot: new WeakMap(), ruled: new Map() };
+const keeper = { died: new Set(), dead: new Map(), kills: new Map(), fed: new WeakSet(), ranOut: new WeakSet(), withheld: new WeakMap(), publicLoot: new WeakMap(), ruled: new Map() };
 
 /** The shipped or saved plan that sets a script up by default (`default-<script>`): it may carry `onDeath`, `onKill` and `onOutOfFood` for every run of that script. */
 const scriptDefault = (script) => (script ? list().find((plan) => plan.id === `default-${String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32)}`.slice(0, 48)) ?? null : null);
@@ -1289,7 +1289,10 @@ function inCombat(player) {
 /** The value of an `onKill` or `onOutOfFood` list for a row's bots: the row's, else the run's, else the script's default plan's. */
 const listFor = (record, row, option) => row?.[option] ?? record[option] ?? scriptDefault(row?.script)?.[option];
 
-/** One pass over the runs that say `onOutOfFood`: a bot seen with food that has none left and is out of combat gets their actions, once. */
+/**
+ * One pass over the runs that say `onOutOfFood`: a bot seen with food that has none left and is out of combat gets their actions, once.
+ * While it waits for a kill's `onKill` those go first; if they brought food, only the return is left to do.
+ */
 function runOutOfFood(S, deps, isFood = (id) => require("../data/Data.PlayerSdk").gameData().isFood(id)) {
   for (const [, record] of state.deployed) {
     const lists = new Map();
@@ -1300,14 +1303,21 @@ function runOutOfFood(S, deps, isFood = (id) => require("../data/Data.PlayerSdk"
       if (!list?.length) continue;
       const player = S.resolve(S.playerNamed(bot));
       if (!player || player.isRegistered?.() === false || player.isDyingReturn?.() || player.getHitpoints?.() <= 0) continue;
+      const killPending = keeper.kills.has(bot.toLowerCase());
+      let actions = list;
       if (player.getInventory().getItems().some((item) => item && item.getId() > 0 && isFood(item.getId()))) {
         keeper.fed.add(player);
-        continue;
+        if (!keeper.ranOut.has(player) || killPending || inCombat(player)) continue;
+        actions = list.filter((action) => action === "return");
+      } else {
+        if (!keeper.fed.has(player)) continue;
+        if (killPending) keeper.ranOut.add(player);
+        if (killPending || inCombat(player)) continue;
+        keeper.fed.delete(player);
       }
-      if (!keeper.fed.has(player) || inCombat(player)) continue;
-      keeper.fed.delete(player);
+      keeper.ranOut.delete(player);
       try {
-        outOfFood(S, deps, record, row, bot, list);
+        outOfFood(S, deps, record, row, bot, actions);
       } catch (error) {
         S.log("plan_onoutoffood_failed", { player: bot, error: error.message });
       }
@@ -1357,6 +1367,8 @@ function startKeeper(S, deps) {
     if (!name) return;
     keeper.died.add(name.toLowerCase());
     keeper.kills.delete(name.toLowerCase());
+    const dead = S.resolve(victim);
+    if (dead) keeper.ranOut.delete(dead);
     if (deathActions(name)) keeper.dead.set(name.toLowerCase(), { name, victim, since: Date.now() });
     // onKill: a bot of a run that names it has killed a player; it runs once the bot has been out of combat long enough.
     const killerName = killer ? S.name(killer) : null;

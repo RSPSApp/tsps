@@ -167,6 +167,48 @@ test("out of food and out of combat, a bot is restored and returned, once", () =
   assert.equal(pass({ food: 0 }).length, 4, "again the next time it runs out");
 });
 
+/** A bot of the shipped fighter's plan that has just killed a player and eaten its last food, with both keeper passes. */
+function fedKiller(onKill) {
+  start({ onKill, onOutOfFood: ["restore", "return"], rows: [{ script: "fighter", count: 1, location: AT }] });
+  const bag = { food: 1 };
+  const bot = player("Bot1", { getInventory: () => ({ getItems: () => (bag.food ? [{ getId: () => SHARK }] : []) }) });
+  const { S, handlers } = world();
+  Object.assign(S, { playerNamed: () => bot, location: () => AT, wildernessTile: () => false });
+  const host = { ...deps(), restore: (name) => { log.push(["restore", name]); bag.food = 1; } };
+  Plans.startKeeper(S, host);
+  log.length = 0;
+  const at = (tick) => { cycle = tick; Plans.runKills(S, host); Plans.runOutOfFood(S, host, (id) => id === SHARK); return [...log]; };
+  at(1000);
+  handlers["player:defeated"]({ killer: bot, victim: player("Victim") });
+  bag.food = 0;
+  return { bot, handlers, at };
+}
+
+test("out of food after a kill, a bot waits for the kill's quiet time, is restored once, and is returned", () => {
+  const { bot, handlers, at } = fedKiller(["restore"]);
+  assert.deepEqual(at(1010), [], "the kill's 50 ticks are not over");
+  handlers["combat:hit-prepare"]({ target: bot });
+  assert.deepEqual(at(1050), [], "the attack at tick 1010 put them back");
+  assert.deepEqual(at(1060), [["restore", "Bot1"], ["setup", "Bot1", RETURN]]);
+  assert.equal(at(1070).length, 2);
+  assert.equal(at(1200).length, 2, "one restore and one return");
+});
+
+test("a kill's action that brings no food leaves the rest to onOutOfFood", () => {
+  const { at } = fedKiller([{ restock: { items: [["Coins", 5]] } }]);
+  assert.deepEqual(at(1049), []);
+  assert.deepEqual(at(1050).map(([what]) => what), ["setup", "restore", "setup"], "the restock, then the restore and the return");
+  assert.equal(at(1200).length, 3);
+});
+
+test("a bot that dies after its last food is the death's: it is not returned a second time", () => {
+  const { bot, handlers, at } = fedKiller(["restore"]);
+  at(1010);
+  handlers["player:defeated"]({ killer: player("Victim"), victim: bot });
+  bot.getInventory = () => ({ getItems: () => [{ getId: () => SHARK }] });
+  assert.deepEqual(at(1100), []);
+});
+
 test("a bot whose kit never had food is left alone, and so is every bot of a plan without onOutOfFood", () => {
   assert.deepEqual(hungry({ onOutOfFood: ["restore"], rows: [{ script: "fighter", count: 1 }] })({ food: 0 }), []);
   Plans.reset();

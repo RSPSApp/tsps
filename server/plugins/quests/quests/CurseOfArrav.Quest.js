@@ -7,8 +7,9 @@
  * canopic-jar chain, the fort/tapestry hand-in, the base infiltration and the
  * heart cutscene that completes the quest.
  *
- * The stage numbers below are durable plugin stages. nativeProgress maps them to
- * the native cache phases; see docs/quests/native-quest-state-a.md.
+ * The stage numbers below are durable plugin stages and say what is done. The native
+ * varbit says what is next; nativeProgress translates (NEXT_PHASE, and
+ * docs/quests/native-quest-state-a.md).
  *
  * Stage (varbit 11479 "coa", in varp 4498 "coa_primary"):
  *   0  not started            2  accepted the quest (start hook)
@@ -29,9 +30,8 @@
  *   56 Elias brought the player back to the oasis; talking to him there finishes the quest
  *   58 complete
  *
- * The stage values and the two mastaba-lever varbits (11481 north / 11482 south,
- * also from varp 4498) match QuestHelper's live mapping of the same `coa`
- * varbit; the values are the OSRS quest's own, not this server's invention.
+ * The two mastaba-lever varbits (11481 north / 11482 south, also from varp 4498) match
+ * QuestHelper's live mapping.
  *
  * Source: OSRS Wiki (The Curse of Arrav, Transcript:The Curse of Arrav,
  * Transcript:The Curse of Arrav/Journal); ids from the cache gameval dump:
@@ -42,7 +42,10 @@
  * - the mastaba lever locs are placed without actions (50203/50204), so they are
  *   replaced with the pull-able lever (50205) at login; the pulled model and the
  *   per-player varbit transforms are not simulated, only the real varbits sent;
- * - the floor-tile puzzle is not simulated - the crossing is walked normally. Its
+ * - the floor-tile puzzle is not simulated. The map has the lower level twice: at x 3719-3770 with
+ *   the live tiles (50294-50297, each a Walk-to), at x 3847-3898 with the same tiles off (55801-55804).
+ *   The stairs lead to the second, as recorded with 11483 = 1 (rsprox 3168), so whoever comes down
+ *   them on the quest has 11483 set; otherwise Quest Helper sends them to the first. Its
  *   disable lever is the map multiloc 55784 (varbit 11483 "coa_floor_puzzle_disabled":
  *   0 shows Lever 50205 "Pull", 1 the pulled 50206); Pull sets 11483 and plays the
  *   Wiki transcript line (levels 20-28 are compressed:
@@ -50,12 +53,12 @@
  *   the player straight to the fort cellar, skipping the rubble maze);
  * - the base trapdoor is registered (50689 is placed with no actions) and the
  *   sewer maze is compressed: the kitchen Pipe 50523 crosses straight to the
- *   storage area, so the vault doors, grapple pipes and pedestal are reachable, and
- *   the corridor's Pipe 50526 crosses straight back;
+ *   corridor's Pipe 50526, by the storage room and the vault doors, and that one
+ *   crosses straight back;
  * - the oasis Elias is the cache's multi-NPC 14123 on varbit 9658; the base's is still
  *   the player's own 12610, not the multi-NPC 14124;
- * - the Arrav fight and the vault-code interface are not fought/solved: the
- *   pedestal plays the full taking-the-heart + escape transcript in one go;
+ * - the Arrav fight and the vault-code interface are not fought/solved: the doors open
+ *   without the code (the code key can be read), and the pedestal plays the full taking-the-heart + escape transcript in one go;
  * - the junk-skeleton variants and the east/west mural ids are placed by the
  *   wiki's wording, which names no coordinates - QuestHelper only fixes the two
  *   key skeletons (50350, 50353) and the south mural (55790), which are used;
@@ -74,6 +77,8 @@ module.exports = function registerCurseOfArravQuest(api) {
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
+    DialogueChainBuilder,
+    StatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
 
@@ -153,12 +158,22 @@ module.exports = function registerCurseOfArravQuest(api) {
     [ObjectIdentifiers.SKELETON_139, "tomb-raiding-searching-the-skeleton-by-the-boat"], // 50353, second key
   ]);
   const SHELVES_OBJECT_ID = ObjectIdentifiers.SHELVES_164; // 55796 Search
+  const RECIPE_MURAL_VARIANT = "tomb-raiding-inspecting-the-south-mural";
+  // Each mural is three locs (middle, left, right), and all answer alike: rsprox 3168 t9246-t9428.
   const MURAL_OBJECT_IDS = new Map([
     [ObjectIdentifiers.MURAL_10, "tomb-raiding-inspecting-the-east-mural"], // 55787
-    [ObjectIdentifiers.MURAL_13, "tomb-raiding-inspecting-the-south-mural"], // 55790, the recipe
+    [ObjectIdentifiers.MURAL_11, "tomb-raiding-inspecting-the-east-mural"],
+    [ObjectIdentifiers.MURAL_12, "tomb-raiding-inspecting-the-east-mural"],
+    [ObjectIdentifiers.MURAL_13, RECIPE_MURAL_VARIANT], // 55790
+    [ObjectIdentifiers.MURAL_14, RECIPE_MURAL_VARIANT],
+    [ObjectIdentifiers.MURAL_15, RECIPE_MURAL_VARIANT],
     [ObjectIdentifiers.MURAL_16, "tomb-raiding-inspecting-the-west-mural"], // 55793
+    [ObjectIdentifiers.MURAL_17, "tomb-raiding-inspecting-the-west-mural"],
+    [ObjectIdentifiers.MURAL_18, "tomb-raiding-inspecting-the-west-mural"],
   ]);
   const FORT_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_264; // 50508 Climb-up (cellar -> fort)
+  const FORT_STAIRS_DOWN_OBJECT_ID = ObjectIdentifiers.STAIRS_265; // 50509 Climb-down (fort -> cellar)
+  const TUNNEL_EXIT_OBJECT_ID = ObjectIdentifiers.CAVE_108; // 50585 Exit (2755,10258)
   const FORT_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_702; // 50514 Open, into the tapestry room
   const TAPESTRY_OBJECT_ID = ObjectIdentifiers.TAPESTRY_3; // 50516 Search
   const BASE_WEST_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_704; // 50529 Open, securely locked
@@ -186,6 +201,10 @@ module.exports = function registerCurseOfArravQuest(api) {
   const BASE_TRAPDOOR_OPEN_REPLACEMENT_ID = ObjectIdentifiers.TRAPDOOR_100; // 50141 Open
 
   const BITS_ATTRIBUTE = "quest.curse_of_arrav.bits";
+  /** The four letters on this player's code key, "" until it is first read. */
+  const CODE_ATTRIBUTE = "curse-of-arrav:code";
+  const CODE_LETTERS = "ABCDEFGHI"; // Quest Helper, MetalDoorSolver.java: "It reads ([A-I]{4})."
+  const CODE_LENGTH = 4;
   const BIT_RECIPE_LEARNED = 1 << 3;
   const BIT_BASE_KEY_USED = 1 << 5;
   const BIT_TABLE_NOTES = 1 << 6;
@@ -201,9 +220,11 @@ module.exports = function registerCurseOfArravQuest(api) {
   const BASE_INTERIOR_LANDING = { x: 3560, y: 4552 };
   const TUNNEL_CELLAR_LANDING = { x: 2811, y: 10266 };
   const FORT_LANDING = { x: 2850, y: 3871 };
-  const STORAGE_LANDING = { x: 3613, y: 4568 };
+  const TUNNEL_EXIT_LANDING = { x: 2807, y: 3859 }; // beside the tunnel's entrance on the mountain
+  const CORRIDOR_LANDING = { x: 3607, y: 4579 }; // in front of the corridor's pipe
   const KITCHEN_LANDING = { x: 3609, y: 4599 };
-  const GRAPPLE_LANDING = { x: 3627, y: 4582 };
+  const GRAPPLE_EAST_X = 3627;
+  const GRAPPLE_WEST_X = 3613;
 
   const LOWER_TOMB_ZONE = { minX: 3719, maxX: 3900, minY: 4674, maxY: 4732, levels: [0] };
   const MASTABA_ZONE = { minX: 3842, maxX: 3900, minY: 4547, maxY: 4603, levels: [0] };
@@ -974,7 +995,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!variant) return;
     event.handled = true;
     if (!questActive(player)) return;
-    if (objectId === ObjectIdentifiers.MURAL_13) setBit(player, BIT_RECIPE_LEARNED);
+    if (variant === RECIPE_MURAL_VARIANT) setBit(player, BIT_RECIPE_LEARNED);
     startPageTranscript(player, variant);
   }
 
@@ -1046,7 +1067,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     // rsprox 3227 ticks 720-785: a finished account still goes through the kitchen's pipe, and
     // comes out of the sewer on 3609,4599.
     if (!questBegun(player)) return;
-    const landing = objectId === KITCHEN_PIPE_OBJECT_ID ? STORAGE_LANDING : KITCHEN_LANDING;
+    const landing = objectId === KITCHEN_PIPE_OBJECT_ID ? CORRIDOR_LANDING : KITCHEN_LANDING;
     player.moveTo(new Location(landing.x, landing.y, 0));
   }
 
@@ -1074,30 +1095,32 @@ module.exports = function registerCurseOfArravQuest(api) {
     startPageTranscript(player, "heart-heist-searching-the-chest");
   }
 
-  /** The two metal-door leaves (50517/50518) are solid map walls: remove them to open. */
-  function openMetalDoors(player, object) {
-    const area = player.getPrivateArea?.() ?? null;
-    const location = object.getLocation();
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const tile = new Location(location.getX() + dx, location.getY() + dy, location.getZ());
-        for (const id of METAL_DOORS_OBJECT_IDS) {
-          const leaf = MapObjects.get(id, tile, area);
-          if (leaf) ObjectManager.deregister(leaf, true);
-        }
-      }
+  /**
+   * Wiki transcript: "It reads [code]." In the message box, where Quest Helper (MetalDoorSolver.java) reads it.
+   * Our doors open without the code, but the guide goes on to them only once it has it.
+   */
+  function readCodeKey({ player }) {
+    let code = player.getAttribute(CODE_ATTRIBUTE);
+    if (!code) {
+      code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join("");
+      player.setAttribute(CODE_ATTRIBUTE, code);
     }
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, `It reads ${code}.`)));
   }
 
-  /** Like the grapple pipes, open to a finished player: a save from before the rescue can still be in the vault. */
+  /**
+   * The vault's doors put the player on their other side and stay shut: the next one needs them there to click.
+   * Like the grapple pipes, open to a finished player: a save from before the rescue can still be in the vault.
+   */
   function handleMetalDoors(event) {
-    const { player, object } = event;
+    const { player } = event;
     event.handled = true;
     if (!questBegun(player)) return;
     const tile = objectTile(event);
     if (tile) {
-      openMetalDoors(player, object);
-      stepThrough(player, tile);
+      // The leaves are the east walls of their tiles, so a player on the door's own tile is still outside.
+      const x = player.getLocation().getX() <= tile.x ? tile.x + 1 : tile.x;
+      player.moveTo(new Location(x, tile.y, player.getLocation().getZ()));
     }
     ensureStage(player, STAGE_METAL_DOORS_OPEN);
   }
@@ -1107,7 +1130,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     event.handled = true;
     if (!questBegun(player)) return;
     const location = player.getLocation();
-    const x = objectId === ObjectIdentifiers.PIPE_31 ? GRAPPLE_LANDING.x : STORAGE_LANDING.x;
+    const x = objectId === ObjectIdentifiers.PIPE_31 ? GRAPPLE_EAST_X : GRAPPLE_WEST_X;
     player.moveTo(new Location(x, location.getY(), location.getZ()));
     ensureStage(player, STAGE_GRAPPLED);
   }
@@ -1127,6 +1150,12 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (quest.getStage(player) < STAGE_JAR_SHOWN) return;
     ensureStage(player, STAGE_IN_TUNNELS);
     player.moveTo(new Location(TUNNEL_CELLAR_LANDING.x, TUNNEL_CELLAR_LANDING.y, 0));
+  }
+
+  /** Nobody but a visitor of the fort gets in here, and its front doors stay shut: this is the way out on foot. */
+  function handleTunnelExit(event) {
+    event.handled = true;
+    event.player.moveTo(new Location(TUNNEL_EXIT_LANDING.x, TUNNEL_EXIT_LANDING.y, 0));
   }
 
   /** Defender of Varrock has its own key/dialogue/entry on this shared trapdoor. */
@@ -1172,6 +1201,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (GRAPPLE_PIPE_OBJECT_IDS.has(objectId)) return handleGrapplePipe(event);
     if (objectId === PEDESTAL_OBJECT_ID || objectId === HEART_PEDESTAL_OBJECT_ID) return handlePedestal(event);
     if (objectId === TUNNEL_CAVE_OBJECT_ID) return handleTunnelCave(event);
+    if (objectId === TUNNEL_EXIT_OBJECT_ID) return handleTunnelExit(event);
     if (objectId === BASE_TRAPDOOR_OPEN_REPLACEMENT_ID) return handleBaseTrapdoorOpen(event);
     if (objectId === BASE_TRAPDOOR_OPEN_OBJECT_ID) return handleBaseTrapdoorEnter(event);
   }
@@ -1255,10 +1285,22 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!player || !questActive(player)) return;
     if (quest.getStage(player) < STAGE_GOLEM_DEAD) return;
     ensureStage(player, STAGE_LOWER_TOMB);
+    // The stairs lead to the copy of this level whose tiles are off (see the header).
+    if (hasBit(player, BIT_FLOOR_PUZZLE_DISABLED)) return;
+    setBit(player, BIT_FLOOR_PUZZLE_DISABLED);
+    player.getPacketSender().sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, 1);
   }
 
-  /** The cellar stairs (50508) are outside LocTeleports' captured set: claim them. */
+  /** The stairs between the cellar and the fort (50508, 50509) are outside LocTeleports' captured set: claim them. */
   function handleClimbRequest(request) {
+    if (request.objectId === FORT_STAIRS_DOWN_OBJECT_ID) {
+      request.handled = true;
+      api.emitCustomEvent("ladders:climbDown", {
+        player: request.player,
+        destination: new Location(TUNNEL_CELLAR_LANDING.x, TUNNEL_CELLAR_LANDING.y, 0),
+      });
+      return;
+    }
     if (request.objectId !== FORT_STAIRS_OBJECT_ID) return;
     request.handled = true;
     if (!questBegun(request.player)) return;
@@ -1281,15 +1323,18 @@ module.exports = function registerCurseOfArravQuest(api) {
   // ==========================================================================
 
   api.persistAttribute(BITS_ATTRIBUTE);
+  api.persistAttribute(CODE_ATTRIBUTE, "");
 
   // QH 06da90's 58 is the final reward dialogue; cache DB completes coa at 60.
   // Saved 58 already records that reward, not a dialogue still waiting to be played.
   // A durable stage records what was done; OSRS's value is what comes next. Quest Helper's 2 is still the start talk and its 4 the
   // way into the tomb, and the cache opens the Trollweiss cave at 20, has Arrav at the fort at 32 only and empties the pedestal at 53.
+  // Ours have no rubble to mine in the tunnel (20-28), so it is sent as 30, up the cellar stairs. From 48 on the guide has the code
+  // key and the vault's doors; 46 has only the way to them.
   const NEXT_PHASE = new Map([
     [STAGE_STARTED, 4], [STAGE_ENTERED_TOMB, 6], [STAGE_DOORS_OPEN, 10], [STAGE_GOLEM_DEAD, 12], [STAGE_JAR_TAKEN, 16],
-    [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_AT_FORT, 32], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
-    [STAGE_METAL_DOORS_OPEN, 52], [STAGE_GRAPPLED, 52], [STAGE_HEART_TAKEN, 54],
+    [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_IN_TUNNELS, 30], [STAGE_AT_FORT, 32], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
+    [STAGE_INNER_DOOR_OPEN, 48], [STAGE_METAL_DOORS_OPEN, 52], [STAGE_GRAPPLED, 52], [STAGE_HEART_TAKEN, 54],
   ]);
   function nativeProgress(stage) {
     if (stage >= STAGE_COMPLETE) return 60;
@@ -1334,6 +1379,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(handleItemOnItem);
+  api.onItemAction("Code key", { Read: readCodeKey });
   api.onZoneEnter(MASTABA_ZONE, handleMastabaEnter);
   api.onZoneEnter(LOWER_TOMB_ZONE, handleLowerTombEnter);
   require("../coa/SpearTraps.CurseOfArrav")(api);

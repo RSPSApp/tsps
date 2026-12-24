@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Big Chompy Bird Hunting",
+  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: the reward scroll draws the ogre bow at live's zoom (400) and place (78, 128), and the completion plays jingle 154, as every public recording of the quest listed in docs/quests/big-chompy-bird-hunting/README.md shows on its completion tick (for example rsprox.com 02541b7d88214cfc913245b3e8d13750 t1629). Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/big-chompy-recordings.test.cjs"]
+}

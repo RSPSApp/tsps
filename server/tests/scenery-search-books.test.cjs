@@ -218,6 +218,8 @@ test("crates whose empty search is a message box open it instead of a game messa
   ]) {
     const f = fixture();
     const boxes = [];
+    // What godwars_crate gives a player who lacks them.
+    for (const item of ["xbows_crossbow_bronze", "xbows_grapple_tip_bolt_mithril_rope"]) f.player.getInventory().adds(C.getObjId(item), 1);
     f.player.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(...[...chain.getDialogues().values()].map((d) => d.text)) });
     assert.equal(search(f, gameval), true, gameval);
     assert.deepEqual(f.sent, [], gameval);

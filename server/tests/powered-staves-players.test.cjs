@@ -210,7 +210,27 @@ const PLACES = {
     },
   },
   "Clan Wars' free-for-all": { minigame: true, stage: (t) => pair(t, 3327, 4790) },
+  "a Clan Wars battle with Powered Staves ticked": { minigame: true, stage: (t) => clanWars(t, { tots: 1 }) },
 };
+
+/** Two players of two chat-channels, fighting in a Clan Wars battle on those terms. */
+function clanWars(t, rules) {
+  const C = require("../plugins/minigames/clanwars/Common.ClanWars");
+  const Rules = require("../plugins/minigames/clanwars/Rules.ClanWars");
+  const Match = require("../plugins/minigames/clanwars/Match.ClanWars");
+  const { FriendsChatManager } = require("../plugins/interface/FriendsChatManager");
+  const both = pair(t, 3126, 3628);
+  for (const { player } of both) {
+    player.getRelations().setFriendsChatChannelName(player.getUsername());
+    FriendsChatManager.join(player, player.getUsername(), false);
+  }
+  const game = Match.start({ rules: { ...Rules.create(), ...rules }, channelKeys: both.map(({ player }) => C.captain(player).key) });
+  t.after(() => game.finish(null));
+  for (const { player } of both) game.enter(player);
+  while (game.phase === "staging") ticks(1);
+  beside(both);
+  return both;
+}
 
 for (const [place, { stage, minigame = false }] of Object.entries(PLACES)) {
   test(`${place}: ${minigame ? "all but three staves work" : "only the two sceptres work"} on a player`, async (t) => {
@@ -226,6 +246,14 @@ for (const [place, { stage, minigame = false }] of Object.entries(PLACES)) {
     assert.deepEqual(seen, {});
   });
 }
+
+test("a Clan Wars battle with Powered Staves unticked refuses every staff, the two sceptres too", async (t) => {
+  const [client, foe] = clanWars(t, { tots: 0 });
+  for (const called of Object.keys(STAVES)) {
+    const { cast, spent, fighting, lines } = await attack(client, foe, called);
+    assert.deepEqual({ called, cast, spent, fighting, told: lines.length > 0 }, { called, cast: false, spent: 0, fighting: false, told: true });
+  }
+});
 
 test("a refused staff spends no energy or charge with its special on", async (t) => {
   const both = pair(t, 3100, 3560);

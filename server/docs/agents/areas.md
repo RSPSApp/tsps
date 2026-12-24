@@ -71,6 +71,10 @@ bypass immunity or resistance. The source may be null. Only the target's area is
 through the existing profiled `PluginManager.callArea` dispatch; its logged exception-to-null
 behavior stays unchanged. A policy does not remove existing freezes or immunity.
 
+The attacker's area's optional `canHitSecondary(attacker, primary, candidate)` is asked for every
+target an attack would hit besides its first (a barrage, a chinchompa). Only literal `false` spares
+the candidate; `canAttack` is still asked about the same pair. Clan Wars' Single Spells uses it.
+
 ## Content spread across the map
 
 An Area fits a compact zone with rules. Content scattered over the map (farming patches, bird

@@ -42,6 +42,19 @@ test("an explicit break is kept and tags draw nothing", () => {
   assert.equal(ChatTextLayout.width("<col=800000>Edmond</col>"), ChatTextLayout.width("Edmond"));
 });
 
+// ClientText.ts sends these as plain characters, so the client wraps and draws those.
+test("dashes, curly quotes and the ellipsis are measured and broken as the client draws them", () => {
+  const typed = "Wait\u2014what\u2019s that\u2026 \u201cMovario\u2019s notes\u201d \u2013 ";
+  const plain = "Wait-what's that... \"Movario's notes\" - ";
+  assert.equal(ChatTextLayout.width(typed), ChatTextLayout.width(plain));
+  assert.equal(ChatTextLayout.lineCount(typed.repeat(9), 380), ChatTextLayout.lineCount(plain.repeat(9), 380));
+  assert.deepEqual(ChatTextLayout.colouredLines(typed.repeat(9), 300, 495), ChatTextLayout.colouredLines(plain.repeat(9), 300, 495));
+  const pages = ChatTextLayout.pages(typed.repeat(9));
+  assert.deepEqual(pages, ChatTextLayout.pages(plain.repeat(9)));
+  assert.ok(pages.length > 1);
+  for (const page of pages) assert.ok(ChatTextLayout.lineCount(page, ChatTextLayout.WIDTH) <= 4, page);
+});
+
 test("plugins get it through api.core", () => {
   const { PluginManager } = require("../dist/plugins/PluginManager");
   assert.equal(PluginManager.getCoreApi().ChatTextLayout, ChatTextLayout);

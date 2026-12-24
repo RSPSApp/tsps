@@ -115,7 +115,8 @@ stands); the extra tile of range the Wiki gives against 2x2 and larger targets f
   two raids (recorded, for example rsprox 243/930108 t2819 and 227/910557 t1407).
 - **The answer** is "You can't resurrect a thrall here.", asked before the cast, so it costs nothing. Recorded in Ungael's
   crater (227/910530 t16994) and the Prifddinas rabbit's cave (232/3153 t3846); the Wiki quotes it for the Chasm of Fire
-  and the Fragment of Seren. Clan Wars battles answer first with their own line on spellbooks.
+  and the Fragment of Seren. In a Clan Wars battle whose terms rule out the spellbook, the
+  setup screen's line on Magic comes instead.
 - **A thrall already up** stays where its owner left it. Ours: while the owner is in one of these places its attacks do
   nothing. No recording shows this.
 - **Outlines that are ours:** the single-way part of Jormungand's Prison (by the monsters' spawns), the Theatre's bank

@@ -65,6 +65,14 @@ test("Cromperty: the scroll on its line, the stage on the last, and another when
   assert.equal(has(f, SCROLL), 1);
 });
 
+test("Cromperty: a scroll the player already has is noticed, and none is handed over", async (t) => {
+  const f = actor(t, 70, [2684, 3323, 0], { items: [SCROLL] });
+  const said = await converse(f, () => h.talk(f, h.spawn(f, 8480, [2684, 3324, 0])));
+  assert.ok(said.some((l) => l.endsWith("Oh, it looks like you still have the scroll I gave you.")));
+  assert.ok(!said.some((l) => l.endsWith("There you go.")));
+  assert.deepEqual([has(f, SCROLL), h.stage(f)], [1, 75]);
+});
+
 test("the fortress wall opens for a Black Knight and nobody else", async (t) => {
   const push = (f) => h.clickObject(f, 2341, [3016, 3517]);
   const plain = actor(t, 75, [3016, 3516, 0]);

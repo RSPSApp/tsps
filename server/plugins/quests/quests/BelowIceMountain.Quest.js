@@ -357,7 +357,10 @@ module.exports = function registerBelowIceMountainQuest(api) {
     sender.sendVarbit(FLEX_VARBIT, attrFlag(player, FLEX_UNLOCKED_ATTRIBUTE) || attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) > 0 ? 1 : 0);
     sender.sendVarbit(WORKOUT_VARBIT, Math.max(0, attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) - 1));
     sender.sendVarbit(REWARD_VARBIT, stage >= STAGE_COMPLETE ? 1 : 0);
-    sender.sendVarbit(RAMARNO_MOVED_VARBIT, attrFlag(player, MET_RAMARNO_ATTRIBUTE));
+    // Finished without the flag (a save from before it, a completed-by-staff quest): he still stands at his forge. While the reward
+    // is up he waits at the entrance, and goes once he has said so (rsprox 226/01636 t2253-t2285).
+    const atForge = stage >= STAGE_COMPLETE && !attrFlag(player, REWARD_PENDING_ATTRIBUTE) ? 1 : 0;
+    sender.sendVarbit(RAMARNO_MOVED_VARBIT, Math.max(atForge, attrFlag(player, MET_RAMARNO_ATTRIBUTE)));
   }
 
   function attrFlag(player, attribute) {
@@ -2141,6 +2144,12 @@ module.exports = function registerBelowIceMountainQuest(api) {
   function syncBootstrap({ player }) { syncVariables(player); }
 
   function handleLogin({ player }) {
+    // Logged out with the reward up: its talk at the entrance does not come again.
+    // He has gone to his forge by then, so a finished save talks to him there as one who has met him.
+    if (quest.isComplete(player)) {
+      setFlag(player, REWARD_PENDING_ATTRIBUTE, false);
+      if (!attrFlag(player, MET_RAMARNO_ATTRIBUTE)) setFlag(player, MET_RAMARNO_ATTRIBUTE, true);
+    }
     syncVariables(player);
     // Saved in one of the quest's private copies: someone who died in it is back at their respawn instead.
     const inCopy = player.getLocation().getX() >= FIRST_INSTANCE_X;
@@ -2235,6 +2244,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Willow's bag", { Investigate: handleWillowsBag });
+  api.onCustomEvent("below-ice-mountain:knows-sandwich", (request) => { if (knowsSandwich(request.player)) request.known = true; });
   api.onItemOnItem("Knife", "Bread", handleKnifeSandwich);
   api.onItemOnItem("Knife", "Cooked meat", handleKnifeSandwich);
   api.onItemOnNpc(handleItemOnCrew);

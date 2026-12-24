@@ -7552,66 +7552,370 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Death Plateau"
+              "text:Death Plateau",
+              "varp:314",
+              "npc:4093",
+              "npc:4101"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Death Plateau core flows, refusal/failure states, and logout/recovery edge cases."
+                "Say no to Denulth; talk to Denulth, Eohric, Harold, Saba, Tenzing and Dunstan again between steps; leave a talk with Saba or Dunstan half-way and talk again.",
+                "Gamble with a sober Harold: win, lose, tie, bet 0, more than 1,000 and more than held; close the dice before and after rolling.",
+                "Put stone balls on the wrong plates, two on one plate, and take one back; leave a placed ball for ten minutes.",
+                "Lose the IOU, the combination, the climbing boots, the certificate and the map and ask for each again; take a hand-out with a full inventory.",
+                "Come to Tenzing without the boots, the bread or the trout, and to Denulth without the map or the combination.",
+                "Try the equipment room's door and Harold's door early; read the combination; open the quest journal at every stage; complete the quest with a full inventory."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 314: 10 with \"You've started a new quest\" and Denulth's \"Well citizen, the Prince is fond of puzzles...\" (t2233), 20 with Eohric's \"Harold is staying at the Toad and Chicken.\" (t2291), 30 with Harold's \"I don't want to talk about it!\" (t2380), 40 with Eohric's \"Hmm. Harold has got in trouble...\" (t2438), 50 with the ale (t2518), 55 with the IOU (t2637), 60 with the combination (t2654), 70 with the fifth ball (t2726), 80 at completion (t3592)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/?from=2165&to=3592"
+                  },
+                  {
+                    "id": "rsprox.com:8fd9be94da2142159ab9018bb7c331c7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with the varp named (t23925, t24017, t24101, t24170, t24262, t24401, t24423, t24537, t25427)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=23765&to=25427"
+                  },
+                  {
+                    "id": "rsprox.com:105a3ef2f012432689795ce221c7ac21",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t9713, t9787, t9886, t9958, t10045, t10175, t10199, t10430, t11406)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=9616&to=11406"
+                  },
+                  {
+                    "id": "rsprox.com:dd5606754e6e443e95fc6a6ff5bd0e10",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t4886, t4952, t5038, t5084, t5156, t5277, t5298, t5371, t6412)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/dd5606754e6e443e95fc6a6ff5bd0e10/?from=4808&to=6412"
+                  },
+                  {
+                    "id": "rsprox.com:3fcb0403010546d3b54fd899e04a13cc",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t2267, t2331, t2414, t2490, t2579, t2737, t2766, t2878, t3867)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=2175&to=3867"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "What live keeps between 70 and 80 (Saba, Tenzing, Dunstan) is not on the wire. On main Saba's and Dunstan's saved steps change as the talk opens.",
+                  "A declined start: no public recording found."
+                ],
+                "notes": "The quest starts with \"Well citizen, the Prince is fond of puzzles...\" and its start message, and 20, 30 and 40 come with the recorded lines, so leaving a talk early changes nothing (#9742; the five recordings agree). Main sends every saved step from 65 to 78 as 70, as live's varp has it.",
+                "audit": {
+                  "ref": "docs/quests/death-plateau/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the route with its menus and chat animations; Harold's \"I sheemed to have rolled a one.\" (t2622)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/?from=2165&to=3589"
+                  },
+                  {
+                    "id": "rsprox.com:8fd9be94da2142159ab9018bb7c331c7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; \"Shixteen!...\" (t24377)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=23765&to=25423"
+                  },
+                  {
+                    "id": "rsprox.com:105a3ef2f012432689795ce221c7ac21",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; \"I didn't know you could ushe four dishe...\" (t10153)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=9616&to=11401"
+                  },
+                  {
+                    "id": "rsprox.com:dd5606754e6e443e95fc6a6ff5bd0e10",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same as the second."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/dd5606754e6e443e95fc6a6ff5bd0e10/?from=4808&to=6408"
+                  },
+                  {
+                    "id": "rsprox.com:3fcb0403010546d3b54fd899e04a13cc",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same as the third (t2709)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=2175&to=3860"
+                  },
+                  {
+                    "id": "3252",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-16",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Eohric's castle menu (t4483-4486, t4582-4584, t4625-4629) and Saba outside his first talk (t5393), with their chat animations."
+                    ],
+                    "excerptRef": "docs/quests/death-plateau/README.md"
+                  },
+                  {
+                    "id": "3250",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-15",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Denulth on the White Knights, with the chat animations (t11772-11776)."
+                    ],
+                    "excerptRef": "docs/quests/death-plateau/README.md"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Lines no public recording shows keep the default chat animation (589) on main. A recorded line repeated in an unrecorded talk has its recorded one there too: inferred.",
+                  "Repeat talks, refusals, lost items, a sober Harold's gamble and his fourth drunk remark (\"*hic*\"): no public recording found, but for the lines of 3252 and 3250 above. Asking Harold about the guard duty after an early Blurberry Special (#10042) is ours.",
+                  "Live has busy (varbit 12393) on during the talks of the five recordings; main does not send it."
+                ],
+                "notes": "The words and menus on main are the recorded ones. 151 lines have live's chat animations: 135 as the five rsprox.com recordings have them, sixteen from rsprox.net 3252 and 3250 (#9740). \"Harold is so drunk he can hardly see...\" comes in its box and in the chat (#10064 repaired the chat line).",
+                "audit": {
+                  "ref": "docs/quests/death-plateau/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The castle's and inn's stairs, walked up to (t2300-t2304) and from beside them (t2475); Harold's knock and door (t2348-t2360); the ale (t2518-t2525) and the Blurberry special (t2546-t2559); the dice and his payment (t2601-t2637); the five balls (t2668-t2728); Saba's cave (t2767, t2834); Tenzing's knock and doors (t2876-t2891, t3431-t3472); the boots in the pack with \"OK, I'll get those for you.\" (t2945); the certificate, spikes, supplies and map; the stile (t3478); the notice (t3504); the path checked (t3521-t3522)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/?from=2266&to=3522"
+                  },
+                  {
+                    "id": "rsprox.com:8fd9be94da2142159ab9018bb7c331c7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes with names."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=23985&to=25337"
+                  },
+                  {
+                    "id": "rsprox.com:105a3ef2f012432689795ce221c7ac21",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; a tie on the dice, \"No winner!\" with no jingle (t10151)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=9755&to=11251"
+                  },
+                  {
+                    "id": "rsprox.com:dd5606754e6e443e95fc6a6ff5bd0e10",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the balls (t5314-t5374)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/dd5606754e6e443e95fc6a6ff5bd0e10/?from=4923&to=6340"
+                  },
+                  {
+                    "id": "rsprox.com:3fcb0403010546d3b54fd899e04a13cc",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the ale used on Harold plays the whole talk (t2561-t2579)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=2302&to=3741"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "With a full pack the boots drop to the floor on main: from the Wiki's transcript of the replacement pair, inferred for the first. No public recording shows a full pack.",
+                  "A player who dies before the path is reported is told nothing on main: ours, no public recording shows it.",
+                  "That a tie with a sober Harold reads the same and returns the stake is inferred.",
+                  "On main the stake is taken as the dice open and winnings are paid on the Roll click. In all five recordings nothing leaves the pack, and Harold's 100 coins come with \"Heresh shome of it.\" (617bcca1 t2630). When a losing or abandoned stake is taken: no public recording found, so this is not settled.",
+                  "On main a taken ball is back after 10 ticks; in the recordings all 25 were back after 8. The Wiki gives 10 as the rate and says item spawns shorten with the world's population (Item spawn), which would give 8 with 401 to 800 players.",
+                  "A placed ball is sent with 1,000 ticks to live and shown only to its owner; on main it stays for as long as the puzzle is saved.",
+                  "On main Saba's cave takes a player already standing at it a tick later than live (617bcca1 t2767, the one sample).",
+                  "Wrong plates, taking a placed ball back, reading the combination, the equipment room and the refusals: no public recording found."
+                ],
+                "notes": "Tenzing's boots come with the player's \"OK, I'll get those for you.\" (617bcca1 t2945; #9742). The end of the path is reported the tick after the step in (3fcb0403 t3740-3741, 8fd9be94 t25336-25337, 105a3ef2 t11250-11251, dd560675 t6339-6340, 617bcca1 t3521-3522; #9763). A tie on the dice reads \"No winner!\" without a jingle (105a3ef2 t10151; #9733).",
+                "audit": {
+                  "ref": "docs/quests/death-plateau/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The map and combination handed in (t3567, t3578); completion (t3592): 1 quest point, 3,000 Attack XP, the steel claws, jingle 152 and the scroll, its claws at zoom 400 placed at 78,128; the rating prompt with it."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/?from=3553&to=3595"
+                  },
+                  {
+                    "id": "rsprox.com:8fd9be94da2142159ab9018bb7c331c7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t25427); the rating prompt later (t25431)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=25372&to=25431"
+                  },
+                  {
+                    "id": "rsprox.com:105a3ef2f012432689795ce221c7ac21",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t11406); the rating prompt as the scroll closes (t11411)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=11359&to=11425"
+                  },
+                  {
+                    "id": "rsprox.com:dd5606754e6e443e95fc6a6ff5bd0e10",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same as the first (t6412)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/dd5606754e6e443e95fc6a6ff5bd0e10/?from=6370&to=6414"
+                  },
+                  {
+                    "id": "rsprox.com:3fcb0403010546d3b54fd899e04a13cc",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same without a rating prompt (t3867)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=3816&to=3870"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "On the scroll's tick live also fills the run energy, runs script 5931 with struct 4499, sets varp 6239 to 23 (revision 243) and opens the quest rating prompt (interface 983), in 8fd9be94 and 105a3ef2 a little later and in 3fcb0403 not at all. Main does none of these.",
+                  "The quest journal: no public recording opens it. Main's has the five lines Quest Helper compares; its other words are ours (#9759).",
+                  "A completion with a full inventory: no public recording found."
+                ],
+                "notes": "The scroll's four lines, the claws at zoom 400 placed at 78,128 and jingle 152 are the recorded ones (#9741; five recordings). The journal has a page for every part-step (#9759).",
+                "audit": {
+                  "ref": "docs/quests/death-plateau/README.md",
+                  "date": "2026-12-23"
+                }
               }
             ]
           }

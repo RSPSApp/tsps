@@ -690,7 +690,7 @@
       }
     },
     "Quests/Death Plateau": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Death_Plateau",
         "revid": 15382205,
@@ -698,9 +698,9 @@
         "latestChangeDate": "2013-08-08"
       },
       "publicArchive": {
-        "query": "text:Death Plateau",
-        "totalHits": 2,
-        "qualifyingHits": 2,
+        "query": "text:Death Plateau OR varp:314 OR npc:4093 OR npc:4101",
+        "totalHits": 5,
+        "qualifyingHits": 3,
         "newestQualifyingId": "3252",
         "newestQualifyingDate": "2025-09-16",
         "newestQualifyingRevision": 233,

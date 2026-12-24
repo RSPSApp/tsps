@@ -30,6 +30,7 @@ function setup(pluginPath) {
   };
   const ground = new Map();
   const groundManager = {
+    ownedBy: () => [...ground.values()],
     getGroundItem(username, id, tile) {
       return ground.get(`${username}:${id}:${tile.getX()}:${tile.getY()}`) ?? null;
     },
@@ -166,7 +167,9 @@ function setup(pluginPath) {
       getFreeSlots: () => 28,
       isFull: () => false,
     }),
+    getBanks: () => [],
     getEquipment: () => ({
+      getAmount: (id) => Object.values(equipment).filter((worn) => worn === id).length,
       get: (slot) => {
         const id = slot === core.Equipment.BODY_SLOT ? equipment.body
           : slot === core.Equipment.LEG_SLOT ? equipment.leg
@@ -284,16 +287,7 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   h.action(N.GHASLOR_THE_ELDER, '4JXIDh');
   assert.equal(h.quest.getStage(h.player), 20);
   assert.equal(h.inventory.get(I.BALLAD), 1);
-  assert.ok(h.ground.has('rituals-test:6792:3432:2928'), 'ancestral key must be on the shrine table');
-  const cupboard = h.hooks.namedNpcs.find((entry) => entry.name === 'Cupboard').actions;
-  const cupboardObject = {
-    getLocation: () => new h.core.Location(3420, 2930, 0), getType: () => 10, getFace: () => 0,
-    getPrivateArea: () => null,
-  };
-  cupboard.Open({ player: h.player, objectId: 10384, object: cupboardObject, handled: false });
-  cupboard.Search({ player: h.player, objectId: 10385, object: cupboardObject, location: new h.core.Location(3420, 2930, 0), handled: false });
-  assert.equal(h.inventory.get(I.TORN_ROBE), 1);
-  assert.equal(h.inventory.get(I.TORN_ROBE_2), 1);
+  // The cupboard, the key and the shoes are in spirits-elid-capture.test.cjs.
   for (const fn of h.hooks.custom.get('magic:telekinetic-grab') ?? []) fn({ player: h.player, itemId: 6792 });
   // The grab leaves 20; live advances to 25 at the rope descent's fade (227/01788 tick 5036), as the lasso-step test checks.
   assert.equal(h.quest.getStage(h.player), 20);
@@ -333,7 +327,6 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   assert.equal(h.quest.getStage(h.player), 35);
   h.line(N.AWUSAH_THE_MAYOR, 'deep crevice in the desert to the west');
   assert.equal(h.quest.getStage(h.player), 40);
-  assert.ok(h.ground.has('rituals-test:6790:3442:2917'), 'Awusah places his shoes');
 
   h.emit('npc-dialogue:choice', { npcId: N.GENIE_3, option: 'Ok I agree to the deal.' });
   assert.equal(h.quest.getStage(h.player), 50);
@@ -387,31 +380,18 @@ test('Spirits of the Elid rejects wrong attack styles and premature statuette us
   assert.equal(h.quest.isComplete(h.player), false);
 });
 
-test('Spirits of the Elid migrates old stages and recovers lost key, robes and shoes', () => {
+test('Spirits of the Elid migrates old stages', () => {
   const legacy = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
   legacy.attrs.set('quest.spirits_of_the_elid.stage', 8);
   legacy.login();
   assert.equal(legacy.quest.getStage(legacy.player), 60);
   assert.equal(legacy.quest.isComplete(legacy.player), true);
   assert.equal(legacy.xp.length, 0, 'migration must not replay rewards');
-
-  const h = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
-  const I = h.core.ItemIdentifiers;
-  h.login();
-  assert.equal(h.ground.size, 0, 'nothing quest-specific is placed before the quest');
-  h.quest.setStage(h.player, 25);
-  h.login();
-  assert.ok(h.ground.has('rituals-test:6792:3432:2928'), 'lost key is restored on relog');
-  h.quest.setStage(h.player, 40);
-  h.login();
-  assert.ok(h.ground.has('rituals-test:6790:3442:2917'), 'lost shoes are restored on relog');
-  h.give(I.TORN_ROBE, 1);
-  h.inventory.delete(I.TORN_ROBE);
-  const cupboard = h.hooks.namedNpcs.find((entry) => entry.name === 'Cupboard').actions;
-  cupboard.Search({ player: h.player, objectId: 10385,
-    object: { getLocation: () => new h.core.Location(3420, 2930, 0), getType: () => 10, getFace: () => 0, getPrivateArea: () => null },
-    location: new h.core.Location(3420, 2930, 0), handled: false });
-  assert.equal(h.inventory.get(I.TORN_ROBE), 1, 'lost torn robes can be recovered');
+  for (const stage of [0, 25, 40]) {
+    legacy.quest.setStage(legacy.player, stage);
+    legacy.login();
+    assert.equal(legacy.ground.size, 0, "the key and the shoes are the world's, not placed for the player");
+  }
 });
 
 /** The Flamtaer status is sent its numbers every 4 ticks (rsprox ea271680 t21-t125): the player stands in the temple and those ticks pass. */

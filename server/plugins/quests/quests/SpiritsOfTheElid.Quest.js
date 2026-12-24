@@ -1,4 +1,4 @@
-const { hasKey, ownsStoredKey } = require("../../items/KeyAvailability");
+const { hasKey } = require("../../items/KeyAvailability");
 /**
  * Spirits of the Elid (members).
  *
@@ -15,8 +15,8 @@ const { hasKey, ownsStoredKey } = require("../../items/KeyAvailability");
  * tick 5036), 27 ancestral door opened, 30 lake door opened after the three
  * channels, 35 spirits told of the statuette, 40 mayor named the crevice,
  * 50 genie deal accepted, 55 sole traded for the statuette, 60 complete.
- * Lost key/shoes are re-placed on login and lost torn robes can be searched
- * again from the shrine cupboard.
+ * The key and the mayor's shoes are the world's own floor items (ground-items.json), and lost
+ * torn robes can be searched for again in the shrine cupboard.
  *
  * The seven side bits live in varbit 1445 "elid_shiratti", 1446-1448
  * "elid_black/white/greygolem", 1449-1451 "elid_mining/thieving/rangingchannel"
@@ -56,7 +56,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Equipment,
     GameObject,
     Graphic,
-    Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -70,7 +69,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     RangedWeapon,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const darkness = require("../../world/Darkness.plugin.js");
   const mining = require("../../skills/Mining.plugin.js");
@@ -233,13 +233,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const CREVICE_DOOR_ID = ObjectIdentifiers.DOOR_252; // 10431, genie's door
   const CREVICE_DOOR_NORTH_Y = 9313;
 
-  // The ancestral key sits on the shrine's wooden table (elid_wooden_table).
-  const ANCESTRAL_KEY_TILE = new Location(3432, 2928, 0);
-  // Owner-only and effectively non-expiring: 100000 ticks is about 16.7 game hours at 0.6 s, far beyond
-  // any one quest session, so the key does not age out while the player is still on the quest.
-  // The lifetime is a backstop only; ensureAncestralKey re-creates a missing key on login and the ballad step.
-  const ANCESTRAL_KEY_DESPAWN_TICKS = 100000;
-  const SHOES_TILE = new Location(3442, 2917, 0);
   // West of the ancestral door, where the rope lands the player.
   const DUNGEON_ENTRY_TILE = new Location(3349, 9536, 0);
   const WATERFALL_SURFACE_TILE = ROOT_LASSO_TILE;
@@ -319,7 +312,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     [GREY_GOLEM_NPC_ID, { style: ATTACK_SLASH, name: "slash" }],
     [BLACK_GOLEM_NPC_ID, { style: ATTACK_CRUSH, name: "crush" }],
   ]);
-  const ROOM_BY_DOOR = new Map(ROOMS.map((room) => [room.doorId, room]));
 
   const GOLEM_LEASH = 32;
   const GOLEM_WARNING = "You may not pass!";
@@ -333,7 +325,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   let quest;
   /** npc -> { player, room, dying }: the golems standing at the doors. */
   const golems = new Map();
-  const itemOnGroundManager = api.getItemOnGroundManager();
 
   // ==========================================================================
   // Bits / stage helpers
@@ -377,14 +368,16 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return top === ROBE_TOP_ITEM_ID && bottom === ROBE_BOTTOM_ITEM_ID;
   }
 
-  function hasRobePiece(player) {
-    return (
-      held(player, TORN_ROBE_TOP_ITEM_ID) ||
-      held(player, TORN_ROBE_BOTTOM_ITEM_ID) ||
-      held(player, ROBE_TOP_ITEM_ID) ||
-      held(player, ROBE_BOTTOM_ITEM_ID)
-    );
-  }
+  /** The robe pieces a search still gives: not one the player has, torn or mended, anywhere but on the floor (Wiki: the drop trick). */
+  const ROBE_PIECES = [
+    { stepId: "K9W0-m", torn: TORN_ROBE_TOP_ITEM_ID, mended: ROBE_TOP_ITEM_ID, sequence: "elid_robetop_crafting" }, // 2913
+    { stepId: "ETQ4NU", torn: TORN_ROBE_BOTTOM_ITEM_ID, mended: ROBE_BOTTOM_ITEM_ID, sequence: "elid_robebottoms_crafting" }, // 2914
+  ];
+  const missingRobes = (player) => ROBE_PIECES.filter(({ torn, mended }) =>
+    ![torn, mended].some((id) => ownsAnywhere(api, player, id, { ground: false })));
+
+  /** Banked, or in a grave, it is not lost; dropped, it is: the drop trick gets a second one (Wiki, Statuette). */
+  const hasStatuette = (player) => ownsAnywhere(api, player, STATUETTE_ITEM_ID, { ground: false });
 
   function allChannelsClear(player) {
     return ROOMS.every((room) => hasBit(player, room.channelBit));
@@ -401,28 +394,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function sameTile(location, tile) {
     const point = tileOf(location);
     return point.getX() === tile.getX() && point.getY() === tile.getY();
-  }
-
-  function roomForChannel(location) {
-    for (const room of ROOMS) {
-      if (room.channelTiles.some((tile) => sameTile(location, tile))) return room;
-    }
-    return null;
-  }
-
-  function replaceObject(object, newId) {
-    const location = object.getLocation();
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(
-      new GameObject(
-        newId,
-        new Location(location.getX(), location.getY(), location.getZ()),
-        object.getType(),
-        object.getFace(),
-        object.getPrivateArea() ?? null
-      ),
-      true
-    );
   }
 
   // ==========================================================================
@@ -553,7 +524,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (npcId === GENIE_NPC_ID) {
       if (stage < STAGE_MAYOR) return null;
       if (stage >= STAGE_STATUETTE) {
-        return !quest.isComplete(player) && !held(player, STATUETTE_ITEM_ID)
+        return !quest.isComplete(player) && !hasStatuette(player)
           ? "sole-split-talking-to-the-genie-after-losing-the-statuette"
           : null;
       }
@@ -596,7 +567,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (npcId === AWUSAH_NPC_ID && quest.getStage(player) === STAGE_SPIRITS) {
       if (text.includes("deep crevice in the desert to the west")) {
         quest.setStage(player, STAGE_MAYOR);
-        ensureShoes(player);
       }
       return;
     }
@@ -621,17 +591,44 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
+  /** A torn robe with no room for it lies at the player's feet for 200 ticks, and never shows to others (all 15 in 6c40d2b0, t1379-1590). */
+  const OWN_DROP = Object.freeze({ goesGlobal: false, despawnDelay: 200 });
+
+  /** Into the pack, or for a full one under the player as {@link OWN_DROP}. */
+  function giveOrDrop(player, itemId) {
+    if (player.getInventory().getFreeSlots() > 0) return giveReward(player, itemId);
+    api.getItemOnGroundManager().registerLocation(player, new api.core.Item(itemId, 1), player.getLocation().clone(), undefined, OWN_DROP);
+  }
+
   const LOCK_STEP = "80XbSZ"; // "The ancestral key seems to fit the lock perfectly, ...", a box (rsprox.net 3023 t13)
+  const SOLES_STEP = "nEkjD7"; // "You remove the soles from the shoes."
 
   function handleDialogueAction(event) {
-    const { player, npcId, stepId, text } = event;
+    const { player, npcId, stepId } = event;
     if (stepId === "4JXIDh" && npcId === GHASLOR_NPC_ID) {
       // "Ghaslor hands you a scroll."
       event.handled = true;
-      if (!held(player, BALLAD_ITEM_ID)) player.getInventory().adds(BALLAD_ITEM_ID, 1);
+      // One each: not again while one is carried, banked or on the ground. With no room it falls at the player's feet, carried
+      // over from the cupboard's robes (6c40d2b0 t1379, t1392); no public recording shows either.
+      if (!ownsAnywhere(api, player, BALLAD_ITEM_ID)) {
+        event.box = { items: [BALLAD_ITEM_ID] };
+        giveOrDrop(player, BALLAD_ITEM_ID);
+      }
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_BALLAD);
-      ensureAncestralKey(player);
-      if (text) player.sendMessage(text);
+      return;
+    }
+    const robe = ROBE_PIECES.find((piece) => piece.stepId === stepId);
+    if (robe) {
+      // Each piece comes with its own box (rsprox 3bcd4d93 t884, t889).
+      event.handled = true;
+      if (!missingRobes(player).includes(robe)) return;
+      event.box = { items: [robe.torn] };
+      giveOrDrop(player, robe.torn);
+      return;
+    }
+    if (stepId === SOLES_STEP) {
+      event.handled = true;
+      event.box = { items: [SOLE_ITEM_ID] };
       return;
     }
     if (stepId === LOCK_STEP) {
@@ -640,20 +637,21 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       return;
     }
     if (stepId === "CqbO1I" || stepId === "UDr1XL") {
-      // "You trade the sole for the statuette." The first deal advances to 55;
-      // the recorded lost-statuette conversation trades another sole at 55.
+      // "You trade the sole for the statuette." The first deal advances to 55; the recorded lost-statuette
+      // conversation trades another sole at 55. No sole, no trade: the talk ends there.
       event.handled = true;
       const stage = quest.getStage(player);
       const firstDeal = stepId === "CqbO1I" && stage === STAGE_GENIE_DEAL;
       const replacement = stepId === "UDr1XL" && stage >= STAGE_STATUETTE &&
-        !quest.isComplete(player) && !held(player, STATUETTE_ITEM_ID) &&
-        held(player, SOLE_ITEM_ID);
-      if (firstDeal || replacement) {
-        if (held(player, SOLE_ITEM_ID)) player.getInventory().deleteNumber(SOLE_ITEM_ID, 1);
-        if (!held(player, STATUETTE_ITEM_ID)) player.getInventory().adds(STATUETTE_ITEM_ID, 1);
-        if (firstDeal) quest.setStage(player, STAGE_STATUETTE);
+        !quest.isComplete(player) && !hasStatuette(player);
+      if ((!firstDeal && !replacement) || !held(player, SOLE_ITEM_ID)) {
+        event.end = true;
+        return;
       }
-      if (text) player.sendMessage(text);
+      player.getInventory().deleteNumber(SOLE_ITEM_ID, 1);
+      giveReward(player, STATUETTE_ITEM_ID);
+      if (firstDeal) quest.setStage(player, STAGE_STATUETTE);
+      event.box = { items: [STATUETTE_ITEM_ID] };
       return;
     }
     if (stepId === "G39MGw") {
@@ -729,27 +727,35 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Items: robes, shoes, key, crevice, statuette
   // ==========================================================================
 
+  const MEND_SOUND = 2591;
+  const MEND_XP = 4;
+
+  /** The box, the piece's own animation, the sound and 4 Crafting experience on the click's tick (3bcd4d93 t900, t914). */
+  function mendRobe(player, { torn, mended, sequence }) {
+    if (!held(player, torn)) return;
+    if (!held(player, THREAD_ITEM_ID)) {
+      player.sendMessage("You need some thread to repair the robe.");
+      return;
+    }
+    const { CacheDefinitions, DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getInventory().deleteNumber(torn, 1);
+    player.getInventory().adds(mended, 1);
+    // Thread wears out as it does on any leather.
+    api.emitCustomEvent("crafting:use-thread", { player, needleId: NEEDLE_ITEM_ID });
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(sequence)));
+    player.getPacketSender().sendSound(MEND_SOUND, 1, 0);
+    player.getSkillManager().addExperiences(Skill.CRAFTING, MEND_XP);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, mended, "You mend the robes.")));
+  }
+
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const ids = [usedItemId, usedWithItemId];
     if (ids.includes(NEEDLE_ITEM_ID)) {
-      const torn = ids.includes(TORN_ROBE_TOP_ITEM_ID)
-        ? TORN_ROBE_TOP_ITEM_ID
-        : ids.includes(TORN_ROBE_BOTTOM_ITEM_ID)
-          ? TORN_ROBE_BOTTOM_ITEM_ID
-          : 0;
-      if (!torn) return;
+      const robe = ROBE_PIECES.find((piece) => ids.includes(piece.torn));
+      if (!robe) return;
       event.handled = true;
-      if (!held(player, THREAD_ITEM_ID)) {
-        player.sendMessage("You need some thread to repair the robe.");
-        return;
-      }
-      player.getInventory().deleteNumber(torn, 1);
-      player.getInventory().deleteNumber(THREAD_ITEM_ID, 1);
-      player
-        .getInventory()
-        .adds(torn === TORN_ROBE_TOP_ITEM_ID ? ROBE_TOP_ITEM_ID : ROBE_BOTTOM_ITEM_ID, 1);
-      player.sendMessage("You repair the torn robe with your needle and thread.");
+      mendRobe(player, robe);
       return;
     }
     if (!ids.includes(SHOES_ITEM_ID)) return;
@@ -766,7 +772,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(SHOES_ITEM_ID, 1);
-    player.getInventory().adds(SOLE_ITEM_ID, 2);
+    giveReward(player, SOLE_ITEM_ID);
+    giveReward(player, SOLE_ITEM_ID);
     startTranscript(api, player, AWUSAH_NPC_ID, PAGE, "sole-split-cutting-the-mayor-s-shoes");
   }
 
@@ -993,68 +1000,26 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Cupboards
   // ==========================================================================
 
-  function openCupboard(event) {
-    const { objectId } = event;
-    if (objectId === ObjectIdentifiers.CUPBOARD_35) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_36);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_37) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_38);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_39) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_40);
-      return true;
-    }
-    return false;
-  }
+  const CUPBOARD_EMPTY = "You search the cupboard but find nothing."; // rsprox.net 333 and 3018 (docs/loc-teleports.md)
 
   function searchCupboard(event) {
     const { player, objectId } = event;
     if (!CUPBOARD_SEARCH_IDS.has(objectId)) return false;
     event.handled = true;
     if (!sameTile(event.location, CUPBOARD_WITH_ROBES_TILE)) {
-      player.sendMessage("You find nothing interesting.");
+      player.sendMessage(CUPBOARD_EMPTY);
       return true;
     }
-    if (hasRobePiece(player)) {
-      player.sendMessage("You find nothing interesting.");
+    const missing = missingRobes(player);
+    if (missing.length === 0 || quest.getStage(player) < STAGE_STARTED) {
+      player.sendMessage(CUPBOARD_EMPTY);
       return true;
     }
-    if (player.getInventory().getFreeSlots() < 2) {
-      player.sendMessage("You need two free inventory spaces.");
-      return true;
-    }
-    player.getInventory().adds(TORN_ROBE_TOP_ITEM_ID, 1);
-    player.getInventory().adds(TORN_ROBE_BOTTOM_ITEM_ID, 1);
-    replaceObject(event.object, ObjectIdentifiers.CUPBOARD_40);
-    startTranscript(api, player, SHIRATTI_NPC_ID, PAGE, "starting-off-searching-the-north-western-cupboard");
-    if (quest.getStage(player) < STAGE_BALLAD) quest.setStage(player, STAGE_BALLAD);
+    // Only what is missing: with the torn top in the bag a search gives the bottoms alone (79a10e32 t3402). With no room a
+    // piece falls at the player's feet, and the next search finds another (6c40d2b0 t1379, t1392).
+    startTranscript(api, player, SHIRATTI_NPC_ID, PAGE, "starting-off-searching-the-north-western-cupboard",
+      (steps) => steps.filter((step) => missing.some((piece) => piece.stepId === step.id)));
     return true;
-  }
-
-  function shutCupboard(event) {
-    const { objectId } = event;
-    if (objectId === ObjectIdentifiers.CUPBOARD_36) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_35);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_38) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_37);
-      return true;
-    }
-    if (objectId === ObjectIdentifiers.CUPBOARD_40) {
-      event.handled = true;
-      replaceObject(event.object, ObjectIdentifiers.CUPBOARD_39);
-      return true;
-    }
-    return false;
   }
 
   // ==========================================================================
@@ -1581,48 +1546,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return false;
   }
 
-  function ensureAncestralKey(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_BALLAD || stage >= STAGE_STATUETTE) return;
-    if (held(player, ANCESTRAL_KEY_ITEM_ID) || ownsStoredKey(api, player, ANCESTRAL_KEY_ITEM_ID)) return;
-    if (
-      itemOnGroundManager.getGroundItem(
-        player.getUsername(),
-        ANCESTRAL_KEY_ITEM_ID,
-        ANCESTRAL_KEY_TILE,
-        player.getPrivateArea() ?? null
-      )
-    ) {
-      return;
-    }
-    itemOnGroundManager.registerLocation(
-      player,
-      new Item(ANCESTRAL_KEY_ITEM_ID, 1),
-      ANCESTRAL_KEY_TILE,
-      player.getPrivateArea() ?? null,
-      { goesGlobal: false, despawnDelay: ANCESTRAL_KEY_DESPAWN_TICKS }
-    );
-  }
-
-  function ensureShoes(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_MAYOR || quest.isComplete(player)) return;
-    if (held(player, SHOES_ITEM_ID) || held(player, SOLE_ITEM_ID) || held(player, STATUETTE_ITEM_ID)) {
-      return;
-    }
-    if (
-      itemOnGroundManager.getGroundItem(
-        player.getUsername(),
-        SHOES_ITEM_ID,
-        SHOES_TILE,
-        player.getPrivateArea() ?? null
-      )
-    ) {
-      return;
-    }
-    itemOnGroundManager.registerLocation(player, new Item(SHOES_ITEM_ID, 1), SHOES_TILE);
-  }
-
   // ==========================================================================
   // Login / world state
   // ==========================================================================
@@ -1649,8 +1572,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     migrateLegacyStage(player);
     refreshQuestList(player);
     syncVarbits(player);
-    ensureAncestralKey(player);
-    ensureShoes(player);
   }
 
   // ==========================================================================
@@ -1705,11 +1626,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcRoute(handleRangingTargetRoute);
   api.onNpcInteraction(handleRangingTarget);
-  api.onObjectInteraction("Cupboard", {
-    Open: openCupboard,
-    Search: searchCupboard,
-    Shut: shutCupboard,
-  });
+  api.onObjectInteraction("Cupboard", { Search: searchCupboard });
   api.onNpcDeathAnimation(handleGolemDeath);
   api.onNpcImmune([...GOLEM_WEAKNESS.keys()], golemImmune);
   api.onNpcHitModify(handleGolemHit);

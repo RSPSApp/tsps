@@ -328,26 +328,19 @@ test("free key recovery recognizes a carried or banked stored copy and still rec
     assert.equal(PM.emitNpcDialogueCondition({ ...velrak, text: "With a dusty key in the inventory:" }), true);
     const ew = Runtime.getRegisteredQuests().find(q => q.key === "elemental_workshop_i"); assert.ok(ew);
     ew.setStage(f.p, 1 << 2); // supplied existing slashed-book bit, not quest progress proof
-    const spirits = Runtime.getRegisteredQuests().find(q => q.key === "spirits_of_the_elid"); assert.ok(spirits);
-    spirits.setStage(f.p, 20);
     const recover = () => {
       const dusty = { ...velrak, kind: "message", stepId: "sM-0Hv", handled: false };
       PM.emitCustomEvent("npc-dialogue:action", dusty); assert.equal(dusty.handled, true);
       const bookcase = new core.GameObject(core.ObjectIdentifiers.BOOKCASE_99, f.p.getLocation().clone(), 10, 0, null);
       assert.equal(PM.emitObjectInteraction({ player: f.p, object: bookcase, objectId: bookcase.getId(),
         location: bookcase.getLocation(), definition: { getName: () => "Bookcase", getInteractions: () => ["Search"] }, clickType: 1, handled: false }), true);
-      const ballad = { player: f.p, npcId: core.NpcIdentifiers.GHASLOR_THE_ELDER, stepId: "4JXIDh", handled: false };
-      PM.emitCustomEvent("npc-dialogue:action", ballad); assert.equal(ballad.handled, true);
     };
-    const ground = () => core.ItemOnGroundManager.getGroundItem(f.p.getUsername(), 6792, new core.Location(3432, 2928, 0), null);
     recover();
     for (const id of [1590, 2887, 6792]) { assert.equal(amount(f, id), 0); assert.equal(ownedStored(f, id), true); }
-    assert.equal(ground(), null, "stored ancestral copy does not respawn");
     // Existing completed-loss producer clears contents after the final ring is actually removed.
     if (banked) f.p.getBank(0).deleteNumber(RING, 1); else f.p.getInventory().deleteNumber(RING, 1);
     PM.emitCustomEvent("item:discarded", { player: f.p, item: new core.Item(RING, 1) });
     recover(); assert.equal(amount(f, 1590), 1); assert.equal(amount(f, 2887), 1);
-    assert.ok(ground(), "genuinely lost ancestral key retains its existing ground respawn");
     recover(); assert.equal(amount(f, 1590), 1); assert.equal(amount(f, 2887), 1);
   }
 });

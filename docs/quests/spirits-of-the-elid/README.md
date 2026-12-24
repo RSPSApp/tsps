@@ -27,6 +27,32 @@ They are named by their first eight characters below.
 
 Newest first.
 
+- **fixed (live capture, 2026-12-23)** The shrine, the robes and the shoes.
+  - The cupboard opens with animation 536 and sound 58, and a search leaves it as it is; it used to turn into an empty one for
+    everybody. The robes come one box at a time (3bcd4d93 ticks 878-889, 090b2699 2938-2948, 3b14d17c 7953-7963), and only the
+    pieces the player lacks: with the torn top in the bag, the bottoms alone
+    ([79a10e326abf447d9a724c0eda50aba9](https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=3395&to=3425#t3402)
+    tick 3402). Pieces worn or banked count, dropped ones don't (Wiki: the drop trick). A search no longer starts or advances the
+    quest.
+  - Mending: "You mend the robes." in an item box, animation 2913 (top) or 2914 (bottoms), sound 2591 and 4 Crafting experience
+    (3bcd4d93 900 and 914, and the same in the other three). No recording of the four uses up a reel, so thread wears as it does
+    in Crafting, one reel for five uses; every mend took one before.
+  - There is one ancestral key on the table, back three ticks after it is taken (3bcd4d93 934-937, 090b2699 3014-3017, 3b14d17c
+    8011-8014, 79a10e32 3438-3441), and one pair of shoes, at 3439,2913 (3bcd4d93 1602). A second key and a second pair at
+    3442,2917 were placed for each player on the quest.
+  - The soles, the ballad and the statuette are shown in item boxes (3bcd4d93 1611, 858, 1737).
+  - **Ours (no public recording):** with no room the ballad falls at the player's feet, theirs alone for 200 ticks. That is carried over from the cupboard's
+    robes (6c40d2b0 1379-1590); it used to be lost, with the quest moved on. One who has it, in the bag, the bank or on the
+    ground, gets neither another nor the box, and the genie's trade ends without a sole to give.
+  - With no room the second sole falls at the player's feet with this server's default lifetime: 300 ticks, shown to others after 100
+    (no public recording).
+  - A search that finds nothing says "You search the cupboard but find nothing." (rsprox.net 333 and 3018, as
+    `docs/loc-teleports.md` has it).
+  - With no room a piece falls at the player's feet, to lie there for 200 ticks and never show to others, and the next search finds another
+    ([6c40d2b021e84aa0952d3b9f4719dbae](https://rsprox.com/recordings/6c40d2b021e84aa0952d3b9f4719dbae/?from=1367&to=1400#t1379)
+    ticks 1374-1392); a search with fewer than two free spaces used to be refused.
+  - Both cupboards shut with animation 535 and sound 57, and the other one opens and is searched like its twin (rsprox.net 333
+    ticks 1396-1404 and 1598-1599, 3018 ticks 88-90, revisions 230 and 231).
 - **fixed (live capture, 2026-12-23)** The three water channels are worked, not cleared at the click. Each ends with "The water
   flows into the hole.", its varbit, sound 1260 and 17.5 experience on one tick, and "You hear the whirr of machinery." three
   ticks on; none gave experience before.

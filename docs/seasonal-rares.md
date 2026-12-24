@@ -63,7 +63,7 @@ The shipped quantities (`perAccount: 1`, `stock: null`) are this server's policy
 figures; the Wiki states no distribution numbers.
 
 Shipped rows: the six partyhats, Christmas cracker and Santa hat on `christmas-2026`; the green, blue and
-red halloween masks and the pumpkin on `halloween-2025`; the Easter egg on `easter-2026`; the half full
+red halloween masks and the pumpkin on `halloween-2026`; the Easter egg on `easter-2026`; the half full
 wine jug on `anniversary-2026` (a birthday reward since 2020). Not shipped: the disk of returning (a
 Midsummer reward, and there is no Midsummer window) and the untradeable black h'ween mask and
 black/rainbow partyhats.

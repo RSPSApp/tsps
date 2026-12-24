@@ -216,20 +216,21 @@ test('the guide risk value counts every item not kept: untradeables, and coins a
     setInterfaceId() {}, getInterfaceId: () => 4, getPacketSender: () => sender,
   };
   const value = item => PlayerDeathTask.keepValue(item);
-  const everything = 119_000_000 + value(gloves) + value(whip) + value(boots) + value(ring);
+  const risked = item => item === gloves ? 74_400 : value(item); // recording 435 takes this off for the gloves
+  const everything = 119_000_000 + risked(gloves) + value(whip) + value(boots) + value(ring);
   handlers.get((387 << 16) | 5)({ player });
   assert.equal(risk, everything, 'skulled: nothing kept, coins at face value and the untradeable gloves count');
 
   const toggle = action => handlers.get((4 << 16) | 12)({ player, action });
   const ranked = [whip, boots, ring, gloves].sort((a, b) => value(b) - value(a));
   toggle(0); // Protect Item on: the most valuable item is kept
-  assert.equal(risk, everything - value(ranked[0]));
+  assert.equal(risk, everything - risked(ranked[0]));
   toggle(1); // skull off as well: four kept, only the coins are at risk
   assert.equal(risk, 119_000_000);
   toggle(0); // Protect Item off: three kept
-  assert.equal(risk, 119_000_000 + value(ranked[3]));
+  assert.equal(risk, 119_000_000 + risked(ranked[3]));
   toggle(3); // Wilderness beyond level 20: the same items are kept, the same risk
-  assert.equal(risk, 119_000_000 + value(ranked[3]));
+  assert.equal(risk, 119_000_000 + risked(ranked[3]));
 });
 
 // Wiki, Items Kept on Death (Interface), "Guide risk value": "Repair costs if the item becomes broken and must be
@@ -256,6 +257,8 @@ test('the guide risk value counts Perdu repair costs for what a PvP Wilderness d
   require('../plugins/world/gravestones/Death.Gravestones').attach(api);
   require('../plugins/items/brokenitems/Common.BrokenItems').init(api);
   require('../plugins/items/brokenitems/Death.BrokenItems')(api);
+  const Fees = require('../plugins/world/gravestones/Fees.Gravestones');
+  custom.set('gravestones:risk-worth', query => { query.worth = Fees.riskWorth(query.itemId); });
   require('../plugins/interface/ItemsKeptOnDeath.plugin').register(api);
   const C = api.core.CacheDefinitions;
   const fire = new Item(I.FIRE_CAPE, 1);
@@ -273,10 +276,10 @@ test('the guide risk value counts Perdu repair costs for what a PvP Wilderness d
     ...fakePlayer({ items: [fire, infernal, locked], skulled: true }),
     setInterfaceId() {}, getInterfaceId: () => 4, getPacketSender: () => sender,
   };
-  const value = item => PlayerDeathTask.keepValue(item);
   const toggle = action => handlers.get((4 << 16) | 12)({ player, action });
   handlers.get((387 << 16) | 5)({ player });
-  assert.equal(risk, value(fire) + value(infernal) + value(locked), 'a PvM preview: nothing breaks');
+  // Nothing breaks, and each still counts at its repair: 1463 shows 305,832,958 with the PvP toggle off as well.
+  assert.equal(risk, 150_000 + 225_000 + 225_000, 'a PvM preview');
   // Killed by a player: each breaks, as up to level 20. Recorded in 1463 outside the Wilderness too: a locked infernal max
   // cape is "a downgraded version" there (343).
   toggle(2);
@@ -284,7 +287,7 @@ test('the guide risk value counts Perdu repair costs for what a PvP Wilderness d
   toggle(3); // and beyond level 20 Wilderness: each breaks, is lost or mangles
   assert.equal(risk, 150_000 + 225_000 + 500_000, 'fire cape repair, unlocked infernal repair, locked infernal mangled');
   toggle(2); // a monster in the Wilderness: nothing breaks
-  assert.equal(risk, value(fire) + value(infernal) + value(locked));
+  assert.equal(risk, 150_000 + 225_000 + 225_000);
 });
 
 test('the death preview does not protect unkept untradeables that a PvM grave takes', (t) => {

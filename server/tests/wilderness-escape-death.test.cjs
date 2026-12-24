@@ -1092,7 +1092,13 @@ for (const [column, at] of [SOUTH, REVENANTS].entries()) {
 }
 
 test("the grave fee and the risk value of an item that comes apart are those of its parts", async (t) => {
-  const value = (name) => core.PlayerDeathTask.keepValue(new core.Item(I[name], 1));
+  // An untradeable counts at what it is made of (tests/death-screen-risk-value.test.cjs).
+  const value = (name) => {
+    const query = { itemId: I[name], worth: null };
+    const item = new core.Item(I[name], 1);
+    if (!item.isTradeable()) PM.emitCustomEvent("gravestones:risk-worth", query);
+    return query.worth ?? core.PlayerDeathTask.keepValue(item);
+  };
   for (const [name, inGrave, lost] of [["BONECRUSHER_NECKLACE", "BONECRUSHER", ["DRAGONBONE_NECKLACE", "HYDRA_TAIL"]],
     ["INFERNAL_HARPOON_OR_", "INFERNAL_HARPOON", ["TRAILBLAZER_TOOL_ORNAMENT_KIT"]]]) {
     const f = await alone(t, { at: LOW, give: carry(name) });

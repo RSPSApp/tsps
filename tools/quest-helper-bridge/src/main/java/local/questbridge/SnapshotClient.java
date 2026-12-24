@@ -1033,6 +1033,8 @@ public final class SnapshotClient {
     String type = d.has("type") ? d.get("type").getAsString() : "game";
     if (!Set.of("game", "10", "11").contains(type)) return 1;
     boolean turned = d.has("orientation") && (d.get("orientation").getAsInt() & 1) == 1;
+    if (d.has("sizeX") && d.has("sizeY"))
+      return Math.max(1, d.get(x == turned ? "sizeY" : "sizeX").getAsInt());
     var definition =
         definition(ObjectComposition.class, "objectDefinitions", d.get("id").getAsInt());
     return Math.max(1, x == turned ? definition.getSizeY() : definition.getSizeX());
@@ -1108,6 +1110,16 @@ public final class SnapshotClient {
                   });
     stableObjects.put(stableKey, o);
     objectTiles.put(o, wp(d));
-    tileObjects.computeIfAbsent(tileKey(d), k -> new ArrayList<>()).add(o);
+    // On every tile it covers, as a client's scene has it, when the snapshot says how many.
+    boolean sized = cls == GameObject.class && d.has("sizeX") && d.has("sizeY");
+    int across = sized ? objectSize(d, true) : 1, up = sized ? objectSize(d, false) : 1;
+    for (int dx = 0; dx < across; dx++)
+      for (int dy = 0; dy < up; dy++) {
+        JsonObject at = new JsonObject();
+        at.addProperty("x", d.get("x").getAsInt() + dx);
+        at.addProperty("y", d.get("y").getAsInt() + dy);
+        at.addProperty("plane", d.get("plane").getAsInt());
+        if (tile(at) != null) tileObjects.computeIfAbsent(tileKey(at), k -> new ArrayList<>()).add(o);
+      }
   }
 }

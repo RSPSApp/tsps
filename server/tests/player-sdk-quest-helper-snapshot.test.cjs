@@ -47,6 +47,17 @@ test("the player's own body type is what its appearance block shows (Lunar Diplo
   assert.equal((await snapshot()).localPlayer.gender, male ? 0 : 1);
 });
 
+test("an object of more than one tile is sent with its size, one of a single tile without", async (t) => {
+  const { snapshot } = await open(t);
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { objects } = await snapshot();
+  const size = (object) => { const loc = CacheDefinitions.getObject(object.id); return [loc?.sizeX ?? 1, loc?.sizeY ?? 1]; };
+  const wide = objects.filter((object) => [10, 11].includes(object.type) && size(object).some((n) => n > 1));
+  assert.ok(wide.length > 0, "the castle's courtyard has wide objects");
+  for (const object of wide) assert.deepEqual([object.sizeX, object.sizeY], size(object));
+  for (const object of objects) if (!wide.includes(object)) assert.ok(!("sizeX" in object) && !("sizeY" in object));
+});
+
 test("the scene's corner is where the client built its map, not where the player walked since", async (t) => {
   const { bot, snapshot } = await open(t);
   const built = await snapshot();

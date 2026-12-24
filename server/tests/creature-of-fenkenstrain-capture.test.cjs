@@ -608,7 +608,7 @@ test('the shed: the gardener\'s key, the door takes it once, the cupboard\'s bru
   assert.equal(g.amount(I().CONDUCTOR_MOULD), 1);
 });
 
-test('the conductor: repaired and struck, stage 4, melted as the box goes; then beyond repair (ticks 1819-1827)', async (t) => {
+test('the conductor: repaired and struck, stage 4, melted 4 ticks later; then beyond repair (ticks 1819-1827)', async (t) => {
   const f = fixture(t, [3548, 3538, 2]);
   setStage(f, 3);
   f.give(I().CONDUCTOR);
@@ -623,7 +623,7 @@ test('the conductor: repaired and struck, stage 4, melted as the box goes; then 
   assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 1471));
   assert.equal(f.read()[0], 'box');
   await f.cont();
-  f.step(2);
+  f.step(4);
   const back = f.since(from).filter((e) => e[1] === 'sendObject').at(-1);
   assert.equal(back[2].getId(), stand, 'broken again');
   from = f.tick();

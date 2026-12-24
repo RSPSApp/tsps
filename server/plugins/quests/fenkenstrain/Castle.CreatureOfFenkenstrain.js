@@ -41,8 +41,14 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     ["otherwise a sweep may find", "themselves losing their brush", "and livelyhood to the forces", "of gravity"],
   ]];
 
-  /** The conductor on the roof (3548,3536,2): repaired for as long as its box is up (ticks 1820-1824). */
+  /** The conductor on the roof (3548,3536,2). */
   const CONDUCTOR_TILE = [3548, 3536, 2];
+  /** From the repair to the lightning having melted it, its box continued or not (ticks 1820-1824; 90c11a14 2080-2084). */
+  const MELT_TICKS = 4;
+  /** How far the conductor is still in a player's scene. */
+  const SCENE_DISTANCE = 64;
+  /** Players who left the roof with the conductor whole in their scene: it is melted when they are back. */
+  const meltsOnReturn = new WeakMap();
 
   /** player -> what started the conversation the bookcase/clock conditions ask about. */
   const pending = new WeakMap();
@@ -467,17 +473,31 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     }
     player.getInventory().deleteNumber(ITEM.CONDUCTOR, 1);
     quest().setStage(player, STAGE.CONDUCTOR_REPAIRED);
-    // Repaired, struck and melted again as its box goes (ticks 1820-1824).
+    // Repaired, struck and melted again.
     const sender = player.getPacketSender();
     const location = new Location(...CONDUCTOR_TILE);
     const face = object?.getFace?.() ?? 2;
     const repaired = new GameObject(LOC.CONDUCTOR_REPAIRED, location, 10, face, null);
+    const melt = () => sender.sendObject(new GameObject(LOC.CONDUCTOR_BROKEN, location, 10, face, null));
     sender.sendObject(repaired);
     sender.sendObjectAnimation(repaired, new Animation(SEQ.LIGHTNING));
     sender.sendSoundEffect(SOUND.LIGHTNING, 1, 0);
-    box(player, "You repair the lightning conductor not one moment too soon - a tremendous bolt of lightning melts the new lightning conductor, and power blazes throughout the castle, if only briefly.", null,
-      () => sender.sendObject(new GameObject(LOC.CONDUCTOR_BROKEN, location, 10, face, null)));
+    box(player, "You repair the lightning conductor not one moment too soon - a tremendous bolt of lightning melts the new lightning conductor, and power blazes throughout the castle, if only briefly.");
+    later(player, MELT_TICKS, () => (seesConductor(player) ? melt() : meltsOnReturn.set(player, melt)));
     return true;
+  }
+
+  function seesConductor(player) {
+    const here = player.getLocation();
+    return here.getZ() === CONDUCTOR_TILE[2] && here.getDistance(new Location(...CONDUCTOR_TILE)) <= SCENE_DISTANCE;
+  }
+
+  /** Back on the roof after leaving it before the conductor melted (ours: no recording leaves in those 4 ticks). */
+  function meltOnReturn({ player }) {
+    const melt = meltsOnReturn.get(player);
+    if (!melt || !seesConductor(player)) return;
+    meltsOnReturn.delete(player);
+    melt();
   }
 
   function conductorOnStand(event) {
@@ -550,6 +570,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     pending.delete(player);
     givenThisTalk.delete(player);
     pendingObjects.delete(player);
+    meltsOnReturn.delete(player);
   }
 
   api.onNpcDialogueVariant(selectVariant);
@@ -568,6 +589,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   api.onItemOnObject(conductorOnStand, { noted: false });
   api.onItemOnNpc(zombieHead);
   api.onCustomEvent("door:toggle", towerDoor);
+  api.onPlayerLocationChange(meltOnReturn);
   api.onPlayerLogout(forget);
 
   return { pending };

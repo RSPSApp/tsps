@@ -6,13 +6,9 @@
  */
 module.exports = function registerCastle(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
-  const { PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND, held, heldAny, ownsRing, baseId, box, later } = common;
+  const { PAGE, GARDENER_PAGE, ROLOGARTH_PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND, held, heldAny, ownsRing, baseId, ourTalk, box, later } = common;
   const { Skill, Animation, GameObject, Location } = api.core;
   const { startTranscript, openBook, bookPagesFromSpreads, giveReward, questStartMessage } = require("../QuestRuntime");
-
-  const GARDENER_PAGE = "Gardener Ghost";
-  const ROLOGARTH_PAGE = "Lord Rologarth";
-  const OUR_PAGES = new Set([PAGE, GARDENER_PAGE, ROLOGARTH_PAGE]);
 
   /** Speaker labels the transcripts give each castle NPC, and the name live shows on its lines. */
   const SPEAKERS = new Map([
@@ -56,10 +52,6 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   const givenThisTalk = new WeakMap();
 
   const stageOf = (player) => state.stage(player);
-  /** By the page being played: the castle's people have other quests' talks too, and those keep their own heads and words. */
-  const ourTalk = (event) => (event.playing
-    ? OUR_PAGES.has(event.playing.page)
-    : (event.pages ?? []).some((page) => OUR_PAGES.has(page.page)));
 
   // ------------------------------------------------------------------------------------------
   // Which talk each person plays
@@ -193,7 +185,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
 
   /** A chosen condition is the moment live hands each thing over (ticks 1392-1395, 1414-1416). */
   function handOver(event) {
-    if (baseId(event.npc) !== NPC.FENKENSTRAIN) return;
+    if (event.end || baseId(event.npc) !== NPC.FENKENSTRAIN) return;
     const { player } = event;
     const text = String(event.text ?? "").toLowerCase();
     const parts = [
@@ -280,7 +272,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
 
   /** Book and box presentation, and the transcript's hand-outs, keyed by their words. */
   function act(event) {
-    if (!ourTalk(event)) return;
+    if (event.end || !ourTalk(event)) return;
     const { player } = event;
     const text = String(event.text ?? "");
     if (event.kind === "message") return presentMessage(event, player, text);
@@ -363,7 +355,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   }
 
   function choose(event) {
-    if (!ourTalk(event)) return;
+    if (event.end || !ourTalk(event)) return;
     const { player } = event;
     const option = String(event.option ?? "");
     if (baseId(event.npc) === NPC.FENKENSTRAIN && option === "Grave-digging" && stageOf(player) === STAGE.NOT_STARTED) {

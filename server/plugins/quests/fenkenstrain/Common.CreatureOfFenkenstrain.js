@@ -4,10 +4,14 @@
  * resolved here because the generated identifiers have no names for them.
  */
 const { aboard, died } = require("../../world/Landing");
+const { isThere, placeOf, tileOf } = require("../../world/LastClick");
 const { holdSceneClicks } = require("../QuestScenes");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 const PAGE = "Creature of Fenkenstrain";
+const GARDENER_PAGE = "Gardener Ghost";
+const ROLOGARTH_PAGE = "Lord Rologarth";
+const OUR_PAGES = new Set([PAGE, GARDENER_PAGE, ROLOGARTH_PAGE]);
 
 module.exports = function createCommon(api, state) {
   const {
@@ -188,12 +192,65 @@ module.exports = function createCommon(api, state) {
     return task;
   }
 
+  /** By the page being played: the castle's people have other quests' talks too, and those keep their own heads and words. */
+  const ourTalk = (event) => (event.playing
+    ? OUR_PAGES.has(event.playing.page)
+    : (event.pages ?? []).some((page) => OUR_PAGES.has(page.page)));
+
+  /**
+   * The stale line (ours, no public recording): whoever is moved away with one of the quest's talks, menus or boxes still up
+   * gets nothing from it. Its next click closes it: no line, stage, item, book or message.
+   */
+  const leftTalk = (event) => !!event.startedOn && ourTalk(event) && !isThere(event.player, placeOf(event));
+
+  function closeTalk(player) {
+    player.getDialogueManager().reset?.();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** The talk's next step for a player who has left: the units' own handlers come after this one and heed `end`. */
+  function endLeftTalk(event) {
+    if (!leftTalk(event)) return;
+    event.handled = true;
+    event.end = true;
+  }
+
+  function endLeftMenu(event) {
+    if (!leftTalk(event)) return;
+    event.handled = true;
+    closeTalk(event.player);
+  }
+
+  const unlessLeft = (event, step) => () => (leftTalk(event) ? closeTalk(event.player) : step?.());
+
+  /** Each line as it comes up and each step as it is continued. Registered after the units, whose `before` and `after` it holds. */
+  function guardLine(event) {
+    if (!ourTalk(event)) return;
+    event.before = unlessLeft(event, event.before);
+    if (event.after) event.after = unlessLeft(event, event.after);
+  }
+
+  function guardStep(event) {
+    if (event.after && ourTalk(event)) event.after = unlessLeft(event, event.after);
+  }
+
+  api.onCustomEvent("npc-dialogue:choice", endLeftTalk);
+  api.onCustomEvent("npc-dialogue:condition", endLeftTalk);
+  api.onCustomEvent("npc-dialogue:action", endLeftTalk);
+  api.onCustomEvent("npc-dialogue:menu", endLeftMenu);
+
+  function guardTalks() {
+    api.onCustomEvent("npc-dialogue:line", guardLine);
+    api.onCustomEvent("npc-dialogue:action", guardStep);
+  }
+
   /**
    * A box as live sends it outside a conversation: an item box (objectbox 193) when `itemId` is
-   * given, else a message box (229). `onClose(continued)` runs once, when it is continued (true) or closed any other way (false).
+   * given, else a message box (229). `onClose(continued)` runs once, when it is continued where it opened (true) or closed any other way (false).
    */
   function box(player, text, itemId, onClose) {
     const manager = player.getDialogueManager();
+    const from = tileOf(player);
     let done = false;
     const finish = (continued) => {
       if (done) return;
@@ -204,9 +261,9 @@ module.exports = function createCommon(api, state) {
       ? new StatementDialogue(0, text)
       : new ItemStatementDialogue(0, itemId, text);
     const after = new ActionDialogue(1, { execute: () => {
-      manager.reset?.();
-      player.getPacketSender().sendInterfaceRemoval();
-      finish(true);
+      const there = isThere(player, { from });
+      closeTalk(player);
+      finish(there);
     } });
     manager.startDialogues(new DialogueChainBuilder().add(shown).add(after));
     if (!onClose) return;
@@ -316,8 +373,8 @@ module.exports = function createCommon(api, state) {
   }
 
   return {
-    PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND,
-    room, held, heldAny, keeps, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, box, holdFor, busy, at, questComplete,
+    PAGE, GARDENER_PAGE, ROLOGARTH_PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND,
+    room, held, heldAny, keeps, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, ourTalk, guardTalks, box, holdFor, busy, at, questComplete,
   };
 };
 

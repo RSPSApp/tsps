@@ -358,7 +358,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
 
   /** "I'll buy one, please.": 50 coins for the brain, as the player's line shows (tick 240). */
   function buyBrain(event) {
-    if (String(event.text ?? "").toLowerCase() !== "pickled brain" || event.kind === "message") return;
+    if (event.end || String(event.text ?? "").toLowerCase() !== "pickled brain" || event.kind === "message") return;
     if (!(event.pages ?? []).some((page) => page.page === PAGE)) return;
     const { player } = event;
     event.handled = true;

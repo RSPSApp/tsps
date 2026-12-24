@@ -140,6 +140,7 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
   require("../fenkenstrain/Castle.CreatureOfFenkenstrain")(api, context);
   const guide = require("../fenkenstrain/Gardener.CreatureOfFenkenstrain")(api, context);
   require("../fenkenstrain/Graves.CreatureOfFenkenstrain")(api, { ...context, guide });
+  common.guardTalks();
 
   api.onCustomEvent("quest:stage-changed", publish);
   api.onPlayerLogin(login);

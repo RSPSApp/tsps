@@ -345,8 +345,8 @@ test('post-quest Castle Drakan medallion destination is unlocked and reaches Efa
   const destinations = [];
   h.emit('drakan-medallion:destinations', { player: p, destinations });
   const castle = destinations.find(entry => entry.label === 'Castle Drakan.');
-  assert.deepEqual(castle?.tile, { x: 3167, y: 7707, z: 0 },
-    'the completed quest keeps the canonical medallion destination');
+  assert.deepEqual(castle?.tile, { x: 3166, y: 7711, z: 0 },
+    'the completed quest keeps the recorded medallion landing (rsprox 4288)');
 });
 
 test('earned 158/160 castle handoffs survive logout/login without moving or regressing native', () => {
@@ -411,9 +411,10 @@ test('interrupted 152-156 gathering saves retry at Burgh instead of faking a cas
   p.moveTo(new core.Location(2845, 7388, 0));
   p.varbits.clear();
   runtime.sendQuestVarps({ player: p });
-  assert.equal(p.varbits.get(15464), 150, 'QuestRuntime publishes 150 for an unfinished gathering');
+  assert.equal(p.varbits.get(15464), 156, 'QuestRuntime publishes the step reached: Veliaf only shows at 150-156');
   h.emit('player:login', { player: p });
-  assert.equal(p.varbits.get(15464), 150, 'the login hooks do not fake 156');
+  assert.equal(p.varbits.get(15464), 156, 'the login hooks do not move it');
+  assert.ok(h.npcs.some(npc => npc.id === 15873 && !h.removed.includes(npc)), 'Veliaf is there to lead back');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3490, 9631],
     'the canonical Burgh retry landing');
   assert.equal(h.npcs.some(npc => npc.id === 15852 && !h.removed.includes(npc)), false,
@@ -767,7 +768,7 @@ test('gathering spawn failure clears the scene and the real fence route retries'
   assert.ok(p.packets.cameras.some(args => args[0] === 'reset'));
   assert.equal(p.getLocation().getX(), 3490);
   assert.equal(p.getLocation().getY(), 9631);
-  assert.ok(p.messages.some(m => m.includes('Inspect the broken fence again')));
+  assert.ok(p.messages.some(m => m.includes('Speak to the Myreque to try again')));
 
   h.failNextSpawns(core.NpcIdentifiers.LOWERNIEL_DRAKAN_18, 0);
   runFenceToGathering(h, p);
@@ -1378,8 +1379,8 @@ test('Vanescula cracked wall 61611 burns once and opens the Venator/third-emblem
 
   RegionManager.init();
   RegionManager.loadMapFiles(2492, 7364, true);
-  assert.equal(RegionManager.getRegionid(RegionManager.regionIdForTile(2487, 7421))?.isLoaded(), true);
-  assert.equal(RegionManager.getClipping(2487, 7421, 0, null) & RegionManager.BLOCKED_TILE, 0,
+  assert.equal(RegionManager.getRegionid(RegionManager.regionIdForTile(2483, 7412))?.isLoaded(), true);
+  assert.equal(RegionManager.getClipping(2483, 7412, 0, null) & RegionManager.BLOCKED_TILE, 0,
     'the Venator-room landing is walkable');
   assert.ok(MapObjects.get(61637, new core.Location(2486, 7421, 0), null), 'third-emblem receptacle is in cache');
 
@@ -1428,7 +1429,7 @@ test('Vanescula cracked wall 61611 burns once and opens the Venator/third-emblem
   const enter = objectEvent('Enter', 61611, 61614);
   wallHandler(enter);
   assert.equal(enter.handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2487, 7421, 0]);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2483, 7412, 0]);
   assert.equal(p.attrs.get(ROOM), 37);
   assert.equal(p.attrs.get(FLOOR), 2);
   const venator = h.npcs.find(npc => npc.id === 16213);
@@ -1876,7 +1877,7 @@ test('hall crates take one item, refuse duplicates, and only report success when
   assert.equal(p.getInventory().getAmount(I.HAMMER), 1, 'a second crate gives no duplicate hammer');
   assert.ok(p.messages.some(line => line.includes('already have a hammer')));
   take(at(3174, 7848));
-  assert.equal(p.getInventory().getAmount(I.HEALING_POTION), 1, 'the captured potion crate gives one potion');
+  assert.equal(p.getInventory().getAmount(I.HEALING_POTION), 40, 'the potion crate refills the forty the defence starts with');
 
   p.getInventory().deleteNumber(I.HAMMER, 1);
   const inv = p.getInventory();
@@ -2190,7 +2191,8 @@ test('a full inventory keeps the Sunspear and the amitire leaves to be taken, no
   const restore = fillUp(p);
   const spear = { player: p, stepId: 'YweyKw', handled: false };
   h.emit('npc-dialogue:action', spear);
-  assert.equal(spear.end, true, 'the Sunspear step stops for room rather than going on without it');
+  assert.notEqual(spear.end, true, 'the ending goes on (the Wiki: Efaritay has it for them afterwards)');
+  assert.equal(p.attrs.get('quest.the_blood_moon_rises.sunspear-owed'), true);
   restore();
   const again = { player: p, stepId: 'YweyKw', handled: false };
   h.emit('npc-dialogue:action', again);

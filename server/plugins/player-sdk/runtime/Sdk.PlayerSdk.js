@@ -369,7 +369,7 @@ class PlayerSDK {
       const definition = ObjectDefinition.forPlayer(object.getId(), require("../client/navigation/Doors.PlayerSdk").clientVars(p, this.core.World, this.core.CacheDefinitions));
       const name = definition?.getName?.() ?? "";
       const option = require("../client/navigation/Doors.PlayerSdk").passName(definition?.getInteractions?.(), name);
-      if (/door|gate/i.test(name) && option) found.push({ id: object.getId(), name, option, x, y, z });
+      if (require("../client/navigation/Doors.PlayerSdk").isDoor(name, object.getType()) && option) found.push({ id: object.getId(), name, option, x, y, z });
     }
     return found;
   }

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-24, branch fix/crypt-copy-staircases: in the quest's copy of the Shayzien Crypts, the ladders and staircases land where the real crypts' do. They landed on their own tiles, and from the top of a staircase the only way on was down again. Verified by server/tests/shayzien-crypts-entrance.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
+    "server/tests/shayzien-crypts-entrance.test.cjs"
+  ]
+}

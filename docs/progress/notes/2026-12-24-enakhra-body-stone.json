@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/quest-progress-as-live: the client is told that Lazim has asked for the statue's body as soon as he does (enakh_lazim_statue_body_blurb), and it survives a relog. It waited for the stone to be placed before. Verified by server/tests/qh728-q032.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnakhrasLament.Quest.js",
+    "server/tests/qh728-q032.test.cjs"
+  ]
+}

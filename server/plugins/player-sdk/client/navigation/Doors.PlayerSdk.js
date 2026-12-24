@@ -7,8 +7,11 @@ const { core } = require("../../core/Core.PlayerSdk");
 const DOOR_NAMES = new Set([
   "Door", "Doors", "Large door", "Castle door", "Cell Door", "Cell door",
   "Glass door", "Magic door", "Metal door", "Mind Door", "Tent door",
-  "Gate", "Metal gate", "Doorway",
+  "Gate", "Metal gate", "Doorway", "Curtain",
 ]);
+
+/** Whether a map object of this name and shape can be a way through a wall: a door or gate, or a curtain in a doorway (a wall piece, not one hung on a wall). */
+const isDoor = (name, type) => /door|gate/i.test(name) || (name === "Curtain" && type === 0);
 
 const TOLL_OPTION = /^pay-toll\((\d+)gp\)$/i;
 
@@ -60,4 +63,4 @@ function isClosedDoor(object, player) {
   return passOption(object, player) > 0;
 }
 
-module.exports = { DOOR_NAMES, TOLL_OPTION, clientVars, definitionFor, passOption, passName, isClosedDoor };
+module.exports = { DOOR_NAMES, isDoor, TOLL_OPTION, clientVars, definitionFor, passOption, passName, isClosedDoor };

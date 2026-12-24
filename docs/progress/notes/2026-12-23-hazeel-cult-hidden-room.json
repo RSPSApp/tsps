@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Hazeel Cult",
-  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: the crate's key and the knock on the false wall are boxes, and the player walks through the wall as it turns for two ticks, both ways, as rsprox.com d4cf049a51874054b417a1a712bddfcc (revision 243, a normal world) has them at ticks 2283-2291, 2310-2321 and 2350-2352. Verified by server/tests/hazeel-cult-hidden-room.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/hazeel-cult-hidden-room.test.cjs"
-  ]
-}

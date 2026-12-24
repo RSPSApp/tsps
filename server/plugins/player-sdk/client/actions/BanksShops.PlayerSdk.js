@@ -173,10 +173,12 @@ class ActionsActionsBanksShops {
   /** Open a shop by its keeper (name or pattern), walking to them. */
   async openShop(target = /shop|store|general/i, { timeoutTicks = 30 } = {}) {
     if (this.sdk.client.read.getShop()) return ok("A shop is open", { shop: this.sdk.client.read.getShop() });
-    const npc = this._npc(target, "Trade");
+    // A few keepers open their shop with "Buy" and have no "Trade" (Fadli's Shop of Distaste).
+    const npc = this._npc(target, "Trade") ?? this._npc(target, "Buy");
     if (!npc) return fail("not_found", `No ${target} to trade with nearby`);
+    const option = !npc.options?.includes("Trade") && npc.options?.includes("Buy") ? "Buy" : "Trade";
     const since = this._chatSerial();
-    this.sdk.client.write.interactNpc(npc.index, "Trade");
+    this.sdk.client.write.interactNpc(npc.index, option);
     try {
       const shop = await this.sdk.client.actions.waitForCondition((sdk) => sdk.client.read.getShop() ?? (this._cantReach(since) ? CANT_REACH : null), timeoutTicks);
       if (shop === CANT_REACH) return fail("cant_reach", "I can't reach that!", { npc });

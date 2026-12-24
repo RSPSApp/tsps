@@ -324,6 +324,14 @@ export class Misc {
   }
 
   /**
+   * A chat line as the server reads it for a command: it runs one when this starts with "::".
+   * Everything that asks whether a line is a command reads it here, so they all agree.
+   */
+  public static commandText(value: unknown): string {
+    return Misc.typedText(String(value ?? "").replace(/[<>]/g, ""), 80);
+  }
+
+  /**
    * Typed text shows as typed: "<", ">" and "@" as the fonts draw them literally. Escape text a
    * player typed once, last, after it is cut, filtered and sentence-cased.
    */

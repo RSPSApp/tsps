@@ -184,7 +184,10 @@ public final class BridgeEngine implements AutoCloseable {
           s.started = true;
         }
         // Before updateQuest: a step that starts there reads the scene itself, and would count an NPC told after it twice.
-        for (Object event : s.snapshot.npcEvents()) s.services.bus.post(event);
+        for (Object event : s.snapshot.npcEvents()) {
+          s.services.bus.post(event);
+          if (event instanceof NpcDespawned gone) s.npcGone(gone);
+        }
         s.snapshot.npcsTold();
         boolean changed = s.updateQuest();
         // QuestManager.handleVarbitChanged: a quest that has just become finished (or whose
@@ -219,7 +222,7 @@ public final class BridgeEngine implements AutoCloseable {
         s.services.flush();
         QuestStep step = s.helper.getCurrentStep();
         if (step != null) {
-          step = step.getActiveStep();
+          step = PresentationExport.activeStep(step);
           if (step instanceof ConditionalStep && !(Boolean) field(step, "started"))
             throw new BridgeFailure(
                 "INCOMPLETE_LIFECYCLE",
@@ -416,7 +419,7 @@ public final class BridgeEngine implements AutoCloseable {
       shortestPath = use;
       QuestStep step = helper.getCurrentStep();
       if (step == null) return;
-      step = step.getActiveStep();
+      step = PresentationExport.activeStep(step);
       if (use) step.setShortestPath();
       // DetailedQuestStep.disableShortestPath reads definedPoint without a null check.
       else if (!(step instanceof DetailedQuestStep d) || d.getDefinedPoint() != null)
@@ -569,6 +572,17 @@ public final class BridgeEngine implements AutoCloseable {
     void event(JsonObject e) {
       services.bus.post(ClientEvents.convert(snapshot, e));
       services.flush();
+    }
+
+    /**
+     * Only the current stage's steps hear the events. A client forgets the NPCs of the others when it
+     * loads the next scene (ConditionalStep.onGameStateChanged); these snapshots have no such load,
+     * so an NPC that goes is told to every stage's steps.
+     */
+    void npcGone(NpcDespawned gone) {
+      if (!(helper instanceof BasicQuestHelper basic)) return;
+      for (QuestStep step : basic.getStepList().values())
+        if (step instanceof ConditionalStep conditional) conditional.handleNpcDespawned(gone, true);
     }
 
     JsonObject export(QuestStep step) {

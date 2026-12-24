@@ -407,6 +407,18 @@ final class PresentationExport {
   }
 
   /**
+   * The step a player is on. DetailedOwnerStep.getActiveStep is overridden by puzzle steps that ask a currentStep of
+   * their own, which stays null: they answer themselves, without words or a target. The step their owner class started
+   * is the one its overlay shows.
+   */
+  static QuestStep activeStep(QuestStep root) {
+    QuestStep step = root.getActiveStep();
+    if (!(step instanceof DetailedOwnerStep)) return step;
+    List<QuestStep> started = currentSteps(step);
+    return started.get(started.size() - 1);
+  }
+
+  /**
    * Where DetailedQuestStep puts its QuestHelperWorldMapPoint: the defined point of the started
    * step at the end of the chain, or null without one. The client places the marker itself.
    */

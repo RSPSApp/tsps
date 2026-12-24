@@ -1,7 +1,0 @@
-{
-  "item": "Skills/Magic",
-  "note": "2026-12-23, branch fix/telegrab-pickup-handlers: Telekinetic Grab follows the rules for taking an item by hand. A refusal comes at the cast and costs no runes, as recorded; an item that counts for a quest counts as it arrives, in the inventory. Items without a Take option on the ground, and those of telegrab-refusals.json, are out of its reach. Verified by server/tests/telekinetic-grab-pickup-rules.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/telekinetic-grab-pickup-rules.test.cjs"
-  ]
-}

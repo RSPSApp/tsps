@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Fletching",
-  "note": "2026-12-23, branch feat/bloodwood-sap-fletching: A bucket of bloodwood sap treats logs and coats arrows, headless arrows and arrow shafts; sap-treated logs, seeking arrow shafts and seeking headless arrows fletch into the nine seeking arrows, and seeking headless arrows upgrade made arrows 150 at a time. Brown and black feathers fletch. The two Aranei bucket dealers give buckets with Take and Take-many after a first talk. Sources: the OSRS Wiki (Bucket of bloodwood sap oldid 15438221, Aranei bucket dealer oldid 15386819, each product's page) and Jagex's post of 30 June 2026; no recording exists, and docs/fletching.md lists what is ours. Still missing: the bloodwood trees and the engorged tree, so players cannot gather the sap yet. Verified by server/tests/bloodwood-sap.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/AraneiBuckets.plugin.js",
-    "server/tests/bloodwood-sap.test.cjs"
-  ]
-}

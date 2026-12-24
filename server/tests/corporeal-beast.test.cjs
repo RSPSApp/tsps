@@ -79,7 +79,7 @@ function fakePlayer({ x, y, z = 2 } = Shared.LOBBY) {
     moveTo(location) { p.location = location; },
     sendMessage: (message) => p.messages.push(message),
     getAttribute: (key) => p.attributes.get(key),
-    target: null,
+    target: null, inLogoutCombat: () => false,
     getCombat: () => ({
       getTarget: () => p.target,
       getAttacker: () => null,
@@ -181,7 +181,7 @@ test('no entering the cave while in combat (Wiki)', () => {
   player.target = {};
   hooks.objects.Cave.Enter({ player, objectId: Shared.OBJECT.CAVE });
   assert.equal(player.location.getZ(), 0);
-  assert.equal(player.messages.at(-1), 'You cannot enter the cave while in combat.');
+  assert.equal(player.messages.at(-1), 'You cannot enter the cave whilst in combat.');
 });
 
 test('the cave leads to the lobby, and its exit asks before the Wilderness', () => {

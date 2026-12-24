@@ -1,7 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Death mechanics",
-  "note": "2026-12-23, branch fix/death-screen-real-state (refs https://github.com/RSPSApp/tsps/issues/6002): the Items Kept on Death screen opens with \"killed by a player\" on for the 30 seconds after a player's hit in which any death is a PvP one, in the Wilderness and after leaving it. The death rules settle it for the screen with the same code as for a death (PlayerDeathTask.wouldBePvpKill). With that toggle on, the losses are those of the ground's Wilderness level, and of level 1 where it has none (recorded: rsprox 1463). An item that stays broken, mangled or without a part has the client's own marker for that, 343 (recorded there: a locked infernal max cape), and an ornamented one that loses its kit 7532; before, both were marked kept. Verified by server/tests/wilderness-escape-death.test.cjs, which compares the screen with real deaths at levels 18 and 32. Ours, not recorded: opening the toggle on, and marker 7532 (docs/items-kept-on-death.md, The Items Kept on Death interface). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/interface/ItemsKeptOnDeath.plugin.js"
-  ]
-}

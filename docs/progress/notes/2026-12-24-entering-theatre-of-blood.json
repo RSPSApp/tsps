@@ -1,0 +1,8 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-24, branch fix/activity-entry-in-combat-2: the entrance is refused during combat with another player, until 16 ticks after their last attack. For Deadman the Wiki has it (24 February 2021); on other worlds it is ours. Verified by server/tests/entering-safe-activities-during-combat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tob/Lobby.TheatreOfBlood.js",
+    "server/tests/entering-safe-activities-during-combat.test.cjs"
+  ]
+}

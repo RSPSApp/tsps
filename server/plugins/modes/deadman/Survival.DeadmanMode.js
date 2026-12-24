@@ -7,9 +7,9 @@
  * Theatre of Blood and Tombs of Amascut their own units still answer it). A skulled player is also refused at the doors
  * the Wiki closes to the skulled (12 and 26 March 2025): the Fortis Colosseum, a private Hueycoatl fight and the
  * rowboat dive on Fossil Island. No source words the refusal; the line is ours.
- * During combat they can't get away into the Theatre of Blood (24 February 2021, "while under attack from another player")
- * or Death's Office (23 July 2020, "if they've been in combat ... in the previous few seconds"); ours: the seconds are
- * the Corporeal Beast's cave's (EnteringInCombat), and a fight with anyone counts at the office.
+ * During combat they can't get away into Death's Office (23 July 2020, "if they've been in combat ... in the previous few
+ * seconds"); ours: the seconds are the Corporeal Beast's cave's (EnteringInCombat), and a fight with anyone counts. The
+ * Theatre of Blood (24 February 2021, "while under attack from another player") asks that itself, of everyone.
  */
 const Entering = require("../../combat/EnteringInCombat");
 
@@ -46,9 +46,6 @@ module.exports = function attach(api) {
     if (event.objectId !== COLOSSEUM_TUNNEL || !skulled(event.player)) return;
     event.player.sendMessage(SKULLED);
     event.handled = true;
-  });
-  api.onCustomEvent("tob:enter", (request) => {
-    if (deadman(request.player) && Entering.refused(request.player)) request.refused = true;
   });
   api.onBeforeObjectInteraction((event) => {
     if (event.handled || !deadman(event.player) || !OFFICE.test(event.definition?.getName?.() ?? "")) return;

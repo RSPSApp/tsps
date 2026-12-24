@@ -37711,66 +37711,355 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:197",
+              "varbit:2802",
+              "varbit:2803",
+              "varbit:2808",
+              "varbit:2809",
+              "npc:4632",
+              "npc:4635",
+              "npc:4637",
+              "npc:6233",
               "text:The Tourist Trap"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "9304b6edeb88035237abd2840cf4209e891a3ea3",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Tourist Trap core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to the mercenaries, the rowdy slaves and the camp's guards at every step and after the quest.",
+                "Ride the mine cart many times, each way, and count the failed jumps.",
+                "Bribe the mine cart driver with 100 coins, and with too few.",
+                "Fail the dart tip and the feathers.",
+                "Climb the rock and the cliff behind the cell many times, count the slips, and climb back down the rock.",
+                "Drop or lose the Bedabin key, the pineapple, the slave clothes and Ana's barrel, and ask for each again.",
+                "Take the key, the plans, the pineapple and Ana with a full pack.",
+                "Kill the captain with a ring of recoil alone.",
+                "Open the quest journal at every step and after the quest.",
+                "Log out, die or teleport in the arrest, the cart rides and the escape."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:c4d5249a9b7c4705a3eb9f0c0816b148",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 386",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 197: 1 on the question where Ana went (t14529), 3 with the captain's first box (t14599), 4 with his key (t14732), 5 in the camp (t14828), 6, 7 and 8 at the slave (t14905, t15262, t15276), 9 in the mine (t15325), 10 on the guard's wish (t15421), 11 with the Bedabin key (t15727), 12 with the plans (t15918), 13 with the permission (t16122), 14, 15 and 16 with the tip, the dart and the pineapple (t16190, t16217, t16308), 17 as the guard takes it (t16505), 18 to 26 along Ana's way out (t16623-17282) and 27 to 30 at the pass (t17363-17397)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c4d5249a9b7c4705a3eb9f0c0816b148/?from=14529&to=17397"
+                  },
+                  {
+                    "id": "rsprox.com:8292afa5a81342a999bd711229848baf",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values from 1 (t4245) to 30 (t7081), as far as read."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8292afa5a81342a999bd711229848baf/?from=4245&to=7081"
+                  },
+                  {
+                    "id": "rsprox.com:002fadcbc3784031bff52c7ae9f75e85",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values from 7 (t2889) to 30 (t5208), as far as read."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/002fadcbc3784031bff52c7ae9f75e85/?from=2889&to=5208"
+                  },
+                  {
+                    "id": "rsprox.com:294bc8295cd847f58509ad03f54636ba",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values from 21 (t599) to 30 (t1115); 29 and 30 come together with the second choice."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/294bc8295cd847f58509ad03f54636ba/?from=599&to=1115"
+                  },
+                  {
+                    "id": "rsprox.com:a17834c9dc0d47048b76d86e705849bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values, as far as read: 1 (t704), 6 to 8 (t1273-1342), 16 (t2142)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a17834c9dc0d47048b76d86e705849bd/?from=704&to=2142"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "1 (t33678) and 6 (t34060)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=33678&to=34060"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Varbits 2804 (bronze used) and 2806 (failed jumps into the mine cart) are not sent, nor is 2803 set back to 0 (c4d5249a t15495); why it changes there is unknown.",
+                  "No public recording shows the slave's trade left or spoilt between his line, which sets stage 8, and the clothes. Our choice: it stays open, the journal does not call the player disguised yet, and the next talk offers it again.",
+                  "In 294bc829 the quest completes with the second skill choice (t1115), in the other three with Irena's last line, which is followed; the reason is unknown.",
+                  "The requirements (20 Smithing, 10 Fletching) are from the Wiki; no public recording shows a player refused."
+                ],
+                "notes": "The saved stage is varp 197 as recorded (Stages.TouristTrap.js) and moves on the recorded line, box or step: 1 as the player asks where Ana went, 3 with the captain's first box, 6 and 7 with the slave's chains, 8 with his line before the trade (c4d5249a t15276, 8292afa5 t5125, 002fadcb t2907, a17834c9 t1342), 13 with the dart agreed on, 28 and 29 with the two skills. Saves with the older numbers are moved once, on login. With the stages go varbits 2802, 2803, 2805, 2807, 2808, 2809 and 3733.",
+                "audit": {
+                  "ref": "docs/quests/the-tourist-trap/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:c4d5249a9b7c4705a3eb9f0c0816b148",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 386",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Irena to the scroll, with its chat animations and boxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c4d5249a9b7c4705a3eb9f0c0816b148/?from=14484&to=17397"
+                  },
+                  {
+                    "id": "rsprox.com:8292afa5a81342a999bd711229848baf",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and chat animations, and the driver after he has agreed (t6928)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8292afa5a81342a999bd711229848baf/?from=4204&to=7078"
+                  },
+                  {
+                    "id": "rsprox.com:002fadcbc3784031bff52c7ae9f75e85",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The slave, the office, Al Shabim, Ana, the driver and Irena, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/002fadcbc3784031bff52c7ae9f75e85/?from=2657&to=5204"
+                  },
+                  {
+                    "id": "rsprox.com:294bc8295cd847f58509ad03f54636ba",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ana, the driver and Irena, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/294bc8295cd847f58509ad03f54636ba/?from=797&to=1117"
+                  },
+                  {
+                    "id": "rsprox.com:a17834c9dc0d47048b76d86e705849bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Irena, the captain, the slave, the office and Al Shabim, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a17834c9dc0d47048b76d86e705849bd/?from=673&to=2148"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Irena, the captain and the slave, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=33636&to=34178"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording found: the mercenaries, the rowdy slaves, the driver's bribe, the guard who finds Ana, the guard after his pineapple, anything lost and asked for again, and every talk after the quest. They follow the Wiki's transcript with the default chat head.",
+                  "Varbit 12393 (busy) is not sent through the talks and boxes."
+                ],
+                "notes": "The talks follow the transcript with the recorded boxes, order and stage directions, and 146 lines have the chat animation all six recordings agree on (144 in server/plugins/quests/data/tourist-trap-chatheads.json, and the slave's and the guard's cries in Slave.TouristTrap.js). The slave's lock is picked before he trades (c4d5249a t14855-15301).",
+                "audit": {
+                  "ref": "docs/quests/the-tourist-trap/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:c4d5249a9b7c4705a3eb9f0c0816b148",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 386",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The captain's fall and key (t14732), the arrest (t14984-14992), the mine's doors (t15322-15329, t15504, t16431), the office (t15835-15918), the anvil and the feathers (t16167-16217), the cave (t16521), the carts (t16576-16868), the lift (t16900), the winch (t17073) and the ride (t17260-17284)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c4d5249a9b7c4705a3eb9f0c0816b148/?from=14732&to=17284"
+                  },
+                  {
+                    "id": "rsprox.com:8292afa5a81342a999bd711229848baf",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The key, the lock, the way out of the cell (t4980-5041), the mine's doors (t5161-5169), a jump into the mine cart that fails (t6245-6254), the lift with a click, and the ride."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8292afa5a81342a999bd711229848baf/?from=4829&to=6959"
+                  },
+                  {
+                    "id": "rsprox.com:002fadcbc3784031bff52c7ae9f75e85",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A failed lock, the arrest (t2668-2676), the mine's doors on a later visit (t4070-4077), a jump into the mine cart that fails (t4259-4268), the winch and the ride."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/002fadcbc3784031bff52c7ae9f75e85/?from=2657&to=5078"
+                  },
+                  {
+                    "id": "rsprox.com:294bc8295cd847f58509ad03f54636ba",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The winch, the wooden cart and the ride, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/294bc8295cd847f58509ad03f54636ba/?from=797&to=1007"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Live plays the mine cart rides and the cart that takes Ana away on the track, in a private copy of the mine (c4d5249a t16625-16660, t16769-16810); here a ride is a fade.",
+                  "The wait behind the mine's inner doors differs between recordings (3 and 2 ticks in c4d5249a, 6 in 8292afa5, 5 in 002fadcb); 6 on the first visit and 5 later are our choice.",
+                  "Taken from few recorded cases: a jump into the mine cart fails 2 times in 9 (two of nine recorded jumps), and a guard notices a failed lock from up to four tiles (the one recorded distance).",
+                  "A guess of ours, with no Wiki or recorded source: a player slips on the rock or the cliff behind the cell 1 time in 4.",
+                  "Our choices, as no public recording shows a player leaving a talk or a scene: a line continued after the player was moved away or died does nothing, and a guard's call-out neither starts while a scene holds the player nor goes on once one begins.",
+                  "The guards do not take Ana from a player seen with her barrel (Wiki).",
+                  "No public recording found: a guard finding Ana, a recoil kill of the captain, a failed dart tip or failed feathers, a full pack, a slip on the rock behind the cell, its cliff climbed without a slip, the way back down that rock, and leaving any scene."
+                ],
+                "notes": "Built with the recorded ticks: the captain's fall and key, the arrest (4, 2 and 2 ticks), the lock and its failures, the cell's window, rock, cliff and drop, the mine's doors, the office, the anvil and the feathers, the cave, the mine cart and its failed jump, the lift, the winch, the wooden cart and the ride out of the camp.",
+                "audit": {
+                  "ref": "docs/quests/the-tourist-trap/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:c4d5249a9b7c4705a3eb9f0c0816b148",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 386",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ana at the pass and the wrought iron key (t17349-17363), 4,650 XP in each skill chosen (t17382, t17390) and the scroll: a bronze dart (item 806, zoom 400, at 78,128), jingle 154, \"2 Quest Points\", \"Desert Mining Camp Access\", \"Ability to make Throwing Darts\" and the two lines of XP (t17397)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c4d5249a9b7c4705a3eb9f0c0816b148/?from=17339&to=17397"
+                  },
+                  {
+                    "id": "rsprox.com:8292afa5a81342a999bd711229848baf",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; a click on Irena after both skills brings the scroll with nothing said (t7078-7081)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8292afa5a81342a999bd711229848baf/?from=7044&to=7081"
+                  },
+                  {
+                    "id": "rsprox.com:002fadcbc3784031bff52c7ae9f75e85",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/002fadcbc3784031bff52c7ae9f75e85/?from=5142&to=5208"
+                  },
+                  {
+                    "id": "rsprox.com:294bc8295cd847f58509ad03f54636ba",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with the scroll on the second choice (t1115)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/294bc8295cd847f58509ad03f54636ba/?from=1071&to=1117"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's text at each stage is our own; no public recording shows it.",
+                  "On the scroll's tick live also sends client script 4871, and to a player with no disease or bleeding varp 456's pulse and script 5931; these are not sent."
+                ],
+                "notes": "Ana stands at the pass between her barrel and the key, each skill chosen gives 4,650 XP, and the scroll has the recorded item, zoom, place, jingle and lines. After both skills a click on Irena completes the quest with nothing said. The code all quests share sends the rest of the scroll's tick: varbits 16741 to 16773 (recent, started and finished quests), run energy at 100%, song 147 (silence) and the rating box (interface 983, varp 6239).",
+                "audit": {
+                  "ref": "docs/quests/the-tourist-trap/README.md",
+                  "date": "2026-12-24"
+                }
               }
             ]
           }

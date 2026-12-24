@@ -25,6 +25,10 @@ No native playthrough recorded; natural completion pending.
   anvil, the feathers and the hand-in show their boxes and hand over their items when live does. The barrel route is played
   as recorded, under live's stages 17 to 26: the empty barrel, Ana's two pick-ups, the wooden cart, its driver and the ride
   (the carts, lift and winch are the finding below), and Ana at the pass. Irena's talk completes the quest with live's scroll item, place, jingle and reward lines. The speakers' chat heads are live's.
+  The rest of the scroll's tick comes from the code all quests share (`docs/quest-completion.md`): the recent quests, the
+  cures of disease and bleeding, the run energy, the area's song going silent and the rating box, which closes with the
+  scroll and holds nobody. Not sent there, though live does: client script 4871, and for a player with neither, the pulse
+  of the disease varp (456) and script 5931.
   No public recording was found of: a guard finding Ana, the driver's bribe, a talk with the
   slave after the clothes are lost, or failed feathers; those follow the Wiki and its transcript.
   The way out of the cell follows one recording (`8292afa5` ticks 4980-5041): the bars, the window, the rock, a slip on the

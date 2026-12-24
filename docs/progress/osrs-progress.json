@@ -21960,14 +21960,19 @@
             "searchHints": [
               "text:Elemental Workshop II"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "dab52f7b28487c11d0f09c26a5ee863318c8945d",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Elemental Workshop II core flows, refusal/failure states, and logout/recovery edge cases."
+                "Play the quest from the bookcase to the mind helmet, opening the journal at every step.",
+                "At the workbench hold two bars with only a shield, a helmet or the mind shield to make, and make several items in one go.",
+                "Make the crane claw with one bar only.",
+                "Use the press with a cold bar, the fan with cogs missing and the east valve before the pipe is mended, and search the crates with a full pack.",
+                "Log out, die or teleport on the machine floor and at the extractor hat, then come back.",
+                "After the quest make a mind shield and another mind helmet."
               ]
             },
             "aspects": [
@@ -21998,26 +22003,90 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9725",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The workbench: the menu for a shield or a claw (t717), the claw three ticks after the choice (t724, t727), and the mind helmet of a player who walked up, hammering a tick after the click (t1397, t1398) and done four ticks after it (t1401); the furnace, whose bar comes four ticks after the ore (t441-t445, t659-t663)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=436&to=1401"
+                  },
+                  {
+                    "id": "rsprox.com:f0b763e5aca74c989d1341cc686670be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The menu \"How many would you like to smith?\" for two bars and the claw alone (t897), the claw three ticks after the choice (t905, t908), and the mind helmet of a player already there, four ticks after the click (t1668, t1672); the furnace (t632-t636, t835-t839)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=627&to=1672"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the workbench and the furnace were compared with public recordings. The bookcase, the hatch, the machine floor with its crane, press, tank, wind tunnel and extractor hat, the junction box and the crates follow a contributor's recording that is not public. Both recordings cited here play them too, but they were not read for that.",
+                  "The menu for two bars and only a shield, a helmet or the mind shield to make, and no menu for one bar and only the claw or the mind shield, are inferred from the number of bars.",
+                  "Later items of a batch take the Wiki's four ticks each; no public recording found shows a batch.",
+                  "The lines for a full pack, the press with a cold bar, the east valve before the pipe is mended, the fan with cogs missing and a crate after the quest are our own.",
+                  "Live holds varbit busy (12393) while the workbench's menu is open (a1475de8 t717-t723, f0b763e5 t898-t904); not on main."
+                ],
+                "notes": "Now as recorded (#9725): the workbench waits a tick for a player who has just walked up, an item made without the menu comes four ticks after the click and one from the menu three ticks after the choice, more than one bar opens the menu, and the lines for the claw (a1475de8 t727, f0b763e5 t908) and the mind helmet (a1475de8 t1401, f0b763e5 t1672) are live's. The furnace, shared with Elemental Workshop I, holds the player and gives the bar four ticks after the ore (#9694)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9725",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward as the mind helmet is made: varbit 2639 from 10 to 11, the helmet at zoom 400 placed at 78,128, jingle 152, 1 quest point, 7,500 Crafting and 7,500 Smithing XP and \"Ability to make Mind Equipment\"."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=1401&to=1404"
+                  },
+                  {
+                    "id": "rsprox.com:f0b763e5aca74c989d1341cc686670be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=1672&to=1674"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Live plays jingle 152 with the scroll (a1475de8 t1401, f0b763e5 t1672); main plays the default 238.",
+                  "The journal's words follow a recording that is not public, at steps 3 and 7 only; no public recording of the opened journal was read for this audit.",
+                  "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, fills the run energy, opens the quest rating prompt (interface 983, varp 6239) and holds varbit busy (12393) while the scroll is open; not sent by this quest on main."
+                ],
+                "notes": "Now as recorded (#9725): the scroll shows the mind helmet at zoom 400 and 78,128 on the tick it is made (a1475de8 t1401, f0b763e5 t1672). Its lines were as recorded already."
               }
             ]
           }

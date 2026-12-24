@@ -7047,7 +7047,7 @@
               "npc:12650",
               "npc:12661"
             ],
-            "verifiedCommit": "aa8b46d7e3a89d6a5a134a26b659b0f17246b611",
+            "verifiedCommit": "af31f71eec6f1733280629f709cd8e6e3e8d6850",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -7321,7 +7321,7 @@
                   "How far the guard sees (10 tiles here, the quarter he looks to) and a player who falls more than 14 tiles behind are in no public recording found.",
                   "That the suspicious guard walks through every NPC is ours. In five recorded tails only a stray dog (2922) is in his way, and he steps onto it (f5e4a7bb t8535, 077a870d t378); what he does at a person, and whether that dog stops anyone on live, is in no public recording found.",
                   "On live Alina, Noah and Tobyn have no menu options during the tail (1637); ours can be talked to.",
-                  "What a teleport, a death, a logout or any other move does to a talk, a scene or the tail is ours: it ends there, and no later line or step moves the quest or the player on. No public recording found leaves one early. A walk click does nothing in a scene (fd0123f7 t366, 236d4c27 t2307); that Escape, the run orb and the other clicks that close a box do nothing either is ours, as in the server's other quest scenes.",
+                  "What a teleport, a death, a logout any other move or another talk in its place does to a talk, a scene or the tail is ours: it ends there, and no later line or step moves the quest or the player on. No public recording found leaves one early. A walk click does nothing in a scene (fd0123f7 t366, 236d4c27 t2307); that Escape, the run orb and the other clicks that close a box do nothing either is ours, as in the server's other quest scenes.",
                   "No public recording found marks a real guard, unmarks one or marks a fifth. That Unmark works from three tiles off, as Mark does, is inferred.",
                   "One of the 16 recorded marks differs: from three tiles off round the fountain's corner live marks on the same tick but still takes two steps (f5e4a7bb t8807); ours stays, because the server's line of sight is not blocked there."
                 ],
@@ -7329,7 +7329,7 @@
                   "ref": "docs/quests/children-of-the-sun/README.md",
                   "date": "2026-12-23"
                 },
-                "notes": "The delegation, the bag guard, the tail with its five 15-tick look-backs, a failed tail, the eavesdrop, the marking, the arrest, the escort, the cell and Itzla's leave run on the recorded ticks, with the recorded shots, songs, gate, house wall and walk to the window. The quest's people stand where the recordings have them at each stage. The ten guards of the marking stand or walk on their recorded tiles, are marked from up to three tiles off and stay where they are. The three cutscenes close the side tabs and the menus of NPCs and floor items."
+                "notes": "The delegation, the bag guard, the tail with its five 15-tick look-backs, a failed tail, the eavesdrop, the marking, the arrest, the escort, the cell and Itzla's leave run on the recorded ticks, with the recorded shots, songs, gate and house wall, the player put beside Alina and Noah for the delegation, and the player's walks to the window and into the cell. The quest's people stand where the recordings have them at each stage. The ten guards of the marking stand or walk on their recorded tiles, are marked from up to three tiles off and stay where they are. The three cutscenes close the side tabs and the menus of NPCs and floor items."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

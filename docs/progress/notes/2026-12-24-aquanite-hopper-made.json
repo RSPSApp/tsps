@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-24, branch feat/aquanite-hopper: an aquanite tendon used on an anvil with a mithril bar and a hammer makes an aquanite hopper (Wiki: 60 Smithing, 350 experience, 7 ticks), and the tendon's Inspect answers with the Wiki's transcript. No recording shows either; docs/aquanite-hopper.md lists what is ours. Verified by server/tests/aquanite-hopper-making.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/smithing/AquaniteHopper.Smithing.js",
+    "server/tests/aquanite-hopper-making.test.cjs"
+  ]
+}

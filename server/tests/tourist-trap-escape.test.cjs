@@ -644,14 +644,14 @@ for (const full of [false, true]) {
     h.ticks(f, 2);
     const lines = await talk(f, shabim);
     for (const box of ["You show Al Shabim the prototype dart.", "You receive six bronze throwing darts from Al Shabim.",
-      "*** Dart Construction *** Congratulations! You can now construct darts.", "You receive a tasty looking pineapple from Al Shabim."]) {
+      "<col=000080>*** Dart Construction *** Congratulations! You can now construct darts.", "You receive a tasty looking pineapple from Al Shabim."]) {
       assert.ok(lines.includes(`ItemStatementDialogue: ${box}`), `${box} ${JSON.stringify(lines)}`);
     }
     assert.equal(has(f, I.BRONZE_DART), 6);
     assert.equal(has(f, I.PROTOTYPE_DART), 0);
-    assert.ok(full ? onFloor(f, I.TENTI_PINEAPPLE) : has(f, I.TENTI_PINEAPPLE) === 1);
+    assert.deepEqual([has(f, I.TENTI_PINEAPPLE), has(f, I.TECHNICAL_PLANS)], [1, 0], "it goes in the slot the plans leave");
     assert.equal(h.stage(f), 16);
-    await talk(f, shabim, full ? ["I am looking for a pineapple."] : []);
+    await talk(f, shabim);
     assert.equal(has(f, I.BRONZE_DART), 6);
   });
 }

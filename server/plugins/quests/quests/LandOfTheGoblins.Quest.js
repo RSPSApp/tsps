@@ -225,6 +225,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const OLDAK_LAB_NPC_IDS = new Set([OLDAK_LAB_NPC_ID, OLDAK_CUTSCENE_NPC_ID]);
   const ZANIK_LAB_NPC_ID = NpcIdentifiers.ZANIK_17; // 11260
   const ZANIK_CAVE_NPC_ID = NpcIdentifiers.ZANIK_18; // 11261
+const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
   const ZANIK_PRISON_NPC_ID = NpcIdentifiers.ZANIK_21; // 11264
   const ZANIK_RING_NPC_ID = NpcIdentifiers.ZANIK_6; // 4506
   const ZANIK_YUBIUSK_NPC_ID = NpcIdentifiers.ZANIK_7; // 4508
@@ -982,6 +983,20 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     return follower;
   }
 
+  /**
+   * Zanik as the player's follower: follower_npc names lotg_zanik_follower (11261) from the arrival in the Goblin Cave until
+   * the guards refuse the human (stage 10-12, rsprox 1694 ticks 569-636), and in Yu'biusk (stage 52, ticks 2568-2599, where
+   * ours lasts to the box). Ours keeps her standing at her tile; a pet keeps the slot it has.
+   */
+  function showZanikFollowing(player, npc) {
+    const sender = player.getPacketSender();
+    const current = sender.getVarp(FOLLOWER_VARP) | 0;
+    const own = current > 0 && current >>> 16 === ZANIK_FOLLOWER_NPC_ID;
+    const value = npc ? (ZANIK_FOLLOWER_NPC_ID << 16) | (npc.getIndex() & 0xffff) : -1;
+    if (current === value || (!own && (!npc || current > 0))) return;
+    sender.sendConfig(FOLLOWER_VARP, value);
+  }
+
   function grubfootInLab(player) {
     grubfootFollower(player, GRUBFOOT_LAB_TILE)?.setFollowing(null);
     moveTracked(player, "grubfoot", GRUBFOOT_FOLLOWER_NPC_ID, GRUBFOOT_LAB_TILE);
@@ -1084,6 +1099,12 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     } else {
       removeTracked(player, "grubfoot-post");
     }
+
+    const zanikWith = questActive(player)
+      ? (stage >= STAGE_CAVE && stage < STAGE_REFUSED ? tracked(player).get("zanik-cave")
+        : stage === STAGE_YUBIUSK ? tracked(player).get("zanik-yubiusk") : null)
+      : null;
+    showZanikFollowing(player, zanikWith ?? null);
   }
 
   // ==========================================================================
@@ -2661,6 +2682,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     finishCutscene(player);
     machinePower.delete(player);
     fairyRingAnimating.delete(player);
+    showZanikFollowing(player, null);
     removeAllTracked(player);
   }
 

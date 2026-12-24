@@ -335,3 +335,18 @@ test("the journal at stages 2, 4, 6, and 8", () => {
   assert.equal(journal(6), "I should talk to <col=800000>Zanik</col> or <col=800000>Oldak</col> about the dream.");
   assert.equal(journal(8), "I should tell <col=800000>Zanik</col> or <col=800000>Oldak</col> when I am ready to leave.");
 });
+
+test("Zanik is follower_npc (lotg_zanik_follower 11261) from the arrival in the Goblin Cave until the guards refuse (stage 10 to 12, rsprox 1694 ticks 569-636), and in Yu'biusk", () => {
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "land_of_the_goblins");
+  const f = actor({ stage: 10 });
+  const varp = () => f.p.getPacketSender().getVarp(447);
+  const stage = (value) => { quest.setStage(f.p, value); PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() }); };
+  const zanik = f.owned(11261);
+  assert.equal(varp(), (11261 << 16) | zanik.getIndex(), "named on the way in");
+  stage(12);
+  assert.equal(varp(), -1, "cleared as the guards refuse the human");
+  stage(52);
+  assert.equal(varp() >>> 16, 11261, "with her in Yu'biusk");
+  stage(54);
+  assert.equal(varp(), -1);
+});

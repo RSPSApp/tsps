@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-23, branch fix/plague-city-rsprox-parity: the screen fades out as Elena's last line is continued and, three ticks later, she is gone as it fades back in; she vanished at once. All six public rsprox.com recordings (revisions 241 to 243, normal worlds) agree. Verified by server/tests/plague-city-farewell.test.cjs. Existing task statuses unchanged."
+}

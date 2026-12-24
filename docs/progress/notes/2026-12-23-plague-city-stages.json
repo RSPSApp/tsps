@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-23, branch fix/plague-city-rsprox-parity: stages 3, 20, 22, 23, 24 and 25, the gas mask with stage 2, Milli's cry and the key's varbit come as their own line is shown; they came as the talk began. Alrena's mixing look ends after four ticks and her head on \"There we go, all done.\" is the one with the mask. Ours: a talk stops at the step that needs an item the player has dropped. All six public rsprox.com recordings (revisions 241 to 243, normal worlds) agree. The key's varbit is on the line the quest's README has it on; no public recording asks about the key. Verified by server/tests/plague-city-stages.test.cjs. Existing task statuses unchanged."
+}

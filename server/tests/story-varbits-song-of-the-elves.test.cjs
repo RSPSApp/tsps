@@ -88,6 +88,7 @@ test("Lord Amlodd's seed, its enchanting, his name and his journey raise 9020", 
   await finish(f);
   assert.equal(varbit(f, AMLODD), 2);
   f.player.getDialogueManager().reset();
+  f.player.setAttribute("quest.song_of_the_elves.valley-figure", true); // the enchanted seed has brought the player to the valley
   play(f, "preparing-to-enter-prifddinas-a-mysterious-figure", h.core.NpcIdentifiers.MYSTERIOUS_FIGURE);
   assert.deepEqual(await until(f, "So you are Lord Amlodd?", [AMLODD], ["Beautiful."]), [2]);
   assert.equal(varbit(f, AMLODD), 3);

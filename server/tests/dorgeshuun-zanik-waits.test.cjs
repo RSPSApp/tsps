@@ -39,7 +39,13 @@ test("Zanik told to wait in the storerooms stops facing the player, and faces th
   const faces = (who) => (zanik.getInteractingMobile() ?? null) === who; // compared here: a failed equal() prints both whole
   assert.ok(faces(player), "following, she faces the player");
 
-  await h.converse(f, () => h.talk(f, zanik), ["Wait here."]);
+  await h.converse(f, () => h.talk(f, zanik));
+  assert.ok(faces(player), "asked, she still faces the player");
+  await h.choose(f, "Wait here.");
+  turns(2);
+  assert.ok(player.getDialogueManager().isActive(), "the answer is still open");
+  assert.ok(faces(null) && !zanik.getFollowing(), "and she has turned from the player");
+  await h.converse(f, async () => {});
   turns(14); // to her spot first
   const stood = zanik.getLocation().clone();
   assert.ok(!zanik.getFollowing(), "she no longer follows");

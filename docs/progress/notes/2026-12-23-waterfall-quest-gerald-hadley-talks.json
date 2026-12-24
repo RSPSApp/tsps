@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Waterfall Quest",
+  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: Gerald asks after the boy at stage 1 and no longer explains the treasure once the book is read, and Hadley gives his ordinary welcome until Hudon has mentioned treasure, as the Wiki's transcripts of both have it. No public recording has these talks. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
+    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
+  ]
+}

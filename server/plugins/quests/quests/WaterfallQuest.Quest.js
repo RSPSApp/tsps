@@ -833,9 +833,19 @@ module.exports = function registerWaterfallQuest(api) {
   }
 
   function geraldVariant(player, stage) {
-    if (stage < STAGE_SPOKEN_HUDON) return null;
+    if (stage < STAGE_STARTED) return null;
+    if (stage < STAGE_SPOKEN_HUDON) return "starting-out-talking-to-almera-talking-to-gerald";
     if (!flag(player, GERALD_MET_ATTRIBUTE)) return "starting-out-getting-washed-down-the-waterfall-after-talking-to-hudon";
+    if (stage >= STAGE_READ_BOOK) {
+      return { page: "Gerald", variant: "after-learning-about-the-treasure-during-the-waterfall-quest" };
+    }
     return "starting-out-talking-to-gerald-again-before-learning-about-the-treasure";
+  }
+
+  /** Hadley only talks of treasure once Hudon has. */
+  function hadleyVariant(stage) {
+    if (stage < STAGE_SPOKEN_HUDON) return { page: "Hadley", variant: "standard-dialogue" };
+    return "starting-out-talking-to-hadley";
   }
 
   function golrieVariant(stage, player) {
@@ -848,7 +858,7 @@ module.exports = function registerWaterfallQuest(api) {
     const stage = stageOf(player);
     if (npcId === ALMERA_NPC_ID) return almeraVariant(stage);
     if (npcId === HUDON_NPC_ID) return hudonVariant(stage);
-    if (npcId === HADLEY_NPC_ID) return "starting-out-talking-to-hadley";
+    if (npcId === HADLEY_NPC_ID) return hadleyVariant(stage);
     if (npcId === GERALD_NPC_ID) return geraldVariant(player, stage);
     if (GOLRIE_IDS.has(npcId)) return golrieVariant(stage, player);
     return null;
@@ -962,7 +972,7 @@ module.exports = function registerWaterfallQuest(api) {
       }
       return;
     }
-    if (npcId === HADLEY_NPC_ID) {
+    if (npcId === HADLEY_NPC_ID && stageOf(player) >= STAGE_SPOKEN_HUDON) {
       meet(player, HADLEY_MET_ATTRIBUTE);
     }
   }

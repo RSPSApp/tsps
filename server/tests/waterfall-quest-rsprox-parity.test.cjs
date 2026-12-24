@@ -197,3 +197,36 @@ test("Golrie's talk doesn't count with no room for the pebble", async (t) => {
   await h.talk(f, golrie);
   assert.equal(h.shown(f)?.text, "Who are you, and what are you doing here?");
 });
+
+// 5. Gerald and Hadley talk by stage (Wiki, Transcript:Gerald, Transcript:Hadley and Transcript:Waterfall Quest).
+const GERALD_MET = { "waterfall-quest:gerald-met": 1 };
+const HADLEY_CHAT = 9109;
+const HADLEY_WELCOME = /^Well hello, come in, come in/;
+const HADLEY_HOLIDAY = /^Are you on holiday\?/;
+for (const [stage, attributes, opening, last] of [
+  [0, {}, "Hello there.", "The last one was this big!"],
+  [1, {}, "Hello.", "Nope, plenty of small fish though."],
+  [2, GERALD_MET, "Hello.", "You could ask Hadley the tourist guide. He'll be in this building just here."],
+  [3, GERALD_MET, "Hello there.", "Adventurers pass through here every week, they never find anything though."],
+  [10, GERALD_MET, "Hello there.", "Adventurers pass through here every week, they never find anything though."],
+]) {
+  test(`Gerald's talk at stage ${stage}`, async (t) => {
+    const f = actor(t, { stage, at: [2527, 3413, 0], attributes });
+    await h.converse(f, () => h.talk(f, h.spawn(f, NPC.gerald, [2528, 3413, 0])));
+    assert.deepEqual([f.said[0]?.text, f.said.at(-1)?.text], [opening, last]);
+    assert.equal(h.stage(f), stage);
+  });
+}
+
+for (const [stage, answer, option] of [
+  [0, HADLEY_WELCOME, "What happened to the elven king?"], [1, HADLEY_WELCOME, "What happened to the elven king?"],
+  [2, HADLEY_HOLIDAY, "Is there treasure under the waterfall?"], [10, HADLEY_HOLIDAY, "Is there treasure under the waterfall?"],
+]) {
+  test(`Hadley's talk at stage ${stage}`, async (t) => {
+    const f = actor(t, { stage, at: [2517, 3427, 0] });
+    await h.converse(f, () => h.talk(f, h.spawn(f, NPC.hadley, [2518, 3427, 0])), [option, "Thanks, goodbye."]);
+    assert.match(f.said[1]?.text ?? "", answer);
+    assert.equal(f.said.at(-1)?.text, "Enjoy your visit.");
+    assert.equal(lastVarbit(f, HADLEY_CHAT), stage >= 2);
+  });
+}

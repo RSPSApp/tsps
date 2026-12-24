@@ -8,12 +8,13 @@ const MITHRIL = ['MITHRIL_ARROW', 'MITHRIL_BOLTS', 'MITHRIL_DART', 'MITHRIL_KNIF
     ['P_', 'P_PLUS_', 'P_PLUS_PLUS_'].map(poison => `MITHRIL_${kind}_${poison}`))];
 const WOODEN_BLOWPIPES = ['ROSEWOOD', 'IRONWOOD', 'CAMPHOR'].flatMap(wood => [`${wood}_BLOWPIPE`, `${wood}_BLOWPIPE_2`]);
 function begin(fight) {
+  if (fight.quest) return; // Desert Treasure II's kill finishes no task
   fight.unconventional = { eligible: !fight.awakened && fight.player.getHitpoints() <= 25, fired: false };
   fight.onSlayerTask = false;
   active.set(fight.player, fight);
 }
 function observe(fight) {
-  if (fight.awakened || fight.onSlayerTask) return;
+  if (fight.awakened || fight.quest || fight.onSlayerTask) return;
   const request = { player: fight.player, npc: fight.boss, onTask: false };
   Common.api.emitCustomEvent('slayer:on-task', request);
   if (request.onTask) fight.onSlayerTask = true;

@@ -17,12 +17,14 @@ const ARTIO = 11992;
 const BATTLE_MAGE = 1610;
 let core, I;
 const resolved = [];
+const rolls = [];
 
 before(async () => {
   let api;
   ({ core, api } = await World.start([WILDERNESS, FIELD, DEN, ARENA]));
   I = core.ItemIdentifiers;
   api.onCombatHitResolved((event) => resolved.push(event));
+  api.onCombatHitRoll((event) => rolls.push(event)); // after every plugin's
 });
 after(() => World.stop());
 
@@ -136,6 +138,23 @@ test("a bolt doesn't land on Artio for the Ice Barrage its archer remembers", as
   assert.ok(it.getBonusManager().getAttackBonus()[3] > 0, "a freeze spell would always land");
   const hits = hitsOn(t, it, ARTIO, DEN, 12);
   assert.ok(hits.some((hit) => !hit.isAccurate()), "level 1 Ranged misses her (12 of 12 hit)");
+});
+
+test("a staff's special attack on Artio is no cast of the freeze spell it autocasts, which itself always lands", (t) => {
+  for (const [spell, special, lands] of [["ICE_BARRAGE", true, false], [null, true, false], ["ICE_BARRAGE", false, true], ["BLOOD_BARRAGE", false, false]]) {
+    const it = World.player(t, [DEN[0], DEN[1] - 8]);
+    it.setSpellbook(core.MagicSpellbook.ANCIENT);
+    World.wear(it, "ELDRITCH_NIGHTMARE_STAFF", "AHRIMS_HOOD", "AHRIMS_ROBETOP", "AHRIMS_ROBESKIRT");
+    for (const rune of ["WATER_RUNE", "BLOOD_RUNE", "DEATH_RUNE", "SOUL_RUNE"]) it.getInventory().adds(I[rune], 1000);
+    if (spell) core.Autocasting.setAutocast(it, core.CombatSpells[spell]);
+    if (special) World.armSpecial(it);
+    const [hit] = hitsOn(t, it, ARTIO, DEN, 1);
+    const roll = rolls.find((event) => event.attacker === it);
+    const what = `${special ? "Invocate" : "autocast"} with ${spell}`;
+    assert.equal(hit.getSpell() === null, special, what);
+    assert.equal(roll.combatType, core.CombatType.MAGIC, what);
+    assert.equal(roll.forceAccurate, lands, what);
+  }
 });
 
 test("a sword's blow on a battle mage is no cast of the god spell its owner remembers", async (t) => {

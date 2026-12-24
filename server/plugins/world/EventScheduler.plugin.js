@@ -1,6 +1,7 @@
 "use strict";
 
 const configuredEvents = require("./data/events.json");
+const { freeAtLogin, keepPlayersFree, regionLoaded } = require("./seasonal/Change.SeasonalEvents");
 const TASK_KEY = "event-scheduler:clock";
 const CHECK_INTERVAL_MS = 60_000;
 const COMPLETIONS_ATTRIBUTE = "events:completions";
@@ -65,7 +66,7 @@ function evaluate(api) {
         // Finish notifying every consumer before a reentrant close can publish its stop.
         if (next) active.add(key);
         else active.delete(key);
-        api.emitCustomEvent("events:active", Object.freeze({ key, active: next }));
+        keepPlayersFree(api, () => api.emitCustomEvent("events:active", Object.freeze({ key, active: next })));
       }
     } while (reevaluate && !stopRequested);
   } finally {
@@ -283,6 +284,8 @@ module.exports = {
     api.onServerStartup(start.bind(null, api));
     api.onServerShutdown(shutdown.bind(null, api));
     api.persistAttribute(COMPLETIONS_ATTRIBUTE, []);
+    api.onRegionLoaded(regionLoaded.bind(null, api));
+    api.onPlayerLogin(freeAtLogin.bind(null, api));
     api.onCustomEvent("events:status", answerStatus);
     api.onCustomEvent("events:completed", answerCompleted);
     api.onCustomEvent("events:record-completion", recordCompletion.bind(null, api));

@@ -103,6 +103,9 @@ module.exports = function registerWaterfallQuest(api) {
 
   // Arrival points and routes, as captured.
   const HUDON_ISLAND = new Location(2512, 3481, 0);
+  const HOUSE_BANK = { minX: 2495, maxX: 2530, minY: 3488, maxY: 3510 };
+  /** From the water's edge by the raft (2511,3492) to Hudon at 2511,3484. */
+  const HUDON_SHOUT_RANGE = 8;
   const ROCK_ROUTE_TILE = new Location(2512, 3476, 0);
   const SWIM_ROUTE_TILE = new Location(2512, 3476, 0);
   const DEAD_TREE_ROUTE_TILE = new Location(2512, 3466, 0);
@@ -822,7 +825,19 @@ module.exports = function registerWaterfallQuest(api) {
     return "starting-out-talking-to-almera";
   }
 
-  function hudonVariant(stage) {
+  /** On the bank by Almera's house, across the river from Hudon. */
+  function onHouseBank(player) {
+    const at = player.getLocation();
+    const { minX, maxX, minY, maxY } = HOUSE_BANK;
+    return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
+  }
+
+  function hudonVariant(player, stage) {
+    if (stage < STAGE_SPOKEN_HUDON && onHouseBank(player)) {
+      return stage < STAGE_STARTED
+        ? { page: "Hudon", variant: "standard-dialogue-trying-to-talk-to-hudson-before-starting-waterfall-quest" }
+        : "starting-out-talking-to-hudon-while-standing-near-the-house";
+    }
     if (stage >= STAGE_COMPLETE) {
       return { page: "Hudon", variant: "standard-dialogue-after-the-completion-of-waterfall-quest" };
     }
@@ -862,7 +877,7 @@ module.exports = function registerWaterfallQuest(api) {
   function selectVariant({ npcId, player }) {
     const stage = stageOf(player);
     if (npcId === ALMERA_NPC_ID) return almeraVariant(stage);
-    if (npcId === HUDON_NPC_ID) return hudonVariant(stage);
+    if (npcId === HUDON_NPC_ID) return hudonVariant(player, stage);
     if (npcId === HADLEY_NPC_ID) return hadleyVariant(stage);
     if (npcId === GERALD_NPC_ID) return geraldVariant(player, stage);
     if (GOLRIE_IDS.has(npcId)) return golrieVariant(stage, player);
@@ -903,8 +918,12 @@ module.exports = function registerWaterfallQuest(api) {
 
   function widenHudonTalkRange(request) {
     if (request.clickType === 0) return;
-    cancelThrow(request.player);
-    if (request.npcId === HUDON_NPC_ID && stageOf(request.player) === STAGE_STARTED) request.range = 4;
+    const { player } = request;
+    cancelThrow(player);
+    if (request.npcId !== HUDON_NPC_ID) return;
+    const stage = stageOf(player);
+    if (stage < STAGE_SPOKEN_HUDON && onHouseBank(player)) request.range = HUDON_SHOUT_RANGE;
+    else if (stage === STAGE_STARTED) request.range = 4;
   }
 
   /** A logout must not leave the player locked, in a water stance, in the river or in the flooded room. */
@@ -992,7 +1011,10 @@ module.exports = function registerWaterfallQuest(api) {
       case "eYvCk_": // "...you crash into a small island."
         event.handled = true;
         break;
-      case "t0pNEH": // "Golrie has locked himself in." is a message box on the Wiki, not a chat line.
+      // Message boxes on the Wiki, not chat lines.
+      case "UIBOoA": // Hudon, before the quest: "Hudon can't hear you..."
+      case "GgVvyA": // The same at stage 1.
+      case "t0pNEH": // "Golrie has locked himself in."
         event.box = { statement: true };
         break;
       case "2-d8NO": // Golrie's junk pile: first pebble

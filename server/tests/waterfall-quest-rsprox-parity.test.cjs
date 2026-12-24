@@ -280,3 +280,25 @@ test("Golrie's first talk, begun again with the pebble in hand, finds no second 
   assert.equal(lastVarbit(f, GOLRIE_CHAT), true);
   assert.deepEqual([held(f, I.pebble), held(f, I.golrieKey)], [1, 0]);
 });
+
+// 7. Hudon called from the house's bank (Wiki, Transcript:Hudon and Transcript:Waterfall Quest).
+const HUDON_CANT_HEAR = "Hudon can't hear you because of the noise of the waterfall. Perhaps the acoustics would be better from that island?";
+const OUT_OF_REACH = "I can't reach that!";
+for (const [stage, at] of [[0, [2509, 3494]], [1, [2509, 3494]], [1, [2518, 3490]], [1, [2521, 3496]], [2, [2509, 3494]]]) {
+  test(`Hudon called from ${at} at stage ${stage}`, async (t) => {
+    const f = actor(t, { stage, at: [...at, 0] });
+    await h.talk(f, h.spawn(f, NPC.hudon, [2511, 3484, 0]));
+    const heard = stage < 2;
+    assert.equal(h.shown(f)?.text, heard ? HUDON_CANT_HEAR : undefined);
+    assert.equal(f.messages.some((m) => m.text === OUT_OF_REACH), !heard);
+    if (heard) await h.continueLine(f);
+    assert.equal(h.shown(f), null);
+    assert.equal(h.stage(f), stage);
+  });
+}
+
+test("on his island at stage 1 Hudon talks as before", async (t) => {
+  const f = actor(t, { stage: 1, at: [2512, 3481, 0] });
+  await h.talk(f, h.spawn(f, NPC.hudon, [2511, 3484, 0]));
+  assert.equal(h.shown(f)?.text, "Hello son, are you okay? You need help?");
+});

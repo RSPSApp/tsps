@@ -1169,6 +1169,7 @@ test('raft travel locks movement and a logout clears the lock', () => {
 test('Hudon can still be talked to from the new raft landing at stage 1', () => {
   const q = register(), p = player();
   q.quest.setStage(p, STAGE.started);
+  p.moveTo(new core.Location(2512, 3481, 0));
   const route = { player: p, npcId: NPC.hudon, npcIndex: 1, range: 1 };
   q.call('onNpcRoute', route);
   assert.equal(route.range, 4, 'the landing talks to Hudon without a path to his tile');

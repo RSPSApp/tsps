@@ -73,7 +73,8 @@ module.exports = {
     Menu.starters.set(Special.NAME, Special.begin);
     Menu.starters.set(Gear.NAME, Gear.begin);
     Menu.starters.set(Vengeance.NAME, Vengeance.begin);
-    for (const name of Fight.NAMES) Menu.starters.set(name, Fight.begin);
+    Menu.starters.set(Fight.PENULTIMATE, Fight.begin);
+    Menu.starters.set(Fight.FINAL, Fight.begin);
     api.onServerStartup(registerKits);
     Combo.attachCombo(api);
     Special.attachSpecial(api);

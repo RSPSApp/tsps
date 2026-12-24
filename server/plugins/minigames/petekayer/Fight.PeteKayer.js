@@ -16,6 +16,7 @@ const { data } = Common;
 const { fights } = data;
 const { ask, overhead } = fights;
 const NAMES = Object.keys(fights.kinds);
+const [PENULTIMATE, FINAL] = NAMES;
 /** The cache's worn and carried inventories, as in a row's kit. */
 const WORN = 94;
 const CARRIED = 93;
@@ -211,4 +212,4 @@ function attachFight(api) {
   api.onCustomEvent("mithril-seeds:npc-on-tile", plantOverPete);
 }
 
-module.exports = { NAMES, attachFight, begin, _test: { getReady, kitOf } };
+module.exports = { NAMES, PENULTIMATE, FINAL, attachFight, begin, _test: { getReady, kitOf } };

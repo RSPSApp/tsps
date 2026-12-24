@@ -69,20 +69,20 @@ const isVarbit = (name) => Common.core.CacheDefinitions.getVarbitId(name) !== nu
 
 /** Varbits aren't saved, so what each challenge left is sent again. */
 function login({ player }) {
-  for (const name of kept().filter(isVarbit)) {
+  for (const name of kept.filter(isVarbit)) {
     const value = Common.saved(player, name);
     if (value) Common.varbit(player, name, value);
   }
 }
 
-const kept = () => [
+const kept = [
   ...Object.values(data.challenges).flatMap(({ complete: done, claimed, wins }) => [done, claimed, wins]).filter(Boolean),
   vouchers.earned, vouchers.claimed,
   ...data.bestScores,
 ];
 
 function attachCompletion(api) {
-  for (const name of kept()) api.persistAttribute(Common.savedKey(name), 0);
+  for (const name of kept) api.persistAttribute(Common.savedKey(name), 0);
   api.onPlayerLogin(login);
 }
 

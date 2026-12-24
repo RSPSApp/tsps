@@ -4,6 +4,7 @@
 // cache's own transforms on the quest's varbit. Real packets, plugins, cache and map.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const SQUARE = [3224, 3426, 0], ROOF = [3203, 3474, 2];

@@ -5,6 +5,7 @@
 // checked against the recorded head; a recorded line that no talk sends any more fails too.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const NPC_HEAD = (231 << 16) | 2, PLAYER_HEAD = (217 << 16) | 2;
@@ -289,7 +290,7 @@ test("a line this page shares with others keeps its head there", (t) => {
   const { player } = actor(t, 2, SQUARE);
   const head = (page) => {
     const step = { player: "What are you talking about?" };
-    const request = { player, npcId: N.ALINA, step, text: step.player, pages: [{ page }], playing: { page } };
+    const request = { player, startedOn: player.getLocation().clone(), npcId: N.ALINA, step, text: step.player, pages: [{ page }], playing: { page } };
     h.PM.emitCustomEvent("npc-dialogue:line", request);
     return request.expression;
   };

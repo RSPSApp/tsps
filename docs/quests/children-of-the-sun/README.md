@@ -98,7 +98,8 @@ stays 6, and Alina's or Noah's talk starts the tail again.
 
 Ours, not recorded: how far he sees (10 tiles, as Carl in Sins of the Father) and that his view is the quarter he looks to (every
 recorded hiding place, 17 here and two more in rsprox.net 1637, is outside it or behind a wall); falling more than 14 tiles behind,
-which plays the same scene with the Wiki's message; and that a login or a teleport during the tail leaves it to Alina and Noah.
+which plays the same scene with the Wiki's message; and that a login, a death or a teleport during the tail, from its first tick, leaves
+it to Alina and Noah.
 
 Also ours: he walks through every NPC. Live's tail is a private copy of the map with some forty townspeople walking about in it, and
 in five recorded tails only a stray dog (2922) is ever in his way: he steps onto it both times without losing a tick (`f5e4a7bb`
@@ -128,6 +129,10 @@ is and walks on from there (`fd0123f7` t532-537, `7c77a94f` t8611). Ours: that U
   clicks that close a box do nothing either while a scene holds the player, from its fade to the tick it lets go, as in the server's
   other quest scenes (`holdSceneClicks`). Also ours: a death, a teleport, a logout, or anything else on the server that closes the box ends the scene there: the player
   has everything back and stays where that took them, no later step runs, and the talk does not come back.
+- **Taken away in a talk** (no public recording): a player whom a death or a teleport has, or whom anything else has put on another
+  tile, has left the talk and its scene. The next line, option or box of it closes the chat and does nothing else: no stage, no move, no
+  completion. The death or teleport keeps its own hold on them until it is done, and a tail that was only beginning is started again by
+  Alina or Noah.
 
 ### Varbits by line
 

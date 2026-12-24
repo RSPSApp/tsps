@@ -4,6 +4,7 @@
 // in docs/quests/children-of-the-sun/README.md show it. Real packets, plugins, cache and map.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const MARKED = "You mark the guard.";

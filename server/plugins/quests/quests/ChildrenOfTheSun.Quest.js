@@ -464,11 +464,18 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const lockedScenes = new WeakSet();
   /** Players in one of the three cutscenes, with their side tabs closed. */
   const cutscenes = new WeakSet();
-  /** The tile the scene last put its player on (or began at), and how many scenes they have left early. */
-  const sceneTiles = new WeakMap();
+  /** Where the running scene has its player: the spot it began on or last put them on (`spotOf`). Gone once the scene is left. */
+  const sceneSpots = new WeakMap();
+  /** The talk the player is in ({ startedOn }) and the spot it is had on, which moves only as a scene of it moves the player. */
+  const talks = new WeakMap();
+  /** How many scenes each player has left early. */
   const scenesLeft = new WeakMap();
-  /** Further than any scene walks its player: they teleported out. */
+  /** Players who hear a scene's own song and not the area's. */
+  const sceneSongs = new WeakSet();
+  /** Further than any scene walks its player. */
   const SCENE_REACH = 8;
+  /** As far as anyone may be from where their talk began (world/LastClick.js). */
+  const TALK_REACH = 3;
 
   let quest;
 
@@ -584,11 +591,41 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)));
   }
 
-  /** A teleport that was already on its way, or a death, takes the player out of a scene that holds them. */
+  /** A death or a teleport has the player from its first tick, and lets go of them itself. */
+  function heldElsewhere(player) {
+    return died(player) || player.isTeleportingReturn?.() === true;
+  }
+
+  /** The tile the player is on, and the count of the times anything has put them on another. */
+  function spotOf(player) {
+    return { tile: player.getLocation().clone(), serial: player.getTeleportSerial?.() };
+  }
+
+  /** Whether a death, a teleport or anything else that moves a player has taken them from `spot`. */
+  function takenFrom(player, spot, reach) {
+    if (!spot || heldElsewhere(player) || player.getTeleportSerial?.() !== spot.serial) return true;
+    const { tile } = spot, here = player.getLocation();
+    return tile.getZ() !== here.getZ() || Math.max(Math.abs(tile.getX() - here.getX()), Math.abs(tile.getY() - here.getY())) > reach;
+  }
+
   function hasLeftScene(player) {
-    const from = sceneTiles.get(player), here = player.getLocation();
-    return died(player) || from.getZ() !== here.getZ()
-      || Math.max(Math.abs(from.getX() - here.getX()), Math.abs(from.getY() - here.getY())) > SCENE_REACH;
+    return takenFrom(player, sceneSpots.get(player), SCENE_REACH);
+  }
+
+  /**
+   * The one guard of every line, menu, choice, action and box of the quest's talks: for a player who is no longer where the talk is had, it
+   * ends there. Nothing of it moves the quest or the player on.
+   */
+  function leftTalk({ player, startedOn }) {
+    let talk = talks.get(player);
+    if (!talk || talk.startedOn !== startedOn) {
+      talk = { startedOn, spot: startedOn ? { ...spotOf(player), tile: startedOn } : null };
+      talks.set(player, talk);
+    }
+    if (!takenFrom(player, talk.spot, TALK_REACH)) return false;
+    if (lockedScenes.has(player)) leaveScene(player);
+    else player.getPacketSender().sendInterfaceRemoval();
+    return true;
   }
 
   /** They stay where that took them, with the stage they had. */
@@ -601,20 +638,51 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function place(player, { x, y, z = 0 }) {
     const to = new Location(x, y, z);
     player.moveTo(to);
-    sceneTiles.set(player, to);
+    const spot = spotOf(player), talk = talks.get(player);
+    sceneSpots.set(player, spot);
+    if (talk) talk.spot = spot;
   }
 
+  /** A scene begins where the player is; its talk has made sure they are still there (`leftTalk`). */
   function newScene(player) {
+    sceneSpots.set(player, spotOf(player));
+    return nextGeneration(player);
+  }
+
+  function nextGeneration(player) {
     const generation = (sceneGenerations.get(player) ?? 0) + 1;
     sceneGenerations.set(player, generation);
-    sceneTiles.set(player, player.getLocation().clone());
     return generation;
+  }
+
+  /** The scene is over before its time: none of its steps run any more, nor the talk it held. */
+  function dropScene(player) {
+    nextGeneration(player);
+    sceneSpots.delete(player);
+    scenesLeft.set(player, (scenesLeft.get(player) ?? 0) + 1);
+  }
+
+  /** The player's controls and minimap off; being out of others' reach stays as it is but for a cutscene, which takes it. */
+  function hold(player, cutscene = false) {
+    const untargetable = player.isUntargetable?.() === true;
+    Scenes.controls(player, true, cutscene);
+    if (untargetable) player.setUntargetable(true);
+  }
+
+  /** Gives back what the scene took, and nothing that a death or a teleport holds. */
+  function letGo(player) {
+    const elsewhere = heldElsewhere(player);
+    const untargetable = elsewhere || (!cutscenes.has(player) && player.isUntargetable?.() === true);
+    cutscenes.delete(player);
+    Scenes.controls(player, false);
+    if (elsewhere) player.getMovementQueue().setBlockMovement(true);
+    if (untargetable) player.setUntargetable(true);
   }
 
   /** Live's fade-out/in (overlay 174); controls and the minimap are off while it is dark. */
   function fadeOut(player) {
     lockedScenes.add(player);
-    Scenes.controls(player, true);
+    hold(player);
     Scenes.fade(player, true);
   }
 
@@ -622,7 +690,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     Scenes.fade(player, false);
     if (!release) return;
     lockedScenes.delete(player);
-    Scenes.controls(player, false);
+    letGo(player);
   }
 
   /**
@@ -632,30 +700,30 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
    */
   function startCutscene(player) {
     cutscenes.add(player);
-    Scenes.controls(player, true, true);
+    hold(player, true);
   }
 
   /** `dark`: the minimap stays off until the fade is over, as before the tail; the player is held until then in any case. */
   function endCutscene(player, dark = false) {
-    if (!cutscenes.delete(player)) return;
-    Scenes.controls(player, false);
-    if (dark) Scenes.controls(player, true);
+    if (!cutscenes.has(player)) return;
+    letGo(player);
+    if (dark) hold(player);
     else player.getMovementQueue().setBlockMovement(true);
   }
 
   /** Hands back controls, camera and the screen of a scene that ends before its time. */
   function releaseScene(player) {
-    scenesLeft.set(player, (scenesLeft.get(player) ?? 0) + 1);
+    dropScene(player);
     lockedScenes.delete(player);
-    cutscenes.delete(player);
-    newScene(player);
     Scenes.closeFade(player);
-    Scenes.controls(player, false);
-    if (player.isTeleportingReturn?.()) player.getMovementQueue().setBlockMovement(true); // the teleport's own hold
+    letGo(player);
     resetCamera(player);
+    if (sceneSongs.has(player)) restoreAreaSong(player);
     removeTracked(player, "scene-guard");
     removeTracked(player, "scene-tobyn");
-    // A scene closed early leaves none of its actors behind, and those of the player's stage are where they belong.
+    // A scene closed early leaves none of its actors behind, and those of the player's stage are where they belong. A tail that
+    // was only beginning is left to Alina and Noah.
+    removeTailGuard(player);
     removeDoorGuard(player);
     removeEavesdropScene(player);
     ensureQuestNpcs(player);
@@ -682,11 +750,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /** A scene's own track: unlocked as it starts ("You have unlocked a new music track"), then played. */
   function playSceneSong(player, trackId) {
     api.emitCustomEvent("music:unlock-track", { player, trackId });
+    sceneSongs.add(player);
     player.getPacketSender().sendSong?.(trackId, SONG_FADES);
   }
 
   /** The area's track again once a scene ends (live's rebuild back to the real map does this). */
   function restoreAreaSong(player) {
+    sceneSongs.delete(player);
     const track = player.getSession?.()?.getCurrentMusicTrack?.();
     if (Number.isInteger(track) && track >= 0) player.getPacketSender().sendSong?.(track, SONG_FADES);
   }
@@ -832,10 +902,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     ensureRoofNpcs(player);
   }
 
-  /** On the palace roof and alive: one who died or teleported stays where that took them. */
+  /** On the palace roof and free: one who dies or teleports stays where that takes them. */
   function onRoof(player) {
     const here = player.getLocation();
-    return !died(player) && here.getZ() === ROOF_LANDING.z
+    return !heldElsewhere(player) && here.getZ() === ROOF_LANDING.z
       && Math.max(Math.abs(here.getX() - ROOF_LANDING.x), Math.abs(here.getY() - ROOF_LANDING.y)) <= SCENE_REACH;
   }
 
@@ -1213,7 +1283,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       Math.abs(here.getX() - guard.getX()),
       Math.abs(here.getY() - guard.getY())
     );
-    if (died(player) || here.getZ() !== guard.getZ() || distance > TAIL_LEFT_DISTANCE) {
+    if (heldElsewhere(player) || here.getZ() !== guard.getZ() || distance > TAIL_LEFT_DISTANCE) {
       abandonTail(player);
       return;
     }
@@ -1304,6 +1374,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   function handlePlayerProcess({ player }) {
     if (!player) return;
+    if (lockedScenes.has(player) && hasLeftScene(player)) leaveScene(player);
     const session = tailSessions.get(player);
     if (session) tickTail(player, session);
   }
@@ -1415,9 +1486,14 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
     if (hook !== START_HOOK) return;
     if (!ALINA_NPC_IDS.has(npcId) && !NOAH_NPC_IDS.has(npcId)) return;
+    if (leftTalk(event)) {
+      event.end = true;
+      return;
+    }
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
 
@@ -1436,7 +1512,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     }
     if (event.playing?.page === PAGE) setRecordedHead(event, head?.name ?? event.step?.speaker);
     const step = LINE_STEPS.get(text);
-    if (step) event.before = () => step(player);
+    event.before = () => { if (!leftTalk(event)) step?.(player); };
+  }
+
+  /** A menu comes up after a line or an option, with no line of its own ("shows other options"): Alina's, in both her talks. */
+  function handleDialogueMenu(event) {
+    const { player, playing } = event;
+    if (playing?.page === PAGE && leftTalk({ player, startedOn: talks.get(player)?.startedOn })) event.handled = true;
   }
 
   /** The recorded chat head of a line; one no public recording shows keeps the default. */
@@ -1484,6 +1566,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /** Scene directions and hand-ins carried by action/message steps. */
   function handleAction(event) {
     const { player, stepId } = event;
+    if (isQuestPage(event.pages) && leftTalk(event)) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
     switch (stepId) {
       case DELEGATION_SCENE_STEP: {
         // 1637: stage 4 and the fade at 7759, the delegation, music and camera at 7761-7762,
@@ -1517,8 +1604,12 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       case TAIL_RESTART_STEP: {
         // 1637: stage 6 and the fade at 7803, the camera back at 7805, Plots and Plans at 7806,
         // the fade in at 7808; the guard sets off a tick before it.
+        if (quest.getStage(player) > STAGE_TAILING || tailSessions.has(player)) { // he is on his way already
+          event.handled = true;
+          event.end = true;
+          return;
+        }
         holdTranscript(event, 5);
-        if (quest.getStage(player) > STAGE_TAILING || tailSessions.has(player)) return;
         const generation = newScene(player);
         fadeOut(player);
         startTail(player, TAIL_GUARD_WAITS);
@@ -1581,7 +1672,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         // interrogation's first line ("Ah, nilsal, sergeant.") as the box is continued.
         fadedBox(event, 4);
         event.box.pauseTicks = 1;
-        event.after = () => playTranscript(player, ITZLA_NPC_ID, roofVariant(player));
+        event.after = () => { if (!leftTalk(event)) playTranscript(player, ITZLA_NPC_ID, roofVariant(player)); };
         const generation = newScene(player);
         fadeOut(player);
         sceneLater(player, generation, 3, () => escortToRoof(player));
@@ -1617,7 +1708,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         sceneLater(player, generation, 4, () => {
           restoreAreaSong(player);
           fadeIn(player, false);
-          Scenes.controls(player, false);
+          letGo(player);
           player.getMovementQueue().setBlockMovement(true); // until his line is up
         });
         sceneLater(player, generation, 6, () => {
@@ -1748,10 +1839,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   function handleLogout({ player }) {
     if (!player) return;
-    newScene(player);
-    scenesLeft.set(player, (scenesLeft.get(player) ?? 0) + 1);
-    cutscenes.delete(player);
-    if (lockedScenes.delete(player)) Scenes.controls(player, false);
+    dropScene(player);
+    talks.delete(player);
+    sceneSongs.delete(player);
+    if (lockedScenes.delete(player)) letGo(player);
     resetCamera(player);
     removeTailGuard(player);
     removeDoorGuard(player);
@@ -1883,6 +1974,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:menu", handleDialogueMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("door:toggle", handleDoorToggle);

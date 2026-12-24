@@ -128,11 +128,11 @@ function harness(name) {
   };
   const h = { api, hooks, events, tasks, areas, combatResolvers, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
-    line(p, npcId, text) { const event = { player: p, npcId, text, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:line', event); return event; },
+    line(p, npcId, text, step = { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) {
       // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
       if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)));
-      const event = { player: p, npcId, stepId, pages: [{ page: h.quest.name }] };
+      const event = { player: p, startedOn: p.getLocation().clone(), npcId, step: { id: stepId }, stepId, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } };
       h.emit('npc-dialogue:action', event);
       return event;
     },
@@ -1974,7 +1974,7 @@ test('COTS guards use the captured posts, facings and wander paths', () => {
   const { h, p } = childrenOfTheSun();
   h.quest.setStage(p, 10);
   p.moveTo(new core.Location(3211, 3437, 0));
-  h.line(p, N.SERGEANT_TOBYN, "Alright, I'll get to it.").before();
+  h.line(p, N.SERGEANT_TOBYN, "Alright, I'll get to it.", { player: "Alright, I'll get to it." }).before();
   const guards = h.npcs.filter(npc => [N.GUARD_187, N.GUARD_190, N.GUARD_193, N.GUARD_196,
     N.GUARD_199, N.GUARD_202, N.GUARD_205, N.GUARD_208, N.GUARD_211, N.GUARD_214].includes(npc.getId()));
   assert.equal(guards.length, 10);

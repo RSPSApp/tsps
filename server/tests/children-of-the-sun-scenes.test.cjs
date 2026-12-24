@@ -4,13 +4,16 @@
 // docs/quests/children-of-the-sun/README.md show them, read slowly. Real packets, plugins, cache and map.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
-const HOUSE_DOOR = 50048, WINDOW = [3259, 3398, 0], ROOF = [3203, 3474, 2];
+const HOUSE_DOOR = 50048, WINDOW = [3259, 3398, 0], ROOF = [3203, 3474, 2], SQUARE = [3224, 3426, 0];
 let core, N;
 
 before(async () => {
   h.key = "children_of_the_sun";
+  // Thousands of ticks land shooting stars: their noticeboard stays off the disk.
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   await h.setup([WINDOW, ROOF, [3224, 3426]], { definitions: true });
   ({ core } = h);
   N = core.NpcIdentifiers;
@@ -336,6 +339,8 @@ const CLICKS = {
   "a step": (f) => ({ type: "move", worldX: at(f).getX() - 1, worldY: at(f).getY(), modifierFlags: 0, run: false }),
   "a walk": (f) => ({ type: "move", worldX: at(f).getX() - 4, worldY: at(f).getY() - 1, modifierFlags: 0, run: true }),
   "closing the box": (f) => ({ type: "widget", action: "close", groupId: f.player.getPacketSender().getChatboxGroupId() }),
+  "an emote": () => ({ type: "widget_action", widgetId: (216 << 16) | 2, groupId: 216, childId: 2, buttonNum: 1, opId: 1, slot: 0 }),
+  "an item in the inventory": () => ({ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2, opId: 2, slot: 0, itemId: 1351 }),
   "a talk with somebody else": (f) => ({ type: "npc_option", index: own(f)[0].getIndex(), clickType: 1 }),
 };
 
@@ -371,34 +376,176 @@ test("a box the server closes on any tick ends the scene there: no later step mo
   });
 });
 
-test("a death on any tick ends the scene: the talk does not come back and nothing carries the player off", async () => {
-  await everyTick((f) => { f.player.setHitpoints(0); f.player.appendDeath(); }, (f, name, _scene, _wait, [stage]) => {
-    worldTick(f, 12);
+const HOME = [3222, 3218, 0], HOME_TILE = "[3222, 3218, 0]";
+const tailGuard = (f) => own(f).some((npc) => npc.getId() === N.GUARD_185);
+/** From now on: every fade, shout, box and menu the client is sent, and how often anything has put the player on another tile. */
+function watched(f) {
+  const seen = [], sender = f.player.getPacketSender(), serial = f.player.getTeleportSerial();
+  const mount = sender.mountSubInterface.bind(sender), typed = sender.sendTypedMessage.bind(sender);
+  const chatbox = sender.sendChatboxInterface.bind(sender);
+  sender.mountSubInterface = (...args) => { if (args[1] === 174) seen.push("fade"); return mount(...args); };
+  sender.sendChatboxInterface = (...args) => { seen.push(`chatbox ${args[0]}`); return chatbox(...args); };
+  sender.sendTypedMessage = (...args) => { if (String(args[1]).startsWith("Guard|")) seen.push(args[1]); return typed(...args); };
+  return { seen, moves: () => f.player.getTeleportSerial() - serial };
+}
+
+test("a real death on any tick ends the scene, keeps its own hold on the player and is the only thing that moves them", async () => {
+  await everyTick((f) => { f.left = watched(f); f.player.setHitpoints(0); f.player.appendDeath(); }, (f, name, _scene, _wait, [stage]) => {
+    let dying = 0;
+    for (let i = 1; i <= 12; i++) {
+      worldTick(f);
+      if (!f.player.isDyingReturn()) continue;
+      dying++;
+      assert.deepEqual([isHeld(f), f.player.isUntargetable()], [true, true], `${name}: ${i} ticks into the death`);
+    }
+    assert.ok(dying >= 4, `${name}: ${dying}`);
     const respawned = String(at(f));
     assert.match(respawned, /, 0]$/, name);
     assert.ok(f.player.getHitpoints() > 0, name);
-    h.ticks(f, 15);
+    worldTick(f, 15);
     assert.equal(h.shown(f), null, name);
     assert.equal(String(at(f)), respawned, name);
+    assert.deepEqual([f.left.seen, f.left.moves()], [[], 1], name);
     assert.equal(h.stage(f), stage, name);
+    assert.equal(tailGuard(f), false, name);
+    assert.equal(f.player.isUntargetable(), false, name);
     isFree(f, name);
   });
 });
 
-test("a teleport on any tick does too, and holds the player until it lands", async () => {
-  await everyTick((f) => core.TeleportHandler.teleport(f.player, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false),
-    (f, name, _scene, _wait, [stage]) => {
-      for (let i = 0; i < 20 && String(at(f)) !== "[3222, 3218, 0]"; i++) {
-        assert.equal(isHeld(f), true, `${name}: ${i} ticks into the teleport`);
-        h.tick(f);
+for (const type of ["NORMAL", "TELE_TAB", "ANCIENT"]) {
+  test(`a teleport (${type}) on any tick does too: no fade, shout, box or other move from its first tick on`, async () => {
+    await everyTick((f) => { f.left = watched(f); core.TeleportHandler.teleport(f.player, new core.Location(...HOME), core.TeleportType[type], false); },
+      (f, name, _scene, _wait, [stage]) => {
+        let flight = 0;
+        for (; flight < 20 && f.player.isTeleportingReturn(); flight++) {
+          assert.deepEqual([isHeld(f), f.player.isUntargetable()], [true, true], `${name}: ${flight} ticks into the teleport`);
+          worldTick(f);
+        }
+        assert.ok(flight >= 3, name);
+        assert.equal(String(at(f)), HOME_TILE, name);
+        worldTick(f, 20);
+        assert.equal(String(at(f)), HOME_TILE, name);
+        assert.deepEqual([f.left.seen, f.left.moves()], [[], 1], name);
+        assert.equal(h.shown(f), null, name);
+        assert.equal(h.stage(f), stage, name);
+        assert.equal(tailGuard(f), false, name);
+        assert.equal(f.player.isUntargetable(), false, name);
+        isFree(f, name);
+      });
+  });
+}
+
+test("one moved away on any tick is let go where they are", async () => {
+  await everyTick((f) => { f.player.moveTo(new core.Location(...HOME)); f.left = watched(f); }, async (f, name, _scene, _wait, [stage]) => {
+    worldTick(f);
+    isFree(f, `${name}, a tick later`);
+    for (let i = 0; i < 20; i++) if (h.shown(f)) await h.continueLine(f); else worldTick(f);
+    assert.deepEqual([h.stage(f), String(at(f)), f.left.moves(), h.shown(f), tailGuard(f)], [stage, HOME_TILE, 0, null, false], name);
+    isFree(f, name);
+  });
+});
+
+const REPORT = [3211, 3436, 0];
+const ABOUT_VARLAMORE = ["What can you tell me about Varlamore?", "How come you know so much about Varlamore?", "Sorry, but I need to head off."];
+/** Every talk of the quest that moves it on, and every menu of its page: its stage, where it is had, with whom, and the options taken. */
+const TALKS = {
+  "the first talk": [0, SQUARE, "ALINA", ["Yes."]],
+  "the first talk, with her answers about Varlamore": [0, SQUARE, "ALINA", ["Yes.", ...ABOUT_VARLAMORE]],
+  "the start refused": [0, SQUARE, "NOAH", ["No."]],
+  "the start offered again": [0, SQUARE, "ALINA", ["Yes.", ...ABOUT_VARLAMORE], { "met-alina": true }],
+  "her answers about Varlamore": [2, SQUARE, "ALINA", ABOUT_VARLAMORE],
+  "the delegation": [2, SQUARE, "ALINA", ["When will this delegation arrive?"]],
+  "a tail started again": [6, SQUARE, "NOAH", []],
+  "the eavesdrop": [8, [3259, 3400, 0], null, []],
+  "the report": [10, REPORT, "SERGEANT_TOBYN", []],
+  "the guards handed in, to the end of the quest": [12, REPORT, "SERGEANT_TOBYN", [], { guards: 0b1111 }],
+  "the roof after the cell": [20, ROOF, "SERGEANT_TOBYN", []],
+  "the last word": [22, ROOF, "SERGEANT_TOBYN", []],
+};
+/** Opens a talk and plays it `steps` steps on: a line continued, an option taken or, with neither up, a tick. False once it is over. */
+async function playTalk(t, [stage, tile, who, options, attributes = {}], steps) {
+  const f = actor(t, stage, tile);
+  for (const [key, value] of Object.entries(attributes)) f.player.setAttribute(`quest.children_of_the_sun.${key}`, value);
+  if (who) await h.talk(f, own(f).find((npc) => npc.getId() === N[who]));
+  else {
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    await door(f);
+    for (let i = 0; i < 20 && !isHeld(f); i++) h.tick(f);
+  }
+  f.options = [...options];
+  let idle = 0;
+  for (let i = 0; i < steps; i++) {
+    idle = h.shown(f) || f.player.getDialogueManager().isActive() || isHeld(f) ? 0 : idle + 1;
+    if (idle > 4) return [f, false];
+    await stepOn(f);
+  }
+  return [f, true];
+}
+async function stepOn(f) {
+  const line = h.shown(f);
+  if (line?.who === "menu") await h.choose(f, f.options.shift() ?? line.text.split("|").at(-1));
+  else if (line?.text) await h.continueLine(f);
+  else h.tick(f);
+}
+
+test("a line, option or box continued after the player was moved away, at any point of any talk, does nothing", async () => {
+  const reached = new Map();
+  for (const [name, talk] of Object.entries(TALKS)) {
+    for (let steps = 0; ; steps++) {
+      const after = [];
+      const [f, going] = await playTalk({ after: (done) => after.push(done) }, talk, steps);
+      if (going) {
+        const varbit = (id) => f.player.getPacketSender().getVarbit(id);
+        const what = `${name}, ${steps} steps in: ${h.shown(f)?.text}`;
+        const kept = () => [h.stage(f), varbit(9646), varbit(9645)];
+        const before = kept();
+        reached.set(name, before[0]);
+        f.player.moveTo(new core.Location(...HOME));
+        const { seen, moves } = watched(f);
+        await stepOn(f);
+        assert.deepEqual([h.shown(f), seen], [null, []], what);
+        for (let i = 0; i < 25; i++) await stepOn(f);
+        assert.deepEqual(kept(), before, what);
+        assert.deepEqual([String(at(f)), moves(), h.shown(f)], [HOME_TILE, 0, null], what);
+        assert.deepEqual(seen, [], what);
+        isFree(f, what);
       }
-      h.ticks(f, 15);
-      worldTick(f, 2);
-      assert.equal(String(at(f)), "[3222, 3218, 0]", name);
-      assert.equal(h.shown(f), null, name);
-      assert.equal(h.stage(f), stage, name);
-      isFree(f, name);
+      for (const done of after) done();
+      core.World.process(); // the NPCs of the player who left go with the server's tick
+      if (!going) break;
+      assert.ok(steps < 400, `${name} never ends`);
+    }
+  }
+  assert.deepEqual([...reached.values()], [2, 2, 0, 2, 2, 6, 6, 10, 12, 24, 24, 24], "each talk was played to its end");
+});
+
+test("a tail that is closed as it begins leaves no guard, and Alina starts it again", async () => {
+  for (const scene of ["the tail starts", "the tail starts again"]) {
+    for (let wait = 0; wait < 5; wait++) {
+      await leaveHold(HOLDS[scene], wait, (f) => { f.player.getPacketSender().sendInterfaceRemoval(); }, async (f) => {
+        const name = `${scene}, ${wait} ticks in`;
+        h.ticks(f, 3);
+        assert.equal(tailGuard(f), false, name);
+        await h.talk(f, own(f).find((npc) => npc.getId() === N.ALINA));
+        await readTo(f, "That was quite a large bag that guard was carrying. I wonder where he's taking it...");
+        await h.continueLine(f);
+        worldTick(f, 6);
+        assert.deepEqual([tailGuard(f), String(at(f)), h.stage(f)], [true, "[3226, 3428, 0]", 6], name);
+        isFree(f, name);
+      });
+    }
+  }
+});
+
+test("a scene left early gives the area its song back", async () => {
+  for (const scene of ["the delegation arrives", "in the eavesdrop", "in the cell"]) {
+    const [ticks] = HOLDS[scene];
+    await leaveHold(HOLDS[scene], ticks - 1, (f) => { f.player.getPacketSender().sendInterfaceRemoval(); }, (f) => {
+      h.ticks(f, 3);
+      assert.ok(![774, 775, 776, 147].includes(only(f, "sendSong").at(-1)[2]), scene);
     });
+  }
 });
 
 test("a logout on any tick takes the scene with it, and the login after finds the quest where it was", async () => {

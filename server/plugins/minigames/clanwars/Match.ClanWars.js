@@ -15,6 +15,7 @@ const Oddskull = require("./Oddskull.ClanWars");
 const Hill = require("./Hill.ClanWars");
 const Symbols = require("./Symbols.ClanWars");
 const Ghasts = require("./Ghasts.ClanWars");
+const Entering = require("../../combat/EnteringInCombat");
 const PREPARATION_TICKS = 200;
 // Wiki and enum 2339: 60 seconds.
 const REJOIN_DELAY_TICKS = 100;
@@ -362,6 +363,7 @@ class Game {
     }
     Viewing.stop(player, false);
     this.eliminate(player);
+    player.getCombat().setUnderAttack(null); // The battle's fight is over: they can enter the next activity at once.
     this.jailed.delete(player);
     this.observers.delete(player);
     this.members.delete(player);
@@ -458,8 +460,9 @@ function joinClicked(event) {
   joining.delete(player);
   if (player.getInterfaceId() !== C.group("clanwars_confirm")) return;
   player.getPacketSender().sendInterfaceRemoval();
-  if (!open) refused(player, NOT_NOW);
-  else if (watch) game.observe(player);
+  if (!open) return void refused(player, NOT_NOW);
+  if (Entering.refused(player)) return; // The same rule as at the other activities' entrances.
+  if (watch) game.observe(player);
   else game.enter(player);
 }
 function joinClosed({ player, interfaceId }) {

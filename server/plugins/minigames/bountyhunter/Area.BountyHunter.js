@@ -211,6 +211,9 @@ function blockPhoenixNecklace(event) {
 
 function createAreas() {
   class BountyHunterLobby extends core.Area {
+    /** A target is kept for two minutes in the lobby. */
+    runsEveryTurnForBots() { return true; }
+
     canLoadPreset(player) {
       // Membership can lag movement until the next area tick; never re-gear an arena tile.
       return bh.isLobbyTile(player.getLocation()) ? true : null;

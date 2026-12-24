@@ -385,26 +385,34 @@ test("loose, he comes round the tree to a player behind it, over open ground", a
   assert.equal(core.RegionManager.canProjectileAttackTarget(npc, f.p), true);
 });
 
-test("Pete and the other partner never hold him up: he goes round them to a player he can't see", async (t) => {
+test("neither Pete nor the other partner holds him up: he goes round them to a player he can't see", async (t) => {
   const f = actor(t);
   const session = await reach(f, 3);
   const [npc, other] = npcs(session);
+  const { pete, area } = session;
   const sees = () => core.RegionManager.canProjectileAttackTarget(npc, f.p);
-  const south = session.pete.getLocation().transform(0, -1);
-  // Right behind Pete, and with the other one frozen on the tile next to Pete that he would take instead.
-  for (const [from, blocked] of [[south.transform(1, 0), null], [south.transform(1, 0), south], [south, south.transform(-1, 0)]]) {
+  /** The tiles he takes to a player behind Pete, with the other partner frozen on one of them or out of the way. */
+  const walk = (from, frozenAt) => {
     npc.getTimers().cancel(core.TimerKey.FREEZE);
     npc.setLocation(from.clone());
-    other.setLocation(blocked ?? session.area.at([2664, 5925]));
+    other.setLocation(frozenAt.clone());
     core.CombatFactory.freezeTicks(other, 100, null, f.p, "ice");
-    stand(f, session.area.at([2655, 5935]));
+    stand(f, area.at([2655, 5935]));
     assert.equal(sees(), false);
+    const way = [];
     for (let i = 0; i < 20 && !sees(); i++) {
       healthy(f);
       tick(f, session);
-      assert.equal([session.pete, other].some((someone) => someone.getLocation().equals(npc.getLocation())), false);
+      way.push(npc.getLocation().clone());
+      assert.equal([pete, other].some((someone) => someone.getLocation().equals(npc.getLocation())), false);
     }
-    assert.equal(sees(), true, `from ${from}, with ${blocked} taken`);
+    assert.equal(sees(), true, `from ${from}, with ${frozenAt} taken`);
+    return way;
+  };
+  const south = pete.getLocation().transform(0, -1);
+  for (const from of [south, south.transform(1, 0)]) {
+    const [first] = walk(from, area.at([2664, 5925]));
+    walk(from, first);
   }
 });
 

@@ -140,8 +140,10 @@ function fight(session, stage) {
     return;
   }
   if (stage.special && attack.heavy && foe.due - tick === vengeance.warnTicks) pete.forceChat(overhead.now);
-  if (isHandToHand(attack) && !Session.inReach(session, at, to)) Session.stepTowards(session, foe.npc, (tile) => pete.getLocation().equals(tile));
-  else if (tick >= foe.due) strike(session, stage, attack);
+  const near = !isHandToHand(attack) || Session.inReach(session, at, to);
+  const step = near ? null : Session.stepTowards(session, foe.npc, (tile) => pete.getLocation().equals(tile));
+  // He strikes on the tick he steps up, as the engine's own NPCs do: a tick later, a player who keeps moving is out of reach again.
+  if (tick >= foe.due && (near || (step !== null && Session.inReach(session, step, to)))) strike(session, stage, attack);
 }
 
 /** The Voidwaker's damage is magic, but it has to reach. */

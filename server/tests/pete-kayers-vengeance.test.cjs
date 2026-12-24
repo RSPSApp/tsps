@@ -509,6 +509,42 @@ test("he strikes hand to hand from a side only, never through a wall or off a co
   }
 });
 
+test("he strikes as he steps up, so a player who never stands still is struck too, and only within reach", async (t) => {
+  luck(t, 0.2); // In the training he goes from the crossbow to the whip and back.
+  const inStage = async () => {
+    const f = actor(t);
+    const session = await reach(f, 4);
+    await listen(f);
+    return { f, session };
+  };
+  const handToHand = Object.values(vengeance.attacks).filter((attack) => attack.reach || attack.style === "MELEE").map((attack) => attack.anim);
+  for (const begun of [inStage, () => trained(t)]) {
+    const { f, session } = await begun();
+    const { npc } = session.foe;
+    const made = [];
+    const { performAnimation } = npc;
+    npc.performAnimation = function (animation) {
+      made.push(animation.getId());
+      return performAnimation.call(this, animation);
+    };
+    const spots = [[2660, 5925], [2661, 5925]].map((tile) => session.area.at(tile));
+    f.p.setLocation(spots[0]);
+    let blows = 0;
+    for (let i = 1; i <= 80; i++) {
+      heal(f);
+      made.length = 0;
+      const to = f.p.getLocation().clone();
+      await tick(f, session, walkTo(spots[i % 2]));
+      assert.equal(f.p.getLocation().equals(spots[i % 2]), true, "the player is never still");
+      if (!made.some((anim) => handToHand.includes(anim))) continue;
+      blows++;
+      assert.equal(Session.inReach(session, npc.getLocation(), to), true);
+    }
+    assert.equal(blows >= 5, true, `${nameOf(session)}: ${blows} blows`);
+    Session.end(f.p);
+  }
+});
+
 test("waiting to be stood next to, he takes the step from a corner, and dares a player behind a wall", async (t) => {
   const f = actor(t);
   const session = await reach(f, 1);

@@ -179,6 +179,17 @@ function route(event) {
   });
 }
 
+/**
+ * Challenge clicked again, on the captain it is already open with: the second half of a double click must not close the
+ * screen the first one opened, as other clicks on the world do.
+ */
+function clickedAgain(event) {
+  const { player, packet } = event;
+  if (packet.type !== "player_option" || packet.option !== CHALLENGE_OPTION) return;
+  const target = Common.core.World.getPlayers().get(packet.index);
+  if (target && target !== player && Common.negotiations.get(player)?.players.includes(target)) event.handled = true;
+}
+
 function changeRules(session, player, key, value) {
   const next = { ...session.rules, [key]: value };
   if (!Rules.validate(next)) {
@@ -303,6 +314,7 @@ function shutdown() {
   requests.clear();
 }
 function attach(api) {
+  api.onCustomEvent("player:world-input", clickedAgain);
   api.onCustomEvent("player:option-route", route);
   api.onInterfaceActionClick(click);
   api.onPlayerDisconnect(gone);

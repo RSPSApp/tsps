@@ -73,7 +73,8 @@ Compared on 23 December 2026.
 ## A battle from start to finish
 
 1. In the Clan Wars building, two players who may lead different teams choose Challenge on each
-   other. That opens the setup screen for both.
+   other. That opens the setup screen for both. Choosing it again changes nothing. Any other click
+   on the world closes the screen, as it closes any other, and calls the challenge off for both.
 2. Either may change a term. A change clears both Accepts, starts the screen's own five-second
    delay and is shown to both.
 3. After both Accept, the confirmation lists every term. After both confirm, both teams are told

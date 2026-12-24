@@ -321,6 +321,47 @@ test('native reciprocal Challenge opens setup when both captains occupy the same
   assert.equal(C.negotiations.get(a), C.negotiations.get(b));
 });
 
+/** One click on Challenge, with no tick of its own: `wire` lets three pass. */
+async function clickChallenge(p, target) {
+  const frame = Buffer.alloc(4); frame[0] = 73;
+  frame.writeUInt16BE(target.getIndex(), 1);
+  await p.connection.dispatch(decodeClientPackets(frame));
+  p.connection.processTurnPackets();
+}
+for (const again of ['answering', 'first']) for (const gap of [0, 1, 2, 4]) {
+  if (again === 'first' && gap === 0) continue; // They clicked before the other captain answered.
+  test(`native Challenge clicked again by the ${again} captain ${gap} ticks after the answer leaves the setup open`, async () => {
+    const a = actor(), b = actor(); channel(a); channel(b);
+    await challenge(a, b);
+    const lines = [messagesOf(a), messagesOf(b)];
+    await clickChallenge(b, a);
+    if (gap) tick(gap);
+    const [player, other] = again === 'answering' ? [b, a] : [a, b];
+    await clickChallenge(player, other);
+    tick(4);
+    assert.ok(C.negotiations.get(a), 'one challenge, still open');
+    assert.equal(C.negotiations.get(a), C.negotiations.get(b));
+    for (const p of [a, b]) assert.equal(p.getInterfaceId(), C.group('clanwars_setup'));
+    assert.deepEqual(lines, [[], []], 'nothing was called off or offered anew');
+  });
+}
+
+test('native clicks on anything else still close the setup and tell both captains once', async () => {
+  const a = actor(), b = actor(), c = actor(); for (const p of [a, b, c]) channel(p);
+  const elsewhere = {
+    walk: () => a.connection.dispatch([{ type: 'move', worldX: 3126, worldY: 3624, modifierFlags: 0 }]),
+    'another captain': () => clickChallenge(a, c),
+  };
+  for (const [name, click] of Object.entries(elsewhere)) {
+    await challenge(a, b); await challenge(b, a);
+    assert.ok(C.negotiations.get(a), name);
+    const lines = [messagesOf(a), messagesOf(b)];
+    await click(); a.connection.processTurnPackets(); tick(3);
+    assert.equal(C.negotiations.has(a) || C.negotiations.has(b), false, name);
+    for (const said of lines) assert.equal(said.filter((line) => line === 'The Clan Wars challenge was cancelled.').length, 1, name);
+  }
+});
+
 test('native cap choice limits real channel members, closes late entry and enforces enemy melee only', async () => {
   const a = actor(), extra = actor(), b = actor(); channel(a, [extra]); channel(b);
   const game = await negotiate(a, b, 1);

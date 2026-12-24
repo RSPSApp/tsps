@@ -21,7 +21,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
-  const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit" });
+  const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit", onEnd: handleSceneEnd });
   const enterPortal = require("../bmr/Portal.TheBloodMoonRises")({ api, Scenes });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
@@ -777,7 +777,52 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   const slepeIvans = new Map();
   const slepeRoys = new Map();
   const paterdomusIvans = new Map();
-  const slepeManors = new Map();
+  /** Players in the Crombwick Manor fight: { scene, foes, allies, trapdoor }. */
+  const manorFights = new Map();
+  // rsprox_transcripts/239/04288.txt ticks 1491-1654 (myq6 20 -> 26): the ladder's climb (828) and fade (948, alpha 200),
+  // a rebuild_region of 13 x 13 chunks, unturned, from (3672, 3304) and the player on (3725, 3356, 0), the foes and Ivan and
+  // Veliaf at the tiles below, the corpse and trapdoor locs, track 504; 22 with the copy, 24 and track 557 with the last
+  // Vyrewatch down, the allies' change to their talkable forms five ticks on, 26 as the "Ivan departs." box fades.
+  const MANOR_SCENE_NAME = "Crombwick Manor fight";
+  const MANOR_SOURCE_CHUNK = [459, 413];
+  const MANOR_BOUNDS = [[3705, 3745, 3345, 3375, 0], [3705, 3745, 3345, 3375, 1]];
+  const MANOR_ENTRY = [3725, 3356, 0];
+  /** The tunnel tile under the ladder and the trapdoor (loc-teleports.json: the trapdoor's landing). */
+  const MANOR_EXIT = [3727, 9756, 1];
+  const MANOR_LADDER = { id: 32642, x: 3726, y: 9756, z: 1 };
+  const MANOR_TRAPDOOR_ESCAPE = 61186; // "Escape" / "Quick-escape", there until the manor is clear
+  const MANOR_TRAPDOOR_OPEN = 32641; // "Climb-down", from the clear on
+  const MANOR_TRAPDOOR_TILE = [3726, 3356, 0];
+  const CLIMB_UP_ANIMATION = 828;
+  const CLIMB_DOWN_ANIMATION = 827;
+  const MANOR_LADDER_FADE_ALPHA = 200;
+  const MANOR_FADE_CYCLES = 50;
+  const MANOR_FIGHT_TRACK = 504;
+  const MANOR_CLEARED_TRACK = 557;
+  /** Ticks from the click's handling: the climb and fade out, the minimap off, the copy, the fade back in (tick 1495-1498). */
+  const MANOR_TRIP_TICKS = { climb: 1, minimap: 2, move: 3, fadeIn: 4 };
+  /** Veliaf's overhead comes two ticks after the copy (1499). */
+  const MANOR_ENTRY_LINE_TICKS = 2;
+  const MANOR_VYREWATCH = [
+    [NpcIdentifiers.VYREWATCH_84, 3727, 3354], [NpcIdentifiers.VYREWATCH_82, 3730, 3357], [NpcIdentifiers.VYREWATCH_83, 3733, 3359],
+    [NpcIdentifiers.VYREWATCH_86, 3734, 3356], [NpcIdentifiers.VYREWATCH_85, 3727, 3361],
+  ];
+  /** Ivan and Veliaf: fighting form and tile, the two teleports after the clear (1590, 1591), then the talkable form. */
+  const MANOR_ALLIES = [
+    { combat: NpcIdentifiers.IVAN_STROM_21, at: [3726, 3357], steps: [[3730, 3357], [3730, 3358]], done: NpcIdentifiers.IVAN_STROM_22 },
+    { combat: NpcIdentifiers.VELIAF_HURTZ_21, at: [3731, 3359], steps: [[3731, 3358], [3731, 3359]], done: NpcIdentifiers.VELIAF_HURTZ_22 },
+  ];
+  const MANOR_ALLIES_TRANSFORM_TICKS = 5;
+  /** Corpse locs of the copy: id, tile, rotation. */
+  const MANOR_CORPSES = [
+    [61235, 3725, 3358, 1], [61242, 3723, 3355, 0], [61246, 3721, 3358, 2], [61237, 3728, 3352, 1], [61245, 3730, 3355, 3],
+    [61230, 3729, 3362, 1], [61236, 3724, 3362, 0], [61232, 3716, 3356, 3], [61228, 3736, 3357, 0],
+  ];
+  /** The "Ivan departs." box (transcript step gzCVlH): fade out on it, 26 and Ivan gone three ticks on, back in a tick later (1637-1641). */
+  const IVAN_DEPARTS_STEP = "gzCVlH";
+  const IVAN_DEPARTS_TICKS = { minimap: 1, depart: 3, fadeIn: 4 };
+  const MINIMAP_STATE_VARBIT = 6719;
+  const MINIMAP_OFF = 2;
   const drakanEncounters = new Map();
   const finalEfaritays = new Map();
   const postQuestEfaritays = new Map();
@@ -1194,34 +1239,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       : px >= bx + 3 && px <= bx + 5 && py >= by - 2 && py <= by + 4;
     if (caught) wyrdDamage(player, boss, 25 + Math.floor(Math.random() * 6));
     else player.sendMessage("The Wyrd's slam wave tears through the opposite side of the room.");
-  }
-
-  class SlepeManorArea extends PrivateArea {
-    constructor(player) {
-      // The map's Crombwick Manor floor is at z=1, with its cache staircase at
-      // (3725,3353,0). Each quest player gets their own Vyrewatch and kill state.
-      super([new Boundary(3713, 3735, 3352, 3372, 1)]);
-      this.player = player;
-      this.enemies = [];
-      this.storyActors = [];
-      this.finished = false;
-    }
-
-    isMulti() { return true; }
-
-    canAttack(attacker, target) {
-      const attackerHere = attacker?.getArea?.() === this;
-      const targetHere = target?.getArea?.() === this;
-      if (attackerHere || targetHere) return attackerHere && targetHere;
-      return null;
-    }
-
-    postLeave(mobile, logout) {
-      super.postLeave(mobile, logout);
-      if (mobile !== this.player) return;
-      for (const npc of [...this.enemies, ...this.storyActors]) if (npc) api.removeNpc(npc);
-      if (slepeManors.get(mobile) === this) slepeManors.delete(mobile);
-    }
   }
 
   class DrakanEncounterArea extends PrivateArea {
@@ -3307,7 +3324,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   }
 
   function cleanupSlepeStory(event) {
-    if (event?.player && stage(event.player) !== STAGE.SLEPE) cleanupSlepeManor(event);
+    if (event?.player && stage(event.player) !== STAGE.SLEPE && manorFightOf(event.player)) leaveManor(event.player);
   }
 
   function inSlepe(player) {
@@ -3368,89 +3385,168 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const location = player?.getLocation?.();
     return Boolean(location) && location.getX() >= 3700 && location.getX() <= 3775 && location.getY() >= 9680 && location.getY() <= 9775;
   }
-  function inCrombwickManor(player) {
-    const location = player?.getLocation?.();
-    if (!location) return false;
-    const x = location.getX(), y = location.getY();
-    return location.getZ() === 1 && x >= 3713 && x <= 3735 && y >= 3352 && y <= 3372;
+  /** The ladder to Crombwick Manor opens the fight for a player on the pub clue, and its clear until Ivan has gone. */
+  function manorOpenFor(player) {
+    const story = slepeStory(player);
+    return stage(player) === STAGE.SLEPE && story.royClue === true && !story.manorComplete &&
+      (story.ivanFollowing === true || story.manorEnemiesDefeated === true);
   }
 
-  function startSlepeManor(player) {
-    if (slepeManors.has(player)) return slepeManors.get(player);
-    const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
-    if (!story.ivanFollowing || !story.royClue || !inCrombwickManor(player)) return null;
-    const area = new SlepeManorArea(player);
-    area.enter(player);
-    slepeManors.set(player, area);
-    if (story.manorEnemiesDefeated) {
-      // Private-area actors are recreated after login; a saved clear must resume
-      // at Veliaf rather than starting the manor wave again.
-      area.finished = true;
-      spawnSlepeManorStoryActors(player, area);
-      return area;
+  function manorFightOf(player) {
+    return Scenes.get(player)?.name === MANOR_SCENE_NAME ? manorFights.get(player) ?? null : null;
+  }
+
+  /** Ladder 32642 into the copy (it plays as the map's ladder for anyone else), and the trapdoor out of it. */
+  function handleManorObject(event) {
+    const { player, objectId, clickType } = event;
+    if (!player || event.handled) return;
+    if (manorFightOf(player)) {
+      const escape = objectId === MANOR_TRAPDOOR_ESCAPE && (clickType === 1 || clickType === 2);
+      if (!escape && !(objectId === MANOR_TRAPDOOR_OPEN && clickType === 1)) return;
+      event.handled = true;
+      // "Quick-escape" is the way out with no climb (a guess: the recording never uses either).
+      if (escape && clickType === 2) leaveManor(player);
+      else manorTrip(player, CLIMB_DOWN_ANIMATION, 255, () => leaveManor(player));
+      return;
     }
-    // shortcut: the current Wiki text requires every manor Vyrewatch but gives no roster;
-    // the three cache forms below are the quest-room wave used until an OSRS capture exists.
-    const enemies = [
-      [NpcIdentifiers.VYREWATCH_54, 3721, 3358],
-      [NpcIdentifiers.VYREWATCH_55, 3723, 3359],
-      [NpcIdentifiers.VYREWATCH_56, 3727, 3358],
-    ];
-    for (const [id, x, y] of enemies) {
-      const npc = api.spawnNpc({ id, x, y, z: 1, wanderRadius: 0, owner: player, ownerOnly: true });
-      if (!npc) {
-        for (const spawned of area.enemies) api.removeNpc(spawned);
-        area.leave(player, false);
-        slepeManors.delete(player);
-        player.sendMessage("The Vyrewatch have not gathered in the manor yet. Enter again from the stairs.");
-        return null;
+    const at = event.object?.getLocation?.();
+    if (objectId !== MANOR_LADDER.id || clickType !== 1 || at?.getX() !== MANOR_LADDER.x || at?.getY() !== MANOR_LADDER.y ||
+      at?.getZ() !== MANOR_LADDER.z || !manorOpenFor(player) || Scenes.get(player)) return;
+    event.handled = true;
+    manorTrip(player, CLIMB_UP_ANIMATION, MANOR_LADDER_FADE_ALPHA, () => openManorScene(player));
+  }
+
+  /** The climb, fade out, minimap off, `arrive` and the fade back in, on the recorded ticks (239/04288 1495-1498). */
+  function manorTrip(player, animation, alpha, arrive) {
+    const start = player.getLocation().clone();
+    const movement = player.getMovementQueue();
+    let aborted = false;
+    movement.reset().setBlockMovement(true);
+    const settle = () => {
+      movement.setBlockMovement(false);
+      player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    };
+    Scenes.later(player, MANOR_TRIP_TICKS.climb, () => {
+      if (!player.getLocation().equals(start) || player.getHitpoints() <= 0) {
+        aborted = true;
+        settle();
+        return;
       }
-      npc.setMultiCombat?.(true);
-      area.enter(npc);
-      area.enemies.push(npc);
+      player.performAnimation(new Animation(animation));
+      Scenes.fade(player, true, MANOR_FADE_CYCLES, alpha);
+    });
+    Scenes.later(player, MANOR_TRIP_TICKS.minimap, () => {
+      if (!aborted) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+    });
+    Scenes.later(player, MANOR_TRIP_TICKS.move, () => {
+      if (!aborted) arrive();
+    });
+    Scenes.later(player, MANOR_TRIP_TICKS.fadeIn, () => {
+      if (aborted) return;
+      settle();
+      Scenes.fade(player, false, MANOR_FADE_CYCLES, alpha);
+    });
+  }
+
+  /** Out of the copy to the tunnel under the trapdoor. */
+  function leaveManor(player) {
+    Scenes.end(player, false);
+    player.moveTo(new Location(...MANOR_EXIT));
+  }
+
+  function openManorScene(player) {
+    const story = slepeStory(player);
+    const cleared = story.manorEnemiesDefeated === true;
+    const scene = Scenes.open(player, MANOR_SCENE_NAME, MANOR_BOUNDS, {
+      multi: true,
+      canTeleport: () => null,
+      npcAggression: () => null,
+      musicTrack: cleared ? MANOR_CLEARED_TRACK : MANOR_FIGHT_TRACK,
+    }, { instance: { sourceChunk: MANOR_SOURCE_CHUNK, size: 13 }, at: MANOR_ENTRY, exit: MANOR_EXIT });
+    const fight = { scene, foes: new Set(), allies: [], trapdoor: null };
+    manorFights.set(player, fight);
+    removeSlepeIvan(player);
+    for (const [id, x, y, face] of MANOR_CORPSES) Scenes.loc(scene, { id, x, y, z: 0, face });
+    placeManorTrapdoor(fight, cleared ? MANOR_TRAPDOOR_OPEN : MANOR_TRAPDOOR_ESCAPE);
+    for (const ally of MANOR_ALLIES) {
+      const [x, y] = cleared ? ally.steps.at(-1) : ally.at;
+      fight.allies.push(Scenes.actor(scene, cleared ? ally.done : ally.combat, [x, y, 0], null));
+    }
+    if (cleared) return;
+    for (const [id, x, y] of MANOR_VYREWATCH) {
+      const npc = Scenes.actor(scene, id, [x, y, 0], null);
+      if (!npc) continue;
+      fight.foes.add(npc);
       npc.getCombat?.().attack?.(player);
     }
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
-    startTranscript(api, player, NpcIdentifiers.VELIAF_HURTZ, PAGE, "the-truth-hurtz-upon-entering-crombwick-manor");
-    return area;
-  }
-
-  function spawnSlepeManorStoryActors(player, area) {
-    if (area.storyActors.length) return;
-    const ivan = api.spawnNpc({ id: NpcIdentifiers.IVAN_STROM_4, x: 3722, y: 3358, z: 1, wanderRadius: 0, owner: player, ownerOnly: true });
-    const veliaf = api.spawnNpc({ id: NpcIdentifiers.VELIAF_HURTZ_2, x: 3720, y: 3359, z: 1, wanderRadius: 0, owner: player, ownerOnly: true });
-    for (const actor of [ivan, veliaf]) {
-      if (!actor) continue;
-      actor.setScriptedMovement?.(true);
-      area.storyActors.push(actor);
-      area.enter(actor);
+    if (!story.manorEntered) {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
+      syncSlepeNativeStage(player);
     }
+    Scenes.later(scene, MANOR_ENTRY_LINE_TICKS, () =>
+      startTranscript(api, player, NpcIdentifiers.VELIAF_HURTZ, PAGE, "the-truth-hurtz-upon-entering-crombwick-manor"));
   }
 
-  function processSlepeManor({ player }) {
-    if (!player || stage(player) !== STAGE.SLEPE) return;
-    if (inCrombwickManor(player)) startSlepeManor(player);
+  /** The trapdoor on its tile: the escape one while Vyrewatch stand, the open one from the clear. */
+  function placeManorTrapdoor(fight, id) {
+    if (fight.trapdoor) {
+      api.core.ObjectManager.deregister(fight.trapdoor, true);
+      fight.scene.locs.splice(fight.scene.locs.indexOf(fight.trapdoor), 1);
+    }
+    const [x, y, z] = MANOR_TRAPDOOR_TILE;
+    fight.trapdoor = Scenes.loc(fight.scene, { id, x, y, z, face: 0 });
   }
 
-  function cleanupSlepeManor({ player }) {
-    const area = player && slepeManors.get(player);
-    if (!area) return;
-    for (const npc of [...area.enemies, ...area.storyActors]) if (npc) api.removeNpc(npc);
-    area.leave(player, true);
-    slepeManors.delete(player);
+  /** Last Vyrewatch down (1589): 24, the open trapdoor and track 557; the allies step to their places and change form. */
+  function finishManorFight(player, fight) {
+    const { scene } = fight;
+    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), manorEnemiesDefeated: true });
+    syncSlepeNativeStage(player);
+    scene.rules.musicTrack = MANOR_CLEARED_TRACK;
+    placeManorTrapdoor(fight, MANOR_TRAPDOOR_OPEN);
+    for (const step of [0, 1]) {
+      Scenes.later(scene, step + 1, () => MANOR_ALLIES.forEach((ally, index) => {
+        const [x, y] = ally.steps[step];
+        fight.allies[index]?.moveTo(Scenes.tileFor(scene, [x, y, 0]));
+      }));
+    }
+    Scenes.later(scene, MANOR_ALLIES_TRANSFORM_TICKS, () => MANOR_ALLIES.forEach((ally, index) => {
+      const [x, y] = ally.steps.at(-1);
+      if (fight.allies[index]) Scenes.removeActor(scene, fight.allies[index]);
+      fight.allies[index] = Scenes.actor(scene, ally.done, [x, y, 0], null);
+    }));
   }
 
-  function handleSlepeManorDeath(event) {
+  function handleManorDeath(event) {
     const npc = event?.npc;
-    const area = npc?.getArea?.();
-    const encounter = area instanceof SlepeManorArea ? area : null;
-    if (!encounter || encounter.finished || !encounter.enemies.includes(npc) || event?.killer !== encounter.player) return;
-    if (encounter.enemies.some(enemy => enemy !== npc && enemy.getHitpoints?.() > 0)) return;
-    const player = encounter.player;
-    encounter.finished = true;
-    player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), manorEnemiesDefeated: true });
-    spawnSlepeManorStoryActors(player, encounter);
-    player.sendMessage("The manor is clear. Speak to Veliaf.");
+    const owner = npc?.__questSceneOwner;
+    const fight = owner && manorFightOf(owner);
+    if (!fight || !fight.foes.delete(npc) || fight.foes.size > 0) return;
+    finishManorFight(owner, fight);
+  }
+
+  /** The "Ivan departs." box (1637-1641): the screen fades, 26 and Ivan gone on the third tick, the fade back in with the box's continue. */
+  function ivanDeparts(player, event) {
+    event.box = { statement: true, holdTicks: IVAN_DEPARTS_TICKS.fadeIn };
+    Scenes.fade(player, true, MANOR_FADE_CYCLES, MANOR_LADDER_FADE_ALPHA);
+    Scenes.later(player, IVAN_DEPARTS_TICKS.minimap, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+    Scenes.later(player, IVAN_DEPARTS_TICKS.depart, () => {
+      player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...slepeStory(player), manorComplete: true });
+      syncSlepeNativeStage(player);
+      const fight = manorFightOf(player);
+      if (fight?.allies[0]) Scenes.removeActor(fight.scene, fight.allies[0]);
+    });
+    Scenes.later(player, IVAN_DEPARTS_TICKS.fadeIn, () => {
+      player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+      Scenes.fade(player, false, MANOR_FADE_CYCLES, MANOR_LADDER_FADE_ALPHA);
+    });
+  }
+
+  /** A scene that ends (a teleport, a death, a logout): its fight state goes. */
+  function handleSceneEnd(player, scene) {
+    if (scene?.name !== MANOR_SCENE_NAME) return;
+    manorFights.delete(player);
+    Scenes.closeFade(player);
   }
 
   function handleSlepeJournalCondition({ player, stepId }) {
@@ -6066,6 +6162,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       }
       return;
     }
+    if (event.kind === "message" && event.stepId === IVAN_DEPARTS_STEP && stage(player) === STAGE.SLEPE) ivanDeparts(player, event);
     if (event.stepId === "O3RVAV") {
       // Refinery runs first and owns the actual grant; publish from its state.
       publishHelperVarbits(player);
@@ -7059,11 +7156,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), royClue: true });
     } else if (request.text?.includes("Now, I'd better get to Paterdomus.") &&
       (request.step?.player || request.step?.speaker === "Veliaf Hurtz")) {
-      request.after = () => {
-        player.setAttribute(SLEPE_STORY_ATTRIBUTE,
-          { ...(player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {}), manorComplete: true });
-        cleanupSlepeManor({ player });
-      };
+      return;
     }
   }
 
@@ -7256,6 +7349,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
             : story.journalGiven
               ? "the-truth-hurtz-talking-to-ivan-or-drezel-again-before-reading-the-journal"
               : "the-truth-hurtz-talking-to-ivan-and-drezel-in-the-mausoleum";
+        } else if (story.manorEnemiesDefeated) {
+          variant = "the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor";
         } else if (story.royClue) {
           variant = "the-truth-hurtz-talking-to-ivan-again";
         } else {
@@ -7273,8 +7368,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
           ? "the-truth-hurtz-talking-to-roy-talking-to-roy-again"
           : "the-truth-hurtz-talking-to-roy";
       } else if (npcName === "veliaf hurtz") {
-        if (story.manorEnemiesDefeated) variant = "the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor";
-        else if (story.manorComplete) variant = "the-truth-hurtz-talking-to-veliaf-again";
+        if (story.manorComplete) variant = "the-truth-hurtz-talking-to-veliaf-again";
+        else if (story.manorEnemiesDefeated) variant = "the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor";
         else {
           player.sendMessage("The Vyrewatch are still fighting in the manor.");
           event.handled = true;
@@ -9197,7 +9292,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCustomEvent("teleport:landed", leaveCogBehind);
   api.onCustomEvent("door:toggle", handleBloodHuntDoorToggle);
   api.onPlayerProcess(processSlepeIvan);
-  api.onPlayerProcess(processSlepeManor);
   api.onPlayerProcess(processSlepeProgress);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);
@@ -9246,7 +9340,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onPlayerLogout(handleSiegeLogout);
   api.onPlayerLogout(cleanupWyrdEncounter);
   api.onPlayerLogout(cleanupSlepeIvan);
-  api.onPlayerLogout(cleanupSlepeManor);
   api.onNpcDeath(handleWyrdDeath);
   api.onNpcBeforeDeath(handleWyrdBeforeDeath);
   api.onNpcBeforeDeath(handleGatheringDrakanBeforeDeath);
@@ -9254,7 +9347,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCombatHitRoll(allowWyrdHitThroughPrayer);
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });
-  api.onNpcDeath(handleSlepeManorDeath);
+  api.onNpcDeath(handleManorDeath);
+  api.onBeforeObjectInteraction(handleManorObject);
   api.onNpcDeath(handlePaterdomusBattleDeath);
   api.onNpcDeath(handleCastleNpcDeath);
   api.onNpcDeath(handleBloodHuntPursuerDeath);

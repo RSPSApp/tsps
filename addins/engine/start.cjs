@@ -27,7 +27,7 @@ function start(options = {}) {
   const installed = options.installed ?? path.join(root, "addins", "installed");
   if (!hasAddins(installed)) return null;
   const log = options.log ?? console;
-  const { makePlan } = require("./plan.cjs");
+  const { makePlan, mergeLayers } = require("./plan.cjs");
   const plan = () => {
     const made = makePlan(root, { installed, only: options.only });
     made.assets.forEach((asset) => { asset.file = storeOf(asset); });
@@ -52,12 +52,17 @@ function start(options = {}) {
   const active = current.addins.filter((addin) => addin.active);
   log.info(`[addins] ${active.length} on${active.length ? `: ${active.map((addin) => `${addin.name} ${addin.version}`).join(", ")}` : ""}`);
   return globalThis.__tspsAddins = {
-    ids: current.ids, addins: current.addins, problems: current.problems, failures, rows: current.rows, stats: current.stats,
+    ids: current.ids, addins: current.addins, problems: current.problems, failures, rows: current.rows, mergeLayers, stats: current.stats,
     /** The addins' models, animations, graphics and sprites as rows of the asset store (Assets.CacheEditor.cjs). */
     assets: current.assets.map(({ kind, id, name, file, links }) => ({ kind, id, name: name.replace(/:[a-z]+\//, "_").replace(/[^a-z0-9_]/g, "_"), file, addin: true, ...links })),
     clientHash: clientHash(current),
     /** The plugin files that addins bring, as [addin, path in main]. */
     plugins: [...current.owners].filter(([target, owner]) => target.endsWith(".plugin.js") && owner.level !== "off").map(([target, owner]) => [owner.addin, target]),
+    /** Leaves the changes of these addins out of the items, NPCs and objects of main. */
+    dropChanges(names) {
+      this.rows.layers = this.rows.layers.filter((layer) => !names.has(layer.addin));
+      this.rows.changed = mergeLayers(this.rows.layers);
+    },
     /** An addin's part didn't start: reported, and the addin is off from the next start. */
     fail: onFailure,
     /** The server is up: a failure from now on doesn't switch an addin off at the next start. */

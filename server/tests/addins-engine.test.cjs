@@ -243,6 +243,23 @@ test("an addin that doesn't fit is off as a whole, and says why", () => {
   assert.equal(off(plan, "other"), null);
 });
 
+test("an addin that can't run takes the ones that need it along, whatever their names; the rest runs", () => {
+  // a needs b, b needs c, and c isn't there: a is checked before b is off.
+  const plan = repository({
+    a: { "addin.json": manifest("a", { needs: { b: "*" } }) }, b: { "addin.json": manifest("b", { needs: { c: "*" } }) },
+    other: { "server/plugins/Own.js": "module.exports = 1;\n" },
+  }).plan();
+  assert.match(off(plan, "b"), /needs the addin "c", which isn't installed/);
+  assert.match(off(plan, "a"), /needs the addin "b", which is off/);
+  assert.equal(off(plan, "other"), null);
+});
+
+test("a replaced file that main doesn't have (any more) switches only that addin off", () => {
+  const plan = repository({ gone: { "server/gone.replace.txt": "mine\n" }, other: { "server/plugins/Own.js": "module.exports = 1;\n" } }).plan();
+  assert.match(off(plan, "gone"), /gone/);
+  assert.equal(off(plan, "other"), null);
+});
+
 test("an addin that fails while it starts is off at the next start, until its files change", () => {
   const repo = repository({ bad: { "server/plugins/Bad.plugin.js": "throw new Error(\"no luck\");\n" }, good: { "server/plugins/Good.js": "module.exports = 1;\n" } });
   const load = `try { require(at("server/plugins/Bad.plugin.js")); out("loaded"); } catch (error) { out([error.message.split("\\n")[0], require(at("server/plugins/Good.js")), engine.failures.length]); }`;

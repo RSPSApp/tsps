@@ -66,9 +66,15 @@ const ONBOARDED_ATTRIBUTE = "account:onboarded";
 const TOOL_KINDS = ["axe", "pickaxe"];
 const POISON_SEVERITY_PER_DAMAGE = 5;
 
+/** Custom items (addins, the cache editor) come and go while the server runs, so they aren't in the index of the cache's names. */
+function customItemNamed(core, name) {
+  const key = String(name).toLowerCase();
+  return core.CacheDefinitions.getCustomItemIds?.().find((id) => core.ItemDefinition.forId(id)?.getName?.()?.toLowerCase() === key) ?? null;
+}
+
 function itemByName(core, name) {
   const Messages = require("../../player-sdk/client/write/Messages.PlayerSdk");
-  const id = Messages.itemIdByName(core, name);
+  const id = Messages.itemIdByName(core, name) ?? customItemNamed(core, name);
   if (id == null) throw new Error(`No item named "${name}"`);
   return id;
 }

@@ -63,10 +63,12 @@ function makePlan(root, { installed = path.join(root, "addins", "installed"), on
   const context = { root, installed, config, report };
   let result;
   for (;;) {
-    let active = all.filter((addin) => !reasons.has(addin.name));
-    for (const addin of active) checkNeeds(addin, all, reasons, switchOff);
     const before = reasons.size;
-    active = inOrder(all.filter((addin) => !reasons.has(addin.name)), switchOff);
+    const wanted = all.filter((addin) => !reasons.has(addin.name));
+    for (const addin of wanted) checkNeeds(addin, all, reasons, switchOff);
+    // One that is off now can be needed by one that was checked before it.
+    if (reasons.size !== before) continue;
+    const active = inOrder(wanted, switchOff);
     if (reasons.size !== before) continue;
     const draft = [];
     result = combine(active, { ...context, report: (...entry) => draft.push(entry) }, switchOff);
@@ -257,7 +259,7 @@ function combine(active, { root, installed, config, report }, switchOff) {
   };
   for (const addin of active) for (const entry of addin.files) {
     const { target, level, file, relative } = entry;
-    if (level === "replace") mark(addin, target, fs.readFileSync(main(target)));
+    if (level === "replace") attempt(addin, relative, () => { if (isFile(main(target))) mark(addin, target, fs.readFileSync(main(target))); });
     if (level !== "extend") continue;
     attempt(addin, relative, () => {
       const owner = owners.get(target);
@@ -351,7 +353,7 @@ const HIDDEN = {
 const ROW_FILES = { item: "cache/items.json", npc: "cache/npcs.json", loc: "cache/objects.json" };
 
 function cacheRows(active, { resolve, ids, claim, allowed, attempt }) {
-  const added = new Map(), changed = new Map(), stats = [];
+  const added = new Map(), layers = [], stats = [];
   const adds = active.flatMap((addin) => addin.cache.rows.filter((row) => row.op === "add").map((row) => ({ addin, row })));
   /** A copy of an addin's row is a copy of that row's cache row, with the fields of both. */
   const baseOf = (row, seen = []) => {
@@ -377,23 +379,35 @@ function cacheRows(active, { resolve, ids, claim, allowed, attempt }) {
   }
   for (const { row, addin, at } of changes) {
     if (whole(row) && !allowed(at, addin)) continue;
-    const key = `${row.kind}:${row.id}`;
-    const next = changed.get(key) ?? { kind: row.kind, id: row.id, baseId: row.id, fields: {}, override: true };
-    changed.set(key, next);
-    if (row.op === "turnOff") { Object.assign(next, { off: true, fields: { ...HIDDEN[row.kind] } }); continue; }
+    const layer = { addin: addin.name, kind: row.kind, id: row.id, fields: {} };
+    layers.push(layer);
+    if (row.op === "turnOff") { Object.assign(layer, { off: true, fields: HIDDEN[row.kind] }); continue; }
     if (row.copyFrom !== undefined) {
       const base = attempt(addin, null, () => baseOf(row));
       if (!base) continue;
-      next.baseId = base.baseId;
-      Object.assign(next.fields, base.fields);
+      Object.assign(layer, { baseId: base.baseId, fields: base.fields });
       if (row.kind === "item") stats.push({ id: row.id, baseId: base.statsFrom ?? -1, stats: base.stats });
       continue;
     }
-    for (const [field, value] of Object.entries(resolve(row.fields))) if (allowed(`${at}.${field}`, addin)) next.fields[field] = value;
+    for (const [field, value] of Object.entries(resolve(row.fields))) if (allowed(`${at}.${field}`, addin)) layer.fields[field] = value;
     const own = Object.entries(resolve(row.stats ?? {})).filter(([field]) => allowed(`${at}.stats.${field}`, addin));
     if (own.length) stats.push({ id: row.id, baseId: row.id, stats: Object.fromEntries(own) });
   }
-  return { rows: { added, changed: [...changed.values()] }, stats };
+  return { rows: { added, layers, changed: mergeLayers(layers) }, stats };
 }
 
-module.exports = { makePlan, isReloaded, hashOf };
+/** The changes of existing rows, one per row: `layers` are the addins' own parts of it, so one addin's can be left out. */
+function mergeLayers(layers) {
+  const changed = new Map();
+  for (const { kind, id, baseId, fields, off } of layers) {
+    const key = `${kind}:${id}`;
+    if (!changed.has(key)) changed.set(key, { kind, id, baseId: id, fields: {}, override: true });
+    const row = changed.get(key);
+    if (baseId !== undefined) row.baseId = baseId;
+    if (off) Object.assign(row, { off, fields: { ...fields } });
+    else Object.assign(row.fields, fields);
+  }
+  return [...changed.values()];
+}
+
+module.exports = { makePlan, isReloaded, hashOf, mergeLayers };

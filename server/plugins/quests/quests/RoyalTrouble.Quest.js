@@ -475,7 +475,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   ]);
   const ACTION_SEND_TO_CITIZENS = "mS8Qly";
   const ACTION_ASK_GHRIM = "clSfQu";
-  const GHRIM_NAMES_SAILOR = "I suggest you ask him about recent arrivals to the island.";
+  const GHRIM_NAMES_SAILOR = "The sailor who brought you here from the mainland would be the first to see any suspicious visitors.";
   const ACTION_SCROLL_CONTINUE = "YeaEfW";
   const OWN_ACTION_IDS = new Set([
     ACTION_CUTSCENE_BRAND, ACTION_CUTSCENE_ASTRID, ACTION_CUTSCENE_END_BRAND, ACTION_CUTSCENE_END_ASTRID,
@@ -976,8 +976,10 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleDialogueLine(event) {
     const { player, text } = event;
     if (!player || typeof text !== "string") return;
-    // 227/00091: royal_misc turns 30 with this line.
-    if (ADVISOR_GHRIM_NPC_IDS.has(event.npcId) && text === GHRIM_NAMES_SAILOR && heardBoth(player)) advanceMisc(player, MISC_GHRIM);
+    // 227/00091: royal_misc turns 30 as this line is continued.
+    if (ADVISOR_GHRIM_NPC_IDS.has(event.npcId) && text === GHRIM_NAMES_SAILOR) {
+      event.after = () => advanceMisc(player, MISC_GHRIM);
+    }
     if (!event.text.includes("[Fremennik name]") && !event.text.includes("Dalkar") &&
       !event.text.includes("[dear/dear friend]") && !event.text.includes("[dear/[Fremennik name]]")) {
       return;

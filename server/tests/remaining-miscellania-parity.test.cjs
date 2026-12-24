@@ -535,7 +535,9 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   h.action(p, N.KING_VARGAS, 'clSfQu');
   assert.equal(p.varbits.get(2141), 20);
   assert.match(h.variant(N.ADVISOR_GHRIM, p).variant, /to-the-dungeon-with-you-talking-to-advisor-ghrim$/);
-  h.line(p, N.ADVISOR_GHRIM, 'I suggest you ask him about recent arrivals to the island.');
+  const namesSailor = h.line(p, N.ADVISOR_GHRIM, 'The sailor who brought you here from the mainland would be the first to see any suspicious visitors.');
+  assert.equal(p.varbits.get(2141), 20, 'not before the line is continued');
+  namesSailor.after();
   assert.equal(p.varbits.get(2141), 30);
   h.choice(p, N.SAILOR, "I'm looking for a sailor...");
   assert.equal(p.varbits.get(2141), 40);

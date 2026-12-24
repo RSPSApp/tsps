@@ -278,7 +278,6 @@ export class CacheDefinitions {
     /** The struct archive, read once: re-reading it per struct took ~75 ms each. */
     private static structArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
     private static enumArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
-    /** The sprite index's reference table, read once: decoding it per name lookup took ~3 ms each. */
     private static frames?: {
         store: ReturnType<typeof CachePipeline.getStore>;
         indexes: Map<number, CacheIndexDat2>;

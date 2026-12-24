@@ -21869,62 +21869,385 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:399",
+              "npc:2014",
+              "loc:5164",
               "text:Creature of Fenkenstrain"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "27804656be43439b65af8e4b96cbff3d240b545a",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Creature of Fenkenstrain core flows, refusal/failure states, and logout/recovery edge cases."
+                "Read the signpost without Priest in Peril, then again between the note and the interview, and open the journal at every stage.",
+                "Give Dr Fenkenstrain the wrong answers, ask \"What job?\" and his five questions at stage 1, and talk to him, the gardener and the creature twice at every stage.",
+                "Hand in the needle and the thread in separate talks, and a costume needle.",
+                "Lead the gardener's guide away from the castle and the Haunted Woods.",
+                "Dig, search the bookcases, brush the chimney and take the tower key with a full pack; dig an empty grave from the north, east and west; teleport during a dig.",
+                "Lose the tower key, the shed key, the letter, the mould and the ring, and try to get each back; brush the chimney after the quest.",
+                "After the quest talk to the gardener with the amulet of ghostspeak and to Fenkenstrain, and steal the ring again."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/creature-of-fenkenstrain/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The signpost: its question, then on Yes varbits 203 and 13715 at 1, the start message and the note on one tick (t6573-t6576), varp 399 still 0; the interview without \"What job?\" (t6714) and varp 399 at 1 (t6741). Then 2 (t7810), 3 (t7849), 4 (t8193), 5 (t8297), 6 and 8 with varp 400 cleared (t8545)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=6572&to=8545"
+                  },
+                  {
+                    "id": "rsprox.com:6358fd9ecf394b8d9339fe19af6e3a97",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start at the signpost (t9470-t9479)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6358fd9ecf394b8d9339fe19af6e3a97/?from=9470&to=9479"
+                  },
+                  {
+                    "id": "rsprox.com:4a4ce68a55b8468fa6927b09363e2835",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start at the signpost (t10075-t10086); varp 399 at 4 (t11347), 6 (t11598) and 8 (t11675)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4a4ce68a55b8468fa6927b09363e2835/?from=10075&to=11675"
+                  },
+                  {
+                    "id": "rsprox.com:f7b90a4870f943268c4ce094d791a998",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Started with Dr Fenkenstrain, \"What job?\" offered (t713): varp 399 at 1 (t742), 2 (t1442), 3 (t1475), 4 (t1820), 5 (t1907), 6 (t2035), 8 with varp 400 cleared (t2097)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f7b90a4870f943268c4ce094d791a998/?from=709&to=2097"
+                  },
+                  {
+                    "id": "rsprox.com:90c11a149529499885bd2ed3740537b8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start and order (t611, t637, t1492, t2080, t2337)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/90c11a149529499885bd2ed3740537b8/?from=608&to=2337"
+                  },
+                  {
+                    "id": "369",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-24",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: varp 399 finished, varp 400 clear at login, varbit 195 (fenk_wound_clock) to 1 as the clock is wound (t3623)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/369"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording of a start without Priest in Peril, or of the signpost's refusal the Wiki mentions; the server does not check for it.",
+                  "No public recording opens the journal or reads the signpost again between the note and the interview; what they show then is our own (no public recording).",
+                  "Not on the server: the busy varbit (12393) staying on through a box, varp 904 with the stages, script 1508 with message boxes, and the recent-quests varps on the signpost's start (062f9a69 t6576), which moves no stage here. With every stage they are sent."
+                ],
+                "notes": "Varp 399, varbit 13715 and the bits of varp 400 (parts, needle and thread, star, last grave, clock, doors, bridges, guide) go through the recorded values on the recorded steps. Saves already past the interview keep their stage."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/creature-of-fenkenstrain/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f7b90a4870f943268c4ce094d791a998",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Roavar's sale, the interview, the gardener on his head and on the shed's key, the parts, the needle and thread, the talk after the lightning and the creature's: words, menus and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f7b90a4870f943268c4ce094d791a998/?from=604&to=2035"
+                  },
+                  {
+                    "id": "rsprox.com:90c11a149529499885bd2ed3740537b8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, the same words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/90c11a149529499885bd2ed3740537b8/?from=498&to=2279"
+                  },
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=6595&to=8468"
+                  },
+                  {
+                    "id": "369",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-24",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Lord Rologarth's five lines (t2153-t2158) and the player's \"How are you?\" to the gardener without the amulet (t2448), with their heads and the head id 2017."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/369"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording read shows these, so they keep the Wiki's words with the default head (589): \"What job?\", the wrong answers, his five questions at stage 1, the gardener's other answers, a needle or thread alone, the costume needle, his second talks from stage 3 on, the creature's second talk, the zombie head.",
+                  "No public recording shows the gardener after the quest with the amulet of ghostspeak, or Dr Fenkenstrain in the tower: the Wiki's words, the default head."
+                ],
+                "notes": "90 recorded lines carry the recorded chat heads, six of them after the quest; all recordings of a talk have the same words. The heads are bound to this quest's pages, so another quest's talk keeps its own. \"How are you?\" has its recorded head also at the stages after the conductor, where no public recording asks it."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/creature-of-fenkenstrain/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f7b90a4870f943268c4ce094d791a998",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both bookcases and the star amulet (t819-t881), the guide's walk (t950-t1029), the spade's digs with an empty one (t1019, t1283-t1327), the memorial (t1064-t1074), the Experiment's key (t1183), the mausoleum door (t1258), the shed, brush and mould (t1552-t1648), the conductor (t1819-t1827), the tower door (t1946)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f7b90a4870f943268c4ce094d791a998/?from=819&to=1955"
+                  },
+                  {
+                    "id": "rsprox.com:90c11a149529499885bd2ed3740537b8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps; the head's box closed by a hit, with no words in the chat and the guide gone (t898); the conductor (t2079-t2087)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/90c11a149529499885bd2ed3740537b8/?from=709&to=2087"
+                  },
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The graves' own Dig (t7100-t7109, t7339-t7350, t7717-t7739) and the conductor (t8193-t8197)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=7100&to=8352"
+                  },
+                  {
+                    "id": "rsprox.com:6358fd9ecf394b8d9339fe19af6e3a97",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The guide's walk, the grave's Dig and the guide staying behind a second box (t10030-t10053); the conductor (t10860-t10864)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6358fd9ecf394b8d9339fe19af6e3a97/?from=9951&to=10864"
+                  },
+                  {
+                    "id": "rsprox.com:4a4ce68a55b8468fa6927b09363e2835",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The graves' own Dig (t10622-t10632, t10874-t10922), the chest's key (t10849-t10851), the conductor (t11347-t11351)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4a4ce68a55b8468fa6927b09363e2835/?from=10622&to=11351"
+                  },
+                  {
+                    "id": "366",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-24",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "An empty grave dug by its own Dig: 2 ticks after walking up, the looped sound alone, empty 6 ticks later (t9277-t9285); a grave read (t9062-t9066) and a dig without a spade (t9152-t9155)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/366"
+                  },
+                  {
+                    "id": "369",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-24",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the canes with a full pack, a message box (t2577); the shed open without a key (t2619-t2625, t3174-t3177); the cupboard opened, searched with a full pack and shut (t2711-t2725); the conductor beyond repair (t3418-t3420); the clock, its letter on the ground for a full pack, and wound again (t3621-t3643); the letter read: the chat line, its 101 texts, script 2524 and the scroll, in that order (t3801)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/369"
+                  },
+                  {
+                    "id": "370",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-24",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: an empty grave dug at once by a player beside it (t112-t118); the star's memorial (t2130-t2135, t2597-t2602), the others searched and pushed (t1922, t1985, t4313-t4333); the Experiment spared (t2617); the mausoleum's door without a key (t3837-t3840) and its chest searched, empty, shut and opened (t3924-t3939)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/370"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The area the gardener's guide keeps to is our own (no public recording goes off his route).",
+                  "Twelve graves of the Haunted Woods carry names the Wiki lists without placing them.",
+                  "Letting go of a player who dies, teleports or is moved during a dig, a brushed chimney or an opening memorial, finding nothing once the spade or brush is gone, clicks waiting until these are over, another chat opened during one or on the way to it ending it, and the conductor melting on their return for a player who left the roof are our own rules (no public recording).",
+                  "A talk, menu or box still up on a player who has been moved away closes at the next click and does nothing: our own rule (no public recording).",
+                  "A full pack at a grave, a bookcase, the chest, the chimney or for the tower key, a lost tower key, the repair without a conductor and the locked lines of the tower and mausoleum doors are our own (no public recording).",
+                  "No second tower, shed or cavern key while one is carried, banked, on the ground, in a grave or at Death's Office is our own rule (no public recording). Live's cupboard drops another brush at every search with a full pack (rsprox.net 369 t2716, t2721); that is not carried over to the shed key.",
+                  "Body parts, amulets, mould and letter are given again to a player who carries none, even with one in the bank: our own (no public recording).",
+                  "No mould after the quest, the brush's refusals and its 20 Crafting, the empty compartment's line and the shed key on the ground for a full pack follow the Wiki.",
+                  "After a part grave's own Dig varbit 197 is set a tick later than live's. The mausoleum's bridges cannot be built.",
+                  "No public recording digs an empty grave from the north, east or west, or winds the clock again after losing the letter."
+                ],
+                "notes": "A dig takes 6 ticks from \"You start digging...\"; a part grave's own Dig walks to its tile first and has the looped sound alone. The conductor is broken again 4 ticks after the repair. After the quest, which clears varp 400, the star's memorial and the shed stay open. The clock's letter and the cupboard's brush fall to the ground for a full pack, each with its box. The letter's 101 texts are the recorded ones. The cupboard and the chest shut and open with their reach and sound, the loc a tick later."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/creature-of-fenkenstrain/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f7b90a4870f943268c4ce094d791a998",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The pickpocket ends the quest: messages, the ring at zoom 400 and 78,128, \"2 Quest Points\", \"1,000 Thieving XP\", \"The Ring of Charos\", jingle 152 (t2097)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f7b90a4870f943268c4ce094d791a998/?from=2097&to=2097"
+                  },
+                  {
+                    "id": "rsprox.com:90c11a149529499885bd2ed3740537b8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same on one tick (t2337)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/90c11a149529499885bd2ed3740537b8/?from=2337&to=2337"
+                  },
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same on one tick (t8545)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=8545&to=8545"
+                  },
+                  {
+                    "id": "rsprox.com:4a4ce68a55b8468fa6927b09363e2835",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same on one tick (t11675)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4a4ce68a55b8468fa6927b09363e2835/?from=11675&to=11675"
+                  },
+                  {
+                    "id": "rsprox.com:6358fd9ecf394b8d9339fe19af6e3a97",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle on one tick (t11255)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6358fd9ecf394b8d9339fe19af6e3a97/?from=11255&to=11255"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording opens the journal; its lines after stage 3 are our own (no public recording).",
+                  "No public recording of the ring stolen again, of the refusal under 25 Thieving or of the ring after Garden of Tranquillity: these follow the Wiki.",
+                  "Not sent on the reward tick: scripts 5931, 4871 and 917, and varp 456 for a player who is not diseased. The recent-quests varps, the full run energy, the silence (midi 147) and the rating prompt (interface 983) are sent, as for every quest."
+                ],
+                "notes": "The rewards are paid once, on the tick of the pickpocket."
               }
             ]
           }

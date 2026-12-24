@@ -351,6 +351,12 @@ function claimPvpGround(query) {
   if (bh.isArenaTile(query.location)) query.level = ARENA_DEATH_LEVEL;
 }
 
+/** `gravestones:rules`: a death in the crater makes no grave. Untradeables stay with the player (ours: no source for it). */
+function noGraves(rules) {
+  const location = rules.player.getLocation();
+  if (bh.isArenaTile(location) || bh.isLobbyTile(location)) rules.untradeablesToGrave ??= false;
+}
+
 /** A kill's loot keys go by where the victim died: the killer may have taken the Exit gate since. */
 function allowArenaKeys(request) {
   if (bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
@@ -387,6 +393,7 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCustomEvent("loot-keys:eligible-kill", allowArenaKeys);
   api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
   api.onCustomEvent("player-death:pvp-ground", claimPvpGround);
+  api.onCustomEvent("gravestones:rules", noGraves);
   api.onCustomEvent("player:respawn", respawnInLobby);
 };
 

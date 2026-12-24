@@ -111,6 +111,8 @@ export class Combat {
     private homingPending = false;
     private method: CombatMethod | null = null;
     private castSpell: CombatSpell | null = null;
+    /** Whom the player clicked `castSpell` on; null for a spell that came another way (an autocast). */
+    private castTarget: Mobile | null = null;
     private autoCastSpell: CombatSpell | null = null;
     private autoCastDefensive = false;
     private previousCast: CombatSpell | null = null;
@@ -359,6 +361,8 @@ export class Combat {
             return;
         }
         this.homingPending = false;
+        // A cast still waiting for the cooldown is for its own target, not for whoever the player fights back at next.
+        if (this.castTarget !== null && this.castTarget !== target) this.setCastSpell(null);
         const previousTarget = this.target;
         if (previousTarget !== target) {
             this.manualMovementUntilCycle = -1;
@@ -395,6 +399,7 @@ export class Combat {
     public castSpellOn(target: Mobile, spell: CombatSpell): void {
         if (!target || !spell) return;
         this.setCastSpell(spell);
+        this.castTarget = target;
         this.attack(target);
     }
 
@@ -1132,7 +1137,10 @@ export class Combat {
         }
     }
     public getCastSpell(): CombatSpell | null { return this.castSpell; }
-    public setCastSpell(spell: CombatSpell | null): void { this.castSpell = spell; }
+    public setCastSpell(spell: CombatSpell | null): void {
+        this.castSpell = spell;
+        this.castTarget = null;
+    }
     public getAutocastSpell(): CombatSpell | null { return this.autoCastSpell; }
     public setAutocastSpell(spell: CombatSpell | null): void {
         this.autoCastSpell = spell;

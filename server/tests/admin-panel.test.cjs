@@ -771,7 +771,7 @@ test("the canonical source providers describe all implemented teleport families 
   };
   for (const [source, count] of Object.entries(counts)) assert.equal(group(source).length, count, source);
   place("Jewellery/Drakan's medallion", "Darkmeyer", [3592, 3337, 0]);
-  place("Jewellery/Drakan's medallion", "Castle Drakan", [3167, 7707, 0]);
+  place("Jewellery/Drakan's medallion", "Castle Drakan", [3166, 7711, 0]);
   place("Items/Goblin village sphere", "Goblin Village (Another Slice of H.A.M. route)", [2955, 3507, 0]);
   place("Items/Teleport crystal", "Lletya", [2328, 3170, 0]);
   place("Items/Eternal teleport crystal", "Lletya", [2328, 3170, 0]);

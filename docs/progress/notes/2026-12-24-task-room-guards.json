@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-24, branch fix/task-room-guards: every Slayer guard that turns a player away from a task-only monster (Nieve and Steve, Weve, Kelmo, Buggie, Peeve, Slieve, Breive and the guards of the task-only rooms) answers a click or a swing back at a monster that hit the player, then keeps quiet for 100 ticks. Recordings show the swings for Nieve, Slieve, Buggie and, in Leagues, Breive, and silence for repeat clicks 1-11 ticks later. The attack stays refused. Slieve's game message and head, and Buggie's name and head, are the recorded ones. Verified by server/tests/slayer-guards-quiet.test.cjs, guard-refusals.test.cjs and the guards' own tests. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/GuardRefusals.js",
+    "server/plugins/areas/TaverleyDungeon.plugin.js",
+    "server/plugins/areas/KalphiteCave.plugin.js",
+    "server/tests/slayer-guards-quiet.test.cjs",
+    "server/tests/guard-refusals.test.cjs"
+  ]
+}

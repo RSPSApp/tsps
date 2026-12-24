@@ -62,8 +62,10 @@ export interface ArchivedDefinitionContext {
      * The running cache's own file, undefined when it has none. The server checks each carried file
      * against it. The client, which streams models and scripts as it needs them, leaves this out:
      * its cache is the bundle's target cache, the one the server checked.
+     * Null when the running cache holds no files of that kind at all, so there is nothing to check:
+     * a browser-hosted world's copy has no models and no scripts.
      */
-    currentFile?(kind: ArchivedFileKind, id: number): Int8Array | undefined;
+    currentFile?(kind: ArchivedFileKind, id: number): Int8Array | null | undefined;
 }
 
 const constructors: Record<ArchivedDefinitionKind, TypeConstructor<Type>> = {
@@ -280,7 +282,7 @@ export class ArchivedDefinitionRegistry {
             if (!bytes.length || row.kind === "model" && bytes.length < MIN_MODEL_BYTES) throw new Error(label + " is truncated");
             if (this.context.currentFile) {
                 const current = this.context.currentFile(row.kind, row.id);
-                if (current ? row.expectedCurrentCrc !== crc32(new Uint8Array(current)) : row.expectedCurrentCrc !== undefined) {
+                if (current !== null && (current ? row.expectedCurrentCrc !== crc32(new Uint8Array(current)) : row.expectedCurrentCrc !== undefined)) {
                     throw new Error(label + " does not match the current cache file it was made for");
                 }
             }

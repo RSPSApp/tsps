@@ -123,6 +123,7 @@
   ],
   "locs": [
     { "loc": "Fremennik Boat", "option": "Travel", "from": ["fremennik_boat_ungael"], "route": "ungael" },
+    { "loc": "Fremennik Boat", "option": "Travel", "from": ["ungael_boat"], "route": "ungael-back" },
     { "loc": "Rowboat", "option": "Travel", "from": ["amenity_rowboat_vatrachos_in"], "route": "rowboat-vatrachos" },
     { "loc": "Rowboat", "option": "Travel", "from": ["amenity_rowboat_vatrachos_out"], "route": "rowboat-vatrachos-back" },
     { "loc": "Rowboat", "option": "Travel", "from": ["amenity_rowboat_anglers_in"], "route": "rowboat-anglers" },

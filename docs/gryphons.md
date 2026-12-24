@@ -75,7 +75,8 @@ did nothing; they are now rows of `server/plugins/world/data/loc-teleports.json`
   line is the north-western cave's; no source has the south-eastern one's, so it uses the same.
 - **Slayer task:** `server/plugins/areas/GryphonCaves.plugin.js` has Elder Kelmo stop anyone without a
   gryphon task from attacking in the south-eastern cave (Wiki, with his lines from his transcript).
-  The refusal isn't recorded. The north-western cave has no guard.
+  The refusal isn't recorded; when he speaks and keeps quiet follows the other Slayer guards
+  (`world/GuardRefusals.js`). The north-western cave has no guard.
 - **Multi-combat:** one southern room in each cave, the rest is single-way (Wiki: Gryphon, Gryphon
   Caves). They are `multi-combat` zones in `server/data/definitions/world.json`: x 3097-3124,
   y 8840-8861 in the north-western cave and x 3204-3226, y 8838-8857 in the south-eastern one. The

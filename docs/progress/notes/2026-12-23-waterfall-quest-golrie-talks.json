@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Waterfall Quest",
+  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: Without the key Golrie's gate gives his warning before the quest and says he has locked himself in after it, and Golrie no longer finds a pebble the player already carries, as the Wiki's Transcript:Golrie has it. No public recording has these talks. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
+    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
+  ]
+}

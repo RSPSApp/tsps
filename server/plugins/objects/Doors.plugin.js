@@ -73,7 +73,8 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // Clock Tower's cellar (local recording 1002024): the blue cog cell's pushed wall and the
   // white cog room's unhinged gate open into these actionless leaves (pass-through gates).
   CLOCK_TOWER_SECRET_WALL_OPEN: 1599, // inactivesecretdoor2
-  CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
+  PRISON_DOOR_OPEN: 1548, // inactiveprisondoor; Golrie's gate
+  CLOCK_TOWER_RAT_GATE_OPEN: 1548, // the same leaf
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
   DOV_BASE_GATE_OPEN: 50147, // dov_base_gate_open: the actionless open leaf of O.GATE_290 and O.GATE_291
@@ -1475,10 +1476,10 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 62,
     }),
     // Waterfall guide xWBSnGkQTi4 3:53.2-3:54.4: Golrie's panel opens, the player walks
-    // through, then it closes (~1.2s). Cache 1991 is Open-only model609, with no open loc.
+    // through, then it closes (~1.2s). Its open leaf is the nameless prison door (rsprox.com 885e3d5b t3311-3313).
     Object.freeze({
       closed: [[O.DOOR_46, 2515, 9575, 0, 1]],
-      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2515, 9575, 0, 1], [O.DOOR_46, 2515, 9576, 0, 2]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2515, 9575, 0, 1], [NAMELESS_DOOR_LEAF_IDS.PRISON_DOOR_OPEN, 2515, 9576, 0, 2]],
       crossY: 9576,
       walkOver: true,
       closeTicks: 2,

@@ -14,8 +14,8 @@
  *   statue (floor raised), 10 complete.
  *
  * Not in any capture, so inferred: the northward rope crossing, the statue before
- * the runes are placed (the chalice's captured flood is reused), the raised room's
- * way out and how long the tomb chest stays open. The full-bag words for the
+ * the runes are placed (the chalice's captured flood is reused) and how long the
+ * tomb chest stays open. The full-bag words for the
  * bookcase and Golrie's crate are not captured either.
  *
  * The ropes the medium Kandarin Diary leaves here (Wiki, Rope (Baxtorian Falls), revision 15333276): the first goes to
@@ -24,7 +24,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { onTheWay, died } = require("../../world/Landing");
+const { onTheWay } = require("../../world/Landing");
 module.exports = function registerWaterfallQuest(api) {
   const {
     ActionDialogue, Animation, DialogueChainBuilder, Equipment, Flag, GameObject, Graphic, HitDamage, HitMask, Item,
@@ -103,6 +103,9 @@ module.exports = function registerWaterfallQuest(api) {
 
   // Arrival points and routes, as captured.
   const HUDON_ISLAND = new Location(2512, 3481, 0);
+  const HOUSE_BANK = { minX: 2495, maxX: 2530, minY: 3488, maxY: 3510 };
+  /** From the water's edge by the raft (2511,3492) to Hudon at 2511,3484. */
+  const HUDON_SHOUT_RANGE = 8;
   const ROCK_ROUTE_TILE = new Location(2512, 3476, 0);
   const SWIM_ROUTE_TILE = new Location(2512, 3476, 0);
   const DEAD_TREE_ROUTE_TILE = new Location(2512, 3466, 0);
@@ -131,12 +134,13 @@ module.exports = function registerWaterfallQuest(api) {
   const RAISED_ROOM_FROM_STATUE = new Location(2603, 9914, 0);
   // After the statue, the second dungeon door leads into the raised room instead.
   const SECOND_DOOR = { x: 2566, y: 9901 };
+  const SECOND_DOOR_NORTH = new Location(2566, 9902, 0);
   const RAISED_ROOM_FROM_DOOR = new Location(2604, 9901, 0);
   // The raised chalice room is a separate copy of the pillar room. Its doors
-  // do not connect to the lower passage, so Open returns to the entrance side
-  // of the lower door (uncaptured). The inside ledge door likewise returns outside.
+  // do not connect to the lower passage, so Open returns to the lower second door
+  // (7540d139 t28282). The inside ledge door likewise returns outside.
   const CHALICE_EXIT_DOORS = new Set(["2606,9892", "2604,9900"]);
-  const CHALICE_ROOM_EXIT = new Location(2566, 9900, 0);
+  const CHALICE_ROOM_EXIT = new Location(2566, 9901, 0);
   const DUNGEON_EXIT_TILE = { x: 2575, y: 9861 };
 
   // Player stances (ready, turn, walk, back, left, right, run) while in the water.
@@ -159,8 +163,6 @@ module.exports = function registerWaterfallQuest(api) {
   const WASH_DAMAGE = 8;
   const STATUE_SHAKE_AXES = [0, 1, 2];
   const STATUE_SHAKE_AMPLITUDE = 6;
-  /** The arrival message closes itself after this long. */
-  const ARRIVAL_BOX_TICKS = 3;
   // How long the chest stays open: open at least 110 ticks in 105429; the exact time is a guess.
   const CHEST_OPEN_TICKS = 200;
 
@@ -175,6 +177,10 @@ module.exports = function registerWaterfallQuest(api) {
   const ATTACK_XP = 13750;
   const STRENGTH_XP = 13750;
   const REWARD_SLOTS = 5;
+  /** The urn's zoom on the completion scroll (262164b0 t17856, e5579b81 t2188). */
+  const SCROLL_URN_ZOOM = 400;
+  /** The player's head for "Hello, are you okay?" at Golrie's gate (e5579b81 t681); another quest has these words at 567. */
+  const GATE_GREETING_HEAD = 588;
 
   /** The Book on Baxtorian's four spreads (105429 ticks 342-346). */
   const BOOK_PAGES = bookPagesFromSpreads([
@@ -533,25 +539,16 @@ module.exports = function registerWaterfallQuest(api) {
       player.getDialogueManager().reset();
       player.getPacketSender().sendInterfaceRemoval();
     }
-    token.onArrive?.();
-  }
-
-  /** While the arrival message is up, a dismissed chatbox still ends the sequence. */
-  function watchTravel(player, token) {
-    sceneStep(player, token, 1, () => {
-      if (!player.getDialogueManager().isActive()) finishTravel(player, token);
-      else watchTravel(player, token);
-    });
   }
 
   /**
    * Captured travel beat: the first message with no continue and the screen fading out
    * (overlay 174/script 948), the teleport `ticks` later, then the fade back in and the second
-   * message a tick after that. It closes itself three ticks later if not continued.
+   * message a tick after that. That one waits for Continue, which `onArrive` follows; the player is
+   * free to walk by then, and walking closes it.
    */
   function travel(player, beat) {
     const { first, second = first, to, ticks = 2, token = startScene(player), onWay = onTheWay(player) } = beat;
-    token.onArrive = beat.onArrive;
     StatementDialogue.send(player, first, false);
     Scenes.fade(player, true);
     playSound(player, beat.sound);
@@ -568,20 +565,16 @@ module.exports = function registerWaterfallQuest(api) {
       sceneStep(player, token, 1, () => {
         Scenes.fade(player, false);
         playSound(player, beat.arriveSound);
-        showStatement(player, second, () => finishTravel(player, token));
-        // A mock that runs the continue action immediately has already finished.
-        if (travelLocks.get(player) !== token) return;
-        token.arrived = true;
-        watchTravel(player, token);
-        sceneStep(player, token, ARRIVAL_BOX_TICKS, () => finishTravel(player, token));
+        endScene(player, token);
+        showStatement(player, second, beat.onArrive);
       });
     });
   }
 
-  /** Washed ashore, Gerald speaks up the first time, once Hudon has been met. */
+  /** Washed ashore, Gerald speaks up the first time, once Hudon has been met and until the book is read. */
   function greetGerald(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_SPOKEN_HUDON || stage >= STAGE_COMPLETE || flag(player, GERALD_MET_ATTRIBUTE)) return;
+    if (stage < STAGE_SPOKEN_HUDON || stage >= STAGE_READ_BOOK || flag(player, GERALD_MET_ATTRIBUTE)) return;
     api.emitCustomEvent("npc-dialogue:start", {
       player,
       npcId: GERALD_NPC_ID,
@@ -746,17 +739,9 @@ module.exports = function registerWaterfallQuest(api) {
     Scenes.later(player, 1, () => pollCrossingMove(player, token, path.length + 6));
   }
 
-  /**
-   * True while the water, a fade or a crossing has the player, so a click does nothing. A click
-   * on the arrival message ends it first and goes ahead.
-   */
+  /** True while the water, a fade or a crossing has the player, so a click does nothing. */
   function scripted(player) {
-    const token = travelLocks.get(player);
-    if (token?.arrived) {
-      finishTravel(player, token);
-      return false;
-    }
-    return Boolean(token) || crossingMoves.has(player);
+    return travelLocks.has(player) || crossingMoves.has(player);
   }
 
   /** The player chose something else: drop a thrown rope whose crossing hasn't started yet. */
@@ -841,7 +826,19 @@ module.exports = function registerWaterfallQuest(api) {
     return "starting-out-talking-to-almera";
   }
 
-  function hudonVariant(stage) {
+  /** On the bank by Almera's house, across the river from Hudon. */
+  function onHouseBank(player) {
+    const at = player.getLocation();
+    const { minX, maxX, minY, maxY } = HOUSE_BANK;
+    return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
+  }
+
+  function hudonVariant(player, stage) {
+    if (stage < STAGE_SPOKEN_HUDON && onHouseBank(player)) {
+      return stage < STAGE_STARTED
+        ? { page: "Hudon", variant: "standard-dialogue-trying-to-talk-to-hudson-before-starting-waterfall-quest" }
+        : "starting-out-talking-to-hudon-while-standing-near-the-house";
+    }
     if (stage >= STAGE_COMPLETE) {
       return { page: "Hudon", variant: "standard-dialogue-after-the-completion-of-waterfall-quest" };
     }
@@ -854,13 +851,27 @@ module.exports = function registerWaterfallQuest(api) {
   }
 
   function geraldVariant(player, stage) {
-    if (stage < STAGE_SPOKEN_HUDON) return null;
+    if (stage < STAGE_STARTED) return null;
+    if (stage < STAGE_SPOKEN_HUDON) return "starting-out-talking-to-almera-talking-to-gerald";
+    // The book tells of the treasure, whether or not Gerald was met before it.
+    if (stage >= STAGE_READ_BOOK) {
+      return { page: "Gerald", variant: "after-learning-about-the-treasure-during-the-waterfall-quest" };
+    }
     if (!flag(player, GERALD_MET_ATTRIBUTE)) return "starting-out-getting-washed-down-the-waterfall-after-talking-to-hudon";
     return "starting-out-talking-to-gerald-again-before-learning-about-the-treasure";
   }
 
+  /** Hadley only talks of treasure once Hudon has. */
+  function hadleyVariant(stage) {
+    if (stage < STAGE_SPOKEN_HUDON) return { page: "Hadley", variant: "standard-dialogue" };
+    return "starting-out-talking-to-hadley";
+  }
+
   function golrieVariant(stage, player) {
     if (stage < STAGE_READ_BOOK) return null;
+    if (flag(player, GOT_PEBBLE_ATTRIBUTE) && hasPebble(player)) {
+      return { page: "Golrie", variant: "standard-dialogue-talking-to-golrie-with-the-pebble" };
+    }
     if (flag(player, GOT_PEBBLE_ATTRIBUTE)) return "obtaining-the-pebble-talking-to-golrie-talking-to-golrie-again-without-the-pebble";
     return "obtaining-the-pebble-talking-to-golrie";
   }
@@ -868,8 +879,8 @@ module.exports = function registerWaterfallQuest(api) {
   function selectVariant({ npcId, player }) {
     const stage = stageOf(player);
     if (npcId === ALMERA_NPC_ID) return almeraVariant(stage);
-    if (npcId === HUDON_NPC_ID) return hudonVariant(stage);
-    if (npcId === HADLEY_NPC_ID) return "starting-out-talking-to-hadley";
+    if (npcId === HUDON_NPC_ID) return hudonVariant(player, stage);
+    if (npcId === HADLEY_NPC_ID) return hadleyVariant(stage);
     if (npcId === GERALD_NPC_ID) return geraldVariant(player, stage);
     if (GOLRIE_IDS.has(npcId)) return golrieVariant(stage, player);
     return null;
@@ -909,8 +920,12 @@ module.exports = function registerWaterfallQuest(api) {
 
   function widenHudonTalkRange(request) {
     if (request.clickType === 0) return;
-    cancelThrow(request.player);
-    if (request.npcId === HUDON_NPC_ID && stageOf(request.player) === STAGE_STARTED) request.range = 4;
+    const { player } = request;
+    cancelThrow(player);
+    if (request.npcId !== HUDON_NPC_ID) return;
+    const stage = stageOf(player);
+    if (stage < STAGE_SPOKEN_HUDON && onHouseBank(player)) request.range = HUDON_SHOUT_RANGE;
+    else if (stage === STAGE_STARTED) request.range = 4;
   }
 
   /** A logout must not leave the player locked, in a water stance, in the river or in the flooded room. */
@@ -946,6 +961,13 @@ module.exports = function registerWaterfallQuest(api) {
     if (inRiver) player.moveTo(ROCK_ROUTE_TILE);
   }
 
+  /** Remembers a talk for good, with its varbit. */
+  function meet(player, attribute) {
+    if (flag(player, attribute)) return;
+    setFlag(player, attribute);
+    sendWaterfallVarbits(player);
+  }
+
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== ALMERA_NPC_ID || hook !== START_HOOK) return;
     if (stageOf(player) < STAGE_STARTED) {
@@ -954,27 +976,31 @@ module.exports = function registerWaterfallQuest(api) {
     }
   }
 
+  /** Hudon's, Gerald's and Golrie's talks count as their last line of news is shown, not once it is continued. */
   function handleLine(request) {
     const { player, npcId } = request;
     const text = String(request.text ?? "");
     if (npcId === HUDON_NPC_ID && text.includes("I'm fine alone")) {
-      request.after = () => {
+      request.before = () => {
         if (stageOf(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_HUDON);
       };
       return;
     }
     if (npcId === GERALD_NPC_ID) {
-      if (!flag(player, GERALD_MET_ATTRIBUTE)) {
-        setFlag(player, GERALD_MET_ATTRIBUTE);
-        sendWaterfallVarbits(player);
+      if (text.includes("You could ask Hadley")) request.before = () => meet(player, GERALD_MET_ATTRIBUTE);
+      return;
+    }
+    if (GOLRIE_IDS.has(npcId)) {
+      if (text === "Hello, are you okay?") request.expression = GATE_GREETING_HEAD;
+      if (text.includes("Yes, have it")) {
+        request.before = () => {
+          if (hasPebble(player)) meet(player, GOT_PEBBLE_ATTRIBUTE);
+        };
       }
       return;
     }
-    if (npcId === HADLEY_NPC_ID) {
-      if (!flag(player, HADLEY_MET_ATTRIBUTE)) {
-        setFlag(player, HADLEY_MET_ATTRIBUTE);
-        sendWaterfallVarbits(player);
-      }
+    if (npcId === HADLEY_NPC_ID && stageOf(player) >= STAGE_SPOKEN_HUDON) {
+      meet(player, HADLEY_MET_ATTRIBUTE);
     }
   }
 
@@ -987,14 +1013,22 @@ module.exports = function registerWaterfallQuest(api) {
       case "eYvCk_": // "...you crash into a small island."
         event.handled = true;
         break;
+      // Message boxes on the Wiki, not chat lines.
+      case "UIBOoA": // Hudon, before the quest: "Hudon can't hear you..."
+      case "GgVvyA": // The same at stage 1.
+      case "t0pNEH": // "Golrie has locked himself in."
+        event.box = { statement: true };
+        break;
       case "2-d8NO": // Golrie's junk pile: first pebble
       case "rXLNXI": { // Golrie again: reclaim
-        if (stage >= STAGE_READ_BOOK && !hasPebble(player)) {
+        if (hasPebble(player)) {
+          event.handled = true; // The first talk was cut short after the find: there is no second one to find.
+          break;
+        }
+        if (stage >= STAGE_READ_BOOK) {
           if (!player.getInventory().isFull()) {
             player.getInventory().adds(GLARIALS_PEBBLE_ITEM_ID, 1);
             event.box = { items: [GLARIALS_PEBBLE_ITEM_ID] };
-            setFlag(player, GOT_PEBBLE_ATTRIBUTE);
-            sendWaterfallVarbits(player);
           }
         }
         break;
@@ -1141,6 +1175,17 @@ module.exports = function registerWaterfallQuest(api) {
       && location.getY() >= 9576 && location.getY() <= 9593;
   }
 
+  /** What a player without the key hears at the gate (Wiki, Transcript:Golrie and Transcript:Waterfall Quest). */
+  function lockedGateVariant(stage) {
+    if (stage < STAGE_STARTED) {
+      return { page: "Golrie", variant: "standard-dialogue-attempting-to-open-the-cell-door-before-starting-waterfall-quest" };
+    }
+    if (stage >= STAGE_COMPLETE) {
+      return { page: "Golrie", variant: "standard-dialogue-attempting-to-open-the-cell-door-without-the-key-after-waterfall-quest" };
+    }
+    return "obtaining-the-pebble-opening-door-to-golrie-from-the-outside";
+  }
+
   /**
    * Wiki Transcript:Waterfall Quest: from the inside the gate opens ("You open the gate and walk
    * through."); from the outside it takes the key every time ("You use the key to unlock the
@@ -1155,7 +1200,7 @@ module.exports = function registerWaterfallQuest(api) {
       api.emitCustomEvent("npc-dialogue:start", {
         player,
         npcId: GOLRIE_NPC_ID,
-        variant: "obtaining-the-pebble-opening-door-to-golrie-from-the-outside",
+        variant: lockedGateVariant(stageOf(player)),
       });
       return false;
     }
@@ -1208,8 +1253,9 @@ module.exports = function registerWaterfallQuest(api) {
     sender.sendInterface(GLARIALS_GRAVE_INTERFACE);
   }
 
+  /** Only a carried amulet empties the chest: one that is worn doesn't count (885e3d5b t3491-3492). */
   function searchGlarialChest({ player }) {
-    if (hasAmulet(player) || wearingAmulet(player)) {
+    if (hasAmulet(player)) {
       player.sendMessage("You search the chest but find nothing.");
       return;
     }
@@ -1308,16 +1354,32 @@ module.exports = function registerWaterfallQuest(api) {
     });
   }
 
-  /** With the statue's floor raised, the second door leads into the raised room: no message, just the fade. */
-  function enterRaisedRoom(player, object) {
+  /**
+   * With the statue's floor raised, a door of the raised room and the second door below lead to each other: no
+   * message, just the fade. The door swings and the player steps to `step` through it a tick into the fade, moves
+   * to `to` two ticks later and sees again a tick after that (e5579b81 t2150-2154 in, 7540d139 t28279-28283 out).
+   */
+  function passRaisedDoor(player, object, step, to) {
+    if (travelLocks.has(player)) return;
     const token = startScene(player);
+    const onWay = onTheWay(player);
+    const queue = player.getMovementQueue();
     Scenes.fade(player, true);
     sceneStep(player, token, 1, () => {
+      // The step borrows the clipping flag before the door does: after it, it would "restore" the door's for good.
+      if (player.getLocation().getDistance(step) === 1) {
+        queue.setBlockMovement(false);
+        walkCrossing(player, [[step.getX(), step.getY()]]);
+      }
       if (object) api.emitCustomEvent("door:open", { player, object, handled: false });
       sceneStep(player, token, 2, () => {
-        if (!died(player)) player.moveTo(RAISED_ROOM_FROM_DOOR);
-        Scenes.fade(player, false);
-        endScene(player, token);
+        finishCrossingMove(player);
+        queue.reset().setBlockMovement(true);
+        if (onWay()) player.moveTo(to);
+        sceneStep(player, token, 1, () => {
+          Scenes.fade(player, false);
+          endScene(player, token);
+        });
       });
     });
   }
@@ -1364,7 +1426,8 @@ module.exports = function registerWaterfallQuest(api) {
     if (request.objectId !== BAXTORIAN_DOOR_ID) return;
     if (isChaliceExitDoor(request.location)) {
       request.handled = true;
-      request.player.moveTo(CHALICE_ROOM_EXIT);
+      const { x, y } = doorXY(request.location);
+      passRaisedDoor(request.player, request.object, new Location(x, y, 0), CHALICE_ROOM_EXIT);
       return;
     }
     request.handled = openBaxtorianDoor(request);
@@ -1382,7 +1445,7 @@ module.exports = function registerWaterfallQuest(api) {
     }
     const stage = stageOf(player);
     if (stage >= STAGE_PLACED_AMULET && player.getLocation().getY() <= SECOND_DOOR.y) {
-      if (!travelLocks.has(player)) enterRaisedRoom(player, object);
+      passRaisedDoor(player, object, SECOND_DOOR_NORTH, RAISED_ROOM_FROM_DOOR);
       return true;
     }
     if (stage >= STAGE_ENTERED_DUNGEON && stage < STAGE_OPENED_BAXTORIAN_DOOR) {
@@ -1674,6 +1737,7 @@ module.exports = function registerWaterfallQuest(api) {
     ],
     scrollItemId: GLARIALS_URN_ITEM_ID,
     scrollItemPosition: [78, 128],
+    scrollItemZoom: SCROLL_URN_ZOOM,
     otherRewards: ["2 Diamonds", "2 Gold Bars", "40 Mithril Seeds"],
     buildJournal,
     onReward: grantReward,

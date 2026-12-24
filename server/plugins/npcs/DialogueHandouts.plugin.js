@@ -170,6 +170,20 @@ const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 /** Chathead animations: chatquiz1, chatcon1, chatneu1, chatshifty1 and chatsad1. */
 const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, SHIFTY_1: 592, SAD_1: 610 });
 
+/** Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour. */
+const AGGIE = {
+  conditions: {
+    "2FpbvQ": (p) => coins(p) >= 21 && coins(p) <= 100,
+    "b-i7IK": coinsAtLeast(101),
+    N62aqF: has("POT_OF_FLOUR"),
+  },
+  steps: {
+    ZgmmGS: { take: [["COINS", 5]] },
+    EIPyFf: { take: [["COINS", 20]] },
+    KCH5mX: { take: [["POT_OF_FLOUR", 1]] },
+  },
+};
+
 /**
  * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
@@ -181,19 +195,10 @@ const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, 
  * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
 const SCRIPTED = new Map([
-  // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
-  ["Aggie", {
-    conditions: {
-      "2FpbvQ": (p) => coins(p) >= 21 && coins(p) <= 100,
-      "b-i7IK": coinsAtLeast(101),
-      N62aqF: has("POT_OF_FLOUR"),
-    },
-    steps: {
-      ZgmmGS: { take: [["COINS", 5]] },
-      EIPyFf: { take: [["COINS", 20]] },
-      KCH5mX: { take: [["POT_OF_FLOUR", 1]] },
-    },
-  }],
+  ["Aggie", AGGIE],
+  // These quests have their own copy of her talk, with the same steps.
+  ["Land of the Goblins", AGGIE],
+  ["Prince Ali Rescue", AGGIE],
   // Al Kharid: silk at 3 coins, or 2 after haggling. Paid on the "You buy some silk" box, not the later
   // receive step: rsprox 232/03169 (world 367): 2 gp, box and silk both at 4040; 3 gp, box 3945, coins and silk 3947.
   ["Silk trader", {

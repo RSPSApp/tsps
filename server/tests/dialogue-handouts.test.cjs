@@ -166,17 +166,17 @@ test("a gnome woman's worm is a king worm", () => {
   assert.deepEqual(event.box, { items: [I.KING_WORM] });
 });
 
-test("Aggie fines an insult 5 or 20 coins, or a pot of flour, by what you carry", () => {
-  const cond = (p, id) => condition(p, "Aggie", "", id);
+for (const page of ["Aggie", "Land of the Goblins", "Prince Ali Rescue"]) test(`Aggie fines an insult 5 or 20 coins, or a pot of flour, by what you carry (${page})`, () => {
+  const cond = (p, id) => condition(p, page, "", id);
   const fifty = player({ coins: 50 });
   assert.equal(cond(fifty, "2FpbvQ"), true);
   assert.equal(cond(fifty, "b-i7IK"), false);
-  action(fifty, "Aggie", { type: "message", text: "...", id: "ZgmmGS" }, "message");
+  action(fifty, page, { type: "message", text: "...", id: "ZgmmGS" }, "message");
   assert.equal(fifty.held.get(I.COINS), 45);
   const broke = player({ coins: 3, items: [I.POT_OF_FLOUR] });
   assert.equal(cond(broke, "2FpbvQ"), false);
   assert.equal(cond(broke, "N62aqF"), true);
-  action(broke, "Aggie", { type: "message", text: "...", id: "KCH5mX" }, "message");
+  action(broke, page, { type: "message", text: "...", id: "KCH5mX" }, "message");
   assert.equal(broke.held.get(I.POT_OF_FLOUR), 0);
 });
 

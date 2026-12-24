@@ -59,6 +59,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Forgettable Tale...";
@@ -607,11 +608,18 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   // Growth / brewing timers
   // ==========================================================================
 
-  function settleGrowth(player) {
+  /** When the planted hops are grown; 0 with nothing growing. */
+  function hopsDueAt(player) {
     const value = farming(player);
-    if (value < 4 || value >= 8) return false;
     const at = timeAttribute(player, PLANT_TIME_ATTRIBUTE);
-    if (!at || Date.now() - at < HOP_GROWTH_MS) return false;
+    return value >= 4 && value < 8 && at ? at + HOP_GROWTH_MS : 0;
+  }
+
+  const hopGrowth = createPlantGrowth(api.core, { dueAt: hopsDueAt, grow: settleGrowth });
+
+  function settleGrowth(player) {
+    const at = hopsDueAt(player);
+    if (!at || Date.now() < at) return false;
     setFarming(player, 8);
     refreshPatch(player);
     player.sendMessage("Perhaps I should take a look and see if my Kelda hops have grown...");
@@ -628,6 +636,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     shift(PLANT_TIME_ATTRIBUTE);
     shift(REQUEST_TIME_ATTRIBUTE);
     settleGrowth(player);
+    hopGrowth.start(player);
   }
 
   // ==========================================================================
@@ -675,6 +684,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
 
   function handleLogin({ player }) {
     settleGrowth(player);
+    hopGrowth.start(player);
     migrateBrewing(player);
     syncVarbits(player);
   }
@@ -1405,6 +1415,7 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
     player.getInventory().deleteNumber(KELDA_SEED, 4);
     setFarming(player, 4);
     player.setAttribute(PLANT_TIME_ATTRIBUTE, Date.now());
+    hopGrowth.start(player);
     quest.setStage(player, STAGE_PLANTED);
     refreshPatch(player);
     player.sendMessage("You plant the kelda seeds in the patch.");
@@ -1762,5 +1773,6 @@ const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-th
   api.onItemAction(handleItemAction);
   api.onCanUseItem(interceptPubMeal);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => hopGrowth.stop(player));
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
 };

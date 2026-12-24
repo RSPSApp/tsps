@@ -53,16 +53,19 @@
  */
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
+    CountdownTask,
     Equipment,
     ItemDefinition,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } =
     require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "A Tail of Two Cats";
@@ -523,7 +526,23 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (quest.getStage(player) !== STAGE_CHORES || tidyGarden(player) >= 8 || growAt <= 0 || Date.now() < growAt) return false;
     setTidyGarden(player, 8);
     player.setAttribute(PATCH_ATTRIBUTE, 0);
+    player.sendMessage("Perhaps I should have a look and see if Unferth's potatoes have grown...");
     return true;
+  }
+
+  const potatoGrowth = createPlantGrowth(api.core, {
+    dueAt: (player) => quest.getStage(player) === STAGE_CHORES ? Number(player.getAttribute(PATCH_ATTRIBUTE)) || 0 : 0,
+    grow: (player) => { if (growPotatoes(player)) tellChoresDone(player); },
+  });
+
+  /** The potatoes were the last chore: the cat says so a tick after they have grown (rsprox f9b30c6f tick 2778), once the player is free. */
+  function tellChoresDone(player) {
+    if (!choresDone(player)) return;
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!player.isRegistered()) return;
+      if (player.busy() || player.getDialogueManager().isActive()) tellChoresDone(player);
+      else finishChore(player);
+    }));
   }
 
   function finishPotatoes(player) {
@@ -1192,6 +1211,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     player.getInventory().deleteNumber(POTATO_SEED_ITEM_ID, 4);
     setTidyGarden(player, 4);
     player.setAttribute(PATCH_ATTRIBUTE, Date.now() + PATCH_GROWTH_MS);
+    potatoGrowth.start(player);
   }
 
   function useOnFireplace(event, player, itemId) {
@@ -1306,6 +1326,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const next = growAt - ms;
     player.setAttribute(PATCH_ATTRIBUTE, Math.max(0, next));
     if (next <= Date.now()) finishPotatoes(player);
+    potatoGrowth.start(player);
     if (Array.isArray(event.handledBy)) event.handledBy.push("TailOfTwoCats");
   }
 
@@ -1317,12 +1338,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     refreshQuestList(player);
     // No dialogue on login: grow silently, then let the player discover the
     // finished chores (the advance-time path and chore interactions announce).
-    if (growPotatoes(player)) {
-      player.sendMessage("Perhaps I should have a look and see if Unferth's potatoes have grown...");
-      if (quest.getStage(player) === STAGE_CHORES && choresDone(player)) {
-        quest.setStage(player, STAGE_CHORES_DONE);
-      }
-    }
+    growPotatoes(player);
+    if (quest.getStage(player) === STAGE_CHORES && choresDone(player)) quest.setStage(player, STAGE_CHORES_DONE);
+    potatoGrowth.start(player);
   }
 
   // ==========================================================================
@@ -1499,6 +1517,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("pets:cat-talk", answerCatTalk);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => potatoGrowth.stop(player));
   api.onNpcInteraction("Gertrude", { "Talk-to": talkToGertrude });
   api.onCustomEvent("sphinx:talk", talkToSphinx);
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });

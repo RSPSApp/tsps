@@ -40,6 +40,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   and item menus are hidden.
 - **open** The client draws the deck without its players and NPCs for one frame shortly after the sails
   are set and after the helm is let go. The ship itself stays. Seen in a 10 fps clip; cause not traced.
+- **fixed** Most of the recorded lines had the default chat head. All of them have live's now, from
+  `server/plugins/quests/data/pandemonium-chatheads.json`. A line no public recording shows keeps the head it had: the
+  default, or the one the shared `chathead-animations.json` gives its words.
 - **fixed** Jim sent a player who already had a hammer and saw to the crates.
 - **fixed** With a full pack the shipyard crates showed the box of a tool they had not given (ours; no public recording).
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
@@ -181,6 +184,8 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   - Old Grog: 0 fade out, 1 minimap off, 3 gone, 4 fade in and the box's continue.
   - During the salvage scene and Jim's shots `fov_clamp` (varbit 4606) is 3 and 4, and NPC and item menus
     are hidden.
+- **Chat heads**: a line's animation is its mood's first plus one for each row after the first, so the player's name
+  can change it ("Don't go getting grumpy on us now, ...": 569 on three rows in ef724086, 568 on two in a145a237).
 - **Item boxes**: the cup (shown, given), saw, hammer, log book (31985: given, updated), crate
   (picked up, delivered), and Jim's tutorials: shipwright icon 32916, port task board 32913 with
   camera 3063,2985,640 to 3058,2986,280 and an arrow at 3058,2986 centre 140, log 31986 with camera

@@ -286,6 +286,12 @@ module.exports = function registerPandemoniumQuest(api) {
   const JIM_HAS_TOOLS_LINE = "Just use the gangplank over there to hop onto your raft. Once you're on board, you can use your tools to build a cargo hold. Don't worry about the materials, mate. I'm supplying those this time.";
   const JIM_CUP_LINE = "Er... I do have this cup I found.";
   const SIGH_LINE = "*sigh*";
+  /**
+   * Head animations by speaker ("player" for the player) and transcript text, from the recordings the quest's docs page
+   * lists. A line with the player's name has the animation of its one-row form.
+   */
+  const CHATHEADS = require("../data/pandemonium-chatheads.json");
+  const NAME_PLACEHOLDER = "[player name]";
   const JIM_CARGO_HOLD_GIFTS_LINE = "I've also chucked some useful bits and bobs in your cargo hold.";
   const JIM_FAREWELL_LINE = "Don't mention it, mate.";
 
@@ -1391,6 +1397,20 @@ module.exports = function registerPandemoniumQuest(api) {
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
 
+  /**
+   * The recorded head animation of a line, for this page only: common words ("What?") have other heads elsewhere. A line
+   * no public recording shows has none. Live has one animation per number of rows, which the player's name can change.
+   */
+  function recordedHead({ player, step, text, definition, playing }) {
+    if (!step || playing?.page !== PAGE) return undefined;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    const words = (step.player ?? step.npc ?? step.text)?.replace(/\s+/g, " ").trim();
+    const head = CHATHEADS[speaker]?.[words];
+    if (head === undefined || !words.includes(NAME_PLACEHOLDER)) return head;
+    // The event's words still have the placeholder; the client is sent the name.
+    return head + api.core.ChatTextLayout.wrap(text.replaceAll(NAME_PLACEHOLDER, player.getDisplayName())).length - 1;
+  }
+
   /** Whoever arrives at the shipyard with a hammer and saw isn't sent to the crates (rsprox.com ef724086e59c45818cc3bb4adb258ec6 tick 1192). */
   function skipToolCrates(event) {
     if (event.text !== JIM_FETCH_TOOLS_LINE || !hasTools(event.player)) return;
@@ -1401,6 +1421,8 @@ module.exports = function registerPandemoniumQuest(api) {
   /** The transcript has no end-of-branch action for these; their lines carry the stage. */
   function handleDialogueLine(event) {
     skipToolCrates(event);
+    const head = recordedHead(event);
+    if (head !== undefined) event.expression = head;
     if (handleSalvageLine(event)) return;
     handleTutorialDialogueLine(event);
     const { player, npcId, text, step } = event;

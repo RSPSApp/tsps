@@ -32,6 +32,8 @@ const SAGE_PAGES = new Set([SAGE_PAGE, "The Sage (Raging Echoes League)"]);
 const SAGE_ASK = "Can I claim some combat achievement rewards?";
 const SAGE_NONE = "If the player has not completed any Combat Achievements tiers:";
 const SAGE_SOME = "If the player has completed any Combat Achievements tiers:";
+/** Laidee Gnonock's "I think I've completed a combat tier!". */
+const LAIDEE_SOME = "If the player has unclaimed rewards:";
 const CLAIM_PAGE = "Ghommal";
 const CLAIM_OPTION = "I think I've completed a combat tier!";
 const rewardSessions = new WeakMap();
@@ -139,6 +141,7 @@ function dialogueCondition({ player, definition, text, playing }) {
     const some = Progress.claimableTiers(player).length > 0;
     return text === SAGE_SOME ? some : !some;
   }
+  if (text === LAIDEE_SOME) return Progress.claimableTiers(player).length > 0;
   const tierMatch = TIER_CONDITION.exec(String(text).trim());
   if (tierMatch) {
     const next = Progress.claimableTiers(player)[0];

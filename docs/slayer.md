@@ -705,6 +705,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     "Nothing interesting happens.";
   - Disassemble: "You disassemble your Slayer helm." (spam, sound 2241), the mask, the components and
     the head;
+  - the Tztok, Vampyric and Tzkal colours come from Laidee Gnonock and Ghommal
+    ([combat-achievements.md](combat-achievements.md#a-slayer-helmets-look)), and have no head to give back;
   - the Soul Wars imbued mask makes the Soul Wars imbued helmet, and its recolours stay Soul Wars
     copies.
 - **Black mask Uncharge** (recording 2767, ticks 37-39): on Black mask (10) the chatbox asks
@@ -821,9 +823,7 @@ Streak (`slayer:kill-log-bases`), the boss log's model.
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
   the generic line, as for the other masters.
-- **Slayer helmet:** reinforced goggles in the helmet (assembling leaves them in the inventory, so
-  Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
-  making, reverting and disassembling the Radiant helmet.
+- **Slayer helmet:** making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
 - **Equipment and monsters:** killerwatts, fever spiders, harpie bug swarms and mogres.
   Zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners

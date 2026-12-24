@@ -221,6 +221,7 @@ module.exports = {
       { walk: [[2868, 3429]], arrive: true },
       { wait: 2 },
       { walk: [[2869, 3430]], arrive: true },
+      { run: (context) => context.untieGrapple?.() }, // tick 456, two before the tabs are back
       { wait: 2 },
       { run: (context) => tabs(context.player, false) },
     ],

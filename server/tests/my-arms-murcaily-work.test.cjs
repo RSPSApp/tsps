@@ -39,3 +39,20 @@ for (const stage of [180, 200]) {
     assert.equal(h.stage(f), stage);
   });
 }
+
+// The reward answer replaces just the first question (rsprox 237/01102 ticks 15186-15188).
+test("after asking about rewards the player can still finish with Ok, thanks.", async (t) => {
+  const f = h.actor(t, { stage: 200, at: [2814, 3082, 0], done: DONE });
+  h.ticks(f, 3);
+  await h.converse(f, () => h.talk(f, murcaily(f)), [ASK, "Do I get anything for doing this?"]);
+  assert.deepEqual(h.shown(f)?.text.split("|"), [
+    "Who do I get trading sticks from?",
+    "Where can I get a machete from?",
+    "Where is this jungle?",
+    "Where is the fence that needs to be repaired?",
+    "Ok, thanks.",
+  ]);
+  const said = await h.converse(f, () => h.choose(f, "Ok, thanks."));
+  assert.equal(said.at(-1), "PLAYER: Ok, thanks.");
+  assert.equal(h.stage(f), 200);
+});

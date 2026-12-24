@@ -501,7 +501,15 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     if (!MURCAILY_NPC_IDS.has(choice.npcId) || choice.option !== MURCAILY_WORK_OPTION || choice.playing?.page !== PAGE) return;
     const menu = loadTranscripts(api)?.Murcaily?.variants?.["standard-dialogue"]?.find((step) => step.type === "choice");
     const steps = menu?.options?.find((option) => option.text === "Is there anything interesting to do here?")?.steps;
-    if (steps) choice.steps = [{ player: MURCAILY_WORK_OPTION }, ...steps];
+    if (!steps) return;
+    // The reward answer changes only the first question (237/01102 tick 15186). Keep the standard transcript intact.
+    const work = structuredClone(steps);
+    const options = work.find((step) => step.type === "choice")?.options;
+    const followUp = options?.[0]?.steps?.find((step) => step.type === "choice")?.options;
+    if (followUp?.length === 1 && followUp[0].text === "Who do I get trading sticks from?") {
+      followUp.push(...options.slice(1));
+    }
+    choice.steps = [{ player: MURCAILY_WORK_OPTION }, ...work];
   }
 
   /** The boat trip ends on the last player line; move the player to Brimhaven then. */

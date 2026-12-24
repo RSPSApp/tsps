@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Hastas",
+  "note": "2026-12-23, branch fix/quest-gear-partial-quests: hastae need Barbarian Training's Smithing part to wield, and the dragon hunter lance its Fishing and bow Firemaking parts too. The same check now covers the crystal halberd (Hard Western Provinces Diary), comp ogre bow (Grish's lesson), dragonfire and ancient wyvern shields and the dragonfire ward (Dragon Slayer I started), gadderhammer (Gadderanks defeated) and the Culinaromancer's Chest weapons (Recipe for Disaster subquests). Raging Echoes and Demonic Pacts characters wield the finished lance those leagues drop without the training. Someone already wearing one keeps it. Verified by server/tests/quest-equipment-partial.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/Equipment.Quests.js",
+    "server/tests/quest-equipment-partial.test.cjs"
+  ]
+}

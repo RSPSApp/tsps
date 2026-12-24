@@ -43,6 +43,7 @@
     {
       "name": "Ardougne cloak",
       "objs": ["ardy_cape_easy", "ardy_cape_medium", "ardy_cape_hard", "ardy_cape_elite"],
+      "variants": { "skillcape_max_ardy": 3 },
       "teleports": [
         { "options": ["Monastery Teleport", "Kandarin Monastery"], "to": "kandarin-monastery" },
         { "options": ["Farm Teleport", "Ardougne Farm"], "to": "ardougne-farm", "limit": "ardougne-farm", "perDay": [0, 3, 5, null] }

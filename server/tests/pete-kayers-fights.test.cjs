@@ -234,10 +234,10 @@ test("Pete greets the player, and starts when told or when his Fight option is u
   await choose(f, ask.ready);
   assert.deepEqual(said, [overhead.ready]);
   await wait(f, session, fights.getReadyTicks - 1);
-  assert.equal(session.rival, null);
+  assert.equal(session.rival === null, true);
   await wait(f, session, 1);
   assert.equal(session.rival.npc.getLocation().equals(at(session, arena.opponent)), true);
-  assert.equal(session.pete, null);
+  assert.equal(session.pete === null, true);
 
   const g = actor(t);
   const other = begin(g, EXPERT);
@@ -382,7 +382,7 @@ test("a meal puts off his next blow: 3 ticks, and 5 at full strength", async (t)
     await tick(f, session);
     assert.equal(rival.fed, session.tick);
     assert.equal(rival.due, session.tick + delay);
-    assert.equal(rival.plan, null);
+    assert.equal(rival.plan === null, true);
     await wait(f, session, delay - 1);
     assert.equal(rival.struck, struck);
   }
@@ -842,7 +842,7 @@ const HALF_WAY = {
     await listen(f);
     Fight._test.getReady(session);
     await wait(f, session, 2);
-    assert.equal(session.rival, null);
+    assert.equal(session.rival === null, true);
     return session;
   },
   "with a bolt of Pete's on its way": async (f, name) => {

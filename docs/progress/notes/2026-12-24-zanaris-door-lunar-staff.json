@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Lost City",
-  "note": "2026-12-24, branch fix/zanaris-door-lunar-staff: the shed door in Lumbridge Swamp takes a player who wields a Lunar staff to Zanaris, as with a Dramen staff (Wiki, Lunar staff); only the Dramen staff worked before. Verified by server/tests/lumbridge-swamp-shack-door.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/LostCity.Quest.js",
-    "server/tests/lumbridge-swamp-shack-door.test.cjs"
-  ]
-}

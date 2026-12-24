@@ -1,9 +1,0 @@
-{
-  "item": "Quests/The Curse of Arrav",
-  "note": "2026-12-24, branch fix/quests-curse-of-arrav: the code key reads the player's own four letters, the vault's metal doors stay and let the player through, the kitchen pipe ends in the vault's corridor, the fort can be left by its stairs and the tunnel, every part of a mural answers (rsprox 232/03168), and varbit 11483 is set on the way into the lower tomb. The tunnel is sent as 30 and the open inner door as 48. Remaining: no recording below stage 60, the vault opens without its code, and some landing tiles are ours. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/CurseOfArrav.Quest.js",
-    "server/tests/curse-of-arrav-base-native.test.cjs",
-    "server/tests/curse-of-arrav-guide.test.cjs"
-  ]
-}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Making Friends with My Arm",
-  "note": "2026-12-24, branch fix/my-arm-larry-boat: Larry at the Rellekka boat offers \"Can I transport My Arm in your boat?\" from when My Arm is asked along to the quest's end. Cold War's after-quest menu answered for him before, and this quest needs Cold War done, so it could not go on. Verified by server/tests/cold-war-play.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/coldwar/Talk.ColdWar.js",
-    "server/tests/cold-war-play.test.cjs"
-  ]
-}

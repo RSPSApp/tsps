@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Merlin's Crystal",
-  "note": "2026-12-24, branch fix/quests-merlins-crystal: once the beggar has asked for bread, the jeweller's door lets a player inside the shop out beside the beggar (as recorded); it stayed shut from both sides. Checked in game on a local server before the rebase. Remains: live walks the player into the shop after they refuse (ticks 1608-1609), ours leaves them on the street. Verified by server/tests/merlins-crystal-capture.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MerlinsCrystal.Quest.js",
-    "server/tests/merlins-crystal-capture.test.cjs"
-  ]
-}

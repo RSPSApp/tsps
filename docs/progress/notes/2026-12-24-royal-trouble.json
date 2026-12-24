@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Royal Trouble",
-  "note": "2026-12-24, branch fix/quests-royal-trouble: the theft investigation goes in the recorded order (rsprox 227/00091). Queen Sigrid talks after one Miscellanian's story, royal_misc is 20 once King Vargas names Ghrim and 30 once Ghrim names the sailor, and the heavy box needs no second talk with her. Remaining: the limits listed for this item before. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/RoyalTrouble.Quest.js",
-    "server/tests/remaining-miscellania-parity.test.cjs"
-  ]
-}

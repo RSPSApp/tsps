@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Last Man Standing",
-  "note": "2026-12-23, issue https://github.com/RSPSApp/tsps/issues/7855: Pete Kayer's Special Attacks challenge is built: the godsword into the granite maul, five opponents who pray against the weapon they see, and Kevin, who can be practised on afterwards. Last Man Standing's item copies are registered by server/plugins/items/ItemCopies.js, which the challenges use too. Gear Switching, Taste Vengeance and the fights that award the vouchers are not built (docs/pete-kayers-challenges.md). Verified by server/tests/pete-kayers-special.test.cjs, server/tests/pete-kayers-kits-alone.test.cjs and server/tests/last-man-standing.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/items/ItemCopies.js",
-    "server/plugins/minigames/petekayer/Special.PeteKayer.js",
-    "server/tests/pete-kayers-special.test.cjs"
-  ]
-}

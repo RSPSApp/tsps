@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Mage Training Arena",
-  "note": "2026-12-24, branch fix/activity-entry-in-combat-2: the four rooms' teleports are refused during combat with another player, until 16 ticks after their last attack. Ours: live's answer there isn't recorded. Verified by server/tests/entering-safe-activities-during-combat.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/magetrainingarena/Lobby.MageTrainingArena.js",
-    "server/tests/entering-safe-activities-during-combat.test.cjs"
-  ]
-}

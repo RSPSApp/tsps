@@ -852,7 +852,7 @@
       }
     },
     "Quests/Fishing Contest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fishing_Contest",
         "revid": 15421950,
@@ -860,9 +860,9 @@
         "latestChangeDate": "2006-04-10"
       },
       "publicArchive": {
-        "query": "text:Fishing Contest",
-        "totalHits": 3,
-        "qualifyingHits": 3,
+        "query": "varp:11 OR npc:4069 OR text:Fishing Contest",
+        "totalHits": 7,
+        "qualifyingHits": 7,
         "newestQualifyingId": "3198",
         "newestQualifyingDate": "2025-08-28",
         "newestQualifyingRevision": 232,

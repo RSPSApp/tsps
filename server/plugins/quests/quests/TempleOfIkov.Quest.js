@@ -848,7 +848,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
     if (GUARDIAN_NPC_IDS.has(npcId) && GUARDIAN_ATTACK_STEP_IDS.has(stepId)) {
       const npc = event.npc;
-      if (quest.getStage(player) < STAGE_STARTED || !player.isRegistered() || !npc?.isRegistered()
+      if (quest.getStage(player) < STAGE_STARTED || !player.isRegistered() || player.getHitpoints() <= 0 || !npc?.isRegistered()
         || api.core.World.getNpcs().get(npc.getIndex()) !== npc || npc.getId() !== npcId
         || (npc.getOwner() != null && npc.getOwner() !== player)
         || npc.getPrivateArea() !== player.getPrivateArea()

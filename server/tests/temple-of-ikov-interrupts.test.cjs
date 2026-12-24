@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/temple-of-ikov-interrupts.test.cjs
 //
-// The Fire Warrior's door scene of Temple of Ikov, cut short on each of its ticks: by a real spell or tablet teleport, a real death,
+// Temple of Ikov's timed scenes, each cut short on each of its ticks: by a real spell or tablet teleport, a real death,
 // a logout or the player's tasks being cancelled. Real packets, every plugin, the real map, the whole world turn.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -17,7 +17,7 @@ before(async () => {
   h.key = "temple_of_ikov";
   // The world's own turns land stars, which would be written over the saved ones.
   require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
-  await h.setup([[2646, 9870], [3222, 3222]], { definitions: true });
+  await h.setup([[2646, 9870], [3222, 3222], [2655, 9876], [2638, 9906], [2671, 9804], [2665, 9855], [2682, 9849], [2661, 9815], [2649, 9828]], { definitions: true });
   ({ core } = h);
   ({ TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"));
   ({ TeleportType } = require("../dist/game/model/teleportation/TeleportType"));
@@ -175,4 +175,143 @@ test("the Fire Warrior's door: his death in the scene ends it", async (t) => {
     assert.equal(h.stage(f), 40);
     leave(f);
   }
+});
+
+const click = (f, id, [x, y], clickType = 1) => f.connection.dispatch([{ type: "object_option", id, x, y, clickType }]);
+const boxOf = (f) => f.player.getPacketSender().getChatboxGroupId();
+const ownLocs = (f, [x, y]) => core.ObjectManager.objectsAt(new core.Location(x, y, 0)).filter((object) => object.getOwner() === f.player);
+async function until(f, done) {
+  for (let i = 0; i < 20 && !done(); i++) tick(f);
+  assert.ok(done(), "the scene has begun");
+}
+
+/**
+ * [scene, its ticks, how it starts, what must hold after it was cut short]. `begin` returns on the scene's first tick.
+ * Every scene must also let go of the player (`letGo`), leave no box up over a teleport or a death, and keep them where
+ * the interruption put them.
+ */
+const SCENES = [
+  ["Winelda's teleport", 12, async (t) => {
+    const f = actor(t, { stage: 40, at: [2655, 9877, 0] });
+    f.player.getInventory().add(new core.Item(core.ItemIdentifiers.LIMPWURT_ROOT, 20), false);
+    await h.talk(f, h.spawn(f, 3447, [2655, 9876, 0]));
+    for (let i = 0; i < 12 && !f.camera.length; i++) await h.continueLine(f);
+    assert.ok(f.camera.length, "the scene has begun");
+    return f;
+  }, (f, how, name) => {
+    assert.equal(h.stage(f), 60, `${name}: she has her roots`);
+    if (how === "a logout") assert.deepEqual(at(f), [2664, 9876, 0], `${name}: saved across the lava`);
+  }],
+  ["the Guardian's turn on the player", 3, async (t) => {
+    const f = actor(t, { stage: 60, at: [2638, 9907, 0] });
+    for (const set of ["setMaxLevel", "setCurrentLevel"]) f.player.getSkillManager()[set](core.Skill.HITPOINTS, 99, false);
+    f.player.setHitpoints(99);
+    const guardian = f.guardian = h.spawn(f, 3446, [2639, 9911, 0]);
+    const { ItemOnGround, State } = require("../dist/game/entity/impl/grounditem/ItemOnGround");
+    const staff = new ItemOnGround(State.SEEN_BY_EVERYONE, null, new core.Location(2638, 9906, 0),
+      new core.Item(core.ItemIdentifiers.STAFF_OF_ARMADYL, 1), false, 100, null, true);
+    core.ItemOnGroundManager.register(staff);
+    t.after(() => core.ItemOnGroundManager.deregister(staff));
+    f.said = [];
+    const forceChat = guardian.forceChat.bind(guardian), attack = guardian.getCombat().attack.bind(guardian.getCombat());
+    guardian.forceChat = (text) => { f.said.push(text); return forceChat(text); };
+    f.attacks = [];
+    guardian.getCombat().attack = (target) => { f.attacks.push({ tick: f.tick, hp: target.getHitpoints(), serial: target.getTeleportSerial() }); return attack(target); };
+    await new Promise((resolve) => setTimeout(resolve, 320)); // the 300 ms between two pickups
+    await f.connection.dispatch([{ type: "ground_item_action", itemId: core.ItemIdentifiers.STAFF_OF_ARMADYL, x: 2638, y: 9906, option: "Take" }]);
+    await until(f, () => f.said.length > 0);
+    f.serial = f.player.getTeleportSerial();
+    return f;
+  }, (f, how, name) => {
+    if (how === "their tasks cancelled") return; // still there for the Guardian to fight
+    assert.ok(f.attacks.every(({ hp, serial }) => hp > 0 && serial === f.serial), `${name}: it turns on nobody dead or gone`);
+    assert.equal(f.guardian.getCombat().getTarget() === f.player, false, `${name}: and leaves them be`);
+  }],
+  ["the lever on its bracket", 7, async (t) => {
+    const f = actor(t, { stage: 10, at: [2671, 9805, 0] }), { LEVER } = core.ItemIdentifiers;
+    f.player.getInventory().add(new core.Item(LEVER, 1), false);
+    await f.connection.dispatch([{ type: "item_on_object", widgetId: core.Inventory.INTERFACE_ID, objectId: 86, x: 2671, y: 9804,
+      itemId: LEVER, slot: f.player.getInventory().getSlotForItemId(LEVER) }]);
+    await until(f, () => h.shown(f));
+    await h.continueLine(f);
+    await until(f, () => ownLocs(f, [2671, 9804]).length === 1);
+    await click(f, 87, [2671, 9804]);
+    await until(f, () => f.player.getAttribute("agility.obstacle") != null);
+    return f;
+  }, (f, how, name) => {
+    if (how !== "their tasks cancelled") assert.equal(ownLocs(f, [2671, 9804]).length, 0, `${name}: the bracket is as it was`);
+    else assert.ok(ownLocs(f, [2671, 9804]).every((lever) => lever.getId() === 87), `${name}: to be pulled again, or back up`);
+  }],
+  ["the trapped lever, unsearched", 11, async (t) => {
+    const f = actor(t, { stage: 10, at: [2665, 9854, 0] });
+    for (const set of ["setMaxLevel", "setCurrentLevel"]) f.player.getSkillManager()[set](core.Skill.HITPOINTS, 60, false);
+    f.player.setHitpoints(60);
+    await click(f, 91, [2665, 9855], core.CacheDefinitions.getObject(91).actions.indexOf("Pull") + 1);
+    await until(f, () => f.player.getAttribute("agility.obstacle") != null);
+    return f;
+  }, (f, how, name) => {
+    assert.equal(ownLocs(f, [2665, 9855]).length, 0, `${name}: the lever is back up`);
+    assert.equal(h.stage(f), 10, name);
+  }],
+  ["the ladder out of the pit", 2, async (t) => {
+    const f = actor(t, { stage: 10, at: [2682, 9851, 0] });
+    await click(f, 101, [2682, 9849]);
+    await until(f, () => f.player.getAttribute("agility.obstacle") != null);
+    return f;
+  }],
+  ["the ice gate's refusal", 2, async (t) => {
+    const f = actor(t, { stage: 10, at: [2661, 9804, 0] });
+    await click(f, 90, [2661, 9803]);
+    await until(f, () => boxOf(f) === 229);
+    return f;
+  }],
+  ["the door of fear's stumble", 2, async (t) => {
+    const f = actor(t, { stage: 10, at: [2661, 9814, 0] });
+    await click(f, 95, [2661, 9815]);
+    await until(f, () => f.player.getForceMovement() != null);
+    return f;
+  }],
+  ["the bridge", 6, async (t) => {
+    const f = actor(t, { stage: 10, at: [2651, 9828, 0] });
+    f.player.getEquipment().setItem(core.Equipment.FEET_SLOT, new core.Item(core.ItemIdentifiers.BOOTS_OF_LIGHTNESS, 1));
+    assert.ok(f.player.getWeightKg() < 0);
+    await f.connection.dispatch([{ type: "move", worldX: 2647, worldY: 9828, modifierFlags: 0, run: false }]);
+    await until(f, () => f.player.getAttribute("agility.obstacle") != null);
+    return f;
+  }],
+];
+
+for (const [scene, length, begin, check] of SCENES) {
+  for (const [how, interrupt] of Object.entries(INTERRUPTS)) {
+    test(`${scene}, cut short by ${how} on every tick`, async (t) => {
+      for (let after = 0; after <= length; after++) {
+        const f = await begin(t), name = `${how} on tick ${after}`;
+        ticks(f, after);
+        interrupt(f);
+        const moved = how !== "their tasks cancelled" && how !== "a logout";
+        ticks(f, LONG_ENOUGH);
+        letGo(f, name);
+        if (moved) {
+          assert.equal(boxOf(f), -1, `${name}: no box left up`);
+          if (how !== "a death") assert.deepEqual(at(f), AWAY, name);
+          assert.ok(at(f)[1] < 9000, `${name}: out of the dungeon`);
+        }
+        await check?.(f, how, name);
+        leave(f);
+      }
+    });
+  }
+}
+
+// 7746f46d t2786-2787: the words, then on the next tick the words again for the second Take and the Guardian after the player.
+test("a second Take the tick after the Guardian's words does not put off its turn", async (t) => {
+  const f = await SCENES.find(([scene]) => scene === "the Guardian's turn on the player")[2](t);
+  await new Promise((resolve) => setTimeout(resolve, 320));
+  await f.connection.dispatch([{ type: "ground_item_action", itemId: core.ItemIdentifiers.STAFF_OF_ARMADYL, x: 2638, y: 9906, option: "Take" }]);
+  tick(f);
+  const turned = f.tick;
+  for (let i = 0; i < 2 && f.said.length < 2; i++) tick(f);
+  assert.deepEqual([f.said.length, f.attacks[0]?.tick], [2, turned]);
+  assert.equal(f.guardian.getCombat().getTarget() === f.player, true);
+  leave(f);
 });

@@ -69,7 +69,8 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
   inventory is full (Wiki). After the quest (Wiki, not recorded) a Guardian replaces a helper's lost
   pendant and attacks a player who sided with Lucien.
 - **Taking the staff (20d69018 t1606-1696):** the nearest Guardian says "That is not thine to take!" as
-  the player reaches it and turns on them the next tick (also 7746f46d t2786-2787); once that one is
+  the player reaches it and turns on them the next tick (also 7746f46d t2786-2787), unless they have
+  died by then (ours: no public recording); once that one is
   dead the next Take gives the staff.
 - **The staff to Lucien (7746f46d t3014-3037):** "You give Lucien the Staff of Armadyl." is an item box;
   the staff leaves the inventory only as the quest completes, after his last line.

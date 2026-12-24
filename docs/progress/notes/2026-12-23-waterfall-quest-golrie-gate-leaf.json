@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Waterfall Quest",
+  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: Golrie's gate opens to the nameless leaf 1548, as in public rsprox.com recording 885e3d5b (rev 243). It showed a second closed gate with an Open option. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
+  ]
+}

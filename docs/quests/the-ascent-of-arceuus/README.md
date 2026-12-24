@@ -235,7 +235,9 @@ The six recordings show 157 lines of the quest's page, all with the same head wh
 `server/plugins/quests/data/ascent-of-arceuus-chatheads.json` has them by speaker and words, and one more: Kaal-Mej-San's
 "The human returns." (8286), which 9405d6837b8244138374f753124a1f84 (revision 243, world 322, normal) has at ticks 11860
 and 12110, in A Kingdom Divided. Those seven are the only recordings on rsprox.com in which any of the quest's eight
-speakers has a line. On rsprox.net the quest's name is in recordings 727 and 1512, not read yet. All of the three Tasakaal's
+speakers has a line. On rsprox.net the quest's name is in recordings 727 and 1512, and neither shows the quest:
+727 stays at the Wintertodt camp, where Ignisia names it, and 1512 picks the Trapped Soul's dream in the Nightmare Zone and
+leaves it before any soul appears. All of the three Tasakaal's
 use `tasa_kaal_chathead_ready` (8286) and Lord Trobin's `arceuus_lord_ready` (8202). Inferred: a recorded line has its
 head in a talk none of them shows too ("Hello again." to Mori before Councillor Andrews). Lines none of them shows keep
 the head they had. `busy`, on from the tick after a talk opens until it closes, is not sent.

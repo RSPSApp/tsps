@@ -129,8 +129,9 @@ class ActionsActionsQuestHelper {
    * Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it
    * changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the
    * client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the
-   * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the
-   * whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
+   * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements; a puzzle's
+   * button it draws a box on is among `widgetHighlights` as `{ kind: "drawn", id, child? }`, two joined by an arrow as
+   * `{ kind: "drag", id, child, to }`) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
    * Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the
    * server keeps one session a player, so each would close the other's).
    */
@@ -193,7 +194,9 @@ class ActionsActionsQuestHelper {
     if (!reply) return fail("timeout", "Quest Helper sent no step within " + timeoutTicks + " ticks");
     if (reply.code) { qh.questKey = null; return fail("error", "Quest Helper: " + (reply.message ?? reply.code), { error: reply }); }
     qh.open = open;
-    return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step: reply.activeStep ?? null, result: reply });
+    const drawn = require("../../../quests/questhelper/DrawnButtons.QuestHelper").drawnButtons(reply.activeStep?.overlays); // the boxes it draws, as highlights
+    const step = drawn.length ? { ...reply.activeStep, widgetHighlights: [...(reply.activeStep.widgetHighlights ?? []), ...drawn] } : reply.activeStep ?? null;
+    return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step, result: reply });
   }
 }
 

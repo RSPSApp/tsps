@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Big Chompy Bird Hunting",
-  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: ogre bellows used on swamp bubbles fill the tick after with the same line, animation, graphic and sound as Suck, instead of at once with a line of ours (rsprox.com f918e1293cbf419f9d0074755fabbae4 t632-633, 4fe63981396c4167881a54e74f08bf79 t4970-4971 and t5488-5489). Verified by server/tests/big-chompy-recordings.test.cjs. Ours: with several pairs only the one used is filled. Existing task statuses are unchanged."
-}

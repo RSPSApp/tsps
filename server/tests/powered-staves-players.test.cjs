@@ -115,8 +115,8 @@ function wield({ player }, called) {
 const click = ({ connection }, { player: foe }) =>
   connection.dispatch([{ type: "player_option", index: foe.getIndex(), option: 1 }]);
 
-/** Clicks Attack with the staff; what the click and `n` ticks do. */
-async function attack(client, foe, called, { special = false, n = 6 } = {}) {
+/** Clicks Attack on the other player, or on `npc`, with the staff; what the click and `n` ticks do. */
+async function attack(client, foe, called, { special = false, n = 6, npc = null } = {}) {
   const { player } = client;
   for (const one of [client, foe]) { one.player.getCombat().reset(); one.player.setHitpoints(99); }
   ticks(6);
@@ -126,7 +126,7 @@ async function attack(client, foe, called, { special = false, n = 6 } = {}) {
   if (special) player.setSpecialActivated(true);
   client.lines.length = 0;
   client.shots = 0;
-  await click(client, foe);
+  await (npc ? client.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 2 }]) : click(client, foe));
   ticks(n);
   const result = {
     cast: client.shots > 0, spent: spent(), energy: player.getSpecialPercentage(), fighting: player.getCombat().getTarget() != null,
@@ -263,6 +263,69 @@ test("a refused staff spends no energy or charge with its special on", async (t)
   }
   const condemned = await attack(...both, "the accursed sceptre", { special: true });
   assert.deepEqual([condemned.cast, condemned.energy, condemned.refused], [true, 50, false], "Condemn still works");
+});
+
+const PLAIN = { magicAttack: 0, magicDamage: 0 };
+/** The best magic gear round the shadow; its plain bonuses are added up from the items' own. */
+function dress({ player }) {
+  const worn = { HEAD: I.ANCESTRAL_HAT, BODY: I.ANCESTRAL_ROBE_TOP, LEG: I.ANCESTRAL_ROBE_BOTTOM, AMULET: I.OCCULT_NECKLACE, HANDS: I.TORMENTED_BRACELET };
+  for (const [slot, id] of Object.entries(worn)) player.getEquipment().setItem(core.Equipment[`${slot}_SLOT`], new core.Item(id, 1));
+  const bonuses = [...Object.values(worn), I.TUMEKENS_SHADOW].map((id) => new core.Item(id, 1).getDefinition().getBonuses());
+  PLAIN.magicAttack = bonuses.reduce((sum, each) => sum + each[3], 0);
+  PLAIN.magicDamage = bonuses.reduce((sum, each) => sum + each[12], 0);
+  assert.ok(PLAIN.magicAttack > 100 && PLAIN.magicDamage > 10, JSON.stringify(PLAIN));
+}
+
+/** The attack roll and max hit `player`'s casts are rolled with from here on, as the combat events carry them. */
+function rolls(t, player) {
+  const seen = { attack: [], maximum: [] };
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", function (name, event) {
+    const answer = emit.call(this, name, event);
+    if (event?.attacker === player && name === "combat:magic-attack-roll") seen.attack.push(event.baseAttackRoll);
+    if (event?.attacker === player && name === "combat:hit-rolled") seen.maximum.push(event.maximum);
+    return answer;
+  });
+  return seen;
+}
+/** 99 Magic: 99 + 9 for the attack roll, floor(99 / 3) + 1 for the spell's own max hit. */
+const attackRoll = (multiplier) => 108 * (PLAIN.magicAttack * multiplier + 64);
+const maxHit = (multiplier) => Math.floor((34 * (1000 + PLAIN.magicDamage * multiplier * 10)) / 1000);
+const statsScreen = ({ player }) => [player.getBonusManager().getAttackBonus()[3], player.getBonusManager().getOtherBonus()[2]];
+
+// Wiki, Tumeken's shadow (revision 15411592): used against players, "the multiplier does not apply for balancing reasons".
+for (const [place, { stage }] of Object.entries(PLACES).filter(([, { minigame }]) => minigame)) {
+  test(`${place}: Tumeken's shadow multiplies nothing against a player`, async (t) => {
+    const [client, foe] = stage(t);
+    dress(client);
+    const seen = rolls(t, client.player);
+    for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) assert.ok((await attack(client, foe, "Tumeken's shadow")).cast);
+    assert.deepEqual([...new Set(seen.attack)], [attackRoll(1)], "its accuracy");
+    assert.deepEqual([...new Set(seen.maximum)], [maxHit(1)], "its max hit");
+    assert.deepEqual(statsScreen(client), [PLAIN.magicAttack * 3, PLAIN.magicDamage * 3], "the worn totals keep it");
+  });
+}
+
+test("Tumeken's shadow still triples against a monster, before and after a cast on a player", async (t) => {
+  const [client, foe] = pair(t, 3327, 4806); // the multi-combat part, and nobody hits back: only the clicks choose the target
+  for (const { player } of [client, foe]) player.setAutoRetaliate(false);
+  dress(client);
+  const npc = core.NPC.create(core.NpcIdentifiers.HILL_GIANT, new core.Location(3327, 4809, 0));
+  npc.setHitpointsLocked(true); // its 35 Hitpoints wouldn't outlast a cast
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  ticks(2);
+  const seen = rolls(t, client.player);
+  const cast = async (click) => {
+    seen.attack.length = seen.maximum.length = 0;
+    for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) assert.ok((await click()).cast, "cast");
+    return [[...new Set(seen.attack)], [...new Set(seen.maximum)]];
+  };
+  const onMonster = () => attack(client, foe, "Tumeken's shadow", { npc });
+  const onPlayer = () => attack(client, foe, "Tumeken's shadow");
+  assert.deepEqual(await cast(onMonster), [[attackRoll(3)], [maxHit(3)]]);
+  assert.deepEqual(await cast(onPlayer), [[attackRoll(1)], [maxHit(1)]]);
+  assert.deepEqual(await cast(onMonster), [[attackRoll(3)], [maxHit(3)]]);
 });
 
 /** Explosive Shatter goes off as it is pressed, at the player's target. */

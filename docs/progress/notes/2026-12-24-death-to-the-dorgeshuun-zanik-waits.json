@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death to the Dorgeshuun",
+  "note": "2026-12-24, Zanik, told to wait in the H.A.M. storerooms, no longer goes on facing the player, so a client and Quest Helper can tell she is waiting. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/deathtothedorgeshuun/Infiltration.DeathToTheDorgeshuun.js",
+    "server/tests/dorgeshuun-zanik-waits.test.cjs"
+  ]
+}

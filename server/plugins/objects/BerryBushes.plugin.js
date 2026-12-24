@@ -13,6 +13,9 @@
  * sound 2581, with no chat message. A full inventory gets "Your inventory is too full to
  * pick the berries from the bush." instead.
  *
+ * Caerula bushes, north of the Twilight Temple: each pick gives one berry and the bush never runs out (Wiki, Caerula bush,
+ * oldid=15173185). Ours, as no recording has one: the pick itself is a redberry bush's, and players don't wait for each other.
+ *
  * The farming-patch bushes share these names but not these ids, so their picks fall through.
  *
  * Romeo & Juliet's tailored cadava bush (fai_varrock_cadavabush_tailored 33183, 3264,3366) is one
@@ -43,14 +46,14 @@ let bushes;
 let pickAnimation;
 /** Tile key -> { original, current, generation }, for bushes that are not full. */
 const bushStates = new Map();
-/** Tiles with a pick under way this tick, so one berry is not picked twice. */
+/** Tiles with a pick under way this tick, so one berry is not picked twice; for an endless bush, the player picking. */
 const picking = new Set();
 
 function tileKey(location) {
   return `${location.getX()},${location.getY()},${location.getZ()}`;
 }
 
-/** Bush name -> { stages: [2 berries, 1 berry, empty] loc ids, item }. */
+/** Bush name -> { stages: [2 berries, 1 berry, empty] loc ids, item }; `endless`: one stage, never empty. */
 function bushesByName() {
   const { ObjectIdentifiers, ItemIdentifiers } = core;
   bushes ??= new Map([
@@ -62,6 +65,7 @@ function bushesByName() {
       stages: [ObjectIdentifiers.CADAVA_BUSH, ObjectIdentifiers.CADAVA_BUSH_2, ObjectIdentifiers.CADAVA_BUSH_3],
       item: ItemIdentifiers.CADAVA_BERRIES,
     }],
+    ["Caerula bush", { stages: [ObjectIdentifiers.CAERULA_BUSH], item: ItemIdentifiers.CAERULA_BERRIES, endless: true }],
   ]);
   return bushes;
 }
@@ -77,6 +81,10 @@ function later(ticks, action) {
 function stageOf(bush, object) {
   const id = object?.getId?.();
   return bush.stages.indexOf(id);
+}
+
+function isEmpty(bush, stage) {
+  return !bush.endless && stage === bush.stages.length - 1;
 }
 
 function bushFor(event) {
@@ -116,17 +124,18 @@ function regrow(key, generation, bush) {
 /** The pick's second tick: the berry, the sound, and the bush one stage emptier. */
 function finishPick(player, object, bush) {
   const key = tileKey(object.getLocation());
-  picking.delete(key);
+  picking.delete(bush.endless ? player : key);
   if (!player.isRegistered()) return;
   const state = bushStates.get(key) ?? { original: object, current: object, generation: 0 };
   const stage = stageOf(bush, state.current);
-  if (stage < 0 || stage >= bush.stages.length - 1) return;
+  if (stage < 0 || isEmpty(bush, stage)) return;
   if (player.getInventory().getFreeSlots() <= 0) {
     player.sendMessage(FULL_INVENTORY_MESSAGE);
     return;
   }
   player.getInventory().adds(bush.item, 1);
   core.Sounds.sendSound(player, core.Sound.PICK);
+  if (bush.endless) return;
   bushStates.set(key, state);
   setStage(state, bush, stage + 1);
   scheduleRegrow(key, state, bush);
@@ -186,7 +195,7 @@ function pickFromBush(event) {
   if (!found) return false;
   const { player, object } = event;
   const { bush, stage } = found;
-  if (stage === bush.stages.length - 1) {
+  if (isEmpty(bush, stage)) {
     player.sendMessage(EMPTY_MESSAGE);
     return true;
   }
@@ -194,7 +203,7 @@ function pickFromBush(event) {
     player.sendMessage(FULL_INVENTORY_MESSAGE);
     return true;
   }
-  const key = tileKey(object.getLocation());
+  const key = bush.endless ? player : tileKey(object.getLocation());
   if (picking.has(key)) return true;
   picking.add(key);
   pickAnimation ??= new core.Animation(core.CacheDefinitions.getSeqId(PICK_ANIMATION_NAME) ?? -1);
@@ -206,12 +215,13 @@ function pickFromBush(event) {
 
 module.exports = {
   name: "BerryBushes",
-  description: "Wild redberry and cadava bushes near Varrock: Pick-from takes a berry, and bushes regrow one berry at a time.",
+  description: "Wild redberry and cadava bushes near Varrock: Pick-from takes a berry, and bushes regrow one berry at a time. The caerula bushes by the Twilight Temple never run out.",
   register(api) {
     core = api.core;
     TaskManager = api.getTaskManager();
     api.onObjectInteraction("Redberry bush", { "Pick-from": pickFromBush });
     api.onObjectInteraction("Cadava bush", { "Pick-from": pickFromBush });
+    api.onObjectInteraction("Caerula bush", { "Pick-from": pickFromBush });
     api.persistAttribute(TAILORED_PICKED, 0);
     api.onPlayerLogin(restoreTailored);
     api.onCustomEvent("berry-bushes:fill-tailored", fillTailored);

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-24, branch fix/quests-ds2-map-pieces: a search for map pieces with a full pack no longer says they are all collected. Verified by server/tests/dragon-slayer-ii-map-pieces-full-pack.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
+    "server/tests/dragon-slayer-ii-map-pieces-full-pack.test.cjs"
+  ]
+}

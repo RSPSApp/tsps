@@ -104,6 +104,31 @@ for (const [titan, id] of [["branda", () => Shared.BRANDA_ID], ["eldric", () => 
   });
 }
 
+// Wiki, both titans' Pre-roll: the prayer scroll is "No longer dropped after reading the scroll".
+for (const [titan, id, scroll, unlocked] of [["branda", () => Shared.BRANDA_ID, "MYSTIC_VIGOUR_PRAYER_SCROLL", "MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE"],
+  ["eldric", () => Shared.ELDRIC_ID, "DEADEYE_PRAYER_SCROLL", "DEADEYE_UNLOCKED_ATTRIBUTE"]]) {
+  test(`${titan}: the prayer scroll drops until it is read, for each claimant on their own`, (t) => {
+    const scrollId = core.ItemIdentifiers[scroll];
+    const row = Drops.__internals.tablesByNpc.get(id())[0].entries.find((entry) => entry.item_id === scrollId);
+    const outOf = row.out_of;
+    row.out_of = 1; // every pre-roll that is made hits
+    t.after(() => { row.out_of = outOf; });
+    t.mock.method(Math, "random", () => 0.99);
+    const read = player(t), unread = player(t);
+    read.setAttribute(core.PrayerHandler[unlocked], true);
+    unread.getInventory().adds(scrollId, 1);
+    const session = encounter(t, [read, unread]);
+    die(session, session.branda, read);
+    die(session, session.eldric, read);
+    for (const npc of [session.branda, session.eldric]) {
+      npc.setAttribute(Shared.DAMAGE_DEALT_ATTRIBUTE, Object.fromEntries([read, unread].map((p) => [p.getUsername(), 300])));
+    }
+    for (const p of [read, unread]) loot(p, session[titan]);
+    assert.equal(read.getInventory().getAmount(scrollId), 0, "read: no other one");
+    assert.equal(unread.getInventory().getAmount(scrollId), 2, "carried, not read: another one");
+  });
+}
+
 // A seeded, statistical check that the own roll really repeats the table: without it every assertion above would still
 // pass if rollTable ignored `rolls`. The claim's own roll is `npc-drops:roll-table` with this filter (ownRoll()).
 const seeded = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-24, branch fix/quests-heart-of-darkness: follower_npc (varp 447) names Itzla (14053) while he follows and is cleared when he goes (rsprox 237/01140, 226/01695); a pet keeps its value. Verified by server/tests/p2p-varlamore-group-2-parity.test.cjs, not in game. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheHeartOfDarkness.Quest.js",
-    "server/tests/p2p-varlamore-group-2-parity.test.cjs"
-  ]
-}

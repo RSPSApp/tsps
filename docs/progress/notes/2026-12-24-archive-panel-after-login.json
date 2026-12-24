@@ -1,0 +1,7 @@
+{
+  "item": "Raids/The Fractured Archive",
+  "note": "2026-12-24, branch fix/raid-panel-after-login: a raider who logs back in has the Archive's HUD again (the party, the timer): the login's game window, sent once more as Play is pressed on the welcome screen, closed it. A spectator still has no inventory or combat tab, and the lobby's party overlay is there after Play as well. Verified by server/tests/raid-panel-after-login.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/raid-panel-after-login.test.cjs"
+  ]
+}

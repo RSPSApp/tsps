@@ -70,7 +70,7 @@ const ITEM = {
   SICKLE_B: core.ItemIdentifiers.SILVER_SICKLE_B_,
   EMERALD: core.ItemIdentifiers.EMERALD,
   CHISEL: core.ItemIdentifiers.CHISEL,
-  CHAIN: core.ItemIdentifiers.CHAIN,
+  CHAIN: core.ItemIdentifiers.CHAIN_2,
   AIR_RUNE: core.ItemIdentifiers.AIR_RUNE,
   COSMIC_RUNE: core.ItemIdentifiers.COSMIC_RUNE,
   AIR_STAFF: core.ItemIdentifiers.STAFF_OF_AIR,
@@ -241,6 +241,7 @@ function harness() {
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(handler => handler(event)),
     spawnNpc: spawn,
     removeNpc: npc => { if (npc) npc.removed = true; },
+    sendMultiChatboxPrompt: (_player, _title, _yes, accept) => accept(),
   }, { get: (target, key) => target[key] ?? noop });
   require('../plugins/quests/quests/TasteOfHope.Quest')(api);
   // PluginManager registers Quests.plugin.js before skills/EnchantJewellery.plugin.js.
@@ -651,6 +652,7 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
 
   search(OBJ.SICKLE);
   search(OBJ.CHAIN);
+  assert.equal(p.items.get(ITEM.CHAIN), 1, 'the crate gives the current chain');
   p.items.set(ITEM.EMERALD, 1);
   p.items.set(ITEM.CHISEL, 1);
   // The emerald sickle is Crafting's (tests/gem-sickles-crafting.test.cjs); the quest says when it can be made.
@@ -937,9 +939,9 @@ test('the wire keeps the cache-gated rubble, mercenaries and Kael reachable', ()
   sent = p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 6396).at(-1);
   assert.equal(sent[2], 20, 'the Safalaan briefing still shows the mercenaries');
 
-  // QH's native-20 instruction is an attempt to climb the rubble. It must
-  // reach the imported guarded-attempt scene at stage 5, then the actual
-  // mercenary conversation advances to the Harpert step/native 30.
+  // QH's native-20 instruction is an attempt to climb the rubble, and its next
+  // one is Harpert at native 30: it has no mercenary step. The imported
+  // guarded-attempt scene must lead there, and so must the mercenaries.
   transcriptCalls = [];
   const attempt = { player: p, objectId: 32650, definition: { id: 32549 }, handled: false };
   h.objectInteraction.forEach(handler => handler(attempt));
@@ -949,11 +951,15 @@ test('the wire keeps the cache-gated rubble, mercenaries and Kael reachable', ()
     page: PAGE,
     variant: 'vampyric-espionage-attempting-to-climb-up-the-rubble-near-the-bank',
   });
-  assert.equal(h.quest.getStage(p), 5, 'the guard scene does not invent a mercenary conversation');
+  assert.equal(h.quest.getStage(p), 10, 'the guard turning the player back leads to Harpert');
+  sent = p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 6396).at(-1);
+  assert.equal(sent[2], 30, 'the rubble attempt moves the wire to talk to Harpert');
+
+  h.quest.setStage(p, 5);
   assert.equal(h.variant(NPC.MERC), 'vampyric-espionage-talking-to-the-mercenaries');
   assert.equal(h.quest.getStage(p), 10);
   sent = p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 6396).at(-1);
-  assert.equal(sent[2], 30, 'the real mercenary step moves the wire to talk to Harpert');
+  assert.equal(sent[2], 30, 'the mercenaries move the wire to talk to Harpert too');
 
   // The Kael of the speech-of-hope recovery is a world spawn at Ver Sinhaza.
   const spawns = require('../data/definitions/npc-spawns.json');

@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: A running swamp decay timer comes round in the grotto, where Filliman's camp turns it away with its line, as in rsprox.com 246a75687d774303bc4aab9b9ebc6378 t4962 and e4757109cfba4f7b90d7db9c82e2833d t1650; before, it ended there. The next strike is 200 ticks on. On the finished grotto's plane 1 the timer still ends with \"The swamp decay effect is now over.\", as in rsprox.net 1638 t3513. Verified by server/tests/swamp-decay-chill.test.cjs and, through the entrance at stages 65 and 110, server/tests/mort-myre-ghasts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/plugins/areas/SwampDecay.plugin.js",
+    "server/tests/swamp-decay-chill.test.cjs",
+    "server/tests/mort-myre-ghasts.test.cjs"
+  ]
+}

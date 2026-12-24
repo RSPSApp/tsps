@@ -20,6 +20,10 @@ const Battle = require("../plugins/minigames/duelarena/Battle.DuelArena");
 const Matchmaking = require("../plugins/minigames/duelarena/Matchmaking.DuelArena");
 const Legacy = require("../plugins/minigames/DuelArena.plugin")._test;
 const SoulWars = require("../plugins/minigames/soulwars/Match.SoulWars");
+const { FriendsChatManager: FriendsChat } = require("../plugins/interface/FriendsChatManager");
+const ClanWars = require("../plugins/minigames/clanwars/Match.ClanWars");
+const ClanCommon = require("../plugins/minigames/clanwars/Common.ClanWars");
+const ClanRules = require("../plugins/minigames/clanwars/Rules.ClanWars");
 const { ObjectIdentifiers } = require("../dist/util/ObjectIdentifiers");
 
 const FIGHT_TICKS = 16;
@@ -209,6 +213,66 @@ test("leaving Castle Wars or a Soul Wars game that is over leaves no wait and no
   assert.equal(soul.player.getHitpoints(), 99);
 });
 
+test("a Clan Wars battle: its entrance follows the same rule, and leaving it ends its fight", async (t) => {
+  const s = await visit(t, [3130, 3627]);
+  const { core, player, other, foe } = s;
+  const teams = [player, other];
+  for (const someone of [...teams, foe]) {
+    someone.setLongUsername(core.Misc.stringToLongBigInt(someone.getUsername()));
+    FriendsChat.onLogin(someone);
+  }
+  for (const owner of teams) {
+    owner.getRelations().setFriendsChatChannelName(owner.getUsername());
+    owner.getRelations().setFriendsChatRanks(-1, -1, 2);
+    assert.equal(FriendsChat.join(owner, owner.getUsername(), false), true);
+  }
+  const agree = () => ClanWars.start({ players: teams, channelKeys: teams.map((owner) => ClanCommon.channel(owner).key),
+    rules: Object.freeze(ClanRules.create()) });
+  const join = (entrant) => {
+    object(core, entrant, ObjectIdentifiers.CHALLENGE_PORTAL, [3131, 3627]);
+    press(core, entrant, "clanwars_confirm:button");
+  };
+  const inside = (game) => teams.map((entrant) => game.members.has(entrant));
+
+  const first = agree();
+  hit(s);
+  join(player);
+  join(other);
+  assert.deepEqual([inside(first), s.lines.at(-1)], [[false, true], Entering.UNDER_ATTACK]);
+  await s.ticks(4);
+  assert.equal(99 - player.getHitpoints(), DAMAGE, "the hit lands");
+  await s.ticks(FIGHT_TICKS);
+  join(player);
+  assert.deepEqual(inside(first), [true, true], "the team gets its fighter once the fight is over");
+
+  // The same teams fight, and agree the next battle straight after.
+  await s.ticks(Math.max(0, first.starts - core.World.getProcessCycle()) + 1);
+  assert.equal(first.phase, "combat");
+  const hitpoints = player.getHitpoints();
+  hit({ ...s, foe: other });
+  player.getCombat().setUnderAttack(other);
+  first.finish(0);
+  assert.equal(Entering.inPlayerFight(player), false);
+  const second = agree();
+  await s.ticks(1);
+  join(player);
+  join(other);
+  assert.deepEqual(inside(second), [true, true]);
+  await s.ticks(4);
+  assert.ok(player.getHitpoints() >= hitpoints);
+
+  // Watching a battle that is on follows the rule too.
+  await s.ticks(Math.max(0, second.starts - core.World.getProcessCycle()) + 1);
+  assert.equal(second.phase, "combat");
+  assert.equal(FriendsChat.join(foe, player.getUsername(), false), true);
+  foe.getCombat().setUnderAttack(player);
+  join(foe);
+  assert.equal(second.members.has(foe), false);
+  await s.ticks(FIGHT_TICKS);
+  join(foe);
+  assert.deepEqual([second.members.has(foe), second.observers.has(foe)], [true, true]);
+  second.finish(null);
+});
 test("a monster's attack keeps nobody out of a game or a duel", async (t) => {
   const s = await visit(t, [3141, 3637, 1]);
   s.player.getCombat().setUnderAttack(s.core.NPC.create(6594, new s.core.Location(3141, 3636, 1)));

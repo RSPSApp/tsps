@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Lunar Diplomacy",
+  "note": "2026-12-24, a player whom Meteora or Rimae Sirsalis has told about the ceremonial clothing is shown as told with that line, not only after the next login; a talk left before it changes nothing. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LunarDiplomacy.Quest.js",
+    "server/tests/lunar-clothing-intros.test.cjs"
+  ]
+}

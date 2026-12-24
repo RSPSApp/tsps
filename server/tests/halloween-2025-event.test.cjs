@@ -244,6 +244,8 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   }
   assert.equal(f.player.getInventory().getAmount(core.CacheDefinitions.getObjId("cert_pumpkin")), 0, "no tradeables under 24 hours");
   assert.ok(f.messages.includes("You've completed the Halloween event: Spook-a-thon Decoration Contest"));
+  assert.deepEqual(f.messages.filter(text => text.startsWith("You've received a holiday item")), ["hw25_grim_reaper_top", "hw25_grim_reaper_bottoms", "hw25_grim_reaper_gloves", "hw25_chair_obj_reward"]
+    .map(symbol => `You've received a holiday item: <col=ef1020>${core.CacheDefinitions.getItem(core.CacheDefinitions.getObjId(symbol)).name}</col>`));
   tick(2);
   assert.ok(interfaceOpen(f, "eventscroll"), "the event-complete scroll stays open");
   f.player.closeInterruptibleInterfaces();

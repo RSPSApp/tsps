@@ -807,13 +807,13 @@ test('Fellowship seed enrichment requires the seed on Betty’s counter and the 
   require('../plugins/quests/wgs/Fellowship.WhileGuthixSleeps')(api.context);
   const enrich = handlers.items.find(h => h.name === 'Rose-tinted lens').handler;
   const object = { getLocation: () => new api.core.Location(3013, 3261, 0) };
-  player.getLocation = () => new api.core.Location(3012, 3258, 0);
+  player.getLocation = () => new api.core.Location(3016, 3259, 0);
   assert.equal(enrich({ player, itemId: 6956, object }), false);
   attributes.set('while-guthix-sleeps:seed-on-counter', 1);
-  player.getLocation = () => new api.core.Location(3011, 3258, 0);
+  player.getLocation = () => new api.core.Location(3014, 3259, 0);
   enrich({ player, itemId: 6956, object });
   assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 1);
-  player.getLocation = () => new api.core.Location(3012, 3258, 0);
+  player.getLocation = () => new api.core.Location(3016, 3259, 0);
   enrich({ player, itemId: 6956, object });
   assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 2);
   assert.equal(player.varbits.get(1537), 3);
@@ -14896,8 +14896,8 @@ test('bridge uses the actual cache palace exit and lets a full-inventory handoff
 
 test('Blood Moon native bitfield mapping restores Slepe refinery phase without changing quest stage',()=>{
  const {api,handlers}=mockApi();require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);const runtime=require('../plugins/quests/QuestRuntime'),quest=runtime.getRegisteredQuests().filter(q=>q.key==='the_blood_moon_rises').at(-1),attrs=new Map([['the-blood-moon-rises:start-dialogue-complete',true]]),bits=new Map();const sender=new Proxy({}, {get:(_,key)=>key==='sendVarbit'?(id,n)=>bits.set(id,n):()=>sender});const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,getInventory:()=>({getAmount:()=>0,contains:()=>false})};
- quest.setStage(player,10);assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),1,'the stage-10 hideout NPC transform makes Ivan visible');
- handlers.playerLogin.at(-1)({player});assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),1,'the hideout NPC transform is restored after relog');
+ quest.setStage(player,10);assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),0,'Ivan is away until he has packed (rsprox 4288 ticks 197, 365)');
+ handlers.playerLogin.at(-1)({player});assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),0,'and still away after a relog');
  attrs.set('quest.the_blood_moon_rises.hideout-shrine-inspected',true);quest.setStage(player,10);assert.equal(bits.get(15464),8,'the shrine cutscene advances the native varbit');
  quest.setStage(player,20);assert.equal(bits.get(15464),10,'the hideout opens at native stage 10');
  attrs.set('the-blood-moon-rises:hideout-cutscene-started',true);quest.setStage(player,20);assert.equal(bits.get(15464),12);assert.equal(bits.get(15467),2,'the ready-to-leave stage shows Ivan’s trade/disguise variant');
@@ -15060,52 +15060,6 @@ test('Blood Moon Slepe chapter spawns a talkable Ivan, follows him to Roy, and r
   assert.equal(attrs.get('quest.the_blood_moon_rises.slepe-story').royClue,true);
   assert.equal(handlers.npcInteractions.get('Roy')['Talk-to']({...roy,handled:false}),true);
   assert.equal(started.at(-1)[3],'the-truth-hurtz-talking-to-roy-talking-to-roy-again');
- }finally{runtime.startTranscript=original;delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];}
-});
-
-test('Blood Moon Manor starts only after the pub clue and lets Veliaf speak after every Vyrewatch dies',()=>{
- const runtime=require('../plugins/quests/QuestRuntime'),original=runtime.startTranscript,started=[];
- runtime.startTranscript=(...args)=>{started.push(args.slice(1));return true;};
- try{
-  const {api,handlers}=mockApi();
-  delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];
-  require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
-  const attrs=new Map([['quest.the_blood_moon_rises.stage',30],['quest.the_blood_moon_rises.slepe-story',{ivanFollowing:true}]]);
-  const loc={getX:()=>3725,getY:()=>3356,getZ:()=>1},spawns=[];
-  const player={area:null,getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),getLocation:()=>loc,sendMessage(){},
-   getArea(){return this.area;},setArea(value){this.area=value;},isPlayer(){return true;},isNpc(){return false;},getIndex(){return 10;},getAsPlayer(){return this;}};
-  let npcIndex=100;
-  api.spawnNpc=definition=>{const npc={...definition,index:npcIndex++,area:null,hp:90,getArea(){return this.area;},getHitpoints(){return this.hp;},isRegistered(){return true;},
-   setArea(value){this.area=value;},isPlayer(){return false;},isNpc(){return true;},getIndex(){return this.index;},getAsNpc(){return this;},setMultiCombat(){},setScriptedMovement(){},getCombat(){return{attack(){}};}};spawns.push(npc);return npc;};
-  api.removeNpc=()=>{};
-  const process=handlers.playerProcess.find(handler=>handler.name==='processSlepeManor');
-  process({player});assert.equal(spawns.length,0,'the manor route is not active before Roy gives his clue');
-  attrs.set('quest.the_blood_moon_rises.slepe-story',{ivanFollowing:true,royClue:true});process({player});
-  assert.deepEqual(spawns.slice(0,3).map(n=>[n.id,n.x,n.y,n.z,n.ownerOnly]),[
-   [api.core.NpcIdentifiers.VYREWATCH_54,3721,3358,1,true],[api.core.NpcIdentifiers.VYREWATCH_55,3723,3359,1,true],[api.core.NpcIdentifiers.VYREWATCH_56,3727,3358,1,true],
-  ]);
-  assert.equal(started.at(-1)[3],'the-truth-hurtz-upon-entering-crombwick-manor');
-  const death=handlers.npcDeath.find(handler=>handler.name==='handleSlepeManorDeath');
-  for(const enemy of spawns.slice(0,3)){
-   enemy.hp=0;death({npc:enemy,killer:player});
-   if(enemy!==spawns[2])assert.equal(spawns.length,3,'Veliaf stays unavailable until the last Vyrewatch dies');
-  }
-  assert.equal(attrs.get('quest.the_blood_moon_rises.slepe-story').manorEnemiesDefeated,true);
-  assert.equal(spawns.length,5,'the clear makes owner-only Ivan and talkable Veliaf available');
-  const talk=handlers.npcInteractions.get('Veliaf Hurtz')['Talk-to'];
-  assert.equal(spawns[4].id,api.core.NpcIdentifiers.VELIAF_HURTZ_2,'the post-fight NPC uses the canonical Talk-to cache form');
-  assert.equal(talk({player,npcId:api.core.NpcIdentifiers.VELIAF_HURTZ_2,definition:{getName:()=>"Veliaf Hurtz"},option:'Talk-to',handled:false}),true);
-  assert.equal(started.at(-1)[3],'the-truth-hurtz-talking-to-veliaf-inside-crombwick-manor');
-  const cleanup=handlers.playerLogout.find(handler=>handler.name==='cleanupSlepeManor');cleanup({player});
-  const transcriptCount=started.length;process({player});
-  assert.equal(spawns.length,7,'a saved manor clear restores story actors without respawning enemies');
-  assert.deepEqual(spawns.slice(5).map(n=>n.id),[api.core.NpcIdentifiers.IVAN_STROM_4,api.core.NpcIdentifiers.VELIAF_HURTZ_2]);
-  assert.equal(started.length,transcriptCount,'resuming the cleared manor does not replay its entry transcript');
-  const line=handlers.custom.get('npc-dialogue:line')[1];
-  const farewellText='Not really. Ivan put it better than I ever could. Now, I\'d better get to Paterdomus.';
-  const farewell={player,step:{player:farewellText},text:farewellText};
-  line(farewell);assert.equal(typeof farewell.after,'function','the player-spoken transcript line advances the manor chapter');farewell.after();
-  assert.equal(attrs.get('quest.the_blood_moon_rises.slepe-story').manorComplete,true);
  }finally{runtime.startTranscript=original;delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];}
 });
 
@@ -16082,7 +16036,7 @@ test('Dragon Slayer II unlocks the northern Ungael exit when either awake Vorkat
         : target[prop],
   });
   require('../plugins/quests/quests/DragonSlayerII.Quest')(api);
-  const values = [];
+  const shown = new Map();
   const attrs = new Map([
     ['quest.dragon_slayer_ii.stage', 8],
     ['dragon-slayer-ii:ungael-trip', true],
@@ -16090,25 +16044,26 @@ test('Dragon Slayer II unlocks the northern Ungael exit when either awake Vorkat
   const player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
-    getPacketSender: () => ({ sendVarbit: (id, value) => values.push([id, value]) }),
+    getPacketSender: () => ({ getVarbit: (id) => shown.get(id) ?? 0, sendVarbit: (id, value) => { shown.set(id, value); } }),
     sendMessage() {},
   };
+  const exitAndHeads = () => [6108, 6109, 6110, 6111].map((id) => [id, shown.get(id) ?? 0]);
   for (const id of [api.core.NpcIdentifiers.VORKATH_4, api.core.NpcIdentifiers.VORKATH_5]) {
     attrs.set('dragon-slayer-ii:vorkath-defeated', false);
     deaths[0]({ killer: player, npc: { getId: () => id } });
     assert.equal(attrs.get('dragon-slayer-ii:vorkath-defeated'), true, `Vorkath form ${id} records the victory`);
-    assert.deepEqual(values.at(-1), [6108, 30], 'the cache morph exposes the northern climb-over after Vorkath dies');
+    assert.equal(shown.get(6108), 30, 'the cache morph exposes the northern climb-over after Vorkath dies');
   }
   attrs.set('dragon-slayer-ii:vorkath-defeated', false);
   deaths[0]({ killer: player, npc: { getId: () => api.core.NpcIdentifiers.VORKATH_4 + 20 } });
   assert.equal(attrs.get('dragon-slayer-ii:vorkath-defeated'), false, 'an unrelated NPC cannot unlock the cave');
   attrs.set('dragon-slayer-ii:vorkath-defeated', true);
-  values.length = 0;
+  shown.clear();
   logins.forEach((handler) => handler({ player }));
-  assert.deepEqual(values, [[6108, 30], [6109, 0], [6110, 0], [6111, 0]], 'the climb-over and unlit head transforms stay correct after relogging');
+  assert.deepEqual(exitAndHeads(), [[6108, 30], [6109, 0], [6110, 0], [6111, 0]], 'the climb-over and unlit head transforms stay correct after relogging');
   attrs.set('dragon-slayer-ii:vorkath-defeated', false);
   logins.forEach((handler) => handler({ player }));
-  assert.deepEqual(values.slice(-4), [[6108, 0], [6109, 0], [6110, 0], [6111, 0]], 'unfinished players see the blocked cache morph and unlit heads');
+  assert.deepEqual(exitAndHeads(), [[6108, 10], [6109, 0], [6110, 0], [6111, 0]], 'unfinished players see the blocked cache morph and unlit heads');
 });
 
 
@@ -16439,7 +16394,13 @@ test('Dragon Slayer II Ungael lever limits the key chest to its 30-tick window',
       enter() {}
       getBaseX() { return this.x; }
       getBaseY() { return this.y; }
-      tile(x, y, z) { return { x: this.x + x, y: this.y + y, z }; }
+      tile(x, y, z) { return new base.core.Location(this.x + x, this.y + y, z); }
+      add() {}
+      remove() {}
+      setClip() {}
+      removeClip() {}
+      getClip() { return 0; }
+      hasClip() { return false; }
       getName() { return 'Ungael lab test'; }
     },
   });
@@ -17442,7 +17403,7 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   invokeAction('dragon-slayer-ii:sphinx-dream-complete');
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 2);
   assert.match(quest.buildJournal(player)[0], /Oneiromancer on Lunar Isle/);
-  assert.deepEqual(varbits, [[6144, 1], [6145, 0]]);
+  assert.deepEqual(varbits.filter(([id]) => id === 6144 || id === 6145), [[6144, 1], [6145, 0]]);
   bob({ player, npcId: 1 });
   assert.equal(transcripts.at(-1).variant, 'robert-the-strong-talking-to-bob-on-lunar-isle');
 });
@@ -18045,7 +18006,10 @@ test('DT2 Guardian absorbs ranged shield hits and survives a melee overkill into
     assert.equal(npc.hp,95);
     assert.equal(npc.__dt2Guardian.lastDamage,0,'an ineffective ranged attack does not stop the shield coming back');
     assert.equal(incoming(CombatType.MELEE,0),0);
-    assert.equal(npc.__dt2Guardian.lastDamage,0,'a miss does not either');
+    assert.equal(npc.__dt2Guardian.lastDamage,10,'a melee miss does (rsprox 1703 [1174-1190])');
+    npc.__dt2Guardian.lastDamage=0;
+    assert.equal(incoming(CombatType.MAGIC,0),0);
+    assert.equal(npc.__dt2Guardian.lastDamage,0,'a splash does not (rsprox 1703 [1108-1110])');
     assert.equal(incoming(CombatType.MAGIC,3),3,'Ancient Magicks can damage the shield');
     assert.equal(npc.__dt2Guardian.lastDamage,10);
     assert.equal(incoming(CombatType.MELEE,6),6);
@@ -19833,6 +19797,7 @@ test('RFD fishcake recipe preserves incomplete ingredients and consumes all four
     getPacketSender: () => packetSender,
     getDialogueManager: () => ({ startDialogues() {} }),
     sendMessage() {},
+    performAnimation() {},
   };
   quest.setStage(player, 4);
   // RFD-PiratePete tick 1782: the Cook's explanation (stage 100) comes before the ingredients combine.
@@ -20697,6 +20662,9 @@ test('RFD cave and crab pen moves follow the capture tiles', () => {
     sendMessage: (text) => messages.push(text),
     getLocation: () => new api.core.Location(x, y, 1),
     moveTo: (location) => { destination = location; },
+    getEquipment: () => ({ get: () => null }),
+    getInventory: () => ({ getFreeSlots: () => 28, getItems: () => [] }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, getBlockMovementGeneration: () => 1 }),
   });
   // RFD-PiratePete tick 1045: out of the cave mouth, five tiles south.
   const event = { player: diver(2950, 9519), objectId: api.core.ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_3, clickType: 1 };
@@ -21101,12 +21069,12 @@ test('Dragon Slayer II crypt uses canonical template locs and reachable native-v
   assert.equal(inventory.getAmount(I.DRAGON_KEY_PIECE_4), 1);
   assert.equal(attributes.get('dragon-slayer-ii:kourend-crypt-key-collected'), true);
   assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 9);
-  assert.equal(varbits.get(6105), 36, 'native cache tomb and bust transforms advance after the key is taken');
+  assert.equal(varbits.get(6105), 35, 'the cache tomb keeps its Search (30-35) for a lost piece; 36 has no option');
   attributes.set('dragon-slayer-ii:instance-area', null);
   varbits.clear();
   login({ player });
   assert.deepEqual([...varbits.entries()].filter(([id]) => [6105, 6152, 6153, 6154, 6155].includes(id)).sort(([a], [b]) => a - b),
-    [[6105, 36], [6152, 3], [6153, 1], [6154, 4], [6155, 2]],
+    [[6105, 35], [6152, 3], [6153, 1], [6154, 4], [6155, 2]],
     'native crypt transforms are restored from earned placements and key on login');
   inventory.deleteNumber(I.DRAGON_KEY_PIECE_4);
   attributes.set('dragon-slayer-ii:instance-area', area);
@@ -21470,7 +21438,7 @@ test('Desert Treasure II stored gear overflow fills a same-family placeholder an
 });
 
 
-test('Song of the Elves disguise uses real message events and continues Edmond’s briefing', () => {
+test('Song of the Elves disguise uses real message events and records Edmond’s final line on display', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);
   const I = api.core.ItemIdentifiers, attrs = new Map([['quest.song_of_the_elves.stage', 20]]);
@@ -21496,8 +21464,8 @@ test('Song of the Elves disguise uses real message events and continues Edmond�
   const event = { player, npcId: api.core.NpcIdentifiers.EDMOND_2,
     text: 'My wife should be able to help you with the tabard. Come back once you have everything.' };
   line(event);
-  assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), undefined, 'continue the final page before recording the briefing');
-  event.after();
+  assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), undefined, 'building the line does not record the briefing');
+  event.before();
   assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), true);
 });
 

@@ -2,12 +2,13 @@
 
 The reusable scheduler is the foundation of the Holiday & seasonal events tracker section.
 It does not implement an annual activity. Each activity's window is configured in
-`plugins/world/data/events.json`, and the five holiday events grant their once-per-account
+`plugins/world/data/events.json`, and the six holiday events grant their once-per-account
 rewards through the shared helper below: Christmas Din-Dins (`christmas-2025`), A Change of
 Claus (`christmas-2026`, plus `christmas-2026-tradeables` for accounts that finish it with under
 24 hours of play), Easter 2026
-(`easter-2026`), the 25th Anniversary (`anniversary-2026`) and Halloween 2025
-(`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables).
+(`easter-2026`), the 25th Anniversary (`anniversary-2026`), Halloween 2025
+(`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables) and All Trick,
+No Treats (`halloween-2026`, plus `halloween-2026-tradeables` in the same way).
 
 Each event keeps its own saved progress as the first gate, and its own capacity precheck so
 its refusal messages are unchanged. The helper then re-plans and commits the grant and
@@ -16,8 +17,9 @@ event sends `events:record-completion` when its own progress already shows the c
 (Christmas phase `complete`, the Easter `complete` bit, Birthday `rewarded`, Halloween stage
 `COMPLETE` and `tradeableClaimed`). A rolled-back progress save therefore still cannot claim
 twice, and nobody loses a claim. A window that repeats an event reuses its key, as the events
-themselves never reset per year. Christmas 2025 is not repeated in 2026: live runs only A Change
-of Claus then ([source](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md)).
+themselves never reset per year. The 2025 Christmas and Halloween events are not repeated in 2026:
+live runs only that year's own ([Christmas](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md),
+[Halloween](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2026-source.md)).
 
 ## Configuration and contract
 
@@ -57,7 +59,7 @@ reason, and activates no content. Dates are not extrapolated into future years.
   `active`. Unknown keys and a stopped scheduler are inactive. No internal Set/Map escapes.
 - `events:grant-reward` is the shared once-per-account reward helper. Content sends
   `{ player, eventKey, completion?, rewards: [{ itemId, amount }], take?: [{ itemId, amount }],
-  unlock?: [cache obj names] }`. `take` lists items the event consumes in the same commit
+  unlock?: [cache obj names], announce? }`. `take` lists items the event consumes in the same commit
   (the serving platter, the runaway egg): they leave the planning copy first, so their slots
   are free for the rewards, and an item that is not held refuses with `missing-items`.
   `completion` defaults to `eventKey`; give each annual run its own key (e.g. `christmas-2025`)
@@ -70,6 +72,9 @@ reason, and activates no content. Dates are not extrapolated into future years.
   and `add` rules before changing anything, so a grant is all or nothing and a refusal never
   records the completion. `unlock` names (cache symbols such as `win05_hat1`) are passed to
   `holiday-rewards:unlock` for Diango's retrieval; an unknown name refuses the whole grant.
+  `announce(unlocked)`, when given, runs once the items are in the inventory and before
+  `events:completion-recorded`: chat lines sent there come before the music track that event
+  unlocks, as on live. `unlocked` is the `unlock` names that were still locked.
   The helper does not check that the player is still online: a delayed caller must.
   Item ids come from the content plugin, never from the scheduler, and the content plugin
   chooses the player-facing message for each `reason`.

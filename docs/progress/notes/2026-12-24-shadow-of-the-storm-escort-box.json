@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Shadow of the Storm",
+  "note": "2026-12-24, branch fix/shadow-of-the-storm-escort-box-rsprox-parity: \"Evil Dave escorts you into the demonic throne room.\" stays open without a continue line through the whole escort, until Dave's \"Master! This person wants to join us!\" takes its place, as rsprox.com recordings 6fda120df59944eb819955286a075c63 (t2726-2764) and db1de8c79abf40dcbc4a6e81251646b3 (t13132-13169) show. Until now the end of the talk at the portal closed it on the tick it opened. Existing task statuses are unchanged."
+}

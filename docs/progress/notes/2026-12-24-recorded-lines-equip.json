@@ -1,0 +1,9 @@
+{
+  "item": "Economy, trading & banking/Inventory & equipment",
+  "note": "2026-12-24, branch fix/recorded-chat-lines: An item above the player's skill levels is refused with \"You are not a high enough level to use this item.\" and the levels it needs (rsprox 7cdbbe6c t352, t429); the serpentine helm has its own line (c3e72485 t5541). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/model/equipment/EquipmentRequirements.ts",
+    "server/plugins/items/SerpentineHelm.plugin.js",
+    "server/tests/recorded-refusal-lines.test.cjs"
+  ]
+}

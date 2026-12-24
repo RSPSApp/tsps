@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: Ulizius says \"Oh my! You're still alive!\" as a player leaves Mort Myre by the gate, as in rsprox.com 59a6ff70e49b49f29d121f34b536292e t1194, 7be30aa0934f4aec9d0b9a04a7b9769f t7613, e4757109cfba4f7b90d7db9c82e2833d t1160, f2d78b6760e1404bb83717557c94b738 t10743, rsprox.net 1638 t1005 and the Wiki; before, he said nothing. Verified by server/tests/nature-spirit-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/nature-spirit-rsprox-parity.test.cjs"
+  ]
+}

@@ -45,12 +45,21 @@ const landedDamage = new WeakMap();
 
 /** The combat credit total can contain queued overkill. Count actual HP loss per splat. */
 function hitResolved({ attacker, target, hit }) {
+  countLanded(attacker, target, hit.getHits());
+}
+
+/** An incendiary cannonball's burn is its captain's damage too, though it's no hit of its own. */
+function burnHit({ attacker, target, hit }) {
+  countLanded(attacker, target, [hit]);
+}
+
+function countLanded(attacker, target, splats) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.() || !common.creatureOf(target)) return;
   let landed = landedDamage.get(target);
   if (!landed) landedDamage.set(target, landed = new WeakMap());
   // The shared combat owner decides when this player's earlier fight has expired/reset.
   if (!target.getCombat().damageMapContains(attacker)) landed.set(attacker, 0);
-  for (const part of hit.getHits()) {
+  for (const part of splats) {
     part.onApplied((taken) => landed.set(attacker, (landed.get(attacker) ?? 0) + taken));
   }
 }
@@ -244,6 +253,7 @@ function removeCorpse(npc) {
 function attach(api) {
   common.init(api);
   api.onCombatHitResolved(hitResolved);
+  api.onCustomEvent("combat:burn-hit", burnHit);
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(onDeath);
   api.onCustomEvent("sea-combat:reward-context", rewardContext);

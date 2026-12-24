@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: The completion scroll lists the Quest Points and the three experience lines alone, with the blessed sickle at zoom 400 and position 78,128 and jingle 154, as in rsprox.com b63de824bdba4e69aa92d65753388aa8 t3851 and d30354628ae147f1862ab1a8685d2e2a t500; before, it listed four more rewards, drew the sickle at zoom 1 and played jingle 238. Verified by server/tests/nature-spirit-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/nature-spirit-rsprox-parity.test.cjs"
+  ]
+}

@@ -1116,6 +1116,7 @@ test('a rejected owned quest-start hook preserves a replacement conversation and
   });
   const old = { player: f.player, npcId: core.NpcIdentifiers.MARTIN_THE_MASTER_GARDENER, variant: { page, variant }, exact: true, select: () => [choice] };
   PM.emitCustomEvent('npc-dialogue:start', old);
+  await nextLine(f); // the box about this player's low levels
   await choose(f, choice.options.findIndex(option => option.hook === hook) + 1);
   assert.equal(refused, true, 'the real prerequisite handler rejected this start');
   assert.equal(replacement.handled, true);

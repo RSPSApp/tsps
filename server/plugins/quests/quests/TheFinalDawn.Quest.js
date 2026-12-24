@@ -384,6 +384,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const TEMPLE_CHEST_SOLVED_ATTRIBUTE = "the-final-dawn:chest-lockpick-solved";
   const TEMPLE_PATROL_TILE = { x: 1684, y: 9706, z: 0 };
   const TEMPLE_PATROL_MAX_X = 1703;
+  // Captures 3128 and 1162: a tile a tick, the next step four ticks after he reaches an end, or after the one before he shouts.
+  const TEMPLE_PATROL_END_WAIT = 3;
+  const TEMPLE_PATROL_SHOUT_WAIT = 2;
   const TEMPLE_PATROL_KICK_TILE = { x: 1679, y: 9698, z: 0 };
   const POTATO_SACK_ITEM = 5424; // sack_potato_3
   const TEMPLE_ENTRY_OBJECTS = new Set([56528, 56539, 56540]); // chamber entry and door
@@ -919,7 +922,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (existing?.isRegistered?.() && existing.getId?.() === definition.id) {
       const at = existing.getLocation?.();
-      if (at && (at.getX() !== definition.x || at.getY() !== definition.y || at.getZ() !== definition.z)) {
+      if (at && !definition.patrols && (at.getX() !== definition.x || at.getY() !== definition.y || at.getZ() !== definition.z)) {
         existing.moveTo?.(new Location(definition.x, definition.y, definition.z));
       }
       return existing;
@@ -990,16 +993,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Owner-only temple patrol from capture 3128; stops at the Enforcer fight. */
   function startTemplePatrol(player, npc) {
     if (patrolStates.has(player)) return;
-    const state = { npc, x: TEMPLE_PATROL_TILE.x, direction: 1, key: {} };
+    const state = { npc, x: npc.getLocation().getX(), direction: 1, wait: 0, key: {} };
     patrolStates.set(player, state);
     const step = () => {
       if (patrolStates.get(player) !== state || npc.isRegistered?.() === false) return;
-      state.x += state.direction;
-      if (state.x > TEMPLE_PATROL_MAX_X || state.x < TEMPLE_PATROL_TILE.x) {
-        state.direction *= -1;
-        state.x += state.direction * 2;
-      }
-      npc.moveTo?.(new Location(state.x, TEMPLE_PATROL_TILE.y, TEMPLE_PATROL_TILE.z));
       const location = player.getLocation();
       const guard = npc.getLocation?.();
       if (
@@ -1013,6 +1010,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
         npc.forceChat?.("This area is off limits to you!");
         player.sendMessage("A guard spots you in a restricted area and kicks you out.");
         player.moveTo(new Location(TEMPLE_PATROL_KICK_TILE.x, TEMPLE_PATROL_KICK_TILE.y, TEMPLE_PATROL_KICK_TILE.z));
+        state.wait = TEMPLE_PATROL_SHOUT_WAIT;
+      } else if (state.wait > 0) {
+        state.wait--;
+      } else if (guard && !npc.isNeedsPlacement()) {
+        // Walked, not placed: an NPC placed anew each tick is never sent to the player he throws out.
+        state.x += state.direction;
+        npc.getMovementQueue().addCheckpoint(new Location(state.x, TEMPLE_PATROL_TILE.y, TEMPLE_PATROL_TILE.z));
+        if (state.x >= TEMPLE_PATROL_MAX_X || state.x <= TEMPLE_PATROL_TILE.x) {
+          state.direction = state.x >= TEMPLE_PATROL_MAX_X ? -1 : 1;
+          state.wait = TEMPLE_PATROL_END_WAIT;
+        }
       }
       TaskManager.submit(new CountdownTask(state.key, 1, step));
     };
@@ -1036,7 +1044,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       : null);
     const patrolActive = stage >= STAGE_SERMON && stage < STAGE_FIGHT;
     const patrol = syncTracked(player, "temple-patrol", patrolActive
-      ? { id: TEMPLE_PATROL_ID, ...TEMPLE_PATROL_TILE, wanderRadius: 0 }
+      ? { id: TEMPLE_PATROL_ID, ...TEMPLE_PATROL_TILE, wanderRadius: 0, patrols: true }
       : null);
     if (patrolActive && patrol) startTemplePatrol(player, patrol);
     else stopTemplePatrol(player);

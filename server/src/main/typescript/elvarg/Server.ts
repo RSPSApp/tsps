@@ -182,6 +182,8 @@ export class Server {
   }
 
   private static installGlobalCrashHandlers() {
+    // A dead log pipe (EPIPE) would otherwise loop: the handler below logs to the same pipe.
+    for (const out of [process.stdout, process.stderr]) out.on("error", () => {});
     process.on("uncaughtException", (err) => {
       console.error("[fatal] uncaughtException", err);
     });

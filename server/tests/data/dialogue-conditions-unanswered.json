@@ -1542,10 +1542,8 @@
   },
   "Dream Mentor": {
    "scene": {
-    "If the player does not have any free inventory space:": 2,
     "If the player does not have at least 30,000 coins:": 1,
     "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 1 free inventory space:": 2,
     "If the player has at least 30,000 coins:": 1,
     "If the player has enough money:": 1,
     "If the player has lost their Lunar staff:": 1
@@ -2369,12 +2367,6 @@
    "state": {
     "If the player is not the group's leader:": 1,
     "If the player is the group's leader:": 1
-   }
-  },
-  "Guard (Mountain Camp)": {
-   "quest": {
-    "If the player has done The Fremennik Trials:": 1,
-    "If the player has not done The Fremennik Trials:": 1
    }
   },
   "Guard Vemmeldo": {
@@ -3781,10 +3773,8 @@
     "Before a certain event in While Guthix Sleeps:": 1
    },
    "items": {
-    "If the player does not have any free inventory space:": 2,
     "If the player does not have at least 30,000 coins:": 1,
     "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 1 free inventory space:": 2,
     "If the player has at least 30,000 coins:": 1,
     "If the player has enough money:": 1,
     "If the player has lost their Lunar staff:": 1

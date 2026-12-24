@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Death to the Dorgeshuun",
-  "note": "2026-12-24, branch fix/ham-robes-dorgeshuun: while the quest is under way, H.A.M. members hand over a piece of the robes one time in five after the clue roll, each of the seven pieces as likely as another (Wiki, H.A.M. Member). The main table's 1/102 a piece applied throughout before. Verified by server/tests/thieving-pickpocket.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/data/pickpocketing.json",
-    "server/plugins/skills/thieving/Pickpocket.Thieving.js",
-    "server/tests/thieving-pickpocket.test.cjs"
-  ]
-}

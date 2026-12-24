@@ -116,7 +116,7 @@ yarn sync:loc-teleports --captures loc-teleports.json --report report.json   # e
 - **Already right:** tsps already goes there.
 - **Another plugin's loc:** Agility, quests, the Stronghold of Security, the Werewolf course. Content that claims a ladder through `ladders:climb` counts as its owner.
 - **Travel networks:** one loc with far-apart destinations and no dialogue, where an interface picks the destination: spirit trees and the Magic Mushtrees have their own plugins ([spirit-trees.md](spirit-trees.md)); the shipyard portal is Sailing's.
-- **Dialogue choices:** "Climb up or down?" where the captures saw only one answer. Ladders keeps asking.
+- **Dialogue choices:** "Climb up or down?" where the captures saw only one answer. Ladders keeps asking there ([climbing.md](climbing.md#a-plain-climb)).
 - **Several destinations from one tile:** something other than where the player stands decides.
 - **Decisions:**
   - Sailing and the shipyard;
@@ -147,6 +147,13 @@ Examples:
 
 Every entry was clicked again with the plugin loaded, and all 346 land where live OSRS does (the open trapdoors in their opened state).
 
+## One-way stairs without a capture (2026-12-23)
+
+A plain "Climb" goes the one way the map pairs it up ([climbing.md](climbing.md#a-plain-climb)). Three need an entry, because the map gives no landing or the wrong one:
+- **The ladder out of the Ourania Cave** (29636, at 3015, 5630): up to (2453, 3231), beside the ladder in. The landing is Shortest Path's (its [transports.tsv](https://github.com/Skretzo/shortest-path/blob/cc41b0674ef11d9ac29709014ba6d6faca72e06a/src/main/resources/transports/transports.tsv)); no recording on rsprox.net or rsprox.com has it.
+- **Mount Karuulm's lower steps down** (34531, at 1330, 10205): the recorded way up beside them (rsprox 3013) walked back, each side to its own tile, with the timing and line of the recorded steps one floor higher.
+- **The Ferox Enclave stairs at 3142, 3635 on the first floor** (39643): up to (3142, 3637, 2), as in Shortest Path and like the recorded stairs beside them (3141, 3635).
+
 ## Gates
 
 Locs live OSRS turned some players away from need their requirement before they can be added. It's decided by hand in `loc-teleport-sync.json` under `requirements` (from the Wiki), with the captured refusal. The sync copies it into the entries, including ones already in the data, and the plugin checks the gates in order before the move.
@@ -168,6 +175,8 @@ Locs live OSRS turned some players away from need their requirement before they 
 | Chaos Temple ladder (2939, 3518) | Total level 500 | "You need a skill total of 500 and a set of Zamorak robes equipped to go upstairs." |
 | | Zamorak monk robes or Zamorak robe top and legs, worn | The Monk of Zamorak: "You better dress appropriately, if you want to go up there!" |
 | Mos Le'Harmless underwater stairs (3788, 9254) | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | "You cannot go diving without your diving helmet and diving apparatus!" |
+| The Great Conch's steps down to the Coral Nurseries (3272, 2463) | Troubled Tortugans started ([Wiki](https://oldschool.runescape.wiki/w/Coral_Nurseries)) | Not captured, ours: "You need to have started Troubled Tortugans to climb down these steps." |
+| | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | Not captured here: the Mos Le'Harmless stairs' line |
 | The Elid crevice (all three tiles) | A rope used on it once | A message box: "That looks too steep to safely climb down with just your bare hands." |
 | Araxxor's lair web tunnel (3655, 9814) | 92 Slayer, Priest in Peril, an araxyte or spider task | Not captured: the lair's own lines ("You need a Slayer level of at least 92 to enter Araxxor's lair.") |
 | Shilo Village's gem mine ladder (2825, 2998) | The Medium Karamja Diary's reward claimed (varbit 3598; [Wiki](https://oldschool.runescape.wiki/w/Shilo_Village_mine)) | None: the client shows no ladder. The climb is rsprox 3030, ticks 833-837 |
@@ -637,6 +646,16 @@ stairs and ropes and then found nothing on the map either way; the tower's ladde
 - **Ranging Guild:** the tower ladder 11661, past the middle floor to plane 2, and its ladder down (11662), back to the
   ground. Ladders left the player going down on the middle floor, whose ladder only climbs up. They play the ordinary
   ladder's climbs (828 and 827) and ticks.
+
+The steps between the Great Conch and the Coral Nurseries (#10094), added on 2026-12-24, asked the same question and went
+nowhere:
+
+- **Down** (57904 at 3272,2463) lands on 3288,8868,1 and **up** (57903 at 3284,8868,1) on 3271,2463, after two ticks. The
+  landings and ticks are the [shortest-path plugin](https://github.com/Skretzo/shortest-path)'s (`transports.tsv`, "Coral
+  Nurseries"): no recording on rsprox.net or rsprox.com has the steps, and the agent's `transports.json` doesn't either.
+- **No animation, sound or fade:** no source has one.
+- Only the way down has a gate (Gates above). What is down there is in
+  [farming.md](farming.md#the-coral-nurseries).
 
 ## Jatizso's wall towers
 

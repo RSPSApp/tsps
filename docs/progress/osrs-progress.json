@@ -32258,11 +32258,10 @@
                   }
                 ],
                 "uncovered": [
-                  "Live places the scroll's key at 78,128 (ea271680 t407, 9e40ac5d t149); main does not send the place.",
                   "The journal's words follow a recording that is not public (steps 5, 15, 25, 45, 50, 70 and 80) and are our own at the other steps; no public recording of the opened journal was read for this audit.",
                   "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, and opens the quest rating prompt (interface 983, varp 6239); in 9e40ac5d it fills the run energy. Not sent by this quest on main."
                 ],
-                "notes": "As recorded on main (#9788): the quest ends as Ulsquire's last line is continued, and the scroll has the key at zoom 400, the points and the two skills only, and jingle 154."
+                "notes": "As recorded on main (#9788): the quest ends as Ulsquire's last line is continued, and the scroll has the key at zoom 400, the points and the two skills only, and jingle 154. Since 2026-12-24 the key is also placed at 78,128, as on the same ticks (ea271680 t407, 9e40ac5d t149)."
               }
             ]
           }

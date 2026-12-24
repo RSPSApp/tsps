@@ -100,6 +100,19 @@ name a recording by its first eight characters.
   after his fall (t1409). Ours (no public recording): a player who dies before that tick has none, and one who dies,
   teleports or is moved after it keeps it and hears his words when they next speak to him. Open: as he falls live also runs
   the script 5931, turns his options off and sets his level to 81.
+- **fixed** The battle at the Teomat is ordinary combat. Before, scripted pairs traded blows that always hurt, from the
+  fourth tick on, and the guards never fell. Now the cultists strike as the screen comes back, two ticks after the copy
+  loads, and the allies answer two ticks later (7c529e18 t2558-2562); hits can miss; guards have 28 hitpoints, Itzla 80
+  and cultists 25 (cache, and the recordings' bars); a guard can fall (7c529e18 t2634, t2663, c01f812a t3016, f767aa45
+  t10179, 5cf2495e t14427); a cultist the player hits turns on them (7c529e18 t2599). A fighter whose opponent fell takes
+  another two ticks later, as in 34 of the 51 waits in the four rsprox.com recordings (the others take three to twelve).
+  The guards keep the cache's melee defence bonuses, which are 0, so a cultist hurts one on about 40% of blows here, against
+  97 of 329 (29%) in the four rsprox.com recordings; no source gives them armour. Inferred: an even choice of the next
+  opponent, and that Itzla never falls (no public recording brings him near it).
+- **fixed** Four Neltas of Ralos and one of Ranul (13265, 13266, 13270, 13271, 13276) walk about the Teomat during the
+  attack, up to five tiles from where they start, without options (7c529e18 t2559, c01f812a t2968, f767aa45 t10107, 5cf2495e
+  t14355, rsprox.net 1695 t2317); they were missing.
+- **open** In the battle live also plays the fight's area sounds for the pairs around the player.
 
 ## Runs
 

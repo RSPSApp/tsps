@@ -34,8 +34,6 @@ module.exports = function registerTwilightPromiseQuest(api) {
     CountdownTask,
     DialogueChainBuilder,
     GameObject,
-    HitDamage,
-    HitMask,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
@@ -195,10 +193,17 @@ module.exports = function registerTwilightPromiseQuest(api) {
   /** The execution heard (rsprox.com 7c529e18 ticks 1749-1750): the swing, then the blow and the fall a tick later; [sound, delay]. */
   const ENNIUS_STRIKE_SOUND = [2500, 5];
   const VELAM_FALL_SOUNDS = [[1979, 0], [512, 20]];
-  const SPAR_ATTACKS = { guard: 401, guardBlock: 403, cultist: 386, cultistBlock: 388, itzla: 390, itzlaBlock: 388 };
-  const SPAR_TICKS = 4;
-  // The capture gives attacks and blocks but no max hits (the two sides are level 81 and level 34).
-  const SPAR_DAMAGE = { min: 1, max: 4 };
+  /**
+   * The battle is ordinary NPC combat, with the cache's levels and hitpoints (guards 28, Itzla 80, cultists 25). The Wiki has
+   * no page for the allies' maximum hits: these are what the recordings' hits reach and what the cache's Strength levels give.
+   */
+  const ITZLA_MAX_HIT = 6;
+  const GUARD_MAX_HIT = 4;
+  /** The cultists strike as the screen comes back, their victims two ticks later (rsprox.com 7c529e18 ticks 2558-2562). */
+  const BATTLE_START_TICKS = 2;
+  const ALLY_ANSWER_TICKS = 2;
+  /** A fighter whose opponent fell finds another two ticks later (7c529e18 ticks 2617-2619, c01f812a 3020-3022): 34 of 51 recorded waits, the others longer. */
+  const REJOIN_TICKS = 2;
 
   // Azali's escort.
   const FOLLOW_STRAY_DISTANCE = 10;
@@ -253,6 +258,15 @@ module.exports = function registerTwilightPromiseQuest(api) {
     { id: 12926, tile: [1441, 3171], face: [1441, 3169] },
     { id: 12927, tile: [1444, 3176], face: [1443, 3176] },
   ];
+  /** The Neltas of the Teomat walk about during the attack, without options (rsprox.com 7c529e18 tick 2559, c01f812a 2968, f767aa45 10107, 5cf2495e 14355). */
+  const BATTLE_BYSTANDERS = [
+    { id: NpcIdentifiers.NELTA_OF_RALOS_4, tile: [1448, 3178] },
+    { id: NpcIdentifiers.NELTA_OF_RALOS_5, tile: [1449, 3185] },
+    { id: NpcIdentifiers.NELTA_OF_RALOS_9, tile: [1442, 3190] },
+    { id: NpcIdentifiers.NELTA_OF_RALOS_10, tile: [1454, 3180] },
+    { id: NpcIdentifiers.NELTA_OF_RANUL_5, tile: [1457, 3191] },
+  ];
+  const BYSTANDER_WANDER = 5;
   const BATTLE_LOCS = [
     { id: 52800, x: 1433, y: 3142, face: 0 }, { id: 52639, x: 1437, y: 3181, face: 3 },
     { id: 52639, x: 1442, y: 3181, face: 1 }, { id: 52617, x: 1440, y: 3190, face: 1 },
@@ -1528,14 +1542,14 @@ module.exports = function registerTwilightPromiseQuest(api) {
   }
 
   /**
-   * The Teomat's guards and Itzla are quest actors, so the cultists' blows may drop their health
-   * bar but never take them out of the scene: they recover and rejoin the fight.
+   * The guards can fall, as in the recordings (7c529e18 ticks 2634 and 2663, c01f812a 3016). Itzla has a part in what follows:
+   * no recording brings him near it, so in ours he recovers and rejoins the fight.
    */
-  function keepBattleAllyStanding(event) {
+  function keepItzlaStanding(event) {
     const npc = event.npc;
     const player = npc?.__questSceneOwner;
     const scene = player ? Scenes.get(player) : null;
-    if (!scene || scene.name !== "battle" || !scene.allies?.includes(npc)) return;
+    if (!scene || scene.name !== "battle" || npc !== scene.itzla) return;
     event.preventDeath = true;
     npc.getCombat().reset?.();
     const max = npc.getMaxHitpoints?.() ?? npc.getHitpoints?.() ?? 1;
@@ -1551,11 +1565,10 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   function beginBattle(player) {
     if (Scenes.get(player) || stage(player) !== STAGE_BATTLE) return;
-    Scenes.hold(player);
+    player.getPacketSender().sendInterfaceRemoval(); // his line goes with the fade (7c529e18 tick 2556)
     Scenes.fade(player, true);
     Scenes.controls(player, true);
-    Scenes.later(player, 2, () => {
-      player.getDialogueManager().reset();
+    whenDark(player, () => {
       const scene = openScene(player, "battle", TEOMAT_BOUNDS, { multi: true, canAttack: canAttackInBattle }, [1441, 3179, 0]);
       scene.kills = 0;
       Scenes.face(player, [1441, 3178]);
@@ -1564,26 +1577,34 @@ module.exports = function registerTwilightPromiseQuest(api) {
       scene.allies = [...scene.guards, scene.itzla].filter(Boolean);
       Scenes.actor(scene, SERVIUS_BATTLE_ID, [1453, 3172], [1453, 3177]);
       Scenes.actor(scene, METZLI_BATTLE_ID, [1449, 3195], [1449, 3194]);
+      for (const { id, tile } of BATTLE_BYSTANDERS) Scenes.actor(scene, id, tile, null, { wanderRadius: BYSTANDER_WANDER })?.setEnabledOps?.(0);
       scene.cultists = BATTLE_CULTISTS.map((entry) => {
         const npc = Scenes.actor(scene, entry.id, entry.tile, entry.face);
         if (npc) npc.__tpPartner = entry.partner === "itzla" ? scene.itzla : scene.guards[entry.partner] ?? null;
         return npc;
       });
       for (const loc of BATTLE_LOCS) Scenes.loc(scene, loc);
-      Scenes.later(scene, 1, () => {
-        const attacker = scene.cultists[BATTLE_CULTISTS.findIndex((entry) => entry.player)];
-        attacker?.getCombat().attack(player);
-      });
-      Scenes.later(scene, 2, () => {
+      beat(scene, BATTLE_START_TICKS, () => {
         Scenes.fade(player, false);
         Scenes.controls(player, false);
+        for (const cultist of scene.cultists) cultist?.getCombat().attack(cultist.__tpPartner ?? player);
+        for (const ally of scene.allies) {
+          const distance = (cultist) => cultist.getLocation().getDistance(ally.getLocation());
+          const [nearest] = scene.cultists.filter((cultist) => cultist?.__tpPartner === ally).sort((a, b) => distance(a) - distance(b));
+          if (!nearest) continue;
+          ally.getCombat().attack(nearest);
+          ally.getCombat().setAttackDelay(ALLY_ANSWER_TICKS);
+        }
+        rejoin(player, scene, new Map());
       });
-      Scenes.later(scene, 4, () => {
-        Scenes.closeFade(player);
-        for (const cultist of scene.cultists) engage(cultist);
-        spar(player, scene, 0);
-      });
+      beat(scene, 4, () => Scenes.closeFade(player));
     });
+  }
+
+  function defineAllies() {
+    const { NpcDefinition } = api.core;
+    Object.assign(NpcDefinition.forId(ITZLA_FIGHTER_ID), { maxHit: ITZLA_MAX_HIT });
+    for (const { id } of BATTLE_GUARDS) Object.assign(NpcDefinition.forId(id), { maxHit: GUARD_MAX_HIT });
   }
 
   function canAttackInBattle(attacker, target) {
@@ -1594,62 +1615,24 @@ module.exports = function registerTwilightPromiseQuest(api) {
     return scene.cultists.includes(npc) ? true : false;
   }
 
-  /** The tile beside `partner` on the side the cultist came from: the capture's pairs stand two apart. */
-  function meleeTile(cultist, partner) {
-    const from = cultist.getLocation(), at = partner.getLocation();
-    return new Location(at.getX() + Math.sign(from.getX() - at.getX()), at.getY() + Math.sign(from.getY() - at.getY()), at.getZ());
-  }
-
-  /** Sends an idle cultist into reach of its ally, facing it. */
-  function engage(cultist) {
-    const partner = cultist?.__tpPartner;
-    if (!cultist?.isRegistered?.() || !partner?.isRegistered?.()) return;
-    const at = partner.getLocation(), from = cultist.getLocation();
-    Scenes.face(cultist, at);
-    const tile = meleeTile(cultist, partner);
-    if (from.getX() !== tile.getX() || from.getY() !== tile.getY()) cultist.getMovementQueue().addSteps(tile);
-  }
-
-  /** One exchange: the attacker swings, the defender blocks, and the blow takes real hitpoints. */
-  function sparHit(attacker, defender, swing, block) {
-    const at = attacker.getLocation(), to = defender.getLocation();
-    Scenes.face(attacker, to);
-    Scenes.face(defender, at);
-    attacker.performAnimation(new Animation(swing));
-    defender.performAnimation(new Animation(block));
-    // These are scripted blows, so neither fighter has a combat target. Refresh the combat
-    // stopwatch the same way an ordinary hit would, so both count as fighting.
-    attacker.getCombat()?.getLastAttack?.().reset?.();
-    defender.getCombat()?.getLastAttack?.().reset?.();
-    const damage = SPAR_DAMAGE.min + Math.floor(Math.random() * (SPAR_DAMAGE.max - SPAR_DAMAGE.min + 1));
-    defender.getCombat()?.getHitQueue?.().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
-  }
+  const fighting = (mobile) => mobile?.isRegistered?.() === true && mobile.getHitpoints() > 0;
 
   /**
-   * The guards and Itzla fight the cultists for real: the pairs close to melee range, then trade
-   * swings until one side falls. Cultist deaths count however they are earned, so the allies can
-   * finish the eight, as the Wiki says they can.
+   * Each tick, a fighter left without a living opponent waits its turn and takes another: an ally one of the cultists, a
+   * cultist one of the allies or the player. The recordings show no rule in the choice, so ours is an even one. A cultist
+   * the player hits turns on them by itself, as any NPC in multi-way combat does.
    */
-  function spar(player, scene, beat) {
-    Scenes.later(scene, SPAR_TICKS / 2, () => {
-      if (Scenes.get(player) !== scene) return;
-      scene.cultists.forEach((cultist, index) => {
-        const partner = cultist?.__tpPartner;
-        if (!cultist?.isRegistered?.() || (cultist.getHitpoints?.() ?? 1) <= 0) return;
-        if (!partner?.isRegistered?.() || (partner.getHitpoints?.() ?? 1) <= 0) return;
-        if (cultist.getLocation().getDistance(partner.getLocation()) > 1) {
-          if (!cultist.getMovementQueue().hasPendingWork?.()) engage(cultist);
-          return;
-        }
-        const itzla = partner === scene.itzla;
-        // Stagger the pairs so the whole line does not swing on the same tick.
-        if ((beat + index) % 2 === 0) {
-          sparHit(partner, cultist, itzla ? SPAR_ATTACKS.itzla : SPAR_ATTACKS.guard, SPAR_ATTACKS.cultistBlock);
-        } else {
-          sparHit(cultist, partner, SPAR_ATTACKS.cultist, itzla ? SPAR_ATTACKS.itzlaBlock : SPAR_ATTACKS.guardBlock);
-        }
-      });
-      spar(player, scene, beat + 1);
+  function rejoin(player, scene, idle) {
+    Scenes.later(scene, 1, () => {
+      for (const fighter of [...scene.allies, ...scene.cultists]) {
+        if (!fighting(fighter)) continue;
+        const waited = fighting(fighter.getCombat().getTarget()) ? 0 : (idle.get(fighter) ?? 0) + 1;
+        idle.set(fighter, waited);
+        if (waited < REJOIN_TICKS) continue;
+        const foes = scene.allies.includes(fighter) ? scene.cultists.filter(fighting) : [...scene.allies, player].filter(fighting);
+        if (foes.length) fighter.getCombat().attack(foes[Math.floor(Math.random() * foes.length)]);
+      }
+      rejoin(player, scene, idle);
     });
   }
 
@@ -1665,7 +1648,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (!scene || scene.name !== "battle" || event.preventDeath || !scene.cultists.includes(npc)) return;
     scene.kills++;
     player.sendMessage(`Enemies Defeated: ${scene.kills}/${BATTLE_CULTISTS.length}`);
-    if (scene.kills >= BATTLE_CULTISTS.length) Scenes.later(scene, 3, () => beginAftermath(player));
+    if (scene.kills >= BATTLE_CULTISTS.length) beat(scene, 3, () => beginAftermath(player));
   }
 
   /** Servius, gravely wounded: the guard's report, then he is carried away. */
@@ -1815,6 +1798,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
     onReward: grantReward,
   });
 
+  // After the NPC definitions load, which would replace anything set as the plugins register.
+  api.onServerStartup(defineAllies);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
@@ -1843,7 +1828,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onCustomEvent("combat:damage-applied", updateMezanHud);
   api.onNpcHitModify(blockMezanHit);
   api.onNpcBeforeDeath(keepMezanStanding);
-  api.onNpcBeforeDeath(keepBattleAllyStanding);
+  api.onNpcBeforeDeath(keepItzlaStanding);
   api.onNpcBeforeDeath(handleCultistDeath);
   api.onPlayerProcess(handleProcess);
   api.onPlayerLogin(handleLogin);

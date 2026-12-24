@@ -100,7 +100,8 @@ function harness(name) {
         setPet: noop, setOwner: noop, getOwner: () => definition.owner,
         setCombatXpMultiplier: value => { npc.multiplier = value; },
         getCombat: () => ({
-          attack: player => { npc.target = player; }, reset: () => { npc.target = null; },
+          attack: target => { npc.target = target; }, reset: () => { npc.target = null; },
+          getTarget: () => npc.target ?? null, setAttackDelay: noop,
           getLastAttack: () => lastAttack,
           getHitQueue: () => ({
             addPendingDamage(hits) {
@@ -1124,42 +1125,14 @@ test('TP Teomat: Itzla (40, 42), Metzli and the attack (44), eight cultists (46)
   h.continueUntil(p, () => /I need you outside, now!/.test(p.text)); p.manager.advance(); h.tick(2);
   const cultists = h.npcs.filter(npc => !npc.removed && npc.id >= 12918 && npc.id <= 12923);
   const guards = h.npcs.filter(npc => !npc.removed && npc.id >= 12924 && npc.id <= 12927);
-  assert.equal(cultists.length, 8); h.tick(1); assert.equal(cultists.find(npc => npc.id === 12918).target, p);
-  // Run the production out-of-combat regeneration for every battle actor from here on.
-  for (const npc of [...cultists, ...guards]) npc.__process = true;
-  h.simulateNpcProcess = true;
-  // Every pair with an ally closes to melee range and trades real hits.
-  const doomed = cultists.find(npc => npc.id === 12923);
-  h.tick(7);
-  for (let i = 0; i < 4 && cultists.some(npc => !npc.removed && npc.__tpPartner && npc.getLocation().getDistance(npc.__tpPartner.getLocation()) > 1); i++) h.tick(1);
-  for (const cultist of cultists) {
-    if (!cultist.__tpPartner || cultist.removed) continue;
-    assert.ok(cultist.getLocation().getDistance(cultist.__tpPartner.getLocation()) <= 1, `cultist ${cultist.getId()} closes to melee range`);
-    assert.ok(cultist.__tpPartner.animations.length > 0, `ally paired with cultist ${cultist.getId()} fights`);
-  }
+  assert.equal(cultists.length, 8); h.tick(2);
+  // The fight itself is ordinary NPC combat: tests/twilights-promise-battle.test.cjs plays it.
+  for (const cultist of cultists) assert.equal(cultist.target, cultist.__tpPartner ?? p, `cultist ${cultist.getId()} attacks`);
+  assert.equal(cultists.filter(npc => npc.target === p).length, 1);
+  for (const guard of guards) assert.equal(guard.target?.__tpPartner, guard, 'each guard answers one of its attackers');
   assertCopy(p, [174, 391]); assert.equal(p.getArea().getMusicTrack(p), 774, 'vmq1_cs2_01 plays in the battle (tick 2539)');
-  assert.deepEqual(src(p, cultists[6].faceTo), [1444, 3176], 'the cultist turns to the guard it fights');
-  assert.ok(guards.some(npc => (npc.damage ?? 0) > 0), 'the cultists take hitpoints off the guards');
-  assert.ok(cultists.some(npc => (npc.damage ?? 0) > 0), 'the guards take hitpoints off the cultists');
-  // A scripted exchange is combat: over forty production-style NPC ticks the pairs never
-  // heal back the damage their real hits took.
-  const traces = new Map(cultists.filter(npc => npc.__tpPartner).map(npc => [npc, [npc.hitpoints]]));
-  for (let i = 0; i < 40; i++) {
-    h.tick(1);
-    for (const [npc, trace] of traces) if (!npc.removed) trace.push(npc.hitpoints);
-  }
-  for (const [npc, trace] of traces) {
-    if (npc.removed) continue;
-    for (let i = 1; i < trace.length; i++) assert.ok(trace[i] <= trace[i - 1], `cultist ${npc.getId()} does not regenerate while its pair fights`);
-    assert.ok(trace.at(-1) < trace[0], `cultist ${npc.getId()} takes real damage from its ally`);
-    assert.ok(npc.getCombat().getLastAttack().elapsed() < 20000, 'the scripted exchange refreshes combat participation');
-  }
-  doomed.hitpoints = 2;
-  const guard = guards[0]; guard.hitpoints = 0;
-  const allyDeath = { npc: guard, preventDeath: false }; h.hooks.onNpcBeforeDeath.forEach(fn => fn(allyDeath));
-  assert.equal(allyDeath.preventDeath, true, 'a scene guard is not killed by the cultists');
-  for (let i = 0; i < 8 && (guard.hitpoints === 0 || !doomed.removed); i++) h.tick(1);
-  assert.ok(!guard.removed); assert.ok(guard.hitpoints > 0, 'the guard recovers and stays in the scene');
+  const doomed = cultists.find(npc => npc.id === 12923);
+  doomed.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(doomed.hitpoints, core.HitMask.RED)]);
   assert.ok(doomed.removed, 'an allied kill removes the cultist'); assert.equal(p.messages.at(-1), 'Enemies Defeated: 1/8');
   assert.equal(p.messages.filter(text => text === 'Enemies Defeated: 1/8').length, 1,
     'an uncredited allied kill is counted exactly once');
@@ -1221,15 +1194,13 @@ test('TP ending: below The Heart of Darkness requirements Itzla says "Timoiva fo
   }
 });
 
-test('TP battle: real NPC.process() does not heal the spar damage back between swings', () => {
+test('TP battle: a cultist regenerates one hitpoint in 100 ticks', () => {
   const npc = new core.NPC(12923, new core.Location(1438, 3172, 0));
   npc.__skipDefaultRespawn = true;
   const cycle = core.World.getProcessCycle();
   try {
     assert.equal(npc.getMaxHitpoints(), 25, 'the real cache cultist has 25 hitpoints');
-    // What sparHit() does to both fighters after each exchange, four ticks apart.
-    // sparHit() gives neither fighter a combat target; NPC regeneration is 1 hitpoint per
-    // 100 ticks whatever the NPC is doing (#6297), so a spar's damage stays.
+    // NPC regeneration is 1 hitpoint per 100 ticks whatever the NPC is doing (#6297).
     npc.setHitpoints(23);
     for (let tick = 1; tick <= 99; tick++) {
       core.World.processCycle = 100 + tick;

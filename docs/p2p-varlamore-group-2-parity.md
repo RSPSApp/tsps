@@ -140,10 +140,8 @@ The next batch uses native `vmq2` stages 0–50 and the individual knight, crest
 Azali and Itzla visibility varbits. It restores the crypt entrance, all four
 knight errands, the crate and letter, Azali's escort/rest/fountain sequence,
 Mezan's two-style spar, Velam's judgement, Renu's feed and flight, and the
-Teomat attack and aftermath. The eight cultists are real combat targets and the guards and
-Itzla fight them for real: each pair closes to melee range, trades the captured swing/block
-animations, and the hits take hitpoints. Each exchange also refreshes the scripted pair's
-combat stopwatch, so `NPC.process()` cannot regenerate the damage between blows, and a
+Teomat attack and aftermath. The battle is ordinary NPC combat on both sides, with the cache's
+levels and hitpoints: guards can fall, and whoever loses an opponent takes on another. A
 cultist's death is counted at the death itself, so an allied kill counts toward the eight
 even though it carries no player damage credit. Mezan
 changes protection after a streak of attacks in one style. Progress and scene
@@ -267,8 +265,10 @@ normal lock inputs and dialogue choices. Unit tests also cover wrong answers.
 
 The earlier visual gaps remain. Additional known limits:
 
-- Twilight's Promise's allied sparring uses the captured swing/block animations but an
-  inferred maximum hit (the capture gives no max hits), and the guards and Itzla cannot die.
+- In Twilight's Promise's battle the guards' maximum hit (4) and Itzla's (6) are the most the
+  recordings show and what the cache's Strength levels give; the guards keep the cache's melee defence
+  bonuses of 0, so a cultist hurts one on about 40% of blows, against 97 of 329 (29%) in the four
+  rsprox.com recordings; who a freed fighter turns to is an even choice, and Itzla cannot die.
 - Trial brawler slam damage uses its normal maximum because the available source
   does not specify the special's maximum. Random puzzle distributions, trap
   initial phase and some failure/re-entry presentation are inferred.

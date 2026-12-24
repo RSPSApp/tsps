@@ -833,7 +833,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Chronicle` | Chronicle | items | yes | Chronicle: teleports to the Champions' Guild for one charge, charged with teleport cards up to 1,000, with Check charges. |
 | `ChuggingBarrel` | ChuggingBarrel | items | yes | Chugging barrel: assemble and dismantle it, store five potions at 100 doses each, and drink one dose of every potion in one click. (members only) |
 | `CircletOfWater` | CircletOfWater | items | yes | Circlet of water: charged with water runes up to 500,000 charges, uncharge, and stands in for drinks against desert heat. (members only) |
-| `CombinationRunes` | CombinationRunes | items | yes | Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, spent before plain runes. (members only) |
+| `CombinationRunes` | CombinationRunes | items | yes | Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, and sunfire runes as fire runes, spent before plain runes. (members only) |
 | `CosmeticWeapons` | CosmeticWeapons | items | yes | Weapons with an ornament kit, dye or paint fight as their plain weapon does: the same special attack, cost and weapon profile. |
 | `CrystalArmour` | CrystalArmour | items | yes | Crystal armour in every colour: boosts crystal bow and Faerdhinen accuracy and damage (melee and powered staves too with the crystal blessing), loses charges when hit, takes shards and reverts to seeds. (members only) |
 | `CrystalBowAndShield` | CrystalBowAndShield | items | yes | Crystal bow and crystal shield charges: Check, one charge per bow shot and per hit the shield takes, crystal shards up to 20,000, and the inactive form when empty. (members only) |
@@ -972,6 +972,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `StorageItems` | StorageItems | items | yes | Adds the Forestry kit and what every storage item shares. |
 | `StorageItemsMembers` | StorageItems (members) | items | yes | Adds the coal bag, gem bag, gem pouch, fish barrel, log basket, plank sack, tackle box, meat and fur pouches and reagent pouch, filled by gathering skills. (members only) |
 | `SummerShoreKeepsakes` | SummerShoreKeepsakes | items | yes | The keepsakes in the houses of the Summer Shore can't be taken by hand or with Telekinetic Grab. (members only) |
+| `SunfireRunes` | SunfireRunes | items | yes | Sunfire runes: a minimum hit of 10% on offensive fire spells cast with them, and 100 of them on a burnt page for a searing page. (members only) |
 | `SurgePotion` | SurgePotion | items | yes | Surge potions restore 25% special attack energy a dose, with a five-minute wait between doses that a house pool, the free-for-all portal or a death ends. (members only) |
 | `TarnishedItems` | TarnishedItems | items | yes | Lets players polish the tarnished weapons and jewellery from Vampyrium (64 Crafting) into a random item from the Wiki's table, for 200-250 Crafting XP. |
 | `TelegrabPlaces` | TelegrabPlaces | items | yes | Telekinetic Grab doesn't work close to the Tower of Life. |
@@ -1256,7 +1257,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `PrayerUnlocks` | PrayerUnlocks | skills | yes | Gates prayers that need more than a level: Chivalry and Piety via King's Ransom, and Rigour, Augury and Preserve via scrolls; Deadeye and Mystic Vigour scrolls upgrade Eagle Eye and Mystic Might. (members only) |
 | `RalosRise` | RalosRise | skills | yes | Prayer training at Ralos' Rise: blessing bones and wine at the altar, breaking blessed bones into shards, the libation bowl and making sunfire wine. (members only) |
 | `Reanimation` | Reanimation | skills | yes | Raises the creature of an Arceuus ensouled-head spell, and gives its caster Prayer XP for killing it. (members only) |
-| `Runecrafting` | Runecrafting | skills | yes | Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals. |
+| `Runecrafting` | Runecrafting | skills | yes | Runecrafting: entering altars with talismans or tiaras, crafting runes (combination, aether and sunfire runes too), binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals. |
 | `Sailing` | Sailing | skills | yes | Sailing boats, travel, shipyards, crews, port tasks, sea charting, deep sea trawling and combat. (members only) |
 | `ShootingStars` | ShootingStars | skills | yes | Crashed stars land around the world on a timer; players mine them layer by layer for stardust and trade it with Dusuri, with an optional landing announcement. |
 | `Slayer` | Slayer | skills | yes | Slayer: tasks, masters, points and rewards, the Slayer Kill Log, co-op partners, superiors, finishers, wall beasts' grab, warped terrorbirds and the crystal chime, and the slaughter and expeditious bracelets, built on the cache's Slayer tables. (members only) |

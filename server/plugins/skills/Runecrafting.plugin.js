@@ -21,7 +21,9 @@ let RUINS_BY_ID;
 const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
+const Shared = require("./runecrafting/Shared.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
+const Sunfire = require("./runecrafting/Sunfire.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const Lantern = require("./runecrafting/Lantern.Runecrafting");
@@ -330,25 +332,8 @@ function initialize(api) {
   ]);
 }
 
-/**
- * What content multiplies a craft's runes by ("runecrafting:rune-multiplier" { player, runeId, altarId, multiplier },
- * a Deadman charm). 1 with no listener; only a whole number of at least 1 counts.
- */
-function craftMultiplier(player, runeId, altarId) {
-  const request = { player, runeId, altarId, multiplier: 1 };
-  pluginApi.emitCustomEvent("runecrafting:rune-multiplier", request);
-  return Number.isInteger(request.multiplier) && request.multiplier >= 1 ? request.multiplier : 1;
-}
-
-function runeMultiplier(level, runeData) {
-  let amount = 1;
-  for (const [requiredLevel, multiplier] of runeData.multiplier) {
-    if (level >= requiredLevel) {
-      amount = multiplier;
-    }
-  }
-  return amount;
-}
+const craftMultiplier = (player, runeId, altarId) => Shared.craftMultiplier(pluginApi, player, runeId, altarId);
+const runeMultiplier = (level, runeData) => Shared.levelMultiplier(level, runeData.multiplier);
 
 /**
  * Wiki (Abyss): the rock needs a "Pickaxe" and the tendrils an "Axe"; "the quality of the pickaxe does not impact
@@ -541,16 +526,7 @@ function reportDaeyalt(player, essenceIds) {
   if (essenceIds.includes(ItemIdentifiers.DAEYALT_ESSENCE)) pluginApi.emitCustomEvent("runecrafting:daeyalt-used", { player });
 }
 
-/**
- * What content binds in place of pure essence, or with `dark` of Kourend's dark essence fragments
- * ("runecrafting:essence" { player, dark, pure }: push item ids to `pure`, a league relic's soul
- * shards).
- */
-function standIns(player, dark = false) {
-  const request = { player, dark, pure: [] };
-  pluginApi.emitCustomEvent("runecrafting:essence", request);
-  return [...new Set(request.pure.filter((id) => Number.isInteger(id) && id >= 0))];
-}
+const standIns = (player, dark) => Shared.standIns(pluginApi, player, dark);
 
 /** The essence an altar binds: its own, and what binds in place of its pure or dark essence. */
 function bindable(player, essence) {
@@ -1358,7 +1334,7 @@ module.exports = {
   }).filter(([runeId]) => Number.isInteger(runeId))),
   /** The wizards whose Teleport option takes a player to the Rune Essence mine once Rune Mysteries is done (handleRuneEssenceTeleport). */
   essenceTeleporters: () => [...RUNE_ESSENCE_TELEPORT_NPCS],
-  description: "Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
+  description: "Runecrafting: entering altars with talismans or tiaras, crafting runes (combination, aether and sunfire runes too), binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
   register(api) {
     require("../items/JewelleryPlaceholders")(api, [ABYSSAL_BRACELETS]);
     initialize(api);
@@ -1386,6 +1362,7 @@ module.exports = {
 
     Pouches.attach(api);
     Combination.attach(api, { standIns });
+    Sunfire.attach(api);
     ElementalAmulets.attach(api);
     Raiments.attach(api);
     Lantern.attach(api);

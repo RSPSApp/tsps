@@ -3,27 +3,39 @@
 const { actionExperience } = require("../SkillActions");
 
 /**
- * Combination runes: an elemental rune used on the altar of another element (Wiki: Combination rune).
+ * Combination runes: an elemental rune used on the altar of another element (Wiki: Combination rune), and soul runes on
+ * the Cosmic Altar for aether runes.
  *
  * Wiki: the rune used and the altar give the rune (Air altar: water mist, earth dust, fire smoke; Water altar: air
  * mist, earth mud, fire steam; Earth altar: water mud, air dust, fire lava; Fire altar: water steam, air smoke, earth
  * lava), at Runecraft 6 mist, 10 dust, 13 mud, 15 smoke, 19 steam, 23 lava. It takes pure essence and the same
  * number of the elemental runes, and either the used rune's talisman (spent) or an active Magic Imbue (the talisman
- * is then kept); what binds in place of pure essence elsewhere (`runecrafting:essence`) does here too. Essence, runes and talisman go whether or not the runes bind; each rune binds on a 50% chance, and a
- * worn Binding necklace (16 uses, one per altar use) binds them all. A batch is refused before spending anything
- * when the bound runes cannot fit in the inventory.
+ * is then kept); what binds in place of pure essence elsewhere (`runecrafting:essence`) does here too. Essence, runes and
+ * talisman go whether or not the runes bind; each rune binds on a 50% chance, and a worn Binding necklace (16 uses, one
+ * per altar use) binds them all. A batch is refused before spending anything when the bound runes cannot fit in the
+ * inventory. The Raiments of the Eye and the abyssal lantern add runes to those that bind (Wiki: Money making
+ * guide/Crafting steam runes counts 60% and 10%).
  * XP an essence is each rune's own Recipe infobox on the Wiki, by altar. The Steam rune page's table says 9.3 on the
  * Water altar and its prose 9.5; the table is used.
  * rsprox 1757 (rev 227) tick 18626: an earth rune on the water altar with 6 pure essence gave 2 mud runes with the
  * game message "You partially succeed to bind the temple's power into mud runes." and the plain craft's animation 791,
  * graphic 186 and sound (synth 2710). It shows the six essence going, but NOT the talisman or the runes spent (the
- * earth count before is not in it, the talisman is not shown going): those rest on the Wiki alone. The all-bound and
- * none-bound lines and the refusals are ours: no capture has them. Preset items (Item.isPresetItem) are not counted or spent, so a loadout's copies never become
- * real runes; the stacks are taken slot by slot.
+ * earth count before is not in it, the talisman is not shown going): those rest on the Wiki alone. The lines are the
+ * newer recordings', which name the rune as the item is: "You bind the temple's power into Lava rune." (772 times on
+ * rsprox.com; 6716ae588f4c4d748f0df3d763c3df09 tick 1665, rev 243) and "You partially succeed to bind the temple's power
+ * into Lava rune." (the same recording, tick 1673). The none-bound line and the refusals are ours: we found none recorded.
  *
- * Twisted extracts (Extracts.Runecrafting): "extracts will only be consumed for successfully created runes".
+ * Extracts (Extracts.Runecrafting): "extracts will only be consumed for successfully created runes".
  *
- * Not done: guardian essence recipes; the Aether rune.
+ * Aether runes (Wiki: Aether rune): soul runes used on the Cosmic Altar at level 90, for 20 experience a rune that binds.
+ * There is no soul talisman, so Magic Imbue is required. Every rune made takes an aether catalyst, the raiments', the
+ * lantern's and a scarred extract's 60 as well (Wiki: 61 catalysts for the 61 runes of one extract), and a rune that does
+ * not bind takes none. Ours: a use binds no more essence than there are catalysts; what is left goes to the bonus runes
+ * first and then to whole extracts; and the catalyst used on the Cosmic Altar crafts as the soul runes do (the Wiki names
+ * the soul runes; the Kourend altar's line for a catalyst sends the player "some place a bit more out there"). No
+ * recording on either rsprox site shows an aether rune crafted.
+ *
+ * Not done: guardian essence recipes.
  * The Binding necklace's uses are kept per player (Wiki), so Check (Wiki: options "Wear, Check, Destroy", worn
  * "Check") gives the same count on any necklace, in the inventory or worn. The last use is recorded in purple,
  * "<col=7f007f>Your Binding necklace has disintegrated.</col>" (rsprox 243/922386, five of five). The Check line is
@@ -36,17 +48,24 @@ const { actionExperience } = require("../SkillActions");
  */
 
 const Extracts = require("./Extracts.Runecrafting");
+const Lantern = require("./Lantern.Runecrafting");
+const { craftMultiplier, takeable, total, takeFrom, spent, essence: essenceOf, DAEYALT_XP_SCALE } = require("./Shared.Runecrafting");
+const Raiments = require("./Raiments.Runecrafting");
 
 const NECKLACE_ATTRIBUTE = "runecrafting:binding-necklace";
 const NECKLACE_USES = 16;
 const DESTROY_QUESTION = "This will destroy your necklace along with any charges on it. Are you sure?";
 const IMBUE_ATTRIBUTE = "lunar:magic-imbue-until";
 const SUCCESS_CHANCE = 0.5;
-const DAEYALT_XP_SCALE = 1.5;
+/** Kourend's Soul Altar answers what aether runes are made from (Wiki: Aether rune, Trivia). */
+const SOUL_ALTAR_LINES = {
+  "Cosmic rune": "There is a faint resonance, but nothing interesting happens.",
+  "Aether catalyst": "The catalyst doesn't react. Maybe it needs some place a bit more out there...",
+};
 
 let api, core, craftGraphic, craftAnimation, standIns;
 
-/** altar object -> rune used -> { made, level, xp, talisman } (Wiki Recipe infoboxes). */
+/** altar object -> rune used -> { made, level, xp, talisman, catalyst } (Wiki Recipe infoboxes). */
 function buildTable() {
   const I = core.ItemIdentifiers, O = core.ObjectIdentifiers;
   const air = { rune: I.AIR_RUNE, talisman: I.AIR_TALISMAN };
@@ -56,12 +75,15 @@ function buildTable() {
   const mist = { made: I.MIST_RUNE, name: "mist", level: 6 }, dust = { made: I.DUST_RUNE, name: "dust", level: 10 };
   const mud = { made: I.MUD_RUNE, name: "mud", level: 13 }, smoke = { made: I.SMOKE_RUNE, name: "smoke", level: 15 };
   const steam = { made: I.STEAM_RUNE, name: "steam", level: 19 }, lava = { made: I.LAVA_RUNE, name: "lava", level: 23 };
+  const soul = { rune: I.SOUL_RUNE, talisman: null };
+  const aether = { made: I.AETHER_RUNE, name: "aether", level: 90, catalyst: I.AETHER_CATALYST };
   const row = (using, rune, xp) => [using.rune, { ...rune, xp, used: using.rune, talisman: using.talisman }];
   return new Map([
     [O.ALTAR_33, new Map([row(water, mist, 8), row(earth, dust, 8.3), row(fire, smoke, 8.5)])],
     [O.ALTAR_35, new Map([row(air, mist, 8.5), row(earth, mud, 9.3), row(fire, steam, 9.3)])],
     [O.ALTAR_36, new Map([row(water, mud, 9.5), row(air, dust, 9), row(fire, lava, 10)])],
     [O.ALTAR_37, new Map([row(water, steam, 10), row(air, smoke, 9.5), row(earth, lava, 10.5)])],
+    [O.ALTAR_39, new Map([row(soul, aether, 20)])],
   ]);
 }
 let TABLE;
@@ -75,39 +97,6 @@ function imbued(player) {
 function wornNecklace(player) {
   const worn = player.getEquipment().getItems()[core.Equipment.AMULET_SLOT];
   return worn && worn.getId() === core.ItemIdentifiers.BINDING_NECKLACE ? worn : null;
-}
-
-/**
- * The inventory slots holding `id` that are real items, not a preset's copies, with how many to take from each, for
- * `amount` of them. Returns the plan or null when there are fewer.
- */
-function takeable(inventory, id) {
-  const slots = [];
-  inventory.getItems().forEach((item, slot) => {
-    if (item && item.getId() === id && item.isPresetItem?.() !== true) slots.push([slot, item.getAmount()]);
-  });
-  return slots;
-}
-const total = (slots) => slots.reduce((sum, [, amount]) => sum + amount, 0);
-function takeFrom(inventory, slots, amount, refresh = true) {
-  for (const [slot, have] of slots) {
-    if (amount <= 0) return;
-    const take = Math.min(have, amount);
-    inventory.deleteAtSlot(slot, take, refresh);
-    amount -= take;
-  }
-}
-
-/** The ids `amount` taken from `slots` (in order) spends. */
-function spent(inventory, slots, amount) {
-  const ids = [];
-  for (const [slot, have] of slots) {
-    if (amount <= 0) break;
-    const id = inventory.getItems()[slot].getId();
-    if (!ids.includes(id)) ids.push(id);
-    amount -= have;
-  }
-  return ids;
 }
 
 /** Destroy resets the shared charge store. Dropping or alching does not. */
@@ -144,17 +133,17 @@ function checkNecklace({ player }) {
   player.sendMessage(`You have ${charges} left before your Binding necklace disintegrates.`);
 }
 
-/** FreeToPlay's line for a members item. */
-
 /**
  * The recipe for the item used on the altar: the elemental rune, or its talisman. Wiki (Combination
- * rune): "Enter the altar, and use the talisman (not a tiara) on the runecraft altar."
+ * rune): "Enter the altar, and use the talisman (not a tiara) on the runecraft altar." An aether rune's catalyst too.
  */
 function recipeFor(objectId, itemId) {
   const altar = TABLE.get(objectId);
   if (!altar) return null;
-  return altar.get(itemId) ?? [...altar.values()].find((recipe) => recipe.talisman === itemId) ?? null;
+  return altar.get(itemId) ?? [...altar.values()].find((recipe) => recipe.talisman === itemId || recipe.catalyst === itemId) ?? null;
 }
+
+const nameOf = (itemId) => core.ItemDefinition.forId(itemId).getName();
 
 function combine(event) {
   const rune = !event.handled && recipeFor(event.objectId, event.itemId);
@@ -167,39 +156,41 @@ function combine(event) {
     require("../../modes/FreeToPlay.plugin").refuseItem(player);
     return;
   }
-  const I = core.ItemIdentifiers, inventory = player.getInventory();
+  const inventory = player.getInventory();
   if (player.getSkillManager().getCurrentLevel(core.Skill.RUNECRAFTING) < rune.level) {
     player.sendMessage(`You need a Runecrafting level of at least ${rune.level} to craft this.`);
     return;
   }
-  // Wiki (Daeyalt essence): daeyalt binds first, at 1.5 times the XP; pure essence takes a second use.
-  // What binds in place of pure essence goes with it, after it.
-  const daeyaltSlots = takeable(inventory, I.DAEYALT_ESSENCE);
-  const essenceIds = daeyaltSlots.length > 0 ? [I.DAEYALT_ESSENCE]
-    : [I.PURE_ESSENCE, ...standIns(player).filter((id) => id !== I.PURE_ESSENCE && id !== I.DAEYALT_ESSENCE)];
-  const essenceSlots = daeyaltSlots.length > 0 ? daeyaltSlots : essenceIds.flatMap((id) => takeable(inventory, id));
-  const essence = total(essenceSlots);
-  if (essence <= 0) {
+  const { slots: essenceSlots, daeyalt } = essenceOf(api, player, standIns(player));
+  if (essenceSlots.length === 0) {
     player.sendMessage("You do not have any pure essence to bind.");
     return;
   }
   const useImbue = imbued(player);
   const talismanSlots = takeable(inventory, rune.talisman);
   if (!useImbue && talismanSlots.length === 0) {
-    player.sendMessage("You need the talisman of the rune you are using, or Magic Imbue, to combine runes.");
+    player.sendMessage(rune.talisman ? "You need the talisman of the rune you are using, or Magic Imbue, to combine runes."
+      : "You need the Magic Imbue spell to combine these runes.");
     return;
   }
   const runeSlots = takeable(inventory, rune.used);
-  const amount = Math.min(essence, total(runeSlots));
-  if (amount <= 0) return;
+  const catalystSlots = rune.catalyst ? takeable(inventory, rune.catalyst) : null;
+  const missing = runeSlots.length === 0 ? rune.used : catalystSlots?.length === 0 ? rune.catalyst : null;
+  if (missing) {
+    player.sendMessage(`You do not have any ${nameOf(missing).toLowerCase()}s to bind.`);
+    return;
+  }
+  const catalysts = catalystSlots ? total(catalystSlots) : Infinity;
+  const amount = Math.min(total(essenceSlots), total(runeSlots), catalysts);
   const necklace = wornNecklace(player);
   let bound = 0;
   for (let i = 0; i < amount; i++) if (necklace || Math.random() < SUCCESS_CHANCE) bound++;
-  const extracts = Extracts.plan(player, rune.made, bound);
   // "runecrafting:rune-multiplier" (a Deadman charm): the bound runes, not the extracts'; 1 with no listener.
-  const multiplied = { player, runeId: rune.made, altarId: event.objectId, multiplier: 1 };
-  api.emitCustomEvent("runecrafting:rune-multiplier", multiplied);
-  const made = bound * multiplied.multiplier + extracts.runes;
+  const base = Math.min(bound * craftMultiplier(api, player, rune.made, event.objectId), catalysts);
+  const lantern = Lantern.roll(player, rune.made, base);
+  const bonusRunes = Math.min(Raiments.bonusRunes(player, base) + lantern.amount, catalysts - base);
+  const extracts = Extracts.plan(player, rune.made, bound, catalysts - base - bonusRunes);
+  const made = base + bonusRunes + extracts.runes;
 
   if (bound > 0) {
     // Check the actual rolled output after the same slot-specific debits as the real transaction.
@@ -207,6 +198,7 @@ function combine(event) {
     takeFrom(preview, essenceSlots, amount, false);
     takeFrom(preview, runeSlots, amount, false);
     if (!useImbue) takeFrom(preview, talismanSlots, 1, false);
+    if (catalystSlots) takeFrom(preview, catalystSlots, made, false);
     Extracts.take(preview, extracts);
     if (preview.getAddableAmount(new core.Item(rune.made, made)) < made) {
       inventory.full();
@@ -218,26 +210,35 @@ function combine(event) {
   takeFrom(inventory, essenceSlots, amount);
   takeFrom(inventory, runeSlots, amount);
   if (!useImbue) takeFrom(inventory, talismanSlots, 1);
+  if (catalystSlots) takeFrom(inventory, catalystSlots, made);
   Extracts.take(inventory, extracts, true);
   if (bound > 0) inventory.addItem(new core.Item(rune.made, made));
 
   player.performGraphic(craftGraphic);
   player.performAnimation(craftAnimation);
   core.Sounds.sendSound(player, core.Sound.CRAFT_RUNES);
-  if (bound === amount) player.sendMessage(`You succeed in binding the temple's power into ${rune.name} runes.`);
-  else if (bound > 0) player.sendMessage(`You partially succeed to bind the temple's power into ${rune.name} runes.`);
-  else player.sendMessage(`You fail to bind the temple's power into ${rune.name} runes.`);
+  // The recorded order: a last use's necklace line, then the binding's.
+  if (necklace) useNecklace(player);
+  const outcome = bound === amount ? "bind" : bound > 0 ? "partially succeed to bind" : "fail to bind";
+  player.sendMessage(`You ${outcome} the temple's power into ${nameOf(rune.made)}.`);
   if (bound > 0) {
-    const xp = bound * rune.xp * (daeyaltSlots.length > 0 ? DAEYALT_XP_SCALE : 1);
+    Lantern.announce(player, lantern);
+    const xp = bound * rune.xp * (daeyalt ? DAEYALT_XP_SCALE : 1);
     player.getSkillManager().addExperiences(core.Skill.RUNECRAFTING, actionExperience(api, player, "RUNECRAFTING", rune.made, xp));
   }
-  if (necklace) useNecklace(player);
   // Nothing here says the Rift guardian or a league relic apply to combination runes: amountPerEssence 0 keeps the
-  // relic's extra runes off, and no guardian colour matches. The diary hooks read runeAmount.
-  if (bound > 0) api.emitCustomEvent("runecrafting:success", {
-    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made, extractRunes: extracts.runes,
-    objectId: event.objectId, altarId: event.objectId, essenceIds: spentIds, combination: true,
+  // relic's extra runes off, and no guardian colour matches. The diary hooks read runeAmount; `bound` is the essence that
+  // became runes, which the league tasks count.
+  if (bound === 0) return;
+  api.emitCustomEvent("runecrafting:success", {
+    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made, bonusRunes, extractRunes: extracts.runes,
+    objectId: event.objectId, altarId: event.objectId, essenceIds: spentIds, combination: true, bound,
   });
+  if (daeyalt) api.emitCustomEvent("runecrafting:daeyalt-used", { player });
+}
+
+function answerSoulAltar({ player, itemId }) {
+  player.sendMessage(SOUL_ALTAR_LINES[nameOf(itemId)]);
 }
 
 /** `essence.standIns(player)`: what binds in place of pure essence (Runecrafting's `runecrafting:essence`). */
@@ -248,14 +249,15 @@ function attach(pluginApi, essence) {
   TABLE = buildTable();
   api.persistAttribute(NECKLACE_ATTRIBUTE);
   api.onItemOnObject(combine, { noted: false });
+  for (const item of Object.keys(SOUL_ALTAR_LINES)) api.onItemOnObject(item, "Soul Altar", answerSoulAltar, { noted: false });
   api.onCustomEvent("destroy-item:prompt", destroyPrompt);
   api.onCustomEvent("destroy-item:destroyed", necklaceDestroyed);
   api.onItemAction("Binding necklace", { Check: checkNecklace });
 }
 
 /**
- * The recipes as rows, for read.skillMethods: `{ altarId, made, name, level, xp, used, talisman }` per altar and rune used (empty
- * before attach). The talisman is spent once a use of the altar, not once a rune.
+ * The recipes as rows, for read.skillMethods: `{ altarId, made, name, level, xp, used, talisman, catalyst }` per altar and rune used
+ * (empty before attach). The talisman is spent once a use of the altar, not once a rune; an aether rune has none (Magic Imbue only).
  */
 function recipes() {
   return TABLE ? [...TABLE].flatMap(([altarId, byRune]) => [...byRune.values()].map((recipe) => ({ altarId, ...recipe }))) : [];

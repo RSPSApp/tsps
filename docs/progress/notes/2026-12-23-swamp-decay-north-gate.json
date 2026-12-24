@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: Coming into Mort Myre by the north gate with a swamp decay timer running starts it again, the strike 200 ticks on, as in rsprox.com bf485a952c0e4e8f80e94685235f2e6e t1923 (no strike at t2001, where the old timer came round) and 246a75687d774303bc4aab9b9ebc6378 t4476 (none at t4536), and rsprox.net 1638 t1014-1214. Only a player who left by teleport has one: walking out by the gate stops it. Before, the old timer went on. Verified by server/tests/swamp-decay-chill.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/SwampDecay.plugin.js",
+    "server/tests/swamp-decay-chill.test.cjs"
+  ]
+}

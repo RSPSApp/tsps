@@ -349,6 +349,9 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   // --- The arena ---------------------------------------------------------------------------------
 
   class WarriorArena extends Area {
+    /** Koschei comes after a wait, drains Prayer and gives up, all by the tick. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       if (mobile.isPlayer()) arenaTick(mobile.getAsPlayer());
     }

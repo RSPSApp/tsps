@@ -25,6 +25,8 @@
     { "_description": "Wilderness God Wars Dungeon, upper ledge", "minX": 3008, "maxX": 3071, "minY": 10112, "maxY": 10175, "z": 3, "tags": ["pvp"] },
     { "_description": "Edgeville Dungeon north of the Wilderness gate (Wilderness level 1-10)", "minX": 3072, "maxX": 3135, "minY": 9920, "maxY": 9999, "z": 0, "tags": ["pvp"] },
     { "_description": "Revenant Caves (singles-plus in OSRS)", "minX": 3136, "maxX": 3271, "minY": 10036, "maxY": 10249, "z": 0, "tags": ["pvp"] },
+    { "_description": "Poison Waste Dungeon, both floors (rsprox 1694 ticks 3919-4240: the multicombat sign is on from the entrance to the last chamber)", "minX": 1472, "maxX": 1535, "minY": 4224, "maxY": 4351, "z": 0, "tags": ["multi-combat"] },
+    { "minX": 1472, "maxX": 1535, "minY": 4224, "maxY": 4351, "z": 1, "tags": ["multi-combat"] },
     { "_description": "Wilderness Slayer Cave (Wilderness levels 17-32, multi-combat)", "minX": 3328, "maxX": 3455, "minY": 10048, "maxY": 10175, "z": 0, "tags": ["pvp", "multi-combat"] },
     { "_description": "The Fremennik Isles troll cave, down to the rope bridge (Wiki: Ice Troll Caves)", "minX": 2374, "maxX": 2410, "minY": 10264, "maxY": 10300, "z": 1, "tags": ["multi-combat"] },
     { "_description": "The Fremennik Isles troll cave, regular ice trolls from the western entrance (Wiki: Ice Troll Caves)", "minX": 2398, "maxX": 2426, "minY": 10249, "maxY": 10292, "z": 1, "tags": ["multi-combat"] },

@@ -36,7 +36,7 @@ It is one plugin, `server/plugins/minigames/TheatreOfBlood.plugin.js`, which del
 | `EscapeCrystal.*` | The crystal in the raid. |
 | `Spectate.*` | Abigaila and watching a raid. |
 | `Books.*` | The bosses' books and the bookshelves. |
-| `Entry.*` | The Blood Moon Rises' encounters. It used to be a solo Entry Mode; that path remains only for a save finished under it. |
+| `Entry.*` | The Blood Moon Rises' encounters. Its two nylocas rooms send the quest's own nylocas (15976-15981) by lane and tick as recorded once (rsprox 4288, from ticks 26654 and 27007). It used to be a solo Entry Mode; that path remains only for a save finished under it. |
 | `Commands.*` | Developer commands. |
 
 Other files: `plugins/items/AvernicDefender.plugin.js`; the kits' rows in `plugins/items/data/ornament-kits.json`; `combat-achievements:has-task` in `CombatAchievements.plugin.js`.

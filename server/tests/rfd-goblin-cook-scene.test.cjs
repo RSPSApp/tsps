@@ -54,6 +54,31 @@ test("the explosion scene runs on the capture's ticks and ends free on the burnt
   assert.equal(s.player.getAttribute(EXIT_ATTRIBUTE) ?? null, null, "the saved exit is cleared");
 });
 
+test("the player and Mudknuckles both face the cauldron from tick 3, wherever the charcoal was handed over (#8304)", async (t) => {
+  // Capture 866-867: the cook on 2981,9909 turns to 2981,9910, the player on 2983,9910 to 2982,9910. He wanders in
+  // the kitchen, so the talk can end several tiles off, north of the cauldron included.
+  const NORTH = 1024, WEST = 512;
+  for (const at of [[2981, 9908, 0], [2982, 9909, 0], [2983, 9908, 0], [2983, 9910, 0], [2982, 9907, 0], [2979, 9909, 0], [2977, 9910, 0], [2985, 9910, 0], [2981, 9915, 0]]) {
+    const s = await handCharcoal(t, at, GOBLIN_COOK);
+    const cook = [...s.core.World.getNpcs()].find((npc) => npc?.getId?.() === GOBLIN_COOK && npc.__questSceneOwner === s.player);
+    // Both actors' tiles, with the cook's first (2982,9908) as the copy's anchor.
+    const [baseX, baseY] = [cook.getLocation().getX() - 2982, cook.getLocation().getY() - 9908];
+    const seen = (mobile) => [mobile.getLocation().getX() - baseX, mobile.getLocation().getY() - baseY, mobile.getFacingAngle()];
+    const crossed = [];
+    for (let tick = 0; tick < 3; tick++) {
+      const [x, y] = seen(s.player);
+      if (x >= 2980 && x <= 2982 && y >= 9910 && y <= 9912) crossed.push([x, y]);
+      await s.ticks(1);
+    }
+    assert.deepEqual(crossed, [], `${at}: the walk goes round the cauldron`);
+    for (const tick of [3, 4, 12]) {
+      if (tick > 3) await s.ticks(tick === 4 ? 1 : 8);
+      assert.deepEqual(seen(s.player), [2983, 9910, WEST], `${at}: the player at tick ${tick}`);
+      assert.deepEqual(seen(cook), [2981, 9909, NORTH], `${at}: Mudknuckles at tick ${tick}`);
+    }
+  }
+});
+
 test("charcoal handed to the charred cook in the burnt kitchen starts the scene on the kitchen's tile", async (t) => {
   // Main's ladder always led to the burnt kitchen, so an old save at goblin stage 10 can stand there.
   const s = await handCharcoal(t, [2981, 9872, 0], GOBLIN_COOK_CHARRED);

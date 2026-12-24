@@ -75,7 +75,7 @@ const MARKERS = [
   ["a quest scene", "daddys-home:lecture-exit", [3240, 3395, 0], COPY, [3240, 3395, 0]],
   ["the Tempoross cove", "tempoross:inside", true, COPY, [3137, 2840, 0]],
   ["Dragon Slayer II's Karamja dungeon", "dragon-slayer-ii:karamja-instance-active", true, [2846, 9292, 0], [2942, 2892, 0]],
-  ["Dragon Slayer II's Ungael laboratory", "dragon-slayer-ii:ungael-lab-active", true, COPY, [2248, 4077, 0]],
+  ["Dragon Slayer II's Ungael laboratory", "dragon-slayer-ii:ungael-lab-active", true, COPY, [2247, 4078, 0]],
   ["Dragon Slayer II's Kourend crypt", "dragon-slayer-ii:kourend-crypt-active", true, [1503, 9931, 1], [1483, 3548, 0]],
   ["Dragon Slayer II's ship defence", "dragon-slayer-ii:assault-defense-active", true, COPY, [2640, 3697, 0]],
 ];

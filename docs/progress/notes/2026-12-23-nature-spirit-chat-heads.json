@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: Every line of Drezel's, Filliman's and the Nature Spirit's talks that a public recording shows has its recorded chat head (81 lines; 589 or 588 before); lines no recording shows keep the default. The nine rsprox.com recordings docs/quests/nature-spirit/README.md lists agree on every line. Verified by server/tests/nature-spirit-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/plugins/quests/data/nature-spirit-chatheads.json",
+    "server/tests/nature-spirit-chat-heads.test.cjs"
+  ]
+}

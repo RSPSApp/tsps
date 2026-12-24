@@ -70,6 +70,18 @@ const REWARDS = Object.freeze([
   "_25TH_ANNIVERSARY_HELMET", "_25TH_ANNIVERSARY_WARRIOR_TABARD",
   "_25TH_ANNIVERSARY_SKELETON_TABARD", "_25TH_ANNIVERSARY_5X5_HAT",
 ]);
+// Wiki 25th Anniversary event, Rewards: "All other birthday rewards from previous years can be (re)obtained from
+// Diango." The cache symbols of the Wiki's Event rewards birthday table, less the four above. Alternate styles (Hell
+// cat ears, Jad slippers, the other plushies and jumpers) are not entries of his: each comes with its first style.
+const PREVIOUS_REWARDS = Object.freeze([
+  "grandtree_warship", "cow_mask", "cow_top", "cow_legs", "cow_gloves", "cow_shoes", "gnomechild_hat",
+  "4th_birthday_hat", "birthday_balloons", "osb5_sword", "birthday_cake", "osb7_reward_cat_ears",
+  "20th_anniversary_hat", "20th_anniversary_top", "20th_anniversary_bottom", "20th_anniversary_boots",
+  "20th_anniversary_gloves", "20th_anniversary_necklace", "20th_anniversary_cape", "20th_anniversary_mask",
+  "20th_anniversary_icon", "osb8_banana_weapon", "osb8_skillcape_banana", "osb9_reward_skis", "osb10_cape",
+  "osb10_gnomechild_backpack", "osb10_cake_hat", "osb10_bob_slippers", "osb10_plush_gnomechild", "osb10_dragon_candle",
+  "osb10_jumper_red", "osb10_silver_partyhat", "osb10_balloons", "osb12_classicimp_hood", "osb12_classicimp_tail",
+]);
 // Wiki: "Two noted half full wine jugs".
 const WINE_JUGS = 2;
 const CABBAGES = Object.freeze(["CABBAGE", "CABBAGE_2"]);
@@ -80,5 +92,5 @@ const QUESTS = Object.freeze({
 
 module.exports = {
   EVENT_KEY, BUNDLE, PAGE, STOPS, ALL_COLLECTED_HINT, SKILLS, SPAWNS, FOLLOWER, NATIVE_SWAPS, REALM_ARRIVAL, REALM_EXIT,
-  REALM_SQUARES, HOUSE, VARROCK_SQUARES, FOLLOW_LEASH, FOLLOW_CATCH_UP, REWARDS, WINE_JUGS, CABBAGES, QUESTS,
+  REALM_SQUARES, HOUSE, VARROCK_SQUARES, FOLLOW_LEASH, FOLLOW_CATCH_UP, REWARDS, PREVIOUS_REWARDS, WINE_JUGS, CABBAGES, QUESTS,
 };

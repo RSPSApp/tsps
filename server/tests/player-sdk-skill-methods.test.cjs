@@ -182,6 +182,11 @@ test("skillMethods: a bone too big for the backpack is buried where it lies (bon
   assert.deepEqual([bury("Bull bones").option, bury("Bull bones").at], ["Bury", { ground: true }]);
   assert.deepEqual(bury("Giant bones").at, { ground: true });
   assert.equal(bury("Bones").at, null, "an ordinary bone is buried from the inventory");
+  // A free world refuses a members bone, so its row says so, by the item (review #10171).
+  assert.deepEqual(["Bones", "Big bones", "Bleached bones", "Jogre bones"].map((name) => bury(name).members), [false, false, true, true]);
+  for (const name of ["Pasty jogre bones", "Marinated j' bones"]) {
+    assert.deepEqual(prayer.filter((m) => m.option === "Bury" && m.name === name).map((m) => m.members), Array(name.startsWith("Pasty") ? 4 : 2).fill(true), name);
+  }
   // TSPS's own rule: Prayer.plugin refuses to pick them up and buries them from the ground item's option.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/Prayer.plugin.js"), "utf8");
   assert.match(src, /api\.onGroundItemClick\(itemId, 3, buryGroundOnlyBone\)/);
@@ -293,6 +298,21 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   // Wind Strike: 1 Air rune and 1 Mind rune (the game's spell table).
   assert.deepEqual(named("Wind Strike").inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Air rune", "1 Mind rune"]);
   assert.deepEqual(result.filter((m) => !m.inputs.length).map((m) => m.name), [], "every cast takes runes");
+  // The hardest a spell hits (Wiki: Wind Strike 2, Fire Bolt 12, Ice Barrage 30); one that only curses, and a teleport, has none.
+  assert.deepEqual(["Wind Strike", "Fire Bolt", "Ice Barrage", "Confuse", "Varrock Teleport"].map((n) => named(n).maxHit), [2, 12, 30, undefined, undefined]);
+  // It grows with the Magic level (Wiki: a strike hits as hard as the best strike the caster has the level for; Magic Dart 10 + a tenth).
+  const hitAt = (n, level) => (named(n).maxHits ?? [{ level: 1, maxHit: named(n).maxHit }]).filter((s) => s.level <= level).at(-1).maxHit;
+  assert.deepEqual(["Wind Strike", "Wind Bolt", "Wind Blast", "Wind Wave", "Wind Surge", "Fire Strike", "Ice Barrage"].map((n) => hitAt(n, 99)), [8, 12, 16, 20, 24, 8, 30]);
+  assert.deepEqual([hitAt("Wind Strike", 12), hitAt("Wind Strike", 13), hitAt("Magic Dart", 50), hitAt("Magic Dart", 99)], [6, 8, 15, 19]);
+  assert.deepEqual(["Fire Blast", "Smoke Rush", "Ghostly Grasp"].map((n) => named(n).at.spellbook), ["normal", "ancient", "arceuus"], "the book each is cast from");
+  // The staff a cast cannot do without, and a spell only some targets take (Wiki: Iban Blast, Saradomin Strike; Crumble Undead).
+  for (const [name, some] of [["Iban Blast", ["Iban's staff", "Iban's staff (u)"]], ["Saradomin Strike", ["Saradomin staff", "Staff of Light"]],
+    ["Claws Of Guthix", ["Guthix staff", "Staff of Balance", "Void knight mace"]], ["Flames Of Zamorak", ["Staff of the Dead", "Zamorak staff"]], ["Magic Dart", ["Slayer's staff", "Slayer's staff (e)", "Staff of the Dead"]]]) {
+    for (const staff of some) assert.ok(named(name).staves?.includes(staff), `${name}: ${staff} in ${named(name).staves}`);
+    assert.ok(!named(name).staves.includes("Staff of fire"), name);
+  }
+  assert.equal(named("Fire Blast").staves, undefined);
+  assert.deepEqual(result.filter((m) => m.limitedTargets).map((m) => m.name).sort(), ["Crumble Undead", "Dark Demonbane", "Inferior Demonbane", "Superior Demonbane"]);
   // Varrock Teleport: level 25, 35 XP, 1 Law, 3 Air, 1 Fire, landing in Varrock's square.
   const varrock = named("Varrock Teleport");
   assert.equal(varrock.level, 25);
@@ -339,7 +359,7 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { NpcSpawnDefinition, NpcDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
   // The first attackable NPC of each name in the cache (the scenario world spawns none of them).
-  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Zygomite", "Sourhog", "Cave horror", "Killerwatt", "Man"], found = new Map();
+  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Zygomite", "Sourhog", "Cave horror", "Killerwatt", "Warped Tortoise", "Man"], found = new Map();
   for (let id = 0; id < 16000 && found.size < wanted.length; id++) {
     const d = NpcDefinition.forId(id), name = d?.getName?.();
     if (wanted.includes(name) && !found.has(name) && d.isAttackable?.() === true && (d.getCombatLevel?.() ?? 0) > 0) found.set(name, id);
@@ -352,10 +372,11 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
     const fights = sdk.data.server.skillMethods({ skill: "attack" });
     const of = (name) => fights.find((m) => m.name === name)?.needs ?? null;
     return { harpie: of("Harpie Bug Swarm"), banshee: of("Banshee"), kurask: of("Kurask"), gargoyle: of("Gargoyle"), rockslug: of("Rockslug"), wall: of("Wall beast"), man: of("Man"),
-      zygomite: of("Zygomite"), sourhog: of("Sourhog"), caveHorror: of("Cave horror"), killerwatt: of("Killerwatt"),
+      zygomite: of("Zygomite"), sourhog: of("Sourhog"), caveHorror: of("Cave horror"), killerwatt: of("Killerwatt"), warped: of("Warped Tortoise"),
       masters: sdk.data.server.skillMethods({ skill: "slayer" }).filter((m) => m.kind === "task").map((m) => [m.name, m.replacesTasks]) };
   }, { maxTicks: 10 });
   assert.deepEqual(result.harpie, { harmWorn: ["Lit bug lantern"] });
+  assert.deepEqual(result.warped, { harmCarried: ["Crystal chime"] });
   assert.deepEqual(result.banshee.protect, ["Earmuffs", "Slayer helmet"]);
   assert.deepEqual(result.kurask.harmWith, { weapons: ["Leaf-bladed"], ammo: ["broad"], spells: ["Magic Dart"] });
   assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [8, true]);

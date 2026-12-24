@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Waterfall Quest",
+  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: The chest in Glarial's tomb gives another amulet to a player who only wears one, as in public rsprox.com recording 885e3d5b (rev 243). It said it was empty. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
+    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Farming",
+  "note": "2026-12-24, branch fix/coral-nursery-steps: the Coral Nurseries can be reached and have their farmer (#10094). Chet asks about \"my coral\" and which nursery in his own words (Transcript:Chet), takes the coral's payment as the other gardeners do, answers Pay with nothing planted, and sells Farming Supplies. A gardener shown through a per-player form (Chet, Marcellus) speaks under his own name. Verified by server/tests/coral-nurseries.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/coral-nurseries.test.cjs"
+  ]
+}

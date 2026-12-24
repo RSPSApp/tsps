@@ -122,11 +122,6 @@ function shoot({ player }, npc) {
   Session.hit(player, freeze.attack);
 }
 
-/** Whether nothing stands in the way of one step. */
-function free({ area }, at, dx, dy) {
-  return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
-}
-
 /** One tile nearer. Something straight ahead of him, like the tree, is passed on whichever side is open. */
 function approach(session, partner) {
   const { npc } = partner;
@@ -134,7 +129,7 @@ function approach(session, partner) {
   const dx = Math.sign(session.player.getLocation().getX() - at.getX());
   const dy = Math.sign(session.player.getLocation().getY() - at.getY());
   const past = dy === 0 ? [[0, 1], [0, -1]] : dx === 0 ? [[1, 0], [-1, 0]] : [];
-  const step = [[dx, dy], [dx, 0], [0, dy], ...past].find(([x, y]) => (x || y) && free(session, at, x, y));
+  const step = [[dx, dy], [dx, 0], [0, dy], ...past].find(([x, y]) => (x || y) && Session.free(session, at, x, y));
   if (!step) return;
   partner.to = at.transform(step[0], step[1]);
   npc.getMovementQueue().walkStep(step[0], step[1]);
@@ -153,7 +148,7 @@ function plant(session, partner) {
   const { GameObject, ObjectIdentifiers, ObjectManager, TimerKey } = Common.core;
   if (onFlowers(session, npc)) return;
   const at = npc.getLocation().clone();
-  const dx = (Math.random() < 0.5 ? [1, -1] : [-1, 1]).find((x) => free(session, at, x, 0) && !taken(session, at.transform(x, 0)));
+  const dx = (Math.random() < 0.5 ? [1, -1] : [-1, 1]).find((x) => Session.free(session, at, x, 0) && !taken(session, at.transform(x, 0)));
   if (dx === undefined) return;
   const flower = new GameObject(ObjectIdentifiers[freeze.flower], at, SCENERY, 0, session.area);
   ObjectManager.register(flower, true);

@@ -188,6 +188,25 @@ function otherEnd(object, direction, loadMaps = true) {
   return sameColumn();
 }
 
+/** An object with a plain "Climb" and no option that names a direction. */
+function climbsUnnamed(id) {
+  const own = options(id).filter((option) => UP_OPTIONS.has(option) || DOWN_OPTIONS.has(option));
+  return own.length > 0 && own.every((option) => option === "climb");
+}
+
+/**
+ * The directions `object` really leads in. A plain "Climb" is looked for both ways, and the search
+ * then also reaches the next flight's stairs a few tiles off, so an end counts only when it leads
+ * back to the object.
+ */
+function directions(object, loadMaps = true) {
+  return [UP, DOWN].filter((direction) => {
+    const end = climbs(object.getId(), direction) ? otherEnd(object, direction, loadMaps) : null;
+    const back = end ? otherEnd(end, -direction, loadMaps) : null;
+    return back?.getId() === object.getId() && back.getLocation().equals(object.getLocation());
+  });
+}
+
 /** Whether a player on `tile` can take a step off it (some neighbour is walkable and not walled off). */
 function canStepOff(tile, privateArea) {
   return !RegionManager.blockedNorth(tile, privateArea) || !RegionManager.blockedEast(tile, privateArea)
@@ -270,4 +289,4 @@ function crossDestination(object, privateArea = null, loadMaps = true) {
   return landingTile(end, hint, privateArea, loadMaps);
 }
 
-module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, message, UP, DOWN };
+module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, climbsUnnamed, directions, message, UP, DOWN };

@@ -22,6 +22,7 @@
  *   death heals the last Jad fully and doubles its attack rate.
  */
 const Common = require("./Common.TzHaarKetRak");
+const Entering = require("../../combat/EnteringInCombat");
 
 const CHALLENGE_ATTRIBUTE = "tzhaar-ket-rak:challenge";
 const DEFEATED_MESSAGE = "You have been defeated!";
@@ -424,6 +425,7 @@ function start(player, number) {
     hooks.refused(player, number, reason);
     return null;
   }
+  if (Entering.refused(player)) return null;
   const { data } = Common;
   const challenge = new Challenge(player, number);
   player.setAttribute(CHALLENGE_ATTRIBUTE, challenge);

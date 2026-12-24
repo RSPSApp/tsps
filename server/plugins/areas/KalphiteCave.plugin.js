@@ -6,11 +6,14 @@
  * The cave is multi-combat (rsprox 2922: the multi icon on entering).
  */
 const BUGGIE_MESSAGE = "Buggie wants you to stick to your Slayer assignments.";
-/** Transcript:Entomologist, one variant per ghostspeak amulet worn or not. */
-const BUGGIE_VARIANTS = Object.freeze({
-  understood: "attempting-to-attack-a-kalphite-in-the-kalphite-cave-while-not-on-task-while-wearing-a-ghostspeak-amulet",
-  ghostly: "attempting-to-attack-a-kalphite-in-the-kalphite-cave-while-not-on-task-without-wearing-a-ghostspeak-amulet",
+/** His line with and without a ghostspeak amulet on (Transcript:Entomologist; the ghostly one is captured, rsprox 912018). */
+const BUGGIE_LINES = Object.freeze({
+  understood: "I didn't... create this cave for... you to do that... sorry, it's not for you.",
+  ghostly: "wooooo ooo woo-woo",
 });
+/** The name over his chat head and its animation (rsprox 912018 t5155); the cache calls him Entomologist. */
+const BUGGIE_NAME = "Buggie";
+const BUGGIE_EXPRESSION = "chatcon1";
 /**
  * The cave, from the walkable tiles of the cache's map reached from the entrance's landing
  * (3305, 9497): x 3267-3340, y 9474-9542. Every one of the cave's 43 kalphite spawns stands in it,
@@ -18,9 +21,11 @@ const BUGGIE_VARIANTS = Object.freeze({
  */
 const CAVE = Object.freeze([3267, 3340, 9474, 9542]);
 const ON_TASK_EVENT = "slayer:on-task";
-const DIALOGUE_EVENT = "npc-dialogue:start";
+
+const { toldLately, noteRefusal } = require("../world/GuardRefusals");
 
 let api = null;
+const GUARD_KEY = "kalphite-cave";
 
 /** Whether the player's Slayer task (or content counting every Slayer monster) covers this NPC. */
 function onTask(player, npc) {
@@ -39,21 +44,21 @@ function wearsGhostspeak(player) {
     || [I.MORYTANIA_LEGS_2, I.MORYTANIA_LEGS_3, I.MORYTANIA_LEGS_4].includes(legs);
 }
 
-/** Buggie's refusal: the game message, then his line (Wiki: Entomologist; Transcript:Entomologist). */
+/** Buggie's refusal: the game message, then his line over his chat head (captured, one tick together). */
 function refuse(player) {
+  const { CacheDefinitions, DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = api.core;
+  noteRefusal(player, GUARD_KEY, api.core.World.getProcessCycle());
   player.sendMessage(BUGGIE_MESSAGE);
-  const variant = wearsGhostspeak(player) ? BUGGIE_VARIANTS.understood : BUGGIE_VARIANTS.ghostly;
-  api.emitCustomEvent(DIALOGUE_EVENT, {
-    player, npcId: api.core.NpcIdentifiers.ENTOMOLOGIST, variant, exact: true, handled: false,
-  });
+  const line = wearsGhostspeak(player) ? BUGGIE_LINES.understood : BUGGIE_LINES.ghostly;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new NpcDialogue(0, NpcIdentifiers.ENTOMOLOGIST, line, BUGGIE_NAME, CacheDefinitions.getSeqId(BUGGIE_EXPRESSION))));
 }
 
 /**
  * Buggie's corpse. rsprox 2922 (rev 230) records the live search: the diary comes out in an
  * objectbox (193) beside the line below, `+slayer_cave_diary`, and varbit `slayer_found_diary`
  * goes 0 -> 1. The Wiki (Entomologist's diary) adds that it is "reclaimed by searching Buggie",
- * which is the only source in the game. The refusal lines are not in that capture, so those two
- * stay derived. The POH bookcase follows on its own: the diary is slot 68 of the 5210 book enum,
+ * which is the only source in the game. The POH bookcase follows on its own: the diary is slot 68 of the 5210 book enum,
  * and Bookcase.Construction records every book the player acquires.
  */
 const ENTOMOLOGIST_DIARY_GAMEVAL = "slayer_cave_diary";
@@ -125,11 +130,11 @@ function createCave(pluginApi) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
       const player = attacker.getAsPlayer?.() ?? attacker;
       if (!this.refusesOffTask(player, target)) return null;
-      // Only the player's own pending attack is refused aloud: canAttack is also a permission probe
-      // (minions, target scans, the dwarf cannon, the agent MCP) and a probe must stay silent, and
-      // a kalphite attacking a player Buggie stopped must not repeat his line on every hit.
+      // Only an attack of the player's own is refused aloud, a click or a swing back at a kalphite that
+      // hit them (rsprox 912018 t5155): canAttack is also a permission probe (minions, target scans, the
+      // dwarf cannon, the agent MCP) and a probe must stay silent.
       const combat = player.getCombat?.();
-      if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuse(player);
+      if (combat?.getTarget?.() === target && !toldLately(player, GUARD_KEY, api.core.World.getProcessCycle())) refuse(player);
       return false;
     }
   }
@@ -152,5 +157,5 @@ module.exports = {
   register(pluginApi) {
     registerCave(pluginApi);
   },
-  _test: { createCave, refuse, onTask, wearsGhostspeak, CAVE, BUGGIE_MESSAGE, BUGGIE_VARIANTS, searchBuggie, holdsDiary, DIARY_FOUND_TEXT, DIARY_ALREADY_HELD, DIARY_NO_SPACE },
+  _test: { createCave, refuse, onTask, wearsGhostspeak, CAVE, BUGGIE_MESSAGE, BUGGIE_LINES, searchBuggie, holdsDiary, DIARY_FOUND_TEXT, DIARY_ALREADY_HELD, DIARY_NO_SPACE },
 };

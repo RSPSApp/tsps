@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-24, branch fix/quiver-monster-death-marker (refs https://github.com/RSPSApp/tsps/issues/6002): the Items Kept on Death screen marks an unlocked Dizana's quiver deleted for a monster's kill above level 20 Wilderness, with the level toggle on or with the player standing there. It showed the gravestone, but that death destroys the quiver (Wiki, Dizana's quiver, revision 15376019). The death itself is unchanged. Verified by server/tests/wilderness-escape-death.test.cjs, which compares the screen with real deaths at five places from Lumbridge to level 29. No recording of the quiver on this screen was found: none on rsprox.net, and rsprox.com's item search did not answer. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js",
+    "server/plugins/items/DizanasQuiver.plugin.js"
+  ]
+}

@@ -35,6 +35,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     registerQuest, refreshQuestList, startTranscript, questStartMessage, getRegisteredQuests, loadTranscripts, giveReward,
   } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { aboard, died } = require("../../world/Landing");
 
   const PAGE = "Merlin's Crystal";
   const VARP_ARTHUR = 14;
@@ -113,8 +114,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
 
   // --- Capture facts -------------------------------------------------------------------------------
   const SEQ_CLIMB_INTO_CRATE = 827; // human_pickupfloor, delay 10 (tick 926)
-  const SEQ_SMASH = 390; // human_sword_slash (tick 2053)
+  const SEQ_SMASH = 390; // human_sword_slash (tick 2053), only with Smash: the sword used on the crystal swings nothing
   const SOUND_SMASH = 2656; // mine
+  const SOUND_LIGHT_CANDLE = 3226;
   const GFX_SMOKEPUFF = 86; // Morgan (height 124, ticks 1080, 1153) and Thrantax (height 0, tick 1948)
   const MORGAN_PUFF_HEIGHT = 124;
   const SOUND_SMOKEPUFF = 1930; // with Thrantax (tick 1948)
@@ -134,7 +136,11 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   const CRATE_RIDE_BOUNDS = [[2776, 2783, 9848, 9855, 0]];
   const CRATE_START_TILE = [2801, 3443, 0]; // where the player climbed in (tick 928)
   const KEEP_ARRIVAL_TILE = new Location(2778, 3401, 0); // tick 966
-  const CRATE_FADE_IN_TICKS = 2; // the copy and the fade in, two ticks after Yes (926 -> 928)
+  const CRATE_COPY_TICKS = 2; // the copy, two ticks after Yes (926 -> 928)
+  // Live keeps the screen dark, and the box without its Continue, until the client has built the map
+  // (map_build_complete), which this server is not told: the quicker of the two recorded rides (three ticks after
+  // the copy; the other took five).
+  const CRATE_FADE_IN_TICKS = 5;
   const CRATE_OUT_FADE_CYCLES = 15; // the fade before the keep (tick 965)
   const CRATE_OUT_MOVE_TICKS = 1; // the move to the keep (966)
   const CRATE_OUT_BOX_TICKS = 5; // "You climb out of the crate." with everything back (971)
@@ -160,6 +166,8 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   // --- Dialogue keys (text, not step ids: the dumper's ids follow the page) -----------------------
   const HIDE_PROMPT = "Would you like to hide inside the crate?";
   const CLIMB_OUT_PROMPT = "Would you like to get back out of the crate?";
+  const CLIMB_IN_TEXT = "You climb inside the crate and wait.";
+  const WAIT_TEXT = "And wait...";
   const CLIMB_OUT_TEXT = "You climb out of the crate.";
   const MORGAN_APPEARS_TEXT = "Morgan Le Faye appears.";
   const MORGAN_VANISHES_TEXT = "Morgan Le Faye vanishes.";
@@ -170,6 +178,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   const BREAD_GIVEN_TEXT = "You give the bread to the beggar.";
   const BEGGAR_TURNS_TEXT = "The beggar has turned into the Lady of the Lake!";
   const EXCALIBUR_GIVEN_LINE = "Here is Excalibur, guard it well.";
+  const LADY_WORTHY_LINE = "I would want to give it away only to one who is worthy and good.";
+  const LADY_HOW_LINE = "...And how can I do that?"; // said twice
+  const CHATNEU1 = 588; // her head for the greeting
   const LADY_TEST_OPTION = "I seek the sword Excalibur.";
   const LADY_TEST_LINE = "First I need you to travel to Port Sarim. Then go to the upstairs room of the jeweller's shop there.";
   const ALTAR_TEXT = "You find a small inscription at the bottom of the altar. It reads: 'Snarthon Candtrick Termanto'.";
@@ -207,6 +218,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   const HIVE_STING = "Bees fly out of the hive and sting you!";
   const HIVE_STING_HINT = "Maybe you can find something to drive them away briefly.";
   const HIVE_STING_DAMAGE = 2;
+  const SOUND_BEES = 819; // as the repellent is poured and as the bucket fills
+  const SOUND_BEES_DELAY = 10;
+  const SEQ_FILL_BUCKET = 832; // human_pickuptable
 
   let quest;
   const Scenes = createQuestScenes(api, { onEnd: crateRideEnded, recoveryAttribute: CRATE_EXIT_ATTRIBUTE });
@@ -382,10 +396,12 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   }
 
   /** After the quest the knights' own pages: after King's Ransom that quest's lines where they have them. */
+  const KINGS_RANSOM_ARTHUR_FREED = 80;
   function knightAfterQuest(slug, player) {
     const page = KNIGHT_PAGES[slug];
     const kingsRansom = getRegisteredQuests().findLast((entry) => entry.key === "kings_ransom");
-    if (kingsRansom?.isComplete(player)) {
+    // Home again once King Arthur is free, before the player has reported to him (local 1003265).
+    if ((kingsRansom?.getStage(player) ?? 0) >= KINGS_RANSOM_ARTHUR_FREED) {
       for (const variant of ["standard-dialogue-after-completing-king-s-ransom", "after-king-s-ransom"]) {
         if (variantExists(page, variant)) return { page, variant };
       }
@@ -555,14 +571,15 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     if (!player || !step) return;
     const text = String(event.text ?? "");
     const speaker = step.speaker ?? event.definition?.getName?.();
+    if (event.npcId === LADY_NPC_ID && stageOf(player) === STAGE_COMPLETE) return ladyAfterQuest(event, text);
     if (speaker === "Sir Gawain" && text.startsWith("She lives in her stronghold to the south of here")) {
       // varp 14 1 -> 2 as the line is continued (tick 649).
       event.after = () => advanceTo(player, STAGE_SPOKEN_GAWAIN);
       return;
     }
     if (speaker === "Sir Lancelot" && text.startsWith("There are two ways in that I know of")) {
-      // 2 -> 3 as the line shows (tick 731, the same tick as the line).
-      advanceTo(player, STAGE_SPOKEN_LANCELOT);
+      // 2 -> 3 as the line shows (tick 731, the same tick as the line), not when the question is picked.
+      event.before = () => advanceTo(player, STAGE_SPOKEN_LANCELOT);
       return;
     }
     if (speaker === "Morgan Le Faye" && text === MORGAN_RITUAL_LINE) {
@@ -583,8 +600,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       return;
     }
     if (speaker === "Thrantax the Mighty" && text === THRANTAX_DEED_LINE) {
-      // varp 14 4 -> 5 the tick before the line shows (1967 -> 1968); he goes once it is continued.
-      advanceTo(player, STAGE_EXCALIBUR_BOUND);
+      // varp 14 4 -> 5 as the player's last word is continued (1967 -> 1968), not when the words are picked: a chat
+      // closed while they are being said binds nothing. He goes once the line is continued.
+      event.before = () => advanceTo(player, STAGE_EXCALIBUR_BOUND);
       event.after = () => removeThrantax(player);
       return;
     }
@@ -656,6 +674,18 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   function messageStep(event, text) {
     const { player } = event;
     switch (text) {
+      case CLIMB_IN_TEXT:
+        // The box gains its Continue as the screen fades in.
+        event.box.holdTicks = CRATE_FADE_IN_TICKS;
+        return;
+      case WAIT_TEXT: {
+        // Twice before the voices (the page writes it once), once in the hold.
+        const scene = Scenes.get(player);
+        if (!scene || scene.waited) return;
+        scene.waited = true;
+        event.steps = [event.step, event.step];
+        return;
+      }
       case CLIMB_OUT_TEXT:
         // Everything is back as the box shows, five ticks after Yes (965 -> 971).
         event.box.delayTicks = CRATE_OUT_BOX_TICKS;
@@ -703,12 +733,15 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     return true;
   }
 
-  /** Yes: the climb and the fade out, then the crate (a copy of an empty chunk) two ticks later. */
+  /** Yes: the climb and the fade out, the crate (a copy of an empty chunk) two ticks later, then the fade in. */
   function climbIntoCrate(player) {
     player.performAnimation(new Animation(SEQ_CLIMB_INTO_CRATE, 10));
     Scenes.fade(player, true);
     player.getMovementQueue().reset().setBlockMovement(true);
-    Scenes.later(player, CRATE_FADE_IN_TICKS, () => {
+    const stillThere = aboard(player);
+    Scenes.later(player, CRATE_COPY_TICKS, () => {
+      // Taken away meanwhile (a teleport, a death): no ride, and nothing left of the fade.
+      if (!stillThere()) return letGo(player);
       Scenes.open(player, "crate", CRATE_RIDE_BOUNDS, { process: () => crateGuard(player) }, {
         instance: CRATE_INSTANCE,
         at: CRATE_RIDE_TILE,
@@ -717,7 +750,10 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       // cutscene_status, the minimap and the hidden menus (tick 928).
       Scenes.controls(player, true, true);
       Scenes.hideTabs(player);
-      Scenes.fade(player, false);
+      const scene = Scenes.get(player);
+      Scenes.later(player, CRATE_FADE_IN_TICKS - CRATE_COPY_TICKS, () => {
+        if (scene && Scenes.get(player) === scene) Scenes.fade(player, false);
+      });
     });
   }
 
@@ -726,16 +762,28 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     Scenes.fade(player, true, CRATE_OUT_FADE_CYCLES);
     const scene = Scenes.get(player);
     if (scene) scene.arriving = true;
+    const stillThere = aboard(player);
     Scenes.later(player, CRATE_OUT_MOVE_TICKS, () => {
+      const landing = stillThere();
       Scenes.end(player, false, { release: false });
-      player.moveTo(KEEP_ARRIVAL_TILE.clone());
+      if (landing) player.moveTo(KEEP_ARRIVAL_TILE.clone());
     });
-    Scenes.later(player, CRATE_OUT_BOX_TICKS, () => {
-      Scenes.controls(player, false);
-      player.getPacketSender().sendCameraReset();
-      Scenes.restoreTabs(player);
-      Scenes.fade(player, false);
-    });
+    Scenes.later(player, CRATE_OUT_BOX_TICKS, () => backInView(player));
+  }
+
+  function backInView(player) {
+    // One who died on the way out is held by the death until the respawn.
+    if (died(player)) return Scenes.later(player, 1, () => backInView(player));
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+    Scenes.restoreTabs(player);
+    Scenes.fade(player, false);
+  }
+
+  /** The hold and the fade of a ride that never began. */
+  function letGo(player) {
+    if (!died(player)) player.getMovementQueue().setBlockMovement(false);
+    Scenes.closeFade(player);
   }
 
   /** A ride whose chat has gone (a closed chatbox) puts the player back by the crates (Ours). */
@@ -745,8 +793,10 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     scene.leaving = true;
     Scenes.later(player, 1, () => {
       if (Scenes.get(player) !== scene) return;
+      // A teleport that lands on this same tick has already taken them out.
+      const inside = scene.area?.contains?.(player.getLocation()) !== false;
       Scenes.end(player, false);
-      player.moveTo(new Location(...CRATE_START_TILE));
+      if (inside) player.moveTo(new Location(...CRATE_START_TILE));
       Scenes.restoreTabs(player);
       Scenes.closeFade(player);
     });
@@ -755,6 +805,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   function crateRideEnded(player, scene, logout) {
     if (logout || scene?.arriving) return;
     Scenes.restoreTabs(player);
+    Scenes.closeFade(player);
   }
 
   // ==================================================================================================
@@ -779,8 +830,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   function mordredFalls(event) {
     const npc = event.npc;
     if (npc?.getId?.() !== MORDRED_NPC_ID) return;
-    // The player whose hit it was (the death task's last damager), not the top damager of a shared fight.
-    const player = npc.getCombat?.().getLastDamager?.() ?? npc.getCombat?.().getKiller?.(false);
+    const player = beatenBy(npc);
     if (!player?.isPlayer?.() || stageOf(player) !== STAGE_SPOKEN_LANCELOT) return;
     // "No. He deserves to die.": his death goes through, whoever else is mid-plea.
     if (beingKilled.has(npc)) return;
@@ -811,6 +861,27 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       if (last) healMordred(npc);
       if (registered(morgan)) morgan.getMovementCoordinator().setRadius(3);
     }, morgan);
+  }
+
+  /**
+   * The player whose hit it was (the death task's last damager), not the top damager of a shared fight. A ring of
+   * recoil or Vengeance credits nobody, and he still falls to the player he is fighting (Wiki, Sir Mordred: "Upon
+   * reaching 0 hitpoints, Morgan Le Faye will appear").
+   */
+  function beatenBy(npc) {
+    const combat = npc.getCombat?.();
+    if (!combat) return null;
+    const player = reflecting.get(npc) ?? combat.getLastDamager?.() ?? combat.getKiller?.(false) ?? combat.getTarget?.() ?? combat.getAttacker?.();
+    return player && !died(player) ? player : null;
+  }
+
+  /** Mordred -> the player whose ring of recoil or Vengeance is hurting him; unset for any other hit. */
+  const reflecting = new WeakMap();
+  function noteReflection({ target, hit }) {
+    if (target?.isNpc?.() !== true || target.getId() !== MORDRED_NPC_ID) return;
+    const source = hit?.isReflected?.() ? hit.getSource?.() : null;
+    if (source) reflecting.set(target, source);
+    else reflecting.delete(target);
   }
 
   /** The fight stops both ways as she appears: his swings in the air and the player's attack (Ours: live's hold). */
@@ -928,8 +999,8 @@ module.exports = function registerMerlinsCrystalQuest(api) {
 
   /**
    * Opening the jeweller's door during the test: the first time the beggar steps up and pleads (the
-   * door stays shut, tick 1600) and is gone when the talk ends (1603); after that the door opens and
-   * he waits there to be talked to (1617).
+   * door stays shut, tick 1600) and is gone when the talk ends (1603); after that he waits on
+   * the street to be talked to, and the door lets a player inside the shop out to him (1617).
    */
   function jewellersDoor(request) {
     if (request.handled) return;
@@ -941,9 +1012,14 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     if (!player || !beggarTestPending(player)) return;
     request.handled = true;
     if (player.getAttribute(BEGGAR_ASKED_ATTRIBUTE) === true) {
-      // Live opens the door and the player stays on its tile with the beggar beside them (tick 1617);
-      // Ours: the door stays shut, so he can't end up on the other side of it from the player.
+      // He waits on the street. From inside the shop the door opens and the player walks out beside him
+      // (as recorded). Ours: from the street it stays shut, so the player isn't
+      // carried in and away from him.
       const waiting = spawnBeggar(player);
+      if (player.getLocation().getX() < JEWELLERS_DOOR_TILE.x) {
+        request.handled = false;
+        return;
+      }
       if (waiting) player.setPositionToFace(waiting.getLocation());
       return;
     }
@@ -982,6 +1058,15 @@ module.exports = function registerMerlinsCrystalQuest(api) {
       giveReward(player, EXCALIBUR_ITEM_ID, 1);
     }
     clearBeggar(player);
+  }
+
+  /** Her own page after the quest as live says it (rsprox.net 2774, 3249): no "sir", and two lines the Wiki leaves out. */
+  function ladyAfterQuest(event, text) {
+    if (/^Good day to you \[sir\/madam\]\.$/.test(text)) {
+      event.text = "Good day to you.";
+      event.expression = CHATNEU1;
+    } else if (text.startsWith("'Tis very valuable")) event.steps = [{ npc: LADY_WORTHY_LINE }];
+    else if (text.startsWith("Why, by proving yourself")) event.steps = [{ player: LADY_HOW_LINE }];
   }
 
   /** Lost after the quest: 500 coins on her own page (Wiki, Excalibur), the sword in the coins' place. */
@@ -1134,7 +1219,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   /** "... and it shatters": the stage, the swing, the crystal gone and Merlin in its place, facing the player. */
   function shatterCrystal(player) {
     advanceTo(player, STAGE_MERLIN_FREED);
-    player.performAnimation(new Animation(SEQ_SMASH));
+    if (smashingWith.get(player) !== "use") player.performAnimation(new Animation(SEQ_SMASH));
     player.getPacketSender().sendSound(SOUND_SMASH, 0, 0);
     player.setPositionToFace(GIANT_CRYSTAL_TILE);
     hideCrystal(player);
@@ -1248,6 +1333,8 @@ module.exports = function registerMerlinsCrystalQuest(api) {
         return;
       }
       fillBucket(player);
+      player.performAnimation(new Animation(SEQ_FILL_BUCKET));
+      player.getPacketSender().sendSound(SOUND_BEES, 0, SOUND_BEES_DELAY);
       player.setAttribute(HIVE_REPELLED_ATTRIBUTE, false);
       itemBox(player, BUCKET_OF_WAX_ITEM_ID, HIVE_FILLED_BOX);
     });
@@ -1268,6 +1355,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     const { player } = event;
     const again = player.getAttribute(HIVE_REPELLED_ATTRIBUTE) === true;
     player.setAttribute(HIVE_REPELLED_ATTRIBUTE, true);
+    player.getPacketSender().sendSound(SOUND_BEES, 0, SOUND_BEES_DELAY);
     itemBox(player, INSECT_REPELLENT_ITEM_ID, again ? HIVE_REPELLENT_AGAIN_BOX : HIVE_REPELLENT_BOX);
     return true;
   }
@@ -1290,6 +1378,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     if (slot < 0) return;
     inventory(player).setItem?.(slot, new api.core.Item(LIT_BLACK_CANDLE_ITEM_ID, 1));
     inventory(player).refreshItems?.();
+    player.getPacketSender().sendSound(SOUND_LIGHT_CANDLE, 0, 0);
   }
 
   /** The candle maker's first talk counts once heard (his second, tick 1338: "Have you got any wax yet?"). */
@@ -1348,6 +1437,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     // The scroll (tick 2097): 6 Quest Points, 1,000 Firemaking XP, Excalibur, with the sword's model.
     scrollItemId: EXCALIBUR_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 153,
     rewardItemLabel: "Excalibur",
     buildJournal,
     journalAsSent: true,
@@ -1382,6 +1474,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   api.onItemOnObject("Bucket", "Beehive", bucketOnHive, { noted: false });
   api.onItemOnItem("Tinderbox", "Black candle", lightBlackCandle, { noted: false });
   api.onItemDropPolicy(batBonesOnCircle);
+  api.onCustomEvent("combat:damage-apply", noteReflection);
   api.onNpcBeforeDeath(mordredFalls);
   api.onCanAttack(pleaHoldsTheFight);
   api.onZoneEnter(CAMELOT_TOWER_ZONE, handleTowerEnter);

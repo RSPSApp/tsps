@@ -29,12 +29,13 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 
 ## Which deaths make a grave
 - **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
-- **PvP deaths** drop as before, and so does a death to a monster in the Revenant Caves, which counts as one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)). So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
+- **A death to a player** drops the tradeable items for the killer and puts the untradeable ones that neither break nor come apart in the grave ([items kept on death](items-kept-on-death.md#a-players-kill-untradeables-in-the-grave)).
+- **No grave:** a death to a monster in the Revenant Caves, which counts as a PvP one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)), a death in Bounty Hunter's arena, Ultimate Ironmen's deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
 - **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
 - **Losing what a service holds:** any unsafe death does it, PvP and deaths that lose nothing included (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service)). A service clears its lot in `onPlayerDeathDrops`, which safe deaths never reach, and on `item-retrieval:unsafe-death` { player }, which the raids and the Gauntlet send for a death that isn't the engine's own. It also answers `item-retrieval:items` and `group-ironman:wipe-tradeables`.
-- A mode can route a death differently through the `gravestones:rules` request (`tradeablesToFloor`, `untradeablesToGrave`); only permanent Deadman does (docs/deadman-mode-preparation.md). With no listener both are false and nothing above changes.
+- A mode can route a death differently through the `gravestones:rules` request (`tradeablesToFloor`, `untradeablesToGrave`); only permanent Deadman does (docs/deadman-mode-preparation.md). With no listener `tradeablesToFloor` is false and `untradeablesToGrave` null, and nothing above changes. Bounty Hunter's arena answers `untradeablesToGrave` false: no grave.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted (a looting bag's go in the grave: [looting-bag.md](looting-bag.md#death-wiki)), and an existing grave moves to the new death.
 - **Instances:** an instance plugin can say where its deaths' graves go by answering `gravestones:grave-location`. Otherwise a death in a private area puts the grave at the respawn point. The spots are [below](#deaths-in-an-instance).
@@ -187,7 +188,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - 500,000 at most in all, and ironmen pay half.
   - The client works out the same bands.
 - **Death's Office:** 5% of each item worth 100,000 or more, and ironmen pay half.
-- **What an item is worth** ([below](#item-values)): a tradeable item's official Grand Exchange guide price (`item-guide-prices.json`; the live quote when it has none). An untradeable is worth the most of its cache value and either Perdu's repair cost, if it breaks on a PvP death (`plugins/items/data/broken-items.json`), or else what it is made of, each part at its own worth (`untradeable-components.json`, from osrsreboxed-db: the Wiki's recipes, and a used or degraded item's new version). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut.
+- **What an item is worth** ([below](#item-values)): a tradeable item's official Grand Exchange guide price (`item-guide-prices.json`; the live quote when it has none). An untradeable is worth the most of its cache value and either Perdu's repair cost, if it breaks on a PvP death (`plugins/items/data/broken-items.json`), or else what it is made of, each part at its own worth (`untradeable-components.json`, from osrsreboxed-db: the Wiki's recipes, and a used or degraded item's new version). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut. That screen's risk value counts [charged, used and ornamented items and stacks](items-kept-on-death.md#untradeables-in-the-risk-value) a little differently.
 - **Paying at a grave:** Death's Coffer pays what it can, then the coins carried. The coins in the grave pay the rest if they cover it, otherwise the bank does. The retrieval services pay the same way: [the rule and its recordings](alchemical-hydra.md#paying-the-fee). `gravestones/Payment.Gravestones.js` has it for all of them.
 - **Paying at Death's Office:** the bank comes before the office's own coins, and those pay what the bank can't:
 
@@ -301,7 +302,7 @@ The treads and the Nightmare staffs take their parts' worth too: 100,000 at a gr
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.
-- **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) still predicts untradeables as kept, and shows no grave fees.
+- **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) marks each item as the death treats it, with its grave fee ([interface](items-kept-on-death.md)).
 - **Not built:**
   - the "Always empty … on death" settings;
   - grave items discarded into the Coffer;

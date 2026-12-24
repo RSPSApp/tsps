@@ -209,11 +209,25 @@ npc, so a boss HUD the player opened in those 4 ticks stays.
 The next Muspah spawns 30 seconds later (Wiki; the Leagues and Grid Master captures show the next
 one 20 ticks after the kill count, 25 after seq 9941).
 
-Loot is the Wiki table in `npc-drops.json`, plus:
+Loot is the Wiki table in `npc-drops.json`. How a kill rolls it is `correctPhantomMuspah` in `NpcDrops.plugin.js`
+(Wiki). The recorded kills, all on Leagues worlds, are put together the same way, bar a few with one regular item
+and no supplies (rsprox 227/01762, 227/01767, 227/01774, 235/03329):
+
+- One of the uniques, in 100: ancient essence 540 to 599 (60), 885 to 995 in steps of 5 (23) or 1,970 to 2,060 in steps
+  of 10 (10), the frozen cache (4), the ancient icon (2) or the Venator shard (1).
+- Two rolls on the secondary table of 235. The combat herbs (5) and the shark table (10) are rows of it.
+- A 2/9 chance that the supplies take the place of one of the two: a super restore or prayer potion, an ancient brew or
+  ranging potion, and sharks or summer pies.
+
+A world's boss rare multiplier makes the cache, icon and shard that many times as heavy in the roll of 100, so a kill
+still gives one unique.
+
+Plus:
 
 - Charged ice: guaranteed for a kill under 3:00 when the player doesn't have one or a Muphin that
   has used one (Wiki). "Untradeable drop: Charged ice" (Leagues V/Grid Master capture) comes from the loot drop notification, after the other drop lines.
-- A Venator shard comes with no other main-table loot (Wiki).
+- A Venator shard comes with no regular loot and no supplies (Wiki). Clues, the pet, Charged ice and a Konar task's
+  brimstone key still drop beside it (the key: rsprox 235/03329).
 - The frozen cache opens into the Wiki's table (pre-roll 1/50: another cache, Ancient icon,
   Venator shard), with "You open the frozen cache and find... another frozen cache inside! How
   peculiar." for a cache. The reward fills its collection log slot.
@@ -275,13 +289,14 @@ With the agent MCP (`::muspah`, `::muspahhp`, `::muspahshield`, `::muspahkill`):
 - `tests/phantom-muspah-scoreboard.test.cjs`: the board's rows from the real kill hook, deaths,
   world records across players and a restart, the route to its front tile.
 - `tests/phantom-muspah.test.cjs`: the arena, instance tiles, durations, the frozen cache, Charged
-  ice, the Venator shard rule, the shockwave's shelter, corruption's ticks and drains, the freeze
+  ice, the Venator shard rule (`tests/phantom-muspah-loot.test.cjs`: how a kill rolls), the shockwave's shelter, corruption's ticks and drains, the freeze
   resistance.
 
 How it all looks (graphics, the overlay, spikes rising and moving) is left to playing it.
 
 ## Estimates
 
+- The second essence amount is the Wiki's 885 to 995. The recorded ones, all on Leagues worlds, are 885, 890 and 895.
 - "Yes." enters and leaves the prompt enabled. The option text and the recorded opt-out
   establish the distinction, and no cited capture selects the first option.
 - "No." closes the prompt and leaves the player outside. No cited capture selects it.

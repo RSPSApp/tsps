@@ -57,6 +57,8 @@ does not fuel it (Wiki: Lamp oil; #7871).
 - The black candle lantern's lighting line and sound are the white one's (not captured).
 - The lit emerald lantern (9065 -> 9064) is put out with the candle lantern's lines ("You
   extinguish the lantern." spam, and its refusal as the last light): its own were not captured.
+- The lit bug lantern (7053 -> 7051) is put out with that spam line too. It gives no light in the dark (Wiki),
+  so it is never refused as the last light.
 - The oil, bullseye and sapphire lanterns use the candle lantern's refusal line; they share its
   "You extinguish the lantern." line, but their refusal was not captured.
 - The lit torch and the oil lamp refuse putting out the last light silently: their lines were not

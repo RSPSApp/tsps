@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Forsaken Tower",
+  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: Ignisia's later talk goes on from 'Welcome back, brother. How may I be of assistance?' to the whole menu, without the topic just heard, as rsprox.net 727 (ticks 2856 to 4087, revision 233, a normal world) has it; it ended at the greeting. Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
+}

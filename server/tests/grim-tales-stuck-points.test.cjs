@@ -13,7 +13,7 @@ const LOCKED = "This door is locked.";
 const RUDE = "It would be rude to break into this house.";
 
 before(async () => {
-  await h.setup([[2900, 3473], [2921, 3424], [2275, 5530], [2148, 5528], [2862, 3511]]);
+  await h.setup([[2900, 3473], [2921, 3424], [2275, 5530], [2148, 5528], [2862, 3511], [2968, 3464]]);
   h.key = "grim_tales";
 });
 after(() => h.teardown());
@@ -175,4 +175,53 @@ test("Sylas thanks the player by name for the golden goblin", async (t) => {
   assert.ok(thanks, lines.join("\n"));
   assert.ok(thanks.toLowerCase().includes(`excellent work, ${f.player.getUsername().toLowerCase()}!`), thanks);
   assert.equal(h.stage(f), STAGE.GOBLIN_GIVEN);
+});
+
+// rsprox_transcripts/243/972856.txt: beard 24776 at 2968,3464, window 24774 at 2968,3467,2 (Talk-to, Climb-down), varbit 3710.
+test("Rupert's beard is climbed at the tower's foot, he talks at his window, and it leads down again", async (t) => {
+  const f = actor(t, 2, [2966, 3464, 0]);
+  const beard = () => f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === 3710).at(-1)?.args[1];
+  assert.equal(beard(), 0);
+  f.player.setAttribute("quest.grim_tales.bits", 1 | 2 | 4);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(beard(), 2, "the beard is down");
+  await clickObject(f, { id: 24776, x: 2968, y: 3464 });
+  assert.deepEqual(where(f), [2969, 3467, 2], heard(f).join(" / "));
+  await h.converse(f, () => h.dispatch(f, { type: "object_option", id: 24774, x: 2968, y: 3467, clickType: 1 }));
+  assert.equal(h.quest().getStage(f.player), 3, "Rupert's story is told at the window");
+  assert.equal(beard(), 3);
+  await clickObject(f, { id: 24774, x: 2968, y: 3467 }, 3);
+  assert.deepEqual(where(f), [2968, 3464, 0]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+});
+
+test("the drain pipe leads up the beard only while it hangs", async (t) => {
+  for (const [stage, end] of [[3, [2969, 3467, 2]], [6, [2966, 3464, 0]], [STAGE.COMPLETE, [2966, 3464, 0]]]) {
+    const f = actor(t, stage, [2966, 3464, 0]);
+    f.player.setAttribute("quest.grim_tales.bits", 1 | 2 | 4);
+    await clickObject(f, { id: 24723, x: 2966, y: 3465 }, 3);
+    assert.deepEqual(where(f), end, `stage ${stage}: Rupert's window has no way down once he is free`);
+  }
+});
+
+test("only the selected Gricoller's can waters the beans", async (t) => {
+  const f = actor(t, 8, [2920, 3423, 0], { items: ["GRICOLLERS_CAN", "GRICOLLERS_CAN"] });
+  const itemId = id("GRICOLLERS_CAN");
+  const slot = 1;
+  const other = f.player.getInventory().forSlot(0);
+  other.setMetaValue("farming:water", 2);
+  const water = async () => {
+    await h.converse(f, async () => {
+      await h.dispatch(f, { type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId: BEANSTALK.id, x: BEANSTALK.x, y: BEANSTALK.y });
+      h.ticks(f, 6);
+    });
+  };
+  await water();
+  assert.equal(h.stage(f), 8, "a dry can waters nothing");
+  const can = f.player.getInventory().forSlot(slot);
+  can.setMetaValue("farming:water", 5);
+  await water();
+  assert.equal(h.stage(f), STAGE.GROWN);
+  assert.equal(can.getMetaValue("farming:water"), 4, "one dose");
+  assert.equal(other.getMetaValue("farming:water"), 2, "the first can stays untouched");
 });

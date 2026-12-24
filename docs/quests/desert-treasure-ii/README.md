@@ -152,6 +152,9 @@ Newest first.
   255, Ghorrock Prison's at live's 200; the infection retreat fades in at +7; herb and berry
   picks take three ticks and a held herb still gives a second; the medallion chest's sound 2582;
   Kasonde turns into 12264 where he falls (anim 10394, sound 512); the Figure's exit delays.
+- **fixed** (2026-12-23) Scar: the Leviathan's attacks can be seen and prayed against. The quest runs the
+  boss plugin's fight with the recorded quest numbers (1703 [8366-8607]; `docs/leviathan-normal-evidence.md`,
+  "The quest's fight") in place of a stand-in that dealt damage with no projectile, rock or warning.
 - **fixed** (2026-12-10) Scar: the enrage spawns 12220 north-west (2074,6377) and walks
   clockwise, its aura the safe spot (1703 [8572-8599]); the Leviathan rests on 2078,6369 from the
   lair's load; the brain holds turn to 49224 and work once; the debris medallion objectbox and
@@ -191,7 +194,7 @@ Newest first.
   side ("I can't reach that!"): the blocker schematic from the east, the green key and the idol
   schematic from the north, the red key from the east. Each can be taken from another side.
 - **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
-  (live walks, two ticks); aftermath lines show speaker "null" after the scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
+  (live walks, two ticks); aftermath lines show speaker "null" after the scene changes.
 - **open** (2026-12-10) Transcript data, for osrsreboxed-db: Elissa's "Sorry I need to go." (live
   "Sorry, I need to go."); Azzanadra's ring line (live "Allow me to grant you an upgraded
   version..."); a Smith line in the finale reads differently in 1703; the Mysterious Bandit's

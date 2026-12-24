@@ -136,8 +136,9 @@ test("the bait: refused before Rantz shows where (transcript), placed with its m
     await itemOp(f, I.BLOATED_TOAD, "Drop");
     assert.ok(messages(f).includes("You carefully place the bloated toad bait."));
     assert.ok(f.animations.some((a) => a.id === 827));
-    assert.equal(stage(f), 30);
     assert.equal(amount(f, I.BLOATED_TOAD), 1);
+    h.tick(f);
+    assert.equal(stage(f), 30);
     // A bait that bursts unanswered leaves the quest at 30 (943: no varp change).
     h.ticks(f, 101);
   });
@@ -385,9 +386,10 @@ test("stage 0 to 65 with real clicks: start, arrows, chest, toads, demonstration
 
   f.player.moveTo(new core.Location(...CLEARING));
   await withRandom(0.99, () => itemOp(f, I.BLOATED_TOAD, "Drop"));
+  h.tick(f);
   assert.equal(stage(f), 30);
   f.player.moveTo(new core.Location(2630, 2976, 0));
-  await withRandom(0.99, () => h.ticks(f, 23));
+  await withRandom(0.99, () => h.ticks(f, 22));
   await withRandom(0.01, () => h.ticks(f, 3));
   until(f, () => stage(f) === 40, 60);
 

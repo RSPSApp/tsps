@@ -52,6 +52,15 @@ test("the table's newer bones are offered; long and curved bones and noted wyver
   for (const id of [I.LONG_BONE, I.CURVED_BONE, 6816]) assert.equal(ArceuusOfferings.sinister(caster(99, [id])), false, `${id}`);
 });
 
+test("the bleached, pasty and marinated bones, whose own pages list the spell, are offered too", () => {
+  for (const [id, xp] of [[25422, 13.5], [3128, 51], [3129, 48], [3131, 48], [3132, 48], [3130, 54], [3133, 51]]) {
+    const p = caster(99, [id]);
+    assert.equal(ArceuusOfferings.sinister(p), true, `${id}`);
+    assert.equal(prayerXp(p), xp, `${id}`);
+    assert.equal(p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 2, `${id}: one point`);
+  }
+});
+
 test("70 Prayer is needed for superior dragon bones only", () => {
   const I = core.ItemIdentifiers;
   assert.equal(ArceuusOfferings.sinisterRefusal(caster(60, [I.SUPERIOR_DRAGON_BONES])), "You require a Prayer level of 70 to do that.");

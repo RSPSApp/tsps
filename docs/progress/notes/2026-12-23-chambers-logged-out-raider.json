@@ -1,8 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-23, branch fix/chambers-raid-bugs: a raider who is logged out as the Great Olm falls has their loot, count, best time and Combat Achievements on their return to the raid, where they had none (Wiki: a logout takes you out once the raid party has all left). A logout in the Olm's chamber leaves no raid supplies on the floor (Wiki, 6 January 2017). Cavern grubs give their 115 points each, which the start of the raid had capped at 0 (Wiki; rsprox 235/03389 t4268-4271). Planting a seed no longer stops the raid's tick with an error. Verified by server/tests/cox-logged-out-raider.test.cjs and server/tests/cox-grubs-and-seeds.test.cjs (real logins, logouts and clicks). Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/cox-logged-out-raider.test.cjs",
-    "server/tests/cox-grubs-and-seeds.test.cjs"
-  ]
-}

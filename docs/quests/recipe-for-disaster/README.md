@@ -90,6 +90,12 @@ Review fixes on `0e11b15c25` (17 December 2026):
 - **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
 - **Revision:** the recording is revision 243.1.
 
+Boat scene and bellows, 24 December 2026 (issue #8310):
+- **The boat swims in:** at ticks 1021 to 1029 the boat (4859) moves two tiles every second tick, as NPC teleports with the jump flag clear, which clients walk it over in its walk animation (`100_jubbly_swimming`). Ours were plain moves, which drop the NPC for a tick and add it back, so Fycie and Bugs jumped from spot to spot. The swimming sound (998) plays 16 times over (tick 1018); ours played once. The boat leaves two tiles west along the shore, then out to sea (1032-1035); ours stayed where it was, held by the beach's collision under its 5x5 footprint.
+- **Ogre bellows:** Suck fills one pair at a time (ticks 488, 495 and 500); see "Bellows on the bubbles" in the [Big Chompy Bird Hunting notes](../big-chompy-bird-hunting/README.md).
+
+Tests: `rfd-skrach-hunt`, `swamp-bubbles`.
+
 ## Defeating the Culinaromancer parity — 17 December 2026
 
 Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The account was set up with all eight council members freed (1850 4, 1852 8), Desert Treasure I and Horror from the Deep done and 175 quest points. It started beside the portal; no travel was needed. Checked against the user's live recording RFD-Finish (rev 243.1, its header) and [Defeating the Culinaromancer](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Defeating_the_Culinaromancer).
@@ -292,8 +298,8 @@ Edge cases checked (unit tests unless said):
 Differences left as they are:
 - Resolved by osrsreboxed-db#214: the wise monkeys' first talk through "Who are you?" ends with the recipe in the export, and the hand-in has no unavailable marker after the King's spell line; the runtime fill and skip are gone.
 - No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
-- After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
-- Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
+- After all eight, the Lumbridge dining room doors lead into the real dining room until the quest is complete (RFD-Finish). Ours: after completion the large doors still open the frozen room, with its empty chairs and nobody in it.
+- Not implemented: `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 - **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
@@ -351,7 +357,6 @@ Played start to finish on `6a338f9698` (agent, claude-opus-5-5, slot 8, headless
 Differences left as they are:
 - Milk questions 7 and 9-14 and their options, and Hetty's and Gronigen's egg answers, are the Wiki's: the recording asked only the others.
 - Not recorded, ours: a partial mix says "Nothing interesting happens."; a replacement with a full inventory; the journal's stage 1 and 5 lines and the not-yet-enchanted ingredient lines.
-- Not implemented: the empty chair (12318) left where the Guide sat. The capture places it for every rescue, so it belongs to the shared council code.
 - The Cook's and Traiborn's transcript gaps are left to the generated data.
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `quest-plugins` (RFD), `quests-login-death-hooks`.
@@ -370,7 +375,52 @@ Review 1 fixes, 17 December 2026 (agent, claude-opus-5-5, slot 8, headless MCP):
 
 Unit-tested only: a wrong flour answer brings back the area track (tick 1705); a quiz won after its raw ingredient was dropped enchants nothing; a new quiz starts its count from 0.
 
+### Who faces whom in the egg quiz, and the last rescue — #8302, 24 December 2026
+
+From RFD-LumbridgeGuide and RFD-KingAwowogei, both revision 243.
+
+- **In the vision:** the player lands at (2579,4625) and one tick later turns to (2580,4630), where the person hatches, as the camera moves (ticks 635-636, 791-792, 821-822, 854-855). It holds for the whole vision.
+- **Back in the tower:** the player turns to Traiborn (3112,3162) with "Name that person!", and he turns to the player on the next tick (657-658, 813-814, 843-844).
+- **The last rescue:** whichever guest is freed eighth, the scroll's close starts Aris's all-freed scene ("Now you've freed them all, I'll restart time..."). Only King Awowogei's and Evil Dave's did; the other six had her say "You only have 0 council members left to protect!" and time stayed stopped. The recording has the King last (scroll closed at 4532, her line at 4537). That the scene follows any last guest is the Wiki transcript's (Defeating the Culinaromancer): "A cutscene starts right after freeing the last council member." The reward's level-ups wait for the scene to end.
+- **Only the frozen guests take their dish:** the Lumbridge Guide in Lumbridge (306) took the cake too, and Sir Amik in Falador (4771) the brulee supreme. Out there the last rescue could not start the scene.
+- **Aris's count after every other scroll** holds with IF_CLOSE then the button (tick 2407), the button then IF_CLOSE (the web client), and either alone. That was fixed by #9363.
+
+Not covered: the recording's first vision starts from (3111,3162) and comes back to (3111,3163), and every later one starts and ends there. We bring the player back to where they stood. Logging out with the last scroll open skips the scene: the player logs back in at its exit (3211,3223), with time running.
+
+Checked in game (agent, claude-opus-5-6, slot 93, headless web client): three egg rounds, and the Guide freed last through Aris's scene to (3211,3223).
+
+Tests: `rfd-lumbridge-guide`.
+
 Review 2 fixes, 17 December 2026: a milk retry plays Traiborn's rules again before question 1 (ticks 1537-1539, 1578-1580), checked in game. Escape on the flour item set also resets the running count, as the Wiki says ("will reset that portion of the test"); no recording closes it with a count running (unit-tested).
+
+## The generals' cauldron and the empty chairs — #8304, 24 December 2026
+
+From the eight rescue recordings in the user's Recipe for Disaster folder, all revision 243.1 on a normal world (live's frozen room is 24 tiles south of ours).
+
+- **Facing the cauldron:** live has the player on (2983,9910) facing (2982,9910) by tick 867, and Mudknuckles on (2981,9909) facing (2981,9910) by 866. Ours wanders further than live's, so a talk could end several tiles away; the scene's walk was then still going when the player turned, and its last step turned them north. From more than a step off, the scene now starts on the recording's tile (ours: no recording starts anywhere else). Mudknuckles's own turn went out with his last step and was lost; it now goes out with the camera cut, tick 867.
+- **Empty chairs:** a freed guest's loc becomes `empty_chair` (12318) on the same tile and facing, Skrach's `empty_chair_ogre` (12319), on the hand-in and on every later entry. One more (1862,5319 on live) stands by the Culinaromancer from the start.
+- **The generals' chair:** the frozen generals hold up `hundred_goblin_chair` (12335) between them. The slop removes both and swaps it for an `empty_chair` (RFD-GoblinGenerals tick 1430). Our room kept the feast's `100_goblin_vibrating_chair` (12313) from its map there, which stayed in the air.
+- **The all-freed scene:** both halves have every empty chair (RFD-KingAwowogei ticks 4535 and 4569). Ours: a completed player who enters by the large doors sees them too.
+
+Not covered: the web client turns an NPC at once and then lets the step it is still drawing override it, so there Mudknuckles can still stand side-on.
+
+Tests: `rfd-council-chairs`, `rfd-goblin-cook-scene`.
+
+## Swimming to Pirate Pete's crabs — #8306, 24 December 2026
+
+From RFD-PiratePete, revision 243.1 on a normal world. Code: `Swimming.RecipeForDisaster.js`.
+
+- **Swimming:** the stance is ready 3418 and 3415 for every walk, with no run animation. It is on from the dive (tick 588) and one tick after each kick-off (1049, 1301), and off on landing (917, 1174, 1578) and on the boat (1345). All 191 swimming steps between ticks 580 and 1341 are walks; the only runs are on the sea bed.
+- **The restriction is the closed tabs:** the dive closes the inventory, worn items, prayer, spellbook and emotes and leaves combat (588); a kick-off closes combat and stats too (1049, 1301). The friends tab comes forward. They reopen four ticks after a landing, inventory in front (921, 1178, 1582), and at once on the boat (1345) or after a teleport out (1590).
+- **The anchor:** the last step is at 1339, the player idles facing the chain at 1340, and the climb, its message and the camera come at 1341. Ours started the climb as the player arrived, while the client was still drawing the last step.
+- **The doors hold the player** (busy) from the click's step until the player can move: 5 ticks into the cave (916-921) and out of the pen (1298-1303), 6 out of the cave (1045-1051) and into the pen (1172-1178). Walks clicked meanwhile are lost (1301, 1302). The kick-off is three ticks after the cave (1048) and two after the pen (1300). Ours: a click on a door does nothing either, and nothing can be wielded under the hold or while swimming. Also ours: a player whose pack cannot take their weapon and shield stays on the sea bed ("You don't have enough free space to do that."), and the fishbowl helmet and diving apparatus cannot be taken off anywhere under the sea.
+- Ours: a login in the sea swims with combat and stats closed as well, and one on the sea bed stands with every tab. The recording has no login there. A second click on the chain during the climb does nothing.
+
+Not covered, all in the recording: the bubbles (spotanim 603) about every 30 ticks, the cave's deeper overlay (170), the arrival's tint and sound (1004), the cave and pen door sounds (1000, 1005), the camera shots in and out of the cave (917-921, 1046-1051), the pen door swinging open (1172-1174, 1298-1300) and the busy varbit itself (12393). Setup on the quick-prayer orb still opens the prayer tab while swimming; no recording tries it.
+
+Checked in game (agent, claude-opus-5-6, slot 96, headless web client): the dive, a login in the sea, the swim to the anchor and the climb on film, the dock with every tab back, and the pen in and out.
+
+Tests: `rfd-pirate-pete-swimming`, `rfd-dragon-token-bank`, `quest-plugins`.
 
 ## Freeing Pirate Pete parity — 16 December 2026
 
@@ -416,7 +466,7 @@ After main's opening, Mountain Dwarf, goblin generals, Lumbridge Guide and Evil 
 
 Review 1 fixes, played in game:
 - Carried mudskipper hides go on the way up the anchor, with main's line "The mudskipper hides slip away in the water. Nung wanted them before you surfaced.". A teleport out loses them too. This is from the Wiki only: no recording surfaces with hides.
-- A quick out-and-in at the pen door no longer runs the exit's kick-off inside the pen; the weapon stays wielded.
+- A quick out-and-in at the pen door no longer runs the exit's kick-off inside the pen. (Since #8306 the door holds the player, so the way back in waits for the kick-off.)
 - A death underwater loses the pocket rocks and the sea-bed flag as a teleport does. This is inferred: no recording or Wiki page covers it.
 - Taken rocks come back after 7 ticks, as all ten of the recording's pairs show.
 

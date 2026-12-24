@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Ascent of Arceuus",
-  "note": "2026-12-23, branch fix/ascent-of-arceuus-rsprox-parity: the quest's 157 recorded lines carry the chat animations live sends, as six rsprox.com recordings (c8df92f4cf4b4463ae64a527ce666da5, ec0ac4a8dcc448f7881f9295ec3c5f49, 58d96786c5ea4535bc5b0f6f51a45e55, f9557f420da644d390b337c3608a4ee9, 3191da8428044e688cba2c652e1a1eee and 521d9861c8cf4d6b88f819b244ae9ee6, revisions 242 and 243, normal worlds) have them, without a disagreement, and Kaal-Mej-San's 'The human returns.' the one 9405d6837b8244138374f753124a1f84 has at ticks 11860 and 12110 (in A Kingdom Divided; its use here is inferred). A recorded line repeated in a talk no public recording shows gets its head there too (inferred). Verified by server/tests/ascent-of-arceuus-chat-heads.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/data/ascent-of-arceuus-chatheads.json", "server/tests/ascent-of-arceuus-chat-heads.test.cjs"]
-}

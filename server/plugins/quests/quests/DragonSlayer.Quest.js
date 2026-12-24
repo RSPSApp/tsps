@@ -517,6 +517,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     release() {
       const player = this.owner;
       scenes.delete(player); TaskManager.cancelTasks(this);
+      // Without a continue line, the clouds' box would stay up for one taken out of the voyage.
+      if (this.clouds && player.getDialogueManager().getCurrent() === this.clouds) player.getPacketSender().sendInterfaceRemoval();
       for (const npc of this.actors) api.removeNpc(npc);
       player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
       player.getPacketSender().sendVarbit(6719, 0).sendVarbit(542, 0).sendVarbit(4606, 0).closeSubInterface(SCENE_OVERLAY_UID);
@@ -589,7 +591,10 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!(scene instanceof VoyageScene)) return;
     if (stepId === "m7RQ3q") {
       event.handled = true; event.end = true; freeze(player);
-      StatementDialogue.send(player, "Clouds surround the ship.", false);
+      // A talk of its own, held until the next line opens (rev 243, ad3d17b3 at 20055-20060): Ned's talk ends on this
+      // tick, and closes a box that no talk holds.
+      scene.clouds = new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "Clouds surround the ship.", false) }, true);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(scene.clouds));
       player.getPacketSender().sendSubInterface(SCENE_OVERLAY_UID, SCENE_INTERFACE.clouds, 1).sendSong(360).sendSoundEffect(3762, 1, 0);
       later(scene, 5, () => voyageContinue(player, stepId)); return;
     }

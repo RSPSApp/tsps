@@ -55,6 +55,7 @@ module.exports = {
     api.onCustomEvent("hunter:rumours-completed", Rumours.completedCount);
     api.onPlayerLogin(Runtime.login);
     api.onCustomEvent("teleport:landed", Catching.leaveGrounds);
+    api.onCustomEvent("player:death-announce", Catching.died);
     api.onCustomEvent("agent:advance-time", Birdhouses.advanceTime);
     api.onPlayerLogout(Runtime.leave);
     api.onPlayerDisconnect(Runtime.leave);
@@ -112,6 +113,7 @@ module.exports = {
     api.onNpcDialogueCondition(Matthias.condition);
     api.onNpcDialogueCondition(Rumours.milestoneCondition);
     api.onCustomEvent("npc-dialogue:action", Rumours.milestoneReward);
+    api.onObjectInteraction("Bookshelf", { Search: Rumours.searchLoreShelf });
     api.onCustomEvent("hunter:verity-introduction", Rumours.verityIntroduction);
     api.onCustomEvent("npc-dialogue:action", Matthias.action);
     api.onCustomEvent("npc-dialogue:action", Catching.dialogueLend);

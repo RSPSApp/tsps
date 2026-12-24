@@ -23,11 +23,15 @@ function missingSlots(api, player) { return Math.max(0, slotsNeeded(api, player)
 function unlockEmotes(api, player, announce = true) {
   for (const varbit of ["emote_hotline_bling", "emote_gangnam", "emote_party"]) api.emitCustomEvent("emotes:unlock", { player, varbit, announce });
 }
-function unlock(api, player) {
+/** This year's four cosmetics, and every earlier birthday event's: Diango gives them all from now on. */
+function unlockItems(api, player) {
   const names = api.core.CacheDefinitions.getObjNames();
-  const request = { player, items: items(api).map(item => names.get(item.getId())), accepted: false };
+  const request = { player, items: [...items(api).map(item => names.get(item.getId())), ...Data.PREVIOUS_REWARDS], accepted: false };
   api.emitCustomEvent("holiday-rewards:unlock", request);
   if (!request.accepted) api.log("25th Anniversary rewards are not in Diango's holiday catalogue", { items: request.items });
+}
+function unlock(api, player) {
+  unlockItems(api, player);
   unlockEmotes(api, player);
 }
 function grant(api, { player }) {
@@ -59,10 +63,11 @@ function grant(api, { player }) {
 function record(api, player) {
   api.emitCustomEvent("events:record-completion", { player, completion: Data.EVENT_KEY });
 }
-/** Saves rewarded before EventScheduler kept completions are imported on login. */
+/** Saves rewarded before EventScheduler kept completions, or before the earlier years' items, catch up on login. */
 function importClaim(api, { player }) {
   if (!Progress.rewarded(player)) return;
   record(api, player);
+  unlockItems(api, player);
   unlockEmotes(api, player, false);
 }
 /**

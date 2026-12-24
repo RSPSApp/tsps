@@ -1276,11 +1276,40 @@ function stopWoodcutting(activeSessions, player, resetAnimation = true) {
   }
 }
 
+function sameMapObject(a, b) {
+  return a.getId() === b.getId() && a.getType() === b.getType() && a.getFace() === b.getFace()
+    && !a.getPrivateArea() && a.getLocation().equals(b.getLocation());
+}
+
+/** The respawns of felled trees that the shared map itself has. */
+const mapTreeRespawns = new Set();
+
 class TreeRespawnTask extends Task {
   constructor(delayTicks, originalTreeObject, stumpObject) {
     super(Math.max(1, delayTicks));
     this.originalTreeObject = originalTreeObject;
     this.stumpObject = stumpObject;
+    if (originalTreeObject.isBaseMap?.() && !originalTreeObject.getPrivateArea()) mapTreeRespawns.add(this);
+  }
+
+  stop() {
+    mapTreeRespawns.delete(this);
+    super.stop();
+  }
+
+  /**
+   * A region loaded again from another map (an event's, or the native one after it) may have a different tree on this
+   * tile, or none: the stump goes and that map stands as it is.
+   */
+  forget() {
+    const removed = pluginApi.core.World.getRemovedObjects(), location = this.stumpObject.getLocation();
+    for (let at = removed.length - 1; at >= 0; at--) if (sameMapObject(removed[at], this.originalTreeObject)) removed.splice(at, 1);
+    ObjectManager.deregister(this.stumpObject, true);
+    const tile = MapObjects.getHash(location.getX(), location.getY(), location.getZ());
+    const current = MapObjects.mapObjects.get(tile)?.find((object) => object.isMapOriginal() && object.getType() === this.stumpObject.getType());
+    // Put back over the stump, as a respawn is: the stump's removal cleared the tile's clipping and its picture.
+    if (current) ObjectManager.register(current, true);
+    this.stop();
   }
 
   execute() {
@@ -1304,6 +1333,15 @@ class TreeRespawnTask extends Task {
     ObjectManager.register(this.originalTreeObject, true);
 
     this.stop();
+  }
+}
+
+function forgetReplacedTrees({ regionId }) {
+  const { RegionManager } = pluginApi.core;
+  for (const task of [...mapTreeRespawns]) {
+    const tree = task.originalTreeObject, at = tree.getLocation();
+    if (RegionManager.regionIdForTile(at.getX(), at.getY()) !== regionId) continue;
+    if (!RegionManager.wasRemovedOnLoad(tree.getId(), tree.getType(), tree.getFace(), at.getX(), at.getY(), at.getZ())) task.forget();
   }
 }
 
@@ -1791,6 +1829,7 @@ module.exports = {
     activeSessionsRef = activeSessions;
 
     TaskManager.submit(new WoodcuttingTask(activeSessions));
+    api.onRegionLoaded(forgetReplacedTrees);
     Guild.attach(api);
     ClueNests.attach(api);
     InfernalAxe.attach(api);

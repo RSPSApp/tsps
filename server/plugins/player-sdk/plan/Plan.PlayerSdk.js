@@ -137,6 +137,10 @@ function updatedPlan(current, changes = {}) {
     if (changes.retry === null) delete plan.retry;
     else plan.retry = changes.retry;
   }
+  if (changes.onOutOfFood !== undefined) {
+    if (changes.onOutOfFood === null) delete plan.onOutOfFood;
+    else plan.onOutOfFood = changes.onOutOfFood;
+  }
   if (changes.onDeath !== undefined) {
     if (changes.onDeath === null) delete plan.onDeath;
     else plan.onDeath = changes.onDeath;
@@ -172,6 +176,7 @@ function update(id, changes, { applyToRuns = false } = {}) {
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
     record.onDeath = saved.onDeath ?? null;
     record.onKill = saved.onKill ?? null;
+    record.onOutOfFood = saved.onOutOfFood ?? null;
     Object.assign(record, Plans.runFlags(saved));
     record.retry = saved.retry ?? null;
     runs.push(Plans.applyRows(name, rows, {
@@ -278,7 +283,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...Object.fromEntries(Plans.BOT_FLAGS.filter((flag) => typeof record[flag] === "boolean").map((flag) => [flag, record[flag]])), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.onOutOfFood ? { onOutOfFood: record.onOutOfFood } : {}), ...Object.fromEntries(Plans.BOT_FLAGS.filter((flag) => typeof record[flag] === "boolean").map((flag) => [flag, record[flag]])), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }
@@ -401,8 +406,8 @@ function expandSetup({ script, params = {}, setup, players = false }) {
 }
 
 /**
- * One bot's PvP kit, rolled by the plan: a kit id ("random" or empty: any), or a draw `{ kit, profile, style, hotspot, emptySlots }`
- * (null parts drawn). Returns `{ setup, params }`: the kit as an account setup, and for a draw the profile and kit it drew, which
+ * One bot's PvP kit, rolled by the plan: a kit id ("random" or empty: any), or a draw `{ kit, profile, style, hotspot, emptySlots, escape }`
+ * (null parts drawn; `escape: true` packs a way to teleport out). Returns `{ setup, params }`: the kit as an account setup, and for a draw the profile and kit it drew, which
  * the host pins on that bot's parameters so its script plays the kit it was given.
  */
 function rollKit(pvpKit) {

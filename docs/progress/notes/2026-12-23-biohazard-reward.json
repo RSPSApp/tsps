@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: the completion scroll shows the distillator at live's size and place with live's reward lines and jingle 152, and King Lathas asks \"Do you need anything else adventurer?\" as it closes; it had no item, other words and jingle 238, and came only after his question. Public rsprox.com recordings a8eb6d76 (t2035-2037) and 3dbbd0ed (t1955-1957), revision 243, normal worlds. Verified by server/tests/biohazard-reward.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Biohazard.Quest.js"
+  ]
+}

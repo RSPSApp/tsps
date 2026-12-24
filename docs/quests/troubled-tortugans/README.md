@@ -21,6 +21,9 @@ corrected to match, then played start to finish: stage 44, 1 quest point, 10,000
 
 Newest first.
 
+- **fixed** (#10094, not played) The steps to the Coral Nurseries asked which way to climb and went nowhere, and nobody was
+  down there. They lead down and up now, Chet and a Tool Leprechaun stand by the patches, and Chet keeps the player off
+  the coral until the quest is done ([farming.md](../../farming.md#the-coral-nurseries)).
 - **fixed** The Little Pearl steps were one stage value early. The capture sets 36 at the
   cutscene, 38 when the fight starts, 40 when the Shellbane dies and 42 after Korel; older
   saves are moved on once.

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-24, Unferth's potatoes only finished growing when the player logged in again, so one who stayed online waited for good. They now grow 20 minutes after planting while the player is online, with the live message, and the cat's word that the chores are finished a tick later (rsprox f9b30c6f79494ebc8a358e863230864c ticks 2777-2778). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/plugins/quests/PlantGrowth.Quests.js",
+    "server/tests/quest-plants-grow-online.test.cjs"
+  ]
+}

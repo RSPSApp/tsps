@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: A ghast near a player on Filliman's island misses, rots food or hits as it does elsewhere, as in rsprox.com f2d78b6760e1404bb83717557c94b738 t10406 and t10462; before, each attempt sent \"The aura of Fillimans camp protects you from the swamp.\". That line is the swamp's decay turned away, with no ghast near (bf485a952c0e4e8f80e94685235f2e6e t1801, e4757109cfba4f7b90d7db9c82e2833d t1041), and still comes with it. Verified by server/tests/mort-myre-ghasts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/mort-myre-ghasts.test.cjs"
+  ]
+}

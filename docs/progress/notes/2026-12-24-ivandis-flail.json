@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Taste of Hope",
+  "note": "2026-12-24, branch fix/quests-ivandis-flail: any two of the chain, enchanted emerald sickle and Rod of Ivandis start the join, which asks \"Create the Ivandis Flail?\" and shows live's result and missing-part boxes (rsprox 237/1140 ticks 16422 and 16590-16592). Verified by server/tests/ivandis-flail.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TasteOfHope.Quest.js",
+    "server/tests/ivandis-flail.test.cjs"
+  ]
+}

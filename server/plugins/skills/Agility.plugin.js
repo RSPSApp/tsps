@@ -862,7 +862,7 @@ function attemptObstacle(player, context, entry) {
     // Course obstacles, and shortcuts whose entry says `busy` (captured with BUSY on).
     busyVarbit: obstacle.course != null || obstacle.busy === true,
     agility: true,
-    keepAnimation: success && obstacle.keepAnimation,
+    keepAnimation: (success ? obstacle : fail)?.keepAnimation === true,
     onFinish: (completed) => {
       // A scripted shortcut's undo for a crossing cut short (a death mid-way): what its steps set up.
       if (!completed) obstacle.onCancel?.(player);

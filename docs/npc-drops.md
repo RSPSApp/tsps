@@ -8,11 +8,28 @@
 | `npc-drop-subtables.json` | the shared tables (rare drop table, gems, herbs, seeds, talismans…) | generated |
 | `npc-drop-overrides.json` | hand edits on top of the two | by hand |
 
-Corrections that need logic (Zulrah's two rolls, the Mad Angel's supply batch, Skotizo's shard roll, Amoxliatl's two rolls with one frozen tear roll, Araxxor's three halberd pieces as one 1/200 roll of the piece the player lacks, the animated bronze armour, the brimstone and Larran's keys taken off every table because `Keys.Slayer.js` drops them) stay in code, in `applyWikiCorrections`.
+Corrections that need logic (Zulrah's two rolls, the Phantom Muspah's one unique, two rolls and supplies in place of one of them, the Mad Angel's supply batch, Skotizo's shard roll, Amoxliatl's two rolls with one frozen tear roll, Araxxor's three halberd pieces as one 1/200 roll of the piece the player lacks, the animated bronze armour, the brimstone and Larran's keys and the Slayer's enchantment taken off every table because `Keys.Slayer.js` drops them) stay in code, in `applyWikiCorrections`.
+
+The Slayer keys and the Slayer's enchantment ([slayer.md](slayer.md)) are added on `npc-drops:add` and carry `slayer: true`. A listener that puts its own loot in place of a Slayer monster's roll keeps them through `SlayerDrops.NpcDrops.js`: `replaceRoll` (Scurrius, the Shades of Mort'ton, Temple Trekking's undead lumberjacks), or `leaveOnFloor` where a corpse holds the loot (Araxxor, the Royal Titans). The monsters whose roll is emptied with nothing kept (the Gauntlet's, Barbarian Assault's, Soul Wars', the Underground Pass's paladins, Yama's void flares) are on no Slayer task.
 
 Loot that depends on where or what the NPC was rather than its table is added by other plugins on `npc-drops:add` { player, npc, npcId, drops }, emitted straight after the roll and before `npc-drops:roll` (so the Collection Log and Ironman rules see it): the Catacombs of Kourend's totem pieces and shards, and Skotizo's totem table ([skotizo.md](skotizo.md)).
 
-Rows the Wiki limits to a place ("Only dropped in Ruins of Tapoyauik", "only dropped by giants not on the Giants' Plateau"; nine places from the Iorwerth Dungeon to Karamja) are read from the row's note and roll only when the NPC stands in that place's boxes in `plugins/npcs/data/drop-locations.json`; elsewhere the row is an empty slot, so the other rows keep their published rates. A test fails when a note names a place with no boxes.
+A monster can take a shared table's items in amounts of its own: its `shared_table` row then carries `quantity_multiplier` [min, max], which multiplies every item's own amount, and `quantity_overrides` { item name: [min, max] }, which state an item's whole amount. The Abyssal Sire and the demonic gorilla take the tree-herb seeds twice over, the Alchemical Hydra two to three times (watermelon seeds 30 to 45), the Phantom Muspah three times (watermelon seeds 49). The drop viewer shows the scaled amounts. An exclusive tertiary group (fossils and numulite) leaves out a row limited to a place the NPC is not in, as other rows do; its other rows keep their own chances. The same rule gives the red dragons' and baby red dragons' tattered pages only in the Forthos Dungeon, as the Wiki says: a dragon elsewhere (Brimhaven, the Charred Dungeon, the Dragon Nest) gives none, and the dungeon's keep the table's chances.
+
+A Pre-roll row that a quest refuses (`npc-drops:quest-item` answered with `allowed: false`) is not rolled, so the main roll is made as usual: a Suqah gives its main drops on every kill unless its player is after the special tiara. The drop viewer shows the gem table as that player meets it: the talisman of the place, with the mega-rare slot added until Legends' Quest is done, or both talismans where no place is known (the Bestiary). A shared table that is rolled more than once says how often.
+
+A fossil that comes up asks `fossil-island:fossil-drop`, so what the player had Peter turn off is not dropped, and nothing comes in its place ([fossil-drop-toggles.md](fossil-drop-toggles.md)). A worn strung rabbit foot takes 5 of the `birdNest` table's 65 seed nest slots out, leaving 60 of 95, as it does for nests from trees. A Venator shard takes the Phantom Muspah's regular loot and supplies away, with the items of its shared tables. A row's `quantity_step` makes its amounts go up in steps.
+
+Rows the Wiki limits to a place ("Only dropped in Ruins of Tapoyauik", "only dropped by giants not on the Giants' Plateau"; nine places from the Iorwerth Dungeon to Karamja) are read from the row's note and roll only when the NPC stands in that place's boxes in `plugins/npcs/data/drop-locations.json`; elsewhere the row is an empty slot, so the other rows keep their published rates. A test fails when a note names a place with no boxes. "Not dropped in the Forgotten Cemetery" bars a place, and a row can have several.
+
+Other rows depend on the player, and the Wiki lists both sides of the choice on the same slots of the main table. `withoutOtherPlayers` takes the side the player can't get out before the roll:
+
+- **Monkey Madness II:** the chromatic and metal dragons' coins (or the larger share of runes, knives and javelin tips) before it, dragon javelin tips after it. The Observatory Quest decides the chaos druids' unholy moulds and one slot of their mithril bolts, the Fremennik Trials the Rellekka fighters' Fremennik blade, shield and helm.
+- **Barbarian Training:** the brutal dragons' spear, or the hasta once Otto has heard of the smithing part. The Wiki says "completed Barbarian training"; the smithing part, which hastae need to be wielded, is our reading.
+
+A row without another side leaves an empty slot. If nobody answers, every row stays and the roll grows by what is over, so the last rows are never cut off. The drop viewer shows what that player can get.
+
+A `shared_table` row can carry `bonus_drops`: items that come with that roll whatever it gives. A lizard's 42 fire runes are 4/128 alone and 10/128 with its herb, a tortoise's cabbages and arrows the same with herbs and seeds.
 
 Tertiary drops can be made likelier per kill on `npc-drops:tertiary-chance` { player, npc, npcId, rules }, emitted once per kill before the tertiary rolls (only when the table has any): a listener pushes `{ pattern, multiplier }`, and each entry whose name matches is that many times as likely. An imbued ring of wealth adds ×2 for clue scrolls in the Wilderness; Mortimer's clue tasks add theirs ([slayer.md](slayer.md)).
 
@@ -89,6 +106,7 @@ cp docs/drops-json/subtables.json ../tsps/server/data/definitions/npc-drop-subta
 
 - **Never edit generated files or repair them through an override:** fix the canonical source/parser, add a regression, regenerate twice, and import exact output. Generated conflicts are resolved by regeneration.
 - **The drop dumper reads monster pages** already fetched by the monster updater (`scripts.monsters.update`), and takes NPC ids from osrsreboxed-db's monster database. A monster that's new since the last monster update gets no table until that runs.
+- **One pool per table:** every weighted row of the main roll, shared tables included, has `out_of` equal to the table's `main_max_roll`; `tests/npc-drops-main-pool.test.cjs` fails otherwise. Until December 2026 51 tables had shared tables over another number, which the roller read as slots of the pool (the bloodveld's gem table came at 1/128 for 4/128).
 - **Noted drops:** the dump marks entries the Wiki shows as "(noted)" (`noted: true`).
 
 ## Forthos tattered pages

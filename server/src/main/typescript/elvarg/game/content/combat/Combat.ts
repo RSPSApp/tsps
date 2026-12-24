@@ -102,6 +102,8 @@ export class Combat {
     private autoRetaliating = false;
     private attacker: Mobile | null = null;
     private dyingOpponent: Mobile | null = null;
+    /** Cycle a monster's PJ hold on this character last ran out by itself, -1 when never. */
+    private monsterHoldExpiredCycle = -1;
     /** Cycle of the last hit an attacker landed on this character, -1 when combat was cleared. */
     private lastAttackedCycle = -1;
     /** Cycle of the last hit a player landed on this character (any damage, splashes included), -1 when never. */
@@ -111,6 +113,8 @@ export class Combat {
     private homingPending = false;
     private method: CombatMethod | null = null;
     private castSpell: CombatSpell | null = null;
+    /** Whom the player clicked `castSpell` on; null for a spell that came another way (an autocast). */
+    private castTarget: Mobile | null = null;
     private autoCastSpell: CombatSpell | null = null;
     private autoCastDefensive = false;
     private previousCast: CombatSpell | null = null;
@@ -359,6 +363,8 @@ export class Combat {
             return;
         }
         this.homingPending = false;
+        // A cast still waiting for the cooldown is for its own target, not for whoever the player fights back at next.
+        if (this.castTarget !== null && this.castTarget !== target) this.setCastSpell(null);
         const previousTarget = this.target;
         if (previousTarget !== target) {
             this.manualMovementUntilCycle = -1;
@@ -395,6 +401,7 @@ export class Combat {
     public castSpellOn(target: Mobile, spell: CombatSpell): void {
         if (!target || !spell) return;
         this.setCastSpell(spell);
+        this.castTarget = target;
         this.attack(target);
     }
 
@@ -413,7 +420,10 @@ export class Combat {
             const timerMs = this.attacker.isNpc() || this.character.isNpc()
                 ? Combat.PJ_TIMER_MS
                 : Combat.pvpPjTimerMs(this.character);
-            if (this.lastAttack.elapsedTime(timerMs)) this.clearAttacker();
+            if (this.lastAttack.elapsedTime(timerMs)) {
+                if (this.attacker.isNpc()) this.monsterHoldExpiredCycle = cycle;
+                this.clearAttacker();
+            }
         }
 
         // A plugin scripted this NPC's walk; it owns the movement queue and the
@@ -1099,6 +1109,10 @@ export class Combat {
     public ticksSinceAttacked(): number {
         return this.lastAttackedCycle < 0 ? Infinity : World.getProcessCycle() - this.lastAttackedCycle;
     }
+    /** Ticks since a monster's PJ hold ran out by itself (its death or a combat reset is no expiry), or Infinity. */
+    public ticksSinceMonsterHoldExpired(): number {
+        return this.monsterHoldExpiredCycle < 0 ? Infinity : World.getProcessCycle() - this.monsterHoldExpiredCycle;
+    }
     private clearAttacker(): void {
         // PJ expiry releases the attacker; it is not another hit or an explicit
         // combat reset, so the attack and damage timers are left alone.
@@ -1132,7 +1146,10 @@ export class Combat {
         }
     }
     public getCastSpell(): CombatSpell | null { return this.castSpell; }
-    public setCastSpell(spell: CombatSpell | null): void { this.castSpell = spell; }
+    public setCastSpell(spell: CombatSpell | null): void {
+        this.castSpell = spell;
+        this.castTarget = null;
+    }
     public getAutocastSpell(): CombatSpell | null { return this.autoCastSpell; }
     public setAutocastSpell(spell: CombatSpell | null): void {
         this.autoCastSpell = spell;
@@ -1297,7 +1314,7 @@ export class Combat {
         if (!this.character.isNpc()) return false;
         const npc = this.character.getAsNpc();
         const definition = npc.getCurrentDefinition();
-        const aggressionRange = definition.getAggressionRange(method.attackDistance(npc));
+        const aggressionRange = definition.getAggressionRange(method.aggressionReach?.(npc) ?? method.attackDistance(npc));
         const crossFloorRangedFight = method.type() !== CombatType.MELEE &&
             CrossFloor.canCross(npc.getLocation(), target.getLocation());
         const targetDistance = CombatRange.footprintDistance(

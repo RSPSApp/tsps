@@ -133,10 +133,7 @@ function dungeonArea() {
     }
 
     npcAggression(player, npc) {
-      const faction = Common.factionForNpc(npc.getId());
-      if (!faction) return null;
-      if (npc.getId() === faction.general || faction.bodyguards.includes(npc.getId())) return true;
-      return Common.godItemCount(player, faction) === 0;
+      return Common.followerAggression(player, npc);
     }
   };
   return DungeonArea;

@@ -240,6 +240,13 @@ function say(player, template, name) {
   player?.getPacketSender?.().sendMessage?.(template.replace("{name}", name));
 }
 
+/** Whether someone is there to answer an offer ("player:can-answer"). */
+function canAnswer(player) {
+  const query = { player, canAnswer: true };
+  api.emitCustomEvent("player:can-answer", query);
+  return query.canAnswer;
+}
+
 /**
  * Whether two players may partner: null when they may, otherwise the line saying why not. The
  * Wiki's conditions, checked in the order a player meets them.
@@ -251,8 +258,7 @@ function refusal(inviter, target) {
   // A target mid-conversation or holding an interface is not offered anything: the offer takes the
   // chatbox, and taking it away from a dialogue the target was answering would silently kill their
   // answer (review finding 1). The trade request's own refusal line, for the same situation.
-  // A bot can't answer the offer.
-  if (occupied(target) || target.isPlayerBot?.() === true) return MESSAGE.TARGET_BUSY;
+  if (occupied(target) || !canAnswer(target)) return MESSAGE.TARGET_BUSY;
   if (partnerOf(inviter)) return MESSAGE.PARTNERED;
   if (partnerOf(target)) return MESSAGE.TARGET_PARTNERED;
   if (Tasks.current(inviter) || Tasks.current(target)) return MESSAGE.TASK;

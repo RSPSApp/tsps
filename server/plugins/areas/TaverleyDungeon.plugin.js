@@ -3,6 +3,7 @@
  * armour guarding the Cauldron of Thunder's prison door.
  */
 const { hasKey, ownsStoredKey } = require("../items/KeyAvailability");
+const { toldLately, noteRefusal } = require("../world/GuardRefusals");
 const DOORS = [
   { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9690, 0], inside: [2931, 9689, 0], freeExit: true },
   { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9694, 0], inside: [2931, 9695, 0], freeExit: true },
@@ -209,9 +210,15 @@ function wakeSuit(api, event) {
   watchSuit(api, key, suit.object, npc);
 }
 
+/** Slieve's refusal, recorded in ordinary worlds (rsprox 911612 t3228, 920215 t2653, 923786 t741): all on one tick. */
+const SLIEVE_MESSAGE = 'Slieve wants you to stick to your Slayer assignments.';
+const SLIEVE_LINE = "Hey, go and train somewhere else! I'm not having people mess with my dragons unless a Slayer Master's told them to do it.";
+const SLIEVE_EXPRESSION = 'chatang3';
+const SLIEVE_GUARD_KEY = 'taverley-black-dragons';
+
 /** Slieve's upper black-dragon lair, including both baby groups; ground-floor dragons are public. */
 function createBlackDragonArea(api) {
-  const { Area, Boundary, DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = api.core;
+  const { Area, Boundary, CacheDefinitions, DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = api.core;
   class BlackDragonLair extends Area {
     /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
     refusesOffTask(player, npc) {
@@ -226,12 +233,14 @@ function createBlackDragonArea(api) {
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
       if (!this.refusesOffTask(attacker, target)) return null;
-      const combat = attacker.getCombat();
-      // Permission probes and auto-retaliation must not keep reopening the guardian's dialogue.
-      if (combat.getTarget() === target && !combat.isAutoRetaliating()) {
+      // He answers an attack of the player's own, a click or a swing back at a dragon that hit them (all three
+      // recordings); a permission probe about any other target stays silent.
+      const cycle = api.core.World.getProcessCycle();
+      if (attacker.getCombat().getTarget() === target && !toldLately(attacker, SLIEVE_GUARD_KEY, cycle)) {
+        noteRefusal(attacker, SLIEVE_GUARD_KEY, cycle);
+        attacker.sendMessage(SLIEVE_MESSAGE);
         attacker.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-          new NpcDialogue(0, NpcIdentifiers.SLIEVE,
-            "Hey, go and train somewhere else! I'm not having people mess with my dragons unless a Slayer Master's told them to do it.", "Slieve")));
+          new NpcDialogue(0, NpcIdentifiers.SLIEVE, SLIEVE_LINE, 'Slieve', CacheDefinitions.getSeqId(SLIEVE_EXPRESSION))));
       }
       return false;
     }

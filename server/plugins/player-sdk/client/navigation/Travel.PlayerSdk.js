@@ -15,6 +15,10 @@ const Areas = require("./TravelAreas.PlayerSdk");
 const DATA_FILE = path.join(__dirname, "..", "..", "..", "agent", "data", "transports.json");
 // Transports are clicked from their origin tile; their loc or NPC is this close.
 const CLICK_RADIUS = 10;
+// A hop over one loc: a plant or a wall of one or two tiles between its ends.
+const SHORT_HOP = 3;
+// The plants a player cuts a way through; each is a stump for some ticks after.
+const CUT_THROUGH = /^chop[- ]down (jungle (bush|tree)|dead tree)$/i;
 // How long a coarse "no way" (and the full search's answer after it) is given again for a player and goal.
 const NOWHERE_MS = 60 * 1000;
 // New areas the coarse search may build when planning runs in one go (queries.planTravel, travel_to): it holds the game tick, so past
@@ -86,7 +90,10 @@ function createTravel(core) {
   // Collision as the player's client knows it: its scene's, and the cache map's beyond (ClientCollision).
   const flagsOf = (p) => {
     const known = require("../mirror/ClientCollision.PlayerSdk").flagsFor(p, { RegionManager, World });
+    // An instance lies where the map has no squares: there the scene alone says what is floor.
+    const base = p && inInstance(p) ? require("../mirror/ClientCollision.PlayerSdk").sceneBase(p, { World }) : null;
     return (x, y, z) => {
+      if (base) return x >= base.baseX && x < base.baseX + 104 && y >= base.baseY && y < base.baseY + 104 ? known(x, y, z) : BLOCKED;
       const region = (x >> 6) * 256 + (y >> 6);
       if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
       return regions.get(region) ? known(x, y, z) : BLOCKED;
@@ -104,6 +111,27 @@ function createTravel(core) {
     let Doors = null, vars = null;
     const base = p ? require("../mirror/ClientCollision.PlayerSdk").sceneBase(p, { World }) : null;
     const inScene = (x, y) => base == null || x >= base.baseX && x < base.baseX + 104 && y >= base.baseY && y < base.baseY + 104;
+    // In an instance the doors are the scene's own (the palette's template locs and the frames sent over them), a private one with them:
+    // the map has none there, so a shut door was a wall (Elemental Workshop II's mind doors).
+    if (p && inInstance(p)) {
+      const scene = require("../mirror/ClientView.PlayerSdk").track(p, World).scene;
+      let shut = null;
+      return (x, y, z) => {
+        if (!shut) {
+          shut = new Map();
+          Doors = require("./Doors.PlayerSdk");
+          vars = Doors.clientVars(p, World, CacheDefinitions);
+          const own = require("../mirror/ClientScene.PlayerSdk").ownTile(p);
+          for (const loc of require("../mirror/ClientWorld.PlayerSdk").locsAround(core, scene, own, 52, scene.region).values()) {
+            const definition = loc.id < 0 ? null : ObjectDefinition.forPlayer(loc.id, vars);
+            const name = definition?.getName?.() ?? "";
+            const option = Doors.passName(definition?.getInteractions?.(), name);
+            if (Doors.isDoor(name, loc.type) && option) shut.set(key(loc.x, loc.y, loc.z), { type: "map-door", menu: `${option} ${name}`, id: loc.id, object: { x: loc.x, y: loc.y, z: loc.z } });
+          }
+        }
+        return shut.get(key(x, y, z)) ?? null;
+      };
+    }
     return (x, y, z) => {
     RegionManager.getClipping(x, y, z, null);
     for (const object of inScene(x, y) ? MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? [] : RegionManager.mapObjectsAt(x, y, z)) {
@@ -114,7 +142,7 @@ function createTravel(core) {
       const definition = ObjectDefinition.forPlayer(object.getId(), vars);
       const name = definition?.getName?.() ?? "";
       const option = Doors.passName(definition?.getInteractions?.(), name);
-      if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
+      if (Doors.isDoor(name, object.getType()) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
   };
@@ -130,8 +158,10 @@ function createTravel(core) {
     for (const object of RegionManager.mapObjectsAt(x, y, z)) {
       const at = object.getLocation();
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const name = ObjectDefinition.forId(object.getId())?.getName?.() ?? "";
-      if (/door|gate/i.test(name)) return { type: "map-door", menu: `Open ${name}`, id: object.getId(), object: { x, y, z } };
+      // Any form of it a player could see: one quest's door is another player's wall.
+      const names = [object.getId(), ...(CacheDefinitions.getObject?.(object.getId())?.transforms ?? [])].map((id) => (id >= 0 ? ObjectDefinition.forId(id)?.getName?.() : null) ?? "");
+      const name = names.find((n) => require("./Doors.PlayerSdk").isDoor(n, object.getType()));
+      if (name) return { type: "map-door", menu: `Open ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;
   };
@@ -177,13 +207,16 @@ function createTravel(core) {
     // What the client holds and was told: its inventory and worn items, its skill levels and its variables, from the packets.
     const View = require("../mirror/ClientView.PlayerSdk");
     const view = View.track(p, World);
-    const carried = [...View.clientInventory(p, World), ...View.clientEquipment(p, World)].filter(Boolean);
+    const equipment = View.clientEquipment(p, World).filter(Boolean);
+    const carried = [...View.clientInventory(p, World).filter(Boolean), ...equipment];
+    const amountIn = (items) => (ids) => items.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0);
     return unmetRequirements(transport, itemGroups, {
       level: (name) => {
         const skill = Skill.values().find((s) => s.getName().toLowerCase() === name.toLowerCase());
         return skill ? view.skills.get(skill.getIndex())?.level : undefined;
       },
-      count: (ids) => carried.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0),
+      count: amountIn(carried),
+      worn: amountIn(equipment),
       // What the client can tell: the diary tab's varbits and the quest list's varps. An unlock only the server keeps
       // (the axe stored at a canoe station) is not known to a client, so those transports count as locked.
       // UNLOCK_<DIARY>_<TIER> (KARAMJA_ELITE, DESERT_ELITE: the Shantay pass gates let the elite Desert Diary through): the diary
@@ -333,6 +366,14 @@ function createTravel(core) {
     return Math.max(Math.abs((start.x >> 5) - (goal.x >> 5)), Math.abs((start.y >> 5) - (goal.y >> 5))) > 1;
   };
 
+  // Whether a loc stands in the way of a short hop: its footprint covers the middle between the two ends.
+  const inTheWay = (loc, from, to) => {
+    const definition = CacheDefinitions.getObject?.(loc.id);
+    const [sizeX, sizeY] = loc.orientation % 2 ? [definition?.sizeY ?? 1, definition?.sizeX ?? 1] : [definition?.sizeX ?? 1, definition?.sizeY ?? 1];
+    const x = (from.x + to.x) / 2, y = (from.y + to.y) / 2;
+    return x >= loc.x - 0.5 && x <= loc.x + sizeX - 0.5 && y >= loc.y - 0.5 && y <= loc.y + sizeY - 0.5;
+  };
+
   // Finds the loc or NPC a transport clicks, near the player, and the option to click.
   const resolveClick = (p, transport) => {
     const { npcs, objects } = nearby(p, CLICK_RADIUS);
@@ -352,16 +393,23 @@ function createTravel(core) {
     };
     const named = (thing) => thing.name && menu.endsWith(` ${String(thing.name).toLowerCase()}`);
     const byDistance = (a, b) => chebyshev(a, from) - chebyshev(b, from);
+    const to = asTile(transport.to);
+    const shortHop = !transport.object && from.z === to.z && chebyshev(from, to) <= SHORT_HOP;
+    const crosses = (thing) => shortHop && inTheWay(thing, from, to);
+    // On a short hop the loc in the way first: a plant beside it is as near, and cutting that one leads elsewhere.
+    const byWay = (a, b) => crosses(b) - crosses(a) || byDistance(a, b);
     const objectMatches = transport.object
       ? objects.filter((o) => o.x === transport.object.x && o.y === transport.object.y && (o.id === transport.id || family(o.id, transport)))
       : objects.filter((o) => transport.id != null && (o.id === transport.id || o.displayId === transport.id || family(o.id, transport)));
     // By id first; by name when this cache's id differs from the live data's.
     const candidates = [
-      ...objectMatches.sort(byDistance).map((thing) => ({ kind: "object", thing })),
+      ...objectMatches.sort(byWay).map((thing) => ({ kind: "object", thing })),
       ...npcs.filter((n) => transport.id != null && n.id === transport.id).sort(byDistance).map((thing) => ({ kind: "npc", thing })),
       ...objects.filter(named).sort(byDistance).map((thing) => ({ kind: "object", thing, byName: true })),
       ...npcs.filter(named).sort(byDistance).map((thing) => ({ kind: "npc", thing, byName: true })),
     ];
+    // The plant in the way is a stump until it grows back: another one near is no way there.
+    if (CUT_THROUGH.test(transport.menu) && !objectMatches.some(crosses)) return { error: `nothing to cut for "${transport.menu}" now: it is down or not there`, down: true };
     if (!candidates.length) return { error: `no "${transport.menu}" (id ${transport.id}) within ${CLICK_RADIUS} tiles` };
     for (const candidate of candidates) {
       const option = optionFor(candidate.thing, candidate.kind === "npc")
@@ -402,7 +450,7 @@ module.exports = {
   // while it plans the next. HOPS(x, y, z, options) and HOP_LEGS(hop, options) are generators, as PLANNING is.
   HOPS: Symbol("planTravel.hops"),
   HOP_LEGS: Symbol("planTravel.hopLegs"),
-  createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS,
+  createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS, CUT_THROUGH,
   // For tests: plan over these transports (the same shape as transports.json) instead of the
   // imported table; null goes back to it.
   setTransports: (data) => { transportIndex = data ? indexTransports(data) : null; transportsVersion += 1; },

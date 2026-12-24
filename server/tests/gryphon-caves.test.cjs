@@ -32,7 +32,7 @@ before(async () => {
   GryphonCaves.register(api);
 });
 
-function fakePlayer({ onTask = false, retaliating = false, target = null } = {}) {
+function fakePlayer({ onTask = false, target = null } = {}) {
   const player = {
     onTask,
     target,
@@ -42,7 +42,7 @@ function fakePlayer({ onTask = false, retaliating = false, target = null } = {})
     isNpc: () => false,
     getAsPlayer: () => player,
     sendMessage: (text) => player.messages.push(text),
-    getCombat: () => ({ isAutoRetaliating: () => retaliating, getTarget: () => player.target ?? null }),
+    getCombat: () => ({ getTarget: () => player.target ?? null }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.chains.push(chain) }),
   };
   return player;
@@ -78,9 +78,9 @@ test("a player whose Slayer task covers gryphons, or any other target, is left a
   assert.equal(area.canAttack(fakePlayer(), fakeNpc("Ice spider")), null);
 });
 
-test("auto-retaliation and permission probes are refused in silence", () => {
+test("permission probes are refused in silence", () => {
   const npc = fakeNpc("Gryphon");
-  for (const player of [fakePlayer({ retaliating: true, target: npc }), fakePlayer({ target: fakeNpc("Gryphon") }), fakePlayer()]) {
+  for (const player of [fakePlayer({ target: fakeNpc("Gryphon") }), fakePlayer()]) {
     assert.equal(area.canAttack(player, npc), false);
     assert.deepEqual(player.messages, []);
     assert.equal(player.chains.length, 0);

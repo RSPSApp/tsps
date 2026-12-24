@@ -160,12 +160,13 @@ test("dark essence fragments vanish on death (Wiki): PvP, PvM, skulled or not, a
   assert.equal(query.neverKept, true, "the Items Kept on Death screen shows them deleted");
 });
 
-test("other unkept untradeables are still given back on a PvP death", (t) => {
+test("other unkept untradeables go to the victim's grave on a PvP death", (t) => {
   const victim = actor(t);
   const killer = actor(t);
   victim.getInventory().setItem(0, new core.Item(I.GHOSTSPEAK_AMULET, 1));
   const { kept } = die(t, victim, killer, WILDERNESS());
-  assert.ok(kept.includes(I.GHOSTSPEAK_AMULET), `kept: ${JSON.stringify(kept)}`);
+  assert.ok(!kept.includes(I.GHOSTSPEAK_AMULET), `kept: ${JSON.stringify(kept)}`);
+  assert.deepEqual(victim.getAttribute("gravestones:grave").items.map((item) => item.id), [I.GHOSTSPEAK_AMULET]);
 });
 
 test("a noted clue box is a tradeable stack: it drops for the killer like any other", (t) => {

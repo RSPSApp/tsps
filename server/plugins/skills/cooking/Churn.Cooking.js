@@ -13,8 +13,8 @@ const FreeToPlay = require("../../modes/FreeToPlay.plugin");
 /** The menu title and clientscript skillmulti_setup's first argument (rsprox captures 90, 1105). */
 const MENU_TITLE = "What would you like to make?";
 const MENU_MODE = 0;
-/** Ours: no capture shows Churn with nothing to churn. */
-const NOTHING_TO_CHURN_MESSAGE = "You have nothing to churn.";
+/** Recording local 1003265, t323. */
+const NOTHING_TO_CHURN_MESSAGE = "You need some milk, cream or butter to use in the churn.";
 
 let tables = null;
 

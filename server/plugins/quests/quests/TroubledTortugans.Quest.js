@@ -4,7 +4,7 @@
  * The words come from the "Troubled Tortugans" transcript page (npc-dialogues.json). Message
  * boxes, object messages, timings, tiles, journal and varbits follow RSProx capture 235/3456,
  * a complete playthrough. The lair is in ../troubledtortugans/Cave, the Little Pearl in
- * ../troubledtortugans/Pearl.
+ * ../troubledtortugans/Pearl, Chet and his coral patches in ../troubledtortugans/Nurseries.
  *
  * Stages (varbit 18321 "tt", varp 4961 bits 0-5): 2 started, 4 first talk done, 6 bandages
  * used, 7 Floopa introduced, 8 she will board, 10 aboard, 12 docked, 13 Floopa sent to
@@ -44,10 +44,11 @@ module.exports = function registerTroubledTortugansQuest(api) {
     Skill,
     StatementDialogue,
   } = api.core;
-  const { registerQuest, questClosed, refreshQuestList, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, loadTranscripts, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const createTortugansLair = require("../troubledtortugans/Cave.TroubledTortugans");
   const createTortugansPearl = require("../troubledtortugans/Pearl.TroubledTortugans");
+  const createCoralNurseries = require("../troubledtortugans/Nurseries.TroubledTortugans");
   const { journalLines } = require("../troubledtortugans/Journal.TroubledTortugans");
 
   // NPCs (cache ids). Several are multinpcs: a click reports the transformed id, the entity
@@ -895,6 +896,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
     }
     packet.sendVarbit(VARBIT_FREE_SHIELD, shieldState(player));
     packet.sendVarbit(VARBIT_FLOOPA_HOUSE, floopaHouseValue(player, completing));
+    Nurseries.sync(player);
   }
 
   /** One-time moves of older saves onto the captured ladder. */
@@ -1008,6 +1010,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
     eastCaveVariant: V_EAST_CAVE,
   });
   const Pearl = createTortugansPearl({ api, Scenes, getQuest: () => quest });
+  const Nurseries = createCoralNurseries({ api, getQuest: () => quest, startTranscript, loadTranscripts });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

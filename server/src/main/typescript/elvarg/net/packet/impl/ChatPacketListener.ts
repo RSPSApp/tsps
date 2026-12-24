@@ -32,7 +32,7 @@ export class ChatPacketListener {
     const raw = String(value ?? "");
     // The chatbox takes 80 characters as typed; escaping comes after the cut, so a "<" counts once.
     const typed = Misc.typedText(raw, 80);
-    const command = Misc.typedText(raw.replace(/[<>]/g, ""), 80);
+    const command = Misc.commandText(raw);
     if (command.startsWith("::")) {
       // A yell is chat, so its text keeps its brackets. Every other command is read without them.
       CommandPacketListener.execute(player, (/^::yell /i.test(typed) ? typed : command).slice(2));

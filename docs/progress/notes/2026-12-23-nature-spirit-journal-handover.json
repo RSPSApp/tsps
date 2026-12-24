@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: Filliman's journal leaves the pack, with stage 30, when \"It's all coming back to me now...\" is continued, as in rsprox.com b63de824bdba4e69aa92d65753388aa8 t3211-3212 and bf485a952c0e4e8f80e94685235f2e6e t1747-1752; before, it went as the line showed. A journal dropped meanwhile leaves the stage as it was. Verified by server/tests/nature-spirit-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/nature-spirit-rsprox-parity.test.cjs"
+  ]
+}

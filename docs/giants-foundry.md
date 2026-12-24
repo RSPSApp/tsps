@@ -114,6 +114,7 @@ The client draws everything from varbits; the server keeps them right.
   - says "<col=229628>You place the preform in the handy storage area. It should stay nice and warm there.";
   - removes the worn preform and sets 13947 to 1;
   - resets the combat tab header and closes the HUD.
+- Store-preform with no preform held or stored says "There is nothing in the storage area to take." ([97b98755 tick 202](https://rsprox.com/recordings/97b9875551744e49873b4978cf98be9b/?from=197&to=212#t202), with varbit 13947 at 0).
 - Take-preform does the reverse, with "You take the preform from the handy storage area. It will start to get cold now."
 
 **Commissions** (all four recordings)

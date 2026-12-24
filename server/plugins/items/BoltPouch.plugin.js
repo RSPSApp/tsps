@@ -256,7 +256,7 @@ function canWear(player, ammoId) {
   const item = new core.Item(ammoId, 1);
   const unmet = core.EquipmentRequirements.getUnmet(player, item.getDefinition());
   if (unmet != null) {
-    player.sendMessage(core.EquipmentRequirements.message(unmet));
+    player.sendMessage(core.EquipmentRequirements.refusal(player, item.getDefinition(), unmet));
     return false;
   }
   return core.PluginManager.emitCanEquip(player, core.Equipment.AMMUNITION_SLOT, item) !== false;
@@ -412,6 +412,11 @@ function deathItemDrop(event) {
   if (isPouch(event.item) && isPvpDeath(event) && event.shouldDropItems !== false) event.handled = true;
 }
 
+/** `items:lost-to-pvp-killer` { item, lost }, for the Items Kept on Death screen: what deathItemDrop destroys. */
+function answerLostToPvpKiller(query) {
+  if (isPouch(query.item)) query.lost = true;
+}
+
 function login({ player }) {
   sendSlots(player);
 }
@@ -435,6 +440,7 @@ module.exports = {
     api.onCustomEvent("storage:death-containers", (query) => query.containers.push(deathContainer));
     api.onShouldKeepItemOnDeath(shouldKeepPouch);
     api.onPlayerDeathItemDrop(deathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     api.onGroundItemPickup(pickupIntoPouch);
   },
   BOLTS_ATTRIBUTE,

@@ -6,6 +6,7 @@
  * or per tuna, lobster or swordfish caught; after Royal Trouble, +1 per teak or mahogany log cut on Etceteria.
  * Buying the Flower Girl's flowers has a 50% chance of +1, Gardener Gunnhild's rake or iron sickle about 10%.
  * Stealing from a Miscellania market stall costs 4 and killing one of its civilians 6; Etceteria's cost nothing.
+ * A weed raked, a watering or a composting raises it by 1 (Patches.ManagingMiscellania.js).
  * Only a regent's work counts here: until the quest is complete, Throne of Miscellania counts support itself.
  * Approval tops out at 127 (100%).
  *
@@ -90,6 +91,16 @@ function onSold({ player, seller }, random = Math.random) {
   if (random() < chance) raise(player, 1);
 }
 
+/**
+ * "miscellania:tended": one step of raking, watering or composting. As the Wiki has it for a job that counts, the
+ * subject says "Thanks!", as Magnus does for coal.
+ */
+function onTended({ player, keeper }) {
+  if (!eligible(player)) return;
+  raise(player, 1);
+  player.getLocalNpcs().find((npc) => npc.getDefinition()?.getName() === keeper)?.forceChat("Thanks!");
+}
+
 /** Miscellania's own stalls; Etceteria's are etc_fish_market and etc_veg_market. */
 const STALLS = new Set(["misc_fish_market", "misc_veg_market"]);
 
@@ -114,8 +125,9 @@ module.exports = function registerApproval(api) {
   api.onCustomEvent("woodcutting:success", onChopped);
   api.onCustomEvent("fishing:success", onFished);
   api.onCustomEvent("dialogue:sold", onSold);
+  api.onCustomEvent("miscellania:tended", onTended);
   api.onCustomEvent("thieving:success", onStolen);
   api.onNpcDeath(onKilled);
 };
 
-module.exports._test = { raise, handOverCoal, onMined, onGem, onChopped, onFished, onSold, onStolen, onKilled };
+module.exports._test = { raise, handOverCoal, onMined, onGem, onChopped, onFished, onSold, onTended, onStolen, onKilled };

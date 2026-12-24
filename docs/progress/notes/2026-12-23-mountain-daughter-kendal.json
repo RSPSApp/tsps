@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Mountain Daughter",
+  "note": "2026-12-23, branch fix/mountain-daughter-rsprox-parity: one Kendal in his cave instead of two. His talk sets varbits 274, 267 and 268 and stage 40 with their recorded lines and resumes where the Wiki says; the fight opens with the player's own Attack, his first swing three ticks later. However he dies, the stage, the bearhead and the message come with his death animation, and he no longer drops a second bearhead. Another player is told he has no quarrel with them. Asleif's corpse lies there again after it is taken, so a lost one can be fetched. Verified by server/tests/mountain-daughter-kendal.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MountainDaughter.Quest.js"
+  ]
+}

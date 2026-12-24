@@ -294,8 +294,9 @@ function step(npc, [dx, dy]) {
 }
 
 /**
- * The first step of the shortest way to a tile next to the player: the tile he steps on, or null when there is no way.
- * It goes round walls, and round the tiles `isTaken` names: the engine's own routes lead through whoever stands there.
+ * The first step of the shortest way to a tile he reaches the player from: the tile he steps on, or null when there is
+ * no way. It goes round walls, and round the tiles `isTaken` names: the engine's own routes lead through whoever stands
+ * there.
  */
 function stepTowards(session, npc, isTaken) {
   const to = session.player.getLocation();
@@ -303,7 +304,7 @@ function stepTowards(session, npc, isTaken) {
   const seen = new Set([start.toString()]);
   const open = [{ at: start, first: null }];
   for (const { at, first } of open) {
-    if (first && isNextTo(session, at, to)) {
+    if (first && inReach(session, at, to)) {
       step(npc, first);
       return start.transform(...first);
     }
@@ -318,9 +319,14 @@ function stepTowards(session, npc, isTaken) {
 }
 
 /** One step from `to`, with no wall between. */
-function isNextTo(session, at, to) {
+function nextTo(session, at, to) {
   const [dx, dy] = [to.getX() - at.getX(), to.getY() - at.getY()];
   return Math.max(Math.abs(dx), Math.abs(dy)) === 1 && free(session, at, dx, dy);
+}
+
+/** Whether a blow reaches hand to hand: next to `to`, and not off a corner. The engine's own attacks have the same rule. */
+function inReach(session, at, to) {
+  return nextTo(session, at, to) && (at.getX() === to.getX() || at.getY() === to.getY());
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -496,4 +502,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, step, stepTowards, beside, sessionOf, stashed: stash.stashed };
+  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, step, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };

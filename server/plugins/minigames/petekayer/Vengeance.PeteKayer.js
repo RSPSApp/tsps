@@ -133,14 +133,14 @@ function fight(session, stage) {
   const { player, foe, pete, tick } = session;
   const attack = upcoming(session, stage);
   if (attack.form) wear(foe.npc, attack.form);
-  const near = Session.beside(player, foe.npc);
-  if (stage.dare && !near) {
+  const [at, to] = [foe.npc.getLocation(), player.getLocation()];
+  if (stage.dare && !Session.nextTo(session, at, to)) {
     if (tick % vengeance.dareEvery === 0) foe.npc.forceChat(stage.dare);
     foe.due = tick + vengeance.firstTicks;
     return;
   }
   if (stage.special && attack.heavy && foe.due - tick === vengeance.warnTicks) pete.forceChat(overhead.now);
-  if (isHandToHand(attack) && !near) Session.stepTowards(session, foe.npc, (tile) => pete.getLocation().equals(tile));
+  if (isHandToHand(attack) && !Session.inReach(session, at, to)) Session.stepTowards(session, foe.npc, (tile) => pete.getLocation().equals(tile));
   else if (tick >= foe.due) strike(session, stage, attack);
 }
 

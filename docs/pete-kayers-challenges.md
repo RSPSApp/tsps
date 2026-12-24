@@ -183,9 +183,11 @@ instead of 30.
 | 6 UrSpadeIsMine | shoots a dragon crossbow for 0 to 4; a shot of about 30 is followed by the Voidwaker's special; prays too | the same |
 
 Vengeance has to rebound his heavy attack, and the special has to land within 4 ticks of that, before or after. In the
-stages that need a special Pete calls when such an attack is coming. Anything else leaves him on his feet: a blow of the player's own takes all but his
-last hitpoint, and he is whole again once the moment has passed. If the player dies in the same moment, it counts as a
-win; dying otherwise starts the stage again. He waits while Pete is being listened to.
+stages that need a special Pete calls when such an attack is coming. Anything else leaves him on his feet: a blow of
+the player's own takes all but his last hitpoint, and he is whole again once the moment has passed. If the player dies
+in the same moment, it counts as a win; dying otherwise starts the stage again. He waits while Pete is being listened
+to. Hand to hand he reaches the player from a side only, not off a corner or through a wall, like anyone else in the
+game; standing off a corner in the first two stages, he takes that one step himself.
 
 Pete explains the scenario, lets the player leave (he asks first, if the challenge isn't done) and, once it is done,
 starts the extended training: Kasper fights with a whip, a crossbow and ice barrage, prays against the weapon he sees

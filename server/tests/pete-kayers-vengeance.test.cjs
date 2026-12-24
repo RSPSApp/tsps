@@ -440,9 +440,11 @@ test("he comes up to a player who stands off, to use a weapon that has to reach"
   assert.equal(Session.beside(f.p, session.foe.npc), true);
 });
 
+const reaches = (session) => Session.inReach(session, session.foe.npc.getLocation(), session.player.getLocation());
 const walkTo = (at) => () => ({ type: "move", worldX: at.getX(), worldY: at.getY(), modifierFlags: 0, run: true });
 
 test("he follows a player who walks round Pete, and Pete never holds him up", async (t) => {
+  luck(t, 0.2); // Every shot of the sixth stage hits hard, so his special always follows and he has to come.
   for (const wanted of [3, 4, 6]) {
     const f = actor(t);
     const session = await reach(f, wanted);
@@ -457,7 +459,7 @@ test("he follows a player who walks round Pete, and Pete never holds him up", as
         await tick(f, session);
       }
     }
-    assert.equal(session.foe === foe && Session.beside(f.p, foe.npc), true, `stage ${wanted}`);
+    assert.equal(session.foe === foe && reaches(session), true, `stage ${wanted}`);
     Session.end(f.p);
   }
 });
@@ -476,12 +478,58 @@ test("he finds the way to a player behind Pete, and behind every corner", async 
     foe.npc.getMovementQueue().reset();
     f.p.setLocation(to);
     heal(f);
-    for (let i = 0; i < 30 && !Session.beside(f.p, foe.npc); i++) {
+    for (let i = 0; i < 30 && !reaches(session); i++) {
       Object.assign(foe, { made: 3, due: session.tick + 5 }); // the Voidwaker next, which has to reach
       await tick(f, session);
     }
-    assert.equal(Session.beside(f.p, foe.npc), true, `from ${from} to ${to}`);
+    assert.equal(reaches(session), true, `from ${from} to ${to}`);
   }
+});
+
+/** Next to each other: through a wall, round a corner of one, and off a corner in the open. */
+const OUT_OF_REACH = [[[2659, 5932], [2658, 5932]], [[2658, 5932], [2659, 5932]], [[2658, 5931], [2659, 5932]], [[2660, 5925], [2661, 5926]], [[2661, 5926], [2660, 5925]]];
+
+test("he strikes hand to hand from a side only, never through a wall or off a corner", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 4);
+  await listen(f);
+  const { foe } = session;
+  const landed = landing(f.p);
+  for (const [from, to] of OUT_OF_REACH) {
+    foe.npc.setLocation(session.area.at(from));
+    foe.npc.getMovementQueue().reset();
+    f.p.setLocation(session.area.at(to));
+    assert.equal(Session.beside(f.p, foe.npc) && !reaches(session), true);
+    Object.assign(foe, { made: 3, due: session.tick, landing: null }); // the Voidwaker, now
+    landed.length = 0;
+    heal(f);
+    for (let i = 0; i < 12 && landed.length === 0; i++) await tick(f, session);
+    assert.deepEqual([landed.length, reaches(session)], [1, true], `from ${from} to ${to}`);
+    await wait(f, session, 2);
+  }
+});
+
+test("waiting to be stood next to, he takes the step from a corner, and dares a player behind a wall", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 1);
+  const { foe } = session;
+  const said = overheads(session);
+  const landed = landing(f.p);
+  const place = (from, to) => {
+    foe.npc.setLocation(session.area.at(from));
+    foe.npc.getMovementQueue().reset();
+    f.p.setLocation(session.area.at(to));
+    said.length = landed.length = 0;
+    heal(f);
+  };
+  const [[wall, behind], , , [corner, off]] = OUT_OF_REACH;
+  place(wall, behind);
+  await wait(f, session, 2 * vengeance.dareEvery);
+  assert.deepEqual([landed.length, said.length, foe.npc.getLocation().equals(session.area.at(wall))], [0, 2, true]);
+  assert.equal(new Set(said).size === 1 && said[0] === vengeance.stages[0].dare, true);
+  place(corner, off);
+  await until(f, session, () => landed.length > 0, 12);
+  assert.deepEqual([said.length, reaches(session)], [0, true]);
 });
 
 test("in the fifth stage he prays against the weapon he sees, so it takes the other one", async (t) => {

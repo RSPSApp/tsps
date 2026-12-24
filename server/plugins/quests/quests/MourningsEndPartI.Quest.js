@@ -1242,8 +1242,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   }
 
   /**
-   * Doors.plugin.js leaves this door's Open unhandled; once Essyllt has recruited the player the quest walks
-   * them across. The door is in the chamber's north wall, so inside is its own tile and outside the one north of it.
+   * The door is in the chamber's north wall. Its own tile counts as inside for the return trip.
    */
   function passThroughTortureDoor(event) {
     const { player, location } = event;
@@ -1251,6 +1250,10 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     event.handled = true;
     const from = player.getLocation();
     const inside = from.getY() <= location.y;
+    if (!inside && !held(player, TARNISHED_KEY)) {
+      player.sendMessage("The door is locked.");
+      return true;
+    }
     player.moveTo(new Location(location.x, inside ? location.y + 1 : location.y, from.getZ()));
     return true;
   }

@@ -1,0 +1,11 @@
+{
+  "item": "Holiday & seasonal events/Halloween events",
+  "note": "2026-12-24, branch holiday/halloween-2024: the 2024 event, Pumpkin by numbers, is playable from start to finish at the South Falador Farm, but ships switched off (halloween-2024 is disabled in events.json): live has run it only once, so whether and when it runs is the server owner's choice (::forceevent halloween-2024 on, or a window of its own). Harvesting the sixteen wrong pumpkins and throwing them to Marika, the storage bin, carving a head for the scarecrow, the crows, Postie Pete's seeds, planting by the map's numbers, the ghost cat and the rewards follow public recording rsprox.net 1686 tick for tick; the words are the Wiki transcript's; the items, the four map squares and the map's window come from OpenRS2 caches 1953 and 1943. Covered by server/tests/halloween-2024-event.test.cjs. What no source settles is listed in server/docs/halloween-2024-source.md. Not built: the map's window and the changed ground in RuneLite. Task statuses are unchanged because older Halloween events are not covered.",
+  "implementedIn": [
+    "server/plugins/world/PumpkinByNumbers.plugin.js",
+    "server/plugins/world/seasonal/Objects.PumpkinByNumbers.js",
+    "server/scripts/import-halloween-2024.cjs",
+    "server/docs/halloween-2024-source.md",
+    "server/tests/halloween-2024-event.test.cjs"
+  ]
+}

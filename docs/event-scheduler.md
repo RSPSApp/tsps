@@ -2,13 +2,15 @@
 
 The reusable scheduler is the foundation of the Holiday & seasonal events tracker section.
 It does not implement an annual activity. Each activity's window is configured in
-`plugins/world/data/events.json`, and the six holiday events grant their once-per-account
+`plugins/world/data/events.json`, and the seven holiday events grant their once-per-account
 rewards through the shared helper below: Christmas Din-Dins (`christmas-2025`), A Change of
 Claus (`christmas-2026`, plus `christmas-2026-tradeables` for accounts that finish it with under
 24 hours of play), Easter 2026
 (`easter-2026`), the 25th Anniversary (`anniversary-2026`), Halloween 2025
 (`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables) and All Trick,
-No Treats (`halloween-2026`, plus `halloween-2026-tradeables` in the same way).
+No Treats (`halloween-2026`, plus `halloween-2026-tradeables` in the same way), and Pumpkin by
+Numbers (`halloween-2024`, plus `halloween-2024-tradeables`), which ships with `"enabled": false`: the
+calendar never opens it, and `::forceevent halloween-2024 on` still does.
 
 Each event keeps its own saved progress as the first gate, and its own capacity precheck so
 its refusal messages are unchanged. The helper then re-plans and commits the grant and

@@ -6,7 +6,8 @@
  * one of the swamp's map squares is struck for 1-3 and the timer starts again; anywhere else the
  * effect is over. Coming into the map zone by the southern bridge, from the swamp too, starts it, or starts it again: the
  * strike is 201 ticks on (rsprox 1635 t26-227, 1638 t2108-2309, t4388-4589, rsprox.com f2d78b67 t11236-11437, e4757109
- * t1832-2033). A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer
+ * t1832-2033). The north gate does so too, for a player who left by teleport, 200 ticks on (rsprox.com bf485a95 t1923,
+ * 246a7568 t4476, rsprox 1638 t1014-1214). A blessed silver sickle or the Rod of Ivandis, carried or worn, stops the timer
  * from starting. Content may protect against a strike ("swamp-decay:protect" { player, protected }:
  * Filliman's camp, the Thousand-dragon ward).
  *
@@ -68,6 +69,12 @@ function leftByGate(before, after) {
     && after.getY() - before.y <= 2 && GATE_X.includes(after.getX());
 }
 
+/** A step south through the gate, into the swamp. */
+function enteredByGate(before, after) {
+  return before !== undefined && before.y > SWAMP.maxY && inSwamp(after)
+    && before.y - after.getY() <= 2 && GATE_X.includes(after.getX());
+}
+
 /** Whether the player has come into the bridge's zone since the last tick. */
 function enteredByBridge(player, location) {
   const there = location.getZ() === 0 && location.getX() >> 3 === BRIDGE_ZONE.x && location.getY() >> 3 === BRIDGE_ZONE.y;
@@ -126,6 +133,11 @@ function decay(player) {
   }
   if (leftByGate(state, location)) {
     timers.delete(player);
+    return;
+  }
+  // Coming in by the gate starts a running timer again too (rsprox.com bf485a95 t1923, 246a7568 t4476).
+  if (enteredByGate(state, location)) {
+    timers.set(player, { left: TIMER_TICKS, y: location.getY() });
     return;
   }
   state.y = location.getY();

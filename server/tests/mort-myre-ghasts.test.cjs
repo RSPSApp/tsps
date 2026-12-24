@@ -91,3 +91,20 @@ test("a ghast's death: its burst, 30 Prayer experience and the count come as it 
   h.ticks(recoil, 3);
   assert.equal(npcs(recoil, [N.GHAST_2]).length, 1, "the same invisible source can be revealed again after a killerless death");
 });
+
+test("a ghast by the camp attacks a player there, and brings no line about the aura (f2d78b67 t10406, t10462)", async (t) => {
+  const f = actor(t, { stage: 20, at: [3438, 3337, 0], items: [I.MEAT_PIE] });
+  f.player.getLocalNpcs().push(h.spawn(f, N.GHAST, [3438, 3335, 0]));
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const upTo = (text) => {
+    for (let i = 0; i < 60 && !sent(f, text).length; i++) h.tick(f);
+    assert.equal(sent(f, text).length, 1, text);
+  };
+  Math.random = () => 0.1;
+  upTo("An attacking Ghast just misses you.");
+  Math.random = () => 0.9;
+  upTo("You feel something attacking your backpack, and smell a terrible stench.");
+  assert.equal(held(f, I.ROTTEN_FOOD), 1);
+  assert.deepEqual(sent(f, "The aura of Fillimans camp protects you from the swamp."), []);
+});

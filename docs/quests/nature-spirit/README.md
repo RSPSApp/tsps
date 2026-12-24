@@ -156,8 +156,9 @@ altar's middle star is always 106.
 - **Ghasts** (233, 285, 499, 1257, 1310): a miss is "An attacking Ghast just misses you." (spam), the
   player's block, the ghast's 1093, "OOooooohhh" and sound 433; a rot is "You feel something
   attacking your backpack, and smell a terrible stench.", "Oouuaarrr!" and sounds 433 and 1494,
-  a pie leaving its dish in its slot and the rotten food in a free one. On the island the camp's
-  aura turns it away ("The aura of Fillimans camp protects you from the swamp.", 255). With a
+  a pie leaving its dish in its slot and the rotten food in a free one. One that drifts over to the
+  island attacks there too (f2d78b67 10406, 10462); "The aura of Fillimans camp protects you from the swamp." is the swamp's
+  decay turned away, with no ghast near (bf485a95 1801, e4757109 1041). With a
   filled pouch, "The druid pouch makes the Ghast visible.", the player's block, 269 on the ghast,
   a star at the ghast and sound 432; the level 30 ghast two ticks later. The last charge adds "You
   have nothing left in your druid pouch!" (b63de824 3768, d3035462 342). As it starts to fall (1089, sound 434): the burst 265,

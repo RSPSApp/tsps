@@ -719,7 +719,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     sound(player, GHAST.attackSound);
   }
 
-  /** What Filliman's camp says as it turns the swamp away: its ghasts and its decay (rsprox 1638 tick 3313). */
+  /** What Filliman's camp says as it turns the swamp's decay away (rsprox 1638 tick 3313, rsprox.com bf485a95 t1801, e4757109 t1041). */
   function fillimanAura(player) {
     player.sendMessage("The aura of Fillimans camp protects you from the swamp.");
     player.performGraphic(new Graphic(DRUIDS_SHIELD_GRAPHIC, 30));
@@ -733,8 +733,8 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   /**
-   * A ghast's attack: on Filliman's island his camp's aura turns it away (Wiki "Whilst inside the
-   * island"; capture 499); a filled druid pouch spends a charge to reveal the attacker instead
+   * A ghast's attack, on Filliman's island too when one drifts over to it (rsprox.com f2d78b67 t10406, t10462: his camp's
+   * aura turns the swamp's decay away, not them); a filled druid pouch spends a charge to reveal the attacker instead
    * (so no food is rotted and no damage is taken), else 7/10 miss, else rot one food item or hit
    * 1-3 when there is none. Only a filled pouch reveals an attackable form. The Wiki gives the
    * roll but neither the interval nor the exact retreat, so one player sees an attempt every
@@ -749,10 +749,6 @@ module.exports = function registerNatureSpiritQuest(api) {
     const ward = { player, protected: false };
     api.emitCustomEvent("fire-of-dehumidification:protect", ward);
     if (ward.protected) return;
-    if (ISLAND_BOUNDS.inside(player.getLocation())) {
-      fillimanAura(player);
-      return;
-    }
     if (easyMorytaniaDiary(player) && Math.random() < GHAST_DIARY_IGNORE_CHANCE) return;
     // The filled pouch is the defence the Wiki documents: it spends a charge to reveal the
     // ghast, which costs neither food nor health. revealGhast() spends nothing when the

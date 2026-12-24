@@ -1401,3 +1401,22 @@ test("a beer at the Rusty Anchor: the player's \"Ok, here you go.\" has the same
   assert.deepEqual(lines.at(-1), ["PLAYER", "Ok, here you go.", 567]);
   assert.equal(count(f, I.COINS), 8);
 });
+
+test("after the quest: King Arthur's Holy Grail talk, every line with its recorded chat head", async (t) => {
+  const f = actor(t, { stage: S.COMPLETE });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.ATTACK, 20); // Holy Grail's requirement
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.ATTACK, 20, false);
+  const arthur = h.spawn(f, NPC.ARTHUR, [2766, 3513, 0]);
+  const lines = await talkWithHeads(f, arthur, ["Tell me of this quest."]);
+  assert.deepEqual(lines, [
+    ["PLAYER", "Now I am a knight of the round table, do you have any more quests for me?", 589],
+    ["King Arthur", "Aha! I'm glad you are here! I am sending out various knights on an important quest. I was wondering if you too would like to take up this quest?", 590],
+    ["PLAYER", "Tell me of this quest.", 554],
+    ["King Arthur", "Well, we recently found out that the Holy Grail has passed into Gielinor.", 589],
+    ["King Arthur", "This is most fortuitous!", 588],
+    ["King Arthur", "None of my knights ever did return with it last time. Now we have the opportunity to give it another go, maybe this time we will have more luck!", 590],
+    ["PLAYER", "I'd enjoy trying that.", 588],
+    ["King Arthur", "Go speak to Merlin. He may be able to give a better clue as to where it is now you have freed him from that crystal.", 590],
+    ["King Arthur", "He has set up his workshop in the room next to the library.", 589],
+  ]);
+});

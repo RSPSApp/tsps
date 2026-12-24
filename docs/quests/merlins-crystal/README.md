@@ -103,7 +103,8 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   400, placed at 78,128, with jingle 153 (P1 1549, P2 1607, P3 11212, P4 11844);
   then Arthur offers Holy Grail. Merlin's workshop door: "The door won't open." with Holy Grail not
   started (2185).
-- **Chat heads:** every line's animation is in `plugins/quests/data/chathead-animations.json`.
+- **Chat heads:** every recorded line's animation is in `plugins/quests/data/chathead-animations.json`, King
+  Arthur's Holy Grail talk after the quest included (P7 185-228).
 
 ## Not capture-verified (Wiki)
 
@@ -121,8 +122,8 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   from the bag (the Wiki's walkthrough).
 - While Morgan pleads nobody fights Mordred, his swings in the air are dropped and he stands still;
   she takes the next tile round him when the player stands on hers.
-- On the visits after the beggar's first plea the jeweller's door stays shut and he waits beside the
-  player; live opens it (tick 1617), but our door would carry the player inside and away from him.
+- On the visits after the beggar's first plea the jeweller's door stays shut from the street and he
+  waits beside the player; live opens it (tick 1617), but our door would carry the player inside and away from him.
 
 - The unstruck bat bones journal line; the completed journal; the start sentence.
 - A crate ride whose chat is closed puts the player back by the crates; a logout in it does too. A teleport or

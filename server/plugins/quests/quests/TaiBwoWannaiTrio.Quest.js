@@ -123,6 +123,8 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     Crafting: require("../taibwowannaitrio/Crafting.TaiBwoWannaiTrio")(api, t),
     Village: require("../taibwowannaitrio/Village.TaiBwoWannaiTrio")(api, t),
   };
+  // Last, so it sees each line with the words the units leave it.
+  require("../taibwowannaitrio/Heads.TaiBwoWannaiTrio")(api, t);
   // The tests reach the units' helpers through the registered quest.
   t.quest.state = t;
 };

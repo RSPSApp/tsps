@@ -114,6 +114,10 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   he skins it (human_cooking, 896) as it is continued and "Tamayu hands you some monkey skin and bones." comes 4
   ticks later with them (t7316-7324). After the quest: "Tamayu trains you in fighting technique." is a message
   box; the XP and the spear come as it is continued (75 t5102-5103).
+- **Chat heads.** 258 lines carry their recorded animation (`data/tai-bwo-wannai-trio-chatheads.json`), by whom the
+  player talks to, who speaks and the words. All the public recordings agree on every line. "..." is 562 to Tiadeche and 588
+  to Tinsay. Timfraku's thanks to an adventurer and to a wayfarer have their recorded 588 under the Wiki's words (fbeb42e0
+  t8077, ad3d17b3 t22285). A line no recording has keeps the default, and so do the NPCs' own pages.
 - **At home.** Tiadeche's and Tinsay's XP comes with their item box (ec55f06b t3030, t3087), Tamayu's with his spear's
   box (ec55f06b t3148).
 - **Items.** Raw Karambwanji on a vessel loads every empty vessel, the tick after the click then every 2 ticks,
@@ -221,6 +225,12 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 
 - Capture alignment against local 1001562 and 75 (and JunglePotion for Timfraku), from a checkpoint per
   conversation: `server/tests/tai-bwo-wannai-trio-capture.test.cjs`.
+
+### 2026-12-24 · agent · claude-opus-5-6
+
+- The scroll, the brothers' XP, Tinsay's hand-ins, Lubufu's questions, the burning bones, the hunts and the chat heads
+  against the public recordings, with real packets: `server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs` and
+  `server/tests/tai-bwo-wannai-trio-chat-heads.test.cjs`. Not played in a client.
 
 ### 2026-12-21 · agent · claude-sonnet-5-5
 

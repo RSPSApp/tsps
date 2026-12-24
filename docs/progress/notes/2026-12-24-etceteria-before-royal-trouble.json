@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-24, branch fix/etceteria-before-royal-trouble: until the quest is complete, Farmer Fromund refuses raking, watering and composting Etceteria's three kingdom patches (recording 227/910508, Leagues V, and his Wiki transcript), and Carpenter Kjallak refuses cutting its teak and mahogany and says the same when talked to (Wiki). The bush and spirit tree patches, stalls and evergreens stay open. Verified by server/tests/etceteria-queens-land.test.cjs. Not done: what working the three patches gives after the quest. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/EtceteriaQueensLand.plugin.js",
+    "server/tests/etceteria-queens-land.test.cjs"
+  ]
+}

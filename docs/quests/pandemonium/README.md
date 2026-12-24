@@ -51,6 +51,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** Jim's way back from the shipyard played the rest of his talk there, then teleported the player.
 - **fixed** The way out of any shipyard visit pulled back a player who had teleported out in the dark or was on a teleport
   out, and Jim spoke to one who was gone from the docks or dying (ours; no public recording leaves in the dark).
+- **fixed** A line left on screen by a teleport or a move could be continued elsewhere: it advanced the quest, gave the
+  cup, the raft or the log, opened Steve's shop or pulled the player to the shipyard (ours; no public recording).
+- **fixed** Jim gave another log to a player who had banked or dropped the first (ours; no public recording).
 - **fixed** The docking-point box had no camera.
 - **fixed** Jim sent a player who already had a hammer and saw to the crates.
 - **fixed** With a full pack the shipyard crates showed the box of a tool they had not given (ours; no public recording).
@@ -171,6 +174,9 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 - **Leaving a scene** (ours; no public recording does it): on the way into the pub and in Old Grog's dark a death, a
   teleport or a logout ends the scene at once with the screen and controls back, and never moves the player or opens a
   talk. What was already set stays: 16 with the cup, 48 once Old Grog has gone; before that he is still there at 46.
+- **Leaving a talk** (ours; no public recording does it): every line, menu and box of the quest ends when a teleport, a
+  death or another move takes its player away. What was already set stays; whoever comes back asks again. The shipyard
+  trip is part of Jim's talk and carries it on.
 - **Hint arrows** (varbit 14192 toggles round each): helm deck (4,5) west 70, sail cloth (4,3)
   south 250, hook (3,2) west 90; shipyard saws 2082,2720 centre 60, hammers 2082,2721 centre 60,
   gangplank 2087,2724 south 30, raft hotspot deck (3,2) centre 30.

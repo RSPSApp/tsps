@@ -544,9 +544,9 @@ test("a line's head follows the rows the player's name gives it", async (t) => {
 
 test("the quest puts the name in itself: no other quest's hook has to", (t) => {
   const { player } = actor(t, { name: "iiii" });
-  let line;
+  const hooks = [], line = (event) => { for (const hook of hooks) hook(event); };
   const nothing = () => {};
-  const api = new Proxy({ core, onCustomEvent: (name, hook) => { if (name === "npc-dialogue:line") line = hook; } }, { get: (target, key) => target[key] ?? nothing });
+  const api = new Proxy({ core, onCustomEvent: (name, hook) => { if (name === "npc-dialogue:line") hooks.push(hook); } }, { get: (target, key) => target[key] ?? nothing });
   const quests = h.QuestRuntime.getRegisteredQuests(), mine = h.quest();
   require("../plugins/quests/quests/Pandemonium.Quest.js")(api);
   for (let i = quests.length; i--;) if (quests[i].key === h.key && quests[i] !== mine) quests.splice(i, 1);

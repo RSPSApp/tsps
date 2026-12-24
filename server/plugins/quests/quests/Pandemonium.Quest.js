@@ -72,6 +72,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const PortTasks = require("../../skills/sailing/porttasks/Common.PortTasks");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { aboard, onTheWay } = require("../../world/Landing");
+  const { createTalkGuard } = require("../pandemonium/Talk.Pandemonium");
 
   // NPCs (cache ids; NpcIdentifiers comments).
   const WILL_NPC_ID = NpcIdentifiers.WILL; // 14959, the cached boat scene's Will
@@ -336,9 +337,13 @@ module.exports = function registerPandemoniumQuest(api) {
 
   /** Alive, logged in and not on a teleport. */
   const settled = (player) => player.isRegistered() && player.getHitpoints() > 0 && !player.isDying && !player.isTeleportingReturn?.();
+  /** Every talk, menu and box of the quest goes on only where its player is. */
+  const Talk = createTalkGuard({ page: PAGE, settled });
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   /** Carried, banked or on the ground: Steve hands out no second cup. Junior Jim wants the one in the pack. */
   const ownsCup = (player) => ownsAnywhere(api, player, OLD_CUP_ITEM_ID);
+  /** The log Jim gives, or the full one it becomes. */
+  const ownsLog = (player) => ownsAnywhere(api, player, CAPTAINS_LOG_ITEM_ID) || ownsAnywhere(api, player, SAILING_LOG_ITEM_ID);
   const freeSlots = (player) => player.getInventory().getFreeSlots();
   const isSteve = (npcId) => STEVE_NPC_IDS.has(npcId);
   const isJim = (npcId) => JIM_NPC_IDS.has(npcId);
@@ -423,15 +428,15 @@ module.exports = function registerPandemoniumQuest(api) {
    * (TeleportHandler.onTeleporting), which would cut off the lines that follow it in the
    * transcript (TIfJ86, HrNl3J, dpOs4I), so those wait for the chatbox to be gone.
    */
-  function teleportAfterDialogue(player, tile, onArrival) {
+  function teleportAfterDialogue(player, tile, onArrival, here = onTheWay(player)) {
     const { CountdownTask, TaskManager, MultiChatboxPrompt } = api.core;
     TaskManager.submit(
       new CountdownTask(player, 1, () => {
-        if (!settled(player)) return;
+        if (!settled(player) || !here()) return;
         const chatbox = player.getDialogueManager?.()?.isActive?.() === true
           || (MultiChatboxPrompt?.getPending?.(player) ?? null) !== null;
         if (chatbox) {
-          teleportAfterDialogue(player, tile, onArrival);
+          teleportAfterDialogue(player, tile, onArrival, here);
           return;
         }
         teleport(player, tile);
@@ -1504,8 +1509,9 @@ module.exports = function registerPandemoniumQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
-  function handleStartHook({ player, hook }) {
-    if (hook !== START_HOOK || closed(player)) return;
+  function handleStartHook(event) {
+    const { player, hook } = event;
+    if (hook !== START_HOOK || Talk.endsAt(event) || closed(player)) return;
     player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
@@ -1533,6 +1539,7 @@ module.exports = function registerPandemoniumQuest(api) {
 
   /** The transcript has no end-of-branch action for these; their lines carry the stage. */
   function handleDialogueLine(event) {
+    if (Talk.skipsLine(event)) return;
     skipToolCrates(event);
     const head = recordedHead(event);
     if (head !== undefined) event.expression = head;
@@ -1652,9 +1659,6 @@ module.exports = function registerPandemoniumQuest(api) {
   }
 
   function completeQuest(player) {
-    const at = player.getLocation();
-    // A line left open by a player who has since been moved away completes nothing.
-    if (!settled(player) || Math.max(Math.abs(at.getX() - STEVE_SPAWN_TILE.x), Math.abs(at.getY() - STEVE_SPAWN_TILE.y)) > 10) return;
     if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_GROG_DONE) {
       quest.complete(player);
     }
@@ -1758,6 +1762,7 @@ module.exports = function registerPandemoniumQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (Talk.isOurs(event) && Talk.endsAt(event)) return;
     showMessageBox(event);
     switch (stepId) {
       case BOARD_SHIP_ACTION_ID:
@@ -1794,7 +1799,10 @@ module.exports = function registerPandemoniumQuest(api) {
         const raft = questRaft(player);
         const dock = sailingContent.content().docks.find((entry) => entry.id === PANDEMONIUM_DOCK_ID);
         if (raft && dock) {
-          event.wait = (resume) => travelToShipyard(player, dock, raft, resume);
+          event.wait = (resume) => travelToShipyard(player, dock, raft, () => {
+            Talk.carried(event);
+            resume();
+          });
         } else teleportAfterDialogue(player, SHIPYARD_TILE);
         return;
       }
@@ -1836,7 +1844,13 @@ module.exports = function registerPandemoniumQuest(api) {
         handOut(event, OLD_CUP_ITEM_ID, ownsCup(player));
         return;
       case GIVE_CUP_MESSAGE_ID:
-        if (held(player, OLD_CUP_ITEM_ID)) player.getInventory().deleteNumber(OLD_CUP_ITEM_ID, 1);
+        if (!held(player, OLD_CUP_ITEM_ID)) {
+          event.box = undefined;
+          event.handled = true;
+          event.end = true;
+          return;
+        }
+        player.getInventory().deleteNumber(OLD_CUP_ITEM_ID, 1);
         if (quest.getStage(player) < STAGE_CUP_OFFERED) quest.setStage(player, STAGE_CUP_OFFERED);
         grantRaft(player);
         if (quest.getStage(player) < STAGE_CUP_GIVEN) quest.setStage(player, STAGE_CUP_GIVEN);
@@ -1848,10 +1862,10 @@ module.exports = function registerPandemoniumQuest(api) {
         if (handOut(event, SAW_ITEM_ID)) shipyardHint(player);
         return;
       case LOG_GIVEN_MESSAGE_ID:
-        if (handOut(event, CAPTAINS_LOG_ITEM_ID) && quest.getStage(player) < STAGE_LOG_GIVEN) quest.setStage(player, STAGE_LOG_GIVEN);
+        if (handOut(event, CAPTAINS_LOG_ITEM_ID, ownsLog(player)) && quest.getStage(player) < STAGE_LOG_GIVEN) quest.setStage(player, STAGE_LOG_GIVEN);
         return;
       case LOG_AGAIN_GIVEN_MESSAGE_ID:
-        if (handOut(event, CAPTAINS_LOG_ITEM_ID) && assignCargoTask(player) && quest.getStage(player) < STAGE_JOB_ACCEPTED) quest.setStage(player, STAGE_JOB_ACCEPTED);
+        if (handOut(event, CAPTAINS_LOG_ITEM_ID, ownsLog(player)) && assignCargoTask(player) && quest.getStage(player) < STAGE_JOB_ACCEPTED) quest.setStage(player, STAGE_JOB_ACCEPTED);
         return;
       case CARGO_REQUEST_MESSAGE_ID:
         if (quest.getStage(player) === STAGE_LOG_GIVEN && assignCargoTask(player)) quest.setStage(player, STAGE_JOB_ACCEPTED);
@@ -2477,6 +2491,9 @@ module.exports = function registerPandemoniumQuest(api) {
   api.onNpcInteraction("Old Grog", { "Talk-to": grogTalkTo });
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onObjectInteraction(handleObjectInteraction);
   BoatManager.onAfterTick(watchTutorialVoyages);

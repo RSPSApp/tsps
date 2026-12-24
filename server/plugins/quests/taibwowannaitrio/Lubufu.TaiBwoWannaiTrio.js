@@ -252,10 +252,10 @@ module.exports = function attachLubufu(api, t) {
 
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onCustomEvent("npc-dialogue:choice", choice);
-  api.onCustomEvent("npc-dialogue:line", line);
-  api.onCustomEvent("npc-dialogue:menu", menu);
-  api.onCustomEvent("npc-dialogue:action", action);
+  t.onTalk("npc-dialogue:choice", choice);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:menu", menu);
+  t.onTalk("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   api.onBeforeNpcInteraction(ownSpot);
   return { VARIANT };

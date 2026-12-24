@@ -193,10 +193,10 @@ module.exports = function attachTimfraku(api, t) {
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
   api.onNpcInteraction("Timfraku", { "Talk-to": talk });
-  api.onCustomEvent("npc-dialogue:choice", choice);
-  api.onCustomEvent("npc-dialogue:line", line);
-  api.onCustomEvent("npc-dialogue:menu", menu);
-  api.onCustomEvent("npc-dialogue:hook", start);
-  api.onCustomEvent("npc-dialogue:action", action);
+  t.onTalk("npc-dialogue:choice", choice);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:menu", menu);
+  t.onTalk("npc-dialogue:hook", start);
+  t.onTalk("npc-dialogue:action", action);
   return { VARIANT };
 };

@@ -14,6 +14,7 @@ const AT = {
   [TIMFRAKU]: [2782, 3088, 1], [TIADECHE]: [2911, 3117, 0], [TINSAY]: [2767, 2971, 0], [TAMAYU]: [2842, 3044, 0], [LUBUFU]: [2773, 3171, 0],
 };
 const [KARAMBWANJI, KARAMBWAN, VESSEL, BAITED, MANUAL, RUM] = [3150, 3142, 3157, 3159, 3161, 3164];
+const [STUFFED, SEAWEED] = [3169, 401];
 const [CORPSE, SKIN, MONKEY_BONES, SANDWICH, BONES, POTION, SPEAR, SPEAR_KP, COINS] = [3166, 3167, 3183, 3168, 3130, 3032, 3171, 3175, 995];
 const RUNES = [556, 557, 554, 563], TABLET = 8007;
 const SCROLL = 153, FILLER = 1925, RUN = 173;
@@ -255,6 +256,36 @@ for (const [name, scene] of Object.entries(SCENES)) test(`${name}: left at every
     }
   }
   assert.deepEqual(faults, []);
+});
+
+// Taken out of it by a real teleport or a real death before the exchange, the player has what they handed in, and nothing for it.
+for (const [name, scene, back, box] of [
+  ["the vessel studied", { npc: TINSAY, use: VESSEL, attributes: { tinsay: 7, tiadeche: 4 } }, [VESSEL], "You hand over the Karambwan vessel to Tinsay."],
+  ["the baited vessel studied", { npc: TINSAY, use: BAITED, attributes: { tinsay: 7, tiadeche: 4 } }, [BAITED], "You hand over the Karambwan vessel to Tinsay."],
+  ["the monkey", { npc: TAMAYU, use: CORPSE, attributes: { tamayu: 4 } }, [CORPSE], "You hand over the monkey corpse to Tamayu."],
+  ["the stuffed monkey", { npc: TAMAYU, use: STUFFED, attributes: { tamayu: 3, agility: 4, spear: 7 } }, [CORPSE, SEAWEED], "You hand over the stuffed monkey corpse to Tamayu."],
+]) for (const way of ["a teleport spell", "a teleport tablet", "a real death"]) test(`${name}: ${way} at its box or on any tick of the pause gives it back, and nothing for it`, async (t) => {
+  // A cast is taken up at the end of the next tick: one sent on the pause's last tick comes after the exchange, with its box up.
+  for (let at = -1; at < (way === "a real death" ? 4 : 3); at++) {
+    const f = begin(t, scene);
+    await start(f, scene);
+    for (let i = 0; i < 10 && h.shown(f)?.text !== box; i++) await step(f);
+    assert.equal(h.shown(f)?.text, box);
+    if (at >= 0) {
+      // Its own turn, so that `at` counts the pause's ticks.
+      const group = f.player.getPacketSender().getChatboxGroupId();
+      await send(f, { type: "dialogue_continue", widgetId: group << 16, childIndex: -1 });
+      for (let i = 0; i < 2 && h.shown(f)?.text === box; i++) h.tick(f);
+      h.ticks(f, at);
+      assert.equal(h.shown(f), null, `still paused, tick ${at}`);
+    }
+    await WAYS[way](f);
+    h.ticks(f, 20);
+    if (way !== "a real death") assert.notDeepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], AT[scene.npc].slice(0, 2), "teleported");
+    assert.deepEqual(back.map((id) => owned(f, id)), back.map(() => 1), `tick ${at}`);
+    assert.deepEqual([MANUAL, SKIN, MONKEY_BONES].map((id) => owned(f, id)), [0, 0, 0], `tick ${at}`);
+    assert.equal(state(f, "tiadeche"), scene.attributes.tiadeche ?? 0, `tick ${at}`);
+  }
 });
 
 /** Timfraku's reward up to the open scroll. */

@@ -13,7 +13,8 @@
  *   Tinsay     his three requests and the manual;
  *   Tamayu     the potion, the spears, the Shaikahan hunts and the monkey skin;
  *   Crafting   the vessel, the burnt and marinated jogre bones, the spears and the sandwich;
- *   Village    the tribal statue and the bamboo hut doors.
+ *   Village    the tribal statue and the bamboo hut doors;
+ *   Talk       the guard every talk goes through: one that has lost its player is over.
  * The stages are the native tbwt_main varp (320); State.TaiBwoWannaiTrio.js lists them.
  */
 const { settleAtShutdown } = require("../QuestShutdown");
@@ -109,7 +110,7 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     request.allowed = t.state(request.player, KEY.LUBUFU) >= t.LUBUFU.APPRENTICE || t.quest.isComplete(request.player);
   }
 
-  api.onCustomEvent("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:line", line);
   api.onCustomEvent("fishing:unlocked", answerFishingUnlock);
   api.onPlayerLogout(logout);
   settleAtShutdown(api, t.flushPending);
@@ -125,6 +126,7 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
   };
   // Last, so it sees each line with the words the units leave it.
   require("../taibwowannaitrio/Heads.TaiBwoWannaiTrio")(api, t);
+  t.talks.holdAll();
   // The tests reach the units' helpers through the registered quest.
   t.quest.state = t;
 };

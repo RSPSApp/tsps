@@ -41,6 +41,7 @@ module.exports = function attachTinsay(api, t) {
   const EMPTY_VESSEL = "yCJLDq";
   const LOADED_VESSEL = "4QFTNU";
   const VESSEL_BOXES = new Map([["e9Ifrf", ITEM.VESSEL], ["bOGzJV", ITEM.LOADED_VESSEL]]);
+  const STUDY_MESSAGE = "Csy5Gi";
   const MANUAL_BOX = "eoqtfS";
   const MANUAL = "421qSm";
   // His reward box teaches Karambwan cooking (rev 243, local 923128 tick 3087, also 923991).
@@ -65,7 +66,8 @@ module.exports = function attachTinsay(api, t) {
   const EAT = 829; // human_eat
   const RETCH = 1196; // human_wretch
   const BONES_JINGLE = 188;
-  const MANUAL_DELAY = 4;
+  const STUDY_TICKS = 4;
+  const STUDIES = "Tinsay studies it for a moment then quickly sketches some crafting instructions.";
   /** Vessels handed over whose manual has not come yet: player -> gives it. */
   const manualDue = new WeakMap();
 
@@ -130,8 +132,9 @@ module.exports = function attachTinsay(api, t) {
       const itemId = VESSEL_BOXES.get(stepId);
       if (!t.handsIn(event, itemId)) return;
       t.take(player, itemId);
-      manualDue.set(player, t.giveInTalk(player, () => giveManual(player)));
-      event.box = { items: [itemId] };
+      manualDue.set(player, t.exchange(event, () => giveManual(player), () => t.give(player, itemId)));
+      event.box = { items: [itemId], pauseTicks: STUDY_TICKS };
+      event.after = () => player.sendMessage(STUDIES);
       return;
     }
     switch (stepId) {
@@ -150,7 +153,7 @@ module.exports = function attachTinsay(api, t) {
         if (t.handsIn(event, ITEM.BANANA_RUM)) event.box = { items: [ITEM.BANANA_RUM] };
         return;
       case PONDER:
-        event.wait = t.hold(player, 4);
+        event.wait = t.hold(event, 4);
         return;
       case DANCE:
         event.handled = true;
@@ -166,7 +169,7 @@ module.exports = function attachTinsay(api, t) {
         return;
       case EATS_SANDWICH:
         t.later(player, 1, () => t.npcAnimation(npc, EAT));
-        event.wait = t.hold(player, 5);
+        event.wait = t.hold(event, 5);
         return;
       case PERFECT_BONES_BOX:
         if (!t.handsIn(event, ITEM.MARINATED_BONES)) return;
@@ -184,9 +187,12 @@ module.exports = function attachTinsay(api, t) {
         return;
       case MANUAL_BOX:
         // The manual and varp 321 4 -> 5 come as its box shows (local 1001562 tick 7761).
-        event.box = { items: [ITEM.CRAFTING_MANUAL], delayTicks: MANUAL_DELAY };
-        manualDue.get(player)?.(MANUAL_DELAY);
+        if (manualDue.get(player)?.()) event.box = { items: [ITEM.CRAFTING_MANUAL] };
+        else event.handled = event.end = true;
         manualDue.delete(player);
+        return;
+      case STUDY_MESSAGE:
+        event.handled = true; // sent as the vessel's box was continued
         return;
       case MANUAL:
         event.handled = true; // came with the box
@@ -255,8 +261,8 @@ module.exports = function attachTinsay(api, t) {
 
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onCustomEvent("npc-dialogue:line", line);
-  api.onCustomEvent("npc-dialogue:action", action);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   return { VARIANT };
 };

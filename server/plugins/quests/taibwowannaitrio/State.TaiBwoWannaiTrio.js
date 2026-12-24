@@ -19,7 +19,7 @@
 module.exports = function createState(api) {
   const { ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O, Skill, Item, CountdownTask, TaskManager } = api.core;
   const { startTranscript, loadTranscripts } = require("../QuestRuntime");
-  const { taken, onTheWay } = require("../../world/Landing");
+  const { taken } = require("../../world/Landing");
 
   const t = {
     api,
@@ -186,31 +186,35 @@ module.exports = function createState(api) {
     else pending.delete(player);
   }
   /**
-   * What a hand-in is exchanged for a few boxes later: given at the box that shows it (the returned function, called there
-   * `ticks` early), or as soon as the talk is closed before it.
+   * A hand-in exchanged for something a pause later: `give()` as its box comes (the returned function, false when it is too
+   * late), or as soon as the talk is closed before that. A player moved, teleporting or dead gets `back()`, what was handed in.
    */
-  t.giveInTalk = (player, give) => {
-    const entry = owe(player, give);
-    const watch = () => t.later(player, 1, () => {
+  t.exchange = (event, give, back) => {
+    const { player } = event;
+    const going = t.talks.going(event);
+    const lost = t.talks.lost(event);
+    const entry = owe(player, () => (lost() ? back() : give()));
+    const watch = () => t.worldLater(1, () => {
       if (entry.done) return;
-      if (player.getDialogueManager().isActive()) watch();
+      if (going()) watch();
       else settle(player, entry);
     });
     watch();
-    return (ticks) => t.later(player, ticks, () => settle(player, entry));
+    return () => {
+      if (entry.done || !going()) return false;
+      settle(player, entry);
+      return true;
+    };
   };
-  /**
-   * Holds the talk for `ticks` (an action's `event.wait`). Closed meanwhile (a walk, Escape, a teleport, a death), it stays
-   * closed; moved away with it open, it ends.
-   */
-  t.hold = (player, ticks) => (resume) => {
-    const dialogues = player.getDialogueManager();
-    const held = dialogues.getCurrent();
-    const stillThere = onTheWay(player);
+  /** Holds the talk for `ticks` (an action's `event.wait`). Closed meanwhile, or its player gone, it is over. */
+  t.hold = (event, ticks) => (resume) => {
+    const { player } = event;
+    const held = player.getDialogueManager().getCurrent();
+    const going = t.talks.going(event);
     t.later(player, ticks, () => {
-      if (dialogues.getCurrent() !== held) return;
-      if (stillThere()) resume();
-      else dialogues.reset();
+      if (player.getDialogueManager().getCurrent() !== held) return;
+      if (going()) resume();
+      else t.talks.close(player);
     });
   };
   t.flushPending = (player) => {
@@ -278,5 +282,8 @@ module.exports = function createState(api) {
     event.pauseTicks = pause.ticks;
   };
 
+  t.talks = require("./Talk.TaiBwoWannaiTrio")(api, t);
+  /** The units' dialogue listeners: silent once the talk has lost its player. */
+  t.onTalk = t.talks.listen;
   return t;
 };

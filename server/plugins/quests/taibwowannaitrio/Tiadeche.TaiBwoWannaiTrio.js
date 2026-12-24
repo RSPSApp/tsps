@@ -194,8 +194,8 @@ module.exports = function attachTiadeche(api, t) {
   api.onNpcInteraction("Tiadeche", { "Talk-to": talk });
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onCustomEvent("npc-dialogue:line", line);
-  api.onCustomEvent("npc-dialogue:action", action);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   return { VARIANT };
 };

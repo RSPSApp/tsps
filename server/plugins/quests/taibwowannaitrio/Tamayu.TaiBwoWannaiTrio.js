@@ -70,6 +70,7 @@ module.exports = function attachTamayu(api, t) {
   const CANNOT_MATCH = "I simply cannot match the Shaikahan's agility!";
   const DRINK = 829; // human_eat
   const SKINNING = 896; // human_cooking
+  const SKINNING_TICKS = 4;
 
   const VARIANT = {
     FIRST: "talking-to-tamayu",
@@ -219,6 +220,7 @@ module.exports = function attachTamayu(api, t) {
         heldTalks.set(player, player.getDialogueManager().getCurrent());
         playHunt(player, false, () => {
           t.raise(player, KEY.TAMAYU, TAMAYU.WATCHED);
+          t.talks.carried(event);
           resume();
         });
       };
@@ -232,20 +234,22 @@ module.exports = function attachTamayu(api, t) {
       const item = used(player);
       if (!t.handsIn(event, item)) return;
       t.take(player, item);
-      skinDue.set(player, t.giveInTalk(player, () => {
+      const stuffed = item === ITEM.STUFFED_MONKEY;
+      if (stuffed) t.give(player, ITEM.SEAWEED);
+      skinDue.set(player, t.exchange(event, () => {
         t.give(player, ITEM.MONKEY_SKIN);
         t.give(player, ITEM.MONKEY_BONES);
-      }));
-      if (item === ITEM.STUFFED_MONKEY) t.give(player, ITEM.SEAWEED);
-      event.box = { items: [ITEM.MONKEY_CORPSE] };
+      }, () => t.give(player, ITEM.MONKEY_CORPSE))); // its seaweed is back already
+      event.box = { items: [ITEM.MONKEY_CORPSE], pauseTicks: SKINNING_TICKS };
       event.after = () => t.later(player, 1, () => t.npcAnimation(npc, SKINNING));
       return;
     }
     if (SKIN_BOXES.has(stepId)) {
-      event.box = { items: [ITEM.MONKEY_SKIN], delayTicks: 4 };
-      skinDue.get(player)?.(4);
+      const given = skinDue.get(player)?.();
       skinDue.delete(player);
       t.lastUsedItem.delete(player);
+      if (given) event.box = { items: [ITEM.MONKEY_SKIN] };
+      else event.handled = event.end = true;
       return;
     }
     if (SKIN_STEPS.has(stepId)) {
@@ -460,9 +464,9 @@ module.exports = function attachTamayu(api, t) {
 
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onCustomEvent("npc-dialogue:condition", chosen);
-  api.onCustomEvent("npc-dialogue:line", line);
-  api.onCustomEvent("npc-dialogue:action", action);
+  t.onTalk("npc-dialogue:condition", chosen);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   api.onNpcDeath(shaikahanDied);
   api.onPlayerLogin(login);

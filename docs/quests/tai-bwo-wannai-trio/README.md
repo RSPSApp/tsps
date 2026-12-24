@@ -147,6 +147,11 @@ a teleport, a death or a logout at any step.
 - A box takes its item only if the player still has it; otherwise the talk ends there with nothing changed.
 - What a hand-in is exchanged for comes at once if the talk is closed before its box: Tinsay's manual for the vessel, the
   skin and bones for the monkey. The empty vessel Tiadeche gives back never leaves the pack.
+- A line, box, menu or pause still open when the player has been moved away (`moveTo`, a teleport), has died or is on the way
+  out with a teleport is over: continued, chosen or waited out it moves no stage, takes and gives nothing, trains nothing,
+  opens nothing and starts no hunt. One guard, `Talk.TaiBwoWannaiTrio.js`, holds every talk of the five: the quest's units hear
+  a dialogue event only through it. A player moved away, teleporting (spell or tablet) or killed while Tinsay studies the vessel
+  or Tamayu skins the monkey gets what they handed in back (a stuffed monkey as the corpse and its seaweed).
 - "I'm thinking...", the sandwich, and Timfraku's words after the scroll do not start again behind a player who has left,
   nor during a teleport's wind-up (a broken tablet closes the scroll at once and lands three ticks later).
 - Tiadeche with the manual already his takes the talk up at "Will you return to the village now?", so the last brother's
@@ -252,6 +257,8 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
   `server/tests/tai-bwo-wannai-trio-chat-heads.test.cjs`. Not played in a client.
 - Every hand-in, hand-out and pause left at each step by a step, a far walk, a teleport spell, Escape, the run orb, a death
   and a logout, and with the item gone or a full pack: `server/tests/tai-bwo-wannai-trio-interrupted.test.cjs`.
+- Every line and option of every talk, continued or chosen after the player was moved away:
+  `server/tests/tai-bwo-wannai-trio-stale-lines.test.cjs`.
 
 ### 2026-12-21 · agent · claude-sonnet-5-5
 

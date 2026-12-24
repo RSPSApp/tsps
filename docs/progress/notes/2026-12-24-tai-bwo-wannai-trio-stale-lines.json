@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: a line, box, menu or pause of Timfraku, Lubufu, Tiadeche, Tinsay or Tamayu still open when the player has been moved away, has died or is teleporting is over: it moves no stage, takes and gives nothing, trains nothing, opens nothing and starts no hunt. One guard for every talk of the five; Tinsay's vessel and Tamayu's monkey come back to a player moved away, teleporting or killed before the exchange. Ours: no public recording continues such a line. Verified by server/tests/tai-bwo-wannai-trio-stale-lines.test.cjs, which tries every line and option of every talk. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/taibwowannaitrio/Talk.TaiBwoWannaiTrio.js",
+    "server/tests/tai-bwo-wannai-trio-stale-lines.test.cjs"
+  ]
+}

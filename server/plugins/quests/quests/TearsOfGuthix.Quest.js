@@ -247,6 +247,10 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const TELL_STORIES_MESSAGE = "You tell Juna some stories of your adventures.";
   const RANDOM_STORIES_VARIANT = "starting-off-random-stories";
 
+  const SCROLL_BOWL_ZOOM = 400;
+  const SCROLL_BOWL_POSITION = [78, 128];
+  const QUEST_COMPLETE_1_JINGLE = 152;
+
   const SIDE_CARNILLEAN = 0;
   const SIDE_HAZEEL = 1;
 
@@ -1051,8 +1055,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 1000, label: "Crafting" }],
     otherRewards: ["Access to the Tears of Guthix"],
-    // The scroll shows the bowl (1001964 tick 19677: questscroll:quest_model tog_bowl).
+    // The scroll shows the bowl (1001964 tick 19677: questscroll:quest_model tog_bowl), at this zoom and place, with
+    // jingle "quest complete 1" (100229f7 t563, 97d9f5be t679, 38b2f7d2 t4378, e03768d8 t13398, effb0007 t20598).
     scrollItemId: STONE_BOWL_ITEM_ID,
+    scrollItemZoom: SCROLL_BOWL_ZOOM,
+    scrollItemPosition: SCROLL_BOWL_POSITION,
+    completionJingleId: QUEST_COMPLETE_1_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

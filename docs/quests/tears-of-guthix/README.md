@@ -86,8 +86,8 @@ the five others that show the start send none, so ours stays without it.
   after "Mine some stone ..." (19473).
 - With the bowl: "Before you can collect ...", "I have a bowl.", "I will keep your bowl ...",
   "Now... tell me another story ...", then completion on the same tick as the continue (19677):
-  451 1 -> 2, the bowl leaves the inventory, 1,000 Crafting XP, and the scroll shows `tog_bowl`
-  with "1 Quest Point", "1,000 Crafting XP", "Access to the Tears of Guthix".
+  451 1 -> 2, the bowl leaves the inventory, 1,000 Crafting XP, jingle 152 plays, and the scroll shows `tog_bowl`
+  at zoom 400, placed at 78,128 (the same in 100229f7 563, 97d9f5be 679, 38b2f7d2 4378, e03768d8 13398 and effb0007 20598), with "1 Quest Point", "1,000 Crafting XP", "Access to the Tears of Guthix".
 
 ### Chat heads
 

@@ -132,3 +132,22 @@ test("a climb down starts with the player's back to the slope, a tick before the
     assert.deepEqual(seen[gone - 1], [0, `${tile[0] - 1},${tile[1]}`], `${rock}: ${JSON.stringify(seen)}`);
   }
 });
+
+// effb000732a746e581cd5cf6c8002369 tick 20598
+test("the completion scroll has the bowl's recorded size and place, the reward lines and the jingle", async (t) => {
+  const f = actor(t, { items: [I.STONE_BOWL] }), sender = f.player.getPacketSender(), sent = [];
+  for (const name of ["sendJingle", "sendInterfacePosition"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push([name, ...args]); return original(...args); };
+  }
+  const crafting = f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING);
+  await talk(f, []);
+  assert.equal(h.stage(f), 2);
+  assert.equal(f.player.getInventory().getAmount(I.STONE_BOWL), 0, "Juna keeps it");
+  assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING) - crafting, 1000);
+  const model = (153 << 16) | 5;
+  assert.deepEqual(f.calls.findLast(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === model)?.args, [model, I.STONE_BOWL, 400]);
+  assert.deepEqual(sent, [["sendJingle", 152, 0], ["sendInterfacePosition", model, 78, 128]]);
+  const line = (child) => f.calls.findLast(({ name, args }) => name === "sendString" && args[1] === ((153 << 16) | child))?.args[0];
+  assert.deepEqual([4, 8, 9, 10, 11, 12].map(line), ["You have completed Tears of Guthix!", "You are awarded:", "1 Quest Point", "1,000 Crafting XP", "Access to the Tears of Guthix", ""]);
+});

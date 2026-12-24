@@ -195,6 +195,11 @@ nothing picked (80). The not-started line is as before.
 ## Not covered
 
 - The ghast stays the same NPC and changes type in place (1259); ours spawns an owner-only form.
+- A revealed ghast nobody fights turns invisible again on live: after 50 to 70 ticks in seven of eight reverts in rsprox.net 1635 (1121-1171, 1141-1191, 1161-1231, 1289-1339, 1309-1369, 1329-1399, 1349-1399) and once after 25 ticks (1269-1294); ours stays until it is killed.
+- Two ghasts once attack on one tick, a miss and a rot (872da677 1536); here one player sees one attempt at a time.
+- Only an entrance starts the decay's timer on live: rsprox.net 1638 stands on the island from 3572 to 4236 and walks in from Fairy Ring BKR from 789 to 1004 without a strike until crossing the north gate at 1014. Here any step into the swamp without a timer starts one, as before.
+- A decay strike waits for as long as a chat stays open. The longest recorded wait is 121 ticks (872da677 1085-1206); no recording shows a limit.
+- The Wiki (Druid pouch) takes pears first, then stems, then fungi; here the pouch takes the first three in the pack. No public recording found fills it from more than three of mixed kinds.
 - Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234), 456, the quest rating.
 
 ## Runs

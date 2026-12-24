@@ -161,7 +161,13 @@ const LOAD = () => [I.ABYSSAL_WHIP, I.BARROWS_GLOVES];
 const until = (check, what, most = 400) => { for (let i = 0; i < most && !check(); i++) World.process(); assert.ok(check(), what); };
 const pair = async (t, at) => [await enter(t, at), await enter(t, [at[0] + 1, at[1], at[2]])];
 const questNamed = (key) => plugin("quests/QuestRuntime").getRegisteredQuests().findLast((quest) => quest.key === key);
-const act = (player, page, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player, stepId, pages: [{ page }], handled: false });
+/** A step of a conversation that does something, its fade included. */
+function act(player, page, stepId) {
+  const event = { player, stepId, pages: [{ page }], handled: false };
+  PM.emitCustomEvent("npc-dialogue:action", event);
+  event.wait?.(() => {});
+  ticks(6);
+}
 
 /**
  * The safe places left, each with its own way in; `out` ends what a death alone doesn't. The last five call a death off
@@ -254,12 +260,11 @@ const SAFE = {
     return { player, calledOff: true };
   },
   async "the fight with Adala"(t) {
-    const player = await enter(t, [1444, 2935, 2]);
-    questNamed("death_on_the_isle").setStage(player, 28);
-    act(player, "Death on the Isle", "saoG_F");
-    ticks(10);
-    act(player, "Death on the Isle", "fAjuOG");
-    ticks(1);
+    const player = await enter(t, [1444, 2935, 0]);
+    questNamed("death_on_the_isle").setStage(player, 27);
+    act(player, "Death on the Isle", "saoG_F"); // everyone gathers upstairs
+    assert.equal(player.getLocation().getZ(), 2);
+    act(player, "Death on the Isle", "fAjuOG"); // Adala attacks
     return { player, calledOff: true };
   },
   async "the prison of Desert Treasure II"(t) {
@@ -291,5 +296,35 @@ for (const [place, stage] of Object.entries(SAFE)) {
     assert.deepEqual(player.getInventory().getValidItems().map((item) => item.getId()).filter((id) => LOAD().includes(id)), LOAD(), "everything is still theirs");
     assert.deepEqual(graveItems(player), {}, "no gravestone");
     assert.equal(message(player), "", "nor is anywhere else");
+  });
+}
+
+/** Both mark a death that begins in the game, before a relic calls it off. */
+const MARKED = {
+  "Castle Wars": SAFE["Castle Wars"],
+  async "Pest Control"(t) {
+    const { PestControlMatch, BOATS } = plugin("minigames/PestControl.plugin")._test;
+    const player = await enter(t, LUMBRIDGE);
+    const match = new PestControlMatch(BOATS[0], [player], () => {});
+    ticks(2);
+    return { player, out: () => { match.finish(false); ticks(2); } };
+  },
+};
+
+for (const [place, stage] of Object.entries(MARKED)) {
+  test(`a player the Last Stand relic saved in ${place} isn't told that Lumbridge is a safe area`, async (t) => {
+    const { player, out = () => {} } = await stage(t);
+    player.setProfile("league");
+    player.setAttribute("league:type", 5);
+    player.setAttribute("league:relics", { 7: 3 }); // Raging Echoes, the eighth tier's third relic
+    deaths.length = 0;
+    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
+    ticks(20);
+    assert.ok(player.getAttribute("league:last-stand-ready-at") > 0 && deaths.length === 0, "the relic called the death off");
+    out();
+    go(player, LUMBRIDGE);
+    load(player);
+    assert.equal(message(player), "");
+    assert.deepEqual(die(player), [], "nor is it one");
   });
 }

@@ -47,6 +47,7 @@ const LOOT_TRACKER_SCRIPT = 7192;
  * dueling below (8) trade but are not on the Exchange, and burnt meat drops at despawn=200 too (224/01463.txt tick 2092).
  */
 const TRADEABLE_DROP_DESPAWN_TICKS = 200;
+const BIRD_NEST_TABLE = "birdNest";
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
 /** Brimstone key, Larran's key. */
 const SLAYER_KEYS = new Set([23083, 23490]);
@@ -347,6 +348,13 @@ function inRequiredLocation(entry, npc) {
   const at = npc?.getLocation?.();
   const inside = !!at && boxes.some(([x1, y1, x2, y2]) => at.getX() >= x1 && at.getX() <= x2 && at.getY() >= y1 && at.getY() <= y2);
   return inside !== requirement.not;
+}
+
+/** Whether the player had Peter turn this fossil off (docs/fossil-drop-toggles.md); anything else is never off. */
+function fossilTurnedOff(entry, player) {
+  const request = { player, itemId: entry.item_id, blocked: false };
+  pluginApi?.emitCustomEvent("fossil-island:fossil-drop", request);
+  return request.blocked === true;
 }
 
 /** The table without the rows limited to a place the NPC is not in. */
@@ -892,7 +900,6 @@ function locationTalisman(player) {
   return mapY(player) >= UNDERGROUND_Y ? ItemIdentifiers.CHAOS_TALISMAN : ItemIdentifiers.NATURE_TALISMAN;
 }
 
-/** `ringOfWealth: false` rolls the full pool even with a ring of wealth worn. */
 /**
  * A shared-table row can carry the amounts one monster takes from it: `quantity_multiplier` [min, max] times
  * every item's own amount (the Wiki's `multiplier=2-3`), and `quantity_overrides` { item name: [min, max] },
@@ -905,6 +912,16 @@ function sharedQuantity(entry, scale) {
   return Array.isArray(scale?.multiplier) ? [min * scale.multiplier[0], max * scale.multiplier[1]] : [min, max];
 }
 
+function wearsRabbitFoot(player) {
+  return player?.getEquipment?.()?.getAmount(pluginApi.core.ItemIdentifiers.STRUNG_RABBIT_FOOT) > 0;
+}
+
+/** Wiki (Drop table, bird nests): a worn strung rabbit foot takes 5 of the 65 seed nest slots out, as it does for trees. */
+function fewerSeedNests(entries) {
+  return entries.map((entry) => (entry.sourceName === "Bird nest (seeds)" ? { ...entry, weight: entry.weight - 5 } : entry));
+}
+
+/** `ringOfWealth: false` rolls the full pool even with a ring of wealth worn. */
 function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatLevel = null, sourceEntity = null, scale = null } = {}) {
   // Shared tables reference each other (rare -> gem -> mega-rare), so cap the chain.
   if (depth > 4) {
@@ -919,7 +936,7 @@ function rollSharedTable(name, player, depth = 0, { ringOfWealth = true, combatL
   }
   const pool = ringOfWealth && isWearingRingOfWealth(player) && RING_OF_WEALTH_TABLES.has(name)
     ? entries.filter((entry) => !entry.nothing)
-    : entries;
+    : name === BIRD_NEST_TABLE && wearsRabbitFoot(player) ? fewerSeedNests(entries) : entries;
   // Published as per-item n/outOf slots sharing one pool, so roll the pool once and walk
   // cumulative weights. A roll past the last slot is a miss, which is the empty part of the pool.
   const outOf = pool === entries
@@ -1173,7 +1190,7 @@ function rollTable(table, player, npc, context = killContext(player, npc), sourc
   for (const group of table.tertiary_groups || []) {
     if (group.type !== "exclusive") throw new Error("Unsupported tertiary group");
     const entry = OrderedRewards.group(group.entries, row => rulesMultiplier(row, rules) * entryMultiplier(table, row, chance));
-    if (entry) drops.push(...resolveEntry(entry, player, context));
+    if (entry && !fossilTurnedOff(entry, player)) drops.push(...resolveEntry(entry, player, context));
   }
   const hitNames = new Set();
   for (const entry of table.tertiary || []) {

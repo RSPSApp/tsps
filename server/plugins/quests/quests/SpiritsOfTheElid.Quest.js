@@ -75,6 +75,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const mining = require("../../skills/Mining.plugin.js");
   const darkness = require("../../world/Darkness.plugin.js");
   const { aboard, died } = require("../../world/Landing");
+  const { stillThere } = require("../../world/LastClick");
 
   const Scenes = createQuestScenes(api);
   const PAGE = "Spirits of the Elid";
@@ -567,13 +568,65 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
+  /** The quest's page, and the own pages of the people on it. Ali the Carter's own is his water sale, no part of the quest. */
+  const TALK_PAGES = new Set([PAGE, "Awusah the Mayor", "Ghaslor the Elder", "Shiratti the Custodian", "Genie (Spirits of the Elid)", "Nirrie", "Tirrie",
+    "Hallak", "Habibah", "Meskhenet", "Zahra", "Garai", "Nkuku", "Usi"]);
+  const ours = (event) => TALK_PAGES.has(event.playing?.page);
+
+  /** A talk, by the tile it began on (one object for all its events) -> its player's teleport serial then. */
+  const begun = new WeakMap();
+  /** Talks that have ended here: whatever they still send does nothing. */
+  const ended = new WeakSet();
+  /** player -> their last talk's tile, for a menu's event, which has none of its own. */
+  const lastTalk = new WeakMap();
+
+  /**
+   * Every line, menu, box and change of the quest's talks asks this first: whether the player has left it, moved from the one they
+   * talk to (or, with nobody there, as at the cupboard and the doors, been moved at all), or died. The talk then ends, opens
+   * nothing and changes nothing.
+   */
+  function leftTalk(event) {
+    const { player, npc, startedOn } = event;
+    const from = startedOn ?? lastTalk.get(player) ?? null;
+    const serial = player.getTeleportSerial?.();
+    if (startedOn) lastTalk.set(player, startedOn);
+    if (from && !begun.has(from)) begun.set(from, serial);
+    if (!startedOn || !ended.has(startedOn)) {
+      const there = npc ? stillThere(player, { npc, from }) : !from || begun.get(from) === serial;
+      if (there && !died(player)) return false;
+      if (startedOn) ended.add(startedOn);
+    }
+    event.handled = true;
+    event.end = true;
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+    return true;
+  }
+
+  /** A line shows only to a player who is still there, and what follows it waits for the same as it is continued. */
+  function holdLine(event) {
+    if (!ours(event)) return;
+    if (leftTalk(event)) {
+      event.skip = true;
+      return;
+    }
+    const { after } = event;
+    event.after = () => {
+      if (!leftTalk(event)) after?.();
+    };
+  }
+
+  function holdMenu(event) {
+    if (ours(event)) leftTalk(event);
+  }
+
   /**
    * The lines on which live moves the quest on (rsprox 3bcd4d93 t1370, t1588), as they show: a talk's lines are prepared
    * ahead, so the change waits in `before`, and one broken off earlier changes nothing.
    */
   function advanceAt(event, from, to) {
     event.before = () => {
-      if (quest.getStage(event.player) === from) quest.setStage(event.player, to);
+      if (quest.getStage(event.player) === from && !leftTalk(event)) quest.setStage(event.player, to);
     };
   }
 
@@ -595,11 +648,15 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (npcId === AWUSAH_NPC_ID && text.includes("deep crevice in the desert to the west")) return advanceAt(event, STAGE_SPIRITS, STAGE_MAYOR);
     if (SPIRIT_NPC_IDS.has(npcId) && text.startsWith("Well that's all very interesting")) return advanceAt(event, STAGE_CHANNELS, STAGE_SPIRITS);
     if (npcId === SHIRATTI_NPC_ID && questActive(player) && !hasBit(player, BIT_SHIRATTI)) {
-      setBit(player, BIT_SHIRATTI);
+      event.before = () => {
+        if (!leftTalk(event)) setBit(player, BIT_SHIRATTI);
+      };
     }
   }
 
-  function handleDialogueChoice({ player, npcId, option }) {
+  function handleDialogueChoice(event) {
+    const { player, npcId, option } = event;
+    if (ours(event) && leftTalk(event)) return;
     if (npcId !== GENIE_NPC_ID) return;
     if (String(option).toLowerCase().includes("agree to the deal")) {
       setBit(player, BIT_DEAL_ACCEPTED);
@@ -623,6 +680,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function handleDialogueAction(event) {
     const { player, npcId, stepId } = event;
+    if (ours(event) && leftTalk(event)) return;
     if (stepId === "4JXIDh" && npcId === GHASLOR_NPC_ID) {
       // "Ghaslor hands you a scroll."
       event.handled = true;
@@ -683,9 +741,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   }
 
   /** Any level may start it: the quest's four skills are needed only where they are used (Wiki). */
-  function handleStartHook({ player, npcId, hook }) {
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
     if (npcId !== AWUSAH_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
+    if (quest.getStage(player) !== STAGE_NOT_STARTED || leftTalk(event)) return;
     quest.setStage(player, STAGE_STARTED);
     player.sendMessage(questStartMessage(player, PAGE)); // 3bcd4d93 t784
   }
@@ -1664,8 +1723,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", holdMenu);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:line", showRecordedHead);
+  api.onCustomEvent("npc-dialogue:line", holdLine); // last: it holds what the others set to follow the line
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);

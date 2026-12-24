@@ -1188,6 +1188,163 @@ test("a player who has lost the statuette is told so by Awusah and Shiratti (Wik
   }
 });
 
+// [what, the actor, how it starts, menu picks, the line or menu it stops at, the last pick there if a menu, stage]
+const VARROCK = [3213, 3424];
+const DEAL = "Ok I agree to the deal.";
+const MOVES = [
+  ["the start", { stage: 0 }, 4756, ["I am an adventurer in search of quests.", "Any idea how you got this curse?"], null, "Yes.", 10],
+  ["Ghaslor's ballad", { stage: 10 }, 4745, ["I am trying to find out the cause of this town's curse.", "River spirits, what are they?"], BALLAD, null, 20],
+  ["the spirits", { stage: 30 }, 4741, ["I come as an emissary from the people of Nardah.", "Is there anything they can do to get their fountain working again?"], /^them turned away from her/, null, 35],
+  ["Awusah's crevice", { stage: 35 }, 4756, [], /^Where did you throw the statuette/, null, 40],
+  ["the genie's deal", { stage: 40 }, 4738, ["I'm after a statue that was thrown down here.", "Maybe I can make a deal for it?"], null, DEAL, 50],
+  ["the genie's trade", { stage: 50, items: [SOLE], attributes: { [BITS]: ALL_BITS | (1 << 7) } }, 4738, [], /here's the statuette then/, null, 55],
+  ["the genie's second trade", { stage: 55, items: [SOLE], attributes: { [BITS]: ALL_BITS | (1 << 7) } }, 4738, [], /here's the statuette then/, null, 55],
+  ["the cupboard's second box", { stage: 20, at: [3421, 2930, 0] }, null, [], TORN_BOTTOM, null, 20],
+];
+const QUEST_ITEMS = [BALLAD, TORN_BOTTOM, STATUETTE, SOLE];
+const owned = (f) => QUEST_ITEMS.map((id) => has(f, id) + ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getItem().getId() === id).length);
+
+/** Plays a talk up to the click that moves the quest; that click. */
+async function toTheChange(t, [, options, npcId, picks, until, last]) {
+  const f = actor(t, { at: [3439, 2911, 0], ...options });
+  watchChat(f);
+  if (npcId === null) {
+    if (locAt(CUPBOARD, 10) !== 10385) { await click(f, 10384, CUPBOARD); h.ticks(f, 4); }
+    await click(f, 10385, CUPBOARD, 2);
+    h.ticks(f, 3);
+    assert.deepEqual(shownBox(f)?.[0], TORN_TOP);
+    return { f, change: () => h.continueLine(f) };
+  }
+  const [x, y] = tileOf(f), left = [...picks];
+  await h.talk(f, h.spawn(f, npcId, [x, y + 1, 0]));
+  for (let i = 0; i < 60 && h.shown(f); i++) {
+    const line = h.shown(f);
+    if (line.who === "menu") {
+      if (!left.length) return { f, change: () => h.choose(f, last) };
+      await h.choose(f, left.shift());
+      continue;
+    }
+    if (until instanceof RegExp && until.test(line.text)) return { f, change: () => h.continueLine(f) };
+    if (until === BALLAD && /scroll|ballad/i.test(line.text) && !left.length) return { f, change: () => h.continueLine(f) };
+    await h.continueLine(f);
+  }
+  assert.fail("the talk ended first");
+}
+
+for (const move of MOVES) {
+  const [name, options, , , , , to] = move;
+  test(`a talk its player was moved away from, or died in, changes nothing: ${name}`, async (t) => {
+    const from = options.stage;
+    for (const leave of ["stay", "moved", "died"]) {
+      const { f, change } = await toTheChange(t, move);
+      const before = owned(f), bits = f.player.getAttribute(BITS) || 0;
+      assert.equal(h.stage(f), from, "not before");
+      if (leave === "moved") { f.player.moveTo(new h.core.Location(...VARROCK, 0)); h.tick(f); }
+      // Continued to its end, whichever line the change is on; after the blow the click is still sent, box or no box.
+      if (leave === "died") {
+        const sent = change().catch(() => {}); // a menu the death has closed offers nothing to choose
+        die(f); // before the turn that takes the click
+        await sent;
+        h.ticks(f, DEATH_TICKS);
+        assert.deepEqual([h.stage(f), f.player.getAttribute(BITS) || 0], [from, bits], leave);
+        assert.deepEqual([BALLAD, STATUETTE, TORN_BOTTOM].map((id) => has(f, id)), [0, 0, 0], leave);
+        continue;
+      }
+      await change();
+      for (let i = 0; i < 40 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
+      if (leave === "stay") {
+        assert.equal(h.stage(f), to);
+        assert.notDeepEqual([h.stage(f), owned(f)], [from, before], "stays: it does move on");
+        continue;
+      }
+      assert.deepEqual([h.stage(f), owned(f), f.player.getAttribute(BITS) || 0], [from, before, bits], leave);
+      assertChatClosed(f, `${name}, ${leave}`);
+    }
+  });
+}
+
+// Every other talk of the quest, with nothing to give: [what, the actor, how it starts (an NPC, or a click), the picks to its last menu]
+const DEAL_MENU = ["I'm after a statue that was thrown down here.", "Maybe I can make a deal for it?"];
+const LISTENING = [
+  ["Awusah, before", { stage: 0 }, AWUSAH, ["I am an adventurer in search of quests."]],
+  ["Awusah, asked again", { stage: 10 }, AWUSAH, []],
+  ["Awusah, after the crevice", { stage: 40 }, AWUSAH, []],
+  ["Awusah, with the statuette", { stage: 55, items: [STATUETTE] }, AWUSAH, []],
+  ["Awusah, without it", { stage: 55 }, AWUSAH, []],
+  ["Awusah after the quest", { stage: 60 }, AWUSAH, []],
+  ["Ghaslor", { stage: 20, items: [BALLAD] }, 4745, []],
+  ["Ghaslor, after the spirits", { stage: 35 }, 4745, []],
+  ["Shiratti", { stage: 10 }, SHIRATTI, []],
+  ["Shiratti, of the statuette", { stage: 35 }, SHIRATTI, []],
+  ["Shiratti, without it", { stage: 55 }, SHIRATTI, []],
+  ["Shiratti after the quest", { stage: 60 }, SHIRATTI, []],
+  ["the spirits", { stage: 30 }, 4741, []],
+  ["the spirits, asked", { stage: 30 }, 4741, ["I come as an emissary from the people of Nardah."]],
+  ["the spirits, again", { stage: 35 }, 4741, []],
+  ["a spirit after the quest", { stage: 60 }, 4740, []],
+  ["the genie", { stage: 40 }, 4738, []],
+  ["the genie's deal", { stage: 40 }, 4738, DEAL_MENU],
+  ["the genie, waiting for a sole", { stage: 50, attributes: { [BITS]: 1 << 7 } }, 4738, []],
+  ["the genie, no sole to trade again", { stage: 55, attributes: { [BITS]: 1 << 7 } }, 4738, []],
+  ["the genie before the quest", { stage: 0 }, 4738, []],
+  ...[["Ali the Carter", 4746], ["Rokuh", 4761], ["Nkuku", 4748], ["Garai", 4749], ["Usi", 4747], ["Habibah", 4750], ["Meskhenet", 4751], ["Zahra", 4752]]
+    .map(([name, id]) => [name, { stage: 10 }, id, []]),
+  ["Habibah, after the spirits", { stage: 35 }, 4750, []],
+  ["the mayor's shoes, cut", { stage: 40, at: [3431, 2915, 0], items: [KNIFE, SHOES] }, (f) => useOn(f, KNIFE, SHOES), []],
+  ["the ancestral lock", { stage: 25, at: [3353, 9543, 0], items: [ANCESTRAL_KEY] }, (f) => click(f, 10427, [3353, 9544]), []],
+];
+
+/** Starts a talk and goes on for `steps` clicks: whether it is still open. */
+async function listen(t, [, options, start, picks], steps) {
+  const f = actor(t, { at: [3439, 2911, 0], ...options });
+  watchChat(f);
+  if (typeof start === "number") await h.talk(f, h.spawn(f, start, [tileOf(f)[0], tileOf(f)[1] + 1, 0]));
+  else await start(f);
+  for (let i = 0; i < 8 && !h.shown(f); i++) h.tick(f);
+  assert.ok(h.shown(f), "it starts");
+  const left = [...picks];
+  for (let i = 0; i < steps && h.shown(f); i++) {
+    if (h.shown(f).who !== "menu") await h.continueLine(f);
+    else if (left.length) await h.choose(f, left.shift());
+    else return { f, last: true };
+  }
+  return { f, last: !h.shown(f) || (h.shown(f).who === "menu" && !left.length) };
+}
+
+for (const place of LISTENING) {
+  test(`left at any line, menu or option, a talk opens and changes nothing more: ${place[0]}`, async (t) => {
+    let checked = 0;
+    for (let steps = 0, last = false; !last; steps++) {
+      assert.ok(steps < 40);
+      const seen = await listen(t, place, steps);
+      last = seen.last;
+      if (!h.shown(seen.f)) break;
+      const options = h.shown(seen.f).who === "menu" ? h.MultiChatboxPrompt.getPending(seen.f.player).options : [null];
+      for (const option of options) {
+        const { f } = await listen(t, place, steps);
+        f.player.moveTo(new h.core.Location(...VARROCK, 0));
+        h.tick(f);
+        const label = `${steps}: ${option ?? h.shown(f).text}`, lines = f.said.length;
+        const before = [h.stage(f), owned(f), f.player.getAttribute(BITS) || 0, varbit(f, 1445)];
+        f.closes.length = 0;
+        await (option === null ? h.continueLine(f) : h.choose(f, option));
+        assert.equal(h.shown(f), null, label);
+        assertChatClosed(f, label);
+        assert.deepEqual([h.stage(f), owned(f), f.player.getAttribute(BITS) || 0, varbit(f, 1445)], before, label);
+        assert.equal(f.said.length, lines, label);
+        checked++;
+      }
+    }
+    assert.ok(checked > 0);
+  });
+}
+
+test("Shiratti's words set his varbit for one who stays (1445)", async (t) => {
+  const f = actor(t, { stage: 10, at: [3439, 2911, 0] });
+  await talk(f, SHIRATTI, ["Good day to you."]);
+  assert.deepEqual([varbit(f, 1445), f.player.getAttribute(BITS)], [1, 1]);
+});
+
 test("a statuette in the bank is not lost: Awusah, Shiratti and the genie know of it; a dropped one is, and the genie trades for a second (Wiki, the drop trick)", async (t) => {
   const deal = { [BITS]: ALL_BITS | (1 << 7) }, lost = /lost (it again|my statuette)/;
   for (const place of ["bank", "ground"]) {

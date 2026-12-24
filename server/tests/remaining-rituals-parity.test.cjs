@@ -210,13 +210,17 @@ function setup(pluginPath) {
     performAnimation() {},
   };
   require('./side-tabs-stand-in.cjs')(player);
+  let talkTile = null;
   const emit = (name, event = {}) => {
-    const payload = { player, pages: quest.key === "tai_bwo_wannai_trio" ? [{ page: quest.name }] : [], ...event };
+    // A talk's events carry its page and the tile it began on, one object for them all, as NpcDialogues sends them.
+    if (!talkTile?.equals(location)) talkTile = location.clone();
+    const talk = name.startsWith('npc-dialogue:') ? { startedOn: talkTile, playing: { page: quest.name } } : {};
+    const payload = { player, ...talk, pages: quest.key === "tai_bwo_wannai_trio" ? [{ page: quest.name }] : [], ...event };
     api.emitCustomEvent(name, payload);
     return payload;
   };
-  const action = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId });
-  const line = (npcId, text) => emit('npc-dialogue:line', { npcId, text });
+  const action = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId, step: { id: stepId } });
+  const line = (npcId, text) => emit('npc-dialogue:line', { npcId, text, step: { npc: text } });
   const object = (objectId, clickType = 1) => {
     const event = { player, objectId, clickType, location, definition: { getActions: () => ['Clear'] } };
     for (const fn of hooks.objects) fn(event);
@@ -936,7 +940,7 @@ test('Spirits lost statuette reaches the recorded Genie recovery and re-trades i
   const raw = require('../data/definitions/npc-dialogues.json')['Spirits of the Elid']
     .variants[variant];
   assert.match(JSON.stringify(raw), /UDr1XL/);
-  h.emit('npc-dialogue:action', { npcId: N.GENIE_3, stepId: 'UDr1XL' });
+  h.action(N.GENIE_3, 'UDr1XL');
   assert.equal(inventory.getAmount(I.SOLE), 0);
   assert.equal(inventory.getAmount(I.STATUETTE_2), 1);
   assert.equal(h.quest.getStage(h.player), 55);

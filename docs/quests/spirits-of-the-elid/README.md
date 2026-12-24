@@ -34,6 +34,14 @@ spirits), [3199](https://rsprox.net/download/3199) (the crevice, with and withou
 
 Newest first.
 
+- **fixed (2026-12-24)** A talk, a menu or a box left open as its player is moved away, or dies, does nothing when it is
+  continued: it closes, opens no other line, menu or box, and gives, takes and moves on nothing. That goes for every line, menu
+  and option of the quest's page and of its people's own pages (Ali the Carter's water sale aside); they used to go on from
+  anywhere, and the start, the ballad, Shiratti's varbit (1445), the spirits, Awusah's crevice, the genie's deal and trades, the plinth
+  and the cupboard's second box changed the quest with them. **Ours (no public recording).** Beside someone, the player may stand
+  as far off as a ferry's last question allows (`plugins/world/LastClick.js`).
+
+  Covered by `tests/spirits-elid-capture.test.cjs`.
 - **fixed (2026-12-24)** The rope down the root and what interrupts it. **Ours (no public recording):** all of this.
   - A player who dies on it is let go: the hold, the climb, the fade and the camera end with the killing blow. The scene is as
     short as a death, so the player used to be moved into the cave, or on to stage 25, while dying.

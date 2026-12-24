@@ -58,6 +58,19 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const GATEKEEPER_PAGE = "Gatekeeper";
   const QUEST_NAME = "Fairytale I - Growing Pains";
 
+  /**
+   * Each recorded line's chat head, by speaker and words (docs/quests/fairytale-i-growing-pains/README.md). Live picks
+   * the head by the rows the line fills, so a line with a name or an item in it holds its one-row head, and one that
+   * fills two boxes the head of each.
+   */
+  const CHATHEADS = require("../data/fairytale-i-chatheads.json");
+  const TALK_PAGES = new Set([
+    PAGE, GATEKEEPER_PAGE, "Fairy Nuff", "Malignius Mortifer", "Zandar Horfyre", "Martin the Master Gardener",
+    "Fairy Godfather", "Slim Louie", "Fat Rocco", "Fairy chef",
+  ]);
+  const FILLED_WORDS = /\[(?:player name|item ?\d)\]/i;
+  const GARDENER_LABEL = /^\[Gardener(?: #\d+)?\]$/;
+
   const MARTIN_NPC_ID = NpcIdentifiers.MARTIN_THE_MASTER_GARDENER; // 5832
   const FAIRY_NUFF_NPC_IDS = new Set([NpcIdentifiers.FAIRY_NUFF, NpcIdentifiers.FAIRY_NUFF_2]); // 1841, 5836
   const FAIRY_GODFATHER_NPC_IDS = new Set([
@@ -539,7 +552,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     const { player, npcId } = event;
     const text = rawText(event);
     if (GARDENER_NPC_IDS.has(npcId) || INVALID_GARDENER_NPC_IDS.has(npcId)) {
-      if (/^\[Gardener(?: #\d+)?\]$/.test(event.step?.speaker ?? "")) event.speakerName = event.definition.getName();
+      if (GARDENER_LABEL.test(event.step?.speaker ?? "")) event.speakerName = event.definition.getName();
       return;
     }
     fillItems(event);
@@ -615,6 +628,32 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   function handleDialogueLine(event) {
     if (onPage(event)) handleQuestLine(event);
     handleOwnPageLine(event);
+    setChathead(event);
+  }
+
+  function speakerOf({ step, definition }) {
+    if (step.player !== undefined) return "player";
+    if (GARDENER_LABEL.test(step.speaker ?? "")) return "gardener";
+    return step.speaker ?? definition?.getName?.();
+  }
+
+  function setChathead(event) {
+    if (!event.pages?.some(({ page }) => TALK_PAGES.has(page))) return;
+    const words = String(rawText(event)).replace(/\s+/g, " ").trim();
+    const speaker = speakerOf(event);
+    // The shared chathead-animations.json is read first; this quest's own recordings go before it.
+    const head = CHATHEADS[`${speaker} to ${event.definition?.getName?.()}`]?.[words] ?? CHATHEADS[speaker]?.[words];
+    if (head === undefined) return;
+    const { ChatTextLayout } = api.core;
+    if (Array.isArray(head)) {
+      const [first, second] = ChatTextLayout.pages(event.text);
+      event.text = first;
+      event.expression = head[0];
+      event.steps = [{ ...event.step, text: second, expression: head[1] }];
+      return;
+    }
+    const shown = event.text.replace(/\[player name\]/gi, event.player.getDisplayName());
+    event.expression = FILLED_WORDS.test(words) ? head + ChatTextLayout.wrap(shown).length - 1 : head;
   }
 
   function startQuest(player) {

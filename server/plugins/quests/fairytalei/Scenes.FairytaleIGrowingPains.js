@@ -84,6 +84,7 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
   const CHAT_RIGHT_CONTINUE = (217 << 16) | 5;
   const MUSHROOM_TICKS = 12;
   const MUSHROOM_CAST_TICKS = 2;
+  const MUSHROOM_HEAD = 571; // rsprox.net 466 ticks 1738, 4466
   const ZANDAR_DROP = [3217, 3176, 0];
   const BLESSING_CAMERA_OFFSET = [6, -4];
   const BLESSING_CAMERA_HEIGHT = 375;
@@ -141,7 +142,7 @@ module.exports = function createFairytaleIScenes(api, { onGroveEnd } = {}) {
     // Held: the line shows with its continue blanked and not clickable (1954).
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new api.core.ActionDialogue(0, { execute: () => {
-        new PlayerDialogue(0, "MMMmmph!").send(player);
+        new PlayerDialogue(0, "MMMmmph!", MUSHROOM_HEAD).send(player);
         player.getPacketSender().sendString("", CHAT_RIGHT_CONTINUE).sendInterfaceFlagsRange(CHAT_RIGHT_CONTINUE, -1, -1, 0);
       } }, true)));
     const state = { object, tile };

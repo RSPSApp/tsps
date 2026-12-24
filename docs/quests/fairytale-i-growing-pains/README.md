@@ -97,6 +97,12 @@ meeting, set after her "What do you do around here?" talk (1602).
 - **Completion (4181):** the scroll shows the Queen's secateurs (zoom 400, at 78,128) and "Some Magic
   Secateurs", with jingle 154, quest complete 3
   ([39e3bdf7](https://rsprox.com/recordings/39e3bdf7192f4aca8656d74c4aab3351/?from=400&to=411#t408) tick 408).
+- **Chat heads:** every line a public recording shows has its head (`data/fairytale-i-chatheads.json`, 276 lines, and MMMmmph! in the scene). The
+  five read, which agree: 1001455 (b85fec74), cb8f268e2ce7447ab66be3701d09505d,
+  e0026b105b1d48278e5baae56c8e26da, 6b502198734e43458c1b37e78a9d117d and 39e3bdf7192f4aca8656d74c4aab3351,
+  and rsprox.net 424, 466, 469 and 3131 for the NPCs outside the quest.
+  The head follows the rows the line fills, so lines with a name or an item in them are worked out as they show;
+  Martin's line about the swamps fills two boxes, 613 and 610.
 - **Dig (2216):** the player says "I can't believe I'm about to do this!" as the dig starts.
 
 ## Recorded differences and not covered

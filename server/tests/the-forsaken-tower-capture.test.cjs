@@ -792,6 +792,24 @@ async function finish(t) {
   return f;
 }
 
+// if_setobject, if_setposition and midi_jingle: 7880cf74 1961, cbed7c4d 2202, f99671c5 3065, 1782b288 29906.
+test("the completion scroll shows the hammer at zoom 400 and 78,128 with jingle 154", async (t) => {
+  const f = midway(t, 10, {}, { tile: TILE.VULCANA });
+  const sender = f.player.getPacketSender();
+  const jingles = [], places = [];
+  const jingle = sender.sendJingle.bind(sender);
+  sender.sendJingle = (id, ...rest) => { jingles.push(id); return jingle(id, ...rest); };
+  const position = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (...args) => { places.push(args); return position(...args); };
+  const vulcana = spawn(f, NPC.VULCANA, [1483, 3749, 0]);
+  await play(f, () => h.talk(f, vulcana));
+  h.ticks(f, 2);
+  assert.deepEqual(jingles, [154]);
+  const model = f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === ((SCROLL << 16) | 5)).map((c) => c.args.slice(1, 3));
+  assert.deepEqual(model, [[ITEM().HAMMER, 400]]);
+  assert.deepEqual(places, [[(SCROLL << 16) | 5, 78, 128]]);
+});
+
 // rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the scroll closed and her line 1963, its continue 1965, the menu 1966.
 test("'Oh. The human is still here.' goes on as her talk after the quest, without its greeting", async (t) => {
   const f = await finish(t);

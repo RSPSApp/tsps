@@ -181,15 +181,15 @@ module.exports = function createCommon(api, state) {
 
   /**
    * A box as live sends it outside a conversation: an item box (objectbox 193) when `itemId` is
-   * given, else a message box (229). `onContinue` runs once it is continued or closed any other way.
+   * given, else a message box (229). `onClose(continued)` runs once, when it is continued (true) or closed any other way (false).
    */
-  function box(player, text, itemId, onContinue) {
+  function box(player, text, itemId, onClose) {
     const manager = player.getDialogueManager();
     let done = false;
-    const finish = () => {
+    const finish = (continued) => {
       if (done) return;
       done = true;
-      onContinue?.();
+      onClose?.(continued);
     };
     const shown = itemId === undefined || itemId === null
       ? new StatementDialogue(0, text)
@@ -197,17 +197,17 @@ module.exports = function createCommon(api, state) {
     const after = new ActionDialogue(1, { execute: () => {
       manager.reset?.();
       player.getPacketSender().sendInterfaceRemoval();
-      finish();
+      finish(true);
     } });
     manager.startDialogues(new DialogueChainBuilder().add(shown).add(after));
-    if (!onContinue) return;
+    if (!onClose) return;
     const watch = new (class extends Task {
       constructor() { super(1, player, false); }
       execute() {
         if (done) return this.stop();
-        if (player.isRegistered?.() === false) { this.stop(); return finish(); }
+        if (player.isRegistered?.() === false) { this.stop(); return finish(false); }
         const current = manager.getCurrent?.();
-        if (current !== shown && current !== after) { this.stop(); finish(); }
+        if (current !== shown && current !== after) { this.stop(); finish(false); }
       }
     })();
     TaskManager.submit(watch);

@@ -90,7 +90,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     const token = hold(player);
     const sender = player.getPacketSender();
     const finds = part && state.stage(player) === STAGE.PARTS && !partHeld(player, part) && !state.get(player, part.field);
-    if (finds) state.set(player, FIELD.DIG_RESULT, part.result);
+    // An empty grave clears the last part's value as the dig starts (f7b90a48 tick 1290).
+    state.set(player, FIELD.DIG_RESULT, finds ? part.result : 0);
     player.sendMessage("You start digging...");
     player.performAnimation(new Animation(SEQ.DIG));
     sender.sendSoundEffect(SOUND.DIG, 1, 0);
@@ -109,9 +110,10 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       }
       player.getInventory().adds(part.itemId, 1);
       const gone = part.field === FIELD.HEAD ? guide.atGrave(player) : null;
-      // The box first, the same words in the chat as it is continued (ticks 934-937).
-      box(player, part.text, part.itemId, () => {
-        player.sendMessage(part.text);
+      // The box first, the same words in the chat as it is continued (ticks 934-937); none when something else
+      // closes the box, such as the next dig (f7b90a48 ticks 1289-1290).
+      box(player, part.text, part.itemId, (continued) => {
+        if (continued) player.sendMessage(part.text);
         gone?.();
       });
     });

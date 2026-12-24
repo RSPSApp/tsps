@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Barbarian Assault",
+  "note": "2026-12-24, branch jw/barbarian-assault-queue: a player who leaves the Barbarian Outpost is off their team at once, so the place is free and the game no longer fetches them into the arena; leaving during the countdown stops it and tells the others. Several games run at once, each in its own copy of the arena (Wiki, Barbarian Assault revision 15404822: \"in an instanced area\"); before, the lobby refused everyone while one game was on. A match no longer takes another match's runner traps, and sets each wave's hitpoints and levels on its own Penance instead of the shared NPC definition. Verified by server/tests/barbarian-assault-lobby.test.cjs. Ours, no source: the messages when somebody leaves before the start. Not done: live's wave rooms, recruitment scroll and arrow room. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/barbarianassault/Lobby.BarbarianAssault.js",
+    "server/plugins/minigames/barbarianassault/Match.BarbarianAssault.js",
+    "server/tests/barbarian-assault-lobby.test.cjs"
+  ]
+}

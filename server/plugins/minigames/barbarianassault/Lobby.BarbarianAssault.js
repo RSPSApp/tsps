@@ -46,11 +46,25 @@ function availableRoles() {
   return data.ROLES.filter((role) => canAdd(role));
 }
 
+/** On the surface around Commander Connad, and not in an instance. */
+function atLobby(player) {
+  const at = player.getLocation();
+  const { minX, maxX, minY, maxY, z } = data.LOBBY_BOUNDS;
+  return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY && at.getZ() === z
+    && !player.getPrivateArea?.();
+}
+
+/** Still here to play: the area hears of a departure a tick late, and a teleport or a death that has begun ends elsewhere. */
+function canStart(player) {
+  return atLobby(player) && !player.isTeleportingReturn?.() && !player.isDyingReturn?.();
+}
+
 function removeFromQueue(player) {
   const index = queue.findIndex((entry) => entry.player === player);
   if (index === -1) return false;
   queue.splice(index, 1);
-  if (queue.length < data.TEAM_SIZE) cancelCountdown();
+  if (startTask) for (const entry of queue) entry.player.sendMessage("A player has left your team. The game waits for another.");
+  cancelCountdown();
   return true;
 }
 
@@ -62,7 +76,6 @@ function cancelCountdown() {
 
 function startCountdown() {
   if (startTask || queue.length < data.TEAM_SIZE) return;
-  if (Match.activeMatches.size > 0) return;
   if (!data.ROLES.every((role) => roleCount(role) > 0)) return;
   startTask = new core.CountdownTask(START_TASK_KEY, Math.ceil(data.START_COUNTDOWN_SECONDS / 0.6), launch);
   core.TaskManager.submit(startTask);
@@ -72,9 +85,8 @@ function startCountdown() {
 }
 
 function launch() {
+  for (const { player } of [...queue]) if (!canStart(player) || Entering.refused(player)) leave(player);
   startTask = null;
-  if (Match.activeMatches.size > 0) return;
-  for (const { player } of [...queue]) if (Entering.refused(player)) leave(player);
   if (queue.length < data.TEAM_SIZE || !data.ROLES.every((role) => roleCount(role) > 0)) return;
   const team = queue.splice(0, data.TEAM_SIZE).map((entry) => [entry.player, entry.role]);
   try {
@@ -92,12 +104,12 @@ function join(player, role) {
     player.sendMessage("You are already in a game of Barbarian Assault.");
     return false;
   }
-  if (Match.activeMatches.size > 0) {
-    player.sendMessage("The Barbarian Assault arena is busy. Wait for the current game to finish.");
-    return false;
-  }
   if (inQueue(player)) {
     player.sendMessage("You are already on a team.");
+    return false;
+  }
+  if (!atLobby(player)) {
+    player.sendMessage("You need to be at the Barbarian Outpost to join a team.");
     return false;
   }
   if (!data.ROLE_LABEL[role]) return false;
@@ -190,6 +202,24 @@ function logout({ player }) {
   removeFromQueue(player);
 }
 
+/** The surface around Commander Connad. Leaving it by any way (on foot, a teleport, another activity) leaves the team. */
+function createArea() {
+  class BarbarianAssaultLobbyArea extends core.Area {
+    constructor() {
+      const { minX, maxX, minY, maxY, z } = data.LOBBY_BOUNDS;
+      super([new core.Boundary(minX, maxX, minY, maxY, z)]);
+    }
+
+    getName() { return "Barbarian Assault Lobby"; }
+
+    postLeave(mobile, loggedOut) {
+      const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
+      if (player && !loggedOut && inQueue(player)) leave(player);
+    }
+  }
+  return new BarbarianAssaultLobbyArea();
+}
+
 /** Tells the Grouping plugin how many players a team takes. */
 function announceToGrouping() {
   api.emitCustomEvent("grouping:activity", { name: GROUPING_ACTIVITY, maxSize: data.TEAM_SIZE });
@@ -198,6 +228,7 @@ function announceToGrouping() {
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  pluginApi.registerArea?.(createArea());
   pluginApi.onServerStartup?.(announceToGrouping);
   pluginApi.onPlayerLogout?.(logout);
   pluginApi.onPlayerDisconnect?.(logout);

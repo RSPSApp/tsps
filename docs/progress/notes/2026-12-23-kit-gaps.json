@@ -1,9 +1,0 @@
-{
-  "item": "Armour & jewellery/Cosmetic overrides",
-  "note": "2026-12-23, branch fix/kit-and-harpoon-gaps: the Masori crafting kit goes on an Assembler max cape, with a needle or costume needle and the Assembler max hood in the inventory, and makes the Masori assembler max cape and hood. The Tombs of Amascut give the kit to a raider with at least 1,500 points only (Wiki, Masori crafting kit, revision 15191065). Verified by server/tests/cosmetic-kits-returned.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/OrnamentKits.plugin.js",
-    "server/plugins/items/data/ornament-kits.json",
-    "server/plugins/minigames/toa/Loot.TombsOfAmascut.js"
-  ]
-}

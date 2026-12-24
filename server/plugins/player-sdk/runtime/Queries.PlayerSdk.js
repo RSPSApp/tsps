@@ -288,14 +288,18 @@ function dropCatalogue() {
           if (table && !seen.has(entry.shared_table)) itemsOf(table.entries, chance * (own ?? 1), into, new Set([...seen, entry.shared_table]), tertiary);
           continue;
         }
-        if (entry.item_id == null) continue;
-        const p = own == null ? null : chance * own, was = into.get(entry.item_id);
-        // An item also on the main table is not a tertiary drop. Repeated tertiary rows are alternatives ("Always, only on an elite clue
-        // step" and the ordinary 1/100): the higher chance, every row's notes. Main-table rows of one item add up.
-        const isTertiary = (was ? was.tertiary === true : true) && tertiary;
-        const rarity = p == null ? was?.rarity ?? null : isTertiary && was ? Math.max(was.rarity ?? 0, p) : Math.min(1, (was?.rarity ?? 0) + p);
-        const notes = isTertiary ? [...new Set([...(was?.notes ?? []), ...(entry.notes ?? [])])] : [];
-        into.set(entry.item_id, { id: entry.item_id, name: entry.name ?? null, rarity, ...(isTertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+        const p = own == null ? null : chance * own;
+        // `bonus_drops` are the items that come with the row's own (a platebody with the platelegs), so at its chance.
+        for (const item of [entry, ...(entry.bonus_drops ?? [])]) {
+          if (item.item_id == null) continue;
+          const was = into.get(item.item_id);
+          // An item also on the main table is not a tertiary drop. Repeated tertiary rows are alternatives ("Always, only on an elite clue
+          // step" and the ordinary 1/100): the higher chance, every row's notes. Main-table rows of one item add up.
+          const isTertiary = (was ? was.tertiary === true : true) && tertiary;
+          const rarity = p == null ? was?.rarity ?? null : isTertiary && was ? Math.max(was.rarity ?? 0, p) : Math.min(1, (was?.rarity ?? 0) + p);
+          const notes = isTertiary ? [...new Set([...(was?.notes ?? []), ...(entry.notes ?? [])])] : [];
+          into.set(item.item_id, { id: item.item_id, name: item.name ?? null, rarity, ...(isTertiary ? { tertiary: true, ...(notes.length ? { notes } : {}) } : {}) });
+        }
       }
       return into;
     };
@@ -306,6 +310,7 @@ function dropCatalogue() {
         const table = new Map();
         itemsOf(dump.tables?.[key]?.entries, 1, table, new Set());
         itemsOf(dump.tables?.[key]?.tertiary, 1, table, new Set(), true);
+        for (const group of dump.tables?.[key]?.tertiary_groups ?? []) itemsOf(group.entries, 1, table, new Set(), true);
         return [...table.values()];
       }));
       if (items.length) dropList.set(npc.npc_id, { id: npc.npc_id, name: npc.name, items });

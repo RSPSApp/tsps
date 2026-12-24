@@ -1,7 +1,0 @@
-{
-  "item": "Skills/Thieving",
-  "note": "2026-12-24, branch fix/stall-combat-refusal: stealing from a stall in combat is refused with \"You can't steal from the market stall during combat!\" (rsprox recordings at the Ardougne baker's stall, four Keldagrim stalls and Rellekka's fish stall, docs/thieving.md); a guard still walking over does not refuse it. Live refuses for 9 ticks after the last hit; ours for 8, the shared combat timer. Not recorded: stalls outside a market. Verified by server/tests/thieving-stalls.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/thieving-stalls.test.cjs"
-  ]
-}

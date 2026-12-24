@@ -1,5 +1,0 @@
-{
-  "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-24, branch fix/nieve-cave-and-tower-chain: the Slayer Tower's spikey chains can fail: the player still climbs, with the recorded message, one hit of 2-5 and 6 XP on the arrival tick. The chance is an estimate from 29 recorded climbs, and the advanced chain follows the medium one; a failed climb of it does not complete the hard Morytania Diary task (Wiki). Verified by server/tests/agility.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": ["server/plugins/skills/data/agility-shortcuts.json", "server/plugins/skills/Agility.plugin.js", "server/plugins/achievements/diaries/Morytania.AchievementDiaries.js"]
-}

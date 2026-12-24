@@ -1,4 +1,0 @@
-{
-  "item": "Raids/Tombs of Amascut",
-  "note": "2026-12-23, branch fix/tombs-group-unique-chance: every raider's points count towards the party's chance of a unique and the pet. The limit of 64,000 points is one raider's (Jagex, 28 October 2022, Tombs of Amascut Drop Mechanics: no more than 64,000 Total points 'as an individual', and the points of the entire group decide a unique), but it was applied again to the party's sum, so a third strong raider added nothing. The 55% limit stays. Verified by server/tests/tombs-of-amascut.test.cjs. Task statuses unchanged."
-}

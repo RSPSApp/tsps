@@ -52,7 +52,7 @@ function fixture(t) {
   player.sendMessage = message => messages.push(message);
   const connection = new ClientConnection(channel); connection.player = player;
   t.after(() => { player.closeInterruptibleInterfaces(); player.setRegistered(false); core.TaskManager.cancelTasks(player.getIndex()); });
-  return { player, connection, messages };
+  return { player, connection, messages, boxes: [] };
 }
 function fillInventory(f, free = 0) {
   for (let slot = 0; slot < 28 - free; slot++) f.player.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.BRONZE_DAGGER, 1));
@@ -69,7 +69,9 @@ async function readLines(f) {
   const lines = [];
   for (let i = 0; i < 30 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
     // The text comes back wrapped for the chatbox.
-    lines.push(f.player.getDialogueManager().getCurrent().getText?.().replace(/\s+/g, ' '));
+    const shown = f.player.getDialogueManager().getCurrent(), pair = shown.getItemIds?.();
+    lines.push(shown.getText?.().replace(/\s+/g, ' '));
+    if (pair) f.boxes.push(pair);
     await resume(f);
   }
   return lines;
@@ -172,7 +174,7 @@ test('an item kept in the costume room asks for the bank PIN, then comes from th
     f.connection.processTurnPackets(); core.TaskManager.process(); core.TaskManager.process();
     assert.equal(amount(f, symbol), 1, path.at(-1));
     assert.deepEqual(box.storage, {}, 'moved, not copied');
-    if (symbol === RAINBOW.Scarf) assert.deepEqual(f.messages.filter(line => !/PIN/.test(line)), [received('Flower crown'), received('Rainbow scarf')], 'each once');
+    if (symbol === RAINBOW.Scarf) assert.deepEqual(f.messages.filter(line => !/PIN/.test(line)), [received('Rainbow scarf'), received('Flower crown')], 'each once');
   }
 });
 
@@ -186,7 +188,8 @@ test("Gilbert's meadow talk ends in a flower crown and scarf for someone without
   // Rev 240 recording 911378, ticks 1762-1767.
   assert.deepEqual(await choose(f, ASK), [ASK, "Of course you can. I'll even give you a lovely rainbow scarf to go with it!",
     'Gilbert hands you a flower crown and rainbow scarf.', 'There you go.', "Thank you, I'll wear them with Pride!"]);
-  assert.deepEqual(f.messages, [received('Flower crown'), received('Rainbow scarf')]);
+  assert.deepEqual(f.messages, [received('Rainbow scarf'), received('Flower crown')]);
+  assert.deepEqual(f.boxes, [[id(RAINBOW.Scarf), id(RAINBOW['Flower Crown'])]], 'the scarf on the left');
   assert.deepEqual([amount(f, RAINBOW['Flower Crown']), amount(f, RAINBOW.Scarf)], [1, 1]);
   await talk(f, GILBERT);
   assert.equal((await choose(f, MEADOW)).at(-1), "I'll make sure not too!");
@@ -213,7 +216,14 @@ test('a flower crown refused for want of room can be asked for again, and one ke
   assert.ok(options(f).includes(ASK), 'he has not handed it over yet');
   f.messages.length = 0;
   await choose(f, ASK);
-  assert.deepEqual(f.messages, [received('Flower crown'), NO_SPACE], 'room for the crown alone');
+  assert.deepEqual(f.messages, [received('Rainbow scarf'), NO_SPACE], 'room for the scarf alone');
+  assert.deepEqual([amount(f, RAINBOW.Scarf), amount(f, crown)], [1, 0]);
+
+  f.player.getInventory().deleteAtSlot(1, 1);
+  await askAbout();
+  f.messages.length = 0;
+  await choose(f, ASK);
+  assert.deepEqual(f.messages, [received('Flower crown')]);
   assert.equal(amount(f, crown), 1);
   assert.equal((await askAbout()).at(-1), RECEIVED);
 

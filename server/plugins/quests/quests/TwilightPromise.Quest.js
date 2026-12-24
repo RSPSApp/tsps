@@ -46,6 +46,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const KNIGHT_SPEAKERS = require("../data/twilights-promise-knights.json").speakers;
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { aboard, died } = require("../../world/Landing");
@@ -870,6 +871,14 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function trimRegulusMenu(notice) {
     if (notice.npcId !== REGULUS_NPC_ID || stage(notice.player) < STAGE_COMPLETE) return;
     notice.options = notice.options.filter((option) => option.text !== TEOMAT_QUESTION);
+  }
+
+  /** The knights of a pair each speak with their own face, and so does Velam at the judgement; the transcript names none of them. */
+  function setKnightSpeaking(request) {
+    const { step } = request;
+    if (request.playing?.page !== PAGE || step.speaker !== "Knight of Varlamore") return;
+    const knight = KNIGHT_SPEAKERS[step.text];
+    if (knight !== undefined) request.speakerId = knight;
   }
 
   /** Line events fire as a run of lines is queued, so a change made as a line shows goes in `before`. */
@@ -1970,6 +1979,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", trimRegulusMenu);
   api.onCustomEvent("npc-dialogue:menu", holdMenu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setKnightSpeaking);
   api.onCustomEvent("npc-dialogue:line", endStaleTalk);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handleFedBox);

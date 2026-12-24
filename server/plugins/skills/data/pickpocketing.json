@@ -75,6 +75,7 @@
       "first": [
         {"clue": "easy", "rate": "1/50"}
       ],
+      "duringQuest": {"key": "death_to_the_dorgeshuun", "rate": "1/5", "ids": [4310, 4304, 4308, 4302, 4306, 4300, 4298]},
       "table": [
         {"id": 4310, "name": "Ham boots", "amount": 1, "rate": "1/102", "steal": "You steal some HAM boots."},
         {"id": 4304, "name": "Ham cloak", "amount": 1, "rate": "1/102", "steal": "You steal a HAM cloak."},

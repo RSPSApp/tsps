@@ -41,7 +41,7 @@ ceiling: reached in several recordings and not exceeded.
 | Locust rider | 796 | 7 | 26 | 5 | 10 in 3 | none | 3016, 3015, 3023 |
 | Scarab Mage | 794 | 6 | 41 | 6 | 14 in 4 | none | 3015, 3016, 3023 |
 | Frost Nagua | 13787, 13788 | 5 | 14 | 5 | 9 in 4 | none | 1147, local 1001302, 1148 |
-| Warped terrorbird | 12491-12501 | 8 | 30 | 1 | 12 in 1 | none | 1694 (the only recording) |
+| Warped terrorbird | 12491-12501 | 8 | 62 | 2 | 16 in 2 | none | 1694, rsprox.com 2325d95e5ef64b31aebeca3c6ba4ca78 |
 
 The four engagements at 15-18 tiles are single ticks further than the NPC can attack; they are
 not hunts at the edge of a range and are not counted. The aberrant spectre's one engagement at 3
@@ -49,8 +49,8 @@ tiles is in the same recording as its 18-tile one.
 
 Notes:
 
-- The warped terrorbird has one recording, not several: 1694 is the only one of the Poison Waste
-  Dungeon.
+- The warped terrorbird has two recordings, not several: they are the only ones of the Poison Waste
+  Dungeon on rsprox.net and rsprox.com.
 - The hunt is not instant: an NPC can stand inside its range for a tick or two before it turns
   (a wizard in 1723 stood at 3 tiles on ticks 4730-4731 and turned at 2 on 4733, just after its
   last fight ended). The ceiling is therefore the furthest distance an NPC ever turned from, not

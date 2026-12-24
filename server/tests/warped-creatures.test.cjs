@@ -204,33 +204,53 @@ test("a terrorbird the prayer stops comes in for a player 10 tiles from its spaw
   assert.equal(attacks[next], "shoots");
 });
 
-test("ear protection halves the shots, and only without it do they get through Protect from Missiles", (t) => {
-  const { player } = join(t, [FLOOR.x, FLOOR.y, FLOOR.z]);
-  const bird = spawn(t, BIRD, FLOOR.x + 5, FLOOR.y);
-  bird.getCombat().setTarget(player);
-  const { HEAD_SLOT } = core.Equipment;
-  const hardest = (head, prayer) => {
-    player.getEquipment().setItem(HEAD_SLOT, new core.Item(head ?? -1, head ? 1 : 0));
-    if (prayer) core.PrayerHandler.activatePrayerPrayerId(player, core.PrayerHandler.PROTECT_FROM_MISSILES);
-    let most = 0;
-    for (let i = 0; i < 400; i++) {
-      Warped._test.walkingIn.delete(bird);
-      const method = core.CombatFactory.getMethod(bird);
-      method.start(bird, player);
-      const [hit] = method.hits(bird, player);
-      assert.equal(hit.getCombatType(), core.CombatType.RANGED);
-      core.CombatFactory.applyProtectionPrayer(hit);
-      most = Math.max(most, hit.getTotalDamage());
-    }
-    if (prayer) core.PrayerHandler.deactivatePrayer(player, core.PrayerHandler.PROTECT_FROM_MISSILES);
-    return most;
+test("shots hit as hard as the bird's Ranged level allows and bites as its Strength does, whatever the prayer and the ears", (t) => {
+  const ids = core.NpcIdentifiers, { MUTATED_TERRORBIRD, WARPED_TERRORBIRD_9 } = ids;
+  const { PROTECT_FROM_MELEE, PROTECT_FROM_MISSILES } = core.PrayerHandler;
+  // The Wiki gives one max hit; 119 shots of the quest's birds at bare ears never did more than 8 (rsprox.com 2325d95e).
+  const birds = [[BIRD, { shot: 5, bite: 10 }], [WARPED_TERRORBIRD_9, { shot: 8, bite: 16 }], [MUTATED_TERRORBIRD, { shot: 8, bite: 16 }]];
+  // A whole fight, every attack accurate and rolled at its top: what each style takes off a player who stands still.
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  t.mock.method(Math, "random", () => 0.999999);
+  const odds = Warped.DATA.biteChance;
+  t.after(() => { Warped.DATA.biteChance = odds; });
+  const fight = (id, distance, { prayer = null, ears = false, biteChance = odds } = {}) => {
+    Warped.DATA.biteChance = biteChance;
+    const { player } = join(t, [FLOOR.x, FLOOR.y, FLOOR.z], { worn: ears ? { [core.Equipment.HEAD_SLOT]: core.ItemIdentifiers.EARMUFFS } : {} });
+    if (prayer !== null) core.PrayerHandler.activatePrayerPrayerId(player, prayer);
+    const bird = spawn(t, id, FLOOR.x + distance, FLOOR.y);
+    assert.equal(bird.getCurrentDefinition().getMaxHit(), birds.find(([bird]) => bird === id)[1].bite, "what other readers of the Wiki's number see");
+    bird.getCombat().attack(player);
+    const taken = { [core.CombatType.RANGED]: new Set(), [core.CombatType.MELEE]: new Set() };
+    const real = core.CombatFactory.executeHit;
+    const watch = t.mock.method(core.CombatFactory, "executeHit", function (hit) {
+      const result = real.apply(this, arguments);
+      if (hit.getAttacker() === bird) taken[hit.getCombatType()].add(hit.getTotalDamage());
+      return result;
+    });
+    let lost = 0;
+    ticks(40, () => {
+      lost = Math.max(lost, 99 - player.getHitpoints());
+      player.setHitpoints(99);
+      player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 99, false);
+    });
+    watch.mock.restore();
+    api.removeNpc(bird);
+    core.World.getPlayers().remove(player);
+    // The first bite can land with the shot before it, so a tick can take more than the larger of the two.
+    assert.ok(lost >= Math.max(...taken[core.CombatType.RANGED], ...taken[core.CombatType.MELEE]), "it comes off the player's hitpoints");
+    return { shots: [...taken[core.CombatType.RANGED]], bites: [...taken[core.CombatType.MELEE]] };
   };
-  const I = core.ItemIdentifiers;
-  assert.equal(hardest(null, false), 10);
-  assert.equal(hardest(I.EARMUFFS, false), 5);
-  assert.equal(hardest(I.SLAYER_HELMET, false), 5);
-  assert.ok(hardest(null, true) > 0, "bare ears: some of it gets through the prayer");
-  assert.equal(hardest(I.EARMUFFS, true), 0);
+  for (const [id, { shot, bite }] of birds) {
+    for (const ears of [false, true]) {
+      const max = ears ? Math.floor(shot / 2) : shot;
+      assert.deepEqual(fight(id, 5, { ears }), { shots: [max], bites: [] }, `${id} from afar, ears ${ears}`);
+      assert.deepEqual(fight(id, 1, { ears, biteChance: 1 }), { shots: [], bites: [bite] }, `${id} next to the player, ears ${ears}`);
+      assert.deepEqual(fight(id, 1, { ears, prayer: PROTECT_FROM_MELEE }), { shots: [max], bites: [] }, `${id} under Protect from Melee, ears ${ears}`);
+      // The first shot, of which only bare ears let some through; then it comes in to bite.
+      assert.deepEqual(fight(id, 5, { ears, prayer: PROTECT_FROM_MISSILES }), { shots: [ears ? 0 : 1], bites: [bite] }, `${id} under Protect from Missiles, ears ${ears}`);
+    }
+  }
 });
 
 test("terrorbirds never grow used to a player; tortoises leave everyone alone", (t) => {

@@ -52,6 +52,7 @@ Slayer.register({
   onNpcBeforeDeath() {},
   registerNpcCombatMethodProvider() {},
   onNpcAggressionTolerance() {},
+  registerRangedCombatModifier() {},
   onItemOnNpc() {},
   onItemOnItem() {},
   registerCommand() {},

@@ -8,6 +8,7 @@
  * - A bird shoots from up to 8 tiles and bites next to its target. An attack stopped by the right
  *   protection prayer makes it change style (Wiki): with Protect from Missiles up it walks in to bite,
  *   and one that can't get there doesn't go back to shooting, so it stops attacking.
+ * - A shot's maximum comes from its Ranged level; the Wiki's max hit is the bite's, from its Strength.
  * - Earmuffs or a Slayer helmet halve what its shots can hit; without either, part of a shot gets
  *   through Protect from Missiles.
  * - It never becomes tolerant of a player (Wiki, Mod Ash). The tortoises aren't aggressive at all.
@@ -128,6 +129,13 @@ function methodClass() {
   return MethodClass;
 }
 
+/** What a bird's shot can hit, by the Wiki's formula for an NPC's Ranged level (no strength bonus); null for anything else. */
+function shotMaxHit(attacker, target, maxHit) {
+  if (!attacker?.isNpc?.() || !birdIds.has(attacker.getAsNpc().getId())) return null;
+  const level = attacker.getAsNpc().getCurrentLevel(core.Skill.RANGED);
+  return Math.min(maxHit, Math.floor(0.5 + ((level + 9) * 64) / 640));
+}
+
 /** Wiki, Warped Terrorbird: it "will never grow tolerant of intruders". */
 function neverTolerant(event) {
   if (birdIds.has(event.npc?.getId?.())) event.override = true;
@@ -141,6 +149,7 @@ function ringChime({ player }) {
 
 function attach(pluginApi) {
   pluginApi.registerNpcCombatMethodProvider([...birdIds], methodClass(), { singleton: false });
+  pluginApi.registerRangedCombatModifier({ modifyMaxHit: shotMaxHit, modifyAttackRoll: () => null });
   pluginApi.onNpcAggressionTolerance(neverTolerant);
   pluginApi.onItemAction(DATA.chime.item, { Ring: ringChime });
 }

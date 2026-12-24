@@ -359,7 +359,7 @@ test("after the quest noted fish are not accepted, on the altar or in the menu",
 });
 
 test("after the quest Summon raises one Fossegrimen, whose menu takes a fish and offers no permanent lyre", async (t) => {
-  const f = fremennik(t, [I.LYRE, I.RAW_MANTA_RAY]);
+  const f = fremennik(t, [I.LYRE, I.LYRE, I.RAW_MANTA_RAY, I.RAW_MANTA_RAY]);
   await objectOption(f, ALTAR, 1);
   for (let i = 0; i < 3 && !shown(f); i++) tick(f);
   assert.equal(shown(f).text, "What can I do for you?");
@@ -376,11 +376,44 @@ test("after the quest Summon raises one Fossegrimen, whose menu takes a fish and
   await untilLine(f, "Can I help you with anything else?");
   await continueLine(f);
   await choose(f, "Present offering of a single fish.");
-  await choose(f, "Raw manta ray.");
+  // The answer sent twice in one tick still takes one fish, with a second fish and lyre at hand.
+  const index = shown(f).options.indexOf("Raw manta ray.") + 1;
+  const pick = { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index };
+  await f.connection.dispatch([pick]);
+  await f.connection.dispatch([pick]);
+  tick(f);
   await new Promise(setImmediate);
   assert.deepEqual(f.messages, LYRE_ENCHANTED);
-  assert.deepEqual([held(f, I.ENCHANTED_LYRE_3_), held(f, I.RAW_MANTA_RAY), held(f, I.LYRE)], [1, 0, 0]);
+  assert.deepEqual([held(f, I.ENCHANTED_LYRE_3_), held(f, I.RAW_MANTA_RAY), held(f, I.LYRE)], [1, 1, 1]);
   assert.equal(shown(f).text, "I offer you this enchantment for your worthy offering.");
+});
+
+test("after the quest the altar clicked again, on any tick or on all of them, takes one fish for one lyre", async (t) => {
+  const packets = {
+    fish: (f) => ({ type: "item_on_object", objectId: ALTAR.id, x: ALTAR.x, y: ALTAR.y, itemId: I.RAW_SHARK, slot: slotOf(f, I.RAW_SHARK), widgetId: 149 << 16 }),
+    summon: () => ({ type: "object_option", id: ALTAR.id, x: ALTAR.x, y: ALTAR.y, clickType: 1 }),
+  };
+  const each = [0, 1, 2, 3, 4];
+  for (const again of Object.keys(packets)) {
+    for (const on of [...each.map((n) => [n]), each]) {
+      const f = fremennik(t, [I.LYRE, I.RAW_SHARK, I.RAW_SHARK]);
+      await f.connection.dispatch([packets.fish(f)]);
+      if (on.includes(0)) await f.connection.dispatch([packets[again](f)]);
+      for (let n = 1; n <= 8; n++) {
+        tick(f);
+        if (on.includes(n)) await f.connection.dispatch([packets[again](f)]);
+      }
+      const label = `${again} on ${on}`;
+      assert.equal(fossegrimens(f).length, 1, label);
+      if (again === "summon" && on.includes(0)) {
+        // The last click of a tick is the one that counts: she is only summoned.
+        assert.deepEqual([held(f, I.LYRE), held(f, I.RAW_SHARK), f.messages.length], [1, 2, 0], label);
+        continue;
+      }
+      assert.deepEqual([held(f, I.ENCHANTED_LYRE_2_), held(f, I.LYRE), held(f, I.RAW_SHARK)], [1, 0, 1], label);
+      assert.deepEqual(f.messages, LYRE_ENCHANTED, label);
+    }
+  }
 });
 
 test("during The Fremennik Exiles the altar uses that quest's Fossegrimen, and its sigil menu charges a lyre too", async (t) => {

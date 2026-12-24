@@ -19,8 +19,10 @@ release marker is published only after live hashes and public cache checks pass.
 After that, the VPS copies `docs/progress/osrs-progress.json` over the file that
 rsps.app/progress reads, `assets/extensions/rsps-world-auth/osrs-progress.json` (with or
 without `public/` in front, or both if the site has two). It only replaces a file that is
-already there. A failure leaves the old file and a line in the Deploy log; it doesn't fail
-the deploy.
+already there. Two copies are replaced one after the other, each on its own: if one fails, it
+keeps its old file, the other is still updated, and the two differ until the next deploy that
+works. The Deploy log names each copy that was updated and each that wasn't, with the reason.
+A failure doesn't fail the deploy.
 
 ## One-time rollout
 

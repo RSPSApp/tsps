@@ -195,28 +195,35 @@ export function publishProgress(source, root) {
     if (!pages.length) throw Error(`The progress page's file is not under ${root}`);
     // One of the two names can be a link to the other's folder: then only the real one is written.
     const real = pages.filter(name => fs.realpathSync(path.join(root, name)) === path.join(fs.realpathSync(root), name));
+    // Each copy is replaced on its own: one that fails keeps its old file, and the other is still updated.
+    const failed = [];
     for (const name of real.length ? real : pages) {
-        const target = destinationPath(root, name);
-        if (digest(fs.readFileSync(target)) === digest(bytes)) {
-            console.log('rsps.app/progress is up to date');
-            continue;
-        }
-        const temporary = `${target}.uploading`;
-        fs.rmSync(temporary, { force: true });
-        // 'wx' only ever makes a new file, and everything after goes through that open file.
-        const file = fs.openSync(temporary, 'wx', 0o600);
         try {
-            const owner = fs.lstatSync(target);
-            fs.writeFileSync(file, bytes);
-            fs.fchownSync(file, owner.uid, owner.gid);
-            fs.fchmodSync(file, 0o644);
-            fs.renameSync(temporary, target);
-        } finally {
-            fs.closeSync(file);
-            fs.rmSync(temporary, { force: true });
+            console.log(replacePage(destinationPath(root, name), bytes) ? `Updated ${name}` : `${name} is up to date`);
+        } catch (error) {
+            failed.push(`${name} was not updated: ${error.message}`);
         }
-        console.log('Updated rsps.app/progress');
     }
+    if (failed.length) throw Error(failed.join('\n'));
+}
+
+function replacePage(target, bytes) {
+    if (digest(fs.readFileSync(target)) === digest(bytes)) return false;
+    const temporary = `${target}.uploading`;
+    fs.rmSync(temporary, { force: true });
+    // 'wx' only ever makes a new file, and everything after goes through that open file.
+    const file = fs.openSync(temporary, 'wx', 0o600);
+    try {
+        const owner = fs.lstatSync(target);
+        fs.writeFileSync(file, bytes);
+        fs.fchownSync(file, owner.uid, owner.gid);
+        fs.fchmodSync(file, 0o644);
+        fs.renameSync(temporary, target);
+    } finally {
+        fs.closeSync(file);
+        fs.rmSync(temporary, { force: true });
+    }
+    return true;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -106,6 +106,25 @@ test('both copies are updated when the site has two', t => {
     assert.equal(f.read(), progressText);
     assert.equal(fs.readFileSync(path.join(f.live, 'public', progressPage), 'utf8'), progressText);
 });
+for (const [blocked, updated] of [['', 'public/'], ['public/', '']]) test(`the other copy is updated when ${blocked}assets can't be, and the error names the one that failed`, t => {
+    const f = progressFixture(t), page = web => path.join(f.live, web, progressPage), lines = [];
+    f.write(page('public'), '{"updated":"old"}');
+    fs.mkdirSync(page(blocked) + '.uploading');
+    t.mock.method(console, 'log', line => lines.push(line));
+    assert.throws(() => publishProgress(f.source, f.live), error => {
+        assert.ok(error.message.startsWith(`${blocked}${progressPage} was not updated: `), error.message);
+        assert.ok(!error.message.includes('\n'), 'only that one');
+        return true;
+    });
+    assert.deepEqual(lines, [`Updated ${updated}${progressPage}`]);
+    assert.equal(fs.readFileSync(page(updated), 'utf8'), progressText);
+    assert.equal(fs.readFileSync(page(blocked), 'utf8'), '{"updated":"old"}');
+    // The next deploy that works brings both to the same file.
+    fs.rmdirSync(page(blocked) + '.uploading');
+    publishProgress(f.source, f.live);
+    assert.equal(fs.readFileSync(page(blocked), 'utf8'), progressText);
+    assert.deepEqual(lines.slice(1).sort(), [`Updated ${blocked}${progressPage}`, `${updated}${progressPage} is up to date`].sort());
+});
 for (const [web, link, to] of [['public/', 'assets', 'public/assets'], ['', 'public/assets', '../assets'], ['', 'public', '.']]) {
     test(`the real file is updated when ${link} is a link to ${to}`, t => {
         const f = progressFixture(t, web);

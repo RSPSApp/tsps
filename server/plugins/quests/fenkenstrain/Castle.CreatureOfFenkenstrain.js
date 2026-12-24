@@ -50,16 +50,16 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   /** Players who left the roof with the conductor whole in their scene: it is melted when they are back. */
   const meltsOnReturn = new WeakMap();
 
-  /** player -> what started the conversation the bookcase/clock conditions ask about. */
+  /** player -> { where, object }: the clock or bookcase whose talk is running (they share a variant); gone when it ends. */
   const pending = new WeakMap();
   /** player -> the needle or thread handed over in the talk now running (the "speaks to him again" lines are for a later talk). */
   const givenThisTalk = new WeakMap();
 
   const stageOf = (player) => state.stage(player);
-  const isCastleNpc = (entity) => CASTLE_NPCS.has(baseId(entity));
-  const ourTalk = (event) => isCastleNpc(event.npc)
-    || (event.pages ?? []).some((page) => OUR_PAGES.has(page.page))
-    || pending.has(event.player);
+  /** By the page being played: the castle's people have other quests' talks too, and those keep their own heads and words. */
+  const ourTalk = (event) => (event.playing
+    ? OUR_PAGES.has(event.playing.page)
+    : (event.pages ?? []).some((page) => OUR_PAGES.has(page.page)));
 
   // ------------------------------------------------------------------------------------------
   // Which talk each person plays
@@ -103,7 +103,6 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const id = baseId(event.npc);
     if (!CASTLE_NPCS.has(id)) return null;
     givenThisTalk.delete(player);
-    pending.delete(player);
     const stage = stageOf(player);
     if (id === NPC.FENKENSTRAIN) {
       const variant = fenkenstrainVariant(player);
@@ -134,7 +133,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const { player } = event;
     const text = String(event.text ?? "").toLowerCase();
     const has = (itemId) => held(player, itemId);
-    const where = pending.get(player);
+    const where = pending.get(player)?.where;
     // The castle's floor-one variant (the clock and both bookcases share it).
     if (text.includes("winds the clock at the south-west")) return where === "clock" && !has(ITEM.LETTER);
     if (text.includes("winds the clock again with the letter")) return where === "clock" && has(ITEM.LETTER);
@@ -191,7 +190,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
 
   /** A chosen condition is the moment live hands each thing over (ticks 1392-1395, 1414-1416). */
   function handOver(event) {
-    if (!ourTalk(event) || baseId(event.npc) !== NPC.FENKENSTRAIN) return;
+    if (baseId(event.npc) !== NPC.FENKENSTRAIN) return;
     const { player } = event;
     const text = String(event.text ?? "").toLowerCase();
     const parts = [
@@ -233,9 +232,17 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // Lines, boxes and actions
   // ------------------------------------------------------------------------------------------
 
+  /** The chat heads live shows on these pages' lines, by speaker and the transcript's words; the rest keep the default. */
+  const CHATHEADS = require("../data/creature-of-fenkenstrain-chatheads.json");
+  const oneLine = (text) => String(text).replace(/\s+/g, " ").trim();
+  function recordedHead(step) {
+    return typeof step?.player === "string" ? CHATHEADS.player[oneLine(step.player)] : CHATHEADS[step?.speaker]?.[oneLine(step?.text)];
+  }
+
   /** Each castle person's lines carry their own (multinpc) head and name, as live sends them. */
   function present(event) {
     const { player, step } = event;
+    if (ourTalk(event)) event.expression = recordedHead(step) ?? event.expression;
     const id = baseId(event.npc);
     const speaker = SPEAKERS.get(id);
     if (speaker && typeof step?.player !== "string" && speaker.labels.includes(step?.speaker)) {
@@ -296,7 +303,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   }
 
   function presentMessage(event, player, text) {
-    const where = pending.get(player);
+    const { where, object } = pending.get(player) ?? {};
     const itemBox = (itemId) => { event.box = { items: [itemId] }; event.handled = true; };
     const statement = () => { event.box = { statement: true }; event.handled = true; };
     if (text.startsWith("Fenkenstrain uses the needle and thread")) return statement();
@@ -317,7 +324,6 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       // The latch and the compartment swinging open (ticks 473, 517): an item box on the north-east
       // bookcase, a message box on the north-west one.
       const tile = where === "west-bookcase" ? WEST_BOOKCASE : EAST_BOOKCASE;
-      const object = pendingObjects.get(player);
       if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(SEQ.BOOKCASE_OPEN));
       player.getPacketSender().sendSoundEffect(SOUND.BOOKCASE, 1, 0);
       return tile === WEST_BOOKCASE ? statement() : itemBox(ITEM.JOURNAL);
@@ -347,8 +353,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       startQuest(player);
       return;
     }
-    if (option === SWEEPING_BOOK && pending.get(player) === "east-bookcase") {
-      pending.delete(player);
+    if (option === SWEEPING_BOOK && pending.get(player)?.where === "east-bookcase") {
       event.end = true;
       player.getPacketSender().sendInterfaceRemoval();
       openBook(player, SWEEPING_BOOK, bookPagesFromSpreads(SWEEPING_PAGES));
@@ -416,7 +421,22 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // The first floor: bookcases, amulets, the clock and the letter
   // ------------------------------------------------------------------------------------------
 
-  const pendingObjects = new WeakMap();
+  /** The first floor's talk, with what started it kept until the talk is over, however it ends. */
+  function floorOneTalk(player, where, object) {
+    const talk = { where, object };
+    pending.set(player, talk);
+    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "inside-dr-fenkenstrain-s-tower-floornumber-uk-1");
+    const manager = player.getDialogueManager();
+    const talking = () => manager.getCurrent?.() || api.core.MultiChatboxPrompt.getPending(player);
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        if (pending.get(player) === talk && talking()) return;
+        this.stop();
+        if (pending.get(player) === talk) pending.delete(player);
+      }
+    })());
+  }
 
   function searchBookcase(event) {
     const { player, objectId, location, object } = event;
@@ -424,17 +444,14 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const west = common.at(location, ...WEST_BOOKCASE);
     const east = common.at(location, ...EAST_BOOKCASE);
     if (!west && !east) return false;
-    pending.set(player, west ? "west-bookcase" : "east-bookcase");
-    if (object) pendingObjects.set(player, object);
-    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "inside-dr-fenkenstrain-s-tower-floornumber-uk-1");
+    floorOneTalk(player, west ? "west-bookcase" : "east-bookcase", object);
     return true;
   }
 
   function windClock(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.CLOCK) return false;
-    pending.set(player, "clock");
-    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "inside-dr-fenkenstrain-s-tower-floornumber-uk-1");
+    floorOneTalk(player, "clock");
     return true;
   }
 
@@ -595,7 +612,6 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   function forget({ player }) {
     pending.delete(player);
     givenThisTalk.delete(player);
-    pendingObjects.delete(player);
     meltsOnReturn.delete(player);
   }
 
@@ -619,6 +635,4 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   api.onCustomEvent("door:toggle", towerDoor);
   api.onPlayerLocationChange(meltOnReturn);
   api.onPlayerLogout(forget);
-
-  return { pending };
 };

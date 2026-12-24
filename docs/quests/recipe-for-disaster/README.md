@@ -400,6 +400,21 @@ Not covered: the web client turns an NPC at once and then lets the step it is st
 
 Tests: `rfd-council-chairs`, `rfd-goblin-cook-scene`.
 
+## Swimming to Pirate Pete's crabs — #8306, 24 December 2026
+
+From RFD-PiratePete, revision 243.1 on a normal world. Code: `Swimming.RecipeForDisaster.js`.
+
+- **Swimming:** the stance is ready 3418 and 3415 for every walk, with no run animation. It is on from the dive (tick 588) and one tick after each kick-off (1049, 1301), and off on landing (917, 1174, 1578) and on the boat (1345). All 191 swimming steps between ticks 580 and 1341 are walks; the only runs are on the sea bed.
+- **The restriction is the closed tabs:** the dive closes the inventory, worn items, prayer, spellbook and emotes and leaves combat (588); a kick-off closes combat too (1049, 1301). The friends tab comes forward. They reopen four ticks after a landing, inventory in front (921, 1178, 1582), and at once on the boat (1345) or after a teleport out (1590).
+- **The anchor:** the last step is at 1339, the player idles facing the chain at 1340, and the climb, its message and the camera come at 1341. Ours started the climb as the player arrived, while the client was still drawing the last step.
+- Ours: a login in the sea swims with combat closed as well, and one on the sea bed stands with every tab. The recording has no login there. A second click on the chain during the climb does nothing.
+
+Not covered, all in the recording: the bubbles (spotanim 603) about every 30 ticks, the cave's deeper overlay (170), the arrival's tint and sound (1004), and the cave and pen door sounds (1000, 1005).
+
+Checked in game (agent, claude-opus-5-6, slot 96, headless web client): the dive, a login in the sea, the swim to the anchor and the climb on film, the dock with every tab back, and the pen in and out.
+
+Tests: `rfd-pirate-pete-swimming`, `rfd-dragon-token-bank`, `quest-plugins`.
+
 ## Freeing Pirate Pete parity — 16 December 2026
 
 Played start to finish on `e9f0cd8411` (agent, claude-opus-5-5, slot 7, headless MCP). The account had the opening feast seen, Goblin Diplomacy done and Cooking 40. It entered the dining room by the large doors. After the start, travel was by `travel_to` and the Lumbridge Home Teleport only; Cook's Assistant was added as declared setup when the castle range refused. Checked against the live recording RFD-PiratePete and [Freeing Pirate Pete](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Pirate_Pete).

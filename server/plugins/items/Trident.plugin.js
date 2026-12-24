@@ -16,9 +16,9 @@
  * from cycle 51 to 46 + 10 a tile, angle 16, progress 64, heights 92 to 60; slayer_tots_impact
  * (1253, height 92) with area sound 1460 on the target, both delayed to the projectile's end. The
  * hit lands on the projectile's arrival. Check: "Your Trident of the seas has N charges."; every
- * 100 charges a cast leaves: "Your Trident of the seas has N charges left.". The swamp trident is
- * not captured; it casts the same way with toxic_tots_casting / _projectile / _impact (665, 1040,
- * 1042).
+ * 100 charges a cast leaves: "Your Trident of the seas has N charges left.". The swamp trident casts
+ * the same way with toxic_tots_casting / _projectile / _impact (665, 1040, 1042) and writes its name
+ * "Trident of the Swamp" (rsprox.com c3e724855b63454b9477ec92b5ecc275 t7165, t8694-t8702).
  */
 
 const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
@@ -44,7 +44,7 @@ const SPLASH_HEIGHT = 124;
 const PROJECTILE = { START: 51, BASE: 46, PER_TILE: 10, START_HEIGHT: 92, END_HEIGHT: 60, ANGLE: 16, PROGRESS: 64 };
 
 const SEAS_LOOK = { name: "Trident of the seas", called: "the trident of the seas", casting: 1251, projectile: 1252, impact: 1253 }; // slayer_tots_*
-const SWAMP_LOOK = { name: "Trident of the swamp", called: "the trident of the swamp", casting: 665, projectile: 1040, impact: 1042 }; // toxic_tots_*
+const SWAMP_LOOK = { name: "Trident of the Swamp", called: "the trident of the swamp", casting: 665, projectile: 1040, impact: 1042 }; // toxic_tots_*
 
 let core = null;
 let api = null;
@@ -289,11 +289,17 @@ function chargeTrident(player, tridentItem, tridentSlot, recipe) {
   return true;
 }
 
-/** rsprox: "Your Trident of the seas has N charges." */
+/**
+ * rsprox: "Your Trident of the seas has N charges."; an empty one goes by its item's name, "Your Uncharged
+ * toxic trident has no charges." (rsprox.com c3e724855b63454b9477ec92b5ecc275 t6011).
+ */
 function sendChargeStatus({ player, item: tridentItem }) {
   const recipe = recipeForTridentId(tridentItem?.getId?.());
   if (!recipe) return false;
-  player.sendMessage(`Your ${recipe.look.name} has ${getCharges(tridentItem).toLocaleString("en-US")} charges.`);
+  const charges = getCharges(tridentItem);
+  player.sendMessage(charges > 0
+    ? `Your ${recipe.look.name} has ${charges.toLocaleString("en-US")} charges.`
+    : `Your ${tridentItem.getDefinition().getName()} has no charges.`);
   return true;
 }
 

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Path of Glouphrie",
-  "note": "2026-12-24, branch fix/quests-go-on-after-leaving: each storeroom monolith stands on its recorded blocking object (49584, 49586), shown to its owner alone, which moves with a push. Verified by server/tests/remaining-goblin-glouphrie-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
-    "server/tests/remaining-goblin-glouphrie-parity.test.cjs"
-  ]
-}

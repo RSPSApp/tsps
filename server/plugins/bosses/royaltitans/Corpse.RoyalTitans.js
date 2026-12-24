@@ -210,12 +210,22 @@ function claimPet(drops, rate) {
   if (Math.random() < 1 / rate) drops.push({ itemId: BRAN_ITEM_ID, amount: 1 });
 }
 
+/** Wiki (Branda, Eldric): a prayer scroll is "No longer dropped after reading the scroll". An unread one drops again. */
+function hasRead(player, itemId) {
+  const { ItemIdentifiers, PrayerHandler } = core;
+  const attribute = itemId === ItemIdentifiers.DEADEYE_PRAYER_SCROLL ? PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE
+    : itemId === ItemIdentifiers.MYSTIC_VIGOUR_PRAYER_SCROLL ? PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE : null;
+  return attribute !== null && player.getAttribute(attribute) === true;
+}
+
 /**
- * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet.
+ * The claimant's own roll of the titan's table (Wiki: each player's loot is their own), Bran left to claimPet. The
+ * scroll they have read is not rolled at all, so it takes no main roll with it.
  * `entries` narrows it to some of the table (a Sacrifice or Take pages keeps only its clue scrolls).
  */
 function ownRoll(player, npc, id, entries = () => true) {
-  const request = { player, npc, npcId: id, drops: [], entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && entries(entry) };
+  const request = { player, npc, npcId: id, drops: [],
+    entryFilter: (entry) => entry.item_id !== BRAN_ITEM_ID && !hasRead(player, entry.item_id) && entries(entry) };
   api.emitCustomEvent("npc-drops:roll-table", request);
   return request.drops;
 }

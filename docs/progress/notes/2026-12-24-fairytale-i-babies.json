@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Fairytale I - Growing Pains",
+  "note": "2026-12-24, branch fix/fairytale-i-rsprox-parity: as the Tanglefoot goes, every baby tanglefoot in the copy stops and turns to the player, one of them dies within two ticks and the nearest of the others attacks. A second one comes too, one time in four. From four rsprox.com recordings on normal worlds: b85fec742e26406f99241ade6214c86a ticks 3102-3111, e0026b105b1d48278e5baae56c8e26da ticks 3498-3507, 39e3bdf7192f4aca8656d74c4aab3351 ticks 232-245 and cb8f268e2ce7447ab66be3701d09505d ticks 10879-10891 (the one with a second). Which baby dies, and after 0, 1 or 2 ticks, differs in each; ours are drawn at random. Both babies have their hit sound (827) and the tan one its attack sound (825). Verified by server/tests/fairytale-i-babies.test.cjs. Task statuses are unchanged.",
+  "implementedIn": ["server/tests/fairytale-i-babies.test.cjs"]
+}

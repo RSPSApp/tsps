@@ -289,6 +289,15 @@ async function join(p, confirm = true) {
   assert.equal(p.getInterfaceId(), C.group('clanwars_confirm'));
   if (confirm) await click(p, 'clanwars_confirm:button');
 }
+/** The portal doesn't let a player in while another player's hit is on its way; once it is over, it does. */
+async function joinAfterHit(p, hit) {
+  const queue = p.getCombat().getHitQueue();
+  await join(p);
+  assert.equal(C.matches.has(p), false); assert.equal(queue.hasPendingHit(hit), true);
+  queue.clearIncoming();
+  await join(p);
+  assert.equal(C.matches.has(p), true);
+}
 
 test('native challenge revalidates captain rank and modal close cancels both offers', async () => {
   const owner = actor(), a = actor(), b = actor(); channel(owner, [a]); channel(b);
@@ -6060,21 +6069,21 @@ mTest('actual fired lethal spell protects remaining carried items and returns th
   assert.equal(f.game.fighters.has(f.b),true);assert.deepEqual(mInventory(f.b),inventory);assert.equal(Pouch.amountOf(f.b,I.MIND_RUNE),12);assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),false);
 });
 
-mTest('entry and rejoin clear foreign incoming generation while preserving owner self pending damage',async t=>{
+mTest('entry waits for a foreign incoming hit and rejoin clears it, while owner self pending damage is preserved',async t=>{
   mInstall();const a=actor(true),b=actor(true);ruleStats(a,99);ruleStats(b,99);channel(a);channel(b);const game=await negotiate(a,b,2,1,{magic:1});
   const queue=a.getCombat().getHitQueue(),generation=queue.getIncomingGeneration();
   const foreign=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:3,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(foreign);
-  queue.addPendingDamage([new core.HitDamage(1,core.HitMask.RED).setSource(a)]);await join(a);await join(b);
+  queue.addPendingDamage([new core.HitDamage(1,core.HitMask.RED).setSource(a)]);await joinAfterHit(a,foreign);await join(b);
   assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.hasPendingHit(foreign),false);assert.equal(queue.getQueuedDamage(),1,'owner self pending damage survives the entry cancellation');magicTurns=true;tick();assert.equal(a.getHitpoints(),98,'the retained self damage is then processed rather than refunded');
   completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);a.moveTo(game.area.at(game.layout.jails[game.members.get(a)]));a.setNeedsPlacement(false);const before=queue.getIncomingGeneration();
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:3,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
   await jailReturn(a,game);assert.equal(game.fighters.has(a),true);assert.ok(queue.getIncomingGeneration()>before);assert.equal(queue.hasPendingHit(next),false);
 });
 
-mTest('Magic Disabled refuses ordinary casts, and entry drops the hits on their way as under any other terms',async t=>{
+mTest('Magic Disabled refuses ordinary casts, and entry waits for a hit on its way as under any other terms',async t=>{
   mInstall();const a=actor(true),b=actor(true);ruleStats(a,99);ruleStats(b,99);channel(a);channel(b);const game=await negotiate(a,b,2,1,{magic:4});
   const queue=a.getCombat().getHitQueue();const hit=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:1,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(hit);
-  await join(a);await join(b);assert.equal(queue.hasPendingHit(hit),false);
+  await joinAfterHit(a,hit);await join(b);assert.equal(queue.hasPendingHit(hit),false);
   completePreparation(game);mPosition(game,a,b);mFund(a);magicTurns=true;const trace=mTrace(a,b),before=mInventory(a);await mSpell(a,b,'WIND_STRIKE');tick(12);
   assert.deepEqual(mInventory(a),before);assert.equal(trace.commits.length,0);assert.equal(trace.hits.length,0);
 });
@@ -6651,11 +6660,11 @@ for(const style of['bow','melee'])for(const direction of['incoming','outgoing'])
   hold.mock.restore();for(const p of[a,b])p.setNeedsPlacement(false);process(C.now());tick(15);
   assert.equal(b.getHitpoints(),hp);assert.equal(f.trace.resolved.includes(hit),false);if(style==='bow')assert.equal(bowAmount(a),paid);
 });
-mTest('B native entry and supplied rejoin preserve self and null-source damage while clearing pre-entry incoming work',async t=>{
+mTest('B native entry and supplied rejoin preserve self and null-source damage; entry waits for incoming work and rejoin clears it',async t=>{
   bInstall();const a=actor(true),b=actor(true);ruleStats(a,99);ruleStats(b,99);channel(a);channel(b);const game=await negotiate(a,b,2,1,{magic:3});
   const queue=a.getCombat().getHitQueue(),generation=queue.getIncomingGeneration(),foreign=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});
   CombatFactory.addPendingHit(foreign);queue.addPendingDamage([new core.HitDamage(1,core.HitMask.RED).setSource(a),new core.HitDamage(2,core.HitMask.RED)]);
-  assert.equal(queue.hasPendingHit(foreign),true);await join(a);await join(b);assert.equal(queue.hasPendingHit(foreign),false);assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.getQueuedDamage(),3);
+  await joinAfterHit(a,foreign);await join(b);assert.equal(queue.hasPendingHit(foreign),false);assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.getQueuedDamage(),3);
   magicTurns=true;tick();assert.equal(a.getHitpoints(),96);completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
   const at=game.area.at(game.layout.jails[game.members.get(a)]);a.moveTo(at);a.setNeedsPlacement(false);const again=queue.getIncomingGeneration();
@@ -6844,11 +6853,11 @@ for(const style of['bow','melee'])for(const direction of['incoming','outgoing'])
   hold.mock.restore();for(const p of[a,b])p.setNeedsPlacement(false);process(C.now());tick(15);
   assert.equal(b.getHitpoints(),hp);assert.equal(f.trace.resolved.includes(hit),false);if(style==='bow')assert.equal(bowAmount(a),paid);
 });
-mTest('C native entry and supplied rejoin preserve self and null-source damage while clearing pre-entry incoming work',async t=>{
+mTest('C native entry and supplied rejoin preserve self and null-source damage; entry waits for incoming work and rejoin clears it',async t=>{
   cInstall();const a=actor(true),b=actor(true);ruleStats(a,99);ruleStats(b,99);channel(a);channel(b);const game=await negotiate(a,b,2,1,{magic:2});
   const queue=a.getCombat().getHitQueue(),generation=queue.getIncomingGeneration(),foreign=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});
   CombatFactory.addPendingHit(foreign);queue.addPendingDamage([new core.HitDamage(1,core.HitMask.RED).setSource(a),new core.HitDamage(2,core.HitMask.RED)]);
-  assert.equal(queue.hasPendingHit(foreign),true);await join(a);await join(b);assert.equal(queue.hasPendingHit(foreign),false);assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.getQueuedDamage(),3);
+  await joinAfterHit(a,foreign);await join(b);assert.equal(queue.hasPendingHit(foreign),false);assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.getQueuedDamage(),3);
   magicTurns=true;tick();assert.equal(a.getHitpoints(),96);completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
   const at=game.area.at(game.layout.jails[game.members.get(a)]);a.moveTo(at);a.setNeedsPlacement(false);const again=queue.getIncomingGeneration();
@@ -7061,11 +7070,11 @@ for(const style of['bow','melee'])for(const direction of['incoming','outgoing'])
   hold.mock.restore();for(const p of[a,b])p.setNeedsPlacement(false);process(C.now());tick(15);
   assert.equal(b.getHitpoints(),hp);assert.equal(f.trace.resolved.includes(hit),false);if(style==='bow')assert.equal(bowAmount(a),paid);
 });
-mTest('E native entry and supplied rejoin preserve self and null-source damage while clearing pre-entry incoming work',async t=>{
+mTest('E native entry and supplied rejoin preserve self and null-source damage; entry waits for incoming work and rejoin clears it',async t=>{
   cInstall();const a=actor(true),b=actor(true);ruleStats(a,99);ruleStats(b,99);channel(a);channel(b);const game=await negotiate(a,b,2,1,{magic:1});
   const queue=a.getCombat().getHitQueue(),generation=queue.getIncomingGeneration(),foreign=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});
   CombatFactory.addPendingHit(foreign);queue.addPendingDamage([new core.HitDamage(1,core.HitMask.RED).setSource(a),new core.HitDamage(2,core.HitMask.RED)]);
-  assert.equal(queue.hasPendingHit(foreign),true);await join(a);await join(b);assert.equal(queue.hasPendingHit(foreign),false);assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.getQueuedDamage(),3);
+  await joinAfterHit(a,foreign);await join(b);assert.equal(queue.hasPendingHit(foreign),false);assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.getQueuedDamage(),3);
   magicTurns=true;tick();assert.equal(a.getHitpoints(),96);completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
   const at=game.area.at(game.layout.jails[game.members.get(a)]);a.moveTo(at);a.setNeedsPlacement(false);const again=queue.getIncomingGeneration();

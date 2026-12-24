@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Soul Wars",
+  "note": "2026-12-23, branch fix/uncharge-imbued-items: Uncharge on the rings, salve amulets and black masks imbued at Nomad's shop asks \"Remove the imbue?\", then gives the plain item and the whole price in Zeal Tokens (Wiki, Soul Wars Reward Shop, revision 15337354: \"refunds 100% of the reward points used to imbue it\"), half of it with the Hard Combat Achievement rewards claimed. The option did nothing before. I found no recording of an imbue being removed on rsprox.net or rsprox.com, so the question is ours, and so is a ring of suffering keeping its recoil charges (see the Nightmare Zone note of this date). Verified by server/tests/imbued-items-uncharge.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/ScrollOfImbuing.plugin.js",
+    "server/tests/imbued-items-uncharge.test.cjs"
+  ]
+}

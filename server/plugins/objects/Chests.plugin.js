@@ -33,6 +33,7 @@ const MORE_PAIRS = [
   // The Observatory dungeon's, Chests.ObservatoryQuest.js answers their Search
   ["qip_obs_keep_chest_closed", "qip_obs_keep_chest_open"], // 25391, 25392
   ["shutdungeonchest", "opendungeonchest"], // 2191, 2194
+  ["sote_trinket_chest", "sote_trinket_chest_open"], // 35835, 35836: Lletya; MourningsEndPartII.Quest.js answers its Search
 ];
 /**
  * What the Observatory dungeon's chests say and play besides: the lid (chest_kicked_open, chest_closes) and a message, as its
@@ -155,8 +156,9 @@ module.exports = {
   register(api) {
     core = api.core;
     ignoreInputWhenDue(api);
-    api.onObjectInteraction("Closed chest", { Open: openChest });
+    // Handlers go by the exact name: Lletya's chest is a "Closed Chest" and an "Open Chest".
+    for (const name of ["Closed chest", "Closed Chest"]) api.onObjectInteraction(name, { Open: openChest });
     api.onObjectInteraction("Chest", { Open: openChest, Search: searchChest, Shut: shutChest, Close: shutChest });
-    api.onObjectInteraction("Open chest", { Search: searchChest, Shut: shutChest, Close: shutChest });
+    for (const name of ["Open chest", "Open Chest"]) api.onObjectInteraction(name, { Search: searchChest, Shut: shutChest, Close: shutChest });
   },
 };

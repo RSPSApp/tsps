@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Forsaken Tower",
+  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: Lady Lovakengj gives a lost memoir page back ('Apparently you need a reward or something? Here you go.'), as the Wiki's Transcript:Lady Vulcana Lovakengj and Jewellery of Jubilation have it and the Hosidius, Arceuus and Piscarilius quests already do; no public recording loses the page. Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
+}

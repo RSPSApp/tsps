@@ -106,6 +106,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const DEATH_TALISMAN = ItemIdentifiers.DEATH_TALISMAN; // 1456
   const CHISEL = ItemIdentifiers.CHISEL; // 1755
   const CRYSTAL_TRINKET = ItemIdentifiers.CRYSTAL_TRINKET; // 6653
+  const TRINKET_CHEST = ObjectIdentifiers.OPEN_CHEST_26; // 35836, sote_trinket_chest_open; Chests opens it
   const FRACTURED_CRYSTALS = new Set([
     ItemIdentifiers.FRACTURED_CRYSTAL, // 6646
     ItemIdentifiers.FRACTURED_CRYSTAL_2, // 6647
@@ -590,12 +591,38 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // NPC Talk-to handlers
   // ==========================================================================
 
+  /**
+   * After the quest a lost crystal trinket is replaced (Wiki, Crystal trinket), as the temple's entrance asks for it: by
+   * Arianwyn, and from the start of Song of the Elves, when he leaves, by the chest in Lletya's main building
+   * (sote_trinket_chest). Ours: the words, and that a banked one is not lost.
+   */
+  function replaceTrinket(player, words) {
+    if (api.core.Bank.owns(player, CRYSTAL_TRINKET) || !giveItem(player, CRYSTAL_TRINKET)) return false;
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(
+      new api.core.ItemStatementDialogue(0, CRYSTAL_TRINKET, words)));
+    return true;
+  }
+
+  function songOfTheElvesStarted(player) {
+    const request = { player, key: "song_of_the_elves", started: false };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
+  }
+
+  function searchTrinketChest({ player, objectId }) {
+    if (objectId !== TRINKET_CHEST || stageOf(player) < STAGE_COMPLETE || !songOfTheElvesStarted(player)
+      || api.core.Bank.owns(player, CRYSTAL_TRINKET)) return false;
+    replaceTrinket(player, "You find a crystal trinket in the chest.");
+    return true;
+  }
+
   function talkToArianwyn(event) {
     const { player, npcId } = event;
     if (!ARIANWYN_IDS.has(npcId)) return false;
     clearEluned(player);
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
+      if (!songOfTheElvesStarted(player) && replaceTrinket(player, "Arianwyn gives you another crystal trinket.")) return;
       const soteRequest = { player, npcId, handled: false };
       api.emitCustomEvent("quest-song-of-the-elves:claim-arianwyn", soteRequest);
       if (soteRequest.handled) return;
@@ -1180,6 +1207,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
+  api.onObjectInteraction("Open Chest", { Search: searchTrinketChest });
   api.onPlayerLocationChange(reachTemple);
   api.onCustomEvent("door:toggle", guardTunnelDoor);
   api.onPlayerLogin(handleLogin);

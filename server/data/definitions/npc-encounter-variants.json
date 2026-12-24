@@ -353,7 +353,7 @@
           "incomplete": true,
           "magic_bonus": 0,
           "magic_level": 400,
-          "max_hit": null,
+          "max_hit": 49,
           "max_hits": [
             {
               "label": null,
@@ -421,7 +421,7 @@
           "incomplete": true,
           "magic_bonus": 0,
           "magic_level": 0,
-          "max_hit": null,
+          "max_hit": 48,
           "max_hits": [
             {
               "label": null,

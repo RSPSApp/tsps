@@ -9,8 +9,8 @@
  *
  * Stages (varp 402 "roving_elves_quest"; the cache quest table row 122 gives
  * endstate 6, and quest script 4024 reads varp 402 for quest 122):
- *   0 not started, 1 started (Islwyn), 2 on the player's "Deal, what do I need to do?"
- *   (rsprox 970670, 970874), 3 on accepting Eluned's task (970670, 970879), 4 seed enchanted,
+ *   0 not started, 1 started (Islwyn), 2 as Islwyn sends the player to Eluned (rsprox 970670,
+ *   970874), 3 as Eluned answers the player who takes her task (970670, 970879), 4 seed enchanted,
  *   5 seed planted, 6 complete. The recovered seed has no stage of its own.
  *
  * Requirements (cache quest table row 122 requirement_quests): Regicide (119)
@@ -18,10 +18,8 @@
  * quest:is-complete custom event, as instructed. The pebble itself only exists
  * if Waterfall Quest has been played.
  *
- * NPCs: Islwyn 7780/8675, Eluned 5304/8766/8767, Ilfeen 8676/8769. The roving
- * pair is not in npc-spawns.json (the world spawns under those names are Song of
- * the Elves bodies), so a per-player owner-only copy of each is spawned at the
- * recorded places (ISLWYN_SPAWN) once Regicide is complete, and removed on logout.
+ * NPCs: Islwyn 7780/8675, Eluned 5304/8766/8767, Ilfeen 8676/8769. They are world spawns, the
+ * multinpc parents live has (890, 1116 and 4003): see docs/npc-spawns.md, "Roving Elves".
  *
  * Rewards (OSRS Wiki + cache row 122): 1 Quest point, 10,000 Strength XP and a
  * used crystal bow or crystal shield with 500 charges, chosen in the transcript.
@@ -38,8 +36,7 @@
  *    sale stays 900,000 for a bow and 750,000 for a shield.
  *    Her post-quest first conversation plays from this page, and later ones
  *    continue on the "Ilfeen" page.
- *  - Talking to a player who has not completed Regicide has no Roving Elves
- *    variant (the NPCs are not spawned for them).
+ *  - A player who has not completed Regicide hears the first talk, but the quest does not start.
  */
 module.exports = function registerRovingElvesQuest(api) {
   const {
@@ -58,9 +55,7 @@ module.exports = function registerRovingElvesQuest(api) {
 
   const PAGE = "Roving Elves";
 
-  const ISLWYN_NPC_ID = NpcIdentifiers.ISLWYN; // 7780, the spawned start body
   const ELUNED_NPC_ID = NpcIdentifiers.ELUNED; // 8766, also the plant chathead
-  const ILFEEN_NPC_ID = NpcIdentifiers.ILFEEN; // 8676
   const ISLWYN_NPC_IDS = new Set([NpcIdentifiers.ISLWYN, NpcIdentifiers.ISLWYN_2]); // 7780, 8675
   const ELUNED_NPC_IDS = new Set([
     NpcIdentifiers.ELUNED, // 8766
@@ -125,13 +120,6 @@ module.exports = function registerRovingElvesQuest(api) {
   const WRONG_PLACE_VARIANT = "rest-in-peace-planting-the-seed-trying-to-plant-the-seed-at-an-incorrect-location";
   const PLANTED_VARIANT = "rest-in-peace-planting-the-seed-planting-the-seed-in-the-chalice-of-eternity-cavern";
 
-  // The western camp: all 13 recordings of the pair's quest forms (7780 and 8766: rsprox 1103, 1105, 1149, 923091, 923738,
-  // 970670 with the quest just started, ...) have them there, wandering 2203-2210,3154-3162 and 2203-2208,3156-3162.
-  // Cache row 122's start point (2289,3146) is their other camp; nobody was recorded meeting them at it.
-  const ISLWYN_SPAWN = { x: 2206, y: 3158, z: 0, wanderRadius: 4 };
-  const ELUNED_SPAWN = { x: 2205, y: 3159, z: 0, wanderRadius: 3 };
-  // Ilfeen (8676) walks the woods to the north-east, 2221-2263,3209-3216 (rsprox 1107, 1149, 923091, 923738).
-  const ILFEEN_SPAWN = { x: 2242, y: 3212, z: 0, wanderRadius: 21 };
   const ILFEEN_MET_ATTRIBUTE = "quest.roving_elves.ilfeen-met";
   const chantCount = (player) => Math.max(0, Number(player.getAttribute(ILFEEN_CHANTS_ATTRIBUTE)) || 0);
   const chantPrice = (player, shield) => {
@@ -143,7 +131,6 @@ module.exports = function registerRovingElvesQuest(api) {
   const REWARD_CHOICE_SHIELD = 2;
 
   let quest;
-  const rovingNpcsByPlayer = new Map();
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
@@ -398,16 +385,15 @@ module.exports = function registerRovingElvesQuest(api) {
     }
   }
 
-  /** The lines the stage moves on, as they show. Islwyn's repeat moves it for a player who left before the first. */
+  /** The elves' lines the stage moves on, as they show. Islwyn says his again to a player who left before it. */
   const STAGE_LINES = new Map([
-    ["Deal, what do I need to do?", [ISLWYN_NPC_IDS, STAGE_SENT_TO_ELUNED]],
-    ["So what do you need to do?", [ISLWYN_NPC_IDS, STAGE_SENT_TO_ELUNED]],
-    ["That's okay, I've been there before. It's just south east of Baxtorian Falls.", [ELUNED_NPC_IDS, STAGE_SPOKEN_ELUNED]],
+    ["I don't know the consecration process myself. You should speak to Eluned. She is wise in the ways of the ritual.", STAGE_SENT_TO_ELUNED],
+    ["Excellent. Now, the tomb's guardians will be protecting the seed, you'll need to defeat one of them to get it. Once you have it, return to me and I will re-enchant it.", STAGE_SPOKEN_ELUNED],
   ]);
 
   function handleStageLine(event) {
-    const [npcIds, target] = STAGE_LINES.get(event?.step?.player ?? event?.text) ?? [];
-    if (!event?.player || !npcIds?.has(event.npcId)) return;
+    const target = STAGE_LINES.get(event?.text);
+    if (!event?.player || !target || !OWNED_NPC_IDS.has(event.npcId)) return;
     const previous = event.before;
     event.before = () => {
       previous?.();
@@ -478,53 +464,9 @@ module.exports = function registerRovingElvesQuest(api) {
     startTranscript(api, player, ELUNED_NPC_ID, PAGE, PLANTED_VARIANT);
   }
 
-  // ==========================================================================
-  // NPC spawning (owner-only roving pair, only reachable after Regicide)
-  // ==========================================================================
-
-  function spawnRovingNpc(player, id, spawn) {
-    return api.spawnNpc({
-      id,
-      ...spawn,
-      owner: player,
-      ownerOnly: true,
-    });
-  }
-
-  function spawnRovingElves(player) {
-    if (!player) return;
-    if (rovingNpcsByPlayer.has(player)) return;
-    if (!questComplete(player, "regicide")) return;
-    const spawned = [
-      spawnRovingNpc(player, ISLWYN_NPC_ID, ISLWYN_SPAWN),
-      spawnRovingNpc(player, ELUNED_NPC_ID, ELUNED_SPAWN),
-      spawnRovingNpc(player, ILFEEN_NPC_ID, ILFEEN_SPAWN),
-    ].filter(Boolean);
-    rovingNpcsByPlayer.set(player, spawned);
-  }
-
-  function removeRovingElves(player) {
-    const spawned = rovingNpcsByPlayer.get(player);
-    if (!spawned) return;
-    for (const npc of spawned) api.removeNpc(npc);
-    rovingNpcsByPlayer.delete(player);
-  }
-
   function handleLogin({ player }) {
     if (!player) return;
     refreshQuestList(player);
-    spawnRovingElves(player);
-  }
-
-  function handleLogout({ player }) {
-    if (!player) return;
-    removeRovingElves(player);
-  }
-
-  /** Completing Regicide while online must make the roving pair spawn without a relog. */
-  function handleQuestCompleted({ player, key }) {
-    if (!player || key !== "regicide") return;
-    spawnRovingElves(player);
   }
 
   api.persistAttribute(ILFEEN_MET_ATTRIBUTE, 0);
@@ -556,7 +498,5 @@ module.exports = function registerRovingElvesQuest(api) {
   api.onCustomEvent("ladders:climb", claimTombLadder);
   api.onItemOnObject(handlePebbleOnTombstone, { noted: false });
   api.onItemAction(handleItemAction);
-  api.onCustomEvent("quest:completed", handleQuestCompleted);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
 };

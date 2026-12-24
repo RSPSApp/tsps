@@ -304,12 +304,6 @@ module.exports = function registerTouristTrapQuest(api) {
   }
 
   /**
-   * Keeps the cache's transform varbits in step with the quest, so the camp's
-   * NPCs and locs show up as themselves: the escaping slave after the trade,
-   * Ana's barrel west of the winch once she is in it, the flatback cart with
-   * Ana on it, and the happy Irena once Ana is back at the Shantay Pass.
-   */
-  /**
    * desertrescue (varp 197) as live sends it (rsprox 923978 ticks 4245-7081; 970705, 970707, 923641 and 970021 alike):
    * 1 Irena, 3 the captain approached, 4 his key, 5 through the gate, 8 slave clothes, 9 down the mine, 10 the guard's
    * wink, 11 Al Shabim's key, 12 the plans, 14 the tip, 15 the dart, 16 the pineapple, 17 the guard fed, 18 the deep mine,
@@ -337,6 +331,12 @@ module.exports = function registerTouristTrapQuest(api) {
     }
   }
 
+  /**
+   * Keeps the cache's transform varbits in step with the quest, so the camp's
+   * NPCs and locs show up as themselves: the escaping slave after the trade,
+   * Ana's barrel west of the winch once she is in it, the flatback cart with
+   * Ana on it, and the happy Irena once Ana is back at the Shantay Pass.
+   */
   function applyVarbits(player) {
     const stage = stageOf(player);
     const sender = player.getPacketSender();

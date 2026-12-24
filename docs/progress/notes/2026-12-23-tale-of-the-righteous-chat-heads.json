@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Tale of the Righteous",
-  "note": "2026-12-23, branch fix/tale-of-the-righteous-rest-rsprox-parity: the 164 lines of the quest's talks that public rsprox.com recordings show (163 on the quest's page and Archeio's greeting on his own) carry the chat animation live sends with them (twelve recordings, revisions 242 and 243, normal worlds, listed in docs/quests/tale-of-the-righteous/README.md; they agree on every line). Verified by server/tests/tale-of-the-righteous-chat-heads.test.cjs. Lines no public recording shows, Istoria's among them, keep the default head. Task statuses are unchanged.",
-  "implementedIn": ["server/plugins/quests/data/tale-of-the-righteous-chatheads.json", "server/tests/tale-of-the-righteous-chat-heads.test.cjs"]
-}

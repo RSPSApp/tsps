@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Fremennik Isles",
-  "note": "2026-12-23, branch fix/two-more-red-tests: a player moved out of the jester's show just after its copy opens no longer keeps the black screen. Verified by server/tests/fremennik-isles-performance.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/fremennik-isles-performance.test.cjs"
-  ]
-}

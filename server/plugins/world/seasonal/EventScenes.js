@@ -4,14 +4,13 @@
 // archive's definitions, its map squares, and the objects players use. Closing puts the native squares and types back.
 // The objects are placed rather than left on the map squares, because the RuneLite gateway sends no map square.
 const zlib = require("node:zlib");
-const PLACE_RETRY_TICKS = 10;
+const Change = require("./Change.SeasonalEvents");
 
-function globalObject(object) { return !object.getPrivateArea() && !object.getOwner(); }
 function inflate(text) { return Uint8Array.from(zlib.gunzipSync(Buffer.from(text, "base64"))); }
 
 /** `name` is for logs and errors; `source` is the event's `data/<bundle>-archive.json` ({ bundle, squares, objects }). */
 function createEventScene(name, source) {
-  const BUNDLE = source.bundle.id;
+  const BUNDLE = source.bundle.id, TILES = BUNDLE + ":tiles";
   let scene = null;
 
   function install(api, bundles) {
@@ -36,30 +35,27 @@ function createEventScene(name, source) {
     return laid;
   }
   /** Places one object; false while something else (a player's fire, another event's scenery) stands on its tile. */
-  function place(core, row) {
+  function place(api, row) {
+    const { core } = api;
     const id = core.CacheDefinitions.getArchivedId(BUNDLE, "loc", row.symbol) ?? core.CacheDefinitions.getLocId(row.symbol);
     if (id === null) throw new Error("Missing " + name + " scene loc " + row.symbol);
     const location = new core.Location(row.x, row.y, row.z);
     core.RegionManager.loadMapFiles(row.x, row.y, false);
-    if (core.ObjectManager.objectsAt(location).some(object => globalObject(object) && object.getType() === row.shape)) return false;
+    if (Change.occupied(api, row)) return false;
     const object = new core.GameObject(id, location, row.shape, row.rotation, null);
-    core.ObjectManager.register(object, true);
+    Change.keepPlayersFree(api, () => core.ObjectManager.register(object, true));
     scene.objects.push({ symbol: row.symbol, object });
     return true;
   }
   /** Places the objects, and keeps trying for any whose tile is taken. */
   function placeAll(api) {
-    const { Task, TaskManager } = api.core, opened = scene;
-    let waiting = source.objects.filter(row => !place(api.core, row));
+    let waiting = source.objects.filter(row => !place(api, row));
     if (!waiting.length) return;
     api.log(name + " scene: waiting for a clear tile at " + waiting.map(row => row.x + "," + row.y).join(" "));
-    TaskManager.submit(new (class PlaceEventObjects extends Task {
-      constructor() { super(PLACE_RETRY_TICKS, scene, false); }
-      execute() {
-        if (scene === opened) waiting = waiting.filter(row => !place(api.core, row));
-        if (scene !== opened || !waiting.length) this.stop();
-      }
-    })());
+    Change.tryAgain(api, TILES, () => {
+      waiting = waiting.filter(row => !place(api, row));
+      return !waiting.length;
+    });
   }
 
   function open(api) {
@@ -91,7 +87,7 @@ function createEventScene(name, source) {
       const installed = c.CacheDefinitions.getDefinitionArchiveBundles().find(bundle => bundle.id === BUNDLE);
       if (installed && JSON.stringify(installed) !== JSON.stringify(scene.bundle)) throw new Error(name + " archive has changed ownership");
       scene.ready = false;
-      c.TaskManager.cancelTasks(scene);
+      Change.stopWaiting(TILES);
       // Deregister while the archived types still exist: collision removal reads their footprints.
       for (const { object } of scene.objects.splice(0)) if (c.World.getObjects().includes(object)) c.ObjectManager.deregister(object, true);
       for (const region of scene.squares.splice(0)) if (!api.restoreMapRegion(region)) {

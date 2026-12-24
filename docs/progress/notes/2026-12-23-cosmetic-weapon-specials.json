@@ -1,8 +1,0 @@
-{
-  "item": "Armour & jewellery/Cosmetic overrides",
-  "note": "2026-12-23, branch fix/cosmetic-weapon-specials: a weapon with an ornament kit, a dye or a paint has the special attack of its plain weapon. The four ornamented godswords, the Volcanic, Frozen and (or) abyssal whips, the Dragon 2h sword, battleaxe, crossbow, dagger, mace and scimitar (cr) and Dinh's blazing bulwark had none. Every weapon in ornament-kits.json now stands in for its plain one, so a new form can't be forgotten. The ornamented godswords and the Blazing blowpipe play their own animations (seen in a live recording for the blowpipe). The holy and sanguine weapons and the echo virtus robes need the levels of the plain items, as do the Masori assembler max cape and the Trailblazer Reloaded Dragon axe (or); the trimmed defenders block, and the painted Dark bows and the echo Ahrim's robetop sound, as the plain ones do; the Echo venator bow has the plain bow's animations and spends no Dizana's quiver charges. The Demonic axe ornament kit goes on the Soulreaper axe that players assemble (28338) and Dismantle gives that axe back; it was tied to a test copy in the cache (25484). Verified by server/tests/cosmetic-weapon-specials.test.cjs, server/tests/ornament-kit-items.test.cjs and server/tests/dizanas-quiver.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/CosmeticWeapons.plugin.js",
-    "server/tests/cosmetic-weapon-specials.test.cjs"
-  ]
-}

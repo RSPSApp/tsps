@@ -267,6 +267,14 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
   /** "I can't talk about that right now." (t351): Larry's Tuxedo-time before the suit. */
   const notNow = (event) => script(event, [npcSays("I can't talk about that right now.")]);
 
+  /** Making Friends with My Arm has the talk at the boat from when My Arm is asked along (its stage 10) to its end. */
+  function bringsMyArm(player) {
+    const quest = { player, key: "making_friends_with_my_arm", stage: 0, complete: false };
+    api.emitCustomEvent("quest:get-stage", quest);
+    api.emitCustomEvent("quest:is-complete", quest);
+    return quest.stage >= 10 && !quest.complete;
+  }
+
   function talkLarry(event) {
     const { player } = event;
     const value = stage(player);
@@ -278,6 +286,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
         (steps) => [...steps, run(() => suit.takeOff(player, "larry", event.npc))]);
       return true;
     }
+    if (value >= STAGE.COMPLETE && place === "rellekka" && bringsMyArm(player)) return false;
     if (value >= STAGE.COMPLETE) return afterQuest(event), true;
     if (value === STAGE.NOT_STARTED) {
       if (place === "rellekka") play(event, "standard-dialogue-at-rellekka-boat-before-cold-war", null, LARRY_PAGE);

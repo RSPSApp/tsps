@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Hazeel Cult",
-  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: Ceril takes the armour with its item box, and Jones's smirk is a box that brings stage 7, the five coins and the mock scroll on the tick it is continued; all of it came as the talk began. From rsprox.com recordings on normal worlds: 27244c3571ca431f87a34e7dd54baf61 ticks 6231-6299, 9dbeb87b378044638c5bcda25600e9b9, 413f63545a9a43f68cd884ee46c17681 and c65ee31d35c54cd39459f96f85505d43. Leaving between the two is saved and carries on (ours). Verified by server/tests/hazeel-cult-hand-in.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/hazeel-cult-hand-in.test.cjs"
-  ]
-}

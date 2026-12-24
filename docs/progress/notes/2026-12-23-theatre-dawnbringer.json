@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Theatre of Blood",
-  "note": "2026-12-23, branch fix/theatre-dawnbringer: every party finds a Dawnbringer in the skeleton in Xarpus' room (Wiki), one each; the first party after a server start used to take it for all later ones. A member still in his room can take it after the first has gone on to Verzik, and it stays on her floor for the others when its holder logs out or loses connection in phase 1, as on a death. Verified by server/tests/theatre-dawnbringer.test.cjs and parties of three in the running game, over the agent MCP. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/theatre-dawnbringer.test.cjs"
-  ]
-}

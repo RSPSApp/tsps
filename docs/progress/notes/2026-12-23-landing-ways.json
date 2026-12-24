@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-23, branch fix/transport-deaths-2: a player who dies before a ladder, cave, portal, rowing boat, ditch, door, gate or lair entrance takes them stays where they fell. Every loc option on the map was clicked with a death on the ticks before the move. Verified by server/tests/transport-loc-deaths.test.cjs and, with two players at Ferox Enclave's barriers, server/tests/wilderness-escape-death.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/Landing.js",
-    "server/plugins/objects/WildernessDitch.plugin.js",
-    "server/tests/transport-loc-deaths.test.cjs"
-  ]
-}

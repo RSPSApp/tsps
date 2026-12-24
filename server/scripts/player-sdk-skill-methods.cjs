@@ -31,7 +31,7 @@
  * action (`any`: any one of these names). `outputs`: item names (`makes`: how many one action makes, when more than one: amethyst tips, arrow shafts, nails; `makesMax`: the most it can make, where the number is random, `makes` then the least: ogre arrow shafts; a farming row's `harvestXp`, and `checkXp` for a tree, fruit tree or bush's health check). `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
  * sdk.data.server.npcClusters), or null when it is done from the inventory (`at.use`: the item used on the loc instead of an option; `at.jewellery`: "gold" or "silver", the furnace's jewellery interface, sdk.client.actions.craftJewelry); `at.locIds`, on a stall, the loc ids that give that row (a name the
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
- * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
+ * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }`, or `{ owners, guards, patrol }` (see the stall rows below);
  * `at.menu`, on a pottery row, the label its make menu shows (the wheel's "Set of cups" makes an Unfired cup; else the recipe's name).
  * `at.via`, on the essence rows, how the mine is reached: `{ npcs, option }`, a wizard's Teleport.
  * `at: { ground: true }` when the item is clicked where it lies and never goes in the inventory (bull and giant bones, buried on the ground).
@@ -312,8 +312,9 @@ function build(core) {
   const placeRows = [];
   // `at.watch`: who catches a thief at that stall (Stalls.Thieving caughtStealing): `owners` (by name, as the cache spells them), `guards`
   // (lower case: every stall's and its own), within `radius` tiles and with a clear line to the thief (sdk.client.queries.projectileClear's rule), the
-  // owner not counted from its own tile where `safeUnderOwner`. A thief seen is attacked by a guard and the theft fails.
-  const watch = (stall) => ({ owners: [...(stall.owners ?? [])], guards: [...new Set([...Stalls.WATCH.GUARDS, ...(stall.guards ?? [])])],
+  // owner not counted from its own tile where `safeUnderOwner`. A thief seen is attacked by a guard and the theft fails. `patrol` (Port
+  // Roberts): only these guards count, and only at the stall one stands at or is on his way to; they jail the thief, wherever they see them from.
+  const watch = (stall) => stall.market ? { owners: [], guards: ["market guard"], patrol: true } : ({ owners: [...(stall.owners ?? [])], guards: [...new Set([...Stalls.WATCH.GUARDS, ...(stall.guards ?? [])])],
     radius: Stalls.WATCH.LOOKOUT_RADIUS, ...(stall.safeUnderOwner ? { safeUnderOwner: true } : {}) });
   for (const [place, table] of Stalls.LOC_STALLS_BY_PLACE ?? []) {
     const rows = [...table].map(([gameval, stall]) => ({ gameval, stall, id: core.CacheDefinitions.getLocId?.(gameval) ?? null }))

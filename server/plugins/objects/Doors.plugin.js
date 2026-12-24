@@ -2116,6 +2116,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 81,
     }),
+    // Port Roberts' cell door, opened only by a prisoner who picks it (PortRobertsJail.Thieving.js; its "Open" outside is
+    // locked). The cache has a third form of it without an option, taken here for the leaf as it stands open. Ours, with no
+    // recording of it: the swing, two ticks open and the metal gates' sound.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("port_roberts_cell_door"), 1885, 3273, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1885, 3273, 0, 2],
+        [core.CacheDefinitions.getLocId("port_roberts_cell_door_inactive"), 1886, 3273, 0, 3],
+      ],
+      crossX: 1886,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
   ]);
   // Pass-through doors placed many times, as a family: every placement of the door works like a
   // PASS_THROUGH_GATES entry built from its own tile and face. Open puts INVISWALL on the door's

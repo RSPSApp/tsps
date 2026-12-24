@@ -43,7 +43,7 @@ const testApi = {
     onNpcsInteraction: (names, actions) => { for (const name of names) npcHooks.set(name, actions); },
     // Every Thieving unit with a login or logout hook gets it: the stalls' own and the house robbery's.
     onPlayerLogin: (handler) => { const before = lifecycle.login; lifecycle.login = before ? (event) => { before(event); handler(event); } : handler; },
-    onServerStartup() {},
+    onServerStartup() {}, onZoneEnter() {}, onZoneExit() {},
     onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onItemOnNpc() {},
     onPlayerLogout: (handler) => { const before = lifecycle.logout; lifecycle.logout = before ? (event) => { before(event); handler(event); } : handler; },
     onObjectInteraction: (name, actions) => hooks.set(name, actions),
@@ -62,6 +62,7 @@ function player({ level = 99, full = false, area = null, attacker = null } = {})
     const items = [], xp = [], messages = [], spam = [], varbits = [], sounds = [], animations = [], faced = [], attributes = new Map();
     return {
         items, xp, messages, spam, varbits, sounds, animations, faced,
+        getIndex: () => 1, isRegistered: () => true, busy: () => false, getHitpoints: () => 10,
         getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
         getPacketSender: () => ({ sendVarbit: (id, value) => varbits.push([id, value]), sendSound: (...args) => sounds.push(args), sendTypedMessage: (type, message) => { messages.push(message); if (type === core.ChatType.SPAM) spam.push(message); } }),
         getSkillManager: () => ({ getCurrentLevel: () => level, addExperiences: (_skill, amount) => xp.push(amount) }),
@@ -328,25 +329,44 @@ test('Port Roberts stalls need their own Thieving level', () => {
     }
 });
 
-test('Port Roberts stalls allow one theft every five ticks, mainland stalls every two', () => {
-    for (const [name, id, ticks] of [['Ore stall', O.ORE_STALL_2, 5], ['Spice stall', O.SPICE_STALL_3, 2]]) {
-        const who = player();
-        let last = -Infinity;
-        who.getClickDelay = () => ({ elapsedTime: (ms) => tick * 600 - last >= ms, reset: () => { last = tick * 600; } });
-        const stall = object(id);
-        click(who, stall, name);
-        advance();
-        assert.equal(who.items.length, 1, name);
-        for (let waited = 1; waited < ticks; waited++) {
-            click(who, stall, name);
-            advance();
-            assert.equal(who.items.length, 1, `${name}: blocked ${waited} tick(s) after the theft`);
-        }
-        // A fresh stall: a mainland one is already depleted, which is not what is being measured here.
-        click(who, object(id), name);
-        advance();
-        assert.equal(who.items.length, 2, name);
-    }
+test('mainland stalls allow one theft every two ticks', () => {
+    const who = player();
+    let last = -Infinity;
+    who.getClickDelay = () => ({ elapsedTime: (ms) => tick * 600 - last >= ms, reset: () => { last = tick * 600; } });
+    click(who, object());
+    advance();
+    assert.equal(who.items.length, 1);
+    click(who, object());
+    advance();
+    assert.equal(who.items.length, 1, 'blocked a tick after the theft');
+    // A fresh stall: the first is depleted, which is not what is being measured here.
+    click(who, object());
+    advance();
+    assert.equal(who.items.length, 2);
+});
+
+test('one click at a Port Roberts stall steals every five ticks, and an early click waits for them', () => {
+    const who = player(), stall = object(O.ORE_STALL_2);
+    click(who, stall, 'Ore stall');
+    advance(11);
+    assert.equal(who.items.length, 3, 'on the first tick, the sixth and the eleventh');
+    // Two ticks after the third theft, at another stall: its first theft is made when the five are up.
+    advance();
+    click(who, object(O.CANNONBALL_STALL), 'Cannonball stall');
+    advance(3);
+    assert.equal(who.xp.length, 3);
+    advance();
+    assert.equal(who.xp.length, 4);
+});
+
+test("nobody but its own patrol catches a thief at a Port Roberts stall", () => {
+    npc('Guard', { attackable: true });
+    npc('Market Guard', { attackable: true });
+    const who = player();
+    click(who, object(O.SPICE_STALL_7));
+    advance();
+    assert.equal(who.items.length, 1);
+    assert.ok(npcs.every((lookout) => lookout.chats.length === 0 && lookout.attacks.length === 0));
 });
 
 test('standing under the baker remains a safe spot', () => {

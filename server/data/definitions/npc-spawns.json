@@ -26901,7 +26901,7 @@
   {"level":0,"name":"Tonali Archer","x":1306,"y":3054,"id":14391,"source":"wiki"},
   {"level":0,"name":"Tonali Warrior","x":1306,"y":3054,"id":14399,"source":"wiki"},
   {"level":0,"name":"Shipwright Scott","x":1883,"y":3296,"id":15374,"source":"wiki","direction":3,"wanderRadius":0},
-  {"level":0,"name":"Jail Guard","x":1886,"y":3274,"id":14885,"source":"wiki"},
+  {"level":0,"name":"Jail Guard","x":1886,"y":3274,"id":14884,"source":"wiki","direction":6,"wanderRadius":0},
   {"level":0,"name":"Netmaster Kellan","x":1894,"y":3312,"id":14891,"source":"wiki"},
   {"level":0,"name":"Amos","x":1867,"y":3288,"id":14910,"source":"wiki","wanderRadius":1},
   {"level":0,"name":"Captain Campbell","x":1904,"y":3310,"id":14903,"source":"wiki","wanderRadius":2},

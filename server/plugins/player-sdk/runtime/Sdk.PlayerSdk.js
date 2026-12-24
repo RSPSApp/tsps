@@ -114,6 +114,7 @@ class PlayerSDK {
     this.sent = 0;
     this.lastSentTick = -1;
     this.blockedDoors = new Map();
+    this.refusedCrossings = new Map(); // walkTo's: transport key -> { fails, until (tick) }
   }
   // ---------------------------------------------------------------------------------------
   // The player

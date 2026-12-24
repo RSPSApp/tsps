@@ -93,7 +93,8 @@ Names in the lists below describe operations. Use the grouped signatures in the
   and other transports this player meets the requirements of (legs of `walk` tiles and
   `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
   clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`
-  let `walkTo` route around a door that would not open, as in rs-sdk.
+  let `walkTo` route around a door that would not open, as in rs-sdk. A crossing (a shortcut, a boat) that did nothing on two walks
+  is planned round for the next 15 minutes while there is another way.
 - **Raw actions**, one client message each: `sendWalk`, `sendInteractLoc`,
   `sendInteractNpc`, `sendInteractPlayer`, `sendTalkToNpc`, `sendPickup`, `sendUseItem`,
   `sendUseEquipmentItem`, `sendDropItem`, `sendUseItemOnItem`, `sendUseItemOnLoc`,

@@ -8,6 +8,7 @@ const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const HOME = [3222, 3218];
 const SCROLL = 153;
+const BANK = 12;
 const RATING = 983;
 const SCROLL_CLOSE = 16;
 const BOX_CLOSE = 14;
@@ -89,6 +90,38 @@ test("the box's buttons are heard after the client's IF_CLOSE, which the officia
     World.tick(1);
     assert.deepEqual([...isUp(it), it.closed.length], [false, false, index + 1], name);
   }
+});
+
+test("a button of a scroll that has closed leaves the window open now alone, and is not heard again", async (t) => {
+  const it = reader(t);
+  const clickBox = async (times = 1) => {
+    for (let n = 0; n < times; n++) await World.click(it, RATING, BOX_CLOSE, 65535);
+    World.tick(1);
+  };
+  finish(it, "The Golem");
+  await clickBox();
+  await World.send(it, { type: "interface_close" }); // the web client's comes second
+  World.tick(4);
+  it.getPacketSender().sendInterface(BANK);
+  await clickBox();
+  assert.deepEqual([it.getInterfaceId(), it.closed.length], [BANK, 1]);
+  it.getPacketSender().sendInterfaceRemoval();
+
+  // The official client's order, with another window up before the button is in, and the button twice.
+  finish(it, "Waterfall Quest");
+  await World.send(it, { type: "interface_close" });
+  World.tick(1);
+  it.getPacketSender().sendInterface(BANK);
+  await clickBox(2);
+  assert.deepEqual([it.getInterfaceId(), it.closed.length], [BANK, 2]);
+  it.getPacketSender().sendInterfaceRemoval();
+
+  // Two ticks late, the click belongs to nothing.
+  finish(it, "Client of Kourend");
+  await World.send(it, { type: "interface_close" });
+  World.tick(3);
+  await clickBox();
+  assert.equal(it.closed.length, 2);
 });
 
 test("each number closes both", async (t) => {
@@ -219,6 +252,25 @@ test("the music of the next area waits for the scroll to close", async (t) => {
   await closeScroll(it);
   ticks(1);
   assert.ok(core.Music.tracksAt(3165, 3487, 0).includes(session.getCurrentMusicTrack()));
+});
+
+test("an area crossed with the scroll open unlocks its tracks there and then", async (t) => {
+  const { it, session, ticks } = listener(t);
+  const unlocked = [];
+  api.onCustomEvent("music:unlock-track", ({ player, trackId }) => { if (player === it) unlocked.push(trackId); });
+  finish(it, "The Golem");
+  ticks(2);
+  assert.deepEqual(unlocked, [], "nothing new where it ended");
+  const next = core.Music.tracksAt(3165, 3487, 0);
+  it.moveTo(new core.Location(3165, 3487, 0));
+  ticks(3);
+  assert.deepEqual(unlocked, [...next], "once each");
+  assert.equal(session.getCurrentMusicTrack(), -1, "and none of them plays");
+  it.moveTo(new core.Location(...HOME, 0));
+  ticks(1);
+  await closeScroll(it);
+  ticks(1);
+  assert.equal(session.getCurrentMusicTrack(), -1);
 });
 
 test("a song a scene starts in the silence is not replaced at the next map square", async (t) => {

@@ -525,6 +525,8 @@ const pendingCompletedScrolls = new WeakMap();
 const preparingCompletionScrolls = new WeakSet();
 /** The cycle a player closed their completion scroll by its button, until its IF_CLOSE is in. */
 const scrollButtonCloses = new WeakMap();
+/** The cycle a client's IF_CLOSE closed the completion scroll, until the button it came with is in. */
+const scrollClientCloses = new WeakMap();
 /** What a quest does once its completion scroll is closed ({ run, asked }: whether the player closed it). */
 const afterScrolls = new WeakMap();
 
@@ -539,6 +541,12 @@ function afterCompletionScroll(player, run) {
 function askScrollClosed({ player }) {
   const after = afterScrolls.get(player);
   if (after && player.getInterfaceId?.() === COMPLETED_GROUP) after.asked = true;
+}
+
+/** "interface:close": the official client sends IF_CLOSE first and the button second, a turn later at most. */
+function clientClosesScroll(event) {
+  if (event.player.getInterfaceId?.() === COMPLETED_GROUP) scrollClientCloses.set(event.player, coreApi.World.getProcessCycle());
+  askScrollClosed(event);
 }
 
 function completionScrollClosed({ player, interfaceId }) {
@@ -562,6 +570,7 @@ function completionScrollKey(player) {
 function openCompletedScroll(player, quest, questPoints) {
   const packet = player.getPacketSender();
   completionScrolls.set(player, quest.key);
+  scrollClientCloses.delete(player);
   const updater = player.getFrameUpdater?.();
   const setText = (uid, text) => {
     updater?.clear?.(uid);
@@ -775,15 +784,22 @@ function describeEncounters(quest, { npcIds }) {
   for (const id of ids) npcIds.add(id);
 }
 
-/** The completion scroll's Close button, and the rating box's, which closes both. */
+/** The completion scroll's Close button, and the rating box's, which closes both. Each scroll is heard to close once. */
 function closeScroll(event) {
-  // IF_CLOSE can arrive a turn before the scroll's own button. A resumed
-  // conversation or menu now owns the chatbox and must not be closed by that late button.
-  if (event.player.getInterfaceId?.() !== COMPLETED_GROUP && chatboxOpen(event.player)) return;
-  if (event.player.getInterfaceId?.() === COMPLETED_GROUP) scrollButtonCloses.set(event.player, coreApi.World.getProcessCycle());
-  askScrollClosed(event);
-  event.player.getPacketSender().sendInterfaceRemoval();
-  widgetsApi.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
+  const { player } = event;
+  const cycle = coreApi.World.getProcessCycle();
+  const clientClosed = scrollClientCloses.get(player);
+  scrollClientCloses.delete(player);
+  if (player.getInterfaceId?.() === COMPLETED_GROUP) {
+    scrollButtonCloses.set(player, cycle);
+    askScrollClosed(event);
+    player.getPacketSender().sendInterfaceRemoval();
+  } else if (clientClosed === undefined || cycle - clientClosed > 1 || chatboxOpen(player)) {
+    // No scroll went with this click, or a conversation or menu has the chatbox by now. A window that is open is not
+    // the scroll's either way, and stays.
+    return;
+  }
+  widgetsApi.emitCustomEvent("quest:completed-scroll-closed", { player, key: completionScrollKey(player) });
 }
 
 function registerQuestWidgets(api) {
@@ -824,7 +840,7 @@ function registerQuestWidgets(api) {
   api.onPlayerLevelUp?.(refreshQuestRequirements);
   api.onCustomEvent("skill-level-up:hold", holdLevelUpForCompletionScroll);
   api.onCustomEvent("interface:close", keepTalkAfterScroll);
-  api.onCustomEvent("interface:close", askScrollClosed);
+  api.onCustomEvent("interface:close", clientClosesScroll);
   api.onCustomEvent("interface:closed", completionScrollClosed);
   api.onCustomEvent("quest:is-complete", answerIsComplete);
   api.onCustomEvent("quest:is-started", answerIsStarted);

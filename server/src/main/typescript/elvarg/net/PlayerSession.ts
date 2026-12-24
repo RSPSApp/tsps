@@ -194,6 +194,8 @@ export class PlayerSession {
   private startingAreaTrack = false;
   /** The map square `silenceMusic` stopped the music in, until something plays again; -1 otherwise. */
   private silencedSquare = -1;
+  /** The area tracks last unlocked while `silenceMusic` kept them from playing. */
+  private tracksUnlockedInSilence: readonly number[] = NO_TRACKS;
 
   /** The selected track last started, or -1: what a jingle resumes. */
   public getCurrentMusicTrack(): number {
@@ -601,6 +603,11 @@ export class PlayerSession {
       const silenced = this.silencedSquare >= 0;
       const silenceOver = silenced && mapSquare(sceneLocation) !== this.silencedSquare;
       const waiting = silenced && (player.getInterfaceId() >= 0 || player.getPacketSender().getChatboxGroupId() >= 0);
+      // Only the music waits for the window: an area entered meanwhile unlocks its tracks.
+      if (!musicHeld && waiting && selectionChanged && !sameTracks(tracks, this.tracksUnlockedInSilence)) {
+        this.tracksUnlockedInSilence = tracks;
+        for (const trackId of tracks) PluginManager.emitCustomEvent("music:unlock-track", { player, trackId });
+      }
       if (!musicHeld && !waiting && (musicArea !== this.lastMusicArea || musicMode !== this.lastMusicMode || selectionChanged || silenceOver)) {
         const areaChanged = musicArea !== this.lastMusicArea;
         const previousMusicMode = this.lastMusicMode;

@@ -3,6 +3,7 @@
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { giveReward } = require("../QuestRuntime");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * The prototype dart: Al Shabim's permission, the experimental anvil, the feathers and the hand-in.
@@ -124,7 +125,7 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
     const { player } = event;
     event.handled = true;
     event.end = true;
-    if (!canForge(player)) return;
+    if (!canForge(player) || ObstacleRunner.isBusy(player)) return;
     const strike = { anim: SMITH_ANIMATION };
     ObstacleRunner.run({ player }, [
       strike,
@@ -222,6 +223,7 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
   }
 
   function finishDart(player) {
+    if (ObstacleRunner.isBusy(player)) return;
     ObstacleRunner.run({ player }, [{ wait: DART_READY_TICKS }], {
       busyVarbit: true,
       onFinish: (completed) => {
@@ -298,8 +300,8 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
     api.onItemOnObject(useOnAnvil);
     api.onItemOnItem(useOnItem);
     api.onNpcDialogueCondition(answerCondition);
-    api.onCustomEvent("npc-dialogue:line", followLine);
-    api.onCustomEvent("npc-dialogue:action", followMessage);
+    onTalk(api, "line", followLine);
+    onTalk(api, "action", followMessage);
   }
 
   return { attach, mayEnterTent, missingMaterials };

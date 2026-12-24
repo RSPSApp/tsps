@@ -11,6 +11,7 @@ const { createFinish, IRENA_NPC_IDS } = require("../touristtrap/Finish.TouristTr
 const chatheads = require("../touristtrap/Chatheads.TouristTrap");
 const { createMineDoor } = require("../touristtrap/MineDoor.TouristTrap");
 const { Stage } = require("../touristtrap/Stages.TouristTrap");
+const { onTalk } = require("../touristtrap/Talks.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 /**
  * The Tourist Trap (members).
@@ -757,9 +758,9 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onObjectInteraction("Tent door", { "Walk-through": walkThroughTent });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:line", skipPineappleThanks);
+  onTalk(api, "action", handleAction);
+  onTalk(api, "choice", handleChoice);
+  onTalk(api, "line", skipPineappleThanks);
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction("Mine cave", { "Walk through": enterDeepMine });
   api.onItemOnNpc(handleItemOnNpc);

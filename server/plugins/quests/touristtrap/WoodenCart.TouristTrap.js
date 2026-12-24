@@ -2,6 +2,7 @@
 
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * The wooden cart out of the camp: Ana loaded onto it, its driver talked round, and the ride past the gates.
@@ -165,8 +166,8 @@ function createWoodenCart(api, { startTranscript, stageOf, advance, giveItem }) 
     api.onObjectInteraction("Wooden cart", { Search: searchCart });
     api.onItemOnObject(useOnCart);
     api.onNpcDialogueCondition(answerCondition);
-    api.onCustomEvent("npc-dialogue:line", followLine);
-    api.onCustomEvent("npc-dialogue:action", followMessage);
+    onTalk(api, "line", followLine);
+    onTalk(api, "action", followMessage);
   }
 
   return { attach, driverVariant, agree };

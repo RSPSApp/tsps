@@ -1,6 +1,7 @@
 "use strict";
 
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * The Mercenary Captain at the camp's gate: his talk, the fight and the metal key.
@@ -103,8 +104,8 @@ function createCaptain(api, { stageOf, advance }) {
   }
 
   function attach() {
-    api.onCustomEvent("npc-dialogue:line", followLine);
-    api.onCustomEvent("npc-dialogue:action", followAction);
+    onTalk(api, "line", followLine);
+    onTalk(api, "action", followAction);
     api.onCustomEvent("combat:damage-applied", noteReflection);
     api.onNpcBeforeDeath(noteKiller);
     api.onNpcDeathAnimation(fall);

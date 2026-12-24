@@ -5,6 +5,7 @@ const { inMine, inCamp, inDesert, onGrounds } = require("./Places.TouristTrap");
 const { startDialogue } = require("../QuestRuntime");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * Ana's way out of the mine in her barrel: the mine carts, the lift and its winch, and the guards who take her back.
@@ -168,6 +169,7 @@ function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarb
 
   /** The stage moves with the jump (8292afa5 t6267); the box comes on landing. */
   function ride(player, landing, text) {
+    if (ObstacleRunner.isBusy(player)) return;
     if (landing === EAST_LANDING && stageOf(player) >= Stage.GUARD_DISTRACTED) advance(player, Stage.IN_EAST_MINE);
     ObstacleRunner.run({ player }, [
       { anim: CART_JUMP_ANIMATION, delay: 25 }, { fade: "out" }, { wait: 3 },
@@ -177,6 +179,7 @@ function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarb
 
   /** 8292afa5 t6245-6254, 002fadcb t4259-4268. */
   function fallOff(player) {
+    if (ObstacleRunner.isBusy(player)) return;
     ObstacleRunner.run({ player }, [
       { anim: CART_FALL_ANIMATION }, { wait: 9 }, { hit: 3 }, { sound: HURT_SOUND, delay: 20 },
     ]);
@@ -310,8 +313,8 @@ function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarb
     api.onObjectInteraction("Winch bucket", { Use: useLift });
     api.onObjectInteraction("Winch", { Operate: operateWinch });
     api.onItemOnObject(useOnObject);
-    api.onCustomEvent("npc-dialogue:action", playStep);
-    api.onCustomEvent("npc-dialogue:line", playLine);
+    onTalk(api, "action", playStep);
+    onTalk(api, "line", playLine);
     api.onNpcDialogueCondition(answerCondition);
   }
 

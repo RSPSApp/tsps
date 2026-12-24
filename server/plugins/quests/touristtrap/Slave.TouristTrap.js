@@ -2,6 +2,7 @@
 
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * The male slave by the mine door: picking the lock on his chains, the guard who may see it, and the trade of clothes.
@@ -135,6 +136,7 @@ function createSlave(api, { startTranscript, stageOf, advance, guards, succeeds,
 
   /** The guard who saw it: three lines that move on by themselves, then the arrest. */
   function spotted(player, guard) {
+    if (ObstacleRunner.isBusy(player)) return;
     const say = (npcId, name, text) => new NpcDialogue(-1, npcId, text, name, ALARMED_HEAD).sendHeld(player);
     ObstacleRunner.run({ player }, [
       // The conversation closes its chatbox as it ends, so the scene starts a tick on.
@@ -187,8 +189,8 @@ function createSlave(api, { startTranscript, stageOf, advance, guards, succeeds,
     api.persistAttribute(ATTEMPTS_ATTRIBUTE, 0);
     api.persistAttribute(TRADE_OPEN_ATTRIBUTE, false);
     api.onNpcDialogueCondition(answerCondition);
-    api.onCustomEvent("npc-dialogue:line", followLine);
-    api.onCustomEvent("npc-dialogue:action", followMessage);
+    onTalk(api, "line", followLine);
+    onTalk(api, "action", followMessage);
   }
 
   return { attach, showAttempts, tradeOpen };

@@ -205,7 +205,7 @@ test('missing supplies keep the actual conversation from granting permission',as
   const f=tentActor(t);supplies(f,2);await permissionConversation(f);assert.equal(quest().getStage(f.p),HAS_PLANS);
 });
 test('permission rechecks supplies on continue and ignores other NPCs and quest stages',t=>{
-  const f=tentActor(t);supplies(f);let e={player:f.p,npcId:SHABIM,text:PERMISSION_LINE,step:{npc:PERMISSION_LINE},playing:{page:'The Tourist Trap'}};PM.emitCustomEvent('npc-dialogue:line',e);assert.equal(typeof e.after,'function');
+  const f=tentActor(t);supplies(f);let e={player:f.p,npcId:SHABIM,text:PERMISSION_LINE,step:{npc:PERMISSION_LINE},playing:{page:'The Tourist Trap'},startedOn:f.p.getLocation().clone()};PM.emitCustomEvent('npc-dialogue:line',e);assert.equal(typeof e.after,'function');
   f.p.getInventory().deleteNumber(core.ItemIdentifiers.BRONZE_BAR,1);e.after();assert.equal(quest().getStage(f.p),HAS_PLANS);
   supplies(f);quest().setStage(f.p,30);e.after();assert.equal(quest().getStage(f.p),30);
   const unrelated={player:f.p,npcId:GUARD,text:PERMISSION_LINE,step:{npc:PERMISSION_LINE}};PM.emitCustomEvent('npc-dialogue:line',unrelated);assert.equal(unrelated.after,undefined);

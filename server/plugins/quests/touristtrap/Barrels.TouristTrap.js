@@ -2,6 +2,7 @@
 
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * The barrels: an empty one to take, the one the mine cart brought Ana in, and the one the winch hauls up.
@@ -99,7 +100,7 @@ function createBarrels(api, { startTranscript, stageOf, advance, giveItem }) {
 
   function attach() {
     api.onObjectInteraction("Barrel", { Search: search, "Look-in": lookIn, "Look in": lookIn });
-    api.onCustomEvent("npc-dialogue:action", followMessage);
+    onTalk(api, "action", followMessage);
   }
 
   return { attach };

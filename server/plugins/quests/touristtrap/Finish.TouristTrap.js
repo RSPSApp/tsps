@@ -2,6 +2,7 @@
 
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * Irena at the Shantay Pass: how the quest starts, and Ana's return and the two skills that end it.
@@ -64,6 +65,7 @@ function createFinish(api, { startTranscript, stageOf, advance, giveReward, refr
   /** The chat closes, `steps` play, and the talk goes on from the line `from` matches. */
   function pauseThen(player, steps, npcId, from, options) {
     player.getPacketSender().sendInterfaceRemoval();
+    if (ObstacleRunner.isBusy(player)) return;
     ObstacleRunner.run({ player }, steps, {
       ...options, onFinish: (completed) => { if (completed) talkFrom(player, npcId, from); },
     });
@@ -179,9 +181,9 @@ function createFinish(api, { startTranscript, stageOf, advance, giveReward, refr
     api.persistAttribute(ANA_FREED_ATTRIBUTE, false);
     api.onNpcInteraction("Irena", { "Talk-to": talkToIrena });
     api.onNpcInteraction("Ana", { "Talk-to": talkToAna });
-    api.onCustomEvent("npc-dialogue:line", followLine);
-    api.onCustomEvent("npc-dialogue:choice", chooseSkill);
-    api.onCustomEvent("npc-dialogue:action", followMessage);
+    onTalk(api, "line", followLine);
+    onTalk(api, "choice", chooseSkill);
+    onTalk(api, "action", followMessage);
   }
 
   return { attach, irenaVariant, anaFreed, settle };

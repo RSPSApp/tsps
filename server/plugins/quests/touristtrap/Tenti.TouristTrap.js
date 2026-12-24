@@ -1,6 +1,7 @@
 "use strict";
 
 const { Stage, PAGE } = require("./Stages.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 
 /**
  * The way to a Tenti pineapple, up to the plans: the cave guard's wish, Al Shabim's price, and Captain Siad's office.
@@ -129,8 +130,8 @@ function createTenti(api, { startTranscript, stageOf, advance, giveItem }) {
     api.persistAttribute(SEARCHED_BOOKCASE_ATTRIBUTE, false);
     api.persistAttribute(DISTRACTED_SIAD_ATTRIBUTE, false);
     api.onNpcDialogueCondition(answerCondition);
-    api.onCustomEvent("npc-dialogue:line", followLine);
-    api.onCustomEvent("npc-dialogue:action", followMessage);
+    onTalk(api, "line", followLine);
+    onTalk(api, "action", followMessage);
     api.onObjectInteraction("Bookcase", { Search: searchBookcase });
     api.onObjectInteraction("Chest", { Open: openChest });
   }

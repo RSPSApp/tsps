@@ -1307,8 +1307,6 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       return "obtaining-the-lunar-clothing-talking-to-meteora-while-holding-the-tiara";
     }
     if (player.getAttribute(METEORA_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(METEORA_INTRO_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_MONK_AMULET, 1);
       return "obtaining-the-lunar-clothing-talking-to-meteora-about-the-amulet";
     }
     return "obtaining-the-lunar-clothing-talking-to-meteora-before-getting-the-tiara";
@@ -1328,18 +1326,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectRimae(player) {
     const stage = stageOf(player);
     if (stage < STAGE_LUNAR_ISLE) return null;
-    if (stage >= STAGE_STAFF_GIVEN) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_MONK_TANCLOTHES, 1);
+    // Until she has told of the clothes (handleLine), she has that to tell first.
+    if (stage >= STAGE_STAFF_GIVEN && player.getAttribute(RIMAE_INTRO_ATTRIBUTE) === true) {
       if (held(player, SUQAH_HIDE)) {
         return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-while-holding-suqah-hides";
       }
       return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-before-getting-suqah-hides";
-    }
-    if (player.getAttribute(RIMAE_INTRO_ATTRIBUTE) !== true) {
-      player.setAttribute(RIMAE_INTRO_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_MONK_TANCLOTHES, 1);
-      return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
     }
     return "obtaining-the-lunar-clothing-talking-to-rimae-sirsalis-about-the-ceremonial-clothes";
   }
@@ -1657,6 +1649,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
   }
 
+  /** One of the moonclan's hints about the ceremonial clothes heard: kept, and shown to the client. */
+  function hintHeard(player, attribute, varbit) {
+    player.setAttribute(attribute, true);
+    player.getPacketSender().sendVarbit(varbit, 1);
+  }
+
   function handleLine(event) {
     if (!pageGuard(event)) return;
     const { player, npcId } = event;
@@ -1725,6 +1723,16 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     }
     if (npcId === RIMAE_ID && text.includes("[number] gp")) {
       event.text = text.replace("[number]", String(player.getInventory().getAmount(SUQAH_HIDE) * 100));
+      return;
+    }
+    // The hints count as heard once they are told, not when the talk opens: Meteora's as the line about the theft is shown, Rimae's
+    // once the last line of her explanation is continued.
+    if (npcId === METEORA_ID && text.startsWith("Ah, is bad, yeah?")) {
+      event.before = () => hintHeard(player, METEORA_INTRO_ATTRIBUTE, VARBIT_MONK_AMULET);
+      return;
+    }
+    if (npcId === RIMAE_ID && text.startsWith("harmony with them")) {
+      event.after = () => hintHeard(player, RIMAE_INTRO_ATTRIBUTE, VARBIT_MONK_TANCLOTHES);
       return;
     }
     if (npcId === METEORA_ID && text.startsWith("Sure, yeah, gimmie it yo.")) {

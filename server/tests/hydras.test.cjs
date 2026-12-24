@@ -142,7 +142,7 @@ function player(x, y, { immune = false } = {}) {
 
 test("the hydra gets its own combat method, one per attack, and its basics don't poison", () => {
   assert.equal(providers.length, 1);
-  assert.deepEqual(providers[0].ids, [8609]);
+  assert.deepEqual(providers[0].ids, [8609, 10402], "the hydra and its superior (superior-slayer-monsters.test.cjs)");
   assert.equal(providers[0].options.singleton, false);
   const poison = events.find((event) => event.name === "combat:npc-poison");
   const event = { attacker: hydra(0, 0), handled: false };

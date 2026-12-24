@@ -56,9 +56,11 @@ function dropOnDeath(game, player, where) {
   drop(fragment, carried[fragment]);
 }
 
+/** Every death starts here, and only one that begins in a game is the game's. */
 function dyingStarts(event) {
   const game = Match.gameOf(event.player);
   if (game) dying.set(event.player, game);
+  else dying.delete(event.player);
 }
 
 /** The core drops ordinary bones at every death; the arena's own are Soul Wars bones. */

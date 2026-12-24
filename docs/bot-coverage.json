@@ -314,7 +314,7 @@
         "date": "2026-12-24",
         "result": "On a local server a plan bot on the expert kit walked from Hosidius through the webs to her and killed her twice."
       },
-      "notes": "Expert 10 of 10, average 8 of 8, learner 0 of 8 (too weak a kit). The shared lair only: the script does not pay for the private one. Melee kits."
+      "notes": "Expert 30 of 30, average 8 of 8, learner 0 of 8 (too weak a kit). Needs #10264: without it a spawn can come up in a wall niche out of reach, and the expert kit then lost up to 8 of 10 fights. The shared lair only: the script does not pay for the private one. Melee kits."
     },
     {
       "id": "scorpia",

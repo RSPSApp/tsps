@@ -32,7 +32,7 @@ const inLair = (sdk, boss) => within(boss.lair, sdk.client.read.getPlayer());
 
 /** What the script remembers of this visit; a fresh one each time it goes in. */
 function newVisit() {
-  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0 };
+  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null };
 }
 
 /** Whether a click of this kind may be made now (not again until it has had time to work). */
@@ -53,6 +53,7 @@ function look(sdk, boss, visit, me, mode, tick) {
     visit.killedAt = tick;
     visit.lootTries.clear();
     visit.healTries = 0;
+    visit.wounded = false;
     main = null;
   }
   const minions = npcs.filter((npc) => npc.hitpoints > 0 && (boss.healers?.includes(npc.name) || (boss.minions.includes(npc.name)
@@ -195,6 +196,11 @@ function turn(ctx, boss, skill, random = Math.random) {
     state.kills += 1;
     log(`Kill ${state.kills}: ${boss.name}`);
   }
+  if (main) {
+    // A health bar that has faded shows as full: one seen wounded stays wounded.
+    visit.wounded = main.hitpoints < main.maxHitpoints || (visit.wounded && visit.mainIndex === main.index);
+    visit.mainIndex = main.index;
+  }
   const fighting = !!main || attackers.length > 0 || minions.length > 0 || visit.memory.attacks.length > 0;
   const own = Gear.styleOf(sdk, read.self()) ?? "melee";
   pray(sdk, state, fighting ? Cues.incomingStyle(visit.memory, boss, tick) : null, own, skill);
@@ -219,8 +225,8 @@ function turn(ctx, boss, skill, random = Math.random) {
 
   const looting = !main && !visit.leaving && loot(sdk, boss, visit, me, params.lootValue, tick);
   const why = visit.leaving ?? reasonToLeave({
-    // One that is back at full health is not a fight yet: some are up again before the player could have left.
-    fighting: !!main && main.hitpoints < main.maxHitpoints, looting, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
+    // One that is untouched is not a fight yet: some are up again before the player could have left.
+    fighting: !!main && visit.wounded, looting, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
     enoughKills: params.kills > 0 && state.kills >= params.kills,
   });
   if (why) {

@@ -38,5 +38,5 @@ The ten sound ids, from the Wiki's sound file pages: opal 2918, jade 2916, pearl
 ## Not done
 
 - **Jade against monsters:** the Wiki's chance table gives jade a 6% chance against monsters, but its Stun page calls Earth's Fury a PvP effect. Jade only procs against players here.
-- **Ruby special cases:** Ruby's lower cap on monsters with infinite hitpoints, and the Corporeal Beast taking a ruby proc in full, need those fights to say so.
+- **Ruby special cases:** Ruby's lower cap on monsters with infinite hitpoints (the Gemstone Crab has 300 for it), and the Corporeal Beast taking a ruby proc in full, need those fights to say so.
 - **Other players' sounds:** whether bystanders or a PvP target hear the proc sound isn't captured. Only the shooter gets it.

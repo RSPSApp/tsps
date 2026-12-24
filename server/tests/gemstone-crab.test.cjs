@@ -32,6 +32,9 @@ function fakeNpc(id, x, y, z) {
     getLocation: () => npc.location,
     setScriptedMovement(value) { npc.scripted = value; },
     setHitpointsLocked(value) { npc.locked = value; },
+    setUntargetable(value) { npc.untargetable = value; },
+    getCombat: () => ({ getHitQueue: () => ({ holdIncomingFor(ticks) { npc.held = ticks; } }) }),
+    setDisplayedHealth(value) { npc.shown = value; },
     setMaxHitpoints(value) { npc.max = value; },
     setHitpoints(value) { npc.hitpoints = value; },
     getHitpoints: () => npc.hitpoints,
@@ -45,7 +48,7 @@ function fakeNpc(id, x, y, z) {
 }
 
 const spawned = [];
-const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], login: [], commands: {}, persisted: new Map() };
+const hooks = { npc: [], objects: {}, zonesEnter: [], zonesExit: [], dealt: [], login: [], logout: [], commands: {}, persisted: new Map() };
 const GemstoneCrab = require("../plugins/bosses/GemstoneCrab.plugin");
 // The HUD is the BossHud plugin's, reached through custom events.
 const customHandlers = new Map();
@@ -65,6 +68,7 @@ GemstoneCrab.register({
   },
   onServerStartup() {},
   onPlayerLogin: (handler) => hooks.login.push(handler),
+  onPlayerLogout: (handler) => hooks.logout.push(handler),
   onPlayerDealtDamage: (handler) => hooks.dealt.push(handler),
   onNpcInteraction: (handler) => hooks.npc.push(handler),
   onObjectInteraction: (name, actions) => { hooks.objects[name] = actions; },
@@ -173,19 +177,25 @@ test("the crab rises with its time as its hitpoints, burrows, leaves its shell a
   assert.deepEqual([crab.location.getX(), crab.location.getY()], SPOTS[state.spot].crab);
   assert.equal(crab.locked, true, "hits never lower its hitpoints");
   assert.equal(crab.scripted, true, "core combat doesn't move it or attack with it");
-  assert.equal(crab.max, 902, "its lifetime lower bound (captured rev 243 basehp=902)");
-  assert.deepEqual(crab.bar, { id: 20, width: 120 });
+  assert.equal(state.lifetime, 902, "its lifetime lower bound (captured rev 243 basehp=902)");
+  assert.deepEqual([crab.hitpoints, crab.max], [300, 300], "what a ruby bolt counts");
+  assert.deepEqual(crab.shown, { current: 120, max: 120, bar: { id: 20, width: 120 } }, "it rises with its bar full");
   assert.equal(crab.xp, undefined, "its -12.5% comes from npc-combat-xp-bonuses.json, not the plugin");
   assert.deepEqual(crab.animations, [12481]);
   assert.deepEqual(crab.graphics, [3454], "it rises with vfx_crab_boss_death");
 
   tick();
-  assert.equal(crab.hitpoints, 901, "a tick of its time gone");
+  assert.equal(crab.shown.current, 119, "a tick of its time gone");
+  assert.equal(crab.hitpoints, 300);
+  assert.notEqual(crab.untargetable, true);
   const firstSpot = state.spot;
   for (let t = 0; t < 901; t++) tick();
   assert.deepEqual(crab.animations.slice(-1), [12482], "it burrows when its time is up");
   assert.deepEqual(crab.graphics.slice(-1), [3454]);
-  assert.equal(crab.hitpoints, 1, "never 0, which would kill it (a death, drops, a respawn)");
+  assert.equal(crab.shown.current, 0, "its bar empty");
+  assert.equal(crab.hitpoints, 300, "never 0, which would kill it (a death, drops, a respawn)");
+  assert.equal(crab.untargetable, true, "out of everyone's reach");
+  assert.equal(crab.held, 29, "and later splats wait past its going");
   for (let t = 0; t < 2; t++) tick();
   assert.equal(state.shell.blocker.getId(), 32740, "its blocking loc goes down 2 ticks in");
   assert.equal(state.shell.npc, null);
@@ -205,6 +215,27 @@ test("the crab rises with its time as its hitpoints, burrows, leaves its shell a
   for (let t = 0; t < 4; t++) tick();
   assert.equal(shell.removed, true);
   assert.equal(state.shell, null);
+});
+
+test("its bar and HUD count down to 9, then show 5 for four ticks and 0 for the last four, as recorded", () => {
+  withRandom(0, () => spawnCrab());
+  const [x, y] = SPOTS[state.spot].crab;
+  const zone = (list) => list.find(({ zone }) => zone.minX <= x && x <= zone.maxX && zone.minY <= y && y <= zone.maxY);
+  const p = player("p", x - 3, y); // out of its reach
+  zone(hooks.zonesEnter).handler({ player: p });
+  const { crab } = state;
+  state.endsAt = state.tick + 13;
+  const shown = [];
+  while (!state.burrow) {
+    tick();
+    if (!state.burrow) shown.push([crab.shown.current, p.varbits.get(6099)]);
+    assert.ok(crab.hitpoints > 0, "still up, and hits still count");
+  }
+  // The bar's fill, of 120, is 1 + floor(time x 119 / lifetime) in every recorded one: 2 for 8 of 902 and up.
+  assert.deepEqual(shown, [[2, 12], [2, 11], [2, 10], [2, 9], [1, 5], [1, 5], [1, 5], [1, 5], [0, 0], [0, 0], [0, 0], [0, 0]]);
+  assert.deepEqual([crab.shown.max, crab.shown.bar], [120, { id: 20, width: 120 }]);
+  assert.equal(p.varbits.get(6099), 0);
+  zone(hooks.zonesExit).handler({ player: p });
 });
 
 test("it reaches players beside or under its 5x5, but not on its centre tile", () => {
@@ -275,6 +306,33 @@ test("the 16 top damage dealers may mine the shell, once each, for three gems", 
   assert.match(top.messages.at(-1), /^You mine an uncut [a-z ]+ from the crab shell\.$/);
   mine(top);
   assert.equal(top.messages.at(-1), "You have already taken your share of this crab's shell.");
+});
+
+test("logging out once it has burrowed loses the right to mine its shell", () => {
+  const mine = (p) => hooks.npc.forEach((handler) => handler({ player: p, npc: state.shell.npc, clickType: 1 }));
+  const burrowed = (leave) => {
+    withRandom(0, () => spawnCrab());
+    const names = ["stays", "leaves"];
+    const players = names.map((name) => player(name, 0, 0));
+    for (const p of players) hooks.dealt.forEach((handler) => handler({ player: p, target: state.crab, hit: { getTotalDamage: () => 5 } }));
+    state.endsAt = state.tick;
+    for (let t = 0; t < 5; t++) {
+      if (t === leave) hooks.logout.forEach((handler) => handler({ player: players[1] }));
+      tick();
+    }
+    if (leave === 5) hooks.logout.forEach((handler) => handler({ player: players[1] }));
+    players.forEach(mine);
+    return players.map((p) => p.messages.at(-1));
+  };
+  const refused = "Your understanding of the gemstone crab is not great enough to mine its shell.";
+  for (const leave of [1, 3, 5]) {
+    const [stays, leaves] = burrowed(leave);
+    assert.notEqual(stays, refused);
+    assert.equal(leaves, refused, `${leave} ticks in`);
+    state.shell.expiresAt = state.tick;
+    tick();
+    Object.assign(state, { crab: null, burrow: null, damage: new Map() });
+  }
 });
 
 test("the burrow messages go to the players at its mine, not the whole world", () => {
@@ -371,9 +429,9 @@ test("Mine 2 cave crawl lands at captured (1352, 3122), lifetime spans [902, 110
   assert.equal(hooks.persisted.get("gemstone-crab:kills"), 0, "kill count attribute is registered for PlayerSave with default 0");
 
   withRandom(0, () => spawnCrab());
-  assert.equal(state.crab.max, 902, "lifetime lower bound covers captured rev 243 basehp=902");
+  assert.equal(state.lifetime, 902, "lifetime lower bound covers captured rev 243 basehp=902");
   withRandom(0.999999, () => spawnCrab());
-  assert.equal(state.crab.max, 1100, "lifetime upper bound covers captured rev 241 basehp=1100");
+  assert.equal(state.lifetime, 1100, "lifetime upper bound covers captured rev 241 basehp=1100");
 
   const { locate } = GemstoneCrab._test;
   state.spot = 1;

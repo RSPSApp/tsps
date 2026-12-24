@@ -60,7 +60,7 @@ before(async () => {
         removed: false,
         getId: () => definition.id,
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
-        isDying: () => false,
+        isDying: false,
         getHitpoints: () => 100,
         getCombat: () => ({ setTarget(target) { npc.attackTarget = target; } }),
       };

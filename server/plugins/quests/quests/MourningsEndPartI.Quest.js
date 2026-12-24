@@ -220,12 +220,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const HQ_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38; // 8783 at 2542,3327
   const HQ_LADDER = ObjectIdentifiers.LADDER_84; // 8785 at 2044,4650
   const DEVICE_CHEST = ObjectIdentifiers.CLOSED_CHEST_15; // 8797 at 2039,4633
-  // The torture-chamber doors have no open variant in the cache, so the quest
-  // itself walks the player through them: 8788 at 2037,4633 and 8789 at 2034,4636.
-  const HQ_TORTURE_DOORS = new Set([
-    ObjectIdentifiers.DOOR_204, // 8788
-    ObjectIdentifiers.DOOR_205, // 8789
-  ]);
+  // The torture chamber's door, at 2037,4633: the quest itself walks the player through it.
+  const HQ_TORTURE_DOOR = ObjectIdentifiers.DOOR_204; // 8788
   // The rack is placed as the nameless 8794, which transforms to 8795
   // "Gnome on a rack" (Talk-to / Release) while the gnome sits on it.
   const GNOME_RACK = 8794;
@@ -1244,8 +1240,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   }
 
   /**
-   * The torture-chamber doors have no open variant in the cache, so Doors.plugin.js
-   * leaves Open unhandled; once Essyllt has recruited the player the quest walks
+   * Doors.plugin.js leaves this door's Open unhandled; once Essyllt has recruited the player the quest walks
    * them across to the first free tile on the far side (as Curse of Arrav does).
    */
   function passThroughTortureDoor(event) {
@@ -1301,7 +1296,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       openHqTrapdoor(event);
       return;
     }
-    if (HQ_TORTURE_DOORS.has(objectId)) {
+    if (objectId === HQ_TORTURE_DOOR) {
       passThroughTortureDoor(event);
       return;
     }

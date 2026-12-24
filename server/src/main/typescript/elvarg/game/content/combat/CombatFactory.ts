@@ -1112,6 +1112,11 @@ export class CombatFactory {
         if (candidate.isNpc() && candidate.getTimers().has(TimerKey.ATTACK_IMMUNITY)) {
             return false;
         }
+        const area = attacker.getArea();
+        if (typeof area?.canHitSecondary === "function"
+            && PluginManager.callArea(area, "canHitSecondary", attacker, primaryTarget, candidate) === false) {
+            return false;
+        }
         if (CombatFactory.canAttackByPolicy(attacker, candidate) !== CanAttackResponse.CAN_ATTACK) {
             return false;
         }

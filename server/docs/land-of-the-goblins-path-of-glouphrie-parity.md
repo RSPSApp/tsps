@@ -61,8 +61,8 @@ relog restoration are implemented and covered by the focused test.
 | 12 -> 14 | Unlock the strongroom gate, read the diary | gate key/pass, lectern chapters with captured diary-vision camera tracks |
 | 14 -> 16 | Sing the crystal chime, machine ready | bowl objects, seed/chime, three diary chapters |
 | 16 -> 18 -> 20 | Solve Yewnock's machine, reveal and kill Dumpling | machine 848 and exchanger 849 with the disc side panel 852, as recorded (rsprox 243/970523), Dumpling reveal camera tracks, owned creature |
-| 20 -> 22 -> 24 | Bolren, then Gianne jnr. | dialogue lines/choices, Longramble spawn |
-| 24 -> 26 -> 28 | Find Longramble, deliver toads/mint cake | Longramble transcript, trade actions |
+| 20 -> 22 -> 24 | Bolren, then Gianne jnr. | Gianne gives the coordinates at stage 24 (varbit 15288 = 26). The player's client then shows the single world spawn (12505) as Longramble (12466). |
+| 24 -> 26 -> 28 | Meet Longramble and hear him out | Dialogue advances the quest to stage 28. Trading tangled toad's legs for mint cake is optional. |
 | 26 -> 30 -> 32 -> 34 -> 36 | Spirit tree conversations | dying-tree Talk-to/variant sequence |
 | 36 -> 38 | Use the crystal chime on Incomitatus | `QJ5K9p`, capture camera track, tree object swap |
 | 38 -> 40 -> 42 | Thank the tree, enter the Poison Waste sewer | tree object, sewer entrance |

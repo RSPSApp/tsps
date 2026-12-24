@@ -1048,7 +1048,8 @@ module.exports = function registerMountainDaughterQuest(api) {
     const entering = player.getLocation().getY() < ROCKSLIDE_TILE.getY();
     // The rockslide is 2 tiles wide (2760-2761); the climb keeps the column the player stands in.
     const column = Math.min(ROCKSLIDE_TILE.getX() + 1, Math.max(ROCKSLIDE_TILE.getX(), player.getLocation().getX()));
-    if (stage < STAGE_STARTED) {
+    // He keeps a player out before the quest, but not in: the rope leads into the camp at any stage.
+    if (entering && stage < STAGE_STARTED) {
       startTranscript(api, player, GUARD_ENTRANCE_NPC_ID, GUARD_PAGE, "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-entering-before-mountain-daughter-quest");
       return;
     }

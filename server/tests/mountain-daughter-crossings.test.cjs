@@ -152,6 +152,7 @@ test("the flat stones without a plank: in, and a swim to the north shore (a9ef97
 
 for (const [name, at, stage, line, more, to, move] of [
   ["out of the camp (a35486c4 t897-t900)", [2761, 3660], 20, "Go, outerlander, and do not hurry back.", [], [2761, 3657], [[2761, 3660], [2761, 3657], [30, 94], SOUTH]],
+  ["out of the camp before the quest, for a player who came in by the rope", [2761, 3660], 0, "Go, outerlander, and do not hurry back.", [], [2761, 3657], [[2761, 3660], [2761, 3657], [30, 94], SOUTH]],
   ["into the camp (a35486c4 t1213-t1223)", [2761, 3657], 20, "I suppose I might as well let you pass now, since I can't seem to stop you anyway.", ["Just remember that I'm watching you."], [2761, 3660], [[2761, 3657], [2761, 3660], [30, 94], NORTH]],
 ]) test(`the rockslide ${name}: the guard first, then the climb`, async (t) => {
   const f = actor(t, at, { stage });

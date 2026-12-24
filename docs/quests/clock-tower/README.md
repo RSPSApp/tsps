@@ -42,7 +42,7 @@ Ticks are the first capture's unless another is named.
 - **The start** (10796-10854): Kojo's lines as the transcript has them ("Oh, thank you kindly!"), the menu
   "Start the Clock Tower quest?" `Yes.|No.`. Varp 10 -> 1 and "You've started a new quest: Clock Tower"
   come as "Well, I'll do my best." is continued, the same tick his "Thank you again! ..." line opens; not
-  when "Yes." is picked. The chathead animations of every line are in
+  when "Yes." is picked. The chathead animations of the first and last talks' lines are in
   `server/plugins/quests/data/chathead-animations.json`.
 - **Ladders and stairs.** Every cellar ladder lands on the tile across from where the player stood, 6400
   tiles north or south: the tower's (2566,3242 from 2566,3243 to 2566,9643; back up from 2566,9641 to
@@ -90,10 +90,12 @@ Ticks are the first capture's unless another is named.
 
 ## The watch (capture 2597)
 
-A separate revision 229 capture (rsprox 2597, ticks 2734-2758) has Kojo's watch conversation, the quest
+A separate, older recording (rsprox.net 2597, revision 229.1, 2025-03-15, normal world 367, ticks 2734-2758) has Kojo's watch conversation, the quest
 complete (varp 10 = 8) and a chart and sextant in the pack. His lines and the player's are the "Brother
 Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) showing the watch at zoom
-400, and the watch is in the pack the tick the box opens (2744), not when it is continued.
+400, and the watch is in the pack the tick the box opens (2744), not when it is continued. The heads of the eight lines
+(2736-2743) are 567, 567, 588, 610, 589, 591, 588 and 567. `ClockTower.Quest.js` sets them for this talk only, because
+the shared table has 588 for the player's "Hello.". The recording doesn't show Kojo spoken to again with the watch held.
 
 ## Not from the capture
 

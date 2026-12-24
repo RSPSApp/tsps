@@ -56,6 +56,19 @@ module.exports = function registerClockTowerQuest(api) {
   const SCROLL_ITEM_ZOOM = 400;
 
   const PAGE = "Clock Tower";
+  // Kojo's watch talk and its heads (rsprox.net 2597, revision 229.1, ticks 2736-2743). They hold for this talk
+  // only: the shared table has another head for the player's "Hello.".
+  const WATCH_VARIANT = "with-a-chart-and-sextant-in-the-inventory";
+  const WATCH_TALK_HEADS = {
+    "Hello.": 567,
+    "Hello, traveller, how can I help?": 567,
+    "I'm trying to learn how to be a navigator.": 588,
+    "I don't know if I can help you there.": 610,
+    "The professor from the Observatory says that I need a watch.": 589,
+    "Ah, that I can help you with. I've been tinkering with this new idea of a watch and made a few. The problem is the villagers don't see the point as they have the Clock Tower!": 591,
+    "Can I have one?": 588,
+    "You can have this one! It's the display model.": 567,
+  };
   const START_HOOK = "quest:clock-tower:start";
   // Live sets varp 10 to 1 as "Well, I'll do my best." is continued, the same tick Kojo's warning
   // opens (tick 10849), not when "Yes." is picked (tick 10826).
@@ -293,7 +306,7 @@ module.exports = function registerClockTowerQuest(api) {
     // The watch is a separate Brother Kojo route that shares the NPC page.
     if (!questActive(player) && !held(player, WATCH_ITEM_ID) &&
         held(player, SEXTANT_ITEM_ID) && held(player, CHART_ITEM_ID)) {
-      return { page: "Brother Kojo", variant: "with-a-chart-and-sextant-in-the-inventory" };
+      return { page: "Brother Kojo", variant: WATCH_VARIANT };
     }
     if (stage >= STAGE_COMPLETE) return { page: "Brother Kojo", variant: "after-clock-tower" };
     if (stage >= STAGE_ALL_PLACED) return "finishing-up";
@@ -336,7 +349,9 @@ module.exports = function registerClockTowerQuest(api) {
   /** Line events come as a branch is built; `before` runs as this line is shown. */
   function handleLine(event) {
     const { player, npcId, text } = event;
-    if (npcId !== KOJO_NPC_ID || !pendingStart.has(player) || text !== START_LINE) return;
+    if (npcId !== KOJO_NPC_ID) return;
+    if (event.playing?.variant === WATCH_VARIANT) event.expression = WATCH_TALK_HEADS[text] ?? event.expression;
+    if (!pendingStart.has(player) || text !== START_LINE) return;
     const previous = event.before;
     event.before = () => {
       previous?.();

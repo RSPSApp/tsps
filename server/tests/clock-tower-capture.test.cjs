@@ -963,6 +963,7 @@ test('Kojo\'s watch with a chart and a sextant: the recorded lines, then an item
   started(f, 6, 0b11111);
   f.give(I().CHART); f.give(I().SEXTANT);
   const kojo = f.npc(KOJO(), [2569, 3249, 0]);
+  const heads = trackHeads(t, f);
   await f.clickNpc(kojo, 1);
   let heldWhenShown = null;
   const lines = await f.talk([], { onLine: (line) => { if (line[0] === 'item') heldWhenShown = f.amount(I().WATCH); } });
@@ -977,6 +978,7 @@ test('Kojo\'s watch with a chart and a sextant: the recorded lines, then an item
     ['npc', KOJO(), "You can have this one! It's the display model."],
     ['item', I().WATCH, 'Brother Kojo has given you a watch.'],
   ]);
+  assert.deepEqual(heads, [567, 567, 588, 610, 589, 591, 588, 567], 'the heads, line by line, of rsprox.net 2597 (revision 229.1, ticks 2736-2743)');
   assert.equal(heldWhenShown, 1, 'the watch is in the pack as the box opens');
   assert.equal(f.amount(I().WATCH), 1, 'one watch');
 

@@ -45,6 +45,7 @@ const DOORS = {
   'south-east': [11070, [3129, 9290], 'STONE_RIGHT_LEG', 1 << 8, 1555, 27],
 };
 const BITS = 'quest.enakhras_lament.bits';
+const boulders = (f) => [1598, 1599, 1600, 1601].map((id) => f.player.getPacketSender().getVarbit(id));
 const ALL_LOCKS = 0b1111 << 8;
 const Z_LOCK = 1 << 25;
 /** [limbs of a door carried, whether its lock is set] */
@@ -96,7 +97,10 @@ test('the north limb door plays its scene, then opens only for its player', asyn
   const at = area.toSource(f.player.getLocation());
   assert.deepEqual([at.getX(), at.getY()], [3129, 9327]);
   assert.deepEqual(cast(f), [[3581, 3130, 9328]], 'Enakhra stands on the top floor');
+  until(18);
+  assert.deepEqual(boulders(f), [0, 0, 0, 0], 'east stays shut until the first limb scene finishes');
   until(19);
+  assert.deepEqual(boulders(f), [0, 1, 0, 0], 'the first arm lock opens only east');
   assert.deepEqual(lines.map(([, line]) => line), ["Enakhra: At last, it's complete. A temple fit for my lord."]);
   assert.deepEqual(where(f), TILE.north, 'the player is back at the door');
   assert.equal(f.player.getArea(), null);
@@ -169,6 +173,7 @@ test('the south-east scene: the bones rise as a skeleton and fall apart again', 
   until(20);
   assert.deepEqual([cast(f), bonepile()], [[[3581, 3129, 9286]], 1]);
   until(27);
+  assert.deepEqual(boulders(f), [0, 1, 0, 0], 'the first lock can also be a leg');
   assert.deepEqual(where(f), TILE['south-east']);
   assert.deepEqual(lines.map(([tick]) => tick - start), [10, 21]);
 });
@@ -302,7 +307,32 @@ test('item use on the map statue progresses body, chisel and head without replac
     && (head.player.getAttribute('quest.enakhras_lament.bits') & (1 << 12)) !== 0);
   assert.equal(head.player.getInventory().getAmount(I.STONE_HEAD), 0, 'the stone head was consumed');
   assert.ok((head.player.getAttribute('quest.enakhras_lament.bits') & (1 << 12)) !== 0, 'the head-placed bit is set');
+  assert.deepEqual(boulders(head), [0, 0, 0, 0], 'the fall leaves all boulders shut');
   assert.equal(mapStatue().length, 1, 'the statue multiloc remains after placing the head');
+});
+
+test('an early teleport allows a return on foot through east without unlocking other rooms', async (t) => {
+  const f = h.actor(t, { stage: 10, at: [3130, 9327, 0] });
+  f.player.moveTo(new h.core.Location(3194, 2907, 0));
+  h.ticks(f, 2);
+  assert.deepEqual(boulders(f), [0, 0, 0, 0]);
+  await h.dispatch(f, { type: 'move', worldX: 3194, worldY: 2924, modifierFlags: 0, run: false });
+  h.ticks(f, 25);
+  assert.deepEqual(where(f), [3194, 2924, 0]);
+  assert.deepEqual(boulders(f), [0, 1, 0, 0]);
+  await h.clickObject(f, 11046, [3194, 2925]);
+  assert.deepEqual(where(f), [3124, 9328, 1]);
+  assert.deepEqual(boulders(f), [0, 0, 0, 0], 'the temporary route closes inside');
+  await h.clickObject(f, 11042, [3127, 9329]);
+  assert.equal(where(f)[2], 0, 'the ladder leads back into the starting room');
+});
+
+test('login beside east offers a return only after the fall', (t) => {
+  for (const stage of [9, 11]) {
+    const f = h.actor(t, { stage, at: [3194, 2924, 0] });
+    f.connection.sendPlayerBootstrap();
+    assert.deepEqual(boulders(f), [0, Number(stage === 11), 0, 0]);
+  }
 });
 
 test('all four sand piles and recorded secret entrances land on their clear tiles', async (t) => {

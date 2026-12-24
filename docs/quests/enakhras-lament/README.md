@@ -28,3 +28,18 @@ both as they were, and fitting the limb again plays the scene. The door stays sh
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).
+
+## Returning to the starting room
+
+In main-game rsprox 243/923317 and 243/970588 the quest reaches 20 at ticks 1622 and 3442.
+The east boulder (1599, varp 642 bit 25) stays shut until the first right-arm lock at 1792
+and 3625. In 243/971060 and 243/971230 the first lock is the right leg instead, and east
+opens with it at 4493 and 11126. The limb locks use a separate varp (643).
+
+None of these runs shows a teleport before the first lock. The
+[quest guide](https://oldschool.runescape.wiki/w/Enakhra%27s_Lament) points south-west after
+an early teleport. Of the [four entrances](https://oldschool.runescape.wiki/w/Secret_entrance),
+the one south-west of the statue leads behind locked doors. The statue's own hole has no
+climb action. We infer a temporary return via the east boulder (3194,2925), whose tunnel
+leads to the starting chamber. It is offered on approach if no exit is unlocked and does
+not itself save an unlock.

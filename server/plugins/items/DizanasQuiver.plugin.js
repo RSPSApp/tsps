@@ -25,6 +25,7 @@ const { EquipmentRequirements } = require("../../src/main/typescript/elvarg/game
  */
 const { Ammunition, RangedWeapon } = require("../../src/main/typescript/elvarg/game/content/combat/ranged/RangedData");
 const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
+const BankCharges = require("./BankCharges");
 const { takeInto } = require("./TakeInto");
 
 const VARP = { AMOUNT: 4141, ITEM: 4142 };
@@ -891,6 +892,16 @@ function login({ player }) {
   sendAvaVarbit(player);
 }
 
+const BANK_CHARGES = {
+  group: 4354, attribute: "bank-charges:dizanas-quiver", max: MAX_CHARGES, materials: [["SUNFIRE_SPLINTERS", 1]],
+  read: itemCharges,
+  /** Splinters from the bank count towards the blessing as those used on it do. */
+  write(item, charges) {
+    item.setMetaValue(BLESSING_META, Math.min(BLESSING_COST, blessingProgress(item) + charges - itemCharges(item)));
+    setItemCharges(item, charges);
+  },
+};
+
 module.exports = {
   name: "DizanasQuiver",
   description: "Dizana's quiver: an extra ammunition slot with Fill, charges, Open, Empty and Uncharge, plus its death rules and the Shrine of Ralos blessing.",
@@ -911,6 +922,7 @@ module.exports = {
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
     api.onCustomEvent("broken-items:death-cost", answerDeathCost);
     api.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(api, BANK_CHARGES);
     for (const quiver of QUIVER_NAMES) {
       api.onItemAction(quiver, { Open: openQuiver, Empty: emptyQuiver, Uncharge: uncharge, Check: checkQuiver });
       api.onItemOnObject(quiver, "Shrine of Ralos", blessAtShrine, { noted: false });

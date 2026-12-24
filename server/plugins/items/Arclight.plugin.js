@@ -1,4 +1,6 @@
 /** Wiki Arclight: altar creation, shard charges and per-sword infusion for Emberlight. */
+const BankCharges = require('./BankCharges');
+
 const ARC_META = 'arclight';
 const MAX_CHARGES = 10000;
 let core;
@@ -118,6 +120,12 @@ function hitResolved({ attacker, hit }) {
   }
 }
 
+const BANK_CHARGES = {
+  group: 4339, attribute: 'bank-charges:arclight', max: MAX_CHARGES, step: 1000, materials: [['ANCIENT_SHARD', 3]],
+  read: (item) => state(item).charges,
+  write: (item, charges) => item.setMetaValue(ARC_META, { ...state(item), charges }),
+};
+
 function attach(api) {
   core = api.core;
   pluginApi = api;
@@ -126,6 +134,7 @@ function attach(api) {
   api.onItemAction('Arclight', { Check: check });
   api.onItemAction('Arclight (inactive)', { Check: check });
   api.onCombatHitResolved(hitResolved);
+  BankCharges.register(api, BANK_CHARGES);
 }
 
 module.exports = { name: 'Arclight', description: 'Arclight: made at an altar from the Darklight, charged with ancient shards, and infused per sword for extra damage against demons.', members: true, state, register(api) { attach(api); }, _test: { enhance, charge, hitResolved } };

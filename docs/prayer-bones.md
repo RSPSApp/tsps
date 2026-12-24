@@ -175,7 +175,6 @@ in use; the rsprox.net index only lists it in a bank):
 
 ## Not built
 
-- Configure-Charges on a banked bonecrusher necklace (the bonecrusher has it).
 - Bones placed in the inventory by Hunter creatures (the Wiki says the bonecrusher takes them).
 - The Zealot's robes' chance to save bones and bonemeal (only the Chaos Temple altar has it;
   docs/bone-altars.md).
@@ -200,8 +199,8 @@ Checked against [Bonecrusher](https://oldschool.runescape.wiki/w/Bonecrusher),
   withdraw or charge the item immediately. Withdrawal adds charges using banked ecto-tokens,
   bounded by available supplies and the cap; zero disables the setting. Tokens add 25 charges
   each, so a target between token boundaries rounds up to the next token. Pending prompts
-  reject moved items and closed banks. Prompt wording and token-boundary rounding have no
-  capture comparison; the Wiki establishes automatic top-up and the conversion rate.
+  reject moved items and closed banks. The bonecrusher necklace has the option too, and both use live's
+  shared prompt and shortfall line ([bank-configure-charges.md](bank-configure-charges.md)).
 - The shared bone-award function no longer rounds rewards up to whole XP. SkillManager has
   retained tenths since the fractional-XP change, while this plugin still used its older whole-XP
   assumption. This corrects crushing and ordinary burial through the same award path, without

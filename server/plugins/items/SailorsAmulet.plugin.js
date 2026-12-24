@@ -18,6 +18,8 @@
  * transcripts of the amulet and the marker.
  */
 
+const BankCharges = require("./BankCharges");
+
 const MAX_CHARGES = 10000;
 const CHARGES_PER_SET = 10;
 const WATER_RUNES_PER_SET = 10;
@@ -231,6 +233,12 @@ function itemAction(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  group: 7040, attribute: "bank-charges:sailors-amulet", max: MAX_CHARGES, step: CHARGES_PER_SET,
+  materials: [["LAW_RUNE", LAW_RUNES_PER_SET], ["WATER_RUNE", WATER_RUNES_PER_SET]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
+};
+
 module.exports = {
   name: "SailorsAmulet",
   description: "Charges the sailors' amulet with law and water runes, ten charges for one law and ten water runes, up to 10,000, Check shows its charges, and Teleport spends one to go to The Pandemonium or a dock whose Sailors' Marker the player has inspected.",
@@ -240,6 +248,7 @@ module.exports = {
     pluginApi.onItemAction(itemAction);
     pluginApi.onItemOnItem(chargeWithRunes);
     pluginApi.persistAttribute(MARKERS_ATTRIBUTE, 0);
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onPlayerLogin(sendMarkers);
     pluginApi.onObjectInteraction("Sailors' Marker", { Inspect: inspectMarker });
     pluginApi.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);

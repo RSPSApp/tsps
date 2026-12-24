@@ -134,7 +134,10 @@ function defineCrystalWeapon(api, config) {
     api.onItemOnItem(SHARD_NAME, config.inactiveName, addShards, { noted: false });
   }
 
-  return { attach, useCharge, onAttackFinished, check, addShards, chargesOf, progressOf, isCharged, isWeapon, weaponOf };
+  /** Sets the count and leaves what was used as it is. */
+  const setCharges = (item, charges) => store(item, charges, usedOf(item));
+
+  return { attach, useCharge, onAttackFinished, check, addShards, chargesOf, setCharges, progressOf, isCharged, isWeapon, weaponOf };
 }
 
 module.exports = { defineCrystalWeapon, NEW_CHARGES, MAX_CHARGES, CHARGES_PER_SHARD };

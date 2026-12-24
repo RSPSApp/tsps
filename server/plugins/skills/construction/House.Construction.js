@@ -2370,7 +2370,19 @@ function loginHouse({ player }) {
     player.sendMessage("Returned from your house after the instance closed.");
   }
 }
-function logoutHouse({ player }) { standFromChair(player); endAdvert(player); releaseHouse(player, true); }
+/** rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 1255, rev 242, world 330: a mesbox, then the guest leaves. */
+const HOUSE_OWNER_LOGGED_OUT = "The house owner has logged out.";
+
+function logoutHouse({ player }) {
+  standFromChair(player);
+  endAdvert(player);
+  const owned = activeHouses.get(player);
+  const guests = owned ? owned.getPlayers().filter((guest) => guest !== player) : [];
+  releaseHouse(player, true);
+  // Live sends the mesbox, then rebuilds the guest outside (tick 1255). exitHouse closes the
+  // chatbox, so the box is opened after the guest is out; otherwise leaving would dismiss it.
+  for (const guest of guests) Menu.refuse(guest, Menu.messageBox(HOUSE_OWNER_LOGGED_OUT));
+}
 /** Per tick, for players inside a house only (PlayerHouseInstance.process). */
 function processOccupant(player, house) {
   processChair(player);

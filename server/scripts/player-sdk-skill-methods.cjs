@@ -709,6 +709,7 @@ function build(core) {
  *              recolour, imbued or not); `protectQuests`: `{ name: [quests] }`, an entry that counts only once those quests are done
  *              (a Slayer helmet against a sourhog: A Porcine of Interest); `grab: true`: only its grab punishes (a wall beast).
  *   `harmWorn` worn names (exact), any one, or its hits do no damage at all (a harpie bug swarm: a Lit bug lantern).
+ *   `harmCarried` inventory item names (exact), any one, or its hits do no damage at all (a warped creature: a Crystal chime).
  *   `harmWith` `{ weapons, ammo, spells }`, the only attacks that hurt it: wielded weapon name prefixes, words in the ammunition's name
  *              (case ignored), spell names (kurask, turoth).
  *   `finish`   `{ threshold, items, consumed, sprays, equipped, weapons }`, item names: at `threshold` hitpoints or below it waits to be
@@ -747,6 +748,7 @@ function slayerNeeds(core) {
   const { KILLERWATT_NAME, INSULATED_BOOTS_NAME } = require("../plugins/npcs/Killerwatt.plugin");
   at(KILLERWATT_NAME).protect = [...new Set([...(at(KILLERWATT_NAME).protect ?? []), INSULATED_BOOTS_NAME])];
   for (const rule of gear.needsWorn ?? []) for (const name of rule.names) at(name).harmWorn = [...rule.worn];
+  for (const rule of gear.needsCarried ?? []) for (const name of rule.names) at(name).harmCarried = [...rule.carried];
   for (const name of gear.immune?.names ?? []) {
     at(name).harmWith = { weapons: [...(gear.immune.weapons ?? [])], ammo: [...(gear.immune.ammo ?? [])], spells: (gear.immune.spells ?? []).map(spellName) };
   }

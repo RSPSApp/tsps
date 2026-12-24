@@ -42,10 +42,12 @@
  * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
  *   camera/variant; the machine only becomes ready after all three chapters are read.
  *   The wiki's "chapter seen" markers (unavailable steps) are skipped.
- * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal-gate
- *   zone to the boss room. Three warped terrorbirds spawn in the boss chamber; warped
- *   tortoises and the full multi-chamber sewer are not populated beyond those ladders.
- * - the crystal chime is required in the inventory to damage the terrorbirds (Wiki).
+ * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal gates. Live moves
+ *   the fight to a copy of the last chamber; here it is in the chamber itself, behind the gate
+ *   everyone uses (Doors.plugin). The player's own three terrorbirds spawn there, with ids of
+ *   their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json).
+ * - the crystal chime is required in the inventory to damage the terrorbirds: a rule of every
+ *   warped creature (plugins/skills/data/slayer-gear.json, needsCarried).
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
  *   and final cutscene, and the final action teleports to Hazelmere's house. Unused or
  *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
@@ -132,10 +134,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const EVIL_CREATURE_NPC_ID = NpcIdentifiers.EVIL_CREATURE_7; // 12477
   const BIG_MONOLITH_NPC_ID = NpcIdentifiers.COL_00FFFF_BIG_MONOLITH_COL; // 12486
   const SMALL_MONOLITH_NPC_ID = NpcIdentifiers.COL_00FFFF_SMALL_MONOLITH_COL; // 12487
+  // The quest's own birds (level 138); 12491-12498 are the ones living in the dungeon.
   const WARPED_TERRORBIRD_NPC_IDS = [
-    NpcIdentifiers.WARPED_TERRORBIRD, // 12491
-    NpcIdentifiers.WARPED_TERRORBIRD_2, // 12492
-    NpcIdentifiers.WARPED_TERRORBIRD_3, // 12493
+    NpcIdentifiers.WARPED_TERRORBIRD_9, // 12499, pog_mutated_terrorbird_boss_1
+    NpcIdentifiers.WARPED_TERRORBIRD_10, // 12500
+    NpcIdentifiers.WARPED_TERRORBIRD_11, // 12501
   ];
 
   const TANGLED_TOADS_LEGS_ITEM_ID = ItemIdentifiers.TANGLED_TOADS_LEGS; // 2187
@@ -189,8 +192,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const SEWER_LADDER_TOP_CHILD = "Climb-down";
   const SEWER_ZONE = { minX: 1465, maxX: 1540, minY: 4215, maxY: 4300, levels: [0, 1] };
   const SEWER_EXIT_TILE = new Location(1472, 4238, 0);
-  const BOSS_ROOM_TILE = new Location(1507, 4324, 1);
-  const BOSS_DOOR_ZONE = { minX: 1504, maxX: 1506, minY: 4318, maxY: 4320, levels: [1] };
+  const SEWER_OUTSIDE_TILE = new Location(2321, 3101, 0);
+  const SEWER_EXIT_OBJECT_IDS = new Set([49753, 49754, 49755, 49756, 49757, 49758]);
 
   const BOLREN_START_VARIANT = "the-king-s-little-dumpling-talking-to-king-bolren";
   const GOLRIE_DEVICE_CHOICE = "i need your help with a device";
@@ -295,10 +298,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const SPIRIT_TREE_TILE = new Location(2339, 3111, 0);
   const LONGRAMBLE_TILE = new Location(2340, 3094, 0);
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
+  // rsprox 1694 tick 4075: where the three stand in the recording's copy of the chamber.
   const TERRORBIRD_TILES = [
-    new Location(1508, 4322, 1),
-    new Location(1512, 4324, 1),
-    new Location(1516, 4326, 1),
+    new Location(1513, 4327, 1),
+    new Location(1514, 4321, 1),
+    new Location(1512, 4316, 1),
   ];
   // RSProx 1694 (transcript ticks 2952+): five owner monoliths, four 2x2 and one 1x1.
   const MONOLITH_INITIAL = [
@@ -329,13 +333,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const LONGRAMBLE_ZONE = { minX: 2320, maxX: 2360, minY: 3080, maxY: 3120, levels: [0] };
   const STOREROOM_ZONE = { minX: 2770, maxX: 2805, minY: 4235, maxY: 4275, levels: [0] };
   const WARPED_DEPTHS_ZONE = { minX: 1495, maxX: 1525, minY: 4305, maxY: 4350, levels: [1] };
-  const TERRORBIRD_AREA_BOUNDARY = new Boundary(
-    WARPED_DEPTHS_ZONE.minX,
-    WARPED_DEPTHS_ZONE.maxX,
-    WARPED_DEPTHS_ZONE.minY,
-    WARPED_DEPTHS_ZONE.maxY,
-    1
-  );
 
   let quest;
   let treeObject = null;
@@ -1130,6 +1127,13 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return true;
   }
 
+  /** Back to where rsprox 1694 enters from (tick 3914); no recording has the way out. */
+  function handleSewerExit({ player, objectId }) {
+    if (!SEWER_EXIT_OBJECT_IDS.has(objectId)) return;
+    player.moveTo(SEWER_OUTSIDE_TILE);
+    return true;
+  }
+
   // ==========================================================================
   // Yewnock's machine
   // ==========================================================================
@@ -1540,13 +1544,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     event.handled = true;
   }
 
-  function handleBossDoorZone({ player }) {
-    if (quest.getStage(player) < STAGE_SEWER) return;
-    if (player.getLocation().getZ() !== 1) return;
-    player.moveTo(BOSS_ROOM_TILE);
-    if (quest.getStage(player) < STAGE_BIRDS_DEAD) ensureBirds(player);
-  }
-
   // ==========================================================================
   // Warped depths
   // ==========================================================================
@@ -1626,27 +1623,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       playVariant(player, HAZELMERE_NPC_ID, FINAL_VARIANT);
     }
     return true;
-  }
-
-  function denyBirdAttack(event) {
-    const { attacker, target } = event;
-    if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return;
-    if (!WARPED_TERRORBIRD_NPC_IDS.includes(target.getId?.())) return;
-    if (target.getOwner?.() !== attacker) return;
-    if (held(attacker, CRYSTAL_CHIME_ITEM_ID)) return;
-    event.allow = false;
-    attacker.sendMessage("You need the crystal chime to harm the warped terrorbird.");
-  }
-
-  class TerrorbirdArea extends Area {
-    constructor() {
-      super([TERRORBIRD_AREA_BOUNDARY]);
-    }
-    canAttack(attacker, target) {
-      const event = { attacker, target, allow: null };
-      denyBirdAttack(event);
-      return event.allow;
-    }
   }
 
   // The monoliths are owner NPCs, so their blocking must stay owner-local too. Players in
@@ -1878,12 +1854,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onCustomEvent("door:toggle", handleGateToggle);
   api.onObjectInteraction("Tunnel", { Enter: handleTunnelEnter });
   api.onObjectInteraction("Sewer entrance", { Enter: handleSewerEnter });
+  api.onObjectInteraction("Sewer exit", { Exit: handleSewerExit });
   api.onCustomEvent("ladders:climb", claimSewerLadder);
   api.onObjectInteraction("Ladder", {
     [SEWER_LADDER_CHILD]: climbSewerLadder,
     [SEWER_LADDER_TOP_CHILD]: descendSewerLadder,
   });
-  api.onZoneEnter(BOSS_DOOR_ZONE, handleBossDoorZone);
   api.onObjectInteraction("Spirit Tree", { "Talk-to": handleTreeTalk });
   api.onObjectInteraction("Singing bowl", {
     Inspect: handleBowlInspect,
@@ -1899,7 +1875,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemFirstAction(handleLampAction);
   api.onNpcDeath(handleNpcDeath);
-  api.registerArea(new TerrorbirdArea());
   api.registerArea(new StoreroomMonolithArea());
   api.onZoneEnter(VILLAGE_ZONE, handleVillageZone);
   api.onZoneEnter(LONGRAMBLE_ZONE, handleLongrambleZone);

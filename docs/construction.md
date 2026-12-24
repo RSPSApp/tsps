@@ -572,15 +572,15 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   sends "Oh dear, you are dead!" (`type=gamemessage`), jingle 90, sequence -1, a teleport from
   the beam at (2010, 5733, 2) to the rail at (2014, 5734, 2), the pugel off the weapon slot, and
   hitpoints and agility back to 99. An ordinary death plays `human_death` 836 three ticks after
-  0 hitpoints (rsprox.net 2508 tick 1708); 2773 never sends 836. No public recording dies on a
-  boxing, fencing or combat-ring mat (searches for those locs with "Oh dear, you are dead!" or
-  sequence 836 return none; 2770's seq search hits are other ids). A ring death uses the same
-  seven-tick death, message, jingle and stay in the house, and is put on a tile beside the ring;
-  the beam's landing tile and pugel unequip stay on the beam. "You have been defeated. Better
-  luck next time!" is not in the public recordings and is not sent. A death elsewhere in
-  the house is the existing safe house death: items stay, stats return, and the player leaves
-  by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on leave stay
-  as the earlier burns fix.
+  0 hitpoints (rsprox.net 2508 tick 1708; 426 tick 1131); 2773 never sends 836. No public
+  recording dies on a boxing, fencing or combat-ring mat. Manual play confirmed that a combat-ring
+  death plays that ordinary `human_death` animation. A ring death uses the same seven-tick death,
+  message, jingle and stay in the house, plays 836 on the third tick, and is put on a tile beside
+  the ring; the beam's landing tile, missing 836 and pugel unequip stay on the beam. "You have
+  been defeated. Better luck next time!" is not in the public recordings and is not sent. A death
+  elsewhere in the house is the existing safe house death: items stay, stats return, and the
+  player leaves by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on
+  leave stay as the earlier burns fix.
 - **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
   and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
   Wiki). Other gloves cannot be worn over them (Wiki). The engine still does not treat cache

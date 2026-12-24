@@ -13,9 +13,9 @@ const House = require("./House.Construction");
 // anything and refuses a teleport with "You can't teleport while in a combat ring." Players inside
 // the same ring can fight. A death on the balance beam (2773 ticks 8616-8623) stays in the house:
 // hitpoints stay 0, sequence 836 is not played, and seven ticks later "Oh dear, you are dead!"
-// and jingle 90 land with a teleport off the beam, stats restored and the pugel taken off. No
-// public recording dies on a ring mat; the same death is used for a ring, without the beam's
-// pugel and landing tile. Racks offer "What do you want to take?" with gloves, "Wooden sword",
+// and jingle 90 land with a teleport off the beam, stats restored and the pugel taken off. A
+// death on a combat-ring mat plays the ordinary human_death 836 (manual play) and otherwise
+// uses that same stay in the house, without the beam's pugel and landing tile. Racks offer "What do you want to take?" with gloves, "Wooden sword",
 // shield and the pugel by tier. The balance beam: "Climbing on to beam." (balance_beam_getup,
 // wields the pugel: "You must have a pugel stick to fight on the balance beam.", "You must free
 // your hands so you can wield the pugel stick.") only at an end ("You should get on the balance
@@ -35,6 +35,7 @@ const CLIMB = {
 const BEAM_GET_UP = Ids.seq("balance_beam_getup");
 const BEAM_FALL_OFF = Ids.seq("balance_beam_falloff");
 const BEAM_JUMP_OFF = Ids.seq("balance_beam_jumpoff");
+const HUMAN_DEATH = Ids.seq("human_death");
 const KNOCK_OFF_CHANCE = 1 / 3;
 const BEAM_REACH = 3; // end to end
 // Each ring's rope (or barrier) locs and the locs of the tiles inside it.
@@ -156,15 +157,18 @@ function canFight(attacker, target, house) {
 }
 
 // rsprox.net 2773 tick 8616 hitpoints 0, tick 8623 the respawn: seven ticks, the same wait as an
-// ordinary death (rsprox 2508 ticks 1705 and 1712). Ticks 8618-8622 have no packets, so sequence
-// 836, which an ordinary death plays three ticks after 0 (2508 tick 1708), was not sent.
+// ordinary death (rsprox 2508 ticks 1705 and 1712). The beam capture never sends sequence 836.
+// A combat-ring death plays human_death three ticks after 0 hitpoints, as an ordinary death does
+// (rsprox.net 426 tick 1131, three ticks after tick 1128).
 const RING_DEATH_TICKS = 7;
+const RING_DEATH_ANIM_TICK = 3;
 const ringDeaths = new WeakMap();
 
 /**
  * onPlayerBeforeDeath: a death on a ring or the beam stays in the house. The Wiki counts it as a
  * death in the house (Player-owned house), so "player:died" is told once the respawn has healed
- * them. The ordinary death task is not started, so sequence 836 is not played.
+ * them. The ordinary death task is not started. A ring death still plays human_death; the beam
+ * death does not, matching rsprox.net 2773.
  */
 function beatenInRing(event) {
   const player = event.player;
@@ -202,6 +206,9 @@ class RingDeathTask extends Task {
       return;
     }
     death.ticks++;
+    if (death.ticks === RING_DEATH_ANIM_TICK && death.fight.ring !== "beam") {
+      player.performAnimation(new Animation(HUMAN_DEATH));
+    }
     if (death.ticks < RING_DEATH_TICKS) return;
     finishRingDeath(player, death, true);
     this.stop();

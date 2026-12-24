@@ -32,6 +32,9 @@ function staff() {
 
 let STAFF;
 
+/** Sloane's and Yadech's token branch. Others ask the same about something else: their hood (SkillCapes), Gamfred's shield (Catapult). */
+const TOKEN_ROOM_STEPS = new Set(["mvZVKA", "hATCJB"]);
+
 function claimTokens({ player, npc }) {
   const npcId = npc.getContentId(player);
   const lines = STAFF.get(npcId);
@@ -48,7 +51,7 @@ function claimTokens({ player, npc }) {
 }
 
 /** The transcripts' token conditions, for every member of staff who pays out. */
-function tokenCondition({ player, npcId, text }) {
+function tokenCondition({ player, npcId, text, stepId }) {
   if (!STAFF.has(npcId)) return null;
   const earned = Guild.ledger(player) > 0;
   switch (text) {
@@ -65,8 +68,7 @@ function tokenCondition({ player, npcId, text }) {
     case "If the player is not eligible to receive tokens:":
       return !earned;
     case "If the player has no inventory space:":
-      // Sloane's and Yadech's token branch; Gamfred asks the same about his shield (Catapult).
-      return npcId === Guild.NPCS.SLOANE || npcId === Guild.NPCS.YADECH_STRONGARM ? !Guild.hasRoom(player) : null;
+      return TOKEN_ROOM_STEPS.has(stepId) ? !Guild.hasRoom(player) : null;
     default:
       return null;
   }

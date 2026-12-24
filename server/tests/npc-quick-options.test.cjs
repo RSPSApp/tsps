@@ -363,3 +363,21 @@ test("tokens that no longer fit on the stack stay with the Warriors' Guild staff
   await m.talk("Claim-Tokens");
   assert.deepEqual([m.held(ITEMS.TOKEN), m.player.getAttribute(LEDGER_ATTRIBUTE)], [most, 0], "three still fit, in a full pack too");
 });
+
+test("another Strength hood needs a free slot, whatever the tokens need", async (t) => {
+  const { LEDGER_ATTRIBUTE, ITEMS } = require("../plugins/areas/warriors-guild/Common.WarriorsGuild");
+  for (const id of [13649, 13650]) {
+    const m = await meet(t, id, [2855, 3553]);
+    if (id === 13650) m.player.getPacketSender().sendVarbit(10792, 1); // Yadech, in Sloane's place
+    m.player.getSkillManager().setCurrentLevel(m.core.Skill.STRENGTH, 99).setMaxLevel(m.core.Skill.STRENGTH, 99);
+    m.give([m.I.STRENGTH_CAPE], [ITEMS.TOKEN, 2147483647 - 3]);
+    m.player.setAttribute(LEDGER_ATTRIBUTE, 7);
+    m.fillPack();
+    const askForHood = () => m.talk("Talk-to", "May I buy a Skillcape", "Hood");
+    assert.match((await askForHood()).at(-1), /enough space in your inventory/, `${id} with a full pack that holds tokens`);
+    assert.equal(m.held(m.I.STRENGTH_HOOD), 0);
+    m.player.getInventory().deleteNumber(m.I.LOGS, 1);
+    assert.ok((await askForHood()).includes("Most certainly, and free of charge!"), `${id} with a free slot`);
+    assert.equal(m.held(m.I.STRENGTH_HOOD), 1, `${id} hands it over`);
+  }
+});

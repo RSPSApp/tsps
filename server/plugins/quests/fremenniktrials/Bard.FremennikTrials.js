@@ -280,7 +280,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     // The lost-rock branch is the same: the rock arrives as "Sure thing buddy!..." shows (1002313 t119).
     if (NPC.ASKELADDEN.has(npcId) && (text === "Do you have any spare rocks then?" || text === "Can I have another rock? I lost mine...")) {
       event.after = () => {
-        if (!ctx.held(player, I.PET_ROCK)) ctx.give(player, I.PET_ROCK, 1);
+        // Ours: with a full pack it lies at the player's feet; he counts it as handed over either way.
+        if (!ctx.held(player, I.PET_ROCK)) ctx.giveReward(player, I.PET_ROCK, 1);
         setBard(player, BIT_ROCK_GIVEN);
         sendRockVarbit(player);
       };
@@ -288,7 +289,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
     // The fleece comes with "Here you go. Hah! Me trick you human!..." (1002236 t4213).
     if (NPC.LALLI.has(npcId) && text.startsWith("Here you go. Hah! Me trick you human!")) {
-      if (!ctx.held(player, I.GOLDEN_FLEECE)) ctx.give(player, I.GOLDEN_FLEECE, 1);
+      if (!ctx.held(player, I.GOLDEN_FLEECE)) ctx.giveReward(player, I.GOLDEN_FLEECE, 1);
       return;
     }
     if (npcId === NPC.FOSSEGRIMEN && text === "What can I do for you?") event.expression = CHATQUIZ1; // 1001364 t2661
@@ -302,7 +303,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
 
   function rockAgain(event) {
     const { player } = event;
-    if (!ctx.held(player, I.PET_ROCK)) ctx.give(player, I.PET_ROCK, 1);
+    if (!ctx.held(player, I.PET_ROCK)) ctx.giveReward(player, I.PET_ROCK, 1);
     setBard(player, BIT_ROCK_GIVEN);
     sendRockVarbit(player);
     event.handled = true;

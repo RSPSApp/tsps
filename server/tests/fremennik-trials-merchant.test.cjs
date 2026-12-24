@@ -348,3 +348,20 @@ test("Sigmund's shop refuses an outerlander with live's game message", () => {
   const { gateFor } = require("../plugins/quests/Shops.Quests.js")._test;
   assert.equal(gateFor("Sigmund the Merchant (shop)").message, "Only Fremenniks may trade with this merchant.");
 });
+
+test("Askeladden's note reaches a pack filled during his talk: it lies at the player's feet", async (t) => {
+  const f = actor(t, { chain: 14, merchant: 1, items: [[I.COINS, 6000]] });
+  const inventory = f.player.getInventory();
+  const give = inventory.deleteNumber.bind(inventory);
+  // The pack fills as the coins leave: 6,000 coins keep their slot.
+  inventory.deleteNumber = (id, amount) => {
+    const result = give(id, amount);
+    if (id === I.COINS) while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(I.LOBSTER, 1), false);
+    return result;
+  };
+  await converse(f, N.ASKELADDEN, { answers: ["Yes"] });
+  assert.equal(inventory.getAmount(I.COINS), 1000);
+  assert.equal(held(f, I.PROMISSORY_NOTE), false);
+  const at = f.player.getLocation();
+  assert.ok(core.World.getItems().some((item) => item.getItem().getId() === I.PROMISSORY_NOTE && item.getPosition().equals(at)), "on the floor");
+});

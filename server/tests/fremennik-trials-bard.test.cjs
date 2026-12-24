@@ -713,6 +713,32 @@ test("Olaf mid-trial: the long walkthrough once, then the short reminder whose m
   assert.deepEqual(shown(f).options, ["Remind me about Fossegrimen", "Remind me about playing on stage", "I don't need another reminder"]);
 });
 
+const fill = (f) => {
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(I.LOBSTER, 1), false);
+};
+const atFeet = (f, id) => core.World.getItems().some((item) => item.getItem().getId() === id && item.getPosition().equals(f.player.getLocation()));
+
+test("a full pack: Askeladden's rock and Lalli's fleece lie at the player's feet", async (t) => {
+  const rock = actor(t, { at: [2660, 3660, 0] });
+  fill(rock);
+  PM.emitCustomEvent("npc-dialogue:start", { player: rock.player, npcId: 8402, variant: `${P}-talking-to-askeladden` });
+  tick(rock);
+  await untilLine(rock, "Sure thing buddy, although I have to say");
+  assert.equal(held(rock, I.PET_ROCK), 0);
+  assert.ok(atFeet(rock, I.PET_ROCK), "the rock is on the floor");
+
+  const fleece = actor(t, { at: CAULDRON.stand });
+  fill(fleece);
+  for (const bit of [2, 3, 4, 5]) fleece.player.setAttribute("quest.fremennik_trials.flags",
+    (fleece.player.getAttribute("quest.fremennik_trials.flags") ?? 0) | (1 << bit));
+  PM.emitCustomEvent("npc-dialogue:start", { player: fleece.player, npcId: 803, variant: variantFor(fleece, 803) });
+  tick(fleece);
+  await untilLine(fleece, "Here you go. Hah! Me trick you human!");
+  assert.equal(held(fleece, I.GOLDEN_FLEECE), 0);
+  assert.ok(atFeet(fleece, I.GOLDEN_FLEECE), "the fleece is on the floor");
+});
+
 test("a player who dies or is moved off the stage: no vote, the lyre stays enchanted, and they walk", async (t) => {
   for (const leave of ["moved", "one tile", "dead"]) {
     const f = actor(t, { at: STAGE, items: [I.ENCHANTED_LYRE], points: 40 });

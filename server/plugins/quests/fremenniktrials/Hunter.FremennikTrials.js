@@ -157,7 +157,7 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
   function replaceTalisman({ player }) {
     if (hasTalisman(player)) return;
     ctx.setFlag(player, FLAG.DRAUGEN, false);
-    ctx.give(player, TALISMAN, 1);
+    ctx.giveReward(player, TALISMAN, 1);
   }
 
   /** On the continue of "Thanks!": the talisman goes and the vote counts, no message. */

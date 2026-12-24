@@ -434,3 +434,14 @@ test("a banked talisman is kept: Sigli's 'Laziness' line and no second one (rspr
   assert.ok(lines[2].startsWith("Hmmm. Laziness is not a trait that I admire."));
   assert.equal(held(f, TALISMAN), 0, "no new talisman while one is in the bank");
 });
+
+test("Sigli's new talisman with a full pack lies at the player's feet", async (t) => {
+  const f = actor(t, { hunter: 1, sigli: true });
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(core.ItemIdentifiers.LOBSTER, 1), false);
+  await talk(f);
+  await readAll(f);
+  assert.equal(held(f, TALISMAN), 0);
+  const at = f.player.getLocation();
+  assert.ok(core.World.getItems().some((item) => item.getItem().getId() === TALISMAN && item.getPosition().equals(at)), "on the floor");
+});

@@ -179,6 +179,7 @@ Ours:
 - Summon-menu pick with a raw bass, or with no strung lyre: the talk just ends. During the trial, raw bass / the lyre itself on the altar: not handled ("Nothing interesting happens.").
 - The heckles come in half the performances (1002236 and 1002250 had them; 1001364 and 1002313 did not, Fridgeir in view)
   and start at a random tick M+14..M+21 (captures: M+14, M+21).
+- A full pack: the pet rock, the golden fleece and Sigli's new talisman lie at the player's feet.
 - Olaf mid-trial: the long walkthrough the first time (1002236 t3545), the short reminder ("What do I have to do to earn
   your vote ... again?", data `...-talking-to-him-again-afterwards`) once it has been heard (1002313 t642). What switches
   it is ours (bit 2 of `quest.fremennik_trials.bard`). Each reminder's menu drops the option just picked (data).

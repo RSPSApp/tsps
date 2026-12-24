@@ -263,7 +263,8 @@ module.exports = function attachFremennikTrialsMerchant(api, ctx) {
     event.handled = true;
     if (!chainActive(player) || !ctx.held(player, COINS, ASKELADDEN_PRICE) || ctx.held(player, I.PROMISSORY_NOTE)) return;
     ctx.take(player, COINS, ASKELADDEN_PRICE);
-    ctx.give(player, I.PROMISSORY_NOTE, 1);
+    // The talk checks for space first; a pack filled since then leaves the note at the player's feet.
+    ctx.giveReward(player, I.PROMISSORY_NOTE, 1);
   }
 
   function answerCondition({ player, npcId, value }) {

@@ -3739,11 +3739,6 @@
     "If the player has plant pot smashing enabled:": 1
    }
   },
-  "Pandemonium": {
-   "items": {
-    "If the player lost the old cup:": 3
-   }
-  },
   "Pandur Hosidius": {
    "quest": {
     "If the player doesn't have enough Hosidius favour:": 1,

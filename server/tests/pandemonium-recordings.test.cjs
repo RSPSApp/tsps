@@ -562,3 +562,99 @@ test("the quest's heads stay on its own page, and an unrecorded line has the def
   // a145a237f5f14560ae864201f0964f71 t1198, as the hold is built.
   assert.equal(head("Pandemonium", "Very nice! Now, use the gangplank to hop back up here and we can get going.", "Junior Jim"), 589);
 });
+
+// t778 shows the cup beside the medallion; it reaches the inventory at t829, with stage 16.
+test("the old cup comes with the landing, not with the box that shows it", async (t) => {
+  const f = actor(t, { stage: 14 });
+  await deploy(f);
+  const box = () => f.player.getDialogueManager().getCurrent()?.getItemIds?.();
+  await read(f, { quiet: 30, done: box });
+  assert.deepEqual(box(), [31337, I.OLD_CUP]);
+  assert.equal(cups(f), 0);
+  await read(f, { quiet: 30, done: () => cups(f) > 0 });
+  assert.equal(h.stage(f), 16);
+  assert.deepEqual(tile(f), [3049, 2970]);
+  await read(f);
+  assert.equal(cups(f), 1);
+});
+test("a full pack salvages nothing, and gets the cup once it has room", async (t) => {
+  const f = actor(t, { stage: 14 });
+  const pack = f.player.getInventory();
+  pack.adds(I.TINDERBOX, pack.getFreeSlots());
+  await deploy(f);
+  await read(f, { quiet: 30, done: () => h.stage(f) === 16 });
+  assert.deepEqual([h.stage(f), cups(f), pack.getAmount(I.TINDERBOX)], [14, 0, 28]);
+  pack.deleteNumber(I.TINDERBOX, 1);
+  await deploy(f);
+  await read(f, { quiet: 30, done: () => h.stage(f) === 16 });
+  assert.deepEqual([h.stage(f), cups(f)], [16, 1]);
+});
+for (const [name, leave] of [
+  ["a teleport", (f) => { f.player.moveTo(new core.Location(3222, 3218, 0)); }],
+  ["a death", (f) => { f.player.setHitpoints(0); f.player.appendDeath(); }],
+  ["other content's window", (f) => { f.player.closeInterruptibleInterfaces(); }],
+]) {
+  test(`${name} after the box leaves no cup, and the hook still gives one`, async (t) => {
+    const f = actor(t, { stage: 14 });
+    await deploy(f);
+    await read(f, { quiet: 30, done: () => f.player.getDialogueManager().getCurrent()?.getItemIds });
+    await leave(f);
+    h.ticks(f, 20);
+    assert.deepEqual([h.stage(f), cups(f)], [14, 0]);
+    if (!ship(f)) h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    h.ticks(f, 3);
+    if (!ship(f)) return; // ashore: Will and Anne take the player aboard again (their own test)
+    await deploy(f);
+    await read(f, { quiet: 30, done: () => h.stage(f) === 16 });
+    assert.deepEqual([h.stage(f), cups(f)], [16, 1]);
+  });
+}
+
+// Ours: no public recording asks Steve for the cup.
+test("Steve has a lost cup only for a player who has none anywhere, and only until Jim has it", async (t) => {
+  const ASK = "I think I might have lost a cup here.";
+  const f = actor(t, { stage: 24, at: PUB });
+  const offered = async () => {
+    f.player.closeInterruptibleInterfaces();
+    h.tick(f);
+    await talk(f, steve(f), PUB);
+    for (let i = 0; i < 20 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+    return h.shown(f).text.split("|").includes(ASK);
+  };
+  const pack = f.player.getInventory(), bank = f.player.getBank(0);
+  for (const stage of [20, 22, 24]) {
+    h.quest().setStage(f.player, stage);
+    assert.equal(await offered(), true, `stage ${stage}`);
+    pack.adds(I.OLD_CUP, 1);
+    assert.equal(await offered(), false, `stage ${stage}, with the cup`);
+    pack.deleteNumber(I.OLD_CUP, 1);
+  }
+  assert.equal(await offered(), true);
+  await h.choose(f, ASK);
+  await read(f);
+  assert.equal(cups(f), 1);
+  assert.equal(await offered(), false, "in the pack");
+  pack.deleteNumber(I.OLD_CUP, 1);
+  bank.adds(I.OLD_CUP, 1);
+  assert.equal(await offered(), false, "in the bank");
+  bank.deleteNumber(I.OLD_CUP, 1);
+  core.ItemOnGroundManager.registers(f.player, new core.Item(I.OLD_CUP, 1));
+  assert.equal(await offered(), false, "on the ground");
+  for (const item of core.ItemOnGroundManager.ownedBy(f.player.getUsername())) core.ItemOnGroundManager.deregister(item);
+  assert.equal(await offered(), true, "gone");
+  pack.adds(I.TINDERBOX, pack.getFreeSlots());
+  await h.choose(f, ASK);
+  await read(f);
+  assert.equal(cups(f), 0, "a full pack gets none");
+  h.quest().setStage(f.player, 28);
+  assert.equal(await offered(), false, "traded");
+});
+
+test("a banked cup buys no raft from Jim", async (t) => {
+  const f = actor(t, { stage: 26, at: DOCK });
+  f.player.getBank(0).adds(I.OLD_CUP, 1);
+  await talk(f, dockJim(f), DOCK);
+  await read(f);
+  assert.equal(h.stage(f), 26);
+  assert.ok(f.said.some(({ text }) => text === "I seem to have lost it."));
+});

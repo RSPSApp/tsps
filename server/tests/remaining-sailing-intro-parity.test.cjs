@@ -83,7 +83,7 @@ function setup() {
       return npc;
     },
     removeNpc() {},
-    getItemOnGroundManager() { return { getGroundItem: () => undefined, registerLocation: () => {} }; },
+    getItemOnGroundManager() { return { getGroundItem: () => undefined, registerLocation: () => {}, ownedBy: () => [] }; },
     sendMultiChatboxPrompt(player, prompt, ...pairs) { lastPrompt = { prompt, pairs }; return true; },
     getWorld() { return { getNpcs: () => [] }; },
   }, { get(target, key) { return target[key] ?? (() => {}); } });

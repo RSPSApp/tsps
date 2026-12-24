@@ -70,6 +70,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const BoatFacilities = require("../../skills/sailing/BoatFacilities.Sailing");
   const Cargo = require("../../skills/sailing/Cargo.Sailing");
   const PortTasks = require("../../skills/sailing/porttasks/Common.PortTasks");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { aboard } = require("../../world/Landing");
 
   // NPCs (cache ids; NpcIdentifiers comments).
@@ -236,6 +237,8 @@ module.exports = function registerPandemoniumQuest(api) {
   const CUP_RECOVERY_NO_SPACE_CONDITION_ID = "43Ms0-";
   const LOST_OLD_CUP_CONDITION_ID = "A7s0Gf";
   const LOST_CUP_CONDITION_ID = "hf2_5G";
+  /** "I think I might have lost a cup here." in each of Steve's menus: before Ribs, after him, and once sent to Jim. */
+  const ASK_STEVE_FOR_CUP_CONDITION_IDS = new Set(["-1Fgxk", "pAfp8-", "4sgadi"]);
   const HAS_CUP_CONDITION_ID = "a8695u";
   const NO_BOTH_TOOLS_CONDITION_ID = "WjitRI";
   const HAS_BOTH_TOOLS_CONDITION_ID = "3rjK-a";
@@ -332,6 +335,8 @@ module.exports = function registerPandemoniumQuest(api) {
   /** Alive, logged in and not on a teleport. */
   const settled = (player) => player.isRegistered() && player.getHitpoints() > 0 && !player.isDying && !player.isTeleportingReturn?.();
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  /** Carried, banked or on the ground: Steve hands out no second cup. Junior Jim wants the one in the pack. */
+  const ownsCup = (player) => ownsAnywhere(api, player, OLD_CUP_ITEM_ID);
   const freeSlots = (player) => player.getInventory().getFreeSlots();
   const isSteve = (npcId) => STEVE_NPC_IDS.has(npcId);
   const isJim = (npcId) => JIM_NPC_IDS.has(npcId);
@@ -650,7 +655,7 @@ module.exports = function registerPandemoniumQuest(api) {
     salvageLater(scene, 5, () => {
       salvagePose(scene, scene.player, api.core.Animation.DEFAULT_RESET_ANIMATION.getId());
       playSalvage(scene, WILL_DEPLOY_VARIANT,
-        steps => !held(scene.player, OLD_CUP_ITEM_ID) && freeSlots(scene.player) < 1
+        steps => !ownsCup(scene.player) && freeSlots(scene.player) < 1
           ? steps.slice(0, 1) : steps.slice(steps.findIndex(step => step.id === SALVAGE_MESSAGE_ID)));
     });
   }
@@ -704,6 +709,8 @@ module.exports = function registerPandemoniumQuest(api) {
       quest.setStage(player, STAGE_SALVAGED);
       endSalvageScene(player, { restore: false, relocate: false, keepFade: true });
       player.moveTo(new Location(SHORE_EXIT.x, SHORE_EXIT.y, SHORE_EXIT.z));
+      // The cup comes with the stage, not with the box that shows it (rsprox.com ef724086e59c45818cc3bb4adb258ec6 tick 829).
+      if (!ownsCup(player)) player.getInventory().adds(OLD_CUP_ITEM_ID, 1);
       ensureSteve(player);
       walkIntoPub(player);
     });
@@ -1304,6 +1311,7 @@ module.exports = function registerPandemoniumQuest(api) {
 
   /** Answers the wiki prose conditions, scoped by the page's own step ids. */
   function answerCondition({ player, stepId }) {
+    if (ASK_STEVE_FOR_CUP_CONDITION_IDS.has(stepId)) return quest.getStage(player) < STAGE_CUP_GIVEN && !ownsCup(player);
     switch (stepId) {
       case CANNOT_START_CONDITION_ID:
         return closed(player);
@@ -1314,7 +1322,7 @@ module.exports = function registerPandemoniumQuest(api) {
       case LOG_AGAIN_NO_SPACE_CONDITION_ID:
         return freeSlots(player) < 1;
       case DEPLOY_NO_SPACE_CONDITION_ID:
-        return !held(player, OLD_CUP_ITEM_ID) && freeSlots(player) < 1;
+        return !ownsCup(player) && freeSlots(player) < 1;
       case STEVE_NOT_ASKED_CONDITION_ID:
         // The question comes after the welcome's 18 line; 20 is set once it's answered.
         return quest.getStage(player) < STAGE_SENT_TO_RIBS;
@@ -1709,11 +1717,10 @@ module.exports = function registerPandemoniumQuest(api) {
         completeQuest(player);
         return;
       case SALVAGE_MESSAGE_ID:
-        if (!held(player, OLD_CUP_ITEM_ID)) player.getInventory().adds(OLD_CUP_ITEM_ID, 1);
         if (ownsSalvageSource(event, salvageScenes.get(player))) {
           event.handled = true;
           event.box = { items: [MEDALLION_ITEM_ID, OLD_CUP_ITEM_ID] };
-        }
+        } else handOut(event, OLD_CUP_ITEM_ID, ownsCup(player));
         return;
       case SHOW_SALVAGE_MESSAGE_ID:
         if (ownsSalvageSource(event, salvageScenes.get(player))) {
@@ -1722,7 +1729,7 @@ module.exports = function registerPandemoniumQuest(api) {
         }
         return;
       case CUP_RECOVERY_MESSAGE_ID:
-        if (!held(player, OLD_CUP_ITEM_ID)) player.getInventory().adds(OLD_CUP_ITEM_ID, 1);
+        handOut(event, OLD_CUP_ITEM_ID, ownsCup(player));
         return;
       case GIVE_CUP_MESSAGE_ID:
         if (held(player, OLD_CUP_ITEM_ID)) player.getInventory().deleteNumber(OLD_CUP_ITEM_ID, 1);

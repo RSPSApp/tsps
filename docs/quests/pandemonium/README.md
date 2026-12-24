@@ -43,6 +43,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** Most of the recorded lines had the default chat head. All of them have live's now, from
   `server/plugins/quests/data/pandemonium-chatheads.json`. A line no public recording shows keeps the head it had: the
   default, or the one the shared `chathead-animations.json` gives its words.
+- **fixed** The old cup came with the box that shows it, not with the landing at the pub.
+- **fixed** Steve offered a lost cup to anyone and gave another each time. He now offers one only before Jim has it, to
+  a player with none in the pack, the bank or on the ground (ours; no public recording asks him).
 - **fixed** Jim's way back from the shipyard played the rest of his talk there, then teleported the player.
 - **fixed** The way out of any shipyard visit pulled back a player who had teleported out in the dark or was on a teleport
   out, and Jim spoke to one who was gone from the docks or dying (ours; no public recording leaves in the dark).
@@ -103,7 +106,7 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 | 10 | Navigate at the helm |
 | 12 | the player stops the boat at the wreck (sidepanel, tick 3300), ~6 tiles short of its root |
 | 14 | the explanation's last line, "*sigh*" |
-| 16 | washed ashore; Steve greets the player unprompted 4 ticks after the landing |
+| 16 | washed ashore, with the old cup now in the inventory; Steve greets the player unprompted 4 ticks after the landing |
 | 18 | Steve: "Aye! To be sure! This here is the finest establishment ..." |
 | 20 | Steve: "... go speak to Ribs instead ..." |
 | 22 | Ribs: "You should talk to Steve. He already put out a bounty ..." |

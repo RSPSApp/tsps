@@ -292,7 +292,8 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     holdFor(player, BRUSH_STEPS, () => {
       if (!held(player, ITEM.BRUSHES[3])) return; // gone during the brushing (ours)
       player.sendMessage("You give the chimney a jolly good clean out.");
-      if (!at(location, ...MOULD_CHIMNEY) || held(player, ITEM.MOULD) || !common.room(player)) return;
+      // Wiki (Conductor mould): after the quest a lost mould cannot be had again.
+      if (!at(location, ...MOULD_CHIMNEY) || held(player, ITEM.MOULD) || state.stage(player) >= STAGE.COMPLETE || !common.room(player)) return;
       player.getInventory().adds(ITEM.MOULD, 1);
       box(player, "A lightning conductor mould falls down out of the chimney.", ITEM.MOULD);
     });

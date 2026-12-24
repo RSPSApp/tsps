@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: after the quest the chimney is cleaned as before and no mould falls: the OSRS Wiki's Conductor mould page says a lost one cannot be had again. Verified by server/tests/creature-of-fenkenstrain-mould.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-mould.test.cjs"
+  ]
+}

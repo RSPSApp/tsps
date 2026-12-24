@@ -988,7 +988,7 @@ function register(api, common) {
   api.onPlayerLogin(login);
   api.onCustomEvent("smithing:anvil-smith", smithAtAnvil);
   // Between a Rock...'s golden helmet asks first; its "No." comes here.
-  api.onCustomEvent("smithing:gold-bar-on-anvil", (event) => { if (!event.handled && barOnAnvil(event)) event.handled = true; });
+  api.onCustomEvent("smithing:gold-bar-on-anvil", itemOnObject);
   api.onPlayerLogout(logout);
 
   Trials.register(api, common, kit);

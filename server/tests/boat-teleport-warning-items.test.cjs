@@ -171,6 +171,9 @@ const CASES = [
     name: "a royal seed pod", give: (f) => give(f, I.ROYAL_SEED_POD), start: (f, id) => use(f, id, "Commune"),
   },
   {
+    name: "a grand seed pod", give: (f) => give(f, I.GRAND_SEED_POD), start: (f, id) => use(f, id, "Squash"),
+  },
+  {
     name: "a teleport crystal", give: (f) => give(f, I.TELEPORT_CRYSTAL_1_), start: (f, id) => use(f, id, "Lletya"),
   },
   {

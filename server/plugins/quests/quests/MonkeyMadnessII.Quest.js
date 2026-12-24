@@ -367,6 +367,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const SEED_POD_SOUND = 469;
   const SEED_POD_CLIENT_DELAY = 5;
   const SEED_POD_MESSAGE = "The Royal seed pod teleports you to the Grand Tree.";
+  const GRAND_SEED_POD_ITEM = ItemIdentifiers.GRAND_SEED_POD; // 9469
+  const SQUASH_FARMING_DRAIN = 5;
   const BUSY_VARBIT = "busy";
   const BANANA_ITEM = ItemIdentifiers.BANANA; // 1963
 
@@ -2074,7 +2076,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
    * the hold, keyed to its own object rather than the player (another system's TaskManager.cancelTasks(player) must not
    * strand them), and its stop() always frees the player.
    */
-  function seedPodTeleport(player) {
+  function seedPodTeleport(player, message = null) {
     const { Animation, Graphic, Priority, CacheDefinitions, Task, TaskManager } = api.core;
     const sender = player.getPacketSender();
     TeleportHandler.teleport(player, SEED_POD_LANDING.clone(), seedPodTeleportType(), false, () => {
@@ -2099,7 +2101,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
         if (ticks >= SEED_POD_RELEASE_AFTER) {
           player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
           hold.stop();
-          player.sendMessage(SEED_POD_MESSAGE);
+          if (message) player.sendMessage(message);
         }
       };
       const stop = hold.stop.bind(hold);
@@ -2115,6 +2117,21 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     sender.sendVarbit(CacheDefinitions.getVarbitId(BUSY_VARBIT), 1);
   }
 
+  /**
+   * Squash on the Gnome Restaurant's grand seed pod: the pod is used up and Farming drops five levels for the same
+   * teleport (Wiki, Grand seed pod and Royal seed pod: both show the one animation), up to level 30 Wilderness too.
+   */
+  function squashSeedPod(player) {
+    if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
+    TeleportHandler.confirm(player, SEED_POD_LANDING, () => {
+      const inventory = player.getInventory();
+      if (!inventory.contains(GRAND_SEED_POD_ITEM)) return;
+      inventory.deleteNumber(GRAND_SEED_POD_ITEM, 1);
+      player.getSkillManager().decreaseCurrentLevel(api.core.Skill.FARMING, SQUASH_FARMING_DRAIN, 0);
+      seedPodTeleport(player);
+    }, SEED_POD_WILDERNESS_LIMIT, { item: GRAND_SEED_POD_ITEM });
+  }
+
   function describeTeleports({ list }) {
     list.push({ path: ["Items", "Royal seed pod"], key: "grand-tree", name: "Grand Tree", location: GRAND_TREE_KING.clone() });
   }
@@ -2126,7 +2143,12 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       event.handled = true;
       // Wiki (Royal seed pod): it "can teleport up to level 30 wilderness"; the usual teleport rules apply otherwise.
       if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
-      TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player), SEED_POD_WILDERNESS_LIMIT);
+      TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player, SEED_POD_MESSAGE), SEED_POD_WILDERNESS_LIMIT);
+      return;
+    }
+    if (itemId === GRAND_SEED_POD_ITEM && option === "squash") {
+      event.handled = true;
+      squashSeedPod(player);
       return;
     }
     if (option === "inspect" && (itemId === SATCHEL_ITEM || itemId === FILLED_SATCHEL_ITEM)) {

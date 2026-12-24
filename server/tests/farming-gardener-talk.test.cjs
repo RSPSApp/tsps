@@ -204,6 +204,28 @@ test("Elstan's two allotments: 'which one', the patches by their Pay directions,
     "Elstan: You don't have any seeds planted in that patch. Plant some and I might agree to look after it for you."]);
 });
 
+/** Pays by the Pay option `option`: its question is the older option box, whose first answer is "Yes.". */
+async function pay(f, npc, option) {
+  await h.talk(f, npc, option);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: h.core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+  await h.converse(f, () => {});
+}
+
+test("Elstan's Pay (north-west) and Pay (south-east) are about the allotment they name (Wiki: Elstan, Dantaera)", async (t) => {
+  const f = h.actor(t, { at: BY_ELSTAN, stage: 100 });
+  const elstan = h.spawn(f, N.ELSTAN, ELSTAN);
+  const option = (direction) => elstan.getDefinition().getActions().findIndex((action) => action?.toLowerCase() === `pay (${direction})`) + 1;
+  const [north, south] = Data.CACHE.patches.filter((p) => p.type === "ALLOTMENT" && Math.abs(p.x - ELSTAN[0]) <= 10 && Math.abs(p.y - ELSTAN[1]) <= 10)
+    .sort((a, b) => b.y - a.y).map((p) => Object.assign(Patches.stateFor(f.player, p), { crop: "POTATO", status: "growing", stage: 1 }));
+  const [[payment, amount]] = Data.CROPS.get("POTATO").payment;
+  f.player.getInventory().add(new h.core.Item(payment, amount * 2), false);
+  await pay(f, elstan, option("south-east"));
+  assert.deepEqual([!!north.protected, !!south.protected], [false, true]);
+  await pay(f, elstan, option("north-west"));
+  assert.deepEqual([!!north.protected, !!south.protected], [true, true]);
+  assert.equal(f.player.getInventory().getAmount(payment), 0);
+});
+
 test("a grown tree and a patch still to protect: both questions, as Alexandra's Wiki menu has them", () => {
   const Gardeners = require("../plugins/skills/farming/Gardeners.Farming");
   assert.deepEqual(Gardeners.menu("Elstan", { chop: true, lookAfter: true })[0].options.map((o) => o.text).slice(0, 2),

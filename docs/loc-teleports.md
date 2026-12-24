@@ -647,7 +647,7 @@ stairs and ropes and then found nothing on the map either way; the tower's ladde
   ground. Ladders left the player going down on the middle floor, whose ladder only climbs up. They play the ordinary
   ladder's climbs (828 and 827) and ticks.
 
-The steps between the Great Conch and the Coral Nurseries (#10094), added the same day, asked the same question and went
+The steps between the Great Conch and the Coral Nurseries (#10094), added on 2026-12-24, asked the same question and went
 nowhere:
 
 - **Down** (57904 at 3272,2463) lands on 3288,8868,1 and **up** (57903 at 3284,8868,1) on 3271,2463, after two ticks. The

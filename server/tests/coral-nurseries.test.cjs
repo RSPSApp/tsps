@@ -12,7 +12,7 @@ const TOP = [3271, 2463, 0], BOTTOM = [3288, 8868, 1];
 const DOWN = [57904, [3272, 2463]], UP = [57903, [3284, 8868]];
 const CHET = 15061, LEPRECHAUN = 7757;
 const UNLOCKED = 18334, WEST = { id: 58711, x: 3294, y: 8860 }, EAST = { id: 58710, x: 3299, y: 8860 };
-const HELMET = 7534, APPARATUS = 7535, MEDALLION = 32386, ELKHORN_FRAG = 31511, SEAWEED = 21504;
+const HELMET = 7534, APPARATUS = 7535, MEDALLION = 32386, ELKHORN_FRAG = 31511, SEAWEED = 21504, SEED_DIBBER = 5343;
 const INVENTORY = 149 << 16;
 const GREETED = "troubled-tortugans:chet-greeted";
 const GREETING = "Chet: Human. Apparently you helped out with a gryphon problem or something. Reggle says you're now trusted enough to use the coral nurseries.";
@@ -55,6 +55,12 @@ function lines(f, start, picks) {
   return h.converse(f, start, picks);
 }
 const talk = (f, npc, picks, option = 1) => lines(f, () => h.talk(f, npc, option), picks);
+/** Pays by the Pay option `option`: its question is the older option box, whose first answer is "Yes.". */
+async function pay(f, npc, option) {
+  await h.talk(f, npc, option);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: h.core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+  await h.converse(f, () => {});
+}
 const below = (t, options = {}) => h.actor(t, { at: BOTTOM, stage: COMPLETE, done: [], farming: 99, ...options });
 /** The spawn file's own Chet, so the row is part of what is tested. */
 function chet(f) {
@@ -77,6 +83,23 @@ test("one click on the steps goes down and one comes back up, with no question",
     assert.equal(h.shown(f), null);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   }
+});
+
+test("the other tile beside each flight leads to the same landing, and a click on every tick climbs once", async (t) => {
+  const f = h.actor(t, { at: [3271, 2464, 0], stage: STARTED, done: [] });
+  wear(f, MEDALLION);
+  h.ticks(f, 2);
+  for (let i = 0; i < 8; i++) {
+    await click(f, DOWN);
+    await click(f, DOWN);
+    h.tick(f);
+  }
+  assert.deepEqual(tile(f), BOTTOM);
+  await f.connection.dispatch([{ type: "move", worldX: 3288, worldY: 8869, modifierFlags: 0, run: false }]);
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f), [3288, 8869, 1], "free to walk");
+  await climb(f, UP);
+  assert.deepEqual(tile(f), TOP);
 });
 
 test("both landings can be stood on, and the climb takes the two ticks of the plugin's table", async (t) => {
@@ -202,10 +225,34 @@ test("Pay with nothing planted is answered by Chet, under his own name", async (
   for (const pay of [3, 4]) assert.deepEqual(await talk(f, npc, [], pay), [`Chet: ${NO_FRAGS}`]);
 });
 
-test("finishing the quest is enough to plant, before the first talk", async (t) => {
-  const f = below(t, { items: [ELKHORN_FRAG, ELKHORN_FRAG, ELKHORN_FRAG] });
+test("Pay (east) and Pay (west) are about the nursery they name", async (t) => {
+  const f = below(t, { attributes: { [GREETED]: true } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  f.player.getInventory().add(new h.core.Item(SEAWEED, 10), false);
+  const npc = chet(f);
+  plant(f, EAST);
+  assert.deepEqual(await talk(f, npc, [], 4), [`Chet: ${NO_FRAGS}`], "west is empty");
+  assert.equal(f.player.getInventory().getAmount(SEAWEED), 10);
+  plant(f, WEST);
+  await pay(f, npc, 4);
+  assert.deepEqual([EAST, WEST].map((at) => !!Patches.stateFor(f.player, patchOf(at)).protected), [false, true]);
+  await pay(f, npc, 3);
+  assert.deepEqual([EAST, WEST].map((at) => !!Patches.stateFor(f.player, patchOf(at)).protected), [true, true]);
+  assert.equal(f.player.getInventory().getAmount(SEAWEED), 0);
+});
+
+test("finishing the quest is enough to go down and plant both nurseries, before the first talk", async (t) => {
+  const f = h.actor(t, { at: TOP, stage: COMPLETE, done: [], farming: 99, items: [SEED_DIBBER, ELKHORN_FRAG, ELKHORN_FRAG] });
+  wear(f, APPARATUS, HELMET);
+  await climb(f, DOWN);
   assert.equal(varbit(f, UNLOCKED), 0);
-  await h.clickObject(f, WEST.id, [WEST.x, WEST.y], 2);
+  for (const at of [WEST, EAST]) {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === ELKHORN_FRAG);
+    await f.connection.dispatch([{ type: "item_on_object", objectId: at.id, x: at.x, y: at.y, itemId: ELKHORN_FRAG, slot, widgetId: INVENTORY }]);
+    h.ticks(f, 25);
+    assert.equal(Patches.stateFor(f.player, patchOf(at)).crop, "ELKHORN_CORAL");
+  }
+  assert.equal(f.player.getInventory().getAmount(ELKHORN_FRAG), 0);
   assert.ok(!f.said.some((line) => /Leave the coral/.test(line.text)));
 });
 

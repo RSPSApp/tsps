@@ -749,7 +749,9 @@ function farmingNpc(event) {
     // (Brimhaven entrance) and the Blast Furnace foreman all advertise Pay. A gardener only
     // exists where a patch does, so never claim an NPC with no patch nearby.
     if (!patches.length) return;
-    const relevant = gardenedPatches(player, npc, definition).filter(p => {
+    const gardened = gardenedPatches(player, npc, definition);
+    const named = directedPatches(npc, gardened, definition, action);
+    const relevant = (named.length ? named : gardened).filter(p => {
         const s = Patches.farmFor(player).patches[Data.patchKey(p)];
         const c = s?.crop && Data.CROPS.get(s.crop);
         return c && (c.payment.length || Data.WOOD_TREES.has(c.type) || c.type === "FRUIT_TREE");
@@ -850,6 +852,12 @@ function patchLabels(npc, patches, definition) {
         const p = left.shift();
         return [`The ${COMPASS[direction]} ${noun(p)}`, p];
     });
+}
+/** The patch a "Pay (north)" is about: the one the talk's "which one" question calls northern. None for a plain Pay. */
+function directedPatches(npc, patches, definition, action) {
+    const direction = COMPASS[/^pay \((.+)\)$/.exec(action)?.[1]];
+    if (!direction) return [];
+    return patchLabels(npc, patches, definition).filter(([label]) => new RegExp(`\\b${direction}\\b`, "i").test(label)).map(([, p]) => p);
 }
 const LOOK_AFTER_ACTION = "farming:gardener-look-after";
 const CHOP_ACTION = "farming:gardener-chop";

@@ -140,7 +140,9 @@ the allotments' clock and speed, so 99 ticks, online or not. A world or league t
 
 ## Gardeners
 
-Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-to opens the gardener's menu
+Pay makes the protection offer below straight away. An option that names a direction, such as "Pay (north)", is about
+that patch only (the [Wiki](https://oldschool.runescape.wiki/w/Dantaera): she "will only look after the north and south
+patch"), matched as in the "which one" question below. Talk-to opens the gardener's menu
 (`Gardeners.Farming.js`), and Trade opens the Farming Supplies shop.
 
 - **Talk-to** (rsprox captures: Elstan local 1001683 tick 9331 and 1002189 tick 1506, Dantaera, Lyra): "Select an

@@ -2935,6 +2935,13 @@
     "If the player has completed Shield of Arrav:": 2
    }
   },
+  "King's Ransom": {
+   "own": {
+    "After showing all 3 pieces of evidence to the guard:": 1,
+    "If the player already has an animate rock scroll": 1,
+    "If the player has lost the scrap paper": 1
+   }
+  },
   "Knight of Varlamore (Kourend Castle)": {
    "quest": {
     "If the player completed In Search of Knowledge:": 1

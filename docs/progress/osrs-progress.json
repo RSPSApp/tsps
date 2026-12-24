@@ -31596,60 +31596,328 @@
             "searchHints": [
               "text:Shades of Mort'ton"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "dab52f7b28487c11d0f09c26a5ee863318c8945d",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Shades of Mort'ton core flows, refusal/failure states, and logout/recovery edge cases."
+                "Try to start without Priest in Peril, and start below 15 Herblore, 20 Crafting and 5 Firemaking.",
+                "Talk to Ulsquire before and while hunting the shades, and to both of them while the temple is being repaired and until a shade is burnt.",
+                "Use a serum on Razmire before making one, use serum 208 on him twice, then leave him alone and watch when he turns back.",
+                "Cure several villagers with serum 207 and with serum 208.",
+                "Lose the diary, the remains and the serum, and get each again.",
+                "Open the quest journal at every step and after the quest."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9788",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2b82125644cd40f6a8c1c3f1f4a25beb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 339 goes to 5 at the start (t3121), 10 with the first serum 207 (t3126), 15 on Razmire's \"Great, that's what I wanted to hear.\" (t3196), 20 to 40 with the five shades (t3249, t3290, t3339, t3393, t3440), 45 as he takes two remains (t3471), 47 as Ulsquire is shown one (t3569) and 50 on his \"I couldn't do it alone\" (t3669)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2b82125644cd40f6a8c1c3f1f4a25beb/?from=3121&to=3669"
+                  },
+                  {
+                    "id": "rsprox.com:ea2716803db74e4eaff10031ee015b01",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 377",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "55 and 60 with the first build on the repaired temple (t23), 65 with the sacred oil (t173), 70 with the pyre logs (t226), 75 with the logs on the pyre (t265), 80 with the fire (t273) and 85 with the reward (t407)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ea2716803db74e4eaff10031ee015b01/?from=20&to=407"
+                  },
+                  {
+                    "id": "rsprox.com:5da7a0577277491b8173df00b3aa4767",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 377",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "55 and 60 with the first build (t29)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5da7a0577277491b8173df00b3aa4767/?from=26&to=30"
+                  },
+                  {
+                    "id": "rsprox.com:9e40ac5d69c94d94b0438fc9987bea4f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "70, 75, 80 and 85 at the same steps (t12, t38, t51, t149)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9e40ac5d69c94d94b0438fc9987bea4f/?from=12&to=149"
+                  },
+                  {
+                    "id": "rsprox.com:de4b8091eae44935804f8f574eeee48c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 461",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first steps to 20 (t2716, t2724, t2823, t2886)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/de4b8091eae44935804f8f574eeee48c/?from=2716&to=2886"
+                  },
+                  {
+                    "id": "rsprox.com:a9012643fb8441f9887d70426410c134",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first steps to 30 (t10040, t10049, t10107, t10156, t10196, t10215)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a9012643fb8441f9887d70426410c134/?from=10040&to=10215"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "That only Priest in Peril is needed to start is the Wiki's; no public recording of a refused start was found.",
+                  "Live switches bit 4 of varp 340 on and off (2b821256 t3210, t3253; ea271680 t20). What it does is not known, and main does not send it.",
+                  "Live also updates the recent-quests varp 6230 with each step (ea271680 t23 to t273); not on main."
+                ],
+                "notes": "As recorded on main: every step above comes at the same moment, those of the talks with the line or box named (#9788), 55 and 60 with the first build that lands (#9688) and 80 with the pyre's fire (#9503). The temple and the pyres are under the minigame's own item."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9788",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2b82125644cd40f6a8c1c3f1f4a25beb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Razmire's first talk after a serum, his request and the five remains (t3162-t3196, t3458-t3477); Ulsquire shown the remains, and his answers on them and on the temple (t3547-t3569, t3610-t3669)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2b82125644cd40f6a8c1c3f1f4a25beb/?from=3162&to=3669"
+                  },
+                  {
+                    "id": "rsprox.com:de4b8091eae44935804f8f574eeee48c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 461",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Razmire's first talk and his request."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/de4b8091eae44935804f8f574eeee48c/?from=2761&to=2823"
+                  },
+                  {
+                    "id": "rsprox.com:a9012643fb8441f9887d70426410c134",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a9012643fb8441f9887d70426410c134/?from=10082&to=10107"
+                  },
+                  {
+                    "id": "rsprox.com:ea2716803db74e4eaff10031ee015b01",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 377",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Serum 208 on both of them: the thanks, the coins' box and the talk after it; Razmire on the Shade Lair (t317) and Ulsquire's last words (t404)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ea2716803db74e4eaff10031ee015b01/?from=303&to=404"
+                  },
+                  {
+                    "id": "rsprox.com:9e40ac5d69c94d94b0438fc9987bea4f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks (t78-t104, t126-t146)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9e40ac5d69c94d94b0438fc9987bea4f/?from=78&to=146"
+                  },
+                  {
+                    "id": "3088",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-08-03",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A villager cured with a serum: a line of thanks, the box with the reward, and the line when talked to again (t3515-t3531)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3088"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Razmire's other questions, a refusal of his request, Ulsquire before the remains and during the temple's repair, both of them between the repair and the fire, and a serum from someone else: no public recording was read for this audit. Main's words for them are from the contributor's own recordings or the Wiki's transcript.",
+                  "In ea271680 another player turns Razmire back during the talk, and he goes on as \"Afflicted(Razmire)\" (t317-t325); on main the talk keeps his name and head.",
+                  "The words for a villager's reward other than coins are our own.",
+                  "Live holds varbit busy (12393) through talks and boxes; not on main."
+                ],
+                "notes": "As recorded on main (#9788): the 34 different lines these recordings on rsprox.com show, with their chat animations, played on main and compared for this audit; using a serum on Razmire or Ulsquire opens his talk, the first time with his thanks for it, and serum 208 with his thanks and then the coins (ea271680 t303-t310, t353-t398; 9e40ac5d t78-t89, t126-t138)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9788",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2b82125644cd40f6a8c1c3f1f4a25beb",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The diary from the shelf in a box (t3110), two serums made two ticks apart (t3126, t3128), a dose used on Razmire (t3162) whose cure ends after 201 ticks (t3363), and the five shades with their lines (t3249-t3440)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2b82125644cd40f6a8c1c3f1f4a25beb/?from=3108&to=3676"
+                  },
+                  {
+                    "id": "rsprox.com:de4b8091eae44935804f8f574eeee48c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 461",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The diary's box (t2706), the serums (t2724, t2726), the cure (t2761) and the first shade (t2886)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/de4b8091eae44935804f8f574eeee48c/?from=2700&to=2886"
+                  },
+                  {
+                    "id": "rsprox.com:a9012643fb8441f9887d70426410c134",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t10029, t10049, t10051, t10082), and three shades (t10156, t10196, t10215)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a9012643fb8441f9887d70426410c134/?from=10025&to=10215"
+                  },
+                  {
+                    "id": "rsprox.com:ea2716803db74e4eaff10031ee015b01",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 377",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first build, the oil, the pyre logs and the burn (t23, t173, t226, t265-t277); serum 208 with its pouring sound 1772 on Razmire for 208 coins (t303-t307) and on Ulsquire for 180 (t353-t395)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ea2716803db74e4eaff10031ee015b01/?from=18&to=395"
+                  },
+                  {
+                    "id": "rsprox.com:9e40ac5d69c94d94b0438fc9987bea4f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The pyre logs and the burn (t12, t38-t55); serum 208 on Razmire for 198 coins (t78-t86) and on Ulsquire for 200 (t126-t134)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9e40ac5d69c94d94b0438fc9987bea4f/?from=12&to=134"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The temple's repair, the altar and the pyres have their own open points under the minigame's item.",
+                  "The 180 to 220 coins for serum 208 are the Wiki's; the four recorded payments are 180, 198, 200 and 208.",
+                  "How long Razmire, Ulsquire or a villager keeps looking cured with nobody talking to him is our choice: no recording shows it.",
+                  "The villagers' rewards and their odds, the smashed table, a serum used before the player has made one, serum 208 on someone already cured for good and the levels refused at each step rest on the Wiki.",
+                  "A lost diary, a full pack, and a logout or death between the steps: no public recording was read for this audit."
+                ],
+                "notes": "As recorded on main (#9788): a dose of serum 207 cures Razmire or Ulsquire for 201 ticks (2b821256 t3162-t3363), the end waiting while a box is open (t3676), and each of the two pays once for serum 208, as his thanks are continued. The serum's own timing was as recorded already."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9788",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ea2716803db74e4eaff10031ee015b01",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 377",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward after \"Great! Well done my friend!\": the purple silver key at zoom 400 placed at 78,128, jingle 154, 3 quest points, 2,000 Crafting and 2,000 Herblore XP and no other line (t407)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ea2716803db74e4eaff10031ee015b01/?from=404&to=407"
+                  },
+                  {
+                    "id": "rsprox.com:9e40ac5d69c94d94b0438fc9987bea4f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t149)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9e40ac5d69c94d94b0438fc9987bea4f/?from=146&to=149"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live places the scroll's key at 78,128 (ea271680 t407, 9e40ac5d t149); main does not send the place.",
+                  "The journal's words follow a recording that is not public (steps 5, 15, 25, 45, 50, 70 and 80) and are our own at the other steps; no public recording of the opened journal was read for this audit.",
+                  "At the end live also pulses varp 456, silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps, and opens the quest rating prompt (interface 983, varp 6239); in 9e40ac5d it fills the run energy. Not sent by this quest on main."
+                ],
+                "notes": "As recorded on main (#9788): the quest ends as Ulsquire's last line is continued, and the scroll has the key at zoom 400, the points and the two skills only, and jingle 154."
               }
             ]
           }

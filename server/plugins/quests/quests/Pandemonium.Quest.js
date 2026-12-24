@@ -161,6 +161,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const CARGO_DELIVERY_XP = 100;
   const SAWMILL_COUPONS = 25;
   const REPAIR_KITS = 2;
+  const COMPLETION_JINGLE = 152; // "quest complete 1", in every public recording
 
   const STAGE_VERSION_ATTRIBUTE = "pandemonium:stage-version";
   const STAGE_VERSION = 3;
@@ -2456,8 +2457,13 @@ module.exports = function registerPandemoniumQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.SAILING.getIndex(), amount: SAILING_XP, label: "Sailing" }],
     rewardItemId: SAWMILL_COUPON_ITEM_ID,
-    rewardItemLabel: "25 x Sawmill coupon (wood plank)",
-    otherRewards: ["Access to the Sailing skill", "Access to The Pandemonium", "A raft"],
+    // The scroll as live sends it (rsprox.com ef724086e59c45818cc3bb4adb258ec6 tick 1860).
+    rewardText: ["1 Quest Point", "Access to the Sailing skill", "Access to the Pandemonium", "A raft",
+      `${SAILING_XP} Sailing XP`, `${SAWMILL_COUPONS} Sawmill coupons`],
+    scrollItemId: MEDALLION_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 127],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
     onReset(player) {

@@ -1025,3 +1025,22 @@ test("a player moved away from Steve's last lines completes nothing with them", 
   await read(f);
   assert.equal(h.stage(f), 50);
 });
+
+// t1860, and the same in a145a237f5f14560ae864201f0964f71 t1834, a175222901e649a08d121105f208a899 t5608 and
+// 969d56336a174496917a0bb9b8be8295 t2673.
+test("the completion scroll has live's medallion and lines", async (t) => {
+  const f = actor(t, { stage: 48, at: PUB });
+  const placed = [], sender = f.player.getPacketSender(), place = sender.sendInterfacePosition;
+  sender.sendInterfacePosition = function (...args) { placed.push(args); return place.apply(this, args); };
+  const jingles = [], jingle = sender.sendJingle;
+  sender.sendJingle = function (...args) { jingles.push(args); return jingle.apply(this, args); };
+  await talk(f, steve(f), PUB);
+  await read(f);
+  assert.deepEqual(jingles, [[152, 0]], "\"quest complete 1\", as in all nine recordings");
+  const at = (child) => (153 << 16) | child;
+  assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === at(5)).map(({ args }) => args.slice(1)), [[31337, 400]]);
+  assert.deepEqual(placed, [[at(5), 77, 127]]);
+  const line = (child) => f.calls.findLast(({ name, args }) => name === "sendString" && args[1] === at(child))?.args[0];
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map(line),
+    ["1 Quest Point", "Access to the Sailing skill", "Access to the Pandemonium", "A raft", "300 Sailing XP", "25 Sawmill coupons", ""]);
+});

@@ -67,7 +67,6 @@ Compared on 23 December 2026.
 | Ammunition, skull and charges after a battle | No source says any of it is given back, so none is |
 | Where fighters land, the two jails and the preparation wall | Not marked in the maps or on the Wiki. The tiles are [TSPS choices](#arenas) |
 | What the PJ timer does | It protects somebody fighting "in single-way combat areas" (enum 932 and the Wiki). Wasteland is all multi-way, by the [update of 26 June 2014](https://oldschool.runescape.wiki/w/Update:Midsummer_Event?oldid=14354395), and no source gives another arena single-way ground, so there is nowhere for it to act |
-| Tumeken's shadow without its multiplier | It works here with Powered Staves ticked, but triples its wielder's Magic bonuses as it does on monsters. Against players [live doesn't](https://oldschool.runescape.wiki/w/Tumeken%27s_shadow?oldid=15411592). The same goes for every minigame it works in |
 | Mithril seeds being blocked | They can't be planted anywhere in TSPS yet, so there is nothing to block |
 | Tournament areas | Not part of the Challenge portal |
 
@@ -286,6 +285,7 @@ No source settles these. A recording of a team battle would replace them.
 | A corruption spell | What is left of its Prayer drain (12 points at most) runs on after leaving. A death ends it, as anywhere |
 | Skulls | A battle takes none away: one brought in stays, through a death too, as in the free-for-all arena. On a PvP world attacking in a battle gives one, and it stays as well |
 | A ring of recoil | A death doesn't charge it again: what it has left stays as it was |
+| Tumeken's shadow | With Powered Staves ticked, its cast on a player uses the worn Magic bonuses without its multiplier, as [everywhere on players](tumekens-shadow.md) |
 | Power of Death from before | Runs out by its own rules. Joining, dying and leaving don't end it |
 | No Food | A phoenix necklace still heals: it is worn, not eaten |
 

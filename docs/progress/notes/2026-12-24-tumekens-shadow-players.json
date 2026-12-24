@@ -1,0 +1,9 @@
+{
+  "item": "Weapons & equipment/Powered staves",
+  "note": "2026-12-24, branch jw/tumekens-shadow-pvp: Tumeken's shadow no longer multiplies its wielder's Magic attack and Magic damage bonuses in a hit on a player (Wiki, Tumeken's shadow revision 15411592: \"the multiplier does not apply for balancing reasons\"). One rule in the magic accuracy and max hit formulas (BonusManager.against), so it holds in Castle Wars, the TzHaar Fight Pit, Soul Wars, Clan Wars, its free-for-all and a house's combat room. The Demonic Pacts' magic damage nodes, which the passive multiplies, follow it. Monsters and the equipment stats screen keep the multiplier. Verified by server/tests/powered-staves-players.test.cjs and league-pacts-magic.test.cjs. No source, left alone: which Magic attack bonus a twisted bow reads on a player wielding the shadow (docs/tumekens-shadow.md).",
+  "implementedIn": [
+    "server/plugins/items/TumekensShadow.plugin.js",
+    "server/src/main/typescript/elvarg/game/model/equipment/BonusManager.ts",
+    "server/tests/powered-staves-players.test.cjs"
+  ]
+}

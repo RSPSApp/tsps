@@ -161,6 +161,7 @@ function emptyIntoBank(event) {
   event.handled = true;
   const { Bank, Item } = common.core();
   const count = countIn(item, kind);
+  if (common.api().emitCanBankItem(player, new Item(kind.fish, count)) === false) return;
   const bank = player.getBank(Bank.getTabForItem(player, kind.fish));
   const moved = Math.min(count, bank.getAddableAmount(new Item(kind.fish, count)));
   if (moved <= 0 && count > 0) {

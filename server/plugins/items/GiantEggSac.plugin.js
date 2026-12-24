@@ -144,6 +144,7 @@ function bankEmpty(event) {
   const eggs = eggsIn(item);
   const { Bank } = core;
   const eggsId = core.ItemIdentifiers.RED_SPIDERS_EGGS;
+  if (pluginApi.emitCanBankItem(player, new core.Item(eggsId, eggs)) === false) return;
   const bank = player.getBank(Bank.getTabForItem(player, eggsId));
   // Ours: no capture empties into a full bank; as the storage items' bank Empty, nothing moves then.
   const moved = Math.min(eggs, bank.getAddableAmount(new core.Item(eggsId, eggs)));

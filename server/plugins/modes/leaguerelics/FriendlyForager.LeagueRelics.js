@@ -367,6 +367,7 @@ function bankEmpty(event) {
   for (const { id } of held) {
     const bank = player.getBank(core.Bank.getTabForItem(player, id));
     const item = new core.Item(id, contents[id]);
+    if (core.PluginManager.emitCanBankItem(player, item) === false) continue;
     const amount = bank.getAddableAmount(item);
     if (amount <= 0) continue;
     bank.add(item.setAmount(amount), false);

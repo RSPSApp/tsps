@@ -200,7 +200,7 @@ function bankStored(player, container, bulk) {
         const id = Number(key);
         if (!Number.isInteger(id) || id <= 0 || id >= core.CacheDefinitions.getCounts().items || !Number.isSafeInteger(count) || count <= 0) continue;
         const item = new core.Item(id, count);
-        if (bulk && core.PluginManager.emitCanBankItem(player, item, { quiet: true }) === false) continue;
+        if (core.PluginManager.emitCanBankItem(player, item, { quiet: bulk }) === false) continue;
         const bank = player.getBank(core.Bank.getTabForItem(player, id)), amount = bank.getAddableAmount(item);
         if (amount <= 0) continue;
         bank.add(item.setAmount(amount), false);

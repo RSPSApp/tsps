@@ -139,6 +139,51 @@ test("a player who may not bank keeps it, and food is still eaten", async (t) =>
   assert.ok(it.getHitpoints() > 10);
 });
 
+/** Each container with something in it: [its name, a player at the box with it, what it holds, the bank's side of that]. */
+function filled(t) {
+  const families = [...CONTAINERS, ["COAL_BAG", "coal-bag", "COAL", 20]].map(([container, key, content, amount]) => {
+    const it = atBox(t, new core.Item(I[container], 1)), family = Storage.FAMILIES.get(key);
+    Storage.store(it, family, I[content], amount);
+    return [container, it, () => Storage.total(it, family), I[content]];
+  });
+  const farming = [["HERB_SACK", "GRIMY_RANARR_WEED"], ["SEED_BOX", "RANARR_SEED"]].map(([container, content]) => {
+    const it = atBox(t, new core.Item(I[container], 1, { "farming:stored": { [I[content]]: 21 } }));
+    return [container, it, () => it.getInventory().forSlot(SLOT).getMetaValue("farming:stored")[I[content]] ?? 0, I[content]];
+  });
+  const Pouch = require("../plugins/items/runepouch/Common.RunePouch");
+  const runes = atBox(t, new core.Item(I.RUNE_POUCH, 1));
+  Pouch.store(runes, I.LAW_RUNE, 300);
+  const sac = atBox(t, new core.Item(I.GIANT_EGG_SAC, 1, { "giant-egg-sac:eggs": 40 }));
+  const { COUNT_META } = require("../plugins/skills/sailing/trawling/Crates.Trawling");
+  const HADDOCK_CRATE = 32373; // part full
+  const crate = atBox(t, new core.Item(HADDOCK_CRATE, 1, { [COUNT_META]: 6 }));
+  const herbs = atBox(t, new core.Item(I.FORAGERS_POUCH, 1));
+  herbs.setAttribute("league:forager-pouch", { [I.GRIMY_RANARR_WEED]: 4 });
+  return [...families, ...farming,
+    ["RUNE_POUCH", runes, () => (Pouch.isEmpty(runes) ? 0 : 300), I.LAW_RUNE],
+    ["GIANT_EGG_SAC", sac, () => sac.getInventory().forSlot(SLOT)?.getMetaValue("giant-egg-sac:eggs") ?? 0, I.RED_SPIDERS_EGGS],
+    ["Fish crate", crate, () => crate.getInventory().forSlot(SLOT)?.getMetaValue(COUNT_META) ?? 0, I.RAW_HADDOCK],
+    ["FORAGERS_POUCH", herbs, () => herbs.getAttribute("league:forager-pouch")[I.GRIMY_RANARR_WEED] ?? 0, I.GRIMY_RANARR_WEED],
+  ];
+}
+
+test("what the bank refuses stays in the container, and is no deposit", async (t) => {
+  const deposits = [];
+  api.onCustomEvent("bank:deposit-box-deposited", ({ player }) => deposits.push(player));
+  const all = filled(t);
+  const before = all.map(([, , held]) => held());
+  assert.ok(before.every((amount) => amount > 0), String(before));
+  const refusal = t.mock.method(core.PluginManager, "emitCanBankItem", () => false);
+  for (const [, it] of all) await use(it);
+  assert.deepEqual(all.map(([name, , held]) => [name, held()]), all.map(([name], i) => [name, before[i]]));
+  assert.deepEqual(all.filter(([, it, , id]) => banked(it, id) > 0).map(([name]) => name), []);
+  assert.deepEqual(all.filter(([, it]) => deposits.includes(it)).map(([name]) => name), []);
+  refusal.mock.restore();
+  for (const [, it] of all) await use(it);
+  assert.deepEqual(all.map(([name, , held]) => [name, held()]), all.map(([name]) => [name, 0]), "they all empty otherwise");
+  assert.deepEqual(all.filter(([, it]) => !deposits.includes(it)).map(([name]) => name), []);
+});
+
 test("a bank without room for all of it leaves the rest in the container", async (t) => {
   const family = Storage.FAMILIES.get("fish-barrel");
   const it = atBox(t, new core.Item(I.FISH_BARREL, 1));

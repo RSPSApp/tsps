@@ -100,6 +100,9 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
 }
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
+// A lock is picked by chance, a try every few ticks from one click; a low level can need many.
+const PICK_LOCK = /^pick[- ]?lock$/i;
+const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
@@ -424,6 +427,13 @@ class PlayerActions {
       return { from: run[0].from, to: run.at(-1).to, box };
     };
     const reset = () => { ahead = []; pending?.job.cancel(); pending = null; hops = []; };
+    // Stuck on a fresh plan: a door that stood open when it was planned can have been shut by someone since. Planned again once from each
+    // tile it gets stuck on; stuck there a second time, the way is not open.
+    const stuckOn = new Set();
+    const shutSince = (walked) => {
+      const { x: sx, y: sy, z: sz } = at(), key = `${sx},${sy},${sz}`;
+      return walked.reason === "stuck" && !stuckOn.has(key) && !!stuckOn.add(key);
+    };
     // The coarse planning failed or found nothing: the full plan, in one search (not the coarse map again).
     let coarseFailed = false;
     // A planning job's answer, or null when it threw: a bug or a bad row in the new paths falls back to the full plan; a stop goes on up.
@@ -529,7 +539,7 @@ class PlayerActions {
         for (const walk of steps) {
           const walked = await this._walkTiles(walk.tiles, deadline);
           legs.push({ walk: walk.tiles.length - 1, to: walk.tiles.at(-1) });
-          if (!walked.success && !planned) { stale = true; break; }
+          if (!walked.success && (!planned || shutSince(walked))) { stale = true; break; }
           if (!walked.success) return done(walked);
         }
         if (stale) { reset(); continue; }
@@ -540,7 +550,7 @@ class PlayerActions {
       if (next.kind === "walk") {
         const walked = await this._walkTiles(next.tiles, deadline);
         legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
-        if (!walked.success && !planned) { reset(); continue; }
+        if (!walked.success && (!planned || shutSince(walked))) { reset(); continue; }
         if (!walked.success) return done(walked);
         ahead.shift();
         planned = false;
@@ -739,9 +749,24 @@ class PlayerActions {
         await this.sdk.client.actions.waitForSettle(5, arrive);
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
+      if (clicked.opensFirst && await this._pickLock(clicked, deadline) === false) return fail("blocked", `Could not pick the lock of ${clicked.name}`, { clicked });
       if (!clicked.opensFirst) return fail("blocked", `Nothing happened after ${clicked.option} on ${clicked.name}`, { clicked });
     }
     return fail("blocked", `${transport.menu} did not open`);
+  }
+
+  /**
+   * The loc its Open found locked (the H.A.M. trapdoor), when it offers Pick-lock: picked until it no longer does. True once it is
+   * unlocked, false when the lock held, null when there is no lock to pick.
+   */
+  async _pickLock({ id, x, y }, deadline) {
+    const { read } = this.sdk.client;
+    const locked = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === id && loc.x === x && loc.y === y
+      && (loc.options ?? []).some((option) => PICK_LOCK.test(option ?? "")));
+    const loc = locked();
+    if (!loc) return null;
+    await this.interactLoc(loc, loc.options.find((option) => PICK_LOCK.test(option ?? "")), { timeoutTicks: 5 });
+    return !!await this._waitUntil(() => !locked(), Math.min(PICK_LOCK_TICKS, Math.max(1, deadline - read.tick())));
   }
   // ---------------------------------------------------------------------------------------
   // Clicking things

@@ -22,7 +22,7 @@
  * Not from a capture: the ring used too soon, leaving the fight by its door, Surok throwing the
  * player out before Zaff, the books' search message, and which tiles the failed exits land on.
  */
-const { died } = require("../../world/Landing");
+const { aboard, died } = require("../../world/Landing");
 
 module.exports = function registerWhatLiesBelowQuest(api) {
   const {
@@ -1041,7 +1041,25 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     api.emitCustomEvent("music:unlock-track", { player, trackId: SUROKS_THEME });
     Scenes.fade(player, true);
     Scenes.controls(player, true);
-    Scenes.later(player, 3, () => openLibrary(player, fight));
+    const stillThere = aboard(player);
+    Scenes.later(player, 3, () => endFade(player, fight, stillThere));
+  }
+
+  function endFade(player, fight, stillThere) {
+    if (fights.get(player) !== fight) return;
+    // A death or teleport holds the player until it finishes, so nothing is opened or given back before then.
+    if (died(player) || player.isTeleportingReturn?.()) Scenes.later(player, 1, () => endFade(player, fight, stillThere));
+    else if (stillThere()) openLibrary(player, fight);
+    else abandonFade(player);
+  }
+
+  /** The player died or was moved while the screen went dark: no fight, and the screen and controls come back. */
+  function abandonFade(player) {
+    fights.delete(player);
+    if (quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
+    closeChat(player);
+    Scenes.closeFade(player);
+    Scenes.controls(player, false);
   }
 
   function openLibrary(player, fight) {
@@ -1334,9 +1352,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   function handlePlayerDeath({ player }) {
-    if (!fights.has(player)) return;
-    Scenes.end(player, false);
-    if (fights.delete(player) && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
+    const fight = fights.get(player);
+    if (!fight) return;
+    if (fight.scene) Scenes.end(player, false);
+    else abandonFade(player);
   }
 
   function fightOwnerOf(npc) {
@@ -1605,6 +1624,31 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     if (request.handled) event.handled = true;
   }
 
+  /** What the dig does on its later ticks. */
+  const DIG_STEPS = new Map([
+    [9, (player) => {
+      player.performAnimation(new Animation(857));
+      player.forceChat?.("Hmmm...");
+    }],
+    [12, (player) => {
+      player.performAnimation(new Animation(6102));
+      sound(player, 3535);
+    }],
+    [17, openTunnel],
+  ]);
+
+  /** One tick of the dig; it lets go of a player who has died or been moved from the statue. */
+  function dig(player, stillThere, tick) {
+    if (!digging.has(player)) return;
+    if (!stillThere() || player.isTeleportingReturn?.()) {
+      digging.delete(player);
+      if (!died(player) && !player.isTeleportingReturn?.()) player.getMovementQueue().setBlockMovement(false); // a death or teleport holds them itself
+      return;
+    }
+    DIG_STEPS.get(tick)?.(player);
+    if (digging.has(player)) Scenes.later(player, 1, () => dig(player, stillThere, tick + 1));
+  }
+
   /** Digging out the tunnel under the statue (capture ticks 16068-16088). */
   function excavate(player) {
     const stage = quest.getStage(player);
@@ -1622,15 +1666,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const at = STATUE_SOUND_TILE;
     player.performAnimation(new Animation(625));
     player.getPacketSender().sendAreaSound?.(3526, at.x, at.y, 0, 1, 0, 10);
-    Scenes.later(player, 9, () => {
-      player.performAnimation(new Animation(857));
-      player.forceChat?.("Hmmm...");
-    });
-    Scenes.later(player, 12, () => {
-      player.performAnimation(new Animation(6102));
-      sound(player, 3535);
-    });
-    Scenes.later(player, 17, () => openTunnel(player));
+    const stillThere = aboard(player);
+    Scenes.later(player, 1, () => dig(player, stillThere, 1));
   }
 
   function openTunnel(player) {
@@ -1643,9 +1680,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   function enterTunnel(player) {
+    const stillThere = aboard(player);
     player.performAnimation(new Animation(6103, 20));
     Scenes.later(player, 2, () => {
-      if (died(player)) return;
+      if (!stillThere() || player.isTeleportingReturn()) return;
       player.performAnimation(new Animation(65535));
       player.moveTo(new Location(TUNNEL_ENTRY_TILE.x, TUNNEL_ENTRY_TILE.y, TUNNEL_ENTRY_TILE.z));
     });

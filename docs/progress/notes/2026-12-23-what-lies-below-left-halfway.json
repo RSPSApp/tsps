@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-23, branch fix/what-lies-below-rsprox-parity: The dig, the climb into the Tunnel of Chaos and the fade before the King Roald fight let go of a player who has died or been moved meanwhile: nobody is carried in, no tunnel opens, and the screen and controls come back, for a player who died at the respawn and for one in the middle of a teleport as it lands. Our choice: no public recording shows leaving halfway. Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

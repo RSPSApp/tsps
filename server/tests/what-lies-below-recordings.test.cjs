@@ -1,14 +1,14 @@
 // What Lies Below against public recordings: rsprox.com 3250b988 (the whole quest) and seven more, rsprox.net 3172, 3216,
 // 3221 and 1636. Each test names the ticks it follows. Talks and clicks are packets; each tick runs as World.process does.
 const { before, after, test } = require("node:test");
-const { h, assert, RAT, LIBRARY, SHOP, STATUE, setup, enter, beside, play } = require("./what-lies-below-harness.cjs");
+const { h, assert, RAT, LIBRARY, SHOP, STATUE, TUNNEL, setup, enter, beside, play } = require("./what-lies-below-harness.cjs");
 
 before(setup);
 after(h.teardown);
 
-const LETTER_GIVEN = 30, LETTER_BURNT = 40, SECRET = 45, BRIEFED = 50, COMPLETE = 150;
+const LETTER_GIVEN = 30, LETTER_BURNT = 40, SECRET = 45, BRIEFED = 50, ARREST = 110, FIGHT = 120, COMPLETE = 150;
 const STATUE_LOC = 23096, STATUE_LOC_TILE = [3283, 3468]; // the multiloc on the map
-const EXCAVATE = 1;
+const EXCAVATE = 1, ENTER = 1;
 const TUNNEL_ATTRIBUTE = "what-lies-below:tunnel";
 /** Each line's chat head and words, as the client's packets had them. */
 const heads = (lines) => lines.map(({ sent, head }) => [head, sent]);
@@ -104,4 +104,166 @@ test("Surok is gone from the library from the invasion in Defender of Varrock on
   f.calls.length = 0;
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.equal(surokVis(f), 2);
+});
+
+const DIG_ANIMATION = 625, CLIMB_ANIMATION = 6103;
+const ELSEWHERE = [3222, 3218, 0];
+
+const tile = ({ player }) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+const moveTo = (f, to) => f.player.moveTo(new h.core.Location(...to));
+
+/** Clicks the statue and plays on until the player's animation shows the work has begun. */
+async function atStatue(f, clickType, animation) {
+  await h.clickObject(f, STATUE_LOC, STATUE_LOC_TILE, clickType);
+  for (let i = 0; i < 10 && !f.animations.some(({ id }) => id === animation); i++) h.tick(f);
+  assert.ok(f.animations.some(({ id }) => id === animation), "the statue answers");
+}
+
+test("the dig opens the tunnel after 17 ticks (3250b988 ticks 16068-16088)", async (t) => {
+  const f = enter(t, { stage: BRIEFED, at: STATUE, items: ["BRONZE_PICKAXE"] });
+  await atStatue(f, EXCAVATE, DIG_ANIMATION);
+  const began = f.animations.find(({ id }) => id === DIG_ANIMATION).tick;
+  h.ticks(f, 20);
+  const opened = f.messages.find(({ text }) => text.startsWith("The tunnel shudders"));
+  assert.equal(opened.tick - began, 17);
+  assert.deepEqual(f.animations.filter(({ id }) => [857, 6102].includes(id)).map(({ id, tick }) => [id, tick - began]), [[857, 9], [6102, 12]]);
+});
+
+test("the dig stops for a player who is moved from the statue, who can walk again and dig later", async (t) => {
+  const f = enter(t, { stage: BRIEFED, at: STATUE, items: ["BRONZE_PICKAXE"] });
+  await h.dispatch(f, { type: "object_option", id: STATUE_LOC, x: STATUE_LOC_TILE[0], y: STATUE_LOC_TILE[1], clickType: EXCAVATE });
+  for (let i = 0; i < 10 && !f.animations.some(({ id }) => id === DIG_ANIMATION); i++) h.tick(f);
+  moveTo(f, ELSEWHERE);
+  h.ticks(f, 2);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  h.ticks(f, 20);
+  assert.equal(Number(f.player.getAttribute(TUNNEL_ATTRIBUTE)) || 0, 0);
+  assert.equal(h.shown(f), null);
+  assert.ok(!f.animations.some(({ id }) => id === 857));
+});
+
+test("the climb into the tunnel lands after 2 ticks, but not for a player who has left the statue", async (t) => {
+  for (const [left, expected] of [[false, TUNNEL], [true, ELSEWHERE]]) {
+    const f = enter(t, { stage: BRIEFED, at: STATUE, attributes: { [TUNNEL_ATTRIBUTE]: 1 } });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    await h.dispatch(f, { type: "object_option", id: STATUE_LOC, x: STATUE_LOC_TILE[0], y: STATUE_LOC_TILE[1], clickType: ENTER });
+    for (let i = 0; i < 10 && !f.animations.some(({ id }) => id === CLIMB_ANIMATION); i++) h.tick(f);
+    assert.ok(f.animations.some(({ id }) => id === CLIMB_ANIMATION));
+    if (left) moveTo(f, ELSEWHERE);
+    h.ticks(f, 4);
+    assert.deepEqual(tile(f), expected);
+  }
+});
+
+/** Kills the player and ticks to the respawn; until then the death holds them, whatever they were in the middle of. */
+function dieAndRespawn(f) {
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.tick(f);
+  let held = 0;
+  for (; held < 20 && f.player.isDyingReturn(); held++) {
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `held on tick ${held} of the death`);
+    assert.equal(f.player.isUntargetable(), true, `untargetable on tick ${held} of the death`);
+    h.tick(f);
+  }
+  assert.ok(held > 3 && !f.player.isDyingReturn(), "the death ran its course");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.player.isUntargetable(), false);
+}
+
+/**
+ * Starts a teleport the player did not ask for, as the ring of life's, and ticks to its landing; until then it holds them
+ * where they are, with no box open, whatever they were in the middle of.
+ */
+function teleportAway(f, name) {
+  const { TeleportHandler, TeleportType } = h.core;
+  const at = tile(f), area = f.player.getPrivateArea();
+  TeleportHandler.teleport(f.player, new h.core.Location(...ELSEWHERE), TeleportType.NORMAL, false);
+  let held = 0;
+  for (; held < 10 && f.player.isTeleportingReturn(); held++) {
+    assert.deepEqual(tile(f), at, `${name}: still there on tick ${held} of the teleport`);
+    assert.equal(f.player.getPrivateArea(), area, `${name}: no other area on tick ${held} of the teleport`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `${name}: held on tick ${held} of the teleport`);
+    assert.equal(f.player.isUntargetable(), true, `${name}: untargetable on tick ${held} of the teleport`);
+    assert.ok(!h.shown(f)?.text, `${name}: no box on tick ${held} of the teleport`);
+    h.tick(f);
+  }
+  assert.ok(held > 1 && !f.player.isTeleportingReturn(), `${name}: the teleport ran its course`);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), ELSEWHERE, name);
+  assert.equal(f.player.getPrivateArea(), null, name);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, name);
+  assert.equal(f.player.isUntargetable(), false, name);
+  assert.equal(h.shown(f), null, name);
+}
+
+test("a teleport that starts on any tick of the dig runs its course, and no tunnel opens", async (t) => {
+  for (let ticks = 0; ticks < 17; ticks++) {
+    const f = enter(t, { stage: BRIEFED, at: STATUE, items: ["BRONZE_PICKAXE"] });
+    await h.dispatch(f, { type: "object_option", id: STATUE_LOC, x: STATUE_LOC_TILE[0], y: STATUE_LOC_TILE[1], clickType: EXCAVATE });
+    for (let i = 0; i < 10 && !f.animations.some(({ id }) => id === DIG_ANIMATION); i++) h.tick(f);
+    const began = f.animations.find(({ id }) => id === DIG_ANIMATION).tick;
+    while (f.tick < began + ticks) h.tick(f);
+    teleportAway(f, `${ticks} ticks into the dig`);
+    h.ticks(f, 20);
+    assert.equal(Number(f.player.getAttribute(TUNNEL_ATTRIBUTE)) || 0, 0);
+    assert.equal(h.shown(f), null);
+  }
+});
+
+test("a player who dies at the dig is held by the death to the end, and no tunnel opens", async (t) => {
+  const f = enter(t, { stage: BRIEFED, at: STATUE, items: ["BRONZE_PICKAXE"] });
+  await h.dispatch(f, { type: "object_option", id: STATUE_LOC, x: STATUE_LOC_TILE[0], y: STATUE_LOC_TILE[1], clickType: EXCAVATE });
+  for (let i = 0; i < 10 && !f.animations.some(({ id }) => id === DIG_ANIMATION); i++) h.tick(f);
+  h.tick(f);
+  dieAndRespawn(f);
+  h.ticks(f, 20);
+  assert.equal(Number(f.player.getAttribute(TUNNEL_ATTRIBUTE)) || 0, 0);
+  assert.equal(h.shown(f), null);
+});
+
+/** Arrests Surok up to the fade before the fight. */
+async function libraryGoesDark(t) {
+  const f = enter(t, { stage: ARREST, at: LIBRARY, items: ["BEACON_RING"] });
+  await h.talk(f, beside(f, h.core.NpcIdentifiers.SUROK_MAGIS_2));
+  const lines = await play(f);
+  if (lines.menu) await play(f, [lines.menu.split("|")[0]], ({ text }) => text.startsWith("I am a Dagon'hai!"));
+  for (let i = 0; i < 5 && h.stage(f) !== FIGHT; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), FIGHT);
+  await h.continueLine(f);
+  assert.ok(f.calls.some(({ args }) => args.some((arg) => String(arg).startsWith("The room grows dark"))), "the fade has begun");
+  return f;
+}
+
+test("a player who dies while the library goes dark is held by the death to the end, and there is no fight", async (t) => {
+  for (const ticks of [0, 1, 2]) {
+    const f = await libraryGoesDark(t);
+    h.ticks(f, ticks);
+    dieAndRespawn(f);
+    const at = tile(f);
+    h.ticks(f, 6);
+    assert.deepEqual(tile(f), at);
+    assert.equal(h.stage(f), ARREST);
+    assert.equal(h.shown(f), null);
+    assert.equal(f.player.getPrivateArea(), null);
+  }
+});
+
+test("a teleport that starts on any tick of the library going dark runs its course, and there is no fight", async (t) => {
+  for (const ticks of [0, 1, 2]) {
+    const f = await libraryGoesDark(t);
+    h.ticks(f, ticks);
+    teleportAway(f, `${ticks} ticks into the fade`);
+    assert.equal(h.stage(f), ARREST);
+  }
+});
+
+test("a player moved away while the library goes dark is not pulled into the fight", async (t) => {
+  const f = await libraryGoesDark(t);
+  moveTo(f, ELSEWHERE);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), ELSEWHERE);
+  assert.equal(h.stage(f), ARREST);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(h.shown(f), null);
 });

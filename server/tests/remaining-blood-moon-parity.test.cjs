@@ -448,12 +448,14 @@ test('Slepe/Paterdomus chapters mirror Quest Helper native stages and defer to t
   p.attrs.set(STORY, { journalRead: true, upstairsTalked: true }); run(); assert.equal(p.varbits.get(15464), 30);
   p.attrs.set(STORY, { upstairsTalked: true, monksRequested: true }); run(); assert.equal(p.varbits.get(15464), 32);
   p.attrs.set(STORY, { monksRequested: true, monksBattleStarted: true }); run(); assert.equal(p.varbits.get(15464), 34);
+  // rsprox 239/04288 ticks 2158, 2438, 2467, 2470 and 2489.
   p.attrs.set(STORY, { monksCleared: true }); run(); assert.equal(p.varbits.get(15464), 36);
-  p.attrs.set(STORY, { booksPlaced: true }); run(); assert.equal(p.varbits.get(15464), 38);
-  p.attrs.set(STORY, { writingsGiven: true }); run(); assert.equal(p.varbits.get(15464), 40);
-  p.attrs.set(STORY, { writingsRead: true }); run(); assert.equal(p.varbits.get(15464), 42);
-  p.attrs.set(STORY, { tombRouteStarted: true }); run(); assert.equal(p.varbits.get(15464), 44);
-  assert.equal(h.quest.varbitValue(30, p), 44, 'relog resends the granular Slepe stage');
+  p.attrs.set(STORY, { monksCleared: true, upstairsTalked: true }); run(); assert.equal(p.varbits.get(15464), 38);
+  p.attrs.set(STORY, { booksPlaced: true }); run(); assert.equal(p.varbits.get(15464), 40);
+  p.attrs.set(STORY, { writingsGiven: true }); run(); assert.equal(p.varbits.get(15464), 42);
+  p.attrs.set(STORY, { writingsRead: true }); run(); assert.equal(p.varbits.get(15464), 44);
+  p.attrs.set(STORY, { tombRouteStarted: true }); run(); assert.equal(p.varbits.get(15464), 46);
+  assert.equal(h.quest.varbitValue(30, p), 46, 'relog resends the granular Slepe stage');
   p.attrs.set('the-blood-moon-rises:refinery-progress', { phase: 'mined' });
   p.varbits.set(15464, 54); run();
   assert.equal(p.varbits.get(15464), 54, 'refinery native stage is not overwritten by the story mirror');

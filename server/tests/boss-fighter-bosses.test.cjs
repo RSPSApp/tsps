@@ -26,6 +26,7 @@ const FIGHTS = {
   kraken: { at: [2280, 10016], boss: 496 },
   brutus: { at: [3260, 3290] },
   "count-draynor": { at: [3115, 3356] },
+  elvarg: { at: [2845, 9636] },
   "thermonuclear-smoke-devil": { at: [2379, 9452], boss: 499 },
 };
 
@@ -41,10 +42,9 @@ for (const [id, fight] of Object.entries(FIGHTS)) {
 }
 
 /** Runs a boss's trips from its bank until the bot has gone in a second time; the food it had each time. */
-async function twoTrips(t, id, { at, minFood, maxTicks = 4000, banker = null, skill = "expert" }) {
+async function twoTrips(t, id, { at, minFood, maxTicks = 4000, passes = [], skill = "expert" }) {
   const params = { boss: id, skill, minFood };
-  const s = await bossScenario(t, { at, seed: 3, params, boss: FIGHTS[id].boss });
-  if (banker) s.core.PluginManager.spawnNpc({ z: 0, wanderRadius: 0, ...banker }, "BossScenario");
+  const s = await bossScenario(t, { at, seed: 3, params, boss: FIGHTS[id].boss, passes });
   const table = bossTable(s.sdk.data, id);
   const food = [];
   let inside = false;
@@ -81,7 +81,7 @@ test("a whole trip: from the bank island by rowboat and through the Tar Swamp to
 });
 
 test("a whole trip: from the Piscatoris colony into the Kraken Cove, its pools woken kill after kill, home to Arnold and back", async (t) => {
-  const food = await twoTrips(t, "kraken", { at: [2329, 3689], minFood: 21, banker: { id: 4293, x: 2330, y: 3691 } });
+  const food = await twoTrips(t, "kraken", { at: [2329, 3689], minFood: 21, passes: [[2329, 3689]] });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 
@@ -128,6 +128,19 @@ test("Count Draynor, a quest's boss: from Draynor Village into the crypt, staked
   assert.deepEqual([x, y], [3115, 3356], "it stands at the top of the crypt's stairs");
   const again = await s.runScript("boss_fighter", params, { maxTicks: 50 });
   assert.equal(again.status, "finished", "his quest is complete: there is nobody left to fight");
+});
+
+test("Elvarg, a quest's boss: from Draynor Village by ship and through Crandor's wall, killed once, home over the wall and done", async (t) => {
+  const params = { boss: "elvarg", skill: "expert" };
+  const s = await bossScenario(t, { at: [3093, 3243], seed: 1, params, passes: [[3029, 3217], [2956, 3146]] });
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 1500 });
+  assert.equal(run.status, "finished", run.why);
+  assert.equal(run.logs.filter((line) => /^Kill \d/.test(line)).length, 1);
+  assert.equal(inLair(s.sdk, bossTable(s.sdk.data, "elvarg")), false);
+  // Her quest still wants Oziach told: started again, it finds the lair empty and leaves it.
+  const again = await s.runScript("boss_fighter", params, { maxTicks: 300 });
+  assert.equal(again.status, "finished", again.why);
+  assert.equal(again.logs.some((line) => /^Kill/.test(line)), false);
 });
 
 test("the last kill's loot is waited for: nothing worth taking stays on the floor", async (t) => {

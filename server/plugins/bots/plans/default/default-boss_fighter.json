@@ -1669,6 +1669,152 @@
                 "Swordfish"
               ]
             }
+          },
+          {
+            "params": {
+              "boss": "elvarg",
+              "skill": "expert"
+            },
+            "setup": {
+              "quests": {
+                "Dragon Slayer I": 9
+              },
+              "varbits": {
+                "3741": 1
+              },
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Anti-dragon shield"
+              ],
+              "inventory": [
+                [
+                  "Coins",
+                  60
+                ],
+                "Antifire potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "elvarg",
+              "skill": "average"
+            },
+            "setup": {
+              "quests": {
+                "Dragon Slayer I": 9
+              },
+              "varbits": {
+                "3741": 1
+              },
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Anti-dragon shield"
+              ],
+              "inventory": [
+                [
+                  "Coins",
+                  60
+                ],
+                "Antifire potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "elvarg",
+              "skill": "learner"
+            },
+            "setup": {
+              "quests": {
+                "Dragon Slayer I": 9
+              },
+              "varbits": {
+                "3741": 1
+              },
+              "replace": [
+                "inventory"
+              ],
+              "equipment": [
+                "Anti-dragon shield"
+              ],
+              "inventory": [
+                [
+                  "Coins",
+                  60
+                ],
+                "Antifire potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ]
+            }
           }
         ]
       }

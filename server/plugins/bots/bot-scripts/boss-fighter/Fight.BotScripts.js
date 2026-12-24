@@ -13,6 +13,7 @@ const SIGHT = 25;
 const CLICK_AGAIN_TICKS = 3;
 /** Loot is looked for this long after a kill, and one item tried this many times. */
 const LOOT_TICKS = 60;
+const GONE_TICKS = 60;
 /** How far off the way out of a lair is still seen on the map. */
 const EXIT_SIGHT = 50;
 /** Ready to strike and not striking for this long: the last click came to nothing (a pool it disturbed is the boss it now faces). */
@@ -50,7 +51,14 @@ const beaten = (sdk, boss) => !!boss.quest && sdk.client.queries.questComplete(s
 
 /** What the script remembers of this visit; a fresh one each time it goes in. */
 function newVisit() {
-  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null, lastSeen: null, searched: new Set(), struckAt: -Infinity };
+  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null, lastSeen: null, searched: new Set(), struckAt: -Infinity, emptySince: null };
+}
+
+/** Whether a quest's boss has not shown itself for long enough to be dead already, the quest not yet handed in. */
+function gone(visit, main, tick) {
+  if (main) visit.emptySince = null;
+  else visit.emptySince ??= tick;
+  return !main && tick - visit.emptySince >= GONE_TICKS;
 }
 
 /** Whether a click of this kind may be made now (not again until it has had time to work). */
@@ -310,7 +318,7 @@ function turn(ctx, boss, skill, random = Math.random) {
   const why = visit.leaving ?? reasonToLeave({
     // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
     fighting: visit.wounded && (!!main || !!boss.haunts), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
-    enoughKills: (params.kills > 0 && state.kills >= params.kills) || beaten(sdk, boss) || (!!boss.quest && state.kills > 0),
+    enoughKills: (params.kills > 0 && state.kills >= params.kills) || beaten(sdk, boss) || (!!boss.quest && (state.kills > 0 || gone(visit, main, tick))),
   });
   if (why) {
     if (!visit.leaving) log(`Leaving: ${why}`);

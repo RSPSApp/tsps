@@ -24,6 +24,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/kraken.json"),
   require("./boss-fighter/data/brutus.json"),
   require("./boss-fighter/data/count-draynor.json"),
+  require("./boss-fighter/data/elvarg.json"),
   require("./boss-fighter/data/thermonuclear-smoke-devil.json"),
 ].map((boss) => [boss.id, boss])));
 

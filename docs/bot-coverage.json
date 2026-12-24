@@ -164,7 +164,19 @@
       "covers": [
         "Bosses/Elvarg"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from Draynor Village to Port Sarim, sailed to Musa Point, went down Karamja's volcano and through Crandor's wall, climbed into her lair, killed Elvarg and climbed out."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. A quest's boss, killed once: the plan's setup puts Dragon Slayer I at Crandor with the secret wall already open; the voyage and the quest's end at Oziach are not played."
     },
     {
       "id": "the-forgotten-four",

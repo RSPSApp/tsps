@@ -786,13 +786,14 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   }
 
   /**
-   * The recorded head of a line on this quest's page (../data/enlightened-journey-chatheads.json), over the one other
+   * The recorded head of a line on this quest's page or Auguste's after it (../data/enlightened-journey-chatheads.json), over the one other
    * quests' recordings gave the same words ("Who are you?", "Okay.").
    */
   function animateHead(event) {
     const { playing, step } = event;
-    if (playing?.page !== PAGE || !step) return;
-    const head = typeof step.player === "string" ? CHATHEADS.player[step.player] : CHATHEADS.npc[step.npc ?? step.text];
+    const heads = CHATHEADS[playing?.page];
+    if (!heads || !step) return;
+    const head = typeof step.player === "string" ? heads.player[step.player] : heads.npc[step.npc ?? step.text];
     if (head !== undefined) event.expression = head;
   }
 

@@ -9,11 +9,11 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const DATA = path.resolve(__dirname, "../plugins/quests/data/enlightened-journey-chatheads.json");
 
-const PAGE = "Enlightened Journey";
+const PAGE = "Enlightened Journey", AFTER = "Auguste";
 const AUGUSTE = 4715, BESIDE = [2809, 3355, 0], AUGUSTE_AT = [2810, 3356, 0];
 const NPC_HEAD = (231 << 16) | 2, PLAYER_HEAD = (217 << 16) | 2;
-const NPC_TEXT = (231 << 16) | 6;
 const P = "player", A = "npc";
+const RETURN_CHECK = "quest.enlightened_journey.return_check"; // Auguste has told of his enterprise
 const heard = new Set();
 let I;
 
@@ -152,9 +152,34 @@ const TALKS = {
   ]],
 };
 
+const RETURNED = { stage: 200, flags: 63, returned: true, page: AFTER };
+Object.assign(TALKS, {
+  // rsprox.net submission 3225 ticks 17775-17779
+  "after the quest, no flight": [RETURNED, ["No."], [
+    [569, A, "Do you want to use the balloon? Just so you know, some locations require special logs and high Firemaking skills."],
+    [588, P, "No."],
+  ]],
+  // rsprox.net submission 3225 ticks 17793-17801
+  "after the quest, the origami balloon": [RETURNED, ["Could you tell me how to make an origami balloon?"], [
+    [569, A, "Do you want to use the balloon? Just so you know, some locations require special logs and high Firemaking skills."],
+    [575, P, "Could you tell me how to make an origami balloon?"],
+    [569, A, "First, use the papyrus on the ball of wool. The papyrus is folded into an origami box and the yarn will support the heat source."],
+    [568, A, "Next, add the unlit candle to the balloon structure. It will act as the heat source."],
+    [567, A, "Now you have an origami balloon!"],
+    [568, A, "If you use your origami balloon with any dye, you can change the colour."],
+    [568, A, "You can release the balloon and watch it float in the air, just use a tinderbox on it."],
+  ]],
+  // rsprox.net submission 3225 ticks 17863-17868
+  "after the quest, the lost cap and jacket": [RETURNED, ["Could you replace some items for me?"], [
+    [569, A, "Do you want to use the balloon? Just so you know, some locations require special logs and high Firemaking skills."],
+    [588, A, "Here's your cap. Try to keep better track of it."],
+    [588, A, "Here's your jacket, to keep you warm during flight."],
+  ]],
+});
+
 /** Plays a talk; each spoken line with the head its box is sent. */
-async function play(t, { stage, flags = 0, items = () => [], at = BESIDE, auguste = AUGUSTE_AT, variant }, picks) {
-  const f = h.actor(t, { stage, at, done: [], items: items(), attributes: { "quest.enlightened_journey.flags": flags } });
+async function play(t, { stage, flags = 0, items = () => [], at = BESIDE, auguste = AUGUSTE_AT, variant, returned = false }, picks) {
+  const f = h.actor(t, { stage, at, done: [], items: items(), attributes: { "quest.enlightened_journey.flags": flags, [RETURN_CHECK]: returned } });
   f.player.setAttribute(h.QuestRuntime.QUEST_POINTS_ATTRIBUTE, 20);
   for (const skill of [h.core.Skill.CRAFTING, h.core.Skill.FARMING, h.core.Skill.FIREMAKING]) f.player.getSkillManager().setCurrentLevel(skill, 60, false);
   const sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation.bind(sender), heads = {};
@@ -182,15 +207,16 @@ for (const [name, [start, picks, recorded]] of Object.entries(TALKS)) {
   test(`${name}: every recorded line has its head`, async (t) => {
     const { seen } = await play(t, start, picks);
     assert.deepEqual(seen, recorded);
-    for (const [, who, text] of recorded) heard.add(`${who}|${text}`);
+    for (const [, who, text] of recorded) heard.add(`${start.page ?? PAGE}|${who}|${text}`);
   });
 }
 
 test("every line in the data is one of those above", () => {
   assert.ok(fs.existsSync(DATA), "the recorded heads");
   const CHATHEADS = JSON.parse(fs.readFileSync(DATA, "utf8"));
-  const lines = [P, A].flatMap((who) => Object.keys(CHATHEADS[who]).map((text) => `${who}|${text.replace(/\s+/g, " ").trim()}`));
-  assert.equal(lines.length, 94);
+  const lines = [PAGE, AFTER].flatMap((page) => [P, A].flatMap((who) =>
+    Object.keys(CHATHEADS[page][who]).map((text) => `${page}|${who}|${text.replace(/\s+/g, " ").trim()}`)));
+  assert.equal(lines.length, 104);
   assert.deepEqual(lines.filter((line) => !heard.has(line)), []);
 });
 

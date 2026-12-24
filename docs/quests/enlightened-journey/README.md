@@ -156,9 +156,9 @@ just refused included (765).
 
 Auguste's list of materials has one on each line of its box (bcc1c3e9 tick 1463).
 
-The chat heads of 94 lines are the recorded ones (server/plugins/quests/data/enlightened-journey-chatheads.json): the
-opening from f25e2442 ticks 21844-21916, the rest from bcc1c3e9 ticks 1180-2708, looked up by the line's words wherever
-this page has them. The other lines keep the default head.
+The chat heads of 104 lines are the recorded ones (server/plugins/quests/data/enlightened-journey-chatheads.json): the
+opening from f25e2442 ticks 21844-21916, the rest of the quest from bcc1c3e9 ticks 1180-2708, Auguste's talks after it
+from rsprox.net submission 3225 ticks 17775-17868, looked up by the line's words on its page. The other lines keep the default head.
 
 ## Not capture-verified
 

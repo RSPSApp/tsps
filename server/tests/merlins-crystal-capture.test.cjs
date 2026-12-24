@@ -9,6 +9,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { encodePlayJingle, encodeWidgetSetItem, encodeWidgetSetPosition } = require("../dist/net/protocol/ClientProtocol");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 
 const KEY = "merlins_crystal";
@@ -66,6 +67,15 @@ function landHit(attacker, target, damage) {
   const hit = new h.core.PendingHit(attacker, target, h.core.CombatFactory.MELEE_COMBAT,
     { delay: 0, damage, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
   target.getCombat().getHitQueue().addPendingHit(hit, 0);
+}
+
+/** Keeps every packet the client is sent; the returned function counts the ones equal to `packet`. */
+function recordPackets(f) {
+  const packets = [];
+  const session = f.player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet) => { packets.push(Buffer.from(packet)); return send(packet); };
+  return (packet) => packets.filter((sent) => sent.equals(Buffer.from(packet))).length;
 }
 
 const quest = () => h.quest(KEY);
@@ -780,6 +790,7 @@ test("the crystal without the boon, without the sword, with a hammer (Wiki); aft
 test("t2093-2103: King Arthur dubs the player: 6 quest points, 1,000 Firemaking XP, the scroll; once", async (t) => {
   const f = actor(t, { stage: S.FREED });
   const arthur = h.spawn(f, NPC.ARTHUR, [2766, 3513, 0]);
+  const sent = recordPackets(f);
   const xp = f.player.getSkillManager().getExperience(h.core.Skill.FIREMAKING);
   const said = await play(f, () => h.talk(f, arthur));
   assert.deepEqual(said.slice(0, 2), ["PLAYER: I have freed Merlin from his crystal!",
@@ -789,6 +800,10 @@ test("t2093-2103: King Arthur dubs the player: 6 quest points, 1,000 Firemaking 
   assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.FIREMAKING) - xp, 1000);
   assert.ok(texts(f).some((text) => /^Congratulations, you've completed a quest: .*Merlin's Crystal/.test(text)));
   assert.deepEqual(h.QuestRuntime.rewardLines(quest(), f.player).slice(1, 4), ["6 Quest Points", "1,000 Firemaking XP", "Excalibur"]);
+  const MODEL = (153 << 16) | 5;
+  assert.equal(sent(encodeWidgetSetItem(MODEL, I.EXCALIBUR, 400)), 1, "Excalibur at zoom 400");
+  assert.equal(sent(encodeWidgetSetPosition(MODEL, 78, 128)), 1, "placed at 78,128");
+  assert.equal(sent(encodePlayJingle(153, 0)), 1, "jingle 153");
   const again = await play(f, () => h.talk(f, arthur), ["I am weary of questing for the time being..."]);
   assert.equal(again[0], "PLAYER: Now I am a knight of the round table, do you have any more quests for me?");
   assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.FIREMAKING) - xp, 1000, "rewarded once");

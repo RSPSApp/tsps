@@ -93,7 +93,8 @@ All on normal worlds. rsprox.com, but for the last two, which are rsprox.net sub
   and sound 2656, the crystal gone (loc_del) and Merlin on its tile facing the player, his three
   lines, the box, Merlin gone as it closes. After the quest the crystal is back: "You have already
   freed Merlin from the giant crystal." (2263).
-- **The end (2093-2103):** 6 quest points, 1,000 Firemaking XP and the scroll (Excalibur's model);
+- **The end (2093-2103):** 6 quest points, 1,000 Firemaking XP and the scroll: Excalibur at zoom
+  400, placed at 78,128, with jingle 153 (P1 1549, P2 1607, P3 11212, P4 11844);
   then Arthur offers Holy Grail. Merlin's workshop door: "The door won't open." with Holy Grail not
   started (2185).
 - **Chat heads:** every line's animation is in `plugins/quests/data/chathead-animations.json`.

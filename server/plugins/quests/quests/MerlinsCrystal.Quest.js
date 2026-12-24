@@ -1422,6 +1422,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     // The scroll (tick 2097): 6 Quest Points, 1,000 Firemaking XP, Excalibur, with the sword's model.
     scrollItemId: EXCALIBUR_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 153,
     rewardItemLabel: "Excalibur",
     buildJournal,
     journalAsSent: true,

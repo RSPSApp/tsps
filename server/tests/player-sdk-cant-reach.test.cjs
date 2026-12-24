@@ -80,3 +80,20 @@ test("openShop, talkTo, interactLoc and gather fail with cant_reach two ticks af
     assert.ok(s.ticks() <= 3, `${name} returned after ${s.ticks()} ticks`);
   }
 });
+
+test("openShop takes Buy from a keeper without Trade, and Trade from one with both", async () => {
+  for (const [options, expected] of [[["Talk-to", "Buy"], "Buy"], [["Talk-to", "Buy", "Trade"], "Trade"]]) {
+    const s = fakeSdk();
+    const keeper = { ...s.client.read.findNearbyNpc(), options };
+    s.client.read.findNearbyNpc = (_target, { option } = {}) => (!option || options.includes(option) ? keeper : null);
+    const clicked = [];
+    s.client.write.interactNpc = (_index, option) => { clicked.push(option); s.client.read.getShop = () => ({ name: "Shop of Distaste", items: [] }); };
+    for (const target of [/shop keeper/i, keeper]) {
+      s.client.read.getShop = () => null;
+      s.client.read.getNearbyNpc = () => keeper;
+      const result = await new PlayerActions(s).openShop(target);
+      assert.equal(result.success, true, result.message);
+    }
+    assert.deepEqual(clicked, [expected, expected]);
+  }
+});

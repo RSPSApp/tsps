@@ -30,6 +30,7 @@ Sanguinesti.register({
     onCanEquip: (handler) => { canEquip = handler; },
     emitCustomEvent() {},
     core: PluginManager.getCoreApi(),
+    persistAttribute() {},
     registerCombatMethodResolver: (resolver) => resolvers.push(resolver),
     onItemAction: (name, actions) => itemActions.set(name, actions),
     onItemOnItem: () => {},

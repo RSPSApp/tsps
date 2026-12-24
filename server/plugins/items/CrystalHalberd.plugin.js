@@ -7,6 +7,8 @@
  * one hit for degradation however many targets it strikes (Wiki: Crystal
  * halberd (historical), Degrading).
  */
+const BankCharges = require("./BankCharges");
+
 const START_CHARGES = 2500;
 const MAX_CHARGES = 20000;
 const SHARD_CHARGES = 100;
@@ -152,7 +154,14 @@ function attach(pluginApi) {
   pluginApi.onItemAction("Crystal halberd (inactive)", { Check: checkCharges });
   pluginApi.onItemOnItem(addShardCharges, { noted: false });
   pluginApi.onCombatHitResolved(onHitResolved);
+  BankCharges.register(pluginApi, BANK_CHARGES);
 }
+
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.CRYSTAL_BOW_HALBERD_SHIELD, max: MAX_CHARGES, step: SHARD_CHARGES, materials: [["CRYSTAL_SHARD", 1]],
+  items: ["CRYSTAL_HALBERD"],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, { charges: count }),
+};
 
 module.exports = {
   name: "CrystalHalberd",

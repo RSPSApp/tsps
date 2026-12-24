@@ -19,9 +19,12 @@ CrystalHalberd.attach({
   core: {
     Equipment,
     ItemIds,
+    Bank: {},
     ItemIdentifiers: require("../dist/util/ItemIdentifiers").ItemIdentifiers,
     World: { getProcessCycle: () => cycle },
   },
+  persistAttribute() {},
+  onCustomEvent() {},
   onItemAction: (name, actions) => itemActions.set(name, actions),
   onItemOnItem() {},
   onCombatHitResolved() {},

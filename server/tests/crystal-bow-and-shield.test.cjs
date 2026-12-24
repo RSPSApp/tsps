@@ -24,6 +24,8 @@ before(async () => {
   core = PluginManager.getCoreApi();
   Plugin.register({
     core,
+    persistAttribute() {},
+    onCustomEvent() {},
     onItemAction: (name, actions) => itemActions.set(name, actions),
     onItemOnItem: (a, b, handler) => itemOnItem.push([a, b, handler]),
     registerIncomingDamageModifier: (modifier) => { incoming = modifier; },

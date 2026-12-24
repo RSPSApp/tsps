@@ -5,6 +5,7 @@ const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/
 // usable charges; one ether per shot, including the whole Swarm special (30 August 2023).
 // Uncharge asks on the destroy prompt first; Dismantle on the (u) asks, then splits it into
 // Craw's bow (u) and the Fangs of Venenatis (Wiki: Fangs of Venenatis).
+const BankCharges = require("./BankCharges");
 const { restricted, plainAmount, takePlain, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst } = require("./PoweredStaff");
 
 const CHARGES_META = "webweaver-bow:charges";
@@ -207,6 +208,11 @@ function answerLostToPvpKiller(query) {
   if (activated(item) && !restricted(item) && new core.Item(core.ItemIdentifiers.WEBWEAVER_BOW_U_, 1).isPlayerTradeable()) query.lost = true;
 }
 
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.WILDERNESS_WEAPONS, max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  items: ["WEBWEAVER_BOW"], read: chargesOf, write: setCharges,
+};
+
 module.exports = {
   name: "WebweaverBow",
   description: "Adds the webweaver bow: activation and charging with revenant ether, Uncharge and Dismantle, and its damage bonus including an imbued Slayer helmet on task.",
@@ -216,6 +222,7 @@ module.exports = {
     api = pluginApi;
     core = pluginApi.core;
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onItemAction("Webweaver bow", { Check: check, Uncharge: uncharge });
     pluginApi.onItemAction("Webweaver bow (u)", { Dismantle: dismantle });
     pluginApi.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });

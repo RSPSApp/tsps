@@ -3,7 +3,7 @@
 /**
  * Tumeken's shadow (https://oldschool.runescape.wiki/w/Tumeken%27s_shadow).
  *
- * A powered staff with a built-in spell that can't cast others: max hit floor(Magic / 3) + 1,
+ * A powered staff with a built-in spell: max hit floor(Magic / 3) + 1,
  * an attack every 5 ticks from 8 tiles (10 on Longrange), one charge a cast. Its styles are the
  * powered staff's (cache weapon category 24). Its passive triples the magic attack and magic
  * damage bonuses of the worn gear (damage capped at 100%) and quadruples them inside the Tombs of

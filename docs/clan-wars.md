@@ -186,7 +186,7 @@ description of the term.
 | Special attacks: Disabled | None |
 | Ignore freezing | Damage lands, but nothing freezes a fighter. A freeze from before stays |
 | Single Spells | "Multi-target attacks (such as chinchompas) will hit only one target" (enum 932) |
-| Powered Staves | Unticked, none can be used on players. Ticked, all but the Eye of Ayak, Bone staff and Dawnbringer can ([powered staves](powered-staves.md#on-other-players)) |
+| Powered Staves | Unticked, none can be used on players. Ticked, all but the Eye of Ayak, Bone staff and Dawnbringer can ([powered staves](powered-staves.md#on-other-players)). Tumeken's shadow then uses the worn Magic bonuses [without its multiplier](tumekens-shadow.md#against-players) |
 | Blighted VLS | Unticked, Vesta's blighted longsword can't be used |
 
 - Magic Disabled or Binding only also stops powered staves, magical specials and Power of Death
@@ -285,7 +285,6 @@ No source settles these. A recording of a team battle would replace them.
 | A corruption spell | What is left of its Prayer drain (12 points at most) runs on after leaving. A death ends it, as anywhere |
 | Skulls | A battle takes none away: one brought in stays, through a death too, as in the free-for-all arena. On a PvP world attacking in a battle gives one, and it stays as well |
 | A ring of recoil | A death doesn't charge it again: what it has left stays as it was |
-| Tumeken's shadow | With Powered Staves ticked, its cast on a player uses the worn Magic bonuses without its multiplier, as [everywhere on players](tumekens-shadow.md) |
 | Power of Death from before | Runs out by its own rules. Joining, dying and leaving don't end it |
 | No Food | A phoenix necklace still heals: it is worn, not eaten |
 

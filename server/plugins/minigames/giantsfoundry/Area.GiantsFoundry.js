@@ -75,6 +75,9 @@ function createArea() {
       if (mobile.isPlayer()) processPlayer(mobile.getAsPlayer());
     }
 
+    /** The hammer strikes every fifth tick and the preform cools every second. */
+    runsEveryTurnForBots() { return true; }
+
     postEnter(mobile) {
       if (!mobile.isPlayer()) return;
       Preform.recoverPreform(mobile.getAsPlayer());

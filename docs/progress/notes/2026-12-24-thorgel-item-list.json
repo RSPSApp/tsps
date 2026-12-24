@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mourning's End Part II",
-  "note": "2026-12-24, branch fix/thorgel-item-list: Read on Thorgel's item list opens its window with what is still to be handed in, carried items struck through, as in recording 243/960001. A player who has slashed the Elemental Workshop book is asked for the slashed book in place of the battered one. Verified by server/tests/mourning-thorgel-item-list.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MourningsEndPartII.Quest.js",
-    "server/tests/mourning-thorgel-item-list.test.cjs"
-  ]
-}

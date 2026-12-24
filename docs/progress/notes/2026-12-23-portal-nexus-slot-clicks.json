@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-23, branch fix/portal-nexus-configuration: portal nexus Configuration can drag the slotted list again. telenexus:cost_bounds stays visible over those rows with only its press script (cache script 2269, onClick 2657; live sends no IfSetHide for interface 19). OSRS keeps Client.clickedWidget only for a widget with a drag parent, so a press on that layer still reaches the slotted row, as the live drags do (rsprox 238/04248). Verified by client/tests/nexus-config-slot-click.test.ts and docs/construction.md. Task statuses unchanged. Using Teleport to Boat or Last Boat from the nexus is still unimplemented.",
-  "implementedIn": [
-    "client/game/widgets/input/widgetClickInput.ts",
-    "client/tests/nexus-config-slot-click.test.ts",
-    "docs/construction.md"
-  ]
-}

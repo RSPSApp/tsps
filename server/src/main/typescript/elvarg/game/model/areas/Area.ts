@@ -158,6 +158,14 @@ export abstract class Area {
         return false;
     }
 
+    /**
+     * Whether a bot in here gets every turn, as a player does, idle and unwatched too. For areas whose `process` is a
+     * clock (a machine that strikes every fifth tick): the turns a bot skips elsewhere would be missed beats.
+     */
+    public runsEveryTurnForBots(): boolean {
+        return false;
+    }
+
     public getBoundaries(): Boundary[] {
         return this.boundaries;
     }

@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Tale of the Righteous",
-  "note": "2026-12-23, branch fix/tale-of-the-righteous-rest-rsprox-parity: the player notices Phileas' trashed house the tick after stepping inside it (x 1541 and up), where before the line and stage 16 came three tiles earlier, in front of the closed door. Five public rsprox.com recordings, listed in docs/quests/tale-of-the-righteous/README.md. Verified by server/tests/tale-of-the-righteous-house.test.cjs. Task statuses are unchanged.",
-  "implementedIn": ["server/tests/tale-of-the-righteous-house.test.cjs"]
-}

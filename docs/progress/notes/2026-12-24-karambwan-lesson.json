@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Fishing",
+  "note": "2026-12-24, branch fix/karambwan-apprenticeship: karambwan can be fished once Lubufu has taught the player and handed over the vessel, partway through Tai Bwo Wannai Trio, or once the quest is complete (Wiki: Karambwan vessel, Raw karambwan). Before, any vessel worked at 65 Fishing. The refusal's words are our own: none was found on rsprox.net, rsprox.com or the Wiki. Verified by server/tests/fishing.test.cjs and tai-bwo-wannai-trio-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/Fishing.plugin.js",
+    "server/plugins/quests/quests/TaiBwoWannaiTrio.Quest.js",
+    "server/tests/fishing.test.cjs",
+    "server/tests/tai-bwo-wannai-trio-capture.test.cjs"
+  ]
+}

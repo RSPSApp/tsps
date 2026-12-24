@@ -565,6 +565,41 @@ test("raw Karambwanji loads each empty vessel 2 ticks apart, with no message (lo
   assert.deepEqual(messages(f).filter((m) => !m.startsWith("You have unlocked a new music track")), []);
 });
 
+// Wiki (Karambwan vessel, rev 15361867): "To fish using a karambwan vessel, players must first learn from Lubufu", and
+// the quest page once he hands the vessel over: "You can now catch raw karambwan". The refusal's words are ours.
+const KARAMBWAN_SPOT = [2899, 3119, 0];
+const BY_KARAMBWAN_SPOT = [2900, 3119, 0];
+const UNTAUGHT = "You need to learn from Lubufu how to fish for Karambwan first.";
+const LOWERED = "You lower the Karambwan vessel.";
+async function fishKarambwan(t, { fishing = 65, ...options }) {
+  const f = actor(t, { at: BY_KARAMBWAN_SPOT, items: [[I.KARAMBWAN_VESSEL, 1], [I.RAW_KARAMBWANJI, 5]], ...options });
+  f.player.getSkillManager().setMaxLevels(S.FISHING, fishing);
+  f.player.getSkillManager().setCurrentLevel(S.FISHING, fishing, false);
+  const spot = h.spawn(f, h.core.NpcIdentifiers.FISHING_SPOT_60, KARAMBWAN_SPOT);
+  h.tick(f);
+  await h.dispatch(f, { type: "npc_option", index: spot.getIndex(), clickType: 1 });
+  h.ticks(f, 6);
+  return f;
+}
+
+for (const [who, state] of [["a stranger", 0], ["one who brought the 20 Karambwanji", 25], ["one who turned the apprenticeship down", 28]]) {
+  test(`Karambwan fishing: ${who} is refused, whoever's vessel it is (Wiki)`, async (t) => {
+    const f = await fishKarambwan(t, { stage: 3, attributes: { [STATE.LUBUFU]: state } });
+    assert.ok(messages(f).includes(UNTAUGHT));
+    assert.ok(!messages(f).includes(LOWERED));
+    assert.equal(count(f, I.RAW_KARAMBWANJI), 5, "no bait used");
+    assert.equal(count(f, I.KARAMBWAN_VESSEL), 1);
+  });
+}
+
+test("Karambwan fishing: Lubufu's apprentice fishes while the quest still runs, and so does anybody who has completed it (Wiki)", async (t) => {
+  const apprentice = await fishKarambwan(t, { stage: 3, attributes: { [STATE.LUBUFU]: 31 } });
+  assert.ok(messages(apprentice).includes(LOWERED));
+  assert.ok(!messages(apprentice).includes(UNTAUGHT));
+  const complete = await fishKarambwan(t, { stage: 6 });
+  assert.ok(messages(complete).includes(LOWERED), "a quest completed without his talk");
+});
+
 test("the pastes: poisonous Karambwan paste poisons a spear, raw paste doesn't; seaweed in the skin (ticks 7004, 7331; Wiki)", async (t) => {
   const f = actor(t, { at: BONES_TILE, items: [[I.KARAMBWAN_PASTE_2, 1], [I.KARAMBWAN_PASTE, 1], [I.IRON_SPEAR, 2], [I.SEAWEED, 1], [I.MONKEY_SKIN, 1]] });
   await combine(f, I.KARAMBWAN_PASTE_2, I.IRON_SPEAR);

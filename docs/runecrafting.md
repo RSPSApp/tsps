@@ -73,6 +73,51 @@ at the Guardians of the Rift and the Ultimate Ironman death rule are not covered
 `Extracts.Runecrafting.js`: one warped, twisted, mangled or scarred extract a bound essence adds 250 or 60 runes, for no
 experience. See [scar-essence-mine.md](scar-essence-mine.md).
 
+## Combination and aether runes
+
+`Combination.Runecrafting.js` (Wiki: [Combination rune](https://oldschool.runescape.wiki/w/Combination_rune), [Aether
+rune](https://oldschool.runescape.wiki/w/Aether_rune)): a rune, its talisman or, for aether, the catalyst used on another
+element's altar. Each essence binds on a 50% chance, all of them with a Binding necklace worn (16 uses).
+
+- The recipes, by altar, are the table at the top of the file. Aether runes are soul runes on the Cosmic Altar at 90
+  Runecraft, 20 XP. There is no soul talisman, so Magic Imbue must be active.
+- Every aether rune made takes an aether catalyst: the ones that bind, the Raiments', the lantern's and a scarred
+  extract's 60 (61 catalysts for one essence and one extract). A rune that fails to bind keeps its catalyst.
+- The Raiments and the lantern add runes to those that bind (Wiki: [Money making guide/Crafting steam
+  runes](https://oldschool.runescape.wiki/w/Money_making_guide/Crafting_steam_runes) counts 60% and 10%).
+- Messages: "You bind the temple's power into Lava rune." when all bind (772 of 773 on rsprox.com) and "You partially
+  succeed to bind the temple's power into Lava rune." when some do (rsprox.com 6716ae588f4c4d748f0df3d763c3df09, tick
+  1673). The rune is named as the item is. A last necklace use's line comes first (tick 1665).
+- The Soul Altar at Kourend answers a cosmic rune and an aether catalyst with the Wiki's two lines.
+- Ours: "You fail to bind the temple's power into ... rune."; the refusals; that the catalyst starts the craft too; and
+  what a short stack of catalysts goes to: no more essence is bound than there are catalysts, then the bonus runes,
+  then whole extracts.
+
+## Sunfire runes
+
+`Sunfire.Runecrafting.js` (Wiki: [Sunfire rune](https://oldschool.runescape.wiki/w/Sunfire_rune)): a fire rune, a sunfire
+splinter and a pure or daeyalt essence at any of the five Shrines of Ralos (loc 52405), at 33 Runecraft, 9 XP an
+essence. One rune an essence, two from 49, three from 98.
+
+- "Any bonuses that increase sunfire rune output do not increase the input cost": more runes from the level, the
+  Raiments or the lantern take no more ingredients.
+- A twisted extract is spent for each of the level's runes, so with enough of them an essence gives 61, 122 or 183 runes.
+  The Wiki's recipe box says level 60 for the extract; no source has a refusal below it, so none is made.
+- Ours, as we found no recording of the craft on rsprox.net or rsprox.com: any of the ingredients used on the shrine
+  starts it; the altars' own animation, graphic and sound; no chat line, as at the other altars; the refusals. No rift
+  guardian is rolled: the Wiki's table has no row for the shrines.
+
+Casting with them is `items/CombinationRunes.plugin.js` (the cost) and `items/SunfireRunes.plugin.js` (the effect):
+
+- They pay for fire runes, after combination runes and before plain fire runes (that order is ours). An offensive fire
+  spell spends them even when a staff or tome gives endless fire runes (Wiki); if fewer are carried than the spell takes,
+  it spends those. Ours: those in the rune pouch count too (the Wiki names the inventory), and a cast paid by a blighted
+  surge sack spends none.
+- A cast that spent one hits at least a tenth of its maximum, taken before the tome of fire's boost and rounded down
+  (Wiki: [Maximum magic hit](https://oldschool.runescape.wiki/w/Maximum_magic_hit)). "Whenever you consume one": a cast
+  whose runes a weapon saved has no minimum (our reading).
+- 100 of them used on a burnt page make a searing page. One page a use and the refusal are ours.
+
 ## Raiments of the Eye
 
 Worn Hat of the Eye, Robe top of the Eye, Robe bottoms of the Eye and Boots of the Eye (in any
@@ -172,14 +217,9 @@ Bloodbark armour; rsprox captures 1632 and 1636, rev 226).
 
 ## Not done yet
 
-- The abyssal lantern's bonus on combination runes and chaos cores: no source checked.
-- The Raiments of the Eye's extra runes in the Guardians of the Rift altars and in combination rune
-  crafting: neither is covered.
-- Daeyalt essence (pure essence's runes at 1.5 times the XP) needs the Daeyalt essence mine.
-- Dark essence fragments come from the Dense essence mine, the Dark Altar and a chisel, none of
-  which exist here yet; the Soul Altar has no handler.
+- The abyssal lantern's bonus on chaos cores: no source checked.
+- The Raiments of the Eye's extra runes in the Guardians of the Rift altars.
 - The Wrath Altar's Dragon Slayer II requirement and the true Blood Altar's Sins of the Father
   requirement: no capture of the refusal.
-- Combination runes (captured: mud and lava runes, rev 227) and the Ourania Altar.
 - The level and rune essence refusals ("You need a Runecrafting level of at least # to craft
   this.", "You don't have any essence in your inventory.") have no capture.

@@ -931,7 +931,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     });
   }
 
-  /** Landed on Taverley's target: Auguste is there, and the quest moves on (capture tick 2099). */
+  /**
+   * Landed on Taverley's target: Auguste is there and the quest moves on a tick after the controls close, three before
+   * the player is set down (capture ticks 2099 and 2102; rsprox bcc1c3e9 ticks 2687 and 2690).
+   */
   function flightLanded({ player, station }) {
     if (station !== FLIGHT_STATION || stageOf(player) !== STAGE.BALLOON_READY) return;
     player.getPacketSender().sendVarbit(VARBIT_ZEP_MULTI_PICCARD, PICCARD_AUGUSTE);

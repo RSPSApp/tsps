@@ -28,7 +28,7 @@
  *   and cutscene_force_sidepanel on at take-off, off as the controls hand back (ticks 1640, 2099).
  * - Enlightened Journey's own flight to Taverley ("balloon-transport:quest-flight") flies the same
  *   controls without opening a route or giving XP; a landing is told to the quest
- *   ("balloon-transport:flight-landed") once the player is moved, a crash
+ *   ("balloon-transport:flight-landed") on the tick a route would open, three before the player is moved, a crash
  *   ("balloon-transport:flight-crashed") as the screen fades back in, and a route's crashSites can
  *   name where each screen's crash comes down.
  *
@@ -344,7 +344,10 @@ function land(player, flight) {
     flight.opened = true;
     if (!logout) reopenSideTabs(player);
     release(player);
-    if (!flight.opensRoute) return;
+    if (!flight.opensRoute) {
+      Common.api.emitCustomEvent("balloon-transport:flight-landed", { player, station: station.key });
+      return;
+    }
     Common.openRoute(player, station);
     player.getSkillManager().addExperience(Common.core.Skill.FIREMAKING, Common.data.unlockXp, true);
   };
@@ -354,7 +357,6 @@ function land(player, flight) {
     flight.arrived = true;
     player.sendMessage(flight.route.arrive);
     player.moveTo(Common.tile(station.land));
-    Common.api.emitCustomEvent("balloon-transport:flight-landed", { player, station: station.key });
   };
   Common.later(SUCCESS.routeAt, () => owns(player, flight) && open());
   Common.later(SUCCESS.landAt, () => owns(player, flight) && flight.arrive());

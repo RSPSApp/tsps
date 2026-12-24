@@ -208,7 +208,15 @@ test('the recorded flight lands on Taverley: zep_quest 100 and Auguste there, as
   fly(player);
   flySolution(player, RECORDED, 1);
   assert.equal(atControls(player), false);
-  tick(5);
+  // The controls close at 2686 in rsprox bcc1c3e9; zep_quest and zep_multi_piccard at 2687, the teleport at 2690.
+  assert.equal(player.attributes[STAGE_KEY], BALLOON_READY);
+  tick(1);
+  assert.equal(player.attributes[STAGE_KEY], LANDED, 'a tick after the controls close');
+  assert.equal(player.varbits[PICCARD_VARBIT], 1);
+  assert.deepEqual(xy(player.getLocation()), [2808, 3354], 'still behind the black screen on Entrana');
+  tick(2);
+  assert.equal(player.messages.includes('You arrive safely in Taverley.'), false);
+  tick(2);
   assert.ok(player.messages.includes('You arrive safely in Taverley.'));
   assert.deepEqual(xy(player.getLocation()), [2941, 3420], 'the recorded landing tile');
   assert.equal(player.attributes[STAGE_KEY], LANDED);

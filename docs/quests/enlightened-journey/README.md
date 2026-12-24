@@ -37,7 +37,7 @@ where the capture sets it.
 | 70 | "Here you go. Now be very careful not to lose it!" continued (the sapling and apples given then) | 639 |
 | 80 | the last material handed in, as its thank-you is continued | 850 |
 | 90 | two ticks after "Great! Let me just put it all together..." is continued (the 12 branches taken) | 1463 |
-| 100 | the landing in Taverley (zep_multi_piccard 1 with it) | 2099 |
+| 100 | the controls closing on Taverley's target, a tick after (zep_multi_piccard 1 with it); the player is set down three ticks later (2102) | 2099 |
 | 200 | Auguste's "For all your hard work..." | 2122 |
 
 Saves from before this scale (compact stages 1-8) are moved onto it once at login.

@@ -1116,6 +1116,14 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   }
 
   const WORN_REFUSAL = "I can't combine them if you are wearing them.";
+  /**
+   * "Do you want to use the balloon?" once he has told of his enterprise: the page writes both answers "same as above",
+   * which finds the quest offer's instead (rsprox.net submission 3225: the map tick 17768, "No." tick 17779).
+   */
+  const FLIGHT_ANSWERS = Object.freeze({
+    "Yes.": [{ type: "action", action: "open_interface", target: "Balloon transport system" }],
+    "No.": [{ player: "No." }],
+  });
   const HOW_TO_MAKE = "How do you make the origami balloon?";
   const LOST_ITEMS = "I lost some items, what do I need again?";
 
@@ -1148,6 +1156,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       } else {
         sayLostItems(player);
       }
+      return;
+    }
+    if (event.playing?.page === AUGUSTE_PAGE && quest.isComplete(player) && FLIGHT_ANSWERS[event.option]) {
+      event.steps = FLIGHT_ANSWERS[event.option];
       return;
     }
     if (event.option !== "Could you combine my cap and goggles?") return;

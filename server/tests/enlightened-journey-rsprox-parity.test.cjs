@@ -270,3 +270,16 @@ test("the landing: Taverley's music starts as the fade's overlay closes, not on 
   assert.deepEqual(f.music.map(([tick, kind]) => [tick, kind]), [[cleared, "song"]], JSON.stringify(f.music));
   assert.notEqual(f.music[0][2], SILENCE);
 });
+
+// rsprox.net submission 3225 ticks 16538-17768 and 17775-17780.
+test("Auguste after the quest: Yes opens the balloon map, No ends the talk, and neither is the quest's offer again", async (t) => {
+  for (const [answer, map, said] of [["Yes.", true, []], ["No.", false, ["PLAYER: No."]]]) {
+    const f = actor(t, { stage: 200, attributes: { "quest.enlightened_journey.return_check": 1 } });
+    const opened = [], sender = f.player.getPacketSender(), open = sender.sendInterface.bind(sender);
+    sender.sendInterface = (id, ...rest) => { opened.push(id); return open(id, ...rest); };
+    const auguste = h.spawn(f, AUGUSTE, AUGUSTE_AT);
+    const talk = await h.converse(f, () => h.talk(f, auguste), [answer]);
+    assert.deepEqual(talk.slice(2), said, answer);
+    assert.equal(opened.includes(h.core.CacheDefinitions.getInterfaceId("zep_balloon_map")), map, `${answer} ${opened}`);
+  }
+});

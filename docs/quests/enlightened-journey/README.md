@@ -143,6 +143,8 @@ the Grand Tree's waterfalls (zep_waterfall 5157) were wrong.
 - Asked to combine the cap and goggles while either is worn, he says "I can't combine them if you are wearing them." and
   nothing is taken (Wiki transcript).
 - His menus have "What motivates you?" (2146-2174), which the Wiki lacks.
+- "Do you want to use the balloon?" on Entrana: "Yes." opens the balloon map and "No." is said and ends the talk
+  (rsprox.net submission 3225 ticks 17768 and 17779). The page writes both "same as above", so the plugin gives them.
 - Fly on Auguste before the quest is done: "You should speak to Auguste first." (277, 2112).
 
 ## Dialogue

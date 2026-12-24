@@ -190,14 +190,22 @@ test("the bank needs room for what he brings there, not for his share as well", 
 test("he ships nothing once the two are no longer together", async (t) => {
   for (const part of [
     (f) => core.World.getNpcs().remove(f.npc),
+    (f) => f.npc.setHitpoints(0),
     (f) => f.p.setHitpoints(0),
-    (f) => f.p.moveTo(new core.Location(TILE[0], TILE[1] - 20, 0)),
+    (f) => f.p.moveTo(new core.Location(TILE[0], TILE[1] - 12, 0)),
   ]) {
     const f = customer(t, 12);
     const { said } = await talk(f, [SEND, "Yes."], { 1: () => part(f) });
     assert.equal(said.at(-1), "Yes, it does.", String(part));
     assert.deepEqual([carried(f), banked(f)], [12, 0], String(part));
   }
+});
+
+test("he still ships it from the far end of his own walk", async (t) => {
+  const f = customer(t, 12);
+  const { said } = await talk(f, [SEND, "Yes."], { 1: () => f.npc.setLocation(new core.Location(TILE[0], TILE[1] + 10, 0)) });
+  assert.match(said.at(-1), /^Excellent/);
+  assert.deepEqual([carried(f), banked(f)], [0, 9]);
 });
 
 test("ore that is gone by the time the player agrees is not shipped, and he takes nothing", async (t) => {

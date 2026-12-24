@@ -37,12 +37,12 @@ the bank (Wiki, Dwarven Boatman (ore hauler) and its transcript; no recording wa
 
 - He keeps 20% of the ore carried, rounded down, plus one. The transcript's [Charm] option, there with a Ring of
   Charos(a) worn, brings that down to 10%, rounded down, plus one.
-- He turns down a single ore, and asks an Ultimate Ironman, or a player without room for it in the bank, whether they
-  have enough space.
+- He turns down a single ore, and asks an Ultimate Ironman, or a player whose bank has no room for what he would ship,
+  whether they have enough space.
 
 Ours: the ore is in the bank as soon as the player agrees, though he speaks of his next shipment, with the sound of a bank deposit; noted ore does not
 count; the [Charm] option also ends in his question about the space when there is no room, which the transcript has for
-the other option only.
+the other option only; he ships nothing if, when the player agrees, he is gone, the player is dead or they are more than 11 tiles apart.
 
 ## Tasks
 

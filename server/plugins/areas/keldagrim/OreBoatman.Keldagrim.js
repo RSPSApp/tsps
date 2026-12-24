@@ -18,8 +18,11 @@ const SHARE = 0.2;
 const CHARMED_SHARE = 0.1;
 /** A deposit without the bank's own screen, which asks for no PIN. */
 const SOURCE = "deposit-box";
-/** How far apart they can be and still do business (ours, as for the Combat Achievement rewards). */
-const TALK_DISTANCE = 5;
+/**
+ * How far apart they can be and still do business (ours): he may finish a walk of his own with the menu open, at most from
+ * one end of his 5 tiles about his post to the other.
+ */
+const TALK_DISTANCE = 11;
 
 let api;
 /** Player -> { ore, kept } he last named. */

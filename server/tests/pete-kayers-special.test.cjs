@@ -96,6 +96,8 @@ function begin(f) {
 /** One server tick; `clicks` are made in the player's own turn, after the challenge's task has run. */
 async function tick(f, session, ...clicks) {
   core.TaskManager.process();
+  const world = core.World.getNpcs();
+  for (const npc of core.World.getRemoveNPCQueue().splice(0)) world.remove(npc);
   f.p.setNeedsPlacement(false);
   cycle++;
   for (const npc of npcs(session)) npc.process();
@@ -104,6 +106,7 @@ async function tick(f, session, ...clicks) {
     f.c.processTurnPackets();
   }
   f.p.process();
+  world.releaseHeldSlots(); // As a cycle ends: every plugin's NPCs come and go meanwhile, and the slots would run out.
 }
 
 async function wait(f, session, times) {
@@ -946,6 +949,126 @@ test("at no hitpoints in the middle of a special, nobody dies: the player is bac
   assert.equal(session.foes.length, 4, "the blow already struck counts");
   await beatFive(f, session);
   assert.equal(session.stage, 3);
+});
+
+test("the same click again, at once or on every tick, gains nothing and breaks nothing", async (t) => {
+  const f = outsider(t);
+  const session = await reach(f, 1);
+  const kit = () => things(f.inv.getItems(), f.p.getEquipment().getItems());
+  const whole = kit();
+  assert.equal(begin(f) === null, true, "a second start");
+  assert.deepEqual(kit(), whole);
+
+  // The orb twice in a tick is on and off again, and on every tick it is every other time.
+  const [blink] = npcs(session);
+  await tick(f, session, specialOrb, specialOrb);
+  assert.equal(f.p.isSpecialActivated(), false);
+  for (let i = 1; i <= 7; i++) {
+    await tick(f, session, specialOrb);
+    assert.equal(f.p.isSpecialActivated(), i % 2 === 1, `click ${i}`);
+  }
+  await tick(f, session, specialOrb);
+  assert.equal(f.p.getSpecialPercentage(), 100);
+  assert.equal(session.stage, 1);
+  await beatBlink(f, session);
+  await listen(f);
+  const list = kit();
+
+  // Pete asked on every tick, with the arrows that beat one of the five on their way.
+  await tick(f, session, wield("fake_dragon_arrow"));
+  await lull(f, session);
+  const [foe] = session.foes;
+  beside(f, foe.npc);
+  await tick(f, session, ...strike("br_darkbow", foe.npc));
+  assert.notEqual(foe.falls, null);
+  f.p.setLocation(session.pete.getLocation().transform(1, 0));
+  for (let i = 0; i < 8; i++) await tick(f, session, npcOption(session.pete, TALK_TO), npcOption(session.pete, TALK_TO));
+  assert.equal(session.foes.length, 4);
+  assert.equal(score(f), 1);
+  await listen(f);
+  assert.deepEqual(kit()[0], list[0], "one list of weapons");
+
+  // Another opponent, then a walk, clicked with the arrows on their way: they beat the one they were shot at.
+  await tick(f, session, wield("fake_dragon_arrow"));
+  await lull(f, session);
+  const [shot, other] = session.foes;
+  beside(f, shot.npc);
+  await tick(f, session, ...strike("br_darkbow", shot.npc));
+  await tick(f, session, attack(other.npc));
+  const to = session.pete.getLocation().transform(1, 0);
+  await tick(f, session, () => ({ type: "move", worldX: to.getX(), worldY: to.getY(), modifierFlags: 0, run: false }));
+  await wait(f, session, 8);
+  assert.deepEqual([session.foes.includes(shot), session.foes.includes(other), session.foes.length], [false, true, 3]);
+  assert.equal(npcs(session).every((npc) => npc.isRegistered()), true);
+  Session.end(f.p);
+  assert.equal(Session.end(f.p), false, "a second way out");
+  ownAgain(f, "at the end");
+});
+
+test("an option of Pete's chosen twice at once is chosen once", async (t) => {
+  const f = outsider(t);
+  Common.saveVarbit(f.p, data.challenges[Special.NAME].complete, 1);
+  const session = await reach(f, 1);
+  const twice = async (option) => {
+    const packet = { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: option };
+    await f.c.dispatch([packet, { ...packet }]);
+    f.c.processTurnPackets();
+  };
+  await askPete(f, session);
+  await twice(2);
+  assert.equal(session.stage, PRACTICE);
+  assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin"]);
+  await wait(f, session, 1);
+  const here = [...core.World.getNpcs()].filter((npc) => npc?.getPrivateArea() === session.area).map((npc) => npc.getDefinition().getName());
+  assert.deepEqual(here.sort(), ["Kevin", "Pete Kayer"], "the five are gone from the world");
+  await listen(f);
+  await askPete(f, session);
+  await twice(2);
+  assert.equal(session.over, true);
+  ownAgain(f, "left twice at once");
+});
+
+test("the lowest and highest energy, hitpoints and prayer a player can come with are theirs again", async (t) => {
+  const { Skill } = core;
+  for (const [special, hitpoints, prayer, run] of [[0, 1, 0, 0], [100, 115, 99, 100]]) {
+    const f = actor(t);
+    const skills = f.p.getSkillManager();
+    const max = Math.max(hitpoints, 10);
+    skills.setMaxLevels(Skill.HITPOINTS, Math.min(max, 99), false);
+    skills.setCurrentLevel(Skill.HITPOINTS, hitpoints, false);
+    skills.setMaxLevels(Skill.PRAYER, 99, false);
+    skills.setCurrentLevel(Skill.PRAYER, prayer, false);
+    f.p.setSpecialPercentage(special);
+    f.p.setRunEnergy(run);
+    const now = () => [f.p.getSpecialPercentage(), skills.getCurrentLevel(Skill.HITPOINTS), skills.getCurrentLevel(Skill.PRAYER), f.p.getRunEnergy()];
+    const before = now();
+    assert.deepEqual(before, [special, hitpoints, prayer, run]);
+    const session = begin(f);
+    await listen(f);
+    assert.deepEqual(now().slice(0, 2), [100, 99]);
+    await wait(f, session, 3);
+    const save = PlayerSave.fromPlayer(f.p);
+    assert.deepEqual([save.specPercentage, save.getSkills().level[Skill.HITPOINTS.getIndex()]], [special, hitpoints], "a save made there");
+    Session.end(f.p);
+    assert.deepEqual(now(), before);
+  }
+});
+
+test("the score and the best stop at the most the scoreboard can show, and a save keeps them", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, PRACTICE);
+  await listen(f);
+  const [kevin] = npcs(session);
+  await tick(f, session, npcOption(kevin, START));
+  const best = () => Common.saved(f.p, "pvptut_special_attack_highest_count");
+  const most = 2 ** 10 - 1;
+  for (const [from, to] of [[0, 1], [most - 1, most], [most, most]]) {
+    session.score = from;
+    await catchKevin(f, session);
+    assert.deepEqual([session.score, score(f), best(), varbit(f, "pvptut_special_attack_highest_count")], [to, to, to, to]);
+  }
+  Session.end(f.p);
+  assert.equal(Common.saved(loggedInAgain(t, f).p, "pvptut_special_attack_highest_count"), most);
 });
 
 test("once it is done Pete offers more practice or the way out", async (t) => {

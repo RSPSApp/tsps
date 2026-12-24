@@ -8,7 +8,7 @@ const CAMP = [3118, 3474, 0], TUNNEL = [3179, 5191, 0], ALTAR = [2271, 4840, 0];
 const PLAYER_HEAD = (217 << 16) | 2, NPC_HEAD = (231 << 16) | 2;
 const TEXT = 4; // a chat line's words, components after its head
 const INVENTORY = 149 << 16;
-const MAX_LINES = 120, MAX_IDLE = 12;
+const MAX_LINES = 120, MAX_IDLE = 25;
 
 async function setup() {
   h.key = "what_lies_below";

@@ -267,3 +267,90 @@ test("a player moved away while the library goes dark is not pulled into the fig
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(h.shown(f), null);
 });
+
+const KING = 4163;
+const EVIL_KING = "Uh oh! King Roald looks evil!";
+
+/** Arrests Surok and plays the opening of the fight up to the player's "Uh oh!", left open; `f.king` is the King. */
+async function facingTheKing(t) {
+  const f = enter(t, { stage: ARREST, at: LIBRARY, items: ["BEACON_RING"] });
+  const { World } = h.core;
+  await h.talk(f, beside(f, h.core.NpcIdentifiers.SUROK_MAGIS_2));
+  await play(f, ["Bring it on!"], ({ text }) => text === EVIL_KING);
+  f.king = [...World.getNpcs()].find((npc) => npc?.getId?.() === KING && npc.getPrivateArea() === f.player.getPrivateArea());
+  f.shouts = [];
+  const say = f.king.forceChat.bind(f.king);
+  f.king.forceChat = (text) => { f.shouts.push(f.tick); return say(text); };
+  return f;
+}
+
+test("the King waits for the player to continue \"Uh oh!\", and his shouts count from it (3250b988 ticks 16994-17044, 38f9b57f 2159-2209)", async (t) => {
+  const f = await facingTheKing(t);
+  assert.equal(h.shown(f).text, EVIL_KING);
+  const line = f.tick;
+  const target = () => f.king.getCombat().getTarget();
+  h.ticks(f, 10);
+  assert.equal(h.shown(f)?.text, EVIL_KING, "the line stays until it is continued");
+  assert.equal(target(), null, "the King has not begun");
+  await h.continueLine(f);
+  h.ticks(f, 1);
+  assert.equal(target(), f.player);
+  assert.equal(h.shown(f), null);
+  while (f.tick < line + 52) h.tick(f);
+  assert.deepEqual(f.shouts.map((tick) => tick - line), [25, 50]);
+});
+
+const MINIMAP_STATE = 6719, MINIMAP_OFF = 2;
+const ATTACK = 2, PRAYER_BOOK = 541;
+const varbit = (f, id) => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === id).at(-1)?.args[1];
+
+/** Sends a click while "Uh oh!" is open, without the harness's own continue. */
+const click = async (f, packet) => { await f.connection.dispatch([packet]); h.tick(f); };
+
+test("Attack on the King closes \"Uh oh!\" and starts the fight, with the minimap still off (e091c3bf ticks 1709-1711)", async (t) => {
+  const f = await facingTheKing(t);
+  assert.equal(varbit(f, MINIMAP_STATE), MINIMAP_OFF);
+  await click(f, { type: "npc_option", index: f.king.getIndex(), clickType: ATTACK });
+  assert.equal(h.shown(f), null, "the line closes with the click");
+  assert.equal(f.player.getCombat().getTarget(), f.king, "the player attacks him");
+  h.ticks(f, 1);
+  assert.equal(f.king.getCombat().getTarget(), f.player, "and he the player");
+  assert.equal(varbit(f, MINIMAP_STATE), MINIMAP_OFF);
+});
+
+test("a prayer the player cannot use, a walk and Escape each close \"Uh oh!\" for good, and the player can walk", async (t) => {
+  const { PrayerHandler } = h.core;
+  for (const [name, packet, box] of [
+    ["prayer", ({ player }) => {
+      const childId = PrayerHandler.childForPrayer(PrayerHandler.PROTECT_FROM_MELEE, player);
+      return { type: "widget_action", widgetId: (PRAYER_BOOK << 16) | childId, groupId: PRAYER_BOOK, childId, buttonNum: 1 };
+    }, /^You need a .*Prayer.* level of 43/],
+    ["walk", ({ player }) => ({ type: "move", worldX: player.getLocation().getX() - 1, worldY: player.getLocation().getY(), modifierFlags: 0, run: false })],
+    ["escape", () => ({ type: "interface_close" })],
+  ]) {
+    const f = await facingTheKing(t);
+    const from = tile(f);
+    await click(f, packet(f));
+    if (box) assert.match(h.shown(f)?.text ?? "", box, name);
+    else assert.equal(h.shown(f), null, name);
+    if (name === "walk") assert.deepEqual(tile(f), [from[0] - 1, from[1], from[2]]);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, name);
+    h.ticks(f, 2);
+    assert.equal(f.king.getCombat().getTarget(), f.player, name);
+    h.ticks(f, 8);
+    assert.notEqual(h.shown(f)?.text, EVIL_KING, `${name}: the line does not come back`);
+  }
+});
+
+test("the King shouts on through Zaff's cure, 25 ticks after his last shout (4a6117eb ticks 2278-2303, 28f8b7c0 tick 2185, 5d4fad13 tick 12670)", async (t) => {
+  const f = await facingTheKing(t);
+  const line = f.tick;
+  await h.continueLine(f);
+  while (f.tick < line + 43) h.tick(f);
+  f.king.setHitpoints(1);
+  await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, option: "Operate", itemId: h.core.ItemIdentifiers.BEACON_RING,
+    slot: f.player.getInventory().getSlotForItemId(h.core.ItemIdentifiers.BEACON_RING) }]);
+  const ring = f.tick;
+  while (f.tick < line + 80) h.tick(f);
+  assert.deepEqual(f.shouts.map((tick) => tick - line), [25, 50, ring + 10 - line], "25, 50 and his \"Wh...!\"; none once he is gone");
+});

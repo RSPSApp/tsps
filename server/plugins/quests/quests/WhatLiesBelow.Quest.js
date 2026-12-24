@@ -177,6 +177,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   ];
   const SUROKS_THEME = 250;
   const SHOUT_TICKS = 25;
+  const EVIL_KING_LINE = "Uh oh! King Roald looks evil!";
+  const PLAYER_CHATBOX = 217; // chat_right
+  const VARBIT_MINIMAP_STATE = 6719;
+  const MINIMAP_OFF = 2;
   // The quests the transcript's conditional fight shouts name.
   const KING_SHOUT_QUESTS = new Map([
     ["If the player has completed Shield of Arrav:", "shield_of_arrav"],
@@ -1108,28 +1112,37 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     });
     Scenes.later(scene, 13, () => {
       player.getPacketSender().sendCameraReset();
-      say(player, "Uh oh! King Roald looks evil!");
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-        new PlayerDialogue(0, "Uh oh! King Roald looks evil!", 571),
-      ));
+      say(player, EVIL_KING_LINE);
+      // The King waits until this line closes, and his shouts count from it (3250b988 ticks 16994-17044, 38f9b57f 2159-2209).
+      fight.phase = "waiting";
+      Scenes.controls(player, false);
+      player.getPacketSender().sendVarbit(VARBIT_MINIMAP_STATE, MINIMAP_OFF); // off until the library lights up again
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new PlayerDialogue(0, EVIL_KING_LINE, 571))
+        .add(new ActionDialogue(1, { execute: () => closeChat(player) })));
+      shout(player, fight);
     });
-    Scenes.later(scene, 17, () => fightKing(player, fight));
   }
 
-  function fightKing(player, fight) {
-    closeChat(player);
-    Scenes.closeFade(player);
-    Scenes.controls(player, false);
+  /** "Uh oh!" ends with its continue or any click that closes it: e091c3bf ticks 1709-1711 attack the King at once. */
+  function handleInterfaceClosed({ player, interfaceId }) {
+    const fight = fights.get(player);
+    if (fight?.phase !== "waiting" || interfaceId !== PLAYER_CHATBOX || died(player)) return;
     fight.phase = "combat";
-    fight.king?.getCombat?.().attack(player);
-    shout(player, fight);
+    Scenes.closeFade(player);
+    Scenes.later(fight.scene, 1, () => {
+      if (fight.phase === "combat") fight.king?.getCombat?.().attack(player);
+    });
   }
 
+  /** On through Zaff's cure, until the King is gone (4a6117eb tick 2303, 28f8b7c0 tick 2185, 5d4fad13 tick 12670). */
   function shout(player, fight) {
     Scenes.later(fight.scene, SHOUT_TICKS, () => {
-      if (fight.phase !== "combat") return;
-      const lines = kingShouts(player);
-      say(fight.king, lines[Math.floor(Math.random() * lines.length)]);
+      if (!fight.king || fight.phase === "retreat") return;
+      if (fight.phase !== "waiting") {
+        const lines = kingShouts(player);
+        say(fight.king, lines[Math.floor(Math.random() * lines.length)]);
+      }
       shout(player, fight);
     });
   }
@@ -1200,7 +1213,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
 
   function cinematicFight(player) {
     const fight = fights.get(player);
-    return fight && fight.phase !== "combat" ? fight : null;
+    return fight && fight.phase !== "combat" && fight.phase !== "waiting" ? fight : null;
   }
 
   /** Routing clicks must not replace the walk the scene owns while its queue is unblocked. */
@@ -1865,6 +1878,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   api.onCustomEvent("player:world-input", protectSceneInput);
   api.onCustomEvent("player:movement-input", protectSceneKeyboard);
   api.onCustomEvent("player:interaction-stop", resumeSceneWalk);
+  api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onNpcHitModify(handleNpcHitModify);
   api.onPlayerLogin(handleLogin);

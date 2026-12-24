@@ -286,6 +286,19 @@ test("a short stack of catalysts: no more essence than catalysts, then the raime
   }
 });
 
+test("the lantern's line comes only when its one more rune gets a catalyst", async (t) => {
+  const LINE = "Your lantern gets you a bonus rune.";
+  // 15 runes on a low roll: 12 more for the raiments, one for the lantern's 10%, and the one more it announces.
+  for (const [essence, worn, catalysts, runes, line] of [[1, [], 1, 1, 0], [1, [], 2, 2, 1], [15, EYE, 15, 15, 0], [15, EYE, 28, 28, 0], [15, EYE, 29, 29, 1]]) {
+    const f = actor(t, { altar: COSMIC, items: [...aether(essence, catalysts), [I.ABYSSAL_LANTERN_MAGIC_LOGS_, 1]], worn: [I.BINDING_NECKLACE, ...worn] });
+    imbue(f);
+    chance(t, [0.01]);
+    await use(f, I.SOUL_RUNE);
+    assert.deepEqual([f.has(I.AETHER_RUNE), f.has(I.AETHER_CATALYST), receipts[0].bonusRunes, f.messages.filter((text) => text === LINE).length],
+      [runes, catalysts - runes, runes - essence, line], `${essence} essence, ${catalysts} catalysts`);
+  }
+});
+
 test("the Raiments of the Eye add to the other combination runes too, not to their experience", async (t) => {
   const FIRE_ALTAR = { id: 34764, at: [2585, 4838] };
   core.RegionManager.loadMapFiles(...FIRE_ALTAR.at);

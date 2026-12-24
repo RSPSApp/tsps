@@ -18,6 +18,7 @@ const FIGHTS = {
   obor: { at: [3095, 9834] },
   bryophyta: { at: [3174, 9899] },
   sarachnis: { at: [1842, 9914], boss: 8713 },
+  "giant-mole": { at: [2987, 3385], boss: 5779 },
 };
 
 test("every boss of the script has its fight here", () => {
@@ -58,6 +59,11 @@ test("a whole trip: from Edgeville to the King Black Dragon, home poisoned, pack
 
 test("a whole trip: from Hosidius through the Forthos Dungeon's webs to Sarachnis, home and back", async (t) => {
   const food = await twoTrips(t, "sarachnis", { at: [1749, 3599], minFood: 19 });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: from Falador down a mole hill with a spade to the Giant Mole, out by the rope and back", async (t) => {
+  const food = await twoTrips(t, "giant-mole", { at: [2946, 3368], minFood: 19 });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 

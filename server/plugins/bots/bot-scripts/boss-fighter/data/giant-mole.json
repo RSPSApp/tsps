@@ -1,0 +1,16 @@
+{
+  "id": "giant-mole",
+  "name": "the Giant Mole",
+  "npc": "Giant Mole",
+  "restingStyle": "melee",
+  "safeHitpoints": 35,
+  "bank": {
+    "x": 2946,
+    "y": 3368,
+    "z": 0
+  },
+  "alwaysLoot": [
+    "Mole claw",
+    "Mole skin"
+  ]
+}

@@ -17,6 +17,10 @@ const LOOT_TRIES = 6;
 const HEAL_BELOW_RATIO = 0.75;
 const HEAL_TRIES = 5;
 const CENTRE_TILES = 6;
+/** How far off a tile a player clicks to walk on, and how near a haunt has to be to see that nothing is there. */
+const STRIDE_TILES = 14;
+const HAUNT_TILES = 11;
+const RESPAWN_WAIT_TICKS = 30;
 /** Climbing in or out of the arena, and a boss that was called coming up, take this long before a click is made again. */
 const WAY_TICKS = 6;
 const CALL_TICKS = 25;
@@ -32,7 +36,7 @@ const inLair = (sdk, boss) => within(boss.lair, sdk.client.read.getPlayer());
 
 /** What the script remembers of this visit; a fresh one each time it goes in. */
 function newVisit() {
-  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null };
+  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null, lastSeen: null, searched: new Set() };
 }
 
 /** Whether a click of this kind may be made now (not again until it has had time to work). */
@@ -54,6 +58,8 @@ function look(sdk, boss, visit, me, mode, tick) {
     visit.lootTries.clear();
     visit.healTries = 0;
     visit.wounded = false;
+    visit.lastSeen = null;
+    visit.searched.clear();
     main = null;
   }
   const minions = npcs.filter((npc) => npc.hitpoints > 0 && (boss.healers?.includes(npc.name) || (boss.minions.includes(npc.name)
@@ -146,6 +152,48 @@ function wieldFor(sdk, kind) {
   return !!item && Gear.equip(sdk, item.id);
 }
 
+const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/** Walks on towards a tile, which may be farther off than the client shows: a click on the way there. */
+function walkTowards(sdk, visit, me, to, tick) {
+  if (!clickDue(visit, "stride", tick)) return;
+  let next = to;
+  if (apart(me, to) > STRIDE_TILES) {
+    const { waypoints } = sdk.client.queries.findPath(to.x, to.y);
+    const beyond = waypoints.findIndex((point) => apart(me, point) > STRIDE_TILES);
+    next = waypoints[beyond < 0 ? waypoints.length - 1 : Math.max(0, beyond - 1)] ?? to;
+  }
+  sdk.client.write.walk(next.x, next.y, true);
+}
+
+/** In view, but round the walls: an attack click would only pace along them. */
+function longWayTo(sdk, boss, me, target, reach) {
+  if (!boss.haunts || Cues.inReach(me, target, boss.size, reach)) return false;
+  return (sdk.client.queries.findPath(target.x, target.y).tiles ?? 0) > STRIDE_TILES + boss.size;
+}
+
+/**
+ * Looks for a boss that moves about its lair (`haunts`): where it was last seen, where it comes up after a kill, then the
+ * nearest of its places not looked at since.
+ */
+function search(sdk, boss, visit, me, tick) {
+  const { haunts } = boss;
+  haunts.forEach((haunt, index) => { if (apart(me, haunt) <= HAUNT_TILES) visit.searched.add(index); });
+  if (visit.lastSeen && apart(me, visit.lastSeen) <= HAUNT_TILES) visit.lastSeen = null;
+  if (visit.lastSeen) {
+    walkTowards(sdk, visit, me, visit.lastSeen, tick);
+    return;
+  }
+  const [spawn] = haunts;
+  if (tick - visit.killedAt < RESPAWN_WAIT_TICKS || (!visit.wounded && !visit.searched.has(0))) {
+    if (apart(me, spawn) > CENTRE_TILES) walkTowards(sdk, visit, me, spawn, tick);
+    return;
+  }
+  if (visit.searched.size === haunts.length) visit.searched.clear();
+  const next = haunts.filter((_, index) => !visit.searched.has(index)).sort((a, b) => apart(me, a) - apart(me, b))[0];
+  if (next) walkTowards(sdk, visit, me, next, tick);
+}
+
 /** With nothing to fight in view, waits where the boss comes up (a lair larger than what the client shows). */
 function goToCentre(sdk, boss, visit, me, tick) {
   const { centre } = boss;
@@ -169,7 +217,8 @@ function clickExit(sdk, boss, visit, me, tick) {
     if (clickDue(visit, "exit", tick)) sdk.client.write.walk(x, y, true);
     return;
   }
-  clickObject(sdk, visit, "exit", boss.exit, tick);
+  if (boss.exit.tile && apart(me, boss.exit.tile) > STRIDE_TILES) walkTowards(sdk, visit, me, boss.exit.tile, tick);
+  else clickObject(sdk, visit, "exit", boss.exit, tick);
 }
 
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
@@ -200,6 +249,8 @@ function turn(ctx, boss, skill, random = Math.random) {
     // A health bar that has faded shows as full: one seen wounded stays wounded.
     visit.wounded = main.hitpoints < main.maxHitpoints || (visit.wounded && visit.mainIndex === main.index);
     visit.mainIndex = main.index;
+    visit.lastSeen = { x: main.x, y: main.y };
+    visit.searched.clear();
   }
   const fighting = !!main || attackers.length > 0 || minions.length > 0 || visit.memory.attacks.length > 0;
   const own = Gear.styleOf(sdk, read.self()) ?? "melee";
@@ -225,8 +276,8 @@ function turn(ctx, boss, skill, random = Math.random) {
 
   const looting = !main && !visit.leaving && loot(sdk, boss, visit, me, params.lootValue, tick);
   const why = visit.leaving ?? reasonToLeave({
-    // One that is untouched is not a fight yet: some are up again before the player could have left.
-    fighting: !!main && visit.wounded, looting, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
+    // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
+    fighting: visit.wounded && (!!main || !!boss.haunts), looting, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
     enoughKills: params.kills > 0 && state.kills >= params.kills,
   });
   if (why) {
@@ -244,7 +295,10 @@ function turn(ctx, boss, skill, random = Math.random) {
   } else if (!target) {
     healAtLair(sdk, boss, visit, me, tick);
     if (boss.calledBy) clickObject(sdk, visit, "call", boss.calledBy, tick, CALL_TICKS);
-    goToCentre(sdk, boss, visit, me, tick);
+    if (boss.haunts) search(sdk, boss, visit, me, tick);
+    else goToCentre(sdk, boss, visit, me, tick);
+  } else if (longWayTo(sdk, boss, me, target, reach)) {
+    walkTowards(sdk, visit, me, target, tick);
   } else if (me.targetIndex !== target.index && !wouldWalkInto(visit.memory, boss, { tick, me, target, main, reach })) write.interactNpc(target.index, "Attack");
 }
 

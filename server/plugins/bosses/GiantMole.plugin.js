@@ -86,6 +86,9 @@ const INSTANCE_ATTRIBUTE = "giant-mole:in-instance";
 /** Her lair spawn, kept while a resurface spot stands in for it. */
 const HOME_ATTRIBUTE = "giant-mole:home";
 const MOLE_HILL_ID = 12202;
+const GIANT_MOLE_ID = 5779;
+const MOLE_HOLE_ROPE_ID = 12230;
+const PARK_HILL = [2987, 3387, 0];
 /** Captured on Fight-privately without a light (rsprox_transcripts/240/911352.txt tick 45). */
 const NEED_LIGHT_MESSAGE = "It's going to be dark down there, I should bring a light source.";
 /** Wiki: 25,000 coins, 12,500 with the hard Combat Achievement tier; halved for ironmen. */
@@ -139,6 +142,16 @@ const BURROW_LOCATIONS = [
   [1778, 5187], [1741, 5177], [1758, 5179], [1746, 5170], [1775, 5173],
   [1778, 5164], [1760, 5163], [1753, 5150],
 ];
+
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: GIANT_MOLE_ID,
+  lair: MOLE_LAIR,
+  haunts: [[INSTANCE_BOSS_SPAWN.x, INSTANCE_BOSS_SPAWN.y], ...BURROW_LOCATIONS],
+  // One of the hills in Falador Park (map loc 12202), which is dug from on top of it.
+  entrance: { item: "Spade", tile: PARK_HILL, options: { public: "Dig" }, confirm: PUBLIC_TUNNELS },
+  exit: { object: MOLE_HOLE_ROPE_ID, option: "Climb", tile: [MOLE_HOLE_ROPE.x, MOLE_HOLE_ROPE.y + 1, 0] },
+};
 
 function isGiantMole({ NpcIdentifiers }, entity) {
   return entity?.isNpc?.() === true && entity.getId() === NpcIdentifiers.GIANT_MOLE;
@@ -613,6 +626,7 @@ function revealBuriedMole(core, { npc }) {
 }
 
 module.exports = {
+  bossFight,
   name: "GiantMole",
   description: "The Giant Mole in the Falador Mole Hole: melee only, burrowing to fixed resurface spots between 5% and 50% hitpoints.",
   members: true,

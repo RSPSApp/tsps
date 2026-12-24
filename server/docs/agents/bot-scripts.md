@@ -558,7 +558,8 @@ runs on your own player with your own gear; a new bot's kit and bank come from `
   `landsAfter` ticks where that is not its flight time), the tile graphics about to land (`fallingGraphics`), its `minions` and
   `healers` (fought first), the `lair` where the content has one, and the objects in and out. `minionWeapon` is the kind of weapon
   only which kills the minions (it is taken from the bag for them), `arena` the part of the lair the fight is in and the object into
-  it, `calledBy` the object that brings the boss back after a kill.
+  it, `calledBy` the object that brings the boss back after a kill, `haunts` the tiles
+  a boss that moves about its lair turns up at. An `entrance` with an `item` is gone in by using that item on its tile.
   The boss's plugin declares it as `bossFight`, built from the constants the fight runs on; add the plugin to `BOSS_FIGHTS` in
   `scripts/player-sdk-data.cjs` and run that script. A test fails when the export is stale.
 - **How the script takes it on is a table**, `boss-fighter/data/<boss>.json`, listed in `BOSSES`: the style to protect from between

@@ -19,6 +19,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/obor.json"),
   require("./boss-fighter/data/bryophyta.json"),
   require("./boss-fighter/data/sarachnis.json"),
+  require("./boss-fighter/data/giant-mole.json"),
 ].map((boss) => [boss.id, boss])));
 
 const ENTER_TRIES = 8;
@@ -64,15 +65,19 @@ async function walkTo(ctx, tile, tolerance, what) {
 /** Goes in by the lair's entrance, answering its question; to a boss in the open it just walks up. */
 async function enter(ctx, boss) {
   const { sdk, params, state, log } = ctx;
-  const { read, write, actions } = sdk.client;
+  const { read, write, queries, actions } = sdk.client;
   const { entrance } = boss;
-  if (!entrance.object) {
+  if (!entrance.object && !entrance.item) {
     await walkTo(ctx, entrance.inside, 1, boss.name);
     return undefined;
   }
   const option = entrance.options[Fight.lairOf(boss, params)];
+  if (entrance.item) await walkTo(ctx, entrance.tile, 0, `the way in to ${boss.name}`);
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
-    const way = read.findNearbyLoc(entrance.object, { option });
+    // An entrance used with an item is used where the player stands: a spade on a mole hill.
+    const item = entrance.item && read.getInventory().find((held) => held.name === entrance.item);
+    if (item) write.useItem(item.slot, option);
+    const way = entrance.object && read.findNearbyLoc(entrance.object, { option });
     // A lever someone just pulled has no options until it is up again.
     if (way) write.interactLoc(way.x, way.y, way.id, option);
     for (let waited = 0; waited < 10; waited++) {
@@ -83,6 +88,7 @@ async function enter(ctx, boss) {
         state.visit = Fight.newVisit();
         return undefined;
       }
+      if (queries.getWarning()?.question) await actions.answerWarning(true);
       const dialog = read.getDialog();
       if (dialog?.options?.includes(entrance.confirm)) write.clickDialog(dialog.options.indexOf(entrance.confirm));
       else if (dialog && !dialog.options?.length) write.continueDialog();

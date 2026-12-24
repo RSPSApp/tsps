@@ -299,3 +299,20 @@ test("the fungus talk without the fungus in the pack: no box, and the player tel
   assert.deepEqual(await talk([]), [ASKED, "I picked a fungus that grew when I cast the bloom spell.", "Wonderful, the mushroom represents 'something from nature'. Now we need to work out what the other components of the spell are!"]);
   assert.deepEqual(await talk([I.MORT_MYRE_FUNGUS]), [ASKED, "You show the fungus to Filliman.", "Yes, I have a fungus here that I picked."]);
 });
+
+test("the ritual that works is cast twice, on the continue and a tick later (b63de824 t3526-3530)", async (t) => {
+  const f = actor(t, { stage: 55, at: AT_CAMP, attributes: { "nature-spirit:fungus-offering": true, "nature-spirit:spell-offering": true } });
+  await h.clickObject(f, O.GROTTO, [3440, 3337]);
+  await until(f, "I think I've solved the puzzle!");
+  await h.choose(f, "I think I've solved the puzzle!");
+  await until(f, "Oh really..");
+  const [filliman] = npcs(f, [N.FILLIMAN_TARLOCK]);
+  const casts = [];
+  const animate = filliman.performAnimation.bind(filliman);
+  filliman.performAnimation = (animation) => { casts.push([f.tick, animation.getId(), animation.getDelay()]); return animate(animation); };
+  await h.continueLine(f);
+  const start = f.tick;
+  h.ticks(f, 4);
+  assert.deepEqual(casts, [[start, 811, 30], [start + 1, 811, 30]]);
+  assert.equal(h.stage(f), 60);
+});

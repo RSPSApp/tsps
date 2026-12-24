@@ -1044,10 +1044,10 @@ module.exports = function registerNatureSpiritQuest(api) {
    */
   function ritualScene(player, filliman) {
     sound(player, SPIRIT_TRANSFORM_START_SOUND, 1, 30);
-    if (!ritualReady(player)) {
-      filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 30));
-      return 2;
-    }
+    filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 30));
+    if (!ritualReady(player)) return 2;
+    // The spell that works is cast twice (rsprox.com b63de824 t3526-3527).
+    later(player, 1, () => filliman?.performAnimation?.(new Animation(CAST_ANIMATION, 30)));
     const at = filliman?.getLocation?.() ?? new Location(FILLIMAN_CAMP.x, FILLIMAN_CAMP.y, FILLIMAN_CAMP.z);
     later(player, 2, () => {
       for (const from of RITUAL_STONE_TILES) star(tile(from, 0), at, null, 30, 130, 0, 192);

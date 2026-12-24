@@ -84,7 +84,7 @@ altar's middle star is always 106.
   later 40 and "There you go my friend...".
 - **The ritual** (958-962, 1037-1042): on the continue of "Oh really.. lets try! ~ The druid
   attempts to cast a spell. ~" the spell fails (Filliman casts, sound 1495, "Hmm, something still
-  doesn't seem right..." two ticks later) or, with both offerings placed, works (sound 1495; two
+  doesn't seem right..." two ticks later) or, with both offerings placed, works (he casts then and again a tick later, b63de824 3526-3527; sound 1495; two
   ticks later stars from 3440,3334, 3442,3336 and 3438,3336 to him; two ticks later 60, three
   spotanim 266 bursts, sound 1492 and "Aha, everything seems to be in place!...").
 - **The transformation** (1072-1075): a tick after the line Filliman casts (811, delay 5) and

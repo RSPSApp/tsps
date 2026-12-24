@@ -77,7 +77,7 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
 - **Lucien's death (ticks 3164-3173):** counted from hitpoints 0 (T): his line at T+1, held with no
   continue; at T+3 the smoke puff (animation 804, a smokepuff graphic on his tile and the smokepuff
   area sound, range 10); gone, and the line continuable, at T+7; the quest completes at
-  T+9 without a continue.
+  T+9 without a continue. Cut short before that, his line closes and he can be beaten again (ours: no public recording).
 - **The completion scroll (rsprox.com fd848627 t3143):** a yew longbow at zoom 400, placed at 78,128,
   with jingle 153.
 

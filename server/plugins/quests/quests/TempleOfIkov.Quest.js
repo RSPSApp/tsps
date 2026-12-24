@@ -1038,15 +1038,27 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const defeat = {};
     lucienDefeats.set(killer, defeat);
     let ticks = 0;
-    const task = new api.core.Task(1, killer, false);
+    const task = new api.core.Task(1, killer, false), stop = task.stop.bind(task);
+    // Cut short (the player's tasks cancelled): his line closes, and he can be beaten again.
+    task.stop = () => {
+      stop();
+      if (lucienDefeats.get(killer) !== defeat) return;
+      lucienDefeats.delete(killer);
+      const manager = killer.getDialogueManager();
+      if (!defeat.owner || manager.getOwner() !== defeat.owner) return;
+      manager.reset();
+      killer.getPacketSender().sendInterfaceRemoval();
+    };
     task.execute = () => {
       ticks++;
       if (lucienDefeats.get(killer) !== defeat || !lucienDefeatable(killer)) {
-        if (lucienDefeats.get(killer) === defeat) lucienDefeats.delete(killer);
         task.stop();
         return;
       }
-      if (ticks === 1) startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien", undefined, npc);
+      if (ticks === 1) {
+        startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien", undefined, npc, { scoped: true });
+        defeat.owner = killer.getDialogueManager().getOwner();
+      }
       if (ticks === LUCIEN_SMOKE_TICKS && npc.isRegistered()) {
         // Capture tick 3167: the animation, a smokepuff map_anim on his tile and an area sound (range 10) everyone
         // near him gets; he is a world NPC, so bystanders see and hear it too.

@@ -17,7 +17,7 @@ before(async () => {
   h.key = "temple_of_ikov";
   // The world's own turns land stars, which would be written over the saved ones.
   require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
-  await h.setup([[2646, 9870], [3222, 3222], [2655, 9876], [2638, 9906], [2671, 9804], [2665, 9855], [2682, 9849], [2661, 9815], [2649, 9828]], { definitions: true });
+  await h.setup([[2646, 9870], [3222, 3222], [2655, 9876], [2638, 9906], [2671, 9804], [2665, 9855], [2682, 9849], [2661, 9815], [2649, 9828], [3122, 3484]], { definitions: true });
   ({ core } = h);
   ({ TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"));
   ({ TeleportType } = require("../dist/game/model/teleportation/TeleportType"));
@@ -279,6 +279,27 @@ const SCENES = [
     await until(f, () => f.player.getAttribute("agility.obstacle") != null);
     return f;
   }],
+  ["Lucien's defeat", 10, async (t) => {
+    const f = actor(t, { stage: 70, at: [3122, 3485, 0], attributes: { "quest.temple_of_ikov.side": 1 } });
+    f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.ARMADYL_PENDANT, 1));
+    f.beat = async () => {
+      const lucien = h.spawn(f, 13644, [3122, 3484, 0]);
+      lucien.__skipDefaultRespawn = true;
+      core.CombatFactory.addPendingHit(new core.PendingHit(f.player, lucien, core.CombatFactory.getMethod(f.player),
+        { statusDamage: true, damage: lucien.getHitpoints(), handleAfterHitEffects: false }));
+      await until(f, () => lucien.getHitpoints() <= 0 || !lucien.isRegistered());
+    };
+    await f.beat();
+    return f;
+  }, async (f, how, name) => {
+    if (f.gone || h.quest().isComplete(f.player)) return;
+    assert.equal(boxOf(f), -1, `${name}: his line is gone`);
+    f.player.moveTo(new core.Location(3122, 3485, 0));
+    ticks(f, 2);
+    await f.beat();
+    ticks(f, 15);
+    assert.equal(h.quest().isComplete(f.player), true, `${name}: he can be beaten again`);
+  }],
 ];
 
 for (const [scene, length, begin, check] of SCENES) {
@@ -290,8 +311,10 @@ for (const [scene, length, begin, check] of SCENES) {
         interrupt(f);
         const moved = how !== "their tasks cancelled" && how !== "a logout";
         ticks(f, LONG_ENOUGH);
+        // The completion scroll is the end of Lucien's defeat, not a leftover of it.
+        if (h.quest().isComplete(f.player)) f.player.getPacketSender().sendInterfaceRemoval();
         letGo(f, name);
-        if (moved) {
+        if (moved && scene !== "Lucien's defeat") {
           assert.equal(boxOf(f), -1, `${name}: no box left up`);
           if (how !== "a death") assert.deepEqual(at(f), AWAY, name);
           assert.ok(at(f)[1] < 9000, `${name}: out of the dungeon`);

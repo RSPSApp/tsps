@@ -5,6 +5,7 @@
  * Steve once Monkey Madness II is done, stops everyone else (live: rsprox.com 77f662f5 and the
  * other recordings the doc lists).
  */
+const { QUIET_TICKS, toldLately, noteRefusal } = require("../world/GuardRefusals");
 const NIEVE = Object.freeze({ npc: "NIEVE", name: "Nieve" });
 /** No recording has Steve speak here: his words are Nieve's under his own name and head. */
 const STEVE = Object.freeze({ npc: "STEVE", name: "Steve" });
@@ -22,18 +23,14 @@ const CAVE = Object.freeze([
   Object.freeze([2380, 2495, 9760, 9807]),
   Object.freeze([2420, 2495, 9808, 9840]),
 ]);
-/**
- * How long she stays quiet after a refusal when the player only hits back. Live said nothing on
- * nine more attacks over 35 ticks, and spoke again after 156; the 100 between them is ours.
- */
-const QUIET_TICKS = 100;
+/** How long she stays quiet after a refusal, to a click or a swing back: QUIET_TICKS (world/GuardRefusals.js). */
+
 const ON_TASK_EVENT = "slayer:on-task";
 const QUEST_COMPLETE_EVENT = "quest:is-complete";
 
-let api = null;
-/** Player -> the tick of the last refusal they were told. */
-const lastRefusal = new WeakMap();
+const GUARD_KEY = "stronghold-slayer-cave";
 
+let api = null;
 const refusalMessage = ({ name }) => `${name} wants you to stick to your Slayer assignments.`;
 
 function monsterName(npc) {
@@ -57,15 +54,14 @@ function guardFor(player) {
 function refuse(player) {
   const { DialogueChainBuilder, NpcDialogue, NpcIdentifiers, CacheDefinitions, World } = api.core;
   const guard = guardFor(player);
-  lastRefusal.set(player, World.getProcessCycle());
+  noteRefusal(player, GUARD_KEY, World.getProcessCycle());
   player.sendMessage(refusalMessage(guard));
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new NpcDialogue(0, NpcIdentifiers[guard.npc], LINE, guard.name, CacheDefinitions.getSeqId(EXPRESSION))));
 }
 
-function toldLately(player) {
-  const last = lastRefusal.get(player);
-  return last != null && api.core.World.getProcessCycle() - last < QUIET_TICKS;
+function quiet(player) {
+  return toldLately(player, GUARD_KEY, api.core.World.getProcessCycle());
 }
 
 function createCave(pluginApi) {
@@ -85,7 +81,7 @@ function createCave(pluginApi) {
       // itself names the method. Live she speaks up when the player hits back too, but not again
       // on the attacks that follow.
       const combat = player.getCombat?.();
-      if (method && combat?.getTarget?.() === target && !(combat.isAutoRetaliating?.() && toldLately(player))) refuse(player);
+      if (method && combat?.getTarget?.() === target && !quiet(player)) refuse(player);
       return false;
     }
   }

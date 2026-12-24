@@ -1,0 +1,107 @@
+// Run after `yarn build`: node --test tests/blood-moon-supplies.test.cjs
+//
+// The Blood Moon Rises, where the player restocks before the big fights, clicked as packets with every plugin loaded:
+// the shelter in the forest and the palace's supply table open the supply shop (rsprox 4288, ticks 18940, 19561, 19576,
+// 21665, 22983), and the hall is defended with a hammer and 40 healing potions (tick 23891).
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const Q = "quest.the_blood_moon_rises.";
+const SHELTER = [61941, 2961, 7823], TABLE = [62068, 3158, 7832], CHEST = [61764, 2503, 7386];
+const SHOP = 819, DEPOSIT_BOX = 192, SHOP_ROW = 16873, LAST_SHOP_VARP = 3874;
+
+before(async () => {
+  h.key = "the_blood_moon_rises";
+  await h.setup([[2961, 7823], [3158, 7832], [3168, 7857], [2503, 7386]], { definitions: true });
+});
+after(() => h.teardown());
+
+const click = async (f, [id, x, y], clickType = 1) => {
+  await h.dispatch(f, { type: "object_option", id, x, y, clickType });
+  h.ticks(f, 8);
+};
+const open = (f) => f.player.getInterfaceId();
+const close = (f) => { f.player.getPacketSender().sendInterfaceRemoval(); h.ticks(f, 2); };
+const shopRow = (f) => f.calls.filter((c) => c.name === "sendConfig" && c.args[0] === LAST_SHOP_VARP).at(-1)?.args[1];
+
+test("the shelter remains hand out supplies: at once, by its question, and take deposits", async (t) => {
+  const f = h.actor(t, { at: [2960, 7820, 0], stage: 50, attributes: { [`${Q}blood-hunt`]: { nativeStage: 92 } } });
+  h.ticks(f, 2);
+  await click(f, SHELTER, 2);
+  assert.equal(open(f), SHOP, "Take-supplies");
+  assert.equal(shopRow(f), SHOP_ROW, "the same shop as live");
+  close(f);
+
+  await click(f, SHELTER, 1);
+  assert.equal(h.shown(f)?.title, "A selection of useful supplies have been left here.");
+  await h.choose(f, "Take some supplies.");
+  h.ticks(f, 2);
+  assert.equal(open(f), SHOP, "Search, first answer");
+  close(f);
+
+  await click(f, SHELTER, 1);
+  await h.choose(f, "Deposit some items.");
+  h.ticks(f, 2);
+  assert.equal(open(f), DEPOSIT_BOX, "Search, second answer");
+  close(f);
+
+  await click(f, SHELTER, 3);
+  assert.equal(open(f), DEPOSIT_BOX, "Deposit");
+});
+
+test("the final chest's question opens the shop and the deposit box", async (t) => {
+  const f = h.actor(t, { at: [2505, 7384, 0], stage: 100, attributes: { [`${Q}final-portal-used`]: true } });
+  h.ticks(f, 2);
+  for (const [answer, id] of [["Take some supplies.", SHOP], ["Deposit some items.", DEPOSIT_BOX]]) {
+    await click(f, CHEST);
+    await h.choose(f, answer);
+    h.ticks(f, 2);
+    assert.equal(open(f), id, answer);
+    close(f);
+  }
+});
+
+test("the palace's supply table is left alone until Sugadinti sends the player to the bridge", async (t) => {
+  const early = h.actor(t, { at: [3160, 7834, 1], stage: 60 });
+  h.ticks(early, 2);
+  await h.dispatch(early, { type: "object_option", id: TABLE[0], x: TABLE[1], y: TABLE[2], clickType: 1 });
+  h.ticks(early, 8);
+  assert.equal(h.shown(early)?.text, "There are various supplies on the table, but you leave them as you don't need them right now.");
+  assert.notEqual(open(early), SHOP);
+
+  for (const [name, state] of [
+    ["her last line is said, the siege has not begun", { stage: 60, attributes: { [`${Q}preparations`]: { sugadintiReady: true } } }],
+    ["during the siege", { stage: 70 }],
+  ]) {
+    const f = h.actor(t, { at: [3160, 7834, 1], ...state });
+    h.ticks(f, 2);
+    await click(f, TABLE);
+    assert.equal(open(f), SHOP, name);
+    assert.equal(shopRow(f), SHOP_ROW, name);
+  }
+});
+
+test("the hall's defenders start with a hammer and 40 healing potions, and the rest are taken as it falls", (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const DEFENCE = `${Q}siege-defence`;
+  const f = h.actor(t, { at: [3168, 7857, 1], stage: 70, attributes: { [DEFENCE]: { phase: "fall-back" } } });
+  const count = (id) => f.player.getInventory().getAmount(id);
+  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "vqg4qO", kind: "action" });
+  assert.equal(f.player.getAttribute(DEFENCE).phase, "hall", "the defence starts");
+  assert.deepEqual([count(I.HAMMER), count(I.HEALING_POTION)], [1, 40]);
+
+  const state = f.player.getAttribute(DEFENCE);
+  f.player.getInventory().deleteNumber(I.HEALING_POTION, 30);
+  f.player.setAttribute(DEFENCE, { ...state, integrity: 1, damaged: { "3174,7855": true, "3162,7855": true }, timer: 100 });
+  h.PM.emitPlayerProcess({ player: f.player });
+  h.ticks(f, 3);
+  assert.ok(f.messages.some((m) => m.text === "You failed to defend the hideout!"));
+  assert.deepEqual([count(I.HAMMER), count(I.HEALING_POTION)], [1, 40], "topped up for another try");
+
+  f.player.setAttribute(DEFENCE, { ...f.player.getAttribute(DEFENCE), integrity: 1, damaged: { "3174,7855": true, "3162,7855": true }, timer: 0 });
+  h.PM.emitPlayerProcess({ player: f.player });
+  h.ticks(f, 3);
+  assert.equal(f.player.getAttribute(DEFENCE).phase, "breach");
+  assert.equal(count(I.HEALING_POTION), 0);
+});

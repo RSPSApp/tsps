@@ -935,6 +935,21 @@ test("TP cothon: only the crate at 1778,3149 holds the weapons, in the capture's
   h.continueUntil(p, () => p.text === 'Great!'); assert.equal(p.varbits.get(9830), 3); assert.equal(h.quest.getStage(p), 16);
 });
 
+test('TP pub: Azali left behind is the follower until she is back at the pub, both told on one tick (rsprox 242/900261 t1711)', () => {
+  const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
+  tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);
+  h.continueUntil(p, () => p.text.startsWith('Ohh...'));
+  const azali = h.npcs.find(npc => npc.id === 13393), named = (13393 << 16) | azali.index;
+  finish(h, p);
+  at(p, 1721, 3120);
+  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  const seen = [];
+  for (let n = 0; n < 6; n++) { h.tick(1); seen.push([p.configs.get(447) === named, p.varbits.get(9834)]); }
+  assert.ok(azali.removed);
+  assert.deepEqual(seen.at(-1), [false, 1]); assert.equal(p.configs.get(447), -1);
+  for (const [follows, told] of seen) assert.equal(follows, told === 2, JSON.stringify(seen));
+});
+
 test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9834=3); her answer makes 3', () => {
   const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
   tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);
@@ -942,10 +957,12 @@ test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9
   assert.equal(p.varbits.get(9831), 1); assert.equal(p.varbits.get(9834), 2);
   const azali = h.npcs.find(npc => npc.id === 13393); assert.ok(azali); assert.equal(azali.following, p);
   assert.deepEqual([azali.x, azali.y], [1721, 3075]);
+  // follower_npc: what the client reads the follower from, and Quest Helper that she is with you (id << 16 | index).
+  assert.equal(p.configs.get(447), (13393 << 16) | azali.index);
   finish(h, p);
   at(p, 1756, 3070); azali.moveTo(new core.Location(1755, 3069, 0));
   h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
-  assert.ok(azali.removed); h.tick(2);
+  assert.ok(azali.removed); assert.equal(p.configs.get(447), -1); h.tick(2);
   const actors = h.npcs.filter(npc => !npc.removed).map(npc => npc.id);
   assert.ok(actors.includes(12913) && actors.includes(12930));
   assertCopy(p, [213, 377]); assert.deepEqual(src(p, p.getLocation()), [1756, 3070]);
@@ -1254,6 +1271,19 @@ test('HOD start, Queen, room payment and sleep follow the captured checkpoints a
   h.tick(4); assert.equal(h.quest.getStage(p), 14); h.tick(2);
   h.continueUntil(p, () => p.text.startsWith('Exactly! Return to me')); assert.equal(h.quest.getStage(p), 16);
   p.manager.advance(); assert.equal(h.quest.getStage(p), 18);
+});
+
+test('HOD sends live\'s follower_npc for Itzla (14053) while he follows, keeps a pet\'s slot, and clears it when he goes (rsprox 237/01140)', () => {
+  const { h, p } = hod(); const process = () => h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  h.quest.setStage(p, 28); process();
+  const itzla = h.npcs.find(npc => npc.id === 14053 && !npc.removed);
+  assert.equal(p.configs.get(447), (14053 << 16) | itzla.getIndex());
+  h.quest.setStage(p, 32); process();
+  assert.equal(itzla.removed, true); assert.equal(p.configs.get(447), -1);
+  p.configs.set(447, (12345 << 16) | 7); h.quest.setStage(p, 54); process();
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
+  h.quest.setStage(p, 60); h.hooks.onPlayerLogout.forEach(fn => fn({ player: p }));
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
 });
 
 test('HOD reclaims only missing robes when other pieces are equipped', () => {

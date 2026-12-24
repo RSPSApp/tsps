@@ -1,0 +1,8 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-24, branch fix/dialogue-conditions-and-dibber: the enriched snapdragon seed can be planted without a seed dibber once Otto's bare-handed planting lesson is finished (Wiki, items required); the quest looked at a record that Barbarian Training does not keep, so it always asked for the dibber. Verified by server/tests/wgs-enriched-seed-planting.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/wgs/Fellowship.WhileGuthixSleeps.js",
+    "server/tests/wgs-enriched-seed-planting.test.cjs"
+  ]
+}

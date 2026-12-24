@@ -59,7 +59,7 @@ special and hitting back all meet it. The answer is the same on every kind of wo
 | Staff | On a player |
 | --- | --- |
 | Thammaron's and the accursed sceptre, Condemn included | Anywhere players can fight |
-| Tridents, Sanguinesti staff, Tumeken's shadow, warped sceptre, lithic sceptre, Nature's reprisal, Zorya's tome | Castle Wars, the TzHaar Fight Pit, Soul Wars, Clan Wars' free-for-all, a house's combat room |
+| Tridents, Sanguinesti staff, Tumeken's shadow, warped sceptre, lithic sceptre, Nature's reprisal, Zorya's tome | Castle Wars, the TzHaar Fight Pit, Soul Wars, Clan Wars' free-for-all, a Clan Wars battle whose terms allow them, a house's combat room |
 | Eye of Ayak, Bone staff, Dawnbringer | Nowhere |
 
 Anywhere else: "You can't use the Sanguinesti staff against other players.", with the staff's name.
@@ -87,7 +87,7 @@ TSPS's own, with no source for what live does:
   [Deadman: Annihilation, revision 15275551](https://oldschool.runescape.wiki/w/Deadman:_Annihilation?oldid=15275551), mentions
   powered staves, so the same rule holds.
 - The PvP Arena, Last Man Standing and Bounty Hunter, which no page names: refused, as "the only way" reads.
-- The free-for-all has no leaders to enable anything; it counts as Clan Wars. A Clan Wars battle has no powered staves yet and says so itself.
+- The free-for-all has no leaders to enable anything; it counts as Clan Wars. A battle with Powered Staves unticked refuses the two sceptres too.
 - The other rings and the ranging pedestals of the combat room, which keep their own weapon rules.
 - The refusal's wording. No recording has it.
 

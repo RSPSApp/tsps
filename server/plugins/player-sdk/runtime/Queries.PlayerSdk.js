@@ -250,12 +250,24 @@ let shopNamesByKeeper = null;
 let dropList = null;
 // The wiki's monster facts (monsters-complete.json, osrsreboxed-db), the few a player reads before going near one; read once.
 let monsterList = null;
+// The dump's elemental_weakness_type (0: none).
+const ELEMENTS = [null, "air", "water", "earth", "fire"];
 function monsterCatalogue() {
   if (!monsterList) {
     const dump = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "monsters-complete.json"), "utf8"));
     monsterList = Object.values(dump).filter((m) => m && Number.isInteger(m.id) && m.name).map((m) => Object.freeze({
       id: m.id, name: m.name, combatLevel: m.combat_level ?? null, aggressive: m.aggressive === true, poisonous: m.poisonous === true,
-      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true,
+      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true, size: m.size ?? null,
+      hitpoints: m.hitpoints ?? null, attackTypes: Object.freeze([...(m.attack_type ?? [])]),
+      levels: Object.freeze({ attack: m.attack_level ?? null, strength: m.strength_level ?? null, defence: m.defence_level ?? null, magic: m.magic_level ?? null, ranged: m.ranged_level ?? null }),
+      bonuses: Object.freeze({
+        attack: m.attack_bonus ?? 0, strength: m.strength_bonus ?? 0, magic: m.attack_magic ?? 0, magicDamage: m.magic_bonus ?? 0, ranged: m.attack_ranged ?? 0, rangedStrength: m.ranged_bonus ?? 0,
+        defence: Object.freeze({
+          stab: m.defence_stab ?? 0, slash: m.defence_slash ?? 0, crush: m.defence_crush ?? 0, magic: m.defence_magic ?? 0,
+          light: m.defence_ranged_light ?? 0, standard: m.defence_ranged_standard ?? 0, heavy: m.defence_ranged_heavy ?? 0,
+        }),
+      }),
+      elementalWeakness: ELEMENTS[m.elemental_weakness_type] ? Object.freeze({ element: ELEMENTS[m.elemental_weakness_type], percent: m.elemental_weakness_percent ?? 0 }) : null,
     }));
   }
   return monsterList;

@@ -35,7 +35,8 @@ is how a player stops autocasting.
   slot. `WeaponInterfaceManager.changeCombatStyle` writes the clicked slot;
   `WeaponInterfaceManager.assign` puts the category's own slot back whenever the sidebar is rebuilt
   (weapon change, bank deposit, login) and remembers the slot it settled on. The map is persisted by
-  `PlayerSave` and applied by `Player.onLogin`.
+  `PlayerSave` and applied by `Player.onLogin`. A minigame that lends its own weapons (Last Man Standing, Pete Kayer's
+  Challenges) puts it aside with the player's things (`minigames/belongings/Stash.Belongings.js`).
 - **Autocast.** `Combat.autoCastSpell` is the active spell, saved as `autocastSpellId`. It survives
   a bow, a blowpipe or an unequip and comes back with the staff
   (`EquipPacketListener.resetWeapon`). `Autocasting.setAutocast` drops it only when the wielded

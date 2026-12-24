@@ -30,11 +30,17 @@ const MILK_SOUND = 372;
  * 1718, Leagues V, ticks 2209-2211) and each one after it eight ticks later without a click (3179
  * ticks 11611 and 11619; 90, Leagues V, ticks 8593 and 8601). No recording shows a bucket used on
  * the cow, so it shares these. Wiki (Bucket of milk), on both: "Auto-milking [...] is 8 ticks."
- * No recording shows the cowbell amulet with empty buckets, so it changes none of these; its 6
- * ticks instead of 7 are the bottomless bucket's.
+ * No recording shows the cowbell amulet with empty buckets, so it changes none of these.
  */
 const FIRST_MILK_TICKS = 2;
 const NEXT_MILK_TICKS = 8;
+/**
+ * The bottomless milk bucket's first use also comes two ticks after the op, then one every seven
+ * (rsprox.com 87d9e9d39b924716ac9dd6639105c82f: op at tick 1769, milk at 1771 and 1778, and every
+ * seventh tick from 1720 to 1762). Wiki: 6 with the cowbell amulet.
+ */
+const NEXT_BOTTOMLESS_TICKS = 7;
+const NEXT_BOTTOMLESS_COWBELL_TICKS = 6;
 
 const STEAL_LEVEL = 15;
 const STEAL_XP = 16;
@@ -74,8 +80,8 @@ function milkCow({ player }) {
 const interrupted = (player, from) => !player.isRegistered() || player.busy() || player.hasBlockingInterface() ||
   !player.getLocation().equals(from);
 
-/** Fills one empty bucket after another until none is left or the player does something else. */
-function milkBuckets(player) {
+/** Runs `fill` two ticks after the op and every `next` ticks after, until it returns false or the player does something else. */
+function milkRepeatedly(player, next, fill) {
   const from = player.getLocation().clone();
   const token = {};
   milking.set(player, token);
@@ -83,14 +89,10 @@ function milkBuckets(player) {
     // Keyed on the index, so a walk click or another interaction ends it.
     token.task = new pluginApi.core.CountdownTask(player.getIndex(), ticks, () => {
       if (milking.get(player) !== token) return;
-      if (interrupted(player, from) || !hasBucket(player)) {
-        milking.delete(player);
-        return;
-      }
-      fillBucket(player);
+      const more = !interrupted(player, from) && fill();
       if (milking.get(player) !== token) return;
-      if (hasBucket(player)) {
-        fillAfter(NEXT_MILK_TICKS);
+      if (more) {
+        fillAfter(next);
         return;
       }
       milking.delete(player);
@@ -106,22 +108,29 @@ function milkBuckets(player) {
   fillAfter(FIRST_MILK_TICKS);
 }
 
-function fillBucket(player) {
-  player.getInventory().deleteNumber(ItemIdentifiers.BUCKET, 1);
-  player.getInventory().adds(ItemIdentifiers.BUCKET_OF_MILK, 1);
+/** What the player sees and hears on every fill, of a bucket or of the bottomless one. */
+function showMilking(player) {
   // Live animates on the fill tick, not on the click (rsprox 3179 t11866, 1718 t2211).
   player.performAnimation(MILKING_ANIMATION);
   Sounds.sendSoundEffect(player, MILK_SOUND, 1, 0, 0);
   // rsprox: a spam line (10 recordings).
   player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You milk the cow.");
-  // `dairy-cow:milked` { player }: a bucket filled (a league's "Milk a Cow").
-  pluginApi.emitCustomEvent("dairy-cow:milked", { player });
 }
 
-/**
- * Wiki (Bottomless milk bucket): with no empty bucket, a bottomless milk bucket fills from the
- * cow a use every 7 ticks (6 with the cowbell amulet) until it is full or the player stops.
- */
+/** Fills one empty bucket after another until none is left. */
+function milkBuckets(player) {
+  milkRepeatedly(player, NEXT_MILK_TICKS, () => {
+    if (!hasBucket(player)) return false;
+    player.getInventory().deleteNumber(ItemIdentifiers.BUCKET, 1);
+    player.getInventory().adds(ItemIdentifiers.BUCKET_OF_MILK, 1);
+    showMilking(player);
+    // `dairy-cow:milked` { player }: a bucket filled (a league's "Milk a Cow").
+    pluginApi.emitCustomEvent("dairy-cow:milked", { player });
+    return hasBucket(player);
+  });
+}
+
+/** With no empty bucket, a bottomless milk bucket fills from the cow a use at a time until it is full. */
 function milkIntoBottomless(player) {
   const request = { player, bucket: null, full: false };
   pluginApi.emitCustomEvent("bottomless-milk:fillable", request);
@@ -129,29 +138,14 @@ function milkIntoBottomless(player) {
     player.sendMessage(request.full ? BOTTOMLESS_FULL_MESSAGE : NO_BUCKET_MESSAGE);
     return;
   }
-  const from = player.getLocation().clone();
-  const token = {};
-  milking.set(player, token);
-  player.performAnimation(MILKING_ANIMATION);
-  TaskManager.submit(new (class extends Task {
-    constructor() { super(wearsCowbell(player) ? 6 : 7, player); }
-    execute() {
-      if (milking.get(player) !== token || !player.isRegistered() || !player.getLocation().equals(from)) {
-        this.stop();
-        return;
-      }
-      const added = { player, bucket: request.bucket, added: false, full: false };
-      pluginApi.emitCustomEvent("bottomless-milk:add-milk", added);
-      if (!added.added || added.full) {
-        milking.delete(player);
-        player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        if (added.full) player.sendMessage(BOTTOMLESS_FULL_MESSAGE);
-        this.stop();
-        return;
-      }
-      player.performAnimation(MILKING_ANIMATION);
-    }
-  })());
+  milkRepeatedly(player, wearsCowbell(player) ? NEXT_BOTTOMLESS_COWBELL_TICKS : NEXT_BOTTOMLESS_TICKS, () => {
+    const added = { player, bucket: request.bucket, added: false, full: false };
+    pluginApi.emitCustomEvent("bottomless-milk:add-milk", added);
+    if (!added.added) return false;
+    showMilking(player);
+    if (added.full) player.sendMessage(BOTTOMLESS_FULL_MESSAGE);
+    return !added.full;
+  });
 }
 
 /**

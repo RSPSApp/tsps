@@ -36,7 +36,7 @@ function complete({ player }) {
   // Before the quests: Shield of Arrav publishes the gang as it completes.
   if (shieldOfArravGang) api.emitCustomEvent("shield-of-arrav:default-gang", { player, gang: shieldOfArravGang });
   api.emitCustomEvent("league:complete-quests", { player, quests, items: false, announce: false });
-  if (barbarianTraining) api.emitCustomEvent("barbarian-training:complete", { player, completed: [] });
+  if (barbarianTraining) api.emitCustomEvent("barbarian-training:complete", { player });
   // A task already done says nothing the next time.
   for (const [diary, task] of diaryTasks) api.emitCustomEvent("diary:task", { player, diary, task });
   // Its stage is the tutorial's own varp: short of the last step the client keeps some side tabs locked.

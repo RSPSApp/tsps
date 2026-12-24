@@ -26,7 +26,8 @@ loads after "Veliaf?" (19508-19510); a chatbox closed before that line still loa
 
 Player at (2960,7820), journal 33794 on (2961,7820), resupply shelter 61941 at (2961,7823)
 (op1/op2 resupply; the camp is where jerky, restore doses and axes come from). Music "Prey"
-unlocks.
+unlocks. Search asks "Take some supplies." / "Deposit some items.", Take-supplies opens the shop at
+once (19561, 19576) and Deposit opens the deposit box (ours: it was not used in the recording).
 
 ## Messages (verbatim)
 

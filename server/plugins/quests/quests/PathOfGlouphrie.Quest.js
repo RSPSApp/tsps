@@ -37,11 +37,8 @@
  *   gated on the captured position/order and the previous chest; Reset restores the
  *   anchors without relooting. Unlocking the strongroom removes the shared base-map
  *   gate instead of swapping it, and login/region load reconcile that earned state.
- * - the chests hand out the Quest Helper shape sets. Yewnock's machine uses the real 848
- *   interface with a persisted-per-session random first-slot target and two-slot sum,
- *   three Insert buttons, Reset and Submit; discs are used on the machine because this
- *   server has no plugin hook for the client's disc-picker sub-interface. The exchanger
- *   splits discs into equivalent pairs.
+ * - the chests hand out the Quest Helper shape sets. Yewnock's machine and exchanger are in
+ *   pathofglouphrie/Machine.PathOfGlouphrie.js.
  * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
  *   camera/variant; the machine only becomes ready after all three chapters are read.
  *   The wiki's "chapter seen" markers (unavailable steps) are skipped.
@@ -90,6 +87,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const VARBIT_LONGRAMBLE_DELIVERY = 15297;
   const VARBIT_KING_BOLREN_DONE = 15298;
 
+  // From the machine to the spirit tree our saved stages run one step behind live's (rsprox 243/970523): 20 with the
+  // creature out, 22 with it dead, 24 sent to Gianne jnr., 26 told where Longramble is, 28 with him, 30 after his talk.
+  const LIVE_STAGES = new Map([[18, 20], [20, 22], [22, 24], [24, 26], [26, 28], [28, 30], [30, 32], [32, 34]]);
   const STAGE_NOT_STARTED = 0;
   const STAGE_STARTED = 2;
   const STAGE_GOLRIE_TOLD = 4;
@@ -105,8 +105,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STAGE_HAS_COORDINATES = 24;
   const STAGE_LONGRAMBLE_MET = 26;
   const STAGE_LONGRAMBLE_TRADED = 28;
-  const STAGE_TREE_SPOKEN = 30;
-  const STAGE_TREE_AGAIN = 32;
   const STAGE_TREE_READY = 34;
   const STAGE_TREE_HEALED = 36;
   const STAGE_TREE_CHIMED = 38;
@@ -153,8 +151,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const ORANGE_SQUARE_ITEM_ID = ItemIdentifiers.ORANGE_SQUARE; // 9603
   const YELLOW_TRIANGLE_ITEM_ID = ItemIdentifiers.YELLOW_TRIANGLE; // 9606
   const GREEN_SQUARE_ITEM_ID = ItemIdentifiers.GREEN_SQUARE; // 9611
-  const FIRST_DISC_ITEM_ID = RED_CIRCLE_ITEM_ID; // 9597
-  const LAST_DISC_ITEM_ID = ItemIdentifiers.VIOLET_PENTAGON; // 9624
   const LAMP_ITEM_IDS = [
     ItemIdentifiers.MAGIC_LAMP_STRENGTH_, // 28587
     ItemIdentifiers.MAGIC_LAMP_SLAYER_, // 28588
@@ -275,15 +271,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   const LECTERN_INTERFACE = 854;
   const LECTERN_CHAPTER_BUTTONS = [5, 9, 13];
-  const MACHINE_INTERFACE = 848;
-  const MACHINE_INSERT_BUTTONS = [19, 20, 21];
-  const MACHINE_RESET_BUTTON = 25;
-  const MACHINE_SUBMIT_BUTTON = 26;
-  const MACHINE_CLOSE_BUTTON = 27;
-  const MACHINE_MODEL_SLOTS = [13, 14, 15];
-  const MACHINE_SLOTS = 3;
-  // Disc values handed out by the storeroom chests; every puzzle uses three distinct ones.
-  const PUZZLE_VALUES = [1, 3, 4, 8, 9, 16];
   const DIARY_CAMERA_TRACKS = [
     [[[2528, 3166, 480], [2538, 3166, 300]]],
     [[[2459, 3474, 670], [2462, 3477, 170]]],
@@ -301,7 +288,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [[1389, 4389, 300], [1395, 4389, 275]],
     [[1387, 4389, 400], [1385, 4381, 300]],
   ];
-  const SHAPE_VALUES = [1, 3, 4, 5];
 
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
@@ -322,6 +308,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     { id: BIG_MONOLITH_NPC_ID, size: 2, x: 2787, y: 4256 }, // north-west
     { id: SMALL_MONOLITH_NPC_ID, size: 1, x: 2791, y: 4257 }, // small
   ];
+  // The blocking locs the same capture has under them (pog_2x2_blocking, pog_1x1_blocking), sent to their owner alone.
+  // Quest Helper's MonolithPuzzle knows a monolith's place by them.
+  const MONOLITH_BLOCKING_OBJECT_IDS = { 1: 49586, 2: 49584 };
   // The same capture's push order/positions. The player stands on the named side, so the
   // southern and south-west monoliths move south, the north-west one east then west, the
   // small one north, and the south-east one west. Chest gates use the matching prefix.
@@ -358,8 +347,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const monolithSafeTiles = new WeakMap();
   const birdsByPlayer = new Map();
   const longrambleByPlayer = new Map();
-  const machineProgress = new WeakMap();
   const Scenes = createQuestScenes(api);
+  const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
+  const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
   const MACHINE_MIGRATION_ATTRIBUTE = "the-path-of-glouphrie:migration";
   const MACHINE_MIGRATION_VERSION = 2;
 
@@ -450,30 +440,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return true;
   }
 
-  function discValue(itemId) {
-    if (itemId < FIRST_DISC_ITEM_ID || itemId > LAST_DISC_ITEM_ID) return 0;
-    const offset = itemId - FIRST_DISC_ITEM_ID;
-    return ((offset >> 2) + 1) * SHAPE_VALUES[offset & 3];
-  }
-
-  const DISC_ITEM_BY_VALUE = new Map();
-  for (let itemId = FIRST_DISC_ITEM_ID; itemId <= LAST_DISC_ITEM_ID; itemId++) {
-    const value = discValue(itemId);
-    if (!DISC_ITEM_BY_VALUE.has(value)) DISC_ITEM_BY_VALUE.set(value, itemId);
-  }
-  const DISC_VALUES_DESCENDING = [...DISC_ITEM_BY_VALUE.keys()].sort((a, b) => b - a);
-
-  function splitDisc(value) {
-    for (const high of DISC_VALUES_DESCENDING) {
-      if (high >= value) continue;
-      const low = value - high;
-      if (DISC_ITEM_BY_VALUE.has(low)) {
-        return [DISC_ITEM_BY_VALUE.get(high), DISC_ITEM_BY_VALUE.get(low)];
-      }
-    }
-    return null;
-  }
-
   function ensureObject(objectId, location, type = 10, face = 0) {
     for (const object of ObjectManager.objectsAt(location)) {
       if (object.getId() === objectId) return object;
@@ -504,7 +470,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     sendVarbit(player, VARBIT_BOWL_EXAMINED, hasBit(player, BIT_BOWL_EXAMINED) ? 1 : 0);
     sendVarbit(player, VARBIT_BOWL_CHIME, hasBit(player, BIT_CHIME) ? 1 : 0);
     DIARY_BITS.forEach((bit, index) => sendVarbit(player, VARBIT_DIARY_1 + index, hasBit(player, bit) ? 1 : 0));
-    sendVarbit(player, VARBIT_WATCHER, hasBit(player, BIT_MACHINE) ? 1 : 0);
+    sendWatcher(player);
+    machine.sendVarps(player);
     sendVarbit(player, VARBIT_GOLRIE_RETURN, hasBit(player, BIT_GATE) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DONE, hasBit(player, BIT_LONGRAMBLE_MET) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, hasBit(player, BIT_LONGRAMBLE_TRADED) ? 1 : 0);
@@ -901,18 +868,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (stage >= STAGE_TREE_HEALED) return false;
     if (!hasBit(player, BIT_TREE_SPOKEN)) {
       setBit(player, BIT_TREE_SPOKEN);
-      if (stage < STAGE_TREE_SPOKEN) quest.setStage(player, STAGE_TREE_SPOKEN);
+      // rsprox 243/970523 ticks 5489-5637: 32 and 34 within the first talk, 36 in the second.
+      if (stage < STAGE_TREE_READY) quest.setStage(player, STAGE_TREE_READY);
       playVariant(player, HAZELMERE_NPC_ID, TREE_FIRST_VARIANT);
-    } else if (stage < STAGE_TREE_AGAIN) {
-      quest.setStage(player, STAGE_TREE_AGAIN);
-      playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
-    } else if (stage < STAGE_TREE_READY) {
-      quest.setStage(player, STAGE_TREE_READY);
-      playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
-    } else if (stage < STAGE_TREE_HEALED) {
-      quest.setStage(player, STAGE_TREE_HEALED);
-      playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
     } else {
+      quest.setStage(player, STAGE_TREE_HEALED);
       playVariant(player, HAZELMERE_NPC_ID, TREE_AGAIN_VARIANT);
     }
     return true;
@@ -1174,183 +1134,22 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // Yewnock's machine
   // ==========================================================================
 
-  function newMachinePuzzle() {
-    const values = PUZZLE_VALUES.slice();
-    const first = values.splice(Math.floor(Math.random() * values.length), 1)[0];
-    const second = values.splice(Math.floor(Math.random() * values.length), 1)[0];
-    const third = values.splice(Math.floor(Math.random() * values.length), 1)[0];
-    return { target1: first, target2: second + third, slots: [null, null, null], active: 0 };
-  }
-
-  function machinePuzzle(player) {
-    let puzzle = machineProgress.get(player);
-    if (!puzzle) {
-      puzzle = newMachinePuzzle();
-      machineProgress.set(player, puzzle);
-    }
-    return puzzle;
-  }
-
-  function renderMachine(player) {
-    const puzzle = machineProgress.get(player);
-    if (!puzzle) return;
-    const sender = player.getPacketSender();
-    MACHINE_MODEL_SLOTS.forEach((child, index) => {
-      const itemId = puzzle.slots[index];
-      if (itemId === null || itemId === undefined) sender.clearItemOnInterface((MACHINE_INTERFACE << 16) | child);
-      else sender.sendItemOnInterfaces((MACHINE_INTERFACE << 16) | child, itemId, 1);
-    });
-  }
-
-  function openMachine(player) {
+  function mayOperateMachine(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_CHIME_MADE) {
-      player.sendMessage("The machine sits dormant.");
-      return;
-    }
-    if (stage >= STAGE_MACHINE_ACTIVATED) {
-      player.sendMessage("The machine is already working.");
-      return;
-    }
-    const puzzle = machinePuzzle(player);
-    renderMachine(player);
-    player.getPacketSender().sendInterface(MACHINE_INTERFACE);
-    player.sendMessage(
-      `The machine shows ${puzzle.target1} for the first slot and ${puzzle.target2} for the other two.`
-    );
-  }
-
-  function returnMachineDiscs(player) {
-    const puzzle = machineProgress.get(player);
-    if (!puzzle) return true;
-    for (let index = 0; index < puzzle.slots.length; index++) {
-      const itemId = puzzle.slots[index];
-      if (itemId === null || itemId === undefined) continue;
-      if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You need more inventory space to take the discs back.");
-        return false;
-      }
-      player.getInventory().adds(itemId, 1);
-      puzzle.slots[index] = null;
-    }
-    renderMachine(player);
-    return true;
-  }
-
-  /** "persistence:window-items": the discs in the machine are still the player's, and every save has them. */
-  function savedDiscs({ player, items }) {
-    for (const itemId of machineProgress.get(player)?.slots ?? []) if (itemId != null) items.push(new api.core.Item(itemId, 1));
-  }
-
-  function resetMachine(player) {
-    if (!machineProgress.has(player)) return;
-    returnMachineDiscs(player);
-  }
-
-  function insertDisc(player, itemId, slot = machinePuzzle(player).active) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_CHIME_MADE) {
-      player.sendMessage("The machine doesn't seem to be ready yet.");
-      return;
-    }
-    if (stage >= STAGE_MACHINE_ACTIVATED) {
-      player.sendMessage("The machine is already working.");
-      return;
-    }
-    if (discValue(itemId) === 0) return;
-    const puzzle = machinePuzzle(player);
-    if (slot < 0 || slot >= MACHINE_SLOTS) slot = puzzle.slots.indexOf(null);
-    if (slot === -1) {
-      player.sendMessage("All three slots are full. Reset the machine or submit it.");
-      return;
-    }
-    if (puzzle.slots[slot] !== null) {
-      player.sendMessage("That slot already holds a disc.");
-      return;
-    }
-    player.getInventory().deleteNumber(itemId, 1);
-    puzzle.slots[slot] = itemId;
-    puzzle.active = puzzle.slots.indexOf(null);
-    if (puzzle.active === -1) puzzle.active = 2;
-    renderMachine(player);
-    player.sendMessage("You slot the disc into the machine.");
-  }
-
-  function submitMachine(player) {
-    const puzzle = machineProgress.get(player);
-    if (!puzzle) return;
-    if (puzzle.slots.some((itemId) => itemId === null || itemId === undefined)) {
-      player.sendMessage("The machine still has empty slots.");
-      return;
-    }
-    const values = puzzle.slots.map(discValue);
-    if (values[0] !== puzzle.target1 || values[1] + values[2] !== puzzle.target2) {
-      player.sendMessage("The discs clunk back out of the machine.");
-      return;
-    }
-    machineProgress.delete(player);
-    player.getPacketSender().sendInterfaceRemoval();
-    activateMachine(player);
-  }
-
-  function handleMachineInterface(event) {
-    const { player, buttonId } = event;
-    if ((buttonId >> 16) !== MACHINE_INTERFACE) return;
-    const child = buttonId & 0xffff;
-    const insertIndex = MACHINE_INSERT_BUTTONS.indexOf(child);
-    if (insertIndex !== -1) {
-      event.handled = true;
-      machinePuzzle(player).active = insertIndex;
-      player.sendMessage("Select a disc to insert.");
-      return;
-    }
-    if (child === MACHINE_RESET_BUTTON) {
-      event.handled = true;
-      resetMachine(player);
-      return;
-    }
-    if (child === MACHINE_SUBMIT_BUTTON) {
-      event.handled = true;
-      submitMachine(player);
-      return;
-    }
-    if (child === MACHINE_CLOSE_BUTTON) {
-      event.handled = true;
-      resetMachine(player);
-      player.getPacketSender().sendInterfaceRemoval();
-    }
-  }
-
-  function handleMachineClosed({ player, interfaceId }) {
-    if (interfaceId !== MACHINE_INTERFACE) return;
-    if (machineProgress.has(player)) returnMachineDiscs(player);
+    if (stage >= STAGE_CHIME_MADE && stage < STAGE_MACHINE_ACTIVATED) return true;
+    player.sendMessage(stage < STAGE_CHIME_MADE ? "The machine sits dormant." : "The machine is already working.");
+    return false;
   }
 
   function handleMachineOperate(event) {
     if (event.objectId !== MACHINE_OBJECT_ID) return false;
-    openMachine(event.player);
+    machine.openMachine(event.player);
     return true;
-  }
-
-  function exchangeDisc(player, itemId) {
-    const parts = splitDisc(discValue(itemId));
-    if (!parts) {
-      player.sendMessage("The exchanger can't break that disc down any further.");
-      return;
-    }
-    if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You need a free inventory slot for the exchange.");
-      return;
-    }
-    player.getInventory().deleteNumber(itemId, 1);
-    player.getInventory().adds(parts[0], 1);
-    player.getInventory().adds(parts[1], 1);
-    player.sendMessage("The exchanger hums and returns two smaller discs.");
   }
 
   function handleExchangerUse(event) {
     if (event.objectId !== EXCHANGER_OBJECT_ID) return false;
-    event.player.sendMessage("Use a crystal disc on the exchanger.");
+    machine.openExchanger(event.player);
     return true;
   }
 
@@ -1373,13 +1172,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return;
     }
     if (objectId === MACHINE_OBJECT_ID) {
-      if (discValue(itemId) === 0) return;
-      insertDisc(player, itemId);
+      if (discs.value(itemId) > 0) machine.openMachine(player);
       return;
     }
-    if (objectId === EXCHANGER_OBJECT_ID && discValue(itemId) > 0) {
-      exchangeDisc(player, itemId);
-    }
+    if (objectId === EXCHANGER_OBJECT_ID && discs.value(itemId) > 0) machine.openExchanger(player);
   }
 
   // ==========================================================================
@@ -1424,12 +1220,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (npc) evilByPlayer.set(player, npc);
   }
 
+  /** Bolren's pet: 1 the cute one, 2 found out, 0 dead (rsprox 243/970523 ticks 0, 4513, 4624). */
+  function sendWatcher(player) {
+    sendVarbit(player, VARBIT_WATCHER, hasBit(player, BIT_CREATURE_KILLED) ? 0 : hasBit(player, BIT_MACHINE) ? 2 : 1);
+  }
+
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_CHIME_MADE || hasBit(player, BIT_MACHINE)) return;
     playCamera(player, DUMPLING_CAMERA_TRACKS, 12);
     quest.setStage(player, STAGE_MACHINE_ACTIVATED);
     setBit(player, BIT_MACHINE);
-    sendVarbit(player, VARBIT_WATCHER, 1);
+    sendWatcher(player);
     revealCreature(player);
     player.sendMessage("The machine shudders into life and Dumpling is revealed for what it is!");
   }
@@ -1557,6 +1358,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return progress;
   }
 
+  /** Stands each monolith's blocking loc on the monolith's tile, and takes the old one away. */
+  function syncMonolithLocs(player, state) {
+    for (const entry of state.entries) {
+      const [x, y] = state.positions[entry.index];
+      const at = entry.loc?.getLocation();
+      if (at?.getX() === x && at?.getY() === y) continue;
+      if (entry.loc) ObjectManager.deregister(entry.loc, true);
+      const id = MONOLITH_BLOCKING_OBJECT_IDS[MONOLITH_INITIAL[entry.index].size];
+      entry.loc = new GameObject(id, new Location(x, y, 0), 10, 0, null).setOwner(player);
+      ObjectManager.register(entry.loc, true);
+    }
+  }
+
   function ensureMonoliths(player) {
     clearLegacyMonolithBits(player);
     const state = monolithState(player);
@@ -1574,8 +1388,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       });
       if (!npc) return [];
       npc.setAttribute?.("the-path-of-glouphrie:monolith", index);
-      return [{ index, npc }];
+      return [{ index, npc, loc: null }];
     });
+    syncMonolithLocs(player, state);
   }
 
   function pushMonolith(player, entry) {
@@ -1594,6 +1409,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     entry.npc.exactMove(new Location(nextX, nextY, 0));
     state.positions[entry.index] = [nextX, nextY];
+    syncMonolithLocs(player, state);
     persistMonoliths(player, state);
     if (monolithProgress(player) >= MONOLITH_STEPS.length) {
       if (quest.getStage(player) < STAGE_MONOLITH_DONE) quest.setStage(player, STAGE_MONOLITH_DONE);
@@ -1615,6 +1431,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           const [x, y] = state.positions[entry.index];
           entry.npc.exactMove(new Location(x, y, 0));
         }
+        syncMonolithLocs(player, state);
         persistMonoliths(player, state);
         clearLegacyMonolithBits(player);
         const location = player.getLocation();
@@ -1879,6 +1696,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       evilByPlayer.delete(owner);
       if (!hasBit(owner, BIT_CREATURE_KILLED)) {
         setBit(owner, BIT_CREATURE_KILLED);
+        sendWatcher(owner);
         if (quest.getStage(owner) === STAGE_MACHINE_ACTIVATED) quest.setStage(owner, STAGE_CREATURE_KILLED);
       }
       return;
@@ -1919,7 +1737,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const monoliths = monolithsByPlayer.get(player);
     if (monoliths) {
       monolithsByPlayer.delete(player);
-      for (const entry of monoliths.entries) api.removeNpc(entry.npc);
+      for (const entry of monoliths.entries) {
+        if (entry.loc) ObjectManager.deregister(entry.loc, true);
+        api.removeNpc(entry.npc);
+      }
     }
     const birds = birdsByPlayer.get(player);
     if (birds) {
@@ -2007,7 +1828,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function handleLogout({ player }) {
     finishCutscene(player);
-    returnMachineDiscs(player);
     despawnQuestNpcs(player);
   }
 
@@ -2023,6 +1843,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     name: "The Path of Glouphrie",
     varpId: VARP_POG,
     varbitId: VARBIT_POG_STAGE,
+    varbitValue: (stage) => LIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
@@ -2071,9 +1892,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onObjectInteraction("Chest", { Open: handleChestSearch, Search: handleChestSearch });
   api.onObjectInteraction("Lectern", { Read: handleLecternRead });
   api.onObjectInteraction("Yewnock's machine", { Operate: handleMachineOperate });
-  api.onInterfaceActionButton([...MACHINE_INSERT_BUTTONS, MACHINE_RESET_BUTTON, MACHINE_SUBMIT_BUTTON, MACHINE_CLOSE_BUTTON].map((child) => (MACHINE_INTERFACE << 16) | child), handleMachineInterface);
+  machine.register();
   api.onInterfaceActionButton(LECTERN_CHAPTER_BUTTONS.map((child) => (LECTERN_INTERFACE << 16) | child), handleLecternChapter);
-  api.onCustomEvent("interface:closed", handleMachineClosed);
   api.onObjectInteraction("Yewnock's exchanger", { Use: handleExchangerUse });
   api.onObjectInteraction("Heavy door", { Peek: handleHeavyDoor, Open: handleHeavyDoor });
   api.onItemOnObject(handleItemOnObject, { noted: false });
@@ -2087,6 +1907,5 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onZoneEnter(WARPED_DEPTHS_ZONE, handleWarpedDepthsZone);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onCustomEvent("persistence:window-items", savedDiscs);
   api.onRegionLoaded(handleRegionLoaded);
 };

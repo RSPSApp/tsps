@@ -278,8 +278,6 @@ export class CacheDefinitions {
     /** The struct archive, read once: re-reading it per struct took ~75 ms each. */
     private static structArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
     private static enumArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
-    /** The sprite index's reference table, read once: decoding it per name lookup took ~3 ms each. */
-    private static spriteIndex?: CacheIndexDat2;
     private static frames?: {
         store: ReturnType<typeof CachePipeline.getStore>;
         indexes: Map<number, CacheIndexDat2>;
@@ -333,6 +331,7 @@ export class CacheDefinitions {
                 const config = FILE_CONFIGS[kind];
                 if (config !== undefined) return fileArchive(config).getFile(id)?.data;
                 const index = indexOf(kind === "model" ? IndexType.DAT2.models : IndexType.DAT2.clientScript);
+                if (index.getArchiveCount() <= 0) return null;
                 return index.archiveExists(id) ? index.getFile(id, 0)?.data : undefined;
             },
             counts: {
@@ -694,11 +693,12 @@ export class CacheDefinitions {
         return this.idByName(GamevalKind.SPOTANIM).get(name) ?? null;
     }
 
-    /** A sprite archive by its cache name, including multi-frame overhead icons. */
+    /**
+     * A sprite archive by its gameval name, including multi-frame overhead icons, or null. The names, not the sprites'
+     * own index: a browser-hosted world's cache has no sprites.
+     */
     static getSpriteId(name: string): number | null {
-        this.spriteIndex ??= CacheIndexDat2.fromStore(IndexType.DAT2.sprites, CachePipeline.getStore());
-        const id = this.spriteIndex.getArchiveId(name);
-        return id < 0 ? null : id;
+        return this.idByName(GamevalKind.SPRITE).get(name) ?? null;
     }
 
     /** An interface's gameval name by group id (`bank`), or null. */

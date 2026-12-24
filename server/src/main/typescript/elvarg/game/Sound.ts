@@ -55,6 +55,7 @@ export class Sound {
     /** Captures (rsprox): every Venator bow shot. */
     public static VENATOR_BOW_SHOOT = new Sound(6797, 1, 0, 0)
     public static THROW_DART = new Sound(2696, 1, 0, 0)
+    public static THROW_KNIFE = new Sound(2707, 1, 0, 0)
 
     public static WEAPON = new Sound(2567, 1, 0, 0) // default/other
 

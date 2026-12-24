@@ -294,16 +294,6 @@ test('the male slave introduces himself even when the new player already has des
   assert.ok(lines.some(x=>x.includes('new \'recruit\'')),JSON.stringify(lines));
   assert.equal(quest().getStage(f.p),4);
 });
-test('the slave resumes his trade only after actually offering it, and lost-clothes recovery remains',t=>{
-  const f=tentActor(t,4),id=core.NpcIdentifiers.MALE_SLAVE;
-  const variant=()=>PM.emitNpcDialogueVariant({player:f.p,npcId:id});
-  assert.equal(variant(),'inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance');
-  const line={player:f.p,npcId:id,text:"You're either incredibly brave or incredibly stupid. But what would I wear if you take my clothes? Get me some nice desert clothes and I'll think about it?"};
-  line.step={npc:line.text};
-  PM.emitCustomEvent('npc-dialogue:line',line);assert.equal(typeof line.after,'function');line.after();
-  assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade');
-  quest().setStage(f.p,8);assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes');
-});
 test('Read technical plans shows the live item box mid-quest and after completion',async t=>{
   // Live rev 243 (923641 tick 2052, 923978 tick 5918; varp 197 = 14): objectbox 193 with the plans and "Some technical looking plans...".
   const f=tentActor(t,14),I=core.ItemIdentifiers,strings=[],items=[];

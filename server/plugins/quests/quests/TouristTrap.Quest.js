@@ -1,6 +1,7 @@
 const { createCamp } = require("../touristtrap/Camp.TouristTrap");
 const { createAna } = require("../touristtrap/Ana.TouristTrap");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
+const { createSlave, MALE_SLAVE_NPC_IDS } = require("../touristtrap/Slave.TouristTrap");
 const { Stage } = require("../touristtrap/Stages.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 /**
@@ -59,11 +60,6 @@ module.exports = function registerTouristTrapQuest(api) {
     6234, // tourtrap_qip_irena_multi_happy
   ]);
   const ANA_NPC_IDS = new Set([NpcIdentifiers.ANA, NpcIdentifiers.ANA_2, NpcIdentifiers.ANA_3, 6230, 6231]);
-  const MALE_SLAVE_NPC_IDS = new Set([
-    NpcIdentifiers.MALE_SLAVE,
-    NpcIdentifiers.MALE_SLAVE_2,
-    NpcIdentifiers.MALE_SLAVE_3,
-  ]);
   /**
    * The camp slave that walks out in the desert robes. The world spawns his
    * transform parent (6232), which the cache resolves to the male slave (4632)
@@ -117,6 +113,7 @@ module.exports = function registerTouristTrapQuest(api) {
   });
   const SEARCHED_BOOKCASE_ATTRIBUTE = "the-tourist-trap:searched-bookcase";
   const DISTRACTED_SIAD_ATTRIBUTE = "the-tourist-trap:distracted-siad";
+  /** Only read, from older saves (migrateLegacyStage). */
   const SLAVE_TRADE_OFFERED_ATTRIBUTE = "the-tourist-trap:slave-trade-offered";
   const TENT_PERMISSION_ATTRIBUTE = "the-tourist-trap:tent-permission";
   const XP_CHOICES_ATTRIBUTE = "the-tourist-trap:xp-choices";
@@ -227,8 +224,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const SHABIM_PINEAPPLE_MESSAGE_ID = "jnIM0w";
   /** Al Shabim replaces a lost Bedabin key. */
   const SHABIM_REPLACEMENT_KEY_MESSAGE_ID = "AgNSAO";
-  /** Male slave trades his clothes for the desert outfit. */
-  const SLAVE_ROBE_MESSAGE_ID = "Q30ZW_";
   /** The escaping slave is caught and turns back into the male slave. */
   const ESCAPING_SLAVE_TURNED_BACK_MESSAGE_ID = "nxSDg3";
   /** Captain Siad is rambling about sailing and is distracted. */
@@ -250,9 +245,8 @@ module.exports = function registerTouristTrapQuest(api) {
     ["thieving.", Skill.THIEVING],
   ]);
   const QUEST_XP = 4650;
-  /** Hand-ins and hand-outs live shows in a box with the item (rsprox.com 8292afa5 t5130-5138, t5972-6015, t6173 and t7049). */
+  /** Hand-ins and hand-outs live shows in a box with the item (rsprox.com 8292afa5 t5972-6015, t6173 and t7049). */
   const ITEM_BOXES = new Map([
-    [SLAVE_ROBE_MESSAGE_ID, SLAVE_ROBE_ITEM_ID], ["Nfv9MG", SLAVE_SHIRT_ITEM_ID], ["49XR2t", SLAVE_BOOTS_ITEM_ID],
     ["nOCB76", PROTOTYPE_DART_ITEM_ID], [SHABIM_DARTS_MESSAGE_ID, BRONZE_DART_ITEM_ID], ["VHsUQA", PROTOTYPE_DART_ITEM_ID],
     [SHABIM_PINEAPPLE_MESSAGE_ID, TENTI_PINEAPPLE_ITEM_ID], [PINEAPPLE_HANDOVER_MESSAGE_ID, TENTI_PINEAPPLE_ITEM_ID],
     [GIVE_KEY_MESSAGE_ID, WROUGHT_IRON_KEY_ITEM_ID],
@@ -273,8 +267,6 @@ module.exports = function registerTouristTrapQuest(api) {
     hasEquipped(player, Equipment.BODY_SLOT, SLAVE_SHIRT_ITEM_ID) &&
     hasEquipped(player, Equipment.LEG_SLOT, SLAVE_ROBE_ITEM_ID) &&
     hasEquipped(player, Equipment.FEET_SLOT, SLAVE_BOOTS_ITEM_ID);
-  const hasDesertClothesInInventory = (player) =>
-    held(player, DESERT_SHIRT_ITEM_ID) && held(player, DESERT_ROBE_ITEM_ID) && held(player, DESERT_BOOTS_ITEM_ID);
   const hasDesertClothes = (player) =>
     [
       [DESERT_SHIRT_ITEM_ID, Equipment.BODY_SLOT],
@@ -406,7 +398,7 @@ module.exports = function registerTouristTrapQuest(api) {
     if (stage >= Stage.SHABIM_TASK) {
       return ["Al Shabim wants Captain Siad's technical plans.", "I must search his bookcase, distract him and open his chest."];
     }
-    if (stage >= Stage.SLAVE_CLOTHES) {
+    if (stage >= Stage.SLAVE_CLOTHES && (hasSlaveClothes(player) || !slave.tradeOpen(player))) {
       return ["I am disguised as a slave.", "I should talk to the guard in the mine, then report to <col=800000>Al Shabim</col>."];
     }
     if (stage >= Stage.METAL_KEY) {
@@ -478,10 +470,12 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (MALE_SLAVE_NPC_IDS.has(npcId)) {
       if (hasSlaveClothes(player)) return "inside-the-camp-talking-to-the-male-slave-while-wearing-slave-clothes";
+      if (slave.tradeOpen(player)) return "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade";
       if (stage >= Stage.SLAVE_CLOTHES) return hasDesertClothes(player)
         ? "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade"
         : "inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes";
-      if (player.getAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE)) return "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade";
+      if (stage >= Stage.LOCK_PICKED) return "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade";
+      if (stage >= Stage.LOCK_OFFERED) return "inside-the-camp-talking-to-the-male-slave-after-he-mentions-the-handcuffs";
       return "inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance";
     }
     if (isCaveGuard(npc)) {
@@ -671,11 +665,6 @@ module.exports = function registerTouristTrapQuest(api) {
       applyVarbits(player);
       return;
     }
-    if (stepId === SLAVE_ROBE_MESSAGE_ID) {
-      if (!MALE_SLAVE_NPC_IDS.has(npcId)) return;
-      tradeForSlaveClothes(player);
-      return;
-    }
     if (stepId === SIAD_DISTRACTED_MESSAGE_ID) {
       if (npcId !== CAPTAIN_SIAD_NPC_ID) return;
       // The bookcase's recording, tick 5687: a message box, worded and broken as live has it (the Wiki has "The Captain").
@@ -735,27 +724,6 @@ module.exports = function registerTouristTrapQuest(api) {
       event.handled = true;
       event.end = true;
     }
-  }
-
-  /**
-   * The male slave trades his slave robes for the desert ones. A player who lost
-   * the slave robes buys a new desert set at the Shantay Pass and trades again.
-   */
-  function tradeForSlaveClothes(player) {
-    if (hasSlaveClothes(player)) return false;
-    if (!hasDesertClothesInInventory(player)) {
-      player.sendMessage("I need a desert robe, a desert shirt and desert boots if you want these clothes off me.");
-      return false;
-    }
-    player.getInventory().deleteNumber(DESERT_SHIRT_ITEM_ID, 1);
-    player.getInventory().deleteNumber(DESERT_ROBE_ITEM_ID, 1);
-    player.getInventory().deleteNumber(DESERT_BOOTS_ITEM_ID, 1);
-    for (const clothes of ["robe", "shirt", "boots"]) player.sendMessage(`The slave takes your desert ${clothes}.`);
-    player.getInventory().adds(SLAVE_ROBE_ITEM_ID, 1);
-    player.getInventory().adds(SLAVE_SHIRT_ITEM_ID, 1);
-    player.getInventory().adds(SLAVE_BOOTS_ITEM_ID, 1);
-    advance(player, Stage.SLAVE_CLOTHES);
-    return true;
   }
 
   function grantPlans(player) {
@@ -885,12 +853,6 @@ module.exports = function registerTouristTrapQuest(api) {
       return;
     }
     if (grantPlans(player)) player.sendMessage("While the Captain's distracted, you quickly unlock the chest and take the plans.");
-  }
-
-  function rememberSlaveOffer(event) {
-    if (!MALE_SLAVE_NPC_IDS.has(event.npcId)
-      || event.text !== "You're either incredibly brave or incredibly stupid. But what would I wear if you take my clothes? Get me some nice desert clothes and I'll think about it?") return;
-    event.after = () => event.player.setAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE, true);
   }
 
   function readTechnicalPlans({ player }) {
@@ -1225,6 +1187,8 @@ module.exports = function registerTouristTrapQuest(api) {
     const versioned = player.getAttribute(STAGE_VERSION_ATTRIBUTE) === 1 || player.getAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE) === 1;
     const saved = stageOf(player);
     let stage = (versioned ? undefined : UNVERSIONED_STAGES[saved]) ?? VERSION_1_STAGES[saved] ?? saved;
+    // The slave used to offer the trade without his chains picked.
+    if (stage === Stage.ENTERED_CAMP && player.getAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE) === true) stage = Stage.LOCK_PICKED;
     if (stage !== saved) quest.setStage(player, stage);
     player.setAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE, 0);
     player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
@@ -1234,6 +1198,7 @@ module.exports = function registerTouristTrapQuest(api) {
     migrateLegacyStage(player);
     ana.settle(player);
     applyVarbits(player);
+    slave.showAttempts(player);
     refreshQuestList(player);
   }
 
@@ -1271,6 +1236,11 @@ module.exports = function registerTouristTrapQuest(api) {
     enteredCamp: (player) => { if (stageOf(player) < Stage.SHABIM_TASK) advance(player, Stage.ENTERED_CAMP); },
   });
 
+  const slave = createSlave(api, {
+    startTranscript, stageOf, advance, succeeds, guards: camp.guards,
+    setEscaping: (player, escaping) => { player.setAttribute(ESCAPING_SLAVE_ATTRIBUTE, !escaping); applyVarbits(player); },
+  });
+
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, 0);
   // PlayerSave restores registered keys only; retain this input until old saves migrate.
   api.persistAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE, 0);
@@ -1284,10 +1254,10 @@ module.exports = function registerTouristTrapQuest(api) {
 
   camp.attach();
   ana.attach();
+  slave.attach();
   ObstacleRunner.init(api);
   api.registerArea(new QuestActorsArea());
   api.onServerStartup(configureQuestActors);
-  api.onCustomEvent("npc-dialogue:line", rememberSlaveOffer);
   api.onItemAction("Technical plans", { Read: readTechnicalPlans });
   api.onItemAction("Ana in a barrel", { Look: lookAtAna });
   api.onNpcInteraction("Bedabin Nomad Guard", { "Talk-to": showGuardDialogue });

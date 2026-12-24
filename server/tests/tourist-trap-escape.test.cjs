@@ -655,8 +655,7 @@ for (const full of [false, true]) {
 
 test("the slave's trade is talked through before the clothes change hands", async (t) => {
   const desert = [I.DESERT_ROBE, I.DESERT_SHIRT, I.DESERT_BOOTS];
-  const attributes = { "the-tourist-trap:slave-trade-offered": true };
-  const f = actor(t, { at: [3301, 3028, 0], stage: 6, items: desert, robes: false, attributes });
+  const f = actor(t, { at: [3301, 3028, 0], stage: 7, items: desert, robes: false });
   const slave = h.spawn(f, SLAVE, [3302, 3028, 0]);
   slave.getMovementCoordinator().setRadius(0);
   h.ticks(f, 2);

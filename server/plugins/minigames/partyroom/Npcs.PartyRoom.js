@@ -4,7 +4,8 @@
  * The Falador Party Room's people (Wiki: Party Room, Transcript:Megan, Transcript:Lucy,
  * Transcript:Party_Pete): Megan dances with the player, Party Pete dances for them, and the city's
  * barmaids' "What's this about the party room?" option is only offered while the chest holds a
- * party's worth of items.
+ * party's worth of items, as is the news the drunken man of the Rising Sun Inn has for the player
+ * (Transcript:Drunken man), which changes once the lever is pulled.
  *
  * The words are the generated transcript in data/definitions/npc-dialogues.json, and the barmaids'
  * beer is sold by DialogueHandouts.plugin.js like every other pub. This file only owns what the
@@ -15,11 +16,18 @@
  * closes, at tick 22). No sound is sent.
  */
 const Store = require("./Store.PartyRoom");
+const Room = require("./Room.PartyRoom");
 
 /** The high-value line live OSRS uses to gate the city barmaids' party-room option (Wiki: Party Room). */
 const HIGH_VALUE_CONDITION = "if there are high value items in the party room chest:";
 const FREE_VALUE = 50000;
 const MEMBERS_VALUE = 76000;
+/** The generated names of the drunken man's two party conversations, by party state. */
+const DRUNKEN_MAN_NEWS = (() => {
+  const chest = "if-the-falador-party-room-drop-chest-is-at-least-50-000-coins-in-grand-exchange-value-in-a-free-to-play-world" +
+    "-or-76-000-coins-in-grand-exchange-value-in-a-members-world";
+  return { planned: `${chest}-if-the-lever-has-not-been-pulled`, dropping: `${chest}-if-the-lever-has-been-pulled` };
+})();
 
 let core = null;
 let danceId = null;
@@ -39,10 +47,31 @@ function chestHoldsParty() {
     const definition = core.ItemDefinition.forId(id);
     if (!definition) return total;
     const base = core.ItemDefinition.forId(definition.unNote());
-    return total + Math.max(0, Math.floor(base?.getGrandExchangeValue?.() ?? 0) || 0) * amount;
+    return total + Math.max(0, Math.floor(base?.getGuidePrice?.() ?? 0) || 0) * amount;
   }, 0);
   const threshold = core.WorldDefinition.isMembersWorld() ? MEMBERS_VALUE : FREE_VALUE;
   return value >= threshold;
+}
+
+/** Whether the balloons now about are a party's: the chest held its worth at some point of the drop. */
+let partyDrop = false;
+
+/**
+ * What there is to say about the room: "planned" while the chest holds a party's worth, "dropping"
+ * once the lever is pulled on one and until the last balloon is gone, whatever has left the chest by
+ * then; otherwise null.
+ */
+function partyState() {
+  const dropping = Room.dropping();
+  partyDrop = dropping && (partyDrop || chestHoldsParty());
+  if (dropping) return partyDrop ? "dropping" : null;
+  return chestHoldsParty() ? "planned" : null;
+}
+
+/** The drunken man's conversation while a party is on; his usual one otherwise. */
+function drunkenManNews({ npcId }) {
+  if (npcId !== core.NpcIdentifiers.DRUNKEN_MAN) return undefined;
+  return DRUNKEN_MAN_NEWS[partyState()];
 }
 
 /** The answer to the one condition this content owns; the barmaids' coin conditions are the pub's. */
@@ -72,7 +101,8 @@ function attach(pluginApi) {
   // Resolve the dance now, so a cache without it stops this plugin loading instead of a silent no-op.
   danceId = danceSequence();
   pluginApi.onNpcDialogueCondition(answerCondition);
+  pluginApi.onNpcDialogueVariant(drunkenManNews);
   pluginApi.onCustomEvent("npc-dialogue:action", dance);
 }
 
-module.exports = { attach };
+module.exports = { attach, partyState };

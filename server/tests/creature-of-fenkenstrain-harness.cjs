@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+const { encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
 
 const PLACES = {
   signpost: [3488, 3484, 0], pub: [3492, 3473, 0], castle: [3552, 3551, 0], garden: [3548, 3561, 0], roof: [3548, 3538, 2],
@@ -90,7 +91,15 @@ const amount = (f, item) => f.player.getInventory().getAmount(itemId(item));
 const spadeDig = (f) => send(f, { type: "inventory_action", slot: slotOf(f, "SPADE"), itemId: itemId("SPADE"), widgetId: 149 << 16, option: "Dig" });
 const useOnLoc = (f, item, id, [x, y]) => send(f, { type: "item_on_object", itemId: itemId(item), slot: slotOf(f, item), widgetId: 149 << 16, objectId: id, x, y });
 const clickLoc = (f, id, [x, y], clickType = 1) => send(f, { type: "object_option", id, x, y, clickType });
+/** The item boxes (193) and message boxes (229) the client was told to open in the chat, from tick `from` on: their groups. */
+const CHAT_MODAL = (162 << 16) | 568, BOXES = [193, 229];
+const boxesSent = (f, from = 0) => f.packets.filter(({ tick }) => tick >= from)
+  .flatMap(({ packet }) => BOXES.filter((group) => packet.equals(Buffer.from(encodeWidgetOpenSub(CHAT_MODAL, group, 0)))));
+/** Drops an item from the pack as the client does. */
+const drop = (f, item) => send(f, { type: "inventory_action", slot: slotOf(f, item), itemId: itemId(item), widgetId: 149 << 16, option: "Drop", optionIndex: 5 });
+/** Fills the pack, and leaves `free` slots. */
+const fill = (f, free = 0) => { while (f.player.getInventory().getFreeSlots() > free) f.player.getInventory().add(new h.core.Item(itemId("VIAL"), 1), false); };
 /** The game messages in the chat, without those a box copies there (their type is the box's). */
 const said = (f, from = 0) => f.messages.filter(({ tick, type }) => tick >= from && type === undefined).map(({ text }) => text);
 
-module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnLoc, clickLoc, amount, said, itemId, npcId, locId, seqId };
+module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnLoc, clickLoc, amount, boxesSent, drop, fill, said, itemId, npcId, locId, seqId };

@@ -5,7 +5,7 @@
  */
 module.exports = function registerGardener(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
-  const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, hold, release, at } = common;
+  const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, holdFor, at } = common;
   const { Skill, Animation, GameObject, Location, ObjectManager, Task, TaskManager } = api.core;
 
   /** His grave in the Haunted Woods, where the head is (the dig tile is beside it, 3608,3490). */
@@ -287,11 +287,10 @@ module.exports = function registerGardener(api, { state, common, quest }) {
       return true;
     }
     if (common.busy(player)) return true;
-    const token = hold(player);
     player.performAnimation(new Animation(SEQ.POKE));
     player.getPacketSender().sendSoundEffect(SOUND.BRUSHING, 1, 0);
-    later(player, BRUSH_STEPS, () => {
-      release(player, token);
+    holdFor(player, BRUSH_STEPS, () => {
+      if (!held(player, ITEM.BRUSHES[3])) return; // gone during the brushing (ours)
       player.sendMessage("You give the chimney a jolly good clean out.");
       if (!at(location, ...MOULD_CHIMNEY) || held(player, ITEM.MOULD) || !common.room(player)) return;
       player.getInventory().adds(ITEM.MOULD, 1);

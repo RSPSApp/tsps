@@ -4,11 +4,9 @@
  * pickled brain. Facts with capture ticks are in docs/quests/creature-of-fenkenstrain.
  */
 
-const { died } = require("../../world/Landing");
-
 module.exports = function registerGraves(api, { state, common, guide }) {
   const { STAGE, FIELD } = state;
-  const { PAGE, NPC, ITEM, LOC, SEQ, SOUND, held, box, later, hold, release, at } = common;
+  const { PAGE, NPC, ITEM, LOC, SEQ, SOUND, held, box, later, holdFor, at } = common;
   const { Animation, Location } = api.core;
   const { startTranscript } = require("../QuestRuntime");
 
@@ -87,7 +85,6 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       player.sendMessage("You don't have anything to dig with.");
       return;
     }
-    const token = hold(player);
     const sender = player.getPacketSender();
     const finds = part && state.stage(player) === STAGE.PARTS && !partHeld(player, part) && !state.get(player, part.field);
     // An empty grave clears the last part's value as the dig starts (f7b90a48 tick 1290).
@@ -96,9 +93,9 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     player.performAnimation(new Animation(SEQ.DIG));
     sender.sendSoundEffect(SOUND.DIG, 1, 0);
     sender.sendSoundEffect(SOUND.DIG, 3, 25);
-    later(player, DIG_TICKS, () => {
-      release(player, token);
+    holdFor(player, DIG_TICKS, () => {
       player.performAnimation(new Animation(-1));
+      if (!hasSpade(player)) return; // gone during the dig (ours)
       if (!finds) {
         player.sendMessage("... but the grave is empty.");
         return;
@@ -174,13 +171,9 @@ module.exports = function registerGraves(api, { state, common, guide }) {
 
   function openMemorial(player, object, destination) {
     if (common.busy(player)) return;
-    const token = hold(player);
     if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(SEQ.CAPSTONE));
     player.getPacketSender().sendSoundEffect(SOUND.SCRAPE, 1, 0);
-    later(player, PUSH_TICKS, () => {
-      release(player, token);
-      if (!died(player)) player.moveTo(new Location(...destination));
-    });
+    holdFor(player, PUSH_TICKS, () => player.moveTo(new Location(...destination)));
   }
 
   function pushMemorial(event) {

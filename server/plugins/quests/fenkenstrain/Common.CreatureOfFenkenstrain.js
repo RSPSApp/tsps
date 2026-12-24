@@ -3,6 +3,9 @@
  * multinpcs, spawned in the world and shown per player by varp 399 / varbit 185; their gamevals are
  * resolved here because the generated identifiers have no names for them.
  */
+const { aboard, died } = require("../../world/Landing");
+const { holdSceneClicks } = require("../QuestScenes");
+
 const PAGE = "Creature of Fenkenstrain";
 
 module.exports = function createCommon(api, state) {
@@ -213,23 +216,84 @@ module.exports = function createCommon(api, state) {
     TaskManager.submit(watch);
   }
 
-  /** A delay holding the player still with the client's busy varbit on, as live's do. */
+  /**
+   * A delay holding the player still with the client's busy varbit on, as live's do (`holdFor`). It ends at once, without
+   * its `then`, for a player who dies, teleports or leaves the tile (ours: no public recording leaves halfway), and takes
+   * back only its own lock and varbit: a death, a teleport, another scene or a window that has the player since keeps its own.
+   */
   const holds = new WeakMap();
-  function hold(player) {
-    const token = {};
-    holds.set(player, token);
-    player.getMovementQueue().reset();
-    player.getMovementQueue().setBlockMovement(true);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-    return token;
-  }
-  function release(player, token) {
-    if (holds.get(player) !== token) return;
+  /** Players whose hold ended behind an open window: the varbit is the window's, and goes out with it. */
+  const behindWindow = new WeakSet();
+
+  function drop(player, hold) {
     holds.delete(player);
-    player.getMovementQueue().setBlockMovement(false);
+    const queue = player.getMovementQueue();
+    if (!died(player)) {
+      if (ownsLock(player, hold)) queue.setBlockMovement(false);
+      else if (queue.isMovementBlocked()) return; // another scene has the player, and the varbit with them
+      if (player.getInterfaceId() > 0) return void behindWindow.add(player);
+    }
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
   }
+
+  function windowClosed({ player }) {
+    if (!behindWindow.has(player) || player.getInterfaceId() > 0) return;
+    behindWindow.delete(player);
+    if (!busy(player) && !player.getMovementQueue().isMovementBlocked()) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  }
+
+  const ownsLock = (player, hold) => player.getMovementQueue().getBlockMovementGeneration() === hold.lock;
+
+  /** One tick of a hold; true once it is over. */
+  function holdTick(player, hold) {
+    if (holds.get(player) !== hold || player.isRegistered?.() === false) return true;
+    // A teleport's own varbit and lock are up until it lands (landed).
+    if (player.isTeleportingReturn()) return false;
+    const done = hold.stillThere() && ownsLock(player, hold);
+    if (done && ++hold.ticks < hold.length) return false;
+    drop(player, hold);
+    if (done) hold.then();
+    return true;
+  }
+
+  function holdFor(player, length, then) {
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.setBlockMovement(true);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    const hold = { length, then, ticks: 0, lock: queue.getBlockMovementGeneration(), stillThere: aboard(player) };
+    holds.set(player, hold);
+    behindWindow.delete(player);
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, player, false); }
+      execute() { if (holdTick(player, hold)) this.stop(); }
+      /** Also when all of the player's tasks are cancelled: the hold never outlives its task. */
+      stop() {
+        super.stop();
+        if (holds.get(player) === hold) drop(player, hold);
+      }
+    })());
+  }
+
+  /** A teleport that began during a hold has landed: the hold is over before anything there begins. */
+  function landed({ player }) {
+    const hold = holds.get(player);
+    if (hold) drop(player, hold);
+  }
+
+  /** Moved off the tile by something other than a teleport: let go as it happens, unless that scene holds the player itself. */
+  function movedAway({ player }) {
+    const hold = holds.get(player);
+    if (!hold || player.isTeleportingReturn() || died(player) || !ownsLock(player, hold) || hold.stillThere()) return;
+    player.performAnimation(new api.core.Animation(-1));
+    drop(player, hold);
+  }
+
+  api.onCustomEvent("teleport:landed", landed);
+  api.onPlayerLocationChange(movedAway);
+  api.onCustomEvent("interface:closed", windowClosed);
   const busy = (player) => holds.has(player);
+  holdSceneClicks(api, busy); // Escape, the run orb, emotes, side tabs and world clicks wait until it is over (ours)
 
   function at(location, x, y, z) {
     if (!location) return false;
@@ -247,7 +311,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND,
-    room, held, heldAny, inBank, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, box, hold, release, busy, at, questComplete,
+    room, held, heldAny, inBank, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, box, holdFor, busy, at, questComplete,
   };
 };
 

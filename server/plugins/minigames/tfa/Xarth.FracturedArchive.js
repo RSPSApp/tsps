@@ -85,9 +85,10 @@ const TIME = {
  */
 const DAMAGE = { MAGIC: 36, AOE: 20, WAVE: 45, SHELTERED: 25, BEHIND_PLAYER: 7, RANGED: 34, MELEE: 34, FIRE: 6 };
 /**
- * What the protection prayers let through (Wiki, The Fractured Archive/Strategies, 28 November 2026). Protect from
- * Magic only partly blocks his magic, "a max hit of 9 through prayer" with its 5 stacks: 7 of 36 before them (the fifth
- * is worked out from that). Protect from Melee halves his slash.
+ * What the protection prayers let through. Estimates, from an older revision (Wiki, The Fractured Archive/Strategies
+ * 15419132): his magic has "a max hit of 9 through prayer" at 5 burn stacks, so 7 of 36 before them (the fifth is worked
+ * out from that), and Protect from Melee halves his slash. The page now gives no numbers, only that both pierce prayer
+ * with the damage "moderately reduced" (15440686).
  */
 const THROUGH_PRAYER = { MAGIC: 1 / 5, MELEE: 1 / 2 };
 /** How far from his footprint the arena fires land (captured: 107 fires). */
@@ -97,11 +98,10 @@ const HEAP = { SOUTH: 0, EAST: 1, NORTH: 2 };
 /**
  * Burn stacks (Wiki, The Fractured Archive/Strategies 15437710): "8% more damage taken for each
  * active burn stack with a maximum of 8"; the blast inflicts 3, behind a heap 2. Burn 15410099:
- * each magic attack "resets the duration and increases the stack by 1", by 2 "in 4+ scales", "up to 5" (Strategies, 28
- * November 2026; the infobox's 63 explosion is 45 with 5 stacks); behind a player who takes the
- * blast, 1 (both pages). TICKS is an estimate: the standard burn's 40 ticks (Burn).
+ * each magic attack "resets the duration and increases the stack by 1", whatever the party's size; behind a player who
+ * takes the blast, 1 (both pages). TICKS is an estimate: the standard burn's 40 ticks (Burn).
  */
-const BURN = { PERCENT: 8, MAX: 8, MAGIC: 1, MAGIC_LARGE: 2, LARGE_PARTY: 4, MAGIC_MAX: 5, BLAST: 3, SHELTERED: 2, BEHIND_PLAYER: 1, FIRE: 1, TICKS: 40 };
+const BURN = { PERCENT: 8, MAX: 8, MAGIC: 1, BLAST: 3, SHELTERED: 2, BEHIND_PLAYER: 1, FIRE: 1, TICKS: 40 };
 /** The AoE's bind: until its fireballs leave (captured: 60 of their 120 cycles), as a tormented demon's does (Wiki). */
 const BIND_TICKS = 2;
 /**
@@ -429,10 +429,9 @@ class XarthRoom extends Raid.Room {
     return burn.stacks;
   }
 
-  /** More stacks, up to `most` (never fewer than they had), and the burn's timer restarted. */
-  addBurn(player, stacks, most = BURN.MAX) {
-    const had = this.burnStacks(player);
-    this.burns.set(player, { stacks: Math.max(had, Math.min(most, had + stacks)), until: Shared.cycle() + BURN.TICKS });
+  /** More stacks, up to the most there can be, and the burn's timer restarted. */
+  addBurn(player, stacks) {
+    this.burns.set(player, { stacks: Math.min(BURN.MAX, this.burnStacks(player) + stacks), until: Shared.cycle() + BURN.TICKS });
   }
 
   /** `damage` with 8% more for each of the player's stacks. */
@@ -448,7 +447,7 @@ class XarthRoom extends Raid.Room {
       for (const part of hit.getHits?.() ?? []) part.setDamage(this.burnt(player, part.getDamage()));
       hit.updateTotalDamage?.();
     }
-    if (!this.phaseTwo && hit.getCombatType?.() === Shared.core().CombatType.MAGIC) this.addBurn(player, this.size >= BURN.LARGE_PARTY ? BURN.MAGIC_LARGE : BURN.MAGIC, BURN.MAGIC_MAX);
+    if (!this.phaseTwo && hit.getCombatType?.() === Shared.core().CombatType.MAGIC) this.addBurn(player, BURN.MAGIC);
   }
 
   // ---------------------------------------------------------------- deaths

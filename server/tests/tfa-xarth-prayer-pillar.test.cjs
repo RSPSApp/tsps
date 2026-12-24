@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/tfa-xarth-prayer-pillar.test.cjs
 //
 // What gets through the protection prayers in Xarth's room, and a player standing in for a pillar (#8585). Wiki (The
-// Fractured Archive/Strategies, 28 November 2026): his magic has "a max hit of 9 through prayer" at 5 burn stacks and
-// adds "2 in 4+ scales", his melee "can be reduced by half with Protect from Melee"; "a player can act as a pillar. They
+// Fractured Archive/Strategies, the older revision 15419132, so estimates): his magic has "a max hit of 9 through
+// prayer" at 5 burn stacks, his melee "can be reduced by half with Protect from Melee"; "a player can act as a pillar. They
 // will take the full damage, and those behind them will take 7 base damage and be inflicted with 1 burn stack. Players
 // cannot stand on top of each other, or they will all take full damage". Burn: "on the same row/column". Real players in
 // the real room with every plugin loaded.
@@ -88,11 +88,16 @@ function hardest(t, room, player, prayer, attack) {
   return player.manipulateHit(hits[0]).getTotalDamage();
 }
 
-test("his magic deals at most 9 through Protect from Magic, at 5 burn stacks", (t) => {
+test("his magic through Protect from Magic: at most 7, 9 at 5 burn stacks, 11 at 8", (t) => {
   const { players: [player], room } = xarthRoom(t, 1);
   place(player, 6, 1);
-  room.addBurn(player, 5);
-  assert.equal(hardest(t, room, player, core.PrayerHandler.PROTECT_FROM_MAGIC, () => room.magic()), 9);
+  for (const [stacks, most] of [[0, 7], [5, 9], [8, 11]]) {
+    room.burns.clear();
+    if (stacks) room.addBurn(player, stacks);
+    assert.equal(hardest(t, room, player, core.PrayerHandler.PROTECT_FROM_MAGIC, () => room.magic()), most, `${stacks} stacks`);
+    t.mock.restoreAll();
+    t.mock.method(room, "later", () => {});
+  }
 });
 
 test("Protect from Melee halves his slash", (t) => {
@@ -101,14 +106,14 @@ test("Protect from Melee halves his slash", (t) => {
   assert.equal(hardest(t, room, player, core.PrayerHandler.PROTECT_FROM_MELEE, () => room.melee(player)), 17);
 });
 
-test("a magic attack adds a stack, two for parties of four or more", (t) => {
+test("a magic attack adds one stack, whatever the size of the party", (t) => {
   const { players: [player], room } = xarthRoom(t, 1);
   const hit = { getAttacker: () => room.boss, getHits: () => [], getCombatType: () => core.CombatType.MAGIC };
-  for (const [size, stacks] of [[3, 1], [4, 2]]) {
+  for (const size of [1, 3, 4, 8]) {
     room.burns.clear();
     room.size = size;
     room.modifyPlayerHit(player, hit);
-    assert.equal(room.burnStacks(player), stacks, `a party of ${size}`);
+    assert.equal(room.burnStacks(player), 1, `a party of ${size}`);
   }
 });
 

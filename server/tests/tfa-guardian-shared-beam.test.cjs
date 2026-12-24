@@ -83,7 +83,7 @@ test("the beam is split between the target and whoever stands on their tile or i
   wall(t, false);
   const { beam } = enraged(t, 2);
   assert.deepEqual(beam([[0, -5], [6, 0]]), [86, 0], "alone in it, the target takes it all");
-  assert.deepEqual(beam([[0, -5], [0, -5]]), [43, 43], "on one tile (the captured 43)");
+  assert.deepEqual(beam([[0, -5], [0, -5]]), [43, 43], "on one tile");
   assert.deepEqual(beam([[0, -5], [0, -3]]), [43, 43], "in front of the target");
   assert.deepEqual(beam([[0, -5], [0, -8]]), [43, 43], "behind the target");
   assert.deepEqual(beam([[4, 4], [6, 6]]), [43, 43], "on a diagonal");

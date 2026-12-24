@@ -113,9 +113,11 @@ const DAMAGE = {
   BATTERY_HEALTH_SHARE: 0.15,
   POISON: 10,
   /**
-   * The beam's total for each player still fighting, split between everyone it hits (beam). Captured: 43 on the
-   * target of a duo. The Wiki (The Fractured Archive/Strategies, Archive Guardian) has it shared, fatal "when two or
-   * more players are present" and "99+", but no total: 43 a player is an estimate that fits all three.
+   * The beam's total for each player still fighting, split between everyone it hits (beam). An estimate:
+   * the Wiki (The Fractured Archive/Strategies, Archive Guardian) has it shared but gives no total. Captured: 43 on the
+   * target of a duo, with neither their prayer nor whether they shared it known; 43 a player assumes they shared it and
+   * reduced nothing. It does not fit the Wiki's "fatal attack when two or more players are present" and "99+": alone in
+   * it, the target of a duo takes 86. Shared under Protect from Magic, the 43 would mean about 64 a player.
    */
   BEAM: 43,
   /** Protect from Magic, or a wall in the way, each let two thirds through, multiplied (Wiki). */

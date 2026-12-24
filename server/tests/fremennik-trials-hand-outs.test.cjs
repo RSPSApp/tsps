@@ -149,3 +149,18 @@ test("after Olaf's vote Lalli gives no fleece, whatever the player has done with
     assert.deepEqual([amount(f, I.GOLDEN_FLEECE), amount(f, I.COINS)], [1, 4000], "then 1,000 coins each");
   });
 });
+
+test("the completion scroll shows the helm at the recorded zoom of 400, and pays 2,812.4 experience in each skill", async () => {
+  await each(async (t) => {
+    const f = actor(t, { stage: 7 }), { Skill } = h.core;
+    f.player.setAttribute(`${KEY}trials`, bits(Object.fromEntries(Object.keys(TRIAL).map((name) => [name, 2]))));
+    const skills = ["AGILITY", "ATTACK", "CRAFTING", "DEFENCE", "FISHING", "FLETCHING", "HITPOINTS", "STRENGTH", "THIEVING", "WOODCUTTING"];
+    const xp = () => skills.map((name) => f.player.getSkillManager().getExperience(Skill[name])), was = xp();
+    await h.talk(f, h.spawn(f, N.BRUNDT_THE_CHIEFTAIN, [2660, 3669, 0]));
+    for (let i = 0; i < 12 && h.stage(f) !== 8; i++) await h.continueLine(f);
+    h.ticks(f, 3);
+    const model = f.calls.find(({ name, args }) => name === "sendItemOnInterfaces" && args[0] >>> 16 === 153);
+    assert.deepEqual(model.args.slice(1, 3), [I.FREMENNIK_HELM, 400]);
+    for (const [index, gained] of xp().map((value, i) => value - was[i]).entries()) assert.ok(Math.abs(gained - 2812.4) < 0.5, `${skills[index]}: ${gained}`);
+  });
+});

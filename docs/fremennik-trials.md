@@ -33,15 +33,15 @@ share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, b
 - With seven votes Brundt says "Greetings again outerlander! ..." and the seven-vote lines; on the last one's continue
   the quest completes (1002236 t10284-10305). The scroll shows the Fremennik helm (3748) and live's own reward lines
   ("3 Quest Points", "2,800 XP each in Strength," ... "Woodcutting"); the jingle is 153 ("quest complete 2"). No item is
-  given: the old Fremennik blade reward is gone.
+  given: the old Fremennik blade reward is gone. Each of the ten skills gets 2,812.4 XP.
 - Once the scroll is closed, Brundt says "From this day onward, you are outerlander no more! ... You will now be called
   <name>." (t10313 -> t10314). The name is one of 16 prefixes and 16 suffixes (Wiki, "Fremennik name"); the captures
   show Thorvald and Raktin. It is saved in `quest.fremennik_trials.name`, rolled for players who finished before it
   existed, shown in the journal ("They also gave me a new name:", 1001646 t3517) and spoken wherever a dialogue says
   "[Fremennik name]". Other plugins ask for it with the custom event `fremennik-trials:name`.
 - Ours: in 1001646 Brundt said "Raktin" while the journal read "Raklak" on the same tick; we use the saved name for
-  both. Not sent: the last_completed_quest varbits, which are QuestRuntime's, for every quest.
-- The scroll's helm sits at 74,128 (1002313 t7531, if_setposition).
+  both.
+- The scroll's helm sits at 74,128 (1002313 t7531, if_setposition), at zoom 400.
 - The reward's level-ups wait until the naming line is continued (1002313: scroll closed t7538, Brundt's line, the Fishing
   level-up at t7546). SkillLevelUp holds an announcement while a plugin answers `skill-level-up:hold`; the Name unit does
   from the completion until the naming line closes.

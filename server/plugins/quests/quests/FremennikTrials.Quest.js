@@ -218,7 +218,8 @@ module.exports = function registerFremennikTrialsQuest(api) {
     questPoints: 3,
     xpRewards: REWARD_SKILLS.map(([s, label]) => ({ skillId: s.getIndex(), amount: XP_EACH, label })),
     scrollItemId: SCROLL_ITEM,
-    scrollItemPosition: [74, 128], // rsprox 1002313 t7531 if_setposition (zoom 400)
+    scrollItemPosition: [74, 128], // rsprox 1002313 t7531 if_setposition
+    scrollItemZoom: 400, // rsprox.com b1a6e22d t6374, 6cbc3414 t2742, 0a959fc5 t5389, 04622a96 t5736
     rewardText: SCROLL_LINES,
     completionJingleId: COMPLETION_JINGLE,
     buildJournal: (player, handle) => ctx.buildJournal(player, handle),

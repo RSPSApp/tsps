@@ -342,6 +342,7 @@ test("a witchwood icon nullifies the cave abomination's howl, for its target and
 });
 
 test("the abomination's howl takes 9 on the tick a player heals by themselves too", (t) => {
+  while (core.World.getProcessCycle() < 100) World.tick(); // a wait for healing can only have begun 100 ticks ago after that
   const abomination = spawn(t, core.NpcIdentifiers.CAVE_ABOMINATION, FIELD);
   const target = iconWearer(t, [FIELD[0] - 1, FIELD[1]]);
   const bare = World.player(t, [FIELD[0], FIELD[1] - 1]);

@@ -172,14 +172,15 @@ function announce(player, rolled) {
 }
 
 /**
- * "runecrafting:lantern-bonus" { player, runeId, runes, amount }: for content that binds its own essence at an
- * altar (Guardians of the Rift). Sets `amount` to the bonus runes to add and sends the line.
+ * "runecrafting:lantern-bonus" { player, runeId, runes, amount, announce }: for content that binds its own essence at an
+ * altar (Guardians of the Rift). Sets `amount` to the bonus runes to add, and `announce` to what sends the line once the
+ * craft goes through.
  */
 function answerBonus(request) {
   if (!request?.player) return;
   const rolled = roll(request.player, request.runeId, request.runes);
   request.amount = rolled.amount;
-  announce(request.player, rolled);
+  request.announce = () => announce(request.player, rolled);
 }
 
 /**

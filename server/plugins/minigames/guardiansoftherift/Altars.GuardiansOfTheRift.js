@@ -308,17 +308,24 @@ function craft(event) {
   }
   const inventory = player.getInventory();
   const stone = Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.ELEMENTAL_STONE : Shared.ITEM.CATALYTIC_STONE);
-  // Ours, as at the ordinary altars: without room nothing is crafted. Asked before the lantern rolls, which says so in chat.
-  if (!hasRoom(player, essence, [[rune.runeId, essence * rune.amount], [stone, essence]])) {
-    inventory.full();
-    return true;
-  }
-  inventory.delete(Shared.obj(Shared.ITEM.ESSENCE), essence);
-  // rsprox captures: the lantern's line comes before the cell's, and its runes with the rest.
   const lantern = { player, runeId: rune.runeId, runes: essence * rune.amount, amount: 0 };
   Shared.api().emitCustomEvent("runecrafting:lantern-bonus", lantern);
-  inventory.adds(rune.runeId, essence * rune.amount + lantern.amount);
+  const runes = essence * rune.amount + lantern.amount;
+  const pouch = { player, itemId: rune.runeId, amount: runes, stored: 0, runePicking: true };
+  if (!hasRoom(player, essence, [[rune.runeId, runes], [stone, essence]])) {
+    // Wiki, Rune pouch: with Rune-picking on, crafted runes go directly into a pouch that holds them. Then only the stone needs a slot.
+    if (!inventory.contains(rune.runeId) && hasRoom(player, essence, [[stone, essence]])) Shared.api().emitCustomEvent("rune-pouch:gather", pouch);
+    if (!pouch.stored) {
+      // Ours, as at the ordinary altars: without room nothing is crafted.
+      inventory.full();
+      return true;
+    }
+  }
+  inventory.delete(Shared.obj(Shared.ITEM.ESSENCE), essence);
+  if (!pouch.stored) inventory.adds(rune.runeId, runes);
   inventory.adds(stone, essence);
+  // rsprox captures: the lantern's line comes before the cell's, and its runes with the rest.
+  lantern.announce?.();
   chargeCell(player, altar);
   Shared.animate(player, "human_runecraft");
   Shared.graphic(player, "runecrafting", 92);
@@ -330,7 +337,7 @@ function craft(event) {
   // Keep the success receipt for other consumers without an ordinary altar pet rate.
   Shared.api().emitCustomEvent("runecrafting:success", {
     player, skill: Shared.core().Skill.RUNECRAFTING, rolls: essence, runeId: rune.runeId, amountPerEssence: rune.amount,
-    runeAmount: essence * rune.amount + lantern.amount, bonusRunes: lantern.amount,
+    runeAmount: runes, bonusRunes: lantern.amount,
   });
   return true;
 }

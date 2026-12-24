@@ -166,6 +166,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_614, darkmeyerSounds], // darkm_middle_door_closed
     [core.CacheDefinitions.getLocId("fris_palisade_door_l"), palisadeSounds],
     [core.CacheDefinitions.getLocId("fris_palisade_door_r"), palisadeSounds],
+    // Herman's house in Piscatoris (rsprox 235/03414 tick 231).
+    [O.DOOR_305, { open: new Sound(56, 1, 0, 0) }],
     // Jatizso's town wall door opens with synth 71 (rsprox 3027 ticks 3760, 4738); its close is unrecorded.
     [core.CacheDefinitions.getLocId("frisd_town_wall_door"), { open: new Sound(71, 1, 0, 0) }],
     [O.DOOR_529, arceuusSounds], // archeuus_door_double_left_turquoise
@@ -289,6 +291,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Vitur clothing-shop door is a transformed 61840 parent whose visible closed/open
     // children are 61842/61843. The unnamed parent cannot be catalogued by its cache name.
     [O.DOOR_837, O.DOOR_838],
+    // Herman's house in Piscatoris: swan_building_door_open has no Close (rsprox 235/03414 tick 231:
+    // 12657 at 2351,3679 face 2 opens as 12658 at 2352,3679 face 3, sound 56).
+    [O.DOOR_305, O.DOOR_305 + 1],
     // Catacomb outer jail gate: its open cache variant has no Close action.
     [O.GATE_301, O.GATE_302],
     // The Lassar cistern gate opens into its actionless, same-model cache variant.
@@ -586,6 +591,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       faceTowardDoorOnCross: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
+    // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mourner_hideout_door4"), 2034, 4636, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2034, 4636, 0, 0],
+        [core.CacheDefinitions.getLocId("mourner_hideout_door4_open"), 2033, 4636, 0, 1],
+      ],
+      crossX: 2034,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
     }),
     // The Temple of Marimbo Dungeon's bamboo door to the monkey skull. Not recorded: played as Marim's warehouse door
     // (rsprox 1003132 tick 2113, Village.MonkeyMadnessI.js), whose open leaf (mm_jail_door_inactive) has this door's own

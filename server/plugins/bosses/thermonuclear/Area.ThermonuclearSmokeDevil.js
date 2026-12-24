@@ -19,6 +19,7 @@
  * and his line over his chat head on the same tick (refuse below).
  */
 const Common = require("./Common.ThermonuclearSmokeDevil");
+const { toldLately, noteRefusal } = require("../../world/GuardRefusals");
 
 /** [minX, minY, maxX, maxY] from the boss room polygon. */
 const ROOM = [2351, 9438, 2378, 9461];
@@ -31,10 +32,13 @@ function ensureWalkThrough(npc) {
 /** The dungeon outside the room: boxes x 2377-2431, y 9408-9471, padded around the cache map's walkable tiles (x 2377-2427, y 9415-9468). */
 const DUNGEON = Common.DATA.dungeon;
 const BREIVE = Common.DATA.breive;
+/** One guard for the room and the dungeon, so one quiet time. */
+const GUARD_KEY = "smoke-devil-dungeon";
 
 /** Breive's refusal: the game message, then his line over his chat head (captured, one tick together). */
 function refuse(player) {
-  const { DialogueChainBuilder, NpcDialogue, CacheDefinitions } = Common.core;
+  const { DialogueChainBuilder, NpcDialogue, CacheDefinitions, World } = Common.core;
+  noteRefusal(player, GUARD_KEY, World.getProcessCycle());
   player.sendMessage(BREIVE.message);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new NpcDialogue(0, BREIVE.npc, BREIVE.line, "Breive", CacheDefinitions.getSeqId(BREIVE.expression))));
@@ -47,16 +51,17 @@ function offTask(player, npc, { diaryException }) {
 }
 
 /**
- * The task gate both areas share. Only the player's own pending attack is refused aloud:
- * canAttack is also a permission probe (target scans, the dwarf cannon, the agent MCP), and
- * auto-retaliation against a smoke devil that attacks first must stay silent too.
+ * The task gate both areas share. Only an attack of the player's own is refused aloud, a click
+ * (rsprox 1510) or a swing back (rsprox 4099, a Leagues world, t4794: no click, the tick after a hit):
+ * canAttack is also a permission probe (target scans, the dwarf cannon, the agent MCP). After a refusal
+ * he keeps quiet for a while, as the other Slayer guards do (world/GuardRefusals.js).
  */
 function taskGate(attacker, target, rules) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
   const player = attacker.getAsPlayer();
   if (!offTask(player, target, rules)) return null;
   const combat = player.getCombat?.();
-  if (combat?.getTarget?.() === target && !combat.isAutoRetaliating?.()) refuse(player);
+  if (combat?.getTarget?.() === target && !toldLately(player, GUARD_KEY, Common.core.World.getProcessCycle())) refuse(player);
   return false;
 }
 

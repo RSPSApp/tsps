@@ -120,7 +120,7 @@ function harness(pluginName, options = {}) {
           submit(task) { task.setRunning(true); tasks.push(task); },
           cancelTasks(key) { tasks.filter((task) => task.key === key).forEach((task) => task.stop()); },
         },
-        ...(options.realObjects ? {} : { ObjectManager: { register: noop, deregister: noop, objectsAt: () => [] } }),
+        ...(options.realObjects ? {} : { ObjectManager: options.objectManager ?? { register: noop, deregister: noop, objectsAt: () => [] } }),
       },
       persistAttribute: noop,
       registerArea: (area) => areas.push(area),
@@ -1014,6 +1014,27 @@ test('POG storeroom chests require the actual monolith positions and reset does 
   assert.match(p.messages.at(-1), /empty/);
   assert.equal(p.items.get(I.RED_CIRCLE), firstChestBefore, 'reset does not re-grant a looted chest');
   assert.equal(p.attrs.get('quest.the_path_of_glouphrie.bits') & (0b1111 << 15), 0, 'no stale monolith bits');
+});
+
+test('POG monoliths stand on their owner\'s blocking locs, which move with a push', () => {
+  // RSProx 1694 t2952-3007: loc 49584 (2x2) and 49586 (1x1) under the monoliths, sent again on the new tile after a push.
+  const standing = new Set();
+  const objectManager = { register: (object) => standing.add(object), deregister: (object) => standing.delete(object), objectsAt: () => [] };
+  const h = harness('PathOfGlouphrie', { objectManager });
+  const p = player();
+  h.quest.setStage(p, 6);
+  const locs = () => [...standing].filter((o) => o.getId() === 49584 || o.getId() === 49586)
+    .map((o) => [o.getId(), o.getLocation().getX(), o.getLocation().getY(), o.getOwner() === p]).sort((a, b) => a[2] - b[2] || a[1] - b[1]);
+  h.login(p);
+  assert.deepEqual(locs(), [[49584, 2788, 4245, true], [49584, 2787, 4253, true], [49584, 2790, 4253, true], [49584, 2787, 4256, true], [49586, 2791, 4257, true]]);
+  const monoliths = storeroom(h, p);
+  monoliths.push(0, 2789, 4244);
+  assert.deepEqual(locs()[0], [49584, 2788, 4246, true]);
+  assert.equal(locs().length, 5, 'none is left on the old tile');
+  monoliths.reset();
+  assert.deepEqual(locs()[0], [49584, 2788, 4245, true]);
+  for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
+  assert.deepEqual(locs(), [], 'gone with their owner');
 });
 
 test('POG monolith positions persist across relog and stay owner-local with blocking', () => {

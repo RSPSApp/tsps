@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-24, branch fix/recorded-combat-waits: three places wait as long after a hit as recordings show. A stall theft is refused through 9 ticks after a monster's last hit (was 7), the Corporeal Beast's cave through 15 like logging out (was 7, and its line is the recorded \"You cannot enter the cave whilst in combat.\"), and Scurrius's food piles through 7 also when the attacker has died since (a kill freed them at once). The shared combat timer is unchanged. Verified by server/tests/recorded-combat-waits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/thieving/Stalls.Thieving.js",
+    "server/plugins/bosses/corporealbeast/Lair.CorporealBeast.js",
+    "server/plugins/bosses/scurrius/FoodPile.Scurrius.js",
+    "server/tests/recorded-combat-waits.test.cjs"
+  ]
+}

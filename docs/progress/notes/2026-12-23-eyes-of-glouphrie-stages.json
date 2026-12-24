@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Eyes of Glouphrie",
-  "note": "2026-12-23, branch fix/eyes-of-glouphrie-rsprox-parity: Oaknock's machine shows Unlock again once repaired and Operate once its front panel is unlocked, so a click opens the right panel; before the sabotage it can be looked at, which is what Brimstail asks for; eyeglo_quest steps as five public rsprox.com recordings show it. Verified by server/tests/eyes-of-glouphrie-stages.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/eyes-of-glouphrie-stages.test.cjs"
-  ]
-}

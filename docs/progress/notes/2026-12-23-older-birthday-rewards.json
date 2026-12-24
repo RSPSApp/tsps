@@ -1,8 +1,0 @@
-{
-  "item": "Holiday & seasonal events/Birthday & anniversary events",
-  "note": "2026-12-23, branch holiday/older-holiday-rewards: finishing the 25th Anniversary event also puts the 35 items of the birthdays from 2014 to 2025 and of the 20th Anniversary in Diango's list, as the event's Wiki page says it does. Saves already rewarded get them at login. Verified by server/tests/older-holiday-rewards.test.cjs. Task statuses unchanged: the earlier birthday events themselves are not built.",
-  "implementedIn": [
-    "server/plugins/world/seasonal/Rewards.BirthdayAnniversary.js",
-    "server/tests/older-holiday-rewards.test.cjs"
-  ]
-}

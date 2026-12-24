@@ -279,6 +279,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 
 The fix was applied to the data: those NPCs' Wiki spawns in the 7 affected map squares (126) were removed and synced again with the fixed script, which added back only 5 bloodvelds, where the God Wars Dungeon really lacks them; the 9 same-tile copies elsewhere were removed. The three bards at each camp stay: three different NPCs on one Wiki pin.
 
+**The desert crevice's snakes** (3544) stood two to a tile a second way: the rows by hand were named "Desert snake", so the sync's name match missed them and added its own fourteen "Snake" rows on the same tiles. The fourteen copies are gone and all 33 hand rows carry the cache's name, so another sync pairs them. 37 are left, the Wiki's count: 14 in the crevice, 19 in the desert and 4 by Uzer. A hand row's `name` should be the cache name.
+
 
 ## Fight Arena
 
@@ -360,8 +362,39 @@ where, so all use 11241. No capture fights 11239 or 11241: they take the ordinar
 Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
-Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
+Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head, at a click or a swing back, and quiet
+for 100 ticks after. Peeve (11237)
 himself isn't spawned.
+
+Three more were short of the Wiki's pins, added on 23 December 2026 with their cave ids:
+
+| Monster | Was | Now | Checked against |
+| --- | --- | --- | --- |
+| Ankou | 10 | 16 × 7864 | rsprox 2948: 15 of 16 consecutive NPC indices seen |
+| Hellhound | 5 | 9 × 7877 | the Wiki's page and cave table only; no recording found on rsprox.net shows 7877 |
+| Ice giant | 6 | 10: 3 × 7878, 3 × 7879, 4 × 7880 | rsprox 2948: ten NPC indices with the same three, three and four ids |
+
+The Ice giant page has three further pins round 3356, 10055. They are left out, with a skip in `npc-spawn-sync.json`: the
+cave's own page says ten, and the recorder of 2948 stood by those tiles and saw none. The Wiki's pin at 3339, 10059 has a
+wall in the ice giant's north-east corner, so that one spawns a tile west, where rsprox 821 (a Grid Master event world, 679)
+shows a 7878 walking.
+They return 49 ticks (ankou, hellhound) and 29 ticks (ice giant) after they're gone: the Wiki's 50 and 30, less the one
+that recorded waits run short of it ([npc-respawns.md](npc-respawns.md)).
+
+## Wilderness Agility Course and Grimstone
+
+**The course's skeletons.** The course has sixteen level 18 skeletons of its own (13495-13501) and one ordinary level 25
+one (81 at 2982, 3947). The server had two more level 25 ones (77, 79) and none of its own. The sixteen stand on the
+Wiki's pins, and rsprox 448-461 (rev 233, main game) show each id on its pin; in 451 none goes more than five tiles from it.
+
+- They hunt 3 tiles (13495-13499) or 5 (13500, 13501): [npc-hunt-range.md](npc-hunt-range.md).
+- They are back 14 ticks after they're gone, all seven ids in the recordings.
+
+**Grimstone's Wallasalki.** Ten 5938 on the Wiki's pins; there were none. rsprox 948 (rev 235, main game, from a ship)
+shows nine of ten consecutive NPC indices on them, all 5938; the Wiki's page lists 5938 and 5939 without saying which
+stands where.
+
+Check: `node --test tests/duplicate-and-missing-spawns.test.cjs`.
 
 ## Defender of Varrock
 
@@ -592,3 +625,19 @@ the tick each first shows it; the `source` in the row names one recording.
 
 An inferred tile is the middle of where the creature was seen. The ranges and the links are in
 [the quest's page on them](quests/eyes-of-glouphrie-creatures.md).
+
+## Roving Elves
+
+Islwyn, Eluned and Ilfeen are rows set by hand, each the multinpc parent live adds. Every player has them there, whatever their stage in
+[Roving Elves](quests/roving-elves/README.md).
+
+| NPC | Row | `wanderRadius` | Seen on | Recordings |
+| --- | --- | --- | --- | --- |
+| Islwyn, `roving_bowyer` (890, shown as 7780) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
+| Eluned, `roving_female_woodelf` (1116, shown as 8766) | 2205,3159 | 3 | 2203-2208, 3156-3162 | the same |
+| Ilfeen, `roving_update_female_woodelf` (4003, shown as 8676), west | 2224,3211 | 3 | 2221-2227, 3209-3213 | 237/01149, 243/923091, 243/923738 |
+| Ilfeen (4003), east | 2260,3213 | 3 | 2257-2263, 3210-3216 | 237/01107, 243/923738, 243/970866, 243/970874 |
+
+Each tile is about the middle of where the NPC was seen, and each radius reaches the edges. 243/923738 shows Ilfeen in both clearings, as two
+NPCs. The pair is at the camp with the quest not started, at stages 1 to 3 and complete. Islwyn and Eluned had rows at 2291,3147 and
+2289,3145, by the cache's start point for the quest; no recording has them there. The four revision 237 recordings are Leagues VI; the others are normal worlds.

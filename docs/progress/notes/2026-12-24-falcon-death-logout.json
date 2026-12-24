@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Hunter",
-  "note": "2026-12-24, branch fix/falcon-and-coal-bag-leftovers: a death with Matthias' falcon gives the glove and falcon back to him, and a logout on the falconry grounds keeps the glove on, as 14 recordings that begin there show (e.g. rsprox 243/920733). A falcon on its catch leaves it at the logout. Verified by server/tests/falconry-death-logout.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/hunter/Catching.Hunter.js",
-    "server/plugins/skills/hunter/Runtime.Hunter.js",
-    "server/tests/falconry-death-logout.test.cjs"
-  ]
-}

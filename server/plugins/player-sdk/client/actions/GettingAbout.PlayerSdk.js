@@ -40,7 +40,7 @@ class ActionsActionsGettingAbout {
   /**
    * queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick
    * whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns,
-   * first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line.
+   * first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer lets short ones past and is finished in order with the other long ones.
    * Use it for any plan whose route may be long or not exist; a script waits for it as for any action.
    */
   async planRoute(x, y, z, options = {}) {

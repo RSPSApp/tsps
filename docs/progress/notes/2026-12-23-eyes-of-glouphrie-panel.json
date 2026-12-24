@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Eyes of Glouphrie",
-  "note": "2026-12-23, branch fix/eyes-of-glouphrie-rsprox-parity: Oaknock's lock and control panel ask each player for numbers of their own, the unlocking disc stays in the machine, the panels and the exchanger have live's messages, sounds and side panel, the exchanger closes on Accept, and Brimstail finds three more discs each time he is asked, also at the unlocked panel. From five public rsprox.com recordings; how the numbers are drawn is inferred. Verified by server/tests/eyes-of-glouphrie-panel.test.cjs and server/tests/remaining-goblin-glouphrie-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/eyes-of-glouphrie-panel.test.cjs"
-  ]
-}

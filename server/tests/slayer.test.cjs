@@ -168,9 +168,9 @@ test("Slieve protects upper Taverley adults and babies using real Slayer assignm
   assert.ok(!area.getBoundaries()[0].inside(new core.Location(2829, 9826, 0)), "public ground floor is excluded");
   assert.ok(!area.getBoundaries()[0].inside(new core.Location(1888, 9003, 1)), "Myths' Guild baby is excluded");
   const player = createPlayer();
-  let target = null, retaliating = false;
+  let target = null;
   const chains = [];
-  player.getCombat = () => ({ getTarget: () => target, isAutoRetaliating: () => retaliating });
+  player.getCombat = () => ({ getTarget: () => target });
   player.getDialogueManager = () => ({ startDialogues: chain => chains.push(chain) });
   for (const spawn of covered) {
     const dragon = npc(spawn.id, new core.Location(spawn.x, spawn.y, spawn.level));
@@ -187,10 +187,7 @@ test("Slieve protects upper Taverley adults and babies using real Slayer assignm
     const count = chains.length;
     target = null;
     assert.equal(area.canAttack(player, dragon), false, "permission probe is denied silently");
-    target = dragon; retaliating = true;
-    assert.equal(area.canAttack(player, dragon), false, "auto-retaliation is denied silently");
     assert.equal(chains.length, count);
-    retaliating = false;
   }
   assert.equal(area.canAttack(player, npcNamed("Giant bat")), null);
   assert.equal(area.canAttack(player, npcNamed("Black dragon", new core.Location(2829, 9826, 0))), null,

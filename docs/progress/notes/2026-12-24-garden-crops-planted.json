@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Garden of Tranquillity",
+  "note": "2026-12-24, branch fix/quest-progress-as-live: the client is told when Elstan's marigold is planted and picked (varbit 967 at 2 and 3), and the onion and cabbage patches count as planted once the seed has taken root, not at a click the weeds refuse. Verified by server/tests/garden-elstan-handover-native.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GardenOfTranquillity.Quest.js",
+    "server/tests/garden-elstan-handover-native.test.cjs"
+  ]
+}

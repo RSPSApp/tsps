@@ -14,9 +14,10 @@
  * gameval dump ("3311 fris_quest varp=970 bits=0-9"); cache dbTable 0 row 56
  * ("Fremennik Isles, The") column 19 stores the completion value 340, and cs2
  * script 4024 (the quest list's quest-id -> progress map) case 56 reads varbit
- * 3311. Of its siblings in varp 970 this plugin sends 3312 fris_task (ice trolls
- * still to kill) and the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js);
- * 3315-3317, 3319 and the tax bits 3320-3326 are left alone;
+ * 3311. Of its siblings in varp 970 this plugin sends 3312 fris_task (thousands of
+ * tax collected, later the ice trolls still to kill), the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js) and
+ * who has paid the tax being collected, 3320-3325; 3315-3317, 3319 and 3326 are
+ * left alone;
  * stage writes use sendVarbit so they survive.
  *
  * Stages as saved (1..20, complete 340); stageWire() turns them into the values live sends:
@@ -59,8 +60,9 @@
  *  - The window/beard tax's number-entry step is absent, so the "right amount"
  *    condition is answered true and the too low/high ones false.
  *  - The tax bag is tracked in the persisted "quest.the_fremennik_isles.tax"
- *    attribute and mirrored onto the 5 cache tax bag items (0/10k/20k/29k
- *    thresholds); its Check option prints the exact wiki line.
+ *    attribute and mirrored onto the 5 cache tax bag items (see taxBag); its Check option prints the exact wiki line.
+ *  - The transcript has no Window Tax talk for Hring Hring, who works in Raum's
+ *    building and can pay for it: his words are recorded (hringsWords).
  *  - Thorkel's ore hand-in continues into the King's reward from "Please reward
  *    this [man/woman]": the same boxes take the ore and pay the coins.
  *  - The Ice Troll King (5822) has no spawn in npc-spawns.json: he, his lair's
@@ -225,7 +227,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   const VARP_FREMENNIK_ISLES = 970; // "fris_quest" parent; bits 0-9 carry the stage
   const VARBIT_STAGE = 3311; // fris_quest
-  const VARBIT_TROLLS_LEFT = 3312; // fris_task
+  const VARBIT_TASK = 3312; // fris_task
 
   const STAGE_STARTED = 1;
   const STAGE_TUNA_TASK = 2;
@@ -302,8 +304,25 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const TAX_FLAG_SKULI = 1 << 3;
   const TAX_FLAG_RAUM = 1 << 4;
   const TAX_FLAG_HRING = 1 << 5;
-  const WINDOW_TAX_MASK =
-    TAX_FLAG_FLOSI | TAX_FLAG_KEEPA | TAX_FLAG_VANLIGGA | TAX_FLAG_SKULI | TAX_FLAG_RAUM;
+  /**
+   * The Window Tax is one payment per building (Keepa's talk: "The tax is per building so only one of you have to pay."),
+   * by either of the two who work there: 24,000 coins, which the five beards bring to 29,000.
+   */
+  const WINDOW_TAX_BUILDINGS = Object.freeze([
+    TAX_FLAG_FLOSI | TAX_FLAG_KEEPA, // the fish shop
+    TAX_FLAG_VANLIGGA, // the eating hall
+    TAX_FLAG_SKULI, // the weaponsmith's hut
+    TAX_FLAG_RAUM | TAX_FLAG_HRING, // the armourer's hut
+  ]);
+  /** Who has paid the tax being collected, as the client is told (frisd_*_taxcollected); one payment marks both people of a building. */
+  const TAX_VARBITS = Object.freeze([
+    [TAX_FLAG_SKULI, 3320],
+    [TAX_FLAG_HRING, 3321],
+    [TAX_FLAG_FLOSI, 3322],
+    [TAX_FLAG_RAUM, 3323],
+    [TAX_FLAG_VANLIGGA, 3324],
+    [TAX_FLAG_KEEPA, 3325],
+  ]);
   const BEARD_TAX_MASK =
     TAX_FLAG_FLOSI | TAX_FLAG_KEEPA | TAX_FLAG_SKULI | TAX_FLAG_RAUM | TAX_FLAG_HRING;
 
@@ -415,9 +434,15 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_STAGE, stageWire(stageOf(player), player));
   }
 
-  function publishTrollsLeft(player) {
-    const left = stageOf(player) === STAGE_CHAMPION ? Math.max(0, 10 - trollKills(player)) : 0;
-    player.getPacketSender().sendVarbit(VARBIT_TROLLS_LEFT, left);
+  /**
+   * The count of the task in hand: the ice trolls left, or the thousands of tax in the bag. Live counts 5, 10, 16, 24 and then
+   * 25 to 29 with the beards, and still has 29 when the King is told (rsprox.com 41540016e140460593ad99f3313e1091 t4962-5506).
+   */
+  function publishTask(player) {
+    const stage = stageOf(player);
+    const count = stage === STAGE_CHAMPION ? Math.max(0, 10 - trollKills(player))
+      : stage >= STAGE_WINDOW_TAX && stage <= STAGE_BEARD_PAID ? Math.floor(taxAmount(player) / 1000) : 0;
+    player.getPacketSender().sendVarbit(VARBIT_TASK, count);
   }
 
   function hasItem(player, itemId, amount = 1) {
@@ -503,7 +528,23 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   function windowTaxesDone(player) {
-    return (taxMask(player, WINDOW_TAXES_ATTRIBUTE) & WINDOW_TAX_MASK) === WINDOW_TAX_MASK;
+    return WINDOW_TAX_BUILDINGS.every((building) => windowTaxPaid(player, building));
+  }
+
+  /** Whether the building this person works in has paid. */
+  function windowTaxPaid(player, flag) {
+    const building = WINDOW_TAX_BUILDINGS.find((people) => people & flag);
+    return (taxMask(player, WINDOW_TAXES_ATTRIBUTE) & building) !== 0;
+  }
+
+  /** Vanligga, who has no beard, counts as paid from the start of the Beard Tax (rsprox.com 41540016e140460593ad99f3313e1091 t5178). */
+  function publishTaxes(player) {
+    const stage = stageOf(player);
+    for (const [flag, varbit] of TAX_VARBITS) {
+      const paid = stage === STAGE_WINDOW_TAX ? windowTaxPaid(player, flag)
+        : stage === STAGE_WINDOW_PAID && (flag === TAX_FLAG_VANLIGGA || (taxMask(player, BEARD_TAXES_ATTRIBUTE) & flag) !== 0);
+      player.getPacketSender().sendVarbit(varbit, paid ? 1 : 0);
+    }
   }
 
   function beardTaxesDone(player) {
@@ -515,25 +556,34 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return false;
   }
 
+  /**
+   * Live's bag is light at 5,000 to 16,000, normal at 24,000 and hefty at 25,000 to 29,000 (rsprox.com
+   * 41540016e140460593ad99f3313e1091 t4962-5494); the Wiki (Bulging taxbag) has bulging at 33,000, more than can be collected.
+   * Ours: that it turns normal at 20,000, which lies between two recorded amounts.
+   */
+  function taxBag(amount) {
+    if (amount >= 33000) return BULGING_TAX_BAG;
+    if (amount >= 25000) return HEFTY_TAX_BAG;
+    if (amount >= 20000) return NORMAL_TAX_BAG;
+    return amount > 0 ? LIGHT_TAX_BAG : EMPTY_TAX_BAG;
+  }
+
   function updateTaxBag(player) {
     for (const itemId of TAX_BAG_IDS) {
       const amount = player.getInventory().getAmount(itemId);
       if (amount > 0) player.getInventory().deleteNumber(itemId, amount);
     }
-    const amount = taxAmount(player);
-    const itemId =
-      amount >= 29000 ? BULGING_TAX_BAG
-        : amount >= 20000 ? HEFTY_TAX_BAG
-        : amount >= 10000 ? NORMAL_TAX_BAG
-        : amount > 0 ? LIGHT_TAX_BAG
-        : EMPTY_TAX_BAG;
-    player.getInventory().adds(itemId, 1);
+    player.getInventory().adds(taxBag(taxAmount(player)), 1);
   }
 
-  function collectTax(player, amount, attribute, flag) {
+  /** `payment`: the transcript's "puts [amount]gp into the tax bag.", which live shows in a box with the bag. */
+  function collectTax(player, amount, attribute, flag, payment) {
     player.setAttribute(TAX_ATTRIBUTE, taxAmount(player) + amount);
     setFlag(player, attribute, flag);
     updateTaxBag(player);
+    publishTask(player);
+    publishTaxes(player);
+    if (payment) payment.box = { items: [taxBag(taxAmount(player))] };
   }
 
   function trollKills(player) {
@@ -769,9 +819,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       return "jestering-around-before-departing-from-jatizso-talking-to-skuli-raum-or-hring";
     }
     if (stage === STAGE_WINDOW_TAX) {
-      const spec = WINDOW_TAX_VARIANTS.get(npcId);
+      const spec = npcId === HRING_HRING ? { flag: TAX_FLAG_HRING, variant: null } : WINDOW_TAX_VARIANTS.get(npcId);
       if (!spec) return null;
-      return hasFlag(player, WINDOW_TAXES_ATTRIBUTE, spec.flag)
+      return windowTaxPaid(player, spec.flag)
         ? "return-to-jatizso-tax-time-windows-talking-to-a-taxed-merchant-again"
         : spec.variant;
     }
@@ -996,6 +1046,24 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   /**
+   * Hring's Window Tax talk, rsprox.com 41540016e140460593ad99f3313e1091 t5075-5112 (revision 243): the opening is his own.
+   * From "*sigh*" on, and for the payment, it is Raum's word for word; what he says to a wrong amount isn't recorded (Raum's).
+   */
+  const HRINGS_OPENING = Object.freeze([
+    { player: "I am now the royal tax collector." },
+    { text: "More taxes; how depressing." },
+    { player: "I'm afraid the King has instituted a new Window Tax to pay for the defence of the realm. It is 1000gp per window." },
+    { text: "Why should I pay a Window Tax when I don't want any windows. I'd be more than happy staring at the blank walls. How much money are we supposed to pay?" },
+  ]);
+  function hringsWords(steps) {
+    const his = JSON.parse(JSON.stringify(steps), (key, value) => {
+      if (key === "speaker_ids") return [HRING_HRING];
+      return typeof value === "string" ? value.replaceAll("Raum Urda-Stein", "Hring Hring") : value;
+    });
+    return his.map((step, index) => ({ ...step, ...HRINGS_OPENING[index] }));
+  }
+
+  /**
    * Tax merchants: NpcDialogues' default for an indexed NPC
    * is the first variant on "The Fremennik Isles" page, so this Talk-to hook
    * plays their own-page dialogue instead when the round selector has no quest
@@ -1013,6 +1081,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (!TAX_NPC_IDS.has(npcId) || npcId === ERIC) return;
     if (taxVariant(player, npcId)) return; // the variant selector owns this stage
     const stage = stageOf(player);
+    if (npcId === HRING_HRING && stage === STAGE_WINDOW_TAX) {
+      event.handled = true;
+      startTranscript(api, player, npcId, PAGE, WINDOW_TAX_VARIANTS.get(RAUM_URDA_STEIN).variant, hringsWords);
+      return;
+    }
     let page;
     let variant;
     if (npcId === KEEPA_KETTILON) {
@@ -1443,38 +1516,38 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         setStage(player, STAGE_WINDOW_TAX);
         return;
       case "x3P562":
-        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_FLOSI);
+        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_FLOSI, event);
         return;
       case "dskV53":
-        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_KEEPA);
+        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_KEEPA, event);
         return;
       case "wsGFGs":
-        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA);
+        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA, event);
         player.setAttribute(VANLIGGA_ATTRIBUTE, 1);
         return;
       case "IErB7_":
-        collectTax(player, 6000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_SKULI);
+        collectTax(player, 6000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_SKULI, event);
         return;
       case "DKkzB0":
-        collectTax(player, 8000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_RAUM);
+        collectTax(player, 8000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_RAUM, event);
         return;
       case "oe4mzP":
         setStage(player, STAGE_WINDOW_PAID);
         return;
       case "Co4EZV":
-        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_RAUM);
+        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_RAUM, event);
         return;
       case "ShJjk0":
-        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_FLOSI);
+        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_FLOSI, event);
         return;
       case "aMe04V":
-        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_HRING);
+        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_HRING, event);
         return;
       case "5OtiAA":
-        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_SKULI);
+        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_SKULI, event);
         return;
       case "5DLiYu":
-        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_KEEPA);
+        collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_KEEPA, event);
         return;
       case "IH9HCp": {
         for (const itemId of TAX_BAG_IDS) {
@@ -1690,7 +1763,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (key !== quest?.key) return;
     if (stage < STAGE_STARTED) player.setAttribute(BRIDGES_ATTRIBUTE, 0);
     bridges.sync(player);
-    publishTrollsLeft(player);
+    publishTask(player);
+    publishTaxes(player);
   }
 
   /** Once the quest is done the bridge is crossed as its Agility shortcut. */
@@ -1860,7 +1934,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       const kills = trollKills(killer);
       if (kills >= 10) return;
       killer.setAttribute(TROLL_KILLS_ATTRIBUTE, kills + 1);
-      publishTrollsLeft(killer);
+      publishTask(killer);
       if (kills + 1 >= 10) {
         setStage(killer, STAGE_TEN_TROLLS);
         killer.sendMessage("You have defeated enough trolls to attack the King.");
@@ -2047,7 +2121,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   bridges.register();
   api.onPlayerLogin(({ player }) => {
     bridges.sync(player);
-    publishTrollsLeft(player);
+    publishTask(player);
+    publishTaxes(player);
   });
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);

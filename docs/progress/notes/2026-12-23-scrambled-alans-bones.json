@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Scrambled!",
-  "note": "2026-12-23, branch fix/royal-trouble-heavy-box: a login between the ending and its scroll lays Alan's bones only for a player who has none, and another player's lying there don't stand in for the player's own. Verified by server/tests/quest-floor-items-once.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/quest-floor-items-once.test.cjs"
-  ]
-}

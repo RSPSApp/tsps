@@ -33,6 +33,8 @@ ceiling: reached in several recordings and not exceeded.
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
 | Dark wizard (level 7) | 512, 5086, 5087 | 3 | 7 | 4 | 4 in 4 | none | 1723, local 1000358, 1718 |
 | Wallasalki | 5938, 5939 | 4 | 386 | 32 | 150 in 28 | 18 tiles, 1863 tick 8578; 15 tiles, local 1000371 tick 5318 | 1863, local 1000371, 91 |
+| Wilderness Agility Course skeletons | 13495-13499 | 3 | 128 | 9 | 86 in 9 | none | 449, 458, 450 |
+| Wilderness Agility Course skeletons | 13500, 13501 | 5 | 49 | 9 | 24 in 8 | none | 449, 459, 460 |
 | Dagannoth (level 88) | 2259, 5942 | 4 | 379 | 36 | 186 in 29 | none | local 1000371, 1863, local 1000368 |
 | Elite Dark Ranger | 13467, 13468 | 5 | 167 | 8 | 75 in 6 | 16 tiles, 476 tick 1354 | 471, 475, 472 |
 | Elite Dark Mage | 13469, 13470 | 5 | 73 | 5 | 32 in 5 | none | 471, 475, 472 |
@@ -60,6 +62,7 @@ Notes:
   checked against a main-world recording for each monster.
 - Aberrant spectres 6 and 7 (Stronghold Slayer Cave) have no recorded engagement; they get the
   value of 2-5 as the same monster ([Aberrant spectre](https://oldschool.runescape.wiki/w/Aberrant_spectre)).
+- The course's skeletons are measured in 448-461 (rev 233, main game).
 - Frost Naguas were recorded as 13788 on the tiles where this server spawns 13787, so both ids
   carry the value.
 

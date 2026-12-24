@@ -326,6 +326,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     { id: BIG_MONOLITH_NPC_ID, size: 2, x: 2787, y: 4256 }, // north-west
     { id: SMALL_MONOLITH_NPC_ID, size: 1, x: 2791, y: 4257 }, // small
   ];
+  // The blocking locs the same capture has under them (pog_2x2_blocking, pog_1x1_blocking), sent to their owner alone.
+  // Quest Helper's MonolithPuzzle knows a monolith's place by them.
+  const MONOLITH_BLOCKING_OBJECT_IDS = { 1: 49586, 2: 49584 };
   // The same capture's push order/positions. The player stands on the named side, so the
   // southern and south-west monoliths move south, the north-west one east then west, the
   // small one north, and the south-east one west. Chest gates use the matching prefix.
@@ -1561,6 +1564,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return progress;
   }
 
+  /** Stands each monolith's blocking loc on the monolith's tile, and takes the old one away. */
+  function syncMonolithLocs(player, state) {
+    for (const entry of state.entries) {
+      const [x, y] = state.positions[entry.index];
+      const at = entry.loc?.getLocation();
+      if (at?.getX() === x && at?.getY() === y) continue;
+      if (entry.loc) ObjectManager.deregister(entry.loc, true);
+      const id = MONOLITH_BLOCKING_OBJECT_IDS[MONOLITH_INITIAL[entry.index].size];
+      entry.loc = new GameObject(id, new Location(x, y, 0), 10, 0, null).setOwner(player);
+      ObjectManager.register(entry.loc, true);
+    }
+  }
+
   function ensureMonoliths(player) {
     clearLegacyMonolithBits(player);
     const state = monolithState(player);
@@ -1578,8 +1594,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       });
       if (!npc) return [];
       npc.setAttribute?.("the-path-of-glouphrie:monolith", index);
-      return [{ index, npc }];
+      return [{ index, npc, loc: null }];
     });
+    syncMonolithLocs(player, state);
   }
 
   function pushMonolith(player, entry) {
@@ -1598,6 +1615,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     entry.npc.exactMove(new Location(nextX, nextY, 0));
     state.positions[entry.index] = [nextX, nextY];
+    syncMonolithLocs(player, state);
     persistMonoliths(player, state);
     if (monolithProgress(player) >= MONOLITH_STEPS.length) {
       if (quest.getStage(player) < STAGE_MONOLITH_DONE) quest.setStage(player, STAGE_MONOLITH_DONE);
@@ -1619,6 +1637,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           const [x, y] = state.positions[entry.index];
           entry.npc.exactMove(new Location(x, y, 0));
         }
+        syncMonolithLocs(player, state);
         persistMonoliths(player, state);
         clearLegacyMonolithBits(player);
         const location = player.getLocation();
@@ -1895,7 +1914,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const monoliths = monolithsByPlayer.get(player);
     if (monoliths) {
       monolithsByPlayer.delete(player);
-      for (const entry of monoliths.entries) api.removeNpc(entry.npc);
+      for (const entry of monoliths.entries) {
+        if (entry.loc) ObjectManager.deregister(entry.loc, true);
+        api.removeNpc(entry.npc);
+      }
     }
     const birds = birdsByPlayer.get(player);
     if (birds) {

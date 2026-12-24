@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Wintertodt",
-  "note": "2026-12-23, branch fix/wintertodt-brazier-clicks: clicking Light again while lighting a brazier answers \"You're already lighting the brazier.\" and no longer starts the lighting over; it lights 3 ticks after the first click (rsprox.com f74b0af3@876-880). Fixing plays its hammer and sound on the click, 3 ticks before \"You fix the brazier.\" (e6ecb2e2@5041-5044). A player who has just walked up lights, fixes and burns the first root 3 ticks after the last step, not 4 (f74b0af3@2384-2387, e6ecb2e2@4777-4780, f74b0af3@200-203). Not known: what clicking Fix again does while fixing; ours starts it over; a click on the tick after a separate walk ends, and a league relic's 2-tick lighting after walking up, which both follow the same count from the last step here. Verified by server/tests/wintertodt.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/wintertodt/Braziers.Wintertodt.js",
-    "server/tests/wintertodt.test.cjs"
-  ]
-}

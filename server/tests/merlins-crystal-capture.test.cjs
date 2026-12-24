@@ -607,6 +607,17 @@ test("t1597-1642: the jeweller's door brings the beggar; bread on the second vis
   assert.equal(npcsNear(f, NPC.BEGGAR).length, 0);
 });
 
+test("recorded: from inside the shop the door lets the player out beside the waiting beggar", async (t) => {
+  const f = actor(t, { stage: S.MORGAN, tile: [3015, 3246, 0], attributes: { [A.TEST]: true, [A.ASKED]: true }, items: [[I.BREAD, 1]] });
+  await click(f, LOC.JEWELLERS_DOOR, [3016, 3246, 0]);
+  h.ticks(f, 3);
+  assert.deepEqual(at(f), [3016, 3246, 0]);
+  const [waiting] = npcsNear(f, NPC.BEGGAR, [3016, 3247, 0]);
+  assert.ok(waiting, "the beggar waits on the street");
+  await play(f, () => h.talk(f, waiting), ["Yes, here you go."]);
+  assert.equal(count(f, I.EXCALIBUR), 1);
+});
+
 test("local 1001800: bread on the first visit, 'Yes certainly.'", async (t) => {
   const f = actor(t, { stage: S.MORGAN, tile: [3016, 3247, 0], attributes: { [A.TEST]: true }, items: [[I.BREAD, 1]] });
   const said = await play(f, () => click(f, LOC.JEWELLERS_DOOR, [3016, 3246, 0]), ["Yes certainly."]);

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Eyes of Glouphrie",
-  "note": "2026-12-23, branch fix/eyes-of-glouphrie-rsprox-parity: 212 of the quest's spoken lines have the chat animation that five public rsprox.com recordings show with them, one for each page of a line that takes two. Brimstail's talk after the quest has its own from rsprox.net 310, with the seed's item box and the talk about the crystal saw. Verified by server/tests/eyes-of-glouphrie-chat-heads.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/data/eyes-of-glouphrie-chatheads.json",
-    "server/tests/eyes-of-glouphrie-chat-heads.test.cjs"
-  ]
-}

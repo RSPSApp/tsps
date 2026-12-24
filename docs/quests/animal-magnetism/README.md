@@ -119,7 +119,8 @@ None: where the Wiki states a value the capture agrees with it.
 - The journal's pages for stages 200-240 (never opened in the capture) and the wording of the requirement
   refusal at Ava.
 - Hand-overs into a full pack drop the item at the player's feet, a bought chicken included.
-- Every tile a bird nest can land on is equally likely, and the rest of an ordinary nest applies to it: the
+- Every tile a bird nest can land on is equally likely. Live leans west: Mod Ash says "biased west" on the Wiki's
+  [Bird nest](https://oldschool.runescape.wiki/w/Bird_nest) page, but gives no number. The rest of an ordinary nest applies to it: the
   same kinds and odds, the Woodcutting cape's 10%, the sound and the red message.
 - One Chop a tick: a second click in the same tick is the same swing.
 - The research notes can be translated again at stage 210 when the translated notes are lost.

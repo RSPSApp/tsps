@@ -52,7 +52,7 @@ test("at 9 it refuses by the spell's own level, with nothing used", async (t) =>
   await superheat(f);
   assert.equal(count(f, I.BLURITE_BAR), 0);
   assert.deepEqual([count(f, I.BLURITE_ORE), count(f, I.NATURE_RUNE), count(f, I.FIRE_RUNE)], [1, 5, 20]);
-  assert.ok(f.messages.some((m) => m.text === "You need a Smithing level of at least 10 to smelt this bar."));
+  assert.ok(f.messages.some((m) => m.text === "You need a Smithing level of 10 to smelt blurite."));
 });
 
 test("a furnace still asks for 13", async (t) => {

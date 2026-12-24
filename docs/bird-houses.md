@@ -74,7 +74,8 @@ checked against normal-world rev 241–243 captures.
 
 ## From the Wiki, shown our way
 
-No recording on rsprox.net or rsprox.com shows either of these. The rules are the Wiki's
+I found no recording of either of these: a search of rsprox.com and rsprox.net for a warning or a logs prompt gave
+none, but not every bird house recording was read through. The rules are the Wiki's
 ([Bird house trapping](https://oldschool.runescape.wiki/w/Bird_house_trapping)), the words and the order ours.
 
 - Emptying before the 50 minutes are up "will save the clockwork but lose the birdhouse, the remaining seeds, and
@@ -83,6 +84,10 @@ No recording on rsprox.net or rsprox.com shows either of these. The rules are th
   and its catch are lost.") and a menu ("Empty the birdhouse early?" / "Empty it." / "No, leave it."), the shape of
   the valuable seeds warning. A house that gets ready while the warning stands is emptied with its catch.
 - Reset gives the same warning (ours; the Wiki only describes Reset on a house that is ready), then rebuilds.
+- Reset puts down a bird house the player carries before it makes one ("will now use pre-made birdhouses the player is
+  carrying before attempting to make one out of materials"), without asking for logs. The clockwork stays with the
+  player. Ours: it goes down at the moment the logs would be used, 2 ticks after the emptying, and one above the
+  player's Hunter level is passed over for the logs.
 - "If the player has multiple types of logs in their inventory, there will still be a prompt for the type of log to
   use." Reset and Build ask "Which logs would you like to use?" on the picture menu. Ours: the words, listing only
   the logs the player has the Hunter and Crafting levels for, and Reset asking before it empties the house, so

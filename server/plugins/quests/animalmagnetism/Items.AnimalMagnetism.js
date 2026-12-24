@@ -22,7 +22,7 @@
  *
  * Ours: the chance of a cut (one in two; the Wiki gives none), the full-inventory refusal at the tree, the
  * no-axe refusal having no swing, a click on a solved puzzle doing nothing, and every tile a nest can land on
- * being equally likely.
+ * being equally likely (Mod Ash on the Wiki's Bird nest page: "biased west", with no number).
  */
 const SEQ = { HAMMER: 5365, BOUNCE: 1254, CUT: 5383, MISS: 5384, CHICKEN_SWING: 5439 };
 const SOUND = { HAMMER: 3280, BOUNCE: 3274, SWITCH: 3279, SOLVED: 3283, CONTAINER: 3278 };

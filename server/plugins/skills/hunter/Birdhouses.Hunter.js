@@ -193,6 +193,9 @@ function makeAndPlace(player, object, chosen, delay = 0, heldClockwork = false) 
   const I = H.core.ItemIdentifiers;
   const giveBack = heldClockwork ? () => returnClockwork(player) : undefined;
   const making = () => {
+    // Reset only (Build has placed it by now): a carried birdhouse goes before the logs (Wiki: Bird house trapping).
+    const carried = chosen ? null : carriedTier(player);
+    if (carried) { place(player, object, carried); giveBack?.(); return; }
     const tiers = logTiers(player);
     const tier = chosen ? tiers.find(t => t === chosen) : tiers.at(-1);
     const fail = message => { player.sendMessage(message); giveBack?.(); };
@@ -211,14 +214,18 @@ function makeAndPlace(player, object, chosen, delay = 0, heldClockwork = false) 
   else make();
 }
 
+/** The best birdhouse in the bag that the player's Hunter level can place. */
+function carriedTier(player) {
+  return H.data.birdhouses.findLast(t => player.getInventory().contains(t.item) && level(player) >= t.level);
+}
+
 /** Wiki: a carried birdhouse is used first; otherwise one is made from logs on the spot. */
 function build({ player, object }) {
   if (!bases.has(object.getId())) return false;
   if (!nearby(player, object)) return true;
-  const carried = H.data.birdhouses.filter(t => player.getInventory().contains(t.item));
-  const tier = [...carried].reverse().find(t => level(player) >= t.level);
+  const tier = carriedTier(player);
   if (tier) place(player, object, tier);
-  else if (carried.length) player.sendMessage("You do not have a birdhouse with the required hunter level to build here.");
+  else if (H.data.birdhouses.some(t => player.getInventory().contains(t.item))) player.sendMessage("You do not have a birdhouse with the required hunter level to build here.");
   else askLogs(player, object, chosen => makeAndPlace(player, object, chosen));
   return true;
 }
@@ -382,9 +389,10 @@ function reset(event) {
   const { player, object } = event;
   const state = bases.has(object.getId()) && nearby(player, object) ? houses(player)[object.getId()] : null;
   if (!valid(state) || state.seeds < SEEDS) return collect(event, { rebuild: true });
-  const rebuild = () => askLogs(player, object, logs => {
+  const refill = logs => {
     if (stands(player, object, state)) collect(event, { destroy: !ready(state), rebuild: true, logs });
-  });
+  };
+  const rebuild = () => (carriedTier(player) ? refill(null) : askLogs(player, object, refill));
   if (ready(state)) rebuild();
   else warnEarly(event, state, rebuild);
   return true;

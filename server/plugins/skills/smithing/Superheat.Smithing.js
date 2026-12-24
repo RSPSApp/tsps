@@ -91,7 +91,7 @@ function castOnItem(event) {
 
   const Smithing = require("../Smithing.plugin");
   if (require("./Common.Smithing").smithingLevel(player) < smithingLevelFor(recipe)) {
-    player.sendMessage(`You need a Smithing level of at least ${smithingLevelFor(recipe)} to smelt this bar.`);
+    player.sendMessage(recipe.superheatRefusal ?? `You need a Smithing level of at least ${smithingLevelFor(recipe)} to smelt this bar.`);
     return;
   }
   if (!Smithing.hasIngredients(player, recipe)) {

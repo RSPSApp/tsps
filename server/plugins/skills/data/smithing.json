@@ -31,6 +31,7 @@
       "bar": "BLURITE_BAR",
       "level": 13,
       "superheatLevel": 10,
+      "superheatRefusal": "You need a Smithing level of 10 to smelt blurite.",
       "xp": 8,
       "ingredients": [["BLURITE_ORE", 1]],
       "barPhrase": "a blurite bar",

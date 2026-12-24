@@ -228,6 +228,36 @@ test("a full pack: the early Empty drops the clockwork, the early Reset keeps it
   assert.deepEqual(again.floor, []);
 });
 
+test("Reset puts down a carried bird house first, ready or early, without asking for logs", async (t) => {
+  for (const left of [0, 20 * MINUTE]) {
+    for (const logs of [[], [[I.OAK_LOGS], [I.MAPLE_LOGS]]]) {
+      const f = actor(t, { left, items: [[I.HAMMER], [I.CHISEL], [I.YEW_BIRD_HOUSE], ...logs] });
+      await click(f, "Reset");
+      if (left) await answer(f, "Empty it.");
+      assert.equal(f.player.getCreationMenu(), null);
+      h.ticks(f, 8);
+      assert.deepEqual({ tier: house(f)?.tier, seeds: house(f)?.seeds }, { tier: YEW, seeds: 0 });
+      assert.deepEqual([count(f, I.YEW_BIRD_HOUSE), count(f, I.CLOCKWORK), ...logs.map(([id]) => count(f, id))], [0, 1, ...logs.map(() => 1)]);
+    }
+  }
+});
+
+test("Reset with a carried bird house and a full pack gives the clockwork back once", async (t) => {
+  const f = actor(t, { left: 20 * MINUTE, items: [[I.YEW_BIRD_HOUSE], [I.BRONZE_BAR, 27]] });
+  await click(f, "Reset");
+  await answer(f, "Empty it.");
+  h.ticks(f, 8);
+  assert.equal(house(f)?.tier, YEW);
+  assert.deepEqual([count(f, I.CLOCKWORK), f.floor], [1, []]);
+});
+
+test("Reset passes over a carried bird house above the player's Hunter level", async (t) => {
+  const f = actor(t, { left: 0, hunter: 20, items: [[I.HAMMER], [I.CHISEL], [I.YEW_BIRD_HOUSE], [I.OAK_LOGS]] });
+  await click(f, "Reset");
+  h.ticks(f, 8);
+  assert.deepEqual([house(f)?.tier, count(f, I.YEW_BIRD_HOUSE)], [OAK, 1]);
+});
+
 test("two clicks on one warning's answer give one clockwork", async (t) => {
   const f = actor(t, { left: 20 * MINUTE });
   await click(f, "Empty");

@@ -540,7 +540,7 @@ module.exports = function registerDeathPlateauQuest(api) {
   function boxes() {
     const I = ItemIdentifiers;
     const box = (items, chat = true, also = []) => ({ items, chat, also });
-    const statement = (chat) => ({ statement: true, chat });
+    const statement = (chat) => ({ statement: true, chat, also: [] });
     return new Map([
       ["V7kRZ2", statement(false)], ["iNb2x7", statement(false)], ["fFxxw6", statement(false)],
       ["_ELP6x", box([I.ASGARNIAN_ALE])], ["7gOtrA", box([I.ASGARNIAN_ALE])],

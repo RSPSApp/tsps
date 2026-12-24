@@ -142,6 +142,7 @@ function setup() {
       ...realCore.Sounds,
       sendSound: (target, sound) => sounds.push({ target, sound }),
       // Impacts and splashes are range-10 area sounds at the target (RSProx 102 tick 232, 3275 line 1370).
+      playAreaSound: (options) => sounds.push({ ...options, area: true }),
       playAreaSoundAt: (target, sound, radius) => sounds.push({ target, sound, radius, area: true }),
     },
     CacheDefinitions: {
@@ -327,7 +328,7 @@ function setup() {
     setArea: (value) => { playerArea = value; },
     getPrivateArea: () => playerArea,
     getMovementQueue: () => movementQueue,
-    setUntargetable() {}, setNpcTransformationId() {}, getHitpoints: () => 10, setPositionToFace() {},
+    getForceMovement: () => null, setUntargetable() {}, setNpcTransformationId() {}, getHitpoints: () => 10, setPositionToFace() {},
     getAsPlayer: () => player,
     isNpc: () => false,
     setWalkingDirection() {},
@@ -342,7 +343,7 @@ function setup() {
     .map((fn) => fn({ player, npcId, stepId, ...extra }))
     .find((value) => value !== null && value !== undefined);
   const choice = (npcId, option, stepId) => fire('npc-dialogue:choice', { npcId, option, stepId });
-  const action = (stepId, npcId) => fire('npc-dialogue:action', { npcId, stepId, handled: false });
+  const action = (stepId, npcId) => fire('npc-dialogue:action', { npcId, npc: { performAnimation() {}, performGraphic() {} }, stepId, handled: false });
   const itemOnItem = (usedItemId, usedWithItemId) => {
     for (const fn of hooks.itemOnItem) fn({ player, usedItemId, usedWithItemId });
   };
@@ -387,12 +388,14 @@ function setup() {
     for (const fn of hooks.spellOnObject) fn({ player, objectId, spellWidget: 1, spellItemId: 1 });
   };
   const spellOnNpc = (npcId, spellName, npc = null, resolve = true) => {
-    const spell = realCore.CombatSpells[spellName];
+    // The spell without its projectile: this harness has no map to throw it over.
+    const spell = Object.create(realCore.CombatSpells[spellName], { castProjectile: { value: () => null } });
     npc ??= spawned.findLast((candidate) => candidate.id === npcId && !removed.includes(candidate)) ?? {
       id: npcId, getId: () => npcId, getOwner: () => player,
       getLocation: () => location,
       isRegistered: () => !removed.includes(npc),
       performGraphic: (graphic) => graphics.push({ npc, graphic }),
+      performAnimation() {},
     };
     const event = { player, npcId, spell, spellId: spell.spellId(), npc, consumeRunes: () => true, handled: false };
     for (const fn of hooks.spellOnNpc) fn(event);
@@ -664,6 +667,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.quest.getStage(h.player), 16);
   h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD');
   assert.equal(h.quest.getStage(h.player), 17);
+  h.fire('player:died'); // nobody continues the spirit's thanks here
 
   // Second boneguard, Protect from Melee, agree to build.
   h.setPrayer(true);
@@ -682,6 +686,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   // Final hand-in: boneguard -> Akthanakos -> Enakhra cutscene -> complete.
   assert.equal(h.variant(N.BONEGUARD_2), 'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall');
   h.action('tAjTwX', N.BONEGUARD_2);
+  h.flushTasks();
   h.action('qyIeWP', N.BONEGUARD_2);
   h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 20);
@@ -1117,86 +1122,6 @@ test('the boneguard only falls to Crumble Undead', () => {
     Array(5).fill([532, 1, 3104, 9307, 2]));
 });
 
-test('spell puzzles resolve at projectile impact, and a Boneguard splash can be retried', () => {
-  const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-  h.action('AdRB_B', N.BONEGUARD);
-  h.accuracyResults.push(false);
-  const miss = h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  assert.equal(miss.handled, true);
-  assert.equal(h.accuracyCalls[0][2], h.core.CombatType.MAGIC);
-  assert.equal(h.selectedSpellAtAccuracy[0], h.core.CombatSpells.CRUMBLE_UNDEAD,
-    'the spell being cast is the spell context used by the standard accuracy formula');
-  assert.equal(h.quest.getStage(h.player), 16, 'the cast does not free the guard before impact');
-  assert.equal(h.pendingTasks.length, 1);
-  assert.equal(h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', miss.npc, false).handled, false,
-    'a second cast cannot overlap the unresolved projectile');
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 16, 'a splash leaves the guard and quest unchanged');
-  assert.equal(h.graphics.length, 1);
-  assert.equal(h.sounds.length, 1);
-  assert.deepEqual([h.sounds[0].area, h.sounds[0].radius, h.sounds[0].sound.getId()], [true, 10, 227],
-    'a splash is the captured area sound at the boneguard, not a private one');
-
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  assert.equal(h.quest.getStage(h.player), 16);
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 17, 'the accurate impact frees the guard');
-  assert.equal(h.graphics.length, 2, 'the successful cast shows its spell end graphic');
-  assert.equal(h.sounds.length, 2, 'and its impact sound, which the old spell.impactSound() lookup never found');
-  assert.deepEqual([h.sounds[1].area, h.sounds[1].radius, h.sounds[1].sound.getId()], [true, 10, 124],
-    'Crumble Undead (spell 1171) lands as the table sound 124 at range 10');
-});
-
-test('a player logout before impact cancels quest effects', () => {
-  const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-  h.action('AdRB_B', N.BONEGUARD);
-  h.accuracyResults.push(true);
-  const cast = h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  const transcriptsBeforeImpact = h.transcripts.length;
-  assert.equal(cast.handled, true);
-  h.logout();
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 16, 'the delayed impact cannot advance a logged-out player');
-  assert.equal(h.transcripts.length, transcriptsBeforeImpact, 'logout does not start an impact transcript');
-
-  h.login();
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 17, 'login restores the temple NPC and permits a fresh cast');
-});
-
-test('furnace and ice puzzle changes also wait for accurate spell impacts', () => {
-  const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-
-  h.accuracyResults.push(false);
-  h.spellOnNpc(N.FURNACE_GRATE, 'WIND_BOLT', null, false);
-  h.flushTasks();
-  assert.equal(h.varbits.get(1578) ?? 0, 0, 'a wind-spell splash does not clear the smoke room');
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.FURNACE_GRATE, 'WIND_BOLT', null, false);
-  assert.equal(h.varbits.get(1578) ?? 0, 0, 'the furnace remains blocked until projectile impact');
-  h.flushTasks();
-  assert.equal(h.varbits.get(1578), 1);
-
-  h.accuracyResults.push(false);
-  h.spellOnNpc(N.CRUST_OF_ICE, 'FIRE_BOLT', null, false);
-  h.flushTasks();
-  assert.equal(h.varbits.get(1577) ?? 0, 0, 'a fire-spell splash does not melt the crust');
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.CRUST_OF_ICE, 'FIRE_BOLT', null, false);
-  assert.equal(h.varbits.get(1577) ?? 0, 0, 'the crust remains until accurate impact');
-  h.flushTasks();
-  assert.equal(h.varbits.get(1577), 1);
-});
-
 test('the surface statue keeps its own varbit value when the fallen-statue varbit is sent too', () => {
   const h = setup();
   h.login();
@@ -1418,9 +1343,9 @@ test('the full bag at the reward waits for room, through the real transcript run
     runtime.startTranscript(
       h.api,
       h.player,
-      N.BONEGUARD_2,
+      N.AKTHANAKOS,
       "Enakhra's Lament",
-      'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall',
+      'middle-floor-of-enakhra-s-temple-talking-to-akthanakos-before-finishing-the-cutscene',
     );
     assert.deepEqual(h.dialogueErrors, [], 'the transcript ran without errors');
     assert.equal(h.quest.getStage(h.player), 19, 'a full bag keeps the reward pending');
@@ -1434,9 +1359,9 @@ test('the full bag at the reward waits for room, through the real transcript run
     runtime.startTranscript(
       h.api,
       h.player,
-      N.BONEGUARD_2,
+      N.AKTHANAKOS,
       "Enakhra's Lament",
-      'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall',
+      'middle-floor-of-enakhra-s-temple-talking-to-akthanakos-before-finishing-the-cutscene',
     );
     h.flushTasks();
     assert.deepEqual(h.dialogueErrors, [], 'the second transcript ran without errors');

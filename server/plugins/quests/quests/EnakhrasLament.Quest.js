@@ -58,8 +58,6 @@
  *     over it.
  *   - Recording 7471478c (rev 243) lights the candle brazier with an unlit candle;
  *     the Wiki lists a lit one. Both work here.
- *   - On live the furnace, ice and Crumble Undead results come with the cast; ours
- *     come when the spell lands.
  */
 module.exports = function registerEnakhrasLamentQuest(api) {
   const {
@@ -80,12 +78,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, startDialogue, loadTranscripts } = require("../QuestRuntime");
   const { createDoorScenes } = require("../enakhraslament/DoorScenes.EnakhrasLament");
+  const { createBoneguards } = require("../enakhraslament/Boneguards.EnakhrasLament");
   const { createFallScene } = require("../enakhraslament/FallScene.EnakhrasLament");
-  const { died } = require("../../world/Landing.js");
+  const { died, aboard } = require("../../world/Landing.js");
 
   const PAGE = "Enakhra's Lament";
   /** The limb doors' cutscenes, the pedestal's and the last one, as recorded. */
   const doorScenes = createDoorScenes(api, { released: sceneReleased });
+  const boneguards = createBoneguards(api, { onSpiritFreed: freeSpirit, onWon: winBoneguard, onAkthanakosFreed: freeAkthanakos });
 
   const DOOR_OPEN_OFFSETS = Object.freeze([
     [-1, 0],
@@ -102,6 +102,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ["3ytddX", "south-east"],
   ]);
   const PEDESTAL_CUTSCENE_ACTION = "jgyd4R";
+  /** The second boneguard's answers the transcript joins to another's: where each carries on. */
+  const JOINED_ANSWERS = new Map([["Ny920A", "Who's trapped you in this form?"], ["J-O8po", "Of course, I'll help you out."]]);
   const ENDING_CUTSCENE_ACTIONS = new Set(["qyIeWP", "Nbd15u"]);
   /** 545344de: the last scene ends at 4364, the quest completes at 4366. */
   const COMPLETION_DELAY_TICKS = 2;
@@ -116,7 +118,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const CRUST_OF_ICE_NPC_ID = NpcIdentifiers.CRUST_OF_ICE; // 3573
   const FURNACE_GRATE_NPC_ID = NpcIdentifiers.FURNACE_GRATE; // 3574
   const CRUMBLE_UNDEAD_SPELL_ID = CombatSpells.CRUMBLE_UNDEAD.spellId();
-  const pendingSpellTargets = new WeakMap();
   const WIND_BOLT_OR_HIGHER_SPELL_IDS = new Set([
     CombatSpells.WIND_BOLT.spellId(), CombatSpells.WIND_BLAST.spellId(),
     CombatSpells.WIND_WAVE.spellId(), CombatSpells.WIND_SURGE.spellId(),
@@ -156,6 +157,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_STATUE_BODY_BLURB = 1562;
   const VARBIT_STATUE_HEAD_BLURB = 1563;
   const VARBIT_LAZIM_REALLYAMAGE = 1566;
+  const VARBIT_SEEN_LARGER_BONEGUARD = 1571;
   const VARBIT_BLOOD_ROOM = 1576;
   const VARBIT_ICE_ROOM = 1577;
   const VARBIT_SMOKE_ROOM = 1578;
@@ -656,6 +658,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_LARGEWALL_MULTIVAR, stage >= STAGE_COMPLETE ? WALL_FALLEN
         : attrNumber(player, ATTR_WALL_TAKEN) >= 3 ? 4 : attrNumber(player, ATTR_WALL_TAKEN)],
       [VARBIT_WHERE_IS_LAZIM, lazimPlace(stage)],
+      [VARBIT_SEEN_LARGER_BONEGUARD, stage >= STAGE_WALL_AGREED ? 1 : 0],
       [VARBIT_ENAKHRA_FORM, stage >= STAGE_COMPLETE ? 2 : 0],
       [VARBIT_AKTHANAKOS_FORM, stage >= STAGE_COMPLETE ? 3 : hasBit(player, BIT_AKTHANAKOS_FREED) ? 1 : 0],
       [VARBIT_LEFT_ARMLOCK, (bitfield & BIT_DOOR_LEFT_ARM) !== 0 ? 1 : 0],
@@ -1215,6 +1218,23 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     });
   }
 
+  /** The steps from this line of the player's on, wherever in a talk it stands. */
+  function stepsFrom(steps, line) {
+    for (const [i, step] of (steps ?? []).entries()) {
+      if (step.player?.startsWith(line)) return steps.slice(i);
+      const found = stepsFrom(step.steps, line) ?? (step.options ?? []).map((option) => stepsFrom(option.steps, line)).find(Boolean);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function handleBoneguardLine(request) {
+    if (request?.npcId !== BONEGUARD2_NPC_ID || typeof request.text !== "string") return;
+    const { player } = request;
+    if (quest.getStage(player) < STAGE_WALL_AGREED) request.before = () => boneguards.strikeWith(request);
+    boneguards.heard(request);
+  }
+
   function handleDialogueLine(request) {
     if (request?.npcId !== LAZIM_NPC_ID || typeof request.text !== "string") return;
     if (quest.getStage(request.player) === STAGE_IN_TEMPLE &&
@@ -1463,7 +1483,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       return;
     }
     if (stepId === "tAjTwX") {
-      transformBoneguard(player);
+      // The talk ends here; Akthanakos is talked to afterwards.
+      event.handled = true;
+      event.end = true;
+      if (event.npc) boneguards.freeAkthanakos(player, event.npc);
+      return;
+    }
+    if (JOINED_ANSWERS.has(stepId)) {
+      event.steps = stepsFrom(variantSteps("middle-floor-of-enakhra-s-temple-talk-to-the-second-boneguard"), JOINED_ANSWERS.get(stepId));
       return;
     }
     if (ENDING_CUTSCENE_ACTIONS.has(stepId)) {
@@ -1810,64 +1837,51 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (npcId === FURNACE_GRATE_NPC_ID && WIND_BOLT_OR_HIGHER_SPELL_IDS.has(spellId)) action = "furnace";
     if (npcId === CRUST_OF_ICE_NPC_ID && FIRE_BOLT_OR_HIGHER_SPELL_IDS.has(spellId)) action = "ice";
     if (!action || quest.getStage(player) < STAGE_INNER_OPEN) return;
-    if ((action === "boneguard" && !hasBit(player, BIT_BONEGUARD_MET)) ||
+    if ((action === "boneguard" && boneguards.isBusy(player)) ||
         (action === "furnace" && hasBit(player, BIT_SMOKE)) ||
         (action === "ice" && hasBit(player, BIT_ICE))) return;
-    let pending = pendingSpellTargets.get(player);
-    if (!pending) {
-      pending = new Set();
-      pendingSpellTargets.set(player, pending);
-    }
-    const npc = event.npc;
-    if (!npc || pending.has(npc)) return;
-    if (!event.consumeRunes()) return;
+    const { npc, spell } = event;
+    if (!npc || !event.consumeRunes()) return;
     event.handled = true;
-    pending.add(npc);
+    if (!landSpell(player, npc, spell)) return;
+    // 545344de, 3971, 4032, 4102 and 7471478c, 4949, 5035, 5088: what the spell does comes with the cast, not the impact.
+    if (action === "boneguard") {
+      boneguards.crumble(player, npc);
+    } else if (action === "furnace") {
+      setBit(player, BIT_SMOKE);
+      checkGlobes(player);
+      startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-wind-bolt-blast-wave-or-surge-on-furnace-grate");
+    } else {
+      setBit(player, BIT_ICE);
+      checkGlobes(player);
+      startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-cast-fire-bolt-blast-wave-or-surge-on-crust-of-ice");
+    }
+  }
+
+  /** Rolls the cast and sends its impact, or its splash, with it: drawn and heard as the projectile ends (4096 and 4101). */
+  function landSpell(player, npc, spell) {
+    const { AccuracyFormulasDpsCalc, CombatType, MagicCombatMethod, Sound, Sounds } = api.core;
     const combat = player.getCombat();
     const previousSpell = combat.getCastSpell();
-    combat.setCastSpell(event.spell);
+    combat.setCastSpell(spell);
     let accurate;
     try {
-      accurate = api.core.AccuracyFormulasDpsCalc.rollAccuracy(
-        player,
-        npc,
-        api.core.CombatType.MAGIC,
-      );
+      accurate = AccuracyFormulasDpsCalc.rollAccuracy(player, npc, CombatType.MAGIC);
     } finally {
       combat.setCastSpell(previousSpell);
     }
-    const delay = api.core.MagicCombatMethod.hitDelay(player, npc, event.spell);
-    api.core.TaskManager.submit(new api.core.CountdownTask(npc, delay, () => {
-      pending.delete(npc);
-      if (!player.isRegistered() || !npc.isRegistered() ||
-          quest.getStage(player) < STAGE_INNER_OPEN ||
-          (action === "boneguard" && !hasBit(player, BIT_BONEGUARD_MET)) ||
-          (action === "furnace" && hasBit(player, BIT_SMOKE)) ||
-          (action === "ice" && hasBit(player, BIT_ICE))) return;
-      if (!accurate) {
-        npc.performGraphic(api.core.MagicCombatMethod.SPLASH_GRAPHIC);
-        api.core.Sounds.playAreaSoundAt(npc, api.core.Sound.SPELL_FAIL_SPLASH, api.core.MagicCombatMethod.IMPACT_SOUND_RADIUS);
-        return;
-      }
-      const endGraphic = event.spell.endGraphic();
-      if (endGraphic) npc.performGraphic(endGraphic);
-      const impactSound = api.core.MagicCombatMethod.impactSoundFor(event.spell);
-      if (impactSound) api.core.Sounds.playAreaSoundAt(npc, impactSound, api.core.MagicCombatMethod.IMPACT_SOUND_RADIUS);
-      if (action === "boneguard") {
-        advanceTo(player, STAGE_BONEGUARD1);
-        dropFreedSpiritBones(player);
-        // t5093: the sigh comes with the spirit's thanks.
-        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-crumble-undead-on-the-boneguard", messageFirst);
-      } else if (action === "furnace") {
-        setBit(player, BIT_SMOKE);
-        checkGlobes(player);
-        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-wind-bolt-blast-wave-or-surge-on-furnace-grate");
-      } else {
-        setBit(player, BIT_ICE);
-        checkGlobes(player);
-        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-cast-fire-bolt-blast-wave-or-surge-on-crust-of-ice");
-      }
-    }));
+    const delay = spell.castProjectile(player, npc)?.getTiming().endCycleOffset ?? 0;
+    const graphic = accurate ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+    if (graphic) npc.performGraphic(graphic.withDelay(delay));
+    const sound = accurate ? MagicCombatMethod.impactSoundFor(spell) : Sound.SPELL_FAIL_SPLASH;
+    if (sound) {
+      const at = npc.getLocation();
+      Sounds.playAreaSound({
+        soundId: sound.getId(), source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), loops: sound.getLoopType(), delay,
+        radius: MagicCombatMethod.IMPACT_SOUND_RADIUS,
+      });
+    }
+    return accurate;
   }
 
   function lightBrazier(player, brazier, unlitCandle) {
@@ -2147,7 +2161,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
   }
 
-  function transformBoneguard(player) {
+  function freeSpirit(player) {
+    advanceTo(player, STAGE_BONEGUARD1);
+    dropFreedSpiritBones(player);
+  }
+
+  function winBoneguard(player) {
+    if (quest.getStage(player) >= STAGE_BONEGUARD1) advanceTo(player, STAGE_WALL_AGREED);
+  }
+
+  function freeAkthanakos(player) {
     setBit(player, BIT_AKTHANAKOS_FREED);
   }
 
@@ -2162,7 +2185,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     doorScenes.loggedOut(player);
     fallScene.loggedOut(player);
     closeAllDoorsForPlayer(player, true);
-    pendingSpellTargets.delete(player);
+    boneguards.loggedOut(player);
   }
 
   function grantReward(player) {
@@ -2233,6 +2256,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", handleBoneguardLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleDoorToggle);
@@ -2241,6 +2265,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onItemOnNpc(handleItemOnNpc);
   api.onSpellOnNpc(handleSpellOnNpc);
   api.onNpcInteraction("Lazim", { "Talk-to": talkToLazim });
+  api.onNpcInteraction("Pile of bones", { "Climb-over": boneguards.climbOver });
   api.onObjectInteraction("Pedestal", { "Take-sigil": takeSigil });
   api.onObjectInteraction("Rubble", { "Take-rock": takeRubble });
   api.onObjectInteraction("Brazier", { Investigate: investigateBrazier });

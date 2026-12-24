@@ -679,7 +679,9 @@ radius. The 20-pet roam cap is still ours: no recording stores that many.
 Using a pet on a mat or the ring places the house NPC on that mat and sets the same pet-house
 bit as storing it, so View still lists it (2779 ticks 407-408 and 429-431 set varbit 4362 for
 K'ril; 2780 ticks 19 and 22; 2781 ticks 988 and 992). Arena pets stay on the mats and do not
-roam. A list click takes the pet back and clears the bit. The next tick the pair
+roam. Each arena extra keeps the list slot it was given, so taking back another extra of the
+same item leaves the arena pet on its mat. A list click on that arena slot takes the pet back
+and clears the bit. The next tick the pair
 face each other, speak and play their attack sequences, and each pet acts again every 4, 5 or
 6 ticks (2781 ticks 993-2936: Supreme 392 swings, K'ril 389, every gap 4-6). Supreme plays
 `DAGANNOTH_MEGANOTH_ATTACK_RANGE` (2855) and sound 1075; K'ril plays `GODWARS_ZAMORAK_ATTACK`

@@ -197,6 +197,53 @@ test('arena pets come back on the mats when the house is loaded again', async t 
   assert.deepEqual(f.p.getAttribute('construction:menagerie-arena').slice().sort(), [core.CacheDefinitions.getObjId('krakenpet'), core.CacheDefinitions.getObjId('supremepet')].sort());
 });
 
+test('taking a stored cat leaves a second cat of the same type on its arena mat', async t => {
+  const f = arenaHouse(t);
+  const cat = await use(f, 'growncatobject_black');
+  assert.equal(cat, 1564);
+  const houseObject = petHouse(f);
+  f.p.setLocation(houseObject.getLocation().clone().add(-1, 0)); f.p.needsPlacement = false;
+  f.object = houseObject;
+  f.p.getInventory().add(new core.Item(cat), true);
+  await send(f, {type: 'item_on_object', objectId: houseObject.getId(), x: houseObject.getLocation().getX(), y: houseObject.getLocation().getY(), itemId: cat, slot: f.p.getInventory().getSlotForItemId(cat), widgetId: 149 << 16});
+  const enumSize = Math.max(...core.CacheDefinitions.getEnumValues(985).keys()) + 1;
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-extras').slice(0, 2), [cat, cat]);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-arena'), [cat]);
+  const mats = () => f.h.furnitureObjects.filter(object => object.getId() === core.CacheDefinitions.getLocId('poh_menagerie_combatring_mat'))
+    .map(object => `${object.getLocation().getX()},${object.getLocation().getY()}`);
+  const cats = () => f.h.getNpcs().filter(n => n.isRegistered() && n.getId() === core.CacheDefinitions.getNpcId('poh_growncat_black'));
+  assert.equal(cats().length, 2);
+  assert.equal(cats().filter(npc => mats().includes(`${npc.getLocation().getX()},${npc.getLocation().getY()}`)).length, 1);
+  await send(f, {type: 'object_option', id: houseObject.getId(), x: houseObject.getLocation().getX(), y: houseObject.getLocation().getY(), action: 'View'});
+  await send(f, {type: 'widget_action', widgetId: (211 << 16) | 7, groupId: 211, childId: 7, slot: enumSize + 1, buttonNum: 1});
+  assert.equal(f.p.getInventory().getAmount(cat), 1);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-extras').slice(0, 2), [cat, null]);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-arena'), [cat], 'the arena cat stays on its mat');
+  assert.equal(cats().filter(npc => mats().includes(`${npc.getLocation().getX()},${npc.getLocation().getY()}`)).length, 1);
+  assert.equal(cats().length, 1, 'the withdrawn cat does not keep roaming');
+  // Reusing the emptied extra slot must not move the arena cat onto the roaming list.
+  f.p.getInventory().add(new core.Item(cat), true);
+  await send(f, {type: 'item_on_object', objectId: houseObject.getId(), x: houseObject.getLocation().getX(), y: houseObject.getLocation().getY(), itemId: cat, slot: f.p.getInventory().getSlotForItemId(cat), widgetId: 149 << 16});
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-extras').slice(0, 2), [cat, cat]);
+  assert.equal(cats().filter(npc => mats().includes(`${npc.getLocation().getX()},${npc.getLocation().getY()}`)).length, 1);
+  assert.equal(cats().length, 2);
+  House.releaseHouse(f.p, true);
+  assert.equal(House.enterHouse(f.p, false), true);
+  f.h = House.houseFor(f.p);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-arena'), [cat]);
+  assert.equal(cats().filter(npc => mats().includes(`${npc.getLocation().getX()},${npc.getLocation().getY()}`)).length, 1);
+  assert.equal(cats().length, 2, 'reload keeps the arena cat on its mat and the other cat roaming');
+  const houseObjectAgain = petHouse(f);
+  f.p.setLocation(houseObjectAgain.getLocation().clone().add(-1, 0)); f.p.needsPlacement = false;
+  await send(f, {type: 'object_option', id: houseObjectAgain.getId(), x: houseObjectAgain.getLocation().getX(), y: houseObjectAgain.getLocation().getY(), action: 'View'});
+  await send(f, {type: 'widget_action', widgetId: (211 << 16) | 7, groupId: 211, childId: 7, slot: enumSize, buttonNum: 1});
+  assert.equal(f.p.getInventory().getAmount(cat), 2);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-arena') ?? [], []);
+  assert.deepEqual(f.p.getAttribute('construction:menagerie-extras').slice(0, 2), [null, cat]);
+  assert.equal(cats().filter(npc => mats().includes(`${npc.getLocation().getX()},${npc.getLocation().getY()}`)).length, 0);
+  assert.equal(cats().length, 1, 'the cat that was only stored keeps roaming');
+});
+
 test('an arena pet stays on the pet house View list and a list click takes it back', async t => {
   const f = arenaHouse(t);
   const pet = await use(f, 'zamorakpet');

@@ -48,6 +48,9 @@ const ARENA_MAT = Ids.loc("poh_menagerie_combatring_mat");
 // in the arena" sections. A name with no special set uses the generic growls those transcripts
 // give Olmlet, Heron, Phoenix and others. Arena pets stay on the mats and do not roam.
 const ARENA_ATTRIBUTE = "construction:menagerie-arena";
+// List children of the arena pets, in the same order as ARENA_ATTRIBUTE. Two extras can share
+// an item id, so withdrawal and roaming use this slot rather than the first matching item.
+const ARENA_SLOTS_ATTRIBUTE = "construction:menagerie-arena-slots";
 const ARENA_SOUND_SUPREME = 1075;
 const GENERIC_ARENA_LINES = ["*slap*", "Grrr!", "Grrrr!", "Grarrr!"];
 // Both smoke-devil house NPCs are named Smoke Devil. poh_smoke_pet is the thermonuclear form.
@@ -219,23 +222,55 @@ function held(player) {
   return new Set([...stored(player), ...extras(player).flatMap((id, slot) => (id === null ? [] : [base + slot]))]);
 }
 
-/** List children whose pets are on the arena mats, so they stay out of the roaming spawn. */
-function arenaSlots(player) {
-  const slots = new Set();
-  const base = extrasBase();
-  const kept = extras(player);
-  for (const itemId of arenaItems(player)) {
-    const slot = slotOf(itemId);
-    if (slot >= 0) slots.add(slot);
-    else {
-      const extra = kept.indexOf(itemId);
-      if (extra >= 0) slots.add(base + extra);
-    }
-  }
-  return slots;
+function savedArenaSlots(player) {
+  const saved = player.getAttribute(ARENA_SLOTS_ATTRIBUTE);
+  return Array.isArray(saved) ? saved : [];
 }
 
-/** Records an arena pet on the pet-house list: the unique-pet bit, or an extras inventory slot. */
+/**
+ * List child of each arena pet, in arena order. A saved slot stays put while it still holds
+ * that pet. An older save with no slot claims an unclaimed matching list entry.
+ */
+function bindArenaSlots(player) {
+  const items = arenaItems(player);
+  const saved = savedArenaSlots(player);
+  const claimed = new Set();
+  const bound = items.map((itemId, index) => {
+    const slot = saved[index];
+    if (Number.isInteger(slot) && storedPet(player, slot)?.itemId === itemId && !claimed.has(slot)) {
+      claimed.add(slot);
+      return slot;
+    }
+    return -1;
+  });
+  const base = extrasBase();
+  const kept = extras(player);
+  for (let index = 0; index < items.length; index++) {
+    if (bound[index] >= 0) continue;
+    const itemId = items[index];
+    const unique = slotOf(itemId);
+    if (unique >= 0) {
+      bound[index] = unique;
+      claimed.add(unique);
+      continue;
+    }
+    const extra = kept.findIndex((id, slot) => id === itemId && !claimed.has(base + slot));
+    if (extra < 0) continue;
+    bound[index] = base + extra;
+    claimed.add(base + extra);
+  }
+  if (bound.length !== saved.length || bound.some((slot, index) => slot !== saved[index])) {
+    player.setAttribute(ARENA_SLOTS_ATTRIBUTE, bound);
+  }
+  return bound;
+}
+
+/** List children whose pets are on the arena mats, so they stay out of the roaming spawn. */
+function arenaSlots(player) {
+  return new Set(bindArenaSlots(player).filter(slot => slot >= 0));
+}
+
+/** Records an arena pet on the pet-house list and returns that list child. */
 function rememberArenaPet(player, itemId) {
   const slot = slotOf(itemId);
   if (slot >= 0) {
@@ -243,33 +278,56 @@ function rememberArenaPet(player, itemId) {
     slots.add(slot);
     player.setAttribute(STORED_ATTRIBUTE, [...slots]);
     player.setAttribute(FORMS_ATTRIBUTE, {...(player.getAttribute(FORMS_ATTRIBUTE) ?? {}), [slot]: itemId});
-    return;
+    return slot;
   }
   const kept = extras(player);
-  if (kept.includes(itemId)) return;
   const free = kept.indexOf(null);
-  if (free < 0) return;
+  if (free < 0) return -1;
   kept[free] = itemId;
   player.setAttribute(EXTRAS_ATTRIBUTE, kept);
+  return extrasBase() + free;
 }
 
-/** Clears an arena pet from the pet-house list. */
-function forgetArenaPet(player, itemId) {
-  const slot = slotOf(itemId);
-  if (slot >= 0) {
-    const slots = stored(player);
-    slots.delete(slot);
-    player.setAttribute(STORED_ATTRIBUTE, [...slots]);
-    const forms = {...(player.getAttribute(FORMS_ATTRIBUTE) ?? {})};
-    delete forms[slot];
-    player.setAttribute(FORMS_ATTRIBUTE, forms);
+/** An older arena save lists a pet that was never recorded. Give each unbound pet its own slot. */
+function ensureArenaListed(player) {
+  const items = arenaItems(player);
+  const bound = bindArenaSlots(player);
+  let changed = false;
+  for (let index = 0; index < items.length; index++) {
+    if (bound[index] >= 0 && storedPet(player, bound[index])?.itemId === items[index]) continue;
+    bound[index] = rememberArenaPet(player, items[index]);
+    changed = true;
+  }
+  if (changed) player.setAttribute(ARENA_SLOTS_ATTRIBUTE, bound);
+}
+
+/** Clears one list child. Extras after it keep their slots. */
+function clearListSlot(player, slot) {
+  const base = extrasBase();
+  if (slot >= base) {
+    const kept = extras(player);
+    kept[slot - base] = null;
+    player.setAttribute(EXTRAS_ATTRIBUTE, kept);
     return;
   }
-  const kept = extras(player);
-  const extra = kept.indexOf(itemId);
-  if (extra < 0) return;
-  kept[extra] = null;
-  player.setAttribute(EXTRAS_ATTRIBUTE, kept);
+  const slots = stored(player);
+  slots.delete(slot);
+  player.setAttribute(STORED_ATTRIBUTE, [...slots]);
+  const forms = {...(player.getAttribute(FORMS_ATTRIBUTE) ?? {})};
+  delete forms[slot];
+  player.setAttribute(FORMS_ATTRIBUTE, forms);
+}
+
+/** Drops one arena occupant and keeps the remaining list slots aligned with their item ids. */
+function dropArenaIndex(player, index) {
+  const items = arenaItems(player);
+  const slots = bindArenaSlots(player);
+  if (index < 0 || index >= items.length) return null;
+  const [itemId] = items.splice(index, 1);
+  slots.splice(index, 1);
+  player.setAttribute(ARENA_ATTRIBUTE, items);
+  player.setAttribute(ARENA_SLOTS_ATTRIBUTE, slots);
+  return itemId;
 }
 
 function houseNpcForItem(player, itemId) {
@@ -588,23 +646,13 @@ function takeBack(player, house, slot, npc = null) {
   }
   const itemId = storedPet(player, slot).itemId;
   player.getInventory().adds(itemId, 1);
-  const base = extrasBase();
-  if (slot >= base) {
-    // 2779 tick 2090: the slot empties; the extras after it keep their slots.
-    const kept = extras(player);
-    kept[slot - base] = null;
-    player.setAttribute(EXTRAS_ATTRIBUTE, kept);
-  } else {
-    const slots = stored(player);
-    slots.delete(slot);
-    player.setAttribute(STORED_ATTRIBUTE, [...slots]);
-    const forms = {...player.getAttribute(FORMS_ATTRIBUTE)};
-    delete forms[slot];
-    player.setAttribute(FORMS_ATTRIBUTE, forms);
-  }
+  // Decide this before the slot is cleared: a later extra of the same item is a different pet.
+  const arenaIndex = bindArenaSlots(player).indexOf(slot);
+  // 2779 tick 2090: the slot empties; the extras after it keep their slots.
+  clearListSlot(player, slot);
   // A list click on an arena pet takes that pet off its mat.
-  if (arenaItems(player).includes(itemId)) {
-    player.setAttribute(ARENA_ATTRIBUTE, arenaItems(player).filter(id => id !== itemId));
+  if (arenaIndex >= 0) {
+    dropArenaIndex(player, arenaIndex);
     const entry = (arena.get(house) ?? []).find(current => current.itemId === itemId);
     if (entry) despawnArena(house, entry.npc);
   }
@@ -665,8 +713,10 @@ function pickUpArenaNow(context) {
     return;
   }
   player.getInventory().adds(itemId, 1);
-  player.setAttribute(ARENA_ATTRIBUTE, arenaItems(player).filter(id => id !== itemId));
-  forgetArenaPet(player, itemId);
+  const arenaIndex = arenaItems(player).indexOf(itemId);
+  const listSlot = bindArenaSlots(player)[arenaIndex];
+  dropArenaIndex(player, arenaIndex);
+  if (Number.isInteger(listSlot) && listSlot >= 0) clearListSlot(player, listSlot);
   despawnArena(house, npc);
   sendStored(player);
   refreshPets(house);
@@ -695,7 +745,7 @@ function refreshPets(house) {
   roaming.set(house, out);
   const owner = house.owner;
   if (owner) {
-    for (const itemId of arenaItems(owner)) rememberArenaPet(owner, itemId);
+    ensureArenaListed(owner);
     sendStored(owner);
   }
   const onArena = owner ? arenaSlots(owner) : new Set();
@@ -916,6 +966,7 @@ function useArenaNow(context) {
   // 2777 ticks 3172-3173: a pet used on the arena with no pet house built.
   if (houseLimit(house) === -1) return player.sendMessage("There does not appear to be a pet house to store pets in this house.");
   const kept = arenaItems(player);
+  const previousSlots = bindArenaSlots(player);
   if (kept.includes(event.itemId)) return player.sendMessage("That pet is already in the arena.");
   if (kept.length >= 2) return player.sendMessage("There are already two pets in the arena.");
   const slot = slotOf(event.itemId);
@@ -925,8 +976,9 @@ function useArenaNow(context) {
   const full = refusal(player, house, extra);
   if (full) return player.sendMessage(full);
   inventory.deletedItem(new Item(event.itemId, 1), event.itemSlot, true);
+  const listSlot = rememberArenaPet(player, event.itemId);
   player.setAttribute(ARENA_ATTRIBUTE, [...kept, event.itemId]);
-  rememberArenaPet(player, event.itemId);
+  player.setAttribute(ARENA_SLOTS_ATTRIBUTE, [...previousSlots, listSlot]);
   const mats = arenaMats.get(house) ?? new Map();
   const mat = matForUse(house, event);
   if (mat) mats.set(event.itemId, mat);
@@ -947,6 +999,7 @@ function attachMenagerie(api) {
   api.persistAttribute(STORED_ATTRIBUTE, []);
   api.persistAttribute(EXTRAS_ATTRIBUTE, []);
   api.persistAttribute(ARENA_ATTRIBUTE, []);
+  api.persistAttribute(ARENA_SLOTS_ATTRIBUTE, []);
   api.persistAttribute(CLOSED_ATTRIBUTE, false);
   api.persistAttribute(FORMS_ATTRIBUTE, {});
   for (const name of ["Oak house", "Teak house", "Mahogany house", "Consecrated house", "Desecrated house", "Nature house"]) {

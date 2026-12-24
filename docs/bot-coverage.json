@@ -1,0 +1,766 @@
+{
+  "note": "Which bosses, minigames and raids a bot can play. Checked by scripts/check-bot-coverage.mjs. done: a plan, a passing scenario test on the real content (a boss: the expert kit wins at least 8 of 10 seeds; a minigame: a full scored round; a raid: a full clear) and a recorded live run.",
+  "items": [
+    {
+      "id": "abyssal-sire",
+      "covers": [
+        "Bosses/Abyssal Sire"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "alchemical-hydra",
+      "covers": [
+        "Bosses/Alchemical Hydra"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "amoxliatl",
+      "covers": [
+        "Bosses/Amoxliatl"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "araxxor",
+      "covers": [
+        "Bosses/Araxxor"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "bryophyta",
+      "covers": [
+        "Bosses/Bryophyta"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "callisto",
+      "covers": [
+        "Bosses/Callisto"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "cerberus",
+      "covers": [
+        "Bosses/Cerberus"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "chaos-elemental",
+      "covers": [
+        "Bosses/Chaos Elemental"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "chaos-fanatic",
+      "covers": [
+        "Bosses/Chaos Fanatic"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "corporeal-beast",
+      "covers": [
+        "Bosses/Corporeal Beast"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "count-draynor",
+      "covers": [
+        "Bosses/Count Draynor"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "crazy-archaeologist",
+      "covers": [
+        "Bosses/Crazy archaeologist"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "dagannoth-kings",
+      "covers": [
+        "Bosses/Dagannoth Kings"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "doom-of-mokhaiotl",
+      "covers": [
+        "Bosses/Doom of Mokhaiotl"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "elvarg",
+      "covers": [
+        "Bosses/Elvarg"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "the-forgotten-four",
+      "covers": [
+        "Bosses/The Forgotten Four"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "gemstone-crab",
+      "covers": [
+        "Bosses/Gemstone Crab"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "giant-mole",
+      "covers": [
+        "Bosses/Giant Mole"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "god-wars-dungeon-generals",
+      "covers": [
+        "Bosses/God Wars Dungeon generals"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "grotesque-guardians",
+      "covers": [
+        "Bosses/Grotesque Guardians"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "hespori",
+      "covers": [
+        "Bosses/Hespori"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "the-hueycoatl",
+      "covers": [
+        "Bosses/The Hueycoatl"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "kalphite-queen",
+      "covers": [
+        "Bosses/Kalphite Queen"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "king-black-dragon",
+      "covers": [
+        "Bosses/King Black Dragon"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "kraken",
+      "covers": [
+        "Bosses/Kraken"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "the-mimic",
+      "covers": [
+        "Bosses/The Mimic"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "moons-of-peril",
+      "covers": [
+        "Bosses/Moons of Peril"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "nex",
+      "covers": [
+        "Bosses/Nex"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "the-nightmare",
+      "covers": [
+        "Bosses/The Nightmare"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "obor",
+      "covers": [
+        "Bosses/Obor"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "phantom-muspah",
+      "covers": [
+        "Bosses/Phantom Muspah"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "royal-titans",
+      "covers": [
+        "Bosses/Royal Titans"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "sarachnis",
+      "covers": [
+        "Bosses/Sarachnis"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "scorpia",
+      "covers": [
+        "Bosses/Scorpia"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "scurrius",
+      "covers": [
+        "Bosses/Scurrius"
+      ],
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-script.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server, plan bots on the expert, average and learner kits fought in the private and public lairs. The expert got its kill, left by the sewage water and went back in; a bot killed in the lair was restored by its plan and returned."
+      },
+      "notes": "Melee kits only."
+    },
+    {
+      "id": "shellbane-gryphon",
+      "covers": [
+        "Bosses/Shellbane gryphon"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "skotizo",
+      "covers": [
+        "Bosses/Skotizo"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tempoross",
+      "covers": [
+        "Bosses/Tempoross"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "thermonuclear-smoke-devil",
+      "covers": [
+        "Bosses/Thermonuclear smoke devil"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "venenatis",
+      "covers": [
+        "Bosses/Venenatis"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "vet-ion",
+      "covers": [
+        "Bosses/Vet'ion"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "vorkath",
+      "covers": [
+        "Bosses/Vorkath"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "wintertodt",
+      "covers": [
+        "Bosses/Wintertodt"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "yama",
+      "covers": [
+        "Bosses/Yama"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "zalcano",
+      "covers": [
+        "Bosses/Zalcano"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "zulrah",
+      "covers": [
+        "Bosses/Zulrah"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "deranged-archaeologist",
+      "covers": [
+        "Bosses/Deranged archaeologist"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "mad-angel",
+      "covers": [
+        "Bosses/Mad Angel"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "brutus",
+      "covers": [
+        "Bosses/Brutus"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "maggot-king",
+      "covers": [
+        "Bosses/Maggot King"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "revenant-maledictus",
+      "covers": [
+        "Bosses/Revenant maledictus"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "barbarian-assault",
+      "covers": [
+        "Minigames/Barbarian Assault"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "barrows",
+      "covers": [
+        "Minigames/Barrows"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "bounty-hunter",
+      "covers": [
+        "Minigames/Bounty Hunter"
+      ],
+      "status": "todo",
+      "notes": "Has a shipped bot script and plan (bounty-hunter.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+    },
+    {
+      "id": "castle-wars",
+      "covers": [
+        "Minigames/Castle Wars"
+      ],
+      "status": "todo",
+      "notes": "Has a shipped bot script and plan (castle-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+    },
+    {
+      "id": "clan-wars",
+      "covers": [
+        "Minigames/Clan Wars"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "emir-s-arena-duel-arena",
+      "covers": [
+        "Minigames/Emir's Arena (Duel Arena)"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "fortis-colosseum",
+      "covers": [
+        "Minigames/Fortis Colosseum"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "inferno",
+      "covers": [
+        "Minigames/Inferno",
+        "Bosses/TzKal-Zuk"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "last-man-standing",
+      "covers": [
+        "Minigames/Last Man Standing"
+      ],
+      "status": "todo",
+      "notes": "Has a shipped bot script and plan (last-man-standing.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+    },
+    {
+      "id": "mage-arena",
+      "covers": [
+        "Minigames/Mage Arena"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "nightmare-zone",
+      "covers": [
+        "Minigames/Nightmare Zone"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "pest-control",
+      "covers": [
+        "Minigames/Pest Control"
+      ],
+      "status": "todo",
+      "notes": "Has a shipped bot script and plan (pest-control.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+    },
+    {
+      "id": "soul-wars",
+      "covers": [
+        "Minigames/Soul Wars"
+      ],
+      "status": "todo",
+      "notes": "Has a shipped bot script and plan (soul-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+    },
+    {
+      "id": "temple-trekking",
+      "covers": [
+        "Minigames/Temple Trekking"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tzhaar-fight-cave",
+      "covers": [
+        "Minigames/TzHaar Fight Cave",
+        "Bosses/TzTok-Jad"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tzhaar-fight-pit",
+      "covers": [
+        "Minigames/TzHaar Fight Pit"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tzhaar-ket-rak-s-challenges",
+      "covers": [
+        "Minigames/TzHaar-Ket-Rak's Challenges"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "archery-competition",
+      "covers": [
+        "Minigames/Archery Competition"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "brimhaven-agility-arena",
+      "covers": [
+        "Minigames/Brimhaven Agility Arena"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "fishing-trawler",
+      "covers": [
+        "Minigames/Fishing Trawler"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "forestry",
+      "covers": [
+        "Minigames/Forestry"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "giants-foundry",
+      "covers": [
+        "Minigames/Giants' Foundry"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "gnome-ball",
+      "covers": [
+        "Minigames/Gnome Ball"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "gnome-restaurant",
+      "covers": [
+        "Minigames/Gnome Restaurant"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "guardians-of-the-rift",
+      "covers": [
+        "Minigames/Guardians of the Rift"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "hallowed-sepulchre",
+      "covers": [
+        "Minigames/Hallowed Sepulchre"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "impetuous-impulses",
+      "covers": [
+        "Minigames/Impetuous Impulses"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "mage-training-arena",
+      "covers": [
+        "Minigames/Mage Training Arena"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "mahogany-homes",
+      "covers": [
+        "Minigames/Mahogany Homes"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "mastering-mixology",
+      "covers": [
+        "Minigames/Mastering Mixology"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "motherlode-mine",
+      "covers": [
+        "Minigames/Motherlode Mine"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "pyramid-plunder",
+      "covers": [
+        "Minigames/Pyramid Plunder"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "rogues-den",
+      "covers": [
+        "Minigames/Rogues' Den"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "sorceress-s-garden",
+      "covers": [
+        "Minigames/Sorceress's Garden"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "stealing-artefacts",
+      "covers": [
+        "Minigames/Stealing artefacts"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "the-gauntlet",
+      "covers": [
+        "Minigames/The Gauntlet"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "the-mess",
+      "covers": [
+        "Minigames/The Mess"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tithe-farm",
+      "covers": [
+        "Minigames/Tithe Farm"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "trouble-brewing",
+      "covers": [
+        "Minigames/Trouble Brewing"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "vale-totems",
+      "covers": [
+        "Minigames/Vale Totems"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "volcanic-mine",
+      "covers": [
+        "Minigames/Volcanic Mine"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "warriors-guild",
+      "covers": [
+        "Minigames/Warriors' Guild"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "intelligence-gathering",
+      "covers": [
+        "Minigames/Intelligence Gathering"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "golem-crafting",
+      "covers": [
+        "Minigames/Golem crafting"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "barracuda-trials",
+      "covers": [
+        "Minigames/Barracuda Trials"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "burthorpe-games-room",
+      "covers": [
+        "Minigames/Burthorpe Games Room"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "rat-pits",
+      "covers": [
+        "Minigames/Rat Pits"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "shades-of-mort-ton",
+      "covers": [
+        "Minigames/Shades of Mort'ton"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tai-bwo-wannai-cleanup",
+      "covers": [
+        "Minigames/Tai Bwo Wannai Cleanup"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tears-of-guthix",
+      "covers": [
+        "Minigames/Tears of Guthix"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "blast-furnace",
+      "covers": [
+        "Minigames/Blast Furnace"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "chambers-of-xeric",
+      "covers": [
+        "Raids/Chambers of Xeric"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "theatre-of-blood",
+      "covers": [
+        "Raids/Theatre of Blood"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "tombs-of-amascut",
+      "covers": [
+        "Raids/Tombs of Amascut"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "the-fractured-archive",
+      "covers": [
+        "Raids/The Fractured Archive"
+      ],
+      "status": "todo"
+    }
+  ]
+}

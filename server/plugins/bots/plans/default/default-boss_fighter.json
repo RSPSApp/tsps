@@ -1,0 +1,233 @@
+{
+  "id": "default-boss_fighter",
+  "name": "Boss fighter (default setup)",
+  "description": "A new bot's levels, melee gear, trip supplies and the bank it packs again from, by its skill. After a death it gets back what it logged in with and is put back at its row's place.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "when": [
+          {
+            "params": {
+              "skill": "learner"
+            },
+            "setup": {
+              "skills": {
+                "attack": 70,
+                "strength": 70,
+                "defence": 70,
+                "hitpoints": 70,
+                "prayer": 45
+              },
+              "equipment": [
+                "Rune full helm",
+                "Amulet of strength",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune kiteshield",
+                "Rune boots",
+                "Combat bracelet",
+                "Rune scimitar"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Swordfish",
+                  1500
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "skill": "average"
+            },
+            "setup": {
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "defence": 80,
+                "hitpoints": 80,
+                "prayer": 70
+              },
+              "equipment": [
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Fighter torso",
+                "Dragon platelegs",
+                "Dragon defender",
+                "Dragon boots",
+                "Barrows gloves",
+                "Abyssal whip"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "knight-waves:wave": 8
+              },
+              "varbits": {
+                "kr_knightwaves_state": 8
+              }
+            }
+          },
+          {
+            "params": {
+              "skill": "expert"
+            },
+            "setup": {
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99
+              },
+              "equipment": [
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Avernic defender",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Abyssal whip"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Shark",
+                  1500
+                ]
+              ],
+              "attributes": {
+                "knight-waves:wave": 8
+              },
+              "varbits": {
+                "kr_knightwaves_state": 8
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

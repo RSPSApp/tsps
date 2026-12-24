@@ -97,12 +97,8 @@ function look({ Animation, Graphic, GraphicHeight, Projectile }) {
   };
 }
 
-/** Not against players; the passive depends on being in the tombs, so it is refreshed for the cast. */
-function canAttack(player, target) {
-  if (target?.isPlayer?.()) {
-    player.sendMessage("You can't use Tumeken's shadow against other players.");
-    return false;
-  }
+/** The passive depends on being in the tombs, so it is refreshed for the cast. */
+function canAttack(player) {
   api.getBonusManager().update(player);
   return true;
 }
@@ -111,6 +107,7 @@ function defineShadow() {
   const I = ids();
   return definePoweredStaff(api, {
     name: "Tumeken's shadow",
+    called: "Tumeken's shadow",
     chargesKey: CHARGES_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [[I.TUMEKENS_SHADOW, I.TUMEKENS_SHADOW_UNCHARGED_]],
@@ -257,7 +254,7 @@ function unchargeShadow({ player, item }) {
 
 module.exports = {
   name: "TumekensShadow",
-  description: "Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and cannot be used on players.",
+  description: "Adds Tumeken's shadow as a built-in-spell powered staff that triples magic bonuses, quadruples them in the Tombs of Amascut, and is used on players only in some minigames.",
   members: true,
   register(pluginApi) {
     api = pluginApi;

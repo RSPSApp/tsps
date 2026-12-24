@@ -35,6 +35,8 @@ const MATTHIAS_VARIANTS = {
   lost: "if-the-player-lost-the-falcon",
 };
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
+// On the tick a teleport out of the grounds lands, with the glove gone (rev 242 ee08cc19 t25259 and 46 more).
+const LEFT_GROUNDS_MESSAGE = "As you leave, Matthias' falcon flies back to him.";
 // The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox rev 242 ee08cc19 t17495,
 // rev 243 00650d2d t4967 / 920669 t5812): current_hint_arrow 5, a reset, the NPC arrow, overlay timer
 // script 5471, sound 528, and the spam catch line on the catch tick; 0, reset, sound 2581, and the spam
@@ -709,12 +711,19 @@ function login({ player }) {
   if (hasFalcon(player)) gloved.add(player);
 }
 
-function process() {
-  for (const player of gloved) {
-    const p = player.getLocation();
-    if (!hasFalcon(player)) gloved.delete(player);
-    else if (p.getZ() !== 0 || p.getX() < 2360 || p.getX() > 2399 || p.getY() < 3570 || p.getY() > 3620) cleanup({ player });
+/** Off the grounds the falcon goes back. Runs as a teleport lands, for the line on that tick, and every tick for the rest. */
+function leaveGrounds({ player }) {
+  if (!gloved.has(player)) return;
+  const p = player.getLocation();
+  if (!hasFalcon(player)) gloved.delete(player);
+  else if (p.getZ() !== 0 || p.getX() < 2360 || p.getX() > 2399 || p.getY() < 3570 || p.getY() > 3620) {
+    cleanup({ player });
+    player.sendMessage(LEFT_GROUNDS_MESSAGE);
   }
+}
+
+function process() {
+  for (const player of gloved) leaveGrounds({ player });
   const I = H.core.ItemIdentifiers;
   for (const [player, flight] of flights) {
     if (H.tick < flight.due) continue;
@@ -764,4 +773,4 @@ function cleanup({ player }) {
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, dialogueReturn, matthiasVariant, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, dialogueReturn, matthiasVariant, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, leaveGrounds, process, cleanup };

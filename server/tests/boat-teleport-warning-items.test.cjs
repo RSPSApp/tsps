@@ -170,6 +170,10 @@ const CASES = [
     name: "a teleport crystal", give: (f) => give(f, I.TELEPORT_CRYSTAL_1_), start: (f, id) => use(f, id, "Lletya"),
   },
   {
+    name: "a teleport crystal to Prifddinas", give: (f) => { questComplete(["song_of_the_elves"]); return give(f, I.TELEPORT_CRYSTAL_5_); },
+    start: (f, id) => use(f, id, "Prifddinas"),
+  },
+  {
     name: "an Iorwerth camp teleport", give: (f) => give(f, I.IORWERTH_CAMP_TELEPORT, 2), start: (f, id) => use(f, id, "Teleport"),
   },
   {

@@ -675,7 +675,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
 
     // Tracking: the object the visible tracks lead to reveals the next set, and the last one hides the kebbit.
     const t = player(), tracked = [];
-    t.counts.set(I.NOOSE_WAND, 1); t.sendMessage = m => tracked.push(m);
+    t.equipment.set(core.Equipment.WEAPON_SLOT, I.NOOSE_WAND); t.sendMessage = m => tracked.push(m);
     const trailAt = ([x, y, z]) => new core.GameObject(1, new core.Location(x, y, z), 10, 0, null);
     const segmentOf = varbit => Tracking.data.segments.find(s => s.varbit === varbit);
     const burrow = trailAt(Tracking.data.segments.find(s => s.burrow && s.kebbit === "feldip_weasel").start);

@@ -86,6 +86,7 @@ const REMNANT_SETS = [
 const REMNANT_LEVEL = 450;
 const REMNANT_PATH_LEVEL = 4;
 const KIT_LEVEL = 350;
+const KIT_POINTS = 1500;
 const ORNAMENT_LEVEL = 425;
 const PHALANX_LEVEL = 500;
 
@@ -328,8 +329,8 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
   };
   let remnantSlot = 0;
   if (raid.totalDeaths < 1) {
-    // Wiki (Masori crafting kit): none for a player who has the kit or a Masori assembler.
-    if (raidLevel >= KIT_LEVEL && ![I.MASORI_CRAFTING_KIT, I.MASORI_ASSEMBLER, I.MASORI_ASSEMBLER_BROKEN_].some((id) => owns(player, id))) add(I.MASORI_CRAFTING_KIT);
+    // Wiki (Masori crafting kit): "at least 1500 points", and none for a player who has the kit or a Masori assembler.
+    if (raidLevel >= KIT_LEVEL && points >= KIT_POINTS && ![I.MASORI_CRAFTING_KIT, I.MASORI_ASSEMBLER, I.MASORI_ASSEMBLER_BROKEN_].some((id) => owns(player, id))) add(I.MASORI_CRAFTING_KIT);
     if (raidLevel >= ORNAMENT_LEVEL && !owns(player, I.MENAPHITE_ORNAMENT_KIT)) add(I.MENAPHITE_ORNAMENT_KIT);
     if (raidLevel >= REMNANT_LEVEL) {
       const remnant = REMNANT_SETS.find(([key, path, invocations]) =>

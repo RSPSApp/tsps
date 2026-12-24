@@ -218,10 +218,11 @@ export function menuIconsWidth(s: string): number {
 
 function stripTagsForMeasure(s: string): string {
     if (!s) return "";
-    // <gt>/<lt> are glyph escapes, not formatting tags - they contribute width.
+    // <gt>/<lt>/<at> are glyph escapes, not formatting tags - they contribute width.
     return String(s)
         .replace(/<gt>/gi, ">")
         .replace(/<lt>/gi, "<")
+        .replace(/<at>/gi, "@")
         .replace(/<[^>]*>/g, "");
 }
 

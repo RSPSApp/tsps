@@ -65,10 +65,7 @@
  *    transform graphic/animation. It ends as a high priest rises and with the quest;
  *    sunlight/combat reversal and the custom name chathead
  *    are not simulated; "[goblin name]" placeholders play verbatim.
- *  - The Makeover Mage's Talk-to is owned by plugins/npcs/MakeOverMage.plugin.js
- *    (name hook, registers earlier), and Morris's Talk-to by FishingContest, so the
- *    mage's LOTG conversation is started when the player enters his house at stage 12
- *    and the whitefish is caught with Bait on the Hemenster fishing spots, or by using a
+ *  - Morris's Talk-to is owned by FishingContest, so the whitefish is caught with Bait on the Hemenster fishing spots, or by using a
  *    raw slimy eel on them (FishingContest owns Bait and asks here once the contest is won).
  *  - Grubfoot follows from "Follow me." (rsprox 1694) and joins the player again after a door or a teleport;
  *    his lines on the way and his turning back when led astray are not played, nor the pet-following
@@ -547,7 +544,6 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
   ];
   const TEMPLE_ZONE = { minX: 3690, maxX: 3800, minY: 4260, maxY: 4420, levels: [0] };
   const RING_ZONE = { minX: 2710, maxX: 2765, minY: 5200, maxY: 5245, levels: [0] };
-  const MAGE_ZONE = { minX: 2900, maxX: 2940, minY: 3305, maxY: 3345, levels: [0] };
   /** The room behind the crypt door. */
   const CRYPT_ZONE = { minX: 3739, maxX: 3745, minY: 4382, maxY: 4392, levels: [0] };
   const YUBIUSK_ZONE = { minX: 3500, maxX: 3900, minY: 4340, maxY: 4420, levels: [0] };
@@ -1282,6 +1278,12 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
       return hasBit(player, BIT_GUARDS_REFUSED)
         ? "imposter-among-goblins-talking-to-goblin-guards-talking-to-goblin-guards-again"
         : "imposter-among-goblins-talking-to-goblin-guards";
+    }
+    // Until he has given the whole recipe (STAGE_POTION), so a talk broken off can be had again.
+    if (npcId === MAKEOVER_MAGE_NPC_ID || npcId === NpcIdentifiers.MAKEOVER_MAGE) {
+      return stage === STAGE_REFUSED || stage === STAGE_MAGE
+        ? { page: PAGE, variant: "imposter-among-goblins-talking-to-the-makeover-mage" }
+        : null;
     }
     const priestTribe = PRIEST_TRIBE_BY_ID.get(npcId);
     if (priestTribe !== undefined) {
@@ -2655,13 +2657,6 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
     if (quest.getStage(player) === STAGE_TEMPLE && inZone(player, TEMPLE_ZONE)) {
       setStage(player, STAGE_SPHERE);
     }
-    if (
-      quest.getStage(player) === STAGE_REFUSED &&
-      inZone(player, MAGE_ZONE) &&
-      player.getDialogueManager?.()?.isActive?.() !== true
-    ) {
-      startTranscript(api, player, MAKEOVER_MAGE_NPC_ID, PAGE, "imposter-among-goblins-talking-to-the-makeover-mage");
-    }
     syncQuestNpcs(player);
   }
 
@@ -2906,7 +2901,6 @@ const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
   for (const zone of TRIBE_ENCLAVE_ZONES) api.onZoneEnter(zone, checkEnclaveMail);
   api.onZoneEnter(TEMPLE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);
-  api.onZoneEnter(MAGE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(YUBIUSK_ZONE, handleQuestZoneEnter);
   // 1 on arriving (rsprox 1694 tick 1909, 1702 tick 4779), 0 on leaving (ticks 2246 and 5645).
   api.onZoneEnter(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 1));

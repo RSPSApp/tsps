@@ -341,6 +341,9 @@ test("Zanik is follower_npc (lotg_zanik_follower 11261) from the arrival in the 
   const f = actor({ stage: 10 });
   const varp = () => f.p.getPacketSender().getVarp(447);
   const stage = (value) => { quest.setStage(f.p, value); PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() }); };
+  assert.equal(varp(), -1, "she waits while the player is outside the cave");
+  f.p.setLocation(new core.Location(2617, 9797, 0));
+  stage(10);
   const zanik = f.owned(11261);
   assert.equal(varp(), (11261 << 16) | zanik.getIndex(), "named on the way in");
   stage(12);
@@ -349,4 +352,15 @@ test("Zanik is follower_npc (lotg_zanik_follower 11261) from the arrival in the 
   assert.equal(varp() >>> 16, 11261, "with her in Yu'biusk");
   stage(54);
   assert.equal(varp(), -1);
+});
+
+test("the Makeover Mage's talk of goblins is his Talk-to until he has given the recipe, so a talk broken off can be had again", () => {
+  const variant = (stage, npcId) => PM.emitNpcDialogueVariant({ player: actor({ stage }).p, npcId });
+  const talk = { page: "Land of the Goblins", variant: "imposter-among-goblins-talking-to-the-makeover-mage" };
+  for (const npcId of [1306, 1307]) {
+    assert.deepEqual(variant(12, npcId), talk);
+    assert.deepEqual(variant(14, npcId), talk);
+    assert.notDeepEqual(variant(10, npcId), talk);
+    assert.notDeepEqual(variant(16, npcId), talk);
+  }
 });

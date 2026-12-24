@@ -50,6 +50,8 @@ const GFX = Object.freeze({
 });
 const SOUND = Object.freeze({ FLOAT: 3245, BURNS: 3243, THROWN: 2708 });
 const TEST_JINGLE = 116; // "balloon journey test"
+/** Song 147: live stops the island's music with it as the jingle starts (rsprox bcc1c3e9 ticks 1337, 1398, 2192). */
+const SILENCE = 147;
 const VARBIT_ZEP_MULTI_BASKET = 2867;
 
 /** The peasants' recorded spawns (all facing south) and their steps, in ticks after the copy opens (capture ticks 571-588). */
@@ -71,6 +73,8 @@ const SECOND_PAUSE = 24;
 /** From the continue that opens the copy, and the last line's continue to the real map and the fade in. */
 const OPEN_AFTER = 3;
 const BACK_AFTER = 3;
+/** From the fade in to its overlay closing (QuestScenes.fade). */
+const FADE_IN_TICKS = 3;
 const FIRST_FADE_IN_AFTER = 9;
 const SECOND_FADE_IN_AFTER = 7;
 /** The first test's talk carries on facing the cutscene Auguste, east (capture tick 509: 11 ticks after the copy opens). */
@@ -78,7 +82,7 @@ const FIRST_FACE_AUGUSTE_AFTER = FIRST_PAUSE - OPEN_AFTER;
 
 /** `ctx`: { setStage(player, stage), stages, onFirstDone(player), onSecondDone(player), onBasketBuilt(player), sync(player) }. */
 function createScenes(api, ctx) {
-  const { Animation, Graphic, Location } = api.core;
+  const { Animation, Graphic, Location, PlayerSession } = api.core;
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE, onEnd: sceneEnded });
   /** player -> { name, scene, back } while one of the scenes plays. */
   const playing = new Map();
@@ -137,14 +141,22 @@ function createScenes(api, ctx) {
     Scenes.actor(state.scene, NPC.AUGUSTE_CUTSCENE, CUTSCENE_AUGUSTE, SOUTH_WEST_OF_AUGUSTE);
   }
 
+  /** The test jingle over silence; `scene` keeps the silence until it ends, the real map until the next area's music. */
+  function testJingle(player, scene) {
+    if (scene) scene.rules.musicTrack = SILENCE;
+    player.getSession().setCurrentMusicTrack(SILENCE);
+    player.getPacketSender().sendJingle(TEST_JINGLE);
+  }
+
+  const holdMusic = (player, held) => player.setAttribute(PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
+
   /** The balloon goes up: the throw, its spotanim five cycles on, the camera, the fade in and the test jingle. */
   function setOff(player, graphic) {
     Scenes.face(player, SET_OFF_FACING);
     player.performAnimation(new Animation(ANIM.SET_OFF));
     player.performGraphic(Graphic.delayed(graphic, 5, 0));
-    const sender = player.getPacketSender();
-    sender.sendJingle(TEST_JINGLE);
-    sender.sendSoundEffect(SOUND.FLOAT, 1, 5, 0);
+    testJingle(player, playing.get(player)?.scene);
+    player.getPacketSender().sendSoundEffect(SOUND.FLOAT, 1, 5, 0);
   }
 
   /** A test's last line continued: fade out, the real map `BACK_AFTER` ticks later (`done` then), the fade in after. */
@@ -153,11 +165,14 @@ function createScenes(api, ctx) {
     Scenes.later(player, BACK_AFTER, () => {
       if (playing.get(player) !== state) return;
       done(player);
+      holdMusic(player, true);
       if (state.scene) Scenes.end(player, false, { release: false });
       if (state.back) player.moveTo(new Location(...state.back));
       finish(player, state);
       // The fade in closes its overlay three ticks on, as live does.
       Scenes.later(player, fadeInAfter - BACK_AFTER, () => Scenes.fade(player, false));
+      // Entrana's music comes back with that (rsprox bcc1c3e9 ticks 1374, 1427).
+      Scenes.later(player, fadeInAfter - BACK_AFTER + FADE_IN_TICKS, () => holdMusic(player, false));
     });
   }
 
@@ -279,7 +294,7 @@ function createScenes(api, ctx) {
       });
       Scenes.later(player, 10, () => {
         if (playing.get(player) !== state) return;
-        player.getPacketSender().sendJingle(TEST_JINGLE);
+        testJingle(player, null);
         camera(player, [2791, 3348, 1950], [2809, 3357, 400], 5, 10);
       });
       Scenes.later(player, 16, () => {

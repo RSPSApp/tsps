@@ -90,6 +90,9 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
   zep_multi_basket 2 (the balloon on the platform, never 1), a cutscene with the player on (2808,3354) and the camera
   from above; three ticks on the jingle and a climb away; the fade out six ticks after that and the cutscene's end
   three ticks later.
+- **Music.** The test jingle (116) plays over silence: song 147 with no fades on the same tick (public recording
+  bcc1c3e9 ticks 1337, 1398, 2192). After an experiment Entrana's music comes back as the fade in's overlay closes
+  (1374, 1427; ours with the usual fades, live without); after the basket nothing brings it back until the next area.
 
 ## The flight (balloon controls)
 

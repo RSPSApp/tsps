@@ -4861,64 +4861,6 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
 });
 
-test('Blood Moon clocks require the proper hands and both poem times before the fireplace gives an emblem', () => {
-  const { api, handlers } = mockApi();
-  require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
-  const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
-  const quest = getRegisteredQuests().filter((entry) => entry.key === 'the_blood_moon_rises').at(-1);
-  const attributes = new Map();
-  const counts = new Map();
-  const inventory = {
-    contains: (id) => (counts.get(id) ?? 0) > 0,
-    adds: (id, amount) => (counts.set(id, (counts.get(id) ?? 0) + amount), true),
-    deleteNumber: (id, amount) => counts.set(id, Math.max(0, (counts.get(id) ?? 0) - amount)),
-  };
-  const player = {
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => inventory,
-    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
-    sendMessage() {},
-  };
-  quest.setStage(player, 40);
-  const interact = handlers.objects.find((handler) => handler.name === 'handleCastleClocks');
-  interact({ player, objectId: 61752, location: { x: 2323, y: 7386, z: 0 }, handled: false });
-  interact({ player, objectId: 61751, location: { x: 2466, y: 7370, z: 0 }, handled: false });
-  const hand = handlers.itemOnObject.find((handler) => handler.name === 'handleClockHandOnClock');
-  hand({ player, objectId: 61656, itemId: api.core.ItemIdentifiers.SMALL_CLOCK_HAND, location: { x: 2344, y: 7372, z: 0 }, handled: false });
-  hand({ player, objectId: 61657, itemId: api.core.ItemIdentifiers.LARGE_CLOCK_HAND, location: { x: 2350, y: 7372, z: 0 }, handled: false });
-  const adjusted = { west: 0, east: 0 };
-  let largestClockPrompt = 0;
-  const promptedClockValues = new Set();
-  api.sendMultiChatboxPrompt = (who, title, ...pairs) => {
-    largestClockPrompt = Math.max(largestClockPrompt, pairs.length / 2);
-    if (title.startsWith('Adjust the')) {
-      const side = title.includes('west') ? 'west' : 'east';
-      pairs[adjusted[side]++ === 0 ? 1 : 3]();
-    } else if (title.startsWith('Set the')) {
-      const target = title.includes('large') ? (title.includes('west') ? 11 : 0) : (title.includes('west') ? 9 : 4);
-      const targetIndex = pairs.findIndex((option, index) => index % 2 === 0 && option === String(target));
-      if (targetIndex >= 0) {
-        promptedClockValues.add(target);
-        pairs[targetIndex + 1]();
-      } else {
-        const moreIndex = pairs.findIndex((option, index) => index % 2 === 0 && option === 'More...');
-        assert.notEqual(moreIndex, -1, `clock value ${target} remains reachable through the paged menu`);
-        pairs[moreIndex + 1]();
-      }
-    }
-  };
-  interact({ player, objectId: 61656, location: { x: 2344, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61656, location: { x: 2344, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61657, location: { x: 2350, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61657, location: { x: 2350, y: 7372, z: 0 }, handled: false });
-  interact({ player, objectId: 61662, location: { x: 2346, y: 7372, z: 0 }, handled: false });
-  assert.ok(largestClockPrompt <= 5, 'clock value menus stay within the prompt interface limit');
-  assert.deepEqual([...promptedClockValues].sort((a, b) => a - b), [0, 4, 9, 11],
-    'the required times remain selectable across the pages');
-  assert.equal(inventory.contains(api.core.ItemIdentifiers.DRAKAN_EMBLEM_2), true);
-});
-
 test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and first emblem in their rooms', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);

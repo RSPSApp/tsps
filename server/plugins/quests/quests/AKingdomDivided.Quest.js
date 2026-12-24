@@ -23,7 +23,7 @@
  *   34 Rose's diary taken (display empty 34-35)
  *   35 Martin hands over Rose's note
  *   36 Rose's note read
- *   42 Forthos Ruins (stone piles 42-48, vines cut at 46)
+ *   42 Forthos Ruins (stone piles 42-48); 44 talked to Martin there, 46 vines cut, 48 panel checked
  *   50 Forthos panel open (open 50-54)
  *   52 second note taken; go to the Settlement Ruins
  *   56 Settlement Ruins (panel op 52-63)
@@ -32,7 +32,8 @@
  *   64 Settlement panel open (64-68)
  *   66 The Legless Faun (panel op 66-73)
  *   70 statues phase (pillar/battlement 70-78)
- *   74 final note / Martin's arrest
+ *   72 the panel's order read; 74 statues pressed, final note / Martin's arrest
+ *   76 Martin arrested, final note unread
  *   78 the shack's hidden trapdoor opens (78 only)
  *   82 Rose found in the basement (bed named 82-106)
  *   84 Orson revealed; go to Molch (Orson 84-104)
@@ -80,11 +81,6 @@
  *    plays on the pier as recorded (akd/Judge.AKingdomDivided.js). Xamphur's
  *    plays in a copy of the lab as recorded, from the talk overheard behind
  *    its gate on (akd/Xamphur.AKingdomDivided.js).
- *  - The Forthos ROSE stone-pile combination is simplified: inspecting all
- *    four piles reveals the word, then checking the panel opens it (no
- *    per-player random digit entry UI exists).
- *  - The Legless Faun statue ordering is simplified: the panel gives the
- *    order, inspecting the statues advances the puzzle.
  *  - The Hughes house optional clue objects each give their wiki item once,
  *    but the exact per-object clue mapping is approximate.
  *  - Yama: the boss NPCs exist in the cache (14176 Yama, 14179-14185) but
@@ -152,7 +148,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_NOTE = 35;
   const STAGE_NOTE_READ = 36;
   const STAGE_FORTHOS = 42;
-  const STAGE_FORTHOS_PANEL = 50;
+  const STAGE_FORTHOS_SEARCH = 44;
   const STAGE_FORTHOS_NOTE = 52;
   const STAGE_SETTLEMENT = 56;
   const STAGE_ASSASSIN = 57;
@@ -164,7 +160,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_FAUN = 66;
   const STAGE_FAUN_TALK = 67;
   const STAGE_FAUN_PANEL = 70;
-  const STAGE_FAUN_NOTE = 74;
+  const STAGE_FAUN_ORDER_READ = 72;
+  const STAGE_FAUN_STATUES = 74;
+  const STAGE_MARTIN_ARRESTED = 76;
   const STAGE_SHACK = 78;
   const STAGE_BASEMENT = 82;
   const STAGE_ORSON = 84;
@@ -360,14 +358,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   /** Outside Kourend Castle, where the quest goes on once he is dead. */
   const AFTER_JUDGE = [1634, 3684, 0];
   const ARCHIVE_DISPLAY_ID = 42443; // (1559,10219,0)
-  const FORTHOS_VINES_ID = 42444; // (1671,3577,0)
-  const FORTHOS_PANEL_ID = 42445; // (1672,3579,0)
-  const FORTHOS_STONE_PILE_ID = 42446; // four piles around the ruin
   const SETTLEMENT_PANEL_ID = 42447; // (1543,3892,0)
-  const PISCARILIUS_PANEL_ID = 42448; // (1768,3686,1)
-  const PISCARILIUS_STATUE_IDS = [42453, 42451, 42455, 42452, 42454]; // Lovakengj, Arceuus, Shayzien, Hosidius, Piscarilius
-  const PISCARILIUS_PILLAR_ID = 42449; // (1772,3680,0)
-  const PISCARILIUS_BATTLEMENT_ID = 42450; // (1772,3679,1)
   const ROSE_BASEMENT_ENTRY_ID = 42456; // (1281,3763,0) shack crates/trapdoor
   const ROSE_BASEMENT_LADDER_ID = 41853; // basement exit ladder
   const SHACK_LANDING = { x: 1280, y: 3764, z: 0 };
@@ -383,12 +374,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const HOSIDIUS_OFFICE_CHEST_ID = 41931; // (1898,9957,0) Picklock
   const DOORS_OF_DINH_ID = ObjectIdentifiers.DOORS_OF_DINH; // 29322 (1627,3964,0)
 
-  const FORTHOS_STONE_TILES = [
-    { x: 1670, y: 3575 },
-    { x: 1672, y: 3571 },
-    { x: 1678, y: 3567 },
-    { x: 1680, y: 3576 },
-  ];
   const HUGHES_HOUSE_ZONE = { minX: 1665, maxX: 1690, minY: 3672, maxY: 3690, levels: [0, 1, 2] };
   const FORTHOS_ZONE = { minX: 1660, maxX: 1690, minY: 3560, maxY: 3590, levels: [0] };
   const SETTLEMENT_ZONE = { minX: 1530, maxX: 1560, minY: 3880, maxY: 3905, levels: [0] };
@@ -429,9 +414,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const JUDGE_BEGIN_TEXT = "Now, in the name of Yama, let us begin.";
   const ACCORD_NAMED_TEXT = "I name this declaration Rose's Accord.";
 
-  const STONE_PILES_ATTRIBUTE = "quest.a_kingdom_divided.stone-piles";
-  const VINES_ATTRIBUTE = "quest.a_kingdom_divided.vines-cut";
-  const STATUES_ATTRIBUTE = "quest.a_kingdom_divided.statues";
   const RECRUITED_ATTRIBUTE = "quest.a_kingdom_divided.recruited";
   const HELPED_ATTRIBUTE = "quest.a_kingdom_divided.helped";
   const LAMPS_ATTRIBUTE = "quest.a_kingdom_divided.lamps-rubbed";
@@ -450,7 +432,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const SETTLEMENT_NOTE_ATTRIBUTE = "quest.a_kingdom_divided.settlement-note-seen";
   const MARTIN_PRISON_ATTRIBUTE = "quest.a_kingdom_divided.martin-prison-told";
   const KANDUR_ACCORD_ATTRIBUTE = "quest.a_kingdom_divided.kandur-accord";
-  const FAUN_ORDER_ATTRIBUTE = "quest.a_kingdom_divided.faun-order";
 
   const RESPAWN_KOUREND = "kourend";
 
@@ -674,7 +655,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         ? "kourend-s-last-princess-talking-to-martin-holt-at-the-settlement-ruins-talking-to-martin-holt-again-before-leaving"
         : "kourend-s-last-princess-talking-to-martin-holt-at-the-settlement-ruins-talking-to-martin-holt-again-after-defeating-the-assassin";
     }
-    if (stage < STAGE_FAUN_NOTE) return "kourend-s-last-princess-talking-to-martin-holt-at-the-legless-faun";
+    if (stage < STAGE_SHACK) return "kourend-s-last-princess-talking-to-martin-holt-at-the-legless-faun";
     if (stage < STAGE_ARREST) {
       // Imprisoned in Shayzien for the Lady Lovakengj favour.
       return countAttribute(player, MARTIN_PRISON_ATTRIBUTE)
@@ -1386,6 +1367,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (MARTIN_STORY_IDS.has(npcId)) {
+      // rsprox 243/970867 tick 5268
+      if (stage === STAGE_FORTHOS && text.includes("There must be something hidden nearby")) {
+        quest.setStage(player, STAGE_FORTHOS_SEARCH);
+        return;
+      }
       if (text.includes(MARTIN_SPLIT_TEXT) && stage >= STAGE_NOTE_READ && stage < STAGE_FORTHOS) {
         quest.setStage(player, STAGE_FORTHOS);
         player.sendMessage("You agree to meet Martin at the Forthos Ruins, north-east of the Woodcutting Guild.");
@@ -1565,8 +1551,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
         return;
       }
       case "l6apnj": // Martin is taken away; the arrest cutscene ends
-        quest.setStage(player, STAGE_SHACK);
-        player.sendMessage("Martin is arrested by Tomas Lawry. Read the note - it points to a shack west of fairy ring CIR.");
+        quest.setStage(player, STAGE_MARTIN_ARRESTED);
+        player.sendMessage("Martin is arrested by Tomas Lawry. Read Rose's final note.");
         return;
       case "I2Qmi5": // the basement cutscene ends
         quest.setStage(player, STAGE_ORSON);
@@ -1737,6 +1723,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   const judgeFight = require("../akd/Judge.AKingdomDivided")(api, { scenes: Scenes, exit: JUDGE_EXIT, onSpawn: prayBossProtections });
 
+  const riddles = require("../akd/Riddles.AKingdomDivided")(api, {
+    stageOf, setStage: (player, stage) => quest.setStage(player, stage), giveNote, noteIds: ROSE_NOTE_ITEM_IDS,
+    arrest: (player) => play(player, 10890, "kourend-s-last-princess-martin-s-arrest"),
+  });
+
   const xamphurFight = require("../akd/Xamphur.AKingdomDivided")(api, {
     scenes: Scenes, exit: XAMPHUR_EXIT, onSpawn: prayBossProtections, say: playBetween,
     setStage: (player, stage) => { if (stageOf(player) < stage) quest.setStage(player, stage); },
@@ -1822,6 +1813,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     sender.sendVarbit(VARBIT_HUGHES_RECEIPT, stage > STAGE_HOUSE || inspectedReceipt(player) ? 1 : 0);
     const appearance = stage >= STAGE_HOUSES || queenStage >= 8 ? 1 : 0;
     sender.sendVarbit(VARBIT_QUEEN_VISIBLE, Math.max(sender.getVarbit(VARBIT_QUEEN_VISIBLE), appearance));
+    riddles.syncStatues(player);
     sender.sendVarbit(VARBIT_ORSON_LOOKOUT, stage >= STAGE_MEETING && stage < STAGE_ACCORD ? 1 : 0);
   }
 
@@ -1933,62 +1925,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
   }
 
-  function cutForthosVines(player) {
-    if (stageOf(player) < STAGE_FORTHOS || stageOf(player) >= STAGE_FORTHOS_NOTE) {
-      player.sendMessage("You have no reason to cut these vines.");
-      return;
-    }
-    if (countAttribute(player, VINES_ATTRIBUTE)) {
-      player.sendMessage("The vines are already cut.");
-      player.moveTo(new Location(1671, 3579, player.getLocation().getZ()));
-      return;
-    }
-    player.setAttribute(VINES_ATTRIBUTE, 1);
-    player.sendMessage("You cut through the vines and squeeze into the hidden room.");
-    player.moveTo(new Location(1671, 3579, player.getLocation().getZ()));
-  }
-
-  function searchForthosPile(player, tile) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FORTHOS || stage >= STAGE_FORTHOS_PANEL) {
-      player.sendMessage("You search the stone pile but find nothing.");
-      return;
-    }
-    const index = FORTHOS_STONE_TILES.findIndex((entry) => entry.x === tile.x && entry.y === tile.y);
-    if (index < 0) return;
-    if (bitAttribute(player, STONE_PILES_ATTRIBUTE, index)) {
-      player.sendMessage("You have already read this stone pile.");
-      return;
-    }
-    setBitAttribute(player, STONE_PILES_ATTRIBUTE, index);
-    const letters = ["R", "O", "S", "E"];
-    player.sendMessage(`The inscription reads: ${letters[index]} - ${1 + index}.`);
-    if (countAttribute(player, STONE_PILES_ATTRIBUTE) === (1 << FORTHOS_STONE_TILES.length) - 1) {
-      player.sendMessage("The word ROSE is clear now. Check the panel behind the vines.");
-    }
-  }
-
-  function checkForthosPanel(player) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FORTHOS || stage >= STAGE_FORTHOS_NOTE) {
-      player.sendMessage("The panel is closed and silent.");
-      return;
-    }
-    if (stage >= STAGE_FORTHOS_PANEL) {
-      player.sendMessage("You have already taken the note.");
-      return;
-    }
-    if (!countAttribute(player, VINES_ATTRIBUTE)) {
-      player.sendMessage("The panel is behind the vines to the south.");
-      return;
-    }
-    quest.setStage(player, STAGE_FORTHOS_PANEL);
-    if (!held(player, ROSE_NOTE_ITEM_IDS[1])) {
-      giveNote(player, 1, "You set the dials to ROSE. The panel opens and you take a note.");
-    }
-    player.sendMessage("Read the note, then talk to Martin.");
-  }
-
   function searchSettlementPanel(player) {
     const stage = stageOf(player);
     if (stage < STAGE_SETTLEMENT || stage >= STAGE_FAUN) {
@@ -2013,56 +1949,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
       player.setAttribute(SETTLEMENT_NOTE_ATTRIBUTE, 1);
       player.sendMessage("Read the note, then talk to Martin.");
     }
-  }
-
-  function searchFaunPanel(player) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FAUN || stage >= STAGE_FAUN_NOTE) {
-      player.sendMessage("The panel is closed.");
-      return;
-    }
-    // The pillar only gains its Climb option from stage 70 (cache transform), so
-    // the order is read on the first check at any Faun stage and from then the
-    // player can climb up to it.
-    if (!countAttribute(player, FAUN_ORDER_ATTRIBUTE)) {
-      player.setAttribute(FAUN_ORDER_ATTRIBUTE, 1);
-      if (stage < STAGE_FAUN_PANEL) quest.setStage(player, STAGE_FAUN_PANEL);
-      player.sendMessage("The panel names the cities in order: Lovakengj, Arceuus, Shayzien, Hosidius, Piscarilius. Press the matching statues below.");
-      return;
-    }
-    if (countAttribute(player, STATUES_ATTRIBUTE) < 5) {
-      player.sendMessage("You must press the five statues in the order shown first.");
-      return;
-    }
-    if (!held(player, ROSE_NOTE_ITEM_IDS[3])) {
-      giveNote(player, 3, "Something clicks. You climb back up and take the final note from the panel.");
-    }
-    quest.setStage(player, STAGE_FAUN_NOTE);
-    play(player, 10890, "kourend-s-last-princess-martin-s-arrest");
-  }
-
-  function pressFaunStatue(player, objectId) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FAUN_PANEL || stage >= STAGE_FAUN_NOTE) {
-      player.sendMessage("The statue is fixed in place.");
-      return;
-    }
-    const pressed = countAttribute(player, STATUES_ATTRIBUTE);
-    if (pressed >= 5) {
-      player.sendMessage("You have already pressed all five statues.");
-      return;
-    }
-    if (PISCARILIUS_STATUE_IDS[pressed] !== objectId) {
-      player.setAttribute(STATUES_ATTRIBUTE, objectId === PISCARILIUS_STATUE_IDS[0] ? 1 : 0);
-      player.sendMessage(objectId === PISCARILIUS_STATUE_IDS[0]
-        ? "The first statue sinks with a click. (1/5)"
-        : "The statue doesn't move. The panel named the cities in a specific order.");
-      return;
-    }
-    player.setAttribute(STATUES_ATTRIBUTE, pressed + 1);
-    player.sendMessage(pressed + 1 >= 5
-      ? "The fifth statue sinks with a click. Climb up and check the panel again."
-      : `The statue sinks with a click. (${pressed + 1}/5)`);
   }
 
   function searchTattyBed(player) {
@@ -2184,9 +2070,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
       }
       return;
     }
-    if (PISCARILIUS_STATUE_IDS.includes(objectId)) {
+    if (riddles.handleObject(event, tile)) {
       event.handled = true;
-      pressFaunStatue(player, objectId);
       return;
     }
     if (LIZARD_EGG_OBJECT_IDS.has(objectId)) {
@@ -2206,37 +2091,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
         event.handled = true;
         searchArchiveDisplay(player);
         return;
-      case FORTHOS_VINES_ID:
-        event.handled = true;
-        cutForthosVines(player);
-        return;
-      case FORTHOS_PANEL_ID:
-        event.handled = true;
-        checkForthosPanel(player);
-        return;
-      case FORTHOS_STONE_PILE_ID:
-        if (tile) {
-          event.handled = true;
-          searchForthosPile(player, tile);
-        }
-        return;
       case SETTLEMENT_PANEL_ID:
         event.handled = true;
         searchSettlementPanel(player);
-        return;
-      case PISCARILIUS_PANEL_ID:
-        event.handled = true;
-        searchFaunPanel(player);
-        return;
-      case PISCARILIUS_PILLAR_ID: // climb to the pub's upper floor
-        event.handled = true;
-        player.moveTo(new Location(1772, 3680, 1));
-        player.sendMessage("You climb up the pillar onto the pub's upper floor.");
-        return;
-      case PISCARILIUS_BATTLEMENT_ID: // climb back down
-        event.handled = true;
-        player.moveTo(new Location(1772, 3679, 0));
-        player.sendMessage("You climb back down to the ground floor.");
         return;
       case ROSE_BASEMENT_ENTRY_ID:
         if (inZone(SHACK_ZONE, tile)) {
@@ -2308,17 +2165,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
   }
 
-  /** Statues of the Great Kourend puzzle (any "Statue" object in the pub). */
-  function handleStatue(event) {
-    const { player, objectId } = event;
-    if (!player || typeof player.getAttribute !== "function") return false;
-    const stage = stageOf(player);
-    if (stage < STAGE_FAUN_PANEL || stage >= STAGE_FAUN_NOTE) return false;
-    event.handled = true;
-    pressFaunStatue(player, objectId);
-    return true;
-  }
-
   // ==========================================================================
   // Items
   // ==========================================================================
@@ -2349,6 +2195,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       player.setAttribute(SETTLEMENT_NOTE_ATTRIBUTE, 1);
       if (stageOf(player) < STAGE_SETTLEMENT_DONE) quest.setStage(player, STAGE_SETTLEMENT_DONE);
     } else if (itemId === ROSE_NOTE_ITEM_IDS[3]) {
+      if (stageOf(player) === STAGE_MARTIN_ARRESTED) quest.setStage(player, STAGE_SHACK);
       lines.push("The final note points to a shack west of fairy ring CIR, south of Mount Karuulm.");
     } else if (itemId === RESEARCH_NOTES_ITEM_ID) {
       lines.push("The note reveals Xamphur was behind the events of The Ascent of Arceuus.");
@@ -2639,18 +2486,34 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should search the shack.",
       ];
     }
-    if (stage >= STAGE_FAUN_NOTE) {
+    if (stage >= STAGE_MARTIN_ARRESTED) {
       return [
-        "<str>I solved the Legless Faun's statue puzzle and took the final</str>",
-        "<str>note, but Tomas arrested Martin on the Council's orders.</str>",
+        "<str>Martin was arrested by Tomas Lawry.</str>",
+        "",
+        held(player, ROSE_NOTE_ITEM_IDS[3])
+          ? "I should read <col=800000>Rose's final note</col>."
+          : "I should check the upstairs panel at The Legless Faun.",
       ];
     }
-    if (stage >= STAGE_FAUN_PANEL) {
+    if (stage >= STAGE_FAUN_STATUES) {
+      return [
+        "<str>At The Legless Faun I pressed the five statues in order.</str>",
+        "",
+        "I should check the <col=800000>panel</col> again.",
+      ];
+    }
+    if (stage >= STAGE_FAUN_ORDER_READ) {
       return [
         "<str>At The Legless Faun the panel named the cities in order.</str>",
         "",
         "I should press the <col=800000>five statues</col> in that order and",
         "check the panel again.",
+      ];
+    }
+    if (stage >= STAGE_FAUN_PANEL) {
+      return [
+        "I should check the <col=800000>panel</col> upstairs at",
+        "<col=800000>The Legless Faun</col>.",
       ];
     }
     if (stage >= STAGE_FAUN) {
@@ -2857,9 +2720,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(KANDUR_ACCORD_ATTRIBUTE);
   api.persistAttribute("quest.a_kingdom_divided.clues");
   api.persistAttribute("quest.a_kingdom_divided.tatty-note");
-  api.persistAttribute(STONE_PILES_ATTRIBUTE);
-  api.persistAttribute(VINES_ATTRIBUTE);
-  api.persistAttribute(STATUES_ATTRIBUTE);
   api.persistAttribute(FUGGY_TOLD_ATTRIBUTE);
   api.persistAttribute(RECEIPT_READ_ATTRIBUTE);
   api.persistAttribute(TOMAS_MISLED_ATTRIBUTE);
@@ -2870,7 +2730,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(JORRA_DONE_ATTRIBUTE);
   api.persistAttribute(FORTHOS_NOTE_ATTRIBUTE);
   api.persistAttribute(SETTLEMENT_NOTE_ATTRIBUTE);
-  api.persistAttribute(FAUN_ORDER_ATTRIBUTE);
   api.persistAttribute(`${HELPED_ATTRIBUTE}.piscarilius`);
   api.persistAttribute(`${HELPED_ATTRIBUTE}.arceuus`);
   api.persistAttribute(`${HELPED_ATTRIBUTE}.lovakengj`);
@@ -2912,12 +2771,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onObjectInteraction(handleObjectInteraction);
-  api.onObjectInteraction("Statue", {
-    Inspect: handleStatue,
-    Push: handleStatue,
-    Press: handleStatue,
-    "Press statue": handleStatue,
-  });
   api.onItemAction(handleItemAction);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject);

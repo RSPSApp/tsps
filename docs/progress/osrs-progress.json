@@ -30373,12 +30373,13 @@
               "varp:307",
               "text:Nature Spirit"
             ],
-            "verifiedCommit": "7a1e76dec0117a4b2a17d0c5d9500a459042c803",
+            "verifiedCommit": "05ef43fb75c49223e226b556d4961be330300cd4",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "The quest page says the island is safe from both swamp decay and ghasts; a ghast that drifted over rots food there (f2d78b67 t10462) and another just misses (t10406). Only the decay is turned away.",
-              "Swamp decay: the Wiki says a running timer goes on when the player leaves and comes back; coming into the map zone by the southern bridge (3424-3431, 3328-3335) starts its two minutes again (f2d78b67 t11236-11437, e4757109 t1832-2033, 59a6ff70 t1812-2013, rsprox.net 1635 t26-227, 1638 t4388-4589).",
-              "Swamp decay: the Wiki says a carried blessed sickle stops the timer from starting; after a login in that zone with it the strike's line comes every 200 ticks (d3035462 t200, t400)."
+              "Swamp decay: the Wiki says a running timer goes on when the player leaves and comes back; coming into the map zone by the southern bridge (3424-3431, 3328-3335) starts its two minutes again (f2d78b67 t11236-11437, e4757109 t1832-2033, 59a6ff70 t1812-2013, rsprox.net 1635 t26-227, 1638 t2108-2309, t4388-4589), and coming back in by the north gate starts a running timer again (bf485a95 t1923, 246a7568 t4476, rsprox.net 1638 t1014-1214).",
+              "Swamp decay: the Wiki says a carried blessed sickle stops the timer from starting; after a login in or crossing of the southern bridge zone with it, the timer runs and sends \"The blessed sickle prevents the swamp from decaying you.\" with graphic 255 every 200 ticks (d3035462 t200, t400, e4757109 t2033, f2d78b67 t11437), while Filliman's camp aura comes first in the plane-0 grotto (e4757109 t1650, 246a7568 t4962) and the finished plane-1 grotto ends the effect (rsprox.net 1638 t3513).",
+              "Swamp decay: the Wiki lists Fairy Ring BKR as a timer-starting entrance; rsprox.net 1638 teleports via BKR to (3469, 3431, 0) at t789 and spends 215 ticks in the swamp (t789-1004) without a strike until entering through the north gate at t1014."
             ],
             "captureRequest": {
               "needed": true,
@@ -30389,7 +30390,9 @@
                 "Lose the mirror, the journal, the spell, the pouch and the blessed sickle, and ask for each again.",
                 "Fill the druid pouch from a pack that holds more than three pears, stems and fungi mixed.",
                 "Die, teleport and log out during the ritual, the transformation, the sickle's blessing and the altar scene; kill a revealed ghast with a ring of recoil.",
-                "Open the quest journal at stages 15, 45, 70 without a sickle and 80."
+                "Open the quest journal at stages 15, 45, 70 without a sickle and 80.",
+                "Enter Mort Myre carrying a Rod of Ivandis (with and without an existing decay timer), and re-enter via the north gate carrying a blessed sickle while a decay timer is running.",
+                "Trigger invisible ghast attempts while wearing Morytania legs 4 or with the Morytania Easy diary complete."
               ]
             },
             "aspects": [
@@ -30448,7 +30451,8 @@
                     "worldActivity": "normal world 662",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Varp 307: 10 with the warning's Enter (t3035), 30 as \"It's all coming back to me now...\" is continued (t3212)."
+                      "Varp 307: 10 with the warning's Enter (t3035), 30 as \"It's all coming back to me now...\" is continued (t3212).",
+                      "Varp 307: ghast kills 95, 100, 105 on the tick each starts to fall (t3721, t3757, t3801)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/b63de824bdba4e69aa92d65753388aa8/?from=2940&to=3870"
                   },
@@ -30463,14 +30467,25 @@
                       "Varp 307: 10 with the warning's Enter (t1491), 30 as the same line is continued (t1752)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/bf485a952c0e4e8f80e94685235f2e6e/?from=1380&to=2520"
+                  },
+                  {
+                    "id": "rsprox.com:d30354628ae147f1862ab1a8685d2e2a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-07",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 307: ghast kills 95, 100, 105 on the tick each starts to fall (t136, t292, t438)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d30354628ae147f1862ab1a8685d2e2a/?from=0&to=540"
                   }
                 ],
                 "uncovered": [
-                  "On main a ghast counts two ticks after it starts to fall; live counts it as it starts (b63de824 t3721, t3757, t3801, d3035462 t136, t292, t438).",
                   "A refused start, and stage 15 (Filliman met without the amulet of ghostspeak), which is the Wiki's: no public recording found.",
                   "Live also updates the recent-quests varps (6230 to 6234); not on main."
                 ],
-                "notes": "Now as recorded (#10174): the way in at the swamp gate shows its warning screen first (interface 580), and \"Enter\" is stage 10 (b63de824 t3034-t3036, bf485a95 t1489-t1491); the journal goes, with stage 30, as \"It's all coming back to me now...\" is continued and not as it is handed over (b63de824 t3211-t3212, bf485a95 t1747-t1752)."
+                "notes": "Now as recorded (#10174): the way in at the swamp gate shows its warning screen first (interface 580), and \"Enter\" is stage 10 (b63de824 t3034-t3036, bf485a95 t1489-t1491); the journal goes, with stage 30, as \"It's all coming back to me now...\" is continued and not as it is handed over (b63de824 t3211-t3212, bf485a95 t1747-t1752). Each revealed ghast now counts toward stages 95, 100 and 105 on the tick its death animation starts (b63de824 t3721, t3757, t3801, d3035462 t136, t292, t438)."
               },
               {
                 "id": "implement-dialogue-branches",
@@ -30654,7 +30669,8 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Offerings laid with Filliman away (t4594-4602), Filliman beside the water (t4653), the aura in the grotto (t4962)."
+                      "Offerings laid with Filliman away (t4594-4602), Filliman beside the water (t4653), the aura in the grotto (t4962).",
+                      "North gate restarting a running decay timer after teleport-out (t4336 aura, t4476 gate, no t4536 strike)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/246a75687d774303bc4aab9b9ebc6378/?from=3930&to=5040"
                   },
@@ -30702,7 +30718,8 @@
                     "worldActivity": "normal world 309",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The Bloom, the pouch filled (t2241), the pouch lying in the grotto (t2138-2155)."
+                      "The Bloom, the pouch filled (t2241), the pouch lying in the grotto (t2138-2155).",
+                      "Chat-deferred decay (t1773-t1801), north gate restarting a running decay timer (t1923, no t2001 strike), blessed sickle decay line (t2401)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/bf485a952c0e4e8f80e94685235f2e6e/?from=1380&to=2520"
                   },
@@ -30726,7 +30743,8 @@
                     "worldActivity": "normal world 440",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Two ghasts' attacks on one tick (t1536), the crossing's fall (t904, t1215)."
+                      "Two ghasts' attacks on one tick (t1536), the crossing's fall (t904, t1215).",
+                      "Rot outlier 42 ticks (t870-t912), 121-tick chat wait before Filliman's aura fires on close (t1085-t1206)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/872da6770b9641a98281604eaccb5339/?from=660&to=1947"
                   },
@@ -30738,7 +30756,7 @@
                     "worldActivity": "-",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The ghasts' attempts by how the last one ended (t1099-t2381), a hit with no food to rot (t1731-t1732), revealed ghasts turning invisible again (t1121-t1171, t1161-t1231, t1309-t1369), swamp decay from the southern bridge (t26-t227)."
+                      "The ghasts' attempts at distance 1-2 from prior tick tile and gaps by how the last ended (t1055-t2407: 20 after pouch reveal, 26 after miss, 52 after rot or hit, 50 after kill at t1217-t1267), 8 hits with no food to rot (t1731-t2407, 1-tick delayed 1-3 wound and hit sounds 518-521), 8 unfought revealed ghasts turning invisible again (seven in 50 to 70 ticks t1121-t1399, once 25 ticks at t1269-t1294), swamp decay from the southern bridge (t26-t227)."
                     ],
                     "excerptRef": "https://rsprox.net/download/1635"
                   },
@@ -30750,26 +30768,24 @@
                     "worldActivity": "-",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The ghasts' attempts (t1044-t1524), a hit with no food to rot (t1226-t1227), swamp decay from the north gate (t1014-t1214) and from the southern bridge (t4388-t4589), none on the island (t3572-t4236)."
+                      "Fairy Ring BKR arrival at t789 with 215 ticks in the swamp and no decay strike until north gate entry (t1014-t1214, 200 ticks), 20 ghast attempts at distance 1-2 (t793-t4472), 7 hits with no food to rot (t991-t1446, 52-53 tick gaps), southern bridge 201-tick restarts (t2108-t2309, t4388-t4589), jump-deferred decay (t2909-t2913), plane-1 finished grotto ending decay (t3513), 664 ticks on the island without a strike (t3572-t4236), 50-tick post-kill gap (t4422-t4472)."
                     ],
                     "excerptRef": "https://rsprox.net/download/1638"
                   }
                 ],
                 "uncovered": [
-                  "The ghasts' attempts: on main from up to 8 tiles, every 12 to 30 ticks. Recorded: from 1 or 2 tiles in all 103 attempts, 26 ticks after a miss, mostly 52 after food rots or the player is hurt, 20 after the pouch reveals one, mostly 50 after a revealed one dies, and none during a fight (rsprox.net 1635 t1099-t2381, 1638 t1044-t1524, d3035462 t136-t186, t292-t342).",
-                  "With no food to rot, on main the ghast hurts at once and without a word; live sends \"A supernatural force draws energy from you.\" with the shout, and the wound and the player's cry a tick later (rsprox.net 1635 t1731-t1732, 1638 t1226-t1227).",
-                  "On main Filliman's camp turns the ghasts away; on live one that drifts over attacks there (f2d78b67 t10406, t10462).",
-                  "On main a ghast the pouch is used on strikes too, where live's stands still (b63de824 t3683, t3734, t3768); the last charge lacks \"You have nothing left in your druid pouch!\" (b63de824 t3768, d3035462 t342); and a ghast's death lacks its burst (265) and 30 Prayer experience (b63de824 t3721, d3035462 t136).",
-                  "A revealed ghast nobody fights turns invisible again after 50 to 70 ticks on live (rsprox.net 1635 t1121-t1171, t1161-t1231, t1309-t1369); on main it stays until it is killed.",
-                  "Live keeps one ghast that changes type in place, and two can attack on one tick (872da677 t1536); on main the revealed form is a second NPC only its owner sees, and a player meets one attempt at a time.",
-                  "On main the swamp decay's timer does not start again at the southern bridge (rsprox.net 1635 t26-t227, f2d78b67 t11236-t11437) or the north gate (bf485a95 t1923, 246a7568 t4476), strikes during a talk or a jump instead of after it (e4757109 t1616-t1650, 7be30aa0 t7432-t7510), ends in the grotto where live's aura turns it away (246a7568 t4962, e4757109 t1650), and stops with the blessed sickle where live sends its line (d3035462 t200, t400, e4757109 t2033).",
-                  "Only an entrance starts the decay's timer on live (none on the island in rsprox.net 1638 t3572-t4236); on main any step into the swamp does.",
+                  "A revealed ghast nobody fights turns invisible again on live (50 to 70 ticks in seven of eight reverts in rsprox.net 1635 t1121-t1399, once 25 ticks at t1269-t1294); here it stays until killed or logout.",
+                  "Live keeps one ghast that changes type in place, and two can attack on one tick (872da677 t1536); here the revealed form is a second owner-only NPC, and a player meets one attempt at a time.",
+                  "Unexplained shorter ghast gaps on live: after a rot once 27 ticks (b63de824 t3631) and once 42 ticks (872da677 t870); after a revealed ghast's death 30 to 34 ticks in five of thirteen kills (e4757109 t1830, 7be30aa0 t8256, t8320, 59a6ff70 t1809, f2d78b67 t11551; eight of thirteen are 50); one skipped due attempt (f2d78b67 t10381). The common delays (52, 50) are used here.",
+                  "Only an entrance starts the decay's timer on live (none on the island in rsprox.net 1638 t3572-t4236, nor after Fairy Ring BKR at t789-t1004); here any step into the swamp without a timer starts one.",
+                  "A decay strike waits without a cap while a chat or window is open (longest recorded wait 121 ticks in 872da677 t1085-t1206; waiting on windows other than chats is an inference).",
+                  "No public recording found for: Rod of Ivandis warding off swamp decay (implemented from the Wiki), re-entering the north gate with a blessed sickle while a decay timer is running, ghast attempts turned away silently (Morytania Easy diary, Morytania legs 4, Fire of Dehumidification), or the order the druid pouch takes mixed produce (Wiki: pears, stems, fungi; here first three in pack).",
+                  "Player animation on a pouch-answered ghast attack disagrees between rsprox.net 1635 (plays block animation) and rsprox.com d3035462 (clears animation); the block animation is kept.",
                   "That Filliman comes to each free tile of the grotto as likely as another is inferred from 16 recorded calls.",
                   "A silver sickle dropped during the first four lines of its blessing still gives stage 75 on main, but no blessed sickle; the altar blesses another. No public recording found.",
-                  "After the quest live has a druid pouch on the grotto's floor (3443,9741, plane 1; b63de824): not compared.",
-                  "The order the pouch takes its produce in (Wiki: pears, stems, fungi): no public recording found that tells."
+                  "After the quest live has a druid pouch on the grotto's floor (3443,9741, plane 1; b63de824): not compared."
                 ],
-                "notes": "Now as recorded (#10174): the player bends down a tick after an offering is used on its stone, and a tick later the item goes and lies there for two ticks (b63de824 t3488-t3500, bf485a95 t2030-t2040), Filliman speaking only if he is there (246a7568 t4594-t4602); the ritual that works is cast twice, a tick apart (b63de824 t3526-t3527, bf485a95 t2071-t2072); the druid's stars land ten client cycles later for each tile they fly (b63de824 t3578, t3591, t3844, d3035462 t493); and a search of the grotto water brings Filliman to any free tile of the floor, and leaves him where he is while he is up (246a7568 t4653, t4968, 7be30aa0 t8011, t8459, b63de824 t3569-t3575). The ghasts and the swamp's decay are not among these: see below."
+                "notes": "Now as recorded (#10174): the player bends down a tick after an offering is used on its stone, and a tick later the item goes and lies there for two ticks (b63de824 t3488-t3500, bf485a95 t2030-t2040), Filliman speaking only if he is there (246a7568 t4594-t4602); the ritual that works is cast twice, a tick apart (b63de824 t3526-t3527, bf485a95 t2071-t2072); the druid's stars land ten client cycles later for each tile they fly (b63de824 t3578, t3591, t3844, d3035462 t493); and a search of the grotto water brings Filliman to any free tile of the floor, and leaves him where he is while he is up (246a7568 t4653, t4968, 7be30aa0 t8011, t8459, b63de824 t3569-t3575). Mort Myre ghasts and swamp decay now match the eleven recordings: ghasts attack from 1 or 2 tiles off the player's prior tick tile ignoring teleports (103 recorded attempts), 26 ticks after a miss, 52 after a rot or foodless hit, 20 after a pouch reveal, 50 after a revealed ghast's death, never during combat, and on Filliman's island too (f2d78b67 t10406, t10462, rsprox.net 1635 t1055-t2407, 1638 t793-t4472, d3035462 t136-t342); foodless hits send \"A supernatural force draws energy from you.\" (spam) with lunge, shout and sound 433, then 1-3 damage and hit sound 518-521 a tick later (15 recorded in 1635, 1638); reactive pouch reveals strike while manual pouch uses stand still (d3035462 t27-t342, b63de824 t3683-t3768); the last charge adds \"You have nothing left in your druid pouch!\" (b63de824 t3768, d3035462 t342); revealed ghast deaths give burst 265 and 30 Prayer XP within 3 tiles on the death-animation tick (b63de824 t3721-t3801, d3035462 t136-t438); swamp decay restarts to 201 ticks on entering the southern bridge zone even with a blessed sickle (1635 t26-t227, 1638 t2108-t2309, t4388-t4589, f2d78b67 t11236-t11437, e4757109 t1832-t2033, 59a6ff70 t1812-t2013) and to 200 ticks on entering the north gate with a running timer (bf485a95 t1923, 246a7568 t4476, 1638 t1014-t1214), defers strikes due during a chat or jump until the tick it ends (e4757109 t1616-t1650, 7be30aa0 t7432-t7510, 872da677 t1085-t1206, 1638 t2909-t2913), runs in the plane-0 grotto under Filliman's aura ahead of the blessed sickle (246a7568 t4962, e4757109 t1650) and ends in the plane-1 grotto (1638 t3513), and with a blessed sickle sends its line and shield 255 while keeping the timer running (d3035462 t200, t400, e4757109 t2033, f2d78b67 t11437)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

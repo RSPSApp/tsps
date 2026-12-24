@@ -207,10 +207,10 @@ function imbue({ player, slot }) {
 }
 
 /**
- * "soul-wars:refund-imbue" { player, imbuedItemId, refunded }: an item imbued here and lost to a PvP death gets its
- * Zeal Tokens back (Wiki, Black mask (i): the player is reimbursed the "Zeal Tokens"), the price the shop shows now
- * (halved with the Hard rewards, as the Nightmare Zone's refund). `refunded` is the tokens paid, left null when the
- * shop doesn't imbue that item.
+ * "soul-wars:refund-imbue" { player, imbuedItemId, refunded }: an item imbued here and uncharged, or lost to a PvP
+ * death, gets its Zeal Tokens back (Wiki, Black mask (i): "will refund 100% of the points/zeal"), the price the shop
+ * shows now (halved with the Hard rewards, as the Nightmare Zone's refund). `refunded` is the tokens paid, left null
+ * when the shop doesn't imbue that item.
  */
 function refundImbue(request) {
   const slot = enumOf("imbueIndex").get(Number(request?.imbuedItemId));

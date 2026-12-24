@@ -871,6 +871,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `FerociousGloves` | FerociousGloves | items | yes | Ferocious gloves: the Lithkren Vault machinery makes them from hydra leather and reverts them, with a hammer, after Dragon Slayer II; the broken machinery by the Alchemical Hydra's door; and the leather's Inspect. (members only) |
 | `Fishbowl` | Fishbowl | items | yes | Fishbowls: seaweed on a bowl of water, Empty, and a pet fish's Talk-At, Play-With and Feed. (members only) |
 | `Food` | Food | items | yes | Eating: heals, boosts, drains and cures from data/food.json, with eat delays, multi-bite foods, combo foods and the food-eaten counter. |
+| `FoundBooks` | FoundBooks | items | yes | Search finds the books that lie in crates and on shelves: the Farming Guild's seven volumes of Gielinor's Flora, Ohn's diary in Zul-Andra and the Ballad of the Basilisk in Rellekka. (members only) |
 | `GhommalsHilts` | GhommalsHilts | items | yes | Ghommal's hilts and avernic defenders: Trollheim and Mor Ul Rek teleports with the tiers' daily limits, Destinations, the Combat Achievement tier check on wielding and combining, and combining with or dismantling from an Avernic defender. (members only) |
 | `GiantEggSac` | GiantEggSac | items | yes | Giant egg sac: cut open in a bank for 100 red spiders' eggs, Remove-eggs, Check-eggs and bank Empty. (members only) |
 | `GiantsoulAmulet` | GiantsoulAmulet | items | yes | Charges the giantsoul amulet with big bones and law runes and teleports to Bryophyta's, Obor's or the Royal Titans' lairs, one charge each. (members only) |
@@ -951,7 +952,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SanguinestiStaff` | SanguinestiStaff | items | yes | Adds the Sanguinesti staff: its built-in spell with its projectile and graphics, blood rune charging, uncharging and the chance to heal the caster. (members only) |
 | `SaradominsBlessedSword` | SaradominsBlessedSword | items | yes | Saradomin's blessed sword: made from Saradomin's tear and a Saradomin sword, 10,000 charges (one per attack), Check, Revert, and the tear back when it runs out or is lost on death. (members only) |
 | `ScalyBlueDragonhide` | ScalyBlueDragonhide | items | yes | Scaly blue dragonhide: a knife on it in a bank scrapes 50 noted blue dragon scales. (members only) |
-| `ScrollOfImbuing` | ScrollOfImbuing | items | yes | Scroll of Imbuing on the Nightmare Zone's imbuable rings, and Uncharge giving the scroll back. (members only) |
+| `ScrollOfImbuing` | ScrollOfImbuing | items | yes | Scroll of Imbuing on the Nightmare Zone's imbuable rings, and Uncharge on every imbued item, giving back its points, Zeal Tokens or scroll. (members only) |
 | `ScytheOfVitur` | ScytheOfVitur | items | yes | Adds the Scythe of Vitur's multi-hit sweeps on large targets, charging at the Theatre of Blood vyre well, and reverting to uncharged. (members only) |
 | `SeekingArrows` | SeekingArrows | items | yes | Makes successful bow hits with seeking arrows deal at least three damage. (members only) |
 | `SerpentineHelm` | SerpentineHelm | items | yes | Charges the serpentine helm with Zulrah's scales for poison and venom immunity and a chance to envenom targets, spending scales in combat. (members only) |

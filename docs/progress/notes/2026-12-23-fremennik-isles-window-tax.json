@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Fremennik Isles",
-  "note": "2026-12-23, branch fix/fremennik-window-tax: the Window Tax is one payment per building, by either person who works there (Hring can pay for the armourer's hut), 24,000 coins in all; five people were asked before. Who has paid (3320-3325) and the thousands collected (3312) are sent to the client, and Hring has his own words, as recorded (rsprox.com 41540016e140460593ad99f3313e1091, revision 243, ticks 4926-5506). Verified by server/tests/fremennik-isles-window-tax.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
-    "server/tests/fremennik-isles-window-tax.test.cjs"
-  ]
-}

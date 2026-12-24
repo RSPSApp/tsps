@@ -31,6 +31,9 @@ function areaClass() {
       return true;
     }
 
+    /** A trap goes off on the tick after somebody stops on it. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       if (!mobile.isPlayer?.()) return;
       const player = mobile.getAsPlayer();

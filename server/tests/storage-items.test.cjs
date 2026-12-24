@@ -255,6 +255,18 @@ test("the coal bag empties into the inventory and says when it is empty", () => 
   assert.equal(player.messages.at(-1), "The coal bag is now empty.");
 });
 
+test("the coal bag says what it still holds when the inventory fills, in the words client plugins parse", () => {
+  const bag = new Item(COAL_BAG, 1);
+  for (const [carried, line] of [[1, "one piece"], [4, "4 pieces"]]) {
+    const player = createPlayer([bag, ...items(Items.COAL, carried)]);
+    Storage.store(player, family("coal-bag"), Items.COAL, 27);
+    option(player, bag, "Empty");
+    assert.equal(player.messages.at(-1), `The coal bag still contains ${line} of coal.`); // one: 74bcbb87 t506
+    option(player, bag, "Check");
+    assert.equal(player.messages.at(-1), `The coal bag contains ${line} of coal.`);
+  }
+});
+
 test("only an open coal bag takes mined coal, and only while it has room", () => {
   const bag = new Item(COAL_BAG, 1);
   const player = createPlayer([bag, ...items(Items.LOGS, 27)]);

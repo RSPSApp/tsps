@@ -54,6 +54,7 @@ module.exports = {
     api.onCustomEvent("hunter:impling-caught", ImplingTracker.caught);
     api.onCustomEvent("hunter:rumours-completed", Rumours.completedCount);
     api.onPlayerLogin(Runtime.login);
+    api.onCustomEvent("teleport:landed", Catching.leaveGrounds);
     api.onCustomEvent("agent:advance-time", Birdhouses.advanceTime);
     api.onPlayerLogout(Runtime.leave);
     api.onPlayerDisconnect(Runtime.leave);
@@ -100,7 +101,7 @@ module.exports = {
       api.onItemAction(name, { Release: Runtime.release });
     for (const name of ["Imp-in-a-box(2)", "Imp-in-a-box(1)"])
       api.onItemAction(name, { "Bank-all": MagicBoxes.explain, Bank: MagicBoxes.open, "Talk-to": MagicBoxes.explain, Release: MagicBoxes.release });
-    api.onObjectInteraction("Hole", { "Build-trap": Crabs.build });
+    api.onObjectInteraction("Hole", { Inspect: Runtime.inspect, "Build-trap": Crabs.build });
     api.onObjectInteraction("Crab trap (empty)", { Bait: Crabs.bait });
     for (const name of ["Crab trap (baited)", "Crab trap (full)"]) api.onObjectInteraction(name, { Empty: Crabs.empty });
     api.onNpcInteraction("Ceto", { Pay: Ceto.pay });

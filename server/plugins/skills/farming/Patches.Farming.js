@@ -13,6 +13,7 @@ const Hespori = require("./Hespori.Farming");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
+const Charcoal = require("./Charcoal.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
 const { pauseForLevelUp, actionInterval, actionExperience } = require("../SkillActions");
@@ -75,9 +76,10 @@ const COMPOST_NAMES = ["", "compost", "supercompost", "ultracompost"];
 const RENDERED = new WeakMap();
 const LLETYA_FRUIT_PATCH = Data.CACHE.patches.find(p => p.type === "FRUIT_TREE" && p.x === 2346 && p.y === 3161 && p.z === 0);
 // A patch can be visible from its own 64-tile region or one of its neighbours.
+// The charcoal furnaces draw on two of the patches' varbits, so they are looked up with them.
 const PATCHES_BY_REGION = new Map();
 const HARMONY_HERB_PATCH = Data.CACHE.patches.find(p => p.type === "HERB" && p.x === 3789 && p.y === 2837 && p.z === 0);
-for (const patch of Data.CACHE.patches) {
+for (const patch of [...Data.CACHE.patches, ...Charcoal.FURNACES]) {
     const rx = Math.floor((Data.patchMinX(patch) + patch.maxX) / 128), ry = Math.floor((Data.patchMinY(patch) + patch.maxY) / 128);
     for (let x = rx - 1; x <= rx + 1; x++) {
         for (let y = ry - 1; y <= ry + 1; y++) {
@@ -1520,7 +1522,7 @@ function grow(player, allowAuto = true) {
     farm.boundStatus = status;
 }
 const squareKey = (pos) => `${Math.floor(pos.getX() / 64)}:${Math.floor(pos.getY() / 64)}:${pos.getZ()}`;
-/** Shows the nearest patch within 64 tiles for each varbit indexed around the player. */
+/** Shows the nearest patch or charcoal furnace within 64 tiles for each varbit indexed around the player. */
 function syncNearby(player) {
     const pos = player.getLocation();
     const nearest = new Map();
@@ -1528,7 +1530,10 @@ function syncNearby(player) {
         const distance = Math.max(Math.abs((Data.patchMinX(patch) + patch.maxX) / 2 - pos.getX()), Math.abs((Data.patchMinY(patch) + patch.maxY) / 2 - pos.getY()));
         if (distance <= 64 && (!nearest.has(patch.varbit) || nearest.get(patch.varbit).distance > distance)) nearest.set(patch.varbit, { patch, distance });
     }
-    for (const { patch } of nearest.values()) syncPatch(player, patch);
+    for (const { patch } of nearest.values()) {
+        if (patch.furnace) Charcoal.show(player, patch);
+        else syncPatch(player, patch);
+    }
 }
 function unschedule(player) {
     const minute = dueMinuteOf.get(player);
@@ -1561,6 +1566,7 @@ function farmingTick() {
     workTick++;
     Geomancy.tick();
     for (const [player, due] of redwoodRegrowth) if (due <= Date.now()) refresh(player);
+    for (const player of Charcoal.tick()) syncNearby(player);
     for (const player of [...PENDING.keys()]) runPending(player);
     for (const [player, work] of WORK) workStep(player, work);
     for (const player of dirty) schedule(player);
@@ -1612,6 +1618,7 @@ function advanceTime(event) {
         }
     }
     seedlingDue.delete(player);
+    Charcoal.advanceTime(player, ms);
     refresh(player);
     event.handledBy.push("Farming");
 }

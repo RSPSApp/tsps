@@ -333,11 +333,21 @@ function release(player) {
   for (const name of CUTSCENE_VARBITS) setVarbit(player, name, 0);
 }
 
-/** The captured landing: black, the route at T+1, the arrival at T+4, the fade back at T+5. */
+/** While true the flight's song plays on, whatever area the player stands in. */
+function holdMusic(player, held) {
+  player.setAttribute(Common.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
+}
+
+/**
+ * The captured landing: black, the route at T+1, the arrival at T+4, the fade back at T+5, and the area's music as its
+ * overlay closes (rsprox bcc1c3e9 tick 2695, 55eb9510 tick 2198, 0dd7e0e5 tick 1647, 077a870d tick 12086, ff1f4e0f
+ * tick 7366).
+ */
 function land(player, flight) {
   end(player, flight);
   closeControls(player);
   Common.fade(player, BLACK_OUT);
+  holdMusic(player, true);
   const { station } = flight;
   const open = (logout = false) => {
     if (flight.opened) return;
@@ -362,6 +372,7 @@ function land(player, flight) {
   Common.later(SUCCESS.landAt, () => owns(player, flight) && flight.arrive());
   Common.later(SUCCESS.fadeInAt, () => owns(player, flight) && Common.fade(player, FADE_IN));
   Common.later(SUCCESS.overlayAt, () => {
+    holdMusic(player, false);
     if (owns(player, flight)) Common.closeFade(player);
     finish(player, flight);
   });

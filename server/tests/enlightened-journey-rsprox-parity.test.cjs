@@ -11,6 +11,9 @@ const AUGUSTE = 4715;
 const AUGUSTE_AT = [2810, 3356, 0], BESIDE = [2809, 3355, 0];
 const TEST_JINGLE = 116, SILENCE = 147;
 const FLAGS = "quest.enlightened_journey.flags";
+/** The recorded flight (docs: rev 242 capture ticks 2001-2099): sandbags, logs, relax, tug, emergency tug. */
+const FLIGHT = "S1 L1 R9 E1 R2 N1 R5 L1 R1 L1 R10 L1 R12 E1 N1 R3 L1 R4 N1";
+const CONTROLS = { S: "zep_btn_sandbags", L: "zep_btn_logs", R: "zep_btn_relax", N: "zep_btn_tug", E: "zep_btn_tug_emerg" };
 let I;
 
 before(async () => {
@@ -234,4 +237,36 @@ test("teleported out of Taverley after the quest: Assistant Stan is there from t
     assert.equal(f.player.getLocation().getX(), to[0], "arrived");
     assert.deepEqual(sent, stan ? [[2, true]] : [], `${stage} ${from} ${to}`);
   }
+});
+
+// Recordings bcc1c3e9 ticks 2690-2695, 55eb9510 2194-2198, 0dd7e0e5 1642-1647, 077a870d 12079-12086, ff1f4e0f 7361-7366.
+test("the landing: Taverley's music starts as the fade's overlay closes, not on the arrival", async (t) => {
+  const f = actor(t, { stage: 90, items: [I.TINDERBOX, ...Array(10).fill(I.LOGS)] });
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.FIREMAKING, 20, false);
+  await h.talk(f, h.spawn(f, AUGUSTE, AUGUSTE_AT));
+  for (let i = 0; i < 40 && f.player.getInventory().getAmount(I.LOGS) > 0; i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") await h.choose(f, line.text.split("|").find((option) => /^Okay\.$|from my inventory first/.test(option)));
+    else if (line) await h.continueLine(f);
+    else h.tick(f);
+  }
+  for (const step of FLIGHT.split(" ")) {
+    for (let i = 0; i < Number(step.slice(1)); i++) {
+      const widgetId = h.core.CacheDefinitions.getComponentId(`zep_interface_side:${CONTROLS[step[0]]}`);
+      await f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1 }]);
+      h.tick(f);
+    }
+  }
+  f.music.length = 0;
+  const sender = f.player.getPacketSender(), close = sender.closeSubInterface.bind(sender);
+  let cleared = null, arrived = null;
+  sender.closeSubInterface = (mount) => { if (arrived) cleared ??= f.tick; return close(mount); };
+  for (let i = 0; i < 15; i++) {
+    h.tick(f);
+    if (f.player.getLocation().getX() > 2900) arrived ??= f.tick;
+  }
+  assert.ok(arrived, "set down in Taverley");
+  assert.equal(cleared, arrived + 4);
+  assert.deepEqual(f.music.map(([tick, kind]) => [tick, kind]), [[cleared, "song"]], JSON.stringify(f.music));
+  assert.notEqual(f.music[0][2], SILENCE);
 });

@@ -98,6 +98,9 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
 - **Music.** The test jingle (116) plays over silence: song 147 with no fades on the same tick (public recording
   bcc1c3e9 ticks 1337, 1398, 2192). After an experiment Entrana's music comes back as the fade in's overlay closes
   (1374, 1427; ours with the usual fades, live without); after the basket nothing brings it back until the next area.
+  Taverley's starts as the landing's overlay closes, not on the arrival (bcc1c3e9 ticks 2690 and 2695, 55eb9510 ticks 2194
+  and 2198, 0dd7e0e5 ticks 1642 and 1647, 077a870d ticks 12079 and 12086, ff1f4e0f ticks 7361 and 7366). The routes flown
+  after the quest land the same way here; their music is not compared.
 
 ## Completion
 

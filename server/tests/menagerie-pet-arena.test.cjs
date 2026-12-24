@@ -106,10 +106,36 @@ test('two pets used on the arena fight, stay alive, and are not stored in the pe
   assert.equal(left.isRegistered(), true);
   assert.equal(right.isRegistered(), true);
   assert.ok(left.getHitpoints() > 0 && right.getHitpoints() > 0);
-  assert.equal(left.getInteractingMobile(), right);
-  assert.equal(right.getInteractingMobile(), left);
+  assert.equal(left.getInteractingMobile()?.getIndex(), right.getIndex());
+  assert.equal(right.getInteractingMobile()?.getIndex(), left.getIndex());
   const spoken = [left.getForcedChat(), right.getForcedChat()].filter(Boolean);
-  assert.ok(spoken.length >= 1, 'arena pets speak Wiki overhead lines');
+  assert.ok(spoken.length >= 1, 'arena pets speak overhead lines');
+  const supremeNpc = fighters.find(npc => npc.getId() === core.CacheDefinitions.getNpcId('poh_supreme_pet'));
+  assert.equal(supremeNpc.getAnimation()?.getId(), 2855);
+  assert.ok(['Grrrr!', 'Skrrr!', 'Kssss!', 'Hissss!', '*slap*'].includes(supremeNpc.getForcedChat()));
+});
+
+test('a pet used on a mat stands on that mat, and roaming off refuses the arena', async t => {
+  const f = arenaHouse(t);
+  const mats = f.h.furnitureObjects.filter(object => object.getId() === core.CacheDefinitions.getLocId('poh_menagerie_combatring_mat'))
+    .sort((left, right) => left.getLocation().getY() - right.getLocation().getY());
+  assert.equal(mats.length, 2);
+  const north = mats[1];
+  f.object = north;
+  // The ring walls close the east and west sides of a mat, so the click is made from the other mat.
+  f.p.setLocation(mats[0].getLocation().clone()); f.p.needsPlacement = false;
+  await use(f, 'supremepet');
+  const [pet] = f.h.getNpcs().filter(n => n.isRegistered());
+  assert.equal(pet.getLocation().getX(), north.getLocation().getX());
+  assert.equal(pet.getLocation().getY(), north.getLocation().getY());
+
+  f.p.setAttribute('construction:menagerie-closed', true);
+  const kraken = core.CacheDefinitions.getObjId('krakenpet');
+  f.p.getInventory().add(new core.Item(kraken), true);
+  f.messages.length = 0;
+  await send(f, {type: 'item_on_object', objectId: mats[0].getId(), x: mats[0].getLocation().getX(), y: mats[0].getLocation().getY(), itemId: kraken, slot: f.p.getInventory().getSlotForItemId(kraken), widgetId: 149 << 16});
+  assert.equal(f.p.getInventory().getAmount(kraken), 1);
+  assert.deepEqual(f.messages, ["You can't spawn pets unless they're permitted to roam the house."]);
 });
 
 test('arena pets come back on the mats when the house is loaded again', async t => {

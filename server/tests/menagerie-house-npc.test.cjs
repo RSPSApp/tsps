@@ -78,6 +78,9 @@ test('Lil\' Zik stored in the pet house roams as poh_verzik_pet, not the followe
   assert.ok(def.actions.includes('Talk-to'));
   assert.ok(def.actions.includes('Pick-up'));
   assert.equal(core.CacheDefinitions.getNpc(followerId).isFollower, true);
+  assert.equal(roaming[0].getMovementCoordinator().getRadius(), 6);
+  const room = f.h.getRoom(f.h.getRoomPositionAt(roaming[0].getLocation()));
+  assert.ok(room && (room.roomKey === 'MENAGERIE_INDOORS' || room.roomKey === 'MENAGERIE_OUTDOORS'), 'the pet starts in a menagerie room');
 });
 
 test('every unique menagerie pet definition names a non-follower house NPC', () => {

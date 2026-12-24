@@ -670,20 +670,29 @@ be a pet house to store pets in this house." (2777 ticks 3172-3173). Ours: "Your
 hold more than 12 of those pets." for a 13th extra in a nature house; no recording or Wiki line
 covers it.
 
-The arena is not storage. The Wiki (Menagerie, Arena) says to use the desired pets on the
-arena; when two are inside they attack, they never kill each other, and they talk overhead.
-No public rsprox.net or rsprox.com recording of an arena fight was found (rsprox.com loc
-search for "arena" returned 0; searches for the no-house line and "Skrrr" returned 0;
-rsprox.net 2777 is the no-house refusal only). Implemented from the Wiki: using a unique pet
-or extra on the arena takes the item and places the house NPC on one of the two
-`poh_menagerie_combatring_mat` tiles inside the ring. Loading the house again puts those
-pets back on the mats. With two pets they face each other and speak Wiki arena lines (Kraken, Lil' Zik, Dagannoth Supreme Jr. and
-the generic *slap*/Grrr set from the pet transcripts). Hitpoints stay at spawn. Ours, with no
-recording: a third pet is refused, Pick-up returns the item, the fight repeats every 4 ticks,
-and the pets do not play an attack sequence (gameplay NPC definitions fall back to seq 422,
-the human punch). Real NPC-vs-NPC combat was not added: house `canAttack` is player rings
-and dungeon only, and a shared combat-engine change is withheld. Talk-to on a roaming house
-pet is still the Pets follower path. Verified by `server/tests/menagerie-pet-arena.test.cjs`.
+Roaming pets start on an open menagerie tile, including the room edge, and wander up to the
+farthest walk recorded from that spawn. rsprox 2779 (rev 229) tick 634 places K'ril at
+(2040, 5700), an empty tile, and ticks 1013-1045 walk Dagannoth Supreme Jr. from (2041, 5701)
+to (2047, 5697), six tiles away, before the house view shifts. The room wall may hide a larger
+radius. The 20-pet roam cap is still ours: no recording stores that many.
+
+The arena is not storage. Using a pet on a mat or the ring places the house NPC on that mat
+(2779 ticks 407 and 429; 2780 ticks 19 and 22; 2781 ticks 988 and 992). The next tick the pair
+face each other, speak and play their attack sequences, and each pet acts again every 4, 5 or
+6 ticks (2781 ticks 993-2936: Supreme 392 swings, K'ril 389, every gap 4-6). Supreme plays
+`DAGANNOTH_MEGANOTH_ATTACK_RANGE` (2855) and sound 1075; K'ril plays `GODWARS_ZAMORAK_ATTACK`
+(6948); the squirrel, rift guardian and phoenix play 7311, 7308 and 6811. Chompy chick, beaver,
+Lil' Zik and the pet rock send sequence -1. Overhead lines in those recordings include
+Supreme's `Skrrr!` set, K'ril's Zamorak lines, the squirrel's nut lines, the rift guardian's
+altar lines, Lil' Zik's Theatre lines and the rock's `!` and `:-#`. No hitsplat is sent.
+Pick-up returns the item on the tick and the other pet stops facing (2779 ticks 585-586, 2781
+ticks 2938-2941). With roaming off, the arena answers "You can't spawn pets unless they're
+permitted to roam the house." (2781 ticks 29 and 977). With no pet house, 2777 ticks 3172-3173
+still refuse the pet. Loading the house again puts arena pets back on the mats; no recording
+reloads a house with pets still in the arena. A third pet is refused with "There are already
+two pets in the arena."; no recording uses a third. Kraken, cat, fox and pheasant lines stay
+the Wiki pet transcripts. Talk-to on a roaming house pet is still the Pets follower path.
+Verified by `server/tests/menagerie-pet-arena.test.cjs`.
 
 The Pet list's Read opens `poh_petlist` (210) as rsprox captures 2581, 2777, 2782, 2793 and
 3121 send it: script 2524 (-1, -1), the modal, Examine (op10) on list slots 0 to the last slot

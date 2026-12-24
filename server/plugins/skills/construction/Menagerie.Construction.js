@@ -1,8 +1,9 @@
 "use strict";
 
-const { api, Animation, CacheDefinitions, ChatType, CountdownTask, HitDamage, HitMask, PluginManager, MapObjects, Item, PlayerStatus, TaskManager, World } = require("./Core.Construction");
+const { api, Animation, CacheDefinitions, ChatType, CountdownTask, HitDamage, HitMask, Location, PluginManager, MapObjects, Item, PlayerStatus, RegionManager, TaskManager, World } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
+const Data = require("./Data.Construction");
 const Menu = require("./Menu.Construction");
 const PetForms = require("./PetForms.Construction");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
@@ -39,21 +40,28 @@ const MENAGERIE_FURNITURE = /HOUSE$|HABITAT$|SCRATCHING_POST$|ARENA$|FEEDER$|PET
 const ARENA_FURNITURE = /ARENA$/;
 // The two floor mats inside the ring. The ring walls are the other arena locs.
 const ARENA_MAT = Ids.loc("poh_menagerie_combatring_mat");
-// Wiki (Menagerie, Arena): use pet items on the arena; two pets attack; they never kill; they talk overhead.
-// Fight cadence, hit numbers and retrieval are not in a public recording; this content path faces the pair,
-// speaks Wiki arena lines and leaves hitpoints alone. Real NPC-vs-NPC combat is withheld (see docs).
+// Arena (rsprox 2779, 2780 and 2781, rev 229): a pet used on a mat or the ring stands on that
+// mat. The next tick both face, speak and swing, then each pet acts on its own every 4-6 ticks.
+// No hitsplat. Pick-up returns the item on the tick. Kraken, cat, fox and pheasant lines are
+// the Wiki pet transcripts; those pets are not in the arena recordings.
 const ARENA_ATTRIBUTE = "construction:menagerie-arena";
-const ARENA_CYCLE = 4;
+const ARENA_SOUND_SUPREME = 1075;
 const GENERIC_ARENA_LINES = ["*slap*", "Grrr!", "Grrrr!", "Grarrr!"];
 const ARENA_LINES = {
   "Kraken": ["*splash*", "Glug glug glug!", "Slosh!", "Splishy splishy!"],
   "Lil' Zik": ["I'll get you!", "This is the end of you!", "Today, you die in THIS Theatre."],
   "Dagannoth Supreme Jr.": ["Grrrr!", "Skrrr!", "Kssss!", "Hissss!", "*slap*"],
+  "K'ril Tsutsaroth Jr.": ["*slap*", "Cower before my evil might!", "For Zamorak!", "Zamorak will show you no mercy!"],
+  "Giant Squirrel": ["Face my squirrely wrath!.", "Give me your nuts!", "Hide your nuts!"],
+  "Rift guardian": ["Feel my wrath!", "Feel the power of my rift!", "Get out of my altar!", "I'll convert your very essence into runes."],
+  "Pet rock": ["!", ":-#"],
   "Cat": ["Grrr!", "Grrrr!", "Grarrr!", "*slap*"],
   "Beaver": ["Grrr!", "Grrrr!", "Grarrr!", "*slap*"],
   "Fox": ["Grrrr!", "Rowr!"],
   "Pheasant": ["Bwak!", "Bwaak bwak!", "*Peck*"],
 };
+// 2781: with roaming off, a pet used on the arena is refused and the item stays.
+const ARENA_ROAM_CLOSED = "You can't spawn pets unless they're permitted to roam the house.";
 // The desert habitat's cactus (rsprox capture 2792 ticks 768-890; Wiki: Desert habitat): Touch
 // faces it and plays human_pickuptable, and the tick after says "That was unwise." (spam) and
 // hits for 2. A touch takes those two ticks, so held clicks touch every other tick.
@@ -66,7 +74,9 @@ const TOUCH_CYCLES = 2;
 const nextTouch = new WeakMap();
 /** The cactus's own queued hits, capped as they land (`combat:damage-apply`). */
 const stings = new WeakSet();
-const ROAM_RADIUS = 3;
+// 2779 ticks 1013-1045: Dagannoth Supreme Jr. walked from (2041, 5701) to (2047, 5697), six
+// tiles from its spawn, before the house view shifted. The room edge may hide a larger radius.
+const ROAM_RADIUS = 6;
 const MAX_ROAMING = 20;
 // Extras (pet rocks, cats, dogs, fishbowls, ...): script 641 draws enum 985's slots, then every
 // obj in inventory poh_menagerie_pets (517) as the next list children, so list child
@@ -87,9 +97,11 @@ const EXTRAS_ATTRIBUTE = "construction:menagerie-extras";
 let petsBySlot = null;
 /** house -> Map(npc -> slot) */
 const roaming = new WeakMap();
-/** house -> [{ npc, itemId }] currently in the arena, at most two. */
+/** house -> [{ npc, itemId, swingIn }] currently in the arena, at most two. */
 const arena = new WeakMap();
 const arenaFighting = new WeakSet();
+/** house -> Map(itemId -> mat the pet was put on). A reload has no click, so it fills a free mat. */
+const arenaMats = new WeakMap();
 const pending = new WeakMap();
 
 /** Slot -> { itemId, npcId } from the cache enum and the Pets plugin's definitions. */
@@ -220,10 +232,22 @@ function inMenagerie(event) {
 }
 
 function inArena(event) {
-  const house = inMenagerie(event);
-  if (!house) return null;
-  const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
-  return furniture && ARENA_FURNITURE.test(furniture.buildableKey) ? house : null;
+  const house = House.houseFor(event.player);
+  const at = event.location;
+  if (!house || !at) return null;
+  const room = house.getRoom(house.getRoomPositionAt(at));
+  if (!room || !MENAGERIE_ROOMS.has(room.roomKey)) return null;
+  // The mats and the far ring tiles are arena locs, but the furniture origin is only one tile.
+  // 2780 tick 22 uses a pet on mat 26866 at the mat's own tile.
+  const arenaIds = new Set();
+  for (const {furniture, room: built} of house.furnitureEntries()) {
+    if (!MENAGERIE_ROOMS.has(built.roomKey) || !ARENA_FURNITURE.test(furniture.buildableKey)) continue;
+    for (const id of Data.BUILDABLE_BY_KEY.get(furniture.buildableKey)?.objectIds ?? []) arenaIds.add(id);
+  }
+  if (!arenaIds.has(event.objectId)) return null;
+  const standing = house.furnitureObjects.some(object => object.getId() === event.objectId
+    && object.getLocation().getX() === at.x && object.getLocation().getY() === at.y && object.getLocation().getZ() === at.z);
+  return standing ? house : null;
 }
 
 function view(event) {
@@ -554,8 +578,8 @@ function refreshPets(house) {
   const missing = [...wanted].filter(slot => !present.has(slot));
   // Arena pets are not roaming pets. A reload with nothing new to roam still has to put them back.
   if (!missing.length) { refreshArena(house); return; }
-  // Each occupant's rebuild calls this; furniture tiles are only needed when a pet spawns.
-  const tiles = house.furnitureEntries().filter(entry => MENAGERIE_ROOMS.has(entry.room.roomKey)).map(entry => entry.location);
+  // 2779: a stored pet starts roaming on an open menagerie tile, including room edges, not on furniture.
+  const tiles = roamTiles(house);
   if (!tiles.length) { refreshArena(house); return; }
   for (const slot of missing) {
     const pet = storedPet(owner, slot);
@@ -568,6 +592,21 @@ function refreshPets(house) {
     out.set(npc, slot);
   }
   refreshArena(house);
+}
+
+/** Open tiles of the menagerie rooms. 2779 spawns roaming pets on these, including the edges. */
+function roamTiles(house) {
+  const tiles = [];
+  for (let plane = 0; plane < 4; plane++) for (let x = 0; x < house.gridSize; x++) for (let y = 0; y < house.gridSize; y++) {
+    const room = house.getRoom({ x, y, plane });
+    if (!room || !MENAGERIE_ROOMS.has(room.roomKey)) continue;
+    const corner = house.roomCorner({ x, y, plane });
+    for (let dx = 0; dx < 8; dx++) for (let dy = 0; dy < 8; dy++) {
+      const tile = new Location(corner.getX() + dx, corner.getY() + dy, corner.getZ());
+      if (!RegionManager.blocked(tile, house)) tiles.push(tile);
+    }
+  }
+  return tiles;
 }
 
 /** The arena's two mat tiles, south to north. The furniture entries are the ring, whose corner is outside the mats. */
@@ -585,7 +624,9 @@ function onArenaMat(npc, tiles) {
 
 function despawnArena(house, npc) {
   const list = arena.get(house) ?? [];
+  const gone = list.find(entry => entry.npc === npc);
   arena.set(house, list.filter(entry => entry.npc !== npc));
+  if (gone) arenaMats.get(house)?.delete(gone.itemId);
   if (!npc?.isRegistered()) return;
   npc.setMobileInteraction?.(null);
   house.leave(npc, false);
@@ -599,7 +640,24 @@ function spawnArenaPet(house, itemId, tile) {
   if (!npc) return null;
   npc.__skipDefaultRespawn = true;
   house.enter(npc);
-  return { npc, itemId };
+  return { npc, itemId, swingIn: 1 };
+}
+
+/** The mat for this use: the clicked mat, or the mat beside the clicked ring tile. */
+function matForUse(house, event) {
+  const tiles = arenaTiles(house);
+  const at = event.object?.getLocation?.() ?? event.location;
+  const clicked = tiles.find(tile => tile.getX() === at.getX() && tile.getY() === at.getY() && tile.getZ() === at.getZ());
+  if (clicked) return clicked;
+  return tiles.slice().sort((left, right) => {
+    const distance = tile => Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY()));
+    return distance(left) - distance(right) || left.getY() - right.getY();
+  })[0] ?? null;
+}
+
+function tileTaken(house, tile, exceptId) {
+  return (arena.get(house) ?? []).some(entry => entry.itemId !== exceptId && entry.npc.isRegistered()
+    && entry.npc.getLocation().getX() === tile.getX() && entry.npc.getLocation().getY() === tile.getY());
 }
 
 function refreshArena(house) {
@@ -615,9 +673,13 @@ function refreshArena(house) {
   }
   if (!tiles.length) return;
   const present = new Set((arena.get(house) ?? []).map(entry => entry.itemId));
+  const preferred = arenaMats.get(house) ?? new Map();
   for (const itemId of wanted) {
     if (present.has(itemId)) continue;
-    const spawned = spawnArenaPet(house, itemId, tiles[(arena.get(house) ?? []).length % tiles.length]);
+    const chosen = preferred.get(itemId);
+    const free = tiles.find(tile => !tileTaken(house, tile, itemId));
+    const tile = chosen && !tileTaken(house, chosen, itemId) ? chosen : free;
+    const spawned = spawnArenaPet(house, itemId, tile);
     if (spawned) arena.get(house).push(spawned);
   }
   startArenaFight(house);
@@ -628,11 +690,50 @@ function arenaLines(npc) {
   return ARENA_LINES[name] ?? GENERIC_ARENA_LINES;
 }
 
+// Recorded arena swings. The gameplay definition's attack anim is the human punch 422, which these fights do not send.
+// Sequence -1 is what chompy, beaver, Lil' Zik and the pet rock send. Kraken, cat, fox and pheasant are not in the recordings.
+const ARENA_ATTACK = {
+  "Dagannoth Supreme Jr.": 2855,
+  "K'ril Tsutsaroth Jr.": 6948,
+  "Giant Squirrel": 7311,
+  "Rift guardian": 7308,
+  "Phoenix": 6811,
+  "Chompy chick": -1,
+  "Beaver": -1,
+  "Lil' Zik": -1,
+  "Pet rock": -1,
+};
+
+function arenaAttack(npc) {
+  const name = CacheDefinitions.getNpc(npc.getId())?.name;
+  return Object.prototype.hasOwnProperty.call(ARENA_ATTACK, name) ? ARENA_ATTACK[name] : null;
+}
+
+function swingArenaPet(house, entry, opponent) {
+  const delay = Math.floor(Math.random() * 15);
+  entry.npc.setMobileInteraction(opponent.npc);
+  const attack = arenaAttack(entry.npc);
+  if (attack != null) entry.npc.performAnimation(new Animation(attack, delay));
+  const lines = arenaLines(entry.npc);
+  entry.npc.forceChat(lines[Math.floor(Math.random() * lines.length)]);
+  const at = entry.npc.getLocation();
+  const sound = entry.npc.getId() === Ids.npc("poh_supreme_pet") ? ARENA_SOUND_SUPREME : -1;
+  for (const occupant of house.getPlayers?.() ?? []) {
+    occupant.getPacketSender().sendAreaSound(sound, at.getX(), at.getY(), at.getZ(), 1, delay, 5);
+  }
+  // 2781: each pet's next swing is 4, 5 or 6 ticks later, independently of the other.
+  entry.swingIn = 4 + Math.floor(Math.random() * 3);
+}
+
 function startArenaFight(house) {
   const pair = (arena.get(house) ?? []).filter(entry => entry.npc.isRegistered());
   if (pair.length < 2 || arenaFighting.has(house)) return;
   arenaFighting.add(house);
-  tickArenaFight(house);
+  // 2779 tick 431 places the second pet; tick 432 is the first swing.
+  for (const entry of pair) entry.swingIn = 1;
+  const owner = house.owner;
+  if (!owner) { arenaFighting.delete(house); return; }
+  TaskManager.submit(new CountdownTask(owner, 1, () => tickArenaFight(house)));
 }
 
 function tickArenaFight(house) {
@@ -642,16 +743,15 @@ function tickArenaFight(house) {
     for (const entry of pair) entry.npc.setMobileInteraction?.(null);
     return;
   }
-  const [left, right] = pair;
-  left.npc.setMobileInteraction(right.npc);
-  right.npc.setMobileInteraction(left.npc);
-  const leftLines = arenaLines(left.npc), rightLines = arenaLines(right.npc);
-  left.npc.forceChat(leftLines[Math.floor(Math.random() * leftLines.length)]);
-  right.npc.forceChat(rightLines[Math.floor(Math.random() * rightLines.length)]);
-  // Wiki: they never kill each other. Hitpoints stay at spawn.
+  for (const entry of pair) {
+    entry.swingIn = (entry.swingIn ?? 1) - 1;
+    if (entry.swingIn > 0) continue;
+    const opponent = pair.find(other => other !== entry);
+    swingArenaPet(house, entry, opponent);
+  }
   const owner = house.owner;
   if (!owner) { arenaFighting.delete(house); return; }
-  TaskManager.submit(new CountdownTask(owner, ARENA_CYCLE, () => tickArenaFight(house)));
+  TaskManager.submit(new CountdownTask(owner, 1, () => tickArenaFight(house)));
 }
 
 function useArena(event) {
@@ -663,6 +763,7 @@ function useArena(event) {
   const player = event.player;
   if (house.owner !== player) return player.sendMessage("You can only keep pets in your own menagerie.");
   if (house.buildingMode) return player.sendMessage("You can't spawn pets unless they're permitted to roam the house, which they can't do in building mode.");
+  if (player.getAttribute(CLOSED_ATTRIBUTE)) return player.sendMessage(ARENA_ROAM_CLOSED);
   const context = {player, house, slot, extra, event, origin: player.getLocation().clone(), arena: true};
   pending.set(player, context);
   useArenaNow(context);
@@ -686,6 +787,10 @@ function useArenaNow(context) {
   if (kept.length >= 2) return player.sendMessage("There are already two pets in the arena.");
   inventory.deletedItem(new Item(event.itemId, 1), event.itemSlot, true);
   player.setAttribute(ARENA_ATTRIBUTE, [...kept, event.itemId]);
+  const mats = arenaMats.get(house) ?? new Map();
+  const mat = matForUse(house, event);
+  if (mat) mats.set(event.itemId, mat);
+  arenaMats.set(house, mats);
   refreshArena(house);
 }
 

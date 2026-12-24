@@ -1446,7 +1446,7 @@
       }
     },
     "Quests/Big Chompy Bird Hunting": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Big_Chompy_Bird_Hunting",
         "revid": 15411096,
@@ -1454,13 +1454,13 @@
         "latestChangeDate": "2022-11-09"
       },
       "publicArchive": {
-        "query": "text:Big Chompy Bird Hunting",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:293 OR npc:1470 OR npc:1474 OR npc:1475 OR text:Big Chompy Bird Hunting",
+        "totalHits": 5,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "948",
+        "newestQualifyingDate": "2025-12-01",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Black Knights' Fortress": {

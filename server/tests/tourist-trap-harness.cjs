@@ -95,11 +95,13 @@ function fadeOpen(f) {
   }
   return slot !== null;
 }
-/** A scene is over and has let go: not busy, free to walk, the screen not black. */
+/** A scene is over and has let go: not busy, free to walk, the screen not black, and no box up that has no continue. */
 function letGo(f, label) {
   assert.equal(f.player.getPacketSender().getVarbit(12393), 0, `busy: ${label}`);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `movement: ${label}`);
   assert.equal(fadeOpen(f), false, `fade: ${label}`);
+  // A player who has logged out has no client left to close a box on.
+  if (f.player.isRegistered()) assert.ok(f.player.getPacketSender().getChatboxGroupId() === -1 || h.shown(f), `a box with no continue: ${label}`);
 }
 
 /** Continues an open conversation, answering menus with `picks`, until `stop(line)` or the chat has closed. */

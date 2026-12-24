@@ -1,8 +1,7 @@
 "use strict";
 
 /**
- * The Tourist Trap's stages: varp 197 (desertrescue) as rsprox.com c4d5249a (rev 243) shows it change, up to the
- * distracted guard; the numbers after that are ours.
+ * The Tourist Trap's stages: varp 197 (desertrescue) as rsprox.com c4d5249a (rev 243) shows it change, tick by tick.
  */
 const PAGE = "The Tourist Trap";
 const Stage = Object.freeze({
@@ -22,16 +21,15 @@ const Stage = Object.freeze({
   PROTOTYPE_DART: 15,
   HAS_PINEAPPLE: 16,
   GUARD_DISTRACTED: 17,
-  IN_DEEP_MINE: 18,
-  HAS_BARREL: 19,
-  EAST_MINE: 20,
-  ANA_IN_BARREL: 21,
-  ANA_ON_CART: 22,
-  ANA_SENT_UP: 23,
-  ANA_SURFACE: 24,
+  IN_EAST_MINE: 18,
+  ANA_IN_BARREL: 19,
+  ANA_ON_CART: 20,
+  ANA_COLLECTED: 21,
+  ANA_ON_LIFT: 22,
+  ANA_HAULED_UP: 23,
+  ANA_PICKED_UP: 24,
   ANA_ON_CAMP_CART: 25,
   ESCAPED: 26,
-  RETURNED: 27,
   COMPLETE: 30,
 });
 

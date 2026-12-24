@@ -4,6 +4,7 @@ const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { inMine, inCamp, inDesert, onGrounds } = require("./Places.TouristTrap");
 const { startDialogue } = require("../QuestRuntime");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { Stage, PAGE } = require("./Stages.TouristTrap");
 
 /**
  * Ana's way out of the mine in her barrel: the mine carts, the lift and its winch, and the guards who take her back.
@@ -17,8 +18,9 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
  * None of them shows her dropped or taken by the guards; wherever that happens she is back at her place in the mine, for
  * the barrel to be used on her "a second time". Live plays each cart ride as a scene on the track, not built here.
  */
-const PAGE = "The Tourist Trap";
 const ANA_NPC = 4629;
+/** Ana, and the two parents the map spawns her as: in the mine and at the pass. */
+const ANA_NPC_IDS = new Set([ANA_NPC, 6230, 6231]);
 const ANA_IN_BARREL_NPC = 4630;
 const LIFT_GUARD_NPC = 4666;
 const MINE_CART_ID = 2684;
@@ -64,7 +66,6 @@ const WINCH_EMPTY = "returning-to-the-surface-operate-winch-after-retrieving-ana
 /** Wiki, Ana in a barrel, Trivia: in the Kharidian Desert she won't be dropped, and she can't be alchemised. */
 const DESERT_LINE = "You can't drop me here! I'll die in the desert on my own. Take me to the Shantay pass near Al Kharid.";
 const ALCHEMY_LINE = "You can't do that to the poor girl!";
-const ANA_ON_LIFT_BARREL = "the-deeper-mine-searching-empty-barrel-by-the-mine-cart";
 
 /** The transcript's message boxes in those talks; its other messages are chat lines. */
 const BOXES = new Set([
@@ -83,17 +84,19 @@ const FALL_MESSAGES = new Set(["Xxo5SM", "DIZJ30"]);
 const CAUGHT_LINE = "Hey, what do you think you're doing?";
 const LOADED_LINE = "Oh, there's no one operating the lift up top";
 
-const ON_LIFT_ATTRIBUTE = "the-tourist-trap:ana-on-lift";
 /** The guards have had her back once, which is when her transcript for the barrel changes. */
 const TAKEN_BACK_ATTRIBUTE = "the-tourist-trap:ana-taken-back";
 
-function createAna(api, { startTranscript, stages, stageOf, setStage, advance, applyVarbits, retrievedAttribute }) {
+/** While these last Ana is in the player's pack (or, from an older save, the bank). */
+const CARRIED_STAGES = new Set([Stage.ANA_IN_BARREL, Stage.ANA_COLLECTED]);
+
+function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarbits }) {
   const { ANA_IN_A_BARREL, BARREL } = api.core.ItemIdentifiers;
 
   const amount = (player, itemId = ANA_IN_A_BARREL) => player.getInventory().getAmount(itemId);
   /** Holding her while the guards still want her back: not once the cart has got them both out. */
-  const smuggling = (player) => amount(player) > 0 && stageOf(player) < stages.RETURNED;
-  const onLift = (player) => player.getAttribute(ON_LIFT_ATTRIBUTE) === true;
+  const smuggling = (player) => amount(player) > 0 && stageOf(player) < Stage.ESCAPED;
+  const onLift = (player) => stageOf(player) === Stage.ANA_ON_LIFT;
   const read = (player, variant, npcId = ANA_IN_BARREL_NPC, select) => startTranscript(api, player, npcId, PAGE, variant, select);
 
   /** Hands the barrel over; false when it is still in the pack, which must not count as sent. */
@@ -106,10 +109,8 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
   /** The guards drag her back to her place in the mine. */
   function dragAway(player) {
     player.getInventory().deleteNumber(ANA_IN_A_BARREL, amount(player));
-    player.setAttribute(retrievedAttribute, false);
-    player.setAttribute(ON_LIFT_ATTRIBUTE, false);
     player.setAttribute(TAKEN_BACK_ATTRIBUTE, true);
-    if (stageOf(player) > stages.EAST_MINE) setStage(player, stages.EAST_MINE);
+    if (stageOf(player) > Stage.IN_EAST_MINE) setStage(player, Stage.IN_EAST_MINE);
     applyVarbits(player);
   }
 
@@ -120,7 +121,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
    */
   function drop(event) {
     const { player, itemId } = event;
-    if (itemId !== ANA_IN_A_BARREL || stageOf(player) >= stages.COMPLETE) return;
+    if (itemId !== ANA_IN_A_BARREL || stageOf(player) >= Stage.COMPLETE) return;
     event.handled = true;
     const at = player.getLocation();
     if (inDesert(at) && !(smuggling(player) && onGrounds(at))) {
@@ -133,7 +134,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
 
   function refuseTeleport(event) {
     const { player } = event;
-    if (amount(player) < 1 || stageOf(player) >= stages.COMPLETE) return;
+    if (amount(player) < 1 || stageOf(player) >= Stage.COMPLETE) return;
     event.allow = false;
     read(player, TELEPORT);
   }
@@ -167,10 +168,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
 
   /** The stage moves with the jump (8292afa5 t6267); the box comes on landing. */
   function ride(player, landing, text) {
-    const stage = stageOf(player);
-    if (landing === WEST_LANDING) {
-      if (stage === stages.ANA_ON_CART) advance(player, stages.ANA_SENT_UP);
-    } else if (stage >= stages.IN_DEEP_MINE) advance(player, stages.EAST_MINE);
+    if (landing === EAST_LANDING && stageOf(player) >= Stage.GUARD_DISTRACTED) advance(player, Stage.IN_EAST_MINE);
     ObstacleRunner.run({ player }, [
       { anim: CART_JUMP_ANIMATION, delay: 25 }, { fade: "out" }, { wait: 3 },
       { tele: landing }, { msg: { mesbox: text } }, { fade: "in" }, { wait: 2 },
@@ -191,21 +189,20 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
   }
 
   function fillBarrel(player) {
-    if (stageOf(player) !== stages.EAST_MINE || amount(player, BARREL) < 1) return;
+    if (stageOf(player) !== Stage.IN_EAST_MINE || amount(player, BARREL) < 1) return;
     player.getInventory().deleteNumber(BARREL, 1);
     player.getInventory().adds(ANA_IN_A_BARREL, 1);
-    advance(player, stages.ANA_IN_BARREL);
+    advance(player, Stage.ANA_IN_BARREL);
   }
 
   function sendDownTrack(player) {
-    if (stageOf(player) >= stages.ANA_ON_CART) {
+    if (stageOf(player) >= Stage.ANA_ON_CART) {
       read(player, ANA_ON_CART_AGAIN);
       return;
     }
     if (!handOver(player)) return;
     player.performAnimation(new api.core.Animation(LOAD_BARREL_ANIMATION));
-    player.setAttribute(retrievedAttribute, false);
-    advance(player, stages.ANA_ON_CART);
+    advance(player, Stage.ANA_ON_CART);
     read(player, ANA_ON_CART);
   }
 
@@ -219,9 +216,9 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
 
   function placeOnLift(player) {
     if (!smuggling(player) || !handOver(player)) return;
-    player.setAttribute(retrievedAttribute, true);
-    player.setAttribute(ON_LIFT_ATTRIBUTE, true);
-    advance(player, stages.ANA_SENT_UP);
+    // Also back from the surface: she can be carried down again.
+    setStage(player, Stage.ANA_ON_LIFT);
+    applyVarbits(player);
   }
 
   function operateWinch(event) {
@@ -249,13 +246,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     ], { keepAnimation: true, onFinish: () => sender.sendCameraReset() });
   }
 
-  /** The barrel by the mine cart, while she waits on the lift. */
-  const tellsOnLift = (player) => onLift(player) && read(player, ANA_ON_LIFT_BARREL);
-
-  function haulUp(player) {
-    player.setAttribute(ON_LIFT_ATTRIBUTE, false);
-    advance(player, stages.ANA_SURFACE);
-  }
+  const haulUp = (player) => advance(player, Stage.ANA_HAULED_UP);
 
   function useOnObject(event) {
     const { player, objectId, itemId } = event;
@@ -289,8 +280,10 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     const { player, playing, text } = event;
     if (playing?.page !== PAGE) return;
     if (playing.variant === LIFT_WITH_ANA && text.startsWith(LOADED_LINE)) event.after = () => placeOnLift(player);
-    else if ((playing.variant === BARREL_ON_ANA || playing.variant === BARREL_ON_ANA_AGAIN) && text.startsWith(CAUGHT_LINE)) {
-      event.after = () => fillBarrel(player);
+    else if (playing.variant === BARREL_ON_ANA || playing.variant === BARREL_ON_ANA_AGAIN) {
+      if (text.startsWith(CAUGHT_LINE)) event.after = () => fillBarrel(player);
+      // The barrel was dropped while she argued: the talk ends there.
+      else event.skip = amount(player) < 1;
     }
   }
 
@@ -302,21 +295,12 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     return text === "If the player is holding Ana in a barrel:" ? amount(player) > 0 : null;
   }
 
-  /**
-   * Saves from before the guards took a dropped Ana back: with her gone for good, she is back in the mine. The lift had
-   * no state of its own then, so an Ana already fetched from the cart and no longer anywhere is on it.
-   */
+  /** At login: with her gone for good (saves from before the guards took a dropped Ana back), she is back in the mine. */
   function settle(player) {
-    const stage = stageOf(player);
-    if (stage !== stages.ANA_IN_BARREL && stage !== stages.ANA_SENT_UP) return;
-    if (onLift(player) || (stage === stages.ANA_SENT_UP && player.getAttribute(retrievedAttribute) !== true)) return;
-    if (ownsAnywhere(api, player, ANA_IN_A_BARREL)) return;
-    if (stage === stages.ANA_IN_BARREL) dragAway(player);
-    else player.setAttribute(ON_LIFT_ATTRIBUTE, true);
+    if (CARRIED_STAGES.has(stageOf(player)) && !ownsAnywhere(api, player, ANA_IN_A_BARREL)) dragAway(player);
   }
 
   function attach() {
-    api.persistAttribute(ON_LIFT_ATTRIBUTE, false);
     api.persistAttribute(TAKEN_BACK_ATTRIBUTE, false);
     api.onItemDropPolicy(drop);
     api.onCanTeleport(refuseTeleport);
@@ -332,9 +316,9 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
   }
 
   return {
-    attach, settle, onLift, squeezeIn, tellsOnLift,
+    attach, settle, squeezeIn,
     stopsAtMineDoor: stopsAt(MINE_DOOR), stopsAtGate: stopsAt(CAMP_GATE), stopsAtWindow: stopsAt(CELL_WINDOW),
   };
 }
 
-module.exports = { createAna };
+module.exports = { createAna, ANA_NPC_IDS };

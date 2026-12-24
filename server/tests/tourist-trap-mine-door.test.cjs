@@ -159,9 +159,9 @@ async function giveGuardThePineapple(t, f) {
   assert.equal(f.p.getInventory().getAmount(I.TENTI_PINEAPPLE), 0, "the pineapple is gone");
 }
 
-/** The cave's west side, by the guards. Needs stage 17. Lands in the deep mine. */
+/** The cave's west side, by the guards. Needs stage 17. Lands on its far side. */
 async function intoTheCave(f) {
-  const done = await send(f, click(2698, 3281, 9414), () => quest().getStage(f.p) >= 18 && settled(f));
+  const done = await send(f, click(2698, 3281, 9414), () => at(f)[0] === 3286 && settled(f));
   assert.ok(done, `the cave lets the player through from ${at(f)}: ${f.messages}`);
   assert.deepEqual(at(f), [3286, 9415]);
 }
@@ -198,9 +198,8 @@ test("The Tourist Trap: and back out by the door it came through", async (t) => 
   assert.deepEqual(at(f), MINE_SURFACE);
 });
 
-test("The Tourist Trap: from stage 23 the cave returns to where the door and the winch can be reached", async (t) => {
-  const f = actor(t, 3284, 9414, 23);
-  f.p.setAttribute("the-tourist-trap:ana-on-lift", true);
+test("The Tourist Trap: with Ana on the lift the cave returns to where the door and the winch can be reached", async (t) => {
+  const f = actor(t, 3284, 9414, 22);
   const stage = () => quest().getStage(f.p);
   const back = await send(f, click(2699, 3283, 9414), () => f.p.getLocation().getX() < 3283 && settled(f));
   assert.ok(back, `the cave lets the player back: ${at(f)} ${f.messages}`);
@@ -208,23 +207,11 @@ test("The Tourist Trap: from stage 23 the cave returns to where the door and the
   const up = await send(f, click(2691, 3279, 9426), () => f.p.getLocation().getY() < 9000 && settled(f));
   assert.ok(up, `the door works from where the cave leaves the player: ${at(f)} ${f.messages}`);
   const options = core.ObjectDefinition.forPlayer(18888, f.p).getInteractions();
-  const done = await send(f, click(18888, 3279, 3017, options.indexOf("Operate") + 1), () => stage() >= 24);
+  const done = await send(f, click(18888, 3279, 3017, options.indexOf("Operate") + 1), () => stage() >= 23);
   assert.ok(done, `the winch works on foot from the camp: ${at(f)} ${f.messages}`);
 });
 
-test('stage 23 retrieves Ana from the full barrel beside the returned cart through native Search and continues', async t => {
-  const f=actor(t,3302,9418,23),I=core.ItemIdentifiers;
-  await send(f,click(2681,3303,9418,2),()=>f.p.getDialogueManager().isActive());
-  assert.equal(f.p.getDialogueManager().isActive(),true,JSON.stringify(f.messages));
-  for(let i=0;i<10&&f.p.getInventory().getAmount(I.ANA_IN_A_BARREL)===0;i++){
-    const group=f.p.getPacketSender().getChatboxGroupId();
-    await send(f,{type:'dialogue_continue',widgetId:(group<<16)|(CONTINUE_CHILD[group]??0),childIndex:-1},()=>true,1);
-  }
-  assert.equal(f.p.getInventory().getAmount(I.ANA_IN_A_BARREL),1,JSON.stringify(f.messages));
-  assert.equal(f.p.getAttribute('the-tourist-trap:cart-ana-retrieved'),true);
-});
-
-for (const stage of [17, 18, 21, 23, 24]) {
+for (const stage of [17, 18, 19, 22, 24]) {
   test('both halves of each cave mouth cross to the other side at stage ' + stage, async t => {
     const f = actor(t, 3280, 9415, stage);
     for (const [west, east, y] of [[2699, 2698, 9415], [2698, 2699, 9414]]) {
@@ -232,7 +219,7 @@ for (const stage of [17, 18, 21, 23, 24]) {
       assert.deepEqual(at(f), [3286, 9415]);
       assert.ok(await send(f, click(east, 3283, y), () => f.p.getLocation().getX() === 3278 && settled(f)));
       assert.deepEqual(at(f), [3278, 9415]);
-      assert.equal(quest().getStage(f.p), Math.max(stage, 18));
+      assert.equal(quest().getStage(f.p), stage);
     }
   });
 }

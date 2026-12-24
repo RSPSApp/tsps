@@ -1,19 +1,21 @@
 const { createCamp } = require("../touristtrap/Camp.TouristTrap");
-const { createAna } = require("../touristtrap/Ana.TouristTrap");
+const { createAna, ANA_NPC_IDS } = require("../touristtrap/Ana.TouristTrap");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { createCaptain } = require("../touristtrap/Captain.TouristTrap");
 const { createSlave, MALE_SLAVE_NPC_IDS } = require("../touristtrap/Slave.TouristTrap");
 const { createDart } = require("../touristtrap/Dart.TouristTrap");
 const { createTenti } = require("../touristtrap/Tenti.TouristTrap");
+const { createBarrels } = require("../touristtrap/Barrels.TouristTrap");
+const { createWoodenCart } = require("../touristtrap/WoodenCart.TouristTrap");
 const { createMineDoor } = require("../touristtrap/MineDoor.TouristTrap");
 const { Stage } = require("../touristtrap/Stages.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 /**
  * The Tourist Trap (members).
  *
- * Quest Helper is the progression reference (pinned 06da90f). The saved stages
- * are live's varp 197 (Stages.TouristTrap.js) up to the distracted guard (17);
- * `nativeStage` turns our own ones after that into live's.
+ * The stages are varp 197's as a recording shows them (Stages.TouristTrap): 1 Irena, 4 metal key, 5 in the camp, 8 slave
+ * clothes, 9 in the mine, 11 Al Shabim's task, 12 the plans, 14-15 the prototype dart, 16 the Tenti pineapple, 17 guard
+ * distracted, 18-25 Ana's barrel route, 26-27 out with the cart and 30 complete.
  *
  * The words come from the "The Tourist Trap" transcript page. This plugin owns
  * the transcript variant selection, the item hand-outs/consumption, the object
@@ -25,32 +27,6 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
  * character, its options and its transcript only appear once the matching
  * varbit says so, so the plugin drives those varbits from the quest stage.
  */
-const DRIVER_BRIBE_COINS = 100;
-const DRIVER_INSUFFICIENT_COINS_CONDITION_ID = "UcVjZ2";
-
-// The transcript has separate accepting lines for the riot and the 100-coin offer.
-// Commit on continuing the accepting line: this is the server's dialogue timing,
-// not a claim about the exact OSRS payment tick.
-function handleDriverAgreement(stageOf, advance, driverId, coinsId, event) {
-  if (event.npcId !== driverId || stageOf(event.player) !== Stage.ANA_ON_CAMP_CART) return;
-  const riot = event.text === "Oh, right... Okay, you'd better jump in the cart then! Quickly!";
-  const bribe = event.text === "Okay, get in the back of the cart then!";
-  if (!riot && !bribe) return;
-  event.after = () => {
-    const player = event.player;
-    if (stageOf(player) !== Stage.ANA_ON_CAMP_CART) return;
-    if (bribe) {
-      const inventory = player.getInventory();
-      if (inventory.getAmount(coinsId) < DRIVER_BRIBE_COINS) {
-        player.sendMessage("You no longer have enough coins.");
-        return;
-      }
-      inventory.deleteNumber(coinsId, DRIVER_BRIBE_COINS);
-    }
-    advance(player, Stage.ESCAPED);
-  };
-}
-
 module.exports = function registerTouristTrapQuest(api) {
   const { Skill, Location, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
@@ -61,7 +37,7 @@ module.exports = function registerTouristTrapQuest(api) {
     6233, // tourtrap_qip_irena_multi_sad
     6234, // tourtrap_qip_irena_multi_happy
   ]);
-  const ANA_NPC_IDS = new Set([NpcIdentifiers.ANA, NpcIdentifiers.ANA_2, NpcIdentifiers.ANA_3, 6230, 6231]);
+
   /**
    * The camp slave that walks out in the desert robes. The world spawns his
    * transform parent (6232), which the cache resolves to the male slave (4632)
@@ -94,7 +70,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const VARBIT_ANA_STATE = 2805;         // 0 underground Ana, 1 hidden after barrelling
   const VARBIT_IRENA_STATE = 2807;       // 0 sad Irena, 1 happy Irena
   const VARBIT_ANA_WINCH_BARREL = 2808;  // Ana in the barrel west of the winch
-  const VARBIT_CART_ANA = 2809;          // 0 empty cart, 1 Ana on it, 2 cart gone
+  const VARBIT_CART_ANA = 2809;          // 0 empty cart, 1 Ana on it
 
   const VARP_TOURIST_TRAP = 197;
 
@@ -107,17 +83,25 @@ module.exports = function registerTouristTrapQuest(api) {
    */
   const VERSION_1_STAGES = Object.freeze({
     2: Stage.METAL_KEY, 4: Stage.ENTERED_CAMP, 7: Stage.SLAVE_CLOTHES, 8: Stage.ENTERED_MINE, 9: Stage.PINEAPPLE_REQUESTED,
-    10: Stage.SHABIM_TASK, 13: Stage.DART_TIP,
+    10: Stage.SHABIM_TASK, 13: Stage.DART_TIP, 18: Stage.GUARD_DISTRACTED, 19: Stage.GUARD_DISTRACTED, 20: Stage.IN_EAST_MINE,
+    21: Stage.ANA_IN_BARREL, 22: Stage.ANA_ON_CART, 23: Stage.ANA_ON_CART, 24: Stage.ANA_HAULED_UP, 26: Stage.ANA_ON_CAMP_CART,
   });
   const UNVERSIONED_STAGES = Object.freeze({
     10: Stage.SLAVE_CLOTHES, 20: Stage.SHABIM_TASK, 22: Stage.SHABIM_TASK, 25: Stage.ANA_IN_BARREL,
   });
+  const VERSION_1_CART_ARRIVED = 23;
+  const VERSION_1_SURFACE = 24;
+  const VERSION_1_DRIVER_AGREED = 26;
+  const VERSION_1_RETURNED = 27;
   /** Only read, from older saves (migrateLegacyStage). */
   const SLAVE_TRADE_OFFERED_ATTRIBUTE = "the-tourist-trap:slave-trade-offered";
   /** Only read, from older saves (migrateLegacyStage). */
   const TENT_PERMISSION_ATTRIBUTE = "the-tourist-trap:tent-permission";
   const XP_CHOICES_ATTRIBUTE = "the-tourist-trap:xp-choices";
+  /** Only read, from older saves (barrelRouteStage). */
   const CART_ANA_RETRIEVED_ATTRIBUTE = "the-tourist-trap:cart-ana-retrieved";
+  /** Only read, from older saves (barrelRouteStage). */
+  const ANA_ON_LIFT_ATTRIBUTE = "the-tourist-trap:ana-on-lift";
   /** The escaping slave has been caught and turned back into a male slave. */
   const ESCAPING_SLAVE_ATTRIBUTE = "the-tourist-trap:escaping-slave-turned-back";
 
@@ -136,7 +120,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const TECHNICAL_PLANS_ITEM_ID = ItemIdentifiers.TECHNICAL_PLANS;
   const PROTOTYPE_DART_ITEM_ID = ItemIdentifiers.PROTOTYPE_DART;
   const TENTI_PINEAPPLE_ITEM_ID = ItemIdentifiers.TENTI_PINEAPPLE;
-  const COINS_ITEM_ID = ItemIdentifiers.COINS;
 
   const MINE_CAVE_IDS = new Set([ObjectIdentifiers.MINE_CAVE, ObjectIdentifiers.MINE_CAVE_2]);
   const MINE_CAVE_DIVIDER_X = 3282;
@@ -156,33 +139,11 @@ module.exports = function registerTouristTrapQuest(api) {
     ["if the player is missing the bronze bar:", 1],
     ["if the player is missing the hammer:", 4],
   ]);
-  const MINE_BARREL_OBJECT_IDS = new Set([2680, 2681]);
-  // Configured QuestHelper target; the transcript heading calls this a full barrel.
-  const CART_ANA_BARREL_OBJECT_ID = 2681;
-  const CART_ANA_BARREL_LOCATION = { x: 3303, y: 9418, z: 0 };
-  const CART_ANA_PICKUP_MESSAGE_ID = "8u_7h_";
-  const CART_ANA_SEARCH_VARIANT = "the-deeper-mine-searching-the-full-barrel-by-the-mining-cart-after-sending-ana";
-  const WINCH_ANA_PICKUP_MESSAGE_ID = "P2hTsY";
-  const WINCH_ANA_SEARCH_VARIANT = "returning-to-the-surface-search-barrel-containing-ana";
-  /**
-   * The barrel the winch hauls up, west of the camp winch. The map places the
-   * transform parent 18963; the cache turns it into the searchable barrel 18962
-   * when varbit 2808 says Ana is inside.
-   */
-  const ANA_BARREL_OBJECT_IDS = new Set([18963, 18962]);
-  /**
-   * The camp's flatback cart. The map places the transform parent 2682, which
-   * the cache turns into the wooden cart 18958 (empty) or 18959 (Ana on it) by
-   * varbit 2809.
-   */
-  const CAMP_CART_OBJECT_IDS = new Set([2682, 18958, 18959]);
-
   const GUARDS_SEARCH = "The guards search you thoroughly as you go through the gates.";
   const [CAVE_IN_SOUND, CAVE_OUT_SOUND] = [3215, 3219]; // tt_down_stairs, tt_up_stairs
   // Both cave IDs appear on both sides of the divider. The landings are from capture 1003211.
   const WEST_CAVE_LANDING = { x: 3278, y: 9415, z: 0 };
   const EAST_CAVE_LANDING = { x: 3286, y: 9415, z: 0 };
-  const SHANTAY_PASS_TILE = { x: 3304, y: 3112, z: 0 };
 
   const START_HOOK = "quest:the-tourist-trap:start";
   /** Ana gives the player the wrought iron key. */
@@ -239,26 +200,10 @@ module.exports = function registerTouristTrapQuest(api) {
     return quest.getStage(player);
   }
 
-  /**
-   * desertrescue (varp 197) as live sends it (rsprox 923978 ticks 4245-7081; 970705, 970707, 923641 and 970021 alike):
-   * 1 Irena, 3 the captain approached, 4 his key, 5 through the gate, 8 slave clothes, 9 down the mine, 10 the guard's
-   * wink, 11 Al Shabim's key, 12 the plans, 14 the tip, 15 the dart, 16 the pineapple, 17 the guard fed, 18 the deep mine,
-   * 19 Ana in the barrel, 20 back over by cart, 21 found again, 22 on the lift, 23 winched up, 24 picked up, 25 on the
-   * flatback cart, 26 out, 27 her key, 28 and 29 the two skills; also 6 the slave's offer, 7 his chains picked and 13 the
-   * dart agreed on. Up to 17 the saved stage is that value.
-   */
+  /** The saved stage, and after Ana's key live's 28 and 29 for the two skills. */
   function nativeStage(stage, player) {
-    const carried = held(player, ANA_IN_A_BARREL_ITEM_ID);
-    switch (stage) {
-      case Stage.HAS_BARREL:
-      case Stage.EAST_MINE: return 18;
-      case Stage.ANA_IN_BARREL: return 19;
-      case Stage.ANA_ON_CART: return 20;
-      case Stage.ANA_SENT_UP: return carried ? 21 : player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE) ? 22 : 20;
-      case Stage.ANA_SURFACE: return carried ? 24 : 23;
-      case Stage.RETURNED: return 27 + Math.min(2, Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0);
-      default: return stage;
-    }
+    const chosen = stage === Stage.ESCAPED ? Math.min(2, Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0) : 0;
+    return chosen ? 27 + chosen : stage;
   }
 
   /**
@@ -272,15 +217,15 @@ module.exports = function registerTouristTrapQuest(api) {
     const sender = player.getPacketSender();
     if (sender.getVarp(VARP_TOURIST_TRAP) !== nativeStage(stage, player)) sender.sendConfig(VARP_TOURIST_TRAP, nativeStage(stage, player));
     const escaping = stage >= Stage.SLAVE_CLOTHES && !player.getAttribute(ESCAPING_SLAVE_ATTRIBUTE);
-    const anaInBarrel = held(player, ANA_IN_A_BARREL_ITEM_ID);
     setVarbit(sender, VARBIT_MINE_SLAVE, escaping ? 1 : 0);
-    setVarbit(sender, VARBIT_ANA_STATE, stage >= Stage.ANA_IN_BARREL ? 1 : 0);
-    setVarbit(sender, VARBIT_IRENA_STATE, stage >= Stage.RETURNED ? 1 : 0);
-    setVarbit(sender, VARBIT_ANA_WINCH_BARREL,
-      stage >= Stage.ANA_SURFACE && stage < Stage.ANA_ON_CAMP_CART && !anaInBarrel && !ana.onLift(player) ? 1 : 0);
-    setVarbit(sender, VARBIT_CART_ANA,
-      stage >= Stage.RETURNED ? 2 : stage >= Stage.ANA_ON_CAMP_CART ? 1 : 0);
+    setVarbit(sender, VARBIT_ANA_STATE, anaIsGone(stage) ? 1 : 0);
+    setVarbit(sender, VARBIT_IRENA_STATE, stage >= Stage.ESCAPED ? 1 : 0);
+    setVarbit(sender, VARBIT_ANA_WINCH_BARREL, stage >= Stage.ANA_HAULED_UP ? 1 : 0);
+    setVarbit(sender, VARBIT_CART_ANA, stage === Stage.ANA_ON_CAMP_CART ? 1 : 0);
   }
+
+  /** Recorded: gone from the mine once she is in the barrel, back while it is carried from the cart to the lift. */
+  const anaIsGone = (stage) => stage >= Stage.ANA_IN_BARREL && stage !== Stage.ANA_COLLECTED;
 
   function setVarbit(sender, varbitId, value) {
     if (sender.getVarbit(varbitId) === value) return;
@@ -308,11 +253,6 @@ module.exports = function registerTouristTrapQuest(api) {
     return inventory.getAmount(itemId) >= before + amount;
   }
 
-  function moveTo(player, tile) {
-    if (!Location) return;
-    player.moveTo(new Location(tile.x, tile.y, tile.z));
-  }
-
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= Stage.COMPLETE) {
@@ -323,11 +263,8 @@ module.exports = function registerTouristTrapQuest(api) {
         "<col=ff0000>QUEST COMPLETE!</col>",
       ];
     }
-    if (stage >= Stage.RETURNED) {
-      return ["Ana is in a barrel.", "I must return her to <col=800000>Irena</col> south of the Shantay Pass."];
-    }
     if (stage >= Stage.ESCAPED) {
-      return ["I escaped the mining camp with Ana.", "I must take her to <col=800000>Irena</col>."];
+      return ["I escaped the mining camp with Ana in a barrel.", "I must return her to <col=800000>Irena</col> south of the Shantay Pass."];
     }
     if (stage >= Stage.ANA_ON_CAMP_CART) {
       return ["Ana is on the wooden cart.", "I must escape the camp with the mine cart driver."];
@@ -335,8 +272,8 @@ module.exports = function registerTouristTrapQuest(api) {
     if (stage >= Stage.ANA_IN_BARREL) {
       return ["Ana is hidden in a barrel.", "I must get her to the surface and onto the wooden cart."];
     }
-    if (stage >= Stage.HAS_BARREL) {
-      return ["I have found a barrel in the deeper mine.", "I need to find <col=800000>Ana</col> and put her in it."];
+    if (stage >= Stage.IN_EAST_MINE) {
+      return ["The mine cart took me to the deeper mine.", "I need to find <col=800000>Ana</col> and put her in a barrel."];
     }
     if (stage >= Stage.GUARD_DISTRACTED) {
       return ["The guard is distracted by the Tenti pineapple.", "I should enter the deeper mine."];
@@ -381,13 +318,13 @@ module.exports = function registerTouristTrapQuest(api) {
     const text = String(option ?? "").trim().toLowerCase();
     if (npcId === AL_SHABIM_NPC_ID) {
       if (text !== "i am looking for a pineapple.") return;
-      if (stageOf(player) < Stage.HAS_PINEAPPLE || stageOf(player) >= Stage.IN_DEEP_MINE) return;
+      if (stageOf(player) < Stage.HAS_PINEAPPLE || stageOf(player) >= Stage.IN_EAST_MINE) return;
       if (ownsPineapple(player)) return;
       // Transcript: "Drops to ground with full inventory".
       giveReward(player, TENTI_PINEAPPLE_ITEM_ID);
       return;
     }
-    if (!IRENA_NPC_IDS.has(npcId) || stageOf(player) < Stage.RETURNED) return;
+    if (!IRENA_NPC_IDS.has(npcId) || stageOf(player) < Stage.ESCAPED) return;
     const skill = XP_CHOICE_SKILLS.get(text);
     if (!skill) return;
     const chosen = Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0;
@@ -406,7 +343,7 @@ module.exports = function registerTouristTrapQuest(api) {
     const stage = stageOf(player);
     if (IRENA_NPC_IDS.has(npcId)) {
       if (stage === 0) return "starting-off";
-      if (stage >= Stage.RETURNED && stage < Stage.COMPLETE) {
+      if (stage >= Stage.ESCAPED && stage < Stage.COMPLETE) {
         const choices = Number(player.getAttribute(XP_CHOICES_ATTRIBUTE)) || 0;
         if (choices > 0) return "finishing-up-talking-to-irena-after-choosing-the-first-skill";
         return held(player, ANA_IN_A_BARREL_ITEM_ID)
@@ -447,7 +384,7 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (npcId === AL_SHABIM_NPC_ID) {
       // First: the player keeps the technical plans, which must not hide the pineapple they came back for.
-      if (stage >= Stage.HAS_PINEAPPLE && stage < Stage.IN_DEEP_MINE) {
+      if (stage >= Stage.HAS_PINEAPPLE && stage < Stage.IN_EAST_MINE) {
         return ownsPineapple(player)
           ? "the-quest-for-tenti-s-talking-to-al-shabim-with-the-pineapple-in-bank-or-inventory"
           : "the-quest-for-tenti-s-talking-to-al-shabim-after-losing-the-pineapple";
@@ -475,16 +412,12 @@ module.exports = function registerTouristTrapQuest(api) {
       if (stage >= Stage.COMPLETE) return "standard-dialogue-after-the-tourist-trap";
       return "the-quest-for-tenti-s-talking-to-captain-siad";
     }
-    if (npcId === MINE_CART_DRIVER_NPC_ID) {
-      return stage >= Stage.ANA_ON_CAMP_CART
-        ? "returning-to-the-surface-talking-to-mine-cart-driver"
-        : "inside-the-camp-talking-to-the-mine-cart-driver";
-    }
+    if (npcId === MINE_CART_DRIVER_NPC_ID) return woodenCart.driverVariant(player);
     return null;
   }
 
   /** Answer the page's prose conditions. */
-  function answerCondition({ player, npcId, text, stepId }) {
+  function answerCondition({ player, npcId, text }) {
     const known = IRENA_NPC_IDS.has(npcId) || ANA_NPC_IDS.has(npcId) || MALE_SLAVE_NPC_IDS.has(npcId)
       || ESCAPING_SLAVE_NPC_IDS.has(npcId)
       || MINE_GUARD_NPC_IDS.has(npcId)
@@ -498,8 +431,7 @@ module.exports = function registerTouristTrapQuest(api) {
     // Only the sailing talk is known to distract Siad (the Wiki's quest guide), so the tricks of a dragon, a fire
     // or an escape get the page's failed answers.
     if (npcId === CAPTAIN_SIAD_NPC_ID && /the captain is distracted|captain siad is successfully distracted/.test(value)) return false;
-    if (npcId === MINE_CART_DRIVER_NPC_ID && stepId === DRIVER_INSUFFICIENT_COINS_CONDITION_ID) return !has(COINS_ITEM_ID, DRIVER_BRIBE_COINS);
-    if (value.includes("does not have 5 coins")) return !has(COINS_ITEM_ID, 5);
+    if (value.includes("does not have 5 coins")) return !has(ItemIdentifiers.COINS, 5);
     if (value.includes("has any filled waterskins")) return false;
     if (value.includes("already placed a bet")) return true;
     if (value.includes("doesn't have enough gold") || value.includes("does not have enough coins")) return false;
@@ -512,7 +444,7 @@ module.exports = function registerTouristTrapQuest(api) {
     if (value.includes("does not have the cell door key")) return !has(ItemIdentifiers.CELL_DOOR_KEY);
     if (value.includes("holding the key")) return has(WROUGHT_IRON_KEY_ITEM_ID) || has(METAL_KEY_ITEM_ID);
     if (value.includes("player is holding ana in a barrel")) return has(ANA_IN_A_BARREL_ITEM_ID);
-    if (value.includes("already has a barrel")) return has(ANA_IN_A_BARREL_ITEM_ID);
+    if (value.includes("already has a barrel")) return has(ItemIdentifiers.BARREL);
     if (value.includes("has no inventory space")) return player.getInventory().isFull();
     if (value.includes("missing the desert robe, desert shirt, and desert boots")) {
       return ![DESERT_ROBE_ITEM_ID, DESERT_SHIRT_ITEM_ID, DESERT_BOOTS_ITEM_ID].some((itemId) => has(itemId));
@@ -552,13 +484,6 @@ module.exports = function registerTouristTrapQuest(api) {
       crossTentDoor(event, event.playing.variant === TENT_EXIT_VARIANT);
       return;
     }
-    if (stepId === GIVE_KEY_MESSAGE_ID) {
-      if (!IRENA_NPC_IDS.has(npcId)) return;
-      // Ana is out of the barrel and off, which leaves her slot for the key.
-      player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
-      if (!held(player, WROUGHT_IRON_KEY_ITEM_ID)) giveReward(player, WROUGHT_IRON_KEY_ITEM_ID);
-      return;
-    }
     if (stepId === SHABIM_REPLACEMENT_KEY_MESSAGE_ID) {
       if (npcId !== AL_SHABIM_NPC_ID) return;
       // With no room for it, nor is he said to give it.
@@ -566,6 +491,13 @@ module.exports = function registerTouristTrapQuest(api) {
         event.handled = true;
         event.end = true;
       }
+      return;
+    }
+    if (stepId === GIVE_KEY_MESSAGE_ID) {
+      if (!IRENA_NPC_IDS.has(npcId)) return;
+      // Ana is out of the barrel and off, which leaves her slot for the key.
+      player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
+      if (!held(player, WROUGHT_IRON_KEY_ITEM_ID)) giveReward(player, WROUGHT_IRON_KEY_ITEM_ID);
       return;
     }
     if (stepId === ESCAPING_SLAVE_TURNED_BACK_MESSAGE_ID) {
@@ -586,25 +518,9 @@ module.exports = function registerTouristTrapQuest(api) {
       advance(player, Stage.GUARD_DISTRACTED);
       return;
     }
-    if (stepId === CART_ANA_PICKUP_MESSAGE_ID) {
-      if (npcId !== NpcIdentifiers.ANA || !sentUpTrack(player)
-        || held(player, ANA_IN_A_BARREL_ITEM_ID) || player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE)
-        || !giveItem(player, ANA_IN_A_BARREL_ITEM_ID)) {
-        event.handled = true;
-        return;
-      }
-      player.setAttribute(CART_ANA_RETRIEVED_ATTRIBUTE, true);
-      advance(player, Stage.ANA_SENT_UP);
-      return;
-    }
-    if (stepId === WINCH_ANA_PICKUP_MESSAGE_ID) {
-      if (npcId !== NpcIdentifiers.ANA || !anaByWinch(player) || !giveItem(player, ANA_IN_A_BARREL_ITEM_ID)) event.handled = true;
-      else applyVarbits(player);
-      return;
-    }
     if (stepId === COMPLETE_ACTION_ID) {
       if (!IRENA_NPC_IDS.has(npcId)) return;
-      if (stageOf(player) < Stage.RETURNED || quest.isComplete(player)) return;
+      if (stageOf(player) < Stage.ESCAPED || quest.isComplete(player)) return;
       player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
       quest.complete(player);
       event.handled = true;
@@ -636,7 +552,6 @@ module.exports = function registerTouristTrapQuest(api) {
     if (!leaving && stageOf(player) < Stage.GUARD_DISTRACTED) return;
     event.handled = true;
     if (ObstacleRunner.isBusy(player)) return;
-    if (!leaving) advance(player, Stage.IN_DEEP_MINE);
     // rsprox.com 002fadcb t4158-4164 going in, 8292afa5 on the way back.
     ObstacleRunner.run({ player }, [
       { msg: [GUARDS_SEARCH, leaving ? "You walk into the darkness of the cavern..." : "You walk into the dark of the cavern..."] },
@@ -756,88 +671,6 @@ module.exports = function registerTouristTrapQuest(api) {
     startTranscript(api, player, BEDABIN_GUARD_NPC_ID, "The Tourist Trap", variant);
   }
 
-  function lookBarrel(event) {
-    const { player, objectId } = event;
-    if (ANA_BARREL_OBJECT_IDS.has(objectId)) {
-      event.handled = true;
-      event.player.sendMessage("You look into the barrel and see Ana.");
-      return;
-    }
-    if (!MINE_BARREL_OBJECT_IDS.has(objectId)) return false;
-    event.handled = true;
-    event.player.sendMessage("This looks like a mining barrel.");
-  }
-
-  /** Down the track, ridden after or not (older saves were put beside the barrel at once). */
-  const sentUpTrack = (player) => stageOf(player) === Stage.ANA_ON_CART || stageOf(player) === Stage.ANA_SENT_UP;
-
-  /** Hauled up, and not yet fetched from the barrel beside the winch. */
-  const anaByWinch = (player) => stageOf(player) === Stage.ANA_SURFACE && !ana.onLift(player)
-    && !ownsAnywhere(api, player, ANA_IN_A_BARREL_ITEM_ID);
-
-  function searchBarrel(event) {
-    const { player, objectId } = event;
-    if (objectId === CART_ANA_BARREL_OBJECT_ID
-      && Location.isSameTile(event.object?.getLocation?.(), CART_ANA_BARREL_LOCATION)
-      && sentUpTrack(player)) {
-      event.handled = true;
-      if (ana.tellsOnLift(player)) return;
-      if (held(player, ANA_IN_A_BARREL_ITEM_ID) || player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE)) {
-        player.sendMessage("The barrel is empty.");
-        return;
-      }
-      // Old stage23 saves cannot distinguish blocked retrieval from prior loading.
-      // Permit one recovery; successful credit and bucket consumption persist it.
-      startTranscript(api, player, NpcIdentifiers.ANA, "The Tourist Trap", CART_ANA_SEARCH_VARIANT);
-      return;
-    }
-    if (ANA_BARREL_OBJECT_IDS.has(objectId)) {
-      event.handled = true;
-      if (stageOf(player) < Stage.ANA_SURFACE || stageOf(player) >= Stage.ANA_ON_CAMP_CART) {
-        player.sendMessage("This looks like an interesting mining barrel.");
-        return;
-      }
-      if (anaByWinch(player)) startTranscript(api, player, NpcIdentifiers.ANA, "The Tourist Trap", WINCH_ANA_SEARCH_VARIANT);
-      else player.sendMessage("The barrel is empty.");
-      return;
-    }
-    if (!MINE_BARREL_OBJECT_IDS.has(objectId)) return false;
-    event.handled = true;
-    if (stageOf(player) < Stage.IN_DEEP_MINE) return;
-    if (held(player, ANA_IN_A_BARREL_ITEM_ID) || held(player, BARREL_ITEM_ID)) {
-      player.sendMessage("You can only manage one of these at a time.");
-      return;
-    }
-    if (giveItem(player, BARREL_ITEM_ID)) {
-      player.sendMessage("You take the barrel, it's not that heavy, just awkward.");
-      advance(player, Stage.HAS_BARREL);
-    }
-  }
-
-  function searchWoodenCart(event) {
-    const { player, objectId } = event;
-    if (!CAMP_CART_OBJECT_IDS.has(objectId)) return false;
-    const stage = stageOf(player);
-    if (stage === Stage.ESCAPED) {
-      event.handled = true;
-      player.sendMessage("You climb onto the cart and escape the camp.");
-      if (!held(player, ANA_IN_A_BARREL_ITEM_ID) && !giveItem(player, ANA_IN_A_BARREL_ITEM_ID)) {
-        player.sendMessage("You have no space for Ana in the barrel.");
-        return;
-      }
-      advance(player, Stage.RETURNED);
-      moveTo(player, SHANTAY_PASS_TILE);
-      return;
-    }
-    if (stage === Stage.ANA_SURFACE) {
-      if (!held(player, ANA_IN_A_BARREL_ITEM_ID)) return;
-      event.handled = true;
-      player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
-      player.sendMessage("You place Ana in the barrel carefully on the cart.");
-      advance(player, Stage.ANA_ON_CAMP_CART);
-    }
-  }
-
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
     if (npcId === BEDABIN_GUARD_NPC_ID && itemId === TECHNICAL_PLANS_ITEM_ID) {
@@ -845,7 +678,7 @@ module.exports = function registerTouristTrapQuest(api) {
       return;
     }
     // She is out of sight once she is in the barrel, and back when the guards have had her.
-    if (itemId === BARREL_ITEM_ID && ANA_NPC_IDS.has(npcId) && stageOf(player) === Stage.EAST_MINE) {
+    if (itemId === BARREL_ITEM_ID && ANA_NPC_IDS.has(npcId) && stageOf(player) === Stage.IN_EAST_MINE) {
       event.handled = true;
       ana.squeezeIn(player);
       return;
@@ -856,18 +689,6 @@ module.exports = function registerTouristTrapQuest(api) {
       startTranscript(api, player, npcId, "The Tourist Trap", stageOf(player) >= Stage.GUARD_DISTRACTED
         ? "the-quest-for-tenti-s-using-a-second-tenti-pineapple-on-the-guard-in-the-cave"
         : PINEAPPLE_HANDOVER_VARIANT, undefined, event.npc);
-    }
-  }
-
-  function handleItemOnObject(event) {
-    const { player, objectId, itemId } = event;
-    if (itemId === ANA_IN_A_BARREL_ITEM_ID && CAMP_CART_OBJECT_IDS.has(objectId)
-      && stageOf(player) >= Stage.ANA_SURFACE && stageOf(player) < Stage.ANA_ON_CAMP_CART) {
-      event.handled = true;
-      player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
-      player.sendMessage("You place Ana in the barrel carefully on the cart.");
-      advance(player, Stage.ANA_ON_CAMP_CART);
-      return;
     }
   }
 
@@ -883,7 +704,7 @@ module.exports = function registerTouristTrapQuest(api) {
     if ((Number(player.getAttribute(STAGE_VERSION_ATTRIBUTE)) || 0) >= STAGE_VERSION) return;
     const versioned = player.getAttribute(STAGE_VERSION_ATTRIBUTE) === 1 || player.getAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE) === 1;
     const saved = stageOf(player);
-    let stage = (versioned ? undefined : UNVERSIONED_STAGES[saved]) ?? VERSION_1_STAGES[saved] ?? saved;
+    let stage = (versioned ? undefined : UNVERSIONED_STAGES[saved]) ?? barrelRouteStage(player, saved) ?? VERSION_1_STAGES[saved] ?? saved;
     // The slave used to offer the trade without his chains picked.
     if (stage === Stage.ENTERED_CAMP && player.getAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE) === true) stage = Stage.LOCK_PICKED;
     // The tent's permission was an attribute; live gives it a stage.
@@ -891,6 +712,17 @@ module.exports = function registerTouristTrapQuest(api) {
     if (stage !== saved) quest.setStage(player, stage);
     player.setAttribute(LEGACY_STAGE_VERSION_ATTRIBUTE, 0);
     player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
+  }
+
+  /** The barrel route's old stages: whether the cart's barrel was searched used to be an attribute. */
+  function barrelRouteStage(player, saved) {
+    const carrying = ownsAnywhere(api, player, ANA_IN_A_BARREL_ITEM_ID);
+    if (player.getAttribute(ANA_ON_LIFT_ATTRIBUTE) === true && (saved === VERSION_1_CART_ARRIVED || saved === VERSION_1_SURFACE)) return Stage.ANA_ON_LIFT;
+    if (saved === VERSION_1_CART_ARRIVED && player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE) === true) return carrying ? Stage.ANA_COLLECTED : Stage.ANA_ON_LIFT;
+    if (saved === VERSION_1_SURFACE && carrying) return Stage.ANA_PICKED_UP;
+    if (saved === VERSION_1_DRIVER_AGREED) woodenCart.agree(player);
+    if (saved === VERSION_1_RETURNED) return Stage.ESCAPED;
+    return undefined;
   }
 
   function handleLogin({ player }) {
@@ -920,12 +752,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const ana = createAna(api, {
     startTranscript, stageOf, advance, applyVarbits,
     setStage: (player, stage) => quest.setStage(player, stage),
-    retrievedAttribute: CART_ANA_RETRIEVED_ATTRIBUTE,
-    stages: {
-      IN_DEEP_MINE: Stage.IN_DEEP_MINE, EAST_MINE: Stage.EAST_MINE, ANA_IN_BARREL: Stage.ANA_IN_BARREL,
-      ANA_ON_CART: Stage.ANA_ON_CART, ANA_SENT_UP: Stage.ANA_SENT_UP, ANA_SURFACE: Stage.ANA_SURFACE,
-      RETURNED: Stage.RETURNED, COMPLETE: Stage.COMPLETE,
-    },
   });
   const tenti = createTenti(api, { startTranscript, stageOf, advance, giveItem });
   const camp = createCamp(api, {
@@ -942,6 +768,8 @@ module.exports = function registerTouristTrapQuest(api) {
     setEscaping: (player, escaping) => { player.setAttribute(ESCAPING_SLAVE_ATTRIBUTE, !escaping); applyVarbits(player); },
   });
   const dart = createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem, ownsPineapple });
+  const barrels = createBarrels(api, { startTranscript, stageOf, advance, giveItem });
+  const woodenCart = createWoodenCart(api, { startTranscript, stageOf, advance, giveItem });
   const mineDoor = createMineDoor(api, {
     stageOf, advance, guards: camp.guards,
     passesAsSlave: (player) => wearingSlaveClothes(player) || quest.isComplete(player),
@@ -955,6 +783,7 @@ module.exports = function registerTouristTrapQuest(api) {
   api.persistAttribute(TENT_PERMISSION_ATTRIBUTE, false);
   api.persistAttribute(XP_CHOICES_ATTRIBUTE, 0);
   api.persistAttribute(CART_ANA_RETRIEVED_ATTRIBUTE, false);
+  api.persistAttribute(ANA_ON_LIFT_ATTRIBUTE, false);
   api.persistAttribute(ESCAPING_SLAVE_ATTRIBUTE, false);
 
   camp.attach();
@@ -963,6 +792,8 @@ module.exports = function registerTouristTrapQuest(api) {
   slave.attach();
   mineDoor.attach();
   tenti.attach();
+  barrels.attach();
+  woodenCart.attach();
   dart.attach();
   ObstacleRunner.init(api);
   api.registerArea(new QuestActorsArea());
@@ -977,12 +808,8 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:line", handleDriverAgreement.bind(null, stageOf, advance, MINE_CART_DRIVER_NPC_ID, COINS_ITEM_ID));
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction("Mine cave", { "Walk through": enterDeepMine });
-  api.onObjectInteraction("Barrel", { Search: searchBarrel, "Look-in": lookBarrel, "Look in": lookBarrel });
-  api.onObjectInteraction("Wooden cart", { Search: searchWoodenCart });
   api.onItemOnNpc(handleItemOnNpc);
-  api.onItemOnObject(handleItemOnObject);
   api.onPlayerLogin(handleLogin);
 };

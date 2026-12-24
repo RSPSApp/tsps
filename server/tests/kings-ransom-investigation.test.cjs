@@ -38,12 +38,17 @@ test("each piece of evidence is taken, marked and dropped from the menu; the thi
   assert.deepEqual([has(f, NOTE), varbit(f, 3891), h.stage(f)], [0, 1, 15]);
 });
 
-test("evidence left behind is asked after and marks nothing", async (t) => {
-  const f = actor(t, 10, YARD);
-  const said = await talkTo(f, GUARD, ["I have proof of foul play."]);
-  assert.ok(said.some((l) => l.includes("I seem to have left it somewhere")));
-  assert.deepEqual([varbit(f, 3892) ?? 0, h.stage(f)], [0, 10]);
-});
+for (const [option, shown] of [
+  ["I have proof that the Sinclairs have left.", 3890], ["I have proof that links the Sinclairs to Camelot.", 3891], ["I have proof of foul play.", 3892],
+]) {
+  test(`evidence left behind is asked after and marks nothing: ${option}`, async (t) => {
+    const f = actor(t, 10, YARD);
+    const said = await talkTo(f, GUARD, [option]);
+    assert.ok(said.at(-2).endsWith("Really? Where?"), said.at(-2));
+    assert.ok(said.at(-1).includes("I seem to have left it somewhere"), said.at(-1));
+    assert.deepEqual([varbit(f, shown) ?? 0, h.stage(f)], [0, 10]);
+  });
+}
 
 test("a talk broken off after the third piece goes straight to his thanks", async (t) => {
   const f = actor(t, 10, YARD, { attributes: { "quest.kings_ransom.evidence": 7 } });

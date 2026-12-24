@@ -75,6 +75,7 @@ function actor(t, tile, { geared = true, agility = 99, strength = 99, ranged = 9
   wrap(sender, "sendTypedMessage", (type, message) => at(["msg", message]));
   wrap(sender, "sendMessage", (message) => at(["msg", message]));
   wrap(sender, "sendSoundEffect", (id, loops, delay) => at(["sound", id, loops, delay ?? 0]));
+  wrap(sender, "sendObjectAnimation", (object, animation) => at(["rope", object.getId(), animation.id]));
   wrap(sender, "sendGlobalGraphic", (graphic, objectTile) => at(["splash", graphic.id, graphic.delay, objectTile.getX(), objectTile.getY()]));
   wrap(sender, "closeSubInterface", (uid) => at(["close", uid & 0xffff]));
   wrap(sender, "sendClientScript", (id, ...args) => { if (id === 915) at(["tab", args[0]]); });
@@ -274,30 +275,51 @@ test("a second Crossbow Tree crossing while the rope is out refreshes its 14-tic
   assert.equal(locAt([2841, 3433], 22)?.getId(), 730, "the decoration is restored");
 });
 
-/** A player told where Longramble is, whose way to him is the Poison Waste's grapple tree. */
+function setPathStage(a, stage, liveValue) {
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("The Path of Glouphrie");
+  quest.setStage(a.p, stage);
+  assert.equal(a.p.getPacketSender().getVarbit(15288), liveValue);
+}
+
+/** A player with Longramble's coordinates, whose way to him is the Poison Waste's grapple tree. */
 function sentToLongramble(t, tile, options) {
   const a = actor(t, tile, { agility: 45, strength: 43, ranged: 47, ...options });
-  a.p.setAttribute("quest.the_path_of_glouphrie.stage", 24);
+  setPathStage(a, 24, 26);
   return a;
 }
 
+test("the Poison Waste tree cannot be grappled before learning Longramble's coordinates", (t) => {
+  for (const [stage, live] of [[0, 0], [22, 24]]) {
+    const a = actor(t, [2333, 3076]);
+    setPathStage(a, stage, live);
+    click(a, 49908, WASTE_TREE);
+    play(a, () => false, 10);
+    assert.deepEqual(of(a, "move"), []);
+    assert.deepEqual(of(a, "rope"), []);
+    assert.deepEqual(a.tile(), [2333, 3076]);
+  }
+});
+
 test("the Poison Waste's grapple tree, both ways (rsprox 243/970523 ticks 5228-5235)", (t) => {
   const a = sentToLongramble(t, [2333, 3074]);
-  const cross = (landing) => {
+  const cross = (landing, dy, ropeSwing) => {
     a.log.length = 0;
     click(a, 49908, WASTE_TREE);
     play(a, () => a.p.getAttribute("agility.obstacle") != null, 10);
     const startTick = a.tick - 1;
     play(a, () => a.p.getAttribute("agility.obstacle") == null, 15);
     assert.deepEqual(a.tile(), landing);
-    return (kind) => of(a, kind).map(([tick, ...rest]) => [tick - startTick, ...rest]);
+    const events = (kind) => of(a, kind).map(([tick, ...rest]) => [tick - startTick, ...rest]);
+    assert.deepEqual(events("anim").filter(([, id]) => id !== 65535), [[1, 10430]]);
+    assert.deepEqual(events("rope"), [[1, 49589, ropeSwing]]);
+    assert.deepEqual(events("sound"), [[1, 2928, 1, 0], [1, 3503, 1, 6], [6, 2455, 1, 0]]);
+    assert.deepEqual(events("move").map(([tick, x, y, dx, dy, from, to]) => [tick, x, y, dx, dy, from, to]),
+      [[4, 2334, 3081 - dy, 0, dy, 15, 29], [5, 2334, 3081, 0, dy, 0, 15]], "five tiles a tick, three ticks after the shot");
   };
-  const north = cross([2334, 3086]);
-  assert.deepEqual(north("anim").filter(([, id]) => id !== 65535), [[1, 10430]]);
-  assert.deepEqual(north("sound"), [[1, 2928, 1, 0], [1, 3503, 1, 6], [6, 2455, 1, 0]]);
-  assert.deepEqual(north("move").map(([tick, x, y, dx, dy, from, to]) => [tick, x, y, dx, dy, from, to]),
-    [[4, 2334, 3076, 0, 5, 15, 29], [5, 2334, 3081, 0, 5, 0, 15]], "five tiles a tick, three ticks after the shot");
-  cross([2334, 3076]);
+  cross([2334, 3086], 5, 6070);
+  cross([2334, 3076], -5, 6072);
+  setPathStage(a, 50, 50);
+  cross([2334, 3086], 5, 6070);
 });
 
 test("the Poison Waste's grapple tree asks for the crossbow and the grapple", (t) => {

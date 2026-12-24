@@ -4870,6 +4870,7 @@
     {
       "name": "Grapple tree (Poison Waste)",
       "object": 49908,
+      "option": "Grapple",
       "at": [2333,3077,0],
       "level": 45,
       "xp": 0,

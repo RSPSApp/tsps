@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Woodcutting",
+  "note": "2026-12-24, branch fix/bloodwood-trees: Vampyrium's six bloodwood trees and its engorged bloodwood tree can be chopped and tapped for buckets of bloodwood sap (https://github.com/RSPSApp/tsps/issues/10095). The six take a bucket, two pull-backs of the axe over the player and a click per chop, then three taps, 510, 510 and 340 XP; every player has their own, and a placed bucket stays over a logout. The engorged tree is one click to fill and one to drain, 165 XP a success, and can leave a letvek in another bucket. Needs The Blood Moon Rises, 77 Woodcutting, an axe and an empty bucket. A bucket of sap can be emptied. Sources: OSRS Wiki (Bloodwood tree, Axe (Bloodwood tree), Engorged bloodwood tree, Letvek in a bucket and its transcript), the cache's varbits, NPCs and headbars, and the Visual Bloodwood and Bloodwood Hero RuneLite plugins. I found no recording of it on rsprox.net or rsprox.com; docs/bloodwood-trees.md lists what is ours. Verified by server/tests/bloodwood-trees.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/woodcutting/Bloodwood.Woodcutting.js",
+    "server/plugins/skills/woodcutting/EngorgedBloodwood.Woodcutting.js",
+    "server/tests/bloodwood-trees.test.cjs",
+    "docs/bloodwood-trees.md"
+  ]
+}

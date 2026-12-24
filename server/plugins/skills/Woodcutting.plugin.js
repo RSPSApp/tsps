@@ -18,6 +18,8 @@ const ThickVines = require("./woodcutting/ThickVines.Woodcutting");
 const Shrine = require("./woodcutting/Shrine.Woodcutting");
 const SplitLogs = require("./woodcutting/SplitLogs.Woodcutting");
 const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
+const Bloodwood = require("./woodcutting/Bloodwood.Woodcutting");
+const EngorgedBloodwood = require("./woodcutting/EngorgedBloodwood.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
 const FellingAxe = require("./woodcutting/FellingAxe.Woodcutting");
 const SecateursAttachment = require("./woodcutting/SecateursAttachment.Woodcutting");
@@ -1816,7 +1818,7 @@ module.exports = {
   },
   AXES_BEST_FIRST,
   TREES,
-  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds.",
+  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, Varlamore's ent seeds, and Vampyrium's bloodwood trees.",
   register(api) {
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
@@ -1849,6 +1851,19 @@ module.exports = {
       startChopping: (player, object, tree) => startWoodcutting(player, object, tree, activeSessions),
       stopChopping: (player) => stopWoodcutting(activeSessions, player),
     });
+    const bloodwoodHelpers = {
+      findBestUsableAxe,
+      calculateCutChance,
+      lumberjackXpMultiplier,
+      useFellingRation,
+      rollForesterRationEnergy,
+      levelMessage,
+      noAxeMessage: NO_AXE_MESSAGE,
+      sendSwing: (player) => sendSpam(player, SWING_MESSAGE),
+      useCrystalCharge: (player, axeId) => CrystalAxe.tryUseCharge(player, Math.random, axeId),
+    };
+    Bloodwood.attach(api, bloodwoodHelpers);
+    EngorgedBloodwood.attach(api, bloodwoodHelpers);
 
     api.onPlayerDisconnect(endWoodcuttingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);

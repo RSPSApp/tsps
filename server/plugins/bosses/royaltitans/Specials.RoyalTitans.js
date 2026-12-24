@@ -474,6 +474,12 @@ function startTeleport(session, npc) {
   }
 }
 
+/** Between its teleport and its landing. A titan killed there still arrives, as a corpse. */
+function arriving(npc) {
+  return !!npc?.isRegistered() && npc.getAttribute(Shared.LAND_AT_ATTRIBUTE) != null
+    && npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true;
+}
+
 /** Turns the fight once a titan's hitpoints are down to 35%, then runs each teleport and landing as its tick comes. */
 function tickTeleports(session) {
   const now = core.World.getProcessCycle();
@@ -484,11 +490,10 @@ function tickTeleports(session) {
     teleportTitans(low, now - 1);
   }
   for (const npc of [session.branda, session.eldric]) {
-    if (!fighting(npc) || npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) === true) continue;
-    const landAt = npc.getAttribute(Shared.LAND_AT_ATTRIBUTE);
-    if (landAt != null) {
-      if (now >= landAt) landTitan(session, npc);
-    } else if (now >= (npc.getAttribute(Shared.TELEPORT_AT_ATTRIBUTE) ?? Infinity)) {
+    if (arriving(npc)) {
+      if (now >= npc.getAttribute(Shared.LAND_AT_ATTRIBUTE)) landTitan(session, npc);
+    } else if (fighting(npc) && npc.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true
+      && now >= (npc.getAttribute(Shared.TELEPORT_AT_ATTRIBUTE) ?? Infinity)) {
       startTeleport(session, npc);
     }
   }
@@ -550,16 +555,25 @@ function knockBackFromLanding(session, tile, npc = null) {
   }
 }
 
-/** A teleported titan arrives on its static tile. */
+/**
+ * A teleported titan arrives on its static tile. One killed before this tick only has its corpse moved
+ * there (captured: 3 of 3): no arrival animation or floor, nothing blocked, nobody knocked back. One
+ * killed on this tick lands in full first (captured: 3 of 3), as its hit comes after this.
+ */
 function landTitan(session, npc) {
-  const branda = npc.getId() === Shared.BRANDA_ID;
+  // By the session, not the id: a corpse has another.
+  const branda = npc === session.branda;
   const tile = branda ? Shared.BRANDA_STATIC : Shared.ELDRIC_STATIC;
   const floors = branda
     ? [Shared.BRANDA_FLOOR_1, Shared.BRANDA_FLOOR_2] : [Shared.ELDRIC_FLOOR_1, Shared.ELDRIC_FLOOR_2];
   walks.delete(npc);
   npc.setAttribute(Shared.TELEPORTED_ATTRIBUTE, true);
-  knockBackFromLanding(session, tile, npc);
   const staticTile = Shared.instanceTile(session.area, tile[0], tile[1], tile[2]);
+  if (!fighting(npc)) {
+    npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
+    return;
+  }
+  knockBackFromLanding(session, tile, npc);
   npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
   // Static for the rest of the fight: nothing moves it again, not even a player beneath it.
   npc.getMovementQueue().setBlockMovement(true).reset();
@@ -865,7 +879,7 @@ function tick() {
   sessions ??= require("./Area.RoyalTitans").sessions;
   if (sessions.size === 0) return;
   for (const session of sessions.values()) {
-    const live = fighting(session.branda) || fighting(session.eldric);
+    const live = [session.branda, session.eldric].some((npc) => fighting(npc) || arriving(npc));
     if (!live && session.rows.size === 0 && session.minions.size === 0) continue;
     tickSession(session);
   }

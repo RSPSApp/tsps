@@ -179,3 +179,76 @@ test("a titan dies first: the other teleports on its own next turn and blasts al
   assert.deepEqual([f.at("branda", TELEPORT), f.at("branda", CHARGE)], [[], []]);
   assert.equal(f.session.blastSafe.y, 9570, "the row farthest from Eldric");
 });
+
+/** Has `who` at 35% and runs to the tick it teleports. */
+function untilTeleport(f, who) {
+  turnAfterAttack(f, who, 3);
+  f.until(() => f.at(who, TELEPORT).length > 0);
+  return f.at(who, TELEPORT)[0];
+}
+
+/** A lethal hit of the player's, landing on the next tick through the real hit queue and death. */
+function kill(f, who) {
+  const npc = f.session[who];
+  npc.getCombat().addDamage(f.player, npc.getHitpoints());
+  npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(npc.getHitpoints(), core.HitMask.RED)]);
+}
+
+const floors = (session) => session.staticLocs.map((object) => object.getId());
+
+// Recorded: 3398 tick 1128 and 3402 ticks 2023 and 2228.
+for (const [who, other, corpse, floor, to] of [["branda", "eldric", 14148, 55993, "2910,9571"], ["eldric", "branda", 14149, 55997, "2910,9561"]]) {
+  test(`${who} killed the tick after its teleport: only the corpse arrives`, (t) => {
+    const f = fight(t);
+    const teleport = untilTeleport(f, who);
+    const npc = f.session[who];
+    const attacks = f.at(who, ATTACKS).length;
+    kill(f, who);
+    f.tick();
+    assert.equal(npc.getHitpoints(), 0);
+    assert.notEqual(f.tiles[who].get(teleport + 1), to);
+    f.tick();
+    assert.equal(f.tiles[who].get(teleport + 2), to);
+    f.until(() => f.at(other, CHARGE).length > 0);
+    f.tick(20);
+    assert.equal(npc.getNpcTransformationId(), corpse);
+    assert.equal(f.tiles[who].get(f.now()), to, "it stays there");
+    assert.ok(!floors(f.session).includes(floor), "no arrival floor");
+    assert.deepEqual(f.at(who, LAND).filter((cycle) => cycle > teleport), [], "no arrival animation");
+    assert.equal(f.at(who, ATTACKS).length, attacks);
+    assert.deepEqual(f.at(who, CHARGE), []);
+  });
+}
+
+// Recorded: 3398 ticks 372 and 440, 3402 tick 2951.
+test("a titan killed on the tick it lands lands in full, then falls there", (t) => {
+  const f = fight(t);
+  const teleport = untilTeleport(f, "branda");
+  const { branda } = f.session;
+  f.tick();
+  kill(f, "branda");
+  f.tick();
+  assert.equal(branda.getHitpoints(), 0);
+  assert.equal(f.tiles.branda.get(teleport + 2), "2910,9571");
+  assert.ok(floors(f.session).includes(55993));
+  f.until(() => branda.getNpcTransformationId() === 14148, 5);
+  assert.equal(f.tiles.branda.get(f.now()), "2910,9571");
+});
+
+test("both titans killed before they land: the fight is over, and both corpses still arrive", (t) => {
+  const f = fight(t);
+  untilTeleport(f, "branda");
+  // The landings are put off past both deaths: the engine must still run them once the fight is over.
+  const { branda, eldric } = f.session;
+  f.until(() => f.at("eldric", TELEPORT).length > 0);
+  for (const npc of [branda, eldric]) {
+    npc.setAttribute(Shared.TELEPORTED_ATTRIBUTE, false);
+    npc.setAttribute(Shared.LAND_AT_ATTRIBUTE, f.now() + 6);
+  }
+  kill(f, "branda");
+  kill(f, "eldric");
+  f.until(() => f.session.over === true, 6);
+  f.tick(4);
+  assert.equal(f.tiles.branda.get(f.now()), "2910,9571");
+  assert.equal(f.tiles.eldric.get(f.now()), "2910,9561");
+});

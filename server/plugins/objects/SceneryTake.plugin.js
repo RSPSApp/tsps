@@ -19,8 +19,12 @@
  * (bronze axe)); no source has the spade's own line. The loc also
  * stands at Battlefront and in Civitas illa Fortis (the Wiki), and is handled the same there; rsprox
  * 237/01105 shows its empty version in Civitas.
+ *
+ * The barrels, nets and the sack of data/take-from.json act on the tick after the arrival, without the
+ * arrive delay (rsprox.net 3024: the last step on tick 4662, the rotten apple on 4663).
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
+const TAKE_FROM = require("./data/take-from.json").scenery;
 
 const SPADE_SOUND = 2733;
 const SPADE_RESPAWN_TICKS = 77;
@@ -28,6 +32,9 @@ const NO_ROOM = "You haven't got room to hold that.";
 const HAVE_SPADE = "You already have a spade.";
 
 let core;
+let pluginApi;
+/** Loc id -> its row in data/take-from.json. */
+let rows = null;
 
 /** Players whose net is on its way, until the end of the tick it arrives. */
 const reaching = new WeakSet();
@@ -101,13 +108,68 @@ function pickUpSpade(player, object, key) {
   })(object, empty, SPADE_RESPAWN_TICKS, true));
 }
 
+function rowFor(objectId) {
+  rows ??= new Map(TAKE_FROM.map((row) => [core.CacheDefinitions.getLocId(row.loc), row]));
+  return rows.get(objectId);
+}
+
+/** The item this scenery keeps back from a player who has one: the row's own, or any pickaxe Mining knows. */
+function alreadyHas(player, { unless }, itemId) {
+  if (unless === "carried") return player.getInventory().contains(itemId);
+  return unless === "pickaxe" && [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()].some((item) => {
+    const request = { player, itemId: item.getId(), pickaxe: null };
+    pluginApi.emitCustomEvent("mining:pickaxe", request);
+    return request.pickaxe !== null;
+  });
+}
+
+/** The row's line in the chat, or in a box, with the item's picture once it is taken. */
+function say(player, row, text, itemId = null) {
+  if (!row.box) return void player.sendMessage(text);
+  const { DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, EndDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text), new EndDialogue(1),
+  ));
+}
+
+/** One item a click. The core drops a click on a loc that somebody else has just emptied. */
+function takeFrom({ player, object, objectId }) {
+  const row = rowFor(objectId);
+  if (!row || !object) return false;
+  const itemId = core.CacheDefinitions.getObjId(row.item);
+  const at = object.getLocation();
+  const nothing = row.tile && (at.getX() !== row.tile[0] || at.getY() !== row.tile[1]);
+  const again = (nothing || alreadyHas(player, row, itemId)) && row.again;
+  const full = player.getInventory().fullBoolean(itemId) && (row.full ?? NO_ROOM);
+  // Camdozaal's transcript asks for the free space first; a sack with nothing for the player asks for none.
+  const refusal = row.box ? full || again : again || full;
+  if (refusal) return void say(player, row, refusal);
+  if (row.empty && Math.random() * row.empty.oneIn < 1) emptyFor(player, object, row.empty);
+  if (row.animation) player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(row.animation)));
+  player.getInventory().adds(itemId, 1);
+  if (row.taken) say(player, row, row.taken, itemId);
+}
+
+/** The empty version for everybody, and the full one again `ticks` later. */
+function emptyFor(player, object, { loc, ticks, line }) {
+  const empty = new core.GameObject(core.CacheDefinitions.getLocId(loc),
+    object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea?.() ?? null);
+  core.TaskManager.submit(new core.TimedObjectReplacementTask(object, empty, ticks, true));
+  if (line) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, line);
+}
+
 module.exports = {
   name: "SceneryTake",
-  description: "Taking small fishing nets, which stay for the next taker, and the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken.",
+  description: "Taking small fishing nets, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
   register(api) {
     core = api.core;
+    pluginApi = api;
     ignoreInputWhenDue(api);
     api.onObjectInteraction("<col=ff9040>Small fishing net</col>", { Take: takeNet });
     api.onObjectInteraction("Spade", { Take: takeSpade });
+    for (const key of new Set(TAKE_FROM.map((row) => `${row.name}|${row.option}`))) {
+      const [name, option] = key.split("|");
+      api.onObjectInteraction(name, { [option]: takeFrom });
+    }
   },
 };

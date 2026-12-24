@@ -10,6 +10,9 @@ const EXAMINER = 3636, CURATOR = 5214;
 const EXAM_CENTRE = [3362, 3341, 0], MUSEUM = [3258, 3447, 0];
 const UNSTAMPED = 682, SEALED = 683;
 const STAMPED = "quest.the_dig_site.letter_stamped";
+const GREEN = 3632, ORANGE = 3633, PURPLE = 3634;
+const TEDDY = 673, SKULL = 671, CUP = 672, UNCUT_OPAL = 1625, OPAL = 1609;
+const STUDENT = (item) => `quest.the_dig_site.student.${item}`;
 const EXAMINER_LETTER = 2551, CURATOR_LETTER = 2552;
 
 before(() => h.setup([[3362, 3341], [3258, 3447], [3357, 3372], [3376, 3380], [3352, 3417], [3370, 3428], [3369, 9827],
@@ -102,4 +105,43 @@ test("the examiner takes the letter as the first exam begins (f363cd11 t909)", a
   await h.continueLine(f);
   assert.match(h.shown(f).text, /^Okay, we will start with the first exam/);
   assert.deepEqual([h.stage(f), count(f, SEALED)], [2, 0]);
+});
+
+for (const [name, npc, item, attribute, line, learnt] of [
+  ["teddy (t1366)", PURPLE, TEDDY, "teddy", "Hey! My lucky mascot!", "Gloves and boots to be worn"],
+  ["cup (t1450)", ORANGE, CUP, "special-cup", "Look what I found!", "All that have passed"],
+  ["skull (t1536)", GREEN, SKULL, "animal-skull", "Oh wow! You've found it!", "The study of the earth"],
+]) test(`a student takes the ${name} as "${line}" shows, and not when the chat is closed before`, async (t) => {
+  const f = actor(t, { stage: 2, items: [item], attributes: { [STUDENT(attribute)]: 1 } });
+  const student = beside(f, npc, EXAM_CENTRE);
+  await h.talk(f, student);
+  assert.equal(count(f, item), 1, h.shown(f).text);
+  f.player.closeInterruptibleInterfaces();
+  h.ticks(f, 3);
+  assert.deepEqual([count(f, item), f.player.getAttribute(STUDENT(attribute))], [1, 1], "still owed");
+  await h.talk(f, student);
+  for (; !h.shown(f).text.startsWith(line);) {
+    assert.equal(count(f, item), 1, h.shown(f).text);
+    await h.continueLine(f);
+  }
+  assert.deepEqual([count(f, item), f.player.getAttribute(STUDENT(attribute))], [0, 2]);
+  f.player.closeInterruptibleInterfaces();
+  await h.talk(f, beside(f, EXAMINER, EXAM_CENTRE));
+  for (let i = 0; i < 24 && !h.shown(f).text.includes(learnt); i++) {
+    const line2 = h.shown(f);
+    if (line2.who === "menu") await h.choose(f, line2.text.split("|").find((option) => option.startsWith("Yes,")) ?? line2.text.split("|")[0]);
+    else await h.continueLine(f);
+  }
+  assert.ok(h.shown(f).text.includes(learnt), "the answer is offered from then on");
+});
+
+for (const opal of [UNCUT_OPAL, OPAL]) test(`the opal ${opal} goes as the answer is given (f363cd11 t2241)`, async (t) => {
+  const f = actor(t, { stage: 4, items: [opal], attributes: { "dig-site:opal-asked": true } });
+  await h.talk(f, beside(f, PURPLE, EXAM_CENTRE));
+  await until(f, "Wow, great, you've found one.");
+  assert.equal(count(f, opal), 1);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^Sample preparation: /);
+  assert.equal(count(f, opal), 0);
+  assert.equal(f.player.getAttribute("dig-site:learnt-purple"), 3);
 });

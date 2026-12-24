@@ -163,9 +163,7 @@ function lostItemVariant(player, student) {
     player.setAttribute(student.attribute, ASKED);
     return student.first.ask;
   }
-  if (!S.takeOne(player, itemId)) return student.first.missing;
-  player.setAttribute(student.attribute, HELPED);
-  return student.first.give;
+  return S.held(player, itemId) ? student.first.give : student.first.missing;
 }
 
 /** The student in the purple skirt only gives the level 3 answer for an opal, cut or uncut. */
@@ -176,9 +174,8 @@ function opalVariant(player) {
     player.setAttribute(S.OPAL_ASKED_ATTRIBUTE, true);
     return prefix;
   }
-  if (!S.takeOne(player, items().UNCUT_OPAL) && !S.takeOne(player, items().OPAL)) return `${prefix}-returning-without-an-opal`;
-  learn(player, "purple", 3);
-  return `${prefix}-giving-the-student-the-opal`;
+  const held = S.held(player, items().UNCUT_OPAL) || S.held(player, items().OPAL);
+  return held ? `${prefix}-giving-the-student-the-opal` : `${prefix}-returning-without-an-opal`;
 }
 
 function studentVariant(player, student) {
@@ -469,9 +466,32 @@ const EXAMINER_LINES = [
   [FIRST_QUESTION_LINE, deliverLetter],
 ];
 const CURATOR_LINES = [[/^There you go, good luck student/, stampLetter]];
+/** The students take their lost items and the opal the same way (f363cd11 ticks 1366, 1450, 1536 and 2241). */
+const STUDENT_LINES = [
+  [/^Hey! My lucky mascot!/, (player) => takeLostItem(player, "purple")],
+  [/^Look what I found!/, (player) => takeLostItem(player, "orange")],
+  [/^Oh wow! You've found it!/, (player) => takeLostItem(player, "green")],
+  [/^Sample preparation: /, takeOpal],
+];
+
+function takeLostItem(player, key) {
+  const student = STUDENT_BY_KEY.get(key);
+  if (S.takeOne(player, items()[student.item])) player.setAttribute(student.attribute, HELPED);
+}
+
+function takeOpal(player) {
+  if (S.stageOf(player) !== STAGE.EXAM_3 || learnt(player, "purple") >= 3) return;
+  if (S.takeOne(player, items().UNCUT_OPAL) || S.takeOne(player, items().OPAL)) learn(player, "purple", 3);
+}
+
+function linesOf(npcId) {
+  if (EXAMINER_NPC_IDS.has(npcId)) return EXAMINER_LINES;
+  if (STUDENTS.has(npcId)) return STUDENT_LINES;
+  return npcId === curatorId() ? CURATOR_LINES : [];
+}
 
 function handOver(event) {
-  const lines = EXAMINER_NPC_IDS.has(event.npcId) ? EXAMINER_LINES : event.npcId === curatorId() ? CURATOR_LINES : [];
+  const lines = linesOf(event.npcId);
   const found = lines.find(([line]) => line.test(event.text ?? ""));
   if (found) event.before = () => found[1](event.player);
 }

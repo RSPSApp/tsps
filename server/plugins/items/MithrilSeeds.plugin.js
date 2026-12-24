@@ -2,6 +2,10 @@
 
 const FLOWER_LIFETIME_TICKS = 499;
 const PLANT_MESSAGE = "You open the small mithril case.<br>You drop a seed by your feet.";
+/** The Wiki's words (Pete Kayer's Challenges, change of 14 October 2026) for a tile that has flowers already. */
+const FLOWERS_HERE_MESSAGE = "You can't plant seeds here.";
+/** rsprox.net 1604, ticks 339 and 341, on a clipped floor decoration. Ours: also with an NPC on the tile. */
+const REFUSED_MESSAGE = "You can't plant your flowers here.";
 const PICK_MESSAGE = "Your inventory is too full to hold any more.";
 const PICK_ANIMATION_ID = 827;
 const FLOOR_DECORATION = 22;
@@ -100,15 +104,6 @@ function pickMithrilFlowers({ player, object }) {
  */
 const isFloor = (object) => object.getType() === FLOOR_DECORATION && object.getDefinition()?.isClippedDecoration() !== true;
 
-function hasObjectsAt(player, location) {
-  const privateArea = player.getPrivateArea();
-  const scenery = core.MapObjects.getObjectsAt(location, privateArea).filter((object) => !isFloor(object));
-  const runtimeObjects = core.ObjectManager.objectsAt(location).some(
-    (object) => object.getPrivateArea() === privateArea,
-  );
-  return scenery.length > 0 || runtimeObjects;
-}
-
 /** "mithril-seeds:npc-on-tile" { player, npc, allow }: content sets `allow` where an NPC on the player's tile is no hindrance. */
 function npcInTheWay(player, tile) {
   return player.getLocalNpcs().some((npc) => {
@@ -119,14 +114,24 @@ function npcInTheWay(player, tile) {
   });
 }
 
+/** What the player is told where no seed takes, or null where one does. */
+function refusal(player, tile) {
+  const privateArea = player.getPrivateArea();
+  const placed = core.ObjectManager.objectsAt(tile).filter((object) => object.getPrivateArea() === privateArea);
+  if (placed.some((object) => object.getId() === core.ObjectIdentifiers.FLOWERS_12)) return FLOWERS_HERE_MESSAGE;
+  const scenery = core.MapObjects.getObjectsAt(tile, privateArea).some((object) => !isFloor(object));
+  return placed.length > 0 || scenery || npcInTheWay(player, tile) ? REFUSED_MESSAGE : null;
+}
+
 function plant({ player, item, itemId, slot }) {
   const inventory = player.getInventory();
   const seed = inventory.getItems()[slot];
   if (!seed || seed !== item || seed.getId() !== itemId || seed.getAmount() <= 0) return false;
 
   const plantedAt = player.getLocation().clone();
-  if (hasObjectsAt(player, plantedAt) || npcInTheWay(player, plantedAt)) {
-    player.sendMessage("You cannot plant a seed right here.");
+  const refused = refusal(player, plantedAt);
+  if (refused) {
+    player.sendMessage(refused);
     return true;
   }
 

@@ -259,8 +259,10 @@ Ice Barrage and Blood Barrage cost no runes in a fight, and Vengeance none once 
 A mithril seed can be planted with Pete on the same tile: `mithril-seeds:npc-on-tile` { player, npc, allow } is the seeds'
 hook for that. Elsewhere an NPC on the tile is still in the way. The room's whole floor is decoration without clipping,
 which no longer stops a seed anywhere, as it doesn't stop a fire. On live, rsprox.net recordings 468 (tick 4455, tile
-2954,3224) and 1604 (tick 191, in the old PvP Arena) each have a seed planted on such decoration. Along the walls no seed
-takes, the player's or Pete's: a wall on the tile is scenery like any other.
+2954,3224) and 1604 (tick 191, in the old PvP Arena) each have a seed planted on such decoration. In 1604 the game also put
+a clipped one under the player, and at ticks 339 and 341 refused the seed with "You can't plant your flowers here.", though
+the walls it put round the duellists may be the reason as well. Along this room's walls no seed takes, the player's or
+Pete's: a wall on the tile is scenery like any other.
 
 Each win earns 2 of Pete's vouchers, or 5 for the Final, up to 25 in all. He hands them over when asked about rewards, with
 one ancient fabric for the first Final win; his crate has the rest.
@@ -332,7 +334,8 @@ at 1; Justine and the crate read the same varbit on the server.
   what he eats, how his food is made up, his special energy (100, and 10 more every 25 ticks, as with a Lightbearer), how close he keeps, and how often he
   gets an outfit wrong or plants a seed. The numbers were tried against simulated players, so that a careful one can win.
 - That prayers and a special made ready go out when a fight ends, won or lost, and that no seed takes along the room's
-  walls. I found no recording of a seed planted beside a wall.
+  walls. I found no recording of a seed planted beside a wall. Also that a seed refused for an NPC on the tile gets the
+  recorded line for scenery; the one for flowers is the Wiki's.
 - Which damage gets which of Pete's words after a loss, the ticks of "Get Ready..." and of his fall, and where the two
   stand at the start.
 - That a win's vouchers and the first ancient fabric are handed over with the other rewards, vouchers for several wins in

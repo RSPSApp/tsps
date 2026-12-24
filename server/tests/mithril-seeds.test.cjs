@@ -83,7 +83,7 @@ test("planting is refused on walkable map scenery before consuming the seed", ()
   const { player, seed, messages } = makePlayer(tile);
   assert.equal(plant({ player, item: seed, itemId: seed.id, slot: 0 }), true);
   assert.equal(seed.amount, 1, "a blocked tile does not consume its mithril seed");
-  assert.deepEqual(messages, ["You cannot plant a seed right here."]);
+  assert.deepEqual(messages, ["You can't plant your flowers here."]);
   assert.equal(ObjectManager.objectsAt(tile).some((object) => object.getId() === core.ObjectIdentifiers.FLOWERS_12), false);
 });
 
@@ -102,6 +102,46 @@ test("plain floor decoration isn't in the way: Pete Kayer's 1v1 Arena, where the
   ObjectManager.deregister(flower, true);
 });
 
+test("clipped floor decoration is in the way, as on rsprox.net 1604: Lumbridge's trapdoor", () => {
+  const tile = new Location(3209, 3216, 0);
+  RegionManager.loadMapFiles(tile.getX(), tile.getY());
+  const [trapdoor] = MapObjects.getObjectsAt(tile, null);
+  assert.deepEqual([trapdoor.getType(), trapdoor.getDefinition().isClippedDecoration()], [22, true]);
+  const { player, seed, messages } = makePlayer(tile);
+  assert.equal(plant({ player, item: seed, itemId: seed.id, slot: 0 }), true);
+  assert.deepEqual([seed.amount, messages], [1, ["You can't plant your flowers here."]]);
+});
+
+test("an object placed at a height of its own is in the way, though the map lookup reads the ground floor there", () => {
+  const tile = new Location(3072, 9766, 4);
+  const crate = new GameObject(core.ObjectIdentifiers.CRATE, tile.clone(), 10, 0, null);
+  ObjectManager.register(crate, true);
+  try {
+    assert.equal(MapObjects.getObjectsAt(tile, null).includes(crate), false);
+    const { player, seed, messages } = makePlayer(tile);
+    assert.equal(plant({ player, item: seed, itemId: seed.id, slot: 0 }), true);
+    assert.deepEqual([seed.amount, messages], [1, ["You can't plant your flowers here."]]);
+  } finally {
+    ObjectManager.deregister(crate, true);
+  }
+});
+
+test("an NPC on the player's tile is in the way, one beside it isn't", () => {
+  const tile = new Location(3072, 9766, 0);
+  assert.deepEqual(MapObjects.getObjectsAt(tile, null), []);
+  const { player, seed, messages } = makePlayer(tile);
+  player.getLocalNpcs = () => [{ getLocation: () => tile.clone() }];
+  assert.equal(plant({ player, item: seed, itemId: seed.id, slot: 0 }), true);
+  assert.deepEqual([seed.amount, messages], [1, ["You can't plant your flowers here."]]);
+
+  player.getLocalNpcs = () => [{ getLocation: () => new Location(3073, 9766, 0) }];
+  assert.equal(plant({ player, item: seed, itemId: seed.id, slot: 0 }), true);
+  assert.equal(seed.amount, 0);
+  const flower = ObjectManager.objectsAt(tile).find((object) => object.getId() === core.ObjectIdentifiers.FLOWERS_12);
+  assert.ok(flower);
+  ObjectManager.deregister(flower, true);
+});
+
 test("planting is refused on base-map scenery in a normal-map private encounter", () => {
   const tile = new Location(3077, 9772, 0);
   const mapCandle = MapObjects.get(11473, tile.clone(), null);
@@ -115,7 +155,7 @@ test("planting is refused on base-map scenery in a normal-map private encounter"
     const { player, seed, messages } = makePlayer(tile, area);
     assert.equal(plant({ player, item: seed, itemId: seed.id, slot: 0 }), true);
     assert.equal(seed.amount, 1, "base-map scenery blocks planting before consuming the seed");
-    assert.deepEqual(messages, ["You cannot plant a seed right here."]);
+    assert.deepEqual(messages, ["You can't plant your flowers here."]);
     assert.equal(ObjectManager.objectsAt(tile).some((object) => object.getId() === core.ObjectIdentifiers.FLOWERS_12), false);
   } finally {
     area.destroy();
@@ -146,7 +186,7 @@ test("runtime scenery in another private area does not block planting at the sam
       slot: 0,
     }), true);
     assert.equal(sameAreaAttempt.seed.amount, 1, "scenery in the player's own instance still blocks planting");
-    assert.deepEqual(sameAreaAttempt.messages, ["You cannot plant a seed right here."]);
+    assert.deepEqual(sameAreaAttempt.messages, ["You can't plant seeds here."]);
   } finally {
     otherArea.destroy();
     playerArea.destroy();

@@ -712,7 +712,7 @@ test("frozen beside the player, Pete at full strength may plant a seed and step 
     const seeds = () => h.inv.getAmount(h.inv.getItems()[held(h, SEEDS)].getId());
     const had = seeds();
     await tick(h, third, use(SEEDS, "Plant"));
-    assert.deepEqual([seeds(), h.messages.at(-1)], [had, "You cannot plant a seed right here."]);
+    assert.deepEqual([seeds(), h.messages.at(-1)], [had, "You can't plant your flowers here."]);
   }
 
   const g = actor(t);

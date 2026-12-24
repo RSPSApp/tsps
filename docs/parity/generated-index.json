@@ -906,7 +906,7 @@
       }
     },
     "Quests/Hazeel Cult": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Hazeel_Cult",
         "revid": 15328196,
@@ -914,8 +914,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Hazeel Cult",
-        "totalHits": 2,
+        "query": "varp:223 OR varbit:14769 OR varbit:14770 OR varbit:14776 OR npc:11972 OR npc:11977 OR text:Hazeel Cult",
+        "totalHits": 4,
         "qualifyingHits": 2,
         "newestQualifyingId": "1703",
         "newestQualifyingDate": "2024-10-31",

@@ -9876,62 +9876,408 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:223",
+              "varbit:14769",
+              "varbit:14770",
+              "varbit:14776",
+              "npc:11972",
+              "npc:11977",
               "text:Hazeel Cult"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Hazeel Cult core flows, refusal/failure states, and logout/recovery edge cases."
+                "Decline the quest at Ceril, then ask him again.",
+                "Ask Clivet each of his questions, and for time after agreeing to help.",
+                "Talk to Henryeta, Philipe, Claus, the guard and the cultists at every step and after both endings.",
+                "Take Clivet's poison and amulet, the key, the scroll and the armour with a full pack, and lose the amulet.",
+                "Stop the raft at each island.",
+                "Open the quest journal at every step and after both endings.",
+                "Log out, die or teleport in Jones's arrest and in Lord Hazeel's return.",
+                "Side with Hazeel in a second recording."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9943",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d4cf049a51874054b417a1a712bddfcc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 625",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Hazeel's side: varp 223 goes to 2 on Ceril's line about Jones (t1514), 3 on Clivet's offer (t1649), 4 with \"Here, take this poison\" (t1697), 5 with the pour (t1780), 6 on Alomone's last line (t2151), 7 with the scroll (t2338) and 9 with the reward (t2510)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d4cf049a51874054b417a1a712bddfcc/?from=1514&to=2510"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Carnillean side: varp 223 goes to 2 on Ceril's line about Jones (t5572), 3 on Clivet's offer (t5735), 4 as he leaves (t5777), 6 as Alomone leaves the world (t6094), 7 with Ceril's mock scroll (t6299) and 9 with the reward (t6452)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=5572&to=6452"
+                  },
+                  {
+                    "id": "rsprox.com:9dbeb87b378044638c5bcda25600e9b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-04",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Carnillean side: varp 223 goes to 2 on Ceril's line about Jones (t4637), 3 on Clivet's offer (t4809), 4 as he leaves (t4854), 6 as Alomone leaves the world (t5178), 7 with Ceril's mock scroll (t5586) and 9 with the reward (t5773)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9dbeb87b378044638c5bcda25600e9b9/?from=4637&to=5773"
+                  },
+                  {
+                    "id": "rsprox.com:413f63545a9a43f68cd884ee46c17681",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Carnillean side: varp 223 goes to 2 on Ceril's line about Jones (t19676), 3 on Clivet's offer (t19848), 4 as he leaves (t19889), 6 as Alomone leaves the world (t20198), 7 with Ceril's mock scroll (t20403) and 9 with the reward (t20536)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/413f63545a9a43f68cd884ee46c17681/?from=19676&to=20536"
+                  },
+                  {
+                    "id": "rsprox.com:c65ee31d35c54cd39459f96f85505d43",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Carnillean side: varp 223 goes to 2 on Ceril's line about Jones (t17346), 3 on Clivet's offer (t17502), 4 as he leaves (t17543), 6 as Alomone leaves the world (t17850), 7 with Ceril's mock scroll (t18067) and 9 with the reward (t18195)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c65ee31d35c54cd39459f96f85505d43/?from=17346&to=18195"
+                  },
+                  {
+                    "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 359",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start and Clivet refused: varp 223 goes to 2 (t28641) and 4 (t28830)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=28641&to=28830"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Hazeel's side rests on one recording, d4cf049a, the only public one found.",
+                  "The quest declined, and the recommended combat level's warning: no public recording found.",
+                  "Live also updates the recent-quests varps (6230 on) with the stages; not on main."
+                ],
+                "notes": "Now as recorded (#9943): each stage comes with its own line: 2 with Ceril's on Jones (27244c35 t5572), 3 with Clivet's offer (t5735), and on Hazeel's side 4 with \"Here, take this poison\" (d4cf049a t1697) and 6 with Alomone's last line (t2151), so agreeing with Clivet and then asking for time settles nothing. On the Carnillean side 7 comes with Ceril's mock scroll, at the end of the talk (27244c35 t6299)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9943",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d4cf049a51874054b417a1a712bddfcc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 625",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of Hazeel's side with its chat animations, Jones before the scroll is found (t2246) among them."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d4cf049a51874054b417a1a712bddfcc/?from=1446&to=2498"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the Carnillean side with its chat animations, Jones accused before the hand-in (t6199) among them."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=5480&to=6445"
+                  },
+                  {
+                    "id": "rsprox.com:9dbeb87b378044638c5bcda25600e9b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-04",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9dbeb87b378044638c5bcda25600e9b9/?from=4570&to=5769"
+                  },
+                  {
+                    "id": "rsprox.com:413f63545a9a43f68cd884ee46c17681",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/413f63545a9a43f68cd884ee46c17681/?from=19600&to=20530"
+                  },
+                  {
+                    "id": "rsprox.com:c65ee31d35c54cd39459f96f85505d43",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c65ee31d35c54cd39459f96f85505d43/?from=17280&to=18190"
+                  },
+                  {
+                    "id": "rsprox.com:aa8408cc48c14b6a8d76a4f6be017e87",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-14",
+                    "worldActivity": "normal world 330",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Alomone, Jones, the hand-in and the arrest, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/aa8408cc48c14b6a8d76a4f6be017e87/?from=4005&to=4388"
+                  },
+                  {
+                    "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 359",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ceril's start and Clivet refused, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=28566&to=28825"
+                  },
+                  {
+                    "id": "1694",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The guard after the quest, four lines with their chat animations (t4587-t4590)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1694"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Henryeta, Philipe, Claus and the guard before the end follow the Wiki's transcript, and a lost amulet can be replaced during the quest: no public recording found of any of them, nor of the cultists.",
+                  "Clivet's questions, his amulet refused or lost, a full pack, and every talk after the quest but the guard's: no public recording found. Those lines keep the default chat animation.",
+                  "One line of Clivet's takes a row more in the transcript than on live; its chat animation is live's for four rows, by inference.",
+                  "Live holds varbit busy (12393) through talks, boxes and scenes; not on main."
+                ],
+                "notes": "Now as recorded (#9943): the 137 recorded lines have live's chat animations, on which the recordings agree, the guard's after the quest among them (rsprox.net 1694 t4587-t4590); Jones is accused before the armour is handed in (27244c35 t6199-t6225) and knows of the scroll before it is found (d4cf049a t2246-t2260)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9943",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d4cf049a51874054b417a1a712bddfcc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 625",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Clivet's gifts and the pour in item boxes (t1701, t1780, t2076), the valves (t1862), the raft (t2088), the crate (t2285), the false wall (t2310-2321, t2350-2352), the ladder (t2329), the chest (t2337-2340) and Lord Hazeel's return in a copy of the hideout (t2460-2506)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d4cf049a51874054b417a1a712bddfcc/?from=1701&to=2506"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crawl into the cave (t5646), Clivet's raft (t5774-5783), the valves (t5822-5996), Alomone's fight (t6078-6094), the hideout chest (t6101-6104), the cupboard (t6329) and Jones's arrest (t6349-6422)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=5646&to=6422"
+                  },
+                  {
+                    "id": "rsprox.com:9dbeb87b378044638c5bcda25600e9b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-04",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9dbeb87b378044638c5bcda25600e9b9/?from=4711&to=5701"
+                  },
+                  {
+                    "id": "rsprox.com:413f63545a9a43f68cd884ee46c17681",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/413f63545a9a43f68cd884ee46c17681/?from=19761&to=20510"
+                  },
+                  {
+                    "id": "rsprox.com:c65ee31d35c54cd39459f96f85505d43",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c65ee31d35c54cd39459f96f85505d43/?from=17418&to=18168"
+                  },
+                  {
+                    "id": "rsprox.com:aa8408cc48c14b6a8d76a4f6be017e87",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-14",
+                    "worldActivity": "normal world 330",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crawl, Alomone's fight and the hand-in, the same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/aa8408cc48c14b6a8d76a4f6be017e87/?from=3969&to=4370"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The tile Jones and Clivet each pace about is inferred. Ceril walks about his room on live and stands still on main.",
+                  "A death, a logout or a teleport in the scenes, the raft's islands and a full pack at each hand-out: no public recording found; what main does then is our choice.",
+                  "The range's Inspect option and Claus's objection to other items on it (Wiki) are missing on main.",
+                  "In the scenes live also hides object menus and sends more area sound varps; not on main."
+                ],
+                "notes": "Now as recorded (#9943): Alomone turns with his threat, strikes first two ticks after it is continued, with his animations and sounds, and the stage moves as he leaves the world whatever killed him (27244c35 t6074-t6094, and four more); both chests, the crate, the pour and Clivet's gifts have their ticks, sounds and item boxes (27244c35 t6097-t6104; d4cf049a t1701, t1780, t2283-t2291, t2336-t2340); the false wall turns and the player walks through (d4cf049a t2310-t2321); the crawl, the ladder and the valves are animated and heard (27244c35 t5826-t6024, t6308-t6312); Lord Hazeel's return is a scene in a copy of the hideout (d4cf049a t2450-t2510); and Jones is in Ceril's room (27244c35 t6174-t6229), a refused Clivet in the hideout (t6034-t6113), and Scruffy by the mansion with a grave after the poison (d4cf049a t2151)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9943",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d4cf049a51874054b417a1a712bddfcc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 625",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll: the sewer valve (item 25127, zoom 400, at 78,128), jingle 152, \"1 Quest Point\", \"1,500 Thieving XP\", \"2,000 Coins\" (t2510)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d4cf049a51874054b417a1a712bddfcc/?from=2510&to=2512"
+                  },
+                  {
+                    "id": "rsprox.com:27244c3571ca431f87a34e7dd54baf61",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Ceril's mock scroll with jingle 89 and \"5 Coins\" (t6299), and the quest's (t6452)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=6295&to=6483"
+                  },
+                  {
+                    "id": "rsprox.com:9dbeb87b378044638c5bcda25600e9b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-04",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both scrolls, the same (t5586, t5773)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9dbeb87b378044638c5bcda25600e9b9/?from=5581&to=5804"
+                  },
+                  {
+                    "id": "rsprox.com:413f63545a9a43f68cd884ee46c17681",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both scrolls, the same (t20403, t20536)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/413f63545a9a43f68cd884ee46c17681/?from=20403&to=20540"
+                  },
+                  {
+                    "id": "rsprox.com:c65ee31d35c54cd39459f96f85505d43",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-11",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both scrolls, the same (t18067, t18195)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c65ee31d35c54cd39459f96f85505d43/?from=18067&to=18200"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "With the reward live also silences the song (147), fills the run energy and sends script 5931, varps 456, 6237 and 6238 and the rating prompt (interface 983); not sent by this quest on main.",
+                  "The journal at any stage: no public recording found."
+                ],
+                "notes": "Now as recorded (#9943): both scrolls show the sewer valve (item 25127) at zoom 400 and 78,128, with jingle 152 for the quest and 89 for Ceril's mock one, and live's reward lines (27244c35 t6299, t6452; d4cf049a t2510)."
               }
             ]
           }

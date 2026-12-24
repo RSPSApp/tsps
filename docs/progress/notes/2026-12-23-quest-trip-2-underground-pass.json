@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Underground Pass",
-  "note": "2026-12-23, branch fix/quest-trip-talks-2: Koftik's way out of the caverns follows the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/undergroundpass/Talk.UndergroundPass.js"
-  ]
-}

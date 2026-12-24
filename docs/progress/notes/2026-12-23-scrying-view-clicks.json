@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-23, branch fix/scrying-view-lock: a scrying view (pool or nexus) takes no other clicks, as live, whose side tabs close for it (rsprox 230/02901 tick 552, 230/02899 tick 1328): only Continue, talking, the lists that stay open and logging out. A pool aimed at the Wilderness only counts the players there (Wiki: Scrying pool). A logout, lost connection, server stop, death or an earlier view's time ends or leaves the view properly. Clan Wars' viewing orb and Desert Treasure's mirrors hold clicks the same way. Verified by server/tests/place-view-input.test.cjs and clan-wars-game.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/ViewLock.js",
-    "server/plugins/skills/construction/Scrying.Construction.js",
-    "server/tests/place-view-input.test.cjs"
-  ]
-}

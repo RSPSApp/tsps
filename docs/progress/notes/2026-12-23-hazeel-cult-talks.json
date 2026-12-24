@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Hazeel Cult",
-  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: Butler Jones, Ceril and Clivet say the words of the stage the player is at, Jones as rsprox.com 27244c3571ca431f87a34e7dd54baf61 ticks 6199-6225 and d4cf049a51874054b417a1a712bddfcc ticks 2246-2260 have him (normal worlds); a lost amulet can be replaced during the quest; Philipe and Claus now have the quest's talks, and Henryeta and the guard the right ones, by the Wiki transcript. Verified by server/tests/hazeel-cult-talks.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/tests/hazeel-cult-talks.test.cjs"
-  ]
-}

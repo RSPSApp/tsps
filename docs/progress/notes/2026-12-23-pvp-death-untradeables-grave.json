@@ -1,9 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Death mechanics",
-  "note": "2026-12-23, branch fix/pvp-death-untradeables-grave: a player's kill sends the victim's unprotected untradeables that neither break, come apart nor turn into coins to a gravestone, and the Items Kept on Death screen marks them so. The Wiki's always kept items stay in the inventory on a PvM and a PvP death, and the screen shows a bounty emblem as deleted or lost as the death treats it. Verified by server/tests/pvp-death-untradeables-grave.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/gravestones/Death.Gravestones.js",
-    "server/plugins/items/AlwaysKeptOnDeath.plugin.js",
-    "server/tests/pvp-death-untradeables-grave.test.cjs"
-  ]
-}

@@ -4659,8 +4659,8 @@
           {"sound":2470},{"walk":["to"]}
         ]
       },
-      "unverified": "the crossing (rsprox's LOC search finds 3933 in no recording) and the refusal's words",
-      "note": "The walk of the other two logs (3931 and 3932, Isafdar.Regicide.js; rsprox 359, 1441 and 2969 record them: a tile a tick, sound 2470 on each); both ends are the agent's transports.json (Shortest Path). OSRS Wiki Log balance (Tirannwn): level 45, no XP, partial completion of Regicide."
+      "unverified": "the refusal's words",
+      "note": "The walk of the other two logs (3931 and 3932, Isafdar.Regicide.js; rsprox.net 359, 1441 and 2969: a tile a tick, sound 2470 on each). rsprox.com records this one going south between these ends, the same way: rev 243, 6cbc34148cb44d7a987e99ce44e5965a@3553-3563 and e64712f207864d4583157f584958b2fd@431-442. OSRS Wiki Log balance (Tirannwn): level 45, no XP, partial completion of Regicide."
     },
     {
       "name": "Rocks (Tirannwn easy)",

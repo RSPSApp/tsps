@@ -120,6 +120,14 @@ function toGrave(player, item, settings) {
   return query.makesGrave === true;
 }
 
+/** Whether a death to no player leaves this unprotected item with its owner, broken or as it was (`gravestones:pvm-stays`: a Dizana's quiver). */
+function staysOnPvmDeath(player, item, settings) {
+  if (settings.playerKill || item.isLostOnDeath()) return false;
+  const query = { player, item, wildernessLevel: settings.monsterLevel, stays: false };
+  pluginApi.emitCustomEvent("gravestones:pvm-stays", query);
+  return query.stays === true;
+}
+
 /** Whether a PvP death takes this part of an item that comes apart: an imbue scroll and, without a grave, an untradeable kit stay. */
 function losesPart(player, part, settings) {
   return part.isPlayerTradeable() || part.isLostOnDeath() || lostToPvpKiller(part, settings)
@@ -174,7 +182,8 @@ function riskValue(item) {
 
 /**
  * Perdu's repair cost (or the mangled fee) for an unprotected item the previewed death breaks, or
- * null: only a PvP death in the Wilderness breaks them (BrokenItems, `broken-items:death-cost`).
+ * null: only a PvP death in the Wilderness breaks them (BrokenItems, `broken-items:death-cost`), and a death to no
+ * player that leaves them with their owner (staysOnPvmDeath).
  * Wiki, Items Kept on Death (Interface), "Guide risk value": "Repair costs if the item becomes
  * broken and must be repaired via Perdu". It counts whether the broken item stays with the player
  * or is lost.
@@ -209,7 +218,8 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
     }
     // What the killer gets never reaches the grave (Permanent Deadman's takes the other untradeables).
     const lostToKiller = !protectedItems.has(item) && lostToPvpKiller(item, settings);
-    if (lostToKiller) makesGrave = false;
+    const stays = !protectedItems.has(item) && !grave.everyUntradeable && staysOnPvmDeath(player, item, settings);
+    if (lostToKiller || stays) makesGrave = false;
     const tradeable = item.isPlayerTradeable();
     // A mode that never keeps an item (an Ultimate Ironman, untradeables too), as the death asks it.
     const modeLoses = core.PluginManager.emitShouldKeepItemOnDeath(player, item) === false;
@@ -223,11 +233,12 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
     // What an unprotected item comes apart into on a PvP death (an ornamented item: the plain one and its kit), or nothing.
     const unprotected = settings.playerKill && !protectedItems.has(item);
     const parts = unprotected ? core.PlayerDeathTask.deathComponents(player, null, item) : [];
-    const left = unprotected ? leftState(player, item, parts, settings) : KEPT_ITEM_STATE;
+    const breaking = stays ? { playerKill: true, wildernessLevel: settings.monsterLevel } : settings;
+    const left = unprotected || stays ? leftState(player, item, parts, breaking) : KEPT_ITEM_STATE;
     const state = itemState(player, item, { lostOnDeath, makesGrave, left, parts }, settings);
     states.push({ slot: states.length, ...state });
 
-    const broken = breakCost(item, settings);
+    const broken = breakCost(item, breaking);
     let cost = 0;
     if (broken != null || (parts.length > 0 && state.itemId !== KEPT_ITEM_STATE)) {
       // The repair, which stands for the main part, and the parts that go. Coins beside a repair are that same cost

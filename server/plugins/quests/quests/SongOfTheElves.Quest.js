@@ -16,6 +16,9 @@ module.exports = function registerSongOfTheElves(api) {
   const START_HOOK = "quest:song-of-the-elves:start";
   const CHEMICAL_CHOICE = "quest.song_of_the_elves.chemical-choice";
   const TABARD_PAID = "quest.song_of_the_elves.tabard-paid";
+  /** How far the tabard is, as varbit sote (9016) tells the client: asked for, its materials handed over, made (rsprox 236/911323). */
+  const TABARD_PROGRESS = "quest.song_of_the_elves.tabard-progress";
+  const TABARD = { asked: 12, paid: 14, made: 16 };
   const FALLS_PILLARS = "quest.song_of_the_elves.falls-pillars";
   const FALLS_ORDER = "quest.song_of_the_elves.falls-order";
   const INCITEMENTS = "quest.song_of_the_elves.incitements";
@@ -831,11 +834,25 @@ module.exports = function registerSongOfTheElves(api) {
       ensureWarEndActors(player);
     };
   }
+  /** The tabard gets one step further; it never goes back (another tabard is asked for and paid for the same way). */
+  function advanceTabard(player, to) {
+    if (currentChapter(player) !== 1 || (Number(player.getAttribute(TABARD_PROGRESS)) || 0) >= to) return;
+    player.setAttribute(TABARD_PROGRESS, to);
+    sendProgress(player);
+  }
+  function askForTabardMaterials(event) {
+    if (event?.player && event.npcId === NpcIdentifiers.ALRENA && event.text?.includes("Could you bring me some silk and some purple dye")) {
+      event.before = () => advanceTabard(event.player, TABARD.asked);
+    }
+  }
   function finishDisguiseBriefing(event) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 1 || ![NpcIdentifiers.EDMOND, NpcIdentifiers.EDMOND_2].includes(event.npcId)) return;
     if (event.text?.startsWith("My wife should be able to help you with the tabard.")) {
-      event.after = () => player.setAttribute(DISGUISE_BRIEFED, true);
+      event.before = () => {
+        player.setAttribute(DISGUISE_BRIEFED, true);
+        sendProgress(player);
+      };
     } else if (wearingDisguise(player) && event.text?.includes("Now get yourself down to the prison")) {
       event.after = () => setChapter(player, 2);
     }
@@ -895,7 +912,14 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.adds(DISGUISE.BODY, 1);
     } else if (["tNiXqt", "0nVxB-"].includes(event.stepId)) {
       // A tabard already paid for (the player logged out before it was given) is given now, not paid for again.
-      if (player.getAttribute(TABARD_PAID) === true) return;
+      if (player.getAttribute(TABARD_PAID) === true) {
+        event.handled = true;
+        if (inventory.getFreeSlots() < 1) {
+          event.end = true;
+          player.sendMessage("Make room in your inventory for the tabard.");
+        }
+        return;
+      }
       // Alrena makes the tabard from the silk and purple dye handed over here: without them there is no tabard, and
       // the conversation ends here (`handled` alone only hides this line; her "Here you go" would still follow).
       if (!hasItems(player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE])) {
@@ -907,11 +931,19 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.deleteNumber(DISGUISE.SILK, 1);
       inventory.deleteNumber(DISGUISE.PURPLE_DYE, 1);
       player.setAttribute(TABARD_PAID, true);
+      advanceTabard(player, TABARD.paid);
     } else if (["Y45282", "bGd6H8"].includes(event.stepId)) {
       // Only the tabard paid for at the step before; the silk and dye were taken there, not a second set here.
       if (player.getAttribute(TABARD_PAID) !== true) return;
-      player.setAttribute(TABARD_PAID, false);
+      const held = inventory.getAmount(DISGUISE.TABARD);
       inventory.adds(DISGUISE.TABARD, 1);
+      if (inventory.getAmount(DISGUISE.TABARD) === held) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      player.setAttribute(TABARD_PAID, false);
+      advanceTabard(player, TABARD.made);
     } else if (["QMXa3C", "taCC98"].includes(event.stepId)) {
       if (!CHEMICALS.some(id => inventory.getAmount(id) > 0) && inventory.getFreeSlots() < 1) {
         event.handled = true;
@@ -2068,7 +2100,9 @@ module.exports = function registerSongOfTheElves(api) {
     if (event.stepId === "H43Lmv") return wearingDisguise(event.player);
     if (event.stepId === "H5jIPU") return event.player.getSkillManager().getMaxLevel(Skill.DEFENCE) >= 5;
     if (event.stepId === "bQLjI3") return event.player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 5;
-    if (event.stepId === "kiR0oJ") return hasItems(event.player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE]);
+    if (event.stepId === "kiR0oJ") {
+      return event.player.getAttribute(TABARD_PAID) === true || hasItems(event.player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE]);
+    }
     if (event.stepId === "Ne_wSN") {
       return event.player.getInventory().getAmount(ItemIdentifiers.CLEAR_LIQUID) > 0 ||
         event.player.getInventory().getAmount(SULPHURIC_ACID) > 0;
@@ -3924,7 +3958,7 @@ module.exports = function registerSongOfTheElves(api) {
   }
   function nativeEarlyProgress(value, player) {
     if (value === 10) return 2;
-    if (value === 20) return player?.getAttribute(DISGUISE_BRIEFED) === true ? 10 : 4;
+    if (value === 20) return player?.getAttribute(DISGUISE_BRIEFED) === true ? Math.max(10, Number(player.getAttribute(TABARD_PROGRESS)) || 0) : 4;
     if (value === 30) {
       const progress = Number(player?.getAttribute(ELENA_ESCAPE_PROGRESS)) || 18;
       // Existing saves may have taken the clear liquid before its menu updated the native stage.
@@ -4340,6 +4374,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.onCustomEvent("npc-dialogue:line", finishArdougneBattleBriefing);
   api.onCustomEvent("npc-dialogue:line", finishHeadquartersWarning);
   api.onCustomEvent("npc-dialogue:line", finishDisguiseBriefing);
+  api.onCustomEvent("npc-dialogue:line", askForTabardMaterials);
   api.onCustomEvent("npc-dialogue:line", finishWarEndArianwynLine);
   api.onCustomEvent("npc-dialogue:line", startOrbCaveAmbush);
   api.onCustomEvent("npc-dialogue:line", fillOrbCavePlayerName);
@@ -4387,6 +4422,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(FALLS_PILLARS);
   // Paid but not yet given: a logout between the two keeps the tabard owed.
   api.persistAttribute(TABARD_PAID);
+  api.persistAttribute(TABARD_PROGRESS);
   api.persistAttribute(FALLS_ORDER);
   api.persistAttribute(INCITEMENTS);
   api.persistAttribute(RESISTANCE_MEMBERS);

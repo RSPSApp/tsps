@@ -21432,7 +21432,7 @@ test('Desert Treasure II stored gear overflow fills a same-family placeholder an
 });
 
 
-test('Song of the Elves disguise uses real message events and continues Edmond’s briefing', () => {
+test('Song of the Elves disguise uses real message events and records Edmond’s final line on display', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);
   const I = api.core.ItemIdentifiers, attrs = new Map([['quest.song_of_the_elves.stage', 20]]);
@@ -21458,8 +21458,8 @@ test('Song of the Elves disguise uses real message events and continues Edmond�
   const event = { player, npcId: api.core.NpcIdentifiers.EDMOND_2,
     text: 'My wife should be able to help you with the tabard. Come back once you have everything.' };
   line(event);
-  assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), undefined, 'continue the final page before recording the briefing');
-  event.after();
+  assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), undefined, 'building the line does not record the briefing');
+  event.before();
   assert.equal(attrs.get('song-of-the-elves:disguise-briefed'), true);
 });
 

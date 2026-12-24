@@ -37,6 +37,8 @@ const MULTIFORM_ENUM_PARAM = 446;
 const MENAGERIE_ROOMS = new Set(["MENAGERIE_INDOORS", "MENAGERIE_OUTDOORS"]);
 const MENAGERIE_FURNITURE = /HOUSE$|HABITAT$|SCRATCHING_POST$|ARENA$|FEEDER$|PET_LIST$/;
 const ARENA_FURNITURE = /ARENA$/;
+// The two floor mats inside the ring. The ring walls are the other arena locs.
+const ARENA_MAT = Ids.loc("poh_menagerie_combatring_mat");
 // Wiki (Menagerie, Arena): use pet items on the arena; two pets attack; they never kill; they talk overhead.
 // Fight cadence, hit numbers and retrieval are not in a public recording; this content path faces the pair,
 // speaks Wiki arena lines and leaves hitpoints alone. Real NPC-vs-NPC combat is withheld (see docs).
@@ -567,10 +569,17 @@ function refreshPets(house) {
   refreshArena(house);
 }
 
+/** The arena's two mat tiles, south to north. The furniture entries are the ring, whose corner is outside the mats. */
 function arenaTiles(house) {
-  return house.furnitureEntries()
-    .filter(entry => MENAGERIE_ROOMS.has(entry.room.roomKey) && ARENA_FURNITURE.test(entry.furniture.buildableKey))
-    .map(entry => entry.location);
+  return house.furnitureObjects
+    .filter(object => object.getId() === ARENA_MAT)
+    .map(object => object.getLocation())
+    .sort((left, right) => left.getY() - right.getY() || left.getX() - right.getX());
+}
+
+function onArenaMat(npc, tiles) {
+  const at = npc.getLocation();
+  return tiles.some(tile => tile.getX() === at.getX() && tile.getY() === at.getY() && tile.getZ() === at.getZ());
 }
 
 function despawnArena(house, npc) {
@@ -597,13 +606,14 @@ function refreshArena(house) {
   const current = arena.get(house) ?? [];
   arena.set(house, current);
   const wanted = owner && !house.buildingMode ? arenaItems(owner) : [];
-  for (const entry of [...current]) {
-    if (entry.npc.isRegistered() && wanted.includes(entry.itemId) && entry.npc.getId() === houseNpcForItem(owner, entry.itemId)) continue;
+  const tiles = arenaTiles(house);
+  for (const entry of [...(arena.get(house) ?? [])]) {
+    if (tiles.length && entry.npc.isRegistered() && wanted.includes(entry.itemId) && entry.npc.getId() === houseNpcForItem(owner, entry.itemId)
+      && onArenaMat(entry.npc, tiles)) continue;
     despawnArena(house, entry.npc);
   }
-  const present = new Set((arena.get(house) ?? []).map(entry => entry.itemId));
-  const tiles = arenaTiles(house);
   if (!tiles.length) return;
+  const present = new Set((arena.get(house) ?? []).map(entry => entry.itemId));
   for (const itemId of wanted) {
     if (present.has(itemId)) continue;
     const spawned = spawnArenaPet(house, itemId, tiles[(arena.get(house) ?? []).length % tiles.length]);

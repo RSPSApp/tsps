@@ -96,6 +96,11 @@ test('two pets used on the arena fight, stay alive, and are not stored in the pe
   const ids = new Set(fighters.map(n => n.getId()));
   assert.ok(ids.has(core.CacheDefinitions.getNpcId('poh_kraken_pet')));
   assert.ok(ids.has(core.CacheDefinitions.getNpcId('poh_supreme_pet')));
+  const mats = f.h.furnitureObjects.filter(object => object.getId() === core.CacheDefinitions.getLocId('poh_menagerie_combatring_mat'))
+    .map(object => `${object.getLocation().getX()},${object.getLocation().getY()}`).sort();
+  assert.equal(mats.length, 2, 'the arena draws two mats');
+  assert.deepEqual(fighters.map(npc => `${npc.getLocation().getX()},${npc.getLocation().getY()}`).sort(), mats,
+    'each pet stands on an arena mat, inside the ring');
   for (let i = 0; i < 8; i++) core.TaskManager.process();
   const [left, right] = f.h.getNpcs().filter(n => n.isRegistered());
   assert.equal(left.isRegistered(), true);

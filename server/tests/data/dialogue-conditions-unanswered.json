@@ -348,6 +348,12 @@
     "If the player has two or more feathers stored:": 1
    }
   },
+  "Aranei bucket dealer": {
+   "scene": {
+    "If there are empty inventory slot(s):": 2,
+    "If there is no empty inventory slot(s):": 2
+   }
+  },
   "Archmage Sedridor": {
    "quest": {
     "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
@@ -3514,11 +3520,6 @@
     "With a full inventory:": 1
    }
   },
-  "Monkey Madness I": {
-   "scene": {
-    "If the player lost the 10th squad sigil:": 1
-   }
-  },
   "Morgiana": {
    "scene": {
     "After talking to Ali the Tea Seller:": 1
@@ -4453,11 +4454,6 @@
    "chat": {
     "If the player has already talked to the Servant:": 1,
     "If the player has not talked to the Servant previously:": 1
-   }
-  },
-  "Shades of Mort'ton": {
-   "chat": {
-    "If the player has chose one of the above options in this conversation": 1
    }
   },
   "Shadow of the Storm": {

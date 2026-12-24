@@ -25939,62 +25939,390 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:14",
+              "npc:3530",
               "text:Merlin's Crystal"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Merlin's Crystal core flows, refusal/failure states, and logout/recovery edge cases."
+                "Decline the quest at King Arthur, then ask him again.",
+                "Ask every knight about Mordred's fort and about Excalibur, and Arhein about his ship.",
+                "Leave the crate, Morgan's plea and the ritual halfway by teleport, death and logout.",
+                "Beat Sir Mordred with a ring of recoil or Vengeance alone.",
+                "Use the third incantation, be stung by the beehive, and pay the Lady with a full pack.",
+                "Open the quest journal at every step."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10109",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6334ae12517943c69ffd415ba3ae8c9f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 522",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 14 goes to 1 at Arthur's Yes (t425), 2 on Gawain's line about the stronghold (t468), 3 on Lancelot's two ways in (t519), 4 after Morgan's ritual (t751), 5 on Thrantax's deed line (t1428), 6 as the crystal shatters (t1500) and 7 with the reward (t1549)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6334ae12517943c69ffd415ba3ae8c9f/?from=425&to=1549"
+                  },
+                  {
+                    "id": "rsprox.com:80cba5f127af4c4386b941ff3c5959b6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same seven steps (t555, t599, t654, t870, t1480, t1555, t1607)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80cba5f127af4c4386b941ff3c5959b6/?from=555&to=1607"
+                  },
+                  {
+                    "id": "rsprox.com:d61678ec178543938e7709e258ebda14",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The last two steps (t11173, t11212)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d61678ec178543938e7709e258ebda14/?from=11173&to=11212"
+                  },
+                  {
+                    "id": "rsprox.com:6d4a6c71eb1e46059b4e37fb1d7676bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first three and the last two steps (t10366, t10415, t10485, t11807, t11844)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6d4a6c71eb1e46059b4e37fb1d7676bd/?from=10366&to=11844"
+                  },
+                  {
+                    "id": "rsprox.com:f85aaa85afff45959d6ac159a6dc4ca5",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 625",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first three steps (t16603, t16644, t16702)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f85aaa85afff45959d6ac159a6dc4ca5/?from=16603&to=16702"
+                  },
+                  {
+                    "id": "rsprox.com:8fd9be94da2142159ab9018bb7c331c7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first three steps (t22179, t22228, t22292)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=22179&to=22292"
+                  },
+                  {
+                    "id": "rsprox.com:7df7da70b55b475dac4646b11f90c549",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first three steps (t6335, t6376, t6453)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7df7da70b55b475dac4646b11f90c549/?from=6335&to=6453"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The quest declined: no public recording found.",
+                  "Live also updates the recent-quests varp 6230 with stage 5 (6334ae12 t1428, 80cba5f1 t1480); not on main."
+                ],
+                "notes": "Now as recorded (#10109): stages 3 and 5 come with Lancelot's and Thrantax's lines (6334ae12 t519, t1428; 80cba5f1 t654, t1480), so a chat closed while the words are said no longer binds the crystal."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10109",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6334ae12517943c69ffd415ba3ae8c9f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 522",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the route with its chat animations (65 lines)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6334ae12517943c69ffd415ba3ae8c9f/?from=420&to=1549"
+                  },
+                  {
+                    "id": "rsprox.com:80cba5f127af4c4386b941ff3c5959b6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks at the start, Morgan, the Lady, the beggar, the ritual and the end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80cba5f127af4c4386b941ff3c5959b6/?from=550&to=1607"
+                  },
+                  {
+                    "id": "rsprox.com:f85aaa85afff45959d6ac159a6dc4ca5",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 625",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The wrong incantation, and the candle maker asked again without wax."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f85aaa85afff45959d6ac159a6dc4ca5/?from=17463&to=17691"
+                  },
+                  {
+                    "id": "rsprox.com:8fd9be94da2142159ab9018bb7c331c7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The candle maker's terms and his later question."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=23321&to=23430"
+                  },
+                  {
+                    "id": "rsprox.com:da9e4dcf8a2040388b5ddd5f90ba1af8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "King Arthur after the quest, his nine lines with their chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/da9e4dcf8a2040388b5ddd5f90ba1af8/?from=185&to=228"
+                  },
+                  {
+                    "id": "3249",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Lady after the quest: a lost Excalibur paid for (t1352-1368) and refused without the coins (t1676-1689)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3249"
+                  },
+                  {
+                    "id": "2774",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talk, paid (t814-859)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2774"
+                  },
+                  {
+                    "id": "rsprox.com:7df7da70b55b475dac4646b11f90c549",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Arthur's, Gawain's and Lancelot's first talks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7df7da70b55b475dac4646b11f90c549/?from=6300&to=6460"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The knights on Mordred's fort and on Excalibur, Arhein's own talk, Mordred's challenge, the third incantation and the candle maker's other answers: no public recording found. Their lines keep the default chat animation.",
+                  "The player's \"Ok, here you go.\" at the Rusty Anchor has the chat animation recorded with the Lady, by inference.",
+                  "Live holds varbit busy (12393) through talks and boxes; not on main."
+                ],
+                "notes": "The route's talks and their chat animations were as recorded already. Now too (#10109): the Lady's talk about a lost Excalibur has live's words, two more lines and chat animations (rsprox.net 3249 t1352-t1368, t1676-t1689; 2774 t814-t859), and all nine of King Arthur's lines after the quest have theirs (da9e4dcf t185-t228)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10109",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6334ae12517943c69ffd415ba3ae8c9f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 522",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crate (t576-651), the plea (t708), the beehive (t849-866), the candle lit (t1392), the ritual (t1398-1433) and the crystal (t1500)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6334ae12517943c69ffd415ba3ae8c9f/?from=576&to=1500"
+                  },
+                  {
+                    "id": "rsprox.com:80cba5f127af4c4386b941ff3c5959b6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crate (t708-771), the bucket filled (t957), the candle lit (t1446), the ritual (t1452-1484) and the crystal (t1555)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80cba5f127af4c4386b941ff3c5959b6/?from=708&to=1555"
+                  },
+                  {
+                    "id": "rsprox.com:d61678ec178543938e7709e258ebda14",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Excalibur used on the crystal."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d61678ec178543938e7709e258ebda14/?from=11173&to=11173"
+                  },
+                  {
+                    "id": "rsprox.com:6d4a6c71eb1e46059b4e37fb1d7676bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Excalibur used on the crystal."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6d4a6c71eb1e46059b4e37fb1d7676bd/?from=11807&to=11807"
+                  },
+                  {
+                    "id": "rsprox.com:f85aaa85afff45959d6ac159a6dc4ca5",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 625",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The candle lit, the wrong incantation and Thrantax's attack."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f85aaa85afff45959d6ac159a6dc4ca5/?from=17463&to=17522"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live brings the screen back in the crate once the client has built the map, five ticks after \"Yes.\" in 80cba5f1 and seven in 6334ae12; on main always five.",
+                  "That a teleport or death on any tick of the climb is final is our choice; no public recording found.",
+                  "Morgan's coming for a kill by reflected damage rests on the Wiki (\"Upon reaching 0 hitpoints, Morgan Le Faye will appear\"); no public recording found.",
+                  "From the street the jeweller's door stays shut on main while the beggar waits: our choice; live opens it.",
+                  "In the crate live also resets the camera shake, hides object menus and sends scripts 5485 and 5487, and leaves the music alone until the player is out, where main starts song 19; the busy varbit is not sent.",
+                  "Leaving the crate or the plea halfway, and the beehive's stings: no public recording found."
+                ],
+                "notes": "Now as recorded (#10109): inside the crate the screen stays dark and the box has no Continue until five ticks after \"Yes.\", and \"And wait...\" comes twice (80cba5f1 t708-t718); the beehive is heard and the bucket's filling animated (6334ae12 t849-t866, 80cba5f1 t957); lighting the candle is heard (6334ae12 t1392); and Excalibur used on the crystal swings nothing (6334ae12 t1500, d61678ec t11173). Also since #10109, not recorded, a teleport or death ends the climb into or out of the crate, and Morgan comes when a ring of recoil or Vengeance beats Sir Mordred. The jeweller's door lets a player inside the shop out to the beggar (#10055)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10109",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6334ae12517943c69ffd415ba3ae8c9f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 522",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward: Excalibur at zoom 400 placed at 78,128, jingle 153, 6 quest points and 1,000 Firemaking XP."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6334ae12517943c69ffd415ba3ae8c9f/?from=1549&to=1549"
+                  },
+                  {
+                    "id": "rsprox.com:80cba5f127af4c4386b941ff3c5959b6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80cba5f127af4c4386b941ff3c5959b6/?from=1607&to=1607"
+                  },
+                  {
+                    "id": "rsprox.com:d61678ec178543938e7709e258ebda14",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d61678ec178543938e7709e258ebda14/?from=11212&to=11212"
+                  },
+                  {
+                    "id": "rsprox.com:6d4a6c71eb1e46059b4e37fb1d7676bd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6d4a6c71eb1e46059b4e37fb1d7676bd/?from=11844&to=11844"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The recent-quests varps, varp 456's pulse, the rating prompt (interface 983), song 147 and script 5931 are not sent by this quest on main.",
+                  "The journal opened at each step: no public recording was read."
+                ],
+                "notes": "Now as recorded in all four (#10109): the scroll shows Excalibur at zoom 400 and 78,128 with jingle 153 (6334ae12 t1549)."
               }
             ]
           }

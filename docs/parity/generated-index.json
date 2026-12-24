@@ -2112,7 +2112,7 @@
       }
     },
     "Quests/Merlin's Crystal": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Merlin%27s_Crystal",
         "revid": 15393586,
@@ -2120,13 +2120,13 @@
         "latestChangeDate": "2026-11-03"
       },
       "publicArchive": {
-        "query": "text:Merlin's Crystal",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:14 OR npc:3530 OR text:Merlin's Crystal",
+        "totalHits": 6,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3249",
+        "newestQualifyingDate": "2025-09-15",
+        "newestQualifyingRevision": 233,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Mountain Daughter": {

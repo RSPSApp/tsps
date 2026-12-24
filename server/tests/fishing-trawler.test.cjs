@@ -69,6 +69,17 @@ test('every id resolves from the cache', () => {
   assert.equal(ids.junk.length, 8);
 });
 
+test('a tentacle is chopped with the axe held in hand, each Dragon and Infernal axe (or) by its own animation', () => {
+  const { hackAnimation } = require('../plugins/minigames/fishingtrawler/Actions.FishingTrawler');
+  const { AXES } = require('../plugins/skills/Woodcutting.plugin');
+  const { CacheDefinitions, ItemIdentifiers: ids } = core;
+  const hack = (id) => CacheDefinitions.getSeqName(hackAnimation(AXES.find((axe) => axe.id === id)));
+  assert.deepEqual([ids.DRAGON_AXE, ids.DRAGON_AXE_OR_, ids.DRAGON_AXE_OR__3, ids.INFERNAL_AXE_OR_, ids.INFERNAL_AXE_OR__3].map(hack), [
+    'human_trawler_hack_axe_dragon', 'human_trawler_hack_axe_trailblazer_no_infernal', 'human_trawler_hack_axe_trailblazer_reloaded_no_infernal',
+    'human_trawler_hack_axe_trailblazer', 'human_trawler_hack_axe_trailblazer_reloaded',
+  ]);
+});
+
 test('the Wiki contribution points, capped at 255', () => {
   const player = fakePlayer();
   const voyage = new Voyage([player], () => 0.99);

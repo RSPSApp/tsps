@@ -689,6 +689,8 @@ module.exports = function registerSwanSongQuest(api) {
       text = text.replace("[amount]", String(remaining));
     } else if (npcId === MALIGNIUS_NPC_ID && /\[Amount\]/i.test(text)) {
       text = text.replace(/\[Amount\]/i, String(Math.max(0, 7 - flag(player, BONES_GIVEN_ATTRIBUTE))));
+    } else if (npcId === HERMAN_NPC_ID) {
+      text = text.replace("[amount] Quest Points", `${Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0} Quest Points`);
     }
     event.text = text;
   }

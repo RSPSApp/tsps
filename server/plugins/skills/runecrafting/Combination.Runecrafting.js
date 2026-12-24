@@ -35,7 +35,10 @@ const { actionExperience } = require("../SkillActions");
  * the soul runes; the Kourend altar's line for a catalyst sends the player "some place a bit more out there"). No
  * recording on either rsprox site shows an aether rune crafted.
  *
- * Not done: guardian essence recipes.
+ * Guardian essence (Wiki: Guardians of the Rift, Combination runes) binds the same way, "the same as if the player had used
+ * the same amount of rune essence or pure essence", with a guardian stone for each that binds
+ * (`runecrafting:minigame-essence`; Altars.GuardiansOfTheRift).
+ *
  * The Binding necklace's uses are kept per player (Wiki), so Check (Wiki: options "Wear, Check, Destroy", worn
  * "Check") gives the same count on any necklace, in the inventory or worn. The last use is recorded in purple,
  * "<col=7f007f>Your Binding necklace has disintegrated.</col>" (rsprox 243/922386, five of five). The Check line is
@@ -161,7 +164,7 @@ function combine(event) {
     player.sendMessage(`You need a Runecrafting level of at least ${rune.level} to craft this.`);
     return;
   }
-  const { slots: essenceSlots, daeyalt } = essenceOf(api, player, standIns(player));
+  const { slots: essenceSlots, daeyalt, stone } = essenceOf(api, player, event.objectId, standIns(player));
   if (essenceSlots.length === 0) {
     player.sendMessage("You do not have any pure essence to bind.");
     return;
@@ -201,7 +204,8 @@ function combine(event) {
     if (!useImbue) takeFrom(preview, talismanSlots, 1, false);
     if (catalystSlots) takeFrom(preview, catalystSlots, made, false);
     Extracts.take(preview, extracts);
-    if (preview.getAddableAmount(new core.Item(rune.made, made)) < made) {
+    const newStacks = [rune.made, stone].filter((id) => id && !preview.contains(id)).length;
+    if (preview.getAddableAmount(new core.Item(rune.made, made)) < made || preview.getFreeSlots() < newStacks) {
       inventory.full();
       return;
     }
@@ -214,6 +218,7 @@ function combine(event) {
   if (catalystSlots) takeFrom(inventory, catalystSlots, made);
   Extracts.take(inventory, extracts, true);
   if (bound > 0) inventory.addItem(new core.Item(rune.made, made));
+  if (bound > 0 && stone) inventory.addItem(new core.Item(stone, bound));
 
   player.performGraphic(craftGraphic);
   player.performAnimation(craftAnimation);

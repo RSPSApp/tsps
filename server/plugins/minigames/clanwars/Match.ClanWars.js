@@ -560,8 +560,12 @@ function inOneBattle({ attacker, target }) {
 }
 /** Wiki, each (bh) weapon's page: Clan Wars is one of the places it works. */
 function allowBountyHunterWeapons(event) { if (inOneBattle(event)) event.allowed = true; }
-/** "combat:safe-pvp": a battle is safe on a PvP world too, so a trident works there where the terms allow it. */
-function describeSafePvp(event) { if (inOneBattle(event)) event.safe = true; }
+/** "combat:safe-pvp": a battle is safe on every world. Powered staves work where a place names itself: here, if the terms do. */
+function describeSafePvp(event) {
+  if (!inOneBattle(event)) return;
+  event.safe = true;
+  if (C.matches.get(event.attacker).rules.tots === 1) event.place = "Clan Wars";
+}
 function shutdown() { for (const game of [...active]) game.finish(null); }
 function attach(api) {
   Ghasts.attach(api);

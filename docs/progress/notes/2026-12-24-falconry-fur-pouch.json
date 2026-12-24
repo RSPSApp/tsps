@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-24, branch feat/falconry-fur-pouch: retrieving a falcon with a full inventory puts the kebbit's fur in an open fur pouch with room; it was thrown away before (OSRS Wiki, Falconry, change of 19 August 2026: furs are only discarded if both the fur pouch and the inventory are full). With one free slot the fur now takes it, not the bones (rsprox.com 00650d2d, tick 5191). A raw dashing kebbit is still thrown away with a full inventory, because the Wiki names only furs. Verified by server/tests/falcon-return.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/hunter/Catching.Hunter.js",
+    "server/tests/falcon-return.test.cjs"
+  ]
+}

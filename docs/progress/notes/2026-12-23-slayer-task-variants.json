@@ -1,10 +1,11 @@
 {
   "item": "Skills/Slayer",
-  "note": "2026-12-23, branch fix/slayer-task-credit: more monsters count for the Slayer task the Wiki lists them under, with Slayer XP and the on-task bonuses: the revenants (Maledictus too) and the death wing for Ghosts; zogres, skogres and mogres for Ogres; frenzied ice trolls for Trolls; the skeleton hellhounds of In Search of the Myreque, Vet'ion and Calvar'ion for Hellhounds; the Dreadborn Araxyte for Araxytes. The cache gives these NPCs another task, or none. A Ghosts task doesn't give revenants the task rate for the Wilderness weapons (Wiki, Revenants). The hellhounds are listed by NPC id, because the Nightmare Zone's (6387) has the same name and doesn't count. Source: the Wiki's Slayer task pages. Verified by server/tests/slayer-task-variants.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-23, branch fix/slayer-task-credit: more monsters count for the Slayer task the Wiki lists them under, with Slayer XP and the on-task bonuses: the revenants (Maledictus too) and the death wing for Ghosts; zogres, skogres and mogres for Ogres; frenzied ice trolls for Trolls; the skeleton hellhounds of In Search of the Myreque, Vet'ion and Calvar'ion for Hellhounds; the Dreadborn Araxyte for Araxytes. The cache gives these NPCs another task, or none. A Ghosts task doesn't give revenants the task rate for the Wilderness weapons (Wiki, Revenants). In a league, monsters fought only by boat no longer count as a place to do a task (the sea mogres off Karamja). The hellhounds are listed by NPC id, because the Nightmare Zone's (6387) has the same name and doesn't count. Source: the Wiki's Slayer task pages. Verified by server/tests/slayer-task-variants.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/data/slayer-masters.json",
     "server/plugins/skills/slayer/Data.Slayer.js",
     "server/plugins/npcs/revenants/Loot.Revenants.js",
+    "server/plugins/modes/leagueareas/Slayer.LeagueAreaUnlocks.js",
     "server/tests/slayer-task-variants.test.cjs"
   ]
 }

@@ -23,6 +23,7 @@ const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const Data = require("../plugins/skills/slayer/Data.Slayer");
+const Tasks = require("../plugins/skills/slayer/Tasks.Slayer");
 
 /** The Slayer Tower's middle floor. */
 const AT = [3420, 3560, 1];
@@ -147,6 +148,30 @@ test("a Ghosts task doesn't give a revenant the Wilderness weapons' task rate; a
     return drops.some((drop) => UNIQUES.includes(drop.itemId));
   };
   assert.deepEqual(["Revenants", "Ghosts", "Bats"].map(uniqueOn), [true, false, false]);
+});
+
+test("no league master gives a task whose only reachable monsters are at sea", (t) => {
+  const [MISTHALIN, KARAMJA, ASGARNIA, KANDARIN] = [1, 2, 3, 4];
+  const [VANNAKA, MAZCHNA] = ["Vannaka", "Mazchna"].map(Data.masterForNpcName);
+  const player = fighter(t);
+  api.onCustomEvent("quest:is-complete", (request) => {
+    if (request.player === player && request.key === "skippy_and_the_mogres") request.complete = true;
+  });
+  let league = null;
+  api.onCustomEvent("league:profile", (query) => { if (query.player === player) query.league = league; });
+  const offers = (master, task, areas) => {
+    player.setAttribute("league:areas", areas);
+    const entry = master.tasks.find((row) => row.task.id === taskId(task));
+    return Tasks.eligible(player, master, entry, new Set());
+  };
+  for (league of [2, 4, 5, 6]) {
+    assert.equal(offers(VANNAKA, "Ogres", [MISTHALIN, KARAMJA]), false, `${league}: the sea mogres off Karamja`);
+    assert.equal(offers(VANNAKA, "Ogres", [MISTHALIN, KARAMJA, KANDARIN]), true, `${league}: Kandarin's ogres`);
+    assert.equal(offers(MAZCHNA, "Mogres", [MISTHALIN, KARAMJA]), false, `${league}: only sea mogres there`);
+    assert.equal(offers(MAZCHNA, "Mogres", [MISTHALIN, ASGARNIA]), true, `${league}: Mudskipper Point's mogres`);
+  }
+  league = null;
+  assert.equal(offers(VANNAKA, "Ogres", []), true, "outside a league");
 });
 
 test("the tasks keep the Slayer level they need", () => {

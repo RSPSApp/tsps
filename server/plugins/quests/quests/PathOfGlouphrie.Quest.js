@@ -45,9 +45,10 @@
  * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
  *   camera/variant; the machine only becomes ready after all three chapters are read.
  *   The wiki's "chapter seen" markers (unavailable steps) are skipped.
- * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal-gate
- *   zone to the boss room. The player's own three terrorbirds spawn in the boss chamber, with
- *   ids of their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json).
+ * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal gates. Live moves
+ *   the fight to a copy of the last chamber; here it is in the chamber itself, behind the gate
+ *   everyone uses (Doors.plugin). The player's own three terrorbirds spawn there, with ids of
+ *   their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json).
  * - the crystal chime is required in the inventory to damage the terrorbirds: a rule of every
  *   warped creature (plugins/skills/data/slayer-gear.json, needsCarried).
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
@@ -197,8 +198,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const SEWER_EXIT_TILE = new Location(1472, 4238, 0);
   const SEWER_OUTSIDE_TILE = new Location(2321, 3101, 0);
   const SEWER_EXIT_OBJECT_IDS = new Set([49753, 49754, 49755, 49756, 49757, 49758]);
-  const BOSS_ROOM_TILE = new Location(1507, 4324, 1);
-  const BOSS_DOOR_ZONE = { minX: 1504, maxX: 1506, minY: 4318, maxY: 4320, levels: [1] };
 
   const BOLREN_START_VARIANT = "the-king-s-little-dumpling-talking-to-king-bolren";
   const GOLRIE_DEVICE_CHOICE = "i need your help with a device";
@@ -1728,14 +1727,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     event.handled = true;
   }
 
-  function handleBossDoorZone({ player }) {
-    // After the quest nothing waits in there, and the zone would put anyone leaving back inside.
-    if (quest.getStage(player) < STAGE_SEWER || quest.isComplete(player)) return;
-    if (player.getLocation().getZ() !== 1) return;
-    player.moveTo(BOSS_ROOM_TILE);
-    if (quest.getStage(player) < STAGE_BIRDS_DEAD) ensureBirds(player);
-  }
-
   // ==========================================================================
   // Warped depths
   // ==========================================================================
@@ -2048,7 +2039,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [SEWER_LADDER_CHILD]: climbSewerLadder,
     [SEWER_LADDER_TOP_CHILD]: descendSewerLadder,
   });
-  api.onZoneEnter(BOSS_DOOR_ZONE, handleBossDoorZone);
   api.onObjectInteraction("Spirit Tree", { "Talk-to": handleTreeTalk });
   api.onObjectInteraction("Singing bowl", {
     Inspect: handleBowlInspect,

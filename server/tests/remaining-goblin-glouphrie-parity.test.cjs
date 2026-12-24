@@ -1133,10 +1133,10 @@ test('POG tree, sewer, birds and final cutscene complete at 50', () => {
   ladder(49701, 1479, 4239, 1);
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1479, 4239, 0], 'sewer ladder descends in place');
-  p.moveTo(new core.Location(1506, 4319, 1));
+  // Past the last metal gate; the walk through it is in warped-creatures.test.cjs.
+  p.moveTo(new core.Location(1507, 4319, 1));
   h.zone(p);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1507, 4324, 1], 'metal gate leads into the boss room');
-  h.zone(p);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1507, 4319, 1], 'nothing moves the player on');
   assert.equal(h.quest.getStage(p), 44);
   for (const npc of h.npcs.filter((entry) => entry.owner === p && [N.WARPED_TERRORBIRD_9, N.WARPED_TERRORBIRD_10, N.WARPED_TERRORBIRD_11].includes(entry.getId?.()))) {
     (h.hooks.onNpcDeath ?? []).forEach((fn) => fn({ npc, killer: p }));

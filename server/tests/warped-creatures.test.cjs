@@ -261,14 +261,36 @@ test("the sewer's exit leads back to its entrance", async (t) => {
   assert.deepEqual(at(player), [2321, 3101, 0]);
 });
 
-test("the corridor to the quest's last chamber puts only a quester in there, so nobody gets shut in afterwards", (t) => {
-  const walkIn = (stage) => {
-    const { player } = join(t, [1499, 4322, 1], { stage });
-    ticks(1);
-    player.moveTo(new core.Location(1505, 4319, 1));
-    ticks(3);
-    return at(player);
-  };
-  assert.deepEqual(walkIn(44), [1507, 4324, 1]);
-  assert.deepEqual(walkIn(50), [1505, 4319, 1]);
+test("the gate to the quest's last chamber opens from both sides, during the quest and after it", async (t) => {
+  // rsprox 1694 tick 4073: a blocker on the gate's tile, its open leaf (49892) past the edge, synth 69.
+  const gate = { type: "object_option", id: 49889, x: 1506, y: 4319, clickType: 1, action: "Open" };
+  const leaf = () => core.MapObjects.get(49892, new core.Location(1507, 4319, 1), null) != null;
+  const sounds = t.mock.method(core.Sounds, "sendSound", () => {});
+  for (const stage of [44, 46, 50]) {
+    // Where the quest's fight takes place, and where a player who logged out in there comes back.
+    const { player, send } = join(t, [1510, 4322, 1], { stage });
+    const walk = (n) => ticks(n, () => { player.setHitpoints(99); });
+    walk(1);
+    sounds.mock.resetCalls();
+    await send(gate);
+    let opened = false;
+    ticks(12, () => { player.setHitpoints(99); opened ||= leaf(); return !(opened && at(player)[0] === 1506); });
+    assert.equal(opened, true, `stage ${stage}: the gate opens`);
+    assert.deepEqual(at(player), [1506, 4319, 1], `stage ${stage}: out into the corridor`);
+    assert.equal(sounds.mock.calls.filter(({ arguments: [to, sound] }) => to === player && sound.getId() === 69).length, 1);
+    walk(3);
+    assert.equal(leaf(), false, "the gate shuts behind them");
+    // On into the corridor: nothing puts them back inside, and the quest's birds leave them alone there.
+    await send({ type: "move", worldX: 1504, worldY: 4319, modifierFlags: 0, run: false });
+    walk(5);
+    const birds = [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === player && QUEST_BIRDS.includes(npc.getId()));
+    assert.equal(birds.length, stage === 44 ? 3 : 0);
+    const attacks = birds.map((npc) => attacksOf(t, npc));
+    walk(20);
+    assert.deepEqual(at(player), [1504, 4319, 1]);
+    assert.deepEqual(attacks.flat(), [], "the corridor is out of the birds' reach");
+    await send(gate);
+    walk(8);
+    assert.deepEqual(at(player), [1507, 4319, 1], `stage ${stage}: and back in`);
+  }
 });

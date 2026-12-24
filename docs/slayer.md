@@ -319,7 +319,10 @@ tiles are the Wiki's; rsprox 1694 (ticks 3918-4240, the only recording of the du
 standing exactly there and the others at most 5 tiles away, which gives each tile its terrorbird id (1510,
 4230 and 1516, 4233 could be the other way round). One tortoise the Wiki puts on the upper floor (1476,
 4237) is on the lower one in the recording. The Path of Glouphrie's fight has its
-own three birds (12499-12501), which are not spawned with the world.
+own three birds (12499-12501), which are not spawned with the world. They wait in the last chamber, behind
+the metal gate 49889 (1506, 4319, upper floor), which lets the player through and shuts (`Doors.plugin.js`,
+rsprox 1694 tick 4073). It works from both sides, during the quest and after it. Live moves the fight to a
+copy of the chamber, with its own gate out (49891, Escape); there is no copy here.
 
 - **Crystal chime:** without one in the inventory they take no damage (Wiki). `slayer-gear.json`'s
   `needsCarried`, applied where a hit is queued, so it pays no combat XP either. Ours: no message, since

@@ -66,7 +66,7 @@ relog restoration are implemented and covered by the focused test.
 | 26 -> 30 -> 32 -> 34 -> 36 | Spirit tree conversations | dying-tree Talk-to/variant sequence |
 | 36 -> 38 | Use the crystal chime on Incomitatus | `QJ5K9p`, capture camera track, tree object swap |
 | 38 -> 40 -> 42 | Thank the tree, enter the Poison Waste sewer | tree object, sewer entrance |
-| 42 -> 44 -> 46 | Sewer ladders, metal gate, Warped Depths, defeat three terrorbirds | real 49700/49701 ladders, boss-door zone, owned terrorbirds, heavy door install |
+| 42 -> 44 -> 46 | Sewer ladders, metal gate, Warped Depths, defeat three terrorbirds | real 49700/49701 ladders, pass-through gate 49889, owned terrorbirds, heavy door install |
 | 46 -> 48 -> 50 | Peek through the heavy door, final cutscene, Hazelmere, complete | heavy door, captured multi-move camera/fade track, actions `5N6PuB`/`Lv5xyo`, four lamps |
 
 Checks: monolith pushes/reset, one-time chests, disc conversion, strongroom gate,

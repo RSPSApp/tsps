@@ -311,16 +311,14 @@ test("Tumeken's shadow still triples against a monster, before and after a cast 
   for (const { player } of [client, foe]) player.setAutoRetaliate(false);
   dress(client);
   const npc = core.NPC.create(core.NpcIdentifiers.HILL_GIANT, new core.Location(3327, 4809, 0));
+  npc.setHitpointsLocked(true); // its 35 Hitpoints wouldn't outlast a cast
   core.World.getNpcs().add(npc);
   t.after(() => core.World.getNpcs().remove(npc));
   ticks(2);
   const seen = rolls(t, client.player);
   const cast = async (click) => {
     seen.attack.length = seen.maximum.length = 0;
-    for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) {
-      npc.setHitpoints(npc.getDefinition().getHitpoints());
-      assert.ok((await click()).cast, "cast");
-    }
+    for (let casts = 0; casts < 12 && !seen.maximum.length; casts++) assert.ok((await click()).cast, "cast");
     return [[...new Set(seen.attack)], [...new Set(seen.maximum)]];
   };
   const onMonster = () => attack(client, foe, "Tumeken's shadow", { npc });

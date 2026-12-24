@@ -1109,6 +1109,26 @@ test("the grave fee and the risk value of an item that comes apart are those of 
   assert.equal((await screen(f, [2])).risk, value("NIGHTMARE_STAFF") + value("VOLATILE_ORB"));
 });
 
+test("the risk value leaves out a part that stays with the player, and counts an untradeable kit in the grave", async (t) => {
+  const value = (name) => core.PlayerDeathTask.keepValue(new core.Item(I[name], 1));
+  for (const [at, name, lost, kept] of [
+    [LOW, "DARK_BOW_BH_", ["DARK_BOW"], ["DARK_BOW_IMBUE_SCROLL"]],
+    [REVENANTS, "OSMUMTENS_FANG_OR_", ["OSMUMTENS_FANG"], ["CURSED_PHALANX"]],
+  ]) {
+    const f = await alone(t, { at, give: carry(name) });
+    assert.equal((await screen(f, at === LOW ? [2] : [])).risk, lost.reduce((sum, part) => sum + value(part), 0), name);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    const { held } = at === LOW ? await byPlayer(t, { at, give: carry(name) }) : byMonster(f);
+    assert.deepEqual(held, kept.map((part) => nameOf(I[part])), name);
+  }
+  // Broken, so at its repair, with the untradeable kit its grave gets.
+  const f = await alone(t, { at: LOW, give: carry("FIGHTER_TORSO_OR_") });
+  const { risk } = await screen(f, [2]);
+  f.victim.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(risk, 150_000 + value("BOUNTY_HUNTER_ORNAMENT_KIT"));
+  assert.deepEqual((await byPlayer(t, { at: LOW, give: carry("FIGHTER_TORSO_OR_") })).grave, ["Bounty hunter ornament kit"]);
+});
+
 test("the risk value counts the tradeable parts of an item that stays, and beside a repair", async (t) => {
   const [trailblazer, shattered] = [I.TRAILBLAZER_TOOL_ORNAMENT_KIT, I.SHATTERED_RELICS_VOID_ORNAMENT_KIT];
   // Its loot from the same death: coins, and a kit. The coins of Bounty Hunter armour are its cost, and count once.

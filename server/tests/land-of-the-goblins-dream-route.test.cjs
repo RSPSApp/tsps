@@ -223,10 +223,35 @@ test("Grubfoot leaves a pet's follower_npc alone, coming and going", async () =>
   await f.toMenuOrEnd();
   assert.ok(f.owned(GRUBFOOT_FOLLOWER));
   assert.equal(f.p.getPacketSender().getVarp(447), pet);
+  tick(2);
+  assert.equal(f.p.getPacketSender().getVarp(447), pet);
   talkToGrubfoot(f);
   await f.choose("I need to do something else.");
   await f.toMenuOrEnd();
   assert.equal(f.p.getPacketSender().getVarp(447), pet);
+});
+
+test("Grubfoot and Zanik are follower_npc again once a pet that had the slot is picked up", async () => {
+  const pet = (6637 << 16) | 9;
+  const calledAndPickedUp = (f, id) => {
+    const sender = f.p.getPacketSender();
+    sender.sendConfig(447, pet);
+    tick(2);
+    assert.equal(sender.getVarp(447), pet);
+    sender.sendConfig(447, -1);
+    tick(1);
+    assert.equal(sender.getVarp(447), (id << 16) | f.owned(id).getIndex());
+  };
+  const grubfoot = actor({ stage: 2 });
+  talkToGrubfoot(grubfoot);
+  await grubfoot.choose("Follow me.");
+  await grubfoot.toMenuOrEnd();
+  calledAndPickedUp(grubfoot, GRUBFOOT_FOLLOWER);
+
+  const zanik = actor({ stage: 10 });
+  zanik.p.setLocation(new core.Location(2617, 9797, 0));
+  PM.emitPlayerLogin({ player: zanik.p, username: zanik.p.getUsername() });
+  calledAndPickedUp(zanik, 11261);
 });
 
 test("Grubfoot's \"I need to do something else.\" in the lab at stage 2 sends him back to the mine", async () => {

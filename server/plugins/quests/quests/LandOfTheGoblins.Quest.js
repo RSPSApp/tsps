@@ -963,10 +963,19 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   }
   const isDoing = (player, kind) => pendingAction.get(player)?.kind === kind;
 
+  /** follower_npc names `npc` (its id is `id`), or nobody without one. Only that follower is replaced or cleared: a pet keeps the slot it has. */
+  function showFollowing(player, id, npc) {
+    const sender = player.getPacketSender();
+    const current = sender.getVarp(FOLLOWER_VARP) | 0;
+    const own = current > 0 && current >>> 16 === id;
+    const value = npc ? (id << 16) | (npc.getIndex() & 0xffff) : -1;
+    if (current === value || (!own && (!npc || current > 0))) return;
+    sender.sendConfig(FOLLOWER_VARP, value);
+  }
+
   function removeGrubfoot(player) {
     removeTracked(player, "grubfoot");
-    const sender = player.getPacketSender();
-    if ((sender.getVarp(FOLLOWER_VARP) >>> 16) === GRUBFOOT_FOLLOWER_NPC_ID) sender.sendConfig(FOLLOWER_VARP, -1);
+    showFollowing(player, GRUBFOOT_FOLLOWER_NPC_ID, null);
   }
 
   /** Grubfoot as the player's follower: his follower NPC, and follower_npc naming it (rsprox 1694). */
@@ -975,25 +984,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (npc?.getId() === GRUBFOOT_FOLLOWER_NPC_ID) return npc;
     removeGrubfoot(player);
     const follower = spawnTracked(player, "grubfoot", GRUBFOOT_FOLLOWER_NPC_ID, tile);
-    const sender = player.getPacketSender();
-    // A pet keeps the slot it has.
-    if (follower && (sender.getVarp(FOLLOWER_VARP) | 0) <= 0) sender.sendConfig(FOLLOWER_VARP, (GRUBFOOT_FOLLOWER_NPC_ID << 16) | (follower.getIndex() & 0xffff));
+    if (follower) showFollowing(player, GRUBFOOT_FOLLOWER_NPC_ID, follower);
     return follower;
   }
 
   /**
    * Zanik as the player's follower: follower_npc names lotg_zanik_follower (11261) from the arrival in the Goblin Cave until
    * the guards refuse the human (stage 10-12, rsprox 1694 ticks 569-636), and in Yu'biusk (stage 52, ticks 2568-2599, where
-   * ours lasts to the box, and she stands at her tile there). She walks after the player to the guards; a pet keeps the slot it has.
+   * ours lasts to the box, and she stands at her tile there). She walks after the player to the guards.
    */
-  function showZanikFollowing(player, npc) {
-    const sender = player.getPacketSender();
-    const current = sender.getVarp(FOLLOWER_VARP) | 0;
-    const own = current > 0 && current >>> 16 === ZANIK_FOLLOWER_NPC_ID;
-    const value = npc ? (ZANIK_FOLLOWER_NPC_ID << 16) | (npc.getIndex() & 0xffff) : -1;
-    if (current === value || (!own && (!npc || current > 0))) return;
-    sender.sendConfig(FOLLOWER_VARP, value);
-  }
+  const showZanikFollowing = (player, npc) => showFollowing(player, ZANIK_FOLLOWER_NPC_ID, npc);
 
   function grubfootInLab(player) {
     grubfootFollower(player, GRUBFOOT_LAB_TILE)?.setFollowing(null);
@@ -1034,6 +1034,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     npc.setMobileInteraction(player);
     const keepUp = () => {
       if (tracked(player).get(key) !== npc || npc.getFollowing() !== player || waits(player)) return;
+      showFollowing(player, npc.getId(), npc); // Again once a pet that had the slot is picked up.
       const at = player.getLocation();
       const tile = npc.getLocation();
       if (tile.getZ() !== at.getZ() || !tile.isWithinDistance(at, FOLLOWER_LOST_DISTANCE)) npc.moveTo(at.clone());

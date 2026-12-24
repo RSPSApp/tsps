@@ -20,14 +20,17 @@ Wiki, [Autocast](https://oldschool.runescape.wiki/w/Autocast):
 > - you equip a staff that cannot autocast the chosen spell, or
 > - you equip a staff within 12 seconds after attacking a player in a PVP area
 
-and its Changes list:
+The game updates behind it say more:
 
-> 21 February 2019 - Magical weapons which share the same spell selections will now remember
-> previously chosen spells for autocasting.
+- [21 February 2019](https://oldschool.runescape.wiki/w/Update:6th_Birthday_and_QoL): the spell stays set through a switch to a
+  sword and back. A staff that can't cast it ends the autocast for every staff: "re-equipping that Ancient staff will not put it back
+  into autocast mode".
+- [25 March 2026](https://oldschool.runescape.wiki/w/Update:Easter_2026_%26_PvP_QoL_Improvements): "In PvP areas, if you have not
+  attacked another player in the last 20 ticks (12 seconds), swapping between weapons will retain any autocast settings that have been
+  set." Before it, a PvP area never remembered the setting.
 
-So any weapon that is not a staff leaves the setting alone, and the chosen spell belongs to the
-weapons that share the spell list, not to the player. Choosing one of the staff's own melee styles
-is how a player stops autocasting.
+So any weapon that is not a staff leaves the setting alone, except in a PvP area just after attacking a player. Choosing one of the
+staff's own melee styles is how a player stops autocasting.
 
 ## The tab in this server
 
@@ -91,13 +94,14 @@ is how a player stops autocasting.
 - `server/src/main/typescript/elvarg/net/packet/impl/EquipPacketListener.ts`: `resetWeapon`.
 - `server/plugins/minigames/duelarena/Stash.DuelArena.js`: the arena stash puts the spell and its variant
   aside, and a save taken mid-duel writes both.
-- Tests: `server/tests/attack-options-memory.test.cjs`, `server/tests/weapon-style-memory.test.cjs`,
+- Tests: `server/tests/attack-options-memory.test.cjs`, `server/tests/autocast-in-pvp-areas.test.cjs`,
+  `server/tests/weapon-style-memory.test.cjs`,
   `server/tests/attack-click-drops-a-waiting-spell.test.cjs`.
 
-## Still open
+## Ours
 
-- The spell is one for the player, not one per weapon group: a staff that cannot cast the chosen
-  spell clears it for good instead of only for itself, so the staff that could cast it does not get
-  its choice back. The Wiki's "weapons which share the same spell selections" wants the second.
-- A weapon switch in the Wilderness clears the autocast; live's exception is narrower (equipping a
-  *staff* within 12 seconds of attacking a player in a PvP area).
+- **Right after attacking a player in a PvP area,** any weapon switch ends the autocast, taking the weapon off included. The Wiki names
+  only equipping a staff; the update says "swapping between weapons".
+- **The 20 ticks** count from the last attack, one cast by hand too: a switch 19 ticks after it ends the autocast, one 20 ticks after
+  it doesn't.
+- **A PvP area** is where players can attack each other (`Wilderness.isIn`): the Wilderness, or a PvP world outside its safe zones.

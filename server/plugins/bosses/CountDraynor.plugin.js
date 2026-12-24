@@ -246,7 +246,19 @@ function describeEncounters({ npcIds }) {
   npcIds.add(pluginApi.core.NpcIdentifiers.COUNT_DRAYNOR);
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Count Draynor",
+  lair: CRYPT,
+  // The quest's fight: staked, he does not rise again.
+  quest: "Vampyre Slayer",
+  calledBy: { object: "Coffin", option: "Open" },
+  entrance: { object: "Stairs", tile: [3115, 3356, 0], options: { public: "Climb-down" } },
+  exit: { object: "Stairs", option: "Climb-up" },
+};
+
 module.exports = {
+  bossFight,
   name: "CountDraynor",
   description: "Count Draynor's coffin fight: the coffin raises him, with regeneration, garlic weakness and his hit modifiers, and the candles of his crypt.",
   register(api) {

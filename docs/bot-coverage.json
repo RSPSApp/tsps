@@ -112,7 +112,19 @@
       "covers": [
         "Bosses/Count Draynor"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from Draynor Village through the manor into the crypt, opened the coffin, staked the Count, climbed out and stopped."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. A quest's boss, killed once: the plan's setup puts Vampyre Slayer at the coffin with stake, hammer and garlic, and the bot stops when the quest is complete."
     },
     {
       "id": "crazy-archaeologist",
@@ -499,7 +511,19 @@
       "covers": [
         "Bosses/Brutus"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the learner kit walked from Lumbridge, released Brutus, killed him three times, left low on supplies, packed again at the castle's bank and killed him a fourth time. The expert kit killed him three times in one visit."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. Melee. It does not step out of his stomps and charges yet (those need the animation cues): it eats through them. Demonic Brutus is not covered."
     },
     {
       "id": "maggot-king",

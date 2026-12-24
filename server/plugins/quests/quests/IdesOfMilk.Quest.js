@@ -3,6 +3,10 @@
  */
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const { died } = require("../../world/Landing");
+/** The cow field the fight is a private copy of, and the tile its pen gate is released from. */
+const FIELD = { minX: 3240, maxX: 3268, minY: 3255, maxY: 3301, z: 0 };
+const GATE_TILE = [3262, 3294, 0];
+
 module.exports = function registerIdesOfMilkQuest(api) {
   const {
     Animation,
@@ -161,7 +165,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   class BullArena extends PrivateArea {
     constructor(player) {
       // The southern fence is below the two troughs, with a walkable tile between them at 3259, 3255.
-      super([new Boundary(3240, 3268, 3255, 3301, 0)]);
+      super([new Boundary(FIELD.minX, FIELD.maxX, FIELD.minY, FIELD.maxY, FIELD.z)]);
       this.player = player;
       this.bull = null;
       this.demonic = false;
@@ -720,7 +724,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     later(arena, 2, () => {
       if (arena.isDestroyed() || fightsByPlayer.get(player) !== arena) return;
       if (died(player)) return leaveFight(player);
-      player.moveTo(new Location(3262, 3294, 0));
+      player.moveTo(new Location(...GATE_TILE));
       arena.enter(player);
       arena.standingGates = ARENA_GATES.map(gate => {
         const location = new Location(gate.x, gate.y, 0);
@@ -1177,3 +1181,5 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onPlayerLogin(handleLogin);
   require("./ides-of-milk/CowbellAmulet.Quest")(api);
 };
+module.exports.FIELD = FIELD;
+module.exports.GATE_TILE = GATE_TILE;

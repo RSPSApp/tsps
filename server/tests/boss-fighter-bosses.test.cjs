@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { bossScenario, seededFights } = require("./helpers/seeded-fights.cjs");
+const { inLair } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
 
 // Where the fight starts, and the NPC id of a boss that npc-spawns.json places (a lair of its own spawns its own).
@@ -21,6 +22,8 @@ const FIGHTS = {
   "giant-mole": { at: [2987, 3385], boss: 5779 },
   "deranged-archaeologist": { at: [3682, 3715], boss: 7806 },
   kraken: { at: [2280, 10016], boss: 496 },
+  brutus: { at: [3260, 3290] },
+  "count-draynor": { at: [3115, 3356] },
   "thermonuclear-smoke-devil": { at: [2379, 9452], boss: 499 },
 };
 
@@ -36,19 +39,18 @@ for (const [id, fight] of Object.entries(FIGHTS)) {
 }
 
 /** Runs a boss's trips from its bank until the bot has gone in a second time; the food it had each time. */
-async function twoTrips(t, id, { at, minFood, maxTicks = 4000, banker = null }) {
-  const params = { boss: id, skill: "expert", minFood };
+async function twoTrips(t, id, { at, minFood, maxTicks = 4000, banker = null, skill = "expert" }) {
+  const params = { boss: id, skill, minFood };
   const s = await bossScenario(t, { at, seed: 3, params, boss: FIGHTS[id].boss });
   if (banker) s.core.PluginManager.spawnNpc({ z: 0, wanderRadius: 0, ...banker }, "BossScenario");
-  const { lair } = bossTable(s.sdk.data, id);
+  const table = bossTable(s.sdk.data, id);
   const food = [];
   let inside = false;
   const run = await s.runScript("boss_fighter", params, {
     maxTicks,
     until: (sdk) => {
-      const { x, y } = sdk.client.read.getPlayer();
-      const now = x >= lair.minX && x <= lair.maxX && y >= lair.minY && y <= lair.maxY;
-      if (now && !inside) food.push(sdk.client.read.countInventoryItems(/^shark$/i));
+      const now = inLair(sdk, table);
+      if (now && !inside) food.push(sdk.client.read.countInventoryItems(/^(shark|swordfish)$/i));
       inside = now;
       return food.length === 2;
     },
@@ -84,6 +86,23 @@ test("a whole trip: from the Piscatoris colony into the Kraken Cove, its pools w
 test("a whole trip: from Castle Wars down the smoky cave to the Thermonuclear smoke devil, home and back", async (t) => {
   const food = await twoTrips(t, "thermonuclear-smoke-devil", { at: [2442, 3083], minFood: 19 });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: from Lumbridge through the pen's gate to Brutus, over the same field as the public one, home and back", async (t) => {
+  const food = await twoTrips(t, "brutus", { at: [3221, 3218], minFood: 20, skill: "learner" });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("Count Draynor, a quest's boss: from Draynor Village into the crypt, staked once, out again and done", async (t) => {
+  const params = { boss: "count-draynor", skill: "expert" };
+  const s = await bossScenario(t, { at: [3093, 3243], seed: 1, params });
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 1000 });
+  assert.equal(run.status, "finished", run.why);
+  assert.equal(run.logs.filter((line) => /^Kill \d/.test(line)).length, 1);
+  const { x, y } = s.sdk.client.read.getPlayer();
+  assert.deepEqual([x, y], [3115, 3356], "it stands at the top of the crypt's stairs");
+  const again = await s.runScript("boss_fighter", params, { maxTicks: 50 });
+  assert.equal(again.status, "finished", "his quest is complete: there is nobody left to fight");
 });
 
 test("the last kill's loot is waited for: nothing worth taking stays on the floor", async (t) => {

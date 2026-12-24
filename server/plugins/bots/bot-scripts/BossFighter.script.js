@@ -22,6 +22,8 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/giant-mole.json"),
   require("./boss-fighter/data/deranged-archaeologist.json"),
   require("./boss-fighter/data/kraken.json"),
+  require("./boss-fighter/data/brutus.json"),
+  require("./boss-fighter/data/count-draynor.json"),
   require("./boss-fighter/data/thermonuclear-smoke-devil.json"),
 ].map((boss) => [boss.id, boss])));
 
@@ -30,6 +32,9 @@ const ENTER_TRIES = 8;
 const TRAVEL_TICKS = 2000;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
 const REGEAR_TICKS = 60;
+/** At the bank it eats up to this much of its hitpoints before it packs, for at most this long. */
+const MENDED_RATIO = 0.9;
+const MEND_TICKS = 40;
 
 const near = (at, tile, tiles) => at.z === tile.z && Math.max(Math.abs(at.x - tile.x), Math.abs(at.y - tile.y)) <= tiles;
 const wornNames = (sdk) => sdk.client.read.getEquipment().map((item) => item.name);
@@ -47,6 +52,18 @@ function lookAfter(ctx) {
   const me = sdk.client.read.getPlayer();
   if (me.hitpoints <= 0) noteDeath(ctx);
   else if (!Supplies.curePoison(sdk) && me.hitpoints <= me.maxHitpoints * skillOf(params).eatAtRatio) Supplies.eat(sdk);
+}
+
+/** Eats itself back to health where it is safe, so that a trip starts with all of its food; whether it ate. */
+async function mend({ sdk }) {
+  let ate = false;
+  for (let tick = 0; tick < MEND_TICKS; tick++) {
+    const { hitpoints, maxHitpoints } = sdk.client.read.getPlayer();
+    if (hitpoints >= maxHitpoints * MENDED_RATIO || Supplies.foodCount(sdk) === 0) break;
+    ate = Supplies.eat(sdk) || ate;
+    await sdk.client.actions.waitForTicks(1);
+  }
+  return ate;
 }
 
 /** Walks there, looking after itself on the way. A death ends the walk: the task after it is "after a death". */
@@ -183,6 +200,14 @@ const bossFighter = {
       },
     },
     {
+      name: "already beaten",
+      when: (ctx) => Fight.beaten(ctx.sdk, bossOf(ctx)),
+      run(ctx) {
+        ctx.log(`${bossOf(ctx).name} is beaten for good: ${bossOf(ctx).quest} is complete`);
+        return "stop";
+      },
+    },
+    {
       name: "after a death",
       when: ({ state }) => state.diedAt !== null,
       async run(ctx) {
@@ -208,7 +233,10 @@ const bossFighter = {
         const { sdk, state, log } = ctx;
         await walkTo(ctx, bossOf(ctx).bank, 4, "the bank");
         if (state.diedAt !== null) return undefined;
-        const short = await Supplies.restock(sdk, state.packed);
+        await mend(ctx);
+        let short = await Supplies.restock(sdk, state.packed);
+        // Still hurt with nothing left of the last trip: from the new one, which is then packed full again.
+        if (await mend(ctx)) short = await Supplies.restock(sdk, state.packed);
         if (short.length) log(`The bank ran short of ${short.join(", ")}`);
         if (Supplies.foodCount(sdk) < ctx.params.minFood) {
           log("Not enough food for another trip; stopping");

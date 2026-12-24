@@ -13,6 +13,8 @@ const SIGHT = 25;
 const CLICK_AGAIN_TICKS = 3;
 /** Loot is looked for this long after a kill, and one item tried this many times. */
 const LOOT_TICKS = 60;
+/** How far off the way out of a lair is still seen on the map. */
+const EXIT_SIGHT = 50;
 /** Ready to strike and not striking for this long: the last click came to nothing (a pool it disturbed is the boss it now faces). */
 const IDLE_TICKS = 4;
 /** How long after its last blow a boss may take to sink and leave its loot: nobody walks out before that. */
@@ -36,7 +38,15 @@ function within(bounds, at) {
 }
 /** The lair a run plays in: the one asked for where the boss has it, else the one everybody shares. */
 const lairOf = (boss, params) => (boss.entrance.options?.[params.lair] ? params.lair : "public");
-const inLair = (sdk, boss) => within(boss.lair, sdk.client.read.getPlayer());
+/**
+ * Whether the player is in the boss's lair. One laid over open ground (`exit.shows`) covers the same tiles as the world outside
+ * it: its way out is there only inside.
+ */
+const inLair = (sdk, boss) => within(boss.lair, sdk.client.read.getPlayer())
+  && (!boss.exit?.shows || !!sdk.client.read.findNearbyLoc(boss.exit.object, { radius: EXIT_SIGHT, option: boss.exit.option }));
+
+/** Whether a quest's boss is gone for this player: their quest list shows the quest complete. */
+const beaten = (sdk, boss) => !!boss.quest && sdk.client.queries.questComplete(sdk.client.read.self(), boss.quest);
 
 /** What the script remembers of this visit; a fresh one each time it goes in. */
 function newVisit() {
@@ -55,7 +65,9 @@ function look(sdk, boss, visit, me, mode, tick) {
   const npcs = sdk.client.read.getNearbyNpcs({ radius: SIGHT });
   const body = npcs.find((npc) => npc.name === boss.npc && npc.index === visit.deadIndex);
   if (!body) visit.deadIndex = null;
-  let main = npcs.find((npc) => npc.name === boss.npc && npc.index !== visit.deadIndex) ?? null;
+  // One that cannot be attacked (yet) is scenery: Count Draynor climbing out of his coffin.
+  const fightable = (npc) => npc.hitpoints <= 0 || npc.options.includes("Attack");
+  let main = npcs.find((npc) => npc.name === boss.npc && npc.index !== visit.deadIndex && fightable(npc)) ?? null;
   if (main && main.hitpoints <= 0) {
     visit.deadIndex = main.index;
     visit.killedAt = tick;
@@ -295,7 +307,7 @@ function turn(ctx, boss, skill, random = Math.random) {
   const why = visit.leaving ?? reasonToLeave({
     // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
     fighting: visit.wounded && (!!main || !!boss.haunts), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
-    enoughKills: params.kills > 0 && state.kills >= params.kills,
+    enoughKills: (params.kills > 0 && state.kills >= params.kills) || beaten(sdk, boss) || (!!boss.quest && state.kills > 0),
   });
   if (why) {
     if (!visit.leaving) log(`Leaving: ${why}`);
@@ -323,4 +335,4 @@ function turn(ctx, boss, skill, random = Math.random) {
 /** Outside: every prayer the fight used goes off. */
 const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
 
-module.exports = { turn, lairOf, rest, inLair, newVisit, attackDue, reasonToLeave, wantsLoot, look };
+module.exports = { turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look };

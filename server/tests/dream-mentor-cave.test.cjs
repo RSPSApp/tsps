@@ -86,3 +86,11 @@ test("his recovery sends the guide's steps: fed awake, talked to, fed to 40 and 
   h.quest().setStage(f.player, 22);
   assert.equal(guide(), 24, "the vial is in hand: the potion is next");
 });
+
+test("the world's own Inadequacy does not come beside the dreamer's when somebody nears the arena", () => {
+  const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
+  new NpcSpawnDefinitionLoader().load();
+  NpcSpawnDefinitionLoader.activateNear(new h.core.Location(1824, 5150, 2), 20);
+  const worldOwn = [...h.core.World.getNpcs()].filter((npc) => npc?.getId?.() === h.core.NpcIdentifiers.THE_INADEQUACY && !npc.getOwner?.());
+  assert.equal(worldOwn.length, 0);
+});

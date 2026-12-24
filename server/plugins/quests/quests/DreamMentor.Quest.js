@@ -58,8 +58,8 @@
  *    which get the legs' (ours).
  *  - The fight is one owner-only boss at a time in the Dream World arena
  *    (1824,5144-5152,2). A Doubt is not summoned, the overhead dialogue
- *    variants are not played, and the arena's one static Inadequacy
- *    (1823,5149,2) is removed on entry and respawned on leaving.
+ *    variants are not played, and the arena's one world Inadequacy
+ *    (1823,5149,2) never spawns.
  *  - "Our lives" has no Read text, the vial/potion handovers use plain game
  *    messages.
  */
@@ -230,7 +230,6 @@ module.exports = function registerDreamMentorQuest(api) {
   const DREAM_ARENA = new Boundary(1809, 1840, 5136, 5167, 2);
   const PRAYER_REFUSED = "You can't use Prayer in the dream.";
   const DREAM_EXIT = new Location(2074, 3913, 0);
-  const STATIC_INADEQUACY_TILE = { x: 1823, y: 5149, z: 2 };
   const BOSS_TILES = [
     { x: 1824, y: 5144, z: 2 },
     { x: 1824, y: 5146, z: 2 },
@@ -266,7 +265,6 @@ module.exports = function registerDreamMentorQuest(api) {
   const CONVO_ATTRIBUTE = "quest.dream_mentor.convo-active";
 
   const bosses = new WeakMap();
-  let staticInadequacyRemoved = false;
   let quest;
   const cyrisusBank = createCyrisusBank(api, { slotByItem: ARMOUR_SLOT_BY_ITEM, mayOpen: mayOpenBank, picks: chestItems, setPicks: setChestItems });
 
@@ -915,28 +913,12 @@ module.exports = function registerDreamMentorQuest(api) {
   // The dream
   // ==========================================================================
 
-  function removeStaticInadequacy() {
-    if (staticInadequacyRemoved) return;
-    const world = api.getWorld();
-    if (!world?.getNpcs) return;
-    for (const npc of world.getNpcs()) {
-      if (npc && npc.getId?.() === INADEQUACY_NPC_ID && !npc.getOwner?.()) {
-        api.removeNpc(npc);
-        staticInadequacyRemoved = true;
-      }
-    }
-  }
-
-  function restoreStaticInadequacy() {
-    if (!staticInadequacyRemoved) return;
-    staticInadequacyRemoved = false;
-    api.spawnNpc({
-      id: INADEQUACY_NPC_ID,
-      x: STATIC_INADEQUACY_TILE.x,
-      y: STATIC_INADEQUACY_TILE.y,
-      z: STATIC_INADEQUACY_TILE.z,
-      wanderRadius: 0,
-    });
+  /**
+   * The world's own Inadequacy stands where the dreamer's does. World NPCs come as somebody nears them, so it is kept from
+   * coming at all: removed on the way in, it came back beside the dreamer's.
+   */
+  function keepWorldInadequacyOut(event) {
+    if (event.npcId === INADEQUACY_NPC_ID) event.allow = false;
   }
 
   function despawnBosses(player) {
@@ -984,7 +966,6 @@ module.exports = function registerDreamMentorQuest(api) {
     const stage = stageOf(player);
     if (stage !== STAGE_POTION && stage !== STAGE_DREAM) return;
     reconcileBosses(player);
-    removeStaticInadequacy();
     if (held(player, DREAM_POTION_ITEM_ID)) player.getInventory().deleteNumber(DREAM_POTION_ITEM_ID, 1);
     player.moveTo(DREAM_ENTRY);
     if (stage < STAGE_DREAM) {
@@ -998,7 +979,6 @@ module.exports = function registerDreamMentorQuest(api) {
   function leaveDream(player) {
     despawnBosses(player);
     player.setAttribute(BOSS_INDEX_ATTRIBUTE, 0);
-    restoreStaticInadequacy();
     player.moveTo(DREAM_EXIT);
   }
 
@@ -1021,15 +1001,9 @@ module.exports = function registerDreamMentorQuest(api) {
   }
 
   function respawnDreamBossOnLogin(player) {
-    if (stageOf(player) !== STAGE_DREAM) {
-      restoreStaticInadequacy();
-      return;
-    }
+    if (stageOf(player) !== STAGE_DREAM) return;
     const location = player.getLocation();
-    if (location.getZ() !== 2 || location.getY() < 5000) {
-      restoreStaticInadequacy();
-      return;
-    }
+    if (location.getZ() !== 2 || location.getY() < 5000) return;
     reconcileBosses(player);
     const index = Math.max(0, Math.min(BOSS_ORDER.length - 1, numberAttribute(player, BOSS_INDEX_ATTRIBUTE)));
     spawnBoss(player, index);
@@ -1178,7 +1152,6 @@ module.exports = function registerDreamMentorQuest(api) {
     if (OUTSIDE_CYRISUS_IDS.has(npcId) && text.startsWith("See you there!")) {
       player.moveTo(DREAM_EXIT);
       player.setAttribute(BOSS_INDEX_ATTRIBUTE, BOSS_ORDER.length);
-      restoreStaticInadequacy();
     }
   }
 
@@ -1443,7 +1416,6 @@ module.exports = function registerDreamMentorQuest(api) {
     }
     despawnBosses(player);
     removeOwnedJack(player);
-    restoreStaticInadequacy();
     syncVarbits(player);
   }
 
@@ -1520,6 +1492,7 @@ module.exports = function registerDreamMentorQuest(api) {
 
   registerCave(api);
   cyrisusBank.register();
+  api.onCanSpawnNpc(keepWorldInadequacyOut);
   api.onNpcInteraction("Fallen Man", { "Talk-to": talkCaveNpc });
   api.onNpcInteraction("Cyrisus", { "Talk-to": talkCyrisus });
   api.onNpcInteraction("Oneiromancer", { "Talk-to": talkOneiromancer });

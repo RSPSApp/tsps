@@ -56,7 +56,7 @@ function setup(order = 'doors-first') {
   const tick = (count = 6) => {
     for (let n = 0; n < count; n++) {
       core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
-      core.TaskManager.process(); player.getMovementQueue().beginCycle();
+      core.TaskManager.process(); player.getMovementQueue().beginCycle(); player.getMovementQueue().processEntityPursuit();
       player.getMovementQueue().process(); core.TaskManager.processWalkTo(player.getIndex());
     }
   };
@@ -108,7 +108,8 @@ function finish(h) {
 }
 
 for (const order of ['doors-first', 'content-first']) {
-  test(`real jail key packets open visible doors and normal walking reaches Velrak/deeper dungeon (${order})`, () => {
+  // How each door opens and shuts tick by tick: taverley-key-doors.test.cjs.
+  test(`real jail and dusty key packets let the player through to Velrak and the deeper dungeon (${order})`, () => {
     const h = setup(order), inventory = h.player.getInventory();
     try {
       core.RegionManager.loadMapFiles(2931, 9690, false);
@@ -121,10 +122,9 @@ for (const order of ['doors-first', 'content-first']) {
       assert.ok(h.messages.includes('The door is locked.'));
       inventory.add(new core.Item(I.JAIL_KEY, 1), false);
       h.use(2631, I.JAIL_KEY, 2931, 9690);
-      assert.equal(core.MapObjects.get(2631, anchor, null), null, 'generic opening visibly removes the closed panel');
-      const opened = core.MapObjects.get(2631, new core.Location(2931, 9689, 0), null);
-      assert.equal(opened?.getFace(), 0, 'the actual panel swings into its open orientation');
-      assert.equal(core.RegionManager.canMove(2931, 9690, 2931, 9689, 0, 1, 1, null), true);
+      assert.deepEqual(h.pos(), [2931, 9689], 'the player steps into the cell');
+      assert.ok(core.MapObjects.get(2631, anchor, null), 'and the door shuts behind them');
+      assert.equal(core.RegionManager.canMove(2931, 9690, 2931, 9689, 0, 1, 1, null), false);
       assert.equal(inventory.getAmount(I.JAIL_KEY), 1, 'jail key is reusable');
       h.walk(2930, 9686);
       assert.deepEqual(h.pos(), [2930, 9686], 'ordinary collision walking enters the cell');
@@ -136,20 +136,17 @@ for (const order of ['doors-first', 'content-first']) {
       talk(h, velrak); finish(h);
       assert.equal(inventory.getAmount(I.DUSTY_KEY), 1, 'held-key branch does not hand out another');
 
-      // Normal Open closes this Open-only panel, then the cell can be exited without the key.
+      // The cell can be left without the key.
       h.walk(2931, 9688);
-      h.open(2631, 2931, 9689);
-      assert.ok(core.MapObjects.get(2631, anchor, null));
       inventory.deleteNumber(I.JAIL_KEY, 1);
       h.open(2631, 2931, 9690);
-      h.walk(2931, 9691);
-      assert.deepEqual(h.pos(), [2931, 9691], 'no jail key is required to exit');
+      assert.deepEqual(h.pos(), [2931, 9690], 'no jail key is required to exit');
 
       core.RegionManager.loadMapFiles(2924, 9803, false);
       h.place(2925, 9803);
       h.use(2623, I.DUSTY_KEY, 2924, 9803);
-      assert.equal(core.MapObjects.get(2623, new core.Location(2924, 9803, 0), null), null);
-      assert.equal(core.MapObjects.get(2623, new core.Location(2923, 9803, 0), null)?.getFace(), 1);
+      assert.deepEqual(h.pos(), [2923, 9803]);
+      assert.ok(core.MapObjects.get(2623, new core.Location(2924, 9803, 0), null), 'the gate shuts behind the player');
       h.walk(2922, 9803);
       assert.deepEqual(h.pos(), [2922, 9803], 'the blue-dragon side is reachable by normal walking');
       assert.equal(inventory.getAmount(I.DUSTY_KEY), 1, 'dusty key is reusable');
@@ -186,15 +183,12 @@ test('normal Open supports the other jail cell and requires a carried dusty key 
     h.place(2931, 9693);
     inventory.add(new core.Item(I.JAIL_KEY, 1), false);
     h.open(2631, 2931, 9694);
-    assert.equal(core.MapObjects.get(2631, new core.Location(2931, 9694, 0), null), null);
-    assert.equal(core.MapObjects.get(2631, new core.Location(2931, 9695, 0), null)?.getFace(), 2);
+    assert.deepEqual(h.pos(), [2931, 9695]);
     h.walk(2931, 9696);
     assert.deepEqual(h.pos(), [2931, 9696]);
     inventory.deleteNumber(I.JAIL_KEY, 1);
-    h.open(2631, 2931, 9695); // close the open panel
     h.open(2631, 2931, 9694); // leave without the key
-    h.walk(2931, 9693);
-    assert.deepEqual(h.pos(), [2931, 9693]);
+    assert.deepEqual(h.pos(), [2931, 9694]);
 
     core.RegionManager.loadMapFiles(2924, 9803, false);
     h.place(2925, 9803);

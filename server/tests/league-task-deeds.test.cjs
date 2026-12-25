@@ -87,6 +87,7 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
 
 async function ticks(f, count = 10) {
   for (let i = 0; i < count; i++) {
+    f.player.getMovementQueue().processEntityPursuit(); // the gate answers before the tick's movement
     core.TaskManager.processWalkTo(f.player.getIndex());
     f.player.getMovementQueue().process();
     core.TaskManager.process();

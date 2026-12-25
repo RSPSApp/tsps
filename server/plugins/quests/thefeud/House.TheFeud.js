@@ -3,6 +3,7 @@
  * picture. Ticks are recording 243/930113's (revision 243); the bed was never searched there, so its note is the Wiki's.
  */
 const { giveReward } = require("../QuestRuntime");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { STAGE, VARBIT } = require("./State.TheFeud");
 const S = require("./Script.TheFeud");
 
@@ -145,7 +146,7 @@ module.exports = function createHouse(api, ids, state, script, scenes, stay) {
   // ------------------------------------------------------------------------------------------------ The safe
 
   const nothingLeft = (player) => state.get(player, "givenJewels") || state.getStage(player) > STAGE.JEWELS
-    || core.Bank.owns(player, ITEM.JEWELS);
+    || ownsAnywhere(api, player, ITEM.JEWELS);
 
   function searchPicture(event) {
     if (event.objectId !== LOC.LANDSCAPE) return false;

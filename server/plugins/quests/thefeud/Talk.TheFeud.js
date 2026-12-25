@@ -4,6 +4,7 @@
  * chose follows the Wiki alone. "Ours" marks the few answers neither gives.
  */
 const { questStartMessage, giveReward } = require("../QuestRuntime");
+const { ownsAnywhere, amountAnywhere } = require("../OwnedItems.Quests");
 const { STAGE, GANG, URCHIN } = require("./State.TheFeud");
 const S = require("./Script.TheFeud");
 
@@ -22,15 +23,13 @@ const JUNK_SALE = Object.freeze({ type: "action", action: "receive", text: "a ra
 
 module.exports = function createTalk(api, ids, state, script, hooks) {
   const { NPC, ITEM } = ids;
-  const { Skill, Equipment, ItemIdentifiers } = api.core;
+  const { Skill, ItemIdentifiers } = api.core;
   const { variant, branches, play } = script;
 
   const stageOf = (player) => state.getStage(player);
   const carried = (player, id) => player.getInventory().getAmount(id);
   const has = (player, id, amount = 1) => carried(player, id) >= amount;
-  const worn = (player, slot) => player.getEquipment().getItems()[slot]?.getId?.() ?? -1;
-  /** Carried, worn or in any bank tab. */
-  const owns = (player, id) => api.core.Bank.owns(player, id);
+  const owns = (player, id) => ownsAnywhere(api, player, id);
   const free = (player) => player.getInventory().getFreeSlots();
   const take = (player, id, amount = 1) => player.getInventory().deleteNumber(id, amount);
   const give = (player, id, amount = 1) => giveReward(player, id, amount);
@@ -287,7 +286,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const said = steps.filter((step) => typeof step.player === "string");
     return { text, steps: [...said, pick((player) => {
       const given = state.get(player, "compGangs") === 0 ? 0 : 1;
-      const missing = 2 - given - carried(player, ITEM.RECEIPT);
+      const missing = 2 - given - amountAnywhere(api, player, ITEM.RECEIPT);
       if (missing <= 0) return branchOf(steps, "46-_RR");
       if (free(player) < missing) return branchOf(steps, "TLlnSM");
       for (let n = 0; n < missing; n++) player.getInventory().adds(ITEM.RECEIPT, 1);
@@ -512,7 +511,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   function operatorBlackjack() {
     const steps = variant("pickpocketing-part-three-talking-to-ali-the-operator");
     const judge = pick((player) => {
-      if (has(player, ITEM.OAK_BLACKJACK) || worn(player, Equipment.WEAPON_SLOT) === ITEM.OAK_BLACKJACK) return branchOf(steps, "Xi_BRp");
+      if (owns(player, ITEM.OAK_BLACKJACK)) return branchOf(steps, "Xi_BRp");
       if (free(player) < 1) {
         return branchOf(steps, "KY4SjA").map((step) => (step.type === "message" ? statement(step.text) : step));
       }
@@ -636,9 +635,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (stage === STAGE.POISON_MADE) {
       const steps = variant("the-end-of-traitorous-ali-talking-to-ali-the-hag");
       return play(event, [...steps.slice(0, steps.findIndex((step) => step.type === "condition")), pick((who) => {
-        if (has(who, ITEM.POISON)) return branchOf(steps, "PJBV8l");
+        if (owns(who, ITEM.POISON)) return branchOf(steps, "PJBV8l");
         const lost = branchOf(steps, "AM3jTo").filter((step) => step.type !== "action");
-        return [...lost.slice(0, -1), run((w) => { if (!has(w, ITEM.POISON)) give(w, ITEM.POISON); }), lost.at(-1)];
+        return [...lost.slice(0, -1), run((w) => { if (!owns(w, ITEM.POISON)) give(w, ITEM.POISON); }), lost.at(-1)];
       })]);
     }
     if (stage >= STAGE.COMPLETE && !state.get(player, "witchBothered")) {

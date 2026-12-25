@@ -15,6 +15,7 @@
  * did not do. docs/quests/the-feud/README.md has the facts and what is still ours.
  */
 const { registerQuest, giveReward } = require("../QuestRuntime");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { createQuestScenes } = require("../QuestScenes");
 const createIds = require("../thefeud/Ids.TheFeud");
 const { createState, STAGE, VARP_STAGE, VARBIT, FIELDS, LEGACY, SAVE_VERSION_ATTRIBUTE } = require("../thefeud/State.TheFeud");
@@ -64,8 +65,7 @@ module.exports = function registerTheFeudQuest(api) {
     return buildJournal(handle.getStage(player), facts);
   }
 
-  /** Carried, worn or in any bank tab. */
-  const owns = (player, id) => core.Bank.owns(player, id);
+  const owns = (player, id) => ownsAnywhere(api, player, id);
 
   /** Ali pays during the talk (t5840); a completion that skipped it (a quest pack) pays here, with the scroll's items. */
   function reward(player) {

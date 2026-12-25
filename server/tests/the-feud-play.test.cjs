@@ -633,6 +633,18 @@ test("a fighter who has left the world on his own is sent again too", async (t) 
   assert.ok(second && second !== first);
 });
 
+test("the villa's keys on the ground are still the player's: the operator has no others for them", async (t) => {
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const lost = character(t, { stage: 13 });
+  await lost.talk(11888);
+  assert.equal(lost.carried(I.KEYS), 1, "lost for good, they are given again");
+  const f = character(t, { stage: 13 });
+  const pile = ItemOnGroundManager.registers(f.player, new core.Item(I.KEYS, 1));
+  t.after(() => ItemOnGroundManager.deregister(pile));
+  await f.talk(11888);
+  assert.equal(f.carried(I.KEYS), 0);
+});
+
 test("the snake charm's Play opens the flute before Ratcatchers, and the two notes read", async (t) => {
   const f = character(t, { stage: 17 });
   const act = (itemId, option) => {
@@ -696,4 +708,25 @@ test("what lies in another bank tab is not handed over again", async (t) => {
   const reward = banked({ stage: 26 }, [I.OAK_BLACKJACK, I.DESERT_DISGUISE]);
   quest.complete(reward.player);
   assert.deepEqual([reward.carried(I.OAK_BLACKJACK), reward.carried(I.DESERT_DISGUISE)], [0, 0]);
+});
+
+test("the hag's poison and the camel receipts: none handed out for one in the bank or on the floor", async (t) => {
+  const bank = (f, id, amount) => { f.player.getBank(2).add(new core.Item(id, amount), false); };
+  const floor = (f, id, amount) => { for (let n = 0; n < amount; n++) core.ItemOnGroundManager.registers(f.player, new core.Item(id, 1)); };
+  for (const put of [bank, floor]) {
+    const poisoner = character(t, { stage: 22 });
+    put(poisoner, I.HAGS_POISON, 1);
+    await poisoner.talk(11880);
+    assert.equal(poisoner.carried(I.HAGS_POISON), 0);
+    for (const [has, given] of [[2, 0], [1, 1]]) {
+      const buyer = character(t, { stage: 4 });
+      put(buyer, I.RECEIPT, has);
+      buyer.click(buyer.place(11877));
+      await buyer.talkOn(["About those camels. I've lost the receipt. Can I have another?"]);
+      assert.equal(buyer.carried(I.RECEIPT), given, `${has} put away`);
+    }
+  }
+  const lost = character(t, { stage: 22 });
+  await lost.talk(11880);
+  assert.equal(lost.carried(I.HAGS_POISON), 1, "really lost: another");
 });

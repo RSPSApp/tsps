@@ -3,6 +3,7 @@
  * (recording 243/930113, revision 243: t3760-3813, t4100-4146, t4487-4492). The camel dung is UgthankiDung's.
  */
 const { giveReward } = require("../QuestRuntime");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { STAGE } = require("./State.TheFeud");
 const S = require("./Script.TheFeud");
 
@@ -25,7 +26,7 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
   const charmed = new Set();
 
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
-  const owns = (player, id) => core.Bank.owns(player, id);
+  const owns = (player, id) => ownsAnywhere(api, player, id);
   const free = (player) => player.getInventory().getFreeSlots();
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
   const animate = (actor, id) => actor.performAnimation(new core.Animation(id));

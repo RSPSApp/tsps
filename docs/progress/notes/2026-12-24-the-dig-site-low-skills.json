@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: a player below 25 Thieving, 10 Herblore or 10 Agility is warned in a box before \"Start The Dig Site quest?\" and can start; the examiner refused them. The Wiki's transcript has the warning and its infobox marks the three levels as not needed to start; no public recording shows a player below them. The workman's pocket (25), the way down a winch (10) and each mixture (6, 8 and 10) still refuse at the step; the way up asks for none, so nobody is kept below. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Exams.DigSite.js"
+  ]
+}

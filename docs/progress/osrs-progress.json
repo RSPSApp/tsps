@@ -19867,64 +19867,198 @@
             "searchHints": [
               "text:Tower of Life"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "f97fa140485fe447fca4754fc242156cc18f8d58",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Tower of Life core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Effigy to start below 10 Construction, and answer No at 10.",
+                "Talk to Effigy, 'Transmute' and 'Currency' again at every step, and to 'No fingers' with the boots had.",
+                "Answer the quizzes wrongly, and root for logic past the seventh question of the mind puzzle.",
+                "Search crates and plants many times, counting the empty ones.",
+                "Read the journal at every step.",
+                "Log out, teleport and die during the creation, the mind puzzle and the scare.",
+                "After the quest, talk to each builder and to the Homunculus, and walk, log in and stay on the tower's upper floors with the music on."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start (t246), and tol_prog through 2, 4, 6, 8, 10, 11, 12, 14, 16, 17 and 18, each with its line or box."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=243&to=2791"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t5523) and the same moves on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=5511&to=7830"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The refusal below 10 Construction, and No at the start: no public recording found. The level is the Wiki's (not boostable); the message is ours.",
+                  "Script 4871, sent at the start (0aa6caa3 t5523), is not sent."
+                ],
+                "notes": "tol_prog (varbit 3337) moves on the recorded lines: 2 with the start message as \"Sure, why not.\" is continued (f82409b7 t246), 4 and 6 on Bonafido's lines (t342, t765), 8 as the tower door first opens (t796), 10 two ticks after \"Wait! What about-\" (t2104), 11 as the creation ends (t2360), 12 on \"Good on you!\" (t2447), 14 at the mind puzzle's box (t2550), 16 on \"Easy. You run down\" (t2597), 17 as the scare ends (t2712) and 18 in the dungeon (t2791).",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the quest from its fourth box on: words, chatboxes and chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=202&to=2787"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks on another account, with Effigy's first boxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=5470&to=7826"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Wrong quiz answers, the declined start, Effigy and the alchemists again at tol_prog 2 to 12, a mind rooted for logic, and the builders' and the Homunculus's talks after the quest: no public recording found, so their words are the Wiki's and their heads the server's default.",
+                  "The transcript data lacks Effigy's, 'Transmute's and 'Currency's own talks at tol_prog 2 and 4 and 'No fingers' after the boots; the nearest variant plays.",
+                  "Heads are sent with the NPC's resolved id, live with the multi id (6154 for Effigy, f82409b7 t2398); the head shown is the same.",
+                  "Varbit 12393 (busy), which goes on and off with each talk (0aa6caa3 t7811, t7832), is not sent."
+                ],
+                "notes": "Each recorded talk plays with its recorded words, chatboxes and chat heads, with \"Fair enough.\" to 'Black-eye' and \"How do I look?\" to Bonafido (f82409b7 t696), which the transcript page leaves out. 'The Guns' counts his lifts aloud, one number every three ticks (f82409b7 t202-1300).",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The outfit, the tower door, the crates, the three machines, the hand-off, the creation, the mind puzzle, the scare and the trapdoor."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=414&to=2760"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=5703&to=7799"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The camera after the mind puzzle's eighth to fourteenth questions: both recordings end at the seventh, so ours stays where it is.",
+                  "Live waits for the client's map in the creation and as it ends (f82409b7 t2355-2360); ours runs on fixed ticks.",
+                  "Varps 5588, 5589, 4823 and part of 1021 and script 5931 around each scene (f82409b7 t2164, t2712) are not sent, nor the second camera reset four or five ticks after the mind talk (f82409b7 t2608, 0aa6caa3 t7671).",
+                  "The trousers' one in four, the crates never coming up empty (the Wiki says they can), and where 'The Guns' starts and loses count are our choice. The recordings have the trousers on the ninth and the third search and an item in each of 70 crate searches.",
+                  "A death, a teleport, a move or a logout in a scene, a talk, a search, a build, a machine's puzzle or the mind puzzle, another chat opened over a scene or the mind puzzle, and a hand-out with a full pack: no public recording found. Ours is the smallest safe behaviour: the scene, talk or puzzle closes with the player and plays again from its start (a machine's puzzle as it was left), tol_prog stays as it was, and nothing is given, spent or moved on; the mind puzzle's own stage, 14, stays once its box has set it.",
+                  "A player who dies, teleports, is moved or walks off during the pickpocket for the boots: no public recording found. Ours: the shared Thieving code (#10362) ends the attempt with nothing for one who has died, teleported or been moved. One who walks off still gets the attempt's result (a success's line and 8 xp, or a failure's stun), as live resolves an attempt whatever walk is clicked, but no boots.",
+                  "The plant's line with the trousers had is in one recording only (f82409b7 t662), as are the first three boxes of Effigy's start (0aa6caa3 t5470-5477).",
+                  "After the quest the Wiki has another track upstairs after a login there or a loop; ours plays Work Work Work."
+                ],
+                "notes": "The hand-off and the flight fade on the tick their last line is continued (f82409b7 t2102, t2352); the first cry comes two ticks after \"Beautiful.\" and holds the talk for four (t2251-2257), and the Homunculus takes form 3590 as it breaks the cage (t2339). It is heard with three of its caged lines (t2502, t2507, t2545). The puzzle's camera changes sides after the first, third, fourth and seventh questions (t2561-2581). Upstairs plays Magic Magic Magic until the climb to the creation, Creature Cruelty from it, down to the second floor after the mind is in order too, and Work Work Work from the first floor on that way down (t979-2620; 0aa6caa3 t6086-7682). The pipe machine has its recorded boxes and sound (t1325-1340, t1719), and a plant says the trousers are had without a search (t662).",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f82409b7009a44c5a18eb9b3e21e8fa2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion: 2 Quest points, 1,000 Construction, 500 Crafting and 500 Thieving XP, jingle 152 and the scroll's shirt at zoom 400 and (78,128)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f82409b7009a44c5a18eb9b3e21e8fa2/?from=2791&to=2793"
+                  },
+                  {
+                    "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same completion on another account."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=7830&to=7832"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's pages: neither recording opens it. The pages from tol_prog 12 on are our own words.",
+                  "At the completion scripts 917 and 4871 (f82409b7 t2791, 0aa6caa3 t7830) are not sent, nor varp 456 and script 5931 to a player with no disease or bleeding to end."
+                ],
+                "notes": "The Homunculus's last line, continued, completes the quest with the recorded rewards, jingle, scroll lines and shirt, the rating prompt (interface 983) and the music stopped (f82409b7 t2791, 0aa6caa3 t7830), and clears the puzzle varbits on that tick.",
+                "audit": {
+                  "ref": "docs/quests/tower-of-life/README.md",
+                  "date": "2026-12-24"
+                }
               }
             ]
           }
@@ -24039,66 +24173,289 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:131",
               "text:The Dig Site"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "9c8dc82b37b608f5fb1a45f735ade8580553b022",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Dig Site core flows, refusal/failure states, and logout/recovery edge cases."
+                "Start below 25 Thieving, 10 Herblore and 10 Agility, and answer \"No.\" to the start prompt.",
+                "Give one and two right answers in each exam, and pick \"I am stuck on a question.\" and \"I have lost my trowel.\".",
+                "Lose the letter, the invitation, the chest key and the stone tablet and ask for each again; climb back down after losing the tablet and after the quest.",
+                "Dig the training, level 1 and level 2 soils.",
+                "Talk to the researcher, Terry, Doug, the students and the examiners between steps and after the quest.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 131: 1 as \"Of course.\" is continued (t605), 2 as the first exam begins (t909), then each exam, the invitation, the compound on the bricks, the fuse, and 9 (t4311). Varp 135: the letter from the start (0 to 256), the plinth bare through the hand-in, and the barrel still open (t4311). Varp 1011: the museum's talisman case (t3469)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=557&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, on the same Continue (t10679), to varp 131 = 9 (t14982)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=10606&to=14982"
+                  },
+                  {
+                    "id": "rsprox.com:1a50dbfaafb44719aa68ab70abbcfab5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, on the same Continue (t781), to Terry's talisman (t2530)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a50dbfaafb44719aa68ab70abbcfab5/?from=749&to=2530"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player below 25 Thieving, 10 Herblore or 10 Agility: no public recording found. The warning box follows the Wiki's transcript.",
+                  "When the tablet is back on its plinth: in no public recording read. That it is back on the next way down either winch, or in the next session, is our choice; a recording made after the quest (rsprox 232/03231) has the bit clear.",
+                  "Not sent: script 4871 at the start and the end, and varp 1021 at the end (f363cd11 t4311)."
+                ],
+                "notes": "As recorded: the start is asked with \"Start The Dig Site quest?\" and begins on the Continue of \"Of course.\", with its message, the letter and varbit 2551. The three skill levels are warned of and do not stop the start; each is asked for at the step that needs it. With a full pack the start is refused (our choice)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the shortest route: the start, the curator, a failed and a passed first exam, the three students at each exam, the panning guide, Terry, the workman and Doug, with their chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=557&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, with the player's line at a winch without a rope (t13884-t13900)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=10606&to=14982"
+                  },
+                  {
+                    "id": "rsprox.com:97746f92f6b6434daec8788a7846422f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Doug, the chest, the barrel, the chemicals, the blast and the hand-in, with the player's line about the liquid (t854-t884)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97746f92f6b6434daec8788a7846422f/?from=1&to=1222"
+                  },
+                  {
+                    "id": "rsprox.com:996209c94d314a3ab8542cbedb9c38e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the first exam to the end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/996209c94d314a3ab8542cbedb9c38e5/?from=2736&to=6075"
+                  },
+                  {
+                    "id": "rsprox.com:1a50dbfaafb44719aa68ab70abbcfab5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start to Terry's talisman."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a50dbfaafb44719aa68ab70abbcfab5/?from=749&to=2530"
+                  },
+                  {
+                    "id": "rsprox.com:7fa7beef7011493b8ac33c8112cbc548",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 566",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start and the curator, after Shield of Arrav; its talks only."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7fa7beef7011493b8ac33c8112cbc548/?from=2756&to=2888"
+                  },
+                  {
+                    "id": "rsprox.com:105a3ef2f012432689795ce221c7ac21",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-17",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, the curator and the first two exams; its talks only."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=2288&to=8971"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The researcher, the lost letter and trowel, a second letter, one or two right answers, \"I am stuck on a question.\", Doug's other answers, Terry's digsite talk and the talks between steps and after the quest were not compared. They keep the default chat animation.",
+                  "Words of the generated transcript that differ from the recordings, among them \"Great! It's opened it.\" and \"Yes I certainly am.\", are left for osrsreboxed-db.",
+                  "Not sent: scripts 1508 (box layout), 4517 and 4518."
+                ],
+                "notes": "As recorded: 179 lines carry the chat animation the recordings send with them, which agree on every one. Items change hands with the line or the Continue that names them, so a talk closed before it changes nothing. Our choices (no public recording): a full pack gets no letter, trowel, invitation or key, nor does a player whose own is on the ground, in the bank or in a grave; the three exams are passed with a full pack all the same, and the trowel and certificates lie on the ground at the player's feet, as does the second gold bar at the end; a talk ends where the item it takes is gone, its player dies or its player has been moved away."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The bush (t1023), panning (t1111-t1140), the workman's pocket (t1166-t1297), the cupboards after a walk up (t2523-t2535), a level 3 dig with a full pack (t2668), the winches and ropes (t3561-t3694), the chest after a walk up (t3741-t3743), the barrel (t3779-t3788), left open when charcoal is ground under the box (t3793, still open at t4311), the mixes, each into the first free slot, with 2, 3 and 3 Herblore XP sent (t3885-t3905), the bricks (t4010) and the blast."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=557&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:97746f92f6b6434daec8788a7846422f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The barrel opened, emptied and shut (t860-t881), the mixes, with 2, 2 and 3 Herblore XP sent (t986-t1012), the compound poured (t1051), the blast."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97746f92f6b6434daec8788a7846422f/?from=1&to=1222"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The panning, the skull box, the winches, Doug's key, the mixes, with 2, 2 and 3 Herblore XP sent (t14520-t14540)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=10606&to=14982"
+                  },
+                  {
+                    "id": "rsprox.com:996209c94d314a3ab8542cbedb9c38e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same Agility total for the climbs down, the barrel, the mixes, with 2, 3 and 3 Herblore XP sent (t5800-t5828), and a cupboard (t3935-t3937) and the chest (t5656-t5657) opened from where the player stood."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/996209c94d314a3ab8542cbedb9c38e5/?from=2736&to=6075"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Training, level 1 and level 2 digs: these recordings have none. Level 1 follows the older soil recordings on the quest's page; training and level 2 follow the Wiki's Soil page with the level 1 timing.",
+                  "A cupboard shut by hand, a second search of the same place, the explosives dropped, and a death, teleport, logout or step away half way through a climb, a dig, the panning, the specimen tray, the workman's pocket, a cupboard, the chest or the blast: no public recording found. What a player keeps then is our choice.",
+                  "Whether the vial at the barrel and the chemicals Terry names go to the item's own slot, as here, or to the first free one: no recording read tells the two apart.",
+                  "Opening the closed chest without using the key on it is not in any public recording found.",
+                  "Not sent: the busy varbit (12393) on the climbs, the panning and the workman's pocket (a dig sends it), and the loot tracker's scripts (7191 to 7196) around the digs."
+                ],
+                "notes": "As recorded: the finds, boxes, sounds and animations, the slots the chemicals take, the mixes' 2, 2.5 and 3 Herblore XP (the Wiki's Mixed chemicals, revision 15221212, and the steps sent in all twelve recorded mixes), the empty vial at the bricks, and the player held on the way down a winch and at a dig (busy, varp 3077: f363cd11 t3564-t3566 and t2660-t2665). Our choices (no public recording), tested: closing the chat before the last mix keeps the root and the mixture; the compound asks for level 10 Herblore again on its Continue; every timed step lets go at once of a player who dies, teleports, sets off on a teleport, logs out or steps away, or whose chat another one replaces; the workman's attempt resolves in the Thieving plugin, but his skull goes to no player who has been moved away or has another chat open; a climb or dig cut short is not paid for twice; a tool dropped meanwhile finds nothing."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 519",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The gold bars in a box (t4306) and, on its Continue, the scroll with item 9628 at zoom 400, position 78,128, and jingle 152 (t4311)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f363cd11ee854661922f75cc57ffddb4/?from=4259&to=4311"
+                  },
+                  {
+                    "id": "rsprox.com:97746f92f6b6434daec8788a7846422f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle (t1222)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97746f92f6b6434daec8788a7846422f/?from=1186&to=1222"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The gold bars' box and the scroll (t14965-t14982)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=14965&to=14982"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal: no public recording opens it. Its words follow the Wiki's transcript; the line breaks are ours.",
+                  "Not sent on the completion tick: scripts 5931 and 917, and varp 456 for a player who is not diseased."
+                ],
+                "notes": "As recorded: 2 gold bars, 15,300 Mining and 2,000 Herblore XP, and the scroll."
               }
             ]
           }
@@ -37461,66 +37818,397 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Spirits of the Elid"
+              "varbit:1444",
+              "npc:4756",
+              "npc:4738",
+              "npc:4742",
+              "npc:4743",
+              "npc:4744",
+              "obj:6792",
+              "message:The Golem disappears, but will be back to defend his door."
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "68a2449d766897ac95dcff89f4f8f02fb5acc149",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Spirits of the Elid core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Shiratti, Ali the Carter, Rokuh, Garai, Nkuku, Usi, Habibah, Meskhenet and Zahra during the quest, and to them, Awusah and Ghaslor after it.",
+                "Attack a golem with a wrong style, click its door again while it stands, and leave the cave mid-fight.",
+                "Take every other branch of the spirits' and the genie's menus during the quest, and Awusah's talk with 40 Prayer left.",
+                "Shoot the target with a spell, teleport away with an arrow in the air, and work a channel below level 37.",
+                "Open the quest journal at each stage.",
+                "Close the crevice's message without continuing it, and teleport out of the genie's cavern."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 616 through every stage: 10 (t784), 20 (t858), 25 (t991), 27 (t1012), 30 (t1280), 35 (t1370), 40 (t1588), 50 (t1715), 55 (t1737), 60 (t1816), and the golem and channel bits as each is won."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=784&to=1816"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes: t2805, t2896, t3078, t3098, t3542, t3650, t3744, t3898, t3918, t3997."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=2805&to=3997"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes: t7832, t7920, t8076, t8099, t8579, t8679, t8770, t8915, t8931, t9014."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=7832&to=9014"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "What the Shiratti varbit (1445) does, a start with low levels, and a relog part-way: no public recording found.",
+                  "Script 4871 at the start (3bcd4d93 t784) is not sent."
+                ],
+                "notes": "Built as recorded: the start message (3bcd4d93 t784, 090b2699 t2805, 3b14d17c t7832), and stages 35 and 40 on their own lines (3bcd4d93 t1370, t1588; 79a10e32 t3870, t4243). Any level may start: the Wiki lists the four skills as not required to start."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks of the route with their menus and chat heads: Awusah (t738-788, t1540-1594), Ghaslor (t812-861), the spirits (t1303-1370), the genie (t1675-1743)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=738&to=1743"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=2753&to=3928"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=7781&to=8941"
+                  },
+                  {
+                    "id": "rsprox.com:79a10e326abf447d9a724c0eda50aba9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The spirits, Awusah after them and the genie: the same words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=3798&to=4418"
+                  },
+                  {
+                    "id": "rsprox.com:6c40d2b021e84aa0952d3b9f4719dbae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start and Ghaslor: the same words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6c40d2b021e84aa0952d3b9f4719dbae/?from=1215&to=1349"
+                  },
+                  {
+                    "id": "3023",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-19",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: 37 lines of the player, Nirrie, Tirrie and Hallak with their heads (t965-2025, repeats to t2592), and the player's line at the ancestral doors (t17)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3023"
+                  },
+                  {
+                    "id": "3199",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-28",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: 21 lines of the player and the genie with their heads, his two at the lamp among them (t9217, t9303, t9393-10259)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3199"
+                  },
+                  {
+                    "id": "332",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-05-13",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: a talk with Habibah (t1276-1278), both lines with their heads."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/332"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The lines without a recorded head keep the default one: Shiratti, the townspeople but Habibah, the branches of the menus nobody took, and Awusah, Ghaslor and the townspeople after the quest. No public recording found shows them; rsprox.net 324, 334, 337, 1023, 3159, 3160 and 3917 show Nardah's people but were not decoded.",
+                  "The player's \"How's life now the curse has been lifted?\" has its recorded head with Habibah; the default one that Garai's, Meskhenet's and Zahra's talks use for the same words is in no public recording found.",
+                  "busy (12393), set during every talk (3bcd4d93 t739-791, t1304-1374, t1541-1599), is not sent."
+                ],
+                "notes": "Built as recorded: the talks of the route and the chat heads of the 125 lines the eight recordings show, on the quest's page and the speakers' own; lines two recordings share have the same head in both. Awusah's and Shiratti's lines for a lost statuette are the Wiki transcript's; one in the bank is not lost, one on the ground is, and the genie trades for a second (Wiki, Statuette: the drop trick)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The cupboard, mending, the telegrab, the rope down, every door both ways, the three golems, the three channels, the shoes and soles, the crevice both ways."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=878&to=1771"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=2938&to=3954"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=7953&to=8971"
+                  },
+                  {
+                    "id": "rsprox.com:79a10e326abf447d9a724c0eda50aba9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; a search with the torn top already carried gives the bottoms alone (t3402)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=3395&to=4447"
+                  },
+                  {
+                    "id": "rsprox.com:6c40d2b021e84aa0952d3b9f4719dbae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Searches with one free space: the bottoms fall at the player's feet (despawn 200, never public) and each search finds more."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6c40d2b021e84aa0952d3b9f4719dbae/?from=1367&to=1590"
+                  },
+                  {
+                    "id": "3023",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-19",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the ancestral doors without the robes (t13-17, a box and the player's line), without the key (t308, \"The door appears to be locked.\") and opened (t331-333, t399-404); the lake doors (t412-429, t933-935) and the white golem's door (t437-439, t713-715)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3023"
+                  },
+                  {
+                    "id": "3199",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-28",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the crevice without a rope (t8618), down with one (t8724-8727, t8746-8752, t8975-8977, t9041-9043) and up (t8741-8742 and four more); without a light warning screen 570 first (t10383-10386), then the insects (t10404, t10419); the genie's door (t9117-9119)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3199"
+                  },
+                  {
+                    "id": "3018",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-19",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The telegrabbed key and its return (t70-76), both cupboards (t75-92) and mending (t199-208)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3018"
+                  },
+                  {
+                    "id": "333",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-05-13",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both cupboards opened, searched and shut (t1396-1404, t1586-1599)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/333"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Inferred: the lasso at the root comes a tick later for each tile beyond the first between the player and 3371,3129 (recorded from none, one, three and four tiles off), the rocks give way after five, six or seven ticks with even chances (6, 5, 7 and 6 recorded), a shot that is allowed always hits, a golem killed without a hitter still opens its door, thread wears as in Crafting, and the target's Hitpoints experience is the usual 4/3, of which the recordings show the whole number, 1 (3bcd4d93 t1251, 090b2699 t3278, 3b14d17c t8535).",
+                  "Our own choice, no public recording found shows any of these. Golems: one leaves with a player who teleports, dies or logs out, one already falling then still opens its door, and the hint arrow moves to another of the player's that still stands. Channels: an arrow in the air still clears the channel when the player teleports away but counts for nothing once its player dies, a player dying as the water runs gets no line of the machinery, a teleport cast before the hold ends the work at the spikes and the rocks, and a boost that has run out as the block comes out, the rocks give way or the arrow lands stops the work with the usual refusal, no water and no experience.",
+                  "Our own choice, likewise unrecorded. While the player is held at a channel, or from two ticks after the rope is used on the root, clicks, the run orb, emotes, worn items, prayers, spells, drops and Escape do nothing. One who dies on that rope, or drops it or casts a teleport as it is used, is let go with no descent and no stage. Closing the crevice's box without continuing leaves the player up. Another chat opened during a channel's work, its arrow or its hold, or on that rope, ends the step and is left alone, and none of these steps begins behind a chat; only the pop-up of a level the work itself brings, and the box after it, does not count, and a player left on the climb's tile is put back where the rope was thrown. Used on the root from further off than the recorded tiles, the rope first takes the player to 3374,3126.",
+                  "Our own choice, likewise unrecorded. With no room Ghaslor's ballad falls at the player's feet, theirs alone for 200 ticks, carried over from the cupboard's robes (6c40d2b0 t1379-1590), and none is given to a player who has one in the bag, the bank or on the ground. With no room the second sole, and the rope the climb up out of the crevice gives back, fall at the player's feet with this server's default lifetime, 300 ticks and shown to others after 100 (no public recording). The genie ends the talk without a sole. A line, menu, option or box of the quest's talks continued after its player was moved away, or died, closes, opens nothing more, and gives, takes and advances nothing.",
+                  "A wrong attack style on a golem does no damage here, with a line of our own. No public recording found shows one, and the Wiki disagrees with itself: the quest page says each golem \"can only be defeated by one type of attack style\", the golems' pages that \"Other styles work, but deal significantly lower damage\".",
+                  "Not built: Magic at the target (the Wiki allows it), and the Wiki's rule that no cannon is set up past the ancestral doors.",
+                  "Not sent: a golem's health bar overlay (varps 1682 and 1683, script 2376), the target's hitsplat and health bar and its options going away while it is down (3bcd4d93 t1255-1257), busy at the cupboard, the item boxes and both climbs, the multi-combat sign below the crevice (4605), and, as in every dark area, the insects' sounds (1581, 1582).",
+                  "In a dark area the insects bite from the tick of their second line, two ticks before live (3199 t10419-10421), and a max or Firemaking cape can be dropped as the last light (t10362): shared darkness code."
+                ],
+                "notes": "Built as recorded: every door opened for two ticks and walked through (3bcd4d93 t1012-1014, t1086-1088, t1280-1282, t1669-1671); the golems stepping in, attacking, and the door's click two ticks after they fall (t1027-1082, t1111-1156, t1191-1244); the channels over their ticks with 17.5 experience and the player held (t1090-1096, t1164-1174, t1251-1260), 4 Ranged and 1 Hitpoints experience shown for the shot at the target (t1251; 090b2699 t3278; 3b14d17c t8535); the robes one box at a time and only the missing ones (t878-889; 79a10e32 t3402), one with no room for it lying at the player's feet for 200 ticks and never public (6c40d2b0 t1379-1590), mending (t900, t914), one key and one pair of shoes (t934-937, t1602); the player's way to the rope down the root, walked and then run, with the lasso and the climb after it (t980-995; 090b2699 t3067-3082; 79a10e32 t3487-3502; 3b14d17c t8064-8080, thrown from 3371,3126); the crevice on a carried rope, landing as the box is continued and closes (t1654-1659) and up with the rope (t1770-1771), the warning screen first without a light, and the cavern's darkness by the light carried (278: 1 or 2 with one, t1659-1771; 3 with overlay 96 without, 3199 t10389), as main's dark areas send it. Boosts count towards the channels' level 37 (Wiki)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/spirits-of-the-elid/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3bcd4d934dca449cb8999543ee016750",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 304",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion tick: scroll 153 with the statuette (zoom 400, at 78,128) and its five lines, jingle 152, the experience, and the statuette, sole and ballad taken; the level-up after the scroll closes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bcd4d934dca449cb8999543ee016750/?from=1816&to=1822"
+                  },
+                  {
+                    "id": "rsprox.com:090b26996c5d49af911eafc5632da7ea",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/090b26996c5d49af911eafc5632da7ea/?from=3997&to=4011"
+                  },
+                  {
+                    "id": "rsprox.com:3b14d17c959d451686c0a768c7e28eab",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3b14d17c959d451686c0a768c7e28eab/?from=9014&to=9014"
+                  },
+                  {
+                    "id": "rsprox.com:79a10e326abf447d9a724c0eda50aba9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/79a10e326abf447d9a724c0eda50aba9/?from=4491&to=4495"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal: no public recording found opens it, and the Wiki has no transcript; its words are ours.",
+                  "Shared by every quest and not sent: script 4871 [0], busy while the scroll is open (3bcd4d93 t1817-1821), and, for a player with neither disease nor bleeding, varp 456 to -50 and back and script 5931 [4499, 0]."
+                ],
+                "notes": "Built as recorded: the scroll with the statuette and its five lines, jingle 152, the experience, and the statuette, soles and ballad taken (3bcd4d93 t1816, 090b2699 t3997, 3b14d17c t9014, 79a10e32 t4491). A banked statuette goes too (Wiki, Statuette)."
               }
             ]
           }
@@ -38949,7 +39637,7 @@
               "npc:5784",
               "seq:2046"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "f366577303b1c1b5db20e96f1c9f06759e964c63",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Weekly login reminders: Wiki Juna and Tears of Guthix Changes (23 June 2016) say players speak to Juna to enable reminders, but rev 243 normal-world recordings (609f0313 t0, 133b499a t18, d6035f9f t0, 303ae327 t21) show reminders enabled by default."
@@ -38962,7 +39650,9 @@
                 "Use Attract on a light creature without a sapphire lantern during the quest, and again after it but before While Guthix Sleeps opens the way down.",
                 "Cross the chasm back from the south shelf to the north ledge.",
                 "Mine the magical rocks without a pickaxe, below 20 Mining, with a full inventory, and after the quest.",
-                "Log out or teleport during the crossing."
+                "Log out, teleport or die during the crossing, and click Escape and the run orb on the way.",
+                "Teleport out of the chasm with the stone bowl in the pack.",
+                "Ask Juna for her story of the Tears and for a new story, during and after the quest."
               ]
             },
             "aspects": [
@@ -39008,11 +39698,25 @@
                       "The same start, with the menu at t19407."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19407&to=19454"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "451 goes 1 to 2 with completion (t20598). 452 goes 1 to 3 as the first line of Juna's story of the light creatures is continued (t20358)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20358&to=20598"
                   }
                 ],
                 "uncovered": [
                   "The refusal below 43 Quest Points has no public recording; ours is a system line.",
-                  "The stage after a logout is covered by unit tests, not by a public recording."
+                  "The stage after a logout is covered by unit tests, not by a public recording.",
+                  "452 as 2 and 4 when her stories of the Tears and of the cave goblins begin is inferred from the recorded 1 and 3; no public recording shows either change.",
+                  "Live also sends busy (varbit 12393) around her talks; ours does not send it."
                 ]
               },
               {
@@ -39030,7 +39734,8 @@
                     "worldActivity": "normal world 664",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "First meeting with no opening menu, the menus, the story box as a statement box, and the return with the bowl, every line as in our transcript."
+                      "First meeting with no opening menu, the menus, the story box as a statement box, and the return with the bowl, every line as in our transcript.",
+                      "The chat head of every line of the first meeting and of the return with the bowl (t378-t559)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=378&to=563"
                   },
@@ -39042,7 +39747,7 @@
                     "worldActivity": "normal world 483",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The same lines with a story that Juna answers (Plague City)."
+                      "The same lines with a story that Juna answers (Biohazard, t13090-t13094)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=13040&to=13239"
                   },
@@ -39069,12 +39774,109 @@
                       "The same lines with The Restless Ghost story and her reply."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4139&to=4338"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"But I don't know how to reach the cave!\" and her story of the light creatures, every line with its head (t20343-t20392), and the return with the bowl (t20581-t20594)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20343&to=20594"
+                  },
+                  {
+                    "id": "rsprox.com:97d9f5be173a4026a085bbd28ea1b14d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads with the Troll Stronghold story (t530)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=495&to=679"
+                  },
+                  {
+                    "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads with the Lost City story (t19420)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19369&to=19677"
+                  },
+                  {
+                    "id": "rsprox.com:117ff6dde52a4f38976fa5920a44c288",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 493",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first meeting with the Eagles' Peak story (t15983), left before the bowl."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=15941&to=15995"
+                  },
+                  {
+                    "id": "rsprox.com:133b499ae8044347901765b0006857f2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 573",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first visit after the quest with the X Marks the Spot story: words and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=14&to=45"
+                  },
+                  {
+                    "id": "rsprox.com:303ae32728ca472ebd5fcc4aed6c9c02",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with the Witch's Potion story and her reply."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=18&to=45"
+                  },
+                  {
+                    "id": "rsprox.com:8d9706716df346d59a2fd57bc9c27b09",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 490",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with the Troll Romance story."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8d9706716df346d59a2fd57bc9c27b09/?from=16&to=40"
+                  },
+                  {
+                    "id": "960",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-26",
+                    "worldActivity": "normal world",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A visit after the quest with the Rum Deal story and her reply: words and heads (t1701-t1705)."
+                    ],
+                    "excerptRef": "https://rsprox.net/recordings/960"
                   }
                 ],
                 "uncovered": [
-                  "cam_lookat 3228,9495 height 500 joins the start pan in two recordings (100229f7 t428, 97d9f5be t541) and is missing from the other five; ours sends none.",
-                  "The stories for quests not told in a public recording come from the Wiki transcript.",
-                  "Juna's words before the bowl is made, and for the magic stone used on her, have no public recording."
+                  "cam_lookat 3228,9495 height 500 joins the start pan in two recordings (100229f7 t428, 97d9f5be t541) and is missing from the other five that show the start; ours sends none.",
+                  "The stories for quests other than the eleven told in a public recording come from the Wiki transcript, with the default chat head.",
+                  "Her story of the Tears and of the cave goblins, \"Not now.\", the refusals, the reminders and the magic stone used on her have no public recording; words from the Wiki transcript, default chat head.",
+                  "A line or menu left on screen when a death, a teleport or another move takes the player away goes on to nothing, and the start's camera goes back a tick after her own box is gone, whatever other box is open by then (ours; no public recording continues one)."
                 ]
               },
               {
@@ -39092,7 +39894,8 @@
                     "worldActivity": "normal world 664",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Juna asleep the tick after the player is 5 tiles away (t443), the climbs, the beam taken at 8 tiles (t462) and refused at 9 (t456), the crossing, the mining, the chisel and the south rocks."
+                      "Juna asleep the tick after the player is 5 tiles away (t443), the climbs, the beam taken at 8 tiles (t462) and refused at 9 (t456), the crossing, the mining, the chisel and the south rocks.",
+                      "The turn to the way across the tick before the float (t470) and the float's stance (2048) all the way over."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=441&to=530"
                   },
@@ -39128,17 +39931,46 @@
                     "worldActivity": "normal world 619",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The approach, crossing, mining, chisel and climb that the implementation is timed on; Juna asleep at t19479."
+                      "The approach, crossing, mining, chisel and climb that the implementation is timed on; Juna asleep at t19479.",
+                      "The back to the slope before the climbs down (t19354, t19638)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19477&to=19676"
+                  },
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crossing from 3231,9529: the turn at t5779, every stance 2048 from t5780 until the float-down at t5810, and the stone at t5812."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=5774&to=5812"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The climbs down with the player's back to the slope the tick before (t20330, t20563), and the crossing with the turn at t20432."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20327&to=20580"
                   }
                 ],
                 "uncovered": [
                   "The lantern walks the player until within 10 tiles, then a creature more than 8 tiles away is refused. The 10 is inferred from six recorded refusals (after a run in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, in place in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848); no public recording states it.",
                   "Known difference: at 117ff6dd t16046 live also ran 2 tiles for a creature 6 tiles away, probably to get it in sight. Ours does not ask for sight: the creature comes at once.",
                   "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not. The 4 on main is our choice.",
-                  "The northbound crossing, the refusals for missing mining or chiselling tools, levels or space, and a logout mid-crossing have no public recording.",
-                  "Attract after the quest: no normal-world public recording. rsprox.net 3308 is public but a Grid Master world (rev 234, While Guthix Sleeps complete); it shows the refusal without the lantern (t171) and the travel menu a tick after the click (t436), both as on main. After this quest but before While Guthix Sleeps opens the way down Attract does nothing on main; no public recording shows that."
+                  "Attract after the quest: no normal-world public recording. rsprox.net 3308 is public but a Grid Master world (rev 234, While Guthix Sleeps complete); it shows the refusal without the lantern (t171) and the travel menu a tick after the click (t436), both as on main. After this quest but before While Guthix Sleeps opens the way down Attract does nothing on main; no public recording shows that.",
+                  "The northbound crossing and the refusals for missing mining or chiselling tools, levels or space have no public recording.",
+                  "A death, a teleport, a walk or a logout during the approach, the crossing, the swing or a climb: ours, no public recording shows one. A death ends each where the player stands; a teleport ends the approach, the swing and a climb before its slide, and is refused over the pool and on the slide; a logout over the pool saves the player on the far side, and one after a death where the respawn puts them.",
+                  "Escape, the run orb, an emote and the side tabs do nothing on the way across (ours). Live sends busy (varbit 12393) from the approach to the landing, so a walk may be refused in the approach too; ours lets the player walk off and the creature leaves them.",
+                  "Live turns the creature again as it grows and two ticks later, the same way; ours turns it once.",
+                  "Open: the Wiki (Stone bowl, Trivia) says teleporting or leaving the area with the bowl deletes it. No public recording shows it and it is not built; ours keeps the bowl."
                 ]
               },
               {
@@ -39156,7 +39988,7 @@
                     "worldActivity": "normal world 664",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Completion on the last continue (t563): the bowl leaves, 1 Quest Point, the scroll with the stone bowl, 1,000 Crafting XP and access to the Tears of Guthix."
+                      "Completion on the last continue (t563): the bowl leaves, 1 Quest Point, jingle 152, and the scroll with the stone bowl at zoom 400, position 78,128, 1,000 Crafting XP and access to the Tears of Guthix."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=559&to=569"
                   },
@@ -39183,11 +40015,48 @@
                       "The first weekly visit straight after the quest: Juna lets the player in with no new adventures."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=12&to=63"
+                  },
+                  {
+                    "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 492",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t20598, scroll and jingle included."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/effb000732a746e581cd5cf6c8002369/?from=20598&to=20598"
+                  },
+                  {
+                    "id": "rsprox.com:e03768d8c98049e08c10b6a57633a017",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 483",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t13398."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=13398&to=13398"
+                  },
+                  {
+                    "id": "rsprox.com:38b2f7d246ef488aa4ae2ad3e9bb6ade",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same at t4378."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4378&to=4378"
                   }
                 ],
                 "uncovered": [
                   "The quest journal's text was not opened in any public recording.",
-                  "The weekly game itself is tracked under Minigames."
+                  "The weekly game itself is tracked under Minigames.",
+                  "With the scroll live also sends varp 456 (0, -50, 0) and scripts 5931, 917 and 4871; ours does not."
                 ]
               }
             ],
@@ -39308,60 +40177,372 @@
             "searchHints": [
               "text:Temple of Ikov"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0c7dfde0a4ceaa699f2eb40ae045bece4712d041",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Temple of Ikov core flows, refusal/failure states, and logout/recovery edge cases."
+                "Start without 42 Thieving or 40 Ranged, decline Lucien, and open the journal at every step.",
+                "Cross the unsteady bridge weighing more than 0 kg, and try the dark stairs without a light and the ice gate before the lever is pulled.",
+                "Meet Winelda without the limpwurt roots, and talk to the Fire Warrior instead of attacking him.",
+                "Give the Guardians every other answer, and lose each pendant and ask for another.",
+                "After the quest talk to Lucien, Winelda and the Guardians, on each side.",
+                "Leave through McGrubor's Wood with and without the shiny key."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 26 on Lucien's side: 10 (t343), 20 (t875), 30 (t882), 40 (t1092), 60 (t1484) and 90 (t1819)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=343&to=1819"
+                  },
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lucien's side: 10 (t1368), 20 (t1982), 30 (t1989), 40 (t2224), 60 (t2655) and 90 (t3037)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=1368&to=3037"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Guardians' side: 10 (t15324), 20 (t16008), 30 (t16112), 40 (t16642), 60 (t16838), 70 (t16944) and 80 (t17045)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15324&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "10 (t26693), 20 (t27882), 30 (t27888), 40 (t28435), 60 (t28613), 70 (t28722) and 80 (t28825)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=26693&to=28825"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "10 (t833), 20 (t2027), 30 (t2032), 40 (t2723), 60 (t2918), 70 (t3040) and 80 (t3143)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=833&to=3143"
+                  },
+                  {
+                    "id": "rsprox.com:a147ceb3e7f94752aea009622765de5f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "10 (t253), 20 (t1236), 30 (t1240), 40 (t1875), 60 (t2063) and 70 (t2203)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a147ceb3e7f94752aea009622765de5f/?from=253&to=2203"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The start without 42 Thieving and 40 Ranged, and the quest declined: no public recording found.",
+                  "Stage 50, after Winelda's introduction: no public recording found; all six players had the limpwurt roots with them and went from 40 to 60."
+                ],
+                "notes": "Every stage comes on the recorded action. Giving Lucien the staff ends the quest on 90 and leaves him at his house (varbit 10753 stays 1: 7746f46d t3037, 20d69018 t1819); the Guardians' side ends on 80 and hides him (fd848627 t3143, 32f1e798 t28825, 5d4fad13 t17045). That Lucien leaves once While Guthix Sleeps is complete is the Wiki's; no public recording found. The start sends the recent-quests varps as live does (7746f46d t1368)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start with \"What's the reward?\" (t1328-1368), the Fire Warrior's boast (t2175) and the talk that hands Lucien the staff (t3014-3037)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=1322&to=3037"
+                  },
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start with \"What's the reward?\" (t292-343) and the hand-over (t1794-1819)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=292&to=1819"
+                  },
+                  {
+                    "id": "rsprox.com:a147ceb3e7f94752aea009622765de5f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start with \"Why can't you get it yourself?\" (t179-253), Winelda with the roots (t2048-2063) and the Guardians up to the pendant (t2121-2213)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a147ceb3e7f94752aea009622765de5f/?from=179&to=2213"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t15276-15324), Winelda (t16826-16838), the Guardians (t16881-16958) and Lucien beaten (t17035)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15276&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t26653-26693), Winelda (t28602-28613) and the Guardians (t28666-28737)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=26653&to=28825"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start (t778-833) and the Guardians and Lucien beaten (t2880-3143)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=778&to=3143"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Winelda's introduction, the Guardians' other answers, the talk to the Fire Warrior, Lucien's refusals and lost pendant, and every talk after the quest: no public recording found. They have the Wiki's words and the default chat animation.",
+                  "Live holds varbit busy (12393) through talks and boxes; not sent."
+                ],
+                "notes": "Every line the six recordings show has its recorded words and chat animation; where two recordings share a line they agree. The talk after giving Lucien the staff, with its replacement pendant, follows the Wiki's transcript. A talk continued after its player was moved away, died, logged out or began a teleport does nothing, and a lost pendant is given again only to a player who has none anywhere, graves and the ground included (one that finds the inventory full lies on the floor for the ordinary 300 ticks); both are our own rules (no public recording)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole dungeon: boots, lever and bracket, ice chests, trapped lever, the Fire Warrior's door (t919-930) and fight, Winelda's teleport with the camera on 2654,9876 (t1484), the wall, and the staff (t1606-1696)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=343&to=1794"
+                  },
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon again, the Fire Warrior's door (t2035-2047) and boast (t2175), and the staff: the Guardian's words (t2786), turning on the player (t2787)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=1529&to=2913"
+                  },
+                  {
+                    "id": "rsprox.com:a147ceb3e7f94752aea009622765de5f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Fire Warrior's door (t1776-1789) and fight, and Winelda's teleport."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a147ceb3e7f94752aea009622765de5f/?from=1696&to=2074"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon, the ice arrow, the trapped lever, the Fire Warrior's door (t16544-16558), Winelda's teleport (t16838-16849) and Lucien beaten (t17028-17045)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15440&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon, the ice chests, the Fire Warrior's door (t28347-28361), Winelda's teleport (t28613-28624) and the wall (t28652)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=26752&to=28825"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dungeon, the ice chests, the Fire Warrior's door (t2596-2609) and Winelda's teleport with the camera on 2658,9876 (t2918)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=943&to=3143"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The unsteady bridge stops a player above 0 kg at its edge; the Wiki's fall with 20 damage is not built. No public recording found.",
+                  "The shiny key and the shed door in McGrubor's Wood are not built. No public recording found.",
+                  "The refusals at the dark stairs and at the locked ice gate are boxes because the Wiki's transcript marks them so. No public recording found.",
+                  "The lever pulled without a search, the door of fear without the pendant, telegrabbing the staff, and leaving a scene halfway: no public recording found.",
+                  "In 7746f46d a second Take makes the Guardian say its line again on the tick it turns on the player (t2787); here the line comes again a tick after the turn, which is on the recorded tick."
+                ],
+                "notes": "The smoke and the camera come a tick before the Fire Warrior (20d69018 t920-921, 7746f46d t2037-2038, a147ceb3 t1779-1780); Winelda's teleport turns the camera to the tile the player stands on (20d69018 t1484, fd848627 t2918); the staff's Guardian turns on the player the tick after its words (20d69018 t1607-1608, 7746f46d t2786-2787). A scene cut short by a teleport, a death or a logout lets go of the player and their camera, and a defeat of Lucien cut short by one, or by a teleport only begun before the quest completes, gives nothing and can be had again; another chat opened during the Fire Warrior's door, Lucien's defeat or the staff's Guardian's words ends the scene and stays on screen, and one opened on the way to that door or to the staff's table keeps the scene from starting; those are our own rules (no public recording). The rest of the route was as recorded already."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/temple-of-ikov/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:20d690189c184a5d8321466c5a999222",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 663",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward on Lucien's side: scroll, jingle 153, varp 26 on 90."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/20d690189c184a5d8321466c5a999222/?from=1819&to=1819"
+                  },
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=3037&to=3037"
+                  },
+                  {
+                    "id": "rsprox.com:fd8486278730486f82a7752d29f9c74c",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 323",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward on the Guardians' side: a yew longbow at zoom 400, placed at 78,128, jingle 153, varp 26 on 80."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fd8486278730486f82a7752d29f9c74c/?from=3143&to=3143"
+                  },
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=17045&to=17045"
+                  },
+                  {
+                    "id": "rsprox.com:32f1e79893944fc487f63e00c043b025",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 422",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/32f1e79893944fc487f63e00c043b025/?from=28825&to=28825"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "At the reward live also sends varp 4226 (varbit 10800, the Draynor outsider), varp 456's pulse and scripts 5931, 4871, 917 and 2379 (5d4fad13 t17045); not sent by this quest.",
+                  "The journal's lines: no public recording with it open was found."
+                ],
+                "notes": "The completion scroll shows the longbow at the recorded size and place with the recorded jingle, on both sides. The recent-quests varps (6230 to 6239), varps 904 and 4227, song 147 and the full run energy come with it as recorded."
               }
             ]
           }
@@ -41677,62 +42858,355 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varbit:9649",
+              "npc:12918",
+              "npc:12916",
               "text:Twilight's Promise"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "abcaa5b809e4132d7fe88ace03d08f02e695a817",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "OSRS Wiki, Twilight's Promise: all but one cultist at the Teomat \"will only attack after being attacked first\"; in rsprox.com:7c529e18b1744143a8164121b6fd38dc tick 2637 a cultist whose guard fell turns on a player who had not touched it. Ours follows the recording."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Twilight's Promise core flows, refusal/failure states, and logout/recovery edge cases."
+                "Decline the quest at the twins, and ask them without Children of the Sun complete.",
+                "Talk to the twins, Metzli, Itzla, Servius and each knight again at every step, and to Itzla after the quest.",
+                "Ask the twins where each knight is.",
+                "Search Velam's chest with a full pack, a second time, and after dropping the letter; lose the crest and ask for another.",
+                "Ask Azali along with a pet out.",
+                "Leave Mezan's arena by its exit, and lose his match.",
+                "Stand by in the battle at the Teomat without striking, and lose it.",
+                "Open the journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/twilights-promise/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7c529e18b1744143a8164121b6fd38dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 9649: 2 at the start (t247), 4 t277, 6 t370, 8 t380, 10 t481, 12 t567, 14 t711, 16 t807, 18 t987, 20 t1216, 22 t1424, 24 t1544, 26 t1618, 28 t1624, 30 t1706, 32 t1761, 34 t1803, 36 t1872, 38 t2242, 40 t2379, 42 t2434, 44 t2551, 46 t2698, 48 t2724, 50 t2746; varbits 9829 to 9834 and 11123 with them; the first trip's varbit 9652 from 3 to 4 at the start."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c529e18b1744143a8164121b6fd38dc/?from=235&to=2746"
+                  },
+                  {
+                    "id": "rsprox.com:c01f812a6820446b8548e7fba08ddf07",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same: 2 at t547, 4 t581, 44 t2959, 50 t3175."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/?from=534&to=3175"
+                  },
+                  {
+                    "id": "rsprox.com:f767aa458f0b47af80738e5efb4eedd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 466",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with Mezan before the pub: 2 at t7589, 4 t7623, 50 t10288."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f767aa458f0b47af80738e5efb4eedd6/?from=7577&to=10288"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, from 2 at t485 and 4 at t495 to 48 at t2400 and 50 at t2411."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1695"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Declining the quest, or asking without its requirement: no public recording found.",
+                  "Not sent, shared code: busy (varbit 12393) during talks and scenes."
+                ],
+                "notes": "Built as recorded: every stage and side varbit on its own line or step. Stage 4 comes with the player's \"Okay. Guess I should get going then.\" (7c529e18 t277, c01f812a t581, f767aa45 t7623, 1695 t495)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/twilights-promise/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7c529e18b1744143a8164121b6fd38dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk on the quest's path, with its words, menus and chat animations, and the ending below The Heart of Darkness's requirements."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c529e18b1744143a8164121b6fd38dc/?from=235&to=2746"
+                  },
+                  {
+                    "id": "rsprox.com:c01f812a6820446b8548e7fba08ddf07",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/?from=534&to=3175"
+                  },
+                  {
+                    "id": "rsprox.com:f767aa458f0b47af80738e5efb4eedd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 466",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same up to the ending, with Metzli's lines for a player who has finished The Garden of Death (t10024, t10028).",
+                      "A new ending for a player who meets The Heart of Darkness's requirements (t10251-10288)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f767aa458f0b47af80738e5efb4eedd6/?from=7577&to=10329"
+                  },
+                  {
+                    "id": "rsprox.com:5cf2495e74c0457eb4f75c17825d697f",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks from the errands on, and the ending below the requirements."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5cf2495e74c0457eb4f75c17825d697f/?from=10800&to=14569"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "280 lines from t480 to t2419, with the older ending for a player who meets the requirements and the offer after it (t2406-2419)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1695"
+                  },
+                  {
+                    "id": "rsprox.com:8904ca5819b044e3a71bbc038469772a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 661",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Regulus's \"Then we will depart at once.\" and the player's \"Yes please.\" before it, on his first trip."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=159&to=174"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "f767aa45's newer ending and one line of Metzli's (t10066) differ from ours, which are the older recordings' and the Wiki's words; generated data.",
+                  "Repeat talks, lost items, the twins' directions and the talk after the quest: no public recording found, so they keep the default chat animation.",
+                  "The twins' \"Where can I find...\" menu keeps an option already asked; a private revision 242 capture drops it.",
+                  "Inferred: that \"Yes please.\" and \"Then we will depart at once.\" have the first trip's chat animations in this quest's menu."
+                ],
+                "notes": "Built as recorded: the talks and both older endings, the chat animations of 282 lines, and in the talks two knights share each one's own face (7c529e18 t742-802, t1069-1116), Velam's at the judgement too (t1729-1743). 1695 has Furia's \"Arrun and Claudia should be at the bazaar...\" with 590 (t928); ours is 591, as in revision 243 (7c529e18 t697)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/twilights-promise/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7c529e18b1744143a8164121b6fd38dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crypt gate (t423-425), the citizen's pocket (t786-787), the crate (t938-939), Azali's escort and the fountain (t1116-1204), Mezan's match (t1327-1415), Velam's chest (t1616-1620), the judgement (t1706-1767), Renu's feed (t2227-2245), the battle (t2556-2700) and the aftermath (t2700-2730); where everyone stands and walks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c529e18b1744143a8164121b6fd38dc/?from=224&to=2730"
+                  },
+                  {
+                    "id": "rsprox.com:c01f812a6820446b8548e7fba08ddf07",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (gate t730, pocket t1123, fountain t1543-1565, Mezan t1699-1809, chest t2013-2018, judgement t2110-2174, battle t2965-3120, aftermath t3120-3127)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/?from=728&to=3155"
+                  },
+                  {
+                    "id": "rsprox.com:f767aa458f0b47af80738e5efb4eedd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 466",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (gate t7776, pocket t8259, Mezan t8673-8739, fountain t8996-9013, chest t9328-9337, judgement t9489-9490, battle t10104-10209, aftermath t10209-10216)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f767aa458f0b47af80738e5efb4eedd6/?from=7773&to=10248"
+                  },
+                  {
+                    "id": "rsprox.com:5cf2495e74c0457eb4f75c17825d697f",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The gate (t11311), the pocket (t11954-11955), Mezan beaten by a blow that is not his fourth (t12443-12529), the chest (t13251-13254), the execution (t13436-13437), the battle (t14354-14494) and the aftermath (t14494-14501)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5cf2495e74c0457eb4f75c17825d697f/?from=11311&to=14501"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The gate (t739), the pocket (t1002-1003), Azali straying (t1432-1438) and resting (t1496, t1518), the fountain (t1536-1557), Mezan (t1651-1702), the chest (t1925-1928), the judgement (t2030-2067), Renu (t2162-2171), the battle (t2316-2384) and the aftermath (t2386-2392)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1695"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Azali's splash and her last steps to it come two ticks later than live's.",
+                  "Not sent: the scenes' second songs, the area sounds of the battle's pairs, varp 448 while Azali follows, varps 5588 and 5589 and the hidden loc options in scenes, and the script 5931, the options and the level of Mezan as he falls.",
+                  "A fighter whose opponent fell always waits two ticks for the next; 34 of 51 recorded waits are two, the others three to twelve.",
+                  "The guards keep the cache's melee defence bonuses of 0, so a cultist hurts one on about 40% of blows here, against 97 of 329 (29%) in the four rsprox.com recordings; no source gives them armour.",
+                  "Inferred: the even choice of the next opponent, and that Itzla never falls.",
+                  "Ours (no public recording): a player who dies, teleports, logs out or is moved during a scene stays where that takes them (a logout: at the scene's exit), with no box left up; what the scene had given by then stays given and the rest waits for them. One who leaves a timed errand before it is done gets nothing from it and can do it again.",
+                  "Ours (no public recording): Mezan's win comes on the second tick after his fall, the recorded one; a player who dies before it has the match to win again, and one who dies after it keeps the win and hears his words when they next speak to him.",
+                  "Ours (no public recording): while a scene holds the player, Escape, the run orb, the side tabs and clicks on the world do nothing.",
+                  "Ours (no public recording): another dialogue in the place of a scene's or an errand's box ends it where the player stands and is left alone, and one that opens on the way to a scene or an errand starts nothing; the way out of Mezan's match and of the battle waits for it to be closed.",
+                  "Inferred: the player's way to Mezan after the match when he stands on a tile no recording has him on.",
+                  "A full pack or a second search at the chest, a lost match or battle, the arena's exit: no public recording found."
+                ],
+                "notes": "Built as recorded: the sounds and animations of the pocket, the gate, the chest and the execution; Mezan coming for the player a tick after the arena loads, his health bar, and his call and prayer a tick after the fourth blow in a style lands (7c529e18 t1355), a splash not counted (c01f812a t1764); the player going up to him in the lobby as he speaks (f767aa45 t8743); the battle as ordinary combat, in which hits can miss and guards can fall (7c529e18 t2634); the five Neltas who walk about it (7c529e18 t2559); the player's and Itzla's walk to Servius after it (7c529e18 t2703-2707); Servius beside Itzla at the Teomat, facing north (7c529e18 t2269), and who walks about."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/twilights-promise/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7c529e18b1744143a8164121b6fd38dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward: 1 quest point, 3,000 Thieving experience, jingle 154, the crest at zoom 400 and 78,128, and the scroll's lines; the level-up after the scroll closes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c529e18b1744143a8164121b6fd38dc/?from=2746&to=2749"
+                  },
+                  {
+                    "id": "rsprox.com:c01f812a6820446b8548e7fba08ddf07",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with the level-up (t3178)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/?from=3175&to=3178"
+                  },
+                  {
+                    "id": "rsprox.com:f767aa458f0b47af80738e5efb4eedd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 466",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same reward and scroll (t10288); no level-up, the player staying at Thieving 66."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f767aa458f0b47af80738e5efb4eedd6/?from=10288&to=10290"
+                  },
+                  {
+                    "id": "rsprox.com:5cf2495e74c0457eb4f75c17825d697f",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with the level-up (t14574)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5cf2495e74c0457eb4f75c17825d697f/?from=14569&to=14574"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward, and the scroll with jingle 154 and the crest at the same zoom and place (t2411)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1695"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Not sent on the completion tick, shared code: the script 4871.",
+                  "A level-up from the experience closes the talk, so a player who meets The Heart of Darkness's requirements misses its offer then; not recorded.",
+                  "The journal: no public recording found."
+                ],
+                "notes": "Built as recorded: the quest point, the experience, jingle 154 and the crest's zoom and place on the scroll (7c529e18 t2746)."
               }
             ]
           }

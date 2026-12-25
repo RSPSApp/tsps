@@ -48,9 +48,12 @@ function showAfterPlay({ player }) {
   if (Shared.inLobby(player.getLocation())) enterLobby(player);
 }
 
-/** Out of the lobby, other than into the Archive: out of the party and any application. */
+/** Out of the lobby: any application ends, and other than into the Archive they leave their party too. */
 function leaveLobby(player, logout) {
-  if (Raid.raidOf(player)) return;
+  if (Raid.raidOf(player)) {
+    Grouping.withdrawApplication(player);
+    return;
+  }
   if (!logout) player.getPacketSender().closeSubInterface(Shared.id("component", "OVERLAY_HUD"));
   Grouping.leaveLobby(player);
 }

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: the pipe machine has its recorded boxes (\"6 rivets, 4 metal pipes, and 5 metal rings.\", \"Looks like the pipes need connecting...\"), the first pipe's own line for a placed piece and sound 3425 as the last pipe locks; every puzzle opens on the tick its last box is continued (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 1320-1340, 1427, 1503, 1719)."
+}

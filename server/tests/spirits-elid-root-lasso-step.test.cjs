@@ -109,6 +109,93 @@ test("already on 3371,3129 the player stays put until the descent (03019 571-573
   assert.deepEqual(tiles[used + 13], [3349, 9536, 0], "the same timing from there (03019 573-584)");
 });
 
+// The player's own way to the lasso, a tile a tick and then at a run, with the lasso at `lasso`, the climb four ticks on and the cave seven
+// after that: [from, the tiles 1, 2, ... ticks after the use, the lasso, where it is thrown].
+const APPROACHES = [
+  ["3bcd4d93 t980-995, 79a10e32 t3487-3502", [3374, 3128], [[3373, 3128], [3373, 3129], [3371, 3129]], 4, [3371, 3129]],
+  ["090b2699 t3067-3082", [3374, 3126], [[3374, 3127], [3374, 3128], [3373, 3129], [3371, 3129]], 4, [3371, 3129]],
+  ["3b14d17c t8064-8080", [3374, 3125], [[3373, 3125], [3372, 3125], [3371, 3125], [3371, 3126]], 5, [3371, 3126]],
+];
+for (const [recordings, from, way, lasso, thrown] of APPROACHES) {
+  for (const running of [true, false]) {
+    test(`used from ${from} the scene walks the player as recorded, their run ${running ? "on" : "off"} (${recordings})`, async (t) => {
+      const { f, used, tiles, cameraTicks, busy, views, anims } = await useRope(t, [...from, 0], { during: (g, i) => {
+        if (i === 0) g.player.setRunning(running);
+        if (i === 13) h.ticks(g, 6);
+      } });
+      assert.ok(used > 0);
+      const at = (tick) => tiles[used + tick]?.slice(0, 2);
+      assert.deepEqual(at(0), from, "from where they stand");
+      for (const [i, tile] of way.entries()) assert.deepEqual(at(i + 1), tile, `${i + 1} ticks on`);
+      assert.equal(cameraTicks[0] - used, lasso);
+      assert.deepEqual(anims.filter(([, id]) => id === 2910).map(([tick]) => tick - used), [lasso]);
+      assert.deepEqual([at(lasso + 1), at(lasso + 3), at(lasso + 4)], [thrown, thrown, [3371, 3132]]);
+      const [[tick, view]] = views.filter(([, view]) => view.forcedMovement), move = view.forcedMovement;
+      assert.deepEqual([tick - used, view.x + move.startDeltaX, view.y + move.startDeltaY, view.x + move.endDeltaX, view.y + move.endDeltaY],
+        [lasso + 4, ...thrown, thrown[0], thrown[1] + 2], "the exactmove from where it was thrown");
+      assert.deepEqual(busy.map(([when, value]) => [when - used, value]), [[1, 1], [lasso + 11, 0]]);
+      assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3349, 9536]);
+      assert.equal(f.player.isRunningReturn(), running, "their own setting stays");
+    });
+  }
+}
+
+test("the way to the lasso takes no run energy, needs none, and leaves the player's run setting as it is", async (t) => {
+  for (const from of [[3374, 3128], [3374, 3126], [3374, 3125], [3372, 3130], [3373, 3128], [3380, 3123]]) {
+    for (const energy of [0, 1, 100]) {
+      for (const running of [true, false]) {
+        const label = `${from}, ${energy}% energy, run ${running ? "on" : "off"}`, units = [], settings = [];
+        const { f } = await useRope(t, [...from, 0], { stage: 20, during: (g, i) => {
+          if (i === 0) { g.player.setRunning(running); g.player.setRunEnergy(energy); }
+          units.push(g.player.getRunEnergyUnits()); // each tick of the scene and of the walk up to it
+          settings.push(g.player.isRunningReturn());
+          if (i === 13) h.ticks(g, 16);
+        } });
+        assert.deepEqual([at(f), h.stage(f)], [[3349, 9536, 0], 25], label);
+        // The player's own walk up to 3374,3126 from further off is theirs to pay for.
+        if (from[0] === 3374 || from[0] === 3372) {
+          assert.ok(units.every((now, i) => i === 0 || now >= units[i - 1]), `${label}: ${units}`);
+          assert.deepEqual([f.player.isRunningReturn(), settings.every((value) => value === running)], [running, true], label);
+        }
+        assert.equal(f.player.getMovementQueue().isScriptedRun(), false, label);
+      }
+    }
+  }
+});
+
+test("a descent given up on its way, or a logout, leaves no scripted run behind", async (t) => {
+  const chat = (g) => g.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Another chat.")));
+  for (const stop of [chat, (g) => g.player.moveTo(new h.core.Location(3220, 3218, 0)), (g) => h.PM.emitPlayerLogout({ player: g.player, username: g.player.getUsername() })]) {
+    for (const wait of [1, 2, 3, 4]) {
+      const { f } = await useRope(t, [3374, 3126, 0], { stage: 20, during: async (g, i) => { if (i === wait) await stop(g); } });
+      assert.equal(f.player.getMovementQueue().isScriptedRun(), false, `tick ${wait}`);
+    }
+  }
+});
+
+test("from further off the player walks up to 3374,3126 first, and the scene goes on from there", async (t) => {
+  const { f } = await useRope(t, [3380, 3123, 0], { during: (g, i) => { if (i === 13) h.ticks(g, 16); } });
+  assert.deepEqual(at(f), [3349, 9536, 0]);
+  assert.ok(!f.messages.some((m) => /can't reach/.test(m.text)));
+});
+
+test("on the way to the lasso a click made with the use leaves, a later one is held, and a lost rope, a teleport or another chat ends the walk", async (t) => {
+  const walk = (g) => g.connection.dispatch([{ type: "move", worldX: 3375, worldY: 3124, modifierFlags: 0, run: false }]);
+  const drop = (g) => g.player.getInventory().deleteNumber(ROPE, 1);
+  const away = (g) => g.player.moveTo(new h.core.Location(3220, 3218, 0));
+  const chat = (g) => g.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Another chat.")));
+  for (const [name, act] of Object.entries({ walk, drop, away, chat })) {
+    for (const wait of [0, 1, 2]) {
+      const { f, cameraTicks } = await useRope(t, [3374, 3126, 0], { stage: 20, during: async (g, i) => { if (i === wait) await act(g); if (i === 13) h.ticks(g, 6); } });
+      const goesOn = name === "walk" && wait > 0, label = `${name}, tick ${wait}`;
+      assert.equal(at(f)[1] > 9000, goesOn, `${label}: ${at(f)}`);
+      assert.deepEqual([cameraTicks.length, h.stage(f)], goesOn ? [1, 25] : [0, 20], label);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, label);
+      if (name === "away") assert.deepEqual(at(f), [3220, 3218, 0], label);
+    }
+  }
+});
+
 // Live sets busy (12393) from the step on (01788 tick 5028); here a descent under way is guarded.
 test("a teleport the tick after the use cancels the descent: the player is not pulled into the cave", async (t) => {
   const { f } = await useRope(t, [3372, 3129, 0], {

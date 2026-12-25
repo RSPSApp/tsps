@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-24, branch fix/twilights-promise-rsprox-parity: each scene and timed errand knows its own box and lines: another dialogue in their place ends it and is left alone, and the way out of Mezan's match and of the battle waits for it to be closed. Ours (no public recording). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-leaving.test.cjs"
+  ]
+}

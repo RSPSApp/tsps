@@ -2,6 +2,33 @@ const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const H = require('./helpers/leviathan.cjs');
 before(H.initialize);
+/**
+ * Every tile a recorded rock fell on, north to south: [y, from x, to x, ...]. 17,976 rocks: rsprox 100, 550, 555, 788, 1750, 1751,
+ * 1754 and 3285 (ordinary and awakened) and 1703 (Desert Treasure II's boss).
+ */
+const RECORDED = [
+  [6382, 2075, 2077, 2083, 2088], [6381, 2072, 2089], [6380, 2072, 2090], [6379, 2072, 2090], [6378, 2072, 2090], [6377, 2071, 2090],
+  [6376, 2071, 2077, 2085, 2091], [6375, 2071, 2076, 2086, 2090], [6374, 2071, 2076, 2086, 2090], [6373, 2071, 2076, 2086, 2091],
+  [6372, 2071, 2076, 2086, 2091], [6371, 2071, 2076, 2086, 2091], [6370, 2071, 2076, 2086, 2090], [6369, 2071, 2076, 2086, 2090],
+  [6368, 2071, 2077, 2085, 2090], [6367, 2071, 2090], [6366, 2072, 2090], [6365, 2072, 2090], [6364, 2072, 2090],
+  [6363, 2073, 2082, 2087, 2089], [6362, 2076, 2076, 2080, 2080],
+].flatMap(([y, ...spans]) => spans.flatMap((from, n) => n % 2 ? [] : Array.from({ length: spans[n + 1] - from + 1 }, (_, i) => `${from + i},${y}`))).sort();
+
+test('the rocks that shatter fall on every tile they were recorded on, the edge rows too, and on no other', t => {
+  const h = H.harness(t), fell = new Set();
+  h.fight.nextAttack = Infinity;
+  const sender = new Proxy({}, { get: (_, name) => name === 'sendGraphic'
+    ? (graphic, at) => { if ([2475, 2476].includes(graphic.getId())) fell.add(h.session.sourceTile(at).slice(0, 2).join()); } : () => sender });
+  h.p.getPacketSender = () => sender;
+  assert.equal(RECORDED.length, 303);
+  // 11 to 30 a roar: the chance that 500 roars miss one of the 303 is about one in 10^12.
+  for (let roar = 0; roar < 500; roar++) {
+    h.fight.hazards.fallingBreaks();
+    h.step(9);
+  }
+  assert.deepEqual([...fell].sort(), RECORDED);
+});
+
 test('recorded roar rubble uses falling-stay graphics and lands seven ticks later with permanent first-roar tells', t => {
   const h = H.harness(t), graphics = [];
   h.fight.nextAttack = Infinity;
@@ -267,6 +294,19 @@ test('lightning side-orb eligibility excludes the actual pool-adjacent ring but 
   assert.equal(has([2081,6377]), false, 'north pool adjacency');
   assert.equal(has([2076,6372]), false, 'west pool adjacency');
   assert.equal(has([2077,6367]), false, 'diagonal pool adjacency');
+});
+
+for (const awakened of [false, true]) test(`the ${awakened ? 'awakened lightning attack\'s debris' : 'lightning attack\'s side orbs'} can fall on the recorded tiles alone, the edge rows too`, t => {
+  const h = H.harness(t, awakened), offered = [];
+  t.mock.method(h.Common, 'pick', list => { if (Array.isArray(list[0])) offered.push(list.map(at => at.join(','))); return list[0]; });
+  h.fight.nextAttack = Infinity;
+  h.fight.nextSpecial = 'lightning'; h.fight.beginSpecial(); h.step(5);
+  assert.ok(offered.length > 0);
+  for (const tiles of offered) {
+    assert.deepEqual(tiles.filter(tile => !RECORDED.includes(tile)), []);
+    const edge = tile => ['6362', '6382'].includes(tile.split(',')[1]);
+    assert.deepEqual(tiles.filter(edge).sort(), RECORDED.filter(edge));
+  }
 });
 
 for (const outcome of ['hit', 'adjacent', 'death', 'departure']) test(`a flying normal side orb keeps its one-tile landing and damage boundary (${outcome})`, t => {

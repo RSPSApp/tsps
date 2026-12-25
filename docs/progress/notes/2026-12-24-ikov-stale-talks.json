@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: a line, menu or box of the quest continued after its player was moved away, died, logged out or began a teleport closes and does nothing; it used to go on to its stage, item, fight or reward. The staff's Guardian, the lever's box and Lucien's defeat check the same (no public recording); his defeat's line, which is continued once he is gone, is held to the player's own tile, and a teleport begun before the quest completes leaves it as it was. Verified by server/tests/temple-of-ikov-stale-lines.test.cjs and server/tests/temple-of-ikov-interrupts.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "server/plugins/world/LastClick.js"
+  ]
+}

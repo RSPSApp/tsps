@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the students take the teddy, cup and skull, and the opal, as the line about it shows; all four went at Talk-to, so closing the chat lost them their turn. Recordings f363cd11, 28086fb8, 996209c9 and 1a50dbfa (revision 243, normal worlds) agree. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Exams.DigSite.js"
+  ]
+}

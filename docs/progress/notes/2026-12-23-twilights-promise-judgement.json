@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: Velam's execution has live's three sounds (rsprox.com 7c529e18b1744143a8164121b6fd38dc t1749-1750). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-judgement.test.cjs"
+  ]
+}

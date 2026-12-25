@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Tears of Guthix",
+  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: Juna's story of the light creatures, told in the quest to a player who asks the way to the cave, sends tog_juna_stories (452) as 3 as its first line is continued (rsprox.com effb000732a746e581cd5cf6c8002369 t20358, 1 to 3) and is remembered after the quest; before, nothing was sent. The varbit is now one more than the last of her stories heard (inferred), so a player who has heard two gets 3 where main sent 2. \"Tell me a new story.\" before the quest no longer counts as one. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/tears-of-guthix-recorded.test.cjs"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: a talk of the quest or its people ends once its player has been moved away: a line, box or menu still on screen then does nothing when it is answered, whether they were teleported, set down elsewhere, brought back or are only setting off on a teleport; it goes on for a player who stays when its NPC has gone. One check covers every line, menu, choice and action of the pages The Dig Site, Digsite workman, Student, Terry Balando, Doug Deeping and Researcher and of the certificates shown to the curator, and the quest's own boxes. Before, every exchange, the completion too, could be made from across the map. The blast's talk goes on in the opened temple, where the blast takes the player. No public recording shows any of these; the rule is ours, by world/LastClick.js. Verified by server/tests/dig-site-stale-talks.test.cjs and server/tests/dig-site-leaves.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/State.DigSite.js",
+    "server/plugins/quests/digsite/Exams.DigSite.js",
+    "server/plugins/quests/digsite/Shafts.DigSite.js",
+    "server/plugins/quests/digsite/Chemicals.DigSite.js",
+    "server/plugins/quests/quests/DigSite.Quest.js"
+  ]
+}

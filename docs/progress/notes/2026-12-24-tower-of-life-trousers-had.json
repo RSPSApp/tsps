@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: searching a plant with the builder's trousers owned says \"You already have the trousers; you don't need to get any more.\" and plays no search (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 662)."
+}

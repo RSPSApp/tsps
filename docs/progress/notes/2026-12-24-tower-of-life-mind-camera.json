@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: the mind puzzle's camera changes sides after the first, third, fourth and seventh questions, not after the first only (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2561-2581, 0aa6caa37b274465b89edc1f63b2a2e1 ticks 7627-7647)."
+}

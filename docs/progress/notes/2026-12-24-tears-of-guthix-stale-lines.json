@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tears of Guthix",
+  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: a talk with Juna, in the quest and after it, ends when a teleport, a death or any other move takes the player out of it: the line or menu left on screen no longer starts the quest, completes it, opens the cave, or changes her stories or reminders. The camera of the start comes back a tick after her own box is gone, also when another box has taken its place, and that box is left alone (no public recording). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/tearsofguthix/Talk.TearsOfGuthix.js",
+    "server/tests/tears-of-guthix-stale-lines.test.cjs"
+  ]
+}

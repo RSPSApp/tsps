@@ -3133,11 +3133,6 @@
     "If the player has another open inventory space:": 1
    }
   },
-  "Lucien": {
-   "scene": {
-    "If the player doesn't have a Pendant of Lucien in their possession:": 2
-   }
-  },
   "Lumbridge Guide": {
    "state": {
     "Unknown condition:": 1
@@ -5118,11 +5113,6 @@
    "state": {
     "If the player speaks to Elias after reading his message:": 1,
     "If the player speaks to Elias before receiving his message:": 1
-   }
-  },
-  "The Dig Site": {
-   "quest": {
-    "If the player's skill levels are lower than the quest requirements:": 1
    }
   },
   "The Feud": {

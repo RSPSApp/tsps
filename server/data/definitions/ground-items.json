@@ -4,7 +4,7 @@
   {"id":11680,"location":{"x":2739,"y":3581,"z":1},"amt":1,"respawn":1,"description":"Sinclair Mansion"},
   {"id":6561,"location":{"x":3049,"y":3257,"z":0},"amt":1,"respawn":0,"description":"Port Sarim"},
   {"id":1595,"location":{"x":2928,"y":3290,"z":0},"amt":1,"respawn":200,"description":"UNDIFINED"},
-  {"id":6792,"location":{"x":3432,"y":2928,"z":0},"amt":1,"respawn":5,"members":true,"description":"Nardah"},
+  {"id":6792,"location":{"x":3432,"y":2928,"z":0},"amt":1,"respawn":3,"members":true,"description":"Nardah"},
   {"id":708,"location":{"x":3347,"y":9754,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
   {"id":708,"location":{"x":3350,"y":9759,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
   {"id":708,"location":{"x":3364,"y":9764,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},

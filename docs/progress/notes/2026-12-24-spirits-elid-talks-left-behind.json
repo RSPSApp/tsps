@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-24, branch fix/spirits-of-the-elid-rsprox-parity: a talk, menu or box continued after its player was moved away from it, or died, closes, opens nothing more, and gives, takes and advances nothing (our own choice; no public recording shows it). Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs"]
+}

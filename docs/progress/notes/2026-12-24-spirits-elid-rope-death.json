@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-24, branch fix/spirits-of-the-elid-rsprox-parity: on the rope down the root a player who dies is let go at once instead of being moved into the cave while dying, clicks do nothing while the player is held, and the rope dropped or a teleport cast before the hold ends the descent (our own choices; no public recording found shows any). Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs"]
+}

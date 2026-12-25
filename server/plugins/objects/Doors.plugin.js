@@ -2141,6 +2141,28 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
+    // The Water Ravine Dungeon's two double doors (Spirits of the Elid; rsprox 3bcd4d93, rev 243: the ancestral doors
+    // t1012-1014, the lake doors t1280-1282): inviswall on both leaves' tiles, the open leaves one tile north, the opener walks across and the doors
+    // are back two ticks later. SpiritsOfTheElid.Quest decides who may pass (door:toggle).
+    ...[
+      ["elid_underground_robe_door", 3353, 9544],
+      ["elid_underground_lake_door", 3354, 9558],
+    ].map(([door, x, y]) => Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId(door), x, y, 0, 1],
+        [core.CacheDefinitions.getLocId(`${door}_mirror`), x + 1, y, 0, 1],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, 1],
+        [core.CacheDefinitions.getLocId(`${door}_open`), x, y + 1, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x + 1, y, 0, 1],
+        [core.CacheDefinitions.getLocId(`${door}_open_mirror`), x + 1, y + 1, 0, 2],
+      ],
+      crossY: y + 1,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
   ]);
   // Pass-through doors placed many times, as a family: every placement of the door works like a
   // PASS_THROUGH_GATES entry built from its own tile and face. Open puts INVISWALL on the door's
@@ -2193,6 +2215,12 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // The Poison Waste Dungeon's gate to its last chamber (pog_sewer_grate_door_instance_closed 49889 at
     // 1506,4319,1), rsprox 1694 (rev 226): inviswall, open leaf and sound 69 together at tick 4073.
     [O.METAL_GATE_5, { open: O.METAL_GATE_8, openSoundId: 69 }],
+    // The three golems' doors in the Water Ravine Dungeon (Spirits of the Elid; rsprox 3bcd4d93, rev 243, t1086-1088,
+    // 1104-1106, 1161-1163, 1180-1182), one open leaf for all three. The quest decides who may pass (door:toggle).
+    ...["elid_blackgolem_door", "elid_whitegolem_door", "elid_greygolem_door"].map((door) =>
+      [core.CacheDefinitions.getLocId(door), { open: core.CacheDefinitions.getLocId("elid_underground_inactive_door") }]),
+    // The genie's door under the crevice (3bcd4d93 t1669-1671 in, t1762-1764 out).
+    [core.CacheDefinitions.getLocId("elid_genie_door"), { openSoundId: 56 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

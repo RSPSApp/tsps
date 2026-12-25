@@ -2418,7 +2418,7 @@
       }
     },
     "Quests/Spirits of the Elid": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Spirits_of_the_Elid",
         "revid": 15420469,
@@ -2426,12 +2426,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Spirits of the Elid",
-        "totalHits": 5,
-        "qualifyingHits": 3,
-        "newestQualifyingId": "3023",
-        "newestQualifyingDate": "2025-06-19",
-        "newestQualifyingRevision": 231,
+        "query": "varbit:1444 OR npc:4756 OR npc:4738 OR npc:4742 OR npc:4743 OR npc:4744 OR obj:6792 OR message:The Golem disappears, but will be back to defend his door.",
+        "totalHits": 23,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "3917",
+        "newestQualifyingDate": "2026-02-05",
+        "newestQualifyingRevision": 236,
         "newestQualifyingWorldActivity": "-"
       }
     },

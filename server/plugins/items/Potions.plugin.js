@@ -72,7 +72,7 @@ const AREA_MESSAGES = { "chambers-of-xeric": "You can only sip this potion while
  * game-tick clock (boostClock). Not saved: ATTR_BOOST_CYCLE_LEFT carries it to the next login.
  */
 const ATTR_BOOST_CYCLE = "potions:boost-cycle";
-/** The boost cycle's time left as the save was made, in whole 12-second segments (Wiki), 0: not running. */
+/** The boost cycle's time left as the save was made, in whole 15-second segments, 0: not running. */
 const ATTR_BOOST_CYCLE_LEFT = "potions:boost-cycle-left";
 /** The drain timer (4518) last sent while something was boosted; null once nothing is. */
 const ATTR_DRAIN_TIMER = "potions:drain-timer";
@@ -610,10 +610,12 @@ const PRESERVE_DECAY_TICKS = (BOOST_DECAY_MS + PRESERVE_EXTENSION_MS) / TICK_MS;
 /** The overlay's timers go out every 25 ticks. */
 const SEND_TICKS = 25;
 /**
- * Wiki (Temporary skill boost): the boost cycle is five 12-second segments, and the one a logout
- * interrupts starts again at login (13 seconds in, then 48 seconds after logging in).
+ * Wiki (Temporary skill boost, since revision 15428644 of 2026-12-08; "five 12-second segments" before): the boost
+ * cycle is four 15-second segments, and the one a logout interrupts starts again at login (10 seconds in, then 60 seconds
+ * after logging in). So does live's: over a relog 65 ticks left became 75 (rsprox 234/03267 to 03276), 77 became 100
+ * (234/03270 to 03267) and 31 became 50 (227/01856 to 01863).
  */
-const BOOST_SEGMENT_TICKS = 20;
+const BOOST_SEGMENT_TICKS = 25;
 /**
  * Live drains boosts 25 ticks before the restore timer restores: in rsprox_transcripts/239/04288.txt
  * boosts drain at 925, 1025, 1125... and the restore timer reads 25 on each.
@@ -2649,7 +2651,7 @@ function emptyVessel(event) {
 function pauseTimedEffects({ player, save }) {
   // Still paused: a save made before the login has resumed them.
   save.attributes[ATTR_PAUSED_AT] = player.getAttribute(ATTR_PAUSED_AT) ?? Date.now();
-  // The boost cycle is kept in whole 12-second segments (Wiki); the one in progress starts again at
+  // The boost cycle is kept in whole 15-second segments (BOOST_SEGMENT_TICKS); the one in progress starts again at
   // login. One not armed again since the last login keeps the segment it was saved with.
   const cycle = Number(player.getAttribute(ATTR_BOOST_CYCLE));
   if (!(cycle > 0)) return;

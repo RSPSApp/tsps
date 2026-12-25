@@ -260,13 +260,15 @@ test("an effect whose time is up as the server stops is over at the login, told 
   assert.equal(back.said.filter((line) => POTIONS.stamina.ends.test(line)).length, 1);
 });
 
-test("a boosted level drops on the same tick after a stop as after a logout, in 12-second segments", async () => {
-  // Ticks into the cycle, and what the login has left of it: whole segments of 20 ticks (Wiki, Temporary skill boost).
-  for (const [into, left] of [[45, 60], [85, 20]]) {
+test("a boosted level drops on the same tick after a stop as after a logout, in 15-second segments", async () => {
+  // Ticks into the cycle, and what the login has left of it: whole segments of 25 ticks (Wiki, Temporary skill boost).
+  // Preserve's longer cycle takes it out of step with the restore timer, which a login without a saved segment goes by.
+  for (const [into, left, preserve] of [[45, 75, false], [85, 25, false], [45, 75, true]]) {
     const clients = [connect(`drinker${next++}`, null), connect(`drinker${next++}`, null)];
     for (const { player } of clients) {
       player.needsPlacement = false;
-      player.getSkillManager().setMaxLevels(core.Skill.ATTACK, 99, false).setCurrentLevel(core.Skill.ATTACK, 99, false);
+      for (const skill of [core.Skill.ATTACK, core.Skill.PRAYER]) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
+      player.setAttribute("prayer:preserve-unlocked", true);
     }
     await ticks(1);
     for (const client of clients) {
@@ -284,6 +286,12 @@ test("a boosted level drops on the same tick after a stop as after a logout, in 
     };
     await drops(clients);
     assert.deepEqual(await drops(clients), [100, 100]);
+    if (preserve) {
+      const { PrayerHandler } = core;
+      for (const { player } of clients) PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.PRESERVE);
+      assert.deepEqual(await drops(clients), [150, 150]);
+      for (const { player } of clients) PrayerHandler.deactivatePrayer(player, PrayerHandler.PRESERVE);
+    }
     await ticks(into);
     const [logout, stop] = clients;
     await leave(logout.player);
@@ -292,9 +300,9 @@ test("a boosted level drops on the same tick after a stop as after a logout, in 
     const back = [...await stopAndLogIn([stop]), connect(logout.name, loggedOut)];
     back[1].player.needsPlacement = false;
     const [afterStop, afterLogout] = await drops(back);
-    assert.equal(afterStop, afterLogout, `${into} ticks into the cycle`);
-    // The restore timer's first send, up to 25 ticks in, starts it.
-    assert.ok(afterStop >= left && afterStop <= left + 25, `${afterStop} ticks after the login`);
+    // The first tick after the login sends the timers and starts it.
+    const how = `${into} ticks into the cycle${preserve ? ", after Preserve" : ""}`;
+    assert.deepEqual({ afterStop, afterLogout }, { afterStop: left + 1, afterLogout: left + 1 }, how);
     for (const { player } of back) await leave(player);
   }
 });

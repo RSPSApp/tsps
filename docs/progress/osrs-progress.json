@@ -555,7 +555,7 @@
             "searchHints": [
               "text:Player and NPC synchronisation"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -605,14 +605,33 @@
               {
                 "id": "handle-tick-order-and-disconnect-edge-cases",
                 "name": "Handle tick-order and disconnect edge cases",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10275",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 359",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A Talk-to that ends in a shop: the player is turned to the NPC's tile during the talk (t678, t679), the shop opens (t680), and nothing turns the player to the NPC itself after that (t680-690)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=676&to=690"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "One of the 639 clicks the fix counted was read here. The angle sent a tick after a Trade or Bank click was not read again.",
+                  "During a talk live re-sends the NPC's tile with each line, where the player follows the NPC here. Counter shops end on a tile of their own in live.",
+                  "That a newly visible player's first update carries their facing was not confirmed in the recording cited for it.",
+                  "Tick order elsewhere and disconnects were not compared with a recording here."
+                ]
               }
             ]
           }
@@ -2488,7 +2507,7 @@
             "searchHints": [
               "text:Magic"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -2538,14 +2557,31 @@
               {
                 "id": "connect-client-feedback",
                 "name": "Connect client feedback",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10351",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:1c7d0e9588ba46d68c3ddaaae7dc1db7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 580",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A charged Broodoo shield's drain: sequence 2403 with graphics 428 and 429 on one tick (t27457)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1c7d0e9588ba46d68c3ddaaae7dc1db7/?from=27455&to=27459"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the Broodoo shield's animation and graphics were compared. The chance of 10% and the size of the drain are the Wiki's.",
+                  "The other spells' animations, sounds and timing were not compared with a recording here."
+                ]
               }
             ]
           }
@@ -3569,7 +3605,7 @@
             "searchHints": [
               "text:Crafting"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -3619,14 +3655,44 @@
               {
                 "id": "connect-client-feedback",
                 "name": "Connect client feedback",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10117",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Pot lids: \"You make the clay into a pot lid.\" (t5343), \"You put a pot lid in the oven.\" with sequence 1317 (t5354) and \"You remove the pot lid from the oven.\" (t5360)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=5342&to=5362"
+                  },
+                  {
+                    "id": "rsprox.com:3fb34705c86849ce9aa3354f17c92055",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-15",
+                    "worldActivity": "deadman world 345",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only (Deadman): \"You make the clay into a pie dish.\" (t2675, t2683, t2688)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3fb34705c86849ce9aa3354f17c92055/?from=2674&to=2690"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the pot lid's three lines were compared on a normal world, and the pie dish's first on a Deadman one.",
+                  "Pots and plant pots stay silent here: no public recording of theirs.",
+                  "The other crafts' lines, sounds and animations were not compared with a recording here."
+                ]
               }
             ]
           }
@@ -4689,7 +4755,7 @@
             "searchHints": [
               "text:Slayer"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -4703,14 +4769,43 @@
               {
                 "id": "implement-training-actions",
                 "name": "Implement training actions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10344",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "3034",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-20",
+                    "worldActivity": "normal world 360",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A fever spider's hit without Slayer gloves: \"You have become diseased!\" with varp 456 at 40 (t64)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3034"
+                  },
+                  {
+                    "id": "rsprox.com:e56637e7af85445dae01523129a7e314",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 590",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Slash Bash's hit sets varp 456 to 75 (t1824). A dose of Sanfew serum takes it to 25 with \"You feel slightly better.\" (t1829) and the next cures it (t1836)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e56637e7af85445dae01523129a7e314/?from=1822&to=1837"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only disease from a fever spider and from Slash Bash was compared. Masters, assignments and the other monsters' mechanics were not compared with a recording here.",
+                  "That zogres, skogres and the zombie with the ruined backpack disease a player is the Wiki's. The chance of 1 in 8, and that a new infection leaves the 30-tick drain running, are ours."
+                ]
               },
               {
                 "id": "implement-levels-xp-and-success-formulas",
@@ -4739,14 +4834,30 @@
               {
                 "id": "connect-client-feedback",
                 "name": "Connect client feedback",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9270",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:9fea59ec00954c7b9f854a9521545510",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 631",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The combat bracelet's \"You still need to kill 80 monsters to complete your current Slayer assignment.\" (t2877)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2879"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only this one line, at 80 kills left, was compared. That it comes at every ten is the Wiki's."
+                ]
               }
             ]
           }
@@ -25754,7 +25865,7 @@
             "searchHints": [
               "text:Forgettable Tale..."
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -25792,14 +25903,46 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10221",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3038ef54154c46ea9989051591be23bb",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-04",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Kelda hops finish while the player is online: varbit 823 goes to 8 with \"Perhaps I should take a look and see if my Kelda hops have grown...\" (t4328).",
+                      "The southern cart of Keldagrim's station: the click (t6275), the fade (t6286), the track \"Right on Track\" (t6304), the landing at 1863,4956 (t6302) and the player's line (t6308)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=4327&to=6309"
+                  },
+                  {
+                    "id": "rsprox.com:f0da29f3acf84751a16bf9cf54d3e906",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-30",
+                    "worldActivity": "normal world 377",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same line on the hops (t13167)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=13166&to=13168"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the hops' last growth and one cart ride were compared. The 15 minutes of growth were not counted here.",
+                  "The way back in after a teleport, a death or a conversation left early: no public recording cited.",
+                  "The rest of the quest was not compared with a recording here."
+                ],
+                "notes": "The cited behaviour was merged in #10221 (the hops) and #10223 (the cart)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -33052,7 +33195,7 @@
             "searchHints": [
               "text:Olaf's Quest"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -33088,12 +33231,55 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9385",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5c233a3a07df4e2fa5e7d38ec2bddf4c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 534",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dig: sequence 830 (t2415), \"You dig a hole...\" (t2417), the landing at 2696,10121 (t2421) and \"...and fall into a dark and slimy pit!\" (t2422).",
+                      "The chest: \"You open the chest and the vengeful spirit of a fremennik captain appears!\" with the captain beside it (t2715), and the one to fight five ticks later (t2720)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=2413&to=2723"
+                  },
+                  {
+                    "id": "rsprox.com:262fc23ac5d74db8bb3016c683aefb16",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-07",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A fall off the walkway: the line, sequence 6124 and the slide (t11355), sound 1436 (t11356), the coast (t11359) and \"You end up washed up on the coast a little north of Olaf Hradson's camp.\" (t11364)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11350&to=11366"
+                  },
+                  {
+                    "id": "rsprox.com:9834b296c050474f88565f5f718f2e42",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 629",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"You can't run on this walkway - it is far, far too slippery.\" (t768)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9834b296c050474f88565f5f718f2e42/?from=764&to=770"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The tree, carvings, presents, fire, food, picture wall, gate and reward follow the same recordings by the fix's own account; those ticks were not read again here.",
+                  "The odds of a fall, the cave exit's tile, wrong locks and pictures, and the lines for missing tools are ours."
                 ]
               },
               {
@@ -33978,7 +34164,7 @@
             "searchHints": [
               "text:Scorpion Catcher"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -34003,12 +34189,30 @@
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9344",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3f36c1561aa94790844c8031213e9995",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Thormac hands over the cage with his line on the village of Seers: \"Thormac gives you a cage.\" on that line's tick (t744)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=740&to=760"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only the handing over of the cage was read again here. The Seer's mirror and the other talks were not.",
+                  "The refusal under 31 Prayer, and the refusals for using the cage or the wall early: no public recording."
                 ]
               },
               {
@@ -34025,12 +34229,42 @@
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9344",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3f36c1561aa94790844c8031213e9995",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Completion: varp 76 goes to 6 and varp 77 back to 0 on one tick (t1352), three ticks after \"Aha, my little scorpions home at last!\" (t1349)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=1345&to=1356"
+                  },
+                  {
+                    "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same: t1278, four ticks after the line (t1274)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=1272&to=1282"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The scroll's item and the journal's pages were not read again here.",
+                  "The Barbarian Outpost guard's menu after the quest is inferred from the cache."
                 ]
               }
             ]
@@ -36880,7 +37114,7 @@
             "searchHints": [
               "text:A Tail of Two Cats"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -36916,12 +37150,30 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10221",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f9b30c6f79494ebc8a358e863230864c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-01",
+                    "worldActivity": "normal world 551",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Unferth's potatoes finish while the player is online: \"Perhaps I should have a look and see if Unferth's potatoes have grown...\" (t2777), and a tick later the cat's \"Well done, that's all the chores finished!\" (t2778)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=2776&to=2779"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only the potatoes' last growth was compared. The 20 minutes of growth were not counted here.",
+                  "The rest of the quest was not compared with a recording here."
                 ]
               },
               {
@@ -45011,7 +45263,7 @@
             "searchHints": [
               "text:The Fremennik Isles"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -45049,14 +45301,32 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10040",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:41540016e140460593ad99f3313e1091",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 473",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Hring Hring pays for both buildings at once: \"Hring Hring puts 8000gp into the tax bag.\", with varbits 3321 and 3323 set and the tax collected (3312) from 16 to 24, on one tick (t5112).",
+                      "His own words on the Window Tax (t5080-5109)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41540016e140460593ad99f3313e1091/?from=5074&to=5113"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only Hring's payment of the Window Tax was read again here. The other payers, the Beard Tax and the tax bag's names were not.",
+                  "The rest of the quest was not compared with a recording here."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -49132,7 +49402,7 @@
             "searchHints": [
               "text:Shadows of Custodia"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -49170,14 +49440,31 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/8769",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A strange creature (npc 14706) stomps: sequence 12366 with graphic 3363, delay 60, on the player (t7855), a tick after its ordinary attack 12369 (t7854)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=7853&to=7857"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "One stomp was read. That it comes at 20% of its hitpoints or less, and the bleed after it, were not confirmed here.",
+                  "The rest of the quest was not compared with a recording here."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -50470,7 +50757,7 @@
             "searchHints": [
               "text:Dream Mentor"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -50484,12 +50771,30 @@
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10311",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5ec3ef854ec5496cb5149b778364657c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 503",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 3625 (the dream seen) is set as the first dream begins (t3869)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ec3ef854ec5496cb5149b778364657c/?from=3867&to=3871"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only this varbit was compared. The other stages and the requirements were not compared with a recording here.",
+                  "A second dream: no public recording."
                 ]
               },
               {
@@ -51140,7 +51445,7 @@
             "searchHints": [
               "text:Grim Tales"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -51178,14 +51483,34 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9508",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 512",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The climb: sequence 828 with a delay of 30 (t11986), \"You climb the huge stalk...\" in a box without a continue line as the player lands (t11989), Glod's arrival and the box closing three ticks later (t11992).",
+                      "Glod's calls: the boost (t12001), \"GLOD SMASH!\" with the prayer drain (t12091), \"Glod not die so easily!\" with \"Glod heals himself slightly.\" (t12064, t12136), the forced flight (t12075, t12139) and the forced charge (t12082).",
+                      "His swings: sequence 6501 with sound 3674, the camera shaking a tick later (t11999-12001). His death: sequence 6502 with sound 3684 (t12158), gone with the golden goblin twelve ticks later (t12170)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=11986&to=12176"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "One fight is recorded, so the chance of each of his actions is an estimate, and the Attack boost is inferred from his Nightmare Zone stats.",
+                  "The climb down was not read again here.",
+                  "The rest of the quest was not compared with a recording here."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -55843,7 +56168,7 @@
             "searchHints": [
               "text:Recipe for Disaster"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -55869,14 +56194,42 @@
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9539",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:c6cf251c9fa64c5181db7ffb1577348e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-02",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Cook on what happened in the dining room, with Pirate Pete not yet freed: the talk up to \"This must be part of that whole time-bubble thing that Aris told me about.\" (t26118-26149)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c6cf251c9fa64c5181db7ffb1577348e/?from=26118&to=26150"
+                  },
+                  {
+                    "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 305",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talk goes on after \"Gah! This time travel stuff makes my head hurt!\" (t832) to the player's question (t836) and the Cook's \"Of course! Which bit can't you remember doing?\" (t840)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bc569379cf424414a50ea90176dae961/?from=830&to=846"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the Cook's first time-bubble talk was compared. The Cook's other topics and every other character's talk were not compared with a recording here."
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -60958,7 +61311,7 @@
             "searchHints": [
               "text:Giants' Foundry"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -60984,14 +61337,57 @@
               {
                 "id": "smithing-state-machine",
                 "name": "Smithing state machine",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9882",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a8ee79f581054a2ea9b9326e10e70dcf",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-14",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A sweet spot click pays on the machine's tick: \"Your quick reactions allow you to find the perfect position to work the preform!\", progress from 120 to 190 and sound 2192 (t50).",
+                      "With quality to repair: \"Your quick reactions allow you to repair some of the quality of your preform!\", quality from 48 to 53 and the same sound (t1061)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a8ee79f581054a2ea9b9326e10e70dcf/?from=44&to=1064"
+                  },
+                  {
+                    "id": "rsprox.com:e08077a543814b2bb45aa8cee6ad104b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-15",
+                    "worldActivity": "deadman world 345",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only (Deadman): the repair's line and sound 2192 (t5632)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e08077a543814b2bb45aa8cee6ad104b/?from=5630&to=5633"
+                  },
+                  {
+                    "id": "101",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-11-30",
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only (Leagues V): the sweet spot's line and sound at the wrong heat (t5860)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/101"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only sweet spot clicks were compared. The double XP of that tick was not worked out here.",
+                  "The overworked tick's line, and that it no longer heats or cools the preform, were not read again here.",
+                  "Heating, cooling and the tools' ordinary ticks were not compared with a recording here."
+                ]
               },
               {
                 "id": "objectives-and-rewards",
@@ -67645,7 +68041,7 @@
             "searchHints": [
               "text:Blast Furnace"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -67659,12 +68055,30 @@
               {
                 "id": "entry-coffer-and-dedicated-worlds",
                 "name": "Entry, coffer and dedicated worlds",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9270",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:34775a8adc6b410e81677eeb1086bce5",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 368",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Keldagrim's cave entrance: \"You're just about able to squeeze through.\" as a spam line on the way in, landing at 2838,10124 (t2026)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/34775a8adc6b410e81677eeb1086bce5/?from=2025&to=2027"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only the cave's way in was compared. The way out and its landing follow recordings that are not public.",
+                  "The stairs to the furnace, the foreman, the coffer and the furnace's own worlds were not compared with a recording here."
                 ]
               },
               {
@@ -90288,11 +90702,29 @@
               {
                 "id": "charges-and-effects",
                 "name": "Charge capacity and passive effects",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10117",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:c3e724855b63454b9477ec92b5ecc275",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-23",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Check on an uncharged toxic trident: \"Your Uncharged toxic trident has no charges.\" (t6011)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/?from=6010&to=6012"
+                  }
+                ],
                 "uncovered": [
+                  "Only this line was compared with a recording. The other uncharged tridents follow the same rule.",
                   "Capacities 2,500/20,000 tridents, 20,000 Sanguinesti, warped, Shadow, Zorya, 50,000 Eye; Sanguinesti 1/5 for +8 and half healed; swamp venom 1/4. Charge recipes, serpentine helm and Shadow's multiplier not compared."
                 ]
               },
@@ -98235,7 +98667,7 @@
             "searchHints": [
               "text:Ranged combat"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -98273,14 +98705,31 @@
               {
                 "id": "implement-resources-and-restrictions",
                 "name": "Implement resources and restrictions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9996",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:2325d95e5ef64b31aebeca3c6ba4ca78",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "An attack with a dragon crossbow and a mith grapple as ammunition: \"You cannot use grapple-tipped bolts for combat.\" (t5823, t5832)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=5822&to=5833"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only this refusal was compared. A ballista or a bow with a grapple: no public recording.",
+                  "Ammunition use, recovery and the other restrictions were not compared with a recording here."
+                ]
               },
               {
                 "id": "implement-status-and-death-edge-cases",
@@ -101609,7 +102058,7 @@
             "searchHints": [
               "text:Doors, ladders & stairs"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -101635,26 +102084,61 @@
               {
                 "id": "implement-interactions-and-routing",
                 "name": "Implement interactions and routing",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9270",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 359",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Karamja's volcano rocks: \"You climb down through the pot hole.\" as a spam line, straight below, from 2856,3167 to 2856,9567 (t501)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=499&to=503"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only this one way down was compared. The other doors, ladders and stairs were not compared with a recording here."
+                ]
               },
               {
                 "id": "connect-dialogue-animation-and-ui",
                 "name": "Connect dialogue, animation and UI",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10256",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5cf2495e74c0457eb4f75c17825d697f",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-26",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first Gate of War greets the player in two boxes (t717, t718) and pulls them through: sequence 4282 (t720), the step and 4283 (t721), then the player's own line (t722).",
+                      "A question of more than four lines takes a second box (t745, t746) before its options (t748); after the right answer the pull starts at t750 and lands at t751."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5cf2495e74c0457eb4f75c17825d697f/?from=713&to=752"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The other 15 recordings of these doors that the fix used are not named in the note and were not read here.",
+                  "The doors' two tips and a wrong answer's next question are not built.",
+                  "No other door's dialogue, animation or sound was compared here."
+                ]
               },
               {
                 "id": "handle-world-state-edge-cases",
@@ -104181,7 +104665,7 @@
             "searchHints": [
               "text:Agility shortcuts"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -104206,13 +104690,117 @@
               {
                 "id": "implement-interactions-and-routing",
                 "name": "Implement interactions and routing",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10161",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 619",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Lumbridge Swamp Caves stepping stone crossed in two leaps, sequence 769 and sound 2461 (t19319, t19322); the XP comes with the second (t19322)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19317&to=19330"
+                  },
+                  {
+                    "id": "rsprox.com:38b2f7d246ef488aa4ae2ad3e9bb6ade",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 356",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A fall there: the leap (t4088), \"You slip over on the slimy stone.\" (t4091), the splash and the swim (t4092) and \"You scramble out of the muddy water.\" (t4096)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4086&to=4100"
+                  },
+                  {
+                    "id": "rsprox.com:3501e226db054b27b1dcbb7a6652c65d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 620",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same fall from the other bank (t2547-2555)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3501e226db054b27b1dcbb7a6652c65d/?from=2545&to=2558"
+                  },
+                  {
+                    "id": "rsprox.com:6cbc34148cb44d7a987e99ce44e5965a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Tirannwn's east log (3933) crossed from the north: the click (t3553), sound 2470 on every step (t3556-3558)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6cbc34148cb44d7a987e99ce44e5965a/?from=3551&to=3558"
+                  },
+                  {
+                    "id": "rsprox.com:e64712f207864d4583157f584958b2fd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 621",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same log: the click (t431), the same sound (t435, t436)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e64712f207864d4583157f584958b2fd/?from=429&to=436"
+                  },
+                  {
+                    "id": "359",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-05-24",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Its neighbour, log 3931, with sound 2470 on every step (t3441-3449)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/359"
+                  },
+                  {
+                    "id": "2969",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-06-07",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same log (t704-711)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2969"
+                  },
+                  {
+                    "id": "1441",
+                    "visibility": "public",
+                    "revision": 224,
+                    "captureDate": "2024-08-26",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The third log, 3932 (t17056)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1441"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Of the nine shortcuts #10033 made work, only the east log is recorded, and only going south. The others take their movement from the shortcut beside them.",
+                  "The west stone (5948) mirrors the recorded one. That a fall puts a candle out was not confirmed here.",
+                  "The other shortcuts were not compared with a recording here."
+                ],
+                "notes": "The cited behaviour was merged in #10161 (the stepping stones) and #10033 (the logs)."
               },
               {
                 "id": "connect-dialogue-animation-and-ui",
@@ -106685,7 +107273,7 @@
             "searchHints": [
               "text:Grand Exchange"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -106699,14 +107287,55 @@
               {
                 "id": "implement-the-transaction-flow",
                 "name": "Implement the transaction flow",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9270",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 543",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Abort offer from the list (t195) answered with the spam line \"Sending Abort request...\" (t196)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=193&to=200"
+                  },
+                  {
+                    "id": "rsprox.com:7a81e7746a5f43e2bb9ed71cd61d6dcf",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A refused abort says only \"You cannot abort this offer at the moment.\" (t2984)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7a81e7746a5f43e2bb9ed71cd61d6dcf/?from=2983&to=2985"
+                  },
+                  {
+                    "id": "rsprox.com:a916d5c954c6446296b251aa6bdfc54e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 532",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Modify offer from the list (t1568) opens the offer's setup two ticks later (t1570)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a916d5c954c6446296b251aa6bdfc54e/?from=1567&to=1570"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only Abort and Modify from the offer list were compared. Buying, selling, matching, prices, tax, collection and history were not compared with a recording here.",
+                  "That Modify on an offer that has just completed says nothing: not read here."
+                ]
               },
               {
                 "id": "validate-items-and-permissions",
@@ -114935,7 +115564,7 @@
             "searchHints": [
               "text:Quest journal"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -114960,12 +115589,66 @@
               {
                 "id": "connect-server-state",
                 "name": "Connect server state",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10304",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 620",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest started: it becomes the last quest (varbit 16741) and the last started one (16760), and the older ones move down one place each (16742 to 16755, 16761, 16762) (t438)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=437&to=439"
+                  },
+                  {
+                    "id": "rsprox.com:521d9861c8cf4d6b88f819b244ae9ee6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 438",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A quest that moved goes to the front of the list and the others move down (t1875)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/521d9861c8cf4d6b88f819b244ae9ee6/?from=1874&to=1876"
+                  },
+                  {
+                    "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-03",
+                    "worldActivity": "normal world 359",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "An end and a start on one tick: Rag and Bone Man I goes to the finished list (varbit 16767) and Rag and Bone Man II to the front and to the started list (t1957)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=1956&to=1958"
+                  },
+                  {
+                    "id": "rsprox.com:580bbfa57c3c4f9ab8a3d97b3b2c87d4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Progress in the quest already at the front re-sends varp 6230 (t16620)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/580bbfa57c3c4f9ab8a3d97b3b2c87d4/?from=16618&to=16622"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only the recent-quests lists were compared. The rating box and what the scroll's tick does rest on a survey of 77 recordings that the note does not name one by one.",
+                  "Recipe for Disaster counts as one quest here, where live lists its parts. Barbarian Training and The Enchanted Key enter no list."
                 ]
               },
               {

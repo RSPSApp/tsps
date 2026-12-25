@@ -518,3 +518,24 @@ test("the fire takes the planks that were used on it, from their own slot, and a
     assert.deepEqual([stage(gone), gone.getMovementQueue().getMobility().canMove()], [40, true], type);
   }
 });
+
+// rsprox.net 711 t8156-8164: the last step at t8162, the line at t8164.
+test("the windswept tree after the quest: its line two ticks after the last step, with no swing, sound or logs", async (t) => {
+  const p = visitor(t, [2748, 3729, 0], 80, [I.AXE]);
+  const LINE = "Olaf Hradson has all the logs he needs for now.";
+  const sounds = [], swings = [];
+  const sound = p.getPacketSender().sendSoundEffect.bind(p.getPacketSender()), animate = p.performAnimation.bind(p);
+  p.getPacketSender().sendSoundEffect = (id, ...rest) => { sounds.push(id); return sound(id, ...rest); };
+  p.performAnimation = (animation) => { swings.push(animation.getId()); return animate(animation); };
+  await clickLoc(p, 18137, 2748, 3734);
+  let last = 0, said = null, tile = p.getLocation().clone();
+  for (let now = 1; now < 15 && said === null; now++) {
+    World.tick();
+    if (!tile.equals(p.getLocation())) { last = now; tile = p.getLocation().clone(); }
+    if (p.messages.includes(LINE)) said = now;
+  }
+  assert.ok(last > 0, "they walked up");
+  assert.equal(said, last + 2);
+  World.tick(6);
+  assert.deepEqual([p.messages.filter((text) => text === LINE).length, sounds, swings, has(p, I.LOGS)], [1, [], [], 0]);
+});

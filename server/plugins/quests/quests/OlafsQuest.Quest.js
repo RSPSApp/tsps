@@ -600,8 +600,8 @@ module.exports = function registerOlafsQuestQuest(api) {
       return false;
     }
     if (quest.getStage(player) < STAGE_STARTED) return false;
-    // The Wiki's line, "Windswept tree".
-    if (quest.isComplete(player)) player.sendMessage("Olaf Hradson has all the logs he needs for now.");
+    // Two ticks after the last step too, and nothing else (rsprox.net 711 t8156-8164).
+    if (quest.isComplete(player)) chats.arrive(player, () => player.sendMessage("Olaf Hradson has all the logs he needs for now."));
     else if (choppingAxe(player)) chats.arrive(player, () => chop(player));
     return true;
   }

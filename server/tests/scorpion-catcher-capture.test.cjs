@@ -37,7 +37,7 @@ function actor(t, at) {
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername("scorpion" + p.getIndex()); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
   p.setLocation(new core.Location(...at)); p.needsPlacement = false;
-  const f = { p, c: new ClientConnection(channel), heads: {}, sounds: [], log: [], tick: 0, scroll: {} };
+  const f = { p, c: new ClientConnection(channel), heads: {}, sounds: [], jingles: [], log: [], tick: 0, scroll: {} };
   f.c.player = p;
   const sender = p.getPacketSender();
   const spy = (name, record) => {
@@ -46,6 +46,7 @@ function actor(t, at) {
   };
   spy("sendInterfaceAnimation", (uid, animation) => { f.heads[uid] = animation; });
   spy("sendSoundEffect", (id) => f.sounds.push([f.tick, id]));
+  spy("sendJingle", (id) => f.jingles.push(id));
   spy("sendTypedMessage", (type, text) => f.log.push([f.tick, type === core.ChatType.SPAM ? "spam" : type, text]));
   spy("sendItemOnInterfaces", (uid, item, zoom) => { f.scroll[uid] = [item, zoom]; });
   spy("sendInterfacePosition", (uid, x, y) => { f.scroll.position = [x, y]; });
@@ -312,6 +313,7 @@ test("the hand-in: varp 76 to 6, varp 77 back to 0, and the scroll [1352 / 1278]
   for (let i = 0; i < 3; i++) tick(f);
   assert.equal(varp(f, 76), 6);
   assert.equal(varp(f, 77), 0);
+  assert.deepEqual(f.jingles, [154]);
   assert.equal(quest("alfred-grimhands-barcrawl").isComplete(f.p), true, "the crawl itself stays done");
   assert.deepEqual(f.scroll[(153 << 16) | 5], [457, 400]);
   assert.deepEqual(f.scroll.position, [78, 128]);

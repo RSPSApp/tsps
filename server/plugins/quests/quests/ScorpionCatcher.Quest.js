@@ -139,6 +139,9 @@ module.exports = function registerScorpionCatcherQuest(api) {
     [THIRD_SCORPION_NPC_ID, 4],
   ]);
 
+  /** The completion's jingle (t1352 / t1278). */
+  const COMPLETION_JINGLE = 154;
+
   const START_HOOK = "quest:scorpion-catcher:start";
   /** "finishing-up" ends with this action. */
   const COMPLETE_ACTION_ID = "QeBozC";
@@ -555,6 +558,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: 6625, label: "Strength" }],
+    completionJingleId: COMPLETION_JINGLE,
     scrollItemId: ItemIdentifiers.SCORPION_CAGE_2,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

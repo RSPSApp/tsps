@@ -288,8 +288,9 @@ All five recordings have the room (four solo, one duo).
 
 Recordings 843, 3285 and 3389.
 
-- Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
-- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that. Clicking a shell attacks nothing; a hit already on its way lands in full (up to 6 ticks later).
+- Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, its three hits landing with the swing, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
+- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that. Clicking a shell attacks nothing; a hit already on its way lands in full (up to 6 ticks later) and does not stop the shell's walk.
+- The ranged and magic ones fight from their spots, the melee one walks to its target. The Wiki's max hits are 18 (melee) and 22, 27 and 33 in Challenge Mode, before scaling.
 
 ## Vasa Nistirio, from rsprox captures
 
@@ -316,7 +317,7 @@ Recordings 820, 3282, 3389, 930011 and 930012.
 
 - The gap is two tiles deep. Invisible blockers (26209) stand past its far row, on the way on, until both guardians are down.
 - Stepping on the far row: both sweep (440, sound 2524 on the far row beside each); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
-- Melee 1203 (sound 2533); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360).
+- Melee 1203 (sound 2533); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360). They attack every 4 ticks once hit and never leave their place; the rock goes through Protect from Melee.
 - Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all." and the seeds on the far row beside it; with both down the gap opens 3 ticks after.
 
 ## Skeletal Mystics, from rsprox captures
@@ -408,7 +409,7 @@ All five recordings.
 
 **Derived, not from a source** (to check): Vespula grounded 33 ticks; tightrope barrier tile turn; the team-size names between Solo and 24+.
 
-**Known differences:** none remain from the ones listed before this change: the Guardian's Challenge Mode max hit is the Wiki's 33, the chest clears its reward-book varbit as it closes, the Olm's parts rise from their dormant forms, and Lightning's block has its own line.
+**Known differences:** none remain from the ones listed before this change: the Guardian's Challenge Mode max hit is the Wiki's 33 (the Vanguards' 27 and 33), the chest clears its reward-book varbit as it closes, the Olm's parts rise from their dormant forms, and Lightning's block has its own line.
 
 **Not built:** the Timeboard's own cache-style interface; its records, message and Read exist, and Read shows a guessed message-box layout.
 

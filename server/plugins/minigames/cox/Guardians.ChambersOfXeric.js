@@ -325,10 +325,6 @@ function guardianCombat(api) {
       return !npc.__coxCrumbled;
     }
 
-    canPursue() {
-      return false;
-    }
-
     start(npc, target) {
       const room = npc.__coxRoom;
       if (room instanceof GuardiansRoom && target?.isPlayer?.()) room.attack(npc, target.getAsPlayer());

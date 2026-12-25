@@ -682,6 +682,7 @@ const TREES = [
   },
   {
     name: "burnt tree",
+    members: true,
     objectNames: ["Burnt tree"],
     action: "Chop down",
     requiredLevel: 1,

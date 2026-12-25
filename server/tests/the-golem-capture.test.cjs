@@ -418,12 +418,28 @@ test("t1931-1941: after the quest Elissa's menu has no letter option", async (t)
   ]);
 });
 
-test("the letter read before the quest starts moves nothing", async (t) => {
-  const f = actor(t, { items: [[I.LETTER_2, 1]] });
+test("the letter read before the start counts (rsprox.com 2f3fc822 t16812-16828, 27244c35 t7100-7119), busy while it is open", async (t) => {
+  const f = actor(t, { tile: [3374, 3430, 0], items: [[I.LETTER_2, 1]] });
   await itemOption(f, I.LETTER_2, "Read");
-  assert.equal(f.player.getAttribute(A.LETTER) ?? 0, 0);
+  assert.equal(varbit(f, V.B), 1);
+  assert.equal(stage(f), S.UNSTARTED);
   const strings = new Map(f.calls.filter((c) => c.name === "sendString").map((c) => [c.args[1], c.args[0]]));
-  assert.equal(strings.get((220 << 16) | 3), "Dearest Varmen,", "it still reads");
+  assert.equal(strings.get((220 << 16) | 3), "Dearest Varmen,");
+  assert.equal(varbit(f, 12393), 1);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  assert.equal(varbit(f, 12393), 0);
+  // Elissa isn't asked about it before the quest is started (ours).
+  const elissa = h.spawn(f, ELISSA, [3374, 3429, 0]);
+  const before = await play(f, () => h.talk(f, elissa), ["Sorry, I need to go."]);
+  assert.equal(before[1], "MENU[Select an option]: What do you do here?|What is this place?|Sorry, I need to go.");
+  f.player.setLocation(new h.core.Location(...UZER));
+  await play(f, async () => h.talk(f, h.spawn(f, GOLEM, GOLEM_TILE)), ["Yes."]);
+  assert.equal(stage(f), S.REPAIR);
+  assert.equal(varbit(f, V.B), 1, "kept through the start");
+  f.player.setLocation(new h.core.Location(3374, 3430, 0));
+  await play(f, () => h.talk(f, elissa), ["I found a letter in the desert with your name on."]);
+  assert.equal(varbit(f, V.B), 2);
 });
 
 test("t463-479: the bookcase: the search line, the notes two ticks later, then 'already have' with them", async (t) => {

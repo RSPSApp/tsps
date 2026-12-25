@@ -82,8 +82,8 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   clay. The fourth box is followed by the golem's lines. Before the start: "Maybe you should ask the golem
   first!" (Wiki).
 - **The letter** (113-117): a world spawn at 3479,3092 (Wiki, `ground-items.json`), as is the strange
-  implement at 2713,4913. Read sets golem_b 1 and shows interface 220; read before the quest starts it moves
-  nothing (ours: no recording reads it then).
+  implement at 2713,4913. Read sets golem_b 1 and shows interface 220, with busy (varbit 12393) set until it
+  closes, before the quest starts too (rsprox.com `2f3fc822` tick 16812, `27244c35` ticks 7100-7105).
 - **Stairs**: Climb-down 6373 from 3491,3090 lands on 2721,4886 (129); Climb-up 6372 lands on 3491,3090
   (1127). No animation.
 - **Elissa** (338-388): her first two menus end with "Sorry, I need to go.", which ends the talk with that
@@ -159,7 +159,7 @@ The Wiki's wording is kept; the capture says:
 - Ours (no source): the Crafting refusals for the repair and the program, the full-inventory refusal at the
   throne, the skull shutting a tick after the implement
   when no program is carried (Wiki: it shuts; the delay is not recorded), Elissa's letter option hidden until
-  the letter is read, the letter read before the start moving nothing, and the key giving no statuette once
+  the letter is read and the quest started, and the key giving no statuette once
   one is in its alcove.
 - Black dye's Empty option does nothing; no recording empties it.
 - The quest-history varbits (last_quest_*, last_started_*, last_completed_*) live sends are not sent by

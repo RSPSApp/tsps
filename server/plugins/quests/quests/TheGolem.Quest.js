@@ -251,6 +251,8 @@ module.exports = function registerTheGolemQuest(api) {
   /** The book's 16 pages, as captured (ticks 488-497). */
   const NOTES_PAGES = require("../data/the-golem-notes-book.json");
 
+  /** Players with Varmen's letter open: other letters share the interface. */
+  const readingLetter = new WeakSet();
   /** Players whose bookcase search is under way (two ticks). */
   const searching = new WeakSet();
   /** Players whose program conversation is playing: its last line completes the quest. */
@@ -604,8 +606,8 @@ module.exports = function registerTheGolemQuest(api) {
     }
     if (notice.npcId === CURATOR_NPC_ID) orderCuratorMenu(notice);
     if (notice.npcId !== ELISSA_NPC_ID) return;
-    // Ours before the letter is read (no capture talks to her then); tick 1934 after the quest.
-    if (!quest.isComplete(notice.player) && letterProgress(notice.player) >= LETTER_READ) return;
+    // Ours before the letter is read or the quest is started (no capture talks to her then); tick 1934 after the quest.
+    if (quest.isStarted(notice.player) && !quest.isComplete(notice.player) && letterProgress(notice.player) >= LETTER_READ) return;
     if (!notice.options.some((option) => option.text === LETTER_OPTION)) return;
     notice.options = notice.options.filter((option) => option.text !== LETTER_OPTION);
   }
@@ -699,6 +701,7 @@ module.exports = function registerTheGolemQuest(api) {
   /** Tick 1442: the skull shuts as the completion scroll closes. */
   function handleInterfaceClosed({ player, interfaceId }) {
     if (interfaceId === TIMELINE_GROUP) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    if (interfaceId === LETTER_GROUP && readingLetter.delete(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     if (interfaceId === COMPLETED_SCROLL_GROUP && headOpen(player) && quest.isComplete(player)) shutSkull(player);
   }
 
@@ -714,8 +717,8 @@ module.exports = function registerTheGolemQuest(api) {
     const option = String(event.option ?? "").toLowerCase();
     if (!option.includes("read")) return;
     if (event.itemId === LETTER_ITEM_ID) {
-      // Ours: the letter is a world spawn; read before the start it moves nothing (no capture reads it then).
-      if (letterProgress(event.player) === 0 && quest.isStarted(event.player)) setLetterProgress(event.player, LETTER_READ);
+      // Read before the start too (rsprox.com 2f3fc822 tick 16812, 27244c35 tick 7100).
+      if (letterProgress(event.player) === 0) setLetterProgress(event.player, LETTER_READ);
       showLetter(event.player);
       event.handled = true;
       return;
@@ -732,6 +735,9 @@ module.exports = function registerTheGolemQuest(api) {
     LETTER_LINES.forEach((line, index) => sender.sendString(line, (LETTER_GROUP << 16) | (index + 1)));
     sender.sendInterfaceScript(2524, [-1, -1]);
     sender.sendInterface(LETTER_GROUP);
+    // busy from opening to closing (27244c35 ticks 7100-7105).
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    readingLetter.add(player);
   }
 
   // --- The golem ---------------------------------------------------------------------------------

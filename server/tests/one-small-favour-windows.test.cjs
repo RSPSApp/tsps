@@ -35,6 +35,13 @@ const ON = {
   "an item box of a talk": [() => playTo(TALKS["the forester, first"], ["I need to talk to you about red mahogany.", "Okay, I'll take your axe to get it sharpened."], "The Jungle Forester hands you")],
   "the start's menu": [() => playTo(TALKS["Yanni, the start"], ["Is there anything else interesting to do around here?"], "Yes.|No."), "Yes."],
   "the finish's box": [() => playTo(TALKS["Yanni, the finish"], ["Here's the red mahogany you asked for."], "Yanni offers you two unusual")],
+  "the Apothecary's empty box": [async () => {
+    const f = await playTo(TALKS["the Apothecary, first"], ["Talk about One Small Favour."], "No problem, pleased to help.");
+    await answer(f);
+    for (let i = 0; i < 4 && h.shown(f); i++) await answer(f);
+    assert.deepEqual([h.shown(f), f.player.getPacketSender().getChatboxGroupId()], [null, 229]);
+    return f;
+  }],
   "a box outside a talk, a light's": [async () => {
     const f = worker({ stage: 120, at: AT_LIGHT, items: [1607], attributes: { [MULTI]: 0xff << 1 } });
     await useOn(f, 1607, 5823, [2545, 2969]);

@@ -62,6 +62,107 @@ async function menuOf(f) {
   return h.shown(f)?.text.split("|") ?? [];
 }
 
+// ------------------------------------------------------------------ the Apothecary, Sanfew, Cromperty
+
+/** Plays on from here: each line with the ticks the empty box before it stood, and what the partner's body did. */
+async function hear(f, npc, lines) {
+  const said = [], moves = [], perform = npc.performAnimation;
+  npc.performAnimation = function (animation) { moves.push([animation.getId(), animation.getDelay?.()]); return perform.call(this, animation); };
+  try {
+    for (let i = 0; i < lines; i++) {
+      await answer(f);
+      let empty = 0;
+      while (!h.shown(f) && empty < 5) {
+        assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, "an empty box");
+        empty++;
+        h.tick(f);
+      }
+      said.push([h.shown(f)?.text.slice(0, 30), empty]);
+    }
+  } finally { npc.performAnimation = perform; }
+  return { said, moves };
+}
+
+test("the Apothecary at 60: an empty box for a tick where he turns, picks up the salts and stumbles (e7f12737 t1382-t1405)", async () => {
+  const f = await playTo(TALKS["the Apothecary, first"], ["Talk about One Small Favour."], "Wow that was surprisingly easy!");
+  const { said, moves } = await hear(f, partners.get(N.APOTHECARY), 7);
+  assert.deepEqual(said, [["No problem, pleased to help.", 0], ["Oh...but...what about the brea", 1], ["Oh, yes, breathing salts...erm", 0], ["Ok...", 0],
+    ["Yep, here they are....", 0], ["The Apothecary gets out a jar ", 1], ["Oh blimey...I've dropped the p", 1]]);
+  assert.deepEqual(moves, [[827, 30], [846, 30]]);
+  assert.equal(h.stage(f), 62);
+  f.leave();
+});
+
+test("the Apothecary at 62, a talk left before the pot is smashed: he is asked for Horvik's salts and gets them out again (e7f12737 t1406-t1433)", async () => {
+  const f = await begin(TALKS["the Apothecary, the salts not shown yet"]);
+  await answer(f);
+  await answer(f, "Talk about One Small Favour.");
+  const lines = [];
+  for (let i = 0; i < 12 && lines.length < 6; i++) {
+    if (h.shown(f)) { lines.push(h.shown(f).text); await answer(f); } else h.tick(f);
+  }
+  assert.deepEqual(lines.map((text) => text.slice(0, 30)), ["What about the breathing salts", "Oh, yes, breathing salts...erm", "Ok...", "Yep, here they are....",
+    "The Apothecary gets out a jar ", "Oh blimey...I've dropped the p"]);
+  assert.equal(lines[0], "What about the breathing salts for Horvik?");
+  assert.equal(h.stage(f), 63, "smashed as that line is continued");
+  assert.equal(count(f, I.TINCTURE), 1, "one tincture");
+  f.leave();
+});
+
+test("an empty box that is left stays left: a step away at it ends the Apothecary's talk", async () => {
+  const f = await playTo(TALKS["the Apothecary, the salts not shown yet"], ["Talk about One Small Favour."], "Yep, here they are....");
+  await answer(f);
+  assert.equal(h.shown(f), null);
+  await f.connection.dispatch([{ type: "move", worldX: HERE[0] - 1, worldY: HERE[1], modifierFlags: 0, run: false }]);
+  h.ticks(f, 6);
+  assert.deepEqual([h.shown(f), f.player.getPacketSender().getChatboxGroupId(), h.stage(f)], [null, -1, 62]);
+  f.leave();
+});
+
+test("Sanfew's menu names the dwarf only once he has been asked about dwarves (e7f12737 t1911-t1923, fc1f7ab9 t1892-t1904)", async () => {
+  const f = await playTo(TALKS["Sanfew, first"], ["Are you taking any new initiates?"], "How does someone become");
+  assert.equal(h.shown(f).text, "How does someone become an initiate?|Do you accept dwarves?|Ok, thanks.");
+  await answer(f, "How does someone become an initiate?");
+  await menuOf(f);
+  assert.equal(h.shown(f).text, "How does someone become an initiate?|Do you accept dwarves?|Ok, thanks.");
+  await answer(f, "Do you accept dwarves?");
+  await menuOf(f);
+  const all = "How does someone become an initiate?|Do you accept dwarves?|A dwarf I know wants to become an initiate.|Ok, thanks.";
+  assert.equal(h.shown(f).text, all);
+  await answer(f, "How does someone become an initiate?");
+  await menuOf(f);
+  assert.equal(h.shown(f).text, all, "and it stays");
+  f.leave();
+  const g = await playTo(TALKS["Sanfew, first"], ["Are you taking any new initiates?"], "How does someone become");
+  assert.equal(h.shown(g).text.includes("A dwarf I know"), false, "another talk starts over");
+  g.leave();
+});
+
+test("Cromperty goes straight to his questions without the essence claim (7f3bb30e t3442-t3451)", async () => {
+  const f = await begin(TALKS["Cromperty, the oxide"]);
+  await answer(f);
+  assert.match(h.shown(f).text, /^You must be /);
+  f.leave();
+  const g = await begin({ ...TALKS["Cromperty, the oxide"], stage: 0, items: [] });
+  await answer(g);
+  assert.match(h.shown(g).text, /^Chat\./, "his own page keeps its menu");
+  g.leave();
+});
+
+test("Arhein introduces himself to a player he hasn't met, once (a21ec6db t7439-t7455)", async () => {
+  const f = await begin(TALKS["Arhein, never met"]);
+  for (const [who, words] of [["Arhein", "Hello there!"], ["PLAYER", "Hello! Who are you?"], ["Arhein", "The name's Arhein. I'm a local merchant."]]) {
+    assert.deepEqual([h.shown(f).who, h.shown(f).text.startsWith(words)], [who, true], words);
+    await answer(f);
+  }
+  assert.ok(h.shown(f).text.split("|").includes("I need to talk T.R.A.S.H. to you."));
+  assert.equal(f.player.getAttribute("current-affairs:arhein-met"), true);
+  await escape(f);
+  await h.talk(f, partners.get(N.ARHEIN));
+  assert.equal(h.shown(f).text, "Hello again!");
+  f.leave();
+});
+
 // ------------------------------------------------------------------ the airtight pot, the note and the scroll
 
 test("the scroll: the mahogany log at zoom 400, 78 across and 128 down, with jingle 154 (c5626bac t2837)", async () => {

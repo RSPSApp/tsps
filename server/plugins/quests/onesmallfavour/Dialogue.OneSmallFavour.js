@@ -137,8 +137,8 @@ module.exports = function attachDialogue(api, osf) {
     }
     if (npcId === NPC.APOTHECARY) {
       const ask = `${A}asking-the-apothecary-for-medicine`;
-      if (stage === STAGE.HORVIK) return ask;
-      if (stage === STAGE.TINCTURE || stage === STAGE.POT_SMASHED) {
+      if (stage === STAGE.HORVIK || stage === STAGE.TINCTURE) return ask;
+      if (stage === STAGE.POT_SMASHED) {
         return `${ask}-speaking-to-the-apothecary-after-refusing-to-go-to-barbarian-village`;
       }
       if (stage > STAGE.POT_SMASHED && stage < STAGE.POT_LIDS) return `${ask}-returning-to-the-apothecary-without-the-airtight-pot`;
@@ -392,6 +392,25 @@ module.exports = function attachDialogue(api, osf) {
     const { player } = notice;
     if (!player) return;
     const options = notice.options ?? [];
+    const apothecary = notice.npcId === NPC.APOTHECARY && findOption(options, "Talk about One Small Favour.");
+    if (apothecary) {
+      const steps = apothecaryFavour(apothecary.steps, state.getStage(player));
+      if (steps) notice.options = options.map((option) => (option === apothecary ? { ...option, steps } : option));
+      return;
+    }
+    // Cromperty's "Chat." is a choice only beside the essence claim, which his own unit takes out without the Ardougne
+    // Diary's reward: 7f3bb30e t3442-t3451 goes straight on.
+    if (isPage(notice.playing?.page) && NPC.CROMPERTY.has(notice.npcId) && options.length === 1 && options[0].text === "Chat.") {
+      notice.direct = true;
+      return;
+    }
+    // Sanfew's menu has the dwarf only once he has been asked about dwarves (e7f12737 t1911-t1923, fc1f7ab9 t1892-t1904).
+    const dwarf = notice.npcId === NPC.SANFEW && findOption(options, "A dwarf I know wants to become an initiate.");
+    if (dwarf) {
+      if (notice.chosen === "Do you accept dwarves?") askedOfDwarves.add(notice.playing);
+      if (!askedOfDwarves.has(notice.playing)) notice.options = options.filter((option) => option !== dwarf);
+      return;
+    }
     const released = findOption(options, "I've released Petra, she should have returned.");
     if (released && notice.npcId === NPC.FARSIGHT) {
       const stage = state.getStage(player);
@@ -423,6 +442,42 @@ module.exports = function attachDialogue(api, osf) {
       if (!gem) return;
       notice.options = options.map((option) => (option === gemOption ? fillGem(option, gem) : option));
     }
+  }
+
+  /** Talks in which Sanfew has been asked whether he accepts dwarves. */
+  const askedOfDwarves = new WeakSet();
+
+  /**
+   * The Apothecary's breathing salts. At 62 he is asked after them alone, "for Horvik", and gets them out again: the pot is
+   * smashed only on the line that sets 63 (e7f12737 t1406-t1433, after a talk left at t1406). An empty box with no continue
+   * stands for a tick where he turns to look for them, picks them up and stumbles (t1385, t1400, t1404).
+   */
+  function apothecaryFavour(steps, stage) {
+    if (stage !== STAGE.HORVIK && stage !== STAGE.TINCTURE) return null;
+    const played = [];
+    for (const step of steps ?? []) {
+      played.push(step);
+      const emptyBox = APOTHECARY_PAUSES.get(step.id ?? step.text);
+      if (emptyBox) played.push({ type: "action", id: emptyBox });
+    }
+    if (stage === STAGE.HORVIK) return played;
+    const looking = played.findIndex((step) => String(step.text).startsWith("Oh, yes, breathing salts...erm"));
+    return looking < 0 ? null : [{ player: "What about the breathing salts for Horvik?" }, ...played.slice(looking)];
+  }
+
+  /** The empty box for a tick, and the talk after it if it is still the one waiting. */
+  function emptyBox(event, animation) {
+    const { player, npc } = event;
+    const dialogues = player.getDialogueManager();
+    const sender = player.getPacketSender();
+    event.handled = true;
+    event.wait = (resume) => {
+      const waiting = dialogues.getCurrent();
+      const owner = dialogues.getOwner() ?? {}, going = talks.going(event); // the talk's own box
+      if (animation) npc?.performAnimation?.(new api.core.Animation(animation, 30));
+      sender.withChatboxOwner(owner, () => api.core.StatementDialogue.send(player, "", false));
+      osf.later(player, 1, () => { if (going() && dialogues.getCurrent() === waiting && sender.getChatboxOwner() === owner) resume(); });
+    };
   }
 
   function fillWith(value, fill) {
@@ -584,6 +639,15 @@ module.exports = function attachDialogue(api, osf) {
     [NPC.SHANKS, "Well...the choice is yours! Do like me and never do favours", STAGE.AXE, STAGE.SHANKS],
   ];
 
+  /** arhein_met, which Current Affairs sets on "The name's Arhein. ..." and saves. */
+  const ARHEIN_MET_VARBIT = 18283;
+  /** To a player he hasn't met, Arhein introduces himself before the menu (a21ec6db t7439-t7455). */
+  const ARHEIN_INTRODUCTION = [
+    { player: "Hello! Who are you?" },
+    { type: "line", speaker: "Arhein", speaker_ids: [NPC.ARHEIN],
+      text: "The name's Arhein. I'm a local merchant. I have a variety of useful goods to sell here, and I also use my ship to deliver various items further afield." },
+  ];
+
   /** Lines that hand something over (the transcript says so in words, with no step of its own). */
   const LINE_GIFTS = [
     [NPC.FORESTERS, "I know. Another jungle forester found it and returned it to me.", ITEM.BLUNT_AXE, (s) => s >= STAGE.AXE && s < STAGE.BRIAN],
@@ -597,6 +661,11 @@ module.exports = function attachDialogue(api, osf) {
     const npcId = idOf(event);
     const text = String(event.text ?? "");
     const stage = state.getStage(player);
+    if (npcId === NPC.ARHEIN && text === "Hello again!" && player.getPacketSender().getVarbit(ARHEIN_MET_VARBIT) === 0) {
+      event.text = "Hello there!";
+      event.steps = ARHEIN_INTRODUCTION;
+      return;
+    }
     const after = event.after;
     const then = (action) => {
       event.after = () => {
@@ -652,7 +721,7 @@ module.exports = function attachDialogue(api, osf) {
   /**
    * Body animations live plays with a line: `show` as the line appears, `continue` as the player continues past it
    * (the box after it). Tindel's quarrel (t4118-4136, anger1-4 on whoever speaks), the Apothecary picking up the salts
-   * and stumbling (t2154, t2157), Farsight compiling the report (t6205).
+   * and stumbling are behind his empty boxes (EMPTY_BOXES), Farsight compiling the report (t6205).
    */
   const LINE_ANIMATIONS = [
     [NPC.TINDEL, "I'm not paying you 100 coins for that stinky mattress.", "player", 1743, "show"],
@@ -662,10 +731,16 @@ module.exports = function attachDialogue(api, osf) {
     [NPC.TINDEL, "Get out!", "npc", 1745, "show"],
     [NPC.TINDEL, "GLADLY!", "player", 1746, "show"],
     [NPC.TINDEL, "Grrrr!", "npc", 1746, "show"],
-    [NPC.APOTHECARY, "Yep, here they are....", "npc", 827, "continue"],
-    [NPC.APOTHECARY, "Oh blimey...I've dropped the pot and smashed it!", "npc", 846, "show"],
     [NPC.FARSIGHT, "Oh, thanks so much...you can't believe how helpful it is", "npc", 909, "continue"],
   ];
+  /** What the Apothecary does behind each empty box, by the step it follows and by the box. */
+  const APOTHECARY_PAUSES = new Map([
+    ["No problem, pleased to help.", "osf:empty-box"],
+    ["Yep, here they are....", "osf:empty-box-pick-up"],
+    ["qbL14u", "osf:empty-box-stumble"],
+  ]);
+  const PICK_UP_SALTS = 827, STUMBLE = 846;
+  const EMPTY_BOXES = new Map([["osf:empty-box", null], ["osf:empty-box-pick-up", PICK_UP_SALTS], ["osf:empty-box-stumble", STUMBLE]]);
   const GANG_LAUGH_CUE = "Good...I mean great! Come back when Sanfew has";
 
   const pendingGem = new WeakMap();
@@ -791,6 +866,10 @@ module.exports = function attachDialogue(api, osf) {
     if (event.kind === "message") return handleMessage(event);
     const { player, stepId } = event;
     if (!player || !onPage(event)) return;
+    if (EMPTY_BOXES.has(stepId)) {
+      emptyBox(event, EMPTY_BOXES.get(stepId));
+      return;
+    }
     switch (stepId) {
       case "xC0PO1": // Brian keeps the axe (t925)
         take(player, ITEM.BLUNT_AXE, 1);

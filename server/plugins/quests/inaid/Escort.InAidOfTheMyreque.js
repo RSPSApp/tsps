@@ -715,8 +715,12 @@ module.exports = function attachEscort(context) {
       return;
     }
     if (raw === "Very well. I'm ready, lead the way." && now >= STAGE.MEMBERS_TOLD && now <= STAGE.ESCORT) {
-      // The chat closes and the map opens (t3364); the chain's own close comes first.
-      request.after = () => common.later(player, 1, openMap);
+      // The map opens as the chat closes (f46dc501 t7202), so the talk ends here first.
+      request.after = () => {
+        common.Talk.close(player);
+        const still = staying(player);
+        player.getPacketSender().afterInterfaceRemoval(() => still() && openMap(player));
+      };
       return;
     }
     if (raw.startsWith("There's that tasty morsel Ivan!")) {

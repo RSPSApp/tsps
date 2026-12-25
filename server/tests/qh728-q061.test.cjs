@@ -835,7 +835,7 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   talk(p, ivan);
   until(p, "Very well. I'm ready, lead the way.");
   cont(p);
-  tick();
+  p.getPacketSender().flushAfterInterfaceRemoval(); // the end of the turn
   assert.equal(p.getInterfaceId(), 53, "the route map");
 
   // --- The swamp (315): route 2, the ambush copy, three juvinates down, the second leg to Paterdomus.

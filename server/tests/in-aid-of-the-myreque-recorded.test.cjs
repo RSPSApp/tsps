@@ -83,7 +83,6 @@ async function mapFor(t) {
 test("route 1: through Canifis, on its own ground, with two level 75 juvinates (t7208-7350)", async (t) => {
   const f = await mapFor(t);
   await h.continueLine(f);
-  h.tick(f);
   await send(f, widget(53, 23));
   await send(f, widget(53, 38));
   h.tick(f);
@@ -149,4 +148,11 @@ test("menus: the town's goodbyes, the greetings about the chest and the answers 
   await h.choose(store, "I'd like to help fix up the town.");
   const rest = await toMenu(store);
   assert.ok(rest.length > 1 && !rest.includes("I'd like to help fix up the town.") && !rest.includes("What should I do now?"), JSON.stringify(rest));
+});
+
+test("map: the route map opens on the tick Ivan's last line closes (t7202)", async (t) => {
+  const f = await mapFor(t);
+  await send(f, answer(f));
+  assert.equal(f.player.getInterfaceId(), 53, "with the continue, not a tick later");
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
 });

@@ -14,15 +14,20 @@
  *   4 read the Envoy to Varlamore - the Read action alone sets this and it is
  *   what opens the Crabclaw Caves (finding the book does not advance the stage),
  *   5 met Artur in the caves, 6 killed the Sand Snake, 7 looted the Royal
- *   Accord, 8 Artur returned home, 9 complete.
- * The durable stages 5-9 are sent as the Quest Helper/cache varbit values
- * 8, 9, 10, 10 and 11; script 4029 marks 6027 complete at >= 11. The wire
- * names the next action, so the caves are worth 6 (descend) and 7 (Artur)
- * while the durable stage is still 4, and each leg turns one step further on.
+ *   Accord, 9 complete. 8 was "Artur told to go home": he is home from 7 on, and
+ *   an old save at 8 goes on as one at 7.
+ * The durable stages 5-9 are sent as the recorded varbit values 8, 9, 10, 10 and
+ * 11; script 4029 marks 6027 complete at >= 11. While the durable stage is still 4
+ * the varbit goes 4, 6 (the climb into the caves) and 7 (the climb down to Artur),
+ * kept in CAVES_ATTRIBUTE.
  * Varbit 6028 "hosidiusquest_reward" (bit 6) is set on completion; varbit 6029
  * "hosidiusquest_favour" (bit 7) is deliberately left alone (Kourend favour was
  * removed in 2024). Varbit 12153 "hosidiusquest_artur_vis" (bit 8) drives the
- * 7925->7898 house transform and is set when Artur goes home.
+ * 7925->7898 house transform and is set as the Accord is found.
+ *
+ * Recordings, both whole runs on normal worlds, revision 243, called A and B below:
+ *   A rsprox.com d174517363d44f45a4cc72e23763a6b9, ticks 1568-2552;
+ *   B rsprox.com 8d60194028b5415c94bb8c95f77d07ad, ticks 272-1278.
  *
  * Requirements (OSRS Wiki): Client of Kourend (asked through the shared
  * "quest:is-complete" event, so it reads false until that quest is complete) and
@@ -32,13 +37,12 @@
  * "Lunch by the Lancalliums" page for Kharedst's memoirs, the Hosidius graceful
  * recolour and the Nightmare Zone Sand Snake unlock.
  *
- * Cave objects (cache dump at 1639-1721, 9746-9849; RuneLite gameval names in
- * brackets): 31690 Cave [HOSIDIUSQUEST_CAVE_ENTRANCE] at 1644,3449, 31691 Sand
- * pile [CAVE_EXIT], 31692 Tunnel entrance [ROPE_TOP], 31693 Rope [ROPE_BOTTOM],
- * and 31703 Chest at 1700,9753. The crevice, stepping stones and rocks between them are Agility shortcuts
- * (plugins/skills/data/agility-shortcuts.json). The instanced part
- * of the OSRS caves is a shared map here; Artur (7898) and the Sand Snake (7903)
- * are owner-only plugin spawns, so nobody else sees or fights them.
+ * Cave objects (RuneLite gameval names in brackets): 31690 Cave
+ * [HOSIDIUSQUEST_CAVE_ENTRANCE] at 1644,3449, 31691 Sand pile [CAVE_EXIT], 31692
+ * Tunnel entrance [ROPE_TOP], 31693 Rope [ROPE_BOTTOM] and 31703 Chest at
+ * 1700,9753. The crevice, stepping stones and rocks between them are Agility
+ * shortcuts (plugins/skills/data/agility-shortcuts.json). Below the tunnel is the
+ * player's own copy of the map (../depthsofdespair/Chamber.DepthsOfDespair.js).
  *
  * Gaps/approximations:
  * - Palace/King variants of the family (A Kingdom Divided) are out of scope;
@@ -49,6 +53,12 @@
  */
 module.exports = function registerDepthsOfDespairQuest(api) {
   const { giveReward } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { forced, stopRun } = require("../../skills/agility/StopRun.Agility");
+  const { afterArrival } = require("../../objects/ArriveDelay");
+  const { taken } = require("../../world/Landing");
+  const createChamber = require("../depthsofdespair/Chamber.DepthsOfDespair");
   const {
     DialogueChainBuilder,
     ItemIdentifiers,
@@ -59,7 +69,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     PlayerDialogue,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, openBook, bookPagesFromSpreads } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, openBook, bookPagesFromSpreads } = require("../QuestRuntime");
 
   const PAGE = "The Depths of Despair";
   const START_HOOK = "quest:the-depths-of-despair:start";
@@ -80,34 +90,21 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const STAGE_MET_ARTUR = 5;
   const STAGE_SNAKE_KILLED = 6;
   const STAGE_ACCORD_LOOTED = 7;
-  const STAGE_ARTUR_HOME = 8;
   const STAGE_COMPLETE = 9;
 
-  // Quest Helper loadSteps() keys are the cache varbit values: 0 Lord, 1
-  // Olivia, 2 Galana, 3 find/read the Envoy, 4 enter the caves, 6 lower caves,
-  // 7 talk to Artur, 8 kill the snake, 9 loot the chest, 10 return to Lord.
-  // The cache's script 4029 only marks varbit 6027 complete at 11 (`>= 11`),
-  // which the final hand-in reaches. The wire names the NEXT action, so the
-  // durable dialogue stages (which are already behind the player) map one step
-  // further on: met Artur -> kill the snake (8), snake killed -> chest (9),
-  // chest emptied -> return to the Lord (10), Artur home -> the Lord (10),
-  // complete -> 11. Inside the caves the durable stage is still "read the
-  // Envoy" (4), so the location adds the two native cave values: 6 for the
-  // descent and 7 for the chamber where Artur waits.
+  // The varbit names the next action (Quest Helper's steps have the same keys): 4 enter the caves, 6 go down them, 7 speak to
+  // Artur, 8 kill the snake, 9 search the chest, 10 return to the Lord, 11 complete. A ticks 1592, 1649, 1819, 1998, 2107, 2267,
+  // 2318, 2379, 2391 and 2544; B the same, ticks 302-1274.
+  const CAVES_ATTRIBUTE = "depths-of-despair:caves";
   const WIRE_ENTER_CAVES = 4;
   const WIRE_LOWER_CAVES = 6;
   const WIRE_ARTUR = 7;
   const CANONICAL_WIRE_BY_STAGE = { 5: 8, 6: 9, 7: 10, 8: 10, 9: 11 };
 
-  /** The native wire value for a durable stage, following the player's location. */
+  /** The native wire value for a durable stage; how far down the caves the player has been tells the values of stage 4 apart. */
   function wireValue(stage, player) {
     if (stage <= STAGE_GALANA) return stage;
-    if (stage === STAGE_READ_BOOK) {
-      const location = player?.getLocation?.();
-      if (inZone(CAVE_CHAMBER_ZONE, location)) return WIRE_ARTUR;
-      if (inZone(CAVE_ZONE, location)) return WIRE_LOWER_CAVES;
-      return WIRE_ENTER_CAVES;
-    }
+    if (stage === STAGE_READ_BOOK) return Math.max(WIRE_ENTER_CAVES, Number(player?.getAttribute?.(CAVES_ATTRIBUTE)) || 0);
     return CANONICAL_WIRE_BY_STAGE[stage] ?? stage;
   }
 
@@ -123,14 +120,14 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     NpcIdentifiers.ELENA_HOSIDIUS, // 10982
     NpcIdentifiers.ELENA_HOSIDIUS_3, // 11034 - house 11144 resolves here
   ]);
+  const CHAMBER_ARTUR_NPC_ID = NpcIdentifiers.ARTUR_HOSIDIUS_2; // 7899, in both recordings
   const ARTUR_NPC_IDS = new Set([
-    NpcIdentifiers.ARTUR_HOSIDIUS, // 7898 - cave spawn and 7925 house transform
-    NpcIdentifiers.ARTUR_HOSIDIUS_2, // 7899
+    NpcIdentifiers.ARTUR_HOSIDIUS, // 7898 - the 7925 house transform
+    CHAMBER_ARTUR_NPC_ID,
   ]);
   const BUTLER_NPC_ID = NpcIdentifiers.BUTLER_JARVIS; // 7900
   const OLIVIA_NPC_ID = NpcIdentifiers.CHEF_OLIVIA; // 7901
   const GALANA_NPC_ID = NpcIdentifiers.GALANA; // 7902
-  const CAVE_SON_NPC_ID = NpcIdentifiers.ARTUR_HOSIDIUS; // 7898 HOSIDIUSQUEST_SON
   const SAND_SNAKE_NPC_ID = NpcIdentifiers.SAND_SNAKE_2; // 7903 HOSIDIUSQUEST_SNAKE
   const QUEST_SPEAKER_NPC_IDS = new Set([
     ...LORD_NPC_IDS,
@@ -162,16 +159,12 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const HOSIDIUS_HOUSE_ZONE = { minX: 1770, maxX: 1800, minY: 3555, maxY: 3585, levels: [0, 1, 2] };
   const LIBRARY_ZONE = { minX: 1600, maxX: 1665, minY: 3780, maxY: 3835, levels: [0, 1, 2] };
   const CAVE_ZONE = { minX: 1630, maxX: 1730, minY: 9720, maxY: 9870, levels: [0, 1] };
-  // The lower chamber (Artur, the Sand Snake and the chest); the Quest Helper's
-  // "downstairs in the caves" zone, which is where the native wire is 7.
-  const CAVE_CHAMBER_ZONE = { minX: 1670, maxX: 1701, minY: 9742, maxY: 9763, levels: [0, 1] };
 
-  const CAVE_ENTRY_TILE = { x: 1646, y: 9848 }; // agent transports.json: the tile the sand pile is climbed from
-  const CAVE_SURFACE_TILE = { x: 1644, y: 3448 };
-  const CAVE_ARTUR_TILE = { x: 1681, y: 9748 };
-  const CAVE_SNAKE_TILE = { x: 1694, y: 9750 };
-  const LOWER_CHAMBER_TILE = { x: 1678, y: 9748 };
-  const UPPER_CAVE_TILE = { x: 1671, y: 9800 };
+  const CAVE_ENTRY_TILE = new Location(1646, 9848, 0); // A tick 2108, B tick 951
+  const CAVE_SURFACE_TILE = new Location(1644, 3448, 0);
+  const UPPER_CAVE_TILE = new Location(1671, 9800, 0);
+  const CLIMB_DOWN_ANIMATION = 827; // human_pickupfloor
+  const CLIMB_UP_ANIMATION = 828; // human_reachforladder
 
   /**
    * The Envoy to Varlamore, page by page: the first two pages as recorded (rsprox.com d174517363d44f45a4cc72e23763a6b9 tick
@@ -181,9 +174,17 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const ENVOY_PAGES = bookPagesFromSpreads(require("../data/varlamore-envoy-book.json"));
 
   let quest;
-  const caveEncounters = new Map();
-  /** One-shot teleport per obstacle click, consumed by the message step. */
-  const pendingMoves = new WeakMap();
+  const chamber = createChamber(api, {
+    arturId: CHAMBER_ARTUR_NPC_ID,
+    snakeId: SAND_SNAKE_NPC_ID,
+    top: UPPER_CAVE_TILE,
+    // Once the Accord has been found he is home, also for a player back for a lost one.
+    inhabitants: (player) => ({ artur: quest.getStage(player) < STAGE_ACCORD_LOOTED, snake: quest.getStage(player) < STAGE_SNAKE_KILLED }),
+    // A snake killed before Artur has asked for it moves nothing: ours, as both recordings speak to him before the rocks.
+    onSnakeDead(player) {
+      if (quest.getStage(player) === STAGE_MET_ARTUR) quest.setStage(player, STAGE_SNAKE_KILLED);
+    },
+  });
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -260,7 +261,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   function syncArturVisibility(player) {
-    const home = quest.getStage(player) >= STAGE_ARTUR_HOME;
+    const home = quest.getStage(player) >= STAGE_ACCORD_LOOTED;
     player.getPacketSender().sendVarbit(VARBIT_ARTUR_HOME, home ? 1 : 0);
   }
 
@@ -276,7 +277,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
         ? "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir"
         : "standard-dialogue";
     }
-    if (stage >= STAGE_ARTUR_HOME) return "finishing-up-returning-to-lord-hosidius";
+    if (stage >= STAGE_ACCORD_LOOTED) return "finishing-up-returning-to-lord-hosidius";
     return "starting-off-talking-to-lord-hosidius-again";
   }
 
@@ -284,7 +285,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     const stage = quest.getStage(player);
     if (stage <= 0) return "before-completing-the-depths-of-despair";
     if (stage >= STAGE_COMPLETE) return "after-completing-the-depths-of-despair";
-    if (stage >= STAGE_ARTUR_HOME) return "finishing-up-talking-to-butler-jarvis-after-artur-returns";
+    if (stage >= STAGE_ACCORD_LOOTED) return "finishing-up-talking-to-butler-jarvis-after-artur-returns";
     if (stage >= STAGE_OLIVIA) return "starting-off-talking-to-butler-jarvis-again";
     return "starting-off-talking-to-butler-jarvis";
   }
@@ -293,7 +294,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     const stage = quest.getStage(player);
     if (stage <= 0) return "standard-dialogue-before-starting-the-depths-of-despair";
     if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-completing-the-depths-of-despair";
-    if (stage >= STAGE_ARTUR_HOME) return "finishing-up-talking-to-chef-olivia-after-artur-returns";
+    if (stage >= STAGE_ACCORD_LOOTED) return "finishing-up-talking-to-chef-olivia-after-artur-returns";
     if (stage >= STAGE_OLIVIA) return "starting-off-talking-to-chef-olivia-talking-to-chef-olivia-again";
     return "starting-off-talking-to-chef-olivia";
   }
@@ -302,7 +303,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     const stage = quest.getStage(player);
     if (stage <= 0) return "standard-dialogue-before-completing-the-depths-of-despair";
     if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-completing-the-depths-of-despair";
-    if (stage >= STAGE_ARTUR_HOME) return "finishing-up-talking-to-elena-hosidius-after-artur-returns";
+    if (stage >= STAGE_ACCORD_LOOTED) return "finishing-up-talking-to-elena-hosidius-after-artur-returns";
     return "starting-off-talking-to-elena-hosidius";
   }
 
@@ -314,17 +315,18 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     return "the-envoy-to-varlamore-talking-to-galana-talking-to-galana-again";
   }
 
-  function selectArturVariant(player, tile) {
+  function selectChamberArturVariant(player) {
     const stage = quest.getStage(player);
-    if (tile && tile.y > 9000) {
-      if (stage === STAGE_READ_BOOK) return "the-envoy-to-varlamore-talking-to-artur-hosidius";
-      if (stage === STAGE_MET_ARTUR) return "the-envoy-to-varlamore-talking-to-artur-hosidius-talking-to-artur-hosidius-again";
-      if (stage === STAGE_SNAKE_KILLED) return "the-envoy-to-varlamore-talking-to-artur-hosidius-after-killing-the-snake";
-      if (stage === STAGE_ACCORD_LOOTED) return "the-envoy-to-varlamore-after-emptying-the-chest";
-      return null;
-    }
+    if (stage >= STAGE_ACCORD_LOOTED) return "the-envoy-to-varlamore-after-emptying-the-chest";
+    if (stage === STAGE_SNAKE_KILLED) return "the-envoy-to-varlamore-talking-to-artur-hosidius-after-killing-the-snake";
+    if (stage === STAGE_MET_ARTUR) return "the-envoy-to-varlamore-talking-to-artur-hosidius-talking-to-artur-hosidius-again";
+    return "the-envoy-to-varlamore-talking-to-artur-hosidius";
+  }
+
+  function selectHomeArturVariant(player) {
+    const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-the-completion-of-the-depths-of-despair";
-    if (stage >= STAGE_ARTUR_HOME) return "finishing-up-talking-to-artur";
+    if (stage >= STAGE_ACCORD_LOOTED) return "finishing-up-talking-to-artur";
     return null; // hidden before he returns home (transform varbit 12153)
   }
 
@@ -354,9 +356,9 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       return at(LIBRARY_ZONE) ? selectGalanaVariant(player) : null;
     }
     if (ARTUR_NPC_IDS.has(npcId)) {
-      if (!npc || inZone(CAVE_ZONE, tile)) return selectArturVariant(player, tile);
-      if (!inZone(HOSIDIUS_HOUSE_ZONE, tile)) return null;
-      return akdComplete(player) ? "standard-dialogue-after-the-completion-of-a-kingdom-divided" : selectArturVariant(player, tile);
+      if (chamber.isArtur(player, npc)) return selectChamberArturVariant(player);
+      if (!at(HOSIDIUS_HOUSE_ZONE)) return null;
+      return akdComplete(player) ? "standard-dialogue-after-the-completion-of-a-kingdom-divided" : selectHomeArturVariant(player);
     }
     return null;
   }
@@ -371,10 +373,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       case "ke_p6B":
         return !held(player, ROYAL_ACCORD_ITEM_ID);
       case "AsCy-M":
-      case "eYGFOA":
         return held(player, ROYAL_ACCORD_ITEM_ID);
-      case "5rX0VQ":
-        return player.getInventory().isFull();
       default:
         return null;
     }
@@ -433,82 +432,47 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       event.text = whereTheEnvoyIs(text);
       return;
     }
-    if (ARTUR_NPC_IDS.has(npcId) && inZone(CAVE_ZONE, tileOf(event.npc?.getLocation?.()))) {
-      if (text.startsWith("Typical. Fine, I'll kill the snake")) {
-        if (quest.getStage(player) === STAGE_READ_BOOK) quest.setStage(player, STAGE_MET_ARTUR);
-        return;
-      }
-      if (text.startsWith("Eugh. Fine, I'll go home")) {
-        if (quest.getStage(player) === STAGE_ACCORD_LOOTED) sendArturHome(player);
-      }
-    }
-  }
-
-  /**
-   * Artur goes home when told to after the chest, or by himself once the player has left the caves with the Accord:
-   * the Lord takes it from a player who never spoke to him again (rsprox.com d174517363d44f45a4cc72e23763a6b9, ticks 2391-2544).
-   */
-  function sendArturHome(player) {
-    quest.setStage(player, STAGE_ARTUR_HOME);
-    syncArturVisibility(player);
-    const tracked = caveEncounters.get(player);
-    if (tracked?.son) {
-      api.removeNpc(tracked.son);
-      tracked.son = null;
+    if (chamber.isArtur(player, event.npc) && text.startsWith("Typical. Fine, I'll kill the snake")
+      && quest.getStage(player) === STAGE_READ_BOOK) {
+      quest.setStage(player, STAGE_MET_ARTUR);
+      chamber.needSnake(player);
     }
   }
 
   // ==========================================================================
-  // Cave traversal and chest (transcript messages carry the words)
+  // Into the caves and out of them, and the chest
   // ==========================================================================
 
-  function moveTo(player, tile) {
-    player.moveTo(new Location(tile.x, tile.y, tile.z ?? 0));
+  /** A check for later: whether nothing has taken the player from where they are now, a forced move or a move onto the same tile included. */
+  function staying(player) {
+    const teleports = player.getTeleportSerial?.(), area = player.getPrivateArea?.() ?? null;
+    return () => !taken(player) && !forced(player) && player.getTeleportSerial?.() === teleports && (player.getPrivateArea?.() ?? null) === area;
   }
 
   /**
-   * Starts an obstacle transcript whose message step owns one teleport. The
-   * destination is captured now, at click time, and consumed once when the
-   * message is emitted (the runtime emits message steps once; the one-shot map
-   * also keeps the directional moves safe under any duplicate emission).
+   * A climb: the message and the animation as the player gets there, and the other end a tick later (A ticks 2107-2108 and
+   * 2266-2267, B ticks 950-951 and 1066-1067). Ours: the two ways up, which no public recording shows, mirror the ways down.
    */
-  function startMoveTranscript(player, variant, destination) {
-    pendingMoves.set(player, destination);
-    if (!startTranscript(api, player, CAVE_SON_NPC_ID, PAGE, variant)) {
-      pendingMoves.delete(player);
-    }
+  function climb(player, animation, message, arrive, begun) {
+    if (ObstacleRunner.isBusy(player)) return;
+    const stays = staying(player);
+    afterArrival(api.core, player, () => {
+      if (ObstacleRunner.isBusy(player) || !stays()) return;
+      begun?.();
+      ObstacleRunner.run({ player }, [{ msg: message }, { anim: animation }, { wait: 1 }, { run: () => (stays() ? arrive() : stopRun(player)) }], { busyVarbit: true, keepAnimation: true });
+    });
   }
 
-  /** Consumes the click's one-shot teleport; returns false when there is none. */
-  function applyPendingMove(player) {
-    const destination = pendingMoves.get(player);
-    if (!destination) return false;
-    pendingMoves.delete(player);
-    moveTo(player, destination);
-    return true;
+  /** The varbit's 6 and 7: it never steps back in either recording. */
+  function reachedInCaves(player, value) {
+    if (quest.getStage(player) !== STAGE_READ_BOOK || wireValue(STAGE_READ_BOOK, player) >= value) return;
+    player.setAttribute(CAVES_ATTRIBUTE, value);
+    player.getPacketSender().sendVarbit(VARBIT_HOSIDIUS_QUEST, value);
   }
 
   function handleAction(event) {
     const { player, stepId } = event;
     switch (stepId) {
-      case "GL3IJy": // You climb down into the cave.
-      case "Y4ZprR": // You climb down the rope.
-      case "aXacAX": // You climb up the rope.
-      case "IAW0EN": // You climb up the sand pile.
-        if (applyPendingMove(player)) {
-          // The move is the real action boundary: it decides whether the player
-          // is on the surface (4), in the caves (6) or in Artur's chamber (7).
-          publishWire(player);
-          if (stepId === "Y4ZprR") ensureCaveNpcs(player);
-        }
-        return;
-      case "b_bfNd": { // You search the chest and find the original Accord.
-        if (!held(player, ROYAL_ACCORD_ITEM_ID) && !player.getInventory().isFull()) {
-          player.getInventory().adds(ROYAL_ACCORD_ITEM_ID, 1);
-          if (quest.getStage(player) < STAGE_ACCORD_LOOTED) quest.setStage(player, STAGE_ACCORD_LOOTED);
-        }
-        return;
-      }
       case "2AuI1C": // Congratulations! Quest complete!
         handInAccord(player);
         event.handled = true;
@@ -541,7 +505,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
         return;
       case ROPE_OBJECT_ID:
         event.handled = true;
-        startMoveTranscript(player, "the-envoy-to-varlamore-climbing-up-the-rope", UPPER_CAVE_TILE);
+        climbUpRope(player);
         return;
       case CHEST_OBJECT_ID:
         event.handled = true;
@@ -551,12 +515,16 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     }
   }
 
+  /** The caves are for who has read the Envoy (Wiki, The Depths of Despair). Ours: the tunnel to the chamber says the same. */
+  function refusedBeforeTheEnvoy(player) {
+    if (quest.getStage(player) >= STAGE_READ_BOOK) return false;
+    player.sendMessage("You have no reason to go in there.");
+    return true;
+  }
+
   function enterCave(player) {
-    if (quest.getStage(player) < STAGE_READ_BOOK && !quest.isComplete(player)) {
-      player.sendMessage("You have no reason to go in there.");
-      return;
-    }
-    startMoveTranscript(player, "the-envoy-to-varlamore-entering-the-cave", CAVE_ENTRY_TILE);
+    if (refusedBeforeTheEnvoy(player)) return;
+    climb(player, CLIMB_DOWN_ANIMATION, "You climb down into the cave.", () => player.moveTo(CAVE_ENTRY_TILE.clone()), () => reachedInCaves(player, WIRE_LOWER_CAVES));
   }
 
   /** The caves stay open after the quest, but not the Sand Snake's chamber (Wiki, Crabclaw Caves, revision 15356301). */
@@ -567,24 +535,47 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       ));
       return;
     }
-    startMoveTranscript(player, "the-envoy-to-varlamore-climbing-down-the-tunnel-entrance", LOWER_CHAMBER_TILE);
+    if (refusedBeforeTheEnvoy(player)) return;
+    climb(player, CLIMB_DOWN_ANIMATION, "You climb down the rope.", () => {
+      reachedInCaves(player, WIRE_ARTUR);
+      chamber.enter(player);
+    });
+  }
+
+  function climbUpRope(player) {
+    climb(player, CLIMB_UP_ANIMATION, "You climb up the rope.", () => player.moveTo(UPPER_CAVE_TILE.clone()));
   }
 
   function leaveCave(player) {
-    startMoveTranscript(player, "the-envoy-to-varlamore-climbing-out-of-the-caves", CAVE_SURFACE_TILE);
+    climb(player, CLIMB_UP_ANIMATION, "You climb up the sand pile.", () => player.moveTo(CAVE_SURFACE_TILE.clone()));
   }
 
+  /**
+   * The Accord, with its box, and Artur home with it (A ticks 2390-2391, B ticks 1184-1185). It can be fetched again when it is
+   * lost (Lord Hosidius: "Well go fetch it and bring it here."); the two refusals are the transcript's.
+   */
   function searchChest(player) {
-    const stage = quest.getStage(player);
-    if (quest.isComplete(player)) {
-      player.sendMessage("You have already recovered the Accord.");
-      return;
-    }
-    if (stage < STAGE_SNAKE_KILLED) return;
-    // The chest stays searchable after Artur goes home so a lost Accord can be
-    // fetched again (Lord Hosidius: "Well go fetch it and bring it here.").
-    // The transcript's own conditions still report an Accord already held.
-    startTranscript(api, player, CAVE_SON_NPC_ID, PAGE, "the-envoy-to-varlamore-looting-the-chest");
+    if (!chamber.isIn(player) || quest.getStage(player) < STAGE_SNAKE_KILLED) return;
+    const stays = staying(player);
+    afterArrival(api.core, player, () => {
+      if (!stays()) return;
+      if (ownsAnywhere(api, player, ROYAL_ACCORD_ITEM_ID)) {
+        player.sendMessage("You have already recovered the Accord.");
+        return;
+      }
+      if (player.getInventory().isFull()) {
+        player.sendMessage("You do not have enough inventory space to loot this chest.");
+        return;
+      }
+      player.getInventory().adds(ROYAL_ACCORD_ITEM_ID, 1);
+      if (quest.getStage(player) < STAGE_ACCORD_LOOTED) {
+        quest.setStage(player, STAGE_ACCORD_LOOTED);
+        syncArturVisibility(player);
+      }
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new ItemStatementDialogue(0, ROYAL_ACCORD_ITEM_ID, "You search the chest and find the original Royal Accord of Twill.")
+      ));
+    });
   }
 
   // ==========================================================================
@@ -616,79 +607,11 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     ));
   }
 
-  // ==========================================================================
-  // Cave NPCs and the Sand Snake
-  // ==========================================================================
-
-  function ensureCaveNpcs(player) {
-    if (!player) return;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_READ_BOOK || stage > STAGE_ACCORD_LOOTED) return;
-    const tracked = caveEncounters.get(player) ?? {};
-    if (!tracked.son) {
-      const son = api.spawnNpc({
-        id: CAVE_SON_NPC_ID,
-        x: CAVE_ARTUR_TILE.x,
-        y: CAVE_ARTUR_TILE.y,
-        z: 0,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (son) tracked.son = son;
-    }
-    if (!tracked.snake && stage < STAGE_SNAKE_KILLED) {
-      const snake = api.spawnNpc({
-        id: SAND_SNAKE_NPC_ID,
-        x: CAVE_SNAKE_TILE.x,
-        y: CAVE_SNAKE_TILE.y,
-        z: 0,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (snake) tracked.snake = snake;
-    }
-    caveEncounters.set(player, tracked);
-  }
-
-  function clearCaveNpcs(player) {
-    const tracked = caveEncounters.get(player);
-    if (!tracked) return;
-    if (tracked.son) api.removeNpc(tracked.son);
-    if (tracked.snake) api.removeNpc(tracked.snake);
-    caveEncounters.delete(player);
-  }
-
-  function handleNpcDeath(event) {
-    if (event.npcId !== SAND_SNAKE_NPC_ID) return;
-    const owner = event.killer?.isPlayer?.() ? event.killer : null;
-    if (!owner) return;
-    const tracked = caveEncounters.get(owner);
-    if (!tracked || tracked.snake !== event.npc) return;
-    delete tracked.snake;
-    if (quest.getStage(owner) < STAGE_SNAKE_KILLED && !quest.isComplete(owner)) {
-      quest.setStage(owner, STAGE_SNAKE_KILLED);
-    }
-  }
-
-  function handleZoneEnter({ player }) {
-    ensureCaveNpcs(player);
-  }
-
-  function handleZoneExit({ player }) {
-    clearCaveNpcs(player);
-    if (quest.getStage(player) === STAGE_ACCORD_LOOTED) sendArturHome(player);
-  }
-
-  /**
-   * The generic Ladders plugin owns objects named "Rope" and would prompt
-   * before our handler runs; claim the lower rope climb explicitly.
-   */
+  /** The generic Ladders plugin owns objects named "Rope" and would prompt before our handler runs. */
   function claimRopeClimb(request) {
     if (request.objectId !== ROPE_OBJECT_ID) return;
     request.handled = true;
-    startMoveTranscript(request.player, "the-envoy-to-varlamore-climbing-up-the-rope", UPPER_CAVE_TILE);
+    climbUpRope(request.player);
   }
 
   function syncRewardVar(player) {
@@ -702,7 +625,9 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   function handleLogin({ player }) {
-    if (quest.getStage(player) === STAGE_ACCORD_LOOTED && !inZone(CAVE_ZONE, player.getLocation())) sendArturHome(player);
+    chamber.recover({ player });
+    // A save from before the caves' two varbit values were kept.
+    if (inZone(CAVE_ZONE, player.getLocation())) reachedInCaves(player, WIRE_LOWER_CAVES);
     syncArturVisibility(player);
     syncRewardVar(player);
     const pageAdded = Number(player.getAttribute(MEMOIR_PAGE_ADDED_ATTRIBUTE)) > 0 ||
@@ -712,12 +637,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       player.getPacketSender().sendVarbit(VARBIT_PAGE_ADDED, 1);
     }
     publishWire(player);
-    if (inZone(CAVE_ZONE, player.getLocation())) ensureCaveNpcs(player);
     refreshQuestList(player);
-  }
-
-  function handleLogout({ player }) {
-    clearCaveNpcs(player);
   }
 
   // ==========================================================================
@@ -762,7 +682,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       if (stage >= STAGE_ACCORD_LOOTED) {
         lines.push("<str>I recovered the Royal Accord of Twill from the chest.</str>");
       }
-      if (stage >= STAGE_ARTUR_HOME) {
+      if (stage >= STAGE_ACCORD_LOOTED) {
         lines.push(
           "<str>Artur has returned home.</str>",
           "",
@@ -789,6 +709,8 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   api.persistAttribute(MEMOIR_PAGE_ADDED_ATTRIBUTE, 0);
+  api.persistAttribute(CAVES_ATTRIBUTE, 0);
+  ObstacleRunner.init(api);
 
   quest = registerQuest(api, {
     combatNpcIds: () => [SAND_SNAKE_NPC_ID],
@@ -817,9 +739,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   api.onCustomEvent("ladders:climb", claimRopeClimb);
   api.onItemAction(handleItemAction);
   api.onItemOnItem(useLunchPageOnMemoirs);
-  api.onNpcDeath(handleNpcDeath);
-  api.onZoneEnter(CAVE_ZONE, handleZoneEnter);
-  api.onZoneExit(CAVE_ZONE, handleZoneExit);
+  api.onNpcDeath(chamber.handleNpcDeath);
+  api.onCustomEvent("gravestones:grave-location", chamber.graveAbove);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
 };

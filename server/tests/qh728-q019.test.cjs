@@ -1,8 +1,7 @@
 // From server/: node --test tests/qh728-q019.test.cjs (no build needed; plugins load from source).
-// QH q019 The Depths of Despair: source-contract audit. The route test fixtures the
-// prerequisites and starting stage 0, then dispatches the registered handlers and
-// real transcript step ids in order. It is a handler contract test, not a live
-// playthrough, and it does not prove travel, scene placement or the Java overlay.
+// QH q019 The Depths of Despair: its handlers against a fake player: the varbits a login sends, the requirements, whose
+// the people it shares with A Kingdom Divided are, the hand-in and the memoir page. The quest itself is played with
+// packets in depths-of-despair-capture.test.cjs.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -14,7 +13,6 @@ const runtime = require(root + '/plugins/quests/QuestRuntime');
 const noop = () => {};
 
 const I = core.ItemIdentifiers;
-const O = core.ObjectIdentifiers;
 const N = core.NpcIdentifiers;
 const VARBIT_STAGE = 6027;
 const VARBIT_REWARD = 6028;
@@ -25,15 +23,6 @@ const QUEST_STAGE_ATTRIBUTE = 'quest.the_depths_of_despair.stage';
 // the caves, 6 descend them, 7 speak to Artur, 8 kill the snake, 9 search the
 // chest, 10 return to the Lord, 11 complete.
 const CANONICAL_WIRE = { 0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 8, 6: 9, 7: 10, 8: 10, 9: 11 };
-const transcripts = [];
-
-// The obstacle/chest handlers hand the words to startTranscript. Capture the call
-// so the chest recovery contract can be asserted without replaying the transcript.
-runtime.startTranscript = (_api, _player, npcId, page, variant) => {
-  transcripts.push({ npcId, page, variant });
-  return true;
-};
-
 let H;
 
 before(async () => {
@@ -71,6 +60,7 @@ function makePlayer({ freeSlots = 28, levels = new Map(), clientOfKourend = true
     getUsername: () => 'QH q019',
     isPlayer: () => true,
     isNpc: () => false,
+    getPrivateArea: () => null,
     getLocation: () => location,
     moveTo: (to) => { location = to; moves.push([to.getX(), to.getY(), to.getZ()]); },
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
@@ -245,105 +235,6 @@ test('requirements gate the start hook and its prose conditions', () => {
   p.items.set(I.ROYAL_ACCORD_OF_TWILL, 1);
   assert.equal(condition({ player: p, stepId: 'AsCy-M' }), true);
   assert.equal(condition({ player: p, stepId: 'ke_p6B' }), false);
-  p.setFull();
-  assert.equal(condition({ player: p, stepId: '5rX0VQ' }), true);
-});
-
-test('stage-0 handler graph reaches completion with the helper leg wire values', () => {
-  const p = makePlayer({ levels: new Map([[core.Skill.AGILITY.getIndex(), 18]]) });
-  H.player = p;
-  const wire = () => p.varbits.get(VARBIT_STAGE);
-
-  H.call('npc-dialogue:hook', { player: p, npcId: N.LORD_KANDUR_HOSIDIUS, hook: 'quest:the-depths-of-despair:start' });
-  assert.equal(questIdOf(p), 1); assert.equal(wire(), 1);
-
-  H.call('npc-dialogue:line', { player: p, npcId: N.CHEF_OLIVIA, text: "He's been spending a lot of time in the Arceuus Library recently" });
-  assert.equal(questIdOf(p), 2); assert.equal(wire(), 2);
-
-  H.call('npc-dialogue:line', { player: p, npcId: N.GALANA, text: 'It details how the original Accord was lost.' });
-  assert.equal(questIdOf(p), 3); assert.equal(wire(), 3);
-
-  p.items.set(I.VARLAMORE_ENVOY, 1);
-  const read = { player: p, itemId: I.VARLAMORE_ENVOY, option: 'Read', handled: false };
-  H.call('onItemAction', read);
-  assert.equal(read.handled, true);
-  assert.equal(questIdOf(p), 4); assert.equal(wire(), 4);
-
-  const entrance = { player: p, objectId: O.CAVE_58, handled: false };
-  H.call('onObjectInteraction', entrance);
-  assert.equal(entrance.handled, true);
-  H.call('npc-dialogue:action', { player: p, stepId: 'GL3IJy', handled: false });
-  assert.equal(wire(), 6, 'inside the caves is helper stage 6');
-
-  const tunnel = { player: p, objectId: O.TUNNEL_ENTRANCE_2, handled: false };
-  H.call('onObjectInteraction', tunnel);
-  H.call('npc-dialogue:action', { player: p, stepId: 'Y4ZprR', handled: false });
-  assert.equal(wire(), 7, 'Artur waits downstairs, helper stage 7');
-
-  const caveArtur = npcAt(1681, 9748, 0);
-  H.call('npc-dialogue:line', { player: p, npcId: N.ARTUR_HOSIDIUS, npc: caveArtur, text: "Typical. Fine, I'll kill the snake. Just wait here." });
-  assert.equal(questIdOf(p), 5); assert.equal(wire(), 8, 'met Artur, so the snake is next: helper stage 8');
-
-  H.call('onZoneEnter', { player: p });
-  const snake = H.spawned.find((npc) => npc.id === N.SAND_SNAKE_2);
-  assert.ok(snake, 'the Sand Snake is owner-spawned in the cave');
-  H.call('onNpcDeath', { player: p, npcId: N.SAND_SNAKE_2, killer: p, npc: snake });
-  assert.equal(questIdOf(p), 6); assert.equal(wire(), 9, 'snake killed, so the chest is next: helper stage 9');
-
-  const chest = { player: p, stepId: 'b_bfNd', handled: false };
-  H.call('npc-dialogue:action', chest);
-  assert.equal(p.items.get(I.ROYAL_ACCORD_OF_TWILL) ?? 0, 1);
-  assert.equal(questIdOf(p), 7); assert.equal(wire(), 10, 'Accord looted, so the Lord is next: helper stage 10');
-
-  H.call('npc-dialogue:line', { player: p, npcId: N.ARTUR_HOSIDIUS, npc: caveArtur, text: "Eugh. Fine, I'll go home. But you'd better not run off with the Accord." });
-  assert.equal(questIdOf(p), 8); assert.equal(wire(), 10, 'Artur home, still the Lord: helper stage 10');
-
-  H.call('npc-dialogue:action', { player: p, npcId: N.LORD_KANDUR_HOSIDIUS, stepId: '2AuI1C', handled: false });
-  assert.equal(questIdOf(p), 9); assert.equal(wire(), 11, 'final hand-in meets the cache threshold');
-});
-
-// rsprox.com d174517363d44f45a4cc72e23763a6b9, ticks 2391-2544: the chest, no word with Artur, then the Lord takes the Accord.
-test('Artur goes home by himself once the player leaves the caves with the Accord', () => {
-  const p = makePlayer();
-  H.player = p;
-  const lordVariant = () => H.hooks.onNpcDialogueVariant.map(({ fn }) => fn({ player: p, npcId: N.LORD_KANDUR_HOSIDIUS, page: 'The Depths of Despair' })).find(Boolean);
-  H.quest.setStage(p, 6);
-  p.setLocation(1699, 9759, 0);
-  H.call('onZoneExit', { player: p });
-  assert.equal(questIdOf(p), 6, 'without the Accord he stays');
-  H.quest.setStage(p, 7);
-  p.setLocation(1782, 3571, 0);
-  H.call('onZoneExit', { player: p });
-  assert.equal(questIdOf(p), 8);
-  assert.equal(p.varbits.get(VARBIT_ARTUR_HOME), 1);
-  assert.equal(lordVariant(), 'finishing-up-returning-to-lord-hosidius');
-});
-
-test('the chest can be searched again after Artur goes home when the Accord was lost', () => {
-  const p = makePlayer();
-  H.player = p;
-  H.quest.setStage(p, 8);
-  transcripts.length = 0;
-
-  const chest = { player: p, objectId: O.CHEST_109, handled: false };
-  H.call('onObjectInteraction', chest);
-  assert.equal(chest.handled, true);
-  assert.ok(!p.messages.includes('You have already recovered the Accord.'), 'the chest is not refused at stage 8');
-  assert.equal(transcripts.at(-1)?.variant, 'the-envoy-to-varlamore-looting-the-chest');
-
-  H.call('npc-dialogue:action', { player: p, stepId: 'b_bfNd', handled: false });
-  assert.equal(p.items.get(I.ROYAL_ACCORD_OF_TWILL) ?? 0, 1, 'the lost Accord is recovered');
-  assert.equal(questIdOf(p), 8, 'recovery does not rewind or skip stage 8');
-});
-
-test('a full bag does not create or advance the Accord', () => {
-  const p = makePlayer();
-  H.player = p;
-  H.quest.setStage(p, 6);
-  p.setFull();
-  H.call('npc-dialogue:action', { player: p, stepId: 'b_bfNd', handled: false });
-  assert.equal(p.items.get(I.ROYAL_ACCORD_OF_TWILL) ?? 0, 0);
-  assert.equal(questIdOf(p), 6);
 });
 
 test('shared Hosidius NPCs yield to A Kingdom Divided and use its post-quest variants', () => {
@@ -420,49 +311,6 @@ test('without the public A Kingdom Divided responder, the Lord uses its public s
   p.attrs.set('quest.a_kingdom_divided.stage', 110);
   assert.equal(select({ player: p, npcId: N.LORD_KANDUR_HOSIDIUS, npc: house }), null,
     'Depths ignores another plugin\'s private player attribute when no public responder is registered');
-});
-
-test('the native wire names the next action inside the caves', () => {
-  const p = makePlayer();
-  H.player = p;
-  H.quest.setStage(p, 4); // the Envoy was read, the caves are next
-  const wire = () => p.varbits.get(VARBIT_STAGE);
-  assert.equal(wire(), 4, 'on the surface the next action is entering the caves');
-
-  const click = (objectId) => {
-    const event = { player: p, objectId, handled: false };
-    H.call('onObjectInteraction', event);
-    assert.equal(event.handled, true, `object ${objectId} is handled`);
-  };
-  const step = (stepId) => H.call('npc-dialogue:action', { player: p, stepId, handled: false });
-
-  click(O.CAVE_58);
-  step('GL3IJy');
-  assert.equal(wire(), 6, 'inside the caves the next action is the descent');
-
-  click(O.TUNNEL_ENTRANCE_2);
-  step('Y4ZprR');
-  assert.equal(wire(), 7, 'Artur waits in the chamber, so speaking to him is next');
-
-  click(O.ROPE_8);
-  step('aXacAX');
-  assert.equal(wire(), 6, 'back up the rope the descent continues');
-
-  click(O.SAND_PILE_2);
-  step('IAW0EN');
-  assert.equal(wire(), 4, 'back on the surface the caves are next again');
-});
-
-test('a relog republishes the native wire for the player\'s place', () => {
-  for (const [x, y, expected] of [[1782, 3571, 4], [1646, 9847, 6], [1678, 9748, 7]]) {
-    const p = makePlayer();
-    H.player = p;
-    H.quest.setStage(p, 4);
-    p.setLocation(x, y, 0);
-    p.sends.length = 0;
-    for (const hook of H.hooks.onPlayerLogin ?? []) hook.fn?.({ player: p });
-    assert.equal(p.varbits.get(VARBIT_STAGE), expected, `relog at ${x},${y} publishes ${expected}`);
-  }
 });
 
 test('completed Lord dialogue uses standard-dialogue and reclaims a lost page only before it is added to the memoirs', () => {

@@ -21,7 +21,7 @@ const DROP_SOUND = 2739;
 let I;
 before(async () => {
   h.key = KEY;
-  await h.setup([[1650, 3825], [1620, 3795], [1780, 3570], [1644, 3448], [1646, 9848], [1711, 9820], [1690, 9801], [1680, 9750]]);
+  await h.setup([[1650, 3825], [1620, 3795], [1780, 3570], [1644, 3448], [1646, 9848], [1711, 9820], [1690, 9801], [1680, 9750]], { definitions: true });
   I = h.core.ItemIdentifiers;
 });
 after(() => h.teardown());
@@ -409,6 +409,10 @@ test("a boost that runs out over a shortcut's wait stops it there (ours), and it
     ["the stones, west", STONE, [1708, 9800, 0], [0]], ["the stones, east", STONE, [1702, 9800, 0], [0]],
     ["the rocks", ROCKS, [1689, 9801, 0], [0]],
   ]) for (const waited of waits) await crossUnboosted(actor(t, { tile, stage: S.READ }), loc, waited, `${name}, ${waited} ticks in`);
+  const below = await descend(t, { stage: S.ARTUR });
+  const area = below.player.getPrivateArea(), rocks = area.tile(1687 - 1664, 9755 - 9728, 0);
+  below.player.moveTo(area.tile(1686 - 1664, 9755 - 9728, 0));
+  await crossUnboosted(below, [CHAMBER_ROCKS, [rocks.getX(), rocks.getY()]], 0, "the chamber's rocks");
   // A try that would have slipped hurts nobody either.
   for (const [name, loc, tile] of [["the stones", STONE, [1708, 9800, 0]], ["the rocks", ROCKS, [1689, 9801, 0]]]) {
     random.mock.mockImplementation(() => 0.999);
@@ -456,6 +460,9 @@ test("a forced move by something else over a shortcut's wait ends the crossing, 
       ["the stones, west", STONE, [1708, 9800, 0], [0]], ["the stones, east", STONE, [1702, 9800, 0], [0]], ["the rocks", ROCKS, [1689, 9801, 0], [0]],
     ]) for (const waited of waits) await crossPushed(actor(t, { tile, stage: S.READ }), loc, waited, `${name}, ${waited} ticks in, rolling ${slip}`);
   }
+  const f = await descend(t, { stage: S.ARTUR }), area = f.player.getPrivateArea(), rocks = area.tile(1687 - 1664, 9755 - 9728, 0);
+  f.player.moveTo(area.tile(1686 - 1664, 9755 - 9728, 0));
+  await crossPushed(f, [CHAMBER_ROCKS, [rocks.getX(), rocks.getY()]], 0, "the chamber's rocks");
 });
 
 test("content that waives a shortcut's level (agility:waive-level) waives it after the wait too", async (t) => {
@@ -469,4 +476,336 @@ test("content that waives a shortcut's level (agility:waive-level) waives it aft
     await cross(f, loc);
     assert.notDeepEqual(at(f), tile, String(loc));
   }
+});
+
+// --- Down to the Sand Snake ----------------------------------------------------------------------------------
+
+const CAVE = [31690, [1644, 3449]], SAND_PILE = [31691, [1646, 9849]], TUNNEL = [31692, [1671, 9799]];
+const [ROPE, CHAMBER_ROCKS, CHEST] = [31693, 31698, 31703];
+const [ARTUR, SNAKE] = [7899, 7903];
+const ARTUR_HOME = 12153;
+const CLIMB_DOWN = 827, CLIMB_UP = 828;
+const TOP = [1671, 9800, 0];
+const FAR = [3222, 3222, 0];
+const NpcAggression = () => require("../dist/game/entity/impl/npc/NpcAggression").NpcAggression;
+
+/** The map tile a tile of the player's own chamber copies. */
+const sourceOf = (f, location = f.player.getLocation()) => {
+  const area = f.player.getPrivateArea();
+  return [location.getX() - area.getBaseX() + 1664, location.getY() - area.getBaseY() + 9728];
+};
+const inChamber = (f) => f.player.getPrivateArea()?.getName?.() === "Crabclaw Caves";
+const chamberNpc = (f, id) => f.player.getPrivateArea()?.getNpcs().concat(f.player.getPrivateArea().entities.filter((e) => e.isNpc?.())).find((npc) => npc.getId() === id) ?? null;
+
+/** Down the rope from beside the tunnel. */
+async function descend(t, options) {
+  const f = actor(t, { tile: [1673, 9799, 0], ...options });
+  await cross(f, TUNNEL, 4);
+  assert.ok(inChamber(f), `in the chamber, at ${at(f)}`);
+  return f;
+}
+/** A loc of the chamber, by its tile on the map. */
+async function chamberClick(f, id, [x, y], ticks) {
+  const tile = f.player.getPrivateArea().tile(x - 1664, y - 9728, 0);
+  return cross(f, [id, [tile.getX(), tile.getY()]], ticks);
+}
+/** A tick with the chamber's NPCs in it, as World.process has them. */
+function fightTick(f) {
+  h.tick(f);
+  const npcs = new Set((f.player.getPrivateArea()?.entities ?? []).filter((e) => e.isNpc?.()));
+  h.core.World.updateLocalNpcs(f.player, [...npcs]);
+  for (const npc of npcs) npc.process();
+  NpcAggression().process(f.player);
+  f.player.getCombat().getHitQueue().process(h.core.World.getProcessCycle());
+  const leaving = h.core.World.getRemoveNPCQueue();
+  for (const npc of leaving.filter((entry) => entry.getOwner?.() === f.player)) { leaving.splice(leaving.indexOf(npc), 1); h.core.World.getNpcs().remove(npc); }
+}
+
+test("A t2107-2108, B t950-951: into the caves: the message, 6 and the climb, and there the tick after", async (t) => {
+  const f = actor(t, { tile: [1644, 3448, 0], stage: S.READ });
+  assert.equal(varbit(f, V.STAGE), 4);
+  const events = await cross(f, CAVE, 1);
+  assert.deepEqual([varbit(f, V.STAGE), at(f)], [6, [1644, 3448, 0]], "6 with the message");
+  assert.deepEqual(events.map(([, what]) => what).sort(), ["You climb down into the cave.", `anim ${CLIMB_DOWN}`]);
+  h.tick(f);
+  assert.deepEqual(at(f), [1646, 9848, 0]);
+  // Back up (ours: it mirrors the way in): the quest's value stays.
+  const up = await cross(f, SAND_PILE, 4);
+  assert.deepEqual(timeline(up, "You climb up the sand pile."), { 0: ["You climb up the sand pile.", `anim ${CLIMB_UP}`], 1: ["at 1644,3448"] });
+  assert.equal(varbit(f, V.STAGE), 6);
+});
+
+test("A t2266-2267, B t1066-1067: down the rope: 7 as the player lands on 1677,9747 of their own copy, with Artur and the snake", async (t) => {
+  const f = actor(t, { tile: [1673, 9799, 0], stage: S.READ });
+  const line = timeline(await cross(f, TUNNEL, 4), "You climb down the rope.");
+  assert.deepEqual(line[0], ["You climb down the rope.", `anim ${CLIMB_DOWN}`]);
+  assert.ok(line[1].some((what) => what.startsWith("at ")));
+  assert.deepEqual([varbit(f, V.STAGE), sourceOf(f), inChamber(f)], [7, [1677, 9747], true]);
+  assert.deepEqual([ARTUR, SNAKE].map((id) => sourceOf(f, chamberNpc(f, id).getLocation())), [[1681, 9752], [1696, 9754]]);
+  // Another player down there at once has a chamber of their own.
+  const other = await descend(t, { stage: S.READ });
+  assert.ok(other.player.getPrivateArea() !== f.player.getPrivateArea());
+  assert.ok(chamberNpc(other, SNAKE) !== chamberNpc(f, SNAKE));
+  // Up the rope again (ours), and the copy is gone.
+  const area = f.player.getPrivateArea();
+  await chamberClick(f, ROPE, ropeTile(f), 6);
+  assert.deepEqual([at(f), f.player.getPrivateArea() == null, area.isDestroyed(), varbit(f, V.STAGE)], [TOP, true, true, 7]);
+});
+
+/** Where the rope hangs: the one 31693 of the copy. */
+function ropeTile(f) {
+  const area = f.player.getPrivateArea();
+  for (let x = 1670; x < 1690; x++) for (let y = 9738; y < 9760; y++) {
+    if (area.getTemplateObjects(area.tile(x - 1664, y - 9728, 0)).some((loc) => loc.getId() === ROPE)) return [x, y];
+  }
+  assert.fail("no rope");
+}
+
+test("A t2329-2379: the snake lets a player west of the rocks be and comes for one who climbs over, whatever their level", async (t) => {
+  const f = await descend(t, { stage: S.ARTUR });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 99);
+  f.player.setHitpoints(99);
+  for (const skill of [h.core.Skill.ATTACK, h.core.Skill.STRENGTH, h.core.Skill.DEFENCE]) f.player.getSkillManager().setMaxLevels(skill, 99);
+  const snake = chamberNpc(f, SNAKE), hunts = () => snake.getCombat().getTarget() === f.player; // never compare players in an assert: it prints them whole
+  for (let i = 0; i < 40; i++) fightTick(f);
+  assert.equal(hunts(), false, "west of the rocks");
+  await chamberClick(f, CHAMBER_ROCKS, [1687, 9755], 20);
+  assert.deepEqual(sourceOf(f), [1688, 9755]);
+  for (let i = 0; i < 25 && f.player.getHitpoints() === 99; i++) { fightTick(f); }
+  assert.equal(hunts(), true, "over them");
+});
+
+test("A t2376-2379, B t1172-1175: the snake killed, by whatever: 9 as it goes, and none on the way back down", async (t) => {
+  for (const [what, kill] of [
+    ["the player's own hit", (f, snake) => snake.getCombat().getHitQueue().addPendingDamage([new h.core.HitDamage(60, h.core.HitMask.RED)])],
+    ["no killer at all", (f, snake) => { snake.setHitpoints(0); snake.appendDeath(); }],
+  ]) {
+    const f = await descend(t, { stage: S.ARTUR });
+    const snake = chamberNpc(f, SNAKE);
+    if (what !== "no killer at all") snake.getCombat().addDamage?.(f.player, 60);
+    kill(f, snake);
+    let dead = -1, moved = -1;
+    for (let i = 0; i < 12 && moved < 0; i++) {
+      fightTick(f);
+      if (dead < 0 && snake.getHitpoints() <= 0) dead = i;
+      if (varbit(f, V.STAGE) === 9) moved = i;
+    }
+    assert.ok(moved > dead, `${what}: ${dead} -> ${moved}`);
+    assert.equal(stage(f), S.SNAKE, what);
+    t.diagnostic(`${what}: ${moved - dead} ticks from its last hit`);
+    await chamberClick(f, ROPE, ropeTile(f), 6);
+    await cross(f, TUNNEL, 6);
+    assert.ok(inChamber(f));
+    assert.ok(!chamberNpc(f, SNAKE));
+    assert.ok(chamberNpc(f, ARTUR));
+  }
+});
+
+/** Kills the chamber's snake and waits until it has gone. */
+function killSnake(f) {
+  const snake = chamberNpc(f, SNAKE);
+  snake.getCombat().addDamage?.(f.player, 60);
+  snake.getCombat().getHitQueue().addPendingDamage([new h.core.HitDamage(60, h.core.HitMask.RED)]);
+  for (let i = 0; i < 12 && snake.isRegistered(); i++) fightTick(f);
+  h.ticks(f, 2);
+  assert.equal(chamberNpc(f, SNAKE), null, "the snake is dead");
+}
+
+test("the snake killed before Artur is met moves nothing (ours): no Accord, and he asks for it as ever, with a snake there again", async (t) => {
+  const f = await descend(t, { stage: S.READ });
+  await chamberClick(f, CHAMBER_ROCKS, [1687, 9755], 20);
+  assert.deepEqual(sourceOf(f), [1688, 9755], "nothing stops them at the rocks");
+  killSnake(f);
+  assert.deepEqual([stage(f), varbit(f, V.STAGE)], [S.READ, 7]);
+  f.player.moveTo(f.player.getPrivateArea().tile(1699 - 1664, 9753 - 9728, 0));
+  h.ticks(f, 2);
+  await chamberClick(f, CHEST, [1700, 9753], 3);
+  assert.deepEqual([count(f, I.ROYAL_ACCORD_OF_TWILL), stage(f), varbit(f, ARTUR_HOME)], [0, S.READ, 0], "nor the chest");
+  const artur = chamberNpc(f, ARTUR), spot = artur.getLocation();
+  f.player.moveTo(new h.core.Location(spot.getX(), spot.getY() - 1, 0));
+  h.ticks(f, 2);
+  assert.equal((await h.converse(f, () => h.talk(f, artur))).length, 14, "his whole talk");
+  assert.deepEqual([stage(f), varbit(f, V.STAGE)], [S.ARTUR, 8]);
+  const snake = chamberNpc(f, SNAKE);
+  assert.deepEqual([sourceOf(f, snake.getLocation()), snake.getHitpoints()], [[1696, 9754], 60]);
+  killSnake(f);
+  assert.deepEqual([stage(f), varbit(f, V.STAGE)], [S.SNAKE, 9]);
+});
+
+test("the tunnel is shut like the caves to who has not read the Envoy (ours)", async (t) => {
+  for (const value of [S.UNSTARTED, S.GALANA]) {
+    const f = actor(t, { tile: [1673, 9799, 0], stage: value });
+    await cross(f, TUNNEL, 6);
+    assert.deepEqual([inChamber(f), texts(f)], [false, ["You have no reason to go in there."]]);
+  }
+});
+
+test("the snake is the real one (Wiki): 60 Hitpoints, hits of 3 every 4 ticks", async (t) => {
+  const definition = chamberNpc(await descend(t, { stage: S.ARTUR }), SNAKE).getDefinition();
+  assert.deepEqual([definition.getHitpoints(), definition.getMaxHit(), definition.getAttackSpeed(), definition.getCombatLevel()], [60, 3, 4, 36]);
+});
+
+test("A t2390-2391, B t1184-1185: the chest gives the Accord with its box, 10, and Artur home at once", async (t) => {
+  const f = await descend(t, { stage: S.SNAKE });
+  f.player.moveTo(f.player.getPrivateArea().tile(1699 - 1664, 9753 - 9728, 0));
+  h.ticks(f, 2);
+  assert.equal(varbit(f, ARTUR_HOME), 0);
+  await chamberClick(f, CHEST, [1700, 9753], 3);
+  assert.deepEqual([count(f, I.ROYAL_ACCORD_OF_TWILL), stage(f), varbit(f, V.STAGE), varbit(f, ARTUR_HOME)], [1, S.ACCORD, 10, 1]);
+  assert.equal(h.shown(f).text, "You search the chest and find the original Royal Accord of Twill.");
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  await chamberClick(f, CHEST, [1700, 9753], 3);
+  assert.deepEqual([count(f, I.ROYAL_ACCORD_OF_TWILL), texts(f)], [1, ["You have already recovered the Accord."]]);
+});
+
+test("the chest: nothing while the snake lives, no Accord and no step without room, and a lost one again (Wiki)", async (t) => {
+  const open = async (options) => {
+    const f = await descend(t, options);
+    f.player.moveTo(f.player.getPrivateArea().tile(1699 - 1664, 9753 - 9728, 0));
+    h.ticks(f, 2);
+    await chamberClick(f, CHEST, [1700, 9753], 3);
+    return f;
+  };
+  const early = await open({ stage: S.ARTUR });
+  assert.deepEqual([count(early, I.ROYAL_ACCORD_OF_TWILL), stage(early)], [0, S.ARTUR]);
+  const full = await open({ stage: S.SNAKE, items: Array.from({ length: 28 }, () => [I.BUCKET]) });
+  assert.deepEqual([stage(full), varbit(full, ARTUR_HOME), texts(full)], [S.SNAKE, 0, ["You do not have enough inventory space to loot this chest."]]);
+  for (const value of [S.ACCORD, S.HOME]) {
+    const lost = await open({ stage: value });
+    assert.deepEqual([count(lost, I.ROYAL_ACCORD_OF_TWILL), stage(lost)], [1, value]);
+    assert.ok(!chamberNpc(lost, ARTUR), "Artur is home");
+  }
+  const banked = await descend(t, { stage: S.ACCORD });
+  banked.player.getBank(0).add(new h.core.Item(I.ROYAL_ACCORD_OF_TWILL, 1), false);
+  banked.player.moveTo(banked.player.getPrivateArea().tile(1699 - 1664, 9753 - 9728, 0));
+  h.ticks(banked, 2);
+  await chamberClick(banked, CHEST, [1700, 9753], 3);
+  assert.deepEqual([count(banked, I.ROYAL_ACCORD_OF_TWILL), texts(banked)], [0, ["You have already recovered the Accord."]]);
+});
+
+test("out of the chamber by a teleport, a death or a logout (ours): the copy and its snake go, and the quest stays", async (t) => {
+  const { TeleportHandler, TeleportType, Location } = h.core;
+  for (const [what, leave, ends] of [
+    ["a teleport", (f) => TeleportHandler.teleport(f.player, new Location(...FAR), TeleportType.NORMAL, false), null],
+    ["being moved", (f) => f.player.moveTo(new Location(...FAR)), FAR],
+    ["death", (f) => { f.player.setHitpoints(0); f.player.appendDeath(); }, null],
+    ["logout", (f) => { const area = f.player.getPrivateArea(); area.leave(f.player, true); }, TOP],
+  ]) {
+    const f = await descend(t, { stage: S.ARTUR });
+    const area = f.player.getPrivateArea(), snake = chamberNpc(f, SNAKE);
+    const grave = { player: f.player, tile: null };
+    h.PM.emitCustomEvent("gravestones:grave-location", grave);
+    assert.deepEqual(grave.tile, { x: TOP[0], y: TOP[1], z: 0 }, "a grave is made above");
+    leave(f);
+    for (let i = 0; i < 15 && !area.isDestroyed(); i++) h.tick(f);
+    assert.equal(area.isDestroyed(), true, what);
+    if (ends) assert.deepEqual(at(f), ends, what);
+    assert.equal(stage(f), S.ARTUR, what);
+    assert.ok(!snake.isRegistered() || h.core.World.getRemoveNPCQueue().includes(snake), `${what}: the snake is gone`);
+    const after = { player: f.player, tile: null };
+    h.PM.emitCustomEvent("gravestones:grave-location", after);
+    assert.equal(after.tile, null, `${what}: not afterwards`);
+  }
+});
+
+test("a climb left on its tick ends there, and two clicks climb once", async (t) => {
+  const { Location } = h.core;
+  for (const [what, leave] of [["being moved", (f) => f.player.moveTo(new Location(...FAR))], ["death", (f) => { f.player.setHitpoints(0); f.player.appendDeath(); }],
+    ["a teleport", (f) => h.core.TeleportHandler.teleport(f.player, new Location(...FAR), h.core.TeleportType.NORMAL, false)]]) {
+    const f = actor(t, { tile: [1673, 9799, 0], stage: S.READ });
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    await f.connection.dispatch([{ type: "object_option", id: TUNNEL[0], x: TUNNEL[1][0], y: TUNNEL[1][1], clickType: 1 }]);
+    for (let i = 0; i < 4 && !f.animations.length; i++) h.tick(f);
+    assert.ok(f.animations.length, what);
+    leave(f);
+    h.ticks(f, 8);
+    assert.equal(inChamber(f), false, what);
+    assert.equal(varbit(f, V.STAGE), 4, what);
+    if (what !== "death") assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, what);
+  }
+  const f = actor(t, { tile: [1673, 9799, 0], stage: S.READ });
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+  const click = { type: "object_option", id: TUNNEL[0], x: TUNNEL[1][0], y: TUNNEL[1][1], clickType: 1 };
+  await f.connection.dispatch([click, click]);
+  h.tick(f);
+  await f.connection.dispatch([click]);
+  h.ticks(f, 6);
+  assert.equal(texts(f).filter((text) => text === "You climb down the rope.").length, 1);
+});
+
+/** What takes a player who is about to climb or loot, with the engine's own ways: [name, how]. */
+const TAKES = [
+  ["a forced move", (f) => push(f, 1, 3)],
+  ["a teleport", (f) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(...FAR), h.core.TeleportType.NORMAL, false)],
+  ["a move onto the same tile", (f) => f.player.moveTo(f.player.getLocation().clone())],
+];
+
+test("a climb or the chest is off for a player taken in the tick it waits, on arrival or on the way (ours)", async (t) => {
+  // Each from a tile further off, so that the click walks up and waits out the arrival's tick.
+  const above = (tile) => () => actor(t, { tile, stage: S.READ });
+  const below = (from) => async () => {
+    const f = await descend(t, { stage: S.SNAKE }), area = f.player.getPrivateArea();
+    const [x, y] = from ?? [ropeTile(f)[0], ropeTile(f)[1] + 3];
+    f.player.moveTo(area.tile(x - 1664, y - 9728, 0));
+    h.ticks(f, 3);
+    return f;
+  };
+  const PLACES = [
+    ["into the caves", CAVE, above([1645, 3446, 0]), "You climb down into the cave."],
+    ["out of the caves", SAND_PILE, above([1648, 9845, 0]), "You climb up the sand pile."],
+    ["down the tunnel", TUNNEL, above([1674, 9800, 0]), "You climb down the rope."],
+    ["up the rope", null, below(null), "You climb up the rope."],
+    ["the chest", null, below([1697, 9752]), null],
+  ];
+  for (const [name, fixed, make, message] of PLACES) for (const [what, take] of TAKES) for (const when of message ? ["arriving", "climbing"] : ["arriving"]) {
+    const where = `${name}, ${what}, ${when}`;
+    const f = await make();
+    const area = f.player.getPrivateArea();
+    const [sx, sy] = message ? (fixed ? fixed[1] : ropeTile(f)) : [1700, 9753];
+    const copy = fixed ? null : area.tile(sx - 1664, sy - 9728, 0), tile = { x: copy?.getX() ?? sx, y: copy?.getY() ?? sy };
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    clear(f);
+    const before = [stage(f), varbit(f, V.STAGE), varbit(f, ARTUR_HOME), count(f, I.ROYAL_ACCORD_OF_TWILL)];
+    const { TaskManager } = h.core;
+    // The op of a player who has just stepped waits a tick (ArriveDelay.js): the take comes in that tick.
+    const submit = TaskManager.submit;
+    let waiting = false;
+    if (when === "arriving") TaskManager.submit = function (task) {
+      if (!waiting && /ArriveDelay/.test(new Error().stack)) waiting = true;
+      return submit.call(this, task);
+    };
+    try {
+      await f.connection.dispatch([{ type: "object_option", id: fixed?.[0] ?? (message ? ROPE : CHEST), ...tile, clickType: 1 }]);
+      for (let i = 0; i < 20 && !(when === "arriving" ? waiting : f.animations.some((a) => a.id === CLIMB_DOWN || a.id === CLIMB_UP)); i++) h.worldTick(f);
+    } finally { TaskManager.submit = submit; }
+    if (when === "arriving") assert.ok(waiting, `${where}: the arrival's tick`);
+    else before[1] = varbit(f, V.STAGE);
+    const from = at(f), pushed = take(f);
+    h.tick(f);
+    if (what === "a forced move") assert.ok(pushed.still(), `${where}: the push goes on`);
+    h.ticks(f, 10);
+    const lands = what === "a forced move" ? pushed.lands : what === "a teleport" ? null : from;
+    if (lands) assert.deepEqual(at(f), lands, where);
+    else assert.ok(Math.abs(at(f)[0] - FAR[0]) < 5 && Math.abs(at(f)[1] - FAR[1]) < 5, `${where}: ${at(f)}`);
+    assert.deepEqual([stage(f), varbit(f, V.STAGE), varbit(f, ARTUR_HOME), count(f, I.ROYAL_ACCORD_OF_TWILL)], before, where);
+    if (message && when === "arriving") assert.equal(texts(f).includes(message), false, `${where}: ${texts(f)}`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, where);
+    assert.equal(h.shown(f), null, where);
+  }
+});
+
+test("old saves: one made in the old shared chamber comes up to the tunnel; one at stage 8 goes on as at 7", async (t) => {
+  const f = actor(t, { tile: [1680, 9750, 0], stage: S.READ });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.deepEqual([at(f), varbit(f, V.STAGE)], [TOP, 6]);
+  const g = actor(t, { tile: [1782, 3570, 0], stage: S.HOME });
+  h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
+  assert.deepEqual([varbit(g, V.STAGE), varbit(g, ARTUR_HOME)], [10, 1]);
+});
+
+test("the snake's sounds are the recorded ones (A t2337-2377, B t1142-1173), and no cannon hits it (Wiki)", () => {
+  const { npcs } = require("../data/definitions/npc-combat-sounds.json");
+  assert.deepEqual(npcs[SNAKE], { hit: [[793, 0]], attack: [[791, 0]], death: [[792, 0]] });
+  assert.ok(require("../plugins/items/dwarfcannon/Data.DwarfCannon").NO_CANNON_NPCS.includes(h.core.NpcDefinition.forId(SNAKE).getName()));
 });

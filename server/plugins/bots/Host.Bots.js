@@ -19,10 +19,9 @@ const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/Script
 const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
 const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
-const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
+const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE, POOL_ATTRIBUTE } = require("./Spawn.Bots");
 
-/** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
-const POOL_ATTRIBUTE = "bots:pool";
+/** Persisted player attribute, beside the pool a saved bot account belongs to (its script): its traits, what a plan may pick it by. */
 const TRAITS_ATTRIBUTE = "bots:traits";
 const { applySetup, planSetup, ONBOARDED_ATTRIBUTE } = require("../accounts/setup/Setup.AccountSetup");
 

@@ -11,6 +11,12 @@ const SKIP_PERSISTENCE_ATTRIBUTE = "bot-skip-persistence";
 const LOADED_ATTRIBUTE = "bots:loaded";
 /** What the password hash of a saved bot account starts with; no player's does. */
 const BOT_PASSWORD = "bot:";
+/** The script whose pool a saved bot account belongs to. */
+const POOL_ATTRIBUTE = "bots:pool";
+/** The bots whose loaded save was the bots' own (ownsAccount). */
+const ownAccounts = new WeakSet();
+
+const storedPassword = (of) => String(of.getPasswordHashWithSalt?.() ?? "").trim();
 
 const COLOUR_RANGES = [[0, 11], [0, 15], [0, 15], [0, 5], [0, 7]];
 const MALE = { head: [0, 8], beard: [10, 17], chest: [18, 25], arms: [26, 31], hands: [33, 34], legs: [36, 40], feet: [42, 43] };
@@ -63,6 +69,7 @@ function spawnBot(core, username, at, { persistent = true, resume = false } = {}
   bot.setAttribute(SCRIPT_BOT_ATTRIBUTE, true);
 
   let loaded = false;
+  let ownAccount = false;
   let savedLook = false;
   if (persistent) {
     try {
@@ -70,11 +77,15 @@ function spawnBot(core, username, at, { persistent = true, resume = false } = {}
       if (save && typeof save.applyToPlayer === "function") {
         const look = typeof save.getAppearance === "function" ? save.getAppearance() : save.appearance;
         savedLook = Array.isArray(look) && look.length >= 13;
+        // Whose account it is, by the save itself: nothing set below can make a player's account the bots' own.
+        ownAccount = storedPassword(save).startsWith(BOT_PASSWORD);
         save.applyToPlayer(bot);
         loaded = true;
       }
     } catch (error) {
-      console.error(`[Bots] could not load ${username}'s save`, error);
+      // Not a new account: playing on would save over the one that could not be read.
+      console.error(`[Bots] could not load ${username}'s save, so it does not log in`, error);
+      return null;
     }
   }
   // A bot with no save starts every persisted attribute at its default, as a new account does.
@@ -83,9 +94,11 @@ function spawnBot(core, username, at, { persistent = true, resume = false } = {}
   // A server bot: no client, input through the SDK's client queue (Player.isPlayerBot).
   bot.setPlayerBot(true);
   if (!persistent) bot.setAttribute(SKIP_PERSISTENCE_ATTRIBUTE, true);
-  // A saved bot account has no password anyone knows: a hash no typed password matches, so no one logs in as it.
-  else if (!String(bot.getPasswordHashWithSalt?.() ?? "").includes(":")) bot.setPasswordHashWithSalt(`${BOT_PASSWORD}${require("node:crypto").randomBytes(24).toString("hex")}`);
+  // A saved bot account has no password anyone knows: a hash no typed password matches, so no one logs in as it. Only a new account
+  // or one of the script pools gets it: a player's own password stays, also one from before hashing (no ":") or none yet.
+  else if (!storedPassword(bot) && (!loaded || bot.getAttribute(POOL_ATTRIBUTE))) bot.setPasswordHashWithSalt(`${BOT_PASSWORD}${require("node:crypto").randomBytes(24).toString("hex")}`);
   bot.setAttribute(LOADED_ATTRIBUTE, loaded);
+  if (ownAccount) ownAccounts.add(bot);
   bot.setRunning(true);
   bot.setRunEnergy(100);
   if (!savedLook) bot.getAppearance().setLookArray(randomLook(core.Appearance));
@@ -99,9 +112,9 @@ function spawnBot(core, username, at, { persistent = true, resume = false } = {}
   return bot;
 }
 
-/** Whether a bot plays a saved account of the bots' own: loaded from its save, with the password hash no player's account has. */
+/** Whether a bot plays a saved account of the bots' own: its save, as it was loaded, had the password hash no player's account has. */
 function ownsAccount(player) {
-  return player.getAttribute(LOADED_ATTRIBUTE) === true && String(player.getPasswordHashWithSalt?.() ?? "").startsWith(BOT_PASSWORD);
+  return ownAccounts.has(player);
 }
 
 /** Whether a player is a bot. */
@@ -119,4 +132,4 @@ function keepBotGrave(request) {
   if (request.player?.isPlayerBot?.() === true) request.pvp = false;
 }
 
-module.exports = { LOADED_ATTRIBUTE, spawnBot, answerForBot, keepBotGrave, isScriptedBot, ownsAccount, nameTaken, SCRIPT_BOT_ATTRIBUTE };
+module.exports = { LOADED_ATTRIBUTE, POOL_ATTRIBUTE, spawnBot, answerForBot, keepBotGrave, isScriptedBot, ownsAccount, nameTaken, SCRIPT_BOT_ATTRIBUTE };

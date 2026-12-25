@@ -21,19 +21,23 @@ after(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+const logOut = (Host, player) => {
+  if (Host.entryList().some((entry) => entry.player === player)) Host.remove(player.getUsername());
+  h.core.World.getPlayers().remove(player);
+};
+
 /** Logs a bot in through the real host, as far as its first turn: its script does not play. */
-function logIn(t, setup, { name = "Finisher", beforeTurn } = {}) {
+function logIn(t, setup, { name = "Finisher", persistent = false } = {}) {
   const Host = require("../plugins/bots/Host.Bots");
   const { World } = h.core;
   const script = [...Host.scripts().values()].find((each) => each.style !== "director");
-  const [username] = Host.deploy({ script: script.id, at: { x: TEOMAT[0], y: TEOMAT[1] - 1, z: 0 }, names: [name], setup });
+  const [username] = Host.deploy({ script: script.id, at: { x: TEOMAT[0], y: TEOMAT[1] - 1, z: 0 }, names: [name], setup, persistent });
   const entry = Host.entryOf(username), { player } = entry;
-  t.after(() => { Host.remove(username); World.getPlayers().remove(player); });
+  t.after(() => logOut(Host, player));
   entry.held = true;
   const queue = World.getAddPlayerQueue();
   queue.splice(queue.indexOf(player), 1);
   assert.equal(World.getPlayers().add(player, true), true);
-  beforeTurn?.(player);
   Host.turn(entry, Date.now());
   return { Host, entry, player };
 }
@@ -81,23 +85,57 @@ test("a bot that shares its name with an account that is away leaves that accoun
   assert.equal(player.getPacketSender().getVarbit(ITZLA_VIS_VARBIT), 1, "and is still shown what its quests have earned");
 });
 
-test("a player's saved account a plan names is not the bots' own either", (t) => {
-  const kept = awayAccount("Borrowed"), before = kept();
-  logIn(t, null, { name: "Borrowed", beforeTurn: (player) => {
-    player.setAttribute("bots:loaded", true);
-    player.setPasswordHashWithSalt("a1b2:c3d4");
-  } });
-  assert.deepEqual(kept(), before);
-});
+/** Stores an account of that name with this password, as its last logout would. */
+async function saveAccount(name, password, attributes = {}) {
+  const { core } = h, backend = core.GameConstants.PLAYER_PERSISTENCE;
+  const player = new core.Player(new core.BotPlayerSession(), new core.Location(...TEOMAT, 0));
+  player.setUsername(name);
+  player.setLongUsername(core.Misc.stringToLongBigInt(name));
+  core.PlayerSave.applyAttributeDefaults(player);
+  player.setPasswordHashWithSalt(password);
+  for (const [key, value] of Object.entries(attributes)) player.setAttribute(key, value);
+  backend.save(player);
+  await backend.flush(player);
+  assert.equal(String(backend.load(name).getPasswordHashWithSalt() ?? ""), password, "stored");
+}
 
-test("a saved bot account is settled as a player's is", (t) => {
+for (const [name, password, what] of [["Hashed", "a1b2:c3d4", "a hashed password"], ["Plain", "letmein", "a password from before hashing"], ["Blank", "", "no password yet"]]) {
+  test(`a player's save with ${what}, loaded by a plan that names it, stays theirs`, async (t) => {
+    await saveAccount(name, password);
+    const kept = awayAccount(name), before = kept();
+    const { player } = logIn(t, null, { name, persistent: true });
+    assert.equal(player.getPasswordHashWithSalt(), password, "the password they log in with");
+    assert.deepEqual(kept(), before);
+  });
+}
+
+test("a saved bot account is settled as a player's is", async (t) => {
+  await saveAccount("Regular", "bot:0123", { "bots:pool": "woodcutting" });
   const kept = awayAccount("Regular"), before = kept();
-  logIn(t, null, { name: "Regular", beforeTurn: (player) => {
-    player.setAttribute("bots:loaded", true);
-    player.setPasswordHashWithSalt("bot:0123");
-  } });
+  logIn(t, null, { name: "Regular", persistent: true });
   const now = kept();
   assert.equal(now.coffer, 0, "the deposit its save doesn't hold is undone");
   assert.notDeepEqual(now.storage, before.storage, "and so is the withdrawal");
   assert.notEqual(now.members[0].lastSeenDay, 1, "its clan has seen it");
+});
+
+test("a new saved bot gets a password nobody can type, and its next login is its own", async (t) => {
+  const { Host, player } = logIn(t, null, { name: "Newcomer", persistent: true });
+  const password = player.getPasswordHashWithSalt(), backend = h.core.GameConstants.PLAYER_PERSISTENCE;
+  assert.match(password, /^bot:/);
+  backend.save(player);
+  await backend.flush(player);
+  logOut(Host, player);
+  const kept = awayAccount("Newcomer");
+  const again = logIn(t, null, { name: "Newcomer", persistent: true });
+  assert.equal(again.player.getPasswordHashWithSalt(), password);
+  assert.equal(kept().coffer, 0, "settled");
+});
+
+test("an account whose save can't be read does not log in, so nothing is saved over it", (t) => {
+  const Host = require("../plugins/bots/Host.Bots"), backend = h.core.GameConstants.PLAYER_PERSISTENCE;
+  t.mock.method(console, "error", () => {});
+  t.mock.method(backend, "load", () => { throw new Error("unreadable"); });
+  const script = [...Host.scripts().values()].find((each) => each.style !== "director");
+  assert.deepEqual(Host.deploy({ script: script.id, at: { x: TEOMAT[0], y: TEOMAT[1] - 1, z: 0 }, names: ["Unreadable"], persistent: true }), []);
 });

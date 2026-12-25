@@ -397,6 +397,7 @@ module.exports = function registerDesertTreasureII(api) {
   // Ids the generated identifiers do not name (rsprox 1703): the Assassin in the west room.
   const ASSASSIN_WEST_ROOM = 12414;
   const SUCELLUS_ARENA_ARRIVAL = [167, 97, 0]; // 3039,6433
+  const SUCELLUS_ASYLUM = [136, 64]; // 3008,6400: north and east of it is the asylum; the cell lies south of that (3040,6368)
   const SUCELLUS_PRISON_ARRIVAL = [40, 5, 2]; // 2912,6341: 1703 lands here and walks north
   const SUCELLUS_CELL_LANDING = [168, 32, 0]; // 3040,6368
   const PRISONERS_LETTER_TEXT = "Caeso,<br><br>Something isn't right. The war is over and the gods are gone. We should be leaving this place, but instead we remain. Apparently, the Duke requires us to make preparations before we return to the surface, but there is something we are not being told. The Duke hasn't left the asylum in days, and every day, more people are taken down there... never to return. I feel something terrible is fast approaching. We must leave before it does.<br><br>They'll have my head if I am discovered helping prisoners, so we must be discreet. I have made arrangements for you to be moved into the cell next to Sarina's. You'll need to work together to get out. Once you have, head to the chapel in the refugee camp. You'll find what you need there. Good luck.<br><br>P.S. Your new cell should have a latrine bucket. I trust you'll know what to do with it.";
@@ -1413,6 +1414,8 @@ module.exports = function registerDesertTreasureII(api) {
       if (cycle === this.lastProcessCycle) return;
       this.lastProcessCycle = cycle;
       const player = this.questPlayer;
+      const at = player.getLocation();
+      ghorrock.dusk(player, at.getX() - this.getBaseX() < SUCELLUS_ASYLUM[0] || at.getY() - this.getBaseY() < SUCELLUS_ASYLUM[1]);
       saveSucellusPrisonCheckpoint(player, this);
       if (player.getAttribute(SUCELLUS_PRISON_ENTERED) && !player.getAttribute(SUCELLUS_CELL_ENTERED)
         && !player.getAttribute(SUCELLUS_CELL_ESCAPED) && !player.getAttribute(SUCELLUS_DEFEATED) && !this.knockout) {
@@ -1436,6 +1439,10 @@ module.exports = function registerDesertTreasureII(api) {
         this.arena.boss = boss?.__dt2Sucellus ? boss : this.arena.boss;
         ghorrock.processArena(this.arena);
       }
+    }
+    postLeave(mobile, logout) {
+      if (mobile === this.questPlayer) ghorrock.dusk(mobile, false);
+      super.postLeave(mobile, logout);
     }
     destroy() {
       if (this.isDestroyed()) return;

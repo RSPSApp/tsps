@@ -10,10 +10,12 @@ const Common = require("../../bosses/dukesucellus/Common.DukeSucellus");
 const Model = require("../../bosses/dukesucellus/Model.DukeSucellus");
 const Preparation = require("../../bosses/dukesucellus/Preparation.DukeSucellus");
 const Hazards = require("../../bosses/dukesucellus/Hazards.DukeSucellus");
+const AtmosphereOverlay = require("../../world/AtmosphereOverlay");
 
 const SOURCE_ORIGIN = [2872, 6336];
 const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
 const FADE_OVERLAY = 174, FADE_SCRIPT = 948;
+const PRISON_DUSK = 97; // darkness_light
 const MAIN_MODAL_BACKGROUND_SCRIPT = 2524;
 const WHITE_FLASH = 16119285;
 const UNLOCK_SOUND = 2419, WRONG_CODE_SOUND = 2402, GATE_SOUND = 71;
@@ -94,6 +96,13 @@ module.exports = function createGhorrock(api) {
    */
   function reopen(player, colour = 0, cycles = 50, opacity = 255) {
     if (player.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE)?.groupId === FADE_OVERLAY) fadeIn(player, colour, cycles, opacity);
+  }
+  /**
+   * The dusk over the whole prison, from the tick its title closes to the stairs up to the asylum, which has none (1703,
+   * 9029 to 10228). Asked every tick: a fade or a title has the overlay first, and the dusk comes back as it closes.
+   */
+  function dusk(player, inPrison) {
+    AtmosphereOverlay.hold(player, inPrison ? PRISON_DUSK : null, [PRISON_DUSK]);
   }
   /** Fade out, run `move` after `ticks`, then fade back in. */
   function fadeMove(player, ticks, move, colour = 0, cycles = 50, opacity = 255) {
@@ -500,7 +509,7 @@ module.exports = function createGhorrock(api) {
 
   return {
     LOCKS, WRONG_CODE, WHITE_FLASH, SOURCE_ORIGIN, tumblerHint,
-    later, sound, fadeOut, fadeIn, reopen, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
+    later, sound, fadeOut, fadeIn, reopen, dusk, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
     openLock, answerLock, passGate, showOpenChest,
     ArenaPrep, startArena, processArena, arenaObject, arenaGrind, feedDuke, wakeArena, arenaHit, arenaDeathAnimation, processGaze,
   };

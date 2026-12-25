@@ -13,6 +13,7 @@ const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREF
 const BLACK = 174, TITLE = 837, SANITY_HUD = 834; // fade_overlay, dt2_textoverlay, the Whisperer's HUD
 const OVERLAY = (161 << 16) | 1, component = (id) => (TITLE << 16) | id, TITLE_TEXT = component(12);
 const FADE_LAYER = 7057, FADE_TEXT = 7059, CLEAR = 255;
+const DUSK = 97, PRISON_DUSK = 200; // darkness_light, a black layer of that opacity over the whole prison (1703, 9029 to 10228)
 /** Ticks after a title opens. A place's (The Stranglewood 1925, The Scar 4859, Ghorrock Prison 9012, Lassar Undercity 11929). */
 const PLACE = { name: 2, wiped: 10, landing: 13, lifts: 15, closes: 17 };
 /** A boss's (Vardorvis 3511, The Leviathan 8339, Duke Sucellus 10443, The Whisperer 15812). `closes`: ours, if no fade came before. */
@@ -29,13 +30,18 @@ const click = (s, [x, y], option) => {
 };
 const areaTile = (s, key, tile) => s.player.getAttribute(PREFIX + key).tile(...tile);
 const stand = (s, location) => s.player.moveTo(location);
-const DARK = "black", NAMED = "the name on black", NAME = "the name", OPEN = "open";
+const DARK = "black", NAMED = "the name on black", NAME = "the name", DIM = "dusk", OPEN = "open";
+/** What a plain colour of this opacity (0 is solid) makes of the view. */
+const shade = (opacity) => (opacity === 0 ? DARK : opacity === PRISON_DUSK ? DIM : OPEN);
 /** What a player sees who comes to a place: its title opens three ticks after the fade. */
 const ARRIVAL = { ticks: PLACE, opens: 3, screen: [[0, BLACK], [3, TITLE], [20, undefined]], view: [[0, DARK], [5, NAMED], [13, DARK], [18, OPEN]] };
+/** The prison's: the black lifts to the dusk, which stays. */
+const INTO_THE_PRISON = { ...ARRIVAL, title: "Ghorrock Prison", lit: PRISON_DUSK, after: DUSK, screen: [[0, BLACK], [3, TITLE], [20, DUSK]], view: [[0, DARK], [5, NAMED], [13, DARK], [18, DIM]] };
 
 /**
  * The scenes with a title: `opens` is its tick, counted from the scene's fade to black (0); `screen` is what is over the screen
  * and `view` what the player sees of it, each by the tick it changes. `held`: the player's own clicks lead to nothing meanwhile.
+ * `after`: the layer the place itself has over the screen, if any.
  * `fades`: the scene's own later fades still come for a player who has left it. `replays`: it plays on when their tasks are cancelled.
  */
 const SCENES = {
@@ -44,11 +50,11 @@ const SCENES = {
     at: [1227, 3468], progress: { "vardorvis-progress": 5 }, start: (s) => click(s, [1227, 3469], "Travel"),
   },
   "the door of Ghorrock Prison": {
-    ...ARRIVAL, title: "Ghorrock Prison", lit: 200, // the prison's own dusk: the black lifts that far
+    ...INTO_THE_PRISON,
     at: [2927, 10353], progress: PRISON, start: (s) => click(s, [2926, 10354], "Enter"),
   },
   "the same door with the cell behind them": {
-    ...ARRIVAL, title: "Ghorrock Prison", lit: 200,
+    ...INTO_THE_PRISON,
     at: [2927, 10353], progress: PAST_THE_CELL,
     ready: (s) => stand(s, new s.core.Location(2927, 10353, 0)), start: (s) => click(s, [2926, 10354], "Enter"),
   },
@@ -129,9 +135,10 @@ async function play(t, name, midway = {}, length = titleGone(SCENES[name]) + 4, 
   });
   const named = () => overlay() === TITLE && drawn.text !== null && drawn.ink === 0 && drawn.before === CLEAR;
   const view = () => {
-    if (overlay() === BLACK) return drawn.plain === 0 ? DARK : OPEN;
+    if (overlay() === BLACK) return shade(drawn.plain);
+    if (overlay() === DUSK) return DIM;
     if (overlay() !== TITLE) return OPEN;
-    return drawn.behind === 0 ? (named() ? NAMED : DARK) : named() ? NAME : drawn.before === 0 ? DARK : OPEN;
+    return drawn.behind === 0 ? (named() ? NAMED : DARK) : named() ? NAME : drawn.before === 0 ? DARK : shade(drawn.behind);
   };
   assert.equal(overlay(), undefined, `${name}: nothing is over the screen before it`);
   scene.start(s);
@@ -181,7 +188,7 @@ async function walks({ player, sdk, ticks }, what) {
   assert.fail(`${what}: they don't walk from ${from}`);
 }
 
-for (const [name, { title, ticks, opens, screen, view, fades, replays, lit = CLEAR }] of Object.entries(SCENES)) {
+for (const [name, { title, ticks, opens, screen, view, fades, replays, after, lit = CLEAR }] of Object.entries(SCENES)) {
   test(`${name}: "${title}" stands there from ${ticks.name} to ${ticks.wiped} ticks after it opens, for a player who stays`, async (t) => {
     const r = await play(t, name, {}, screen.at(-1)[0] + 3);
     assert.deepEqual(runs(r.screen), screen);
@@ -219,7 +226,7 @@ for (const [name, { title, ticks, opens, screen, view, fades, replays, lit = CLE
     const end = replays ? titleGone(SCENES[name]) : opens + ticks.closes;
     for (let tick = opens + 1; tick < titleGone(SCENES[name]); tick++) {
       const r = await play(t, name, { [tick]: cancel }, end + 2);
-      assert.deepEqual(runs(r.screen.slice(opens)).slice(0, 2), [[0, TITLE], [end - opens, replays ? BLACK : undefined]], `cancelled before tick ${tick}`);
+      assert.deepEqual(runs(r.screen.slice(opens)).slice(0, 2), [[0, TITLE], [end - opens, replays ? BLACK : tick > opens + PLACE.landing ? after : undefined]], `cancelled before tick ${tick}`);
       assert.deepEqual(runs(r.text), [[0, null], [opens + ticks.name, title], [opens + ticks.wiped, null]], `cancelled before tick ${tick}`);
     }
   });
@@ -345,7 +352,7 @@ test("the guard's ambush keeps its own black to its end, however early the playe
     assert.equal(r.player.getAttribute(PREFIX + "sucellus-cell-entered"), true, `${seen}: they wake in the cell`);
     struckOn.push(struck - opens);
     // 2 ticks of flash, 9 of black, and the lift over 80 client cycles.
-    assert.deepEqual(runs(r.screen.slice(struck)), [[0, BLACK], [14, undefined]], seen);
+    assert.deepEqual(runs(r.screen.slice(struck)), [[0, BLACK], [14, DUSK]], seen);
     assert.equal(r.screen.slice(opens, struck).indexOf(TITLE, ticks.closes), -1, seen);
   }
   assert.equal(struckOn[0], 17, `the earliest is on the tick the title closes: ${struckOn}`);
@@ -360,9 +367,45 @@ test("a second click on the boat or the prison's door brings the title back to n
       assert.equal(landed, landing, `${what}: the first trip lands on its own tick`);
       assert.equal(new Set(r.where).size, 2, `${what}: they are brought over once`);
       assert.ok(!r.text.slice(landed).some(Boolean), `${what}: ${JSON.stringify(runs(r.text))}`);
-      assert.ok(r.screen.slice(landed + LIFT_TICKS + 2).every((group) => group === undefined), `${what}: ${JSON.stringify(runs(r.screen))}`);
+      assert.ok(r.screen.slice(landed + LIFT_TICKS + 2).every((group) => group === SCENES[name].after), `${what}: ${JSON.stringify(runs(r.screen))}`);
     }
   }
+});
+
+test("the prison's dusk lies over it on every tick between two fades, up to the stairs to the asylum, and stays behind with it", async (t) => {
+  const { player, sdk, core, ticks } = await scenario(t, { at: [2927, 10353], quests: { all: "complete", [QUEST]: CHAPTERS_STAGE } });
+  player.setPlayerBot(false);
+  const sender = player.getPacketSender(), over = () => sender.getSubInterfaceAt(OVERLAY)?.groupId, seen = [];
+  const watch = async (length) => { seen.length = 0; for (let tick = 0; tick < length; tick++) { await ticks(1); seen.push(over()); } };
+  for (const [key, value] of Object.entries({ ...PAST_THE_CELL, "sucellus-prison-progress": 58, "sucellus-prison-complete": true })) player.setAttribute(PREFIX + key, value);
+  login(player);
+  await ticks(2);
+  assert.equal(over(), DUSK, "a login in the prison");
+  player.moveTo(new core.Location(2927, 10353, 0));
+  await ticks(2);
+  assert.equal(over(), undefined, "none outside the prison's door");
+  click({ sdk }, [2926, 10354], "Enter");
+  await ticks(24);
+  assert.equal(over(), DUSK);
+  const tile = (...at) => player.getAttribute(PREFIX + "sucellus-area").tile(...at);
+  player.moveTo(tile(101, 103, 2)); // 2973,6439
+  await watch(3);
+  assert.deepEqual(runs(seen), [[0, DUSK]], "one layer, wherever they are in it");
+  const mounted = sender.getSubInterfaceAt(OVERLAY);
+  await ticks(3);
+  assert.equal(sender.getSubInterfaceAt(OVERLAY), mounted, "it isn't sent again");
+  const stairs = tile(101, 104, 2); // 2973,6440
+  click({ sdk }, [stairs.getX(), stairs.getY()], "Climb");
+  await watch(16);
+  const climbed = seen.indexOf(BLACK);
+  assert.deepEqual(runs(seen.slice(climbed)), [[0, BLACK], [7, undefined]], "1703, 10228 to 10235");
+  assert.ok(player.getLocation().equals(tile(167, 81, 0)), "3039,6417");
+  player.moveTo(tile(101, 103, 2));
+  await watch(2);
+  assert.equal(seen.at(-1), DUSK, "back in the prison");
+  elsewhere({ player, core });
+  await watch(3);
+  assert.equal(seen.at(-1), undefined, "Varrock has none");
 });
 
 test("what takes the overlay under a title keeps it, for a player who stays and for one who leaves", async (t) => {

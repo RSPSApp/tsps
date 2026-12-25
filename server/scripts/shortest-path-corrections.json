@@ -1364,6 +1364,150 @@
       "menu": "Quick-escape Stairs",
       "id": 53003,
       "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2578, 2840, 0],
+      "to": [2578, 2837, 1],
+      "menu": "Cross Gangplank",
+      "id": 31756,
+      "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [2578, 2837, 1],
+      "to": [2578, 2840, 0],
+      "menu": "Cross Gangplank",
+      "id": 31756,
+      "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3432, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3425, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3503, 3431, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3501, 3426, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "removed": "the tree is climbed onto the rope bridge, not over it: the bridge is walked along to the other tree"
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3425, 0],
+      "to": [3502, 3427, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3501, 3426, 0],
+      "to": [3502, 3427, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3432, 0],
+      "to": [3502, 3430, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3503, 3431, 0],
+      "to": [3502, 3430, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3427, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3427, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3428, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3428, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3429, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3429, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3430, 0],
+      "to": [3502, 3432, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3502, 3430, 0],
+      "to": [3502, 3425, 0],
+      "menu": "Cross-bridge Tree",
+      "id": 5003,
+      "added": { "varbits": "3928=7", "ticks": 5 }
     }
   ]
 }

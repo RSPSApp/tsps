@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "c65077283c5277772974b605b5258513405fb7abbe45135ef52e8c00a346510a"
+      "sha256": "8311a587bff03074697f9a8b6ee2f21d0b8e18cdbb08d87bda1980fe01dc9849"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -4575,10 +4575,6 @@
       [[3478,9846,0],[3495,3465,0],"Climb-up Ladder",5054,null,null,null,null,null,2],
       [[3476,9846,0],[3495,3465,0],"Climb-up Ladder",5054,null,null,null,null,null,2],
       [[3477,9847,0],[3495,3465,0],"Climb-up Ladder",5054,null,null,null,null,null,2],
-      [[3502,3432,0],[3502,3425,0],"Cross-bridge Tree",5003],
-      [[3502,3425,0],[3502,3432,0],"Cross-bridge Tree",5003],
-      [[3503,3431,0],[3502,3425,0],"Cross-bridge Tree",5003],
-      [[3501,3426,0],[3502,3432,0],"Cross-bridge Tree",5003],
       [[3484,3244,0],[3484,3243,0],"Open Gate",12817,null,null,null,"1990>39"],
       [[3484,3243,0],[3484,3244,0],"Open Gate",12817],
       [[3485,3244,0],[3485,3243,0],"Open Gate",12816,null,null,null,"1990>39"],
@@ -6766,7 +6762,21 @@
       [[1406,9633,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
       [[1474,9631,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
       [[1474,9632,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
-      [[1474,9633,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5]
+      [[1474,9633,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
+      [[2578,2840,0],[2578,2837,1],"Cross Gangplank",31756,null,null,null,null,null,3],
+      [[2578,2837,1],[2578,2840,0],"Cross Gangplank",31756,null,null,null,null,null,3],
+      [[3502,3425,0],[3502,3427,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,2],
+      [[3501,3426,0],[3502,3427,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,2],
+      [[3502,3432,0],[3502,3430,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,2],
+      [[3503,3431,0],[3502,3430,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,2],
+      [[3502,3427,0],[3502,3432,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,5],
+      [[3502,3427,0],[3502,3425,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,2],
+      [[3502,3428,0],[3502,3432,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,4],
+      [[3502,3428,0],[3502,3425,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,3],
+      [[3502,3429,0],[3502,3432,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,3],
+      [[3502,3429,0],[3502,3425,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,4],
+      [[3502,3430,0],[3502,3432,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,2],
+      [[3502,3430,0],[3502,3425,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,5]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

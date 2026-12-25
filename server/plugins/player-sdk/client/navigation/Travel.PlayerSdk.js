@@ -397,7 +397,9 @@ function createTravel(core) {
     const shortHop = !transport.object && from.z === to.z && chebyshev(from, to) <= SHORT_HOP;
     const crosses = (thing) => shortHop && inTheWay(thing, from, to);
     // On a short hop the loc in the way first: a plant beside it is as near, and cutting that one leads elsewhere.
-    const byWay = (a, b) => crosses(b) - crosses(a) || byDistance(a, b);
+    // The same loc stands at both ends of some crossings (the rope bridge's two trees): not the one behind the player.
+    const behind = (thing) => from.z === to.z && chebyshev(from, to) <= CLICK_RADIUS && (thing.x - from.x) * (to.x - from.x) + (thing.y - from.y) * (to.y - from.y) < 0;
+    const byWay = (a, b) => crosses(b) - crosses(a) || behind(a) - behind(b) || byDistance(a, b);
     const objectMatches = transport.object
       ? objects.filter((o) => o.x === transport.object.x && o.y === transport.object.y && (o.id === transport.id || family(o.id, transport)))
       : objects.filter((o) => transport.id != null && (o.id === transport.id || o.displayId === transport.id || family(o.id, transport)));

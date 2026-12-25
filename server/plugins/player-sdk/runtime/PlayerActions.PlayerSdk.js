@@ -823,7 +823,10 @@ class PlayerActions {
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
       if (dialog) {
         await this.dismissBlockingUI();
+        // "The ship sails to Corsair Cove...": the ship is under way behind its box.
+        if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride);
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+        if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
       }
       // An opened door leaves the player in front of it: step through.
       if (arrive.z === from.z && chebyshev(arrive, from) <= 1 && !clicked.opensFirst) {

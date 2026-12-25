@@ -4,7 +4,8 @@
  *     2401); a herb on the cup of hot water with two guam leaves, a harralander and a marrentill held makes the
  *     three-dose tea at once: "You make some Guthix Rest Tea.", anim 10097, sound 2134, 59 Herblore XP (the Wiki's
  *     14 + 14.5 + 15 + 15.5). Sanfew's recipe (stage 80) is what lets a player make and drink it.
- *   The airtight pot (t7397): a pot lid on an empty pot, "You slide the lid onto the pot." a tick later.
+ *   The airtight pot: a pot lid on an empty pot, or the other way round, "You slide the lid onto the pot." at once, the
+ *     airtight pot in the pot's slot (c5626bac t1645, 7f3bb30e t5366, rsprox.net 466 t2146 and t3672).
  *   The finish (t8486): continuing Yanni's lamp box gives the key ring and two lamps, sets 280 and shows the scroll
  *     (the mahogany log, "2 Quest Points", "2 Antique Lamps", "A Steel Key Ring", "Access to the", "Feldip Hills
  *     Glider"). Each lamp (t8520-8529) is 10,000 XP in a skill of level 30 or more; reward_lamps_used (varbit 257)
@@ -12,7 +13,7 @@
  */
 module.exports = function attachRewards(api, osf) {
   const { STAGE, BIT, ITEM, NPC, state, has, add, take, amount, lampsOwned } = osf;
-  const { Animation, Skill, ObjectDefinition } = api.core;
+  const { Item, Animation, Skill, ObjectDefinition } = api.core;
   const { giveReward } = require("../QuestRuntime");
 
   const BREW_ANIMATION = 10097; // human_grind
@@ -71,13 +72,12 @@ module.exports = function attachRewards(api, osf) {
     const pair = new Set([usedItemId, usedWithItemId]);
     if (pair.has(ITEM.POT_LID) && pair.has(ITEM.POT)) {
       event.handled = true;
-      osf.later(player, 1, () => {
-        if (!has(player, ITEM.POT_LID) || !has(player, ITEM.POT)) return;
-        take(player, ITEM.POT_LID, 1);
-        take(player, ITEM.POT, 1);
-        add(player, ITEM.AIRTIGHT_POT);
-        player.sendMessage("You slide the lid onto the pot.");
-      });
+      const potFirst = usedItemId === ITEM.POT;
+      const pot = potFirst ? event.usedItemSlot : event.usedWithItemSlot, lid = potFirst ? event.usedWithItemSlot : event.usedItemSlot;
+      const inventory = player.getInventory();
+      if (inventory.getItems()[pot]?.getId() !== ITEM.POT || inventory.getItems()[lid]?.getId() !== ITEM.POT_LID) return;
+      inventory.setItem(lid, new Item(-1, 0)).setItem(pot, new Item(ITEM.AIRTIGHT_POT, 1)).refreshItems();
+      player.sendMessage("You slide the lid onto the pot.");
       return;
     }
     if (pair.has(ITEM.BOWL_OF_HOT_WATER) && pair.has(ITEM.EMPTY_CUP)) {

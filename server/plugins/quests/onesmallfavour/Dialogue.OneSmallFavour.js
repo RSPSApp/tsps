@@ -815,7 +815,8 @@ module.exports = function attachDialogue(api, osf) {
     ["0DCnZC", { box: item(ITEM.RED_MAHOGANY_LOG), pay: 200, give: ITEM.RED_MAHOGANY_LOG }],
     ["-A_EOB", { box: item(ITEM.STEEL_KEY_RING) }],
     ["YJ8qFw", { box: pair(ITEM.ANTIQUE_LAMP, ITEM.ANTIQUE_LAMP) }],
-    ["HBrQGQ", { box: STATEMENT }],
+    // The note in blue on lines of its own (fc1f7ab9 t2800).
+    ["HBrQGQ", { box: STATEMENT, text: (text) => text.replace(/(It reads,) ?('.*Cromp\.\.\.) ?(\.\.rently.*)$/, "$1 <br><col=0000ff>$2 <br><col=0000ff>$3") }],
     ["NHdEV4", { box: STATEMENT }],
     ["p9lJYE", { box: STATEMENT }],
     ["_rAzFg", { box: STATEMENT }],
@@ -861,6 +862,7 @@ module.exports = function attachDialogue(api, osf) {
     if (entry.chat) player.sendMessage(entry.chat);
     if (entry.now) state.advance(player, entry.now[0], entry.now[1]);
     if (entry.box) event.box = { ...entry.box };
+    if (entry.text) event.text = entry.text(String(event.text));
     if (entry.stage) {
       const [from, to] = entry.stage;
       const after = event.after;

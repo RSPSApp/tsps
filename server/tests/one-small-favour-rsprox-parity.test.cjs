@@ -736,6 +736,24 @@ test("the last part's box left by Escape, a logout or a move settles 185 all the
 
 // ------------------------------------------------------------------ the airtight pot, the note and the scroll
 
+test("a lid slides onto a pot at once, either way round, and the airtight pot stays in the pot's slot (c5626bac t1645, 7f3bb30e t5366)", async (t) => {
+  const [POT, LID] = [1931, 4440];
+  for (const [used, on] of [[POT, LID], [LID, POT]]) {
+    const f = player(t, { stage: 235, at: HERE, items: [LID, HAMMER, POT] });
+    await f.connection.dispatch([{ type: "inventory_use_on", itemId: used, slot: slotOf(f, used), target: { kind: "inventory", itemId: on, slot: slotOf(f, on) } }]);
+    h.tick(f);
+    assert.deepEqual([count(f, POT), count(f, LID), slotOf(f, I.AIRTIGHT_POT), slotOf(f, HAMMER)], [0, 0, 2, 1]);
+    assert.equal(f.messages.at(-1).text, "You slide the lid onto the pot.");
+  }
+});
+
+test("of two empty pots the lid goes on the one clicked", async (t) => {
+  const [POT, LID] = [1931, 4440], f = player(t, { stage: 235, at: HERE, items: [POT, LID, POT] });
+  await f.connection.dispatch([{ type: "inventory_use_on", itemId: LID, slot: 1, target: { kind: "inventory", itemId: POT, slot: 2 } }]);
+  h.tick(f);
+  assert.deepEqual(f.player.getInventory().getItems().slice(0, 3).map((item) => item?.getId() ?? -1), [POT, -1, I.AIRTIGHT_POT]);
+});
+
 test("live's own line breaks (7f3bb30e t4765, t5407, a21ec6db t6267, t6397, t7073, t7504, t7919, t8171)", async () => {
   const BREAKS = [
     ["Bleemadge, the T.R.A.S.H. fitted", ["Hey there, did you get your T.R.A.S.H?"], "Hey there, did you get your T.R.A.S.H? <br>Arhein said that he'd send one of this associates up with it."],
@@ -752,6 +770,15 @@ test("live's own line breaks (7f3bb30e t4765, t5407, a21ec6db t6267, t6397, t707
     const sent = await everyLine(TALKS[talk]);
     assert.ok(sent.has(text), `${talk}: ${text}\n${[...sent].filter((line) => line.slice(0, 12).trim() === text.slice(0, 12).trim()).join("\n")}`);
   }
+});
+
+test("the sculpture's note is in blue on lines of its own (fc1f7ab9 t2800)", async (t) => {
+  h.core.RegionManager.loadMapFiles(2621, 9835);
+  const f = player(t, { stage: 95, at: [2620, 9835, 0], attributes: { [MULTI]: 1 << 18 } });
+  await f.connection.dispatch([{ type: "object_option", id: 5808, x: 2621, y: 9835, clickType: 5 }]);
+  for (let i = 0; i < 5 && h.stage(f) !== 100; i++) h.tick(f);
+  const text = f.player.getDialogueManager().getCurrent().getText();
+  assert.match(String(text).replace(/\s+/g, " "), /It reads, ?<br><col=0000ff>'\.\.\.problems report to Wizard Cromp\.\.\. ?<br><col=0000ff>\.\.rently in residence in East Ardoug\.\.\.$/);
 });
 
 test("the scroll: the mahogany log at zoom 400, 78 across and 128 down, with jingle 154 (c5626bac t2837)", async () => {

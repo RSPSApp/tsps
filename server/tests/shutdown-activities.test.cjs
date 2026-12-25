@@ -373,6 +373,30 @@ test("a lit pyre: a dying burner, and one who clicked logout on the tick of the 
   cremated(backs[1], leaving.xp);
 });
 
+for (const [what, end] of Object.entries({
+  "a burn left alone": async (client) => until(() => onFloor(client), "the reward"),
+  "a stop called off before the fire": async (client, t) => stopCalledOff(t, client),
+  "a stop called off after the fire": async (client, t) => {
+    await until(() => xp(client)[0] > client.xp[0], "the fire has taken");
+    await stopCalledOff(t, client);
+  },
+  "a logout": async (client) => {
+    await client.connection.dispatch([{ type: "logout" }]);
+    await until(() => !client.player.isRegistered(), "gone");
+  },
+})) {
+  test(`a lit pyre: ${what} puts the remains and their reward into the loot tracker once`, async (t) => {
+    const client = await readyPyre();
+    const sent = t.mock.method(client.player.getPacketSender(), "sendClientScript");
+    await light(client, PYRE);
+    await end(client, t);
+    await ticks(10);
+    const [reward] = [...rewards(client), ...World.getItems().filter((item) => item.getOwner() === client.name).map((item) => item.getItem())];
+    const tracked = sent.mock.calls.map((call) => call.arguments).filter(([script]) => script === 7195 || script === 7196);
+    assert.deepEqual(tracked, [[7195, REMAINS, 1, 3, -1], [7196, REMAINS, 1, reward.getId(), reward.getAmount()]]);
+  });
+}
+
 test("an unlit pyre: a stop pays nothing, and one called off lets the burner light it", async (t) => {
   const client = await readyPyre();
   await stopCalledOff(t, client);

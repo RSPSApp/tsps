@@ -295,7 +295,8 @@ function light({ player, object }) {
   // Each step is this burn's own: a pyre given up on logout is no longer it.
   const key = tileKey(object);
   const current = () => pyres.get(key) === use;
-  // Paid once: at the fire, or when the burner leaves before it (forget).
+  // Once, with the remains in the loot tracker: at the fire, or when the burner leaves (forget) or the server stops
+  // (finishLit) before it.
   use.payExperience = () => {
     if (use.experienced) return;
     use.experienced = true;
@@ -306,6 +307,9 @@ function light({ player, object }) {
     skills.addExperience(Common.core.Skill.FIREMAKING, firemaking);
     // "shades-of-mortton:burning" { player, remains, wood }: the fire has taken, the reward 4 ticks off ("...:cremated").
     Common.api.emitCustomEvent("shades-of-mortton:burning", { player, remains: remains.itemId, wood: wood.wood });
+    const source = { player, objId: remains.itemId, category: LOOT_CATEGORY_CREMATION };
+    Common.api.emitCustomEvent("loot-tracker:add-obj-source", source);
+    use.lootKey = source.key;
   };
   // The burner stands up, at the fire or as a server stop finishes the burn before it (finishLit). One who has left or
   // is dying keeps the animation they are in.
@@ -321,9 +325,6 @@ function light({ player, object }) {
     use.standUp();
     play(player, "fire");
     use.payExperience();
-    const source = { player, objId: remains.itemId, category: LOOT_CATEGORY_CREMATION };
-    Common.api.emitCustomEvent("loot-tracker:add-obj-source", source);
-    use.lootKey = source.key;
   });
   Common.later(p().fireTicks + p().spiritTicks, () => {
     if (!current()) return;
@@ -343,14 +344,17 @@ function light({ player, object }) {
       stand, player.getPrivateArea(), { goesGlobal: false, despawnDelay: p().rewardDespawnTicks });
     graphicAt(Common.core.Graphic.atHeight(p().graphics.smoke, p().graphics.smokeHeight), stand, nearbyPlayers(stand));
     play(player, "smoke");
-    Common.api.emitCustomEvent("loot-tracker:add-obj", {
-      player, objId: remains.itemId, key: use.lootKey, items: [[reward.id, reward.amount]],
-    });
+    trackReward(use, reward);
     pyres.delete(key);
     swap(object, Common.locId(EMPTY_PYRE));
     Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: remains.itemId, wood: use.wood.wood, reward });
   });
   return true;
+}
+
+/** The reward in the loot tracker, under the remains it came from (payExperience has listed them). */
+function trackReward({ player, remains, lootKey }, reward) {
+  Common.api.emitCustomEvent("loot-tracker:add-obj", { player, objId: remains.itemId, key: lootKey, items: [[reward.id, reward.amount]] });
 }
 
 /**
@@ -364,6 +368,7 @@ function finishBurn(key, use, give) {
   use.payExperience?.();
   const reward = raised(player, rewardFor(use.remains));
   give(new Common.core.Item(reward.id, reward.amount));
+  trackReward(use, reward);
   Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: use.remains.itemId, wood: use.wood.wood, reward });
 }
 

@@ -1181,6 +1181,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SuperiorSlayerMonsters` | SuperiorSlayerMonsters | npcs | yes | The marble gargoyle's melee, ranged and stone ball, the greater abyssal demon's four teleports and the night beast's magic and three-volley special. (members only) |
 | `Tanning` | Tanning | npcs | yes | Opens the tanning interface from Ellis, Tanner, Sbott, Chouani, Eodan and the Leatherworker, with per-tanner price overrides. |
 | `Taxidermist` | Taxidermist | npcs | yes | The Canifis Taxidermist stuffs monster heads and big fish for the coins her transcript names, and stuffed trophies can be unstuffed from the inventory. (members only) |
+| `TheGuns` | TheGuns | npcs | yes | 'The Guns' counts his lifts aloud by the Tower of Life. (members only) |
 | `TindelMarchant` | TindelMarchant | npcs | yes | Tindel Marchant in Port Khazard identifies rusted swords and scimitars for a fee, giving a random sword or scimitar and Ardougne Diary credit. (members only) |
 | `TrainingSkeleton` | TrainingSkeleton | npcs | yes | Respawns the Edgeville training skeleton at its post as soon as it dies, rather than after the normal delay. |
 | `Tutors` | Tutors | npcs | yes | Lumbridge combat and skill tutors: hands out training weapons, runes, tools and other starter gear, with a shared 30-minute claim for ranged and magic. |

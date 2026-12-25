@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: the hand-off to the alchemists and the flight from the tower fade on the tick their last line is continued, a tick sooner than before; the Homunculus's first cry waits two ticks and holds the talk for four, and it takes its free form as it breaks the cage (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2102-2104, 2251-2257, 2339, 2352)."
+}

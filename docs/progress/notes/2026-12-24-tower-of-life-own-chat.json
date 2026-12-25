@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: the hand-off, the climb, the creation, the flight, the scare and the mind puzzle know their own chat. When it closes, or another takes its place, they end there: nothing more of them comes, tol_prog stays (the mind puzzle's own 14 too), the controls, tabs, camera, screen and overlay come back, and the other chat (a dialogue, a menu, a lone message box or an item box) stays open and answers for itself. A chat opened on the walk to the top ladder, Effigy or the Homunculus stays, and nothing starts. Before, any open chat kept the mind puzzle's overlay up, and a scene played on beside another chat or held the player for good. Ours: no public recording shows it. Checked and unchanged: a login takes only a player saved inside the creation's copy to its way out, and the player makes no step in a scene that the recordings show and we don't."
+}

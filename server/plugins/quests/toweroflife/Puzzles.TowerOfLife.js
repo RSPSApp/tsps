@@ -53,12 +53,16 @@ const PIPE = Object.freeze({
   // start rotation, the first of its four green (in hand) models, and the grey models seen for rotation 0
   // (and 2, piece 3's start). Ours: rotations 1 and 3 show the grey of 0 and 2.
   pieces: [
-    { child: 10, varbit: 3341, start: [356, 58], target: [83, 80], rotation: 0, green: 22531, grey: [22526, 22528] },
+    { child: 10, varbit: 3341, start: [356, 58], target: [83, 80], rotation: 0, green: 22531, grey: [22526, 22528], solvedLine: "You've already solved that piece." },
     { child: 13, varbit: 3342, start: [327, 171], target: [126, 64], rotation: 0, green: 22539, grey: [22530, 22536] },
     { child: 9, varbit: 3343, start: [402, 153], target: [159, 69], rotation: 2, green: 22547, grey: [22538, 22544] },
     { child: 11, varbit: 3344, start: [323, 229], target: [256, 60], rotation: 0, green: 22555, grey: [22546, 22552] },
     { child: 12, varbit: 3345, start: [449, 64], target: [237, 155], rotation: 0, green: 22562, grey: [22554, 22560], rotationVarbit: true },
   ],
+  /** A placed piece pressed again; the first piece's ends in a full stop (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 1427, 1503, 1563). */
+  solvedLine: "You've already solved that piece!",
+  /** The liquid running, three times over, as the last piece locks (the same recording, tick 1719). */
+  solvedSound: { id: 3425, loops: 3 },
   rotate: 15,
   moves: new Map([[17, [-1, 0]], [19, [1, 0]], [21, [0, -1]], [23, [0, 1]]]),
 });
@@ -92,9 +96,13 @@ const BUTTONS = [
   ...Object.values(CAGE.buttons).map((child) => uid(CAGE_GROUP, child)),
 ];
 
-/** `ctx`: { sendVarbit(player, id, value), working(player, machine) } — `working` finishes a machine. */
+/**
+ * `ctx`: { sendVarbit(player, id, value), staying(player), working(player, machine) }: `working` finishes a machine, and
+ * `staying` returns the check for a player who is still alive and there.
+ */
 function createPuzzles(api, ctx) {
   const { CountdownTask, TaskManager } = api.core;
+  /** The puzzle each player has up: { machine, here }, `here` asking whether they are still at the machine. */
   const open = new WeakMap();
   const timers = new WeakMap();
 
@@ -224,7 +232,7 @@ function createPuzzles(api, ctx) {
     const selected = PIPE.pieces.findIndex((piece) => piece.child === child);
     if (selected >= 0) {
       if (state.pieces[selected].placed) {
-        player.sendMessage("You've already solved that piece!");
+        player.sendMessage(PIPE.pieces[selected].solvedLine ?? PIPE.solvedLine);
         return;
       }
       setActive(player, state, selected);
@@ -259,7 +267,9 @@ function createPuzzles(api, ctx) {
     }
     save(player, PIPE_ATTRIBUTE, state);
     sendPipes(player, state);
-    if (state.pieces.every((entry) => entry.placed)) finish(player, "pipe", PIPE.workingTicks);
+    if (!state.pieces.every((entry) => entry.placed)) return;
+    player.getPacketSender().sendSound(PIPE.solvedSound.id, PIPE.solvedSound.loops, 0);
+    finish(player, "pipe", PIPE.workingTicks);
   }
 
   // ------------------------------------------------------------------ cage
@@ -339,9 +349,10 @@ function createPuzzles(api, ctx) {
       player.sendMessage("It's complete!");
       state.done = true;
       // The finished cage turns once round, a side a tick, before it is complete.
+      const puzzle = open.get(player);
       for (let turn = 1; turn < CAGE.completeTicks; turn++) {
         later(player, turn, () => {
-          if (open.get(player) !== "cage") return;
+          if (open.get(player) !== puzzle || !puzzle.here()) return;
           const from = state.side;
           state.side = (state.side + 3) % 4;
           showSide(player, from, state.side);
@@ -383,7 +394,10 @@ function createPuzzles(api, ctx) {
 
   // ------------------------------------------------------------------ shared
 
-  /** The machine works `ticks` after its last move (and its puzzle closes then), unless the player left it. */
+  /**
+   * The machine works `ticks` after its last move (and its puzzle closes then). One whose player died or left in between
+   * works at their next Fix (`finished`), and only its puzzle closes.
+   */
   function finish(player, machine, ticks) {
     const key = machine === "pressure" ? PRESSURE_ATTRIBUTE : machine === "pipe" ? PIPE_ATTRIBUTE : CAGE_ATTRIBUTE;
     const state = player.getAttribute(key);
@@ -391,7 +405,11 @@ function createPuzzles(api, ctx) {
       state.done = true;
       save(player, key, state);
     }
-    later(player, ticks, () => ctx.working(player, machine));
+    const puzzle = open.get(player);
+    later(player, ticks, () => {
+      if (puzzle.here()) ctx.working(player, machine);
+      else if (open.get(player) === puzzle) close(player);
+    });
   }
 
   function openPuzzle(player, machine) {
@@ -406,7 +424,7 @@ function createPuzzles(api, ctx) {
       sender.sendInterface(CAGE_GROUP);
       renderCage(player, cageState(player, true));
     }
-    open.set(player, machine);
+    open.set(player, { machine, here: ctx.staying(player) });
   }
 
   /** A puzzle whose last move landed works even when the player shut it during the wait. */
@@ -418,8 +436,9 @@ function createPuzzles(api, ctx) {
   function handleButton(event) {
     const group = event.buttonId >> 16;
     const machine = group === PRESSURE_GROUP ? "pressure" : group === PIPE_GROUP ? "pipe" : group === CAGE_GROUP ? "cage" : null;
-    if (!machine || open.get(event.player) !== machine) return;
+    if (!machine || !isOpen(event.player, machine)) return;
     event.handled = true;
+    if (!open.get(event.player).here()) return close(event.player);
     const child = event.buttonId & 0xffff;
     if (machine === "pressure") pressureButton(event.player, child);
     else if (machine === "pipe") pipeButton(event.player, child);
@@ -431,12 +450,17 @@ function createPuzzles(api, ctx) {
   }
 
   function isOpen(player, machine) {
-    return open.get(player) === machine;
+    return open.get(player)?.machine === machine;
   }
 
   function close(player) {
     if (open.has(player)) player.getPacketSender().sendInterfaceRemoval();
     open.delete(player);
+  }
+
+  /** Before any move but a walk: a puzzle doesn't go along. */
+  function moved(mobile) {
+    if (open.has(mobile)) close(mobile);
   }
 
   /** The pressure varbits the client draws the machine from, as at login. */
@@ -456,7 +480,7 @@ function createPuzzles(api, ctx) {
     player.setAttribute(CAGE_ATTRIBUTE, null);
   }
 
-  return { BUTTONS, openPuzzle, handleButton, handleClosed, isOpen, close, finished, restore, reset };
+  return { BUTTONS, openPuzzle, handleButton, handleClosed, isOpen, close, moved, finished, restore, reset };
 }
 
 module.exports = { createPuzzles, PRESSURE, PIPE, CAGE, PRESSURE_ATTRIBUTE, PIPE_ATTRIBUTE, CAGE_ATTRIBUTE };

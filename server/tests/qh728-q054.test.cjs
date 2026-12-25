@@ -293,11 +293,14 @@ test('completion is sent on cache varbit 1527 at the 160 completion threshold an
 // The full route, stage 0 to 160, is walked with a real Player, real packets and the world's tasks in
 // tests/hand-in-the-sand-capture.test.cjs (the bell and the cutscene run on timers this stub harness has no world for).
 
-test('the shared Wizards\' Guild bell is claimed only for this quest\'s Zavistic steps', () => {
+test('the shared Wizards\' Guild bell is claimed from the Captain\'s advice on, and after the quest', () => {
   const h = harness({ captureTranscripts: true });
   const p = player();
   const expected = new Map([
     [20, 'talking-to-zavistic-rarve'],
+    [30, 'talking-to-zavistic-rarve-talking-to-zavistic-afterwards'],
+    [40, 'talking-to-zavistic-rarve-talking-to-zavistic-afterwards'],
+    [50, 'talking-to-zavistic-rarve-talking-to-zavistic-afterwards'],
     [60, 'returning-back-to-zavistic'],
     [70, 'returning-back-to-zavistic-talking-to-zavistic-again'],
     [120, 'returning-back-to-zavistic-with-the-magical-orb'],
@@ -311,7 +314,17 @@ test('the shared Wizards\' Guild bell is claimed only for this quest\'s Zavistic
     h.tick(2); // Zavistic comes out to the bell a tick after it swings.
     assert.deepEqual(h.starts.at(-1), { npcId: N.ZAVISTIC_RARVE, page: h.quest.name, variant });
   }
-  for (const stage of [0, 10, 30, 40, 50, 80, 90, 100, 110, 140]) {
+  for (const stage of [80, 90, 100, 110, 140]) {
+    h.quest.setStage(p, stage);
+    assert.equal(h.object(p, O.BELL_2, 'Ring').handled, true, `bell is handled at stage ${stage}`);
+    h.tick(2);
+    assert.equal(h.starts.at(-1).page, h.quest.name);
+  }
+  h.quest.setStage(p, COMPLETE);
+  assert.equal(h.object(p, O.BELL_2, 'Ring').handled, true, 'bell is handled after the quest');
+  h.tick(2);
+  assert.deepEqual(h.starts.at(-1), { npcId: N.ZAVISTIC_RARVE, page: 'Zavistic Rarve', variant: 'standard-dialogue-after-hand-in-the-sand' });
+  for (const stage of [0, 10]) {
     h.quest.setStage(p, stage);
     assert.equal(h.object(p, O.BELL_2, 'Ring').handled, false, `bell is left to Zogre Flesh Eaters at stage ${stage}`);
   }

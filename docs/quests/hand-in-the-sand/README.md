@@ -102,6 +102,8 @@ The Wiki transcript states these lines; live words them differently, and the que
   plays it again.
 - Betty's vial comes two ticks after her last line. Whoever walks off, presses Escape, is taken away or gets another chat
   meanwhile sees neither the vial nor its box; the other chat stays, and she fetches it again when asked.
+- The bell brings Zavistic at every step from 20 on; the recordings ring it at 20, 60, 70, 120, 130 and 150. After the quest
+  he has the Wiki's words for Clarence, unless Zogre Flesh Eaters is under way.
 - With Zogre Flesh Eaters complete, the bell's Zavistic greets the player as he knows them and asks his menu, as the Wiki
   has it; uncaptured.
 

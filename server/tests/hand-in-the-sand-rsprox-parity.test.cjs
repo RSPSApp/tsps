@@ -219,7 +219,7 @@ test("a boost to 17 Thieving or 49 Crafting doesn't start the quest, and a drain
 const REPLACED = {
   "Bert's second hand": () => I.SANDY_HAND, "Bert's wet hand": () => I.BEER_SOAKED_HAND,
   "Bert's rota again": () => I.BERTS_ROTA, "Bert's second scroll": () => I.A_MAGIC_SCROLL, "a lost orb": () => I.MAGICAL_ORB,
-  "a lost serum": () => I.TRUTH_SERUM, "a lost head": () => I.WIZARDS_HEAD,
+  "a lost orb, the serum made": () => I.MAGICAL_ORB, "a lost serum": () => I.TRUTH_SERUM, "a lost head": () => I.WIZARDS_HEAD,
 };
 for (const [talk, item] of Object.entries(REPLACED)) {
   test(`${talk}: replaced once lost, not while it is in the bank, and not into a full pack`, async () => {
@@ -361,4 +361,34 @@ test("the orb records Sandy beside him only", async () => {
     assert.equal(messages(f).includes("Nothing interesting happens!"), !works);
     assert.deepEqual([amount(f, I.MAGICAL_ORB), amount(f, I.MAGICAL_ORB_A_)], works ? [0, 1] : [1, 0]);
   });
+});
+
+// --- The bell at every step, and after the quest (Wiki) ---
+
+/** Stage -> what he asks or says there, the player carrying the orb at 80 to 100. */
+const ASKED = {
+  30: "Did you find out who killed Clarence yet?", 40: "Did you find out who killed Clarence yet?", 50: "Did you find out who killed Clarence yet?",
+  80: "Have you made the serum and talked to Sandy yet?", 90: "Have you made the serum and talked to Sandy yet?", 100: "Have you made the serum and talked to Sandy yet?",
+  110: "What is there to do in the Wizards' Guild?", 140: "Did you visit the Entrana sandpit yet?",
+};
+test("the bell brings Zavistic with this quest's words at the steps between its own rings too", async () => {
+  for (const [stage, words] of Object.entries(ASKED)) await each(async (t) => {
+    const f = await open(t, { stage: Number(stage), bell: true, items: () => (stage < 110 ? [I.MAGICAL_ORB] : []) });
+    assert.ok(said(await play(f), words), `${stage}: ${JSON.stringify(f.said)}`);
+    assert.equal(h.stage(f), Number(stage));
+  });
+});
+
+test("after the quest Zavistic thanks the player for Clarence, at the bell and in the guild", async () => {
+  for (const where of [{ bell: true }, { npc: "ZAVISTIC_RARVE" }]) await each(async (t) => {
+    const f = await open(t, { stage: 160, ...where });
+    assert.ok(said(await play(f), "Thank you so much for helping to lay Clarence"), JSON.stringify(f.said));
+  });
+});
+
+test("after the quest, with Zogre Flesh Eaters under way, Zavistic is that quest's", async (t) => {
+  const f = await open(t, { stage: 160, bell: true }, { begin: false });
+  h.quest("zogre_flesh_eaters").setStage(f.player, 2);
+  await h.clickObject(f, BELL, BELL_AT);
+  assert.ok(!said(await play(f), "Thank you so much for helping to lay Clarence"));
 });

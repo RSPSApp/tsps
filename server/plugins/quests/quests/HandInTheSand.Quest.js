@@ -84,18 +84,9 @@ module.exports = function registerHandInTheSandQuest(api) {
   const STAGE_RETURN_HEAD = 150;
   const STAGE_COMPLETE = 160;
 
-  // Zogre Flesh Eaters also owns the same outdoor bell. Claim it only for the
-  // steps where The Hand in the Sand's Quest Helper route rings it (20, 60, 70,
-  // 120, 130, 150); stage 110 is the Sandy interrogation, so the bell is not
-  // part of that step. Outside that window, leave the bell to Zogre's handler.
-  const BELL_STAGES = new Set([
-    STAGE_ASK_WIZARDS,
-    STAGE_DELIVER_SCROLL,
-    STAGE_MAKE_SERUM,
-    STAGE_RETURN_ORB,
-    STAGE_GATHER_RUNES,
-    STAGE_RETURN_HEAD,
-  ]);
+  /** Zavistic's own page: what he says once Clarence is laid to rest, at the bell and in the guild (Wiki). */
+  const ZAVISTIC_PAGE = "Zavistic Rarve";
+  const ZAVISTIC_AFTER_QUEST = "standard-dialogue-after-hand-in-the-sand";
 
   // Zogre Flesh Eaters shares the Wizards' Guild bell and Zavistic Rarve with
   // this quest. Zogre's evidence conversation is only reachable through the
@@ -363,7 +354,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   const awaitingZavistic = new WeakMap();
   /** Betty's talk as it goes over to the owner its vial's box plays under (awaitVial). */
   const vialWaits = new WeakMap();
-  const Talk = createTalkGuard({ pages: new Set([PAGE, "Betty"]), inScene: (player) => cutscenes.has(player) });
+  const Talk = createTalkGuard({ pages: new Set([PAGE, "Betty", ZAVISTIC_PAGE]), inScene: (player) => cutscenes.has(player) });
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -707,9 +698,15 @@ module.exports = function registerHandInTheSandQuest(api) {
     return null;
   }
 
+  /** The quest is done and Zogre Flesh Eaters isn't under way, whose talks with him are its own. */
+  function zavisticIsGrateful(player) {
+    return quest.getStage(player) >= STAGE_COMPLETE && (!zogreStarted(player) || zogreComplete(player));
+  }
+
   /** Zavistic inside the guild; Zogre keeps the wizard while it owes him the evidence. */
   function zavisticVariant(player) {
     if (zogreNeedsZavistic(player)) return null;
+    if (zavisticIsGrateful(player)) return { page: ZAVISTIC_PAGE, variant: ZAVISTIC_AFTER_QUEST };
     const variant = handZavisticVariant(player);
     if (variant) atTheBell.delete(player);
     return variant;
@@ -1748,6 +1745,16 @@ module.exports = function registerHandInTheSandQuest(api) {
     );
   }
 
+  /**
+   * What the bell brings Zavistic out to say in this quest, from the Guard Captain's advice on; null leaves the bell to
+   * Zogre Flesh Eaters. A player without the guild's 66 Magic has no other way to him.
+   */
+  function bellTalk(player) {
+    if (zavisticIsGrateful(player)) return { page: ZAVISTIC_PAGE, variant: ZAVISTIC_AFTER_QUEST };
+    const variant = handZavisticVariant(player);
+    return variant ? { page: PAGE, variant } : null;
+  }
+
   function handleGuildBell(event) {
     const { player, objectId } = event;
     if (!player || objectId !== OUTDOOR_BELL) return;
@@ -1755,17 +1762,14 @@ module.exports = function registerHandInTheSandQuest(api) {
       event.option ?? event.definition?.getActions?.()?.[event.clickType - 1] ?? ""
     ).toLowerCase();
     if (option && option !== "ring") return;
-    if (!BELL_STAGES.has(quest.getStage(player))) return;
     // Zogre's evidence conversation is only reachable through this bell.
-    if (zogreNeedsTheBell(player)) return;
-    const variant = handZavisticVariant(player);
-    if (!variant) return;
+    if (zogreNeedsTheBell(player) || !bellTalk(player)) return;
     event.handled = true;
     bell.ring(player, event.object, (zavistic) => {
-      const now = handZavisticVariant(player);
+      const now = bellTalk(player);
       if (!now) return;
       atTheBell.add(player);
-      startTranscript(api, player, ZAVISTIC_NPC_ID, PAGE, now, undefined, zavistic);
+      startTranscript(api, player, ZAVISTIC_NPC_ID, now.page, now.variant, undefined, zavistic);
     });
   }
 

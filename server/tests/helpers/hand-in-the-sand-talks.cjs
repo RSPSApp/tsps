@@ -58,6 +58,7 @@ const TALKS = {
   "the scroll at the bell": { stage: 60, bell: true, items: () => [I().A_MAGIC_SCROLL] },
   "the offer of a teleport": { stage: 70, bell: true, items: () => [I().MAGICAL_ORB, I().VIAL], picks: ["Can you help me more?", "No, I prefer using my legs, thanks all the same."] },
   "a lost orb": { stage: 70, bell: true, picks: ["I've lost my magical scrying orb!"] },
+  "a lost orb, the serum made": { stage: 90, bell: true, picks: ["I've lost my magical scrying orb!"] },
   "Betty's vial": { stage: 70, npc: "BETTY", items: () => [I().VIAL], picks: [HAND] },
   "Betty without a vial": { stage: 70, npc: "BETTY", picks: [HAND] },
   "Betty waits for the lens": { stage: 70, serum: 1, npc: "BETTY", items: () => [I().BOTTLED_WATER], picks: [HAND, "I'm still working on it."] },
@@ -68,6 +69,7 @@ const TALKS = {
   "Betty, the serum not tried": { stage: 80, serum: 6, npc: "BETTY", items: () => [I().TRUTH_SERUM], picks: [HAND] },
   "a lost serum": { stage: 80, serum: 6, npc: "BETTY", picks: [HAND, "I've lost it!"] },
   "Betty after the coffee": { stage: 100, serum: 6, npc: "BETTY", picks: [HAND] },
+  "Zavistic asks after the serum": { stage: 80, bell: true, items: () => [I().MAGICAL_ORB] },
   "the herring": { stage: 80, npc: "SANDY", items: () => [I().TRUTH_SERUM], picks: ["There's a herd of huge mutant herring about to drop from the sky!"] },
   "the shrews, not believed": { stage: 80, npc: "SANDY", luck: 0.99, picks: ["But the pygmy shrews have eaten all the sand!"] },
   "the parrot": { stage: 80, npc: "SANDY", picks: ["A small parrot with a pink banana is sitting outside your window!"] },
@@ -78,9 +80,11 @@ const TALKS = {
   "the full orb lost": { stage: 120, bell: true },
   "the runes forgotten": { stage: 130, bell: true },
   "Mazion": { stage: 140, npc: "MAZION" },
+  "Zavistic asks after Entrana": { stage: 140, bell: true },
   "Mazion, the head carried": { stage: 150, npc: "MAZION", items: () => [I().WIZARDS_HEAD] },
   "a lost head": { stage: 150, npc: "MAZION", picks: ["I've lost my head!"] },
   "the head": { stage: 150, bell: true, items: () => [I().WIZARDS_HEAD] },
+  "Zavistic after the quest": { stage: 160, bell: true },
 };
 
 /** The player at the talk's place with what it needs, and the talk opened. */

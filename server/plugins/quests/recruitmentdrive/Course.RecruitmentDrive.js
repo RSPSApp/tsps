@@ -159,7 +159,13 @@ module.exports = function createCourse(api, hooks) {
   /** For what the player is doing where they stand: anything that moves them ends it. */
   function later(player, ticks, fn, onLost) {
     const serial = talks.mark(player);
-    timed(player, ticks, fn, () => talks.mark(player) !== serial || talks.forced(player), onLost);
+    // A forced move may be over again by then.
+    let forced = false, left = ticks;
+    if (ticks > 1) talks.everyTick(() => {
+      forced ||= talks.forced(player);
+      return !forced && --left > 1;
+    });
+    timed(player, ticks, fn, () => forced || talks.mark(player) !== serial || talks.forced(player), onLost);
   }
 
   /** For what goes on in the grounds whatever the player does there (a door, a lost test, a room's own clock). */

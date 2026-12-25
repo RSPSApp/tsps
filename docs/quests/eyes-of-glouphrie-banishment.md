@@ -33,8 +33,7 @@ In dcbee996:
 - 11 and 12 are sent as recorded but not kept: after a login the varbit has the stage's own value again. What live does then
   is in no public recording.
 - What live sends on those ticks and is not sent here: the draw distance and area-sound overrides of a cutscene, the hidden location
-  menus (`hidelocops`), which the shared scenes leave out; each speaker the unseen player is turned to; the `busy` varbit (12393), on through both
-  scenes (dcbee996 843-1327, 458c9b60 1324-1789, 0854cee5 1055-1746); and the recent-quest varp 6230, twice with 12 (dcbee996 1286, 458c9b60
-  1743, 0854cee5 1677).
+  menus (`hidelocops`), which the shared scenes leave out; each speaker the unseen player is turned to; and the `busy` varbit (12393), on through both
+  scenes (dcbee996 843-1327, 458c9b60 1324-1789, 0854cee5 1055-1746).
 - **Ours:** a tablet or a teleport spell is refused while the scene plays (no
   public recording shows one tried); being moved by the server, a death or a logout stops it, and Hazelmere tells his story again.

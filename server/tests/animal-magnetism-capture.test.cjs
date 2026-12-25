@@ -771,6 +771,83 @@ test("the blessed axe cuts twigs, more than one (3426-3435)", async (t) => {
   assert.equal(h.stage(f), 180);
 });
 
+/**
+ * One swing with its rolls set: the quest rolls `cut` and then the nest's `tile`, Woodcutting the `nest`'s chance and
+ * then its `kind`. Everything else that rolls in those ticks keeps its own dice.
+ */
+async function swing(t, { cut = 0.1, tile = 0, nest = 0, kind = 0 } = {}) {
+  const f = actor(t, "tree", 180, { items: [I.BLESSED_AXE] });
+  ready(f);
+  const from = f.messages.length, real = Math.random, fallen = [];
+  const rolls = { "Items.AnimalMagnetism.js": [cut, tile], "Woodcutting.plugin.js": [nest, kind] };
+  const random = t.mock.method(Math, "random", () => {
+    const caller = new Error().stack.split("\n").find((line) => /plugins/.test(line)) ?? "";
+    const own = Object.keys(rolls).find((file) => caller.includes(file));
+    return own && rolls[own].length ? rolls[own].shift() : real();
+  });
+  const register = core.ItemOnGroundManager.registerLocation;
+  const ground = t.mock.method(core.ItemOnGroundManager, "registerLocation", function (player, item, at, ...rest) {
+    fallen.push({ id: item.getId(), at: `${at.getX()},${at.getY()},${at.getZ()}`, position: at, despawn: rest[1]?.despawnDelay });
+    return register.call(this, player, item, at, ...rest);
+  });
+  await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType: 1 }]);
+  h.ticks(f, 2);
+  random.mock.restore();
+  ground.mock.restore();
+  const said = f.messages.slice(from).some((message) => /A bird's nest falls out of the tree\./.test(message.text));
+  return { f, said, nest: fallen[0], twigs: count(f, I.UNDEAD_TWIGS) };
+}
+
+test("the blessed axe needs 35 Woodcutting and 18 Slayer, drained levels counting (Wiki: Undead tree)", async (t) => {
+  for (const [skill, level, line] of [
+    [Skill.WOODCUTTING, 34, "You need a Woodcutting level of 35 or more in order to cut this tree."],
+    [Skill.SLAYER, 17, "Your need a Slayer level of 18 or more in order to properly use the axe on these trees."],
+    [Skill.WOODCUTTING, 35, null], [Skill.SLAYER, 18, null],
+  ]) {
+    const f = actor(t, "tree", 180, { items: [I.BLESSED_AXE] });
+    f.player.getSkillManager().setCurrentLevel(skill, level, false);
+    const before = xp(f, Skill.WOODCUTTING), random = t.mock.method(Math, "random", () => 0.1);
+    await chop(f);
+    random.mock.restore();
+    assert.deepEqual([count(f, I.UNDEAD_TWIGS), xp(f, Skill.WOODCUTTING) - before], line ? [0, 0] : [1, 5], `${skill} ${level}`);
+    assert.equal(texts(f).includes(line), line != null);
+  }
+});
+
+test("a cut twig may bring a bird nest down: 1 in 268, beside the player or on the tree's tile (Wiki: Undead tree)", async (t) => {
+  const [x, y] = AT.tree;
+  // Seed, ring and the three eggs (Wiki: since Forestry, no empty ones).
+  const nests = [22798, I.BIRD_NEST_5, I.BIRD_NEST, I.BIRD_NEST_2, I.BIRD_NEST_3];
+
+  const under = await swing(t, { nest: 1 / 268 - 1e-6 });
+  assert.equal(under.nest.despawn, 200, "it lies there for 2 minutes (Wiki: Bird nest)");
+  assert.ok(under.said && nests.includes(under.nest.id), "a nest on a roll under 1 in 268");
+  assert.equal(under.twigs, 1, "the twig comes as well");
+  const over = await swing(t, { nest: 1 / 268 + 1e-6 });
+  assert.equal(over.said, false, "an ordinary tree's 1 in 256 does not apply");
+  assert.equal(over.nest, undefined);
+  assert.equal(over.twigs, 1);
+  assert.equal((await swing(t, { cut: 0.9 })).nest, undefined, "a miss never brings one");
+
+  // The player stands east of the tree: its tile and the seven others around the player, never the player's own.
+  const tiles = new Set();
+  for (let n = 0; n < 8; n++) tiles.add((await swing(t, { tile: (n + 0.5) / 8 })).nest.at);
+  const around = [];
+  for (let dx = 0; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++) if (dx !== 1 || dy !== 0) around.push(`${x + dx},${y + dy},0`);
+  assert.deepEqual([...tiles].sort(), around.sort());
+  assert.ok(tiles.has(`${x},${y},0`), "the tree's own tile");
+});
+
+test("a nest that falls can be picked up by whoever cut the twig", async (t) => {
+  const { f, nest } = await swing(t, { tile: 0.99 });
+  const at = nest.position;
+  f.player.moveTo(at.clone());
+  h.ticks(f, 2);
+  await f.connection.dispatch([{ type: "ground_item_action", itemId: nest.id, x: at.getX(), y: at.getY(), clickType: 3, option: "Take" }]);
+  h.ticks(f, 3);
+  assert.equal(count(f, nest.id), 1);
+});
+
 test("Turael keeps his menu with the quest's option; his stage moves as he makes the offer (3152-3162)", async (t) => {
   const f = actor(t, "turael", 160);
   await h.talk(f, f.npc);

@@ -93,7 +93,7 @@ What a cargo hold accepts is data (`plugins/skills/sailing/data/sailing-cargo.js
 
 Docks are every port in the cache (`plugins/skills/sailing/data/sailing-ports.json`): its id, name, docking level, buoy, gangplank, where the player lands on disembarking, and where a boat is placed when it isn't where it was left. What only some docks have, such as a shipwright or the shipyard, is in `plugins/skills/sailing/data/sailing-docks.json`.
 
-The cache's `sailing_dock` table has 62 rows; revision 243 added The Graveyard (dock 61). Ports have a `sailing_gangplank_<port>` in the map; the 28 mooring points (docks 32-58 and 61) have none. Three docks have no land or sea coordinates in the table and take theirs from the map: Red Rock (dock 22) and Wyrmscraig and its cavern (59, 60, wide gangplanks). Their landing is the walkable tile beside the gangplank, and the boat moors on the water side the way every other port's does (4.5 tiles out for a raft, 5.5 for a skiff or sloop, along the gangplank's row). Red Rock's landing (2808, 2509), its dock number and "You dock the boat at Red Rock and disembark." are from an rsprox capture; no capture shows a boat spawned at these docks or anything at Wyrmscraig. Last Light has no gangplank in the map and is left out. The wide proxy gangplank at 2087, 2723 is the shipyard's.
+The cache's `sailing_dock` table has 62 rows; revision 243 added The Graveyard (dock 61). Ports have a `sailing_gangplank_<port>` in the map; the 28 mooring points (docks 32-58 and 61) have none. Three docks have no land or sea coordinates in the table and take theirs from the map: Red Rock (dock 22) and Wyrmscraig and its cavern (59, 60, wide gangplanks). Their landing is the walkable tile beside the gangplank, and the boat moors on the water side, 4 tiles out for a raft and 5 for a skiff or sloop along the gangplank's row, except Wyrmscraig's sloops, which wouldn't float there ([The mooring](sailing-osrs-reference.md)). Red Rock's landing (2808, 2509), its dock number and "You dock the boat at Red Rock and disembark." are from an rsprox capture; no capture shows a boat spawned at these docks or anything at Wyrmscraig. Last Light has no gangplank in the map and is left out. The wide proxy gangplank at 2087, 2723 is the shipyard's.
 
 The Graveyard (issue #8587; [Wiki: Mooring point](https://oldschool.runescape.wiki/w/Mooring_point)) is a mooring point: table 194 row 17362 (`sailing_dock_the_graveyard`) gives dock 61 and Sailing 65, and the map its buoy, loc 63924 at 2748, 3969, and its mooring point, loc 63925 at 2754, 3968, a multiloc onto the same Mooring point (59833/59834) every island uses, so the existing Board, Disembark and Dock handlers serve it. No recording covers it. The landing is ours: the tile the loc's rotation (0) faces is under the loc, so the player lands at 2757, 3973, where both of the Wiki's routes from the mooring point to the Prison of Ræun start ([Wiki: Prison of Ræun](https://oldschool.runescape.wiki/w/Prison_of_R%C3%A6un), Transportation). The boat moors 4 tiles south of the plank (5 for a skiff or sloop), side-on (angle 512), like Ynysdail's, the other mooring point facing north. The row has no `quest_required`; the Wiki's "Partial completion of The Graveyard" is not checked, because the quest is not implemented. The island beyond the mooring point (the sunken-ship gaps, the masts, the prow shortcut and the cave) and the Fremennik warriors who sail players there from Rellekka are not built ([agility-courses.md](agility-courses.md), Courses not built).
 
@@ -288,7 +288,7 @@ ticks in each without the part for it.
 Boat combat: sea creatures, the boat's cannons (manned by the player or a crewmate), ranged and
 magic from the deck, the boat's HP and repairs, harvesting corpses, and bounty tasks
 ([port-tasks.md](port-tasks.md)). Code: `SeaCombat.Sailing.js` and `seacombat/` (`Cannon`,
-`Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`), `crew/Cannon.Crew.js`,
+`Effects`, `Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`), `crew/Cannon.Crew.js`,
 `crew/Repair.Crew.js`, `porttasks/Bounty.PortTasks.js`; static ships' cannon fire stays in
 `ShipCombat.Sailing.js`. Data: `data/sea-combat.json`. Tests: `server/tests/sea-combat.test.cjs`.
 
@@ -308,12 +308,26 @@ Bounty tasks, Repair kits).
   back; walking off (to the helm, say) says nothing. Levels: the facility's Sailing level and the
   table's Ranged one (our refusal wording).
 - **Ammunition.** A cannonball used on a cannon sets the preferred one (varbit 19101, the
-  cannonball's type 1-8 as in table 165): "Your preferred ammunition has been set to
+  cannonball's type 1-22 as in table 165): "Your preferred ammunition has been set to
   <red>adamant cannonballs</col>."; Check-ammunition shows it ("Your preferred ammunition is set to
   ...", or "You have no preferred ammunition type set. Set it by using a cannonball on any
   cannon."), Reset-ammunition clears it ("Your preferred ammunition type has been reset."). A
-  cannon fires the preferred one if there's any, otherwise the best it can (`ammunition_max_tier`),
+  cannon fires the preferred one if there's any, otherwise the highest tier it can (`ammunition_max_tier`; Wiki),
   the player's from the inventory first and then the cargo hold, a crewmate's from the hold only.
+- **Chainshot and incendiary cannonballs** (Wiki: Cannonball; `Effects.SeaCombat.js`) deal the damage of the plain one of
+  their metal and are fired by the same cannons, by the player or a crewmate, from the pack or the hold. Chainshot halves
+  the target's speed for 8 ticks. Incendiary burns it: a fifth of the damage rolled, rounded down, before flat armour
+  (so a hit of 0 can still burn, and a roll under 5 never does), six times over 30 ticks, whatever burns it is immune to.
+  Another one doesn't stack: the six hits start again, at the higher damage of the two
+  (`plugins/combat/Burns.plugin.js`, severity "incendiary"). Their projectiles (3768-3774, 3775-3781) and
+  impacts (3764, 3765) are the cache's by name and have their sounds built in. The dragon ones can't be obtained; the Wiki
+  presumes the same of them. The burn's damage counts towards the captain's share of the kill (event `combat:burn-hit`).
+  **No recording found that fires either** (rsprox.net and rsprox.com, by projectile and impact), so these are ours: a
+  plain ball goes before an incendiary and that before a chainshot of its tier when none is preferred; a miss neither
+  slows nor burns; a slowed creature moves on every other tick, and another chainshot starts the 8 ticks again; the
+  burn's hits come every 5 ticks from the landing, and another shot doesn't move them; of two captains the burn is the
+  one's whose damage it uses, or the one's who keeps it going when that one has left the game; the burn gives no
+  experience, as other burns; a hostile ship only takes the damage (the design blog's fires on its deck aren't built).
 - **Firing.** Attack on a creature while manning fires every 7 ticks (`attack_rate`) until it dies
   or leaves the cannon's reach, 15 tiles in the 180 degrees in front of it (Wiki): "I can't reach
   that!". A shot: the gunner's 13326, the cannon's 13323 and its flash on the cannon's own deck tile, by
@@ -426,9 +440,8 @@ Bounty tasks, Repair kits).
   Also inferred, from the line's wording: trawling nets and salvaging hooks refuse in the same way, for captain and guest,
   and so do spells. A cannon does not, since attacking is what it is for. Ours: an auto-retaliation from a facility is
   dropped without a line, as nobody asked for it. A fight already under way ends with the click on the facility.
-- **Not done**: chainshot and incendiary cannonballs, the ballistic attractor, the perildance
-  bitter's +1, the cannons' auto-retaliate setting, the side panel's NPC target layer (937:26),
-  Telekinetic Grab on corpses, the herb sack when looting, crewmates "fire at will"
+- **Not done**: the veiled kraken's 15 flat armour, the ballistic attractor, the cannons' auto-retaliate setting, the side panel's NPC
+  target layer (937:26), Telekinetic Grab on corpses, the herb sack when looting, crewmates "fire at will"
   needing their target cleared, and multi-combat limits at sea.
 - Shipwright Seb repairs the boat visiting the shipyard for 50 coins per missing hitpoint,
   with canonical confirmation, a remembered warning choice and PIN-guarded bank fallback.

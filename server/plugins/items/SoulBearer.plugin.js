@@ -11,6 +11,7 @@
  * toxic blowpipe's withdrawal prompt and shortfall line).
  */
 const { restricted, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
+const { SET_ALL_EVENT } = require("./BankCharges");
 
 const MAX_CHARGES = 1000;
 const CHARGE_META_KEY = "soul-bearer:charges";
@@ -199,6 +200,10 @@ function liveBankSlot(player, item) {
     player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.getItems().includes(item));
 }
 
+function setTarget({ player, amount }) {
+  player.setAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, Math.min(MAX_CHARGES, amount));
+}
+
 /** Configure-Charges on the banked bearer: how many charges a withdrawn one is topped up to. */
 function bankItemOp(event) {
   const { player, item } = event;
@@ -208,8 +213,7 @@ function bankItemOp(event) {
   player.setEnteredAmountAction({
     acceptsZero: true,
     execute(amount) {
-      if (!liveBankSlot(player, item) || !Number.isInteger(amount) || amount < 0) return;
-      player.setAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, Math.min(MAX_CHARGES, amount));
+      if (liveBankSlot(player, item) && Number.isInteger(amount) && amount >= 0) setTarget({ player, amount });
     },
   });
   player.getPacketSender().sendEnterAmountPrompt(`How many charges would you like the item to have on withdrawal? (0 - ${format(MAX_CHARGES)})`);
@@ -270,6 +274,7 @@ module.exports = {
     api.onItemOnItem("Soul rune", "Soul bearer", chargeWithRunes, { noted: false });
     api.onCustomEvent(core.Bank.ITEM_OP_EVENT, bankItemOp);
     api.onCustomEvent(core.Bank.WITHDRAWN_ITEMS_EVENT, withdrawn);
+    api.onCustomEvent(SET_ALL_EVENT, setTarget);
   },
   _test: { MAX_CHARGES, CHARGE_META_KEY, WITHDRAWAL_CHARGES_ATTRIBUTE, MESSAGE, charges, setCharges },
 };

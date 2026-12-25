@@ -108,6 +108,8 @@ function kingFight(t, { prepare } = {}) {
   tick(5);
   const start = player.getLocation().clone(); // inside the copied library, at (3210,3495)
   tick(20);
+  player.getDialogueManager().advance(); // "Uh oh! King Roald looks evil!": he waits for it to be continued
+  tick(5);
   const king = [...core.World.getNpcs()].find(npc => npc?.__questSceneOwner === player
     && npc.getId() === core.NpcIdentifiers.KING_ROALD_2);
   assert.ok(king, 'the King is in the fight');

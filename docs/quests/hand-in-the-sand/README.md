@@ -89,7 +89,7 @@ Smaller timing differences, left as the transcript orders them: Bert's scroll an
 - Whether the shop door must be open for the lens (Wiki: "stand in the doorway while the door is open"). Ours: the use
   always walks to the doorway tile (3016,3259) and runs there; the capture has no closed-door attempt. Any item used on
   the counter at the lens step takes the same walk, since the route doesn't name the item.
-- Chathead expressions (the dump has none), the quest-rating interface (983) and the `last_quest_id` varbits.
+- Chathead expressions (the dump has none) and the `last_quest_id` varbits.
 
 ## Runs
 

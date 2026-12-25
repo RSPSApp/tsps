@@ -69,7 +69,7 @@ const failures = [];
 Thieving.register({
     core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); if (!task.clickMarker) submitted.push(task); } } },
     onCustomEvent: () => {},
-    persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {},
+    persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {}, onZoneEnter() {}, onZoneExit() {},
     onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onItemOnNpc() {},
     onNpcsInteraction: (names, actions) => names.forEach((name) => Object.keys(actions).forEach((action) => interactions.push([name, action]))),
     onNpcInteraction: (name, actions) => interactions.push([name, Object.keys(actions)[0]]),

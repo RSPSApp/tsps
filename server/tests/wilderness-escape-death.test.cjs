@@ -1005,6 +1005,89 @@ test("the enchanted symbol and the Shadow sword can be protected; a weapon of th
   assert.deepEqual(byMonster(f).held, top);
 });
 
+/**
+ * Wiki, Dizana's quiver (revision 15376019): "Above level 20 Wilderness ... the quiver itself and its charges will be
+ * destroyed in the process", and below it "it will remain in the player's inventory", broken; locked, it stays. (l): in a
+ * PvM death "any locked items will stay with the player".
+ */
+test("the screen and a monster's kill agree on a Dizana's quiver at every Wilderness level", async (t) => {
+  const LEVEL_20 = [3100, 3679, 0], LEVEL_21 = [3100, 3680, 0];
+  const quivers = ["DIZANAS_QUIVER_UNCHARGED_", "DIZANAS_QUIVER", "BLESSED_DIZANAS_QUIVER"];
+  const locked = ["DIZANAS_QUIVER_L_UNCHARGED_", "DIZANAS_QUIVER_L_", "BLESSED_DIZANAS_QUIVER_L_", "DIZANAS_MAX_CAPE_L_"];
+  const give = (player) => [...quivers, ...locked, "DIZANAS_MAX_CAPE"].forEach((name) => carry(name)(player));
+  const marks = (quiver) => Object.fromEntries([...quivers.map((name) => [name, quiver]), ...locked.map((name) => [name, "kept"]), ["DIZANAS_MAX_CAPE", "grave"]]
+    .map(([name, marker]) => [nameOf(I[name]), marker]));
+  for (const [at, marker] of [[LUMBRIDGE, "grave"], [LOW, "downgraded"], [LEVEL_20, "downgraded"], [LEVEL_21, "deleted"], [DEEP, "deleted"]]) {
+    const f = await alone(t, { at, give });
+    const { toggles, items } = await screen(f);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    assert.deepEqual([toggles, items], [[1, 0, 0, 0], marks(marker)], `at ${at}`);
+    const { held } = byMonster(f);
+    const marked = (state) => Object.keys(items).filter((name) => items[name] === state).sort();
+    // Broken, the uncharged one is the same as the charged one.
+    const broken = (name) => `${name.replace(" (uncharged)", "")} (broken)`;
+    assert.deepEqual(held, [...marked("kept"), ...marked("downgraded").map(broken)].sort(), `at ${at}`);
+    const grave = f.victim.player.getAttribute("gravestones:grave").items.flatMap(({ id, amount }) => Array(amount).fill(nameOf(id)));
+    assert.deepEqual(grave.sort(), marked("grave"), `at ${at}`);
+  }
+  // The level toggle shows the same from anywhere, and a player's kill takes the quiver.
+  assert.deepEqual((await screen(await alone(t, { at: LUMBRIDGE, give }), [3])).items, marks("deleted"));
+  assert.equal((await screen(await alone(t, { at: DEEP, give }), [2])).items[nameOf(I.DIZANAS_QUIVER)], "lost");
+});
+
+/** The Wiki's quiver page as above. Ours: a quiver that was broken before stays too. */
+test("a Dizana's quiver a monster breaks up to level 20 stays in the inventory and costs its repair, not a grave fee", async (t) => {
+  const state = (player) => { const query = { player }; PM.emitCustomEvent("gravestones:state", query); return query.grave; };
+  const [plain, blessed] = ["DIZANAS_QUIVER_BROKEN_", "BLESSED_DIZANAS_QUIVER_BROKEN_"].map((name) => nameOf(I[name]));
+  for (const [name, left, repair] of [["DIZANAS_QUIVER_UNCHARGED_", plain, 270_000], ["DIZANAS_QUIVER", plain, 270_000], ["BLESSED_DIZANAS_QUIVER", blessed, 400_000]]) {
+    for (const worn of [false, true]) {
+      const give = (player) => (worn ? player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(I[name], 1)) : carry(name)(player));
+      const f = await alone(t, { at: LOW, give });
+      const { items, fees, risk } = await screen(f);
+      f.victim.player.getPacketSender().sendInterfaceRemoval();
+      assert.deepEqual([items, fees, risk], [{ [nameOf(I[name])]: "downgraded" }, {}, repair], `${name}, worn ${worn}`);
+      assert.deepEqual(byMonster(f).held, [left], `${name}, worn ${worn}`);
+      assert.equal(state(f.victim.player), null, "nothing else was lost: no grave");
+    }
+    // Outside the Wilderness it goes to the grave whole, for the fee the screen shows.
+    const f = await alone(t, { at: LUMBRIDGE, give: carry(name) });
+    const { fees } = await screen(f);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    assert.deepEqual(byMonster(f).grave, [nameOf(I[name])]);
+    assert.deepEqual(fees, { [nameOf(I[name])]: state(f.victim.player).fee });
+  }
+  // One that was broken before stays the same way, and nowhere else.
+  const names = ["DIZANAS_QUIVER_BROKEN_", "BLESSED_DIZANAS_QUIVER_BROKEN_", "DIZANAS_QUIVER_L_BROKEN_", "BLESSED_DIZANAS_QUIVER_L_BROKEN_"];
+  for (const [at, marker] of [[LOW, "kept"], [LUMBRIDGE, "grave"], [DEEP, "grave"]]) {
+    const f = await alone(t, { at, give: (player) => names.forEach((name) => carry(name)(player)) });
+    const { items } = await screen(f);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    const all = names.map((name) => nameOf(I[name])).sort();
+    assert.deepEqual(items, Object.fromEntries(all.map((name) => [name, marker])), `at ${at}`);
+    const { held, grave } = byMonster(f);
+    assert.deepEqual([held, grave.sort()], marker === "kept" ? [all, []] : [[], all], `at ${at}`);
+  }
+});
+
+test("an Ultimate Ironman keeps no broken Dizana's quiver in a monster's kill", async (t) => {
+  const f = await alone(t, { at: LOW, give: carry("DIZANAS_QUIVER") });
+  f.victim.player.setAttribute("ironman:mode", "ultimate");
+  const { items } = await screen(f);
+  f.victim.player.getPacketSender().sendInterfaceRemoval();
+  assert.deepEqual(items, { [nameOf(I.DIZANAS_QUIVER)]: "lost" });
+  const { held, floor: left } = byMonster(f);
+  assert.deepEqual(held, []);
+  assert.ok(left.some(([name]) => name === nameOf(I.DIZANAS_QUIVER_BROKEN_)), "on the floor, broken");
+});
+
+test("a Dizana's quiver among the kept items is shown and stays whole in a monster's kill above level 20", async (t) => {
+  const f = await alone(t, { at: DEEP, skulled: false, give: carry("DIZANAS_QUIVER") });
+  const { top, items } = await screen(f);
+  f.victim.player.getPacketSender().sendInterfaceRemoval();
+  assert.deepEqual([top, items], [[nameOf(I.DIZANAS_QUIVER)], {}]);
+  assert.deepEqual(byMonster(f).held, top);
+});
+
 /** The toggles as the client gets them (the Wilderness level's, the PvP one's), and what three of the pack's items are marked. */
 const opening = async (f, toggles) => {
   const { toggles: [, , level, byPlayer], items } = await screen(f, toggles);
@@ -1091,8 +1174,15 @@ for (const [column, at] of [SOUTH, REVENANTS].entries()) {
   });
 }
 
+/** What one of an item adds to the risk value: an untradeable counts at what it is made of (tests/death-screen-risk-value.test.cjs). */
+function value(name) {
+  const query = { itemId: I[name], worth: null };
+  const item = new core.Item(I[name], 1);
+  if (!item.isTradeable()) PM.emitCustomEvent("gravestones:risk-worth", query);
+  return query.worth ?? core.PlayerDeathTask.keepValue(item);
+}
+
 test("the grave fee and the risk value of an item that comes apart are those of its parts", async (t) => {
-  const value = (name) => core.PlayerDeathTask.keepValue(new core.Item(I[name], 1));
   for (const [name, inGrave, lost] of [["BONECRUSHER_NECKLACE", "BONECRUSHER", ["DRAGONBONE_NECKLACE", "HYDRA_TAIL"]],
     ["INFERNAL_HARPOON_OR_", "INFERNAL_HARPOON", ["TRAILBLAZER_TOOL_ORNAMENT_KIT"]]]) {
     const f = await alone(t, { at: LOW, give: carry(name) });
@@ -1110,7 +1200,6 @@ test("the grave fee and the risk value of an item that comes apart are those of 
 });
 
 test("the risk value leaves out a part that stays with the player, and counts an untradeable kit in the grave", async (t) => {
-  const value = (name) => core.PlayerDeathTask.keepValue(new core.Item(I[name], 1));
   for (const [at, name, lost, kept] of [
     [LOW, "DARK_BOW_BH_", ["DARK_BOW"], ["DARK_BOW_IMBUE_SCROLL"]],
     [REVENANTS, "OSMUMTENS_FANG_OR_", ["OSMUMTENS_FANG"], ["CURSED_PHALANX"]],

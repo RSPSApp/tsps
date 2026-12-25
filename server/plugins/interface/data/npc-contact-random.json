@@ -1,0 +1,299 @@
+{
+  "$comment": "NPC Contact's Random: who can answer and what is said (https://oldschool.runescape.wiki/w/Transcript:Astral_Contact, \"Random NPC dialogues\"), played by plugins/interface/npccontact/Random.NpcContact.js. npc is the gameval whose chathead speaks, name the name over it where the NPC's own differs, when the quest state it needs (Random.NpcContact.js, WHEN). Ours: 1337mage43, the Helpline Assistant and Ali the Sandsweeper have no NPC in the cache. The Wiki's portraits of the last two are Lady Table's and Ali the Carter's; 1337mage43 has the H.A.M. Mage's hood. The transcript gives My Arm's last line to the player by mistake.",
+  "talks": [
+    { "npc": "lumbridge_guide", "steps": [
+      {"player": "Hello!"},
+      {"npc": "What, who's that?"},
+      {"player": "Hehe... ahem..."},
+      {"player": "This is the voice of your conscience! You've been a very naughty boy haven't you?"},
+      {"npc": "What? No I haven't!"},
+      {"player": "You know what I'm talking about! Don't lie!"},
+      {"npc": "Okay, okay! I'm sorry, I'll never do it again!"},
+      {"player": "If you do it again, you'll be in deep trouble."}
+    ] },
+    { "npc": "wise_old_man", "steps": [
+      {"player": "Hello."},
+      {"player": "Ow!"},
+      {"type": "action", "text": "Player is hit by a fire blast spell, taking no damage.", "id": "npc-contact:fire-blast"},
+      {"npc": "Keep your foreign magicks out of my head!"}
+    ] },
+    { "npc": "myarm_fixed", "when": "before-big-adventure", "steps": [
+      {"player": "Hi there."},
+      {"npc": "My Arm hear noise in head."},
+      {"player": "What?"},
+      {"npc": "Go away voice, leave My Arm."},
+      {"player": "Now that's the most weird conversation I've had in a long time."}
+    ] },
+    { "npc": "myarm_fixed", "when": "before-making-friends", "steps": [
+      {"player": "Hi there."},
+      {"npc": "Is dat you, [player name]? My Arm can hear you but you not here."},
+      {"player": "I'm using magic to talk to you. How's the goutweed?"},
+      {"npc": "Sorry, [player name], but My Arm not know magic, so My Arm no can reply."}
+    ] },
+    { "npc": "myarm_fixed", "when": "during-making-friends", "steps": [
+      {"player": "Hi there."},
+      {"npc": "Is dat you, [player name]? Why you talking in My Arm's head?"},
+      {"player": "I'm using magic to talk to you. How are you feeling about this quest we're doing?"},
+      {"npc": "Sorry, [player name], but My Arm not know magic, so My Arm no can reply."}
+    ] },
+    { "npc": "myarm_fixed", "when": "after-making-friends", "steps": [
+      {"player": "Hi there."},
+      {"npc": "Is dat you, [player name]? Why you talking in My Arm's head?"},
+      {"player": "I'm using magic to talk to you. How's life in Weiss? Is Snowflake well?"},
+      {"npc": "Sorry, [player name], but My Arm not know magic, so My Arm no can reply."}
+    ] },
+    { "npc": "hans", "steps": [
+      {"player": "Hiya."},
+      {"npc": "Oooh! Who are you?"},
+      {"player": "I'm a brave knight! I am coming to kill anyone in the vicinity of Lumbridge Castle!"},
+      {"npc": "Aaaaargh! Run away, run away!"},
+      {"player": "Hehe. Fool!"}
+    ] },
+    { "npc": "hundred_evil_dave", "steps": [
+      {"player": "Hallo!"},
+      {"npc": "Whoa! A voice in my head! What do you want?"},
+      {"player": "I am your evil master!"},
+      {"npc": "You're using dark magic to contact me! That is SO evil! What is thy bidding, O Master?"},
+      {"player": "Build me an army worthy of Zamorak!"},
+      {"npc": "Yes, O master! As soon as I get this summoning thing to work, my army of evil UNDEAD CHAOS ZOMBIE DEMON ASSASSINS OF DARKNESS will overrun the world! Mwuhahahahaaa!"}
+    ] },
+    { "npc": "golem_fixed_golem", "name": "Clay Golem", "steps": [
+      {"player": "Hello!"},
+      {"npc": "Error! Perception mismatch (auditory/visual)."},
+      {"player": "Don't worry, Golem! It's [player name]!"},
+      {"npc": "I am sorry. I can hear you but not see you. I will have to examine my eyes."},
+      {"player": "No, you can't see me because I'm not there. I'm contacting you by magic!"},
+      {"npc": "If you are not here then I cannot be hearing you. I will have to examine my ears."},
+      {"player": "Don't worry about it, Golem."}
+    ] },
+    { "npc": "general_wartface_green", "steps": [
+      {"player": "Hello!"},
+      {"npc": "What you want Bentnoze?"},
+      {"npc": "...."},
+      {"npc": "Then who did say something? Who that?"},
+      {"player": "It's [player name]! I'm talking to you by magic!"},
+      {"npc": "Hello [player name]!"},
+      {"npc": "..."},
+      {"npc": "Bentnoze, [he/she] is here! I hear [him/her] in head!"},
+      {"npc": "......."},
+      {"npc": "Me not crazy, Bentnose! [He/She] talk to me by magic!"},
+      {"npc": "..."},
+      {"npc": "You shut up Bentnoze! You stupid! You just jealous [player name] talk to me not you!"},
+      {"npc": "......"},
+      {"npc": "Shut up Bentnoze! You stupid!"},
+      {"npc": "....."},
+      {"npc": "SHUT UP!"}
+    ] },
+    { "npc": "dwarf_city_drunken_dwarf", "steps": [
+      {"player": "Howdy."},
+      {"npc": "Waaahaaay! It's [player name]! *hic* Maate!"},
+      {"player": "How's things?"},
+      {"npc": "I fink oiv drunk a bit toooo much."},
+      {"player": "So, same as always."},
+      {"npc": "Wont a kebab?"},
+      {"player": "Uh, no, I'm good thanks."},
+      {"npc": "Well, oym goona pass owt now. Have one on me!"},
+      {"player": "Oh, okay."},
+      {"player": "....."},
+      {"player": "Erm, bye."}
+    ] },
+    { "npc": "camel", "name": "Al Kharid Camel", "steps": [
+      {"player": "Hi there!"},
+      {"npc": "Why helloooo!"},
+      {"player": "A camel?"},
+      {"npc": "Well this is grand, darling. How nice it is to make your acquaintance!"},
+      {"player": "Thank you. Nice to meet you too."},
+      {"player": "Wait a minute. How am I talking to you without a Camulet?"},
+      {"npc": "My dear, I'm a camel, how should I know?"},
+      {"player": "Hmmm. I suppose this spell must tap directly into your mind. So, there's no need for language to get in the way."},
+      {"npc": "I think I am somewhat confused."},
+      {"npc": "May one ask how you contacted me?"},
+      {"player": "I'm just using one of the Lunar spells."},
+      {"npc": "Oh my, oh my. These youngsters today and their new-fangled gadgets!"}
+    ] },
+    { "npc": "macro_sandwich_lady_npc", "name": "Sandwich Lady", "steps": [
+      {"player": "Hello?"},
+      {"npc": "What do ya want for tea? And it better not be a baguette!"},
+      {"player": "....."},
+      {"player": "........"},
+      {"npc": "Don't ignore me, [player name]!"},
+      {"npc": "Why won't people talk to me?"},
+      {"player": "....."},
+      {"npc": "I'll beat you up!"},
+      {"player": "Uhh, urr, a sandwich please?"},
+      {"npc": "Okay then, my dear! Toodle-oo!"}
+    ] },
+    { "npc": "slice_ham_mage", "name": "1337mage43", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Hello?"},
+      {"player": "Hey, I started the conversation!"},
+      {"npc": "No you didn't. Get out of my spell!"},
+      {"player": "No! Get out of my spell!"},
+      {"npc": "Cry-baby."},
+      {"player": "What! I'm no cry-baby, you cry-baby!"},
+      {"npc": "I'm reporting you!"},
+      {"player": "Oh, how scary!"},
+      {"player": "Idiot."}
+    ] },
+    { "npc": "osman", "when": "before-beneath-cursed-sands", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Reveal yourself!"},
+      {"player": "Ha, call yourself a Spymaster! You can't see me!"},
+      {"npc": "Ahh, I'm hallucinating! Must cut back on sq'irks!"}
+    ] },
+    { "npc": "bcs_selim_vis", "when": "after-beneath-cursed-sands", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Reveal yourself!"},
+      {"player": "Ha! You can't see me!"},
+      {"npc": "Ahh, I'm hallucinating! Must cut back on sq'irks!"}
+    ] },
+    { "npc": "rd_observer_room_2", "name": "Helpline Assistant", "steps": [
+      {"player": "Hello?"},
+      {"npc": "You have reached the Lunar Communication Helpline. I'm sorry we can't answer your telekinetic question right now. Our opening times are carefully organised to coincide with you being busy. If you are having an"},
+      {"npc": "emergency, you have our most profound apologies. Have a nice day. Good bye."},
+      {"player": "Typical."}
+    ] },
+    { "npc": "father_urhney", "steps": [
+      {"player": "Hello?"},
+      {"npc": "At last! The voice of Saradomin! My years of meditation have paid off!"},
+      {"player": "Um..."},
+      {"npc": "O mighty Saradomin! What is your message to me?"},
+      {"player": "Stop sitting around in a house in a swamp and go and do something useful!"},
+      {"npc": "Oh, thank you Saradomin! I will meditate on what this message means!"}
+    ] },
+    { "npc": "romeo", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Oh, hello. You sound lovely."},
+      {"player": "Sorry?"},
+      {"npc": "You sound lovely. You have a beautiful...twang to your voice."},
+      {"player": "Twang? It's Romeo, isn't it."},
+      {"npc": "May I compare thee to some pineapple chunks?"},
+      {"player": "No, Romeo. Goodbye."}
+    ] },
+    { "npc": "blurberry", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Blurberry here! Can I help?"},
+      {"player": "He he. Yes you can. I'm looking for a Gnome. Gnome Mates."},
+      {"npc": "Okay, I'll ask. Everybody shush! Is there a Gnome Mates here? Did anyone come in with Gnome Mates?"},
+      {"type": "message", "text": "You hear laughter in the background.", "id": "npc-contact:laughter"},
+      {"npc": "Ooooh, who is this? I'll get you!"},
+      {"player": "Hahaha."}
+    ] },
+    { "npc": "aris", "steps": [
+      {"player": "Hello."},
+      {"npc": "Because I can tell the future."},
+      {"player": "Um?"},
+      {"npc": "That is the answer to your next question."},
+      {"player": "But how did you know what I would ask?"},
+      {"npc": "Because I can tell the future."},
+      {"player": "Ah, that's very clever."},
+      {"npc": "Thanks. Oh – and be careful in the Wilderness. Tonight is not your night."},
+      {"player": "Cheers!"}
+    ] },
+    { "npc": "ali_the_carter", "name": "Ali", "steps": [
+      {"player": "Hello there! Who is this?"},
+      {"npc": "Ali."},
+      {"player": "Any particular Ali?"},
+      {"npc": "Only the best there is! I'm Ali the Sandsweeper."},
+      {"player": "You sweep sand?"},
+      {"npc": "Certainly do! I'm the best darn sandsweeper this side of the Lum."},
+      {"player": "There's more of you?"},
+      {"npc": "We have a union, mate! There's always sand to sweep."},
+      {"player": "Indeed. Um, I have to go."}
+    ] },
+    { "npc": "hosidius_man_on_toilet", "steps": [
+      {"player": "Hello."},
+      {"npc": "Excuse me!"},
+      {"player": "Oh sorry, what did I do?"},
+      {"npc": "Can't you see I'm on the toilet?"},
+      {"player": "Wait a minute... a toilet?"},
+      {"npc": "Yeah. A toilet."},
+      {"player": "Riiiight. Oh, man, you didn't wipe your hands?"},
+      {"npc": "Get over it."}
+    ] },
+    { "npc": "partyroom_pete", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Yo! Party, party, party!"},
+      {"player": "Um, Party Pete?"},
+      {"npc": "Yeah! Party's the name, and partying is the game! Actually it's a full-time profession. You can't stop the party."},
+      {"player": "Party Pete. Do you ever want to just relax?"},
+      {"npc": "Relax, don't do it! Yeah! Party mania! Yeah!"},
+      {"player": "Bye, Party."},
+      {"npc": "You may leave the party, but the party never leaves you! Party!"}
+    ] },
+    { "npc": "death_growncat_black_vis", "when": "before-dragon-slayer-ii", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Hello."},
+      {"player": "Ah, Bob! I've been meaning to ask you some questions"},
+      {"npc": "Okay, but be quick."},
+      {"player": "Well, where did you come from? Why do you wander around Gielinor? I've heard lots of rumours about your past!"},
+      {"npc": "It's simple really..."},
+      {"npc": "*cough* *cough*."},
+      {"player": "Are you okay?"},
+      {"npc": "*cough* I'm *cough* just..."},
+      {"player": "Bob?"},
+      {"player": "Bob! Don't die! Noooooo!"},
+      {"player": "..."},
+      {"npc": "Sorry, I had a hairball."},
+      {"player": "Euw! That's nasty."},
+      {"npc": "Hey, it's normal. I'm off now!"},
+      {"player": "Bob?"},
+      {"player": "Oh no, Bob, please don't go."},
+      {"npc": "Good bye."}
+    ] },
+    { "npc": "barbassault_barbarian_captain", "steps": [
+      {"player": "Who's that?"},
+      {"npc": "What? Such insolence! How dare you speak like that, you poor excuse for goblin-dribble!"},
+      {"player": "What?"},
+      {"npc": "Drop and give me twenty!"},
+      {"player": "Okay, okay. I'm doing them now."},
+      {"player": "..."},
+      {"npc": "Liar!"},
+      {"player": "Wait a minute, I don't have to put up with this. You do twenty!"},
+      {"npc": "Why I oughtta!"},
+      {"player": "Erm, yeah. Bye!"}
+    ] },
+    { "npc": "tol_homonculus_nocage", "steps": [
+      {"player": "Hello?"},
+      {"npc": "It's [player name]. How are you?"},
+      {"player": "Fine, thanks. How about you?"},
+      {"npc": "Alchemists return the other day. Me turn them into animals."},
+      {"player": "No! Really?"},
+      {"npc": "Yeah, me made a uniman and a chickalchemist!"},
+      {"player": "Nice work!"}
+    ] },
+    { "npc": "peng_kgp", "steps": [
+      {"player": "Anyone there?"},
+      {"npc": "INTRUDER! Red alert! Batten down the hatches! DIVE, DIVE, DIVE!"},
+      {"player": "Err, maybe I'll call back later."}
+    ] },
+    { "npc": "peng_kgp", "steps": [
+      {"player": "Hello."},
+      {"npc": "The fish cannot ride the gravy train."},
+      {"player": "Sorry?"},
+      {"npc": "The cyclops cannot see his inner walrus?"},
+      {"player": "Is this code?"},
+      {"npc": "Waddle into a sunset of flaking mackerel?"},
+      {"player": "I'm going now."},
+      {"npc": "The sardine is leaving the tin?"}
+    ] },
+    { "npc": "fairy_cow", "name": "Lumbridge Cow", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Moooooo."},
+      {"player": "Hey, I know you can talk!"},
+      {"npc": "Moooo."},
+      {"player": "Stop ignoring me!"},
+      {"npc": "Look, mate. Leave me alone!"},
+      {"player": "You talked! You talked!"},
+      {"npc": "Moooo."},
+      {"player": "I think I'll have some beef tonight."}
+    ] },
+    { "npc": "fairy_sheep", "name": "Lumbridge Sheep", "steps": [
+      {"player": "Hello?"},
+      {"npc": "Baaaa."},
+      {"player": "Huh? Okay."},
+      {"player": "Baa, baaaa, BAA!"},
+      {"npc": "Baaa?"}
+    ] }
+  ]
+}

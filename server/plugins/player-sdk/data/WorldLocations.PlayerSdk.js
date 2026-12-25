@@ -143,8 +143,10 @@ function namesBeside(index, at) {
 
 function within(sites, query) {
   const near = query.near ?? null;
+  const ids = query.id == null ? null : [query.id].flat();
   const out = [];
   for (const site of sites) {
+    if (ids && !ids.includes(site.id)) continue;
     if (near && near.z != null && site.z !== near.z) continue;
     const distance = near ? Math.max(Math.abs(site.x - near.x), Math.abs(site.y - near.y)) : 0;
     if (near && query.radius != null && distance > query.radius) continue;
@@ -156,7 +158,7 @@ function within(sites, query) {
 
 /**
  * Where objects with this name are placed (and can be clicked), anywhere in the world: `{ name, id, x, y, z }` each. `name` is
- * the object's name or a RegExp; `near` ({ x, y, z? }) with `radius` narrows and sorts nearest first; `limit` (default 50).
+ * the object's name or a RegExp; `id` its id, or several; `near` ({ x, y, z? }) with `radius` narrows and sorts nearest first; `limit` (default 50).
  */
 // Locs the game refuses until a quest is done, as TSPS gates them: quests/DoricsQuest.Quest.js answers Doric's anvil (2031) and whetstone
 // (10641) with his chat until Doric's Quest is complete; skills/cooking/Cookers.Cooking.js refuses the Lumbridge Castle cooking range
@@ -193,15 +195,37 @@ function unclickableSites(key) {
   return sites;
 }
 
+/**
+ * The sites of the asked ids that no clickable loc covers (the Cauldron of Thunder's 2142), as [lower name, sites] like `byName`'s
+ * entries: one walk of the map for all of them, kept per id.
+ */
+function unclickableById(ids) {
+  built.clickableIds ??= new Set([...built.byName.values()].flatMap((sites) => sites.map((site) => site.id)));
+  built.namesOfId ??= [...built.optionless].reduce((map, [key, set]) => { for (const id of set) if (!map.has(id)) map.set(id, key); return map; }, new Map());
+  built.sitesOfId ??= new Map();
+  const asked = [...new Set(ids)].filter((id) => !built.clickableIds.has(id) && built.namesOfId.has(id));
+  const missing = new Map(asked.filter((id) => !built.sitesOfId.has(id)).map((id) => [id, []]));
+  if (missing.size) {
+    eachLoc(built.source, (id, x, y, z) => missing.get(id)?.push({ id, x, y, z }));
+    for (const [id, sites] of missing) built.sitesOfId.set(id, sites);
+  }
+  return asked.map((id) => {
+    const key = built.namesOfId.get(id);
+    if (!built.names.has(key)) built.names.set(key, displayName(id, key, new Map()));
+    return [key, built.sitesOfId.get(id)];
+  });
+}
+
 function objectSites(query = {}) {
   if (!built) return [];
   // A script's RegExp comes from another realm, so `instanceof` fails for it.
   const pattern = Object.prototype.toString.call(query.name) === "[object RegExp]" ? query.name : null;
   const wanted = pattern ? null : lower(query.name);
   const out = [];
-  const entries = pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
+  const entries = query.id != null ? [...built.byName, ...unclickableById([query.id].flat())]
+    : pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
   for (const [key, sites] of entries) {
-    if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted) continue;
+    if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted && (wanted || query.id == null)) continue; // an id needs no name
     const questsOf = (id) => { const quests = questsAt(id, built.names.get(key)); return quests ? { quests } : {}; };
     for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...questsOf(site.id), ...(site.variant ? { variant: true } : {}), ...(query.near ? { distance: site.distance } : {}) });
   }

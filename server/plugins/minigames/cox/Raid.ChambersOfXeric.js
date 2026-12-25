@@ -74,8 +74,14 @@ function leads(raid, player) {
   return Raid.raidOf(player) === raid && raid.party.isLeader(player);
 }
 
+/** The raid begins with everyone in: whoever it is being built for is let in first (a few ticks), and the leader asks again. */
 function beginRaid(raid, player) {
-  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player) || !mayStart(raid, player, false)) return;
+  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player)) return;
+  if (raid.firstIn) {
+    player.sendMessage(`You can't begin the raid yet: ${Shared.displayName(raid.firstIn)} is still on their way in.`);
+    return;
+  }
+  if (!mayStart(raid, player, false)) return;
   raid.start();
   if (raid.stage !== Raid.STAGE.STARTED) return;
   Shared.api().emitCustomEvent("group-pvm:started", { players: [...raid.players], activity: "the Chambers of Xeric" });
@@ -362,6 +368,15 @@ function roomNpcThrall(event) {
   if (room.immune(event.target, hit)) event.cancelled = true;
 }
 
+/**
+ * "gameframe:ready": a raider back from a logout pressed Play on the welcome screen, which sends the game window again,
+ * without the points overlay (SideChannels puts the party tab back). Before Play they may be in the raid already.
+ */
+function showPointsAfterPlay({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid?.map.contains(player.getLocation())) raid.showPoints(player);
+}
+
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
@@ -389,6 +404,7 @@ module.exports = function registerCoxRaid(api) {
   api.onItemDropPolicy(tidyUntilStarted);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(returnOnLogin);
+  api.onCustomEvent("gameframe:ready", showPointsAfterPlay);
   api.onNpcDeath(roomNpcDied);
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);

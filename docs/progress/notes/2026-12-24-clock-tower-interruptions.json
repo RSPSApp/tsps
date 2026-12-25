@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: a player who is moved off the tile where the black cog's box or the unhinged gate's box opened gets no cog and no walk through the gate, and a black cog box continued without the water or with a full pack pours nothing and leaves the cog on the floor; before, the cog was handed over from anywhere and without water, and a full pack lost the water. A player moved away from Brother Kojo while his talk is up no longer starts or finishes the quest or gets the watch as the line is continued, nor does one whose chart or sextant is gone by then get the watch. These are our own rules (no public recording). Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

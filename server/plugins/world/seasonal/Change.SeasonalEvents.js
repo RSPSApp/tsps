@@ -7,7 +7,7 @@
 // which map objects there it stands in for. `placed` and `normal` (the map objects it hides) are kept here.
 const RETRY_TICKS = 10; // ours, as Christmas 2026 waits for its boxes' tiles
 const REACH = 5; // the largest event object is 5 tiles wide
-const POCKET = 4; // the events leave pockets of up to 3 tiles; the smallest room they close is 11
+const POCKET = 6; // the events leave pockets of up to 5 tiles, and something may land on the player beside one; the smallest room they close is 11
 const STEPS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 /** What waits (an event key, or a part of its scene) -> the task that tries it again. */
 const waiting = new Map();

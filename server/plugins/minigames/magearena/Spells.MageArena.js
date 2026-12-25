@@ -47,12 +47,6 @@ function isUnlocked(player, god) {
   return chargeOf(player, god) >= CASTS_REQUIRED;
 }
 
-/** The spell the player just cast, wherever the combat state currently holds it. */
-function spellOf(player) {
-  const combat = player?.getCombat?.();
-  return combat?.getSelectedSpell?.() ?? combat?.getPreviousCast?.() ?? null;
-}
-
 /**
  * The message box that follows the unlock line on the same tick, its text logged to the chat as a
  * mesbox line first (RSProx 235/3344 ticks 4457 and on: messagebox 229, for all three gods).
@@ -83,11 +77,11 @@ function awardCast(player, god) {
 }
 
 /** A spell hit resolved (it lands after this, splash or not); count it if it qualifies. */
-function hitResolved({ attacker, target }) {
+function hitResolved({ attacker, target, hit }) {
   if (attacker?.isPlayer?.() !== true || target?.isNpc?.() !== true) return;
   if (!BATTLE_MAGE_IDS.has(target.getId?.())) return;
   if (!inArena(attacker)) return;
-  const god = GOD_BY_SPELL.get(spellOf(attacker)?.spellId?.());
+  const god = GOD_BY_SPELL.get(hit.getSpell()?.spellId());
   if (god) awardCast(attacker, god);
 }
 
@@ -137,7 +131,6 @@ Object.assign(module.exports, {
     inArena,
     chargeOf,
     isUnlocked,
-    spellOf,
     awardCast,
     chargedBoxText,
     hitResolved,

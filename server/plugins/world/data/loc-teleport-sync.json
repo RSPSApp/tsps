@@ -145,6 +145,11 @@
       "requires": [
         {"quest": "song_of_the_elves", "refuse": {"message": "You need to complete Song of the Elves to enter Prifddinas."}}
       ]},
+    {"name": "conch_farming_entrance", "x": 3272, "y": 2463, "z": 0, "source": "https://oldschool.runescape.wiki/w/Coral_Nurseries (reached after starting Troubled Tortugans, with a fishbowl helmet and diving apparatus or the medallion of the deep); TSPS wording for the quest's refusal, the Mos Le'Harmless stairs' for the gear",
+      "requires": [
+        {"questStarted": "troubled_tortugans", "refuse": {"message": "You need to have started Troubled Tortugans to climb down these steps."}},
+        {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}}
+      ]},
     {"name": "myarm_ladder", "x": 2831, "y": 10077, "z": 2, "source": "https://oldschool.runescape.wiki/w/Troll_ladder (It cannot be climbed before starting My Arm's Big Adventure); TSPS wording for the refusal",
       "requires": [
         {"questStarted": "my_arms_big_adventure", "refuse": {"message": "You need to have started My Arm's Big Adventure to climb onto the roof."}}

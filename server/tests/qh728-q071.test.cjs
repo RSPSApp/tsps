@@ -533,33 +533,31 @@ test('shared NPCs: Jorral yields to Slug Menace and King Lathas yields post-ques
     });
     ctx.api.onNpcDialogueVariant(({ player }) => {
       const stage = slug.getStage(player);
-      return stage === 5 || stage === 6 ? 'the-pages-talking-to-jorral' : null;
+      return stage === 4 ? 'the-pages-talking-to-jorral' : null;
     });
 
     const player = playerFixture();
     // Unstarted Making History must not shadow Jorral's generic start page.
     assert.equal(variant(player, N.JORRAL), null);
 
-    // Slug Menace's page-translation window (stages 5 and 6) owns Jorral.
+    // Slug Menace owns Jorral while the door transcription is to be translated (stage 4).
     ctx.quest.setStage(player, 1);
-    slug.setStage(player, 5);
-    assert.equal(variant(player, N.JORRAL), 'the-pages-talking-to-jorral', 'Slug Menace stage 5');
-    slug.setStage(player, 6);
-    assert.equal(variant(player, N.JORRAL), 'the-pages-talking-to-jorral', 'Slug Menace stage 6');
+    slug.setStage(player, 4);
+    assert.equal(variant(player, N.JORRAL), 'the-pages-talking-to-jorral', 'Slug Menace stage 4');
 
     // Outside that window Making History owns Jorral again.
-    slug.setStage(player, 4);
+    slug.setStage(player, 5);
     assert.equal(variant(player, N.JORRAL), 'starting-off-talking-to-jorral-again-after-getting-the-information');
     slug.setStage(player, 7);
     assert.equal(variant(player, N.JORRAL), 'starting-off-talking-to-jorral-again-after-getting-the-information');
 
     // The yield is keyed on the registered stage attribute, not a look-alike.
     slug.setStage(player, 0);
-    player.setAttribute('quest.slug_menace.stage', 5);
+    player.setAttribute('quest.slug_menace.stage', 4);
     assert.equal(variant(player, N.JORRAL), 'starting-off-talking-to-jorral-again-after-getting-the-information',
       'a non-existent attribute key must not yield Jorral');
     player.setAttribute('quest.slug_menace.stage', 0);
-    slug.setStage(player, 5);
+    slug.setStage(player, 4);
     assert.equal(variant(player, N.JORRAL), 'the-pages-talking-to-jorral', 'the real key does yield Jorral');
 
     // Post-quest Jorral stays on the Making History page.
@@ -567,8 +565,8 @@ test('shared NPCs: Jorral yields to Slug Menace and King Lathas yields post-ques
     slug.setStage(player, 0);
     assert.deepEqual(variant(player, N.JORRAL), { page: 'Jorral', variant: 'after-making-history' });
 
-    // A completing Slug Menace still owns Jorral over the post-quest page.
-    slug.setStage(player, 6);
+    // The Slug Menace has Jorral over the post-quest page as well.
+    slug.setStage(player, 4);
     assert.equal(variant(player, N.JORRAL), 'the-pages-talking-to-jorral');
 
     // King Lathas is only claimed during the letter window; afterwards other

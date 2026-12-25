@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Clan Wars",
-  "note": "2026-12-24, branch fix/clan-wars-entry-and-exit: joining or watching a battle follows the same rule as the other activities: refused during combat with another player, until 16 ticks after their last attack. Leaving a battle ends its fight. Ours: live's answer there isn't recorded. Verified by server/tests/entering-during-combat.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/clanwars/Match.ClanWars.js",
-    "server/tests/entering-during-combat.test.cjs"
-  ]
-}

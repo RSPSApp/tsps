@@ -11,6 +11,7 @@ const Vault = require("./Vault.Farming");
 const SeedBox = require("./SeedBox.Farming");
 const Hespori = require("./Hespori.Farming");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
+const { heldNotice } = require("../../bosses/itemretrieval/Service.ItemRetrieval");
 const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Charcoal = require("./Charcoal.Farming");
@@ -122,6 +123,10 @@ function queryPatches(event) {
 function retrievalItems(request) {
     for (const {id: itemId, amount} of request.player.getAttribute(FARM_ATTRIBUTE)?.deathbank ?? [])
         request.items.push({itemId, amount});
+}
+/** The Items Kept on Death screen while Arno holds something from the Hespori's cave. */
+function deathNotice({ player, held }) {
+    if (player.getAttribute(FARM_ATTRIBUTE)?.deathbank?.length > 0) held.push(heldNotice());
 }
 function stateFor(player, patch) {
     const farm = farmFor(player);
@@ -810,7 +815,10 @@ function cure(player, patch, useItem = true, usedId) {
                 return false;
             }
         }
-        animate(player, pruning ? ANIM.PRUNE : ANIM.CURE);
+        const working = new core.Animation(pruning ? ANIM.PRUNE : ANIM.CURE);
+        player.performAnimation(working);
+        // Ours: three ticks, as live ends the same animation at the Garden of Death's vines (rsprox 1692 t349-352).
+        if (pruning) after(player, 3, () => player.cancelOwnedAnimation(working));
         if (pruning && Math.random() < Data.FORMULAS.pruneFailureChance) { player.sendMessage("There are still some diseased leaves left."); return false; }
     }
     state.status = "growing";
@@ -1772,6 +1780,7 @@ function attach(api) {
     api.onCustomEvent("bestiary:encounters", Hespori.describeEncounters);
     api.onCustomEvent("hespori:quest-challenge", Hespori.challengeHespori);
     api.onCustomEvent("item-retrieval:items", retrievalItems);
+    api.onCustomEvent("items-kept-on-death:notice", deathNotice);
     api.onCustomEvent("group-ironman:wipe-tradeables", Hespori.wipeForGroupIronman);
     api.onCustomEvent("hespori:quest-process", Hespori.hesporiProcess);
     api.onCustomEvent("hespori:quest-can-attack", Hespori.hesporiCanAttack);

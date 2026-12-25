@@ -31,10 +31,8 @@ and then asks his four ordinary questions (the menu is seen in 44d8e050 and 4489
 [47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=618&to=628#t620) the scroll is closed and he says
 that line at t620, and the player teleports away at t626 without continuing it).
 
-Live opens its quest rating prompt (983) in the chatbox beside the scroll; ours has none. All five also refill the player's run energy to
-100% on that tick, and send song 147 (silence, no fades) just before the jingle; ours leaves the energy as it is and sends the area's own
-track there. `busy` (12393) stays on from the talk through the scroll to the questions (read in 44d8e050 and 4489e72b); ours sends none.
-These are left to the code every quest shares. Two players closed the scroll with its own button and two with
+The rating box beside the scroll, the refilled run energy and the silence before the jingle are every quest's ([quest completion](../../quest-completion.md)).
+`busy` (12393) stays on from the talk through the scroll to the questions (read in 44d8e050 and 4489e72b); ours sends none. Two players closed the scroll with its own button and two with
 the rating prompt's; no public recording walks away from it, and ours then says nothing. The line's head is 554, as on live.
 Covered by `server/tests/tale-of-the-righteous-scroll.test.cjs`.
 
@@ -167,7 +165,7 @@ while standing at it for up to four ticks after it opened. The first tile inside
 | [be1e80f4](https://rsprox.com/recordings/be1e80f43c344a03bb0a57572c8a9f60/?from=484&to=495#t491) | t486 | t490, 1542,3570 | t491 |
 | [47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=412&to=422#t418) | t413 | t417, 1541,3571 | t418 |
 
-Live also sets `busy` (12393) while the line is up, and sends the recent-quests varp 6230; ours does neither. The player's head animation is 589 on both. No public recording
+Live also sets `busy` (12393) while the line is up; ours doesn't. The player's head animation is 589 on both. No public recording
 shows a player who does not stay, so the rest is ours:
 
 - A player who dies, logs out, is teleporting or is moved out of the room before the line comes has seen nothing, and sees it on the next visit.
@@ -205,8 +203,7 @@ six: 1 at [t12806](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b
 Leaving a talk before one of these lines changes nothing. The step to 12 is not in the table: it comes after a line, behind a fade
 ("Duffy's team leaves for the cave", above). Covered by `server/tests/tale-of-the-righteous-stages.test.cjs`.
 
-Not sent here: varbit 4, which live sends as the prison's crystals are all clean, and the recent-quests varps (6230 to 6236), which live changes on
-these ticks.
+Not sent here: varbit 4, which live sends as the prison's crystals are all clean.
 
 `server/tests/tale-of-the-righteous-mining-xp.test.cjs` covers actual
 ClientConnection/World entry and Mine/Push, base-level and pickaxe refusals,
@@ -232,6 +229,10 @@ The sixth, 2cb95ba6: Archeio [t903, t906](https://rsprox.com/recordings/2cb95ba6
 The cast is `arceuus_necromancy_anim` (3865) with spotanim 1296, sound 199 for the player and 200 for everyone within 10 tiles, as the last
 line is continued (or on arrival, for Archeio's Teleport option); the chat closes on it. The player lands on the third tick after it,
 `busy` until then. Where Archeio's teleport lands differs each time; which tiles it can pick is not known, so ours keeps 1552,10221.
+Istoria sends the player back to the library with the same cast, from her Teleport option or by "How do I get out of here?" and "Yes please."
+(Transcript:Istoria): [t4893](https://rsprox.com/recordings/9405d6837b8244138374f753124a1f84/?from=4890&to=4903#t4893) is the click on the option,
+t4898 the cast on arrival and t4901 the landing on 1625,3807, beside Archeio. That is the only recording of it, so whether the landing varies is
+not known, and the cast from her talk is taken from Archeio's.
 Covered by `server/tests/tale-of-the-righteous-teleports.test.cjs`.
 
 On live the prison is an instance of its own with a device and crystals; ours is the ordinary map, without them.

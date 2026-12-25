@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-24, branch fix/chambers-begin-after-entry: the raid begins with everyone in, and nobody comes in later. While whoever the raid is being built for is still on their way in (3 ticks at most), Begin tells the leader so, who then asks again; if that raider logs out or leaves the channel, the leader can begin at once. A raid that has begun takes nobody, by the entrance or by a Reload asked for before it began. Source: the game's own question, \"No-one may join the party after the raid begins.\". Ours: the line that says who is still on their way in. Verified by server/tests/cox-leader-logout.test.cjs (real logins, clicks and World ticks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/cox-leader-logout.test.cjs"
+  ]
+}

@@ -83,7 +83,7 @@ const player = (x, y) => mobile(x, y, 1, { player: true });
 
 test("the drake gets its own combat method, one per attack", () => {
   assert.equal(providers.length, 1);
-  assert.deepEqual(providers[0].ids, [8612]);
+  assert.deepEqual(providers[0].ids, [8612, 10400]);
   assert.equal(providers[0].options.singleton, false);
 });
 

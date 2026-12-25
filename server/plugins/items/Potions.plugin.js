@@ -235,6 +235,25 @@ function restorePrayer(player, flat, percent) {
   getSkillManager(player).increaseCurrentLevel(Skill.PRAYER, restored, cap);
 }
 
+/**
+ * A dose that cures says so, diseased or not. One that leaves some of a stronger disease (Slash Bash's 75) gives "You feel
+ * slightly better." instead (rsprox.com e56637e7af85445dae01523129a7e314, revision 243: 75 -> 25 at tick 1829, and the
+ * cured lines with the next dose, tick 1836).
+ */
+function sanfewLines(player) {
+  const disease = { player, value: 0 };
+  pluginApi?.emitCustomEvent("disease:state", disease);
+  const cured = disease.value > SANFEW_DISEASE_CURE
+    ? [{ text: "You feel slightly better.", game: true }]
+    : [{ text: "You're cured from disease.", game: true }, "You've become immunised against disease."];
+  return ["You're temporarily immunised against poison.", ...cured];
+}
+
+/** The lines a potion sends before its drink line, read before its effect. */
+function leadLinesOf(potion, player) {
+  return typeof potion.leadLines === "function" ? potion.leadLines(player) : potion.leadLines ?? [];
+}
+
 /** Sanfew serum (Wiki): 4 + 30% to every stat, prayer 4 + 30% (32% with the bonus). */
 function applySanfewRestore(player) {
   restorePrayer(player, 4, hasPrayerRestoreBonus(player) ? 0.32 : 0.3);
@@ -895,8 +914,9 @@ function registerPotion(definition) {
     sipped: definition.sipped ?? !definition.area,
     // A beverage (registerDrink): Bottomless Brew does not keep its doses. Potions with an area keep the perk.
     beverage: definition.beverage === true,
-    // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines).
-    leadLines: Array.isArray(definition.leadLines) ? definition.leadLines : [],
+    // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines), or a
+    // function (player) that picks them by what the dose is about to do.
+    leadLines: Array.isArray(definition.leadLines) || typeof definition.leadLines === "function" ? definition.leadLines : [],
     // Whether automatic vial smashing breaks what the last dose leaves.
     smashable: definition.smashable === true,
     // null: nothing is left once the last dose is drunk.
@@ -1703,7 +1723,7 @@ registerPotion({
   // 237 the game line "You're cured from disease." comes between them, diseased or not
   // (237/01149.txt, 241/900122.txt tick 1926); the newest is followed. The varp takes 50 off and
   // leaves -50 (231/03034.txt: 39 -> -11 -> -50), fifteen minutes of immunity (the Disease plugin).
-  leadLines: ["You're temporarily immunised against poison.", { text: "You're cured from disease.", game: true }, "You've become immunised against disease."],
+  leadLines: sanfewLines,
   chains: [
     doseChain("SANFEW_SERUM_4_", "SANFEW_SERUM_3_", "SANFEW_SERUM_2_", "SANFEW_SERUM_1_"),
     doseChain("SANFEW_SERUM_4__2", "SANFEW_SERUM_3__2", "SANFEW_SERUM_2__2", "SANFEW_SERUM_1__2"),
@@ -2358,7 +2378,7 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   const spam = (text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
   // Any lead lines, then the potion's own line, then its effect's lines, then the doses left (rsprox: e.g.
   // "You drink some of your antivenom potion." / "It grants you immunity from poison.").
-  for (const lead of entry.potion.leadLines) {
+  for (const lead of leadLinesOf(entry.potion, player)) {
     if (lead?.game === true) player.sendMessage(lead.text);
     else spam(lead);
   }
@@ -2800,6 +2820,7 @@ module.exports = {
     };
   },
   countSip,
+  leadLinesOf,
   drinkRefusal,
   drinkPermissionRefusal,
   drinkCanUseRefusal,

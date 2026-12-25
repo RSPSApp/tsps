@@ -83,9 +83,7 @@ remaining shard count and Check's resulting 30,000 charges.
 
 ## Scope and evidence gaps
 
-Bank Configure-Charges/automatic withdrawal charging is a separate bank interaction,
-documented by the [Configure-Charges page](https://oldschool.runescape.wiki/w/Configure-Charges),
-and is not implemented here. PvP death conversion belongs to the death system and
+The bank's Configure-Charges is in [bank-configure-charges.md](bank-configure-charges.md). PvP death conversion belongs to the death system and
 was not changed or verified by this change.
 
 The amulet page lists a four-tick creation recipe, but the transcript does not

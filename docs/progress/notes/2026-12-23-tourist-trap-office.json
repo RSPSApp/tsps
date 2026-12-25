@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the cave guard's winks, Al Shabim's key, the sailing book and the plans come in boxes, with live's stage at each; a full pack is refused before the chest's box, and Al Shabim's replacement key is not said to be given (rsprox.com recording c4d5249a (rev 243) ticks 15378-15918). Verified by server/tests/tourist-trap-tenti.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Tenti.TouristTrap.js",
+    "server/tests/tourist-trap-tenti.test.cjs"
+  ]
+}

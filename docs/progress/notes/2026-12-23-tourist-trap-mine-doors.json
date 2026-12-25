@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the first way into the mine has the tunnel's box, stage 9 and a tick more behind the doors, and the way out steps onto the open doors (rsprox.com, rev 243: 8292afa5 ticks 5161-5169, 002fadcb ticks 4070-4077, c4d5249a ticks 15322-15329, 15504-15505, 16431-16435). Verified by server/tests/tourist-trap-mine.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/MineDoor.TouristTrap.js",
+    "server/tests/tourist-trap-mine.test.cjs"
+  ]
+}

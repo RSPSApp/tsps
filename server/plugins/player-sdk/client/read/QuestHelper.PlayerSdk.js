@@ -26,13 +26,20 @@ function drawnComponents(view, group) {
   const uid = (id) => (group << 16) | id;
   // As the server said, of it or of what it is inside. What the cache starts hidden a client script may show, and those are not run here.
   const hidden = (id) => looks.has(id) && (view.hidden.get(uid(id)) === true || hidden(looks.get(id).parent));
-  return [...looks].map(([id, look]) => {
+  const drawn = new Map([...looks].map(([id, look]) => {
     const at = view.widgets.position.get(uid(id)) ?? look;
     const text = view.widgets.text.get(uid(id)) ?? look.text;
     const model = view.widgets.model.get(uid(id)) ?? look.model ?? NO_MODEL;
-    return { id: uid(id), originalX: at.x, originalY: at.y, hidden: hidden(id), modelId: model, ...(text && { text }),
-      ...(look.title && { dynamicChildren: [{ id: uid(id), index: TITLE_CHILD, text: look.title }] }) };
-  });
+    return [id, { id: uid(id), originalX: at.x, originalY: at.y, hidden: hidden(id), modelId: model, ...(text && { text }),
+      ...(look.title && { dynamicChildren: [{ id: uid(id), index: TITLE_CHILD, text: look.title }] }) }];
+  }));
+  // What each holds, in the cache's order: Quest Helper reads a window's words off the children of the one that holds its lines.
+  // A child is the listed component itself: the bridge keeps the first it meets of an id, so a shorter copy would hide the rest.
+  for (const [id, { parent }] of looks) {
+    const holder = drawn.get(parent);
+    if (holder) (holder.staticChildren ??= []).push(drawn.get(id));
+  }
+  return [...drawn.values()];
 }
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.

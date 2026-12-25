@@ -185,7 +185,8 @@ test("Expel Guests reports what it did and closes the panel", (t) => {
   t.mock.method(house, "getPlayers", () => [...players(), guest.p]);
   openPanel(f);
   assert.deepEqual(press(f, 20), ["Attempted to expel one guest."]);
-  assert.ok(guest.messages.includes("The house owner has expelled you."));
+  assert.equal(guest.messages.some((text) => /expelled you/.test(text)), false);
+  assert.equal(House.houseFor(guest.p), null);
   assert.equal(closed(f), true);
 });
 

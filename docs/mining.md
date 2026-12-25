@@ -402,8 +402,8 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
 
 ## Not done
 
-- Runite rocks in the Wilderness also take 6 minutes instead of 12 (Wiki Runite rocks); only the Mining Guild's
-  members' area shortens a respawn so far.
+- Runite rocks in the Wilderness: the Wiki disagrees with itself. Runite rocks' info box gives 6 minutes there as in the
+  Mining Guild; its own text, Runite ore and Lava Maze runite mine give 12, which is ours. A recording would settle it.
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
 - One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick
@@ -448,7 +448,7 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
   the rocks' `There is currently no ore available in this rock.` and sound 2661 (ours). The level the ash amount reads is
   the current one, without the celestial ring's invisible +4 (the Wiki doesn't say).
 - Calcified rocks: the world-hop debuff (`Your pickaxe keeps slipping on the rocks as it's still wet from the last
-  deposit.`) and the Varlamore red token are not modelled.
+  deposit.`) is not modelled. The red token they can give is in [varlamore-tokens.md](varlamore-tokens.md).
 - Not mineable yet, each needing its own area or mechanic: the Tai Bwo Wannai gem rocks, the Fossil Island boulders,
   the Volcanic Mine's blocked chamber and the Easter egg rock. `tests/mining-parity.test.cjs` checks every cache loc
   with a Mine option by name, and `tests/mining-every-mine-option.test.cjs` clicks Mine on every loc the map places;

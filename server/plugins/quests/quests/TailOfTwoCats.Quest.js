@@ -46,9 +46,6 @@
  *    the Burthorpe teleport option is dropped after a summary.
  *  - The player's cat only adds the chore-hint variants; outside stages 10/20 a cat
  *    keeps the pre-existing page fallback.
- *  - The Apothecary's Doctor/Nurse hat choice is two sibling conditions in the dump
- *    with no menu; the first request gives a Doctor's hat, and losing it and asking
- *    again alternates to the other hat (the wiki's switch-by-destroying).
  *  - The patch grows after 20 minutes (wiki: 15-35); MCP advance_time advances it.
  *    potatoes' "milk placed first" table state (feedhuman 2) has no wiki message.
  *  - Object prompts the transcript lacks (needing 4 seeds/a dibber, no logs in the
@@ -56,16 +53,19 @@
  */
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
+    CountdownTask,
     Equipment,
     ItemDefinition,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } =
     require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "A Tail of Two Cats";
@@ -526,7 +526,23 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (quest.getStage(player) !== STAGE_CHORES || tidyGarden(player) >= 8 || growAt <= 0 || Date.now() < growAt) return false;
     setTidyGarden(player, 8);
     player.setAttribute(PATCH_ATTRIBUTE, 0);
+    player.sendMessage("Perhaps I should have a look and see if Unferth's potatoes have grown...");
     return true;
+  }
+
+  const potatoGrowth = createPlantGrowth(api.core, {
+    dueAt: (player) => quest.getStage(player) === STAGE_CHORES ? Number(player.getAttribute(PATCH_ATTRIBUTE)) || 0 : 0,
+    grow: (player) => { if (growPotatoes(player)) tellChoresDone(player); },
+  });
+
+  /** The potatoes were the last chore: the cat says so a tick after they have grown (rsprox f9b30c6f tick 2778), once the player is free. */
+  function tellChoresDone(player) {
+    if (!choresDone(player)) return;
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!player.isRegistered()) return;
+      if (player.busy() || player.getDialogueManager().isActive()) tellChoresDone(player);
+      else finishChore(player);
+    }));
   }
 
   function finishPotatoes(player) {
@@ -740,7 +756,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         return feedHuman(player) === 3;
       case "9WfTK9":
         return feedHuman(player) === 4;
-      // Apothecary hats. The first request gives a Doctor's hat; the lost-hat
+      // The picker selects the first hat. The lost-hat
       // variant hands out whichever hat was not given last, so it alternates.
       case "jZyrKO":
         return hatType(player) !== HAT_NURSE;
@@ -916,8 +932,47 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
   }
 
+  // rsprox 243/921217 tick 2973. Only the waiting dialogue can resume the hat choice.
+  const HAT_GROUP = 140;
+  const HAT_WIDGET = HAT_GROUP << 16;
+  const NURSE_BUTTON = HAT_WIDGET | 2;
+  const DOCTOR_BUTTON = HAT_WIDGET | 3;
+  const hatChoices = new WeakMap();
+
+  function offerHats(event) {
+    if (event.npcId === APOTHECARY_NPC_ID && event.text === "Easy, make sure you are dressed in white robes and take one of these hats to wear.") {
+      event.steps = [{ type: "action", action: "choose_twocats_hat" }];
+    }
+  }
+
+  function openHatPicker(player, resume) {
+    const waiting = player.getDialogueManager().getCurrent();
+    hatChoices.set(waiting, resume);
+    player.getPacketSender().sendChatboxInterface(HAT_GROUP)
+      .sendString("Choose a hat:", HAT_WIDGET | 4)
+      .sendItemOnInterfaces(HAT_WIDGET | 5, NURSE_HAT_ITEM_ID, 0)
+      .sendItemOnInterfaces(HAT_WIDGET | 6, DOCTORS_HAT_ITEM_ID, 0)
+      .sendString("<br><br><br><br>Nurse's Hat", NURSE_BUTTON)
+      .sendString("<br><br><br><br>Doctor's Hat", DOCTOR_BUTTON);
+  }
+
+  function chooseHat({ player, buttonId }) {
+    const waiting = player.getDialogueManager().getCurrent();
+    const resume = hatChoices.get(waiting);
+    if (!resume || player.getPacketSender().getChatboxGroupId() !== HAT_GROUP) return false;
+    hatChoices.delete(waiting);
+    player.getPacketSender().closeInterface(HAT_GROUP);
+    player.setAttribute(HAT_ATTRIBUTE, buttonId === NURSE_BUTTON ? HAT_NURSE : HAT_DOCTOR);
+    resume();
+    return true;
+  }
+
   function handleAction(event) {
     const { player, stepId, kind, text } = event;
+    if (event.action === "choose_twocats_hat") {
+      event.wait = (resume) => openHatPicker(player, resume);
+      return;
+    }
     if (stepId === "GPZQex" && event.npcId === HILD_NPC_ID && quest.getStage(player) >= STAGE_AMULET_ENCHANTED) {
       event.handled = true;
       if (!grantEnchantedAmulet(player)) player.sendMessage("You need the amulet, five death runes and room for the enchanted amulet.");
@@ -1014,6 +1069,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const request = { player, key: "dragon_slayer_ii", complete: false };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete !== true;
+  }
+
+  /** Live names the hat the player has on: "Good day Unferth, I am Nurse ..." (rsprox 243/921217 tick 3156). */
+  function nameDisguise(event) {
+    const { player, text } = event;
+    if (!player || typeof text !== "string" || !text.includes("[Doctor/Nurse]")) return;
+    const head = player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() ?? -1;
+    const nurse = head === NURSE_HAT_ITEM_ID || (head !== DOCTORS_HAT_ITEM_ID && hatType(player) === HAT_NURSE);
+    event.text = text.replaceAll("[Doctor/Nurse]", nurse ? "Nurse" : "Doctor");
   }
 
   function handleReclaimLine(event) {
@@ -1147,6 +1211,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     player.getInventory().deleteNumber(POTATO_SEED_ITEM_ID, 4);
     setTidyGarden(player, 4);
     player.setAttribute(PATCH_ATTRIBUTE, Date.now() + PATCH_GROWTH_MS);
+    potatoGrowth.start(player);
   }
 
   function useOnFireplace(event, player, itemId) {
@@ -1261,6 +1326,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const next = growAt - ms;
     player.setAttribute(PATCH_ATTRIBUTE, Math.max(0, next));
     if (next <= Date.now()) finishPotatoes(player);
+    potatoGrowth.start(player);
     if (Array.isArray(event.handledBy)) event.handledBy.push("TailOfTwoCats");
   }
 
@@ -1272,12 +1338,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     refreshQuestList(player);
     // No dialogue on login: grow silently, then let the player discover the
     // finished chores (the advance-time path and chore interactions announce).
-    if (growPotatoes(player)) {
-      player.sendMessage("Perhaps I should have a look and see if Unferth's potatoes have grown...");
-      if (quest.getStage(player) === STAGE_CHORES && choresDone(player)) {
-        quest.setStage(player, STAGE_CHORES_DONE);
-      }
-    }
+    growPotatoes(player);
+    if (quest.getStage(player) === STAGE_CHORES && choresDone(player)) quest.setStage(player, STAGE_CHORES_DONE);
+    potatoGrowth.start(player);
   }
 
   // ==========================================================================
@@ -1446,11 +1509,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", offerHats);
+  api.onInterfaceActionButton([NURSE_BUTTON, DOCTOR_BUTTON], chooseHat);
+  api.onCustomEvent("npc-dialogue:line", nameDisguise);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("pets:cat-talk", answerCatTalk);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => potatoGrowth.stop(player));
   api.onNpcInteraction("Gertrude", { "Talk-to": talkToGertrude });
   api.onCustomEvent("sphinx:talk", talkToSphinx);
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });

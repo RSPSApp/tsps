@@ -9,6 +9,7 @@ const Dialogue = require("./seasonal/Dialogue.AllTrickNoTreats");
 const Objects = require("./seasonal/Objects.AllTrickNoTreats");
 const Cutscene = require("./seasonal/Cutscene.AllTrickNoTreats");
 const Rewards = require("./seasonal/Rewards.AllTrickNoTreats");
+const EventEnding = require("./seasonal/EventEnding");
 const Sync = require("./seasonal/Sync.AllTrickNoTreats");
 const { registerArchiveExamines } = require("./seasonal/ArchiveExamines");
 const { examines } = require("./seasonal/data/halloween-2026-scene.json");
@@ -61,7 +62,7 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:choice", Dialogue.choice.bind(null, api));
     api.onCustomEvent("npc-dialogue:line", Dialogue.line.bind(null, api));
     api.onCustomEvent("npc-dialogue:action", Dialogue.action.bind(null, api));
-    api.onInterfaceActionClick(Rewards.close.bind(null, api));
+    api.onInterfaceActionClick(EventEnding.close.bind(null, api));
     api.onPlayerLogout(leave.bind(null, api));
     api.onPlayerDisconnect(leave.bind(null, api));
   },

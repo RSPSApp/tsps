@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: reading the clock's letter says \"You read the letter.\" and opens live's letter scroll (interface 70) with its title and all 101 of its texts, sent before it opens; it opened the long scroll (625) with the Wiki's spelling. From rsprox.net recording 369 (tick 3801), revision 231, a normal world. Verified by server/tests/creature-of-fenkenstrain-letter.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-letter.test.cjs"
+  ]
+}

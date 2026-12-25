@@ -1,0 +1,6 @@
+{
+  "$comment": "Varlamore's hidden tokens (cache 243 object names varlamore_nice_token_1..7, varlamore_nasty_token_1..9, varlamore_final_token_1..5). Which red token belongs to which source is ours: see VarlamoreTokens/Common.",
+  "VARLAMORE_NICE_TOKENS": [29388, 29389, 29390, 29391, 29392, 29393, 29394],
+  "NASTY_TOKENS": [30113, 30114, 30115, 30116, 30117, 30118, 30119, 30120, 30121],
+  "FINAL_TOKENS": [31123, 31124, 31125, 31126, 31127]
+}

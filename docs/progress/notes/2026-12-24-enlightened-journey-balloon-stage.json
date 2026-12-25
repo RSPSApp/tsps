@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: The origami balloon structure and balloon can be made once Auguste has asked for one (zep_quest 20), not from the start of the quest (Wiki: Origami balloon). Verified by server/tests/enlightened-journey-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

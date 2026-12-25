@@ -601,6 +601,8 @@ export interface PluginShouldDropItemsOnDeathEvent {
   player: any;
   killer: any;
   shouldDrop: boolean | null;
+  /** Only the Items Kept on Death screen asks, and no death has begun: answer for where the player is now, and remember nothing. */
+  preview: boolean;
 }
 
 export interface PluginShouldKeepItemOnDeathEvent {
@@ -644,6 +646,8 @@ export interface PluginPlayerDeathDropsEvent {
   untradeables: any[];
   /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
   extras?: any[];
+  /** The items that were untradeable as the player carried them, whatever a hook made of them (an unimbued ring), and the `extras` beside them (its coins). */
+  fromUntradeables?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }
@@ -1125,10 +1129,17 @@ export interface PluginCombatDamageProvider {
 export interface PluginBonusEvent {
   player: any;
   bonuses: number[];
+  /** Who the hit being worked out is for; null for the worn totals (the equipment stats screen). */
+  target: any | null;
 }
 
 export interface PluginBonusProvider {
   apply(event: PluginBonusEvent): void;
+  /**
+   * For a bonus that isn't for every target: true when a hit on `target` counts other bonuses than the worn
+   * totals. The bonuses are then worked out again for that hit, with `target` set.
+   */
+  differsAgainst?(player: any, target: any): boolean;
 }
 
 export interface PluginRangedAmmoResolver {
@@ -1774,6 +1785,7 @@ export interface PluginCoreApi {
   applyPrayerDrainModifiers(entity: any, amount: number, context?: any): number;
   /** Who an attacker's hit is judged against: an area hit's own victim while it is rolled, else the combat target. */
   hitTargetOf(attacker: any): any;
+  withHitVictim<T>(attacker: any, victim: any, build: () => T): T;
   CombatEquipment: any;
   CanAttackResponse: any;
   CombatType: any;
@@ -1843,6 +1855,8 @@ export interface PluginCoreApi {
   SecondsTimer: typeof import("../game/model/SecondsTimer").SecondsTimer;
   Sound: any;
   Sounds: any;
+  NpcCombatSounds: typeof import("../game/definition/NpcCombatSounds").NpcCombatSounds;
+  EquipmentSounds: typeof import("../game/definition/EquipmentSounds").EquipmentSounds;
   Location: any;
   Mobile: any;
   encodeCharacterList: typeof import("../net/protocol/ClientProtocol").encodeCharacterList;

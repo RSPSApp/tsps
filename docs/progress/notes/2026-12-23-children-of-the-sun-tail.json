@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-23, branch fix/children-of-the-sun-rsprox-parity: the suspicious guard stops 15 ticks at each of his five corners, turns round after 7 and sees a player who has not hidden, as the public recordings in docs/quests/children-of-the-sun/README.md show. Two failed tails in one of them give the scene after it: his shout, the fade back to Alina and Noah and the unchanged stage 6. How far he sees, and the scene after falling too far behind, are ours. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/children-of-the-sun-tail.test.cjs"]
+}

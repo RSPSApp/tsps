@@ -46,6 +46,9 @@ const FOUND_LINE = "Thanks, you should be able to get some tears from the next c
 const CHAT_HAPPY = 568; // chathap2
 const PUFF_ANIMATION = 7701; // human_inhale_pufferfish
 const PUFF_MESSAGE = "You depuff the pufferfish, restoring some of your puff.";
+// Wiki (Pufferfish, oldid=15364307): it can't be puffed with a fishbowl helmet on, or with only the Medallion of the Deep.
+const PUFF_HELMET = "You ineffectually squash the poor puffer fish against your helmet.";
+const PUFF_MEDALLION = "That didn't help.";
 
 let core;
 let shared;
@@ -227,6 +230,11 @@ function search({ player, location }) {
 function puff({ player }) {
   if (!shared.isDiving(player)) return false;
   const { ItemIdentifiers: I, Animation } = core;
+  const worn = player.getEquipment();
+  if (worn.contains(I.FISHBOWL_HELMET) || worn.contains(I.MEDALLION_OF_THE_DEEP)) {
+    player.sendMessage(worn.contains(I.FISHBOWL_HELMET) ? PUFF_HELMET : PUFF_MEDALLION);
+    return true;
+  }
   player.getInventory().delete(I.PUFFERFISH, 1);
   player.performAnimation(new Animation(PUFF_ANIMATION));
   player.sendMessage(PUFF_MESSAGE);

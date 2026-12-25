@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: the repaired lightning conductor melts 4 ticks after the repair, whether its box is continued or not; it stayed whole for as long as the box was up. From rsprox.com recordings f7b90a4870f943268c4ce094d791a998 (ticks 1820-1827) and 90c11a149529499885bd2ed3740537b8 (ticks 2080-2087), revision 243, normal worlds. A player who has left the roof by then sees it broken when they are back (our choice, no public recording). Verified by server/tests/creature-of-fenkenstrain-conductor.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-conductor.test.cjs"
+  ]
+}

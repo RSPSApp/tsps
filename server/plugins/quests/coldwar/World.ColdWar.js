@@ -261,6 +261,9 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     }
     if (stage(player) < STAGE.STARTED) return false;
     if (objectId === LOC.ICEBERG_BOAT) return scenes.sail(player, false), true;
+    const trip = { player, handled: false };
+    api.emitCustomEvent("larry:coast-boat", trip); // Making Friends with My Arm sails it to Weiss
+    if (trip.handled) return true;
     scenes.sail(player, true);
     return true;
   }

@@ -1230,8 +1230,10 @@ class MiningTask extends Task {
       const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
       if (regularYield && giveBonusItem(pluginApi, player, "MINING", oreId)) spam(player, "You mine an extra piece of ore.");
       if (minedNpcRock) {
-        stopMining(this.activeSessions, player);
-        pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc: minedNpcRock.npc });
+        const { npc } = minedNpcRock;
+        const held = gloveHolds(player, npc, state.rock);
+        if (!held) stopMining(this.activeSessions, player);
+        pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc, held });
         continue;
       }
       if (state.rock.depletesOnOre && timerRanOut) {
@@ -1411,7 +1413,8 @@ function handleMine(event) {
 
 /**
  * "mining:mine-npc-rock": a rock that is an NPC (a killed Runite Golem's head), mined with the named rock's
- * rules. `stands` says whether it can still be mined; "mining:npc-rock-mined" follows the ore.
+ * rules. `stands` says whether it can still be mined; "mining:npc-rock-mined" { player, npc, held } follows the ore, and
+ * with `held` the miner's gloves keep the rock for one more.
  */
 function mineNpcRock({ player, npc, rockName, stands }) {
   const rock = ROCK_BY_NAME.get(rockName);

@@ -13,7 +13,8 @@
  *   60 Surok's letter, 70 Rat read it, 71, 72, 80 sent to Zaff, 81 Zaff's briefing,
  *   110 ring and instructions, 115 arresting Surok, 120 fight, 140 Surok sealed, 150 complete.
  * The rest of varp 992 is sent as live sends it: 3525 folder pages, 3524/3529 the dug statue and
- * 9654 "surok_vis" (1 from stage 80: the library's multinpc 6186 shows Surok's second form).
+ * 9654 "surok_vis" (1 from stage 80: the library's multinpc 6186 shows Surok's second form; 2 once
+ * Defender of Varrock's invasion lets him escape: it shows nobody).
  *
  * Saves from before this plugin used its own values (30 meant briefed, 140 complete); they are
  * converted once at login (STAGE_VERSION_ATTRIBUTE).
@@ -21,7 +22,7 @@
  * Not from a capture: the ring used too soon, leaving the fight by its door, Surok throwing the
  * player out before Zaff, the books' search message, and which tiles the failed exits land on.
  */
-const { died } = require("../../world/Landing");
+const { aboard, died } = require("../../world/Landing");
 
 module.exports = function registerWhatLiesBelowQuest(api) {
   const {
@@ -57,7 +58,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const VARBIT_TUNNEL_CHECK = 3524; // statue 23096: 0 Excavate, 1 Enter
   const VARBIT_FOLDER_CHECK = 3525; // pages in Rat's folder
   const VARBIT_PORTAL = 3529; // set with 3524 by the dig
-  const VARBIT_SUROK_VIS = 9654; // npc 6186: 0 first form, 1 second form
+  const VARBIT_SUROK_VIS = 9654; // npc 6186
+  const SUROK_FIRST_FORM = 0;
+  const SUROK_SECOND_FORM = 1;
+  const SUROK_GONE = 2;
+  const DEFENDER_OF_VARROCK_KEY = "defender_of_varrock";
+  const DEFENDER_STAGE_INVASION = 38; // its first arrival in the invaded palace
 
   const STAGE_STARTED = 10;
   const STAGE_PAGES_RETURNED = 20;
@@ -148,7 +154,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const VARROCK_CENTRE = { x: 3212, y: 3425 };
   const RING_ZAFF_RANGE = 9;
   const RING_FAR_BLOCKS = 100;
-  const LOW_KING_HITPOINTS = 5; // transcript: "less than 5 hitpoints" (message and ring); quick guide: 2 or less
+  const LOW_KING_HITPOINTS = 5; // the ring works below this. Transcript: "less than 5 hitpoints"; quick guide: 2 or less
+  const KING_LAST_HITPOINT = 1; // no hit takes him below it
   const SUMMON_ZAFF_MESSAGE = "Now would be a good time to summon Zaff!";
   const RAT_PAPER_DROP_MESSAGE = "<col=ef1020>Untradeable drop: Rat's paper</col>";
   const BATTLESTAFF_MESSAGE = "Zaff will now sell you battlestaves in his store, as a thank you for your help.";
@@ -171,6 +178,13 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   ];
   const SUROKS_THEME = 250;
   const SHOUT_TICKS = 25;
+  const DARK_AGAIN_MESSAGE = "The room grows dark again and you sense objects moving...";
+  // 3250b988 ticks 17160-17162. Live waits for the client to rebuild the map: 38f9b57f took 6 ticks (2274-2280).
+  const LIGHT_RETURNS_TICKS = 2;
+  const EVIL_KING_LINE = "Uh oh! King Roald looks evil!";
+  const PLAYER_CHATBOX = 217; // chat_right
+  const VARBIT_MINIMAP_STATE = 6719;
+  const MINIMAP_OFF = 2;
   // The quests the transcript's conditional fight shouts name.
   const KING_SHOUT_QUESTS = new Map([
     ["If the player has completed Shield of Arrav:", "shield_of_arrav"],
@@ -228,6 +242,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const SUROK_ANGER_LINE = "Of all the luck!";
   const SUROK_SECRET_LINE = "My secret is this.";
   const SUROK_RESEARCH_LINE = "In my research, I have uncovered";
+  const SUROK_GOLD_LINE = "Now I am ready to use the spell";
   const SUROK_WAND_LINE = "Take this metal wand.";
   const SUROK_THANKS_LINE = "Excellent! Well done!";
   const SUROK_GUARD_LINE = "So! You're with the Secret Guard";
@@ -417,12 +432,23 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_TUNNEL_CHECK, open);
   }
 
+  /**
+   * He escapes in Defender of Varrock: rsprox.net 1636 tick 3534 sends 2 with that quest's 38, and 3172 and 482 have 2 at
+   * login with it complete.
+   */
+  function surokVis(player) {
+    const request = { player, key: DEFENDER_OF_VARROCK_KEY, stage: null };
+    api.emitCustomEvent("quest:get-stage", request);
+    if (Number(request.stage) >= DEFENDER_STAGE_INVASION) return SUROK_GONE;
+    return quest.getStage(player) >= STAGE_SEE_ZAFF ? SUROK_SECOND_FORM : SUROK_FIRST_FORM;
+  }
+
   function sendSurokVis(player) {
-    player.getPacketSender().sendVarbit(VARBIT_SUROK_VIS, quest.getStage(player) >= STAGE_SEE_ZAFF ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_SUROK_VIS, surokVis(player));
   }
 
   function handleStageChanged({ player, key }) {
-    if (key === QUEST_KEY) sendSurokVis(player);
+    if (key === QUEST_KEY || key === DEFENDER_OF_VARROCK_KEY) sendSurokVis(player);
   }
 
   function migrateStages(player) {
@@ -580,6 +606,24 @@ module.exports = function registerWhatLiesBelowQuest(api) {
 
   const from = (prefix) => (steps) => stepsFrom(steps, prefix) ?? steps;
 
+  /**
+   * Live follows "In my research..." with "Now I am ready to use the spell..." whichever way his secret was asked for
+   * (3250b988 tick 15872, 38f9b57f tick 745); the page has the line only under "Is it a BIG secret?".
+   */
+  function withGoldLine(steps) {
+    const goldLine = stepsFrom(steps, SUROK_GOLD_LINE)?.[0];
+    if (!goldLine) return steps;
+    return (function fill(list) {
+      return list.flatMap((step, index) => {
+        const copy = { ...step };
+        if (step.steps) copy.steps = fill(step.steps);
+        if (step.options) copy.options = step.options.map((option) => ({ ...option, steps: fill(option.steps ?? []) }));
+        const missing = lineOf(step).startsWith(SUROK_RESEARCH_LINE) && !lineOf(list[index + 1]).startsWith(SUROK_GOLD_LINE);
+        return missing ? [copy, goldLine] : [copy];
+      });
+    })(steps);
+  }
+
   /** Conversations picked up where an interrupted one stopped, or cut where a scene takes over. */
   function talkRoute(player, npcId, stage) {
     if (npcId === RAT_NPC_ID) {
@@ -592,8 +636,9 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       return null;
     }
     if (SUROK_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_LETTER_BURNT) return { variant: SUROK_FIRST_VARIANT, select: from(SUROK_ANGER_LINE) };
-      if (stage === STAGE_SECRET) return { variant: SUROK_FIRST_VARIANT, select: from(SUROK_SECRET_LINE) };
+      if (stage === STAGE_LETTER_GIVEN) return { variant: SUROK_FIRST_VARIANT, select: withGoldLine };
+      if (stage === STAGE_LETTER_BURNT) return { variant: SUROK_FIRST_VARIANT, select: (steps) => from(SUROK_ANGER_LINE)(withGoldLine(steps)) };
+      if (stage === STAGE_SECRET) return { variant: SUROK_FIRST_VARIANT, select: (steps) => from(SUROK_SECRET_LINE)(withGoldLine(steps)) };
       if (stage >= STAGE_ARREST && stage < STAGE_SEALED) {
         return { variant: SUROK_ARREST_VARIANT, select: (steps) => stepsUpTo(steps, SUROK_FIGHT_LINE) };
       }
@@ -1004,7 +1049,25 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     api.emitCustomEvent("music:unlock-track", { player, trackId: SUROKS_THEME });
     Scenes.fade(player, true);
     Scenes.controls(player, true);
-    Scenes.later(player, 3, () => openLibrary(player, fight));
+    const stillThere = aboard(player);
+    Scenes.later(player, 3, () => endFade(player, fight, stillThere));
+  }
+
+  function endFade(player, fight, stillThere) {
+    if (fights.get(player) !== fight) return;
+    // A death or teleport holds the player until it finishes, so nothing is opened or given back before then.
+    if (died(player) || player.isTeleportingReturn?.()) Scenes.later(player, 1, () => endFade(player, fight, stillThere));
+    else if (stillThere()) openLibrary(player, fight);
+    else abandonFade(player);
+  }
+
+  /** The player died or was moved while the screen went dark: no fight, and the screen and controls come back. */
+  function abandonFade(player) {
+    fights.delete(player);
+    if (quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
+    closeChat(player);
+    Scenes.closeFade(player);
+    Scenes.controls(player, false);
   }
 
   function openLibrary(player, fight) {
@@ -1053,28 +1116,37 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     });
     Scenes.later(scene, 13, () => {
       player.getPacketSender().sendCameraReset();
-      say(player, "Uh oh! King Roald looks evil!");
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-        new PlayerDialogue(0, "Uh oh! King Roald looks evil!", 571),
-      ));
+      say(player, EVIL_KING_LINE);
+      // The King waits until this line closes, and his shouts count from it (3250b988 ticks 16994-17044, 38f9b57f 2159-2209).
+      fight.phase = "waiting";
+      Scenes.controls(player, false);
+      player.getPacketSender().sendVarbit(VARBIT_MINIMAP_STATE, MINIMAP_OFF); // off until the library lights up again
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new PlayerDialogue(0, EVIL_KING_LINE, 571))
+        .add(new ActionDialogue(1, { execute: () => closeChat(player) })));
+      shout(player, fight);
     });
-    Scenes.later(scene, 17, () => fightKing(player, fight));
   }
 
-  function fightKing(player, fight) {
-    closeChat(player);
-    Scenes.closeFade(player);
-    Scenes.controls(player, false);
+  /** "Uh oh!" ends with its continue or any click that closes it: e091c3bf ticks 1709-1711 attack the King at once. */
+  function handleInterfaceClosed({ player, interfaceId }) {
+    const fight = fights.get(player);
+    if (fight?.phase !== "waiting" || interfaceId !== PLAYER_CHATBOX || died(player)) return;
     fight.phase = "combat";
-    fight.king?.getCombat?.().attack(player);
-    shout(player, fight);
+    Scenes.closeFade(player);
+    Scenes.later(fight.scene, 1, () => {
+      if (fight.phase === "combat") fight.king?.getCombat?.().attack(player);
+    });
   }
 
+  /** On through Zaff's cure, until the King is gone (4a6117eb tick 2303, 28f8b7c0 tick 2185, 5d4fad13 tick 12670). */
   function shout(player, fight) {
     Scenes.later(fight.scene, SHOUT_TICKS, () => {
-      if (fight.phase !== "combat") return;
-      const lines = kingShouts(player);
-      say(fight.king, lines[Math.floor(Math.random() * lines.length)]);
+      if (!fight.king || fight.phase === "retreat") return;
+      if (fight.phase !== "waiting") {
+        const lines = kingShouts(player);
+        say(fight.king, lines[Math.floor(Math.random() * lines.length)]);
+      }
       shout(player, fight);
     });
   }
@@ -1091,8 +1163,11 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   function cureKing(player, fight) {
     const { scene, king, surok } = fight;
     fight.phase = "cure";
-    king.getCombat().reset();
-    player.getCombat?.().reset();
+    king.setUntargetable(true); // stops an active Arceuus thrall and any thrall shot in flight
+    for (const mobile of [king, player]) {
+      mobile.getCombat().getHitQueue().clearIncoming(); // no blow lands in the middle of the cure
+      mobile.getCombat().reset();
+    }
     const later = (ticks, callback) => Scenes.later(scene, ticks, callback);
     later(1, () => {
       Scenes.controls(player, true, true);
@@ -1145,7 +1220,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
 
   function cinematicFight(player) {
     const fight = fights.get(player);
-    return fight && fight.phase !== "combat" ? fight : null;
+    return fight && fight.phase !== "combat" && fight.phase !== "waiting" ? fight : null;
   }
 
   /** Routing clicks must not replace the walk the scene owns while its queue is unblocked. */
@@ -1168,6 +1243,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     Scenes.walk(mobile, tile);
   }
 
+  /** From the player's continue: 3250b988 ticks 17121-17139 and 38f9b57f ticks 2239-2257. */
   function stopSurok(player, fight, zaff, magis) {
     const { scene, surok } = fight;
     const later = (ticks, callback) => Scenes.later(scene, ticks, callback);
@@ -1184,14 +1260,14 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       face(surok, fight.zaff);
     });
     later(8, () => face(fight.zaff, surok));
-    later(9, () => {
+    later(10, () => {
       player.sendMessage("Surok looks like he's trying to teleport away.");
       gfx(surok, 108, 92);
       animate(surok, 1084);
       say(surok, "Mirra din namus!!");
       sound(player, 3538);
     });
-    later(11, () => {
+    later(12, () => {
       face(surok, fight.zaff);
       gfx(surok, 345, 124, 80);
       gfx(fight.zaff, 108, 92);
@@ -1202,12 +1278,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       sound(player, 202);
       sound(player, 203, 80);
     });
-    later(13, () => {
+    later(14, () => {
       animate(surok, 6098);
       say(surok, "Noooooooo!!");
       sound(player, 3536);
     });
-    later(17, () => {
+    later(18, () => {
       face(player, fight.zaff);
       cutsceneLine(player, fight, zaff,
         "Your teleport spell has been corrupted, Surok! I have placed a magic block on this room. You will remain here, under guard, in the library from now on.", 616,
@@ -1228,7 +1304,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
 
   function leaveSealedLibrary(player, fight) {
     const { scene } = fight;
-    holdMessage(player, "The room grows dark again and you sense objects moving...");
+    holdMessage(player, DARK_AGAIN_MESSAGE);
     gfx(fight.zaff, 108, 92);
     animate(fight.zaff, 1819);
     sound(player, 199);
@@ -1237,18 +1313,49 @@ module.exports = function registerWhatLiesBelowQuest(api) {
       gfx(fight.zaff, 110, 124);
       sound(player, 3537);
     });
-    Scenes.later(scene, 2, () => {
-      leaveFight(player, LIBRARY_RETURN);
-      Scenes.later(player, 7, () => {
-        closeChat(player);
-        Scenes.closeFade(player);
-      });
-    });
+    const inTheDark = aboard(player);
+    const leaveDark = () => {
+      if (died(player) || player.isTeleportingReturn?.()) {
+        Scenes.later(scene, 1, leaveDark); // a respawn or a landing outside the copy ends the scene, and this with it
+        return;
+      }
+      if (!inTheDark()) { // moved within the copy, which does not end the scene by itself
+        Scenes.end(player, false);
+        return;
+      }
+      fight.leavingDark = true;
+      leaveFight(player, LIBRARY_RETURN, { release: false });
+      const stillThere = aboard(player);
+      Scenes.later(player, LIGHT_RETURNS_TICKS, () => returnLight(player, stillThere));
+    };
+    Scenes.later(scene, 2, leaveDark);
+  }
+
+  /**
+   * The library lights up again behind the same message, now with its continue; the tabs, minimap, camera and movement
+   * come back on this tick (e091c3bf tick 1830, 38f9b57f tick 2280).
+   */
+  function returnLight(player, stillThere) {
+    if (died(player) || player.isTeleportingReturn?.()) {
+      Scenes.later(player, 1, () => returnLight(player, stillThere)); // the death or teleport holds them until it finishes
+      return;
+    }
+    closeChat(player);
+    Scenes.restoreTabs(player);
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+    if (!stillThere()) {
+      Scenes.closeFade(player);
+      return;
+    }
+    Scenes.fade(player, false);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, DARK_AGAIN_MESSAGE)));
   }
 
   /** Ring operated while the King can still fight: Zaff pulls both out (Wiki; not captured). */
   function retreat(player, fight) {
     fight.phase = "retreat";
+    fight.king?.setUntargetable?.(true);
     fight.king?.getCombat?.().reset();
     player.getCombat?.().reset();
     player.setAttribute(FAILED_ATTRIBUTE, 1);
@@ -1273,8 +1380,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   /** Ends the fight's scene and puts the player on `tile`; an unfinished fight goes back to the arrest. */
-  function leaveFight(player, tile) {
-    if (fights.has(player)) Scenes.end(player, false);
+  function leaveFight(player, tile, { release = true } = {}) {
+    const fight = fights.get(player);
+    if (fight) {
+      fight.letOut = true;
+      Scenes.end(player, false, { release });
+    }
     player.moveTo(new Location(tile.x, tile.y, tile.z));
   }
 
@@ -1283,9 +1394,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     if (!fight || (fight.scene && fight.scene !== scene)) return;
     fights.delete(player);
     if (!fight.sealed && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
-    if (logout) return;
+    if (logout || fight.leavingDark) return; // returnLight gives the screen back
+    if (!fight.letOut) closeChat(player); // a line of the scene left open would play it on around a player who has left
     if (fight.tabsHidden) Scenes.restoreTabs(player);
-    if (!fight.sealed) Scenes.closeFade(player);
+    Scenes.closeFade(player);
   }
 
   function handleLogout({ player }) {
@@ -1297,9 +1409,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   function handlePlayerDeath({ player }) {
-    if (!fights.has(player)) return;
-    Scenes.end(player, false);
-    if (fights.delete(player) && quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_ARREST);
+    const fight = fights.get(player);
+    if (!fight) return;
+    if (fight.scene) Scenes.end(player, false);
+    else abandonFade(player);
   }
 
   function fightOwnerOf(npc) {
@@ -1310,7 +1423,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   function hintSummon(player, fight) {
-    if (fight.hinted) return;
+    if (fight.hinted || fight.phase !== "combat") return;
     fight.hinted = true;
     player.sendMessage(SUMMON_ZAFF_MESSAGE);
   }
@@ -1320,15 +1433,44 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const owned = fightOwnerOf(event.npc);
     if (!owned) return;
     event.preventDeath = true;
-    event.npc.setHitpoints(1);
+    event.npc.setHitpoints(KING_LAST_HITPOINT);
     hintSummon(owned.player, owned.fight);
   }
 
-  function handleNpcHitModify(event) {
-    const owned = fightOwnerOf(event.npc);
+  /**
+   * No hit shows more than what leaves the King on his last hitpoint: 0 once he is there, which pays no Hitpoints XP.
+   * The message comes with the attack that will leave him on it, before its hit lands (recordings 3250b988 tick 17089,
+   * 38f9b57f 2207, e091c3bf 1750, fe9462fb 5995, 4a6117eb 2290; a hit that left him 3 had none).
+   */
+  function stopAtLastHitpoint(king, hit) {
+    const owned = fightOwnerOf(king);
     if (!owned) return;
-    const damage = event.hit?.getTotalDamage?.() ?? 0;
-    if (event.npc.getHitpoints() - damage < LOW_KING_HITPOINTS) hintSummon(owned.player, owned.fight);
+    let room = Math.max(0, king.getHitpoints() - KING_LAST_HITPOINT);
+    for (const part of hit.getHits()) {
+      part.capTo(room);
+      room -= part.getDamage();
+    }
+    hit.updateTotalDamage();
+    if (room === 0) hintSummon(owned.player, owned.fight);
+  }
+
+  /** "combat:hit-queued": a player's hit on the attack's tick, before its XP. */
+  function handleHitQueued({ target, hit }) {
+    stopAtLastHitpoint(target, hit);
+  }
+
+  /** "combat:damage-apply": what is dealt straight to him, such as a thrall's hit, passes neither hook above. */
+  function handleDamageApply({ target, hit }) {
+    const owned = fightOwnerOf(target);
+    if (!owned) return;
+    const room = Math.max(0, target.getHitpoints() - KING_LAST_HITPOINT);
+    hit.capTo(room);
+    if (room === hit.getDamage()) hintSummon(owned.player, owned.fight);
+  }
+
+  /** The landing, for hits that were on their way together. */
+  function handleNpcHitModify({ npc, hit }) {
+    if (hit) stopAtLastHitpoint(npc, hit);
   }
 
   // ==========================================================================
@@ -1471,7 +1613,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const fight = fights.get(player);
     if (fight) {
       if (fight.phase !== "combat" || !fight.king) return;
-      if (fight.king.getHitpoints() < LOW_KING_HITPOINTS) cureKing(player, fight);
+      // From the message on, though the hit that leaves him on 1 may still be on its way (71635062 ticks 2247-2248).
+      if (fight.hinted || fight.king.getHitpoints() < LOW_KING_HITPOINTS) cureKing(player, fight);
       else retreat(player, fight);
       return;
     }
@@ -1568,6 +1711,31 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     if (request.handled) event.handled = true;
   }
 
+  /** What the dig does on its later ticks. */
+  const DIG_STEPS = new Map([
+    [9, (player) => {
+      player.performAnimation(new Animation(857));
+      player.forceChat?.("Hmmm...");
+    }],
+    [12, (player) => {
+      player.performAnimation(new Animation(6102));
+      sound(player, 3535);
+    }],
+    [17, openTunnel],
+  ]);
+
+  /** One tick of the dig; it lets go of a player who has died or been moved from the statue. */
+  function dig(player, stillThere, tick) {
+    if (!digging.has(player)) return;
+    if (!stillThere() || player.isTeleportingReturn?.()) {
+      digging.delete(player);
+      if (!died(player) && !player.isTeleportingReturn?.()) player.getMovementQueue().setBlockMovement(false); // a death or teleport holds them itself
+      return;
+    }
+    DIG_STEPS.get(tick)?.(player);
+    if (digging.has(player)) Scenes.later(player, 1, () => dig(player, stillThere, tick + 1));
+  }
+
   /** Digging out the tunnel under the statue (capture ticks 16068-16088). */
   function excavate(player) {
     const stage = quest.getStage(player);
@@ -1585,15 +1753,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const at = STATUE_SOUND_TILE;
     player.performAnimation(new Animation(625));
     player.getPacketSender().sendAreaSound?.(3526, at.x, at.y, 0, 1, 0, 10);
-    Scenes.later(player, 9, () => {
-      player.performAnimation(new Animation(857));
-      player.forceChat?.("Hmmm...");
-    });
-    Scenes.later(player, 12, () => {
-      player.performAnimation(new Animation(6102));
-      sound(player, 3535);
-    });
-    Scenes.later(player, 17, () => openTunnel(player));
+    const stillThere = aboard(player);
+    Scenes.later(player, 1, () => dig(player, stillThere, 1));
   }
 
   function openTunnel(player) {
@@ -1606,9 +1767,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   function enterTunnel(player) {
+    const stillThere = aboard(player);
     player.performAnimation(new Animation(6103, 20));
     Scenes.later(player, 2, () => {
-      if (died(player)) return;
+      if (!stillThere() || player.isTeleportingReturn()) return;
       player.performAnimation(new Animation(65535));
       player.moveTo(new Location(TUNNEL_ENTRY_TILE.x, TUNNEL_ENTRY_TILE.y, TUNNEL_ENTRY_TILE.z));
     });
@@ -1762,6 +1924,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     // Zaff hands the ring out during the quest; the scroll only lists it.
     rewardItemLabel: "A Beacon Ring",
     scrollItemId: BEACON_RING_ITEM_ID,
+    scrollItemZoom: 400, // 3250b988 tick 17373
     scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantRewards,
@@ -1790,8 +1953,11 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   api.onCustomEvent("player:world-input", protectSceneInput);
   api.onCustomEvent("player:movement-input", protectSceneKeyboard);
   api.onCustomEvent("player:interaction-stop", resumeSceneWalk);
+  api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onNpcHitModify(handleNpcHitModify);
+  api.onCustomEvent("combat:hit-queued", handleHitQueued);
+  api.onCustomEvent("combat:damage-apply", handleDamageApply);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);

@@ -106,7 +106,9 @@ function npcStub(id, p) {
     getLocation: () => location, getPosition: () => location,
     getX: () => location.getX(), getY: () => location.getY(), getZ: () => location.getZ(),
   };
-  return new Proxy(known, { get: (target, key) => target[key] ?? (() => undefined) });
+  // A plugin's own mark on an NPC (`__knightWavesMerlin`) is not set on this one.
+  const mark = (key) => typeof key === "string" && key.startsWith("__");
+  return new Proxy(known, { get: (target, key) => target[key] ?? (mark(key) ? undefined : () => undefined) });
 }
 
 function useOnNpc(p, npcId, slot = 0) {

@@ -343,6 +343,11 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
     also takes a worn Fletching knife (a row's `wornTools`; the Wiki page names it only there);
   - with a knife, onion, tomato and ugthanki meat combine two at a time into onion & tomato,
     ugthanki & onion and ugthanki & tomato, and the third makes kebab mix (all level 1, no XP);
+  - kebab mix and pitta bread make an [ugthanki kebab](https://oldschool.runescape.wiki/w/Ugthanki_kebab): level 1,
+    40 XP. Below Cooking 37 it can come out as the smelling
+    [one](https://oldschool.runescape.wiki/w/Ugthanki_kebab_(bad)) instead (item 1883, a row's `failed`), for no XP:
+    the Wiki's chart runs from 118 at level 1 to 492 at 99, out of 256, and quotes Mod Ash for it ("46% at level 1,
+    193% at level 99"). The Wiki's recipe lists no bowl back, so none is given;
   - spice or gnome spice on a chopped tomato or minced meat makes the spicy one that baits chinchompa
     traps: level 1, no XP, at once, and the spice is kept ([Spicy
     tomato](https://oldschool.runescape.wiki/w/Spicy_tomato), [Spicy minced
@@ -398,6 +403,10 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
   butter (38, 40.5, 19) or cheese (48, 64, 26); cream to butter (38, 22.5, 10) or cheese (48, 46,
   19); butter or not garlic butter to cheese (48, 23.5, 10). With a full inventory the product
   drops to the ground. Cream needs no empty pot. Churning is members-only.
+- A [bottomless milk bucket](https://oldschool.runescape.wiki/w/Bottomless_milk_bucket) of regular milk churns as a bucket
+  of milk does, one use for each, and keeps its slot; no empty bucket comes back. One choice makes 28 at most, the menu's
+  own limit: the Wiki gives its cheese "an AFK timer of 7 minutes", and 28 at 26 ticks are 7 minutes 17 seconds. One
+  used on the churn is the only one churned; for Churn, buckets of milk go first (ours). A teleport stops any churning.
 
 ### Baked potato toppings
 
@@ -452,8 +461,6 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
   Ours: mushroom & onion gives one of its two bowls back (the Wiki's text uses two bowls, its
   recipe box lists none back). Elsewhere only a plain knife carried counts as the knife; the
   Wiki lets a worn Fletching knife stand in only on the Tuna and corn page.
-- The ugthanki kebab (kebab mix on pitta bread, 40 XP): its failure chance to a bad kebab is from
-  a Discord answer, not stated by the Wiki, so it is not made here.
 - The potato topping lines other than butter's: no capture or Wiki text gives them, so cheese,
   chilli, egg, mushroom and tuna potatoes are made without a line. The egg and mushroom bowls
   come back like the chilli and tuna ones (ours: their Wiki recipes list no bowl). The toppings'
@@ -468,7 +475,6 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
   cake." follows Lost City's 2004 content. Its level refusal is the recipes' template. Chocolate on
   a 2/3 cake or a slice does nothing (no source adds it). With both bars and dust carried, a use
   makes cakes from the clicked chocolate only (no source covers a mixed inventory).
-- The bottomless milk bucket on a churn (Wiki: it replaces a bucket of milk).
 
 ## Pending wine limit regression coverage
 

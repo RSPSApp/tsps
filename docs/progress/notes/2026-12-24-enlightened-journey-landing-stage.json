@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: The first flight's landing sets zep_quest 100 and shows Auguste in Taverley (zep_multi_piccard 1) one tick after the balloon controls close, three ticks before the player is set down there, as the balloon routes open. Before, both came with the arrival. Verified by server/tests/enlightened-journey-flight.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/balloontransport/Controls.BalloonTransport.js",
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-flight.test.cjs"
+  ]
+}

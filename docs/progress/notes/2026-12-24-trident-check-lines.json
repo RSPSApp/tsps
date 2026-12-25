@@ -1,8 +1,0 @@
-{
-  "item": "Weapons & equipment/Powered staves",
-  "note": "2026-12-24, branch fix/pottery-pyre-trident-lines: Check on an uncharged trident says it has no charges, by the item's name, and the swamp trident is written \"Trident of the Swamp\" (rsprox.com c3e724855b63454b9477ec92b5ecc275 t6011, t7165, t8702). Only the uncharged toxic trident is recorded; the other uncharged ones follow the same rule. Verified by server/tests/trident.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/Trident.plugin.js",
-    "server/tests/trident.test.cjs"
-  ]
-}

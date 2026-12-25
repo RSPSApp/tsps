@@ -151,7 +151,9 @@ module.exports = function createCapture(api, state, script, Scenes) {
     Scenes.later(player, 4, () => {
       letGo(player);
       Scenes.release(player);
-      if (Scenes.alive(player)) player.moveTo(new Location(...CELL));
+      if (!Scenes.alive(player)) return;
+      player.moveTo(new Location(...CELL));
+      Scenes.animate(player, -1);
     });
   }
 

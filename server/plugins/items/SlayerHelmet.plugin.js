@@ -27,7 +27,8 @@
  * takes no second head. Disassemble gives back the mask, the components and the head. The
  * Soul Wars and Emir's Arena imbued helmets keep their own copy of each colour and of the
  * imbued black mask. The Tztok, Vampyric and Tzkal colours come from Ghommal and Laidee
- * Gnonock and give back no head; the Radiant colour is made from the Oathplate one.
+ * Gnonock (combatachievements/SlayerHelmets.CombatAchievements.js) and give back no head; the Radiant colour is made
+ * from the Oathplate one (OrnamentKits.plugin.js) and gives its demonic quill back, not the aether runes (Wiki).
  *
  * Uncharge on a charged black mask, (1) to (10), asks "Remove the charges from this item?" and,
  * on "Yes.", turns it into the plain black mask with an objectbox and sound 2672 (rsprox
@@ -52,6 +53,10 @@
  * The Soul Wars Nomad's imbued masks and helmets (`sw_black_mask*`, `sw_slayer_helm_i*`) are lost the same way and
  * refund their Zeal Tokens (`soul-wars:refund-imbue`; Wiki, Black mask (i): reimbursed the "Zeal Tokens"). The Emir's
  * Arena ones keep today's handling: its imbue is not modelled, so there is nothing to refund.
+ *
+ * Preset copies (untradeable, unbankable; Presets.PvpMode) never become plain items here: one isn't used for a
+ * helmet, a recolour or a scroll imbue, a marked helmet isn't taken apart, and a marked mask's Uncharge gives no
+ * scroll. A Nightmare Zone imbue was paid for in points, so those still come back.
  */
 const CRAFTING_LEVEL = 55;
 const MELEE_NUMERATOR = 7;
@@ -98,6 +103,8 @@ const CHARGED_MASK_NAMES = Array.from({ length: 10 }, (_, i) => `Black mask (${i
 const IMBUED_MASK_NAMES = ["Black mask (i)", ...CHARGED_MASK_NAMES.map((name) => `${name} (i)`)];
 const LEARN_FIRST = "You must first learn how to do this from a Slayer Master.";
 const HELM_LOCKED = "You have not unlocked the ability to combine these items.";
+/** Ours, as the other item plugins say it. */
+const PRESET_TEXT = "Preset items cannot be used for this.";
 
 /** Each form's helmet and black mask gamevals: plain, then the NMZ, Soul Wars and Emir's Arena imbued copies. */
 const FORMS = [
@@ -112,7 +119,8 @@ const league6 = (n) => (helm) => helm.replace("slayer_helm", `league_6_slayer_he
 
 /**
  * Every recolour: its item name prefix, its helmet gameval per form, and the head and unlock
- * that make it (none for the colours an NPC gives, or Radiant, which is made from Oathplate).
+ * that make it (none for the colours an NPC gives, or Radiant, which the purifying sigil makes from
+ * Oathplate: OrnamentKits.plugin.js). `returns` is the head Disassemble gives back for such a one.
  */
 const RECOLOURS = [
   { name: "Black", item: suffixed("black"), head: "poh_trophydrop_kbd", unlock: "slayer_unlock_helm_black" },
@@ -128,8 +136,7 @@ const RECOLOURS = [
   { name: "Tztok", item: suffixed("jad") },
   { name: "Vampyric", item: suffixed("verzik") },
   { name: "Tzkal", item: suffixed("zuk") },
-  // Ours: what taking a Radiant helmet apart gives back isn't known, so it has no Disassemble.
-  { name: "Radiant", item: league6(2), disassemble: false },
+  { name: "Radiant", item: league6(2), returns: "league_6_demonic_quill" },
 ];
 
 /** Every helmet's item name, for its options. */
@@ -150,7 +157,8 @@ function helmetTable() {
   if (helmets?.api === pluginApi) return helmets;
   const byId = new Map();
   const heads = new Map();
-  const recolours = RECOLOURS.map((recolour) => ({ ...recolour, headId: recolour.head ? objId(recolour.head) : null }));
+  const recolours = RECOLOURS.map((recolour) => ({ ...recolour, headId: recolour.head ? objId(recolour.head) : null,
+    returnsId: objId(recolour.returns ?? recolour.head ?? "") }));
   for (const form of FORMS) {
     const base = objId(form.helm);
     const mask = form.mask ? objId(form.mask) : ItemIdentifiers.BLACK_MASK;
@@ -208,7 +216,12 @@ function onTask(player) {
   if (!target?.isNpc?.()) return false;
   const request = { player, npc: target.getAsNpc(), onTask: false };
   pluginApi.emitCustomEvent("slayer:on-task", request);
-  return request.onTask === true;
+  if (request.onTask === true) return true;
+  // Content where a helmet boosts without a task: "slayer-helmet:off-task" { player, npc, active } (the TzKal
+  // helmet's in the Inferno and the Fight Cave).
+  const offTask = { player, npc: request.npc, active: false };
+  pluginApi.emitCustomEvent("slayer-helmet:off-task", offTask);
+  return offTask.active === true;
 }
 
 function salveApplies(player, style) {
@@ -276,8 +289,24 @@ function isImbueScroll(itemId) {
   return IMBUE_SCROLLS.has(Number(itemId));
 }
 
+/** Preset (and other untradeable or unbankable) copies keep their restrictions; what they are made into would not. */
+function restricted(item) {
+  return item?.isPresetItem?.() === true || item?.isUntradeable?.() === true || item?.isUnbankable?.() === true;
+}
+
+/** The first carried item whose id passes, a plain copy before a restricted one; null without any. */
+function findCopy(inventory, matches) {
+  const copies = inventory.getItems().filter((item) => item && matches(item.getId()));
+  return copies.find((item) => !restricted(item)) ?? copies[0] ?? null;
+}
+
+/** Uses up this very item, not the first of its id: that could be a restricted copy, and the plain one kept. */
+function useUp(inventory, item) {
+  inventory.deleteAtSlot(inventory.getItems().indexOf(item), 1);
+}
+
 function findMask(inventory) {
-  return inventory.getItems().find((item) => item && maskId(item.getId()) != null) ?? null;
+  return findCopy(inventory, (id) => maskId(id) != null);
 }
 
 /** Scroll of imbuing on a black mask or Slayer helmet (Wiki: "Imbuing first"). */
@@ -291,10 +320,16 @@ function imbue(event) {
   const helm = helmetTable().byId.get(targetId);
   const recoloured = helm?.recolour && helm.form.helm === "slayer_helm" ? objId(helm.recolour.item("slayer_helm_i")) : null;
   const result = IMBUED_ITEMS.get(targetId) ?? recoloured;
-  if (result == null) return;
+  const scroll = scrollOnUsed ? usedItem : usedWithItem;
+  if (result == null || !player.getInventory().getItems().includes(scroll)) return;
   event.handled = true;
+  // A preset scroll's imbue would come back as a plain scroll, and a plain scroll never from a preset item.
+  if (restricted(usedItem) || restricted(usedWithItem)) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
   const targetItem = scrollOnUsed ? usedWithItem : usedItem;
-  player.getInventory().deleteNumber(scrollOnUsed ? Number(usedItemId) : Number(usedWithItemId), 1);
+  useUp(player.getInventory(), scroll);
   targetItem.setId(result);
   player.getInventory().refreshItems();
   pluginApi.emitCustomEvent("equipment:changed", { player });
@@ -349,8 +384,14 @@ function assemble(event) {
   const selectedMask = maskOnUsed ? usedItem : maskOnWith ? usedWithItem : null;
   const selectedSlot = maskOnUsed ? usedItemSlot : usedWithItemSlot;
   const mask = selectedMask ?? findMask(inventory);
-  if (!mask || parts.some((part) => !inventory.contains(part))) return;
+  const components = parts.map((part) => findCopy(inventory, (id) => id === part));
+  const scroll = scrollOnUsed ? usedItem : usedWithItem;
+  if (!mask || components.includes(null) || (usingScroll && !inventory.getItems().includes(scroll))) return;
   event.handled = true;
+  if ([mask, ...components].some(restricted) || (usingScroll && restricted(scroll))) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
   if (!helmUnlocked(player)) {
     player.sendMessage(HELM_LOCKED);
     return;
@@ -364,9 +405,9 @@ function assemble(event) {
     : usingScroll ? ItemIdentifiers.SLAYER_HELMET_I_ : imbuedHelmFor(mask.getId());
   const nmzImbued = usingScroll ? null : nmzMark(mask);
   if (selectedMask) inventory.deleteAtSlot(selectedSlot, 1);
-  else inventory.deleteNumber(mask.getId(), 1);
-  for (const part of parts) inventory.deleteNumber(part, 1);
-  if (usingScroll) inventory.deleteNumber(scrollOnUsed ? Number(usedItemId) : Number(usedWithItemId), 1);
+  else useUp(inventory, mask);
+  for (const component of components) useUp(inventory, component);
+  if (usingScroll) useUp(inventory, scroll);
   if (nmzImbued) inventory.add(new pluginApi.core.Item(result, 1, nmzImbued), false);
   else inventory.adds(result, 1);
   inventory.refreshItems();
@@ -389,6 +430,11 @@ function recolour(event) {
   const result = objId(colour.item(helm.form.helm));
   if (result == null) return;
   event.handled = true;
+  // Disassemble gives the head back plain, and gives none back from a preset helmet.
+  if (restricted(usedItem) || restricted(usedWithItem)) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
   if (!varbitSet(player, colour.unlock)) {
     learnFirst(player);
     return;
@@ -410,14 +456,42 @@ function learnFirst(player) {
 function combineRecolour(player, helmItem, helmSlot, base, colour, result) {
   const inventory = player.getInventory();
   const helm = helmetTable().byId.get(Number(helmItem.getId()));
+  const head = findCopy(inventory, (id) => id === colour.headId);
   if (inventory.getItems()[helmSlot] !== helmItem || helm?.base !== base || helm.recolour ||
-    !inventory.contains(colour.headId)) return;
-  inventory.deleteNumber(colour.headId, 1);
+    !head || restricted(head)) return;
+  useUp(inventory, head);
   helmItem.setId(result);
   inventory.refreshItems();
   pluginApi.emitCustomEvent("equipment:changed", { player });
   sendSpam(player, `You combine the items into a ${pluginApi.core.ItemDefinition.forId(result)?.getName?.()}.`);
   combineSound(player);
+}
+
+/** The carried helmet of the plain colour, imbued or not: this one, wherever it is by now, or without one the first. */
+function plainHelmet(player, item) {
+  const isPlain = (carried) => helmetTable().byId.get(Number(carried?.getId?.()))?.recolour === null;
+  return player.getInventory().getItems().find((carried) => isPlain(carried) && (!item || carried === item));
+}
+
+/** "slayer-helmet:is-plain" { player, item, plain }: whether that carried item can still take a colour. */
+function isPlainHelmet(query) {
+  query.plain = plainHelmet(query.player, query.item) !== undefined;
+}
+
+/**
+ * "slayer-helmet:customise" { player, colour, item, done }: the Combat Achievements doormen give a carried plain
+ * helmet a colour that needs no head (Tztok, Vampyric, Tzkal), of the same form (plain, or either imbue).
+ */
+function customise(request) {
+  const { player, colour } = request;
+  const recolour = RECOLOURS.find((entry) => entry.name === colour && !entry.head);
+  const helmet = plainHelmet(player, request.item);
+  const result = recolour && helmet ? objId(recolour.item(helmetTable().byId.get(helmet.getId()).form.helm)) : null;
+  if (result == null) return;
+  helmet.setId(result);
+  player.getInventory().refreshItems();
+  pluginApi.emitCustomEvent("equipment:changed", { player });
+  request.done = true;
 }
 
 /** Check (inventory or worn): the task, as the enchanted gem inside it shows (Slayer.plugin.js). */
@@ -450,11 +524,15 @@ function openKillLog(event) {
 function disassemble(event) {
   const { player, item } = event;
   const entry = helmetTable().byId.get(Number(item.getId()));
-  if (!entry || entry.recolour?.disassemble === false) return true;
-  const head = entry.recolour?.headId ?? null;
+  if (!entry) return true;
+  const head = entry.recolour?.returnsId ?? null;
   const inventory = player.getInventory();
   const slot = inventory.getItems().indexOf(item);
   if (slot < 0) return true;
+  if (restricted(item)) {
+    player.sendMessage(PRESET_TEXT);
+    return true;
+  }
   const goggles = gogglesRequired(player);
   // Ours: no message is recorded for a full inventory.
   if (inventory.getFreeSlots() < PARTS.length + (goggles ? 1 : 0) + (head != null ? 1 : 0)) {
@@ -518,6 +596,11 @@ function unimbue({ player, item }) {
   const inventory = player.getInventory();
   const slot = inventory.getItems().indexOf(item);
   if (slot < 0) return false;
+  // The Nightmare Zone's points were paid for the preset copy too; a scroll would be a plain one for nothing.
+  if (restricted(item) && item.getMetaValue(IMBUED_BY_NMZ_META) !== true) {
+    player.sendMessage(PRESET_TEXT);
+    return true;
+  }
   pluginApi.sendMultiChatboxPrompt(player, UNCHARGE_TITLE,
     "Yes.", () => removeImbue(player, item, slot),
     "No.", () => {});
@@ -759,6 +842,8 @@ module.exports = {
     api.onItemOnItem(imbue, { noted: false });
     api.onItemOnItem(assemble, { noted: false });
     api.onItemOnItem(recolour, { noted: false });
+    api.onCustomEvent("slayer-helmet:is-plain", isPlainHelmet);
+    api.onCustomEvent("slayer-helmet:customise", customise);
     // Partner is co-op Slayer's panel (slayer/Partner.Slayer.js); the Log is the Slayer Kill Log.
     // Handling both keeps the worn click from taking the helmet off.
     const actions = { Disassemble: disassemble, Check: check, Partner: openPartner, Log: openKillLog };

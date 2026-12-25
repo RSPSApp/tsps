@@ -7,7 +7,7 @@ import { Mobile } from "../../../entity/impl/Mobile";
 import type { Player } from "../../../entity/impl/player/Player";
 import type { NPC } from "../../../entity/impl/npc/NPC";
 import type { CombatSpell } from "../magic/CombatSpell";
-import { applyCombatEffectiveLevelModifiers, applyMagicDamageBonusModifiers, applyMeleeStrengthPercentModifiers, applyMeleeStrengthBonusModifiers, applyMagicHitModifiers, applyMeleeHitModifiers, applyRangedHitModifiers } from "../EquipmentEffects";
+import { hitTargetOf, applyCombatEffectiveLevelModifiers, applyMagicDamageBonusModifiers, applyMeleeStrengthPercentModifiers, applyMeleeStrengthBonusModifiers, applyMagicHitModifiers, applyMeleeHitModifiers, applyRangedHitModifiers } from "../EquipmentEffects";
 import { CombatSpecial } from "../CombatSpecial";
 import { SpecialAttackMaximumHitSource, WeaponSpecialTraits } from "../WeaponSpecialTraits";
 import { PluginManager } from "../../../../plugins/PluginManager";
@@ -241,7 +241,7 @@ export class DamageFormulas {
         maxHit = CombatSpells.applyChargeMaxHit(c, maxHit, spell);
         const baseMaxHit = maxHit;
 
-        maxHit = DamageFormulas.applyMagicDamageBonus(c, maxHit, spell);
+        maxHit = DamageFormulas.applyMagicDamageBonus(c, maxHit, spell, targetOverride);
 
         const demonbaneMultiplier = (spell as any)?.demonbaneDamageMultiplier?.(c);
         if (typeof demonbaneMultiplier === "number") {
@@ -396,15 +396,18 @@ export class DamageFormulas {
         return DamageFormulas.maximumRangeHitDpsCalc(player, includeSpecial);
     }
 
-    /** `spell` is the spell whose max hit this is, for bonuses that only some spells get. */
-    public static applyMagicDamageBonus(entity: Mobile, maxHit: number, spell?: CombatSpell | null): number {
+    /**
+     * `spell` is the spell whose max hit this is, for bonuses that only some spells get. `target` is who it is
+     * for, for worn bonuses that not every target meets.
+     */
+    public static applyMagicDamageBonus(entity: Mobile, maxHit: number, spell?: CombatSpell | null, target?: Mobile): number {
         if (!entity.isPlayer()) {
             return maxHit;
         }
 
         const player = entity.getAsPlayer();
         const equipmentPermille = Math.round(
-            (player.getBonusManager().getOtherBonus()[BonusManager.MAGIC_STRENGTH] ?? 0) * 10
+            (BonusManager.against(player, target ?? hitTargetOf(entity)).getOtherBonus()[BonusManager.MAGIC_STRENGTH] ?? 0) * 10
         );
         const prayerPermille = DamageFormulas.magicDamagePrayerPermille(player);
 

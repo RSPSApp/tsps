@@ -42,7 +42,7 @@ another player Start is refused with "You can't do that while you're under attac
 arena, the walled yard on map 41,92 (2651-2670, 5922-5939), or for a fight with Pete the room on map 43,92
 (2777-2789, 5913-5925), with the exit portals behind its side walls. Both came into the cache between 30 September and 9
 December 2026. The yard is built from the enclave's ruins and has the ivy, broken armour, blood and arrows of the Wiki's
-picture of the second challenge, and trees to hide behind. The player's items, combat stats, spellbook, autocast spell,
+picture of the second challenge, and trees to hide behind. The player's items, combat stats, spellbook,
 attack styles, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850

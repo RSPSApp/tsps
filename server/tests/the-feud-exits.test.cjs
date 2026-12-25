@@ -510,7 +510,6 @@ test("the champion dead: his words are for whoever stands there, with no other b
     await h.talk(f, h.spawn(f, BOSS, [TOWN[0] + 1, TOWN[1], 0]));
     const champion = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === CHAMPION);
     assert.ok(champion, "sent");
-    champion.setLocation(at(f).clone()); // he comes up by his leader, out of the reach of the words
     const stays = how in WINDOWS ? openWindow(f, how) : await leave?.(f);
     const other = box(f);
     h.PM.emitNpcDeath({ npc: champion, npcId: CHAMPION, killer: f.player, player: f.player });

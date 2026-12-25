@@ -299,3 +299,21 @@ test("the poison: poured at once, the vial in its place four ticks on (R1 t32623
   assert.deepEqual([f.tick - poured, slotOf(f, VIAL), pack(f).getAmount(POISON)], [4, 1, 0]);
   assert.equal(f.messages.at(-1).text, "You poison the drink.");
 });
+
+test("the fighters come up a tile or two from the player (R1 t32757, t33022; R2 t1216, t1420; R3 t3153, t3367)", async (t) => {
+  for (const [boss, stage, set, id, last] of [[LEADER, 24, {}, TOUGH_GUY, "Fool! You'll never get to me."], [BOSS, 25, { talkVillager: 1 }, CHAMPION, "Start packing your bags!"]]) {
+    const here = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === boss)
+      ?? h.spawn({ npcs: [] }, boss, [TOWN[0], TOWN[1], 0]);
+    const [x, y] = tile(here);
+    h.core.RegionManager.loadMapFiles(x, y);
+    const f = actor(t, { stage, set, at: [x, y - 1, 0] });
+    await h.talk(f, here);
+    await reach(f, last);
+    await h.continueLine(f);
+    const fighter = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === id);
+    assert.ok(fighter, "sent");
+    const [dx, dy] = [tile(fighter)[0] - tile(f.player)[0], tile(fighter)[1] - tile(f.player)[1]].map(Math.abs);
+    assert.ok(Math.max(dx, dy) >= 1 && Math.max(dx, dy) <= 2, `${dx}, ${dy}`);
+    h.core.World.getNpcs().remove(fighter);
+  }
+});

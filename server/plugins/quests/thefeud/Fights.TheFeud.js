@@ -7,11 +7,8 @@ const S = require("./Script.TheFeud");
 
 const { END, npcSays, run, pick, playerSays, before, from } = S;
 
-const TOUGH_GUY_SPAWN = Object.freeze({ x: 3334, y: 2956, z: 0 });
-const CHAMPION_SPAWN = Object.freeze({ x: 3353, y: 3000, z: 0 });
 /** The gangs' multis and the form whose values they fight with (each multi's forms have the same ones). */
 const GANG_FORMS = Object.freeze({ 6138: 3550, 1975: 735, 1976: 737 });
-const NORTH = 1, SOUTH = -1;
 const STAYS_TICKS = 500; // the Wiki's Tough Guy page: five minutes
 const TELEPORTS_TICKS = 4; // from his last words at t4658
 const LEFT_TICKS = 7;
@@ -34,11 +31,20 @@ module.exports = function createFights(api, ids, state, script, scenes, stay) {
 
   const npcWithId = (id) => [...api.getWorld().getNpcs()].find((npc) => npc?.getId?.() === id) ?? null;
 
-  function send(player, id, spawn, face, words) {
+  /** A tile within two of the player that they could walk straight to; the six fighters recorded came up one or two away. */
+  function near(player) {
+    const at = player.getLocation(), [x, y, z] = [at.getX(), at.getY(), at.getZ()], steps = [-2, -1, 0, 1, 2];
+    const free = steps.flatMap((dx) => steps.map((dy) => [x + dx, y + dy]))
+      .filter(([toX, toY]) => (toX !== x || toY !== y) && core.RegionManager.canMove(x, y, toX, toY, z, 1, 1, null));
+    const [toX, toY] = free[Math.floor(Math.random() * free.length)] ?? [x, y];
+    return { x: toX, y: toY, z };
+  }
+
+  function send(player, id, words) {
     dismiss(player);
-    const npc = api.spawnNpc({ id, ...spawn, wanderRadius: 0, owner: player, ownerOnly: true });
+    const npc = api.spawnNpc({ id, ...near(player), wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return;
-    npc.setPositionToFace(new core.Location(spawn.x, spawn.y + face, spawn.z));
+    npc.setPositionToFace(player.getLocation());
     fighters.set(player, npc);
     npc.forceChat(words);
     player.getPacketSender().clearHintArrow();
@@ -62,7 +68,7 @@ module.exports = function createFights(api, ids, state, script, scenes, stay) {
   function sendToughGuy(player) {
     if (state.getStage(player) !== STAGE.REPORTED) return;
     npcWithId(NPC.MENAPHITE_LEADER)?.forceChat("Guards!");
-    send(player, NPC.TOUGH_GUY, TOUGH_GUY_SPAWN, SOUTH, "Grr!");
+    send(player, NPC.TOUGH_GUY, "Grr!");
   }
 
   function cursedSands(player) {
@@ -116,7 +122,7 @@ module.exports = function createFights(api, ids, state, script, scenes, stay) {
   // ------------------------------------------------------------------------------------------ The bandits
 
   const sendChampion = (player) => {
-    if (state.getStage(player) === STAGE.TOUGH_GUY_DEAD) send(player, NPC.BANDIT_CHAMPION, CHAMPION_SPAWN, NORTH, "Grrr");
+    if (state.getStage(player) === STAGE.TOUGH_GUY_DEAD) send(player, NPC.BANDIT_CHAMPION, "Grrr");
   };
 
   function banditLeader(event) {

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Current Affairs",
+  "note": "2026-12-25, branch fix/current-affairs-rsprox-parity: The completion scroll shows the Mayor of Catherby at live's zoom and place, its lines in live's order with \"Access to charting currents\", and jingle 154 plays (rsprox.com a1f3b1ae t2106, 6434f838 t1527).",
+  "implementedIn": [
+    "server/plugins/quests/quests/CurrentAffairs.Quest.js",
+    "server/tests/current-affairs-completion.test.cjs"
+  ]
+}

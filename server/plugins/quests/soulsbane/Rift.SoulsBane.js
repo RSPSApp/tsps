@@ -3,6 +3,7 @@
  * done, the training caves), the ways back up and the warning signs.
  */
 const { SURFACE, STAGE, VARBIT, roomFor, ROOM } = require("./Common.SoulsBane");
+const Talk = require("./Talk.SoulsBane");
 
 const ROPE = 954;
 const ROPE_EDGE = 13968; // the edge the rope hangs from
@@ -110,7 +111,7 @@ function createRift(api, ctx) {
       S.leave(player);
       return;
     }
-    api.sendMultiChatboxPrompt(player, "Do you wish to leave?",
+    Talk.ask(api, player, "Do you wish to leave?",
       "Yes, I don't mind starting this room again.", () => S.leave(player),
       "No, I'll finish this room first.", () => {});
   }

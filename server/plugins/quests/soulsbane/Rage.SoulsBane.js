@@ -5,6 +5,7 @@
  * player sees Tolna leave home.
  */
 const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
+const Talk = require("./Talk.SoulsBane");
 
 const HUD_UID = (161 << 16) | 8;
 const RAGE_BAR = 315;
@@ -148,7 +149,7 @@ function createRageRoom(api, ctx) {
     const run = S.runOf(player);
     if (!run || run.room !== ROOM.rage || S.busy(run)) return;
     returnWeapon(player);
-    api.sendMultiChatboxPrompt(player, "Which weapon would you like to take?",
+    Talk.ask(api, player, "Which weapon would you like to take?",
       ...WEAPONS.flatMap((weapon) => [weapon.label, () => takeWeapon(player, weapon)]), "None", () => {});
   }
 

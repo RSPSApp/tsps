@@ -2,7 +2,8 @@
  * Tolna's chamber: Brana pleads with what his son has become, the player steps in, and the three heads fight where
  * they stand. The last to die leaves Tolna himself on the path. Only ground-floor tiles: see Common's `groundOnly`.
  */
-const { HEAD, NPC, PAGE, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
+const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
+const Talk = require("./Talk.SoulsBane");
 
 const HEAD_TILES = [[2986, 5211], [2983, 5209], [2983, 5213]]; // 1075, 1076, 1077
 const BRANA_PLEADING = [2979, 5210];
@@ -17,7 +18,6 @@ const HUMAN_TALK = "finding-tolna-talking-to-human-tolna";
 function createTolnaRoom(api, ctx) {
   const { CombatFactory } = api.core;
   const { S } = ctx;
-  const { startTranscript } = require("../QuestRuntime");
 
   function prepare(run) {
     const { player } = run;
@@ -161,7 +161,7 @@ function createTolnaRoom(api, ctx) {
 
   /** Tolna himself again; his last line takes the three of them up (the transcript's teleport step). */
   function talkToHuman(player, npc) {
-    startTranscript(api, player, NPC.TOLNA_FREED, PAGE, HUMAN_TALK, (steps) => steps.filter((step) => step.type !== "end"), npc);
+    Talk.play(api, player, npc, NPC.TOLNA_FREED, HUMAN_TALK, { select: (steps) => steps.filter((step) => step.type !== "end") });
   }
 
   function rescue(player) {

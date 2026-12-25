@@ -22,6 +22,7 @@ const createHopeRoom = require("../soulsbane/Hope.SoulsBane");
 const createTolnaRoom = require("../soulsbane/Tolna.SoulsBane");
 const registerSoulsBaneCombat = require("../soulsbane/Combat.SoulsBane");
 const buildJournal = require("../soulsbane/Journal.SoulsBane");
+const Talk = require("../soulsbane/Talk.SoulsBane");
 
 const { STAGE, VARBIT, NPC, PAGE } = Common;
 const START_HOOK = "quest:a-soul-s-bane:start";
@@ -60,7 +61,7 @@ const LAUNA_VARIANTS = new Map([
 
 module.exports = function registerSoulsBaneQuest(api) {
   const { BonusManager, ChatType, Flag, ItemIdentifiers, Location, Skill, WeaponInterfaceManager } = api.core;
-  const { giveReward, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { giveReward, refreshQuestList, registerQuest } = require("../QuestRuntime");
 
   const ctx = { stage, setStage, oweCutscene, owesCutscene, roomLeft, weaponChanged, spam };
   const S = ctx.S = createSoulsBaneScenes(api, ctx);
@@ -139,19 +140,24 @@ module.exports = function registerSoulsBaneQuest(api) {
   // Conversations
   // ==========================================================================
 
-  function selectVariant({ npcId, player }) {
+  function talkToLauna({ player, npc, npcId }) {
     const at = stage(player);
-    if (npcId === NPC.LAUNA || npcId === NPC.LAUNA_YOUNG) {
-      if (at >= STAGE.COMPLETE) return null;
-      return LAUNA_VARIANTS.get(at) ?? "talking-with-launa-to-start";
-    }
-    if (npcId !== NPC.BRANA || at < STAGE.TOLNA) return null;
-    return at >= STAGE.TOLNA_HUMAN ? "finding-tolna-talking-to-brana-after-defeating-tolna-s-body" : "finding-tolna-talking-to-brana";
+    if (at >= STAGE.COMPLETE) return false;
+    Talk.play(api, player, npc, npcId, LAUNA_VARIANTS.get(at) ?? "talking-with-launa-to-start");
   }
 
-  function startQuest({ player, npcId, hook }) {
+  function talkToBrana({ player, npc, npcId }) {
+    const at = stage(player);
+    if (at < STAGE.TOLNA) return false;
+    Talk.play(api, player, npc, npcId, at >= STAGE.TOLNA_HUMAN
+      ? "finding-tolna-talking-to-brana-after-defeating-tolna-s-body" : "finding-tolna-talking-to-brana");
+  }
+
+  function startQuest(event) {
+    const { player, npcId, hook } = event;
     if (hook !== START_HOOK || (npcId !== NPC.LAUNA && npcId !== NPC.LAUNA_YOUNG)) return;
-    setStage(player, STAGE.STARTED);
+    if (Talk.mispicked(player)) event.end = true;
+    else setStage(player, STAGE.STARTED);
   }
 
   function dialogueAction(event) {
@@ -162,14 +168,15 @@ module.exports = function registerSoulsBaneQuest(api) {
     else if (stage(event.player) === STAGE.RESCUED) quest.complete(event.player);
   }
 
-  /** Tolna on the path below, and by the rift until the quest is done; after that his own page answers. */
+  /** Tolna on the path below and by the rift; after the quest from his own page. */
   function talkToTolna({ player, npc, npcId }) {
     if (S.runOf(player) && stage(player) === STAGE.TOLNA_HUMAN) {
       tolna.talkToHuman(player, npc);
       return;
     }
-    if (stage(player) !== STAGE.RESCUED) return false;
-    startTranscript(api, player, npcId, PAGE, "talking-to-tolna-on-the-surface", undefined, npc);
+    if (stage(player) < STAGE.RESCUED) return false;
+    if (quest.isComplete(player)) Talk.play(api, player, npc, npcId, "after-a-soul-s-bane", { page: Talk.AFTER_PAGE });
+    else Talk.play(api, player, npc, npcId, "talking-to-tolna-on-the-surface");
   }
 
   // ==========================================================================
@@ -303,9 +310,15 @@ module.exports = function registerSoulsBaneQuest(api) {
   });
 
   registerSoulsBaneCombat(api);
-  api.onNpcDialogueVariant(selectVariant);
+  api.onInterfaceActionClick(Talk.onContinue);
+  api.onCustomEvent("interface:opened", Talk.onWindow);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("npc-dialogue:hook", startQuest);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
+  api.onNpcInteraction("Launa", { "Talk-to": talkToLauna });
+  api.onNpcInteraction("Brana", { "Talk-to": talkToBrana });
   api.onNpcInteraction("Tolna", { "Talk-to": talkToTolna });
   api.onObjectInteraction(useScenery);
   api.onItemOnObject(useRope, { noted: false });

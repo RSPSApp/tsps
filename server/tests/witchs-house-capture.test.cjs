@@ -427,3 +427,45 @@ test("the forms' own sounds: the blob's attack, the bear's attack and hurt, the 
   kill(wolf);
   until(f, () => heard(911, 0), "the wolf's death", 3);
 });
+
+test("the wolf is beaten as its body goes (bbe t800-806)", async (t) => {
+  const f = await shed(t);
+  for (let i = 0; i < 3; i++) { kill(experiment(f)); go(f); }
+  const wolf = experiment(f);
+  assert.equal(wolf.getId(), FORMS[3]);
+  wolf.getMovementQueue().setBlockMovement(true); // a walking one falls later
+  go(f, 4);
+  wolf.getCombat().addDamage(f.player, 51);
+  kill(wolf);
+  const killed = f.tick;
+  go(f, 5);
+  assert.deepEqual([stage(f), own(f, FORMS).length], [5, 1], "not while it lies there");
+  until(f, () => stage(f) === 6, "the end", 4);
+  assert.deepEqual([f.tick - killed, own(f, FORMS).length, says(f, "You finally kill").length], [6, 0, 1]);
+  go(f, 5);
+  assert.equal(says(f, "You finally kill").length, 1);
+});
+
+test("a wolf nobody is credited with, a logout and a way back in all count", async (t) => {
+  const dying = async (from = IN_SHED) => {
+    const f = await shed(t);
+    for (let i = 0; i < 3; i++) { kill(experiment(f)); go(f); }
+    f.player.moveTo(new core.Location(...from));
+    go(f, 2);
+    kill(experiment(f));
+    f.killed = f.tick;
+    go(f, 2);
+    assert.equal(stage(f), 5);
+    return f;
+  };
+  const uncredited = await dying();
+  until(uncredited, () => stage(uncredited) === 6, "the end", 9);
+  const leaver = await dying();
+  h.PM.emitPlayerLogout({ player: leaver.player, username: leaver.player.getUsername() });
+  assert.equal(stage(leaver), 6);
+  const back = await dying([2933, 3463, 0]);
+  await clickLoc(back, SHED_DOOR);
+  until(back, () => stage(back) === 6, "the end", 4);
+  assert.ok(back.tick - back.killed < 6, "before the body goes");
+  assert.deepEqual(own(back, FORMS).filter((n) => n.getHitpoints() > 0).map((n) => n.getId()), [FORMS[0]], "and a fresh one is out");
+});

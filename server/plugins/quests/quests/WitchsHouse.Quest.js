@@ -624,6 +624,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   /** Every way in brings out a fresh shapeshifter, the old one gone, even once it has been beaten (ticks 652, 900, 1150). */
   function enterShed(player) {
     if (quest.getStage(player) >= STAGE_COMPLETE) return;
+    beatExperiment(player);
     const old = experimentByPlayer.get(player);
     if (old) api.removeNpc(old);
     experimentByPlayer.delete(player);
@@ -682,6 +683,32 @@ module.exports = function registerWitchsHouseQuest(api) {
     experimentByPlayer.get(event.player)?.getCombat?.().attack(event.player);
   }
 
+  /**
+   * The wolf is beaten as its body goes, not as it falls (bbe608fb t800-806, b02447e6 t5988-5994): the stage, the message
+   * and, if the shed's own is gone, the ball. Leaving the game or coming back into the shed before that counts too (ours).
+   */
+  function beatExperiment(owner, npc = experimentByPlayer.get(owner)) {
+    if (!npc || !spentForms.has(npc) || npc.getId() !== EXPERIMENT_NPC_IDS.at(-1) || experimentByPlayer.get(owner) !== npc) return;
+    experimentByPlayer.delete(owner);
+    if (quest.getStage(owner) < STAGE_DEFEATED_EXPERIMENT) quest.setStage(owner, STAGE_DEFEATED_EXPERIMENT);
+    owner.sendMessage(FORM_MESSAGES.at(-1)[0]);
+    if (!ballSpawnPresent()) dropBall(owner);
+  }
+
+  /** For a death nobody is credited with, which no death event tells of. */
+  function awaitBody(owner, npc) {
+    later({}, 1, () => {
+      if (experimentByPlayer.get(owner) !== npc) return;
+      if (npc.isRegistered()) awaitBody(owner, npc);
+      else beatExperiment(owner, npc);
+    });
+  }
+
+  function handleExperimentDeath({ npc }) {
+    const owner = npc.getOwner?.();
+    if (owner) beatExperiment(owner, npc);
+  }
+
   /** Each shapeshifter form dies into the next; the fourth one stays dead. */
   function handleExperimentBeforeDeath(event) {
     const npc = event?.npc;
@@ -692,12 +719,8 @@ module.exports = function registerWitchsHouseQuest(api) {
     if (!owner || experimentByPlayer.get(owner) !== npc) return;
 
     if (index === EXPERIMENT_NPC_IDS.length - 1) {
-      experimentByPlayer.delete(owner);
-      if (quest.getStage(owner) < STAGE_DEFEATED_EXPERIMENT) {
-        quest.setStage(owner, STAGE_DEFEATED_EXPERIMENT);
-      }
-      owner.sendMessage(FORM_MESSAGES[index][0]);
-      if (!ballSpawnPresent()) dropBall(owner);
+      if (!spentForms.has(npc)) awaitBody(owner, npc);
+      spentForms.add(npc);
       return;
     }
 
@@ -1123,9 +1146,15 @@ module.exports = function registerWitchsHouseQuest(api) {
     finishCatch(player);
   }
 
+  /** What a logout or a server stop settles before the save. */
+  function settle(player) {
+    endCatch(player);
+    beatExperiment(player);
+  }
+
   function handleLogout({ player }) {
     if (!player) return;
-    endCatch(player);
+    settle(player);
     const experiment = experimentByPlayer.get(player);
     if (experiment) api.removeNpc(experiment);
     const mouse = mouseByPlayer.get(player);
@@ -1164,6 +1193,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   api.onCustomEvent("ladders:climb", claimBasementLadder);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcBeforeDeath(handleExperimentBeforeDeath);
+  api.onNpcDeath(handleExperimentDeath);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemDropPolicy(dropCheese);
@@ -1175,6 +1205,6 @@ module.exports = function registerWitchsHouseQuest(api) {
     return groundItem.getItem().getId() === BALL_ITEM_ID && inShed({ x: at.getX(), y: at.getY(), z: at.getZ() });
   }, "I can't reach that!");
   api.onPlayerLogout(handleLogout);
-  settleAtShutdown(api, endCatch);
+  settleAtShutdown(api, settle);
   api.onPlayerLogin(handleLogin);
 };

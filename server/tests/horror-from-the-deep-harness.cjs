@@ -32,6 +32,7 @@ function enter(t, { stage = 0, flags = 0, items = [], at = OUTSIDE, done = ["alf
   const f = h.actor(t, { stage, at, done: done.filter((key) => h.quest(key)), items: items.map(idOf), attributes: { [FLAGS]: flags, ...attributes } });
   for (const skill of ["HITPOINTS", "MAGIC", "RANGED", "ATTACK", "STRENGTH", "DEFENCE", "PRAYER", "AGILITY"]) train(f, skill, 99);
   f.player.setAutoRetaliate(false);
+  h.core.World.refreshActiveRegions(); // the NPCs around the player move and fight
   f.packets = [];
   const session = f.player.getSession();
   const send = session.sendClientPacket.bind(session);

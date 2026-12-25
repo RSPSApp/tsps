@@ -42,6 +42,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const createTalks = require("../horrorfromthedeep/Talk.HorrorFromTheDeep");
   const { taken } = require("../../world/Landing");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { motherCombat } = require("../horrorfromthedeep/Mother.HorrorFromTheDeep");
 
   const LARRISSA_NPC_IDS = new Set([NpcIdentifiers.LARRISSA, NpcIdentifiers.LARRISSA_2]);
   const JOSSIK_DUNGEON_ID = NpcIdentifiers.JOSSIK_2; // 4424, seated in the cave during the quest
@@ -88,7 +89,6 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   ]);
   const MOTHER_WALK_TICKS = new Set([2, 4, 6]);
   const DAGANNOTH_ARRIVAL_SOUND = 1618; // dagganoth_chitters
-  const MOTHER_ARRIVAL_SOUND = 2582; // pick2
   // Tick 1584: dagganoth_chitters from 2506,4642 as her scene starts; tick 1620 on: dagganoth_changes
   // from her tile on every colour change. Both are area sounds of radius 10.
   const MOTHER_SCENE_SOUND = { id: 1618, x: 2506, y: 4642 };
@@ -99,16 +99,21 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const CAMERA_RATES = { rate: 50, rate2: 10 };
   const MOTHER_FIRST_PHASE_TICKS = 28;
   const MOTHER_PHASE_TICKS = 30;
+  /** Both bosses get a hitpoint back every 20 ticks (rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14652-14732,
+   * bddf481588aa420ea6249abd7f2f843b ticks 2199-2519; the Wiki says so of the first). */
+  const BOSS_REGEN_TICKS = 20;
+  /** Wiki (Dagannoth (Horror from the Deep)): "a 10-minute despawn timer where if not killed within that time, it will vanish". */
+  const DAGANNOTH_JR_STAYS_TICKS = 1000;
   // Capture ticks 1592-2190: the forms she cycles through (horror_dagganoth_air 983 ... ranged 987).
   // Spell IDs below are CombatSpell.spellId() values.
-  // Overheads: Transcript:Horror_from_the_Deep, "When dagannoth mother changes to <colour>". The
-  // capture's red one has six k's ("Sssssrrrkkkkkk"); this keeps the Wiki's five.
+  // Overheads: Transcript:Horror_from_the_Deep, "When dagannoth mother changes to <colour>", and three rsprox.com
+  // recordings; the red one's six k's are theirs (5d4fad13f5f447e281cab63cdba12507 tick 14885), the Wiki has five.
   const MOTHER_PHASES = [
     { colour: "white", weakness: "air", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_4, overhead: "Tktktktktktkt" },
     { colour: "blue", weakness: "water", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_5, overhead: "Krrrrrrk" },
     { colour: "orange", weakness: "melee", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_9, overhead: "Chkhkhkhkhk" },
     { colour: "brown", weakness: "earth", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_7, overhead: "Krrrrrrssssssss" },
-    { colour: "red", weakness: "fire", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_6, overhead: "Sssssrrrkkkkk" },
+    { colour: "red", weakness: "fire", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_6, overhead: "Sssssrrrkkkkkk" },
     { colour: "green", weakness: "ranged", npcId: NpcIdentifiers.DAGANNOTH_MOTHER_8, overhead: "Krkrkrkrkrkrkrkr" },
   ];
   const DAGANNOTH_MOTHER_ID = MOTHER_PHASES[0].npcId; // 983, as she appears
@@ -755,6 +760,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     // after them. A quest dagannoth hunts its owner across the cave; the open-world leash from the
     // spawn tile would drop a player who stands back from it.
     npc?.setFlag?.("combat:keep-target");
+    npc?.setStatRestoreTicks?.(BOSS_REGEN_TICKS);
     return npc;
   }
 
@@ -865,8 +871,27 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         followCamera(DAGANNOTH_JR_ARRIVAL_TICKS);
         // With no free tile near the player it comes ashore where it stands, not left in the scene's hold.
         land(npc, dagannothLanding(player, npc) ?? npc.getLocation());
+        watchDagannoth(player, npc);
       },
       engage: () => npc.getCombat?.()?.attack(player),
+    });
+  }
+
+  /** Lets go of a boss that is no longer in the world though nobody was credited with its death. */
+  function forgetBoss(player, npc) {
+    if (bossesByPlayer.get(player) !== npc) return;
+    clearBoss(player);
+    player.getPacketSender().sendEntityHintRemoval();
+  }
+
+  /** It leaves after ten minutes; Jossik's talk then begins the fight again. */
+  function watchDagannoth(player, npc) {
+    everyTick(npc, (tick) => {
+      if (bossesByPlayer.get(player) !== npc) return true;
+      const gone = npc.isRegistered?.() === false;
+      if (!gone && (tick < DAGANNOTH_JR_STAYS_TICKS || (npc.getHitpoints?.() ?? 1) <= 0)) return false;
+      forgetBoss(player, npc);
+      return true;
     });
   }
 
@@ -943,7 +968,6 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     const state = { npc, ticks: 0, next: MOTHER_FIRST_PHASE_TICKS, phase: 0, task: null };
     motherPhasesByPlayer.set(player, state);
     npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
-    player.getPacketSender().sendSoundEffect(MOTHER_ARRIVAL_SOUND, 1, 0);
     startMotherPhaseTask(player, state);
   }
 
@@ -1131,6 +1155,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
         if (motherPhasesByPlayer.get(player) !== state || quest.getStage(player) >= STAGE_COMPLETE
           || state.npc.getOwner?.() !== player || !state.npc.isRegistered?.()) {
           this.stop();
+          if (motherPhasesByPlayer.get(player) === state && !state.npc.isRegistered?.()) forgetBoss(player, state.npc);
           return;
         }
         state.ticks++;
@@ -1527,6 +1552,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onNpcDeath(handleNpcDeath);
   api.onNpcImmune([...MOTHER_IDS], motherImmune);
+  api.registerNpcCombatMethodProvider([...MOTHER_IDS], motherCombat(api.core), { singleton: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onPlayerLogout(handleLogout);

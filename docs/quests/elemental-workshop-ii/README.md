@@ -110,6 +110,14 @@ and stays itself. The start asks for the first quest and the levels again as "Ye
 workbench's make menu and the junction box go by the same rule: a choice left over makes nothing, the inlets work only with the box open
 and the player still at it, and one who has left it doesn't say "I hope I got that right.".
 
+## Lost items, stages and levels
+
+Ours, as no public recording shows them: an item used on something comes out of the slot it was used from, and if that slot no longer
+holds it by then, nothing happens; the book, the note, the key, the cogs and the pipe are given again only to a player who
+has none anywhere (carried, banked, in a grave, at Death's Office or on the ground). The mind doors move the quest on only from
+stage 7, so opening them before the bar is primed skips nothing. Magic 20 is looked at again as the bar is charged, Smithing, the
+hammer and the book as each bench item is made. A teleport spell's cast doesn't stop the hammering, its landing does.
+
 ## Not modelled
 
 The full-inventory lines (the Wiki marks them missing), the press with a cold bar, an east valve

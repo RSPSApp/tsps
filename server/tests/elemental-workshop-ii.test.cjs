@@ -258,7 +258,7 @@ test('the crane: lowered, the claw replaced, a cold bar lifted, heated in the la
   close(p);
 
   const bar = p.getInventory().getItems().find((it) => it && it.getId() === I.ELEMENTAL_METAL);
-  const onCart = () => PM.emitItemOnNpc({ player: p, target: cart(p), npc: cart(p), npcId: 6285, item: bar, itemId: I.ELEMENTAL_METAL, handled: false });
+  const onCart = () => PM.emitItemOnNpc({ player: p, target: cart(p), npc: cart(p), npcId: 6285, item: bar, itemId: I.ELEMENTAL_METAL, slot: p.getInventory().getSlotForItemId(I.ELEMENTAL_METAL), handled: false });
   assert.equal(onCart(), true);
   assert.equal(varbit(p, V.JIG_STATE), 1);
   p.getInventory().adds(I.ELEMENTAL_METAL, 1);

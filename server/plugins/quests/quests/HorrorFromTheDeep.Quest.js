@@ -40,6 +40,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const createTalks = require("../horrorfromthedeep/Talk.HorrorFromTheDeep");
+  const { taken } = require("../../world/Landing");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const LARRISSA_NPC_IDS = new Set([NpcIdentifiers.LARRISSA, NpcIdentifiers.LARRISSA_2]);
@@ -55,21 +56,26 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     [4, NpcIdentifiers.DAGANNOTH_10], // 978
     [6, DAGANNOTH_JR_ID],
   ]);
-  // Where it rises, from five recorded scenes (rsprox captures, rev 243, the player on 2517,4633 each time):
+  // Where it rises, from six recorded scenes (rsprox captures, rev 243, the player on 2517,4633 each time):
   // local 1002632 ticks 922 and 1403 and 1003149 tick 1514 on 2509,4637, where it stays until it lands;
   // 1002955 tick 14631 on 2506,4643 and 1003193 tick 4063 on 2507,4646, where it walks three tiles east,
-  // ashore, on ticks 3, 4 and 6. Ours: which of the three it takes is an even pick.
+  // ashore, on ticks 3, 4 and 6; so it does from 2508,4636 (rsprox.com bddf481588aa420ea6249abd7f2f843b ticks
+  // 2037-2045). Ours: which of the four it takes is an even pick.
   const DAGANNOTH_JR_EMERGENCES = [
     { x: 2509, y: 4637, z: 0, walks: false },
     { x: 2506, y: 4643, z: 0, walks: true },
     { x: 2507, y: 4646, z: 0, walks: true },
+    { x: 2508, y: 4636, z: 0, walks: true },
   ];
   const DAGANNOTH_JR_WALK_TICKS = new Set([3, 4, 6]);
   const DAGANNOTH_JR_ARRIVAL_TICKS = 8;
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
-  // Ticks 1583-1592: the camera moves over the cave, then the mother lands at 2517,4653 8 ticks later.
-  const MOTHER_TILE = { x: 2517, y: 4653, z: 0 };
-  const MOTHER_ARRIVAL_TICKS = 8;
+  // The camera moves over the cave, the mother rises a tick later and lands 8 ticks after that, on 2517,4653 (local
+  // 1002632 tick 1592) or 2516,4643 (bddf4815 tick 2166). Three more recordings have her land out of the player's view.
+  // Ours: which of the two is an even pick.
+  const MOTHER_LANDINGS = [{ x: 2517, y: 4653, z: 0 }, { x: 2516, y: 4643, z: 0 }];
+  const MOTHER_RISE_TICK = 1;
+  const MOTHER_ARRIVAL_TICKS = MOTHER_RISE_TICK + 8;
   // Before that she climbs out of the water in front of the camera (#7645): she rises on 2506,4642 as
   // horror_dagganoth_aira (980) and walks a tile east with each new form, airb (981) at 2 ticks, airc (982) at
   // 4 and white (983) at 6 (rsprox captures, rev 243: local 1002955 ticks 14759-14767, 1003149 ticks 1639-1647).
@@ -752,6 +758,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return npc;
   }
 
+  /** Whether something else has the player: a death, a teleport or a forced move, from its start to its landing. */
+  const away = (player) => taken(player) || player.getForceMovement?.() != null;
+
   /** Whether the player is still where their scene began: logged in, alive and in the cave copy. */
   function staysInScene(player) {
     if (player.isRegistered?.() === false || player.isDyingReturn?.() === true) return false;
@@ -771,7 +780,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
    * 1 for ticks 921-930 and 1583-1592, and a Take clicked on tick 1573 waited until 1592), then gives the
    * camera back a tick later. `onTick` runs on each tick before the arrival and `arrive` on tick
    * `arrivalTicks`. The scene, its boss and the hold end at once if the player dies, leaves the cave copy
-   * (a teleport, Death's office) or logs out, and when a new scene replaces it.
+   * (a teleport, Death's office), is moved or logs out, and when a new scene replaces it.
    */
   function runScene(player, arrivalTicks, { onTick, arrive, engage }) {
     const scene = { held: true, task: null };
@@ -779,7 +788,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     holdPlayer(player, true);
     scene.task = everyTick(scene, (tick) => {
       if (scenesByPlayer.get(player) !== scene) return true;
-      if (!staysInScene(player)) {
+      if (!staysInScene(player) || away(player)) {
         clearBoss(player);
         player.getPacketSender().sendEntityHintRemoval();
         return true;
@@ -800,6 +809,16 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       endScene(player);
       return true;
     });
+  }
+
+  /**
+   * A click on the world does nothing while a boss arrives: Jossik clicked then says nothing (rsprox.com
+   * 1a591ab3cbb643cba9f693cd25873639 tick 1640). Ours: the click is dropped, where live keeps it until the player is let
+   * go (the same recording, ticks 1521-1522 and 1644-1647). Not the shared holdSceneClicks: the scene has no box of its own
+   * for Escape, the tabs and the run orb to break off, so those, prayers and taking worn items off answer at once, as on any tick.
+   */
+  function holdWorldClicks(event) {
+    if (scenesByPlayer.get(event.player)?.held) event.handled = true;
   }
 
   /** Ends the player's scene, if one is running: its task stops, the hold goes and the camera is given back. */
@@ -883,29 +902,34 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   }
 
   /**
-   * Capture ticks 1583-1593: after Jossik's "That was one of its babies...", the camera moves over
-   * the cave (2514,4645, height 500) looking at 2509,4644, the chittering sounds from 2506,4642 and the
-   * hint arrow marks the mother. She walks out of the water there in her emerge forms (see
-   * MOTHER_EMERGE_FORMS), and 8 ticks later lands at 2517,4653, white (983), and attacks; the camera is
-   * given back a tick later.
+   * After Jossik's "That was one of its babies..." the camera moves over the cave (2514,4645, height 500). A tick
+   * later it looks at 2509,4644, the chittering sounds from 2506,4642 and the hint arrow marks the mother (rsprox.com
+   * bddf481588aa420ea6249abd7f2f843b ticks 2157-2167, and three more). She walks out of the water there in her emerge
+   * forms (see MOTHER_EMERGE_FORMS), and 8 ticks later lands (MOTHER_LANDINGS), white (983), and attacks; the camera
+   * is given back a tick after that.
    */
   function summonMother(player) {
     clearBoss(player);
     const sender = player.getPacketSender();
     sender.sendCameraMoveTo(2514, 4645, 500, CAMERA_RATES);
-    const npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_EMERGE_TILE);
-    if (npc) {
-      setEmerging(npc, true);
-      npc.setNpcTransformationId?.(MOTHER_EMERGE_FORMS.get(0));
-      bossesByPlayer.set(player, npc);
-      sender.sendEntityHint(npc);
-    }
-    sender.sendAreaSound(MOTHER_SCENE_SOUND.id, MOTHER_SCENE_SOUND.x, MOTHER_SCENE_SOUND.y, MOTHER_TILE.z, 1, 0, AREA_SOUND_RADIUS);
-    sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
+    let npc = null;
+    const rise = () => {
+      npc = spawnOwned(player, DAGANNOTH_MOTHER_ID, MOTHER_EMERGE_TILE);
+      if (npc) {
+        setEmerging(npc, true);
+        npc.setNpcTransformationId?.(MOTHER_EMERGE_FORMS.get(0));
+        bossesByPlayer.set(player, npc);
+        sender.sendEntityHint(npc);
+      }
+      sender.sendAreaSound(MOTHER_SCENE_SOUND.id, MOTHER_SCENE_SOUND.x, MOTHER_SCENE_SOUND.y, MOTHER_EMERGE_TILE.z, 1, 0, AREA_SOUND_RADIUS);
+      sender.sendCameraLookAt(2509, 4644, 100, CAMERA_RATES);
+    };
     runScene(player, MOTHER_ARRIVAL_TICKS, {
       onTick(tick) {
-        if (npc && MOTHER_WALK_TICKS.has(tick)) stepAshore(npc);
-        const form = MOTHER_EMERGE_FORMS.get(tick);
+        if (tick === MOTHER_RISE_TICK) return rise();
+        const risen = tick - MOTHER_RISE_TICK;
+        if (npc && MOTHER_WALK_TICKS.has(risen)) stepAshore(npc);
+        const form = MOTHER_EMERGE_FORMS.get(risen);
         if (form !== undefined) npc?.setNpcTransformationId?.(form);
       },
       arrive: () => npc && motherArrives(player, npc),
@@ -914,7 +938,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   }
 
   function motherArrives(player, npc) {
-    land(npc, new Location(MOTHER_TILE.x, MOTHER_TILE.y, MOTHER_TILE.z));
+    const landing = MOTHER_LANDINGS[Math.floor(Math.random() * MOTHER_LANDINGS.length)];
+    land(npc, new Location(landing.x, landing.y, landing.z));
     const state = { npc, ticks: 0, next: MOTHER_FIRST_PHASE_TICKS, phase: 0, task: null };
     motherPhasesByPlayer.set(player, state);
     npc.setNpcTransformationId?.(MOTHER_PHASES[state.phase].npcId);
@@ -1507,6 +1532,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);
   api.onPlayerLocationChange(clearBossAfterOwnerExit);
+  api.onCustomEvent("player:world-input", holdWorldClicks);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("jossik:book-status", prayerbookStatus);
   api.onCanSpawnNpc(vetoLighthouseJossik);

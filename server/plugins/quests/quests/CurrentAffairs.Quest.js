@@ -78,6 +78,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     getRegisteredQuests,
   } = require("../QuestRuntime");
   const { gone } = require("../../world/ScopedTalks");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const talks = require("../currentaffairs/Talk.CurrentAffairs")(api);
 
   // NPCs (cache ids; NpcIdentifiers comments).
@@ -114,11 +115,14 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const VARBIT_FORM2_GIVEN = 18289;
   const VARBIT_FORM_Q1 = 18290; // q1..q8 are two bits each through 18297
   const VARBIT_FORM_Q1_CORRECT = 18298;
+  const VARP_DUCK_RESET = 5038; // sea charting's: until when the released duck is out, in epoch minutes
+  const DUCK_TOOL_SLOT = 2; // CurrentDuck.Charting: dismissed or stored aboard
+  const MS_PER_MINUTE = 60000;
 
   const STAGE_STARTED = 5;
   const STAGE_FORM_GIVEN = 10;
   const STAGE_FORM_HANDED_IN = 15;
-  const STAGE_MAYOR_CAUGHT = 20;
+  const STAGE_MAYOR_NEEDED = 20;
   const STAGE_MAYOR_CHAINED = 25;
   const STAGE_FORM2_GIVEN = 30;
   const STAGE_SIGNED_HANDED_IN = 35;
@@ -158,6 +162,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const SIGN_FORM_VARIANT = "long-live-the-mayor-having-the-mayor-sign-form-7r4-5h";
   const DUCK_COLLECT_VARIANT = "going-with-the-flow-retrieving-the-current-duck";
   const AUDIT_VARIANT = "long-live-the-mayor-talking-to-councillor-catherine-with-the-mayor";
+  const FORM2_LOST_VARIANT = "long-live-the-mayor-reclaiming-the-form-after-losing-it";
   const AUDIT_CHAINED_CONDITION_ID = "sDvqog";
   const AUDIT_PASSED_CONDITION_ID = "8L9msJ";
   const AUDIT_FAILED_CONDITION_ID = "LacIZH";
@@ -185,6 +190,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const FORM_TAKEN_ACTION_ID = "-1ABR0";
   const BUY_KIT_ACTION_ID = "z2S7Yd";
   const KIT_REPLACED_ACTION_ID = "YXGrto";
+  const MAYOR_SHOWN_TO_ARHEIN_ID = "-eMfrk";
+  const MAYOR_SHOWN_TO_CATHERINE_ID = "jRHmfO";
   const MAYOR_CHAINED_ACTION_ID = "N4WcCZ";
   const FORM2_GIVEN_ACTION_ID = "gAbCv_";
   const FORM2_RECLAIMED_ACTION_ID = "xPCZtP";
@@ -208,6 +215,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const CONSULT_ANIMATION = 13081; // the player's, as they ask the mayor (3467)
 
   const KIT_PRICE = 50;
+  const KIT_SLOTS = 2;
+  const NO_ROOM = "You don't have enough inventory space.";
   const SAILING_LEVEL = 22;
   const FISHING_LEVEL = 10;
   const QUESTION_COUNT = 8;
@@ -228,6 +237,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const FORM_HANDED_IN_ATTRIBUTE = "current-affairs:form-handed-in";
   const HARRY_CHAT_ATTRIBUTE = "current-affairs:harry-chat";
   const AUDIT_STARTED_ATTRIBUTE = "current-affairs:audit-started";
+  /** Form 7r4-5h is due since the audit was passed, but not handed over yet. */
+  const FORM2_OWED_ATTRIBUTE = "current-affairs:form2-owed";
 
   /** Message step id -> the item box 3467 shows it in (one or two items), or "statement". */
   const MESSAGE_BOXES = new Map([
@@ -243,9 +254,9 @@ module.exports = function registerCurrentAffairsQuest(api) {
     ["4Mni36", [MAYOR_ITEM_ID]], // You wave the net around...
     ["I1rrjj", [MAYOR_ITEM_ID]], // ...The Mayor of Catherby sadly dies (Wiki only)
     ["6KkslW", [MAYOR_ITEM_ID]], // the same, on the Mayor of Catherby page
-    ["-eMfrk", [MAYOR_ITEM_ID]], // You show Arhein the mayor.
+    [MAYOR_SHOWN_TO_ARHEIN_ID, [MAYOR_ITEM_ID]], // You show Arhein the mayor.
     [MAYOR_CHAINED_ACTION_ID, [MAYOR_ITEM_ID]], // Arhein places a small chain in the bowl.
-    ["jRHmfO", [MAYOR_ITEM_ID]], // You show Councillor Catherine the mayor.
+    [MAYOR_SHOWN_TO_CATHERINE_ID, [MAYOR_ITEM_ID]], // You show Councillor Catherine the mayor.
     [FORM2_GIVEN_ACTION_ID, [FORM_7R4_5H_ITEM_ID]], // Catherine hands you a form.
     [FORM2_RECLAIMED_ACTION_ID, [FORM_7R4_5H_ITEM_ID]], // ...after losing it (Wiki only)
     ["6m_HE-", [FORM_7R4_5H_SIGNED_ITEM_ID, MAYOR_ITEM_ID]], // The mayor eagerly signs the form...
@@ -270,9 +281,25 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const catherineByPlayer = new WeakMap(); // player -> owner-only NPC
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-  const banked = (player, itemId) =>
-    (player.getBanks?.() ?? []).some((bank) => Number(bank?.getAmount?.(itemId)) > 0);
+  /** Still theirs somewhere (pack, bank, ground, grave...): not lost, so not handed out again. */
+  function owns(player, itemId) {
+    if (ownsAnywhere(api, player, itemId)) return true;
+    if (itemId !== MAYOR_ITEM_ID) return false;
+    const request = { player, itemId, held: false };
+    api.emitCustomEvent("pets:held-elsewhere", request);
+    return request.held;
+  }
+  const duckAtSea = (player) => player.getPacketSender().getVarp(VARP_DUCK_RESET) * MS_PER_MINUTE > Date.now();
+  const ownsDuck = (player) => owns(player, CURRENT_DUCK_ITEM_ID) || duckAtSea(player)
+    || player.getSailing()?.tools?.includes(DUCK_TOOL_SLOT) === true;
+  /** What the player lacks of the mayoral election kit. */
+  const missingKit = (player) => [MAYORAL_FISHBOWL_ITEM_ID, TINY_NET_ITEM_ID].filter((itemId) => !owns(player, itemId));
   const freeSlots = (player) => player.getInventory().getFreeSlots();
+
+  /** Whether form 7r4-5h, signed or not, is still the player's. */
+  const ownsForm2 = (player) => owns(player, FORM_7R4_5H_ITEM_ID) || owns(player, FORM_7R4_5H_SIGNED_ITEM_ID);
+  /** Whether they carry form cr-4p with every question answered. */
+  const carriesFilledForm = (player) => held(player, FORM_CR_4P_ITEM_ID) && formAnswers(player) !== null;
 
   function page() {
     if (!transcriptPage) transcriptPage = loadTranscripts(api)?.[PAGE] ?? null;
@@ -343,9 +370,9 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const stage = quest.getStage(player);
     if (quest.isComplete(player)) {
       // Quest Helper: a lost reward duck can be replaced by Arhein. Reuse the
-      // recorded without-duck branch; with the duck held, Talk-to plays Arhein's
+      // recorded without-duck branch; with the duck still theirs, Talk-to plays Arhein's
       // own page (arheinAfterQuest) and the NPC's default page stands otherwise.
-      return held(player, CURRENT_DUCK_ITEM_ID)
+      return ownsDuck(player)
         ? null
         : "going-with-the-flow-talking-to-arhein-without-the-duck";
     }
@@ -365,7 +392,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (stage === STAGE_SIGNED_HANDED_IN) return "going-with-the-flow-talking-to-arhein";
     if (stage === STAGE_DUCK_GIVEN) {
       if (currentsCharted(player)) return "going-with-the-flow-talking-to-arhein-after-charting-the-current";
-      return held(player, CURRENT_DUCK_ITEM_ID)
+      return ownsDuck(player)
         ? "going-with-the-flow-talking-to-arhein-again"
         : "going-with-the-flow-talking-to-arhein-without-the-duck";
     }
@@ -376,11 +403,9 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const stage = quest.getStage(player);
     if (quest.isComplete(player)) return null; // falls back to Harry's own page
     // Quest Helper's stage 20 is "go and see Harry about a replacement".
-    if (stage < STAGE_MAYOR_CAUGHT) return null;
-    if (held(player, MAYOR_ITEM_ID)) return "long-live-the-mayor-catching-the-mayor-talking-to-harry-after-catching-the-mayor";
-    if (held(player, MAYORAL_FISHBOWL_ITEM_ID)) {
-      return "long-live-the-mayor-talking-to-harry-after-buying-the-mayoral-election-kit";
-    }
+    if (stage < STAGE_MAYOR_NEEDED) return null;
+    if (owns(player, MAYOR_ITEM_ID)) return "long-live-the-mayor-catching-the-mayor-talking-to-harry-after-catching-the-mayor";
+    if (missingKit(player).length === 0) return "long-live-the-mayor-talking-to-harry-after-buying-the-mayoral-election-kit";
     if (player.getAttribute(KIT_BOUGHT_ATTRIBUTE) === true) {
       return "long-live-the-mayor-talking-to-harry-after-buying-the-mayoral-election-kit-talking-to-harry-after-buying-and-losing-the-kit";
     }
@@ -392,7 +417,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (stage === 0) return null; // standard Councillor Catherine dialogue
     if (stage === STAGE_STARTED) return "red-tape-talking-to-councillor-catherine";
     if (stage <= STAGE_FORM_GIVEN) {
-      return held(player, FORM_CR_4P_ITEM_ID)
+      return owns(player, FORM_CR_4P_ITEM_ID)
         ? "red-tape-talking-to-councillor-catherine-again"
         : "red-tape-talking-to-councillor-catherine";
     }
@@ -407,10 +432,10 @@ module.exports = function registerCurrentAffairsQuest(api) {
       if (held(player, FORM_7R4_5H_SIGNED_ITEM_ID)) {
         return "long-live-the-mayor-handing-in-the-signed-form-to-councillor-catherine";
       }
-      if (held(player, FORM_7R4_5H_ITEM_ID)) {
-        return "long-live-the-mayor-talking-to-councillor-catherine-after-giving-all-correct-answers";
-      }
-      return "long-live-the-mayor-reclaiming-the-form-after-losing-it";
+      // Without room for it she asks for some there, whether the form is due or lost.
+      return ownsForm2(player) || freeSlots(player) < 1
+        ? "long-live-the-mayor-talking-to-councillor-catherine-after-giving-all-correct-answers"
+        : FORM2_LOST_VARIANT;
     }
     return "long-live-the-mayor-talking-to-councillor-catherine-after-handing-in-the-signed-form";
   }
@@ -451,21 +476,22 @@ module.exports = function registerCurrentAffairsQuest(api) {
       case REQUIREMENTS_CONDITION_ID:
         return !meetsRequirements(player);
       case FORM_INCOMPLETE_CONDITION_ID:
-        return !formAnswers(player);
+        return !carriesFilledForm(player);
       case FORM_COMPLETE_CONDITION_ID:
-        return Boolean(formAnswers(player));
+        return carriesFilledForm(player);
       case HARRY_FULL_CONDITION_ID:
-        return freeSlots(player) < 2;
+        return freeSlots(player) < KIT_SLOTS;
       case HARRY_POOR_CONDITION_ID:
         return !held(player, COINS_ITEM_ID, KIT_PRICE);
       case HARRY_KIT_ROOM_CONDITION_ID:
-        return freeSlots(player) >= 2;
+        return freeSlots(player) >= missingKit(player).length;
       case DUCK_ROOM_CONDITION_ID:
         return freeSlots(player) >= 1;
       case HARRY_KIT_NO_ROOM_CONDITION_ID:
-        return freeSlots(player) < 2;
-      case AUDIT_NO_ROOM_CONDITION_ID:
+        return freeSlots(player) < missingKit(player).length;
       case FORM2_NO_ROOM_CONDITION_ID:
+        return !ownsForm2(player) && freeSlots(player) < 1;
+      case AUDIT_NO_ROOM_CONDITION_ID:
       case DUCK_NO_ROOM_CONDITION_ID:
       case FINAL_NO_ROOM_CONDITION_ID:
         return freeSlots(player) < 1;
@@ -480,10 +506,10 @@ module.exports = function registerCurrentAffairsQuest(api) {
       case AUDIT_FAILED_CONDITION_ID:
         return true;
       case MAYOR_LOST_CONDITION_ID:
-        return !held(player, MAYOR_ITEM_ID);
+        return !owns(player, MAYOR_ITEM_ID);
       case ARHEIN_LOST_MAYOR_CONDITION_ID:
         // A banked mayor isn't lost (inferred; Wiki: "If the player has lost the Mayor of Catherby").
-        return quest.isComplete(player) && !held(player, MAYOR_ITEM_ID) && !banked(player, MAYOR_ITEM_ID);
+        return quest.isComplete(player) && !owns(player, MAYOR_ITEM_ID);
       default:
         return null;
     }
@@ -591,6 +617,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (wrong.length === 0) {
       audits.delete(player);
       if (quest.getStage(player) < STAGE_FORM2_GIVEN) quest.setStage(player, STAGE_FORM2_GIVEN);
+      player.setAttribute(FORM2_OWED_ATTRIBUTE, true);
       // Capture 3467 leaves the completed form's answers and correctness bits
       // in place after the audit; they are part of the saved post-quest state.
       const packet = player.getPacketSender();
@@ -638,7 +665,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
       if (text.startsWith(ARHEIN_INTRO_LINE)) {
         event.before = () => setFlag(player, ARHEIN_MET_ATTRIBUTE, VARBIT_ARHEIN_MET);
       } else if (text.startsWith(HARRY_TOLD_LINE) && quest.getStage(player) === STAGE_FORM_HANDED_IN) {
-        event.before = () => quest.setStage(player, STAGE_MAYOR_CAUGHT);
+        event.before = () => quest.setStage(player, STAGE_MAYOR_NEEDED);
       } else if (text === MAYOR_CHAINED_LINE && isMayorChained(player)) {
         event.before = () => {
           if (quest.getStage(player) < STAGE_MAYOR_CHAINED) quest.setStage(player, STAGE_MAYOR_CHAINED);
@@ -675,6 +702,141 @@ module.exports = function registerCurrentAffairsQuest(api) {
     event.box = box === "statement" ? { statement: true } : { items: box };
   }
 
+  /** Ends the talk at this box, which does not show: what it hands over or takes is not there (any more). */
+  function refuse(event) {
+    event.handled = true;
+    event.end = true;
+    event.box = undefined;
+  }
+
+  /** Gives the items, or ends the talk with nothing given when they do not all fit. Whether they were given. */
+  function handOver(event, ...itemIds) {
+    const { player } = event;
+    if (freeSlots(player) < itemIds.length) {
+      refuse(event);
+      player.sendMessage(NO_ROOM);
+      return false;
+    }
+    for (const itemId of itemIds) player.getInventory().adds(itemId, 1);
+    return true;
+  }
+
+  /** "Councillor Catherine hands you a form." (cr-4p): at the first talk, or after losing it. */
+  function giveForm(event) {
+    const { player } = event;
+    if (owns(player, FORM_CR_4P_ITEM_ID)) return refuse(event);
+    if (!handOver(event, FORM_CR_4P_ITEM_ID)) return;
+    player.setAttribute(FORM_ANSWERS_ATTRIBUTE, "");
+    sendFormAnswerVarbits(player, null);
+    if (quest.getStage(player) <= STAGE_FORM_GIVEN) quest.setStage(player, STAGE_FORM_GIVEN);
+  }
+
+  /**
+   * "Mercifully, it looks like the form is finished.": the answers are saved. Filling the form is a sub-step of
+   * stage 10; Quest Helper keys it on the q1-q8 varbits rather than the stage, so the stage does not move here.
+   */
+  function saveAnswers(event) {
+    const { player } = event;
+    const state = fillStates.get(player);
+    fillStates.delete(player);
+    const answers = (state?.answers ?? []).filter((value) => Number.isInteger(value));
+    if (answers.length < QUESTION_COUNT || quest.getStage(player) >= STAGE_FORM_HANDED_IN
+      || !held(player, FORM_CR_4P_ITEM_ID) || !held(player, CHARCOAL_ITEM_ID)) return refuse(event);
+    player.setAttribute(FORM_ANSWERS_ATTRIBUTE, answers.join(""));
+    sendFormAnswerVarbits(player, answers);
+  }
+
+  /**
+   * "Councillor Catherine takes the completed form." The answers stay in the persisted attribute: Catherine's audit
+   * still has to compare against them. 3467: 18285 here, the stage at her closing "Then I wish you a very good day.".
+   */
+  function takeForm(event) {
+    const { player } = event;
+    if (!carriesFilledForm(player)) return refuse(event);
+    player.getInventory().deleteNumber(FORM_CR_4P_ITEM_ID, 1);
+    setFlag(player, FORM_HANDED_IN_ATTRIBUTE, VARBIT_FORM_GIVEN);
+  }
+
+  /** "You buy a mayoral election kit from Harry for 50 coins." */
+  function buyKit(event) {
+    const { player } = event;
+    if (player.getAttribute(KIT_BOUGHT_ATTRIBUTE) === true || !held(player, COINS_ITEM_ID, KIT_PRICE)) return refuse(event);
+    if (!handOver(event, MAYORAL_FISHBOWL_ITEM_ID, TINY_NET_ITEM_ID)) return;
+    player.getInventory().deleteNumber(COINS_ITEM_ID, KIT_PRICE);
+    player.setAttribute(KIT_BOUGHT_ATTRIBUTE, true);
+    player.getPacketSender().sendVarbit(VARBIT_KIT_PURCHASED, 1);
+  }
+
+  /** "Harry gives you a tiny net and a mayoral fishbowl.": what is lost of the kit. */
+  function replaceKit(event) {
+    const missing = missingKit(event.player);
+    if (missing.length === 0) return refuse(event);
+    handOver(event, ...missing);
+  }
+
+  function showMayor(event) {
+    if (!held(event.player, MAYOR_ITEM_ID)) refuse(event);
+  }
+
+  /** "Arhein places a small chain in the bowl.": 3467 moves the stage at the player's "I'll head over there right away." that follows. */
+  function chainMayor(event) {
+    const { player } = event;
+    if (!held(player, MAYOR_ITEM_ID)) return refuse(event);
+    player.setAttribute(MAYOR_CHAINED_ATTRIBUTE, true);
+  }
+
+  /** "Councillor Catherine hands you a form." (7r4-5h): once the audit is passed, or after losing it. */
+  function giveForm2(event) {
+    const { player } = event;
+    if (ownsForm2(player)) return refuse(event);
+    if (!handOver(event, FORM_7R4_5H_ITEM_ID)) return;
+    player.setAttribute(FORM2_OWED_ATTRIBUTE, false);
+    player.getPacketSender().sendVarbit(VARBIT_FORM2_GIVEN, 1);
+  }
+
+  /** "Councillor Catherine takes the completed form and stamps it." */
+  function takeSignedForm(event) {
+    const { player } = event;
+    if (!held(player, FORM_7R4_5H_SIGNED_ITEM_ID)) return refuse(event);
+    player.getInventory().deleteNumber(FORM_7R4_5H_SIGNED_ITEM_ID, 1);
+    if (quest.getStage(player) < STAGE_SIGNED_HANDED_IN) quest.setStage(player, STAGE_SIGNED_HANDED_IN);
+  }
+
+  /** "Arhein hands you the duck.": for the test, or after losing him. */
+  function giveDuck(event) {
+    const { player } = event;
+    if (ownsDuck(player)) return refuse(event);
+    if (!handOver(event, CURRENT_DUCK_ITEM_ID)) return;
+    if (quest.getStage(player) < STAGE_DUCK_GIVEN) quest.setStage(player, STAGE_DUCK_GIVEN);
+  }
+
+  /** "Arhein gives you a new mayor." */
+  function giveNewMayor(event) {
+    const { player } = event;
+    if (owns(player, MAYOR_ITEM_ID)) return refuse(event);
+    if (!handOver(event, MAYOR_ITEM_ID)) return;
+    player.setAttribute(MAYORS_ASKED_ATTRIBUTE, mayorsAsked(player) + 1);
+  }
+
+  /** Message step id -> what its box gives, takes or shows; each checks again there, as the talk may have begun long before. */
+  const HAND_OVERS = Object.freeze({
+    [FORM_GIVEN_ACTION_ID]: giveForm,
+    [FORM_FINISHED_ACTION_ID]: saveAnswers,
+    [FORM_TAKEN_ACTION_ID]: takeForm,
+    [BUY_KIT_ACTION_ID]: buyKit,
+    [KIT_REPLACED_ACTION_ID]: replaceKit,
+    [MAYOR_SHOWN_TO_ARHEIN_ID]: showMayor,
+    [MAYOR_SHOWN_TO_CATHERINE_ID]: showMayor,
+    [MAYOR_CHAINED_ACTION_ID]: chainMayor,
+    [FORM2_GIVEN_ACTION_ID]: giveForm2,
+    [FORM2_RECLAIMED_ACTION_ID]: giveForm2,
+    [SIGNED_TAKEN_ACTION_ID]: takeSignedForm,
+    [DUCK_GIVEN_ACTION_ID]: giveDuck,
+    [DUCK_REPLACED_ACTION_ID]: giveDuck,
+    [NEW_MAYOR_ACTION_ID]: giveNewMayor,
+    [ARHEIN_NEW_MAYOR_ACTION_ID]: giveNewMayor,
+  });
+
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (event.action === AUDIT_ANSWER_ACTION || event.action === AUDIT_FINISH_ACTION) {
@@ -688,106 +850,13 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (!stepId) return;
     if (event.kind === "message") boxMessage(event);
     // A filled form goes straight to being taken in 3467: no "looks over" box, no second "Yes, I have it here."
-    if (stepId === FORM_LOOKED_OVER_ID && formAnswers(player)) {
+    if (stepId === FORM_LOOKED_OVER_ID && carriesFilledForm(player)) {
       event.box = undefined;
       event.handled = true;
       skipRepeatedYes.add(player);
       return;
     }
-
-    // Form cr-4p given (first Catherine talk, or after destroying the form).
-    if (stepId === FORM_GIVEN_ACTION_ID) {
-      if (held(player, FORM_CR_4P_ITEM_ID)) return;
-      player.getInventory().adds(FORM_CR_4P_ITEM_ID, 1);
-      player.setAttribute(FORM_ANSWERS_ATTRIBUTE, "");
-      sendFormAnswerVarbits(player, null);
-      const stage = quest.getStage(player);
-      if (stage <= STAGE_FORM_GIVEN) {
-        quest.setStage(player, STAGE_FORM_GIVEN);
-      }
-      return;
-    }
-    // "Mercifully, it looks like the form is finished." - save the answers.
-    if (stepId === FORM_FINISHED_ACTION_ID) {
-      const state = fillStates.get(player);
-      fillStates.delete(player);
-      if (!state || !held(player, FORM_CR_4P_ITEM_ID)) return;
-      if (quest.getStage(player) >= STAGE_FORM_HANDED_IN) return;
-      const complete = state.answers.filter((value) => Number.isInteger(value)).length;
-      if (complete < QUESTION_COUNT) return;
-      player.setAttribute(FORM_ANSWERS_ATTRIBUTE, state.answers.join(""));
-      sendFormAnswerVarbits(player, state.answers);
-      // Filling the form is a sub-step of stage 10; Quest Helper keys it on the
-      // q1-q8 varbits rather than the stage, so the stage does not move here.
-      return;
-    }
-    // "Councillor Catherine takes the completed form." The answers stay in the
-    // persisted attribute: Catherine's audit still has to compare against them.
-    // 3467: 18285 here, the stage at her closing "Then I wish you a very good day.".
-    if (stepId === FORM_TAKEN_ACTION_ID) {
-      if (!held(player, FORM_CR_4P_ITEM_ID)) return;
-      player.getInventory().deleteNumber(FORM_CR_4P_ITEM_ID, 1);
-      setFlag(player, FORM_HANDED_IN_ATTRIBUTE, VARBIT_FORM_GIVEN);
-      return;
-    }
-    // "You buy a mayoral election kit from Harry for 50 coins."
-    if (stepId === BUY_KIT_ACTION_ID) {
-      if (player.getAttribute(KIT_BOUGHT_ATTRIBUTE) === true) return;
-      if (held(player, MAYORAL_FISHBOWL_ITEM_ID) || !held(player, COINS_ITEM_ID, KIT_PRICE)) return;
-      player.getInventory().deleteNumber(COINS_ITEM_ID, KIT_PRICE);
-      player.getInventory().adds(MAYORAL_FISHBOWL_ITEM_ID, 1);
-      player.getInventory().adds(TINY_NET_ITEM_ID, 1);
-      player.setAttribute(KIT_BOUGHT_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_KIT_PURCHASED, 1);
-      return;
-    }
-    // "Harry gives you a tiny net and a mayoral fishbowl." (lost kit)
-    if (stepId === KIT_REPLACED_ACTION_ID) {
-      if (!held(player, MAYORAL_FISHBOWL_ITEM_ID)) player.getInventory().adds(MAYORAL_FISHBOWL_ITEM_ID, 1);
-      if (!held(player, TINY_NET_ITEM_ID)) player.getInventory().adds(TINY_NET_ITEM_ID, 1);
-      return;
-    }
-    // "Arhein places a small chain in the bowl."
-    // 3467 moves the stage at the player's "I'll head over there right away." that follows.
-    if (stepId === MAYOR_CHAINED_ACTION_ID) {
-      player.setAttribute(MAYOR_CHAINED_ATTRIBUTE, true);
-      return;
-    }
-    // "Councillor Catherine hands you a form." (7r4-5h, audit passed)
-    if (stepId === FORM2_GIVEN_ACTION_ID || stepId === FORM2_RECLAIMED_ACTION_ID) {
-      if (
-        freeSlots(player) >= 1 &&
-        !held(player, FORM_7R4_5H_ITEM_ID) &&
-        !held(player, FORM_7R4_5H_SIGNED_ITEM_ID)
-      ) {
-        player.getInventory().adds(FORM_7R4_5H_ITEM_ID, 1);
-      }
-      if (stepId === FORM2_GIVEN_ACTION_ID) {
-        player.getPacketSender().sendVarbit(VARBIT_FORM2_GIVEN, 1);
-        if (quest.getStage(player) < STAGE_FORM2_GIVEN) quest.setStage(player, STAGE_FORM2_GIVEN);
-      }
-      return;
-    }
-    // "Councillor Catherine takes the completed form and stamps it."
-    if (stepId === SIGNED_TAKEN_ACTION_ID) {
-      if (!held(player, FORM_7R4_5H_SIGNED_ITEM_ID)) return;
-      player.getInventory().deleteNumber(FORM_7R4_5H_SIGNED_ITEM_ID, 1);
-      if (quest.getStage(player) < STAGE_SIGNED_HANDED_IN) quest.setStage(player, STAGE_SIGNED_HANDED_IN);
-      return;
-    }
-    // "Arhein hands you the duck."
-    if (stepId === DUCK_GIVEN_ACTION_ID || stepId === DUCK_REPLACED_ACTION_ID) {
-      if (!held(player, CURRENT_DUCK_ITEM_ID)) player.getInventory().adds(CURRENT_DUCK_ITEM_ID, 1);
-      if (quest.getStage(player) < STAGE_DUCK_GIVEN) quest.setStage(player, STAGE_DUCK_GIVEN);
-      return;
-    }
-    // "Arhein gives you a new mayor."
-    if (stepId === NEW_MAYOR_ACTION_ID || stepId === ARHEIN_NEW_MAYOR_ACTION_ID) {
-      if (held(player, MAYOR_ITEM_ID)) return;
-      player.getInventory().adds(MAYOR_ITEM_ID, 1);
-      player.setAttribute(MAYORS_ASKED_ATTRIBUTE, mayorsAsked(player) + 1);
-      return;
-    }
+    HAND_OVERS[stepId]?.(event);
     if (stepId === COMPLETE_ACTION_ID) {
       event.handled = true;
       event.end = true;
@@ -861,10 +930,14 @@ module.exports = function registerCurrentAffairsQuest(api) {
     talks.play(event.player, MAYOR_NPC_ID, MAYOR_PAGE, CONSULT_VARIANT);
   }
 
+  const lastFeed = new WeakMap();
+
   function feedMayor(event) {
     event.handled = true;
     const { player } = event;
-    if (!held(player, FISH_FOOD_ITEM_ID)) return;
+    const tick = api.core.World.getProcessCycle();
+    if (!held(player, FISH_FOOD_ITEM_ID) || lastFeed.get(player) === tick) return;
+    lastFeed.set(player, tick);
     player.getInventory().deleteNumber(FISH_FOOD_ITEM_ID, 1);
     talks.play(player, MAYOR_NPC_ID, MAYOR_PAGE, FISH_FOOD_VARIANT);
   }
@@ -885,13 +958,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
       talks.play(player, MAYOR_NPC_ID, PAGE, SIGN_FORM_VARIANT);
       return;
     }
-    if (other === FISH_FOOD_ITEM_ID) {
-      if (!held(player, FISH_FOOD_ITEM_ID)) return false;
-      event.handled = true;
-      player.getInventory().deleteNumber(FISH_FOOD_ITEM_ID, 1);
-      talks.play(player, MAYOR_NPC_ID, MAYOR_PAGE, FISH_FOOD_VARIANT);
-      return;
-    }
+    if (other === FISH_FOOD_ITEM_ID) return feedMayor(event);
     return false;
   }
 
@@ -904,16 +971,21 @@ module.exports = function registerCurrentAffairsQuest(api) {
     event.handled = true;
     if (quest.getStage(player) < STAGE_FORM_GIVEN || quest.isComplete(player)) return;
     if (held(player, CHARCOAL_ITEM_ID)) return;
+    if (freeSlots(player) < 1) {
+      player.sendMessage(NO_ROOM);
+      return;
+    }
     player.getInventory().adds(CHARCOAL_ITEM_ID, 1);
     talks.play(player, CATHERINE_NPC_ID, PAGE, CABINET_SEARCH_VARIANT);
   }
 
+  const canCatchMayor = (player) => held(player, TINY_NET_ITEM_ID) && held(player, MAYORAL_FISHBOWL_ITEM_ID) && !owns(player, MAYOR_ITEM_ID);
+
   function catchMayor(event) {
     const { player } = event;
     const stage = quest.getStage(player);
-    if (stage < STAGE_FORM_HANDED_IN || quest.isComplete(player)) return;
-    if (!held(player, TINY_NET_ITEM_ID) || !held(player, MAYORAL_FISHBOWL_ITEM_ID)) return;
-    if (held(player, MAYOR_ITEM_ID)) return;
+    // Not before Arhein has explained what the mayor is.
+    if (stage < STAGE_MAYOR_NEEDED || quest.isComplete(player) || !canCatchMayor(player)) return;
     event.handled = true;
     // 3467: the net goes in a tick after the player stops by the tank.
     const { CountdownTask, TaskManager } = api.core;
@@ -921,13 +993,12 @@ module.exports = function registerCurrentAffairsQuest(api) {
   }
 
   function landMayor(player) {
-    if (!held(player, TINY_NET_ITEM_ID) || !held(player, MAYORAL_FISHBOWL_ITEM_ID) || held(player, MAYOR_ITEM_ID)) return;
+    if (!canCatchMayor(player)) return;
     player.performAnimation(new api.core.Animation(CATCH_ANIMATION));
     player.getPacketSender().sendSound(CATCH_SOUND, 1, 0);
     player.getInventory().deleteNumber(MAYORAL_FISHBOWL_ITEM_ID, 1);
     player.getInventory().adds(MAYOR_ITEM_ID, 1);
     player.getSkillManager().addExperiences(Skill.FISHING, CATCH_FISHING_XP);
-    if (quest.getStage(player) < STAGE_MAYOR_CAUGHT) quest.setStage(player, STAGE_MAYOR_CAUGHT);
     talks.play(player, HARRY_NPC_ID, PAGE, CATCH_MAYOR_VARIANT);
   }
 
@@ -1006,6 +1077,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (npcId === ARHEIN_NPC_ID && variant === START_VARIANT && !arheinMet(player)) return arheinIntroduction(player, npc);
     // Catherine's audit takes over once the mayor she is shown has his chain.
     if (variant === AUDIT_VARIANT && isMayorChained(player) && auditData()) return startAudit(player, npc);
+    if (variant === FORM2_LOST_VARIANT && player.getAttribute(FORM2_OWED_ATTRIBUTE) === true) return handOverForm2(player, npc);
     const select = npcId === HARRY_NPC_ID ? harryOptions : npcId === ARHEIN_NPC_ID ? arheinOptions : undefined;
     return talks.play(player, npcId, PAGE, variant, { npc, select });
   }
@@ -1031,6 +1103,12 @@ module.exports = function registerCurrentAffairsQuest(api) {
         { ...step.options[2], steps: [{ player: step.options[2].text }] },
       ],
     });
+  }
+
+  /** Form 7r4-5h, not lost but never handed over (no room, or they left): her greeting, then the rest of the passed audit. Ours. */
+  function handOverForm2(player, npc) {
+    const { intro, passed } = auditData();
+    return talks.play(player, CATHERINE_NPC_ID, PAGE, AUDIT_VARIANT, { npc, select: () => [intro[0], ...passed.slice(1)] });
   }
 
   /**
@@ -1112,7 +1190,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     packet.sendVarbit(VARBIT_HARRY_CHAT, kitBought || flag(HARRY_CHAT_ATTRIBUTE) ? 1 : 0);
     packet.sendVarbit(VARBIT_KIT_PURCHASED, kitBought ? 1 : 0);
     packet.sendVarbit(VARBIT_AUDIT_START, stage >= STAGE_FORM2_GIVEN || flag(AUDIT_STARTED_ATTRIBUTE) ? 1 : 0);
-    packet.sendVarbit(VARBIT_FORM2_GIVEN, stage >= STAGE_FORM2_GIVEN ? 1 : 0);
+    packet.sendVarbit(VARBIT_FORM2_GIVEN, stage >= STAGE_FORM2_GIVEN && !flag(FORM2_OWED_ATTRIBUTE) ? 1 : 0);
     for (let index = 0; index < QUESTION_COUNT; index++) {
       packet.sendVarbit(VARBIT_FORM_Q1_CORRECT + index, stage >= STAGE_FORM2_GIVEN ? 1 : 0);
     }
@@ -1186,7 +1264,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
         "I should show the <col=800000>mayor</col> to <col=800000>Councillor Catherine</col>.",
       ];
     }
-    if (stage >= STAGE_MAYOR_CAUGHT) {
+    if (stage >= STAGE_MAYOR_NEEDED) {
       return [
         "<str>I caught a fish to be the new Mayor of Catherby.</str>",
         "",
@@ -1244,16 +1322,17 @@ module.exports = function registerCurrentAffairsQuest(api) {
     player.getInventory().forceAdd(player, new Item(SAWMILL_COUPON_ITEM_ID, 24));
   }
 
-  api.persistAttribute(FORM_ANSWERS_ATTRIBUTE);
-  api.persistAttribute(KIT_BOUGHT_ATTRIBUTE);
-  api.persistAttribute(MAYOR_CHAINED_ATTRIBUTE);
-  api.persistAttribute(MAYORS_ASKED_ATTRIBUTE);
+  api.persistAttribute(FORM_ANSWERS_ATTRIBUTE, "");
+  api.persistAttribute(KIT_BOUGHT_ATTRIBUTE, false);
+  api.persistAttribute(MAYOR_CHAINED_ATTRIBUTE, false);
+  api.persistAttribute(MAYORS_ASKED_ATTRIBUTE, 0);
   api.persistAttribute(CURRENTS_CHARTED_ATTRIBUTE, false);
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, false);
   api.persistAttribute(ARHEIN_MET_ATTRIBUTE, false);
   api.persistAttribute(FORM_HANDED_IN_ATTRIBUTE, false);
   api.persistAttribute(HARRY_CHAT_ATTRIBUTE, false);
   api.persistAttribute(AUDIT_STARTED_ATTRIBUTE, false);
+  api.persistAttribute(FORM2_OWED_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
     key: "current_affairs",

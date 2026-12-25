@@ -16,7 +16,9 @@
 //     rd_room1_complete (659) and "Congratulations! You have solved this room's puzzle!".
 //   - Cross (7286 on the left, 7287 on the right) carrying more than 5 kg: "I really don't think I
 //     should be carrying more than 5 Kg ..." Otherwise "You carefully walk across the rickety
-//     bridge..." and the eight tiles across, one a tick.
+//     bridge..." and the eight tiles across, one a tick; the player looks on a tick after the last and is let go only
+//     after the tenth tick: a click up to then does nothing (rsprox.com 413f63545a9a43f68cd884ee46c17681 ticks 984-994,
+//     832af650e6ca474db5aba69fa37c5778 5550-5560).
 //   - Nine ticks after the crossing starts the side left behind is checked: the chicken left with
 //     the grain eats it (left: 682 and 684 to 2; right: 683 and 685 to 3), the fox left with the
 //     chicken eats it (right: 683 to 2, 681 to 3); the failure line follows the tick after.
@@ -33,6 +35,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   const CROSSING = "You carefully walk across the rickety bridge...";
   const MAX_GRAMS = 5000;
   const CHECK_AFTER = 9;
+  const HELD_AFTER_TURN = 3;
   const LEFT_END_X = 2484;
   const RIGHT_END_X = 2476;
   const BRIDGE_Y = 4972;
@@ -174,7 +177,8 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     const path = [];
     if (from === "left") for (let x = LEFT_END_X - 1; x >= RIGHT_END_X; x--) path.push([x, BRIDGE_Y]);
     else for (let x = RIGHT_END_X + 1; x <= LEFT_END_X; x++) path.push([x, BRIDGE_Y]);
-    ids.ObstacleRunner.run({ player }, [{ walk: path }], { onFinish: () => { room.crossing = false; } });
+    ids.ObstacleRunner.run({ player }, [{ walk: path }, { face: from === "left" ? [RIGHT_END_X - 1, BRIDGE_Y] : [LEFT_END_X + 1, BRIDGE_Y] },
+      { wait: HELD_AFTER_TURN }], { onFinish: () => { room.crossing = false; } });
     course.laterInside(player, CHECK_AFTER, () => check(player, room, from));
     return true;
   }

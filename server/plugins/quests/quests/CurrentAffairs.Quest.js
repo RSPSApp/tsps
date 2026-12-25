@@ -61,9 +61,9 @@
  * - The charcoal is required to use Form cr-4p's "Fill-in" but is not consumed;
  *   its refusal ("You'll need some charcoal to fill in the form with.", an item
  *   box with the form) is from rsprox 3467.
- * - Not in 3467, so from the Wiki only: the cabinet's charcoal (shown as an item
- *   box with the charcoal, like the other hand-outs), the lost-kit, lost-form,
- *   lost-duck and lost-mayor branches, and a wrong audit answer.
+ * - In no public recording found, so from the Wiki only: the lost-kit, lost-form,
+ *   lost-duck and lost-mayor branches, and a wrong audit answer. The cabinet's
+ *   charcoal box is rsprox a1f3b1ae's (t672).
  * - "Councillor Catherine looks over the form." (the Wiki's, before either
  *   branch) is not shown for a filled form in 3467, nor the repeated "Yes, I have
  *   it here."; both are kept for an unfilled form.
@@ -215,6 +215,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const CATCH_FISHING_XP = 1;
   const CONSULT_ANIMATION = 13081; // the player's, as they ask the mayor (3467)
 
+  const CABINET_SOUND = 2582; // with the charcoal's box (rsprox a1f3b1ae t672)
   const KIT_PRICE = 50;
   const KIT_SLOTS = 2;
   const NO_ROOM = "You don't have enough inventory space.";
@@ -248,7 +249,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     ["0c6vLl", [FORM_CR_4P_ITEM_ID]], // Mercifully, it looks like the form is finished.
     [FORM_LOOKED_OVER_ID, [FORM_CR_4P_ITEM_ID]], // Catherine looks over the form. (Wiki only)
     ["-1ABR0", [FORM_CR_4P_ITEM_ID]], // Catherine takes the completed form.
-    ["Nc76YA", [CHARCOAL_ITEM_ID]], // You search the cabinet and find some charcoal. (Wiki only)
+    ["Nc76YA", [CHARCOAL_ITEM_ID]], // You search the cabinet and find some charcoal. (rsprox a1f3b1ae t672)
     ["z2S7Yd", [TINY_NET_ITEM_ID, MAYORAL_FISHBOWL_ITEM_ID]], // You buy a mayoral election kit...
     ["YXGrto", [TINY_NET_ITEM_ID, MAYORAL_FISHBOWL_ITEM_ID]], // Harry gives you a tiny net... (Wiki only)
     ["Ib-MuX", [MAYORAL_FISHBOWL_ITEM_ID]], // You drop the fishbowl... (Wiki only)
@@ -977,6 +978,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
       return;
     }
     player.getInventory().adds(CHARCOAL_ITEM_ID, 1);
+    player.getPacketSender().sendSound(CABINET_SOUND, 1, 0);
     talks.play(player, CATHERINE_NPC_ID, PAGE, CABINET_SEARCH_VARIANT);
   }
 

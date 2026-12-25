@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Fishing",
+  "note": "2026-12-24, branch fix/small-skill-gaps: Rum Deal's three squid spots move between the seven tiles of recordings 1440 and 3034. Ours: 250 to 1,100 ticks between moves, and a spot that moves before the catch brings nothing. Verified by server/tests/fishing-spot-relocation.test.cjs and rum-deal-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/fishing-spot-sites.json",
+    "server/plugins/skills/fishing/Relocation.Fishing.js",
+    "server/plugins/quests/rumdeal/Brewery.RumDeal.js",
+    "server/tests/fishing-spot-relocation.test.cjs",
+    "server/tests/rum-deal-capture.test.cjs"
+  ]
+}

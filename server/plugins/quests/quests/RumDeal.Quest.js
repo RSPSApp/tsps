@@ -745,6 +745,7 @@ module.exports = function registerRumDealQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("door:toggle", guardGate);
   api.onCustomEvent("npc-drops:quest-item", questDrop);
+  api.onCustomEvent("fishing:spot-moved", brewery.spotMoved);
   api.onCanAttack(swabSpared);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);

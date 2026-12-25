@@ -328,9 +328,9 @@ the fish barrel and tackle box, and of the containers other plugins add through
 ## Superheat Item
 
 `server/plugins/skills/smithing/Superheat.Smithing.js`, a unit of the Smithing plugin (the spell is
-free-to-play). It reuses the furnace recipes: the same Smithing level, coal and XP, with the coal
-bag's coal used after the inventory's. Iron ore with two coal (and 30 Smithing) makes steel,
-otherwise iron, never failing (Wiki). 43 Magic, 4 fire and 1 nature rune, 53 Magic XP, one
+free-to-play). It reuses the furnace recipes: the same Smithing level (but 10 for blurite, a furnace's
+13), coal and XP, with the coal bag's coal used after the inventory's. Iron ore with two coal (and 30
+Smithing) makes steel, otherwise iron, never failing (Wiki). 43 Magic, 4 fire and 1 nature rune, 53 Magic XP, one
 cast every 3 ticks.
 
 Captured (rev 227, recordings 100, 1749, 1834, 1835): sequence 725 (`human_castsuperheatitem`)

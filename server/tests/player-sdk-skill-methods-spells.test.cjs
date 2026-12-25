@@ -23,6 +23,10 @@ test("skillMethods: the spells cast on items, on yourself and on the world", asy
   assert.deepEqual([steel.level, steel.xp, steel.outputs, steel.at.on, steel.skills], [43, 53, ["Steel bar"], "Iron ore", { Smithing: 30 }]);
   assert.deepEqual(costs(steel), ["1 Iron ore", "1 Nature rune", "2 Coal", "4 Fire rune"]);
 
+  // Wiki (Blurite bar): 10 Smithing by the spell, 13 at a furnace.
+  assert.deepEqual(spell("Blurite bar").skills, { Smithing: 10 });
+  assert.deepEqual([spell("Blurite bar").members, spell("Blurite bar").quests], [true, ["The Knight's Sword"]]);
+
   // Wiki: Lvl-1 Enchant, level 7, 17.5 XP: a sapphire ring becomes a ring of recoil.
   const recoil = spell("Ring of recoil");
   assert.deepEqual([recoil.level, recoil.xp, recoil.at.spell, recoil.at.on, recoil.at.cast], [7, 17.5, "Lvl-1 Enchant", "Sapphire ring", "item"]);

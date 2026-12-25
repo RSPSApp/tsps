@@ -65,7 +65,7 @@ function addSpells({ core, add, methods, itemName, named, membersItem, runesOf, 
       item !== core.ItemIds.COAL && item !== core.ItemIds.ELEMENTAL_ORE && smelts.find((other) => other.ingredients.some(([id]) => id === item)) === recipe);
     if (!ore) continue;
     normal({ name: Superheat.SPELL_NAME, runes: cacheCost(Superheat.SPELL_NAME).runes, level: Superheat.LEVEL, xp: Superheat.MAGIC_XP, cast: "item", at: { on: itemName(ore[0]) },
-      uses: recipe.ingredients.map(([item, count]) => one(item, count)), makes: itemName(recipe.barId), skills: { Smithing: recipe.level },
+      uses: recipe.ingredients.map(([item, count]) => one(item, count)), makes: itemName(recipe.barId), skills: { Smithing: Superheat.smithingLevelFor(recipe) },
       quests: recipe.quest ? [recipe.quest] : [], members: recipe.members === true });
   }
   for (const enchant of require("../plugins/skills/Spells.EnchantJewellery").enchantSpells()) {

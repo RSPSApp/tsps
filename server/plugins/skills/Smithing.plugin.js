@@ -61,6 +61,7 @@ module.exports = {
   SMELTING_SKILLMULTI_OP_FLAGS: Smelting.SMELTING_SKILLMULTI_OP_FLAGS,
   quantityForSmeltAction: Smelting.quantityForSmeltAction,
   hasIngredients: Smelting.hasIngredients,
+  recipeRefusal: Smelting.recipeRefusal,
   consumeIngredients: Smelting.consumeIngredients,
   smeltingXp: Smelting.smeltingXp,
   resolveCatalyst: Smelting.resolveCatalyst,

@@ -7,10 +7,11 @@
  * - Common: both quests' bones, progress and client variables; Talk: the conversations and hand-ins;
  * - Vinegar: pouring, adding and polishing; Journal: the journals and the Wish-list (loc 14010 at 3361,3507).
  *
- * The bones drop from npc-drops.json's rows, always, while their quest wants them (`npc-drops:quest-item`).
+ * The bones drop from npc-drops.json's rows, always, while their quest wants them (`npc-drops:quest-item`);
+ * quest I's lie there for their killer alone (OWN_DROP).
  * Rewards (tick 1451): 1 Quest Point, 500 Cooking and 500 Prayer XP; the scroll shows the goblin skull in vinegar.
  */
-const { common: createCommon, ATTRIBUTE, STAGE_COMPLETE, STAGE_STARTED, VARP_I } = require("../ragandboneman/Common.RagAndBoneMan");
+const { common: createCommon, ATTRIBUTE, OWN_DROP, STAGE_COMPLETE, STAGE_STARTED, VARP_I } = require("../ragandboneman/Common.RagAndBoneMan");
 const { createJournal } = require("../ragandboneman/Journal.RagAndBoneMan");
 const { createTalk } = require("../ragandboneman/Talk.RagAndBoneMan");
 const { createVinegar } = require("../ragandboneman/Vinegar.RagAndBoneMan");
@@ -36,6 +37,11 @@ module.exports = function registerRagAndBoneManIQuest(api) {
     const bone = common.byRaw.get(event.itemId);
     if (!bone) return;
     event.allowed = bone.collection.active(event.player) && !bone.collection.handed(event.player, bone);
+  }
+
+  /** Quest II's bones keep the ordinary untradeable drop's time: no recording read for this shows one fall. */
+  function bonesLie({ drops }) {
+    for (const drop of drops) if (common.byRaw.get(drop.itemId)?.collection === common.first) drop.ground = OWN_DROP;
   }
 
   function login({ player }) {
@@ -86,5 +92,6 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   api.onPlayerDisconnect(vinegar.stop);
   api.onObjectInteraction("Wish-list", { Read: journal.readWishList });
   api.onCustomEvent("npc-drops:quest-item", questItem);
+  api.onCustomEvent("npc-drops:roll", bonesLie);
   api.onPlayerLogin(login);
 };

@@ -20,6 +20,15 @@ the hand-ins, the Wish-list and Fortunato. The plugin is `server/plugins/quests/
 units of both quests in `server/plugins/quests/ragandboneman/`. The words are quest-owned steps in
 `Talk.RagAndBoneMan.js`: the Wiki's transcripts (`npc-dialogues.json`) are still those from before the update.
 
+Public rsprox.com recordings of the quest after that update, all on normal worlds in revision 243, checked against the
+plugin tick by tick; a tick below is given with the first eight letters of its recording:
+
+| Recording | What it has |
+| --- | --- |
+| 2f5a28894bd54e37a3d1778795f5e321, 2b82125644cd40f6a8c1c3f1f4a25beb | the whole quest |
+| 856ff56a65f94e8398560e9fd974f94e, 6d7bb68cf2d04622b12402561fe85261 | the polishing and the end |
+| ffc012360e5f4448b061a0bc83a72ef8, 9b261fadf99243998a5fdf87eefecd38, 66fe4088bd8142a8b1b607dc7731aa85 | the start |
+
 ## Variables
 
 | Variable | Value | Set by |
@@ -43,9 +52,14 @@ units of both quests in `server/plugins/quests/ragandboneman/`. The words are qu
   empty pot answers "You'll need to fill the pot with vinegar first." (I t885).
 - **Polishing** (II t5279-t5302). On a fire: animation 897 and synth 2577, three ticks later the polished bone and the
   empty pot, a tick later the next bone. No Cooking experience.
+- **Not sent.** varp 716 gains bit 2 as the bones are handed in (2f5a2889 t1593, 2b821256 t1749, 856ff56a t1241, 6d7bb68c
+  t19049). The cache names no varbit there and nothing in the client is known to read it.
 - **Completion** (I t1451): 1 Quest Point, 500 Cooking and 500 Prayer XP, jingle 152. Closing the scroll goes straight on to his offer
   of quest II (I t1455).
-- **Drops.** The bones always drop while their quest wants them (`npc-drops.json`, `npc-drops:quest-item`).
+- **Drops.** The bones always drop while their quest wants them (`npc-drops.json`, `npc-drops:quest-item`). Quest I's lie
+  there for their killer alone, with no public time, for 200 ticks (2f5a2889 t608-t966, 2b821256 t646-t1117, 9b261fad
+  t11264, 66fe4088 t9948). Quest II's keep the server's ordinary drop: 300 ticks, with 100 as its private time. Nobody else
+  sees those either, since an untradeable drop is never shown to others. None of these recordings shows one fall.
 
 ## Not in either recording
 

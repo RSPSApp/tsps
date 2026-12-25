@@ -65,7 +65,7 @@ function actor(t, attributes = {}, items = []) {
   connection.player = p;
   p.getSession().setPlayer(p);
   p.getSession().setTurnPacketProcessor(() => connection.processTurnPackets());
-  const log = [];
+  const log = [], frames = [];
   const sender = p.getPacketSender();
   const spy = (target, method, note) => {
     const real = target[method];
@@ -80,6 +80,7 @@ function actor(t, attributes = {}, items = []) {
   spy(sender, 'sendVarbit', (id, value) => [2044, 2047, 2048, 2049, 16875, 16876].includes(id) && ['varbit', id, value]);
   spy(sender, 'sendClientScript', (id, ...args) => id === 418 && ['script', id, ...args]);
   spy(sender, 'sendInterfaceScript', (id, args) => id === 2046 && ['script', id, ...args]);
+  spy(p.getSession(), 'sendClientPacket', (frame) => void frames.push(frame));
   const npcs = [];
   t.after(() => {
     core.TaskManager.cancelTasks(p);
@@ -103,6 +104,7 @@ function actor(t, attributes = {}, items = []) {
     },
     oom() { return (self.old ??= self.npc(core.NpcIdentifiers.ODD_OLD_MAN, ...OOM_TILE)); },
     send: (message) => connection.dispatch([message]),
+    frames,
     /** Talk-to, then every line, box and menu up to the end or the first menu with no choice left. */
     async talk(npc = self.oom(), choices = []) {
       const option = npc.getCurrentDefinition(p).getActions().findIndex((action) => action === 'Talk-to');
@@ -565,4 +567,51 @@ test('Rag and Bone Man II needs only the first quest', async (t) => {
   const said = await a.talk();
   assert.equal(said[0], 'OOM: Oh, hello there. Can I help you with something?');
   assert.equal(questII().getStage(a.p), 0);
+});
+
+// ---------------------------------------------------------------------------
+// Against the public rsprox.com recordings of quest I after the update (ids in docs/quests/rag-and-bone-man-i)
+// ---------------------------------------------------------------------------
+
+/** The ground items of these ids that the client was sent (packets 54 and 55): what, and for how many ticks. */
+function groundItems(a, ids) {
+  const seen = [];
+  for (const frame of a.frames) {
+    if (frame[0] !== 54 && frame[0] !== 55) continue;
+    for (let i = 0, at = 3 + 6; i < frame.readUInt16BE(3 + 4); i++, at += 34) {
+      const itemId = frame.readUInt16BE(at + 4), created = frame.readInt32BE(at + 15), until = frame.readInt32BE(at + 19);
+      if (ids.includes(itemId)) seen.push({ itemId, publicAfter: until && until - created, lies: frame.readInt32BE(at + 23) - created });
+    }
+  }
+  return seen;
+}
+
+test("quest I's bones lie 200 ticks with no public time, and only their killer is sent them (2f5a2889 t608-t966)", (t) => {
+  const FOES = { GOBLIN_SKULL: 'GOBLIN', BEAR_RIBS: 'GRIZZLY_BEAR', BIG_FROG_LEG: 'BIG_FROG', RAM_SKULL: 'RAM', UNICORN_BONE: 'UNICORN',
+    MONKEY_PAW: 'MONKEY_4', GIANT_RAT_BONE: 'GIANT_RAT', GIANT_BAT_WING: 'GIANT_BAT' };
+  const a = actor(t, { [A.stageI]: 1 }), bystander = actor(t, { [A.stageI]: 1 });
+  a.tick();
+  for (const foe of Object.values(FOES)) PM.emitNpcDeath({ npc: a.npc(core.NpcIdentifiers[foe], ...OOM_TILE), npcId: core.NpcIdentifiers[foe], killer: a.p });
+  const ids = byName(I_NAMES);
+  const lying = () => core.ItemOnGroundManager.ownedBy(a.p.getUsername()).filter((entry) => ids.includes(entry.getItem().getId()));
+  a.tick();
+  const sent = groundItems(a, ids);
+  assert.deepEqual([...new Set(sent.map((entry) => entry.itemId))].sort(), [...ids].sort(), 'one of each');
+  for (const entry of sent) assert.deepEqual([entry.publicAfter, entry.lies], [0, 200]);
+  a.tick(197);
+  assert.equal(lying().length, 8);
+  a.tick(3);
+  assert.equal(lying().length, 0, 'gone after 200');
+  assert.deepEqual(groundItems(bystander, ids), [], 'nobody else was sent one');
+});
+
+test("quest II's bones keep the server's ordinary time for an untradeable drop", (t) => {
+  const a = actor(t, { [A.stageI]: 2, [A.stageII]: 1 }), bystander = actor(t);
+  a.tick();
+  PM.emitNpcDeath({ npc: a.npc(core.NpcIdentifiers.WOLF, ...OOM_TILE), npcId: core.NpcIdentifiers.WOLF, killer: a.p });
+  a.tick();
+  const [bone] = groundItems(a, [I.WOLF_BONE]);
+  assert.deepEqual([bone.publicAfter, bone.lies], [100, 300]);
+  a.tick(150);
+  assert.deepEqual(groundItems(bystander, [I.WOLF_BONE]), []);
 });

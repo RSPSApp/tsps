@@ -1,48 +1,62 @@
 // Run after `yarn build`: node --test tests/canifis-werewolves-turn-back.test.cjs
 // A Canifis citizen that became a werewolf is a citizen again 499 ticks after the change, at home and unhurt, whatever the
-// fight was doing (rsprox 365, 1850 and 91: plugins/npcs/CanifisCitizens.plugin.js). Real Attack clicks, every plugin loaded.
+// fight was doing, and all along the same NPC under the same index (rsprox 365, 1850 and 91:
+// plugins/npcs/CanifisCitizens.plugin.js). Real Attack clicks, every plugin loaded.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 const { dispatchClientMessages } = require("../dist/net/NetworkBuilder");
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const Cannon = require("../plugins/items/dwarfcannon/Firing.DwarfCannon");
 
 const WEREWOLF_TICKS = 499;
-/** Where Boris is placed (data/definitions/npc-spawns.json). */
-const HOME = [3489, 3490];
-const BORIS = 2613, BORIS_WOLF = 2593;
+/** Two citizens, and where they are placed (data/definitions/npc-spawns.json): Alexis upstairs. */
+const BORIS = { human: 2613, wolf: 2593, home: [3489, 3490, 0] };
+const ALEXIS = { human: 2623, wolf: 2603, home: [3499, 3474, 1] };
+const HOME = BORIS.home;
 const FAR_AWAY = [3222, 3218, 0];
 
-const citizens = (s) => [...s.core.World.getNpcs()].filter((npc) => npc?.getRealId?.() === BORIS);
-const at = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+const citizens = (s) => [...s.core.World.getNpcs()].filter((npc) => npc?.getRealId?.() === s.who.human);
+const at = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY(), mobile.getLocation().getZ()];
 const move = (s, player, [x, y, z = 0]) => player.moveTo(new s.core.Location(x, y, z));
-const beside = (npc) => [at(npc)[0] + 1, at(npc)[1]];
+const beside = (npc) => [at(npc)[0] + 1, at(npc)[1], at(npc)[2]];
 
+/** An Attack click as a client sends it: the index and the option's place, whatever has become of the NPC since. */
 function attack(s, npc, player = s.player) {
   const { actions } = s.core.CacheDefinitions.getNpc(npc.getId());
-  assert.equal(dispatchClientMessages(player, [{ type: "npc_option", index: npc.getIndex(), clickType: actions.indexOf("Attack") + 1 }]), true);
+  assert.equal(dispatchClientMessages(player, [{ type: "npc_option", index: s.index, clickType: actions.indexOf("Attack") + 1 }]), true);
 }
 /** Attacks until the citizen changes. */
 async function change(s, npc, player = s.player) {
   attack(s, npc, player);
-  for (let i = 0; i < 20 && npc.getId() !== BORIS_WOLF; i++) await s.step(1);
-  assert.equal(npc.getId(), BORIS_WOLF, "the blow makes him a werewolf");
+  for (let i = 0; i < 20 && npc.getId() !== s.who.wolf; i++) await s.step(1);
+  assert.equal(npc.getId(), s.who.wolf, "the blow makes a werewolf");
+  s.changed = s.core.World.getProcessCycle();
 }
 
-/** A weak player beside Boris, who has just become a werewolf at a blow of theirs; another player is far away. */
-async function werewolf(t, setup = {}) {
-  const s = await scenario(t, { at: [HOME[0] + 1, HOME[1]], skills: { hitpoints: 99 }, ...setup });
+/** A weak player beside the citizen, who has just become a werewolf at a blow of theirs; another player is far away. */
+async function werewolf(t, setup = {}, who = BORIS) {
+  const [x, y, z] = who.home;
+  const s = await scenario(t, { at: [x + 1, y, z], skills: { hitpoints: 99 }, ...setup });
   s.other = (await scenario(t, { at: FAR_AWAY, skills: { hitpoints: 99 } })).player;
-  const wolf = s.core.NPC.create(BORIS, new s.core.Location(...HOME, 0));
+  s.who = who;
+  const wolf = s.core.NPC.create(who.human, new s.core.Location(x, y, z));
   wolf.getMovementCoordinator().setRadius(5);
   s.core.World.getNpcs().add(wolf);
+  s.index = wolf.getIndex();
   t.after(() => {
     // One that is dying comes back first, so that it doesn't in the next test.
     for (let i = 0; i < 100; i++) s.core.World.process();
     for (const left of citizens(s)) s.core.World.getNpcs().remove(left);
   });
   s.players = [s.player, s.other];
+  // Watched, so that a region is awake while one of them is there and asleep otherwise, as for real players.
+  for (const player of s.players) player.getSession().addFrameTap(() => {});
+  move(s, s.player, FAR_AWAY);
+  move(s, s.player, [x + 1, y, z]);
   /** Ticks with the players kept alive; the fight goes on by itself. */
   s.step = async (n, each = () => {}) => {
     for (let i = 0; i < n; i++) {
@@ -51,25 +65,36 @@ async function werewolf(t, setup = {}) {
       await s.ticks(1);
     }
   };
+  /** Until `n` ticks after the change. */
+  s.until = (n, each) => s.step(s.changed + n - s.core.World.getProcessCycle(), each);
   await s.step(1);
   await change(s, wolf);
   return { s, wolf };
 }
 
 const isWolf = (s, wolf, when) => {
-  assert.ok(wolf.isRegistered() && wolf.getId() === BORIS_WOLF, `${when}: a werewolf`);
-  assert.equal(citizens(s).length, 1, `${when}: one Boris in the world`);
+  assert.ok(wolf.isRegistered() && wolf.getId() === s.who.wolf, `${when}: a werewolf`);
+  assert.equal(citizens(s).length, 1, `${when}: one in the world`);
 };
+/** The werewolf is the citizen again, just now: at home, unhurt and out of every fight. */
 function isCitizen(s, wolf, when) {
   const all = citizens(s);
-  assert.equal(all.length, 1, `${when}: one Boris in the world`);
+  assert.equal(all.length, 1, `${when}: one in the world`);
   const [npc] = all;
-  assert.equal(npc.getId(), BORIS, `${when}: a human`);
-  assert.ok(npc !== wolf && !wolf.isRegistered(), `${when}: the werewolf is gone`);
-  assert.deepEqual(at(npc), HOME, `${when}: at home`);
+  assert.equal(npc.getId(), s.who.human, `${when}: a human`);
+  assert.equal(npc.getIndex(), s.index, `${when}: under the same index`);
+  assert.ok(npc === wolf, `${when}: the same NPC`);
+  assert.deepEqual(at(npc), s.who.home, `${when}: at home`);
   assert.equal(npc.getHitpoints(), 60, `${when}: unhurt`);
-  assert.ok(npc.getCombat().getTarget() === null, `${when}: fighting nobody`);
-  return npc;
+  assert.ok(npc.getCombat().getTarget() === null && npc.getCombat().getAttacker() === null, `${when}: out of combat`);
+  for (const player of s.players) assert.ok(player.getCombat().getTarget() !== npc && player.getCombat().getAttacker() !== npc, `${when}: nobody fights`);
+}
+/** Nothing hurts or changes the citizen for a while. */
+async function staysCitizen(s, wolf, ticks, when) {
+  for (let i = 1; i <= ticks; i++) {
+    await s.step(1);
+    assert.ok(citizens(s)[0] === wolf && wolf.getId() === s.who.human && wolf.getHitpoints() === 60, `${when}: ${i} ticks on, an unhurt citizen`);
+  }
 }
 
 test("left alone after one blow, the werewolf is a citizen again 499 ticks after the change, and changes again when attacked", async (t) => {
@@ -78,15 +103,45 @@ test("left alone after one blow, the werewolf is a citizen again 499 ticks after
   await s.step(WEREWOLF_TICKS - 1);
   isWolf(s, wolf, "one tick early");
   await s.step(1);
-  const human = isCitizen(s, wolf, "499 ticks");
-  await s.step(WEREWOLF_TICKS);
-  assert.ok(citizens(s)[0] === human && human.getId() === BORIS, "a citizen stays one");
+  isCitizen(s, wolf, "499 ticks");
+  await staysCitizen(s, wolf, WEREWOLF_TICKS, "left alone");
 
-  move(s, s.player, beside(human));
+  move(s, s.player, beside(wolf));
   await s.step(1);
-  await change(s, human);
-  await s.step(WEREWOLF_TICKS);
-  isCitizen(s, human, "the second time");
+  await change(s, wolf);
+  await s.until(WEREWOLF_TICKS - 1);
+  isWolf(s, wolf, "one tick early, the second time");
+  await s.step(1);
+  isCitizen(s, wolf, "the second time");
+});
+
+test("an Attack click that comes in late still finds the citizen, and the next change lasts its own 499 ticks", async (t) => {
+  const { s, wolf } = await werewolf(t);
+  move(s, s.player, FAR_AWAY);
+  await s.until(WEREWOLF_TICKS - 2);
+  move(s, s.player, [HOME[0] + 1, HOME[1]]);
+  await s.step(2);
+  attack(s, wolf);
+  for (let i = 0; i < 20 && citizens(s)[0].getId() === BORIS.human; i++) await s.step(1);
+  assert.equal(citizens(s)[0].getId(), BORIS.wolf, "the click attacks him");
+  s.changed = s.core.World.getProcessCycle();
+  await s.until(WEREWOLF_TICKS - 1, () => wolf.setHitpoints(100));
+  isWolf(s, wolf, "one tick early");
+  await s.step(1);
+  isCitizen(s, wolf, "499 ticks after the second change");
+});
+
+test("an Attack click handled on the tick it turns back comes to nothing: it is elsewhere on that tick", async (t) => {
+  const { s, wolf } = await werewolf(t);
+  move(s, s.player, FAR_AWAY);
+  await s.until(WEREWOLF_TICKS - 3);
+  move(s, wolf, HOME);
+  move(s, s.player, beside(wolf));
+  await s.step(2);
+  attack(s, wolf);
+  await s.step(1);
+  isCitizen(s, wolf, "499 ticks");
+  await staysCitizen(s, wolf, 20, "afterwards");
 });
 
 test("a fight that is still going ends there: blows in between, another player's too, don't put it off", async (t) => {
@@ -106,42 +161,197 @@ test("a fight that is still going ends there: blows in between, another player's
   assert.ok(wounds.some((wound) => wound > 0), "the second player wounds it");
   isWolf(s, wolf, "one tick early");
   assert.ok(other.getCombat().getTarget() === wolf && wolf.getCombat().getTarget() === other, "they are still fighting");
+  const blow = new s.core.PendingHit(wolf, other, s.core.CombatFactory.getMethod(wolf), { damage: 50, delay: 0, rollAccuracy: false });
+  other.getCombat().getHitQueue().addPendingHit(blow, s.core.World.getProcessCycle() + 2);
 
   await s.step(1);
-  const human = isCitizen(s, wolf, "499 ticks");
-  await s.step(20);
-  assert.ok(other.getCombat().getTarget() === null, "the player's fight is over");
-  assert.equal(human.getId(), BORIS, "nobody goes on to attack the citizen");
-  assert.equal(human.getHitpoints(), 60);
+  isCitizen(s, wolf, "499 ticks");
+  assert.equal(other.getCombat().getHitQueue().hasPendingHit(blow), false, "nor does its last blow land");
+  await staysCitizen(s, wolf, 20, "nobody goes on");
 });
 
-test("a werewolf far from home, poisoned and at 1 hitpoint comes back at home, unhurt and without the poison", async (t) => {
+test("a werewolf far from home, at 1 hitpoint, running from its attacker and with everything on it that a fight leaves, comes back without any", async (t) => {
   const { s, wolf } = await werewolf(t);
+  const { Skill, TimerKey, CombatFactory } = s.core;
   move(s, s.player, FAR_AWAY);
-  await s.step(WEREWOLF_TICKS - 1);
+  await s.until(WEREWOLF_TICKS - 1);
   move(s, wolf, [HOME[0] + 12, HOME[1] + 3]);
+  move(s, s.player, beside(wolf));
   wolf.setHitpoints(1);
-  s.core.CombatFactory.poisonEntity(wolf, 30);
-  assert.ok(wolf.isPoisoned(), "poisoned");
+  CombatFactory.poisonEntity(wolf, 30, 2);
+  CombatFactory.freezeTicks(wolf, 30);
+  PM.emitCustomEvent("combat:burn", { attacker: s.player, target: wolf, damage: 10 });
+  wolf.setCurrentLevels(Skill.DEFENCE, 1);
+  wolf.setDefenceBonusOverrides([0, 0, 0, 0, 0]);
+  wolf.getMovementCoordinator().retreatFrom(s.player);
+  assert.ok(wolf.isVenomed() && wolf.getTimers().has(TimerKey.FREEZE) && wolf.getMovementCoordinator().getRetreatTarget() === s.player);
+  const burning = () => { const event = { target: wolf, remaining: 0 }; PM.emitCustomEvent("combat:burn-remaining", event); return event.remaining > 0; };
+  assert.ok(burning(), "alight");
   await s.step(1);
-  assert.equal(isCitizen(s, wolf, "499 ticks").isPoisoned(), false);
+  isCitizen(s, wolf, "499 ticks");
+  assert.deepEqual([wolf.isPoisoned(), wolf.isVenomed(), burning(), wolf.getTimers().hasActive(), wolf.getMovementCoordinator().getRetreatTarget()],
+    [false, false, false, false, null]);
+  assert.equal(wolf.getCurrentLevel(Skill.DEFENCE), wolf.getMaxLevel(Skill.DEFENCE));
+  assert.equal(wolf.defenceBonusOverrides, null);
+  await staysCitizen(s, wolf, 60, "afterwards");
 });
 
-test("a deadly blow still on its way as it turns back lands on nobody", async (t) => {
-  const { s, wolf } = await werewolf(t);
-  await s.step(WEREWOLF_TICKS - 1, () => wolf.setHitpoints(100));
-  wolf.getCombat().getHitQueue().addPendingDamage([new HitDamage(100, HitMask.RED)]);
+test("upstairs, a citizen comes back upstairs", async (t) => {
+  const { s, wolf } = await werewolf(t, {}, ALEXIS);
+  move(s, s.player, FAR_AWAY);
+  await s.until(WEREWOLF_TICKS - 1);
+  move(s, wolf, HOME);
   await s.step(1);
-  const human = isCitizen(s, wolf, "499 ticks");
-  await s.step(120);
-  assert.ok(citizens(s).length === 1 && citizens(s)[0] === human, "and no second Boris later");
+  isCitizen(s, wolf, "499 ticks");
+});
+
+/** `tiles` north of Boris's home, with nothing in between. */
+const north = (tiles) => [HOME[0], HOME[1] + tiles, HOME[2]];
+/** What can be on its way to the werewolf as it turns back, and how many ticks before that it is sent. */
+const ON_ITS_WAY = {
+  "a deadly blow": {
+    before: 1,
+    send: (s, wolf) => wolf.getCombat().getHitQueue().addPendingDamage([new HitDamage(100, HitMask.RED)]),
+    sent: (s, wolf) => wolf.getCombat().getHitQueue().getQueuedDamage() === 100,
+  },
+  "an arrow": { setup: { equipment: ["Shortbow", ["Bronze arrow", 1000]] }, from: north(6), before: 2, send: (s, wolf) => attack(s, wolf) },
+  "a spell": {
+    setup: { inventory: [["Mind rune", 100], ["Air rune", 100]] },
+    from: north(6),
+    before: 2,
+    send: (s) => {
+      const spell = s.core.CacheDefinitions.getSpellByName("Wind Strike");
+      dispatchClientMessages(s.player, [{ type: "spell_on_npc", targetIndex: s.index, spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
+    },
+  },
+  "a cannonball": {
+    from: north(6),
+    before: 1,
+    send: (s, wolf) => Cannon.shoot({ centre: new s.core.Location(...north(5)), granite: 0, steel: 30 }, s.player, wolf),
+  },
+  "a thrall's shot": {
+    setup: { skills: { hitpoints: 99, magic: 99 } }, // a thrall stays for as many ticks as the Magic level
+    // A greater ghost (ArceuusSpells), but one whose shot kills.
+    ready: (s) => {
+      s.shots = 0;
+      PM.createApi("CanifisTurnBackTest").onCustomEvent("magic:thrall-attack", ({ player }) => { if (player === s.player) s.shots++; });
+      ArceuusThralls.summon(s.player, 10880, 6, 1_000_000, 6, { rise: 13683, impact: 1903, kind: "ghostly", attack: 11101, travel: { id: 1907, start: 15, startHeight: 110 } });
+    },
+    before: 2,
+    send: (s, wolf) => ArceuusThralls.noteOwnerHit(s.player, wolf),
+    sent: (s) => s.shots === 1,
+    after: (s) => assert.equal(s.shots, 1, "the thrall stops"),
+  },
+};
+for (const [name, { setup, from = north(1), ready = () => {}, before, send, sent, after = () => {} }] of Object.entries(ON_ITS_WAY)) {
+  test(`${name} on its way as it turns back lands on nobody`, async (t) => {
+    const { s, wolf } = await werewolf(t, setup);
+    const deaths = [];
+    PM.createApi("CanifisTurnBackTest").onNpcDeath(({ npc }) => { if (npc === wolf) deaths.push(npc.getId()); });
+    move(s, s.player, FAR_AWAY);
+    s.player.getCombat().reset();
+    await s.until(WEREWOLF_TICKS - 10);
+    wolf.getMovementCoordinator().setRadius(0); // stands still
+    move(s, wolf, HOME);
+    move(s, s.player, from);
+    await s.step(1);
+    ready(s);
+    await s.until(WEREWOLF_TICKS - before);
+    wolf.setHitpoints(100);
+    send(s, wolf);
+    await s.until(WEREWOLF_TICKS - 1);
+    assert.ok(sent ? sent(s, wolf) : wolf.getCombat().getHitQueue().hasPendingHitFrom(s.player), "on its way");
+    isWolf(s, wolf, "one tick early");
+    await s.step(1);
+    isCitizen(s, wolf, "499 ticks");
+    await staysCitizen(s, wolf, 20, "afterwards");
+    after(s);
+    assert.deepEqual(deaths, []);
+  });
+}
+
+test("damage that is no attack, five ticks later (a Blood Sacrifice), leaves the citizen alone, but not a new werewolf", async (t) => {
+  const { s, wolf } = await werewolf(t);
+  const sacrifice = () => wolf.getCombat().getHitQueue().addPendingDamage([new HitDamage(25, HitMask.RED).setSource(s.player)]);
+  move(s, s.player, FAR_AWAY);
+  s.player.getCombat().reset();
+  await s.until(WEREWOLF_TICKS - 1);
+  move(s, s.player, north(3));
+  await s.until(WEREWOLF_TICKS + 5);
+  sacrifice();
+  await staysCitizen(s, wolf, 2, "afterwards");
+  assert.equal(wolf.getCombat().getHitQueue().getQueuedDamage(), 0, "it has come in");
+  move(s, s.player, beside(wolf));
+  await s.step(1);
+  await change(s, wolf);
+  wolf.setHitpoints(100);
+  sacrifice();
+  await s.step(1);
+  assert.ok(wolf.getHitpoints() <= 75, "hurt");
+});
+
+test("damage done before it turned back earns nobody a later kill", async (t) => {
+  const { s, wolf } = await werewolf(t);
+  const killers = [];
+  PM.createApi("CanifisTurnBackTest").onNpcDeath(({ npc, killer }) => { if (npc === wolf) killers.push(killer?.getUsername()); });
+  await s.until(WEREWOLF_TICKS - 1, () => wolf.setHitpoints(100));
+  wolf.getCombat().addDamage(s.player, 90);
+  await s.step(1);
+  isCitizen(s, wolf, "499 ticks");
+  assert.equal(wolf.getCombat().damageMapContains(s.player), false);
+  move(s, s.player, FAR_AWAY);
+  move(s, s.other, beside(wolf));
+  await s.step(1);
+  await change(s, wolf, s.other);
+  wolf.getCombat().addDamage(s.other, 10);
+  wolf.decrementHealth(new HitDamage(100, HitMask.RED));
+  await s.step(6);
+  assert.deepEqual(killers, [s.other.getUsername()]);
+});
+
+test("everybody near sees the same NPC jump home as a human on that tick; whoever only saw the werewolf loses sight of it", async (t) => {
+  const s0 = await scenario(t, { at: FAR_AWAY, skills: { hitpoints: 99 } });
+  const { s, wolf } = await werewolf(t);
+  const late = s0.player;
+  s.players.push(late);
+  /** What a client has under the werewolf's index: the type and the tile, or null. */
+  const seen = (player) => {
+    const sync = player.getSession().npcSyncState;
+    const tile = sync?.lastTiles.get(s.index);
+    return tile ? [sync.typeIds.get(s.index), tile.x, tile.y, tile.level] : null;
+  };
+  late.getSession().addFrameTap(() => {});
+  await s.until(WEREWOLF_TICKS - 5);
+  const den = [HOME[0] + 12, HOME[1]];
+  move(s, wolf, den);
+  move(s, s.player, [HOME[0] + 5, HOME[1]]); // sees both places
+  move(s, s.other, [HOME[0] + 20, HOME[1]]); // sees the werewolf, but not its home
+  await s.until(WEREWOLF_TICKS - 1);
+  assert.equal(seen(s.player)?.[0], BORIS.wolf);
+  assert.equal(seen(s.other)?.[0], BORIS.wolf);
+  assert.equal(seen(late), null);
+  move(s, late, [HOME[0] - 2, HOME[1]]); // arrives on that very tick
+  await s.step(1);
+  isCitizen(s, wolf, "499 ticks");
+  assert.deepEqual(seen(s.player), [BORIS.human, ...HOME]);
+  assert.equal(seen(s.other), null);
+  await s.step(1);
+  assert.equal(seen(late)?.[0], BORIS.human);
+
+  // And it goes about as before, within 5 tiles of home.
+  const visited = new Set();
+  await s.step(150, () => visited.add(at(wolf).join()));
+  assert.ok(visited.size > 3, "it walks about");
+  for (const tile of visited) {
+    const [x, y] = tile.split(",").map(Number);
+    assert.ok(Math.max(Math.abs(x - HOME[0]), Math.abs(y - HOME[1])) <= 5, `${tile} is near home`);
+  }
 });
 
 for (const before of [1, 2]) {
   test(`killed ${before} tick(s) before, it dies as a werewolf, once, and one citizen comes back`, async (t) => {
     const { s, wolf } = await werewolf(t);
     const deaths = [];
-    const { PluginManager: PM } = require("../dist/plugins/PluginManager");
     PM.createApi("CanifisTurnBackTest").onNpcDeath((event) => { if (event.npc === wolf) deaths.push([event.npcId, event.killer?.getUsername()]); });
     await s.step(WEREWOLF_TICKS - before, () => wolf.setHitpoints(100));
     wolf.getCombat().addDamage(s.player, 100);
@@ -152,10 +362,10 @@ for (const before of [1, 2]) {
       if (wolf.isRegistered()) isWolf(s, wolf, "dying");
       else assert.equal(citizens(s).length, 0, "nobody there until the respawn");
     }
-    assert.deepEqual(deaths, [[BORIS_WOLF, s.player.getUsername()]]);
+    assert.deepEqual(deaths, [[BORIS.wolf, s.player.getUsername()]]);
     await s.step(100);
     assert.equal(citizens(s).length, 1);
-    assert.equal(citizens(s)[0].getId(), BORIS, "one citizen after the respawn");
+    assert.equal(citizens(s)[0].getId(), BORIS.human, "one citizen after the respawn");
   });
 }
 
@@ -169,12 +379,12 @@ test("a Wolfbane drawn after the change doesn't shorten it, and keeps the citize
   await s.step(WEREWOLF_TICKS - 3, () => wolf.setHitpoints(100));
   isWolf(s, wolf, "one tick early");
   await s.step(1);
-  const human = isCitizen(s, wolf, "499 ticks");
-  move(s, s.player, beside(human));
+  isCitizen(s, wolf, "499 ticks");
+  move(s, s.player, beside(wolf));
   await s.step(1);
-  attack(s, human);
+  attack(s, wolf);
   let hurt = false;
-  await s.step(60, () => { hurt ||= human.getHitpoints() < 60; human.setHitpoints(60); });
+  await s.step(60, () => { hurt ||= wolf.getHitpoints() < 60; wolf.setHitpoints(60); });
   assert.ok(hurt, "fought with the Wolfbane");
-  assert.equal(human.getId(), BORIS);
+  assert.equal(wolf.getId(), BORIS.human);
 });

@@ -134,12 +134,13 @@ module.exports = function registerMakingHistoryQuest(api) {
   const SAPPHIRE_AMULET_U = ItemIdentifiers.SAPPHIRE_AMULET_U_; // 1675
   const COINS = ItemIdentifiers.COINS; // 995
 
-  // The chest's spot north of Castle Wars: Quest Helper's dig step (2442,3140); the capture
-  // (20261111T015053-5ab63b4 ticks 294-313) dug it up from 2441,3140, 2442,3140, 2442,3141,
-  // 2443,3140 and 2442,3139, every tile within one of it.
+  // The chest's spot north of Castle Wars (Quest Helper's dig step) and how far from it a dig still finds it, diagonals
+  // counting one. The recordings dug it up from 2438,3142 (d36f2685 tick 1017), 2438,3144 (093cf5f9 tick 920), 2439,3139
+  // (d189294a tick 27180), 2440,3140 (08cdf3ea tick 4419) and 2442,3140 (577cff7c tick 532, 98a0c03b tick 528), an earlier
+  // one from 2443,3140 and 2442,3139. Ours: the square's far edges; it is the 9x9 the Wiki has for the key's treasures.
   const DIG_X = 2442;
   const DIG_Y = 3140;
-  const DIG_RADIUS = 1;
+  const DIG_RADIUS = 4;
 
   const KING_LATHAS_SPAWN = { x: 2579, y: 3294, z: 1 }; // Ardougne Castle throne room
   const KING_LATHAS_NATIVE_SPAWN = { x: 2578, y: 3293, z: 1 }; // the cache's own King Lathas

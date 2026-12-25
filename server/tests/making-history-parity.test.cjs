@@ -463,3 +463,38 @@ test("577cff7c tick 547, d189294a 27197, 093cf5f9 940, 08cdf3ea 4435: the journa
   await h.continueLine(full);
   assert.deepEqual([count(full, I.CHEST), slotOf(full, I.JOURNAL_4)], [0, at]);
 });
+
+test("two digs, two keys on the chest or two Continues on one tick give one chest and one journal", async (t) => {
+  const f = actor(t, { at: DIG_TILE, attributes: { [TRADER]: 1 }, items: ["SPADE", "ENCHANTED_KEY"] });
+  const spade = { type: "inventory_action", widgetId: 149 << 16, slot: slotOf(f, I.SPADE), itemId: I.SPADE, option: "Dig" };
+  const go = { type: "dialogue_continue", widgetId: (MESSAGEBOX << 16) | 4, childIndex: -1 };
+  await f.connection.dispatch([spade, spade], true);
+  h.ticks(f, 2);
+  await f.connection.dispatch([go, go], true);
+  h.ticks(f, 2);
+  assert.equal(count(f, I.CHEST), 1);
+  const open = { type: "inventory_use_on", slot: slotOf(f, I.ENCHANTED_KEY), itemId: I.ENCHANTED_KEY, target: { kind: "inventory", slot: slotOf(f, I.CHEST), id: I.CHEST } };
+  await f.connection.dispatch([open, open], true);
+  h.ticks(f, 2);
+  await f.connection.dispatch([go, go], true);
+  h.ticks(f, 2);
+  assert.deepEqual([count(f, I.CHEST), count(f, I.JOURNAL_4), h.shown(f)], [0, 1, null]);
+});
+
+test("the chest comes up from every tile the recordings dug on, and the key steams there", async (t) => {
+  const tiles = { d36f2685: [2438, 3142], "093cf5f9": [2438, 3144], d189294a: [2439, 3139], "08cdf3ea": [2440, 3140], "577cff7c, 98a0c03b": [2442, 3140] };
+  for (const [recording, [x, y]] of Object.entries(tiles)) {
+    const f = actor(t, { at: [x, y, 0], attributes: { [TRADER]: 1 }, items: ["SPADE", "ENCHANTED_KEY"] });
+    assert.deepEqual(await feel(f), ["The key is steaming. It must be right below your feet."], recording);
+    await dig(f);
+    assert.equal(h.shown(f)?.text, "You use the spade and find a chest. Wonder what's inside?", recording);
+    assert.deepEqual(f.animations.map((a) => a.id), [830], recording);
+    await h.continueLine(f);
+    assert.equal(count(f, I.CHEST), 1, recording);
+  }
+  // Ours: the edge of the square.
+  const f = actor(t, { at: [2442, 3145, 0], attributes: { [TRADER]: 1 }, items: ["SPADE", "ENCHANTED_KEY"] });
+  assert.deepEqual(await feel(f), ["Ouch! It's burning hot"]);
+  await dig(f);
+  assert.equal(h.shown(f), null);
+});

@@ -1037,8 +1037,8 @@ test('the chest digs up within one tile of 2442,3140 (Quest Helper\'s dig step)'
     for (const [x, y] of [[2441, 3140], [2442, 3140], [2442, 3141], [2443, 3140], [2442, 3139]]) {
       assert.equal(dig(x, y), true, `${x},${y}`);
     }
-    assert.equal(dig(2442, 3142), false, 'two tiles north is not the spot');
-    assert.equal(dig(2442, 3138), false, 'two tiles south is not the spot');
+    assert.equal(dig(2442, 3145), false, 'five tiles north is not the spot');
+    assert.equal(dig(2442, 3135), false, 'five tiles south is not the spot');
   } finally {
     ctx.cleanup();
   }

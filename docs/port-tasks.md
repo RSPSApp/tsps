@@ -50,9 +50,11 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    "There is one more crate of this type to deliver." while more are left. The last completes
    the task: Sailing XP, a port coin bag (4 in 5) or the destination's reward bag (1 in 5),
    sized by the task's base XP (tiny below 400, small 1,000, medium 2,500, large 6,000, else
-   huge), shark paint 1 in 36, `port_tasks_completed` (varp 5207) and
+   huge), shark paint 1 in 36 with "@mes_hl_pur@You've received some paint!" (after its
+   collection log line, before the counters: rsprox 242/912183 t1742), `port_tasks_completed` (varp 5207) and
    `port_tasks_completed_today` count up, the slot clears, "You have finished the <task> port
-   task." and "You deliver the crate of <cargo> and complete your courier task!". With a full
+   task and been given 1 x Tiny port coin bag as payment." (a task that pays nothing stops at
+   "port task.", rsprox 235/03455 t1113) and "You deliver the crate of <cargo> and complete your courier task!". With a full
    inventory the bag waits for a port master's Claim-rewards. Pandemonium's crate (task 599,
    `noReward`, `questDelivery`) is only its box, "You deliver the crate of ship parts.", with
    the task's 100 XP and no bag or task message (rsprox 235 and 242 recordings of the quest).
@@ -170,6 +172,8 @@ owned by the batch coordinator; targeted/native checks do not claim exhaustive p
   `if_closesub` and the drop at t4383).
 - A reward bag at 0 free slots uses the chat "Not enough space in your inventory." refusal; no
   recording shows a reward bag opened at full inventory.
+- With a full inventory the payment and paint lines are the usual ones; no recording shows a
+  task finished with one, nor paint from a bounty.
 - Task 91 has no XP on the Wiki: 3194 is twice the reverse delivery's (task 90), as a round
   trip gives double.
 - A board only redraws an entry once its task is done; live also changes a board over time.
@@ -194,8 +198,8 @@ second bounty on the same creature waiting for the first, keeping parts when can
 - A port master's Claim-rewards hands in every finished bounty's parts (from the inventory, then
   the active boat's hold): the creature's bounty XP (3,465 for a tern) and as many coins (to the
   bank when the inventory has no room),
-  1/36 shark paint, "You have finished the ... port task." and "Thanks, sailor. Here's your
-  payment.". Parts can be stored in the cargo hold, and a recovery loses them.
+  1/36 shark paint, "You have finished the ... port task and been given 3465 x Coins as payment."
+  (rsprox 241/900141 t8249) and "Thanks, sailor. Here's your payment.". Parts can be stored in the cargo hold, and a recovery loses them.
 
 ### Damage contribution and on-task uniques
 

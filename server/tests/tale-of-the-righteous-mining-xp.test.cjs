@@ -32,6 +32,13 @@ before(async () => {
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
+/** The altar's last line, which the stage comes with; tale-of-the-righteous-stages.test.cjs plays the whole scene. */
+function inspectAltar(player) {
+  const line = { player, npcId: core.NpcIdentifiers.MYSTERIOUS_VOICE, text: "Oh well, I may as well go and tell Historian Duffy what I've found." };
+  PM.emitCustomEvent('npc-dialogue:line', line);
+  line.before();
+}
+
 test("completing Tale of the Righteous pays its 1,500 Mining XP", t => {
   const channel = {
     kind: "test",
@@ -58,8 +65,8 @@ const {
 } = require('../dist/net/NetworkBuilder');
 const quest = () => require('../plugins/quests/QuestRuntime').questNamed('Tale of the Righteous');
 const pos = p => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];
-const SURFACE = [1213, 3560, 0],
-  LANDING = [1168, 9972, 0];
+const SURFACE = [1214, 3557, 0],
+  LANDING = [1169, 9973, 0];
 let serial = 0;
 function actor(t, stage = 9) {
   const ch = {
@@ -116,6 +123,8 @@ async function click(f, id, x, y, n = 40) {
 }
 async function enter(f) {
   await click(f, 32502, 1214, 3558, 12);
+  await f.c.dispatch([{ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 }]); // "Yes."
+  ticks(3);
   assert.deepEqual(pos(f.p), LANDING);
 }
 async function exit(f) {
@@ -165,6 +174,11 @@ function relog(f) {
     username: f.p.getUsername()
   });
   core.World.getPlayers().remove(f.p);
+  // A login builds a new Player, and the world no longer runs one that has left it (hasLeftWorld); the test keeps this
+  // one, so it is made a player of the world again.
+  f.p.leftWorld = false;
+  f.p.loggingOut = false;
+  f.p.getCombat().leftWorld = false;
   core.World.getPlayers().add(f.p);
   f.p.setRegistered(true);
   f.p.setNeedsPlacement(false);
@@ -329,10 +343,7 @@ test('landing coin buys shared retrieval only, never a quest actor or progress',
   await click(f, 32507, 1171, 9946, 90);
   assert.equal(lizard(f), undefined);
   assert.equal(quest().getStage(f.p), 9);
-  PM.emitCustomEvent('npc-dialogue:action', {
-    player: f.p,
-    stepId: '7bxu8Q'
-  });
+  inspectAltar(f.p);
   assert.equal(quest().getStage(f.p), 9);
   await take(f, coin);
   assert.equal(f.p.getInventory().getAmount(995), 1);
@@ -425,10 +436,7 @@ test('actual NPC death keeps copy and default loot alive until ordinary exit', a
   const loot = owned(f).filter(g => g.getItem().getId() === core.ItemIdentifiers.XERICIAN_FABRIC);
   assert.equal(loot.reduce((sum, g) => sum + g.getItem().getAmount(), 0), 3);
   assert.ok(loot.every(g => g.getPrivateArea() === room));
-  PM.emitCustomEvent('npc-dialogue:action', {
-    player: f.p,
-    stepId: '7bxu8Q'
-  });
+  inspectAltar(f.p);
   assert.equal(quest().getStage(f.p), 11);
   await exit(f);
   assert.ok(owned(f).some(g => g.getItem().getId() === core.ItemIdentifiers.XERICIAN_FABRIC && g.getPrivateArea() === null));

@@ -322,5 +322,7 @@ module.exports = {
     api.onCustomEvent("boss-hud:extra", extraHud);
     api.onCustomEvent("combat:hit-rolled", onHitRolled);
     api.onCustomEvent("combat:damage-applied", onDamageApplied);
+    // The timers that hide the standard HUD stop with the player, and the NPC may live on.
+    api.onPlayerLogout(({ player }) => unwatch(player, stateOf(player)));
   },
 };

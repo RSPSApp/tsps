@@ -6,7 +6,8 @@
 // events. The transcript runner itself is spied so these assert the selected page
 // and variant, not a live dialogue playthrough.
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const { test, beforeEach, afterEach } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
@@ -26,6 +27,18 @@ const core = PluginManager.getCoreApi();
 const noop = () => {};
 const I = core.ItemIdentifiers;
 const N = core.NpcIdentifiers;
+
+/** PluginManager logs a hook that throws and carries on: here it fails the test. */
+let hookErrors;
+const logError = console.error;
+beforeEach(() => {
+  hookErrors = [];
+  console.error = (...args) => { if (/hook failed/.test(String(args[0]))) hookErrors.push(args); logError(...args); };
+});
+afterEach(() => {
+  console.error = logError;
+  assert.deepEqual(hookErrors, []);
+});
 
 const PAGE = 'Tree Gnome Village';
 const VARP = 111;
@@ -115,8 +128,8 @@ function makePlayer() {
     getMovementQueue: () => movement,
     setUntargetable: noop,
   };
-  const movement = { blocked: false, reset() { return movement; }, setBlockMovement(value) { movement.blocked = value; return movement; } };
-  return player;
+  const movement = { blocked: false, didMovePreviousCycle: () => false, reset() { return movement; }, setBlockMovement(value) { movement.blocked = value; return movement; } };
+  return freeToAct(player);
 }
 
 /** Records what the quest draws for the player: loc animations, projectiles and tile graphics. */
@@ -154,10 +167,9 @@ function harness() {
   const transcripts = [];
   const groundItems = [];
   const spawned = [], logoutHooks = [];
-  const tasks=[], walks=[];
+  const tasks=[];
   const api = new Proxy({
-    core:{...core,TaskManager:{submit(task){task.setRunning(true);if(task.isImmediate())task.execute();tasks.push(task);}},
-      PathFinder:{calculateWalkRoute(mobile,x,y){walks.push({mobile,x,y});}}},
+    core:{...core,TaskManager:{submit(task){task.setRunning(true);if(task.isImmediate())task.execute();tasks.push(task);}}},
     persistAttribute: noop,
     onNpcDialogueVariant: (handler) => variants.push(handler),
     onNpcDialogueCondition: (handler) => conditions.push(handler),
@@ -198,7 +210,7 @@ function harness() {
     runtime.startTranscript = originalStart;
   }
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'tree_gnome_village');
-  return { npcHooks,api,tasks,walks,events, variants, conditions, objectHooks, deathHooks, loginHooks, transcripts, groundItems, spawned, logoutHooks, quest };
+  return { npcHooks,api,tasks,events, variants, conditions, objectHooks, deathHooks, loginHooks, transcripts, groundItems, spawned, logoutHooks, quest };
 }
 
 function emit(h, name, event) {
@@ -214,7 +226,7 @@ function variant(h, player, npcId) {
 }
 
 function choose(h, player, npcId, option) {
-  emit(h, 'npc-dialogue:choice', { player, npcId, option });
+  emit(h, 'npc-dialogue:choice', { player, startedOn: player.getLocation(), npcId, option });
 }
 
 function condition(h, player, npcId, stepId, text) {
@@ -231,7 +243,7 @@ function condition(h, player, npcId, stepId, text) {
 /** A transcript step's event; message steps carry `kind: "message"`, as NpcDialogues sends them. */
 const GUIDE_STEP_IDS = new Set(['ciSH8i', 'BeeQDX', 'DoDThh', 'VDxtPz', '62M3zx', 'SNdZj5', 'Pt8oyf', 'Cm8dee', 'JLPzK4']);
 function action(h, player, npcId, stepId, kind = 'message', text = GUIDE_STEP_IDS.has(stepId) ? 'Elkoy guides you through the maze.' : '') {
-  const event = { player, npcId, stepId, kind, step: { type: kind === 'message' ? 'message' : 'action' }, text, handled: false, end: false };
+  const event = { player, startedOn: player.getLocation(), npcId, stepId, kind, step: { type: kind === 'message' ? 'message' : 'action' }, text, handled: false, end: false };
   emit(h, 'npc-dialogue:action', event);
   return event;
 }
@@ -247,7 +259,7 @@ function line(h, player, npcId, text, extra = {}) {
 
 function object(h, player, objectId, option) {
   const event = {
-    player, object: { getId: () => objectId }, objectId,
+    player, object: new core.GameObject(objectId, player.getLocation(), 10, 0, null), objectId,
     definition: core.ObjectDefinition.forId(objectId),
     // ObjectActionPacketListener sends the selected menu option in lowercase.
     option: option.toLowerCase(),
@@ -595,7 +607,7 @@ test('Elkoy variants with no guide message walk the player as his next line show
   const said = { player: p, npcId: ELKOY_OUTSIDE, step: { player: 'Yes please.' }, text: 'Yes please.' };
   emit(h, 'npc-dialogue:line', said);
   assert.equal(said.before, undefined, "the player's own line is not Elkoy's");
-  const line = { player: p, npcId: ELKOY_OUTSIDE, step: { speaker: 'Elkoy' }, text: 'Here we are. Feel free to have a look around.' };
+  const line = { player: p, startedOn: p.getLocation(), npcId: ELKOY_OUTSIDE, step: { speaker: 'Elkoy' }, text: 'Here we are. Feel free to have a look around.' };
   emit(h, 'npc-dialogue:line', line);
   assert.equal(line.holdTicks, 5);
   line.before();
@@ -701,7 +713,7 @@ test('warlord owned combat cancels on logout and can retry without progress gran
 });
 
 
-test('the warlord gives up past his follow distance, walks home beside the talking warlord and fights again there', () => {
+test('the warlord appears where the talking one stood, with a home beside him', () => {
   const h=harness(),p=makePlayer();h.quest.setStage(p,7);p.setLocation(2458,3303,0);
   const source=new NPC(7621,new core.Location(2457,3302,0));source.isRegistered=()=>true;
   // West of him is blocked here; east is open.
@@ -712,20 +724,7 @@ test('the warlord gives up past his follow distance, walks home beside the talki
   assert.ok(fighter.getLocation().equals(source.getLocation()),'he appears where the talking warlord stood, as live');
   assert.equal(p.varbits.get(14192),7,'current_hint_arrow points at him');
   assert.ok(fighter.getSpawnPosition().equals(home),'and goes home there, a tile he can reach');
-  assert.equal(h.tasks.some(task=>task.constructor.name==='WarlordLeashTask'),false);
-  const follow=fighter.getCurrentDefinition().getCombatFollowDistance();
-  fighter.moveTo(new core.Location(2458+follow+1,3302,0));p.setLocation(2458+follow+2,3302,0);
-  tick(h);
-  assert.equal(fighter.getCombat().getTarget(),null,'past his follow distance he gives up the chase');
-  assert.notEqual(fighter.removed,true,'he is not despawned');
-  assert.deepEqual([h.walks.at(-1).mobile,h.walks.at(-1).x,h.walks.at(-1).y],[fighter,2458,3302],'he walks home');
-  assert.equal(p.varbits.get(3460),1);
-  fighter.getCombat().attack(p);tick(h);
-  assert.equal(fighter.getCombat().getTarget(),null,'hit on the way home, he keeps walking home');
-  fighter.moveTo(home.clone());tick(h);
-  assert.equal(fighter.getCombat().getTarget(),null,'home, with his challenger out of range, he waits');
-  p.setLocation(2458+follow,3302,0);tick(h);
-  assert.equal(fighter.getCombat().getTarget(),p,'his challenger back in range, he attacks again');
+  // His range, his retreat and his return to the fight: tree-gnome-village-capture.test.cjs.
 });
 
 test('the ballista fires as the coordinate box is continued, as captured, or wide of the stronghold on a wrong coordinate', () => {
@@ -915,7 +914,7 @@ test('closed chest opening falls through without an orb; only open Search starts
   action(h,p,N.KHAZARD_COMMANDER,'JOh59P');
   object(h,p,2182,'Search');
   assert.equal(h.transcripts.length,1,'a second search cannot repeat the reward');
-  assert.equal(p.messages.at(-1),'The chest is empty.');
+  assert.equal(p.messages.at(-1),'You search the chest, but find nothing.');
   assert.equal(p.getInventory().getAmount(I.ORB_OF_PROTECTION),1);
 });
 

@@ -15,6 +15,8 @@ enhanced crystal key. Members only.
 | Zombie Pirate's Locker (loc 53222, open 53223) | Shipwreck east of the Chaos Temple, level 14 Wilderness | Zombie pirate key | Open, or the key |
 | Moon key chest ("Chest", loc 55235, open 55236) | Ruins of Tapoyauik, northern section | Moon key | Open, or the key |
 | Small chests (locs 15722, 15723, 15724 and 15726, open 15725) | H.A.M. Storerooms, below the H.A.M. Hideout | Steel, bronze, silver and iron key (H.A.M.) | Open, or the key |
+| Ancient Vault chest (multiloc 49557, open 49560) | The Ancient Vault's lower level, 3289,6404 | Blood, ice, shadow or smoke quartz | Unlock, or the quartz |
+| Guildmaster's chest (loc 51616, open 51617) | Hunter Guild, upstairs, 1556,3032,1 | Apatura's key | Open, or the key |
 
 The brimstone and Larran's keys come from Konar's and Krystilia's Slayer tasks
 (`plugins/skills/slayer/Keys.Slayer.js`, [slayer.md](slayer.md)). The Elven chest is open to
@@ -70,6 +72,25 @@ Classic Wiki: Transcript:Sinister chest):
 - **Loot:** always 3 ranarr, 2 harralander, 1 irit, 1 avantoe, 1 kwuarm and 1 torstol, grimy and noted. What doesn't fit
   goes under the player, as with every key chest.
 
+**Ancient Vault chest** (Wiki: Chest (Ancient Vault), rev 15433152; recording 1827, rev 227, ticks 564-567, an opening
+with a smoke quartz; 3168, tick 11202, a click without one). The cache shows the Unlock option at `dt2` (14862) 118, a
+finished Desert Treasure II.
+
+| Tick | What |
+| --- | --- |
+| 0 | The quartz goes; animation `human_openchest` (delay 10), sound 52 (delay 10) |
+| 1 | "You open the chest and find 400 gold ores inside!" as spam, the loot, sounds 51 (delay 15) and 2582, and a box of the item with the same line; the chest becomes loc 49560 for everyone |
+| 2 | The chest is loc 49557 again |
+
+- **Loot:** each quartz has its own five rewards, one in five each. Recorded lines: "400 gold ores", "100 dragon bolts
+  (unf)", "100 raw manta rays" and "500 smoke runes"; the other rewards are worded alike. Ours: "some dragon platelegs"
+  and "a dragon plateskirt", as no recording shows either.
+- **Without a quartz:** "The chest is securely locked. Rather than a key, it looks like gem could fit inside the lock..."
+  as spam and in a box, with sound 2402.
+- **More than one kind carried:** Unlock takes blood, then ice, shadow and smoke (ours: live's choice isn't recorded);
+  a quartz used on the chest is the one it takes.
+- **A logout or a shutdown** between the quartz and the loot gives the quartz back, as the locker's key.
+
 **H.A.M. small chests** (Wiki: Small chest, the four H.A.M. keys; three YouTube videos, 2021
 https://www.youtube.com/watch?v=HTsAXRUkAhU, 2023 https://www.youtube.com/watch?v=m8FpSbzquxo and 2026
 https://www.youtube.com/watch?v=DV69LjVXl60): opened as the crystal chest is, without its two lines. Tick 0: animation
@@ -96,6 +117,22 @@ shows at the video's resolution; "N coins" for a single coin too, as the recorde
 - **Not built:** the Loot Tracker's "H.A.M. chest (metal)" record, which RuneLite makes from the break line in the
   storerooms' region: the client's tracker takes only the loot-tracker scripts, and live's loot-tracker source list
   (enum 4976) has no H.A.M. chest.
+
+**Guildmaster's chest** (Wiki: Guildmaster's chest, oldid=15202470, and its transcript, oldid=14851744; none found on
+rsprox.net or rsprox.com, searched for what it says, the papers and the key):
+Guildmaster Apatura gives the key after 150 Hunters' rumours, and the chest holds Apatura's note.
+
+- **With the key:** the note, in a box that says "You take a note from the chest." The key stays: the pages of the key and of the
+  note (oldid=15192332 and 15192333) send a player who destroyed the note back to the chest, and one who destroyed the key to
+  Apatura's bookshelf.
+- **Without it:** "You'll need a key to open this chest." in a box.
+- **The bookshelf beside it** (loc 51618, 1553,3035,1; `searchLoreShelf` in `server/plugins/skills/hunter/Rumours.Hunter.js`): Apatura
+  sends a player who turns down one of her papers there ("You can grab it from my bookshelf upstairs whenever you want to read
+  it.", transcript oldid=15255841), and the pages of the tattered request note, the guild history excerpt and the key
+  (oldid=15192448, 15192384 and 15192332) say that a destroyed one can be had there again. It gives what the player has done the
+  rumours for (50, 100 and 150) and does not own.
+- **Ours:** the animation and sound are the crystal chest's; a player who owns the note finds nothing in the chest; the bookshelf gives
+  one thing a search, the oldest first, and its lines; and with a full inventory neither gives anything.
 
 **Larran's chests** (big chest, Leagues 820-821, rev 234; the small chest has no captures and
 is opened the same way, under the same varbit):
@@ -185,6 +222,17 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 - **Moon key** (Wiki: Moon key): the moon key's loop and tooth halves (the same names as the
   crystal key's) used on each other make a moon key, with "You join the two halves of the key
   together." No sound: the join isn't captured. Halves from different keys don't join.
+- **Finding the loop half** (Wiki: Loop half of key (moon key), Mod Ash): mining, crashed stars included, chopping trees and
+  fishing in Varlamore, above ground and below, 1 in floor(base / 150), where base is what the same rock, tree or fish has
+  for its skill's pet: 1/1,928 from a willow, 1/482 from a magic tree, 1/3,477 from a star. "You find a key half!" comes in
+  the same tick as the ore or fish, in the chat's game filter (rsprox 1102 t6172, 1161 t35025), and with a full inventory the
+  half falls at the player's feet (Wiki). Civitas illa Fortis's park pond and
+  the Stranglewood's dock have it on their own tables ([fishing](fishing.md)). Hunter, the Vale Totems and Neypotzli's bream
+  give none (Wiki). `keychests/LoopHalf.KeyChests.js`. Varlamore (`skills/Varlamore.js`, which the ent seeds use too) ends in the
+  north at the Border Guard's bridge, and leaves out Vatrachos Island. Ours: a big net's catch rolls for each kind of fish it
+  lands, as the heron does.
+- **The tooth half** drops from the Hueycoatl, Amoxliatl, Doom of Mokhaiotl and the creatures of the Ruins of Tapoyauik
+  (`npc-drops.json`).
 
 ## Crystal keys
 
@@ -201,10 +249,7 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 
 ## Not built
 
-- The moon key's halves as drops (the loop half from Varlamore skilling, built only at the
-  Civitas illa Fortis park pond, and the tooth half from the Ruins of Tapoyauik's creatures; Doom
-  of Mokhaiotl already drops one), and the Wiki's The Heart of Darkness requirement for the chest
-  (the chest page itself lists none).
+- The Wiki's The Heart of Darkness requirement for the moon key chest (the chest page itself lists none).
 
 - The locker on free-to-play worlds (the Wiki: it no longer opens there; the plugin is members
   only, so nothing answers Open), and the zombie pirates' "How many times have I opened your
@@ -212,4 +257,3 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 
 - Larran's big chest announcing the opener and loot around the ship, and the "Valuable drop"
   messages and client script 7192 the captures show after a Slayer chest's loot.
-- Conwenna and Reese singing the enhanced key for 15 shards.

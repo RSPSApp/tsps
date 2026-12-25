@@ -12,8 +12,8 @@ Sources: the Wiki ([Grotesque Guardians (Echo)](https://oldschool.runescape.wiki
 [Definitely Not Dusk](https://oldschool.runescape.wiki/w/Definitely_Not_Dusk)) for damage and
 behaviour; private captures 2001338, 2001339 and 2001341 (rev 237, Leagues VI; 19 Echo kills
 between them) for ids, tiles and ticks. Public rsprox.net 1754 (rev 227) records Leagues V's Echo,
-with the same fire loc and projectiles under `leagues_5_` names but a different cone; it is not
-used. The Leagues VI cache has a `leagues_6_` copy of each Guardians spotanim (the
+with the same fire loc and projectiles under `leagues_5_` names but a different cone; it is used
+only for the Combat Achievements an Echo kill completes ([echo-bosses.md](echo-bosses.md)). The Leagues VI cache has a `leagues_6_` copy of each Guardians spotanim (the
 `leagues_5_` ones are Leagues V's); the Echo sends the Leagues VI ones, as recorded, and the shared
 assets that have no Leagues VI copy (the rocks and their shadows, `windwave_impact`,
 `gargoyle_stoning_impact`, `echo_gargboss_fire`) as they are.
@@ -90,7 +90,8 @@ Echo death model: Dusk's and Definitely Not Dusk's 60407 (`league_6_gg_dusk_deat
 (`league_6_gg_dawn_death`). "Fight duration: … (new personal best)" (the
 Guardians' own line and record) comes the tick he dies; 7 ticks later the statues return, "Your
 Grotesque Guardians (Echo) kill count is: N" with the time (the same as the duration), and the
-Guardians' loot on his middle tile (1697, 4575). Killing Dawn or Definitely Not Dusk first gives
+Guardians' loot on his middle tile (1697, 4575). A player who leaves in those 7 ticks has the kill then, and
+all its loot by the way up to the roof, or at the next login after a logout (ours, no recording shows it). Killing Dawn or Definitely Not Dusk first gives
 nothing.
 
 ## Loot against the recordings

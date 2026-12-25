@@ -12,6 +12,8 @@ const Common = require("./Common.LeagueTasks");
 const BITS_PER_VARP = 32;
 /** Player -> the completion varp values last sent, by varp position. */
 const lastSent = new WeakMap();
+/** Player -> the points of the tasks completed this tick, not yet announced. */
+const unannounced = new WeakMap();
 /** The completion varps in position order (set once at attach). */
 let VARPS = [];
 
@@ -73,11 +75,28 @@ function areaLocked(player, task) {
   return query.areas.includes(region) && !query.unlocked.includes(region);
 }
 
+/** One points line for all the tasks of a tick, a tick after them (rsprox 227/00075 tick 17131). */
+function announcePoints(player, type, points) {
+  const sum = unannounced.get(player);
+  unannounced.set(player, (sum ?? 0) + points);
+  if (sum !== undefined) return;
+  const { Task, TaskManager } = Common.api.core;
+  TaskManager.submit(new (class extends Task {
+    execute() {
+      this.stop();
+      const total = { player, points: 0 };
+      Common.api.emitCustomEvent("league:points", total);
+      player.sendMessage(Common.message("pointsEarned", { colour: Common.colourOf(type), points: unannounced.get(player), total: total.points }));
+      unannounced.delete(player);
+    }
+  })(1));
+}
+
 /**
  * Completes a task of the character's league once; false when it isn't one, isn't in the league or
  * is done, or its area is locked. `type` is the league a caller already looked up, else it is asked for here.
  */
-function complete(player, id, type = Common.leagueOf(player)) {
+function complete(player, id, type = Common.leagueOf(player), gift = false) {
   if (type === null) return false;
   const task = Common.task(type, id);
   if (!task) return false;
@@ -85,7 +104,7 @@ function complete(player, id, type = Common.leagueOf(player)) {
   if (completed.includes(task.id)) return false;
   const external = Common.catalog(type).external;
   if (external) return external.complete(player, task);
-  if (areaLocked(player, task)) return false;
+  if (!gift && areaLocked(player, task)) return false;
   sendBits(player, bitsOf(type, [...completed, task.id]));
   const award = { player, id: task.id, points: task.points, name: task.name, awarded: false };
   Common.api.emitCustomEvent("league:award-task", award);
@@ -94,17 +113,18 @@ function complete(player, id, type = Common.leagueOf(player)) {
   player.sendMessage(Common.message("completed", {
     article: /^[aeiou]/.test(tier) ? "an" : "a", tier, colour: Common.colourOf(type), name: task.name,
   }));
+  if (Common.data.messages.pointsEarned.leagues.includes(type)) announcePoints(player, type, task.points);
   // After the captured line: what a task's completion gives beyond its points (Demonic Pacts' pact point).
   Common.api.emitCustomEvent("league:task-completed", { player, league: type, id: task.id, pactTask: task.pactTask === true });
   return true;
 }
 
-/** `league:complete-task` { player, id } -> found (the id is a task of the character's league), completed (awarded now). */
+/** `league:complete-task` { player, id, gift? } (`gift`: an area gives it, its own area locked or not) -> found (the id is a task of the character's league), completed (awarded now). */
 function completeRequest(request) {
   if (!request?.player) return;
   const type = Common.leagueOf(request.player);
   request.found = type !== null && Common.task(type, request.id) !== null;
-  request.completed = request.found ? complete(request.player, request.id, type) : false;
+  request.completed = request.found ? complete(request.player, request.id, type, request.gift === true) : false;
 }
 
 function pointsChanged({ player }) {

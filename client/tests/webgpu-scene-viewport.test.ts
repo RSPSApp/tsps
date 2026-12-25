@@ -413,6 +413,9 @@ assert.deepEqual(scissors, [[0, 0, 400, 200]]);
 assert.deepEqual(fills, [], "Resizable mode removes the gutter mask");
 assert.equal(hudCanvas.style.display, "none");
 assert.equal(renderer.osrsClient.camera.computeViewportMetricsForSize(400, 200).unitViewportHeight, 200);
+const idleClears = clears.length;
+presentation.updateHudFx(1000, 16, renderer.canvas.width, renderer.canvas.height);
+assert.equal(clears.length, idleClears, "An idle HUD FX canvas is hidden without clearing its backing store");
 
 // Native toplevel_resize's fixed cutscene policy changes the camera's actual
 // viewport even when its root widget continues to fill the whole canvas.

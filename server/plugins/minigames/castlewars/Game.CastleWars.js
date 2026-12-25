@@ -230,6 +230,15 @@ function clearWeaponSlot(player) {
   refreshPlayerAppearance(player, true);
 }
 
+function clearPack(player, ids = data.CLEANUP_ITEM_IDS) {
+  for (const itemId of ids) {
+    const amount = player.getInventory().getAmount(itemId);
+    if (amount > 0) {
+      player.getInventory().delete(itemId, amount);
+    }
+  }
+}
+
 function clearCastleWarsItems(player, ids = data.CLEANUP_ITEM_IDS) {
   const { CAPE_SLOT, WEAPON_SLOT } = core.Equipment;
   let weaponChanged = false;
@@ -240,12 +249,8 @@ function clearCastleWarsItems(player, ids = data.CLEANUP_ITEM_IDS) {
     weaponChanged ||= slot === WEAPON_SLOT;
     player.getEquipment().setItem(slot, new core.Item(-1, 0));
   }
-  for (const itemId of ids) {
-    const amount = player.getInventory().getAmount(itemId);
-    if (amount > 0) {
-      player.getInventory().delete(itemId, amount);
-    }
-  }
+  clearPack(player, ids);
+  api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: id => ids.has(id) });
   refreshPlayerAppearance(player, weaponChanged);
 }
 
@@ -409,14 +414,8 @@ function clearStrayDroppedFlags() {
   // The dropped-standard ids are Castle Wars-only, so every instance goes no matter the
   // floor: AreaManager.inside is z-gated and never matched the flag rooms upstairs, which
   // let orphaned drops pile up there across matches.
-  const ids = new Set(Object.values(data.TEAM_DATA).map((team) => team.droppedFlagObjectId));
-  for (const list of [...core.MapObjects.mapObjects.values()]) {
-    for (const object of [...list]) {
-      if (ids.has(object.getId())) {
-        ObjectManager.deregister(object, true);
-      }
-    }
-  }
+  const ids = Object.values(data.TEAM_DATA).map((team) => team.droppedFlagObjectId);
+  for (const object of core.MapObjects.mapObjects.withIds(ids)) ObjectManager.deregister(object, true);
   droppedFlagObjects[data.TEAM.SARADOMIN] = null;
   droppedFlagObjects[data.TEAM.ZAMORAK] = null;
 }
@@ -612,6 +611,9 @@ function returnToLobby(player, message = null) {
   // A carrier leaving by the exit portal or the idle kick drops the flag where they stand, before the move: the area's
   // own leave hook runs after it, and dropped it in the lobby, where no one can pick it up.
   dropCarriedFlag(player);
+  const combat = player.getCombat?.();
+  combat?.setUnderAttack?.(null); // The game's fight is over: they can join the next one at once.
+  combat?.getHitQueue?.()?.clear?.();
   player.smartMove(data.LOBBY_TELEPORT, 4);
 }
 
@@ -763,14 +765,22 @@ function endGame() {
   // and would otherwise find no players left to clear.
   stopFlagHints();
   recordWinner();
-  for (const player of [...game.gameArea.getPlayers()]) {
+  const players = [...game.gameArea.getPlayers()];
+  for (const player of players) {
     rewardPlayer(player);
+    // Drop the flag in the arena, then move before closing Guide prices or a trade. A ticket
+    // can occupy the last slot, so personal overflow must land in the lobby. Everyone first:
+    // the first trade to close gives a teammate's offer back too.
+    returnToLobby(player);
+    clearPack(player);
+    api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: id => data.CLEANUP_ITEM_IDS.has(id), keepOpen: true });
+  }
+  for (const player of players) {
     clearCastleWarsItems(player);
     setTeamId(player, null);
     closeOverlay(player);
     player.getPacketSender().sendPlayerOption(data.ATTACK_OPTION_SLOT, "", false);
     player.getPacketSender().sendPlayerOption(data.TAKE_FROM_OPTION_SLOT, "", false);
-    returnToLobby(player);
   }
   resetMatchState();
   phase = PHASE.IDLE;

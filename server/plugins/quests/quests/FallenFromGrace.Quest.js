@@ -57,10 +57,12 @@
  *   summary: only the notebook's first spread is captured.
  * - The hat's camera pan leaves out cam_rotateto (pitch 2, yaw 240), which our packets lack.
  */
+const { onTheWay } = require("../../world/Landing");
+
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
-  const { registerQuest, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { createDirectionalLock } = require("../QuestPuzzleLocks");
   const mining = require("../../skills/Mining.plugin.js");
@@ -159,6 +161,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
 
   const CORMAC_NPC_ID = NpcIdentifiers.CORMAC; // 16318
   const MURIEL_NPC_ID = NpcIdentifiers.MURIEL; // 16319
+  const FFION_NPC_ID = 16327; // wyrmscraig_villager_1
   const MORTIMER_NPC_IDS = new Set([
     NpcIdentifiers.MORTIMER, // 16175
     NpcIdentifiers.MORTIMER_2, // 16294
@@ -539,6 +542,11 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const { player } = event;
     if (!player) return;
     const stage = quest.getStage(player);
+    // Ffion lets the player onto the island as this line opens, before the quest (as recorded).
+    if (event.npcId === FFION_NPC_ID && String(event.text ?? "").startsWith("Well... I can't stop you, I suppose.")) {
+      beforeLine(event, () => setFlag(player, FLAG_WYRMS_ENTRY));
+      return;
+    }
     if (stage === STAGE_STARTED && lineIs(event, CORMAC_NPC_ID, "I'll head over there right away.")) {
       beforeLine(event, () => quest.getStage(player) === STAGE_STARTED && quest.setStage(player, STAGE_MURIEL));
     } else if (stage >= STAGE_STARTED && stage <= STAGE_MURIEL && lineIs(event, MURIEL_NPC_ID, "Thank you...")) {
@@ -638,6 +646,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     return (
+      !questClosed(api, player, "fallen_from_grace") &&
       skills.getMaxLevel(Skill.SAILING) >= SAILING_REQUIREMENT &&
       skills.getMaxLevel(Skill.CRAFTING) >= CRAFTING_REQUIREMENT &&
       skills.getMaxLevel(Skill.RUNECRAFTING) >= RUNECRAFT_REQUIREMENT &&
@@ -682,7 +691,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   const STATEMENT_BOX_IDS = new Set([
     HAT_MESSAGE_ID, ROCKS_CLEARED_MESSAGE_ID, GOLEM_INSPECT_MESSAGE_ID, GOLEM_POWERED_MESSAGE_ID, // captured
     "QRj9vV", "8N1rQd", "cHwvUs", "IJq4d1", "UwU9Hg", "dEeYXC", "bmYCrG", "zdm8vH", "cdH5sl",
-    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "EhmqRf", "kZQcaM", "OrQnCO",
+    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "uSoT6-", "kZQcaM", "OrQnCO",
   ]);
 
   function boxFor(event) {
@@ -715,10 +724,11 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const out = player.getPacketSender();
     const key = {};
     const here = () => player.isRegistered?.() !== false;
+    const onWay = onTheWay(player);
     out.sendVarbit(BUSY_VARBIT, 1);
     fade(player, true);
     later(key, 1, () => here() && out.sendVarbit(MINIMAP_STATE_VARBIT, 2));
-    later(key, moveTicks, () => here() && move());
+    later(key, moveTicks, () => here() && onWay() && move());
     later(key, inTicks, () => {
       if (!here()) return;
       out.sendVarbit(MINIMAP_STATE_VARBIT, 0);
@@ -1207,7 +1217,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     }
     if (action === "inspect" && itemId === ANCIENT_SUNSTONE_CORE_ITEM_ID) {
       event.handled = true;
-      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inpsecting-the-ancient-sunstone-core");
+      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inspecting-the-ancient-sunstone-core");
       return true;
     }
     if (

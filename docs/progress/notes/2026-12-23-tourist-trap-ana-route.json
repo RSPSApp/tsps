@@ -1,0 +1,17 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: Ana's way out has live's stages 18 to 26, and the empty barrel's boxes, her two pick-ups, the wooden cart, its driver and the ride play as recorded (rsprox.com recording c4d5249a (rev 243) ticks 16521-17284); the carts, the lift and the winch are 2026-12-23-tourist-trap-ana-escape's. A barrel dropped while Ana argues ends that talk. A ride cut short closes its box, a pack that fills on the way leaves the player by the cart, and a full pack is refused before the empty barrel's second box. Not reproduced: live's private copy of the mine for the cart rides. Verified by server/tests/tourist-trap-ana.test.cjs, server/tests/tourist-trap-escape.test.cjs, server/tests/tourist-trap-mine-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Ana.TouristTrap.js",
+    "server/plugins/quests/touristtrap/Barrels.TouristTrap.js",
+    "server/plugins/quests/touristtrap/Stages.TouristTrap.js",
+    "server/plugins/quests/touristtrap/WoodenCart.TouristTrap.js",
+    "server/tests/npc-dialogue-event-entrypoints-lost-tribe-ikov.test.cjs",
+    "server/tests/tourist-trap-ana.test.cjs",
+    "server/tests/tourist-trap-escape.test.cjs",
+    "server/tests/tourist-trap-mine-door.test.cjs",
+    "server/tests/tourist-trap-native-stages.test.cjs",
+    "server/tests/tourist-trap-saves.test.cjs"
+  ]
+}

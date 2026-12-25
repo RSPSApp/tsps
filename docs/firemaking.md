@@ -41,6 +41,10 @@ confirms the fire/campfire colour pairs, log-specific sequences and graphic. Seq
 selection for other log types follows the corresponding cache names; only willow's
 sequence was observed in the recording.
 
+Lighting logs above the player's level is refused with "You need a Firemaking level of 15 to burn Oak logs."
+([d197c6b7 tick 2109](https://rsprox.com/recordings/d197c6b7bed8405f839e1481e466a95e/?from=2104&to=2119#t2109)), the logs by their item name. Adding such logs to a fire and
+lighting them with a bow use the same line; those refusals aren't recorded.
+
 ## Changes and verification
 
 Previously, the handler accepted `roving_fire` rather than ordinary `fire`, preventing
@@ -94,3 +98,55 @@ the ground, and leagues recordings 1098, 1108, 1718, 1788, 1843 and 1846 for the
 - Not done: an Ironman lighting another player's dropped log gets "You're an Ironman, so
   you can't take items that other players have dropped." in one recording (1613, rev 225);
   tsps lights it.
+
+## Dynamite
+
+`firemaking/Dynamite.Firemaking.js`: a pot, saltpetre, juniper charcoal and volcanic sulphur make a
+[dynamite pot](https://oldschool.runescape.wiki/w/Dynamite_pot?oldid=15187324), and a ball of wool makes it
+[dynamite](https://oldschool.runescape.wiki/w/Dynamite?oldid=15256675), 3 ticks each. The pages list no level or XP, so there is
+none. No recording shows it. Ours: any two of the pot's four ingredients start it, the first is made after 3 ticks, the menu for more
+than one, and no message, animation or sound. The charcoal comes from the furnaces in [farming.md](farming.md#charcoal-furnaces).
+
+## Poisoned dynamite
+
+`firemaking/PoisonDynamite.Firemaking.js`: a cave nightshade or a nightshade on a pot of dynamite makes
+[dynamite(p)](https://oldschool.runescape.wiki/w/Dynamite(p)?oldid=15354637) at 50 Firemaking (boosts count), for no XP, one
+every 2 ticks. It took three nightshade until 23 September 2026. No recording shows it: the menu for more than
+one and the refusal "You need a Firemaking level of 50 to make that." are ours.
+
+`firemaking/LitDynamite.Firemaking.js` lights it and uses it on monsters, at 50 Firemaking. From the same Wiki page:
+
+- A tinderbox lights it in the inventory or on the ground. 5 ticks later it hits one attackable monster in the 3x3 around it. One can
+  be lit at a time.
+- Used on a monster, with a tinderbox held, it goes off on the monster itself. Several can be on their way; those after the first to
+  hurt it do nothing.
+- The monster must be at full health both ways. It takes at most 2, 3 from 70 Firemaking or 4 from 90, for no combat XP and 10
+  Firemaking XP. An accurate one does at least 1 ("Fixed a bug where players would hit a 0 with a successful accuracy roll").
+- [Flat armour](https://oldschool.runescape.wiki/w/Flat_armour?oldid=15428520) does not change it.
+- The worn weapon gives the accuracy roll and the damage type, so what a monster is immune to counts: a kurask needs a
+  leaf-bladed weapon. A serpentine helm adds no venom. The level and gear count at the blast ("swap to an accurate weapon before the
+  dynamite explodes", [Skill pure](https://oldschool.runescape.wiki/w/Skill_pure)).
+- One hit in four that does damage poisons it, from 6, unless it is immune. A kill by the poison is the player's.
+- [Lizardman shamans](https://oldschool.runescape.wiki/w/Lizardman_shaman) can't be hurt with it.
+- The Fight Caves refuse it from the inventory and on a monster, but not lit on the ground (event `firemaking:dynamite`). The Basement
+  of Doom and one-tile spaces refuse it every way. On a free world the player kneels and it never lights.
+
+The Wiki's animation (Poison dynamite.gif) shows the player kneel with it standing on the tile, step off it, and the blast 3 seconds
+later. Its blast looks the same as graphic 40. The standing pot is the cache's own object 2614.
+
+The use on a monster is recorded: rsprox.com face14dfa3d440b9bcc2c6d26e89c002 (revision 242, normal world 389, a bystander's
+view), a player beside Gorad. The player plays 733, kneeling with a tinderbox (t26673); the monster says "Fizzz..." (t26674); 5 ticks
+later graphic 40 shows on it at height 40, with its block animation and sound 1021, range 8 (t26679). That blast hurt nothing: no
+hitsplat. A second one follows (t26683, t26688). The official post,
+[The Garden of Death & More](https://oldschool.runescape.wiki/w/Update:The_Garden_of_Death_%26_More), pictures the same on a guard, who
+fights back once hurt. It says the dynamite explodes "After 5 ticks (3 seconds)", that both ways give Firemaking experience, and that
+only one can be active on a square.
+
+No recording shows the pot. Ours: the 3-tick kneel, with the item lying on the ground, and the tile rules, all as for logs; the light
+and fuse sounds, which are blast mining's (`areas/BlastMine.plugin.js`), and the recorded blast's for the pot; 1 to the most being
+equally likely; no hitsplat for any blast that does no damage, a miss and an immune monster alike, and no fight back for it; the
+nearest monster being the one hit; the poison's kill being the player's even when the monster is back at full health before the
+first poison hit, where the Wiki says credit may be lost; the XP coming as it is lit or used, with the pyromancer outfit's bonus; and no poison from the
+weapon and no special attack. The Wiki quotes only the Fight Caves' message, so the other refusals are ours: "You need a Firemaking
+level of 50 to light that.", "You need a tinderbox to light that.", "You already have some dynamite lit.", "You can't light that
+here.", "You can't use that on them now." and "That only works on something at full health."

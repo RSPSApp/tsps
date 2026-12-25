@@ -14,7 +14,9 @@
  * (plugins/items/data/cannon-restrictions.json).
  *
  * This plugin adds what the Wiki says on top:
- * - a respawn of 6 hours once killed; the cave is not instanced, so there is one rabbit for all;
+ * - a respawn of 6 hours once killed; the cave is not instanced, so there is one rabbit for all. On
+ *   Demonic Pacts it is (Wiki, Demonic Pacts League: "now instanced in Leagues worlds. The rabbit
+ *   will spawn immediately upon entry"): each entry gets its own cave and rabbit (`prif-rabbit:instanced`);
  * - its Magic defence roll uses its Defence level instead of its Magic level;
  * - no thralls: "You can't resurrect a thrall here." anywhere in the cave (captured), and one that
  *   got in anyway lands no hit (the Wiki infobox's "immunethrall"). A thrall raised outside stays
@@ -87,6 +89,8 @@ const NO_REGEN_FLAG = "combat:no-regen";
  * (3295,12581), the Steps' landing (3295,12574) among it; the cannon refusal uses the same one.
  */
 const CAVE = { minX: 3291, maxX: 3300, minY: 12574, maxY: 12583, z: 0 };
+/** The Wiki pin, where npc-spawns.json has the shared rabbit. */
+const INSTANCE_SPAWN = [3295, 12581, 0];
 /** An NPC's own combat levels, all restored when the stats reset. */
 const COMBAT_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"];
 
@@ -166,6 +170,27 @@ function resetRabbit(core, npc) {
   for (const skill of COMBAT_SKILLS) npc.setCurrentLevels(core.Skill[skill], npc.getMaxLevel(core.Skill[skill]));
 }
 
+/** The rabbit of a private cave: it goes with the instance, so no respawn there. */
+function spawnInstanceRabbit(api, area) {
+  const [x, y, z] = INSTANCE_SPAWN;
+  const npc = api.spawnNpc({ id: api.core.NpcIdentifiers.RABBIT_12, x, y, z, wanderRadius: 7 });
+  if (!npc) return;
+  npc.__skipDefaultRespawn = true;
+  area.add(npc);
+}
+
+/** A league whose cave is instanced moves whoever walks into the shared one to their own. */
+function instanceIfLeague(api, InstanceCave, player) {
+  if (player.getPrivateArea?.()) return false;
+  const request = { player, instanced: false };
+  api.emitCustomEvent("prif-rabbit:instanced", request);
+  if (!request.instanced) return false;
+  const instance = new InstanceCave();
+  instance.enter(player);
+  spawnInstanceRabbit(api, instance);
+  return true;
+}
+
 /** Its target walked out, or nobody is left in the cave: its aggression and stats reset (Wiki). */
 function playerLeft(core, area, player) {
   const players = area.getPlayers().filter((other) => other !== player);
@@ -177,9 +202,29 @@ function playerLeft(core, area, player) {
 
 function createCave(api) {
   const { core } = api;
+  const boundary = () => new core.Boundary(CAVE.minX, CAVE.maxX, CAVE.minY, CAVE.maxY, CAVE.z);
+  class InstanceCave extends core.PrivateArea {
+    constructor() {
+      super([boundary()]);
+    }
+
+    getName() {
+      return "Elven rabbit cave";
+    }
+
+    canFreeze(target) {
+      return isRabbit(core, target) ? false : null;
+    }
+
+    process(mobile) {
+      if (!isRabbit(core, mobile)) return;
+      ensureWalkThrough(core, mobile);
+      regenerate(core, mobile);
+    }
+  }
   class ElvenRabbitCave extends core.Area {
     constructor() {
-      super([new core.Boundary(CAVE.minX, CAVE.maxX, CAVE.minY, CAVE.maxY, CAVE.z)]);
+      super([boundary()]);
     }
 
     getName() {
@@ -193,6 +238,7 @@ function createCave(api) {
 
     /** Every tick, so a fresh or respawned rabbit (a new NPC) gets its rules too. */
     process(mobile) {
+      if (mobile?.isPlayer?.()) return instanceIfLeague(api, InstanceCave, mobile.getAsPlayer());
       if (!isRabbit(core, mobile)) return;
       ensureWalkThrough(core, mobile);
       regenerate(core, mobile);

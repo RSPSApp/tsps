@@ -30,6 +30,7 @@ module.exports = {
     require("./moonsofperil/River.MoonsOfPeril")(api);
     require("./moonsofperil/Chest.MoonsOfPeril")(api);
     require("./moonsofperil/Scoreboard.MoonsOfPeril").attachScoreboard(api);
+    require("./moonsofperil/CombatAchievements.MoonsOfPeril").attachCombatAchievements(api);
     require("./moonsofperil/Commands.MoonsOfPeril")(api);
   },
 };

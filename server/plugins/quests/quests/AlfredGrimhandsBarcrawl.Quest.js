@@ -57,6 +57,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   const { lowerSkillByCurrent } = require("../../items/ConsumableEffects");
   const { registerQuest, questNamed } = require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
+  const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 
   const CARD = ItemIdentifiers.BARCRAWL_CARD;
   const COINS = ItemIdentifiers.COINS;
@@ -64,8 +65,11 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
    * varp 77 barcrawl, as live sends it (rsprox capture AlfredGrimhandsBarcrawl, rev 243): 0 before the crawl, then bit 0
    * (started), one bit per signed bar from bit 3 in the card's (alphabetical) order, and bit 2 once the card is read
    * with all ten signed; 2 when the card is handed in. The guard's multinpc (5227) is 7285 for every value but 2.
+   * Completing Scorpion Catcher sends it back to 0 (rsprox 3f36c1561aa94790844c8031213e9995 tick 1352 and
+   * 5fbe0e5802594c26bc370ccee2875537 tick 1278); the crawl itself stays done (varbit 13714 is not touched).
    */
   const VARP_BARCRAWL = 77;
+  const SCORPION_CATCHER = "scorpion_catcher";
   const VARP_STARTED = 1;
   const VARP_TOO_DRUNK = 1 << 2;
   const VARP_FIRST_BAR = 3;
@@ -397,9 +401,15 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     return BARS.filter((bar) => isSigned(player, bar)).length;
   }
 
+  function scorpionCatcherComplete(player) {
+    const request = { player, key: SCORPION_CATCHER, complete: false };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+
   /** varp 77's value for the player's state (VARP_BARCRAWL). */
   function varpValue(player, stage) {
-    if (stage >= 2) return 2;
+    if (stage >= 2) return scorpionCatcherComplete(player) ? 0 : 2;
     if (stage < 1) return 0;
     const drunk = player.getAttribute(TOO_DRUNK_ATTRIBUTE) === true ? VARP_TOO_DRUNK : 0;
     return VARP_STARTED | drunk | ((barMask(player) & ALL_BARS_MASK) << VARP_FIRST_BAR);
@@ -673,6 +683,12 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_AUTO_SMASH, on === true ? 1 : 0);
   }
 
+  /** `vials:auto-smash` { player, on?, enabled }: content reads the toggle, or sets it with `on` (Trailblazer Reloaded's Sage). */
+  function autoSmashRequest(request) {
+    if (request.on !== undefined) setAutoSmash(request.player, request.on);
+    request.enabled = request.player.getAttribute(AUTO_SMASH_ATTRIBUTE) === true;
+  }
+
   /**
    * The row's lock text is the cache's own (the setting's locked message). The cache unlocks the row while the crawl
    * is done or Scorpion Catcher is ([proc,settings_custom_dependency], setting 380), so a crawl started over keeps it
@@ -817,10 +833,10 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
    * branch agrees; turning it off ends on "Vial smashing is now turned off.", as the Wiki's "stop smashing" branch has
    * it (no recording covers that branch). Toggle-vials sends both messages.
    */
-  function postCrawlSteps(player) {
+  function postCrawlSteps(player, greeting = "'Ello friend.") {
     if (player.getAttribute(AUTO_SMASH_ATTRIBUTE) === true) {
       return [
-        { npc: "'Ello friend. I see you're drinking like a barbarian - do you want to stop smashing your vials when you finish them?" },
+        { npc: `${greeting} I see you're drinking like a barbarian - do you want to stop smashing your vials when you finish them?` },
         {
           type: "choice",
           options: [
@@ -845,7 +861,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ];
     }
     return [
-      { npc: "'Ello friend. Do you want me to show you how to smash your vials when you finish drinking them?" },
+      { npc: `${greeting} Do you want me to show you how to smash your vials when you finish drinking them?` },
       {
         type: "choice",
         options: [
@@ -864,6 +880,11 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
         ],
       },
     ];
+  }
+
+  /** By NPC Contact (docs/npc-contact.md), which has him from the end of the crawl on: the same question about vials. */
+  function contactGuard({ player }) {
+    return quest.getStage(player) >= 2 ? { steps: postCrawlSteps(player, "'Ello again, wherever you are!") } : null;
   }
 
   /** Every guard line shows barbguard1_postcrawl's head, whatever form the guard has (rsprox capture, every line). */
@@ -1166,6 +1187,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.persistAttribute(AUTO_SMASH_ATTRIBUTE, false);
 
   api.onNpcInteraction(handleNpcInteraction);
+  api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.BARBARIAN_GUARD, contactGuard));
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", barMenu);
   api.onNpcDialogueCondition(barmanCondition);
@@ -1175,13 +1197,18 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.onCustomEvent("door:toggle", handleGateToggle);
   api.onPlayerLogin(syncVars);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
+  api.onCustomEvent("quest:stage-changed", ({ player, key }) => {
+    if (key === SCORPION_CATCHER) sendVar(player, quest.getStage(player));
+  });
   api.onCustomEvent("settings:setting-clicked", autoSmashSettingClicked);
+  api.onCustomEvent("vials:auto-smash", autoSmashRequest);
   api.onCustomEvent("player:widget-action", dropButton);
   api.onCustomEvent("player:inventory-move", dropButton);
   api.onCustomEvent("player:varp-transmit", dropSetting);
   api.onCanLogout(holdLogout);
   api.onPlayerLogout(finishNow);
-  api.onCustomEvent("player:dying", stopOnDeath);
+  // From the death's first tick, not its animation some ticks later: the drink may not go on in between.
+  api.onCustomEvent("player:death-held", stopOnDeath);
 
   const internals = {
     BARS,

@@ -6,6 +6,7 @@
  * (EchoFight.ThermonuclearSmokeDevil.js). No Slayer assignment is required for Echo; the base 93
  * Slayer requirement remains.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.ThermonuclearSmokeDevil");
 const EchoFight = require("./EchoFight.ThermonuclearSmokeDevil");
 const BOSS = "thermonuclear-smoke-devil";
@@ -115,6 +116,7 @@ function enter(session) {
   player.getPacketSender().sendTypedMessage?.(Common.core.ChatType.MESBOX, entry.message);
   after(session, entry.minimapOffTicks, () => player.getPacketSender().sendVarbit?.(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
   after(session, entry.moveTicks, () => {
+    if (died(player)) return end(session);
     session.area.enter(player);
     player.moveTo(Common.location(Common.INSIDE_TILE));
     player.setAttribute(INSIDE_ATTRIBUTE, true);
@@ -200,14 +202,22 @@ function hitModify({ npc, hit }) {
   if (!fight || fight.stopped || !hit?.getAttacker?.()?.isPlayer?.()) return;
   fight.onHit(hit);
 }
+/** A death leaves the grave outside the lair (rsprox 1161: one tile from this one). */
+function graveOutside(request) {
+  if (!sessions.has(request.player)) return;
+  const [x, y, z = 0] = Common.OUTSIDE_TILE;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
-  api.persistAttribute(INSIDE_ATTRIBUTE);
+  api.persistAttribute(INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onNpcHitModify(hitModify);
   api.onCustomEvent("echo-boss:start", start);
   api.onNpcDeath(death);
   api.onPlayerLogout(logout);
   api.onPlayerDeath(playerDeath);
   api.onPlayerLogin(login);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onServerShutdown(shutdown);
 }
 module.exports = { attach, start, end, death, hitModify };

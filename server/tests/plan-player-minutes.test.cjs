@@ -41,7 +41,7 @@ test("the PlayerSdk plugin gives a run-script event's time limit to the run; wit
   const { scenario } = require("./helpers/scenario.cjs");
   const s = await scenario(t, { at: [3222, 3218, 0] });
   const { PluginManager: PM } = require(path.join(__dirname, "..", "dist/plugins/PluginManager"));
-  const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
+  const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
   const emit = (event) => { PM.emitCustomEvent("sdk:run-script", event); return event; };
   // The registry's first script (the error for an unknown id lists them).
   const script = /scripts: ([^,]+)/.exec(emit({ username: s.username, id: "no-such-script", params: {} }).error)[1].trim();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { buildActorNormals } from "../render/buffer/ActorNormals";
+import { ACTOR_VERTEX_STRIDE, buildActorNormals } from "../render/buffer/ActorNormals";
 import { SceneBuffer, getModelFacesFiltered } from "../render/buffer/SceneBuffer";
 import { LabelPose, LabelRig, POSE_FLOATS_PER_LABEL } from "../render/player/LabelPose";
 import { CacheSystem } from "../rs/cache/CacheSystem";
@@ -187,14 +187,15 @@ for (const model of models) {
         if (faces.length === 0) continue;
         sceneBuf.addModel(model, faces, undefined, false, buildActorNormals(model));
         const bytes = sceneBuf.vertexBuf.byteArray();
+        const wordsPerVertex = ACTOR_VERTEX_STRIDE / 4;
         const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
-        assert.equal(words.length, faces.length * 3 * 5, "one 20-byte vertex per face corner");
+        assert.equal(words.length, faces.length * 3 * wordsPerVertex, `one ${ACTOR_VERTEX_STRIDE}-byte vertex per face corner`);
         faces.forEach((face, i) => {
             const corners = [model.indices1[face.index], model.indices2[face.index], model.indices3[face.index]];
             corners.forEach((v, k) => {
                 const j = i * 3 + k;
                 assert.equal(sceneBuf.indices.get(j), j, `index ${j} is its own corner`);
-                const w = j * 5;
+                const w = j * wordsPerVertex;
                 assert.equal(((words[w] >>> 17) & 0x7fff) - 0x4000, model.verticesX[v], `x of corner ${j}`);
                 assert.equal(-((words[w + 1] & 0x7fff) - 0x4000), model.verticesY[v], `y of corner ${j}`);
                 assert.equal(((words[w + 2] >>> 17) & 0x7fff) - 0x4000, model.verticesZ[v], `z of corner ${j}`);

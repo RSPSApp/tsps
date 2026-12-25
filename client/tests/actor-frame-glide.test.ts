@@ -209,8 +209,19 @@ for (const path of ["../render/render/camera2.ts", "../render/webgpu/camera.ts"]
     assert.match(read(path), /followClock = worldViewId >= 0 \? (host\.)?osrsClient\.getFrameCycle\(\) : getClientCycleFloat\(\)/, path);
 }
 const gameRenderer = read("../game/GameRenderer.ts");
-assert.match(gameRenderer, /onRenderStart\(\): void \{[^}]*playerEcs\.setRenderFraction\(fraction\);[^}]*npcEcs\.setRenderFraction\(fraction\);/s);
-assert.match(gameRenderer, /onRenderEnd\(\): void \{[^}]*playerEcs\.setRenderFraction\(1\);[^}]*npcEcs\.setRenderFraction\(1\);/s);
+// The method bodies are cut at their closing brace (4-space indent) so other code around the calls,
+// such as the frame recorder's block in onRenderStart, does not matter.
+const methodBody = (source: string, name: string): string => {
+    const match = new RegExp(`${name}\\(\\): void \\{\\r?\\n([\\s\\S]*?)\\r?\\n    \\}`).exec(source);
+    assert.ok(match, `${name} is found`);
+    return match[1];
+};
+const renderStart = methodBody(gameRenderer, "onRenderStart");
+assert.match(renderStart, /playerEcs\.setRenderFraction\(fraction\);/);
+assert.match(renderStart, /npcEcs\.setRenderFraction\(fraction\);/);
+const renderEnd = methodBody(gameRenderer, "onRenderEnd");
+assert.match(renderEnd, /playerEcs\.setRenderFraction\(1\);/);
+assert.match(renderEnd, /npcEcs\.setRenderFraction\(1\);/);
 assert.match(read("../game/render/Renderer.ts"), /this\.onRenderStart\(\);\s*try \{\s*this\.render\(time, deltaTime, resized\);\s*\} finally \{\s*this\.onRenderEnd\(\);/);
 
 console.log("actor-frame-glide: ok");

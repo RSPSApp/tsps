@@ -508,6 +508,38 @@ test("the squid spot: one catch a click, the message and seq 2813 at once, the c
   assert.equal(f.player.getSkillManager().getExperience(Sk.FISHING), fishingXp, "no Fishing XP");
 });
 
+test("a squid spot that moves before the catch brings nothing; the one it became can be fished (recordings 1440, 3034)", async (t) => {
+  const Relocation = require("../plugins/skills/fishing/Relocation.Fishing");
+  const f = actor(t, { at: [2173, 5073, 0], stage: S.CATCH, items: [[I.FISHBOWL_AND_NET]] });
+  const spot = h.spawn(f, N.SQUID, [2173, 5074, 0]);
+  Relocation.track(spot, ["Fishing spot"]);
+  t.after(() => Relocation.reset());
+  assert.equal(Relocation.isRelocating(spot), true);
+  const catches = () => count(f, I.SLUGLINGS) + count(f, I.KARAMTHULHU);
+  const fish = async () => {
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    await f.connection.dispatch([{ type: "npc_option", index: spot.getIndex(), clickType: 1 }]);
+    h.tick(f);
+  };
+  await fish();
+  assert.ok(messageAt(f, "You dunk the bowl in the water..."));
+  // The world's own three spots hold their tiles; 2170,5068 is the first recorded tile nobody fishes from here.
+  t.mock.method(Math, "random", () => 0);
+  assert.equal(Relocation.moveSpot(spot), true);
+  t.mock.restoreAll();
+  const { x, y } = { x: spot.getLocation().getX(), y: spot.getLocation().getY() };
+  assert.notDeepEqual([x, y], [2173, 5074]);
+  h.ticks(f, 8);
+  assert.equal(catches(), 0, "nothing from the empty tile");
+  assert.equal(f.player.busy(), false, "free to act again");
+
+  f.player.moveTo(new h.core.Location(x, y + (y === 5061 || y === 5060 || y === 5059 ? 1 : -1), 0));
+  h.ticks(f, 2);
+  await fish();
+  h.ticks(f, 8);
+  assert.equal(catches(), 1, "the moved spot catches");
+});
+
 test("the barrel counts what goes in and the lever pressurises five, stage 12 two ticks on (ticks 1964-2010)", async (t) => {
   const f = actor(t, { at: [2140, 5102, 2], stage: S.CATCH, items: [[I.SLUGLINGS], [I.SLUGLINGS], [I.KARAMTHULHU], [I.SLUGLINGS], [I.SLUGLINGS]] });
   await clickObject(f, 10171, [2141, 5102], 2);
@@ -560,12 +592,14 @@ test("pressurising five creatures survives durable saves at delay 0, 1 and 2 wit
         h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
         h.core.TaskManager.cancelTasks(f.player);
         h.core.TaskManager.cancelTasks(f.player.getIndex());
-        h.core.World.getPlayers().remove(f.player);
       }
+      // The save comes before the player leaves the world, as Player.onLogout makes it: a player who has left is
+      // not saved again.
       f.player.setAttribute("bot-skip-persistence", false);
       storage.save(f.player);
       await storage.flush();
       f.player.setAttribute("bot-skip-persistence", true); // only the isolated JSON adapter owns this fixture save
+      if (logout) h.core.World.getPlayers().remove(f.player);
       assert.equal(stage(f), delay < 2 ? S.CATCH : S.PRESSURISED, "snapshot does not advance the live owner");
       const loaded = storage.load(f.player.getUsername());
       const restored = actor(t, { at: [2140, 5102, 2] });

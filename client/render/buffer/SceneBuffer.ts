@@ -970,12 +970,17 @@ export class SceneBuffer {
             throw new Error("Model has face textures but no texture coordinates");
         }
 
+        // Each priority the model uses keeps a band of its own (VertexBuffer.packedPriorities).
+        const packedPriorities = model.faceRenderPriorities
+            ? VertexBuffer.packedPriorities(model.faceRenderPriorities)
+            : undefined;
+
         for (const face of faces) {
             const index = face.index;
             const alpha = face.alpha;
             const vertexAlpha = decalRankAlpha(alpha, model.faceDecalRanks?.[index]);
             const priority = face.priority;
-            const renderLayer = face.renderLayer;
+            const renderLayer = face.renderLayer ?? packedPriorities?.[priority & 0xff];
             const textureId = face.textureId;
             const textureIndex = this.textureIdIndexMap.get(textureId) ?? -1;
 

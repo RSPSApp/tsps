@@ -169,7 +169,7 @@ function onLogin({ player }) {
 }
 function attach(api) {
   common.init(api);
-  api.persistAttribute(ARENA_ATTRIBUTE, false);
+  api.persistAttribute(ARENA_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(REWARDS_ATTRIBUTE, 0);
   api.onBeforeObjectInteraction(exit);
   api.onItemAction(rewardDrink);

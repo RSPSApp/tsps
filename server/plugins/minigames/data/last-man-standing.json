@@ -852,6 +852,8 @@
     "inventory": "skill_guide_strength_shortcuts",
     "pointsVarp": 261,
     "winsVarp": 262,
+    "finalChallengeVarbit": "pvptut_boss_expert_complete",
+    "voucher": "pvptut_reward_voucher",
     "stock": [
       [
         "br_deadman_body",
@@ -1130,7 +1132,7 @@
       ]
     ]
   },
-  "$shop": "Captured: inventory 422 carries the stock with each slot's price as its count; points on varp 261, wins on varp 262; the confirm button's sub is the slot. A [name, price, set] entry sells in sets ('How many sets of 50 would you like? (0 - 13)'; captured: 1 set of 50 teleblock sacks for 1 point); sets are the Wiki's (Justine's stuff for the Last Shopper Standing). Wiki: tradeable rewards need a win.",
+  "$shop": "Captured: inventory 422 carries the stock with each slot's price as its count; points on varp 261, wins on varp 262; the confirm button's sub is the slot. A [name, price, set] entry sells in sets ('How many sets of 50 would you like? (0 - 13)'; captured: 1 set of 50 teleblock sacks for 1 point); sets are the Wiki's (Justine's stuff for the Last Shopper Standing). Wiki: tradeable rewards need a win or Pete Kayer's final challenge (the client's br_reward_shop_* scripts read varp 262 and varbit pvptut_boss_expert_complete); one of Pete's vouchers used on Justine is worth 1 point.",
   "messages": {
     "introNeeded": "You haven't completed the Last Man Standing introduction, please talk to Lisa before entering a game.",
     "mode": "Last Man Standing mode: <col=ef1020>{build}</col>",

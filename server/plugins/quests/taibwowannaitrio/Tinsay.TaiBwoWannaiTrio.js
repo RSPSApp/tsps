@@ -43,7 +43,9 @@ module.exports = function attachTinsay(api, t) {
   const VESSEL_BOXES = new Map([["e9Ifrf", ITEM.VESSEL], ["bOGzJV", ITEM.LOADED_VESSEL]]);
   const MANUAL_BOX = "eoqtfS";
   const MANUAL = "421qSm";
-  const TRAINS = "D8g07Z";
+  // His reward box teaches Karambwan cooking (rev 243, local 923128 tick 3087, also 923991).
+  const TRAINS = "sARRpi";
+  const TRAINS_TEXT = "Tinsay trains you in cooking technique.<br>You learn how to cook Karambwan properly.";
   const COOKING_XP = "7ImFQ8";
   /** Third request: condition -> the bones it asks about; box -> the bones it takes (none: he hands them back). */
   const BONE_CONDITIONS = new Map([
@@ -183,6 +185,8 @@ module.exports = function attachTinsay(api, t) {
         event.handled = true; // came with the box
         return;
       case TRAINS:
+        // The Wiki runs the two sentences together ("technique.You"); live breaks the line there.
+        event.text = TRAINS_TEXT;
         event.box = { items: [ITEM.MARINATED_BONES] };
         return;
       case COOKING_XP:

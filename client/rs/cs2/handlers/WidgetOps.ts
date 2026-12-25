@@ -320,6 +320,23 @@ function staticComponentOf(ctx: HandlerContext, layer: WidgetNode, layerUid: num
     return uid === layerUid ? layer : (ctx.widgetManager.getWidgetByUid(uid) ?? null);
 }
 
+/**
+ * The drag parent named by cc_setdraggable / if_setdraggable(component, child index): the
+ * component's child at that index. A child a script made inside its own layer is still
+ * named by the static component (cc_find does the same), so it is looked for in the layers
+ * too: the Grid Master task list's scrollbar (script 8203) builds its track inside a layer,
+ * and taking the whole component instead let the handle slide sideways across the panel.
+ * An index past the component's children falls back to the component itself.
+ */
+function resolveDragRenderArea(parentWidget: WidgetNode | null | undefined, childIndex: number): WidgetNode | null {
+    if (!parentWidget) return null;
+    if (childIndex < 0) return parentWidget;
+    const children = parentWidget.children;
+    const found = children?.[childIndex] ?? findNestedDynamicChild(parentWidget, childIndex);
+    if (found) return found;
+    return children && childIndex < children.length ? null : parentWidget;
+}
+
 /** The static component a CC belongs to (OSRS `Widget.parentId` for CCs, however deeply nested). */
 function resolveStaticLayerUid(ctx: HandlerContext, widget: WidgetNode): number {
     let uid = (widget.parentUid ?? -1) | 0;
@@ -536,7 +553,9 @@ function invalidateWidgetLayout(ctx: HandlerContext, w: WidgetNode): void {
  * but don't affect widget size/position.
  */
 function invalidateWidgetRender(ctx: HandlerContext, w: WidgetNode): void {
-    ctx.widgetManager.invalidateWidgetRender(w);
+    const manager = ctx.widgetManager as any;
+    if (typeof manager.invalidateWidgetContent === "function") manager.invalidateWidgetContent(w);
+    else manager.invalidateWidgetRender(w);
 }
 
 function applySetArc(ctx: HandlerContext, w: WidgetNode | null, start: number, end: number): void {
@@ -2054,8 +2073,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const angle = ctx.intStack[--ctx.intStackSize];
         const w = getTargetWidget(ctx, intOp);
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 
@@ -2064,8 +2085,10 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getWidgetFromStack(ctx);
         const angle = ctx.intStack[--ctx.intStackSize];
         if (w && w.spriteAngle !== angle) {
+            const wasRotated = (w.spriteAngle ?? 0) !== 0;
             w.spriteAngle = angle;
-            invalidateWidgetRender(ctx, w);
+            if (wasRotated) ctx.widgetManager.invalidateWidgetRender(w);
+            else invalidateWidgetRender(ctx, w);
         }
     });
 
@@ -3290,22 +3313,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getTargetWidget(ctx, intOp);
         if (w) {
             w.isDraggable = true;
-            // Resolve drag render area: get child at childIndex within parent container
-            const parentWidget = ctx.widgetManager?.getWidgetByUid(parentUid);
-            if (
-                parentWidget &&
-                parentWidget.children &&
-                childIndex >= 0 &&
-                childIndex < parentWidget.children.length
-            ) {
-                const dragRenderArea = parentWidget.children[childIndex];
-                if (dragRenderArea) {
-                    w.dragRenderArea = dragRenderArea;
-                }
-            } else if (parentWidget) {
-                // Fallback to parent if child index is invalid
-                w.dragRenderArea = parentWidget;
-            }
+            const dragRenderArea = resolveDragRenderArea(ctx.widgetManager?.getWidgetByUid(parentUid), childIndex);
+            if (dragRenderArea) w.dragRenderArea = dragRenderArea;
         }
     });
 
@@ -3319,21 +3328,8 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const w = getWidget(ctx, uid);
         if (w) {
             w.isDraggable = true;
-            // Resolve drag render area: get child at childIndex within parent container
-            const parentWidget = getWidget(ctx, parentUid);
-            if (
-                parentWidget &&
-                parentWidget.children &&
-                childIndex >= 0 &&
-                childIndex < parentWidget.children.length
-            ) {
-                const dragRenderArea = parentWidget.children[childIndex];
-                if (dragRenderArea) {
-                    w.dragRenderArea = dragRenderArea;
-                }
-            } else if (parentWidget) {
-                w.dragRenderArea = parentWidget;
-            }
+            const dragRenderArea = resolveDragRenderArea(getWidget(ctx, parentUid), childIndex);
+            if (dragRenderArea) w.dragRenderArea = dragRenderArea;
         }
     });
 

@@ -86,7 +86,8 @@ function actor(t, chest, { thieving = 99, hitpoints = 99 } = {}) {
   return f;
 }
 
-const Chests = () => require("../plugins/skills/thieving/ChaosDruidTowerChests.Thieving")._test;
+const Chests = () => require("../plugins/skills/thieving/TrappedChests.Thieving")._test;
+const kind = () => Chests().KINDS.find((row) => row.chest === "trapchest4");
 const chestLocation = (chest) => new core.Location(...chest.tile);
 const shownIds = (chest) => core.MapObjects.getObjectsAt(chestLocation(chest), null).map((o) => o.getId()).filter((id) => id === closedId || id === emptyId);
 
@@ -157,7 +158,7 @@ test("a looted chest answers both options with the empty line and respawns 135 s
   ticks(g, 3);
   assert.equal(at(g, "You have activated a trap on the chest."), undefined);
   assert.equal(g.player.getHitpoints(), 99, "no trap from an empty chest");
-  assert.equal(Chests().RESPAWN_TICKS, 225);
+  assert.equal(kind().respawn, 225);
   // Looted on tick 6 of the first click (ticks 0-8 ran): 2 + 8 + 3 ticks have passed since.
   ticks(g, 225 - 2 - 8 - 3 - 1);
   assert.deepEqual(shownIds(SOUTH), [emptyId], "still empty a tick before the respawn");
@@ -168,9 +169,9 @@ test("a looted chest answers both options with the empty line and respawns 135 s
 test("Open sets off the trap: the line, human_lockedchest and sound 2400, then a hit of (9 * Hitpoints + 225) / 50 and no loot (Wiki, recording 462)", async (t) => {
   const f = actor(t, NORTH);
   const xp = thievingXp(f);
-  assert.equal(Chests().trapDamage(99), 22, "the Wiki's 'up to 22'");
-  assert.equal(Chests().trapDamage(6), 6, "lethal at 6 Hitpoints (Wiki)");
-  assert.equal(Chests().trapDamage(7), 6);
+  assert.equal(kind().damage(99), 22, "the Wiki's 'up to 22'");
+  assert.equal(kind().damage(6), 6, "lethal at 6 Hitpoints (Wiki)");
+  assert.equal(kind().damage(7), 6);
   await click(f, NORTH, "Open");
   ticks(f, 4);
   assert.equal(at(f, "You have activated a trap on the chest."), 0);

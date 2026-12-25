@@ -57,7 +57,9 @@ function pickLock({ player, object, location } = {}) {
 
   // The Wiki's 4/40 low/high chart gives rolls of 35/256 at level 82 and 41/256 at level 99.
   // No live timing or animation capture is available, so the attempt resolves on the click.
-  if (Math.random() >= successChance(level)) {
+  const picked = { player, success: Math.random() < successChance(level) };
+  api.emitCustomEvent("thieving:roll", picked);
+  if (!picked.success) {
     player.sendMessage("You fail to pick the lock.");
     return true;
   }

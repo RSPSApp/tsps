@@ -364,12 +364,20 @@ export function drawSceneTileOverlays(host: WebGLOsrsRendererHost, time: number,
         args.state.clientTickPhase = host.clientTickPhase;
         args.state.playerWorldX = undefined;
         args.state.playerWorldZ = undefined;
+        args.state.playerFrameCount = undefined;
+        args.state.playerFreezeFrame = undefined;
+        args.state.playerFixedFrame = undefined;
+        args.state.playerFrameIndex = undefined;
+        args.state.playerFrameHeightTiles = undefined;
+        args.state.playerDefaultHeightTiles = undefined;
         args.state.actorServerTiles = undefined;
         args.state.hitsplats = undefined;
         args.state.healthBars = undefined;
         args.state.overheadTexts = undefined;
         args.state.overheadPrayers = undefined;
         args.state.groundItems = undefined;
+        args.state.gameCycle = undefined;
+        args.state.actor2dStacks = undefined;
         if (getPerformancePolicy().reducedOverlayWork) {
             // Hover outline is cosmetic. Only the tile marker draws in this phase, so skip
             // updating every other overlay (the main pass updates them) and bail when idle.

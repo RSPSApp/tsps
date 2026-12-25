@@ -487,8 +487,9 @@ test("one player's refusal leaves another's attack alone", (t) => {
   assert.equal(permission(outsider, grip), core.CanAttackResponse.CANT_ATTACK_IN_AREA, "still refused");
 });
 
-test("the documented solo route: the Black Arm player kills Grip, whose keyring falls on his tile", (t) => {
-  const p = player(t, BLACK_ARM, 11, [2774, 3191]); // STAGE_BLACK_GRIP, inside next to Grip
+// Stage 12 too: a player who lost the keyring and both candlesticks has no other way back into the treasure room.
+for (const stage of [11, 12]) test(`the documented solo route, stage ${stage}: the Black Arm player kills Grip, whose keyring falls on his tile`, (t) => {
+  const p = player(t, BLACK_ARM, stage, [2774, 3191]); // inside, next to Grip
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH]) {
     p.getSkillManager().setCurrentLevel(skill, 99, false).setMaxLevels(skill, 99, false);
   }

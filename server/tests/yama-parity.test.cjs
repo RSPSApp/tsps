@@ -21,6 +21,7 @@ Common.init({
 });
 
 const Hits = require("../plugins/bosses/yama/Hits.Yama");
+const { withRolls } = require("./helpers/roll-hit.cjs");
 const Glyphs = require("../plugins/bosses/yama/Glyphs.Yama");
 const Hazards = require("../plugins/bosses/yama/Hazards.Yama");
 const Judge = require("../plugins/bosses/yama/Judge.Yama");
@@ -258,7 +259,7 @@ function runRotation(firstSpecial, flareChoice, specials) {
     turns.push({ tick: fight.tick, kind, element: fight.rotation.lastSpecial, hazard: kind === "standard" ? null : log.splice(0).pop() ?? null });
     return kind;
   };
-  Hits.strike = () => ({ getTotalDamage: () => 0 });
+  Hits.strike = () => ({ getTotalDamage: () => 0, isAccurate: () => false });
   Hits.projectile = () => {};
   Hits.randomInt = () => 0;
   Common.core.Animation = class { constructor(id) { this.id = id; } };
@@ -405,12 +406,12 @@ function fakeStrike(strike, ...rolls) {
     damage: roll, splat: null, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; },
     setSplatTypes(mine, others) { this.splat = [mine, others]; },
   }));
-  return { parts, __yamaStrike: strike, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts.reduce((sum, part) => sum + part.damage, 0) };
+  return withRolls({ parts, __yamaStrike: strike, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts.reduce((sum, part) => sum + part.damage, 0) });
 }
 
 function landing(hit, player) {
   let handler;
-  Hits.attachHits({ onPlayerHitModify: (fn) => { handler = fn; } });
+  Hits.attachHits({ onPlayerHitModify: (fn) => { handler = fn; }, onCustomEvent() {} });
   handler({ player, hit });
 }
 

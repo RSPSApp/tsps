@@ -4,6 +4,8 @@
 // noted refunds floor(charges/10), no stop-on-empty setting. The Wiki does not
 // specify charge ownership; per-item metadata follows charged equipment here.
 // No capture covers this amulet's messages or prompts; wording below is uncaptured.
+const BankCharges = require("../BankCharges");
+
 const CHARGES_META_KEY = "alchemists-amulet:charges";
 const MAX_CHARGES = 5000;
 const CHARGES_PER_AMULET = 10;
@@ -208,10 +210,16 @@ function initialize(pluginApi, doseHelper) {
   chemistryId = core.ItemIdentifiers.AMULET_OF_CHEMISTRY;
 }
 
+const BANK_CHARGES = {
+  group: 4362, attribute: "bank-charges:alchemists-amulet", max: MAX_CHARGES, step: CHARGES_PER_AMULET, whole: true,
+  materials: [["AMULET_OF_CHEMISTRY", 1]], read: charges, write: setCharges,
+};
+
 module.exports = function attach(pluginApi) {
   pluginApi.onItemAction("Alchemist's amulet", { Check: check, Charge: charge, Uncharge: uncharge });
   pluginApi.onItemOnItem(useChemistry, { noted: false });
   pluginApi.onCustomEvent("herblore:mix", onMix);
+  BankCharges.register(pluginApi, BANK_CHARGES);
   pluginApi.onCustomEvent("herblore:made", onMade);
   pluginApi.onCustomEvent("omnishop:purchase", purchase);
   pluginApi.onCustomEvent("gravestones:pvp-item", queryPvpGraveItem);

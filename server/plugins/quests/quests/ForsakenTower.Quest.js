@@ -153,7 +153,9 @@ module.exports = function registerForsakenTowerQuest(api) {
     // The scroll as live words it (t29906), the hammer beside it.
     rewardText: ["1 Quest Point", "Free use of the Lovakengj", "Minecarts", "6,000 Coins", "500 Mining XP", "500 Smithing XP", "A Memoir Page"],
     scrollItemId: ITEM.HAMMER,
+    scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
+    completionJingleId: 154,
     buildJournal,
     onReward: grantReward,
   });

@@ -28,6 +28,8 @@ before(async () => {
   quest = Runtime.getRegisteredQuests().find(entry => entry.key === 'grim_tales');
 });
 
+const tick = n => { while (n--) core.TaskManager.process(); };
+
 function actor(t, stage) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -75,6 +77,7 @@ test('planting, watering, shrinking and chopping all happen on the map\'s own be
   assert.deepEqual([a.stage(), a.name(), a.options()], [STAGE.GROWN, 'Beanstalk', ['Climb', 'Chop']]);
 
   a.click('Climb');
+  tick(6);
   assert.equal(a.at()[2], 3, 'up in the clouds');
 
   quest.setStage(a.p, STAGE.GOBLIN_GIVEN);
@@ -105,6 +108,7 @@ test('climbing down from the clouds lands beside the beanstalk, not inside it', 
   const location = new core.Location(2148, 5530, 3);
   PM.emitObjectInteraction({ player: a.p, object: new core.GameObject(CLOUD_STALK, location, 10, 0, null), objectId: CLOUD_STALK,
     definition: core.ObjectDefinition.forId(CLOUD_STALK), location, clickType: 1, handled: false });
-  assert.deepEqual(a.at(), [2921, 3423, 0]);
+  tick(4);
+  assert.deepEqual(a.at(), [2920, 3426, 0]);
   assert.equal(core.RegionManager.blocked(a.p.getLocation(), null), false);
 });

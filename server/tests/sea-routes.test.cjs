@@ -1,10 +1,10 @@
 // Run: node --test tests/sea-routes.test.cjs
 //
-// The sea route planner (plugins/player-sdk/SeaRoutes.PlayerSdk.js) on made-up seas: it keeps the hull off the land,
+// The sea route planner (plugins/player-sdk/client/navigation/SeaRoutes.PlayerSdk.js) on made-up seas: it keeps the hull off the land,
 // goes round it, squeezes through a narrow channel with a smaller berth, and says no when there is no way.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { planSail, clearances, headingToward } = require("../plugins/player-sdk/SeaRoutes.PlayerSdk");
+const { planSail, clearances, headingToward } = require("../plugins/player-sdk/client/navigation/SeaRoutes.PlayerSdk");
 
 const TILE = 128;
 const raft = { width: 2 * TILE, length: 4 * TILE }; // 2 x 4 tiles

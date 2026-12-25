@@ -49,7 +49,7 @@ function fixture() {
     emitCustomEvent: (name, request) => { for (const fn of events.get(name) ?? []) fn(request); },
     onPlayerLogout() {}, onPlayerDisconnect() {}, onPlayerLogin() {}, onPlayerDeath() {}, onNpcDeath() {},
     spawnNpc: def => {
-      const npc = { def, removed: false, hitpoints: 10, attacked: null, getLocation: () => new core.Location(def.x, def.y, def.z),
+      const npc = { def, removed: false, hitpoints: 10, attacked: null, said: null, forceChat: text => { npc.said = text; }, getLocation: () => new core.Location(def.x, def.y, def.z),
         getHitpoints() { return this.hitpoints; }, isRegistered() { return !this.removed; }, getCombat() { return { attack: target => { npc.attacked = target; } }; } };
       spawned.push(npc);
       return npc;
@@ -141,11 +141,13 @@ test("one shared elite challenge scroll holds each anagram's own question; a wro
     assert.equal(f.items[0].getId(), step.itemId);
     f.actions.get("Challenge scroll (elite)").Read(f.event(scroll));
     assert.ok(f.sent.some(([name, text]) => name === "sendString" && text === step.challenge.question), step.key);
+    // The scroll takes the answer; the NPC only the answered scroll.
+    answer.execute(Number(step.challenge.answer) + 1);
     f.talk(step.npcIds[0]); f.finish();
-    answer.execute(Number(step.challenge.answer) + 1); f.finish();
     assert.equal(f.state().completed, 1, `${step.key} a wrong answer`);
+    answer.execute(step.challenge.answer);
+    assert.equal(f.state().completed, 1, `${step.key} not handed back yet`);
     f.talk(step.npcIds[0]); f.finish();
-    answer.execute(step.challenge.answer); f.finish();
     assert.equal(f.state().completed, 2, step.key);
     assert.equal(f.scrollSlot(step.challenge.itemId), -1, `${step.key} the scroll goes with the step`);
   }
@@ -289,7 +291,7 @@ test("treasure-trails:holds-kill-step answers for the Shellbane gryphon step onl
 
 test("both elite guards must die before the dig gives the clue", () => {
   const f = fixture();
-  for (const id of [6587, 6588]) {
+  for (const [id, shout] of [[6587, "No warning! Be gone!"], [6588, "Gggggrrrrrrrrr!!!"]]) {
     const step = ofKind("coordinate").find(entry => entry.encounter.npcIds[0] === id);
     f.items.fill(null); f.spawned.length = 0;
     f.place(step);
@@ -297,6 +299,7 @@ test("both elite guards must die before the dig gives the clue", () => {
     f.digHere();
     assert.equal(f.spawned[0].def.id, id);
     assert.equal(f.spawned[0].attacked, f.player);
+    assert.equal(f.spawned[0].said, shout, "it calls out as it appears");
     f.digHere();
     assert.equal(f.state().completed, 1);
     f.spawned[0].hitpoints = 0;

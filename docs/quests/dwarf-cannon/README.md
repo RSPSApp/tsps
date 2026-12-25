@@ -63,6 +63,15 @@ Saves from before this numbering (internal 2 = railings unreported, 3 = reported
 move once at login (`dwarf-cannon:stage-schema`): 2 to 1, 3 to 3 with the remains carried or 2 without, 5 to 6,
 6 to 7.
 
+**Chat animations** (seven rsprox.com recordings, revisions 241 to 243; their ticks are in
+`dwarfcannon/data/chat-animations.json`). Live sends every line with its own head animation, and the same words can differ
+between talks: the player's "Hello." is 588 before the quest and 567 with the remains; "Okay, I'll see what I can do." is
+567 with the toolkit and 588 when agreeing to see Nulodion. So they are kept by transcript variant. The recordings agree
+on every line they share. 59 of the page's 133 spoken lines have no public recording in their own talk (a lost toolkit, notes or mould, a full
+pack, talks between steps) and keep the default. "I've fixed all these railings now." is recorded only as the last railing is
+fixed (567: 59a6ff70e49b49f29d121f34b536292e t2646, 483e34495bdf4903bddcc1b51892195c t3432); wherever else ours says it, 567 is inferred. So are the heads of Lawgof's
+rescue instructions when he repeats them at stages 4 and 5.
+
 **Railings.** "This railing is broken and needs to be replaced." is a message box. Its continue sends "You
 attempt to replace the broken railing..." (the Wiki transcript spells it "repalce"; we keep the Wiki), then
 `mcannon_hammer_anim` (4190) with sound 2721 two ticks later, and the outcome two ticks after that. Success
@@ -85,6 +94,13 @@ The fence's unbroken parts (`mcannon_dwarf_railing_fixed`, 15601) answer Inspect
 of the railing seems fine." (chat_right, chatneu1), and nothing else (1001618 tick 3397, varp 0 = 1, with railings 2-6
 already fixed). The one recording doesn't vary the stage, so every stage gives the same line.
 
+**A fixed railing.** Inspect says "I think I've already fixed this one." (chat_right, chathap1 567), with other railings
+still broken (rsprox.com c35b54b017f44af5bd22eb63602ba855 t1999-2000 and t2041) and with all six fixed
+(59a6ff70e49b49f29d121f34b536292e t2647-2648, 483e34495bdf4903bddcc1b51892195c t3433). The Wiki transcript gives "I've fixed
+all these railings now." there; live says that once, as the last railing is fixed (59a6ff70 t2646, 483e3449 t3432), with
+head 567. After the report to Lawgof, and for
+a railing used on a fixed one, there is no public recording, so both keep the Wiki's line.
+
 **The remains.** Take plays the player's "I had better take these remains." first; the remains go into the pack,
 and off the floor for that player (a `loc_del`), as the line closes. No chat message.
 
@@ -93,7 +109,9 @@ dwarf child, tied up!" with `human_pickuptable` (832, delay 30); 2 ticks later "
 and Lollk (5190) appears at 2571,9851 facing south saying "Hooray!" as his first line opens. With "The dwarf child
 runs off into the caverns." he walks to 2570,9851, 2569,9850, 2568,9849, 2567,9848 and is gone the tick after.
 
-**The mud pile.** `human_reachforladder` (828) two ticks after arriving, then the move to 2623,3391.
+**The mud pile.** `human_reachforladder` (828) two ticks after the last step up to it, and the move to 2623,3391 a tick
+later (rsprox.com 835c79e45b2b4b4780a9079678645039 t5358-5362, a1f3b1aef1b04ca39ea2dc302b13ceec t2856-2860). Both walked up to
+it; from a standing start there is no public recording, and ours climbs a tick after the click.
 
 **The repair puzzle** (IF1 409). A tool click sets its `mcannonmulti_tool<n>` varbit and the selected model; it
 stays selected after it is used. The spring set without the safety plays `mcannon_interface_gun_attach_spring`
@@ -101,9 +119,34 @@ stays selected after it is used. The spring set without the safety plays `mcanno
 `mcannon_interface_gun_work_with_spring` (3205), and the interface closes 4 ticks after the gear. The recording
 did the spring first, then the safety, then the gear.
 
+**Lawgof looks at the cannon** (rsprox.com a1f3b1aef1b04ca39ea2dc302b13ceec t2986-2999,
+835c79e45b2b4b4780a9079678645039 t5506-5521, 59a6ff70e49b49f29d121f34b536292e t3150-3172). With "That's fantastic, well
+done!" he walks at the cannon (2563,3461), a tile a tick with the first on the line's own tick, and stops where it is in
+the way, at 2565,3461 (a1f3b1ae). The line's continue closes the chat, and "Well I don't believe it..." opens 3 ticks after
+the close, wherever he is by then; a player in his way keeps him where he is (835c79e4, 59a6ff70). His goal is inferred.
+An NPC talking to a player beside it stands still, so for this walk the quest lifts that hold and his wandering, and puts
+both back at the verdict or as soon as the player has left the talk.
+Ours: a player who leaves their tile during the look has left the talk, and starts it again from "Hello again."; he stops
+where he is. Another player's Talk-to stops him too, and he turns to them; while another player has him, he doesn't set off.
+
+**Still different on his walk.** Live won't let an NPC cut a corner past a tile a player stands on, so in
+eb578e8de56041d48c724740d2af2a04 (t990) and f2d78b6760e1404bb83717557c94b738 (t6877) he goes round the player, in the second
+to 2563,3460, below the cannon. `MovementQueue.canWalkTo` lets our NPCs cut it, so from the same tiles ours takes a shorter
+way and ends at 2565,3461. That is shared code and not changed here.
+
+**His wander range** is the default, 5 tiles. In seven recordings (3,376 ticks with him in view: 59a6ff70 743, 835c79e4 638,
+eb578e8d 499, a1f3b1ae 493, c35b54b017f44af5bd22eb63602ba855 381, 483e34495bdf4903bddcc1b51892195c 354, f2d78b67 268) he is
+never seen more than 2 tiles from his spawn (2567,3460) outside the walk to the cannon. That is a largest distance seen, not
+a known value, and short of the 5,000 idle ticks `docs/npc-spawn-captures.md` asks for, so it is left open.
+
 **Completion.** Lawgof takes the notes and the mould (the Wiki's "Ammo mould" agrees), and every quest varbit
 (2235-2246) goes back to 0, so the railings show broken again. The scroll shows the toolkit and four lines:
 "1 Quest Point", "750 Crafting XP", "Ability to use a", "Dwarf Multicannon".
+
+**The scroll's model** is the toolkit at zoom 400, placed at 78,128 (`if_setobject` and `if_setposition` on 153:5), in the
+five recordings read to the end: rsprox.com eb578e8de56041d48c724740d2af2a04 t1284,
+a1f3b1aef1b04ca39ea2dc302b13ceec t3286, 835c79e45b2b4b4780a9079678645039 t5895, 59a6ff70e49b49f29d121f34b536292e t3461 and
+f2d78b6760e1404bb83717557c94b738 t7215.
 
 **Recorded differences kept as the Wiki has them.** Dialogue wording: "The Black Guard? What's that?" (live
 "The Black Guard, what's that?"), "seems to have stopped" (live "seem"), "Please traveler" (live "traveller"),

@@ -43,8 +43,7 @@ function blockDamage({ npc, hit }) {
   const avatar = game.avatars[team];
   const attacker = hit.getAttacker?.()?.getAsPlayer?.() ?? hit.getAttacker?.();
   const left = 1 - avatar.strength / 100;
-  for (const part of hit.getHits?.() ?? []) part.setDamage(Math.floor(part.getDamage() * left));
-  hit.updateTotalDamage?.();
+  hit.multiplyRolls(left);
   const dealt = Math.min(hit.getTotalDamage?.() ?? 0, npc.getHitpoints?.() ?? 0);
   if (attacker?.isPlayer?.() && game.teamOf(attacker)) {
     if (left <= 0) noEffect(game, attacker);

@@ -7,7 +7,9 @@
  */
 
 const FoodPlugin = require("../../items/Food.plugin");
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const RewardShop = require("./RewardShop.CastleWars");
+const Entering = require("../../combat/EnteringInCombat");
 
 let api;
 let game;
@@ -85,6 +87,7 @@ function joinWaitingRoom(player, requestedTeam, portalGod = requestedTeam ?? "gu
     refuseEntry(player, refusal);
     return;
   }
+  if (Entering.refused(player)) return;
 
   const counts = queueCountsWithJoining();
   // Lanthus' practice settings belong to the match "Join practice" started: a join into an empty lobby starts a new
@@ -200,6 +203,8 @@ module.exports = function attachCastleWarsLobby(registry, castleWars) {
     registry.onNpcInteraction(name, { "Join Castle Wars": ({ player }) => recruit(player, team) });
   }
   registry.onCustomEvent("npc-dialogue:line", recruiterLine);
+  // The portals' check on what comes in holds in the waiting rooms and the match.
+  shutRemoteSupplies(registry, (player) => game.getTeamId(player) != null);
   registry.onNpcDialogueCondition?.(answerRecruiterCondition);
 };
 

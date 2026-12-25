@@ -5,9 +5,11 @@
  * XP are the Wiki's (plugins/skills/data/cooking.json); the menus, lines and timing are from rsprox
  * captures (recordings 75, 564, 1858); no capture shows the chocolate cake, which takes the toppings'
  * timing and Lost City's line. Mixing raw swamp paste, skewering meat on an iron spit and wrapping an
- * oomlie are one per use with no menu (rev 243 recordings, docs/cooking.md). None of these steps
+ * oomlie are one per use with no menu (rev 243 recordings, docs/cooking.md), as is putting spice, which is kept, on
+ * a bowl of chopped tomato or minced meat (Wiki: Spicy tomato, Spicy minced meat). None of these steps
  * plays an animation or sound.
  */
+const { scheduledTicks } = require("../SkillActions");
 const Common = require("./Common.Cooking");
 const FreeToPlay = require("../../modes/FreeToPlay.plugin");
 
@@ -26,15 +28,15 @@ const NO_SPACE_FOR_DOUGH_MESSAGE = "You don't have enough inventory space to mak
 /** Half made bowls. The cache gameval of the chocolate one is shared, so these stay numeric. */
 const BOWL_HALVES = [9559, 9561, 9558, 9563];
 
+/** Whether every ingredient is carried; one with a count of 0 (the spice on a bowl) is used but kept. */
 function hasIngredients(inventory, recipe) {
-  return recipe.ingredients.every(({ id, count }) => inventory.getAmount(id) >= count);
+  return recipe.ingredients.every(({ id, count }) => inventory.getAmount(id) >= Math.max(1, count));
 }
 
 /**
  * Whether the player holds every tool the recipe needs but keeps (the Wiki's recipe "tools":
  * a knife to chop into a bowl), carried or, for a row's `wornTools`, worn (Tuna and corn: "with a
- * Fletching knife equipped"). Without it the event is left unhandled, so the pair does nothing,
- * as any unhandled item pair does (item-on-item has no fallback line).
+ * Fletching knife equipped"). Without it the event is left unhandled: "Nothing interesting happens."
  */
 function hasTools(player, recipe) {
   const inventory = player.getInventory();
@@ -98,6 +100,14 @@ function canMake(player, recipe) {
 }
 
 /**
+ * Whether this one comes out as the row's `failed` product, which gives no XP: the ugthanki kebab's smelling one, for
+ * its `chance` of success [low, high] (Wiki: Ugthanki kebab, Mod Ash's 46% at level 1 to a certainty from 37).
+ */
+function comesOutBad(player, recipe) {
+  return recipe.failed !== undefined && Math.random() >= Common.successChance(...recipe.failed.chance, Common.level(player));
+}
+
+/**
  * One item: the ingredients go, the product (and any emptied containers) come, with any XP.
  * `usedId` is the item used on the other, for a row whose lines depend on it.
  */
@@ -118,12 +128,14 @@ function makeOne(player, recipe, preferredSlot = -1, usedId = -1) {
     productSlot = clicked ? preferredSlot : inventory.getSlotForItemId(recipe.productSlotId);
   }
   for (const { id, count } of recipe.ingredients) {
+    if (count <= 0) continue;
     if (productSlot >= 0 && id === recipe.productSlotId) {
       inventory.deleteAtSlot(productSlot, 1);
       if (count > 1) inventory.deleteNumber(id, count - 1);
     } else inventory.deleteNumber(id, count);
   }
-  const product = new Item(recipe.productId, 1);
+  const bad = comesOutBad(player, recipe);
+  const product = new Item(bad ? recipe.failed.productId : recipe.productId, 1);
   const returnAll = () => { for (const { id, count } of recipe.returns) inventory.addItem(new Item(id, count)); };
   if (recipe.spill) {
     // The emptied pot takes the freed slot and the product drops when no room is left (rev 243 recording).
@@ -137,6 +149,7 @@ function makeOne(player, recipe, preferredSlot = -1, usedId = -1) {
   const lines = recipe.linesByUsed?.get(usedId) ?? recipe.lines ?? (recipe.message ? [recipe.message] : []);
   for (const line of lines) Common.spam(player, line);
   if (recipe.gameMessage) player.sendMessage(recipe.gameMessage);
+  if (bad) return true;
   Common.addXp(player, recipe.xp);
   Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId: recipe.productId, amount: 1, xp: recipe.xp, kind: "make" });
   return true;
@@ -173,7 +186,7 @@ function start(player, recipe, amount, hooks = {}) {
       return false;
     }
     hooks.cycle?.(remaining);
-    wait = recipe.timing[Math.min(made, recipe.timing.length - 1)];
+    wait = scheduledTicks(Common.api, player, Common.core.Skill.COOKING, recipe.timing[Math.min(made, recipe.timing.length - 1)]);
     return true;
   });
 }

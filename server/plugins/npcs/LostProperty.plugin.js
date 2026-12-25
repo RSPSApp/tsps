@@ -21,7 +21,7 @@
  *
  * The fee comes out of the inventory first, then the bank, when the inventory is short (Wiki:
  * "taken directly from the player's bank"). Not done: items kept in the player-owned house
- * counting as owned.
+ * counting as owned, and Perdu's owed quest experience (greeting, below).
  */
 const DATA = require("./data/lost-property.json");
 
@@ -54,11 +54,8 @@ function rowsByItem() {
   return rows;
 }
 
-function owns(player, ids) {
-  const has = (container) => ids.some((id) => container?.contains?.(id));
-  return has(player.getInventory()) || has(player.getEquipment()) ||
-    player.getBanks().some((bank, tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX && has(bank));
-}
+/** Carried, worn or banked; a bank placeholder is not the item. */
+const owns = (player, ids) => core.Bank.owns(player, ids);
 
 /** Answered by the quest runtime; a quest this server doesn't have is null, and keeps the row hidden. */
 function questState(player, name, event, field) {
@@ -189,6 +186,19 @@ function fromDialogue(request) {
   })());
 }
 
+/**
+ * Perdu's first line (Wiki: Transcript:Perdu). Live offers the experience owed for quests finished before
+ * their rewards were raised (30 November 2022, 3 November 2026). Our saves keep no record of the
+ * experience a quest paid, so nobody is known to be owed any: he greets everyone with his shop, as the
+ * Lumbridge Guide skips the same offer (lumbridgeguide/Dialogue.LumbridgeGuide.js).
+ */
+function greeting({ pages, text }) {
+  if (!pages?.some(({ page }) => page === "Perdu")) return null;
+  if (text === "If the player has experience to claim:") return false;
+  if (text === "If the player does not have experience to claim:") return true;
+  return null;
+}
+
 function listOpen(player) {
   return player.getInterfaceId() === cache().group && player.getHitpoints?.() > 0;
 }
@@ -268,6 +278,8 @@ function buy(player, entry, row, count) {
       if (bought === 0) player.sendMessage(`That costs ${entry.price.toLocaleString("en-US")} coins.`);
       break;
     }
+    // Vorkath's head goes with the coins (rsprox 227/910530 t34186).
+    if (row.carrying !== null) player.getInventory().deleteNumber(row.carrying, 1);
     player.getInventory().add(item);
     bought++;
   }
@@ -313,6 +325,7 @@ module.exports = {
     api.persistAttribute(NO_WARNING_ATTRIBUTE, false);
     api.onNpcsInteraction(["Perdu", "Chris"], { Trade: trade });
     api.onInterfaceActionClick(click);
+    api.onNpcDialogueCondition(greeting);
     api.onCustomEvent("npc-dialogue:action", fromDialogue);
   },
   _test: { available, rowsByItem, claimedTier, masks, open, trade, fromDialogue, setApi(value) { pluginApi = value; core = value.core; rows = null; ids = null; } },

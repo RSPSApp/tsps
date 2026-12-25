@@ -8,6 +8,7 @@
  */
 const Guild = require("./Common.WarriorsGuild");
 const Animator = require("./Animator.WarriorsGuild");
+const { died } = require("../../world/Landing");
 
 const ENTRY_TOKENS = 100;
 const TOKENS_PER_MINUTE = 10;
@@ -17,9 +18,23 @@ const DRAGON_DEFENDER_CHANCE = 100;
 /** The defenders' row on a league's Boosted drops page. */
 const DROP_SOURCE = "Cyclops";
 const EARNED_ATTRIBUTE = "warriors-guild:defender";
+const RELEASED_TIER_ATTRIBUTE = "warriors-guild:released-tier";
 const LORELAI_ATTRIBUTE = "warriors-guild:basement-unlocked";
 /** The room a player is inside and its clock, kept current so any save (autosave, shutdown, logout) can resume it ({} when outside). */
 const ROOM_ATTRIBUTE = "warriors-guild:room";
+/** Both hosts' words for the cape: "You must keep your attack skillcape or max cape equipped to stay in the area." */
+const CAPE_OFF = {
+  top: "attempting-to-take-off-the-attack-cape-or-max-cape-while-in-the-room",
+  basement: "getting-kicked-out-after-unequipping-attack-cape-or-max-cape-while-in-the-room",
+};
+
+/**
+ * Warriors' Guild varbits on varp 788 (rev 243 cache + rev 242/243 captures):
+ * - 2248 (bits 3..6): Kamfreena's released top-floor defender tier (0 = none, 1 = bronze .. 7 = rune).
+ * - 994 (bit 12): Lorelai's basement cyclops room unlocked (0 = locked, 1 = unlocked).
+ */
+const DEFENDER_TIER_VARBIT = 2248;
+const BASEMENT_UNLOCKED_VARBIT = 994;
 
 /** Kamfreena's double door on the top floor (west edge of x 2847) and her lobby beside it. */
 const TOP_DOORS = { x: 2847, ys: [3540, 3541], z: 2 };
@@ -27,7 +42,8 @@ const TOP_LOBBY = { minX: 2838, maxX: 2846, minY: 3537, maxY: 3542 };
 /** Lorelai's door (east edge of x 2911) and the ladders between the back yard and her lobby. */
 const BASEMENT_DOOR = { x: 2911, y: 9968, z: 0 };
 const BASEMENT_ROOM = [{ minX: 2905, maxX: 2941, minY: 9957, maxY: 9965 }, { minX: 2912, maxX: 2941, minY: 9966, maxY: 9974 }];
-const LADDER_DOWN = { at: [2833, 3542, 0], to: [2907, 9968, 0], animation: 827 };
+// Live (rev 242 4bdb1923 t752-753, t1964-1965): ladder 10042 down plays seq 828, teleporting +1t later.
+const LADDER_DOWN = { at: [2833, 3542, 0], to: [2907, 9968, 0], animation: 828 };
 const LADDER_UP = { at: [2906, 9968, 0], to: [2834, 3542, 0], animation: 828 };
 
 const METALS = ["bronze", "iron", "steel", "black", "mithril", "adamant", "rune"];
@@ -43,6 +59,8 @@ let MELEE_ONLY = new Set();
 
 /** player -> { room: "top"|"basement", tier, ticks, graceTicks, free, arriving } for whoever is inside. */
 const inside = new Map();
+/** player -> top-floor defender tier (0..6) released by Kamfreena for the next door click. */
+const clearedTopEntry = new Map();
 
 function buildIds() {
   const Items = Guild.core.ItemIdentifiers;
@@ -107,17 +125,51 @@ function writeRoom(player, state) {
 
 function clearRoom(player) {
   inside.delete(player);
+  clearedTopEntry.delete(player);
   player.setAttribute(ROOM_ATTRIBUTE, {});
 }
 
+function setReleasedTier(player, value) {
+  player.setAttribute(RELEASED_TIER_ATTRIBUTE, value);
+  player.getPacketSender().sendVarbit(DEFENDER_TIER_VARBIT, value);
+}
+
+function syncVarbits(player) {
+  const released = Number(player.getAttribute(RELEASED_TIER_ATTRIBUTE));
+  if (Number.isInteger(released) && released >= 1 && released <= 7) {
+    player.getPacketSender().sendVarbit(DEFENDER_TIER_VARBIT, released);
+  }
+  if (basementUnlocked(player)) {
+    player.getPacketSender().sendVarbit(BASEMENT_UNLOCKED_VARBIT, 1);
+  }
+}
+
+function sendTokenCrumble(player) {
+  player.getPacketSender().sendTypedMessage(Guild.core.ChatType.SPAM, `${TOKENS_PER_MINUTE} of your tokens crumble away.`);
+}
+
+function openCyclopsDoor(player, door, to) {
+  if (door?.getId && door?.getLocation) {
+    const request = { player, object: door, handled: false, crossingAccepted: false };
+    api.emitCustomEvent("door:open", request);
+    if (request.handled) return request.crossingAccepted === true;
+  }
+  Guild.crossDoor(player, door, to);
+  return true;
+}
+
 function enter(player, room, door, to, tier) {
+  if (!openCyclopsDoor(player, door, to)) return false;
   const free = Guild.wearsAttackCape(player);
-  if (!free) player.getInventory().deleteNumber(Guild.ITEMS.TOKEN, TOKENS_PER_MINUTE);
-  // `arriving` covers the walk through the door before the room checks start.
-  const state = { room, tier, ticks: 0, graceTicks: -1, free, arriving: 3 };
+  if (!free) {
+    player.getInventory().deleteNumber(Guild.ITEMS.TOKEN, TOKENS_PER_MINUTE);
+    sendTokenCrumble(player);
+  }
+  // `arriving` skips only the outside-room check for the 1-tick door step without delaying the 100-tick clock.
+  const state = { room, tier, ticks: 0, graceTicks: -1, free, arriving: 1 };
   inside.set(player, state);
   writeRoom(player, state);
-  Guild.crossDoor(player, door, to);
+  return true;
 }
 
 // --- Kamfreena's room.
@@ -133,7 +185,8 @@ function useTopDoor({ player, object, location }) {
   if (location.z !== TOP_DOORS.z || location.x !== TOP_DOORS.x || !TOP_DOORS.ys.includes(location.y)) return false;
   const leaving = player.getLocation().getX() >= TOP_DOORS.x;
   if (leaving) {
-    Guild.crossDoor(player, object, Guild.tile(TOP_DOORS.x - 1, player.getLocation().getY(), 2));
+    clearedTopEntry.delete(player);
+    openCyclopsDoor(player, object, Guild.tile(TOP_DOORS.x - 1, player.getLocation().getY(), 2));
     return true;
   }
   if (!Guild.wearsAttackCape(player) && tokens(player) < ENTRY_TOKENS) {
@@ -141,11 +194,22 @@ function useTopDoor({ player, object, location }) {
       "You don't have enough Warrior Guild Tokens to enter the cyclopes enclosure yet, collect at least 100 then come back.");
     return true;
   }
-  const owned = ownedTier(player);
-  Guild.playTranscript(api, player, Guild.NPCS.KAMFREENA, kamfreenaWelcome(player, owned));
-  remember(player, owned);
-  // The cyclopes drop the defender after the best one owned, up to rune.
-  enter(player, "top", object, Guild.tile(TOP_DOORS.x, player.getLocation().getY(), 2), Math.min(owned + 1, 6));
+  // Live (6b0bfc11 t2470->2483, 5787->5796, 7083->7098; 23aa1883 t2727->2747, 3792->3809; d2db050d
+  // t12042->12055; 6f2d0236 t798->814, 1628->1644): the first click stops outside while Kamfreena
+  // releases the next defender tier (varbit 2248 = 1..7); the second click opens the door and enters.
+  if (!clearedTopEntry.has(player)) {
+    const owned = ownedTier(player);
+    const nextTier = Math.min(owned + 1, 6);
+    Guild.playTranscript(api, player, Guild.NPCS.KAMFREENA, kamfreenaWelcome(player, owned));
+    remember(player, owned);
+    setReleasedTier(player, nextTier + 1);
+    clearedTopEntry.set(player, nextTier);
+    return true;
+  }
+  const tier = clearedTopEntry.get(player);
+  if (enter(player, "top", object, Guild.tile(TOP_DOORS.x, player.getLocation().getY(), 2), tier)) {
+    clearedTopEntry.delete(player);
+  }
   return true;
 }
 
@@ -158,6 +222,9 @@ function showKamfreena(event) {
     return;
   }
   remember(event.player, tier);
+  const nextTier = Math.min(Math.max(ownedTier(event.player), tier) + 1, 6);
+  setReleasedTier(event.player, nextTier + 1);
+  clearedTopEntry.set(event.player, nextTier);
   const variant = tier === DRAGON_TIER
     ? "showing-kamfreena-defenders-showing-kamfreena-a-dragon-defender"
     : `showing-kamfreena-defenders-showing-kamfreena-a-${METALS[tier]}-defender`;
@@ -170,7 +237,9 @@ function climbLadder({ player, location }) {
   const ladder = [LADDER_DOWN, LADDER_UP].find(({ at }) => location.x === at[0] && location.y === at[1] && location.z === at[2]);
   if (!ladder) return false;
   player.performAnimation(new Guild.core.Animation(ladder.animation));
-  Guild.later(player, 1, () => player.moveTo(Guild.tile(...ladder.to)));
+  Guild.later(player, 1, () => {
+    if (!died(player)) player.moveTo(Guild.tile(...ladder.to));
+  });
 }
 
 function basementUnlocked(player) {
@@ -179,6 +248,7 @@ function basementUnlocked(player) {
 
 function unlockBasement(player) {
   player.setAttribute(LORELAI_ATTRIBUTE, true);
+  player.getPacketSender().sendVarbit(BASEMENT_UNLOCKED_VARBIT, 1);
 }
 
 function hasRuneDefender(player) {
@@ -188,7 +258,7 @@ function hasRuneDefender(player) {
 function useBasementDoor({ player, object, location }) {
   if (location.x !== BASEMENT_DOOR.x || location.y !== BASEMENT_DOOR.y || location.z !== BASEMENT_DOOR.z) return false;
   if (player.getLocation().getX() > BASEMENT_DOOR.x) {
-    Guild.crossDoor(player, object, Guild.tile(BASEMENT_DOOR.x, BASEMENT_DOOR.y, 0));
+    openCyclopsDoor(player, object, Guild.tile(BASEMENT_DOOR.x, BASEMENT_DOOR.y, 0));
     return true;
   }
   if (!basementUnlocked(player)) {
@@ -202,6 +272,7 @@ function useBasementDoor({ player, object, location }) {
     unlockBasement(player);
     Guild.playTranscript(api, player, Guild.NPCS.LORELAI,
       "standard-dialogue-attempting-to-open-the-basement-door-to-the-cyclopes-room-before-first-talking-to-lorelai-but-with-the-player-having-a-rune-defender-in-inventory");
+    return true;
   }
   if (!Guild.wearsAttackCape(player) && tokens(player) < ENTRY_TOKENS) {
     Guild.npcSays(player, Guild.NPCS.LORELAI,
@@ -269,20 +340,29 @@ function arrivedUnannounced(player) {
 }
 
 function spendTime({ player }) {
+  const location = player.getLocation();
+  if (clearedTopEntry.has(player) && location.getZ() !== TOP_DOORS.z) {
+    clearedTopEntry.delete(player);
+  }
   const state = inside.get(player) ?? arrivedUnannounced(player);
   if (!state) return;
-  if (state.arriving > 0) {
-    state.arriving--;
-    return;
-  }
-  const location = player.getLocation();
-  if (!(state.room === "top" ? inTopRoom(location) : inBasementRoom(location))) {
+  const inRoom = state.room === "top" ? inTopRoom(location) : inBasementRoom(location);
+  if (!inRoom) {
+    if (state.arriving > 0) {
+      state.arriving--;
+      return;
+    }
     clearRoom(player);
     return;
   }
-  if (state.free) return;
+  state.arriving = 0;
+  if (state.free) {
+    // The kill ends the fight, not the end of its death animation: another cyclops would have attacked by then.
+    if (!Guild.wearsAttackCape(player) && !Guild.core.CombatFactory.inCombat(player)) showOut(player, state);
+    return;
+  }
   if (state.graceTicks >= 0) {
-    if (--state.graceTicks < 0) {
+    if (--state.graceTicks <= 0) {
       clearRoom(player);
       player.moveTo(exitTile(state.room));
       Guild.playTranscript(api, player, host(state.room), "after-running-out-of-tokens-in-the-room-if-the-player-does-not-leave-the-room-after-100-ticks");
@@ -296,27 +376,39 @@ function spendTime({ player }) {
   if (state.ticks % MINUTE_TICKS !== 0) return;
   if (tokens(player) >= TOKENS_PER_MINUTE) {
     player.getInventory().deleteNumber(Guild.ITEMS.TOKEN, TOKENS_PER_MINUTE);
-    player.sendMessage(`${TOKENS_PER_MINUTE} of your tokens crumble away.`);
-  }
-  if (tokens(player) < TOKENS_PER_MINUTE) {
+    sendTokenCrumble(player);
+  } else {
+    // Live (23aa1883 t6109->6209, d2db050d t15655->15755, 6f2d0236 t5044->5144): fires on the next
+    // 100-tick boundary once fewer than 10 tokens remain, sending both a gamemessage and NPC dialogue.
     state.graceTicks = MINUTE_TICKS;
     writeRoom(player, state);
+    player.sendMessage("Your time is up, please make your way to the exit.");
     Guild.playTranscript(api, player, host(state.room), "after-running-out-of-tokens-in-the-room");
   }
 }
 
-/** Whoever came in on their cape keeps it on while they stay. */
+/**
+ * Whoever came in on their cape keeps it on while they stay. Another cape may take its place, but unless that one is
+ * free too, its wearer is pulled out once out of combat (Wiki, Attack cape), in `spendTime`.
+ */
 function keepCapeOn(event) {
   const state = inside.get(event.player);
-  if (!state?.free || event.slot !== Guild.core.Equipment.CAPE_SLOT) return;
+  if (!state?.free || event.slot !== Guild.core.Equipment.CAPE_SLOT || event.replacement) return;
   event.allow = false;
-  Guild.playTranscript(api, event.player, host(state.room), "attempting-to-take-off-the-attack-cape-or-max-cape-while-in-the-room");
+  Guild.playTranscript(api, event.player, host(state.room), CAPE_OFF[state.room]);
+}
+
+function showOut(player, state) {
+  clearRoom(player);
+  player.moveTo(exitTile(state.room));
+  Guild.playTranscript(api, player, host(state.room), CAPE_OFF[state.room]);
 }
 
 /** Logging out inside a room keeps its clock and the defender it drops; nothing is charged or reset. */
 function leaveRooms({ player }) {
   const state = inside.get(player);
   inside.delete(player);
+  clearedTopEntry.delete(player);
   player.setAttribute(ROOM_ATTRIBUTE, state ? { room: state.room, tier: state.tier, ticks: state.ticks, graceTicks: state.graceTicks } : {});
 }
 
@@ -327,6 +419,7 @@ function validRoomState(saved, room) {
 
 /** Back in a room they were saved in: the same clock and defender, no entry fee. Inside one with no usable state: shown out. */
 function resumeRoom({ player }) {
+  syncVarbits(player);
   const saved = player.getAttribute(ROOM_ATTRIBUTE);
   player.setAttribute(ROOM_ATTRIBUTE, {});
   const location = player.getLocation();
@@ -346,7 +439,7 @@ function resumeRoom({ player }) {
 function dropDefenders({ player, npc, npcId, drops }) {
   const top = TOP_CYCLOPES.has(npcId);
   if (!top && !BASEMENT_CYCLOPES.has(npcId)) return;
-  // The exported table lists every defender as a plain drop; which one drops depends on the killer.
+  // The exported table lists every defender; which one drops depends on the killer.
   for (let i = drops.length - 1; i >= 0; i--) if (TIERS.has(drops[i].itemId)) drops.splice(i, 1);
   const state = inside.get(player);
   if (!state || state.room !== (top ? "top" : "basement") || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
@@ -377,6 +470,7 @@ module.exports = function attachCyclopes(pluginApi) {
   api = pluginApi;
   buildIds();
   api.persistAttribute(EARNED_ATTRIBUTE);
+  api.persistAttribute(RELEASED_TIER_ATTRIBUTE, 0);
   api.persistAttribute(LORELAI_ATTRIBUTE);
   api.persistAttribute(ROOM_ATTRIBUTE, {});
   api.onObjectInteraction("Door", { Open: useTopDoor });

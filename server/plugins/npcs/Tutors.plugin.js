@@ -3,13 +3,22 @@
  *
  * The words are the wiki transcripts NpcDialogues already plays; this plugin answers
  * their prose conditions and hands out what they say the tutor gives:
- *   Melee combat tutor  - training sword / shield (Talk-to).
+ *   Captain Harlan (the Melee combat tutor's successor) talks and hands out his kits in
+ *     Mudfoot's Big Adventure (plugins/quests/mudfoot), so he has no transcript play here.
+ *   Finlay (the Fishing tutor's successor) - small fishing net (Transcript:Finlay).
+ *   Monlum (the Mining tutor's successor) - bronze pickaxe (Transcript:Monlum).
+ *   Feoras (the Smithing apprentice's successor) - hammer, and his shop (Transcript:Feoras).
+ *   Wilfred (the Woodsman tutor's successor) - bronze axe, tinderbox, and his Woodcutting cape.
+ *   Sani (the Master smithing tutor's successor) - hammer. His page has only the old tutor's
+ *     historical section, so that plays: no live transcript or recording of his talk.
  *   Ranged combat tutor - Claim: training bow + 25 training arrows.
  *   Magic combat tutor  - Claim: 30 mind runes + 30 air runes.
  *     Ranged and Magic share one claim every 30 minutes, and only top up what the
- *     player has none of (inventory, bank or worn).
- *   Fishing tutor - small fishing net. Mining tutor - bronze pickaxe.
- *   Woodsman tutor - bronze axe, tinderbox. Master smithing tutor - hammer.
+ *     player has none of (inventory, bank or worn). Since revision 242 no NPC in the cache has
+ *     either name (their ids now belong to Farmer Bea), and the Wiki files the Magic combat
+ *     tutor's claims as historical on Mikasi's page (Mikasi is now the Lumbridge diary's NPC),
+ *     so these claims are kept but nothing in the world offers them.
+ * Otherwise only each tutor's live transcript plays; the Wiki's Historical sections never do.
  * Skill-level menus ("If the player has level 1-28 Fishing:") are answered for every tutor.
  */
 const { getRegisteredQuests } = require("../quests/QuestRuntime");
@@ -63,20 +72,20 @@ function init(api) {
   // (3223), so NpcIdentifiers no longer names them, and the dialogue index lists Bea's transcripts at
   // 3218 (the Wiki marks the tutors' old ids hist<id>); their Claim hooks still key on the old ids.
   NPC = {
-    MELEE: N.CAPTAIN_HARLAN, RANGED: RETIRED_TUTOR.RANGED, MAGIC: RETIRED_TUTOR.MAGIC,
+    RANGED: RETIRED_TUTOR.RANGED, MAGIC: RETIRED_TUTOR.MAGIC,
     COOKING: N.COOKING_TUTOR, CRAFTING: N.CADMUS, FISHING: N.FINLAY,
     MINING: N.MONLUM, PRAYER: RETIRED_TUTOR.PRAYER, SMITHING_APPRENTICE: N.FEORAS,
     MASTER_SMITHING: N.SANI, WOODSMAN: N.WILFRED,
   };
   ITEM = I;
   TUTOR_SKILLS = new Map([
-    [NPC.MELEE, Skill.DEFENCE], [NPC.RANGED, Skill.RANGED], [NPC.MAGIC, Skill.MAGIC],
+    [NPC.RANGED, Skill.RANGED], [NPC.MAGIC, Skill.MAGIC],
     [NPC.COOKING, Skill.COOKING], [NPC.CRAFTING, Skill.CRAFTING], [NPC.FISHING, Skill.FISHING],
     [NPC.MINING, Skill.MINING], [NPC.PRAYER, Skill.PRAYER], [NPC.SMITHING_APPRENTICE, Skill.SMITHING],
     [NPC.MASTER_SMITHING, Skill.SMITHING], [NPC.WOODSMAN, Skill.WOODCUTTING],
   ]);
   CONDITIONS = new Map([
-    [NPC.MELEE, meleeCondition], [NPC.RANGED, rangedCondition], [NPC.MAGIC, magicCondition],
+    [NPC.RANGED, rangedCondition], [NPC.MAGIC, magicCondition],
     [NPC.FISHING, fishingCondition], [NPC.MINING, miningCondition], [NPC.WOODSMAN, woodsmanCondition],
     [NPC.MASTER_SMITHING, smithingCondition], [NPC.SMITHING_APPRENTICE, smithingCondition],
     [NPC.COOKING, cookingCondition],
@@ -195,16 +204,6 @@ function genericCondition(player, npcId, text) {
 
 // --- Per-tutor conditions (null falls through to the generic answer).
 
-function meleeCondition(player, text) {
-  const sword = owns(player, ITEM.TRAINING_SHORTSWORD);
-  const shield = owns(player, ITEM.TRAINING_SHIELD);
-  if (/already has a training sword and shield/i.test(text)) return sword && shield;
-  if (/training sword .*but not a shield/i.test(text)) return sword && !shield;
-  if (/training shield .*but not a sword/i.test(text)) return shield && !sword;
-  if (/does not have a training sword or shield/i.test(text)) return !sword && !shield;
-  return null;
-}
-
 function rangedCondition(player, text) {
   const bow = owns(player, ITEM.TRAINING_SHORTBOW);
   const arrows = owns(player, ITEM.TRAINING_ARROWS);
@@ -233,6 +232,9 @@ function magicCondition(player, text) {
 
 function fishingCondition(player, text) {
   const net = carried(player, ITEM.SMALL_FISHING_NET);
+  // Transcript:Finlay, "Do you have any fishing tools I could have?".
+  if (/doesn't have a small fishing net/i.test(text)) return !net;
+  if (/has a small fishing net/i.test(text)) return net;
   if (/inventory space and no small fishing net/i.test(text)) return freeSlots(player) > 0 && !net;
   if (/holding a small fishing net/i.test(text)) return net;
   if (/hasn't started fishing contest/i.test(text)) return !questStarted(player, "Fishing Contest");
@@ -246,20 +248,35 @@ function fishingCondition(player, text) {
 
 function miningCondition(player, text) {
   const pick = hasPickaxe(player);
+  // Transcript:Monlum, "Do you have a pickaxe I could have?" ("given you already have one on you": carried or worn).
+  if (/doesn't have one/i.test(text)) return !pick;
+  if (/already has one/i.test(text)) return pick;
   if (/does not have a pickaxe .*no inventory space/i.test(text)) return !pick && freeSlots(player) === 0;
   if (/does not have a pickaxe/i.test(text)) return !pick && freeSlots(player) > 0;
   if (/has a pickaxe/i.test(text)) return pick;
   return null;
 }
 
+/**
+ * Wilfred's "Do you have any tools I could have?" (Transcript:Wilfred, standard dialogue): an axe carried or
+ * worn, a tinderbox carried. The three sibling conditions are told apart, so a player with both gets the
+ * "both" line, not the axe one listed first.
+ */
 function woodsmanCondition(player, text) {
-  if (/not carrying an axe/i.test(text)) return !hasAxe(player);
-  if (/inventory is full/i.test(text)) return freeSlots(player) === 0;
-  if (/not carrying a tinderbox/i.test(text)) return !carried(player, ITEM.TINDERBOX) && freeSlots(player) > 0;
+  const axe = hasAxe(player);
+  const tinderbox = carried(player, ITEM.TINDERBOX);
+  if (/already has an axe and tinderbox/i.test(text)) return axe && tinderbox;
+  if (/already has an axe/i.test(text)) return axe && !tinderbox;
+  if (/already has a tinderbox/i.test(text)) return tinderbox && !axe;
   return null;
 }
 
 function smithingCondition(player, text) {
+  // Transcript:Feoras, "Could I have a hammer?": only room is asked about.
+  if (/does not have room in their inventory/i.test(text)) return freeSlots(player) === 0;
+  if (/has room in their inventory/i.test(text)) return freeSlots(player) > 0;
+  // Sani's page (the Master smithing tutor's historical section): the full-inventory branch comes first.
+  if (/full inventory and no hammer/i.test(text)) return freeSlots(player) === 0 && !carried(player, ITEM.HAMMER);
   if (/without a hammer/i.test(text)) return !carried(player, ITEM.HAMMER);
   if (/with a hammer/i.test(text)) return carried(player, ITEM.HAMMER);
   if (/not started the knight's sword/i.test(text)) return !questStarted(player, "The Knight's Sword");
@@ -297,17 +314,7 @@ function handleAction(event) {
   if (step.type === "message" && event.kind !== "message") return;
   if (step.type === "action" && step.action !== "receive") return;
 
-  if (npcId === NPC.MELEE) {
-    if (/training sword and shield/i.test(text)) {
-      give(player, ITEM.TRAINING_SHORTSWORD);
-      give(player, ITEM.TRAINING_SHIELD);
-    } else if (/gives you a training shield/i.test(text)) give(player, ITEM.TRAINING_SHIELD);
-    else if (/gives you a training sword/i.test(text)) give(player, ITEM.TRAINING_SHORTSWORD);
-    else if (/give back you training (sword|shield)/i.test(text)) {
-      const itemId = /sword/i.test(text) ? ITEM.TRAINING_SHORTSWORD : ITEM.TRAINING_SHIELD;
-      player.getInventory().deleteNumber(itemId, 1);
-    }
-  } else if (npcId === NPC.RANGED) {
+  if (npcId === NPC.RANGED) {
     if (/training shortbow and 25 arrows/i.test(text)) {
       const bow = give(player, ITEM.TRAINING_SHORTBOW);
       const arrows = give(player, ITEM.TRAINING_ARROWS, TRAINING_ARROW_COUNT);
@@ -328,9 +335,58 @@ function handleAction(event) {
       player.sendMessage(text);
       player.sendMessage(`Mikasi gives you ${RUNE_COUNT} air runes.`);
     }
-  } else if (npcId === NPC.MINING && /bronze pickaxe/i.test(text)) give(player, ITEM.BRONZE_PICKAXE);
-  else if (npcId === NPC.WOODSMAN && /bronze axe/i.test(text)) give(player, ITEM.BRONZE_AXE);
+  } else if (npcId === NPC.MINING && /bronze pickaxe/i.test(text)) handOut(event, player, ITEM.BRONZE_PICKAXE);
+  else if (npcId === NPC.FISHING && /gives you a small net/i.test(text)) handOut(event, player, ITEM.SMALL_FISHING_NET);
+  else if (npcId === NPC.SMITHING_APPRENTICE && /gives you a hammer/i.test(text)) handOut(event, player, ITEM.HAMMER);
+  else if (npcId === NPC.WOODSMAN) woodsmanHandout(event, player);
   else if (npcId === NPC.MASTER_SMITHING && /gives you a hammer/i.test(text)) give(player, ITEM.HAMMER);
+}
+
+/** Ours: the core's own full-inventory line. */
+const NO_ROOM = "You don't have enough inventory space.";
+
+/**
+ * A give-message's item. Finlay's and Monlum's pages have no line for a full inventory (Feoras's asks about room
+ * first), so with no room nothing is given and the core's full-inventory line replaces the give-message.
+ */
+function handOut(event, player, itemId) {
+  if (give(player, itemId) > 0) return;
+  event.handled = true;
+  player.sendMessage(NO_ROOM);
+}
+
+/**
+ * Wilfred's hand-outs, by the step the transcript gives them on (Transcript:Wilfred, standard dialogue). The
+ * branch for a player who already carries a tinderbox offers an axe ("I can see you have a tinderbox already, but I
+ * can give you an axe"), though its hand-out line reads "Wilfred gives you a tinderbox.". No recording shows the
+ * branch and the page history names no correction, so the condition and the offer decide: he gives the axe, with the
+ * page's own axe line (step aaS3Nh). The live page has no line for a full inventory: what fits is given.
+ */
+const WILFRED_HANDOUTS = Object.freeze({
+  aaS3Nh: ["BRONZE_AXE"], "zbh4-q": ["TINDERBOX"], PtzXfw: ["BRONZE_AXE", "TINDERBOX"],
+  SrIVX3: ["TINDERBOX"], JZxdL7: ["BRONZE_AXE"],
+});
+/**
+ * His cape menu's "Could I buy another one?" and "Could I have another hood for mine?" are missing on the live
+ * page (no lines), so the skillcape sellers make the sale and the hood with no words of his, as for Captain
+ * Harlan (Sellers.SkillCapes: 99 Woodcutting and 99,000 coins for the cape, a cape held for the hood).
+ */
+const WILFRED_AXE_FOR_TINDERBOX = "JZxdL7";
+const WILFRED_AXE_LINE = "Wilfred gives you a bronze axe.";
+const WILFRED_CAPE = Object.freeze({ qZVeLc: "skillcapes:buy", fxLwpV: "skillcapes:hood" });
+
+function woodsmanHandout(event, player) {
+  const cape = WILFRED_CAPE[event.stepId];
+  if (cape) {
+    pluginApi.emitCustomEvent(cape, { player, skill: "WOODCUTTING" });
+    event.handled = true;
+    return;
+  }
+  for (const name of WILFRED_HANDOUTS[event.stepId] ?? []) give(player, ITEM[name]);
+  if (event.stepId === WILFRED_AXE_FOR_TINDERBOX) {
+    event.handled = true;
+    player.sendMessage(WILFRED_AXE_LINE);
+  }
 }
 
 /**
@@ -350,13 +406,6 @@ function handleRuneReceive(player, text) {
     return;
   }
   claimed(player);
-}
-
-/** Hand-outs the transcript only implies through the condition that was chosen. */
-function handleConditionChosen({ player, npcId, text }) {
-  const value = String(text ?? "");
-  if (npcId === NPC.FISHING && /inventory space and no small fishing net/i.test(value)) give(player, ITEM.SMALL_FISHING_NET);
-  if (npcId === NPC.WOODSMAN && /not carrying a tinderbox/i.test(value)) give(player, ITEM.TINDERBOX);
 }
 
 /** Drop the "no room for air runes" line when the air runes were handed out after all. */
@@ -477,11 +526,6 @@ function handleItemOnNpc(event) {
   const npcId = event.npcId ?? event.target.getId?.();
   if (retiredIdReused(npcId)) return;
   const giveBack = {
-    [NPC.MELEE]: {
-      [ITEM.TRAINING_SHORTSWORD]: "using-items-on-melee-combat-tutor-training-sword",
-      [ITEM.TRAINING_SHIELD]: "using-items-on-melee-combat-tutor-training-shield",
-      other: "using-items-on-melee-combat-tutor-any-other-item",
-    },
     [NPC.RANGED]: {
       [ITEM.TRAINING_SHORTBOW]: "using-items-on-ranged-combat-tutor-training-bow",
       [ITEM.TRAINING_ARROWS]: "using-items-on-ranged-combat-tutor-training-arrows",
@@ -504,7 +548,6 @@ module.exports = {
     api.onNpcDialogueVariant(selectVariant);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", handleAction);
-    api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
     api.onCustomEvent("npc-dialogue:line", handleLine);
     api.onCustomEvent("npc-dialogue:choice", handleAmmoToggleChoice);
     api.onCustomEvent("npc-dialogue:choice", handleRuneToggleChoice);

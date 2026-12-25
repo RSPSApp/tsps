@@ -17,11 +17,16 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 ## Findings
 
+- **fixed** 21 December 2026: Sir Amik's inspection accepts Legends' Quest from its declared started state (currently stage 1), rather than requiring Gujuo's stage-5 agreement, and Quest Helper's Sir Amik route asks for the same. The 107 quest-point and completed-quest prerequisites remain enforced. The Cook also stops choosing Pirate Pete's partial recap after Pete has been rescued, so the complete common advice menu and Sir Amik's recipe remain reachable through More/Previous. Verified in `server/tests/rfd-dragon-token-bank.test.cjs`; these are targeted regression checks, not a new full-quest capture replay. [Sir Amik requirements](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Sir_Amik_Varze).
+- **fixed** The start ([#8296](https://github.com/RSPSApp/tsps/issues/8296)), against RFD-Start, RFD-MountainDwarf, RFD-LumbridgeGuide and RFD-Finish (rev 243.1):
+  - "Angry! It makes me angry!" goes on to "I needed to test you and see if I could trust you..." like the other answer. Both share one continuation, which the Wiki writes only under the second; the dumper now follows it.
+  - The hand-in opens Another Cook's Quest's own scroll on its tick (RFD-Start tick 354): jingle 152, "You have assisted the Lumbridge Cook... again!", the chef's hat at zoom 400 and 78,128, and four reward lines. The Cook's "You absolutely MUST go through..." and the game message come once it is closed (tick 364). It is at the hand-in, not after the feast.
+  - From the feast until the last guest is freed, the quest's own journal row shows the council's portraits (script 3757) and a click opens that guest's journal ([quest-journal.md](../../quest-journal.md#a-journal-that-asks-which-part-to-read)). With all eight freed it is text again (RFD-Finish tick 63). Between the hand-in and the feast it is the recorded nine lines (rsprox 241/911429 tick 249).
 - **fixed** Defeating the Culinaromancer follows the live recording RFD-Finish (rev 243.1): the dining room's own portal (12354) after Aris's warning, a copy of his room, the recorded summons and lines, the kill tally kept between visits, the death camera and Aris's call back, and completion on the return with the recorded scroll. Code commit 7c116796bd.
 - **fixed** Freeing Sir Amik Varze follows the live recording RFD-SirAmikVarze, played start to finish on `5ef4393f23` (see [the run below](#freeing-sir-amik-varze-parity--16-december-2026)). The Wise Old Man's lair warning (1919 = 1) used to need a flag that the chat box cleared before the first choice, so it never fired in play; the transcript page alone gates it now. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 - **fixed** Freeing the Goblin generals now follows a full live recording (RFD-GoblinGenerals, 1,669 ticks). Mudknuckles's explosion plays as a scene in copies of the kitchen, the village and the burnt kitchen instead of chat boxes; `100goblin_explosion` (1868) is 2, 55 ticks in, when the cauldron goes up; the village ladder reaches the intact kitchen until then. The generals and village goblins speak their RFD lines; 1867 is 10 on the charcoal line; the slop comes in an item box (35); the ingredients keep their slots and live messages (spice kept, jug or bucket of water); knife on an orange opens the cut menu. The generals' first menu has "So how is life for the goblins?" and "What? Why?" has three answers, as recorded (ticks 549, 555, 583; osrsreboxed-db#212), and the green goblin says "Ah. That'd be Mudknuckles again then." (tick 921). Code commit c44a88d1a3.
 - **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
-- **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
+- **open** Transcript (osrsreboxed-db) differences from the capture: the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
 - **fixed** The frozen-room Aris is live's multinpc 4847, showing Aris 11890 on varbit 1850 (it was the plain 11891).
 - **open** The frozen room keeps its 24-tile offset from live's.
 - **fixed** After a Pirate Pete inspect, the Cook's first talk after the feast skipped his first-time time-bubble lines and went straight to the recap menu (his talk came from the pirate page's copy, which has none). Live plays them (RFD-Start ticks 1006, 1242, 1256); the pirate page's copy now serves only later talks.
@@ -85,6 +90,12 @@ Review fixes on `0e11b15c25` (17 December 2026):
 - **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
 - **Revision:** the recording is revision 243.1.
 
+Boat scene and bellows, 24 December 2026 (issue #8310):
+- **The boat swims in:** at ticks 1021 to 1029 the boat (4859) moves two tiles every second tick, as NPC teleports with the jump flag clear, which clients walk it over in its walk animation (`100_jubbly_swimming`). Ours were plain moves, which drop the NPC for a tick and add it back, so Fycie and Bugs jumped from spot to spot. The swimming sound (998) plays 16 times over (tick 1018); ours played once. The boat leaves two tiles west along the shore, then out to sea (1032-1035); ours stayed where it was, held by the beach's collision under its 5x5 footprint.
+- **Ogre bellows:** Suck fills one pair at a time (ticks 488, 495 and 500); see "Bellows on the bubbles" in the [Big Chompy Bird Hunting notes](../big-chompy-bird-hunting/README.md).
+
+Tests: `rfd-skrach-hunt`, `swamp-bubbles`.
+
 ## Defeating the Culinaromancer parity — 17 December 2026
 
 Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The account was set up with all eight council members freed (1850 4, 1852 8), Desert Treasure I and Horror from the Deep done and 175 quest points. It started beside the portal; no travel was needed. Checked against the user's live recording RFD-Finish (rev 243.1, its header) and [Defeating the Culinaromancer](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Defeating_the_Culinaromancer).
@@ -109,7 +120,7 @@ Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The acco
 | Continue: back on the way-in tile; four ticks later the quest completes, lamp and scroll | 1850 5 | yes |
 | The portal after completion does nothing | | yes (shown only while 1850 is 4) |
 
-Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints` (RFD).
+Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints-feast-pandemonium` (RFD).
 
 Edge cases:
 - The exit tile is saved before the fade; a logout or server stop inside comes back beside the portal, and a move, teleport or death during the fade cancels it. A save from the old private room (1889-1910, 5345-5366, plane 2) comes back to 3208,3218; a save that killed the Culinaromancer but never completed completes on login.
@@ -182,9 +193,9 @@ Played start to finish on `d2914912bd` (agent, claude-opus-5-5, slot 1, headless
 | Kaylee's secret for 200 gold (item box) | 10 / 1 / 0 / 0 | yes; the stage no longer moves here |
 | A coin on each ale (same slot, message, sound); drinking one is refused | unchanged | yes |
 | Rohak's first refusal | 20 / 1 / 1 / 0 | yes |
-| Four ales: an ale box, then the drunk messages; "Several beers later...." | 20 / 1 / 2 / 4 | yes; the fade overlay is not drawn |
+| Four ales: an ale box, then the drunk messages; "Several beers later...." | 20 / 1 / 2 / 4 | yes; the fade was added later (#8301, below) |
 | Drunk Rohak agrees | 30 / 1 / 1 / 4 | yes |
-| Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | yes |
+| Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | his clock starts at the first ale, not at the fee (#8301, below) |
 | Ingredients: egg box, 21-tick bake, hot cake on the table, game message and box | 50 | yes |
 | Take the cake in ice gloves: cool cake and message | 50 | yes |
 | Bare hands: the cake is juggled, then burns for 2 and drops at the player's feet; leather gloves take it hot with "Your gloves sizzle..." (review fix, played) | 50 | yes, rsprox 3250 |
@@ -198,10 +209,23 @@ Found in play and fixed: the barmaids' 3-coin check was never answered, so every
 Differences left as they are:
 - The coin message follows Wiki trivia's "the coin"; the recordings (RFD-MountainDwarf, 1003231, 1003072, 1003172) send "a coin".
 - Sober Rohak's "Oh my aching head...." has four dots in the recording and three in the generated transcript, which is not edited by hand.
-- Not implemented: Rohak walking to his oven and the beers fade.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `rock-cake`, `dialogue-handouts`, `dialogue-handouts-talk`, `barcrawl-drinks`.
+
+### Rohak's scenes and Aris after the scroll — #8301, 22 December 2026
+
+From rsprox captures 1003231 (RFD-MountainDwarf), 1003172 and 1003072, all revision 243 on a normal world.
+
+- **Ales two to four:** the ale goes and 1893 rises as "Don't mind if I do!" shows (1003231 ticks 994, 1004, 1008). The "looks a bit drunk" messages come when it is continued.
+- **"Several beers later....":** the fourth ale's line is continued at 1009 and the screen fades out. The box shows at 1011 with no continue. At 1015 drunk Rohak (npc 6255) takes over and the screen fades in; at 1018 the box closes with "Rohak the dwarf looks very drunk."
+- **Drunk Rohak:** npc 6255 stands with seq 900 (`dwarf_drunkready`), a slump on his feet, and walks with seq 104. No recording has him lying down. In 31 recordings he keeps to x 2864-2866, y 9875-9878, and sober Rohak (6254) to x 2864-2866, y 9875-9877, so both spawns wander one tile.
+- **Sobering:** he stands sober for the deal (1046) and is drunk again at his first sobering step (1089, 1003172 tick 755, 1003072 tick 1181), before the fee in the last two. Steps are 100 ticks apart, from the first ale, and wait for an open chat or window to close. The Wiki has him sober up before the deal too, so more ales are needed; all three recordings give the fourth ale within 70 ticks. "Rohak the dwarf looks a little more sober." comes as he goes from three to two with the player by his table (1003172 tick 855); four to three is silent (755), and nobody was near him for the last two.
+- **The fee:** "100 gold, no less!", the ingredients line, then "You hand over 100 gold." No recording and no Wiki transcript has a choice to pay here. The choice ("Okay, 100 coins will be fine." / "No thanks.") belongs to the cake after the rescue (tick 1554).
+- **The bake:** as the egg box is continued (1108) he is moved to (2866,9875). Three ticks later he faces (2865,9875) and plays seq 3398 with sound 1017. The ingredients go, and the cake is on the table, at +21 (1129). The recorded walk, talk and worn-item clicks do nothing meanwhile; ours also holds every teleport, the All Settings window's close button, and every other tab's clicks except Examine. He stays at the fire at 1555-1577 and in 1003072; at 1108 and in 1003172 he wanders as he cooks. We keep him there.
+- **Aris:** her "council members left" line follows the scroll's close (1309), and the reward's level-ups follow her line (1316). The live client sends IF_CLOSE before the scroll's button; the web client sends it after, which used to close her line.
+
+Ours: sobering below four ales before the deal puts him back on his feet until he gets another. Where a player logs in partway through his sobering, the next step is 100 ticks from the login.
 
 ## Freeing Sir Amik Varze parity — 16 December 2026
 
@@ -274,13 +298,19 @@ Edge cases checked (unit tests unless said):
 Differences left as they are:
 - Resolved by osrsreboxed-db#214: the wise monkeys' first talk through "Who are you?" ends with the recipe in the export, and the hand-in has no unavailable marker after the King's spell line; the runtime fill and skip are gone.
 - No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
-- After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
-- Not implemented: the empty chairs, `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
+- After all eight, the Lumbridge dining room doors lead into the real dining room until the quest is complete (RFD-Finish). Ours: after completion the large doors still open the frozen room, with its empty chairs and nobody in it.
+- Not implemented: `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 - **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
 
-Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
+- **Issue #8321 (24 December 2026):** checked against local recording 1003229 (RFD-KingAwowogei) and rsprox.com recording 2004023, both revision 243.1.
+  - The red banana tree bends (seq 3478 on 15580) as the gorilla pulls: from the tile beside it the player steps to 2696,2784 a tick after the use, and the banana comes three ticks after that (1003229 ticks 4080-4084 and 4097-4101; 2004023 ticks 1459-1463). The player is held meanwhile; leaving, dying or logging out gives no banana.
+  - "Do you know anything about the King's favourite dish?" on the wise monkeys was missing from the Wiki transcript. It gives the recipe from "How do you know about that" on, and 1914 goes to 20 with the last line (2004023 ticks 810-866); filled in osrsreboxed-db. The reworded option after "Who are you?" ("...about Awowogei's favourite dish?") is not recorded and still ends the talk.
+  - Eating the stuffed snake asks first (Wiki transcript, "Eating stuffed snake"). Not recorded.
+  - The Elder Guards stand still, and they and the bearded Monkey Guard can't be walked through ([entity collision](../../entity-collision.md#the-full-flag)). The Monkey Guard without a beard can, as recorded.
+
+Tests: `rfd-awowogei-ape-atoll`, `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints-feast-pandemonium`.
 
 ## Pirate Pete diving route — 10 December 2026
 
@@ -296,13 +326,13 @@ Evil Dave's rescue now follows a full live recording of the subquest, from Aris'
 
 - **Spices:** each use adds one dose ("You add some red spice to the stew.") and the shaker steps down to the empty spice shaker. A plain stew becomes a spicy stew in the same slot. Shakers of one colour pour together; other colours give the engine's refusal. A fourth dose of one spice is refused with our own message, because the recording never tries one.
 - **Smell:** the spicy stew's Smell opens the recorded box ("The stew smells like it contains: …", red, yellow, orange, brown; No / A little / Some / A lot).
-- **Hell-rats:** every catch drops one spice of 1-4 doses for the owner only, for 200 ticks, with no game message.
+- **Hell-rats:** every catch leaves ashes (others see them after 100 ticks) and one spice of 1-4 doses for the owner only, both for 200 ticks, with no game message. Before Doris has been spoken to it leaves only the ashes (Wiki, Hell-Rat). They appear where the rat stands four ticks after the Chase click, as the rat goes; the player's praise comes three ticks later. Another Chase does nothing until the cat is back: eight ticks after an escape's click, seven after a catch's (RFD-EvilDave, revision 243, normal world, 44 chases, ticks 1194-1650 and 2395-3163; `server/plugins/npcs/pets/Chase.Pets.js`). A hell-rat is back 5 ticks after it goes (all 81 returns seen, in seven recordings, 243/930083 and 232/3216 among them). A logout between the rat going and the praise keeps the catch on the cat's count (ours: no recording shows one).
 - **Tasting:** Talk-to with a spicy stew asks Dave straight away until he approves one. After that, "Could you taste this stew please?" is the fourth option. A hellcat of any stage at your heels adds Dave's "totally evil cat" line. Dave eats a wrong or plain stew and hands back the bowl, with the recorded animation and sound. He keeps his hands off the right one. Stage 4 is set on the player's "Now I just have to go back in time…" line, as recorded.
 - **Dave's menus:** the first visit shows the recorded three- and four-option menus. The time-travel answers return to the explanations menu, and "*Dave shudders*" is a statement box. Stage 2 is set as the player continues past the recipe line.
 - **Doris:** "How did Dave come to be evil?" plays her four recorded lines before Dave approves a stew; the Wiki lists none there. After the approval her menu is Yes / the wilderness / Dave, as recorded. The Wiki's "What's happened to my cat?" is left out because tsps does not yet turn the hellcat back.
 - **Rescue:** Inspect on frozen Dave while holding the approved stew frees him, as in the recording. Using the stew on him, the Wiki's route, works too. An unapproved or wrong stew plays the Wiki's refusals. Completion plays Dave's lines, then the reward scroll, through the rescues' shared scroll from the Mountain Dwarf work (#8157), which opens here after Dave's lines and before Aris's: "You have freed Evil Dave!", the stew, 1 Quest Point, 7,000 Cooking XP and the recorded reward lines. Aris's "You only have 7 council members left to protect!" follows once the scroll closes, with the count from the player's rescues. Subquest tally varbit 1852 goes up as the scroll closes, as recorded. If Dave's lines are cut short (Escape, walking off, a teleport), the scroll still opens once the chat is gone, and Aris's line follows its close. Re-inspecting Dave before he approves a stew replays Aris's reminder; after the approval, without the stew, it is the Wiki's "You should use the stew on Dave."
 
-Not covered: the recorded cat messages ("The rat manages to get away!", the player's "Hey well done puss, you got it!", "Your cat suddenly transforms!") belong to the pets code, which still sends its own. The ashes beside each catch and the engine's "Nothing interesting happens." for an unhandled item on an NPC are also missing.
+Not covered: the engine's "Nothing interesting happens." for an unhandled item on an NPC is missing, and the varbits live counts the hell-rats and the cat's first colour with (`hundred_dave_hellrats_caught`, `hundred_dave_original_cat_colour`) are not sent.
 
 ### 16 December 2026 · agent · claude-opus-5-5
 
@@ -333,7 +363,6 @@ Played start to finish on `6a338f9698` (agent, claude-opus-5-5, slot 8, headless
 Differences left as they are:
 - Milk questions 7 and 9-14 and their options, and Hetty's and Gronigen's egg answers, are the Wiki's: the recording asked only the others.
 - Not recorded, ours: a partial mix says "Nothing interesting happens."; a replacement with a full inventory; the journal's stage 1 and 5 lines and the not-yet-enchanted ingredient lines.
-- Not implemented: the empty chair (12318) left where the Guide sat. The capture places it for every rescue, so it belongs to the shared council code.
 - The Cook's and Traiborn's transcript gaps are left to the generated data.
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `quest-plugins` (RFD), `quests-login-death-hooks`.
@@ -352,7 +381,52 @@ Review 1 fixes, 17 December 2026 (agent, claude-opus-5-5, slot 8, headless MCP):
 
 Unit-tested only: a wrong flour answer brings back the area track (tick 1705); a quiz won after its raw ingredient was dropped enchants nothing; a new quiz starts its count from 0.
 
+### Who faces whom in the egg quiz, and the last rescue — #8302, 24 December 2026
+
+From RFD-LumbridgeGuide and RFD-KingAwowogei, both revision 243.
+
+- **In the vision:** the player lands at (2579,4625) and one tick later turns to (2580,4630), where the person hatches, as the camera moves (ticks 635-636, 791-792, 821-822, 854-855). It holds for the whole vision.
+- **Back in the tower:** the player turns to Traiborn (3112,3162) with "Name that person!", and he turns to the player on the next tick (657-658, 813-814, 843-844).
+- **The last rescue:** whichever guest is freed eighth, the scroll's close starts Aris's all-freed scene ("Now you've freed them all, I'll restart time..."). Only King Awowogei's and Evil Dave's did; the other six had her say "You only have 0 council members left to protect!" and time stayed stopped. The recording has the King last (scroll closed at 4532, her line at 4537). That the scene follows any last guest is the Wiki transcript's (Defeating the Culinaromancer): "A cutscene starts right after freeing the last council member." The reward's level-ups wait for the scene to end.
+- **Only the frozen guests take their dish:** the Lumbridge Guide in Lumbridge (306) took the cake too, and Sir Amik in Falador (4771) the brulee supreme. Out there the last rescue could not start the scene.
+- **Aris's count after every other scroll** holds with IF_CLOSE then the button (tick 2407), the button then IF_CLOSE (the web client), and either alone. That was fixed by #9363.
+
+Not covered: the recording's first vision starts from (3111,3162) and comes back to (3111,3163), and every later one starts and ends there. We bring the player back to where they stood. Logging out with the last scroll open skips the scene: the player logs back in at its exit (3211,3223), with time running.
+
+Checked in game (agent, claude-opus-5-6, slot 93, headless web client): three egg rounds, and the Guide freed last through Aris's scene to (3211,3223).
+
+Tests: `rfd-lumbridge-guide`.
+
 Review 2 fixes, 17 December 2026: a milk retry plays Traiborn's rules again before question 1 (ticks 1537-1539, 1578-1580), checked in game. Escape on the flour item set also resets the running count, as the Wiki says ("will reset that portion of the test"); no recording closes it with a count running (unit-tested).
+
+## The generals' cauldron and the empty chairs — #8304, 24 December 2026
+
+From the eight rescue recordings in the user's Recipe for Disaster folder, all revision 243.1 on a normal world (live's frozen room is 24 tiles south of ours).
+
+- **Facing the cauldron:** live has the player on (2983,9910) facing (2982,9910) by tick 867, and Mudknuckles on (2981,9909) facing (2981,9910) by 866. Ours wanders further than live's, so a talk could end several tiles away; the scene's walk was then still going when the player turned, and its last step turned them north. From more than a step off, the scene now starts on the recording's tile (ours: no recording starts anywhere else). Mudknuckles's own turn went out with his last step and was lost; it now goes out with the camera cut, tick 867.
+- **Empty chairs:** a freed guest's loc becomes `empty_chair` (12318) on the same tile and facing, Skrach's `empty_chair_ogre` (12319), on the hand-in and on every later entry. One more (1862,5319 on live) stands by the Culinaromancer from the start.
+- **The generals' chair:** the frozen generals hold up `hundred_goblin_chair` (12335) between them. The slop removes both and swaps it for an `empty_chair` (RFD-GoblinGenerals tick 1430). Our room kept the feast's `100_goblin_vibrating_chair` (12313) from its map there, which stayed in the air.
+- **The all-freed scene:** both halves have every empty chair (RFD-KingAwowogei ticks 4535 and 4569). Ours: a completed player who enters by the large doors sees them too.
+
+Not covered: the web client turns an NPC at once and then lets the step it is still drawing override it, so there Mudknuckles can still stand side-on.
+
+Tests: `rfd-council-chairs`, `rfd-goblin-cook-scene`.
+
+## Swimming to Pirate Pete's crabs — #8306, 24 December 2026
+
+From RFD-PiratePete, revision 243.1 on a normal world. Code: `Swimming.RecipeForDisaster.js`.
+
+- **Swimming:** the stance is ready 3418 and 3415 for every walk, with no run animation. It is on from the dive (tick 588) and one tick after each kick-off (1049, 1301), and off on landing (917, 1174, 1578) and on the boat (1345). All 191 swimming steps between ticks 580 and 1341 are walks; the only runs are on the sea bed.
+- **The restriction is the closed tabs:** the dive closes the inventory, worn items, prayer, spellbook and emotes and leaves combat (588); a kick-off closes combat and stats too (1049, 1301). The friends tab comes forward. They reopen four ticks after a landing, inventory in front (921, 1178, 1582), and at once on the boat (1345) or after a teleport out (1590).
+- **The anchor:** the last step is at 1339, the player idles facing the chain at 1340, and the climb, its message and the camera come at 1341. Ours started the climb as the player arrived, while the client was still drawing the last step.
+- **The doors hold the player** (busy) from the click's step until the player can move: 5 ticks into the cave (916-921) and out of the pen (1298-1303), 6 out of the cave (1045-1051) and into the pen (1172-1178). Walks clicked meanwhile are lost (1301, 1302). The kick-off is three ticks after the cave (1048) and two after the pen (1300). Ours: a click on a door does nothing either, and nothing can be wielded under the hold or while swimming. Also ours: a player whose pack cannot take their weapon and shield stays on the sea bed ("You don't have enough free space to do that."), and the fishbowl helmet and diving apparatus cannot be taken off anywhere under the sea.
+- Ours: a login in the sea swims with combat and stats closed as well, and one on the sea bed stands with every tab. The recording has no login there. A second click on the chain during the climb does nothing.
+
+Not covered, all in the recording: the bubbles (spotanim 603) about every 30 ticks, the cave's deeper overlay (170), the arrival's tint and sound (1004), the cave and pen door sounds (1000, 1005), the camera shots in and out of the cave (917-921, 1046-1051), the pen door swinging open (1172-1174, 1298-1300) and the busy varbit itself (12393). Setup on the quick-prayer orb still opens the prayer tab while swimming; no recording tries it.
+
+Checked in game (agent, claude-opus-5-6, slot 96, headless web client): the dive, a login in the sea, the swim to the anchor and the climb on film, the dock with every tab back, and the pen in and out.
+
+Tests: `rfd-pirate-pete-swimming`, `rfd-dragon-token-bank`, `quest-plugins`.
 
 ## Freeing Pirate Pete parity — 16 December 2026
 
@@ -392,13 +466,13 @@ Differences left as they are:
 - The recording dives with a weapon only; a shield is unequipped too, as the recording does at the pen exit.
 - The journal lines for stages 30 and 40 are authored.
 
-Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints`, `cooking`, `food-effects`.
+Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints-feast-pandemonium`, `cooking`, `food-effects`.
 
 After main's opening, Mountain Dwarf, goblin generals, Lumbridge Guide and Evil Dave parity were merged in, Pete uses the shared rescue code from main. The frozen Aris speaks on Inspect and sets 1895 to 10 on "Ooooh yeah... I'll be right back!". The scroll shows the diving apparatus (7535) at zoom 400, as recorded. Rechecked in game on a fresh account: Inspect (10), the "-again" and "holding fishcakes" variants, the hand-in (110, QP +1, four times 1,000 XP), the scroll's title, model, zoom and position, then Aris's "7 council members left" line, tally 1852 = 1 and guest varbit 1860 = 0 after it closes, and a relog.
 
 Review 1 fixes, played in game:
 - Carried mudskipper hides go on the way up the anchor, with main's line "The mudskipper hides slip away in the water. Nung wanted them before you surfaced.". A teleport out loses them too. This is from the Wiki only: no recording surfaces with hides.
-- A quick out-and-in at the pen door no longer runs the exit's kick-off inside the pen; the weapon stays wielded.
+- A quick out-and-in at the pen door no longer runs the exit's kick-off inside the pen. (Since #8306 the door holds the player, so the way back in waits for the kick-off.)
 - A death underwater loses the pocket rocks and the sea-bed flag as a teleport does. This is inferred: no recording or Wiki page covers it.
 - Taken rocks come back after 7 ticks, as all ten of the recording's pairs show.
 

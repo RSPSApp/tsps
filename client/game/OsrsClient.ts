@@ -35,6 +35,7 @@ import { applyGlobalNpcHeadIcons, applyNpcSpecificHeadIcon } from "./sync/NpcHea
 import { createNpcEcs, type NpcGraphicsEcs } from "./ecs/createNpcEcs";
 import { initializeWidgetItemModel } from "../widgets/WidgetItemModel";
 import { LISTENED_CLAN_TYPE, OWN_CLAN_TYPE } from "../common/social/Clans";
+import { setClanMotifEnumLoader, setLocalClanOutfit } from "../common/social/ClanMotif";
 import type { MinimapGeometry, SceneGeometry } from "./scene/SceneGeometry";
 import { vec3 } from "gl-matrix";
 import { closeOpenModal, hasOpenModal } from "./widgets/input/widgetKeyboardInput";
@@ -246,6 +247,7 @@ import { SpotAnimTypeLoader } from "../rs/config/spotanimtype/SpotAnimTypeLoader
 import { VarManager } from "../rs/config/vartype/VarManager";
 import { chatHistory, isOverheadChatFiltered } from "../rs/cs2/ChatHistory";
 import { addExaminePriceLine, EXAMINE_PRICE_ALCH_VARBIT, EXAMINE_PRICE_GE_VARBIT } from "./examinePrice";
+import { itemExamineText } from "./itemExamine";
 import { alchemyValues, guidePrice, itemPricesPending } from "../network/serverConnection/domain/itemPrices";
 import { FriendLoginUpdates, friendLoginNoticesShown } from "./chat/FriendLoginUpdates";
 import { Cs2Vm, ScriptArgMagic, type ScriptEvent, createScriptEvent } from "../rs/cs2/Cs2Vm";
@@ -344,10 +346,11 @@ import { MusicSystem } from "./audio/MusicSystem";
 import { AmbientSoundCollector } from "./audio/AmbientSoundCollector";
 import { type SequenceSoundContext, SoundEffectSystem } from "./audio/SoundEffectSystem";
 import { ChatTextMetrics } from "./chat/ChatTextMetrics";
-import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
+import { cancelTouchDrag, touchDragAt } from "./widgets/input/widgetTouchDrag";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { closeMenuForLongPress, isOffOpenMenu } from "../widgets/gl/choose-option";
 import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
@@ -442,7 +445,7 @@ import {
     fetchInterfaceDefinition,
     fetchContent,
 } from "../network/serverConnection/contentApi";
-import { resolveWidgetIdentifiers, inferWidgetOpId } from "./widgets/widgetActionPayload";
+import { resolveWidgetIdentifiers, inferWidgetOpId, triggeredOpPayload } from "./widgets/widgetActionPayload";
 import { isPauseButtonWidget, setMenuObjTypeLookup } from "../widgets/menu/utils";
 import { INVENTORY } from "../runelite/api/gameval/InterfaceID";
 import { RenderDataWorkerPool } from "./worker/RenderDataWorkerPool";
@@ -573,6 +576,17 @@ type BurningLogMesh = {
     rotation: number;
     expiresAt: number;
 };
+
+/** Redraw only a widget's own box when a visual-only change is safe to clip, else its root. */
+function invalidateWidgetContent(manager: WidgetManager | undefined, w: any, source?: string): void {
+    if (!manager || !w) return;
+    const contentManager = manager as any;
+    if (typeof contentManager.invalidateWidgetContent === "function") {
+        contentManager.invalidateWidgetContent(w, source);
+    } else {
+        manager.invalidateWidgetRender(w, source);
+    }
+}
 
 export class OsrsClient {
     private static readonly CLIENT_TICK_MS = 20;
@@ -1459,6 +1473,7 @@ export class OsrsClient {
         });
         this.clientScripts = new ClientScriptLoader({
             getCacheSystem: () => this.cacheSystem,
+            getArchivedScript: (id) => this.loaderFactory?.getArchivedFile?.("script", id),
         });
         this.chatTextMetrics = new ChatTextMetrics({
             getCacheSystem: () => this.cacheSystem,
@@ -2065,7 +2080,7 @@ export class OsrsClient {
             npcTypeLoader: this.npcTypeLoader,
             locTypeLoader: this.locTypeLoader,
             mapElementTypeLoader: this.mapElementTypeLoader,
-            dbRepository: new DbRepository(this.cacheSystem),
+            dbRepository: new DbRepository(this.cacheSystem, () => this.loaderFactory.getArchivedDbRows?.()),
             // Stat functions - read from skillsMap populated by server
             getStatLevel: (skillId: number) => {
                 const skill = self.skillsMap.get(skillId);
@@ -2125,15 +2140,8 @@ export class OsrsClient {
                 queuePacket(pkt);
             },
             sendWidgetOp: (widget, opIndex) => {
-                const uid = widget.uid | 0;
-                sendWidgetAction({
-                    widgetId: uid,
-                    groupId: (uid >>> 16) & 0xffff,
-                    childId: uid & 0xffff,
-                    opId: opIndex,
-                    option: (widget as any).actions?.[opIndex - 1] ?? undefined,
-                    slot: typeof widget.childIndex === "number" && widget.childIndex >= 0 ? widget.childIndex : undefined,
-                });
+                const payload = triggeredOpPayload(self.widgetManager, widget, opIndex);
+                if (payload) sendWidgetAction(payload);
             },
             getWeight: () => {
                 // Return player weight in kg for RUNWEIGHT_VISIBLE opcode
@@ -2200,49 +2208,7 @@ export class OsrsClient {
             setViewportClampFov: (fovClampMin, fovClampMax, zoomClampMin, zoomClampMax) => {
                 this.camera.setClampFov(fovClampMin, fovClampMax, zoomClampMin, zoomClampMax);
             },
-            setDragSource: (widget) => {
-                this.dragSourceWidget = widget;
-                if (widget) this.widgetInteraction.isDraggingWidget = true;
-                // Initialize drag state for programmatic drag (cc_dragpickup)
-                if (widget) {
-                    // Set clickedWidget to the dragged widget so drag handling works
-                    this.widgetInteraction.clickedWidget = widget;
-                    this.widgetInteraction.clickedWidgetParent =
-                        this.widgetInteraction.resolveClickedWidgetParent(widget);
-                    // Use the pickup offset as the click offset within the widget.
-                    // cc_dragpickup provides offsets in logical (widget) coordinates, but
-                    // clickedWidgetX/Y are subtracted from pixel-space mouse coordinates,
-                    // so scale them to pixel space.
-                    const [pickupScaleX, pickupScaleY] = this.widgetInteraction.getUiRenderScale();
-                    this.widgetInteraction.clickedWidgetX =
-                        ((widget as any)._dragPickupOffsetX ?? 0) * pickupScaleX;
-                    this.widgetInteraction.clickedWidgetY =
-                        ((widget as any)._dragPickupOffsetY ?? 0) * pickupScaleY;
-
-                    // Determine the drag render area for coordinate calculations
-                    // Priority: explicit dragRenderArea > parent widget > widget itself
-                    const renderArea = this.widgetInteraction.clickedWidgetParent ?? widget;
-
-                    // Calculate absolute position of drag render area
-                    let renderAreaAbsX: number;
-                    let renderAreaAbsY: number;
-                    if (renderArea._absX !== undefined && renderArea._absY !== undefined) {
-                        // Use the render area's computed absolute position
-                        renderAreaAbsX = renderArea._absX;
-                        renderAreaAbsY = renderArea._absY;
-                    } else if (widget._absX !== undefined && widget._absY !== undefined) {
-                        // Derive parent's position from dragger's absolute position
-                        renderAreaAbsX = widget._absX - (widget.x ?? 0);
-                        renderAreaAbsY = widget._absY - (widget.y ?? 0);
-                    } else {
-                        // Fallback to relative positions
-                        renderAreaAbsX = renderArea.x ?? 0;
-                        renderAreaAbsY = renderArea.y ?? 0;
-                    }
-                    this.widgetInteraction.dragRenderAreaAbsX = renderAreaAbsX;
-                    this.widgetInteraction.dragRenderAreaAbsY = renderAreaAbsY;
-                }
-            },
+            setDragSource: (widget) => this.widgetInteraction.pickUp(widget),
             getTextWidth: (text: string, fontId: number) => {
                 if (!this.fontCache.has(fontId)) {
                     const font = BitmapFont.tryLoad(this.cacheSystem, fontId);
@@ -2721,17 +2687,9 @@ export class OsrsClient {
         };
         this.inputManager.onCanvasTouchStart = (x, y) => {
             if (!this.isLoggedIn() || this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open) return false;
-            const hits = collectInputWidgetsAtPoint(this.widgetManager, x, y);
-            for (let i = hits.length - 1; i >= 0; i--) {
-                const widget = hits[i];
-                if (this.widgetManager.isEffectivelyHidden(widget.uid)) continue;
-                if (!(widget.itemId >= 0) || !this.widgetInteraction.isWidgetDraggable(widget)) continue;
-                // Scrolling lists (the bank) keep swipe scrolling; their items drag after a short hold.
-                return isInTouchScrollLayer(widget, this.widgetManager) ? "afterHold" : true;
-            }
-            return false;
+            return touchDragAt(collectInputWidgetsAtPoint(this.widgetManager, x, y), this.widgetManager);
         };
-        this.inputManager.onCanvasTouchCancel = () => this.widgetInteraction.clearWidgetInteractionState();
+        this.inputManager.onCanvasTouchCancel = () => cancelTouchDrag(this.widgetInteraction, this.cs2Vm);
         // Safari 27 opens the keyboard only for a focus made inside the tap's click, not its
         // touchend. Keeping the default lets the browser deliver that click for keyboard taps.
         let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;
@@ -2760,7 +2718,14 @@ export class OsrsClient {
         }
         this.inputManager.keepsTouchHover = () =>
             this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
+        // The menu is laid out on the canvas the widgets are drawn to, which holds the input scale.
+        const menuCanvas = (): HTMLCanvasElement | undefined =>
+            (this.renderer as any)?.getWidgetsGLCanvas?.() ?? this.renderer.canvas;
+        this.inputManager.onCanvasTouchLongPress = (x, y) =>
+            closeMenuForLongPress(menuCanvas(), x, y, this.closeMenu);
         this.inputManager.onCanvasTouchTap = (x, y) => {
+            // This tap only closes the menu.
+            if (isOffOpenMenu(menuCanvas(), x, y)) return;
             switch (keyboardTapAt(x, y)) {
                 case "button":
                     this.mobileChatKeyboard.show();
@@ -3248,7 +3213,7 @@ export class OsrsClient {
                     if (!this.customInterfaces.handleSetText(uid, text)) {
                         w.text = text;
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-text");
                     }
                 }
             } else if (payload?.action === "set_actions") {
@@ -3256,7 +3221,7 @@ export class OsrsClient {
                 if (w && Array.isArray(payload.actions)) {
                     w.actions = payload.actions.slice(0, 32).map((action: unknown) => String(action ?? ""));
                     markWidgetInteractionDirty(w);
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-actions");
                 }
             } else if (payload?.action === "set_hidden") {
                 const uid = Number(payload.uid) | 0;
@@ -3285,7 +3250,7 @@ export class OsrsClient {
                     w.modelId = Number(payload.modelId) | 0;
                     w.itemId = -1;
                     w.itemQuantity = 0;
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-model");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-model");
                 }
             } else if (payload?.action === "set_angle") {
                 // IF_SETANGLE: as the cs2 op, the model's x and y angles and zoom.
@@ -3294,14 +3259,14 @@ export class OsrsClient {
                     w.modelAngleX = w.rotationX = Number(payload.angleX) | 0;
                     w.modelAngleY = w.rotationY = Number(payload.angleY) | 0;
                     w.modelZoom = Number(payload.zoom) | 0;
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-angle");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-angle");
                 }
             } else if (payload?.action === "set_rotate_speed") {
                 // IF_SETROTATESPEED: yaw speed in the high short, x speed in the low, per cycle.
                 const w = this.widgetManager?.getWidgetByUid(Number(payload.uid) | 0);
                 if (w) {
                     w.modelRotationSpeed = (((Number(payload.speedY) | 0) & 0xffff) << 16) | ((Number(payload.speedX) | 0) & 0xffff);
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-rotate-speed");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-rotate-speed");
                 }
             } else if (payload?.action === "set_colour") {
                 // IF_SETCOLOUR: as the cs2 op, the colour of text and rectangles alike.
@@ -3310,7 +3275,7 @@ export class OsrsClient {
                 if (w && w.color !== colour) {
                     w.textColor = colour;
                     w.color = colour;
-                    this.widgetManager.invalidateWidgetRender(w, "server-set-colour");
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-colour");
                 }
             } else if (payload?.action === "set_position") {
                 // IF_SETPOSITION: as the cs2 op, move within the parent and keep the modes.
@@ -3344,13 +3309,13 @@ export class OsrsClient {
                             (w as any).itemQuantityMode = 2;
                         }
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-item");
                     } else if (normalizedItemId < 0) {
                         (w as any).itemId = -1;
                         (w as any).itemQuantity = 0;
                         (w as any).modelId = -1;
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-item");
                     } else {
                         let obj = this.objTypeLoader?.load?.(normalizedItemId);
                         // For stackable items (coins, etc.), get the correct model
@@ -3374,7 +3339,7 @@ export class OsrsClient {
                         (w as any).modelOrthog = true;
                         if (obj) initializeWidgetItemModel(w, obj);
                         markWidgetInteractionDirty(w);
-                        this.widgetManager.invalidateWidgetRender(w);
+                        invalidateWidgetContent(this.widgetManager, w, "server-set-item");
                     }
                 }
             } else if (payload?.action === "set_npc_head") {
@@ -3390,7 +3355,7 @@ export class OsrsClient {
                     (w as any).isPlayerChathead = false;
                     (w as any).isPlayerModel = false;
                     (w as any).playerAppearance = undefined;
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-npc-head");
                 }
             } else if (payload?.action === "set_animation") {
                 const uid = Number(payload.uid) | 0;
@@ -3399,7 +3364,7 @@ export class OsrsClient {
                 if (w) {
                     (w as any).animationId = animationId;
                     (w as any).sequenceId = animationId;
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-animation");
                 }
             } else if (payload?.action === "set_player_head") {
                 const uid = Number(payload.uid) | 0;
@@ -3424,7 +3389,7 @@ export class OsrsClient {
                               equip: Array.from(appearance.equip ?? []),
                           }
                         : undefined;
-                    this.widgetManager.invalidateWidgetRender(w);
+                    invalidateWidgetContent(this.widgetManager, w, "server-set-player-head");
                 }
             } else if (payload?.action === "set_flags") {
                 // Set widget flags override (enables/disables click permissions)
@@ -3434,7 +3399,7 @@ export class OsrsClient {
                 if (w && this.widgetManager) {
                     this.widgetManager.setWidgetFlagsOverride(w, flags);
                     markWidgetInteractionDirty(w);
-                    this.widgetManager.invalidateWidgetRender(w, "flags");
+                    invalidateWidgetContent(this.widgetManager, w, "flags");
                 }
             } else if (payload?.action === "set_flags_range") {
                 // IF_SETEVENTS packet - sets flags for a range of child indices.
@@ -3464,12 +3429,12 @@ export class OsrsClient {
                         const child = childIndex >= 0 ? children[childIndex] : parent;
                         if (child) {
                             markWidgetInteractionDirty(child);
-                            this.widgetManager.invalidateWidgetRender(child, "flags-range");
+                            invalidateWidgetContent(this.widgetManager, child, "flags-range");
                         }
                     }
                     if (parent) {
                         markWidgetInteractionDirty(parent);
-                        this.widgetManager.invalidateWidgetRender(parent, "flags-range");
+                        invalidateWidgetContent(this.widgetManager, parent, "flags-range");
                     }
                 }
             } else if (payload?.action === "inventory_stop_transmit") {
@@ -3835,6 +3800,7 @@ export class OsrsClient {
                 context.affinedClanSettings = new Map([...clans.settings].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.affinedClanChannels = new Map([...clans.channels].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.clanVars = clans.vars;
+                setLocalClanOutfit(clans.settings.get(OWN_CLAN_TYPE)?.parameters?.get(11) ?? 0);
                 markClanSettingsTransmit();
                 markClanChannelTransmit();
             });
@@ -5612,7 +5578,8 @@ export class OsrsClient {
             this.playerEcs.setHeadIconPk(ecsIndex, pa.headIcons.skull ?? -1);
             let team = 0;
             try {
-                const equip = Array.isArray(pa?.equip) ? pa.equip : [];
+                // The composition's last slot is the beard's, where a Clan wars cape is worn.
+                const equip = [...(Array.isArray(pa?.equip) ? pa.equip : []), ...pa.compositionItems.values()];
                 for (let i = 0; i < equip.length; i++) {
                     const itemId = Number(equip[i]) | 0;
                     if (itemId < 0) continue;
@@ -5722,6 +5689,18 @@ export class OsrsClient {
         }
         const appearance = new PlayerAppearance(gender, colors, kits, equip, headIcons, payload?.npcTransformationId);
         appearance.pronouns = Number.isInteger(payload?.pronouns) ? payload.pronouns : gender;
+        const overrides = payload?.colorTextureOverrides;
+        if (Array.isArray(overrides)) {
+            for (let slot = 0; slot < overrides.length; slot++) {
+                const override = overrides[slot];
+                if (!override) continue;
+                appearance.colorTextureOverrides[slot] = {
+                    colors: Array.isArray(override.colors) ? override.colors : null,
+                    textures: Array.isArray(override.textures) ? override.textures : null,
+                };
+            }
+        }
+        if (Number(payload?.jawItem) >= 0) appearance.compositionItems.set(11, payload.jawItem | 0);
         return appearance;
     }
 
@@ -6323,8 +6302,12 @@ export class OsrsClient {
      * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
      * own entry: another tab may have remembered a different account since. `loginFlags` are the
      * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
+     *
+     * The varps go first, for a reconnect too: the server only sends the ones that aren't 0, and it
+     * sends them after the handshake that follows this. onLoginSuccess would be too late.
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
+        this.varManager.resetVarps();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();
@@ -6594,6 +6577,18 @@ export class OsrsClient {
                     "",
                     "No reply from loginserver.",
                     "Please wait 1 minute and try again.",
+                    "",
+                );
+                break;
+
+            case LoginErrorCode.PROFILE_ERROR:
+                // Live's 24 is an error loading the profile. This server sends it for a character
+                // whose unsaved progress staff still have to restore (docs/player-saves.md).
+                this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
+                this.loginState.setResponse(
+                    "",
+                    "Your character is being restored.",
+                    "Please contact staff.",
                     "",
                 );
                 break;
@@ -7521,6 +7516,7 @@ export class OsrsClient {
             // Initialize Huffman and loaders (indices already loaded)
             initPlayerSyncHuffman(this.cacheSystem);
             this.loaderFactory = getCacheLoaderFactory(cache.info, this.cacheSystem);
+            setClanMotifEnumLoader(this.loaderFactory.getEnumTypeLoader());
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());
             this.modelLoader = this.loaderFactory.getModelLoader();
@@ -8159,8 +8155,8 @@ export class OsrsClient {
         const itemId = item?.itemId ?? -1;
         if (!(itemId >= 0)) return false;
         try {
-            const examine = this.objTypeLoader?.load?.(itemId)?.examine;
-            if (typeof examine !== "string" || examine.length === 0 || examine === "null") {
+            const examine = itemExamineText(itemId, (id) => this.objTypeLoader?.load?.(id));
+            if (!examine) {
                 return false;
             }
             chatHistory.addMessage("game", examine);
@@ -8317,10 +8313,17 @@ export class OsrsClient {
 
     /** Op flags the server sent with added locs, by `x|y|locId`; a loc without any shows every op. */
     private readonly locOpFlags = new Map<string, number>();
+    /** Named op overrides the server sent with added locs, by `x|y|locId`. */
+    private readonly locOpOverrides = new Map<string, Record<number, string>>();
 
     /** The op flags of the loc `locId` added at a tile, or undefined when it has none. */
     locOpFlagsAt(x: number, y: number, locId: number): number | undefined {
         return this.locOpFlags.get(`${x | 0}|${y | 0}|${locId | 0}`);
+    }
+
+    /** The override name of op `actionIdx` on the loc `locId` added at a tile, if the server sent one. */
+    locOpOverrideAt(x: number, y: number, locId: number, actionIdx: number): string | undefined {
+        return this.locOpOverrides.get(`${x | 0}|${y | 0}|${locId | 0}`)?.[actionIdx];
     }
 
     onLocAddChange(
@@ -8330,12 +8333,19 @@ export class OsrsClient {
         shape: number,
         rotation: number,
         opFlags?: number,
+        ops?: Record<number, string>,
     ): void {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
         }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
+        }
         if (opFlags !== undefined) this.locOpFlags.set(`${prefix}${locId | 0}`, opFlags);
+        if (ops && Object.keys(ops).length) this.locOpOverrides?.set(`${prefix}${locId | 0}`, ops);
         this.updateBurningLogMesh(tile, level, shape, locId, rotation);
         try {
             console.log(
@@ -8353,6 +8363,11 @@ export class OsrsClient {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
+        }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
         }
         this.updateBurningLogMesh(tile, level, shape);
         try {

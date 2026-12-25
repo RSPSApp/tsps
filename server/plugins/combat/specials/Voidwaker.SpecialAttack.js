@@ -12,9 +12,13 @@ module.exports = function registerVoidwakerSpecialAttack(api) {
       CombatSpecial.drain(character, DRAIN);
       character.performAnimation(SPECIAL_ANIMATION);
       character.performGraphic(SPECIAL_VFX);
-      // Demonbane cast, then the thunder (rsprox 1698).
-      Sounds.sendSound(character, Sound.VOIDWAKER_SPECIAL_1);
-      Sounds.sendSound(character, Sound.VOIDWAKER_SPECIAL_2);
+      // Demonbane cast, then the thunder: private on an npc (rsprox 1698), heard around on a player
+      // (rsprox 242/900253 tick 1287, 242/900257 tick 106).
+      const onPlayer = target?.isPlayer?.() === true;
+      for (const sound of [Sound.VOIDWAKER_SPECIAL_1, Sound.VOIDWAKER_SPECIAL_2]) {
+        if (onPlayer) Sounds.playAreaSoundAt(character, sound);
+        else Sounds.sendSound(character, sound);
+      }
     }
 
     handleAfterHitEffects(hit) {

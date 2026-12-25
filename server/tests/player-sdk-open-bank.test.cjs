@@ -47,7 +47,7 @@ test("openBank: with depositBox, a deposit box when no bank is near (Port Sarim)
 
 // The order: nearest first, the next after "I can't reach that!", through a client view whose chat answers the first click.
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
 test("openBank: nearest first, then the next one when the first cannot be reached", async () => {
   let tick = 0, open = false;
   const chat = [];

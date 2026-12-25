@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-23, branch fix/children-of-the-sun-rsprox-parity: the delegation, the eavesdrop and the cell are cutscenes as on live: the side tabs close, the NPC and floor item menus hide, and all come back as each scene ends or is left early. While a scene holds the player, walking does nothing, as recorded, nor do Escape and the run orb (ours). A player who teleports or dies out of a scene stays where that took them, no later step of it runs, and its talk does not come back. Live also plays the three, and the tail, in private copies of the map and hides object menus; ours stay on the real map. Sources: the public recordings in docs/quests/children-of-the-sun/README.md. Existing task statuses are unchanged."
+}

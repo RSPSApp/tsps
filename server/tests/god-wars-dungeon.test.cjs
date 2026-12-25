@@ -421,3 +421,28 @@ test("the Little crack needs 60 Agility (Wiki)", () => {
   assert.deepEqual(log, [["message", "You need an Agility level of 60 to do that."]]);
   assert.deepEqual(run(), {});
 });
+
+test("a league character's boss door keeps the kill count (Wiki, Leagues II Fixes)", () => {
+  require("../dist/Server").Server.installProductionPathResolver();
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const handlers = new Map();
+  const account = new Proxy({ onCustomEvent: (name, handler) => handlers.set(name, handler) },
+    { get: (target, key) => target[key] ?? (() => {}) });
+  require("../plugins/modes/league/Account.LeagueMode")(account);
+  Common.init(new Proxy({
+    core: PluginManager.getCoreApi(),
+    emitCustomEvent: (name, event) => handlers.get(name)?.(event),
+  }, { get: (target, key) => target[key] ?? (() => {}) }));
+  const { payEntry } = require("../plugins/bosses/godwars/Chambers.GodWars");
+  const faction = Common.factionByKey("bandos");
+  for (const [profile, left] of [["league", 40], ["main", 0]]) {
+    const player = fakePlayer();
+    player.getProfile = () => profile;
+    player.getInventory = () => ({ contains: () => false });
+    player.sendMessage = () => {};
+    Common.setEssence(player, faction, 40);
+    assert.equal(payEntry(player, faction), true);
+    assert.equal(Common.getEssence(player, faction), left, profile);
+    assert.equal(Common.keepsEssence(player), profile === "league", "the rope asks the same");
+  }
+});

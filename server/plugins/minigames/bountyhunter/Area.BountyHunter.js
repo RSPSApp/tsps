@@ -24,6 +24,7 @@ const LOBBY_ALLOWANCE_TICKS = 200; // 2:00
 const LOBBY_REFUND_TICKS = 25; // 15 seconds
 const ROGUE_IMMUNITY_TICKS = 10; // 6 seconds
 const DEFAULT_ROGUE_LEVEL_RANGE = 5;
+const ARENA_DEATH_LEVEL = 1; // the Wilderness level an arena death's item rules follow
 const ATTACK_OPTION_SLOT = 1; // the client's first player option, as Castle Wars and Ferox use it
 // Prayer head icons of Protect from Melee, Missiles and Magic.
 const PROTECTION_HEAD_ICONS = [0, 1, 2];
@@ -210,6 +211,9 @@ function blockPhoenixNecklace(event) {
 
 function createAreas() {
   class BountyHunterLobby extends core.Area {
+    /** A target is kept for two minutes in the lobby. */
+    runsEveryTurnForBots() { return true; }
+
     canLoadPreset(player) {
       // Membership can lag movement until the next area tick; never re-gear an arena tile.
       return bh.isLobbyTile(player.getLocation()) ? true : null;
@@ -340,6 +344,30 @@ function allowArenaKill(request) {
   if (bh.isArenaTile(request.killer?.getLocation?.()) && bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
 }
 
+/**
+ * A player kill in the arena costs the victim's items what one below level 20 Wilderness does: untradeables "revert to
+ * a 'broken' state on death if not protected", and the killer gets the repair fee (Bounty Hunter is Back!, 24 May 2023;
+ * Wiki, Items Kept on Death: a PvP death outside the Wilderness "is considered a PvP death under 20 Wilderness").
+ * It also stands in for the level the crater's west side would read from the Wilderness strip it overlaps (57 to 80).
+ * A place of its own, also in a mode that claims the rest of the world (`everywhere`, Death.DeadmanMode.js).
+ */
+function claimPvpGround(query) {
+  if (!bh.isArenaTile(query.location)) return;
+  query.level = ARENA_DEATH_LEVEL;
+  query.everywhere = false;
+}
+
+/** `gravestones:rules`: a death in the crater makes no grave. Untradeables stay with the player (ours: no source for it). */
+function noGraves(rules) {
+  const location = rules.player.getLocation();
+  if (bh.isArenaTile(location) || bh.isLobbyTile(location)) rules.untradeablesToGrave ??= false;
+}
+
+/** A kill's loot keys go by where the victim died: the killer may have taken the Exit gate since. */
+function allowArenaKeys(request) {
+  if (bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
+}
+
 /** Respawning changes the destination, not the crater's dangerous-death rules. */
 function respawnInLobby(event) {
   const player = event.player;
@@ -368,8 +396,10 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCombatHitResolved(endImmunity);
   api.onCustomEvent("bounty-hunter:weapon-area", allowWeapons);
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
-  api.onCustomEvent("loot-keys:eligible-kill", allowArenaKill);
+  api.onCustomEvent("loot-keys:eligible-kill", allowArenaKeys);
   api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
+  api.onCustomEvent("player-death:pvp-ground", claimPvpGround);
+  api.onCustomEvent("gravestones:rules", noGraves);
   api.onCustomEvent("player:respawn", respawnInLobby);
 };
 

@@ -16,7 +16,7 @@ class VarpMirror(private val types: VarTypes) {
 
     /** The varp message for setting [varp], or null for an id the client has no room for. */
     fun setVarp(varp: Int, value: Int): OutgoingGameMessage? {
-        if (varp !in 0 until types.varpCount) return null
+        if (!types.hasVarp(varp)) return null
         varps[varp] = value
         return message(varp, value)
     }

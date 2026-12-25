@@ -8,9 +8,12 @@
  *   then the boat afloat (Holgart turns into 5068); a fade back to the real map at 2720,3302.
  * - Kent's grab (ticks 196-210): the conversation closes, Kent calls "wait!" three ticks later,
  *   squashes the slug (spotanim 790, seq 4807, sound 3025) on the next tick, the two messages two
- *   ticks apart, then the slug on the floor and his last line. The player is held all through.
+ *   ticks apart, then the slug on the floor and his last line. The player is held before "wait!" and from its
+ *   Continue on, but not while it is up: walking off then closes it and the grab never plays (rsprox.com
+ *   82ae8a2e56814a0a9da1d437506f487b t596-602, 961aabd82f464a089db149b78f3ab163 t2004-2010).
  * - The loose panel (ticks 334-340): one Kick plays the kick (seq 4804, sound 3024) with its first
- *   message, the second three ticks later and the third (and the stage) three after that.
+ *   message, the second three ticks later and the third (and the stage) three after that. A player who walked
+ *   up kicks a tick later (SeaSlug.Quest.js); one moved off the tile (a teleport) or killed stops.
  * - The crane (ticks 375-406): from the controls on its north side, a fade, then a cutscene in a
  *   copy of the platform (5 x 5 chunks from 2752,3264): Kennith (5063) climbs out to the crane, the
  *   player turns it (seq 4795, loc anim 4796, sound 3021), Kennith (as 5062) rides it down
@@ -221,8 +224,8 @@ module.exports = function createSeaSlugScenes(api, { onRepaired, onKentDone, onP
       kentFinished(player);
       return;
     }
-    Scenes.later(player, KENT.wait, () => {
-      if (!kentScene.has(player)) return;
+    kentLater(player, KENT.wait, () => {
+      hold(player, false);
       player.setPositionToFace?.(npc?.getLocation?.());
       speak(player, "wait", () => play(player, npcId, variant, [wait, { type: "action", id: MARK.KENT_GRAB }], npc));
     });
@@ -243,21 +246,37 @@ module.exports = function createSeaSlugScenes(api, { onRepaired, onKentDone, onP
     const watch = () => Scenes.later(player, 1, () => {
       const current = kentScene.get(player);
       if (!current || current.phase !== phase) return;
-      if (Scenes.chatOpen(player)) return watch();
+      if (Scenes.chatOpen(player)) {
+        if (onTile(player, current)) return watch();
+        player.getPacketSender().sendInterfaceRemoval(); // a respawn leaves the chatbox up
+      }
       kentFinished(player);
     });
     watch();
   }
 
+  const onTile = (player, kent) => kent.at.equals(player.getLocation());
+
+  /** A step of the grab `ticks` on, unless it has ended; a player moved off their tile (a teleport) ends it. */
+  function kentLater(player, ticks, step) {
+    const kent = kentScene.get(player);
+    Scenes.later(player, ticks, () => {
+      if (!kent || kentScene.get(player) !== kent) return;
+      if (onTile(player, kent)) step();
+      else kentFinished(player);
+    });
+  }
+
   function kentSquash(player, npc, { npcId, variant }) {
-    Scenes.later(player, KENT.grab, () => {
+    hold(player, true, "kent");
+    kentLater(player, KENT.grab, () => {
       npc?.performGraphic?.(new Graphic(KENT.grabGraphic));
       npc?.performAnimation?.(new Animation(KENT.grabSeq));
       sound(player, KENT.grabSound, KENT.soundDelay);
     });
-    Scenes.later(player, KENT.slooop, () => message(player, variant, KENT.slooopStep));
-    Scenes.later(player, KENT.pulls, () => message(player, variant, KENT.pullsStep));
-    Scenes.later(player, KENT.last, () => {
+    kentLater(player, KENT.slooop, () => message(player, variant, KENT.slooopStep));
+    kentLater(player, KENT.pulls, () => message(player, variant, KENT.pullsStep));
+    kentLater(player, KENT.last, () => {
       dropSlug(player);
       const list = steps(variant);
       const from = list.findIndex((step) => step?.id === KENT.pullsStep);
@@ -302,7 +321,7 @@ module.exports = function createSeaSlugScenes(api, { onRepaired, onKentDone, onP
 
   /** From the closing "Kent notices a sea slug in your torso." action of his first talk. */
   function startKent(player, npc, npcId, variant) {
-    kentScene.set(player, { npc, npcId, variant });
+    kentScene.set(player, { npc, npcId, variant, at: player.getLocation().clone() });
     kentGrab(player, npc, npcId, variant);
   }
 
@@ -310,16 +329,24 @@ module.exports = function createSeaSlugScenes(api, { onRepaired, onKentDone, onP
   // The loose panel
   // ==========================================================================
 
+  /** Still in the game, alive and on `tile`. */
+  function stands(player, tile) {
+    return online(player) && !player.isDyingReturn?.() && !(player.getHitpoints?.() <= 0) && player.getLocation().equals(tile);
+  }
+
   function kickPanel(player) {
     if (held.get(player) === "kick") return;
     hold(player, true, "kick");
+    const tile = player.getLocation().clone();
     player.performAnimation(new Animation(PANEL.kickSeq));
     sound(player, PANEL.kickSound);
     PANEL.steps.forEach((id, index) => {
       const fire = () => {
+        if (held.get(player) !== "kick") return;
+        if (!stands(player, tile)) return hold(player, false);
         message(player, "freeing-kennith", id);
         if (index === PANEL.steps.length - 1) {
-          if (held.get(player) === "kick") hold(player, false);
+          hold(player, false);
           onPanelOpened?.(player);
         }
       };
@@ -332,19 +359,33 @@ module.exports = function createSeaSlugScenes(api, { onRepaired, onKentDone, onP
   // The crane
   // ==========================================================================
 
-  /** Live turns to the crane, steps onto its controls the next tick and fades the tick after. */
+  /**
+   * Live turns to the crane, steps onto its controls the next tick and fades the tick after; from the controls'
+   * own tile it fades the next tick (rsprox.com 82ae8a2e56814a0a9da1d437506f487b t805-806,
+   * dc66ff420374457db30ec0894ac9cf87 t14244-14245). A player no longer there by then is left alone.
+   */
   function crane(player) {
     if (Scenes.get(player) || held.get(player) === "crane") return;
     hold(player, true, "crane");
-    const movement = player.getMovementQueue();
-    movement.setBlockMovement(false);
-    movement.addSteps?.(new Location(...CRANE.stand));
-    Scenes.later(player, 2, () => {
+    const stand = new Location(...CRANE.stand);
+    const onControls = player.getLocation().equals(stand);
+    if (!onControls) {
+      const movement = player.getMovementQueue();
+      movement.setBlockMovement(false);
+      movement.addSteps?.(stand);
+    }
+    Scenes.later(player, onControls ? 1 : 2, () => {
       if (held.get(player) !== "crane") return;
-      held.delete(player);
+      hold(player, false);
+      if (!stands(player, stand)) return;
       Scenes.fade(player, true);
       Scenes.controls(player, true);
-      Scenes.later(player, CRANE.open, () => { if (online(player)) openCrane(player); });
+      Scenes.later(player, CRANE.open, () => {
+        if (stands(player, stand)) return openCrane(player);
+        if (!online(player)) return;
+        Scenes.fade(player, false);
+        Scenes.controls(player, false);
+      });
     });
   }
 

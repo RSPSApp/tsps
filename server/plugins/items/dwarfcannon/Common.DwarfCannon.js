@@ -113,11 +113,13 @@ function sendVars(cannon) {
     ["varp", Data.VARP.OWNED_TEMP, at],
     ["varbit", Data.VARBIT.WORLD, Data.WORLD],
     ["varbit", Data.VARBIT.SETUP_TIME, cannon.setupTime],
+    ["varbit", Data.VARBIT.BROKEN, cannon.broken ? 1 : 0],
     ["varp", Data.VARP.STAGE, cannon.stage],
     ["varp", Data.VARP.BALLS, balls(cannon)],
   ];
   // Only what changed, as the capture shows them (a login re-sends them all).
-  const sent = cannon.sent ?? (cannon.sent = new Map());
+  // BROKEN defaults to 0 on setup so unbroken cannons never touch varp 2903 until they break.
+  const sent = cannon.sent ?? (cannon.sent = new Map([[`varbit${Data.VARBIT.BROKEN}`, 0]]));
   for (const [type, id, value] of values) {
     if (sent.get(`${type}${id}`) === value) continue;
     sent.set(`${type}${id}`, value);
@@ -134,10 +136,11 @@ function resendVars(cannon) {
 }
 
 /** Picked up or gone: the vars as the capture leaves them (ownedmcannon keeps the player's tile). */
-function clearVars(player) {
+function clearVars(player, wasBroken = false) {
   const sender = player.getPacketSender();
   sender.sendConfig(Data.VARP.OWNED, packCoord(player.getLocation())).sendConfig(Data.VARP.OWNED_TEMP, -1);
   sender.sendVarbit(Data.VARBIT.WORLD, 0).sendVarbit(Data.VARBIT.SETUP_TIME, 0);
+  if (wasBroken) sender.sendVarbit(Data.VARBIT.BROKEN, 0);
   sender.sendConfig(Data.VARP.BALLS, 0).sendConfig(Data.VARP.STAGE, 0).sendConfig(Data.VARP.FIRING, 0);
 }
 

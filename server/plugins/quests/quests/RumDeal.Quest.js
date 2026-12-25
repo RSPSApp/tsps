@@ -18,6 +18,7 @@ module.exports = function registerRumDealQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { STAGES, VARP_QUEST, VARBITS, ATTRIBUTES, PAGE, NPCS, BREWER_NUMBER, TILES } = require("../rumdeal/State.RumDeal");
   const { journal } = require("../rumdeal/Journal.RumDeal");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PETE_PAGE = "Pirate Pete";
   const LUKE_PAGE = "50% Luke";
@@ -333,11 +334,23 @@ module.exports = function registerRumDealQuest(api) {
     }
   }
 
+  /** Players sent for water in this talk, whose empty bucket Braindeath has yet to hand over. */
+  const bucketDue = new WeakSet();
+
   function braindeathLine(request, player, text, stage, isPlayer) {
     if (isPlayer) {
       if (stage === STAGES.BLINDWEED_ADDED && text === "When is it ever...") {
-        request.after = () => { if (quest.getStage(player) === STAGES.BLINDWEED_ADDED) quest.setStage(player, STAGES.FETCH_WATER); };
+        request.after = () => {
+          if (quest.getStage(player) !== STAGES.BLINDWEED_ADDED) return;
+          quest.setStage(player, STAGES.FETCH_WATER);
+          if (!held(player, I.BUCKET)) bucketDue.add(player);
+        };
       }
+      return;
+    }
+    // The bucket is given in this talk only, so it comes with the line that opens as the stage moves.
+    if (text === "Don't ferget yer bucket!" && bucketDue.delete(player)) {
+      giveIfMissing(player, I.BUCKET);
       return;
     }
     if (text.includes("I'll give ye the seed you'll need") && stage <= STAGES.MET_BRAINDEATH) {
@@ -445,6 +458,7 @@ module.exports = function registerRumDealQuest(api) {
     }
     if (npcId !== NPCS.PETE && npcId !== NPCS.ISLAND_PETE) return;
     if (text === "Pirate Pete hits the player on the head.") {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       scenes.hit(player, event.npc);
     } else if (text.startsWith("Fades to black, player appears on")) {
@@ -731,6 +745,7 @@ module.exports = function registerRumDealQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("door:toggle", guardGate);
   api.onCustomEvent("npc-drops:quest-item", questDrop);
+  api.onCustomEvent("fishing:spot-moved", brewery.spotMoved);
   api.onCanAttack(swabSpared);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);

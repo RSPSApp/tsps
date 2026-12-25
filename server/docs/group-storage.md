@@ -71,9 +71,32 @@ The client scripts work on two inventories of their own, and the interface has a
 4. **Anything else ends the session without saving:** closing, walking off, logging out, being
    removed from the group, or the group ending. Nothing has moved, so nothing needs undoing.
 
-Player saves run in the background, so the storage file and the player's save aren't written in one
-transaction. If the server crashes between the two writes, a deposit could stay in both the storage
-and the backpack. That window lasts one save.
+A Save that can't be made (the player can't be saved as they are, or the file can't be written) moves
+nothing: "Your changes couldn't be saved, so nothing was moved." *(ours)*
+
+The storage file and the player's save are two stores. In the same write as the slots, the storage
+keeps what the Save moved, and the player's save has the number of the last Save it holds
+(`group-storage:sequence`). The entry goes once that save is stored. At a login, and before a storage
+opens, an entry the player's save doesn't hold is undone: "Your last group storage changes weren't
+saved, so they were undone." *(ours)*
+
+- What was withdrawn goes back into the storage, and what was deposited leaves it.
+- What another member has since taken is owed by the player, out of their own inventory, bank or worn items, never
+  out of what others put in since. *(ours)* What they can't cover stays owed, and is taken at a later login or when
+  they next open a storage (`plugins/persistence/SettleJournal.js`, shared with a clan's coffer).
+- What the storage has no place for, as it is full or its group has ended, goes to the player.
+- The last two are kept as an entry in turn, until the player's save has them.
+- Several storages are one sum: what one gives the player can make up for another, and so can a clan's coffer.
+- Entries belong to the storage, so a player who has left the group is settled in the same way.
+
+As the server starts, before anyone can log in, what the stored saves don't hold is undone for every storage
+together (`plugins/persistence/SettleAtStart.js`, shared with a clan's coffer), so the order members return in
+doesn't matter. Only the saves of players with an entry are read. What needs the player, as in the second and third
+points above, stays as their entry for their next login, and so does an empty one that tells them. What is owed is left
+alone by a later start. Entries of a player
+with no stored save, one that can't be read, or a [recovery file](../../docs/player-saves.md#recovery-files) are left as
+they are. A start that is cut short does the same again, and nothing here stops the server from starting. The login
+still settles a save refused, or rolled back, while the server runs.
 
 ## The interface
 
@@ -96,7 +119,7 @@ and the backpack. That window lasts one save.
 ## Persistence
 
 `data/saves/group-storage.json` (`TSPS_GROUP_STORAGE_FILE` overrides it) holds every non-empty
-storage by group id as `[slot, item, amount]` rows, slots 0 to 199. A storage always shows every
+storage by group id as `[slot, item, amount]` rows, slots 0 to 199, and any whose `journal` still has entries. A storage always shows every
 slot that holds something, even past the spaces content gives it. It is written whole at every Save, through a
 temporary file. If a group ends with items still stored, its record is kept and marked `ended`, for
 an administrator to return. Grouping refuses to end such a group, but a leaver's deposit could still
@@ -112,8 +135,13 @@ arrive as the group ends.
 | `group-storage:amount` | answered | `{ player, itemId, amount }`: adds how many of `itemId` the saved storage of the player's Group Ironman group holds (Araxxor's halberd piece seed) |
 | `group-storage:limit` | emitted at opening | `{ player, groupId, remaining }`: coins' worth the player may still take out (null: no limit) |
 | `group-storage:can-withdraw` | emitted at Save | `{ player, groupId, items, allowed, reason }` with what the Save takes out; `allowed: false` keeps the Save from happening |
+| `group-storage:can-deposit` | emitted at Save | the same, with what the Save puts in |
 | `group-storage:withdrawn` | emitted after Save | `{ player, groupId, items }` |
 | `grouping:changed` | listened | re-checks an open session, and ends a disbanded group's storage |
 | `interface:closed`, logout | listened | end the session without saving |
+| `player:bootstrap-complete` | listened | settles the player's journal entries |
+| server startup | listened | settles every storage with the stored saves |
+| `journals:settle` `{ player, settled }` | both | a storage or a clan's coffer asks the other to settle first, when the player hasn't enough to make up for theirs; `settled` false: it couldn't |
 
-Tests: `server/tests/group-storage.test.cjs`.
+Tests: `server/tests/group-storage.test.cjs`, `server/tests/group-storage-recovery.test.cjs`
+and `server/tests/stores-settle-at-start.test.cjs`.

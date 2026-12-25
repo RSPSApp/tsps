@@ -3,7 +3,7 @@
 // and which items are kept.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { script } = require("../plugins/bots/bot-scripts/GatherScript.plugin.js");
+const { script } = require("../plugins/bots/bot-scripts/Gather.script.js");
 
 const task = (name) => script.tasks.find((t) => t.name === name);
 const items = (...names) => names.map((name, slot) => ({ name, slot, count: 1 }));

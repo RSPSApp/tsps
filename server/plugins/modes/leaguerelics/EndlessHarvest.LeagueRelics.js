@@ -59,6 +59,7 @@ function gather(request) {
     placed = Math.max(0, Math.min(extra, player.getInventory().getAddableAmount(new core.Item(itemId, left + extra)) - left));
     if (placed > 0) player.getInventory().adds(itemId, placed);
   }
+  request.bonusAmount = (request.bonusAmount ?? 0) + placed;
   if (placed > 0 && xp > 0) player.getSkillManager().addExperiences(skill, (xp * placed) / amount);
   // What Infernal Gathering made of it (the bar, the cooked fish) pays its own XP for the extra too.
   if (placed > 0 && request.product?.xp > 0) player.getSkillManager().addExperiences(request.product.skill, request.product.xp * placed);

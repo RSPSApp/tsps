@@ -104,7 +104,10 @@ export class EffectSpells extends Spell {
                 player.performAnimation(new Animation(8316));
                 Sounds.playAreaSoundAt(player, Sound.VENGEANCE, 10);
                 // rsprox 236/911325 tick 8167 (normal world): seq 8316 with 726 at height 92.
-                player.performGraphic(new Graphic(726, GraphicHeight.SPELL_CAST));
+                // `magic:vengeance-graphic` { player, graphic }: a cosmetic override may swap it.
+                const look = { player, graphic: 726 };
+                PluginManager.emitCustomEvent("magic:vengeance-graphic", look);
+                player.performGraphic(new Graphic(look.graphic, GraphicHeight.SPELL_CAST));
                 player.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
                 break;
         }

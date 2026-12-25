@@ -360,18 +360,16 @@ test('the odd wall: the key line, the pass-through doors for two ticks, and out 
   assert.ok(p.messages.includes("You can't unlock the door with that."));
 });
 
-test('the stairs land a tick later; the first climb down says the explore line once', (t) => {
+test('the stairs land at once; the first climb down says the explore line once', (t) => {
   const p = actor(t, { stage: BIT.book | BIT.key | BIT.wall });
   place(p, 2709, 3498);
   op(p, O.STAIRCASE_10, 2710, 3497, 'Climb-down');
-  assert.equal(p.getLocation().getY(), 3498);
-  ticks(1);
   assert.ok(p.getLocation().equals(new core.Location(2716, 9888, 0)));
+  ticks(1);
   assert.ok(stage(p) & BIT.stairs);
   assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), 'Now to explore this area thoroughly, to find what forgotten secrets it contains.');
   p.getPacketSender().sendInterfaceRemoval();
   op(p, O.STAIRCASE_11, 2714, 9887, 'Climb-up');
-  ticks(1);
   assert.ok(p.getLocation().equals(new core.Location(2709, 3497, 0)));
   place(p, 2709, 3498);
   op(p, O.STAIRCASE_10, 2710, 3497, 'Climb-down');
@@ -450,7 +448,7 @@ test('bellows and the air lever, with the leather crate', (t) => {
   assert.deepEqual(p.messages.slice(-1), ['The bellows stop pumping air.']);
 });
 
-test('lava lights the furnace; the ore smelts six ticks later for 8 XP', (t) => {
+test('lava lights the furnace; the ore smelts four ticks later for 8 XP', (t) => {
   const p = actor(t, { stage: BIT.book | BIT.stairs | BIT.water | BIT.bellows | BIT.air, items: [[I.ELEMENTAL_ORE], [I.COAL, 4], [I.TINDERBOX]] });
   place(p, 2724, 9893);
   op(p, O.BOXES_5, 2724, 9894, 'Search');
@@ -472,6 +470,7 @@ test('lava lights the furnace; the ore smelts six ticks later for 8 XP', (t) => 
 
   place(p, 2724, 9875);
   use(p, I.A_STONE_BOWL_2, 3410, 2725, 9874);
+  ticks(1);
   assert.deepEqual(p.messages.slice(-1), ['You empty the lava into the furnace.']);
   assert.equal(amount(p, I.A_STONE_BOWL), 1);
   ticks(4);
@@ -480,13 +479,14 @@ test('lava lights the furnace; the ore smelts six ticks later for 8 XP', (t) => 
 
   const xp = p.getSkillManager().getExperience(core.Skill.SMITHING);
   use(p, I.ELEMENTAL_ORE, 3410, 2725, 9874);
+  ticks(1);
   assert.deepEqual(p.messages.slice(-1), ['You place the elemental ore and four heaps of coal into the furnace.']);
   assert.equal(amount(p, I.ELEMENTAL_ORE), 0);
   assert.equal(amount(p, I.COAL), 0);
-  ticks(5);
+  ticks(3);
   assert.equal(amount(p, I.ELEMENTAL_METAL), 0, 'not yet');
   ticks(1);
-  assert.equal(amount(p, I.ELEMENTAL_METAL), 1, 'Wiki: six ticks');
+  assert.equal(amount(p, I.ELEMENTAL_METAL), 1, 'four ticks (rsprox.com, all eight recorded smelts)');
   assert.deepEqual(p.messages.slice(-1), ['You retrieve a bar of elemental metal.']);
   assert.equal(p.getSkillManager().getExperience(core.Skill.SMITHING) - xp, 8);
 });
@@ -584,6 +584,8 @@ test('logging out mid-smelt or mid-pour finishes the step instead of losing what
   place(p, 2724, 9875);
   use(p, I.ELEMENTAL_ORE, 3410, 2725, 9874);
   use(p, I.ELEMENTAL_ORE, 3410, 2725, 9874);
+  ticks(1);
+  use(p, I.ELEMENTAL_ORE, 3410, 2725, 9874);
   assert.equal(p.messages.filter((m) => m.startsWith('You need four heaps of coal')).length, 0, 'a second click mid-smelt is ignored');
   assert.equal(amount(p, I.ELEMENTAL_ORE), 1, 'and takes nothing');
   PM.emitPlayerLogout({ player: p, username: p.getUsername() });
@@ -594,6 +596,7 @@ test('logging out mid-smelt or mid-pour finishes the step instead of losing what
   const cold = actor(t, { stage: BIT.book | BIT.stairs, items: [[I.A_STONE_BOWL_2]] });
   place(cold, 2724, 9875);
   use(cold, I.A_STONE_BOWL_2, 3410, 2725, 9874);
+  ticks(1);
   PM.emitPlayerLogout({ player: cold, username: cold.getUsername() });
   core.TaskManager.cancelTasks(cold);
   assert.ok(stage(cold) & BIT.fire, 'the furnace the lava went into is lit');
@@ -603,6 +606,7 @@ test('a bag filled during the smelt gets the bar on the floor, not lost', (t) =>
   const p = actor(t, { stage: BIT.book | BIT.stairs | BIT.water | BIT.bellows | BIT.air | BIT.fire, items: [[I.ELEMENTAL_ORE], [I.COAL, 4]] });
   place(p, 2724, 9875);
   use(p, I.ELEMENTAL_ORE, 3410, 2725, 9874);
+  ticks(1);
   while (p.getInventory().getFreeSlots() > 0) p.getInventory().adds(I.ASHES, 1);
   ticks(6);
   assert.equal(amount(p, I.ELEMENTAL_METAL), 0);

@@ -174,7 +174,8 @@ test("a failed mine landing does not emit teleport completion", () => {
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2682, 3326]);
   assert.ok(player.log.includes("move 2913,4832,0"), "the fixture records the attempted move");
   assert.equal(emitted.some(([name]) => name === "teleport:landed"), false);
-  assert.equal(emitted.some(([name, event]) => name === "diary:task" && event.task === "have-wizard-cromperty-teleport-you-to-the-rune-e"), false);
+  assert.equal(emitted.some(([name, event]) => name === "diary:task" && event.task === "have-wizard-cromperty-teleport-you-to-the-rune-e"), true,
+    "the diary credits the cast (rsprox 911540)");
 });
 
 // Wiki: talismans are used on ruins; a matching worn tiara reveals the Enter option.

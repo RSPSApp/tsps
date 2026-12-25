@@ -42,6 +42,7 @@ const PAUSE_BUTTON_EVENTS = 1;
 const pendingLines = new WeakMap();
 const pendingMenus = new WeakMap();
 let startChallenge = () => {};
+let refusal = () => null;
 
 const isKetRak = (definition) => definition?.getName?.() === NAME;
 
@@ -130,11 +131,14 @@ function say(player, variant, fill = {}) {
  * The cache's generic option menu ("menu", script 217): title, "a|b|c", numbered. The Infinite
  * Challenge follows the Sixth, with the label the recordings send, only once the Sixth is completed
  * (Wiki transcript; rsprox_transcripts/237/01161.txt: the menu before the first Sixth ends at it,
- * the one after lists the Infinite Challenge next).
+ * the one after lists the Infinite Challenge next). Those the player can't enter yet are grey, as
+ * recorded in leagues (237/01141, 227/00091); a pick of one still gets its refusal (Wiki transcript).
  */
-
 function openMenu(player) {
-  const labels = Common.data.ordinals.map((ordinal) => `${NAME}'s ${ordinal} Challenge`);
+  const labels = Common.data.ordinals.map((ordinal, index) => {
+    const label = `${NAME}'s ${ordinal} Challenge`;
+    return refusal(player, index + 1) ? `<col=5f5f5f>${label}</col>` : label;
+  });
   const infinite = Common.completions(player, Common.SIX) > 0;
   if (infinite) labels.push(Common.data.infinite.menuLabel);
   const special = infinite && Common.inLeague(player);
@@ -146,7 +150,12 @@ function openMenu(player) {
   sender.sendInterface(menu);
   sender.sendClientScript(MENU_SCRIPT, 1, MENU_TITLE, labels.join("|"));
   sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, labels.length - 1, PAUSE_BUTTON_EVENTS);
-  pendingMenus.set(player, { count: labels.length, infinite, special });
+  const pending = { count: labels.length, infinite, special };
+  pendingMenus.set(player, pending);
+  // Busy from the tick after it opens until it closes, or on through the entry (rsprox.net 3886, 3891).
+  Common.later(1, () => {
+    if (pendingMenus.get(player) === pending) Common.setBusy(player, true);
+  });
 }
 
 function chooseOption(event) {
@@ -158,13 +167,21 @@ function chooseOption(event) {
   if (event.player.getInterfaceId?.() !== Common.ids.menu) return;
   const index = event.slot ?? event.action;
   event.player.getPacketSender().sendInterfaceRemoval();
-  if (Number.isInteger(index) && index >= 0 && index < Common.SIX) startChallenge(event.player, index + 1);
-  else if (index === Common.SIX && menu.infinite) startChallenge(event.player, Common.INFINITE);
-  else if (index === Common.SIX + 1 && menu.special) startChallenge(event.player, Common.SPECIAL);
+  let started = null;
+  if (Number.isInteger(index) && index >= 0 && index < Common.SIX) started = startChallenge(event.player, index + 1);
+  else if (index === Common.SIX && menu.infinite) started = startChallenge(event.player, Common.INFINITE);
+  else if (index === Common.SIX + 1 && menu.special) started = startChallenge(event.player, Common.SPECIAL);
+  if (!started) Common.setBusy(event.player, false);
 }
 
-function closeMenu({ player }) {
-  pendingMenus.delete(player);
+/** The menu closed by any route without a pick, which takes it off `pendingMenus` first. */
+function closeMenu({ player, interfaceId }) {
+  if (interfaceId !== Common.ids.menu || !pendingMenus.delete(player)) return;
+  Common.setBusy(player, false);
+}
+
+function onLogout({ player }) {
+  closeMenu({ player, interfaceId: Common.ids.menu });
 }
 
 /** The Challenge option: straight to the menu. */
@@ -177,8 +194,9 @@ function onLogin({ player }) {
   sendMet(player);
 }
 
-function attach(api, { start }) {
+function attach(api, { start, refusal: refuse }) {
   startChallenge = start;
+  refusal = refuse;
   api.persistAttribute(Common.MET_ATTRIBUTE, false);
   api.onNpcDialogueVariant(chooseVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -186,8 +204,8 @@ function attach(api, { start }) {
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onNpcInteraction(NAME, { Challenge: challengeOption });
   api.onInterfaceActionClick(chooseOption);
-  api.onCustomEvent("interface:close", closeMenu);
-  api.onPlayerLogout(closeMenu);
+  api.onCustomEvent("interface:closed", closeMenu);
+  api.onPlayerLogout(onLogout);
   api.onPlayerLogin(onLogin);
 }
 

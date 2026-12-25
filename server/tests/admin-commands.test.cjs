@@ -486,6 +486,69 @@ test("IP removals accept an online player or an IPv6 address", async t => {
   assert.equal(punishments.IPBanned("::ffff:192.0.2.2"), false);
 });
 
+test("an IP punishment holds for every way of writing its address, those saved before included", async t => {
+  const { punishments, removals, read } = moderation(t);
+  // A direct connection's IPv4 address arrives as IPv6 ("::ffff:"), a proxied one's as itself.
+  const owner = login("Owner", Rights.OWNER).setHostAddress("::ffff:192.0.2.1");
+  const bob = login("Bob").setHostAddress("::ffff:192.0.2.2");
+  const alt = login("Alt").setHostAddress("192.0.2.2");
+  login("Housemate").setHostAddress("192.0.2.1");
+  login("Proxied").setHostAddress("::ffff:7f00:1");
+  type(owner, "ipmute bob");
+  type(owner, "ipban bob");
+  assert.ok(removals.includes(bob));
+  assert.ok(removals.includes(alt), "the same address in its other form is logged out too");
+  for (const address of ["192.0.2.2", "::ffff:192.0.2.2", "::FFFF:c000:202"]) {
+    assert.equal(punishments.IPBanned(address), true, address);
+    assert.equal(punishments.IPMuted(address), true, address);
+  }
+  assert.equal(punishments.IPBanned("192.0.2.22"), false);
+  type(owner, "ipban alt");
+  assert.match(owner.messages.at(-1), /already banned/);
+  await punishments.flush();
+  assert.equal(read("IPBans"), "192.0.2.2\n");
+  for (const name of ["housemate", "proxied"]) {
+    type(owner, `ipban ${name}`);
+    assert.match(owner.messages.at(-1), /^Refusing/, name);
+  }
+
+  type(owner, "unipmute 192.0.2.2");
+  assert.equal(punishments.IPMuted("::ffff:192.0.2.2"), false);
+  punishments.addToFile(`${punishments.BAN_DIRECTORY}IPBans.txt`, "::ffff:198.51.100.7");
+  punishments.addToFile(`${punishments.BAN_DIRECTORY}IPBans.txt`, "2001:0DB8::0:5");
+  await punishments.flush();
+  punishments.init();
+  assert.equal(punishments.IPBanned("198.51.100.7"), true, "a ban saved in the other form still holds");
+  assert.equal(punishments.IPBanned("2001:db8::5"), true);
+  type(owner, "unipban 198.51.100.7");
+  type(owner, "unipban 2001:db8::5");
+  type(owner, "unipban 192.0.2.2");
+  await punishments.flush();
+  assert.equal(read("IPBans"), "", "and is removed whichever form is typed");
+});
+
+test("a punishment added to a file with no final newline gets a line of its own", async t => {
+  const { punishments, read } = moderation(t);
+  const fs = require("node:fs");
+  const lists = [
+    ["IPBans", "7.7.7.7", "6.6.6.6", ip => punishments.addBannedIP(ip), ip => punishments.IPBanned(ip)],
+    ["IPMutes", "7.7.7.7", "6.6.6.6", ip => punishments.addMutedIP(ip), ip => punishments.IPMuted(ip)],
+    ["Bans", "Alice", "Bob", name => punishments.ban(name), name => punishments.banned(name)],
+    ["Mutes", "Alice", "Bob", name => punishments.mute(name), name => punishments.muted(name)],
+  ];
+  // As a hand edit can leave it.
+  for (const [file, first] of lists) fs.writeFileSync(`${punishments.BAN_DIRECTORY}${file}.txt`, first);
+  punishments.init();
+  for (const [, , second, add] of lists) add(second);
+  await punishments.flush();
+  punishments.init();
+  for (const [file, first, second, , active] of lists) {
+    assert.equal(read(file), `${first}\n${second}\n`);
+    assert.equal(active(first), true, `${file}: ${first}`);
+    assert.equal(active(second), true, `${file}: ${second}`);
+  }
+});
+
 test("IP punishments refuse the issuer's own address and loopback proxy addresses", t => {
   const { punishments, removals } = moderation(t);
   const owner = login("Owner", Rights.OWNER).setHostAddress("192.0.2.1");

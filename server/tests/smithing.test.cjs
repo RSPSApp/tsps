@@ -429,6 +429,21 @@ test("a coal modifier saves one only on a fully supplied smelt without a catalys
 });
 const furnace = { getDefinition: () => ({ getName: () => "Furnace" }) };
 
+test("Smithing speed scales both the furnace finish and repeat, down to one tick", t => {
+  const { api } = require("../plugins/skills/smithing/Core.Smithing");
+  t.after(() => { delete api.getPluginConfig; });
+  for (const [rate, interval] of [[2, 3], [1.5, 3], [10, 1], [0.5, 10]]) {
+    api.getPluginConfig = (key, fallback) => key === "Smithing:tickRateMultiplier" ? rate : fallback;
+    const player = furnaceWith([[I.COPPER_ORE, 2], [I.TIN_ORE, 2]]);
+    objects.get("Furnace").Smelt({ player });
+    lastMenu(player).execute(I.BRONZE_BAR, 2);
+    for (let i = 1; i <= interval * 2; i++) {
+      ticks(1);
+      assert.equal(player.items.get(I.BRONZE_BAR) ?? 0, Math.floor(i / interval), `${rate}x on tick ${i}`);
+    }
+  }
+});
+
 test("Smelt lists every bar, and smelts on the captured timing", () => {
   const player = furnaceWith([[I.COPPER_ORE, 2], [I.TIN_ORE, 2]]);
   objects.get("Furnace").Smelt({ player });
@@ -708,6 +723,22 @@ test("blurite needs The Knight's Sword", () => {
   ticks(6);
   assert.equal(player.items.get(I.BLURITE_BAR), 1);
   assert.equal(player.xp, 8);
+});
+
+test("2x Smithing speeds up cannonballs at both furnaces", t => {
+  const { api } = require("../plugins/skills/smithing/Core.Smithing");
+  api.getPluginConfig = (key, fallback) => key === "Smithing:tickRateMultiplier" ? 2 : fallback;
+  t.after(() => { delete api.getPluginConfig; });
+  for (const [name, objectId, interval] of [["Furnace", undefined, 5], ["Ancient Furnace", CacheDefinitions.getLocId("grimstone_furnace"), 3]]) {
+    const player = furnaceWith([[I.STEEL_BAR, 2], [I.AMMO_MOULD, 1]]);
+    player.quests = new Set(["dwarf_cannon"]);
+    objects.get(name).Smelt({ player, objectId });
+    lastMenu(player).execute(I.STEEL_CANNONBALL, 2);
+    for (let i = 1; i <= interval * 2; i++) {
+      ticks(1);
+      assert.equal(player.items.get(I.STEEL_CANNONBALL) ?? 0, 4 * Math.floor(i / interval), `${name} on tick ${i}`);
+    }
+  }
 });
 
 // Cannonballs (Wiki): 4 a bar in an ammo mould, 8 for two bars in a double mould, 8 ticks then 10.

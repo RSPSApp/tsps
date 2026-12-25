@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 require("./helpers/sdk-core.cjs");
-const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
+const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
 
@@ -83,12 +83,12 @@ test("the options are checked: an unknown action, a bare restock and a stop that
   assert.deepEqual(Plans.normalize({ id: "x", rows: [{ script: "fighter", count: 1, onDeath: "regear" }] }).rows[0].onDeath, ["regear"]);
 });
 
-test("restore puts the bot back as it logged in (the host's loadout), through the plan; the shipped PvP plan leaves deaths alone", () => {
+test("restore puts the bot back as it logged in (the host's loadout), through the plan; the shipped PvP plan re-gears after a death", () => {
   start({ rows: [{ script: "fighter", count: 1, onDeath: ["restore", "return"] }] });
   const restored = [];
   assert.deepEqual(Plans.runDeath("Bot1", { ...deps(), restore: (name) => restored.push(name) }), ["restore", "return"]);
   assert.deepEqual(restored, ["Bot1"]);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/default/default-pvp_fighter.json"), "utf8")).onDeath, undefined);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(__dirname, "../plugins/bots/plans/default/default-pvp_fighter.json"), "utf8")).onDeath, ["restore", "return"]);
 });
 
 test("live edits replace and clear plan defaults while keeping row overrides", () => {

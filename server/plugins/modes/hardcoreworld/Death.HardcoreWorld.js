@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * A Hardcore character's death that counts (it lost items: every safe minigame keeps them, as
- * for Hardcore Ironmen) is told to the whole world, then the character must choose how to go on
- * (Choice). It listens on `player:died`, which every death reaches, rather than `onPlayerDeath`,
+ * A Hardcore character's death that counts (as it would against a Hardcore group, whose rules these
+ * worlds follow: hardcore/GroupDeaths) is told to the whole world, then the character must choose how
+ * to go on (Choice). It listens on `player:died`, which every death reaches, rather than `onPlayerDeath`,
  * which stops at the first handler that takes the respawn (a quest's, Death's first-grave visit).
  *
  * The broadcast, as live sends it to everyone (every session on worlds 634-670, 2026-11-04/05):
@@ -16,6 +16,7 @@
  */
 const Common = require("./Common.HardcoreWorld");
 const Choice = require("./Choice.HardcoreWorld");
+const GroupDeaths = require("../hardcore/GroupDeaths.Hardcore");
 
 const CHATBOX_TRANSPARENCY = 4608;
 
@@ -51,14 +52,18 @@ function broadcast(text) {
 
 function death(event) {
   const { player } = event;
-  if (!Common.isHardcore(player) || event.itemsLost === false) return;
+  if (!Common.isHardcore(player) || !GroupDeaths.counts(event)) return;
   if (player.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE) === true) return;
-  const hit = player.getCombat?.()?.getHitQueue?.()?.getLastAppliedHit?.() ?? null;
-  broadcast(broadcastText(player, hit, player.getLocation()));
+  if (Common.logoutSettled(player.getUsername(), event.id)) return;
+  if (!event.away) {
+    const hit = player.getCombat?.()?.getHitQueue?.()?.getLastAppliedHit?.() ?? null;
+    broadcast(broadcastText(player, hit, player.getLocation()));
+  }
   const today = Common.today();
   player.setAttribute(Common.DIED_DATE_ATTRIBUTE, today);
   player.setAttribute(Common.CHOICE_PENDING_ATTRIBUTE, true);
   player.setAttribute(Common.DEATH_OPTION_ATTRIBUTE, 0);
+  player.setAttribute(Common.DIED_LOGOUT_ATTRIBUTE, event.id ?? null);
   Common.setVarbit(player, "diedDate", today);
   Common.api().emitCustomEvent("persistence:save", { player, reason: "hardcore-death" });
   Choice.afterDeath(player);
@@ -66,6 +71,8 @@ function death(event) {
 
 module.exports = function attach(api) {
   api.onCustomEvent("player:died", death);
+  // A logout that counts as a death, told at the next login. No blow ended it, so no broadcast line fits (ours).
+  api.onCustomEvent("player:died-away", (event) => death({ ...event, away: true }));
 };
 
 Object.assign(module.exports, { death, broadcastText, regionName });

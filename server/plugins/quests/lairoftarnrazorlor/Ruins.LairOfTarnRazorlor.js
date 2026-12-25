@@ -463,14 +463,12 @@ module.exports = function createRuins(api) {
   }
 
   // 836's final frame lasts 20,000 client cycles. Stop our fall pose after landing,
-  // even on leaving the ruins, but never interrupt a newer animation/death.
+  // even on leaving the ruins, but never a death or another animation the client shows over it.
   function fallPose(player, id) {
-    player.performAnimation(new Animation(id));
-    const generation = player.getAnimationGeneration();
+    const pose = new Animation(id);
+    player.performAnimation(pose);
     TaskManager.submit(new CountdownTask(player, 2, () => {
-      if (player.getAnimationGeneration() === generation && player.getHitpoints() > 0) {
-        player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-      }
+      if (player.getHitpoints() > 0) player.cancelOwnedAnimation(pose);
     }));
   }
 
@@ -667,6 +665,9 @@ module.exports = function createRuins(api) {
   // ---------------------------------------------------------------------------------------------- the dog cave
 
   class DogCave extends Area {
+    /** Prayer drains every second tick. */
+    runsEveryTurnForBots() { return true; }
+
     constructor() {
       super([new Boundary(DOG_ROOM.minX, DOG_ROOM.maxX, DOG_ROOM.minY, DOG_ROOM.maxY, DOG_ROOM.z)]);
       this.ticks = new WeakMap();

@@ -44,15 +44,28 @@ follows.
   ([The Fractured Archive/Strategies (15437710)](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710): "inflicting a bleed
   starting at 2 damage"). Wiki only: no recording shows it, and the Wiki gives its interval and total as "?", so the hits keep
   the timing above.
+- **Xarth's melee (The Fractured Archive):** 2 a hit when his slash deals damage and its chance comes up
+  ([The Fractured Archive/Strategies (15430133)](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15430133):
+  "has a chance to apply a bleed that has a starting value of 2"). The chance, 1 in 4, is ours: no source gives it.
+- **The Smorks' ranged volley (The Fractured Archive):** 2 a hit on every player it hurts (same page: "If unblocked, they
+  can inflict bleed starting at 2 damage"); Protect from Missiles blocks the hit and the bleed, and the potion volley
+  never bleeds. That every unblocked hit bleeds is ours.
+
+The Fractured Archive's recordings (241/900109-900117) are a spectator's: they show no player's hitsplats, so none of its
+bleeds is recorded.
 
 Zebak's bleed is not a true bleed ([Haemostatic dressing (15355891)](https://oldschool.runescape.wiki/w/Haemostatic_dressing?oldid=15355891):
 "Haemostatic dressing cannot be used to cure Zebak's "bleed", since it is not a true bleed.") and stays in its
-room code (`docs/tombs-of-amascut.md`). Morrigan's javelin's PvP bleed keeps its own task.
+room code (`docs/tombs-of-amascut.md`). Morrigan's javelin's PvP bleed keeps its own task,
+and its own lines to the target ([Morrigan's javelin (bh) (15191343)](https://oldschool.runescape.wiki/w/Morrigan%27s_javelin_(bh)?oldid=15191343)):
+"You start to bleed as a result of the javelin strike." with the first damage, then "You continue to bleed as a result of
+the javelin strike." with each later one. The Ursine chainmace's special bleeds players and monsters on its own schedule,
+with ordinary hitsplats and no start line (rsprox 4095, 4096; [Revenant weapons](revenant-weapons.md#bear-down)).
 
 ## Cures
 
-`combat:clear-bleed` `{ target }` ends it and sets `cleared` when a bleed was stopped. The javelin's bleed listens
-to it too.
+`combat:clear-bleed` `{ target }` ends it and sets `cleared` when a bleed was stopped. The javelin's and the
+chainmace's bleeds listen to it too.
 
 - **Haemostatic dressing:** Apply uses one dose and cures; it heals 5 Hitpoints only when it stopped a bleed and
   can be applied while not bleeding (Haemostatic dressing, above). Nothing is left after the last dose (the cache
@@ -76,6 +89,10 @@ to it too.
 - Vardorvis's death ending the bleed rests on two seasonal-world recordings (3285 Grid Master, 1156 Leagues VI);
   no Wiki page or normal-world recording covers it. The hit due on his death tick lands here, as in 3285 t18588;
   1156 t27850 has none.
-- Other OSRS sources (sanguidae, and the Smorks'
-  ranged volley and Xarth's melee in the Fractured Archive, whose chances no source gives) do not start it yet, and the Guthixian root is not in this server.
+- Sanguidae do not start it yet: the only recording, 4288 (revision 239, normal world), does not settle what does, and
+  it contradicts the Wiki ([Sanguidae (15374172)](https://oldschool.runescape.wiki/w/Sanguidae?oldid=15374172): "their damage
+  increases by 1 every two attacks. At 4 damage, they will cause a bleed effect"). Of its 41 sanguidae attacks, 40 hit the player
+  (no 0; one, t5778, shows no hitsplat), 38 for 1 and 2 for 2, none higher; its two bleeds (2 a hit) start on the tick of a sanguidae's first hit of 1
+  (t12436, t13728), and longer lives (five attacks at t5322-5334, four at t4444-4453) never rise above 1. No rule fits
+  both bleeds and the other 39 attacks, so none is made up here. The Guthixian root is not in this server.
 - The client's "Bleeding." buff-bar entry is not sent; no recording from revision 226 on sends one.

@@ -1,6 +1,7 @@
 /**
  * Ferocious gloves (docs/ferocious-gloves.md): the Lithkren Vault machinery that turns hydra
- * leather into ferocious gloves and back, and the hydra leather's Inspect.
+ * leather into ferocious gloves and back, the broken machinery by the Alchemical Hydra's door that
+ * hints at it, and the hydra leather's Inspect.
  *
  * The machine is the multiloc ds2_lithkren_vault_machine01, which shows the "Investigate" variant
  * (ds2_lithkren_vault_machine01_complete) only once Dragon Slayer II's varbit reaches its end.
@@ -14,11 +15,14 @@
  *   that the item is swapped and shown in an item box with the line also in the chat. The machine
  *   plays fi_dkl_shield_machine_active with the casting and _inactive at the swap. Walk clicks
  *   during it (rec 1526 tick 899) did not move the player;
- * - rec 1521 ticks 1472 and 2391: the hydra leather's Inspect item box.
+ * - rec 1521 ticks 1472 and 2391: the hydra leather's Inspect item box;
+ * - rec 1521 tick 1449: the broken machinery's Investigate, a player line with chathead chatneu2.
+ *   The line for hydra leather used on it is the Wiki's (Broken machinery).
  *
  * Ours: using the leather or gloves on the machine runs the same as Investigate (the Wiki says to
  * use the leather on it; no capture shows it), the leather wins when both are carried, and the
- * no-hammer check comes after the dormant one.
+ * no-hammer check comes after the dormant one. The broken machinery's leather line has the recorded
+ * line's chathead.
  */
 const { PRESET_TEXT } = require("./PoweredStaff");
 
@@ -30,6 +34,9 @@ const GLOVES = "ferocious_gloves";
 const DORMANT = "The machine seems to have a depression and various mechanisms. It looks dormant.";
 const NO_HAMMER = "You need a hammer to use the machine.";
 const INSPECT = "This leather looks pretty tough to work with... Maybe the dragonkin had a way.";
+const BROKEN = "This machine doesn't look like it's in working order... I wonder if there's a fixed one, anywhere.";
+const BROKEN_LEATHER = "I don't think this machine's going to do anything in this state.";
+const BROKEN_CHATHEAD = "chatneu2";
 
 const RECIPES = [
   {
@@ -67,6 +74,14 @@ function box(player, text, itemId = null) {
   const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, EndDialogue } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     itemId == null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text),
+    new EndDialogue(1),
+  ));
+}
+
+function say(player, text) {
+  const { DialogueChainBuilder, PlayerDialogue, EndDialogue, CacheDefinitions } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new PlayerDialogue(0, text, CacheDefinitions.getSeqId(BROKEN_CHATHEAD) ?? undefined),
     new EndDialogue(1),
   ));
 }
@@ -193,21 +208,33 @@ function useOnMachine({ player, object, objectId }) {
   return true;
 }
 
+function investigateBroken({ player }) {
+  say(player, BROKEN);
+  return true;
+}
+
+function useLeatherOnBroken({ player }) {
+  say(player, BROKEN_LEATHER);
+  return true;
+}
+
 function inspectLeather({ player, itemId }) {
   box(player, INSPECT, itemId);
 }
 
 module.exports = {
   name: "FerociousGloves",
-  description: "Ferocious gloves: the Lithkren Vault machinery makes them from hydra leather and reverts them, with a hammer, after Dragon Slayer II; and the leather's Inspect.",
+  description: "Ferocious gloves: the Lithkren Vault machinery makes them from hydra leather and reverts them, with a hammer, after Dragon Slayer II; the broken machinery by the Alchemical Hydra's door; and the leather's Inspect.",
   members: true,
-  _test: { RECIPES, DORMANT, NO_HAMMER, INSPECT, CAST_TICK, DONE_TICK, SOUND, investigate, useOnMachine, inspectLeather },
+  _test: { RECIPES, DORMANT, NO_HAMMER, INSPECT, BROKEN, BROKEN_LEATHER, CAST_TICK, DONE_TICK, SOUND, investigate, useOnMachine, inspectLeather },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
     api.onObjectInteraction("Machinery", { Investigate: investigate });
     api.onItemOnObject("Hydra leather", "Machinery", useOnMachine, { noted: false });
     api.onItemOnObject("Ferocious gloves", "Machinery", useOnMachine, { noted: false });
+    api.onObjectInteraction("Broken machinery", { Investigate: investigateBroken });
+    api.onItemOnObject("Hydra leather", "Broken machinery", useLeatherOnBroken, { noted: false });
     api.onItemAction("Hydra leather", { Inspect: inspectLeather });
   },
 };

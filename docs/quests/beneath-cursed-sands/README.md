@@ -46,7 +46,7 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   - 13849: emblem rotation; 15 confirms it (t1886).
   - 13850: lily type (t7106).
   - 13851: questcomplete type; 2 at completion.
-  - 13852: met Selim.
+  - 13852: met Selim (below).
   - 13853 / 13854: partisan / circlet owed.
 - **Urns (varp 3423, 13859-13862):** one per urn. The burners are varp 3424 (13863-13865).
   The urn riddle is drawn per player; the wall lever checks the urns against it (t2604-t2739).
@@ -154,6 +154,12 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
     after it clears (t8857-t8861, t8910-t8914, t8998-t9002, t9043-t9047).
   - Her death: seq 836. Two ticks later come stage 100, the shadow's death seq 836 and the fire's
     Leave loc 44027 in place of Escape. The Sphinx (387) plays a tick after that (t9103-t9106).
+- **Selim's first talk,** from [RSProx recording 3170](https://rsprox.net/download/3170) (revision
+  232, normal world 367), t4452-t4457: four lines with head animations 554, 590, 575 and 555, varbit
+  13852 with the last, then his menu with "Is there anything I can help you with?" first.
+  - That player had not been asked for sq'irk juice (varbit 3329 was 0). The Wiki's transcript of this
+    talk has three more lines about the juice and another menu, so it was probably someone who had been
+    asked. No public recording shows that, so such a player keeps the usual talk (ours).
 - **Spawns:** the Maisas, Roger, the necropolis citizens and guards, Osman and Selim stand on
   their captured tiles. The stale rows that reused those multinpc ids were removed.
   - The nine necropolis citizens never walk; two of them share 5289 (3337,2723 and 3351,2722).

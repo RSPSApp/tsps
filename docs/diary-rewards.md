@@ -52,9 +52,12 @@ Every option works whether the item is worn or carried. The inventory names and 
 | Rantz (Feldip Hills) | Claim-arrows, op3 of both Rantz forms (cache: multinpc 1470 → 14793 / 14794), so it shows with or without a diary. | Ogre arrows once a day by the highest Western Provinces tier claimed; plays the transcript's "Hav' da stabbies. More toe'morrow if you come see Rantz.", "No space 'uman. Make some for da stabbies." (no room for the stack, nothing given, the day is kept) or "You's already claimed da stabbies today 'uman. Come toe'morrow for mor'"; varbit `western_rantz_arrows` is set to 1. A claim made before a higher tier keeps that day's amount (Wiki: Rantz, Transcript:Rantz; no rsprox capture of a claim). Ours: without any tier a game message refuses. | 25 / 50 / 100 / 150 |
 | Lesser Fanatic (Edgeville) | Talk-to > I'd like to sell ecumenical keys., offered once the Wilderness hard reward is claimed. | Buys ecumenical keys for 61,500 coins each: one key through the transcript's "Sell your ecumenical key for 61,500 coins?" confirm ("You sell the key to the Fanatic."), two or more through its count input "Sell ecumenical keys for 61,500 coins?" ("You sell [#] keys to the Fanatic.", at most the keys held, then back to his first menu); both sale messages are item boxes with the key and coins; no key gets his "I'm not buying something I can't see you carrying." (Wiki: Wilderness Diary, Transcript:Lesser Fanatic; no rsprox capture of a sale) | – / – / any / any |
 
+The Ardougne max cape (max cape and Ardougne cloak 4) has cloak 4's two teleports ([Wiki](https://oldschool.runescape.wiki/w/Ardougne_max_cape): "it only acts as a cosmetic upgrade to the Ardougne cloak 4"). It is in the family's `variants` in the data, an item and the tier it works as, because `objs` holds one item a tier.
+
 "–" means the tier has no such option in the cache. "locked" means the option is there but does nothing until a later tier (Wiki).
 
 - **Daily limits** reset at 00:00 UTC.
+- **Bert's sand** (Yanille, after The Hand in the Sand): 84 buckets of sand to the bank once a day. Asking him for it needs no diary. With the elite Ardougne Diary it comes by itself on the day's first login, with "Bert has delivered 84 buckets of sand to your bank." (398 rsprox recordings, all of players with `ardougne_diary_elite_complete`, e.g. 227/242 t6; Wiki: Bert, revision 15366013). It joins the player's own sand, or its placeholder, in whichever tab that is. Bert turns the message or the deliveries off and on. Ours: a full bank gets no message and keeps the day, and of his two message options only the one that changes something is offered (neither is recorded). The code is `server/plugins/achievements/diaries/ArdougneBertSandDiary.AchievementDiaries.js`.
 - **Counting is per destination,** not per item. Upgrading keeps the day's uses: Ardougne cloak 2's 3 farm teleports used leaves cloak 3 with 2 of 5 (Wiki trivia).
 - **The Falador shield** spends nothing when Prayer is already full (Wiki changelog). The restore rounds down. A recharge that spends a charge also clears the prayer drain counter ([prayer-drain.md](prayer-drain.md)).
 
@@ -72,7 +75,7 @@ Captures (rsprox) cover the Ardougne cloak (both teleports), the Desert amulet 4
 | Ardougne Farm | `teleport_nardah_human` | `teleport_farm` |
 | Nardah, Kalphite Cave | `teleport_nardah_human` | `teleport_nardah` |
 | Ectofuntus, Burgh de Rott | `teleport_slime_human` | `teleport_slimepit` |
-| Rellekka, Mount Karuulm | `human_castteleport` | `teleport_casting` |
+| Rellekka, Mount Karuulm, Kourend Woodland | `human_castteleport` | `teleport_casting` |
 
 **The Karamja gloves clap first:**
 1. On the click: `emote_clap` and the spam-channel message "You clap your hands and the world changes...".
@@ -82,15 +85,17 @@ Captures (rsprox) cover the Ardougne cloak (both teleports), the Desert amulet 4
 **Counter varbits:** after a limited teleport the server sets that destination's counter varbit to the day's uses. The elite tiers count too, though they are unlimited (`zeah_blessing_brimstone_teleport` 0→1→2, `fremennik_basic_teleport` 0→1). Ardougne cloak 2 also sends "You have used # of your # Ardougne Farm teleports for today." on arrival.
 
 **Landing tiles seen:**
-- Monastery: 2607–2608, 3219–3222.
+- Monastery: 2604–2608, 3219–3223, the 5x5 square the Wiki gives since the 16 November 2022 update. Every free tile of it was seen but one: 2604, 3222, between the rocks.
 - Farm: 2664–2667, 3373–3377.
 - Burgh de Rott: 3481–3484, 3228–3232.
 - Rellekka: 2643–2647, 3670–3673.
-- Nardah shrine: 3424–3428, 2928–2929.
+- Nardah shrine: 3424–3428, 2925–2929. The Wiki also puts the centre at 3426, 2927.
 - Kalphite Cave: 3322, 3122.
-- Mount Karuulm: 1310–1312, 3795–3797.
+- Mount Karuulm: 1310–1312, 3795–3804, only a tile wide in places further north.
+- Duradel: 2868–2870, 2981–2983.
+- Kourend Woodland: 1558, 3455, once. That tile is outside the area used here, and one landing does not show where the area is.
 
-The data file keeps a centre and a radius for each, and the landing is a free tile within it.
+The data file keeps a centre and a radius for each, or an `area` box where it isn't a square around the centre (Mount Karuulm). The landing is a free tile within it. Tests: `server/tests/diary-reward-landings.test.cjs`.
 
 **Explorer's ring 4 Check:** "You have # out of # alchemy charges left and # of your # energy restores left for today."
 
@@ -115,7 +120,7 @@ The Ardougne farm count is split. Only its low bit has a name (`ardougne_cloak_l
 - **Casts nobody captured:**
   - The Wilderness sword and the Explorer's ring use the matching `teleport_rune_human`/`teleport_rune` and `teleport_cabbage_human`/`teleport_cabbage` from the same set.
   - The Gem Mine clap is assumed to match Slayer Master's.
-  - Kandarin headgear, the Western banner and Kourend Woodland use the standard cast.
+  - Kandarin headgear and the Western banner use the standard cast.
 - **Destinations from the Wiki's maps, not captures:**
   - The Ectofuntus pit, the gem mine, Nardah outside the shrine, Sherlock, Piscatoris, the cabbage patch and Kourend Woodland.
   - The Fountain of Rune tile (3375, 3892) is a guess next to the fountain. Neither the Wiki nor our cache's map places it.
@@ -143,6 +148,14 @@ Final verification: fresh build and32/32 focused diary/alchemy/gameframe checks.
 ## Rada's blessing and fishing
 
 Worn Rada's blessing 1 to 4 give a 2/4/6/8% chance, per landed fish, of the same catch again (a stackable catch doubles, so 14 karambwanji become 28), with no extra experience or bait (no extra crystal harpoon charge either, which is inferred, not Wiki), and the message "Rada's blessing enabled you to catch an extra fish." (Wiki; no capture confirms the wording or channel). On an infernal harpoon the extra fish has its own chance to be cooked, which gives Cooking XP and uses an infernal charge. Junk from a big net is left out, which the Wiki doesn't settle. Fishing Trawler, Tempoross and drift nets don't use it. Spirit flakes in ordinary fishing are not built. See `server/plugins/skills/fishing/RadasBlessing.Fishing.js`.
+
+## Return Orb
+
+In Lunar Isle's bank a table becomes the [Return Orb](https://oldschool.runescape.wiki/w/Return_Orb) once the elite Fremennik Diary is complete (cache: loc 29712 on `fremennik_diary_elite_complete`). It works once the reward is claimed.
+
+- Teleport asks "Would you like to be teleported back to Rellekka?" and casts a Lunar teleport. "Yes, and don't ask again." is saved, and later uses skip the question.
+- Inferred, as no recording has the orb: the exact landing (a free tile around where the Fremennik sea boots land; the Wiki's [Rellekka](https://oldschool.runescape.wiki/w/Rellekka) page only says the Moon Clan's trip, which the orb replaces, goes to the marketplace), the refusal before the claim, and that Ponder always asks and its plain "Yes." brings the question back.
+- The unit is `server/plugins/items/diaryrewards/ReturnOrb.DiaryRewards.js`; tests: `server/tests/return-orb.test.cjs`.
 
 ## Kandarin headgear and normal trees
 

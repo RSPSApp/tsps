@@ -42,6 +42,7 @@ const core = {
   ItemDefinition: { forId: (id) => ({ getName: () => items.names.get(id), getNoteId: () => id + 1 }) },
   Misc: { getTicks: (seconds) => seconds / 0.6 },
   Bank: {
+    owns: (player, ids) => [player.getInventory(), ...player.getBanks()].some((held) => ids.some((id) => held.getAmount(id) > 0)),
     TOTAL_BANK_TABS: 11,
     getTabForItem: (player, id) => {
       for (let tab = 0; tab < 11; tab++) if (player.getBank(tab).contains(id)) return tab;
@@ -57,6 +58,8 @@ const core = {
   // The real contract: the killer, unless "player-death:loot-owner" says otherwise (Loot.Ironman for an Ironman killer).
   PlayerDeathTask: {
     allowsLoot: () => true,
+    killerLeftBefore: () => false,
+    giveKiller: (killer, item) => killer.getInventory().forceAdd(killer, item),
     lootOwner(player, killer) {
       if (!killer || killer === player) return player;
       const query = { player, killer, owner: killer };

@@ -18,7 +18,9 @@
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Crafting = require("../../skills/crafting/Shared.Crafting");
+const { tileOf } = require("../../world/LastClick");
 const { STAGE, ATTRIBUTE } = require("./State.ColdWar");
+const { died } = require("../../world/Landing");
 
 const SNOW_SPOT = [2669, 3991, 1];
 const HALL = [2658, 10371, 0];
@@ -62,8 +64,10 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     Scenes.controls(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
-      if (message) player.sendMessage(message);
-      move();
+      if (!died(player)) {
+        if (message) player.sendMessage(message);
+        move();
+      }
       Scenes.fade(player, false);
       Scenes.controls(player, false);
     });
@@ -164,7 +168,7 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
       api.emitCustomEvent("music:unlock-track", { player, trackId: ESPIONAGE_TRACK });
-      player.moveTo(tile(HALL));
+      if (!died(player)) player.moveTo(tile(HALL));
       Scenes.fade(player, false);
       Scenes.controls(player, false);
     });
@@ -230,8 +234,10 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     Scenes.controls(player, true);
     Scenes.later(player, 2, () => Scenes.fade(player, true));
     Scenes.later(player, 5, () => {
-      player.sendMessage("You escape back to the surface.");
-      player.moveTo(tile(SURFACE));
+      if (!died(player)) {
+        player.sendMessage("You escape back to the surface.");
+        player.moveTo(tile(SURFACE));
+      }
       Scenes.fade(player, false);
       Scenes.controls(player, false);
     });
@@ -247,10 +253,17 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
 
   function boat(event, objectId) {
     const { player } = event;
+    const location = event.location;
+    if (objectId === LOC.COAST_BOAT && location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) {
+      const voyage = { player, route: "larry-rellekka", from: tileOf(player), handled: false };
+      api.emitCustomEvent("ferries:travel", voyage);
+      return voyage.handled === true;
+    }
     if (stage(player) < STAGE.STARTED) return false;
     if (objectId === LOC.ICEBERG_BOAT) return scenes.sail(player, false), true;
-    const location = event.location;
-    if (location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) return false;
+    const trip = { player, handled: false };
+    api.emitCustomEvent("larry:coast-boat", trip); // Making Friends with My Arm sails it to Weiss
+    if (trip.handled) return true;
     scenes.sail(player, true);
     return true;
   }

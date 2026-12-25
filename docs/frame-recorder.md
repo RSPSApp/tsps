@@ -4,7 +4,27 @@ Open the game with `?profile` (or append `&profile` to an existing query).
 The FPS button at the top shows the recent average and frame intervals. Play normally,
 then tap the button and **Save last 30 seconds**. Tap **Download** or use **Share
 recording** when the browser supports sharing the file. Sharing usually requires HTTPS.
-The recording stays in memory until you save it. Reloading clears it.
+The recording stays in memory until you save it. Reloading clears it, except after a crash.
+
+## When the page crashes
+
+A phone browser can end a tab that uses too much memory and then reload it, as Safari does on
+iPhone. The recording would be lost with the page, so with `?profile` the client also writes the
+last 10 seconds and the session timeline to the browser's storage every 2 seconds, and at once
+when the page goes to the background. A normal reload, close or navigation marks the visit as
+closed. When the next visit with `?profile` finds one that was not, the FPS button says **Crash
+kept**: tap it and **Save before the crash**, or **Discard**. The file is named `tsps-crash-…`
+and says when it was written and whether the page was in the background.
+
+The copy can be up to 2 seconds older than the crash, and only the most recent visit is kept.
+Profile in one tab at a time: two tabs share the copy. A copy from another build is not
+offered.
+
+The **session timeline** is a `Session` counter track sampled every 5 seconds over the last
+hour of the visit: loaded map squares, textures, geometry bytes, players, NPCs, tile and, where the
+browser reports it (not Safari), JavaScript heap in MB. Every saved file has it. The analyzer
+prints how each value grew, which shows whether exploring kept adding memory that was never
+freed. Trace times count from the oldest sample.
 
 **Auto-capture spikes** preserves the first interval of at least 75 ms and at least
 twice the configured frame budget, along with three seconds of follow-up. Tap **Save

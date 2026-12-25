@@ -247,7 +247,7 @@ test('post-quest Gnocci resolves to 7970 and the real Talk-to graph plays the af
   p.manager = new DialogueManager(p);
   let talk;
   const npcApi = {
-    core: { NpcDefinition: core.NpcDefinition, StatementDialogue: core.StatementDialogue },
+    core: { NpcDefinition: core.NpcDefinition, StatementDialogue: core.StatementDialogue, CacheDefinitions, CachePipeline },
     emitCustomEvent: (key, event) => { for (const fn of h.events[key] ?? []) fn(event); },
     sendMultiChatboxPrompt: () => true,
     onCustomEvent: (key, fn) => (h.events[key] ??= []).push(fn),

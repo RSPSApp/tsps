@@ -9,6 +9,7 @@ const Combat = require("./shellbane/Combat.ShellbaneGryphon");
 const Kills = require("./shellbane/Kills.ShellbaneGryphon");
 const Nama = require("./shellbane/Nama.ShellbaneGryphon");
 const Scoreboard = require("./shellbane/Scoreboard.ShellbaneGryphon");
+const Achievements = require("./shellbane/CombatAchievements.ShellbaneGryphon");
 
 
 function describeEncounters({ npcIds }) {
@@ -27,5 +28,6 @@ module.exports = {
     Kills.attach(api);
     Nama.attachNama(api);
     Scoreboard.attachScoreboard(api);
+    Achievements.attachCombatAchievements(api);
   },
 };

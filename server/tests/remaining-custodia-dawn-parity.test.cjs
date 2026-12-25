@@ -32,8 +32,12 @@ function harness(name) {
   const hooks = {}, events = [], tasks = [], npcs = [], objects = [], namedNpcs = new Map(), npcHandlers = [], namedObjects = new Map();
   const ground = new Map(), zones = [];
   const groundManager = {
+    ownedBy: () => [],
     getGroundItem(username, id, tile) { return ground.get(`${username}:${id}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`) ?? null; },
-    registerLocation(player, item, tile) { ground.set(`${player.getUsername()}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`, item); },
+    registerLocation(player, item, tile) { ground.set(`${player.getUsername()}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`, item);
+      const area = player.getPrivateArea?.() ?? null;
+      return { isPendingRemoval: () => false, getPrivateArea: () => area, item, tile, username: player.getUsername() }; },
+    deregister({ item, tile, username }) { ground.delete(`${username}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`); },
   };
   const api = new Proxy({
     core: {
@@ -139,7 +143,9 @@ function harness(name) {
       while (!player.prompt) {
         assert.ok(limit-- > 0, 'dialogue stalled');
         assert.ok(player.manager.getCurrent(), 'dialogue ended');
-        player.manager.advance();
+        // An idle entry is a cutscene the talk waits for: it goes on by itself.
+        if (player.manager.getCurrent() instanceof core.ActionDialogue) this.tick(1);
+        else player.manager.advance();
       }
     },
     choose(player, label) {
@@ -174,6 +180,7 @@ function player(level = 99, current = 99) {
     sendObjectRemoval: object => { clientRemovals.push(object); return packet; },
     sendObject: object => { clientSpawns.push(object); return packet; },
     sendInterface: id => { p.interface = id; return packet; },
+    getChatboxGroupId: () => -1,
     sendInterfaceScript: (id, args) => { p.interfaceScript = { id, args }; return packet; },
     sendEnterAmountPrompt: title => { p.amountPrompt = title; return packet; },
   }, { get: (t, key) => t[key] ?? (() => packet) });
@@ -195,9 +202,11 @@ function player(level = 99, current = 99) {
     }),
     getPacketSender: () => packet,
     getDialogueManager: () => p.manager,
-    getEquipment: () => ({ get: slot => (slot === core.Equipment.BODY_SLOT ? { getId: () => I.EMISSARY_ROBE_TOP } : { getId: () => I.EMISSARY_ROBE_BOTTOM }) }),
+    getBanks: () => [],
+    getEquipment: () => ({ getAmount: () => 0, get: slot => (slot === core.Equipment.BODY_SLOT ? { getId: () => I.EMISSARY_ROBE_TOP } : { getId: () => I.EMISSARY_ROBE_BOTTOM }) }),
     getLocation: () => location,
     moveTo: to => { location = to; },
+    setLocation: to => { location = to; },
     getArea: () => area,
     setArea: value => { area = value; },
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; },
@@ -217,7 +226,13 @@ function player(level = 99, current = 99) {
     getWorld: () => null,
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return require('./side-tabs-stand-in.cjs')(p);
+}
+
+/** The meeting with Katlo plays in a copy of Cam Torum whose corner is 1392,9472. */
+function camTorumTile(p) {
+  const at = p.getLocation(), copy = p.getArea();
+  return [at.getX() - copy.getBaseX() + 1392, at.getY() - copy.getBaseY() + 9472, at.getZ()];
 }
 
 function advanceTranscript(h, p, keepGoing, limit = 200) {
@@ -550,6 +565,7 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
   assert.ok(p.getArea()?.getNpcs().length > 0, 'zone re-entry restores owner door state + tracked NPCs');
   h.quest.setStage(p, 22);
+  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
   h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
   h.tick(3);
   assert.ok(h.npcs.some(npc => npc.id === 14241 && !npc.removed), 'trap actor starts');
@@ -660,27 +676,26 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   assert.equal(h.quest.getStage(p), 24, 'Search starts the basement-key stage');
   h.advanceToPrompt(p, 400);
   h.tick(3);
-  assert.equal(h.quest.getStage(p), 25, 'the real ZWqy3O action advances to the Queen reveal');
+  assert.equal(h.quest.getStage(p), 26, 'the real ZWqy3O action advances to the Queen reveal, and her offer to 26');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1650, 9493, 0],
     'player lands on the captured basement tile');
   const basement = p.getArea();
-  for (const id of [14307, 14245, 14290, 14368, 14367, 14371, 14299]) {
-    assert.ok(basement?.entities.some(npc => npc.id === id), `interrogation actor ${id} attached`);
+  for (const id of [14249, 14250, 14251, 14252, 14253, 14254, 14255, 14256]) {
+    assert.ok(basement?.entities.some(npc => npc.id === id && !npc.removed), `waiting actor ${id} attached`);
   }
   assert.ok(p.prompt?.options.includes("Yes, let's go."), 'the travel choice is reachable from the real transcript');
   h.choose(p, "Yes, let's go.");
-  for (let step = 0; step < 20 && h.quest.getStage(p) === 25; step++) {
+  for (let step = 0; step < 20 && h.quest.getStage(p) === 26; step++) {
     if (p.manager.getCurrent()) p.manager.advance();
     h.tick(1);
   }
   assert.equal(h.quest.getStage(p), 27, 'real Yes/U0zok7 reaches the Cam Torum travel stage');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9560, 1],
-    'real U0zok7 lands at the captured Cam Torum tile');
-  assert.equal(p.getArea(), null, 'interrogation scene is cleaned on U0zok7');
+  assert.deepEqual(camTorumTile(p), [1440, 9519, 1], 'real U0zok7 lands at the captured Cam Torum tile');
+  assert.ok(basement.entities.every(npc => npc.removed), 'interrogation scene is cleaned on U0zok7');
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 
-test('The Final Dawn interrogation decline restores movement and stage25 login resumes the choice', () => {
+test('The Final Dawn interrogation decline restores movement and a login finds the Queen still waiting', () => {
   RegionManager.init();
   RegionManager.loadMapFiles(1649, 3093, true);
   const h = harness('TheFinalDawn'), p = player();
@@ -694,13 +709,13 @@ test('The Final Dawn interrogation decline restores movement and stage25 login r
   for (let step = 0; step < 200 && p.manager.getCurrent(); step++) p.manager.advance();
   h.tick(4);
 
-  assert.equal(h.quest.getStage(p), 25, 'declining does not advance the stage');
+  assert.equal(h.quest.getStage(p), 26, 'declining does not advance the stage');
   assert.equal(p.blocked, false, 'declining restores normal movement');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14290), 'usable Queen remains in the scene');
+  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14251 && !npc.removed), 'usable Queen remains in the scene');
   const keyCount = [...p.items.values()].reduce((sum, value) => sum + value, 0);
-  assert.ok(CacheDefinitions.getNpc(14290).actions.includes('Talk-to'), 'Queen retry actor has a real Talk-to action');
-  h.namedNpcs.get('Queen Zyanyi Arkan')['Talk-to']({ player: p, npcId: 14290 });
-  assert.equal(h.quest.getStage(p), 25, 'Queen retry keeps stage25 until a real Yes');
+  assert.ok(CacheDefinitions.getNpc(14294).actions.includes('Talk-to'), 'the form the waiting Queen shows has a real Talk-to action');
+  h.namedNpcs.get('Queen Zyanyi Arkan')['Talk-to']({ player: p, npcId: 14251 });
+  assert.equal(h.quest.getStage(p), 26, 'Queen retry keeps stage26 until a real Yes');
   h.advanceToPrompt(p, 200);
   assert.ok(p.prompt?.options.includes("Yes, let's go."), 'Queen retry reaches the canonical travel choice');
   h.choose(p, "I'll make my own way there.");
@@ -710,18 +725,21 @@ test('The Final Dawn interrogation decline restores movement and stage25 login r
   assert.equal(p.getArea(), null, 'logout cleans the interrogation scene');
   h.login(p);
   h.tick(3);
-  assert.equal(h.quest.getStage(p), 25, 'stage25 login does not auto-progress');
-  assert.equal(p.getArea()?.entities.some(npc => npc.id === 14290), true, 'stage25 login restores the Queen scene');
+  assert.equal(h.quest.getStage(p), 26, 'stage26 login does not auto-progress');
+  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14251 && !npc.removed), 'stage26 login puts the waiting Queen back');
+  assert.ok(!p.getArea()?.entities.some(npc => npc.id === 14290), 'the cutscene is not played again');
+  assert.ok(!p.manager.getCurrent(), 'no talk starts by itself');
   assert.equal([...p.items.values()].reduce((sum, value) => sum + value, 0), keyCount, 'login grants no items');
+  h.namedNpcs.get('Queen Zyanyi Arkan')['Talk-to']({ player: p, npcId: 14251 });
   h.advanceToPrompt(p, 400);
-  assert.ok(p.prompt?.options.includes("Yes, let's go."), 'resumed continuation still reaches the real choice');
+  assert.ok(p.prompt?.options.includes("Yes, let's go."), 'the waiting Queen still reaches the real choice');
   h.choose(p, "Yes, let's go.");
-  for (let step = 0; step < 20 && h.quest.getStage(p) === 25; step++) {
+  for (let step = 0; step < 20 && h.quest.getStage(p) === 26; step++) {
     if (p.manager.getCurrent()) p.manager.advance();
     h.tick(1);
   }
   assert.equal(h.quest.getStage(p), 27, 'real Yes after login reaches Cam Torum');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9560, 1]);
+  assert.deepEqual(camTorumTile(p), [1440, 9519, 1]);
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 
@@ -910,6 +928,7 @@ test('The Final Dawn basement, archive and safe-house hooks emit captured camera
   h.quest.setStage(p, 22);
   p.attrs.set('quest.the_final_dawn.last', 0);
   p.manager.reset();
+  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
   h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
   h.tick(3);
   assert.ok(p.camera.some(packet => packet[0] === 'move' && packet[1] === 1648));
@@ -1544,6 +1563,7 @@ test('The Final Dawn safehouse loot is a ground pickup and the sack empties natu
 test('The Final Dawn scene cleanup restores controls and camera on logout', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 22);
+  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
   h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
   h.tick(3);
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });

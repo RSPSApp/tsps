@@ -14,12 +14,16 @@ test("skillMethods: all 24 skills have methods, each named, with what to use and
   const { NpcSpawnDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
   NpcSpawnDefinition.all = () => [...spawnsOf.call(NpcSpawnDefinition), { getId: () => 3106 }];
   t.after(() => { NpcSpawnDefinition.all = spawnsOf; });
-  const { result } = await bot.run(async (sdk) => ({ all: sdk.data.server.skillMethods(), attack: sdk.data.server.skillMethods({ skill: "attack" }) }), { maxTicks: 10 });
-  const all = result.all;
+  // Reduced inside the run: a run's result keeps the first 500 entries of a list, and the list is lowest level first.
+  const { result } = await bot.run(async (sdk) => {
+    const all = sdk.data.server.skillMethods();
+    return { skills: [...new Set(all.flatMap((m) => [m.skill, ...(m.trains ?? [])]))], attack: sdk.data.server.skillMethods({ skill: "attack" }),
+      nameless: all.filter((m) => !m.name || m.inputs.some((i) => !i.name) || m.outputs.some((o) => !o)).map((m) => `${m.skill}:${m.name}`) };
+  }, { maxTicks: 10 });
   assert.equal(SKILLS.length, 24);
-  for (const skill of SKILLS) assert.ok(all.some((m) => m.skill === skill || m.trains?.includes(skill)), `${skill} has methods`);
+  for (const skill of SKILLS) assert.ok(result.skills.includes(skill), `${skill} has methods`);
   assert.ok(result.attack.some((m) => m.kind === "fight" && m.name === "Man"), "attack trains on the man");
-  assert.deepEqual(all.filter((m) => !m.name || m.inputs.some((i) => !i.name) || m.outputs.some((o) => !o)).map((m) => `${m.skill}:${m.name}`), []);
+  assert.deepEqual(result.nameless, []);
 });
 
 test("skillMethods: the facts are the game's own (oak, bronze bar, shrimps, a bronze dagger at the anvil)", async (t) => {
@@ -101,6 +105,37 @@ test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: D
   assert.match(src, /function canUseHerblore\(player\) \{\s*if \(questDone\(player, "druidic_ritual"\)\)/);
 });
 
+test("skillMethods: a Herblore recipe lists the tool Mixing.hasTool asks for", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const herb = bot.sdk.data.server.skillMethods({ skill: "herblore" });
+  const salt = herb.find((m) => m.name === "Anti-odour salt");
+  assert.deepEqual(salt.tools, [["Pestle and mortar"]]);
+  const withTool = require("../plugins/skills/data/herblore.json").recipes.filter((r) => r.tool).length;
+  assert.equal(herb.filter((m) => m.tools.length > 0).length, withTool);
+});
+
+test("skillMethods: a recipe that makes more than one at a time says how many", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = (skill) => bot.sdk.data.server.skillMethods({ skill });
+  const makes = (skill, name) => rows(skill).filter((m) => m.name === name && m.makes).map((m) => m.makes);
+  assert.deepEqual(makes("herblore", "Anti-odour salt"), [15]);
+  assert.deepEqual(makes("cooking", "Soda ash"), [6]);
+  assert.deepEqual(makes("fletching", "Arrow shaft"), [15, 30, 45, 60, 75, 90, 105], "a better log makes more");
+  assert.deepEqual([makes("smithing", "Bronze nails"), makes("smithing", "Bronze dart tip"), makes("smithing", "Bronze dagger")], [[15], [10], []]);
+  // Every row of each skill's own data that makes more than one, and no other.
+  const many = (list, amount) => list.map(amount).filter((n) => n > 1).sort((a, b) => a - b);
+  const listed = (skill, keep = () => true) => rows(skill).filter((m) => m.makes && keep(m)).map((m) => m.makes).sort((a, b) => a - b);
+  const fletching = require("../plugins/skills/data/fletching.json").recipes;
+  assert.deepEqual(listed("fletching"), many(fletching, (r) => r.amount));
+  assert.deepEqual(listed("herblore"), many(require("../plugins/skills/data/herblore.json").recipes, (r) => r.amount));
+  assert.deepEqual(listed("cooking"), many(require("../plugins/skills/data/cooking.json").cookables, (r) => r.cookedAmount));
+  const Smithing = require("../plugins/skills/smithing/Data.Smithing");
+  assert.deepEqual(listed("smithing", (m) => m.at.locs.includes("Anvil")), many(Smithing.anvilBars().flatMap((bar) => Smithing.productsFor(bar)), (p) => p.amount));
+  // A random number: the least and the most (fletching.json amountMax).
+  const random = rows("fletching").filter((m) => m.makesMax).map((m) => [m.name, m.makes, m.makesMax]);
+  assert.deepEqual(random, [["Ogre arrow shaft", 2, 6], ["Wolfbone arrowtips", 2, 6]]);
+});
+
 test("skillMethods: a fletching recipe names the quest TSPS gates it on (fletching.json quest: ogre arrows, brutal arrows)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const fletch = bot.sdk.data.server.skillMethods({ skill: "fletching" });
@@ -112,6 +147,28 @@ test("skillMethods: a fletching recipe names the quest TSPS gates it on (fletchi
   // The gate is TSPS's own: Shared.Fletching refuses a recipe whose quest state the player lacks.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/fletching/Shared.Fletching.js"), "utf8");
   assert.match(src, /if \(recipe\.quest && !questState\(player, recipe\.quest\)\) return false;/);
+});
+
+test("skillMethods: a fletching recipe lists the tools Shared.Fletching wants held (a hammer for crossbows and brutal arrows)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const fletch = bot.sdk.data.server.skillMethods({ skill: "fletching" });
+  const tools = (name) => fletch.find((m) => m.name === name)?.tools;
+  // fletching.json groups.crossbows.held; the game answers "You'll need a hammer to do that." without one.
+  assert.deepEqual(tools("Bronze crossbow (u)"), [["Hammer"]]);
+  // A recipe's own held, in a group with none.
+  assert.deepEqual(tools("Bronze brutal"), [["Hammer"]]);
+  assert.deepEqual(tools("Arrow shaft"), [["Knife", "Fletching knife"]], "a group's cutting tool is as before");
+  assert.deepEqual(tools("Bronze crossbow"), [], "stringing needs none");
+});
+
+test("skillMethods: every method and what it makes has the item's name (opal, pearl and barbed bolts were \"null\")", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const all = bot.sdk.data.server.skillMethods();
+  const nameless = all.filter((m) => [m.name, ...m.outputs, ...m.inputs.map((i) => i.name), ...m.tools.flat()].includes("null"));
+  assert.deepEqual(nameless.map((m) => `${m.skill} ${m.name} from ${m.inputs.map((i) => i.name).join(" and ")}`), []);
+  // The ids Shared.Fletching makes (fletching.json OPAL_BOLTS, PEARL_BOLTS, BARBED_BOLTS).
+  const made = (tips) => all.find((m) => m.skill === "fletching" && m.level < 60 && m.inputs.some((i) => i.name === tips) && m.makes === 10)?.outputs;
+  assert.deepEqual([made("Opal bolt tips"), made("Pearl bolt tips"), made("Barb bolttips")], [["Opal bolts"], ["Pearl bolts"], ["Barbed bolts"]]);
 });
 
 test("skillMethods: a smelted bar or anvil product names the quest TSPS gates it on (Blurite, Lunar, dart tips, claws)", async (t) => {
@@ -151,6 +208,11 @@ test("skillMethods: a bone too big for the backpack is buried where it lies (bon
   assert.deepEqual([bury("Bull bones").option, bury("Bull bones").at], ["Bury", { ground: true }]);
   assert.deepEqual(bury("Giant bones").at, { ground: true });
   assert.equal(bury("Bones").at, null, "an ordinary bone is buried from the inventory");
+  // A free world refuses a members bone, so its row says so, by the item (review #10171).
+  assert.deepEqual(["Bones", "Big bones", "Bleached bones", "Jogre bones"].map((name) => bury(name).members), [false, false, true, true]);
+  for (const name of ["Pasty jogre bones", "Marinated j' bones"]) {
+    assert.deepEqual(prayer.filter((m) => m.option === "Bury" && m.name === name).map((m) => m.members), Array(name.startsWith("Pasty") ? 4 : 2).fill(true), name);
+  }
   // TSPS's own rule: Prayer.plugin refuses to pick them up and buries them from the ground item's option.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/Prayer.plugin.js"), "utf8");
   assert.match(src, /api\.onGroundItemClick\(itemId, 3, buryGroundOnlyBone\)/);
@@ -262,6 +324,21 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   // Wind Strike: 1 Air rune and 1 Mind rune (the game's spell table).
   assert.deepEqual(named("Wind Strike").inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Air rune", "1 Mind rune"]);
   assert.deepEqual(result.filter((m) => !m.inputs.length).map((m) => m.name), [], "every cast takes runes");
+  // The hardest a spell hits (Wiki: Wind Strike 2, Fire Bolt 12, Ice Barrage 30); one that only curses, and a teleport, has none.
+  assert.deepEqual(["Wind Strike", "Fire Bolt", "Ice Barrage", "Confuse", "Varrock Teleport"].map((n) => named(n).maxHit), [2, 12, 30, undefined, undefined]);
+  // It grows with the Magic level (Wiki: a strike hits as hard as the best strike the caster has the level for; Magic Dart 10 + a tenth).
+  const hitAt = (n, level) => (named(n).maxHits ?? [{ level: 1, maxHit: named(n).maxHit }]).filter((s) => s.level <= level).at(-1).maxHit;
+  assert.deepEqual(["Wind Strike", "Wind Bolt", "Wind Blast", "Wind Wave", "Wind Surge", "Fire Strike", "Ice Barrage"].map((n) => hitAt(n, 99)), [8, 12, 16, 20, 24, 8, 30]);
+  assert.deepEqual([hitAt("Wind Strike", 12), hitAt("Wind Strike", 13), hitAt("Magic Dart", 50), hitAt("Magic Dart", 99)], [6, 8, 15, 19]);
+  assert.deepEqual(["Fire Blast", "Smoke Rush", "Ghostly Grasp"].map((n) => named(n).at.spellbook), ["normal", "ancient", "arceuus"], "the book each is cast from");
+  // The staff a cast cannot do without, and a spell only some targets take (Wiki: Iban Blast, Saradomin Strike; Crumble Undead).
+  for (const [name, some] of [["Iban Blast", ["Iban's staff", "Iban's staff (u)"]], ["Saradomin Strike", ["Saradomin staff", "Staff of Light"]],
+    ["Claws Of Guthix", ["Guthix staff", "Staff of Balance", "Void knight mace"]], ["Flames Of Zamorak", ["Staff of the Dead", "Zamorak staff"]], ["Magic Dart", ["Slayer's staff", "Slayer's staff (e)", "Staff of the Dead"]]]) {
+    for (const staff of some) assert.ok(named(name).staves?.includes(staff), `${name}: ${staff} in ${named(name).staves}`);
+    assert.ok(!named(name).staves.includes("Staff of fire"), name);
+  }
+  assert.equal(named("Fire Blast").staves, undefined);
+  assert.deepEqual(result.filter((m) => m.limitedTargets).map((m) => m.name).sort(), ["Crumble Undead", "Dark Demonbane", "Inferior Demonbane", "Superior Demonbane"]);
   // Varrock Teleport: level 25, 35 XP, 1 Law, 3 Air, 1 Fire, landing in Varrock's square.
   const varrock = named("Varrock Teleport");
   assert.equal(varrock.level, 25);
@@ -308,7 +385,7 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { NpcSpawnDefinition, NpcDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
   // The first attackable NPC of each name in the cache (the scenario world spawns none of them).
-  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Zygomite", "Sourhog", "Cave horror", "Killerwatt", "Man"], found = new Map();
+  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Zygomite", "Sourhog", "Cave horror", "Killerwatt", "Warped Tortoise", "Man"], found = new Map();
   for (let id = 0; id < 16000 && found.size < wanted.length; id++) {
     const d = NpcDefinition.forId(id), name = d?.getName?.();
     if (wanted.includes(name) && !found.has(name) && d.isAttackable?.() === true && (d.getCombatLevel?.() ?? 0) > 0) found.set(name, id);
@@ -321,13 +398,14 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
     const fights = sdk.data.server.skillMethods({ skill: "attack" });
     const of = (name) => fights.find((m) => m.name === name)?.needs ?? null;
     return { harpie: of("Harpie Bug Swarm"), banshee: of("Banshee"), kurask: of("Kurask"), gargoyle: of("Gargoyle"), rockslug: of("Rockslug"), wall: of("Wall beast"), man: of("Man"),
-      zygomite: of("Zygomite"), sourhog: of("Sourhog"), caveHorror: of("Cave horror"), killerwatt: of("Killerwatt"),
+      zygomite: of("Zygomite"), sourhog: of("Sourhog"), caveHorror: of("Cave horror"), killerwatt: of("Killerwatt"), warped: of("Warped Tortoise"),
       masters: sdk.data.server.skillMethods({ skill: "slayer" }).filter((m) => m.kind === "task").map((m) => [m.name, m.replacesTasks]) };
   }, { maxTicks: 10 });
   assert.deepEqual(result.harpie, { harmWorn: ["Lit bug lantern"] });
+  assert.deepEqual(result.warped, { harmCarried: ["Crystal chime"] });
   assert.deepEqual(result.banshee.protect, ["Earmuffs", "Slayer helmet"]);
   assert.deepEqual(result.kurask.harmWith, { weapons: ["Leaf-bladed"], ammo: ["broad"], spells: ["Magic Dart"] });
-  assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [9, true]);
+  assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [8, true]);
   assert.deepEqual(result.rockslug.finish.consumed, ["Bag of salt"]);
   assert.deepEqual(result.rockslug.finish.weapons, ["Brine sabre"], "a brine sabre wielded lets it die outright");
   // Every charge of the spray finishes a zygomite (Finishers.Slayer accepts each), not only a full one.
@@ -345,4 +423,124 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   assert.deepEqual(result.masters.find(([n]) => n === "Turael"), ["Turael", true]);
   assert.deepEqual(result.masters.find(([n]) => n === "Vannaka"), ["Vannaka", false]);
   assert.deepEqual(result.masters.find(([n]) => n === "Spria"), ["Spria", false], "as slayer-masters.json has it (Masters.Slayer refuses)");
+});
+
+test("skillMethods: cannonballs are a smithing row: a steel bar used on a furnace with an ammo mould, after Dwarf Cannon", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const ball = bot.sdk.data.server.skillMethods({ skill: "smithing" }).find((m) => m.name === "Steel cannonball");
+  assert.deepEqual([ball.inputs, ball.tools, ball.makes, ball.quests, ball.members, ball.at.use, ball.at.menu],
+    [[{ name: "Steel bar", count: 1 }], [["Ammo mould", "Double ammo mould"]], 4, ["Dwarf Cannon"], true, "Steel bar", "Steel cannonball"]);
+  assert.ok(ball.at.locs.includes("Furnace"));
+});
+
+test("skillMethods: a trap set on the map names its loc, option and what setting it takes (deadfall, net, pit, monkey)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "hunter" });
+  const row = (name) => rows.find((m) => m.name === name);
+  const kebbit = row("Wild kebbit");
+  assert.deepEqual([kebbit.tools, kebbit.inputs[0].name, kebbit.at.locs, kebbit.at.option], [[["Knife"]], "Logs", ["Boulder"], "Set-trap"]);
+  const swamp = row("Swamp lizard");
+  assert.deepEqual([swamp.inputs, swamp.at.locs, swamp.at.bait], [[{ name: "Net trap", count: 1 }], ["Young tree"], "Guam tar"]);
+  assert.equal(row("Spined larupia").at.tease, true);
+  assert.ok(row("Spined larupia").at.locIds.length > 0, "the pits are on the map");
+  assert.deepEqual(row("Maniacal monkey").inputs, [{ name: "Banana", count: 1 }]);
+  assert.deepEqual(row("Net trap").inputs.map((i) => i.name), ["Rope", "Small fishing net"]);
+  assert.equal(row("Net trap").level, 29, "Traps.Hunter combineNet asks 29 (review #9198)");
+  const fishing = bot.sdk.data.server.skillMethods({ skill: "fishing" });
+  const fish = (name) => fishing.find((m) => m.name === name);
+  assert.deepEqual([fish("Raw monkfish").quests, fish("Raw shrimps").quests], [["Swan Song"], undefined]);
+  // Spots whose options mean other fish than elsewhere (Fishing.plugin SPOT_TOOLS_BY_NPC) name the NPCs that give theirs.
+  const special = ["Raw monkfish", "Raw anglerfish", "Raw karambwan", "Raw karambwanji", "Raw lava eel", "Infernal eel", "Sacred eel", "Raw cave eel", "Frog spawn", "Minnow", "Raw guppy", "Raw catfish"];
+  assert.deepEqual(special.filter((name) => !fish(name)?.at.npcIds?.length), []);
+  assert.deepEqual([fish("Raw monkfish").level, fish("Raw monkfish").tools, fish("Raw monkfish").at.option], [62, [["Small fishing net"]], "Net"]);
+  assert.deepEqual(fish("Raw karambwan").inputs, [{ name: "Raw karambwanji", count: 1 }]);
+  assert.ok(fish("Infernal eel").at.wear.includes("Ice gloves"));
+  // The name its spots are found by.
+  assert.deepEqual([fish("Raw monkfish").at.tool, fish("Raw lobster").at.tool, fish("Raw pike").at.tool], ["MONKFISH_NET", "LOBSTER_POT", "PIKE_ROD"]);
+  assert.deepEqual(["Raw monkfish", "Raw karambwan", "Raw jumbo squid", "Raw guppy"].map((name) => fish(name).members), [true, true, true, false], "as the cache marks the fish");
+  for (const name of ["Raw swordtip squid", "Raw jumbo squid"]) {
+    const [harpoon, lanterns] = fish(name).tools;
+    assert.deepEqual(harpoon, ["Harpoon"]);
+    assert.ok(["Bullseye lantern", "Sapphire lantern", "Lit bug lantern"].every((lit) => lanterns.includes(lit)), `${name}: ${lanterns}`);
+    assert.deepEqual(fish(name).at.lanternIds, [...require("../plugins/skills/Fishing.plugin").LIT_LANTERNS]);
+  }
+  assert.equal(fish("Raw shrimps").at.npcIds, undefined, "a spot that goes by its options needs no ids");
+  const boats = new Set(require("../plugins/skills/Fishing.plugin").BOAT_SPOTS.keys());
+  assert.ok(fishing.every((m) => !(m.at.npcIds ?? []).some((id) => boats.has(id))), "no spot fished from a deck");
+  // The quests the traps are learned in: Traps.Hunter refuses a box trap or a maniacal monkey's without them.
+  assert.deepEqual([row("Ferret").quests, row("Maniacal monkey").quests, row("Wild kebbit").quests], [["Eagles' Peak"], ["Monkey Madness II"], undefined]);
+  // Every trap row now says what it takes: no empty tool group.
+  assert.deepEqual(rows.filter((m) => (m.tools ?? []).some((g) => !g.length)).map((m) => m.name), []);
+});
+
+test("skillMethods: a tree, fruit tree or bush row carries its health-check XP (checkXp), most of a tree's Farming XP", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "farming" });
+  const oak = rows.find((m) => m.name === "Oak logs");
+  assert.ok(oak.checkXp > 400, JSON.stringify(oak));
+  assert.ok(rows.find((m) => m.name === "Redberries").checkXp > 0);
+  assert.equal(rows.find((m) => m.name === "Potato").checkXp, undefined, "an allotment has no health check");
+});
+
+test("skillMethods: a tree row says how its sapling is raised (raise: seed, seedling, plant pots, trowel, watering can)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const oak = bot.sdk.data.server.skillMethods({ skill: "farming" }).find((m) => m.name === "Oak logs");
+  assert.deepEqual([oak.raise.seed, oak.raise.seedling, oak.raise.watered, oak.raise.pot, oak.raise.filled, oak.raise.tools[0]],
+    ["Acorn", "Oak seedling", "Oak seedling (w)", "Empty plant pot", "Filled plant pot", ["Gardening trowel"]]);
+  assert.ok(oak.raise.tools[1].includes("Watering can(8)"), JSON.stringify(oak.raise.tools[1]));
+});
+
+test("skillMethods: a furniture row names its spaces (hotspot loc, rooms, build menu row) and its nails", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "construction" });
+  const chair = rows.find((m) => m.name === "Crude wooden chair");
+  const space = chair.at.spaces.find((s) => s.name === "Chair space");
+  assert.ok(space, JSON.stringify(chair.at));
+  assert.equal(space.slot, 1);
+  assert.ok(space.rooms.includes("parlour"), JSON.stringify(space));
+  const nails = chair.inputs.find((i) => i.any?.includes("Bronze nails"));
+  assert.ok(nails && nails.count > 0, JSON.stringify(chair.inputs));
+  const oak = rows.find((m) => m.name === "Oak chair");
+  assert.equal(oak.at.spaces.find((s) => s.name === "Chair space")?.slot, 4, "parlour chairs: crude, wooden, rocking, oak");
+  assert.ok(rows.filter((m) => m.at?.spaces?.length).length > 300, "most furniture has a space");
+  // The second skill the cache asks for: the kitchen's barrels Cooking, the rune cases Runecraft.
+  assert.deepEqual([chair.skills, rows.find((m) => m.name === "Beer barrel").skills, rows.find((m) => m.name === "Rune case 1").skills],
+    [undefined, { Cooking: 5 }, { Runecrafting: 14 }]);
+});
+
+test("skillMethods: rooms (kind room: type id, level, cost in coins) and the sawmill's planks (logs and coins to an operator's Buy-plank)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "construction" });
+  const kitchen = rows.find((m) => m.kind === "room" && m.name === "kitchen");
+  assert.ok(kitchen, rows.filter((m) => m.kind === "room").map((m) => m.name).join(", "));
+  assert.deepEqual([kitchen.level, kitchen.xp, kitchen.inputs[0].name, kitchen.at.room.key], [5, 0, "Coins", "KITCHEN"]);
+  assert.ok(kitchen.inputs[0].count >= 1000 && Number.isInteger(kitchen.at.room.id));
+  assert.equal(rows.filter((m) => m.kind === "room" && m.name === "skill hall").length, 1, "a hall's upstairs half is not a room of its own");
+  const plank = rows.find((m) => m.name === "Plank" && m.at?.option === "Buy-plank");
+  assert.deepEqual([plank.kind, plank.xp, plank.outputs, plank.at.menu], ["make", 0, ["Plank"], "Logs"]);
+  assert.deepEqual(plank.inputs.map((i) => [i.name, i.count]), [["Logs", 1], ["Coins", 100]]);
+  assert.ok(plank.at.npcs.includes("Sawmill operator"));
+  assert.ok(rows.some((m) => m.name === "Oak plank" && m.at?.option === "Buy-plank"));
+  assert.deepEqual(["Plank", "Oak plank", "Teak plank", "Mahogany plank"].map((name) => rows.find((m) => m.name === name && m.at?.option === "Buy-plank")?.members), [false, true, true, true], "members by the item (review #9198)");
+});
+
+test("skillMethods: a food is cooked where the game cooks it: Camdozaal's fish at its preparation table, a spit roast on a fire", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const food = (name) => bot.sdk.data.server.skillMethods({ skill: "cooking" }).find((m) => m.name === name);
+  const Cookers = require("../plugins/skills/data/cooking.json").cookables;
+  const table = food("Guppy").at.locs;
+  assert.equal(table.length, 1);
+  assert.ok(bot.sdk.data.cache.objectSites({ name: table[0], limit: 1 }).length, table[0] + " is on the map");
+  assert.equal(Cookers.filter((row) => row.facility).length, 4, "guppy, cavefish, tetra and catfish");
+  assert.deepEqual(["Cavefish", "Tetra", "Catfish"].map((name) => food(name).at.locs), [table, table, table]);
+  assert.deepEqual([food("Roast bird meat").at.locs, food("Roast bird meat").skills], [["Fire"], { Firemaking: 20 }]);
+  assert.deepEqual(food("Shrimps").at.locs, ["Range", "Cooking range", "Fire"]);
+  assert.equal(food("Karambwanji").duringQuest, "Tai Bwo Wannai Trio");
+  assert.equal(food("Shrimps").duringQuest, undefined);
+  // The better hunter meats: refused until so many Hunters' Rumours are finished.
+  assert.deepEqual([food("Cooked kyatt").unlocks, food("Shrimps").unlocks], [["hunter_rumours:25"], undefined]);
+  assert.equal(Cookers.filter((row) => row.rumours).length, 6);
+  // Poison karambwan until Tinsay has taught the cooking, after the quest.
+  const karambwan = food("Cooked karambwan");
+  assert.deepEqual([karambwan.quests, karambwan.unlocks], [["Tai Bwo Wannai Trio"], ["cooked_karambwan"]]);
 });

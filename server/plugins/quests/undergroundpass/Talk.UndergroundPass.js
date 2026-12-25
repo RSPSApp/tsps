@@ -39,6 +39,8 @@
  */
 const LINES = require("./data/lines.json").lines;
 const DIARY = require("../quests/data/underground-pass-diary");
+const { talkMaySetOff } = require("../../world/LastClick");
+const { onTheWay } = require("../../world/Landing");
 
 const P = "the-underground-pass-";
 const V = Object.freeze({
@@ -80,7 +82,7 @@ const V = Object.freeze({
 /** Step ids of the dump (stable across regeneration: they hash the step). */
 const STEP = Object.freeze({
   CLOTH_NO_ROOM: "R-NImC", CLOTH_ROOM: "or5ytQ", CLOTH_REFUSED: "hjJkH6", CLOTH_GIVEN: "dKjVQR",
-  KOFTIK_UNAVAILABLE: "aPwqLd", KOFTIK_IMAGES: "3znvym", KOFTIK_LEADS: "uv92OS",
+  KOFTIK_IMAGES: "3znvym", KOFTIK_LEADS: "uv92OS",
   PALADIN_NO_ROOM: "gz5oQS", PALADIN_ROOM: "tH5Aa7", PALADIN_REFUSED: "3KurtI", PALADIN_GIVEN: "5VMTyv",
   NILOOF_FOOD_ROOM: "smCzeS", NILOOF_FOOD_NO_ROOM: "VWg2tY", NILOOF_FOOD: "PE6tP2",
   RETURN_WITHOUT: "wlcCLH", RETURN_WITH: "LpPZZl", SHOW_DOLL: "VxbW5F",
@@ -536,8 +538,10 @@ function register(api, common) {
 
   /** t5827-5838: fade to black, Koftik hidden and the player at the entrance on t5830, fade back on t5831. */
   function leadOut(player) {
+    const aboard = onTheWay(player);
     common.fade(player, FADE.TO_BLACK);
     common.later(player, 3, () => {
+      if (!aboard()) return;
       common.koftik(player, { end: 1 });
       common.moveTo(player, ENTRANCE);
     });
@@ -566,7 +570,7 @@ function register(api, common) {
     const id = event.stepId;
     if (event.kind === "message") {
       const box = BOXES.get(id);
-      if (!box) return;
+      if (!box || (id === STEP.KOFTIK_LEADS && !talkMaySetOff(event))) return;
       box.run?.(player, event);
       event.box = box.items ? { items: box.items } : { statement: true };
       if (box.holdTicks) event.box.holdTicks = box.holdTicks;
@@ -574,9 +578,6 @@ function register(api, common) {
       return;
     }
     switch (id) {
-      case STEP.KOFTIK_UNAVAILABLE: // t3892-3910: nothing between his two lines but the wait for continue
-        event.handled = true;
-        return;
       case STEP.KLANK_CONTINUES: { // t4153: the gauntlets' lines follow his joke
         const resume = byId(V.KLANK, STEP.KLANK_NO_GAUNTLETS);
         event.handled = true;

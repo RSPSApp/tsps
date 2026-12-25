@@ -1,5 +1,5 @@
 // sdk.client.actions.smithAtAnvil on a TSPS anvil, which opens the smithing grid (interface "smithing"), not a make-X menu
-// (plugins/player-sdk/PlayerActions.PlayerSdk.js, plugins/skills/smithing/Anvil.Smithing.js).
+// (plugins/player-sdk/runtime/PlayerActions.PlayerSdk.js, plugins/skills/smithing/Anvil.Smithing.js).
 // Run after `yarn build`: node --test tests/player-sdk-smith-anvil.test.cjs
 
 const assert = require("node:assert/strict");

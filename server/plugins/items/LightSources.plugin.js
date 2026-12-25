@@ -142,11 +142,15 @@ function lightOnObject(event) {
   applyLight(player, event.item, lights.get(core.ItemIdentifiers.UNLIT_TORCH));
 }
 
-/** "Extinguish" on the lit mining helmet (5013): the unlit one (5014), on the same instance. */
+/**
+ * "Extinguish" on the lit mining helmet (5013): the unlit one (5014), on the same instance, and a spam (filterable)
+ * line with no sound (rsprox 910365 ticks 17001, 17121, 17133 and 17144).
+ */
 function extinguishHelmet({ player, item }) {
   if (item?.getId() !== core.ItemIdentifiers.MINING_HELMET) return false;
   item.setId(core.ItemIdentifiers.MINING_HELMET_2);
   player.getInventory().refreshItems();
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You extinguish the helmet.");
   return true;
 }
 
@@ -180,13 +184,14 @@ function extinguishCandle({ player, item }) {
  * Extinguish on a lit candle lantern (white 4531, black 4534): the unlit lantern in its slot and "You extinguish the
  * lantern." in the filterable chat (rsprox captures, local 1000134 ticks 365 and 575, 1000135, 1000140; the black one
  * was not captured and is put out the same way). The last light in the dark stays lit, with the captured refusal
- * (local 1000134 ticks 341, 347, 354). The lit emerald lantern (9065 -> 9064) is put out here too, with the same
- * lines: its own were not captured (Ours).
+ * (local 1000134 ticks 341, 347, 354). The lit emerald lantern (9065 -> 9064) and the lit bug lantern (7053 -> 7051)
+ * are put out here too, with the same lines: their own were not captured (Ours). The bug lantern is no light in the
+ * dark (Wiki), so it can always be put out.
  */
 function extinguishCandleLantern({ player, item }) {
   const I = core.ItemIdentifiers;
   const unlit = item?.getId() === I.CANDLE_LANTERN_3 ? I.CANDLE_LANTERN : item?.getId() === I.CANDLE_LANTERN_6 ? I.CANDLE_LANTERN_4
-    : item?.getId() === I.EMERALD_LANTERN_2 ? I.EMERALD_LANTERN : null;
+    : item?.getId() === I.EMERALD_LANTERN_2 ? I.EMERALD_LANTERN : item?.getId() === I.LIT_BUG_LANTERN ? I.UNLIT_BUG_LANTERN : null;
   if (unlit === null) return false;
   if (Darkness.refuseLastLight(player, item, "Extinguishing the lantern would leave you without a light source.")) return true;
   item.setId(unlit);
@@ -196,9 +201,9 @@ function extinguishCandleLantern({ player, item }) {
 }
 
 /**
- * Lit item id -> its put-out form, for every flame a fall into water puts out (Wiki: failing a
- * Lumbridge Swamp Caves stepping stone "will extinguish the player's light source"): torches,
- * candles, candle lanterns, oil lamps and lanterns (left filled) and the mining helmet.
+ * Lit item id -> its put-out form, for every flame a fall into water puts out (Wiki: Light sources, "Falling into
+ * water"): torches, candles, candle lanterns, oil lamps and lanterns (left filled) and the mining helmet. Not the
+ * bullseye lantern, which nothing but the player puts out (the same page's table).
  */
 function putOutForms(I) {
   return new Map([
@@ -209,7 +214,6 @@ function putOutForms(I) {
     [I.CANDLE_LANTERN_6, I.CANDLE_LANTERN_4], // black
     [I.OIL_LAMP_3, I.OIL_LAMP],
     [I.OIL_LANTERN_3, I.OIL_LANTERN],
-    [I.BULLSEYE_LANTERN_3, I.BULLSEYE_LANTERN],
     [I.SAPPHIRE_LANTERN_3, I.SAPPHIRE_LANTERN_2],
     [I.EMERALD_LANTERN_2, I.EMERALD_LANTERN],
     [I.MINING_HELMET, I.MINING_HELMET_2],
@@ -218,8 +222,8 @@ function putOutForms(I) {
 
 let putOut;
 
-/** Puts out every lit light the player carries or wears. Returns how many went out. */
-function extinguishAll(player) {
+/** Puts out every lit light the player carries or wears, but the item ids in `except`. Returns how many went out. */
+function extinguishAll(player, { except = [] } = {}) {
   if (!core || !player) return 0;
   putOut ??= putOutForms(core.ItemIdentifiers);
   let count = 0;
@@ -227,7 +231,7 @@ function extinguishAll(player) {
     let changed = false;
     for (const item of container?.getItems?.() ?? []) {
       const unlit = item && putOut.get(item.getId());
-      if (unlit === undefined) continue;
+      if (unlit === undefined || except.includes(item.getId())) continue;
       item.setId(unlit);
       changed = true;
       count++;
@@ -240,7 +244,7 @@ function extinguishAll(player) {
 
 module.exports = {
   name: "LightSources",
-  description: "Lets a tinderbox light unlit torches, candles and lanterns at the right Firemaking level, and lets lit torches, candles, candle and emerald lanterns and mining helmets be put out again (not your last light in the dark).",
+  description: "Lets a tinderbox light unlit torches, candles and lanterns at the right Firemaking level, and lets lit torches, candles, candle, emerald and bug lanterns and mining helmets be put out again (not your last light in the dark).",
   members: true,
   register(api) {
     core = api.core;
@@ -254,6 +258,7 @@ module.exports = {
     api.onItemAction("Lit black candle", { Extinguish: extinguishCandle });
     api.onItemAction("Candle lantern", { Extinguish: extinguishCandleLantern });
     api.onItemAction("Emerald lantern", { Extinguish: extinguishCandleLantern });
+    api.onItemAction("Lit bug lantern", { Extinguish: extinguishCandleLantern });
   },
   extinguishAll,
   _test: { build, lightOnObject, putOutForms, extinguishCandle, extinguishCandleLantern },

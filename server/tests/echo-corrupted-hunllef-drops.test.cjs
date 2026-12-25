@@ -9,6 +9,7 @@
 // Demonic Pacts League/Boosted drops; Corrupted Hunllef (Echo): the Crystal blessing at 1/15,
 // guaranteed by the 30th kill).
 const assert = require("node:assert/strict");
+const submitted = [];
 const path = require("path");
 const { test, before, after } = require("node:test");
 
@@ -54,7 +55,7 @@ before(async () => {
     for (const handler of custom[name] ?? []) handler(payload);
   };
   const api = new Proxy({
-    core: { ...core, TaskManager: { submit() {} } },
+    core: { ...core, TaskManager: { submit(task) { submitted.push(task); } } },
     persistAttribute() {},
     getPluginConfig: (key, fallback) => (key === "league:type" ? 6 : fallback),
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
@@ -121,7 +122,10 @@ function echoKill(player) {
   assert.ok(queued, "the reward waits in the chest");
   inventory.resetItems();
   rolled = [];
+  const from = submitted.length;
   Rewards.openChest(player);
+  // The chest's loot comes a tick after the open (its delivery task).
+  for (const task of submitted.splice(from)) task.execute();
   const items = rolled.map((drop) => [name(drop.id ?? drop.itemId), drop.amount ?? 1]);
   rolled = null;
   return items;

@@ -6,8 +6,10 @@
  * builds one when the party enters it and tears it down when the party moves on.
  */
 
+const { randomUUID } = require("node:crypto");
 const Shared = require("./Shared.TombsOfAmascut");
 const Parties = require("./Parties.TombsOfAmascut");
+const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const CombatAchievements = require("./CombatAchievements.TombsOfAmascut");
 const Retrieval = require("./Retrieval.TombsOfAmascut");
 
@@ -268,6 +270,9 @@ class Room {
   /** Called as a player leaves the raid from this room (a crystal, a teleport, a logout): undo what the room holds on them. */
   onPlayerLeave(_player) {}
 
+  /** A member who can do no more in this room for now: dead, or logged out without an escape crystal. */
+  onPlayerOut(_player) {}
+
   /**
    * The music this room plays, asked through the raid area's `getMusicTrack` once a tick: a track id
    * from the cache, or null to leave the area's own ambience (`toa_ambience`) playing. A room with a
@@ -416,6 +421,11 @@ class Room {
     return Math.floor(base * this.damageFactor());
   }
 
+  /** What a protection prayer lets through (0-1) of an attack in its style: `through` of it, and 10% more under Quiet Prayers. */
+  throughPrayer(through = 0) {
+    return Math.min(1, through + (this.settings.isActive("QUIET_PRAYERS") ? 0.1 : 0));
+  }
+
   /**
    * A boss attack in one style: accuracy rolls as normal and damage is capped at `maxHit`
    * (scaled for raid and path level). The matching protection prayer lets through
@@ -427,9 +437,7 @@ class Room {
     const hit = new PendingHit(npc, target, method, delay);
     CombatFactory.applyStyleDamage(hit, scale ? this.maxHit(baseMaxHit) : baseMaxHit, { bypassProtectionPrayer: true });
     if (prayable && target.isPlayer?.() && Shared.isProtected(target, style)) {
-      const through = Math.min(1, prayerMultiplier + (this.settings.isActive("QUIET_PRAYERS") ? 0.1 : 0));
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * through));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(this.throughPrayer(prayerMultiplier));
     }
     return hit;
   }
@@ -511,15 +519,18 @@ class Room {
   }
 
   /**
-   * `keepObjects` leaves its opened barriers as they are, for those still inside: putting the map's
-   * back shut the second player of a party in Crondis's room (played over the MCP).
+   * `keepExits` leaves its opened barriers as they are and Osmumten where he stands, for those still
+   * inside: putting the map's barriers back shut the second player of a party in Crondis's room, and
+   * without Osmumten a beaten boss's room has no way to the Nexus (both played over the MCP).
    */
-  destroy({ keepObjects = false } = {}) {
+  destroy({ keepExits = false } = {}) {
     if (this.destroyed) return;
     this.closeBossHud();
     this.cancelTasks();
-    for (const npc of [...this.npcs]) this.despawn(npc);
-    if (!keepObjects) this.resetObjects();
+    for (const npc of [...this.npcs]) {
+      if (!keepExits || npc !== this.osmumten) this.despawn(npc);
+    }
+    if (!keepExits) this.resetObjects();
     this.objects.clear();
     this.destroyed = true;
   }
@@ -639,9 +650,9 @@ class Room {
   spawnOsmumten() {
     const { NpcIdentifiers } = Shared.core();
     for (const player of this.roomPlayers()) Shared.jingle(player, Shared.JINGLE.OSMUMTEN);
-    const npc = this.spawn(NpcIdentifiers.OSMUMTEN, this.def.osmumten, { scale: false });
-    npc?.performAnimation(new (Shared.core().Animation)(OSMUMTEN_SPAWN_ANIMATION));
-    npc?.getMovementQueue().setBlockMovement(true);
+    this.osmumten = this.spawn(NpcIdentifiers.OSMUMTEN, this.def.osmumten, { scale: false });
+    this.osmumten?.performAnimation(new (Shared.core().Animation)(OSMUMTEN_SPAWN_ANIMATION));
+    this.osmumten?.getMovementQueue().setBlockMovement(true);
   }
 
   // ---------------------------------------------------------------- barriers
@@ -666,6 +677,7 @@ class Room {
       return;
     }
     const enter = () => {
+      if (!this.raid.stillIn(player, this)) return;
       if (this.stage === STAGE.IDLE) {
         this.start();
         for (const member of this.raid.players) member.sendMessage(`Challenge started: ${this.challengeName()}.`);
@@ -690,6 +702,7 @@ class Room {
       return;
     }
     const enter = () => {
+      if (!this.raid.stillIn(player, this)) return;
       if (!this.def.wardens && this.stage === STAGE.IDLE) {
         this.start();
         for (const member of this.raid.players) member.sendMessage(`Challenge started: ${this.challengeName()}.`);
@@ -787,6 +800,13 @@ class Raid {
     raids.add(this);
   }
 
+  /** Everyone still in the raid, in the party's order at the start; those logged out for now as the Player they left as, whose member is kept. */
+  roll() {
+    const order = [...this.original];
+    const place = (player) => order.indexOf(player.getUsername());
+    return [...this.players, ...[...this.absent.values()].map(({ player }) => player)].sort((a, b) => place(a) - place(b));
+  }
+
   get raidLevel() {
     return this.completedRaidLevel >= 0 ? this.completedRaidLevel : this.settings.raidLevel;
   }
@@ -849,10 +869,14 @@ class Raid {
   // ---------------------------------------------------------------- scaling
 
   /** Wiki: +0.4% hitpoints per raid level, +90% per extra player up to three, +60% after. */
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "toa", raidLevel: this.settings.raidLevel });
+  }
+
   hitpointFactor(pathLevel) {
     const size = Math.max(1, this.original.size);
     const party = 1 + 0.9 * (Math.min(size, 3) - 1) + 0.6 * Math.max(0, size - 3);
-    return (1 + 0.004 * this.settings.raidLevel) * party * pathFactor(pathLevel);
+    return (1 + 0.004 * this.settings.raidLevel) * party * pathFactor(pathLevel) * this.difficulty.hitpoints;
   }
 
   damageFactor(pathLevel) {
@@ -871,6 +895,7 @@ class Raid {
     npc.setHitpoints(hitpoints);
     // Wiki: accuracy and the defence roll also rise 2% per 5 raid levels (base x (1 + level / 250)).
     npc.setRollFactor(1 + this.settings.raidLevel / 250);
+    buffDefence(npc, this.difficulty, Shared.core().Skill);
   }
 
   // ---------------------------------------------------------------- rooms
@@ -880,6 +905,7 @@ class Raid {
    * decides where the party goes; others may only follow (NR TOAManager.enter).
    */
   enterRoom(player, key, { leaderOnly = true, destination = null } = {}) {
+    if (this.over || !this.players.includes(player)) return false;
     const def = ROOMS[key];
     const current = this.rooms.get(key);
     if (this.roomKey !== key || !current || current.destroyed) {
@@ -918,7 +944,7 @@ class Raid {
     this.rooms.set(key, room);
     this.roomKey = key;
     if (previous && previous !== room) {
-      previous.destroy({ keepObjects: this.players.some((player) => this.member(player).roomKey === previous.key) });
+      previous.destroy({ keepExits: this.players.some((player) => this.member(player).roomKey === previous.key) });
       // Rebuilding the same room keeps its new entry.
       if (previous.key !== key) this.rooms.delete(previous.key);
     }
@@ -931,6 +957,11 @@ class Raid {
     const room = this.roomFor(player);
     if (!room?.def.next) return;
     const proceed = () => {
+      // Answered late: the party may have gone on without waiting for it, or let the player go.
+      if (!this.stillIn(player, room)) {
+        if (this.wentIn(player) && !this.roomFor(player)) this.enterRoom(player, this.roomKey, { leaderOnly: false });
+        return;
+      }
       const before = this.roomKey;
       if (!this.enterRoom(player, room.def.next, { leaderOnly: false })) return;
       if (this.roomKey !== before) {
@@ -942,8 +973,13 @@ class Raid {
     else Shared.confirm(player, "Are you ready to proceed?", proceed);
   }
 
+  /** Osmumten's way back. The first through it rebuilds the Nexus; the rest follow, into the room the party has reached by then. */
   returnToNexus(player) {
     const before = this.roomKey;
+    if (before !== "MAIN_HALL" && !this.roomFor(player)) {
+      this.enterRoom(player, before, { leaderOnly: false });
+      return;
+    }
     const path = this.pathsCompleted[this.pathsCompleted.length - 1];
     const back = path ? Shared.PATH_BY_KEY[path] : null;
     const destination = back ? Shared.loc({ x: back.back.x + Shared.random(0, back.spread), y: back.back.y }, 0) : null;
@@ -979,6 +1015,16 @@ class Raid {
     this.sendPathLevels();
   }
 
+  /** Whether a question put to a member in `room` can still be acted on: they and the party are both there yet. */
+  stillIn(player, room) {
+    return !this.over && this.room === room && !room.destroyed && this.members.get(player)?.roomKey === room.key;
+  }
+
+  /** Whether a member has gone in, or is in the fade on the way. One who hasn't is on the raid's list, but may be anywhere. */
+  wentIn(player) {
+    return (this.members.get(player)?.roomKey ?? null) !== null;
+  }
+
   hasStragglers() {
     if (!this.room) return false;
     return this.players.some((player) => this.member(player).roomKey !== this.roomKey);
@@ -986,14 +1032,17 @@ class Raid {
 
   /** "Some of your party don't seem to have arrived yet." */
   abandonPrompt(player, action, proceed) {
+    const room = this.room;
     player.sendMessage("Some of your party don't seem to have arrived yet. If you proceed, they will be abandoned.");
     Shared.options(player, `${action}?`,
       "No, wait for any stragglers.", () => {},
       "Yes, abandon any stragglers.", () => {
+        if (!this.stillIn(player, room)) return;
         for (const straggler of [...this.players]) {
           if (this.member(straggler).roomKey === this.roomKey) continue;
           straggler.sendMessage("Your party moved on without you.");
-          this.leave(straggler, { teleport: true });
+          if (this.wentIn(straggler)) this.leave(straggler, { teleport: true });
+          else this.letGo(straggler);
         }
         proceed();
       });
@@ -1127,17 +1176,25 @@ class Raid {
    * items go to the chest, losing what it held). An escape crystal in the inventory is used up and
    * turns all of that into an eject (Wiki, 26 March 2025). Hence the saved note: the raid may not
    * outlive them, or the server.
+   *
+   * A member who has died in the encounter is still in it: a ghost waits for the party to complete
+   * or fail the challenge, wherever in the room it stands. Its logout is counted as the death it
+   * already is, not a second one, and an escape crystal does nothing for it.
    */
   onLogout(player) {
     const room = this.roomFor(player);
     const member = this.member(player);
-    const encounter = !!room?.isStarted() && room.inChallenge(player) && !member.ghost;
-    const crystal = player.getInventory().contains(Shared.escapeCrystalId());
+    const encounter = !!room?.isStarted() && (member.ghost || room.inChallenge(player));
+    const crystal = !member.ghost && player.getInventory().contains(Shared.escapeCrystalId());
     if (crystal) player.getInventory().delete(Shared.escapeCrystalId(), 1);
-    player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal });
+    // `death`: this logout is itself a death, if it turns out to be no eject. A ghost's isn't, nor is a kick or an update (`removed`).
+    const removed = player.wasRemovedByServer?.() === true;
+    const death = encounter && !crystal && !member.ghost && !removed;
+    player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal, death, removed, id: randomUUID() });
     const username = player.getUsername();
-    if (encounter && !crystal) this.countDeath(player, member, room);
+    if (encounter && !crystal && !member.ghost) this.countDeath(player, member, room);
     if (crystal) room?.onPlayerLeave(player);
+    else room?.onPlayerOut(player);
     this.players = this.players.filter((other) => other !== player);
     if (crystal) {
       this.departedPoints += this.lootPoints(player);
@@ -1168,6 +1225,8 @@ class Raid {
     if (!entry || this.players.length === 0) return false;
     this.absent.delete(username);
     absentees.delete(username);
+    const noted = player.getAttribute(ATTR_LOGOUT);
+    let died = noted?.death === true;
     player.setAttribute(ATTR_LOGOUT, null);
     const { member } = entry;
     this.members.delete(entry.player);
@@ -1177,6 +1236,7 @@ class Raid {
     Parties.rejoinParty(this.lobby, player, entry.player);
     this.chestSlots?.has(entry.player) && this.chestSlots.set(player, this.chestSlots.get(entry.player));
     if (this.sarcophagusOwner === entry.player) this.sarcophagusOwner = player;
+    Shared.api().emitCustomEvent("toa:rejoined", { raid: this, player, previous: entry.player });
     if (this.lootRecipients?.has(username)) player.getPacketSender().sendVarbit(VARBIT.SHOULD_HAVE_LOOT, 1);
     const room = this.room;
     member.roomKey = this.roomKey;
@@ -1184,17 +1244,44 @@ class Raid {
     if (room) {
       const fighting = room.isStarted();
       // Wiki: "log back in during a new one" counts as well.
-      if (fighting && entry.room !== room.key) this.countDeath(player, member, room);
+      if (fighting && entry.room !== room.key) {
+        this.countDeath(player, member, room);
+        died ||= noted != null && noted.removed !== true;
+      }
       if (player.getArea?.() !== this.area) this.area.enter(player);
       player.moveTo(room.def.spawn && !room.isCompleted() ? Shared.spread(room.def.spawn, room.def.spread) : Shared.loc(room.def.challenge ?? room.def.spawn));
       if (fighting) this.makeGhost(player);
+      // The dead stand up once their party completes or fails the challenge, also if that was while they were away.
+      else this.revive(player);
       room.onPlayerRejoin(player);
     }
-    this.sendHud(player);
     this.refreshHudNames();
     this.refreshHudStates();
     player.sendMessage("You rejoin your party in the Tombs of Amascut.");
+    if (died) diedAway(player, noted);
     return true;
+  }
+
+  /**
+   * What a member back from a logout sees of the raid. A login's game window is sent after `rejoin`, and again as they
+   * press Play on the welcome screen: it closes the HUD and has every side tab, also those a ghost doesn't have.
+   */
+  showAfterLogin(player) {
+    this.sendHud(player);
+    if (this.member(player).ghost) this.closeGhostTabs(player);
+  }
+
+  /** A member who logged out won't come back: like anyone who left, they have no loot, but their points count. */
+  forget(username) {
+    absentees.delete(username);
+    const entry = this.absent.get(username);
+    if (!entry) return;
+    this.absent.delete(username);
+    this.departedPoints += this.lootPoints(entry.player);
+    this.departed.push({ name: Shared.displayName(entry.player), member: entry.member });
+    this.original.delete(username);
+    this.members.delete(entry.player);
+    this.lobby.leave(entry.player, false);
   }
 
   /** A logout's death: counted and paid for like any other, with no body to move. */
@@ -1224,6 +1311,9 @@ class Raid {
    */
   leave(player, { teleport = true, logout = false, arrived = null, completed = false } = {}) {
     if (!this.players.includes(player)) return;
+    // A death still under way when the raid lets the member go is the raid's: it keeps their items
+    // and leaves the chest alone (Raid.keepItemsOnDeath).
+    if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
     this.roomFor(player)?.onPlayerLeave(player);
     this.departedPoints += this.lootPoints(player);
     this.departed.push({ name: Shared.displayName(player), member: this.member(player) });
@@ -1252,6 +1342,8 @@ class Raid {
     if (this.leader === player && this.players.length > 0) this.promoteLeader();
     if (teleport) {
       Shared.fadeMove(player, () => {
+        // A death begun during the fade is the raid's too, wherever the move puts it.
+        if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
         if (player.getArea?.() === this.area) this.area.leave(player, false);
         player.moveTo(Shared.loc({ x: Shared.LOBBY_RETURN.x + Shared.random(0, 2), y: Shared.LOBBY_RETURN.y + Shared.random(0, 1) }));
         arrived?.();
@@ -1264,6 +1356,23 @@ class Raid {
       return;
     }
     this.room?.isStarted() && this.checkTeamWipe(this.room);
+  }
+
+  /**
+   * A member who never went in leaves the raid and its party right where they are, as in the Theatre
+   * of Blood: there is nothing of the raid's on them, and no place in it for them to come back to.
+   */
+  letGo(player) {
+    if (!this.players.includes(player)) return;
+    this.players = this.players.filter((member) => member !== player);
+    this.original.delete(player.getUsername());
+    this.members.delete(player);
+    player.setAttribute(ATTR_RAID, null);
+    this.lobby.leave(player, true);
+    if (this.leader === player && this.players.length > 0) this.promoteLeader();
+    this.refreshHudNames();
+    this.refreshHudStates();
+    if (this.players.length === 0) this.dispose();
   }
 
   dispose() {
@@ -1332,7 +1441,7 @@ class Raid {
     }
     this.broadcast(`<col=ff0000>${Shared.displayName(player)}</col> has died. Total deaths: <col=ff0000>${this.totalDeaths}</col>.`, player);
     if (!room) {
-      player.moveTo(Shared.loc(ROOMS.MAIN_HALL.spawn));
+      this.wakeWithParty(player);
       return;
     }
     if (room.key === "MAIN_HALL" || room.stage !== STAGE.COMPLETED) {
@@ -1344,16 +1453,33 @@ class Raid {
     Shared.later(player, WIPE_CHECK_TICKS, () => room.isStarted() && this.checkTeamWipe(room));
   }
 
+  /** Died in a room the party has left: up again at the start of the one it has reached, and in it from then on. */
+  wakeWithParty(player) {
+    const { room } = this;
+    const { spawn, spread } = room?.def ?? ROOMS.MAIN_HALL;
+    player.moveTo(Shared.spread(spawn, spread));
+    if (!room) return;
+    const member = this.member(player);
+    member.roomKey = room.key;
+    member.lastTile = null;
+    room.onPlayerArrive?.(player);
+    this.sendHud(player);
+  }
+
   makeGhost(player) {
     const { NpcIdentifiers } = Shared.core();
     this.member(player).ghost = true;
     player.setNpcTransformationId(NpcIdentifiers.GHOST_51);
     player.setUntargetable(true);
     player.getCombat().reset();
-    // A ghost has no inventory or worn equipment tabs until it's revived (OpenRune).
-    const sender = player.getPacketSender();
-    for (const { uid } of GHOST_TABS) sender.closeSubInterface(uid);
+    this.roomFor(player)?.onPlayerOut(player);
+    this.closeGhostTabs(player);
     this.refreshHudStates();
+  }
+
+  /** A ghost has no inventory or worn equipment tabs until it's revived (OpenRune). */
+  closeGhostTabs(player) {
+    for (const { uid } of GHOST_TABS) player.getPacketSender().closeSubInterface(uid);
   }
 
   revive(player) {
@@ -1377,8 +1503,10 @@ class Raid {
    */
   checkTeamWipe(room) {
     if (!room.isStarted()) return;
-    const standing = this.players.some((player) => this.roomFor(player) === room && player.getHitpoints() > 0
-      && (room.inChallenge(player) || !this.member(player).ghost) && !this.member(player).ghost);
+    // A member whose death is still under way counts until it ends: the death finishes as the raid's,
+    // and its own check follows (onPlayerDied).
+    const standing = this.players.some((player) => this.roomFor(player) === room && !this.member(player).ghost
+      && (player.getHitpoints() > 0 || player.isFinishingDeath?.() === true));
     if (standing) return;
     this.teamDeaths++;
     const retry = this.permittedTeamDeaths === -1 || this.teamDeaths < this.permittedTeamDeaths;
@@ -1407,17 +1535,28 @@ class Raid {
   }
 
   fail() {
+    if (this.over) return;
+    // A death under way finishes first, as the raid's death: its items are then stored with the rest.
+    if (this.players.some((player) => player.isFinishingDeath?.() === true) && (this.failWaits = (this.failWaits ?? 0) + 1) <= FAIL_DEATH_WAIT_TICKS) {
+      Shared.later(this, 1, () => this.fail());
+      return;
+    }
+    // Everyone's first: the first trade to close gives a raider's offer back too, into the room this makes.
+    for (const player of this.players) takeBack(player);
+    // Then what each has in an open window joins their own items, so no offer falls as its trade closes.
+    for (const player of this.players) Shared.api().emitCustomEvent("window-items:hold", { player });
     for (const player of [...this.players]) {
       this.revive(player);
       player.sendMessage("You failed to survive the Tombs of Amascut.");
       Shared.jingle(player, Shared.JINGLE.FAILURE);
-      removeRaidItems(player);
+      removeRaidItems(player, { everyone: true });
       player.resetAttributes();
       const stored = Retrieval.storeLost(player);
       this.leave(player, {
         teleport: true,
         arrived: () => {
           if (stored > 0) player.sendMessage(Retrieval.RETRIEVED_LINE);
+          Shared.api().emitCustomEvent("window-items:return", { player });
         },
       });
     }
@@ -1465,23 +1604,25 @@ class Raid {
    * Wiki: room points go to every player's total when the room is completed (capped at 64,000),
    * and whoever scored the most in a puzzle or boss room gets an MVP bonus of 300 x team size.
    * The puzzles' completion points come from another server only: neither the Wiki nor a capture
-   * gives them (docs/tombs-of-amascut.md).
+   * gives them (docs/tombs-of-amascut.md). The last room's go to members logged out for now as well: their loot is
+   * rolled with everyone's.
    */
   completeRoomPoints(room) {
     const def = room.def;
+    const team = this.finished() ? this.roll() : this.players;
     const completion = def.puzzle ? (PUZZLE_POINTS[def.path] ?? 0) : 0;
     let mvp = null;
     if (def.puzzle || def.boss) {
-      for (const player of this.players) {
+      for (const player of team) {
         if (this.member(player).roomPoints > (mvp ? this.member(mvp).roomPoints : 0)) mvp = player;
       }
     }
-    for (const player of this.players) {
+    for (const player of team) {
       const member = this.member(player);
       if (def.puzzle || def.boss) member.roomScores.push(member.roomPoints);
       if (player === mvp) this.tally(player, "mvpRooms");
       let earned = member.roomPoints + completion;
-      if (player === mvp) earned += MVP_POINTS_PER_PLAYER * this.players.length;
+      if (player === mvp) earned += MVP_POINTS_PER_PLAYER * team.length;
       member.points = Math.min(TOTAL_POINTS_CAP, member.points + earned);
       member.roomPoints = 0;
     }
@@ -1686,12 +1827,7 @@ function suppressBossTableDrops(event) {
 /** Already has the book: read (its varbit), or kept in the inventory or bank. */
 function ownsBook(player, book, varbit) {
   if (player.getPacketSender().getVarbit?.(varbit) === 1) return true;
-  if (player.getInventory().contains(book)) return true;
-  const { Bank } = Shared.core();
-  for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-    if (player.getBank(tab)?.contains?.(book)) return true;
-  }
-  return false;
+  return Shared.core().Bank.owns(player, book);
 }
 
 const START_POINTS = 5000;
@@ -1708,6 +1844,10 @@ const WALK_THE_PATH_RAISES = [2, 1, 1];
  */
 const BOSS_DROP_DESPAWN_TICKS = 18000;
 const WIPE_CHECK_TICKS = 2;
+/** Deaths that are the tombs', until they finish: begun in the tombs, or under way as the raid let the member go. */
+const tombsDeaths = new WeakSet();
+/** The most ticks a failed raid waits for a member's death to finish: twice the 5 a death takes. */
+const FAIL_DEATH_WAIT_TICKS = 10;
 /** 227/00554 tick 11748; one recording, the only wipe with locusts on a raid that retries. */
 const WIPE_HONEY_LOCUSTS = 2;
 const FADE_ARRIVAL_TICKS = 4;
@@ -1761,11 +1901,30 @@ function killCounts(player) {
   return { entry: 0, normal: 0, expert: 0, ...(player.getAttribute(ATTR_KILL_COUNTS) ?? {}) };
 }
 
-function removeRaidItems(player) {
+/**
+ * The tombs' own items stay behind, those in Guide prices or on offer in a trade too. Both close, and the player's own
+ * come back; what they have no room for lands in the lobby, not in the tombs.
+ */
+function removeRaidItems(player, { everyone = false } = {}) {
+  takeBack(player);
+  Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: Shared.loc(Shared.LOBBY_RETURN), everyone });
+}
+
+function takeBack(player) {
+  Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, discard: isRaidItem, keepOpen: true });
   const inventory = player.getInventory();
   for (const item of inventory.getValidItems()) {
     if (raidItems.has(item.getId())) inventory.delete(item.getId(), item.getAmount());
   }
+}
+
+/**
+ * A logout that turned out to be a death (Wiki, Death mechanics: on a rejoin "counted as a death", or a wipe): one in the
+ * tombs is always dangerous for Hardcore players. An eject is a safe death and says nothing here. `noted`: the logout's
+ * ATTR_LOGOUT, whose `id` settles it once.
+ */
+function diedAway(player, noted) {
+  Shared.api().emitCustomEvent("player:died-away", { player, dangerous: true, groupDangerous: true, id: noted.id });
 }
 
 /** Starts a raid for the leader's lobby party and puts them in the Nexus. */
@@ -1809,6 +1968,8 @@ module.exports = {
   raids,
   absentees,
   ATTR_LOGOUT,
+  tombsDeaths,
+  diedAway,
   killCounts,
   statsOf,
   ATTR_STATS,

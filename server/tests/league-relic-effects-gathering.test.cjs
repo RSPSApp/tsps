@@ -225,6 +225,8 @@ test("Trickster: sure thieving, agility, hunter and firemaking, tripled pouches,
   ], "doubled and noted; coins a second pouch; a clue and an unnotable item once");
   assert.equal(emit("thieving:done", { player: who.relic, kind: "pickpocket", npc: null, succeeded: true, again: false }).again, true);
   assert.equal(emit("thieving:done", { player: who.relic, kind: "stall", object: null, succeeded: true, again: false }).again, false, "stalls are not repeated");
+  assert.equal(emit("thieving:roll", { player: who.relic, success: false }).success, true);
+  for (const player of others(who)) assert.equal(emit("thieving:roll", { player, success: false }).success, false);
   assert.equal(emit("agility:roll", { player: who.relic, objectId: 1, success: false }).success, true);
   assert.equal(emit("hunter:catch-chance", { player: who.relic, npcId: 1, chance: 0.3 }).chance, 1);
   const box = emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5 });
@@ -339,6 +341,17 @@ test("Power Miner: with the pickaxe, a second chance, four ores a rock, ore bank
 });
 
 // Listener-level guard: the producer is exercised separately by the native test.
+test("Power Miner: only a smelted bar is made, not the ore a cut or an off pickaxe banks", () => {
+  const who = cases(POWER_MINER, 5, "ECHO_PICKAXE");
+  const made = [];
+  custom["items:made"] = [({ itemId, amount }) => made.push([itemId, amount])];
+  gather(who.relic, I.TIN_ORE, 2, Skill.MINING, 17);
+  assert.deepEqual(made, [], "tin has no bar here, so the ore stays ore");
+  itemActions.get("Echo pickaxe").Toggle({ player: who.relic });
+  gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.deepEqual(made, [], "the toggle off banks the ore");
+});
+
 test("Power Miner does not spend its count on synthetic glove-held events", () => {
   const who = cases(POWER_MINER, 5, "ECHO_PICKAXE");
   for (let saves = 0; saves <= 3; saves++) {
@@ -388,7 +401,10 @@ test("Power Miner: carried or wielded Echo pickaxes smelt steel at Smithing 1 wi
     };
     assert.equal(player.getInventory().getAmount(I.COAL), 0);
     assert.equal(banked(player, I.COAL), 0);
+    const made = [];
+    custom["items:made"] = [({ player: maker, itemId, amount }) => made.push([maker, itemId, amount])];
     assert.equal(gather(player, I.IRON_ORE, 3, Skill.MINING, 35).stored, 3);
+    assert.deepEqual(made, [[player, I.STEEL_BAR, 3]], "the bars are made for the Smelt tasks (ours: no recording of the pickaxe)");
     assert.deepEqual([banked(player, I.STEEL_BAR), banked(player, I.IRON_BAR), banked(player, I.IRON_ORE)], [3, 0, 0]);
     assert.deepEqual(awards, [[Skill.SMITHING, 3 * 17.5]], "XP comes from the steel recipe before league multipliers");
     assert.equal(player.getInventory().getAmount(I.COAL), 0);
@@ -412,10 +428,13 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.equal(attempt(who.relic), true);
   for (const player of others(who)) assert.equal(attempt(player), false, `${player.getUsername()} misses`);
 
+  const lit = [];
+  custom["league:log-burnt"] = (custom["league:log-burnt"] ?? []).concat((event) => lit.push([event.player, event.itemId, event.amount, event.tasks]));
   const firemaking = xp(who.relic, Skill.FIREMAKING);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt: no log anywhere");
   assert.equal(banked(who.relic, I.LOGS), 0);
   assert.ok(xp(who.relic, Skill.FIREMAKING) > firemaking, "the Firemaking XP");
+  assert.deepEqual(lit.splice(0), [[who.relic, I.LOGS, 1, true]], "a lit log for the Burn tasks (rsprox 234/3275 tick 5802)");
   const toggle = itemActions.get("Echo axe").Toggle;
   toggle({ player: who.relic });
   assert.equal(who.relic.messages.at(-1), "Your Echo axe will now fletch logs into arrowshafts when woodcutting.", "Wiki Transcript:Echo axe");
@@ -425,6 +444,7 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.ok(xp(who.relic, Skill.FLETCHING) > fletching);
   assert.equal(gather(who.relic, I.TEAK_LOGS, 1, Skill.WOODCUTTING, 85).stored, 1);
   assert.equal(banked(who.relic, I.TEAK_LOGS), 1, "no shafts from teak: the log is banked");
+  assert.equal(lit.length, 0, "fletched or banked logs are not lit");
   toggle({ player: who.relic });
   assert.equal(who.relic.messages.at(-1), "Your Echo axe will no longer burn or fletch logs when woodcutting.", "rsprox 3275 tick 29719");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
@@ -469,14 +489,18 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   }
 
   const cooking = xp(who.relic, Skill.COOKING);
+  const made = [];
+  custom["items:made"] = [({ player, itemId, amount }) => made.push([player, itemId, amount])];
   rolls.length = 0;
   rolls.push(0.2);
   assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).stored, 1);
   assert.deepEqual([banked(who.relic, I.SHRIMPS), banked(who.relic, I.RAW_SHRIMPS)], [1, 0], "a 20 cooks it");
+  assert.deepEqual(made.splice(0), [[who.relic, I.SHRIMPS, 1]], "the cooked catch counts as made, for tasks and tiles");
   assert.ok(xp(who.relic, Skill.COOKING) > cooking);
   rolls.push(0.7);
   gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
   assert.deepEqual([banked(who.relic, I.SHRIMPS), banked(who.relic, I.RAW_SHRIMPS)], [1, 1], "a 70 leaves it raw");
+  assert.deepEqual(made, [], "a raw one does not");
   assert.equal(gather(who.relic, I.RAW_KARAMBWANJI, 5, Skill.FISHING, 5).stored, 0, "karambwanji stay with the player");
   rolls.push(0.2);
   gather(who.relic, I.BIG_SHARK, 1, Skill.FISHING, 110);
@@ -668,8 +692,14 @@ const TRAILBLAZER = { axe: 50003, pickaxe: 50004, harpoon: 50005 };
 test("Infernal Gathering: the tools burn, smelt and cook what they gather, a tick faster, one Toggle for all three", () => {
   const who = cases(INFERNAL_GATHERING);
   for (const id of Object.values(TRAILBLAZER)) who.relic.getInventory().adds(id, 1);
+  // What the tasks hear: logs lit, and the bar or cooked fish made (the 5 November 2020 update and the 2020 relic page; Reloaded carries it over, ours).
+  const lit = [];
+  const made = [];
+  custom["league:log-burnt"] = (custom["league:log-burnt"] ?? []).concat((event) => lit.push([event.player, event.itemId, event.amount, event.tasks]));
+  custom["items:made"] = [({ player, itemId, amount }) => made.push([player, itemId, amount])];
   const firemaking = xp(who.relic, Skill.FIREMAKING);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt: no log anywhere");
+  assert.deepEqual(lit.splice(0), [[who.relic, I.LOGS, 1, true]], "a lit log for the Burn tasks");
   assert.equal(banked(who.relic, I.LOGS), 0);
   assert.ok(xp(who.relic, Skill.FIREMAKING) > firemaking, "the Firemaking XP");
   // Iron comes as a steel bar with no coal, inventory-bound here (no banking relic): the bar replaces the ore.
@@ -678,13 +708,18 @@ test("Infernal Gathering: the tools burn, smelt and cook what they gather, a tic
   assert.equal(ore.itemId, I.STEEL_BAR);
   assert.equal(ore.stored, 1);
   assert.equal(who.relic.getInventory().getAmount(I.STEEL_BAR), 1, "late delivery as the bar");
+  assert.deepEqual(made.splice(0), [[who.relic, I.STEEL_BAR, 1]], "the bar is made for the Smelt tasks");
   assert.ok(xp(who.relic, Skill.SMITHING) > smithing);
   const cooking = xp(who.relic, Skill.COOKING);
   assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).itemId, I.SHRIMPS);
   assert.ok(xp(who.relic, Skill.COOKING) > cooking);
+  assert.deepEqual(made.splice(0), [[who.relic, I.SHRIMPS, 1]], "the cooked fish is made for the Cook tasks");
+  gather(who.relic, I.RAW_SHRIMPS, 3, Skill.FISHING, 10, 1);
+  assert.deepEqual(made.splice(0), [[who.relic, I.SHRIMPS, 2]], "what was stored raw before the swap does not count");
   assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5, tool: HARPOON_SPOT }).ticks, 3, "the harpoon is two ticks quicker");
   assert.equal(emit("fishing:interval", { player: who.relic, ticks: 5, tool: NET_SPOT }).ticks, 5, "a carried harpoon is no net's tool");
   assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10, 0, NET_SPOT).itemId, I.RAW_SHRIMPS, "nor does it cook a net's catch");
+  assert.deepEqual(made, [], "a raw catch is not made");
   assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 3);
   assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.MINING, kind: "mine", ticks: 4 }).ticks, 4, "the pickaxe's is Mining's own table");
   // Any one of the tools toggles all three.
@@ -693,6 +728,7 @@ test("Infernal Gathering: the tools burn, smelt and cook what they gather, a tic
   assert.equal(emit("skills:action-interval", { player: who.relic, skill: Skill.WOODCUTTING, kind: "chop", ticks: 4 }).ticks, 3);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "off: the log stays a log");
   assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).itemId, I.RAW_SHRIMPS);
+  assert.deepEqual([lit.length, made.length], [0, 0], "off: nothing lit or made");
   itemActions.get("Trailblazer harpoon").Toggle({ player: who.relic });
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "on again");
   who.relic.getInventory().deleteNumber(TRAILBLAZER.axe, 1);
@@ -701,13 +737,19 @@ test("Infernal Gathering: the tools burn, smelt and cook what they gather, a tic
     player.getInventory().adds(TRAILBLAZER.axe, 1);
     assert.equal(gather(player, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, `${player.getUsername()} keeps the log`);
   }
+  assert.deepEqual([lit.length, made.length], [1, 0], "only the log burnt once the toggle was back on was lit");
 });
 
 test("Infernal Gathering with Endless Harvest: two sets burnt, the bars and cooked fish the doubling banks", () => {
   const player = character("both", "league", { 0: 1, 4: 3 });
   for (const id of Object.values(TRAILBLAZER)) player.getInventory().adds(id, 1);
+  const lit = [];
+  const made = [];
+  custom["league:log-burnt"] = (custom["league:log-burnt"] ?? []).concat((event) => event.player === player && lit.push(event.amount));
+  custom["items:made"] = [({ player: who, itemId, amount }) => who === player && made.push([itemId, amount])];
   const firemaking = xp(player, Skill.FIREMAKING);
   const logs = gather(player, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.deepEqual(lit, [2], "two lit logs for the tasks");
   assert.equal(banked(player, I.LOGS), 0, "no logs banked");
   assert.equal(logs.stored, 1);
   const single = character("single", "league", INFERNAL_GATHERING);
@@ -716,11 +758,13 @@ test("Infernal Gathering with Endless Harvest: two sets burnt, the bars and cook
   assert.equal(xp(player, Skill.FIREMAKING) - firemaking, 2 * xp(single, Skill.FIREMAKING), "both sets pay Firemaking XP");
   gather(player, I.IRON_ORE, 1, Skill.MINING, 35);
   assert.equal(banked(player, I.STEEL_BAR), 2, "two bars banked");
+  assert.deepEqual(made.splice(0), [[I.STEEL_BAR, 2]], "both made, once");
   assert.equal(banked(player, I.IRON_ORE), 0);
   const cooking = xp(player, Skill.COOKING);
   const smelting = xp(player, Skill.SMITHING);
   gather(player, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
   assert.equal(banked(player, I.SHRIMPS), 2, "two cooked fish banked");
+  assert.deepEqual(made.splice(0), [[I.SHRIMPS, 2]], "both made, once");
   assert.equal(xp(player, Skill.COOKING) - cooking, 60, "Cooking XP for both fish");
   assert.equal(xp(player, Skill.SMITHING), smelting, "no Smithing XP for fish");
   const harvest = character("harvest", "league", { 0: 1 });
@@ -788,6 +832,22 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
   player.getEquipment().set(3, new core.Item(TRAILBLAZER.harpoon, 1));
   assert.equal(interval(Fishing.TOOLS.NET), Fishing.rollInterval(Fishing.TOOLS.NET) - 2, "at a net spot, wielded");
   assert.equal(catches(Fishing.TOOLS.NET), 1, "and it cooks there");
+});
+
+test("Infernal Gathering: tin ore becomes the bronze bar in Trailblazer (2020) only (Wiki, Infernal Gathering (Trailblazer League 2020))", () => {
+  const tin = (league) => {
+    const player = character(`ig-tin-${league}`, "league", { 4: league === 2 ? 2 : 3 }, league);
+    player.getInventory().adds(TRAILBLAZER.pickaxe, 1);
+    return player;
+  };
+  const old = tin(2);
+  const smithing = xp(old, Skill.SMITHING);
+  const request = gather(old, I.TIN_ORE, 1, Skill.MINING, 17);
+  assert.equal(request.itemId, I.BRONZE_BAR, "league 2: the tin ore comes as a bronze bar");
+  assert.ok(xp(old, Skill.SMITHING) > smithing, "and pays the bronze bar's Smithing XP");
+  assert.equal(gather(old, I.COPPER_ORE, 1, Skill.MINING, 17).itemId, I.BRONZE_BAR, "copper still does");
+  const reloaded = tin(4);
+  assert.equal(gather(reloaded, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE, "league 4: the page says only that ores are smelted if applicable: tin stays");
 });
 
 test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt and cook; the relic grants them at a bank", () => {

@@ -44,6 +44,18 @@ test("a listed boss's kill tells Combat Achievements' count", () => {
   ]);
 });
 
+test("a boss whose name live writes otherwise in the message is told so", () => {
+  const h = harness({ "Thermonuclear Smoke Devil": 1, "Deranged Archaeologist": 2, "Crazy Archaeologist": 3 });
+  const p = player();
+  for (const name of ["Thermonuclear smoke devil", "Deranged archaeologist", "Crazy archaeologist"]) h.die({ npc: npc(name), killer: p });
+  // rsprox 237/01158 tick 404 and 227/00083 tick 124; the third is not recorded.
+  assert.deepEqual(p.messages, [
+    "Your Thermonuclear Smoke Devil kill count is: <col=ff0000>1</col>.",
+    "Your Deranged Archaeologist kill count is: <col=ff0000>2</col>.",
+    "Your Crazy Archaeologist kill count is: <col=ff0000>3</col>.",
+  ]);
+});
+
 test("other NPCs, NPC killers and an unanswered count say nothing", () => {
   const h = harness({});
   const p = player();

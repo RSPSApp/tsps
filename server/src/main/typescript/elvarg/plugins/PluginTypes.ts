@@ -86,6 +86,7 @@ export interface PluginPlayerLogoutEvent {
 export type PluginSocialPacketEvent = {
   player: any;
   handled: boolean;
+  // Every text is as typed: "<", ">" and "@" are not escaped, so show it through Misc.escapeTags.
   packet:
     | { type: "clan_chat"; clanType: number; text: string }
     | { type: "clan_channel_action"; action: "kick" | "ban" | "mute"; name: string; value: number }
@@ -94,7 +95,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
-    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
+    // Cut to 80.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 
@@ -306,6 +307,8 @@ export interface PluginNpcDeathEvent {
   lastDamager?: any;
   /** The weapon `lastDamager` held as the NPC began dying (-1 for none), not whatever they swapped to since. */
   lastDamagerWeaponId?: number;
+  /** The player who attacked the npc last (Combat.getLastToAttack): a 0 counts, a burn, recoil or thrall does not. */
+  lastToAttack?: any;
   npc: any;
   npcId: number;
   location: { x: number; y: number; z: number };
@@ -326,6 +329,11 @@ export interface PluginNpcBeforeDeathEvent {
    * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
    */
   animateAtOnce?: boolean;
+  /**
+   * Set by a plugin whose NPC dies on live with the killing hit's own tick: the death animation and its sound
+   * play here, not on the death task's first run the tick after. `deathTicks` still counts from the animation.
+   */
+  animateNow?: boolean;
 }
 
 /**
@@ -346,6 +354,20 @@ export interface PluginNpcDeathAnimationEvent {
 export interface PluginNpcHitModifyEvent {
   npc: any;
   hit: any;
+}
+
+/**
+ * A hit being rolled at an NPC, before any of its hitsplats, burns and other status damage included
+ * (hit.isStatusDamage()): set `immune` when nothing of it can hurt the
+ * NPC now. Every hitsplat is then a 0 from the roll, so it pays no damage XP; the hit keeps what they would
+ * have done (PendingHit.getBlockedDamage). A hit rolled before the immunity began still lands in full.
+ */
+export interface PluginNpcImmuneEvent {
+  npc: any;
+  hit: any;
+  combatType: any;
+  attacker: any;
+  immune: boolean;
 }
 
 /** A hit about to land on a player; handlers may change `hit` (e.g. setTotalDamage) as for NPCs. */
@@ -574,15 +596,20 @@ export interface PluginCanShopEvent {
   allow: boolean | null;
 }
 
+/** Asked once, as the death begins: a death is judged by where it began (PlayerDeathTask). */
 export interface PluginShouldDropItemsOnDeathEvent {
   player: any;
   killer: any;
   shouldDrop: boolean | null;
+  /** Only the Items Kept on Death screen asks, and no death has begun: answer for where the player is now, and remember nothing. */
+  preview: boolean;
 }
 
 export interface PluginShouldKeepItemOnDeathEvent {
   player: any;
   item: any;
+  /** The death's player killer, null for a death to no player (PvM), undefined when the caller doesn't say. */
+  killer?: any;
   keep: boolean | null;
 }
 
@@ -593,6 +620,8 @@ export interface PluginPlayerDeathItemDropEvent {
   /** Whether the item is one the death keeps (protected), rather than one it loses. */
   kept: boolean;
   location: any;
+  /** The area the death's drops lie in with `location` (PlayerDeathTask.dropArea); null is the open world. Set by core. */
+  area?: any;
   shouldDropItems: boolean;
   /** Whether core would create a normal floor item for this item. */
   dropEligible: boolean;
@@ -615,6 +644,10 @@ export interface PluginPlayerDeathDropsEvent {
   location: any;
   items: any[];
   untradeables: any[];
+  /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
+  extras?: any[];
+  /** The items that were untradeable as the player carried them, whatever a hook made of them (an unimbued ring), and the `extras` beside them (its coins). */
+  fromUntradeables?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }
@@ -624,6 +657,8 @@ export interface PluginCanEquipEvent {
   slot: number;
   item: any;
   allow: boolean | null;
+  /** The item came by itself (an Ava's device's find), not by a click: answer without a message or a penalty. */
+  unprompted: boolean;
 }
 
 export interface PluginCanUnequipEvent {
@@ -631,12 +666,14 @@ export interface PluginCanUnequipEvent {
   slot: number;
   item: any;
   allow: boolean | null;
+  /** The item whose Wield or Wear pushes this one off; null when it is only taken off. */
+  replacement: any;
 }
 
 export interface PluginPlayerDeathEvent {
   player: any;
   killer: any;
-  /** Whether the player lost items (a dangerous death); false for a safe one (minigames). */
+  /** Whether the death itself took items; false in a safe place (minigames) and where the content takes them later (raids). */
   itemsLost?: boolean;
   handled: boolean;
 }
@@ -649,6 +686,8 @@ export interface PluginPlayerBeforeDeathEvent {
   announce?: boolean;
   /** The line the respawn tick prints instead of "Oh dear, you are dead!" (a safe minigame's own). */
   message?: string;
+  /** Ticks to wait before the death animation instead of PlayerDeathTask.DEATH_DELAY_TICKS (0: the Wintertodt's cold). */
+  delay?: number;
 }
 
 export interface PluginPlayerOptionEvent {
@@ -942,6 +981,10 @@ export interface PluginGroundItemInteractionEvent {
   clickType: number;
   location: { x: number; y: number; z: number };
   handled: boolean;
+  /** A pickup only: "telegrab" when Telekinetic Grab brings the item, which always goes to the inventory. */
+  source?: "pickup" | "telegrab";
+  /** A pickup only: the spell is being cast and nothing is taken yet (onGroundItemPickup's `atCast`). */
+  casting?: boolean;
 }
 
 export interface PluginItemActionEvent {
@@ -969,8 +1012,9 @@ export interface PluginItemDropEvent {
   slot: number;
   dropToGround: boolean;
   /** How the dropped stack lies on the floor, if not as an ordinary drop: a policy may keep it the owner's
-   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour). */
-  ground?: { goesGlobal?: boolean; despawnDelay?: number };
+   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour).
+   * `public` decides whether everyone sees it at once, instead of the Wilderness doing so. */
+  ground?: { goesGlobal?: boolean; despawnDelay?: number; public?: boolean };
   handled: boolean;
 }
 
@@ -1085,10 +1129,17 @@ export interface PluginCombatDamageProvider {
 export interface PluginBonusEvent {
   player: any;
   bonuses: number[];
+  /** Who the hit being worked out is for; null for the worn totals (the equipment stats screen). */
+  target: any | null;
 }
 
 export interface PluginBonusProvider {
   apply(event: PluginBonusEvent): void;
+  /**
+   * For a bonus that isn't for every target: true when a hit on `target` counts other bonuses than the worn
+   * totals. The bonuses are then worked out again for that hit, with `target` set.
+   */
+  differsAgainst?(player: any, target: any): boolean;
 }
 
 export interface PluginRangedAmmoResolver {
@@ -1236,6 +1287,8 @@ export interface PluginApi {
    * as flat armour) run before all others, so content that reads or spends the damage sees it.
    */
   onNpcHitModify(handler: (event: PluginNpcHitModifyEvent) => void, options?: { stage?: "base" }): void;
+  /** Asked as a hit is rolled at an NPC whose present id (its form's, when transformed) is one of `npcIds`. */
+  onNpcImmune(npcIds: number | readonly number[], handler: (event: PluginNpcImmuneEvent) => void): void;
   onPlayerHitModify(handler: (event: PluginPlayerHitModifyEvent) => void): void;
   onCanAttack(handler: (event: PluginCanAttackEvent) => void): void;
   onCanTeleport(handler: (event: PluginCanTeleportEvent) => void): void;
@@ -1321,7 +1374,12 @@ export interface PluginApi {
     clickType: number,
     handler: (event: PluginGroundItemInteractionEvent) => void | boolean
   ): void;
-  onGroundItemPickup(handler: (event: PluginGroundItemInteractionEvent) => void | boolean): void;
+  /**
+   * An item is about to be taken, by hand or as Telekinetic Grab lands (`event.source`); `event.handled` stops it.
+   * With `atCast` the handler is also asked as the spell is cast (`event.casting`), so a refusal costs no runes: it
+   * then only sets `handled` and says why, or leaves everything as it is.
+   */
+  onGroundItemPickup(handler: (event: PluginGroundItemInteractionEvent) => void | boolean, options?: { atCast?: boolean }): void;
   onItemOnObject(handler: (event: PluginItemOnObjectEvent) => void, filter?: PluginItemUseFilter): void;
   /** Matches exact item and object names. Return false to fall through. */
   onItemOnObject(itemName: string, objectName: string, handler: (event: PluginItemOnObjectEvent) => void | boolean, filter?: PluginItemUseFilter): void;
@@ -1453,7 +1511,8 @@ export interface PluginApi {
   ): void;
   /**
    * Replace a region with in-memory map data (decoded terrain and loc files), reload its
-   * clipping and stream it to connected players. Returns false when it was refused.
+   * clipping and stream it to connected players (an official client can't load it and gets its
+   * objects one by one: NativeClientMap). Returns false when it was refused.
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
   /**
@@ -1476,10 +1535,18 @@ export interface PluginApi {
     options?: { name?: string; aliases?: string[]; unit?: string }
   ): void;
   /**
-   * Save and restore this player attribute; values must be JSON-compatible.
+   * Save and restore this player attribute; values must be JSON-compatible. A part that isn't is left out of the save and logged.
    * With a default, a value equal to it isn't saved, and a save without the key loads it.
+   * A saved attribute no plugin registers on this world isn't loaded, and stays in the save as it is.
+   * `boundToPlace` is for the mark of being in a room or a scene, which moves the player out at login:
+   * a player who loads away from where it was saved doesn't get it (see displacedAttribute).
    */
-  persistAttribute(key: string, defaultValue?: unknown): void;
+  persistAttribute(key: string, defaultValue?: unknown, options?: { boundToPlace?: boolean }): void;
+  /**
+   * The value of a `boundToPlace` attribute this login left out, because the player loaded somewhere
+   * else than it was saved: content that lends items or takes a fee settles it without moving them.
+   */
+  displacedAttribute(player: any, key: string): unknown;
   setPlayerPersistence(persistence: PlayerPersistence): void;
   setExperienceRate(rate: number): void;
   /**
@@ -1527,11 +1594,13 @@ export interface PluginApi {
   emitCanDrink(player: any, itemId: number): boolean | null;
   emitCanBank(player: any, source?: string): boolean | null;
   emitCanBankItem(player: any, item: any, options?: { quiet?: boolean; container?: any; slot?: number; bulk?: boolean; emptyAll?: boolean }): boolean | null;
-  emitShouldKeepItemOnDeath(player: any, item: any): boolean | null;
+  emitShouldKeepItemOnDeath(player: any, item: any, killer?: any): boolean | null;
   emitFiremakingBlocked(event: PluginFiremakingBlockedEvent): boolean;
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
   emitNpcInteraction(event: PluginNpcInteractionEvent): boolean;
+  /** Whether the player's loc or NPC option handlers are running right now (not a task they started). */
+  inLocOrNpcInteraction(player: any): boolean;
   emitWorldEntityInteraction(event: PluginWorldEntityInteractionEvent): boolean;
   emitNpcAttackOption(event: PluginNpcAttackOptionEvent): boolean;
   /** Runs the item-on-object handlers as a use would (a bot cooking on a range). */
@@ -1638,8 +1707,13 @@ export interface PluginApi {
   registerSpecialEnergyCostModifier(
     modifier: (entity: any, cost: number) => number
   ): void;
+  /**
+   * Reduces a hit as it lands, or reacts to it. `reducesRoll`: it only changes the damage, so it is also asked about
+   * a splat that lands as 0 because the ones before it took the last hitpoints (`context.landsAsNothing`).
+   */
   registerIncomingDamageModifier(
-    modifier: (entity: any, hitDamage: any) => void
+    modifier: (entity: any, hitDamage: any, context: any) => void,
+    options?: { reducesRoll?: boolean }
   ): void;
   /** Reduces an NPC/environmental Prayer drain; return the points actually drained. */
   registerPrayerDrainModifier(
@@ -1667,10 +1741,11 @@ export interface PluginApi {
   registerCombatSpecial(definition: PluginCombatSpecialDefinition): void;
   registerCombatMethodResolver(resolver: PluginCombatMethodResolver): void;
   /**
-   * Makes an NPC menu option start a fight as "Attack" does, for every NPC that has it (the
-   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them.
+   * Makes an NPC menu option start a fight as "Attack" does on the NPCs with these ids (the
+   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them. Any other
+   * NPC's option of the same name stays an ordinary one.
    */
-  registerNpcCombatOption(option: string): void;
+  registerNpcCombatOption(option: string, npcIds: number | number[]): void;
   /**
    * Registers a combat method provider for one or more NPC IDs.
    * @param npcIds identifiers to bring under this method
@@ -1710,6 +1785,7 @@ export interface PluginCoreApi {
   applyPrayerDrainModifiers(entity: any, amount: number, context?: any): number;
   /** Who an attacker's hit is judged against: an area hit's own victim while it is rolled, else the combat target. */
   hitTargetOf(attacker: any): any;
+  withHitVictim<T>(attacker: any, victim: any, build: () => T): T;
   CombatEquipment: any;
   CanAttackResponse: any;
   CombatType: any;
@@ -1779,6 +1855,8 @@ export interface PluginCoreApi {
   SecondsTimer: typeof import("../game/model/SecondsTimer").SecondsTimer;
   Sound: any;
   Sounds: any;
+  NpcCombatSounds: typeof import("../game/definition/NpcCombatSounds").NpcCombatSounds;
+  EquipmentSounds: typeof import("../game/definition/EquipmentSounds").EquipmentSounds;
   Location: any;
   Mobile: any;
   encodeCharacterList: typeof import("../net/protocol/ClientProtocol").encodeCharacterList;

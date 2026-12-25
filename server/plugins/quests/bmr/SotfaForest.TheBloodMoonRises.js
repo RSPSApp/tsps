@@ -6,6 +6,8 @@
  * Sections are data in SECTIONS: where the player arrives and what spawns, so a later section
  * adds an entry and its own handlers, not a new flow.
  */
+const calledOffDeath = require("./Death.TheBloodMoonRises");
+
 const STATE_ATTRIBUTE = "quest.the_blood_moon_rises.sotfa-forest";
 const IN_FOREST_VARBIT = 15604;
 const SECTION_VARBIT = 15605;
@@ -105,6 +107,9 @@ const SERPENT_MESSAGES = Object.freeze({
 // Spines (item 33790): 50 on the floor on arrival; nylocas come in from both sides in waves, grey (melee) and
 // green (ranged), and only a hit of their own style hurts them (the Wiki: as in the Theatre of Blood).
 const SPINE_ITEM = 33790, SPINE_COUNT = 50, SPINE_TILE = Object.freeze({ x: 2908, y: 7837 });
+// The nest's Dead venator gives fifty more (the Wiki). I found no harvest of it on rsprox.net or rsprox.com, so it has no
+// animation or message.
+const DEAD_VENATOR = 61970;
 const NYLOCAS = Object.freeze({ melee: { incoming: 16234, fighting: 16236 }, ranged: { incoming: 16235, fighting: 16237 } });
 const NYLOCAS_TURN_TICKS = 1;
 const NYLOCAS_WAVES = Object.freeze([ // [tick after arrival, style, x, y] (rsprox 4288: arrival 20845, adds 20857-20941)
@@ -290,7 +295,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     tellBox(player, TREE_MESSAGES.axe, BRONZE_AXE);
   }
 
-  function treeEvent(event) {
+  function propEvent(event) {
     const player = event.player;
     const scene = player && sceneOf(player);
     if (!scene || event.handled || event.clickType !== 1 || !event.object) return;
@@ -299,6 +304,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     else if (TREE_STUMP.includes(id)) { event.handled = true; climb(scene, event.object); }
     else if (id === AXE_STUMP) { event.handled = true; takeAxe(scene, event.object); }
     else if (id === ROPE_TREE_TIED) { event.handled = true; swing(scene); }
+    else if (id === DEAD_VENATOR) { event.handled = true; harvestVenator(player); }
   }
 
   function tickAxeStump(scene) {
@@ -471,6 +477,26 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     }
   }
 
+  /** Fifty spines from the Dead venator, as often as they are needed. */
+  function harvestVenator(player) {
+    const inventory = player.getInventory();
+    if (!hasRoom(inventory, SPINE_ITEM)) { player.sendMessage(TICK_MESSAGES.full); return; }
+    inventory.adds(SPINE_ITEM, SPINE_COUNT);
+  }
+
+  /** Spines stay in the nest: the pack and the hand are emptied of them (rsprox 4288: the door at 21002, gone at 21004). */
+  function takeSpines(player) {
+    const { BonusManager, Equipment, EquipPacketListener, Flag } = api.core;
+    const inventory = player.getInventory(), equipment = player.getEquipment();
+    const carried = inventory.getAmount(SPINE_ITEM);
+    if (carried > 0) inventory.deleteNumber(SPINE_ITEM, carried);
+    if (equipment.getItems()[Equipment.WEAPON_SLOT]?.getId?.() !== SPINE_ITEM) return;
+    equipment.setItem(Equipment.WEAPON_SLOT, new Item(-1, 0)).refreshItems();
+    EquipPacketListener.resetWeapon(player, true);
+    BonusManager.update(player);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
   /** Every wave has come and none of them still stands. */
   function nylocasDefeated(scene) {
     const run = runOf(scene).nylocas;
@@ -612,7 +638,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const scene = open(player, [CAMP.x, CAMP.y, 0]);
     const manager = api.getItemOnGroundManager?.();
     if (manager?.registerLocation) {
-      manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0]));
+      Scenes.prop(manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0])));
     }
     return scene;
   }
@@ -644,17 +670,18 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   /**
    * A death in the forest is not one: the player wakes at the start of the section they were in, in a fresh copy,
    * with everything they carried (the Wiki, Vampyrium: "respawn at predetermined checkpoints with all your items
-   * kept"). No recording shows a death here, so there is no message.
+   * kept"). It counts against a Hardcore all the same. No recording shows a death here, so there is no message.
    */
   function playerDied(event) {
     const player = event?.player;
     const scene = player && sceneOf(player);
     if (!scene || !state(player)?.started) return;
     event.preventDeath = true;
+    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
+    calledOffDeath(api, player);
     player.getCombat()?.getHitQueue?.()?.clear?.();
     player.getCombat()?.reset?.();
     Scenes.end(player, false);
-    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
     resume(player);
   }
 
@@ -676,13 +703,15 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!current?.started || !scene || stage(player) !== STAGE.BLOOD_HUNT) return false;
     const id = event.definition?.id ?? event.objectId;
     if (!event.location) return false;
-    const at = Scenes.toSource(player, event.location);
+    // A click's `location` is a plain { x, y, z } (ObjectActionPacketListener).
+    const at = Scenes.toSource(player, new Location(event.location.x, event.location.y, event.location.z));
     const entry = DOORS.find((d) => d.id === id && d.x === at.getX() && d.y === at.getY());
     if (!entry) return false;
     event.handled = true;
     if (current.section !== entry.from) return true;
     if (entry.from === 1 && !vyresDefeated(scene)) { player.sendMessage(VYRES_REMAIN); return true; }
     if (entry.from === 5 && !nylocasDefeated(scene)) { player.sendMessage(NYLOCAS_REMAIN); return true; }
+    if (entry.from === 5) takeSpines(player);
     if (!entry.message) player.sendMessage(DELVE_MESSAGE);
     if (entry.to === 7) { finish(player); return true; }
     if (entry.message) player.sendMessage(entry.message);
@@ -708,7 +737,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   api.onItemAction("Tick", { Remove: pluckTick });
   api.onObjectInteraction((event) => {
     if (event.handled || event.clickType !== 1 || !event.player) return;
-    if (!door(event)) treeEvent(event);
+    if (!door(event)) propEvent(event);
   });
   return { prepare, begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS, IN_FOREST_VARBIT };
 };

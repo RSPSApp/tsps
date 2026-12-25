@@ -76,6 +76,7 @@ before(async () => {
   require("../plugins/combat/ElementalSpells.plugin").register(api);
   // A weapon's own spell (the Fang of the hound's Flames of Cerberus) and its own weakness handler.
   require("../plugins/items/FangOfTheHound.plugin").register(api);
+
   Common = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
 });
 
@@ -249,6 +250,11 @@ test("magic damage nodes: +1% magic damage each (tripled by Tumeken's shadow) an
   assert.equal(modifiers.magicDamage(pacts, 40), 60, "two nodes: +20 permille");
   wield(pacts, I().TUMEKENS_SHADOW);
   assert.equal(modifiers.magicDamage(pacts, 40), 100, "x3 with the shadow");
+  // "This bonus is multiplied by the Tumeken's Shadow special effect", which multiplies nothing against a player.
+  pacts.getCombat().setTarget(others[0]);
+  assert.equal(modifiers.magicDamage(pacts, 40), 60, "against a player");
+  pacts.getCombat().setTarget(npc());
+  assert.equal(modifiers.magicDamage(pacts, 40), 100, "against a monster");
   for (const modifier of [modifiers.magicAccuracy, modifiers.meleeAccuracy, modifiers.rangedAccuracy]) {
     assert.equal(Math.round(modifier(pacts, 1000)), 1200);
   }
@@ -364,6 +370,23 @@ test("a landed fire spell burns and bounces: the spell itself hits two neighbour
   }
   assert.equal(queued.length, 2);
   ticks(4);
+});
+
+test("the fire spells' burn asks first, and takes hold of every monster nobody refuses it for", () => {
+  const { pacts } = cast("fireburnimmune", "talent_fire_spell_burn_bounce");
+  pacts.getLocalNpcs = () => [];
+  const refused = new NPC(HILL_GIANT, new Location(3200, 3200, 0));
+  custom["league-pacts:burn"] = [(query) => { if (query.target === refused) query.allow = false; }];
+  const took = [core.NpcIdentifiers.CERBERUS, HILL_GIANT, "refused"].map((id) => {
+    const target = id === "refused" ? refused : new NPC(id, new Location(3200, 3200, 0));
+    target.isRegistered = () => true;
+    let damage = 0;
+    target.getCombat().getHitQueue().addPendingDamage = (hits) => { for (const hit of hits) damage += hit.getDamage(); };
+    hooks.onCombatHitResolved(landed(pacts, target, "FIRE_SURGE", 10));
+    ticks(4);
+    return damage;
+  });
+  assert.deepEqual(took, [1, 1, 0], "Cerberus and a hill giant burn, the one refused does not");
 });
 
 test("the bounce reaches the recorded offsets in a multi area, by the real attack rules (rsprox 4086)", (t) => {

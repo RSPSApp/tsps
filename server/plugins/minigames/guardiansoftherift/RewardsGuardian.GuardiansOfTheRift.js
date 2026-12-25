@@ -11,6 +11,8 @@
  *   out: mesbox "There doesn't seem to be anything else in the rift for you."
  * - Big-search: the animation, and three ticks later up to five rewards at once.
  * - With nothing to search: mesbox "There doesn't seem to be anything in the rift for you."
+ * - Every search needs two free slots, even for runes already held: a Big-search stops at its third
+ *   reward with the mesbox "You'll need two free inventory spaces to keep searching the rift." (1840 t9559).
  * Wiki: a search costs an elemental and a catalytic point, and 25 abyssal pearls used on the
  * Rewards Guardian buy one more roll (Search and Big-search spend only points); the tables are in
  * data/guardians-of-the-rift-rewards.json (the rare table rolls apart from the main one; a pouch
@@ -23,11 +25,14 @@ const Records = require("./Records.GuardiansOfTheRift");
 const DATA = require("../data/guardians-of-the-rift-rewards.json");
 const DIARY = require("../data/atlax-diary");
 const { openIndexedBook } = require("../../quests/QuestRuntime");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const BIG_SEARCH = 5;
 const SEARCH_TICKS = 3;
 const LOOT_SOUND = 2581;
 const INTRICATE_FREE_SLOTS = 2;
+/** One for the rare table and one for the main table; the Pets plugin places a pet itself. */
+const SEARCH_FREE_SLOTS = 2;
 /** Wiki: 25 abyssal pearls used on the Rewards Guardian buy one roll. */
 const PEARL_SEARCH_COST = 25;
 /** "once" rewards and the gotr_perm_0/gotr_rewards_perm varbits that remember them. */
@@ -43,9 +48,7 @@ function itemName(id) {
 }
 
 function owns(player, itemId) {
-  const { Bank } = Shared.core();
-  return player.getInventory().contains(itemId) || player.getEquipment().contains(itemId)
-    || player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.contains?.(itemId));
+  return Shared.core().Bank.owns(player, itemId);
 }
 
 function questDone(player, key) {
@@ -139,16 +142,10 @@ function rollSearch(player) {
 
 // ------------------------------------------------------------------ giving
 
-/** Free slots a set of rewards needs: none for a stack already held (a pet may need one). */
-function slotsNeeded(player, rewards) {
-  const inventory = player.getInventory();
-  return rewards.filter((reward) => {
-    const itemId = Shared.obj(reward.item);
-    return !(Shared.core().ItemDefinition.forId(itemId)?.isStackable?.() && inventory.contains(itemId));
-  }).length;
-}
+/** The intricate pouch's hard clue scroll. */
+const HARD_CLUE = "trail_clue_hard_map001";
 
-/** Gives one reward the inventory has been checked to hold. */
+/** Gives one reward of a search. */
 function give(player, reward) {
   const itemId = Shared.obj(reward.item);
   if (reward.pet) {
@@ -159,11 +156,15 @@ function give(player, reward) {
   // The loot line goes out before the inventory update: RuneLite's loot tracker snapshots the
   // inventory on it and records what the next update adds.
   Shared.spam(player, `You found some loot: ${reward.amount} x ${itemName(itemId)}`);
+  hand(player, reward, itemId);
+  return true;
+}
+
+function hand(player, reward, itemId = Shared.obj(reward.item)) {
   player.getInventory().adds(itemId, reward.amount);
   player.getInventory().refreshItems();
   if (reward.once && ONCE_VARBITS[reward.item]) Records.setSetting(player, ONCE_VARBITS[reward.item], 1);
   Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId, amount: reward.amount });
-  return true;
 }
 
 function searchesLeft(player) {
@@ -194,19 +195,21 @@ function payWithPearls(player) {
   return Records.spendPearls(player, PEARL_SEARCH_COST);
 }
 
+function hasRoom(player) {
+  if (player.getInventory().getFreeSlots() >= SEARCH_FREE_SLOTS) return true;
+  Shared.statement(player, "You'll need two free inventory spaces to keep searching the rift.");
+  return false;
+}
+
 /**
- * One search: the whole roll must fit before anything is given, then it is paid for and every
- * reward handed over. False when it can't be paid for or there's no room.
+ * One search: the free slots are asked for first, then it is paid for, rolled and every reward
+ * handed over. False when it can't be paid for or there's no room.
  */
 function searchOnce(player, pay = payWithPoints) {
   if (pay === payWithPoints ? !canSearch(player) : Records.pearls(player) < PEARL_SEARCH_COST) return false;
+  if (!hasRoom(player) || !pay(player)) return false;
   const rewards = rollSearch(player);
   for (const reward of rewards) if (reward.item === Shared.ITEM.PEARL) reward.amount = boostedPearls(player, reward.amount);
-  if (slotsNeeded(player, rewards) > player.getInventory().getFreeSlots()) {
-    player.getInventory().full();
-    return false;
-  }
-  if (!pay(player)) return false;
   Records.addSearches(player, 1);
   for (const reward of rewards) give(player, reward);
   return true;
@@ -230,6 +233,7 @@ function search({ player, objectId }) {
     Shared.statement(player, "There doesn't seem to be anything in the rift for you.");
     return true;
   }
+  if (!hasRoom(player)) return true;
   let next = 1;
   Shared.startAction(player, "search", (ticks) => {
     if (ticks === 1) Shared.animate(player, "picking_low_shorter");
@@ -255,6 +259,7 @@ function bigSearch({ player, objectId }) {
     Shared.statement(player, "There doesn't seem to be anything in the rift for you.");
     return true;
   }
+  if (!hasRoom(player)) return true;
   Shared.startAction(player, "big-search", (ticks) => {
     if (ticks === 1) Shared.animate(player, "picking_low_shorter");
     if (ticks < 1 + SEARCH_TICKS) return true;
@@ -280,6 +285,7 @@ function pearlsOnRift({ player, objectId }) {
     player.sendMessage(`You need ${PEARL_SEARCH_COST} abyssal pearls to search the rift with them.`);
     return true;
   }
+  if (!hasRoom(player)) return true;
   Shared.startAction(player, "pearl-search", (ticks) => {
     if (ticks === 1) Shared.animate(player, "picking_low_shorter");
     if (ticks < 1 + SEARCH_TICKS) return true;
@@ -331,6 +337,10 @@ function rollIntricate(player) {
   return rewards;
 }
 
+/**
+ * No loot line, unlike the rift. A clue: "You find a clue scroll at the bottom of the pouch." (spam, for a scroll box
+ * too), and the item box shows it beside the other item (rsprox 243/921873 t12463, 243/923088 t4581).
+ */
 function openPouch({ player }) {
   const inventory = player.getInventory();
   if (inventory.getFreeSlots() < INTRICATE_FREE_SLOTS) {
@@ -339,9 +349,19 @@ function openPouch({ player }) {
   }
   const rewards = rollIntricate(player);
   inventory.delete(Shared.obj("gotr_intricate_pouch"), 1);
-  for (const reward of rewards) give(player, reward);
+  let clue = null;
+  for (const reward of rewards) {
+    if (reward.item !== HARD_CLUE) {
+      hand(player, reward);
+      continue;
+    }
+    clue = awardClue(Shared.api(), player, "hard", Shared.obj(HARD_CLUE));
+    if (clue === null) continue;
+    Shared.spam(player, "You find a clue scroll at the bottom of the pouch.");
+    hand(player, reward, clue);
+  }
   // The box shows what was inside, not the pouch.
-  Shared.itemStatement(player, rewards[0].item, "You open the intricate pouch and find something inside!");
+  Shared.itemStatement(player, rewards[0].item, "You open the intricate pouch and find something inside!", clue);
   return true;
 }
 

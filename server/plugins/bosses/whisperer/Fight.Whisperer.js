@@ -24,7 +24,11 @@ class Fight {
     this.events = [];
     this.tentacles = [];
     this.awakened = session.awakened ? Common.data.awakened : null;
-    this.thresholds = this.awakened?.thresholds ?? Common.data.thresholds;
+    this.quest = session.quest ? Common.data.questFight : null;
+    /** The numbers the awakened or the quest's fight has instead of the post-quest one's. */
+    this.variant = this.awakened ?? this.quest;
+    this.npcs = Common.formsOf(session);
+    this.thresholds = this.variant?.thresholds ?? Common.data.thresholds;
     this.rotation = this.awakened ? this.awakened.rotations[Common.random(0, 1)]
       : Common.random(0, 1) ? ['screech', 'souls', 'seeds'] : ['seeds', 'screech', 'souls'];
     this.startCycle = Common.core.World.getProcessCycle();
@@ -63,7 +67,7 @@ class Fight {
     }
     this.at(4, () => {
       this.waking = false;
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+      this.boss.setNpcTransformationId(this.npcs.boss);
       this.boss.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
     });
   }
@@ -118,8 +122,14 @@ class Fight {
     else if (!this.awakened)
       this.changeSanity(1);
   }
+  /** Whether the player stands in the fight's cathedral, in the realm it is in now. */
+  playerInRealm() {
+    const { arena: [minX, maxX, ...rest], realmOffset } = Common.data.site, offset = this.shadow ? realmOffset : 0;
+    return Common.inBounds([minX - offset, maxX - offset, ...rest], this.player.getLocation());
+  }
   setShadow(shadow) {
-    if (this.shadow === shadow)
+    // A player already moved elsewhere stays there; the session ends as they are processed.
+    if (this.shadow === shadow || !this.playerInRealm())
       return;
     const offset = Common.data.site.realmOffset * (shadow ? -1 : 1);
     const move = (entity, inView = false) => {
@@ -131,7 +141,9 @@ class Fight {
     move(this.player);
     // Capture 3285: the boss telejumps between the realms and stays in view (a plain moveTo
     // hides it for a tick); the tentacles are removed and added again, as a moveTo does.
-    move(this.boss, true);
+    // Beaten, she stays in the Shadow Realm: out of view once the player is back (3281, 5850).
+    if (!this.over)
+      move(this.boss, true);
     for (const tentacle of this.tentacles) {
       move(tentacle.npc);
       tentacle.x += offset;
@@ -139,7 +151,8 @@ class Fight {
     }
     this.shadow = shadow;
     // Capture 3281: the boss swaps slot 0 to 49220 in the Shadow Realm, tentacles add two slots.
-    Common.models(this.boss, shadow ? [Common.data.models.bossShadowSlot0] : null);
+    if (!this.over)
+      Common.models(this.boss, shadow ? [Common.data.models.bossShadowSlot0] : null);
     for (const tentacle of this.tentacles)
       Common.models(tentacle.npc, shadow ? Common.data.models.tentacleShadow : null);
     this.entrance(shadow ? Common.data.objects.entranceShadow : Common.data.objects.escape);
@@ -181,8 +194,8 @@ class Fight {
       if (!this.pursuitCancelled)
         return;
     }
-    if (this.boss.getNpcTransformationId() === Common.data.npcs.melee && this.tick >= this.bindingFormUntil)
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+    if (this.boss.getNpcTransformationId() === this.npcs.melee && this.tick >= this.bindingFormUntil)
+      this.boss.setNpcTransformationId(this.npcs.boss);
     if (this.inMelee()) {
       if (this.tick >= this.nextAttack)
         this.melee();
@@ -205,8 +218,8 @@ class Fight {
     return dx + dy <= 1;
   }
   volley() {
-    if (this.boss.getNpcTransformationId() === Common.data.npcs.melee)
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+    if (this.boss.getNpcTransformationId() === this.npcs.melee)
+      this.boss.setNpcTransformationId(this.npcs.boss);
     const base = Common.random(0, 1) ? 'magic' : 'ranged';
     const pattern = this.pattern(base);
     const hand = this.enraged ? this.attacks % 2 : 0;
@@ -227,7 +240,7 @@ class Fight {
     }));
     if (!this.enraged)
       this.at(pattern.length + 2, () => this.spawnTentacles());
-    this.nextAttack = this.tick + (this.enraged ? 2 : 10);
+    this.nextAttack = this.tick + (this.enraged ? this.quest?.enragedAttackTicks ?? 2 : 10);
   }
   impact(style) {
     if (!this.alive())
@@ -246,7 +259,9 @@ class Fight {
     // reactions once; the constructor still performs the accuracy roll.
     Common.sound(this.player, Common.data.sounds[style === 'magic' ? 'magicImpact' : 'rangedImpact']);
     const hit = new PendingHit(this.boss, this.player, method, { delay: 0, damage: 0 });
-    CombatFactory.applyStyleDamage(hit, (this.awakened ?? Common.data).maxHit[style]);
+    // That sound replaces the player's block sound and hurt voice (rsprox 229/911000 tick 76, 226/01703 tick 15883).
+    hit.silentImpact = true;
+    CombatFactory.applyStyleDamage(hit, (this.variant ?? Common.data).maxHit[style]);
     if (Common.protectedFrom(this.player, style)) {
       for (const part of hit.getHits())
         part.setDamage(0);
@@ -280,7 +295,7 @@ class Fight {
     const protectedMelee = Common.protectedFrom(this.player, 'melee');
     const damage = this.awakened
       ? Common.random(...(protectedMelee ? this.awakened.protectedMelee : this.awakened.melee))
-      : Common.random(28, 42);
+      : Common.random(...(this.quest?.melee ?? [28, 42]));
     // Tentacular describes roughly one-third mitigation. Exact rounding and
     // the ordinary roll distribution remain unmeasured.
     const amount = protectedMelee && !this.awakened ? Math.floor(damage * 2 / 3) : damage;
@@ -296,7 +311,7 @@ class Fight {
     const geometry = Common.data.binding;
     this.pursuitAt = this.tick + geometry.pursuitTicks;
     this.boss.getMovementQueue().reset();
-    this.boss.setNpcTransformationId(Common.data.npcs.melee);
+    this.boss.setNpcTransformationId(this.npcs.melee);
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.binding));
     this.boss.performGraphic(new Common.core.Graphic(Common.data.graphics.bindingCast, 0, 120));
     Common.sound(this.player, Common.data.sounds.bindCast);
@@ -322,7 +337,7 @@ class Fight {
     if (this.boss.getTimers().has(TimerKey.FREEZE)) {
       this.player.getTimers().cancel(TimerKey.FREEZE);
       this.boundUntil = 0;
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+      this.boss.setNpcTransformationId(this.npcs.boss);
       return;
     }
     if (this.pursuitCancelled)
@@ -330,7 +345,7 @@ class Fight {
     if (this.completed >= 3 && this.boss.getHitpoints() < 100) {
       this.boss.getMovementQueue().reset();
       this.pursuitCancelled = true;
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+      this.boss.setNpcTransformationId(this.npcs.boss);
       // Independently normal captures restore form at cancellation and
       // launch the first auto two ticks later (volley schedules at +1).
       this.nextAttack = this.tick + 1;
@@ -411,7 +426,7 @@ class Fight {
         for (let step = 1; step <= 4; step++) {
           if (p.getX() === t.x + dx * step && p.getY() === t.y + dy * step) {
             t.wave.hit = true;
-            Common.damage(this, this.awakened?.tentacleDamage ?? 20, this.awakened?.tentacleDamage ?? 20);
+            Common.damage(this, this.variant?.tentacleDamage ?? 20, this.variant?.tentacleDamage ?? 20);
             break;
           }
         }
@@ -439,6 +454,8 @@ class Fight {
     Common.sync(this);
   }
   fadeOutOfShadow() {
+    if (this.session.ended || !this.player.isRegistered())
+      return;
     const fade = Common.data.killFade, sender = this.player.getPacketSender();
     sender.sendClientScript(fade.script, 0, 255, 0, 0, fade.cycles);
     Common.sound(this.player, fade.sound);
@@ -476,12 +493,12 @@ function beforeDeath(event) {
     fight.enraged = true;
     fight.events = fight.events.filter(event => event.launched);
     fight.boundUntil = 0;
-    if (fight.boss.getNpcTransformationId() === Common.data.npcs.melee)
-      fight.boss.setNpcTransformationId(Common.data.npcs.boss);
+    if (fight.boss.getNpcTransformationId() === fight.npcs.melee)
+      fight.boss.setNpcTransformationId(fight.npcs.boss);
     fight.boss.getMovementQueue().reset();
     fight.clearTentacles();
     Specials.clear(fight);
-    const restored = fight.awakened?.enrageHitpoints ?? 140;
+    const restored = fight.variant?.enrageHitpoints ?? 140;
     // The enrage's hitpoints are a phase, not her own pool, so she keeps the combat XP bonus of her
     // full hitpoints (docs/combat-xp-bonus.md).
     fight.boss.setCombatXpMultiplier(fight.boss.getCombatXpMultiplier());
@@ -517,13 +534,12 @@ function modifyHit({ npc, hit }) {
         part.setDamage(0);
   }
   else if (fight.special)
-    for (const part of hit.getHits())
-      part.setDamage(Math.floor(part.getDamage() * (fight.shadow ? .4 : .3)));
+    hit.multiplyRolls(fight.shadow ? .4 : .3);
   hit.updateTotalDamage();
 }
 function dropContext({ player, npc, context }) {
   const fight = fightOf(npc);
-  if (context && fight && fight.over && !fight.stopped && !fight.session.ended && fight.session.fight === fight && npc === fight.boss && player === fight.player)
+  if (context && fight && fight.over && npc === fight.boss && player === fight.player)
     context.perfectKill = fight.perfectKill;
 }
 function bindingCounter(event) {
@@ -535,6 +551,39 @@ function bindingCounter(event) {
   if (['BIND', 'SNARE', 'ENTANGLE', 'ICE_RUSH', 'ICE_BURST', 'ICE_BLITZ', 'ICE_BARRAGE'].some(name => CombatSpells[name] === spell))
     event.forceAccurate = true;
 }
+/**
+ * A kill in the Shadow Realm: the player is back in the cathedral the tick before the kill count and the loot
+ * (3281, 5845-5851: death animation, +4 fade out, +5 back as it fades in, +6 the count). Desert Treasure II's kill
+ * fades with the count instead (1703, 16245-16252), from onDeath.
+ */
+function onDeathAnimation({ npc }) {
+  const fight = fightOf(npc);
+  if (!fight || npc !== fight.boss || !fight.over || fight.session.quest || !fight.shadow)
+    return;
+  Common.later(npc.getCurrentDefinition().getDeathTicks() - Common.data.killFade.beforeCount, () => fight.fadeOutOfShadow());
+}
+/**
+ * She falls in the Shadow Realm, but her loot lies on the same tile of the cathedral, where the player goes. A player
+ * who has left by the kill count finds it in the open cathedral during the quest, and outside the doorway after it,
+ * which leads into a new copy.
+ */
+function lootLocation(event) {
+  const fight = fightOf(event.npc);
+  if (fight?.boss !== event.npc)
+    return;
+  event.location = materialTwin(event.location);
+  const outside = fight.session.quest ? event.location : Common.location(Common.data.site.outside);
+  if (!fight.session.ended) {
+    event.exit = outside;
+    return;
+  }
+  event.location = outside;
+  event.area = null;
+}
+function materialTwin(at) {
+  const { arena, realmOffset } = Common.data.site;
+  return at.getX() < arena[0] ? new Common.core.Location(at.getX() + realmOffset, at.getY(), at.getZ()) : at;
+}
 function onDeath({ npc }) {
   const fight = fightOf(npc);
   if (!fight)
@@ -543,11 +592,11 @@ function onDeath({ npc }) {
     Specials.soulDied(fight, npc);
     return;
   }
-  if (!fight.over || fight.stopped || fight.session.ended || fight.wonAlready)
+  // Beaten is beaten: a player who has left since her last hitpoint still has the kill, with its loot.
+  if (!fight.over || fight.wonAlready)
     return;
   fight.wonAlready = true;
-  // The fade out of the Shadow Realm comes with the kill count, after the death animation, not on the
-  // lethal hit (1703: last hit 16244, fade and count 16251; 3281: 2754, 2759).
+  // Still there only in the quest's kill, whose fade comes with the kill count (1703, 16251).
   if (fight.shadow)
     fight.fadeOutOfShadow();
   const player = fight.player;
@@ -560,7 +609,7 @@ function onDeath({ npc }) {
   const own = Math.max(Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0, Number(known.total) || 0) + 1;
   let announced = false;
   const announce = kills => { announced = true; sendBossKillCount(player, `Your Whisperer kill count is: <col=ff0000>${kills}</col>.`); };
-  const request = { player, monster: Common.MONSTER, count: own, announce };
+  const request = { player, monster: Common.MONSTER, count: own, announce, quest: fight.session.quest === true };
   Common.api.emitCustomEvent('combat-achievements:kill', request);
   const count = Number.isInteger(request.total) ? request.total : own;
   if (!announced) announce(count);
@@ -586,13 +635,27 @@ function onDeath({ npc }) {
  */
 function wonQuest(fight) {
   const { player, boss } = fight;
-  const at = boss.getLocation(), offset = Common.data.site.realmOffset;
-  const x = at.getX() < Common.data.site.arena[0] ? at.getX() + offset : at.getX();
-  Common.api.emitCustomEvent('whisperer:quest-kill', { player, x, y: at.getY(), z: 0 });
+  const at = materialTwin(boss.getLocation());
+  Common.api.emitCustomEvent('whisperer:quest-kill', { player, x: at.getX(), y: at.getY(), z: 0 });
   Common.later(1, () => {
-    if (!fight.session.ended)
-      fight.session.area.leave(player, false);
+    if (fight.session.ended)
+      return;
+    keepFloor(player, fight.session.area);
+    fight.session.area.leave(player, false);
   });
+}
+/**
+ * The quest's player stays standing in the cathedral, so what lies in her arena (the loot) outlasts the fight's
+ * instance. Outside it lie the instance's copies of the quest's own keys and schematics, which end with it. So does the
+ * loot of a player whose death began in there (docs/npc-drops.md).
+ */
+function keepFloor(player, area) {
+  const { ItemOnGroundManager } = Common.core;
+  const query = { player, area, died: false };
+  Common.api.emitCustomEvent('npc-drops:died-with', query);
+  for (const item of ItemOnGroundManager.ownedBy(player.getUsername()))
+    if (item.getPrivateArea() === area && !(query.died && item.loot) && Common.inBounds(Common.data.site.arena, item.getPosition()))
+      ItemOnGroundManager.relocate(item, item.getPosition(), null);
 }
 /** Its own kill count and Combat Achievement; the normal count and records stay put. */
 function wonAwakened(fight) {
@@ -605,6 +668,8 @@ function wonAwakened(fight) {
   leaveArenaOpen(fight);
 }
 function leaveArenaOpen(fight) {
+  if (fight.session.ended)
+    return;
   fight.entrance(Common.data.objects.exit, 0);
   // Wiki: 30 ticks. Recorded kills (3281, 3299) show the Odd Figure again after 15; the Wiki wins.
   Common.later(Common.data.respawnTicks, () => {
@@ -640,12 +705,14 @@ function slayerEligible(request) {
 function attach(api) {
   api.onCustomEvent('npc-drops:chance', dropChance);
   api.onCustomEvent('slayer:target-eligible', slayerEligible);
-  api.registerNpcCombatMethodProvider(Common.data.npcs.boss, combatClass());
+  api.registerNpcCombatMethodProvider([Common.data.npcs.boss, Common.data.questFight.npcs.boss], combatClass());
   api.onNpcBeforeDeath(beforeDeath);
+  api.onNpcDeathAnimation(onDeathAnimation);
   api.onNpcDeath(onDeath);
   api.onNpcHitModify(modifyHit);
   api.onCombatHitRoll(Rewards.attack);
   api.onCombatHitRoll(bindingCounter);
   api.onCustomEvent('npc-drops:context', dropContext);
+  api.onCustomEvent('npc-drops:location', lootLocation);
 }
-module.exports = { Fight, beforeDeath, onDeath, modifyHit, dropContext, bindingCounter, attach };
+module.exports = { Fight, beforeDeath, onDeathAnimation, onDeath, modifyHit, dropContext, bindingCounter, attach };

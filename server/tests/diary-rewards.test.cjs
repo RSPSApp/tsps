@@ -113,7 +113,7 @@ test("the Ardougne cloak's monastery teleport is unlimited and lands in the 5x5 
   for (let i = 0; i < 6; i++) option("Ardougne cloak 1", "Monastery Teleport", p);
   assert.equal(teleports.length, 6);
   for (const { tile } of teleports) {
-    assert.ok(Math.abs(tile[0] - 2607) <= 2 && Math.abs(tile[1] - 3221) <= 2, String(tile));
+    assert.ok(Math.abs(tile[0] - 2606) <= 2 && Math.abs(tile[1] - 3221) <= 2, String(tile));
   }
 });
 
@@ -158,7 +158,7 @@ test("the desert amulet's elite Nardah teleport goes into the shrine, the others
   option("Desert amulet 4", "Nardah", player());
   const [outside, shrine] = teleports.map(({ tile }) => tile);
   assert.ok(Math.abs(outside[0] - 3420) <= 3 && Math.abs(outside[1] - 2918) <= 3, String(outside));
-  assert.ok(Math.abs(shrine[0] - 3426) <= 2 && Math.abs(shrine[1] - 2928) <= 2, String(shrine));
+  assert.ok(Math.abs(shrine[0] - 3426) <= 2 && Math.abs(shrine[1] - 2927) <= 2, String(shrine));
 });
 
 test("tiers that can't teleport yet say so instead", () => {

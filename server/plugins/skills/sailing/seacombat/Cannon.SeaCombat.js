@@ -27,14 +27,14 @@
 const common = require("./Common.SeaCombat");
 const cargo = require("../Cargo.Sailing");
 const facilities = require("../BoatFacilities.Sailing");
-const { animateDeckLoc, playSound } = require("../SailingContent.Sailing");
+const Effects = require("./Effects.SeaCombat");
+const { animateDeckLoc, playSound, HANDS_TAKEN_EVENTS } = require("../SailingContent.Sailing");
 const { STAT } = require("../crew/Common.Crew");
 
 const ANIM = Object.freeze({ ENGAGE: 13325, ATTACK: 13326, IDLE: 13327 });
 const LOC_ANIM = Object.freeze({ DISENGAGED: 13321, ENGAGE: 13322, ATTACK: 13323, ENGAGED: 13324 });
 /** vfx_sailing_cannon01_small01_attack01: the flash for a cannon of rotation 0; +1 per rotation. */
 const GRAPHIC_FIRE0 = 3537;
-const GRAPHIC_IMPACT = 3541;
 const SOUND_IMPACT = 10927;
 const PROJECTILE = Object.freeze({ startHeight: 30, angle: 15, progress: 0, baseCycles: 46, cyclesPerTile: 5 });
 /** A projectile's end height is a quarter of the impact spotanim's (v2 projectile heights are 4x, rsprox). */
@@ -138,9 +138,9 @@ function ammoFor(gunner) {
   const preferred = common.ballByType(sender.getVarbit(common.VARBIT.PREFERRED_AMMUNITION));
   const countOf = (ball) => cargo.countIn(gunner.owned, ball.item)
     + (gunner.crew ? 0 : gunner.captain.getInventory().getAmount(ball.item));
-  const usable = (ball) => ball && ball.type <= gunner.stats.maxTier && countOf(ball) > 0;
+  const usable = (ball) => ball && ball.tier <= gunner.stats.maxTier && countOf(ball) > 0;
   if (usable(preferred)) return { ball: preferred, count: countOf(preferred) };
-  const best = [...common.DATA.cannonballs].sort((a, b) => b.type - a.type).find(usable);
+  const best = common.ballsByTier.find(usable);
   return best ? { ball: best, count: countOf(best) } : undefined;
 }
 
@@ -258,7 +258,7 @@ function cannonMethod() {
 
 /**
  * Fires one shot at a target: a creature (`npc`) or a static ship (`ship`, whose damage the caller
- * applies). Returns the rolled damage, or undefined when there was no ammunition.
+ * applies: `onShipHit(damage, ball)`). Returns the rolled damage, or undefined when there was no ammunition.
  */
 function fire(gunner, { npc, ship, onShipHit } = {}) {
   const ammo = ammoFor(gunner);
@@ -288,15 +288,18 @@ function fire(gunner, { npc, ship, onShipHit } = {}) {
   setHasTarget(gunner, true);
   if (!gunner.crew) sender.sendVarbit(common.VARBIT.LAST_FIRED_AMMUNITION, ammo.ball.type);
   if (npc) {
-    npc.performGraphic(new Graphic(GRAPHIC_IMPACT, cycles, impactHeight));
+    npc.performGraphic(new Graphic(Effects.impactGraphic(ammo.ball), cycles, impactHeight));
     CombatFactory.addPendingHit(new PendingHit(gunner.captain, npc, cannonMethod(), {
       delay: Math.max(0, hitTicks - 1), rollAccuracy: false, experience: false, handleAfterHitEffects: false, damage,
     }));
-    later(gunner.captain, hitTicks, () => playSound(gunner.captain, SOUND_IMPACT));
+    later(gunner.captain, hitTicks, () => {
+      playSound(gunner.captain, SOUND_IMPACT);
+      Effects.landed(gunner.captain, npc, ammo.ball, damage);
+    });
     common.core().PluginManager.emitCustomEvent("sea-combat:creature-attacked", { player: gunner.captain, npc, boat: gunner.boat });
     rewardXp(gunner, damage);
   } else if (onShipHit) {
-    later(gunner.captain, hitTicks, () => onShipHit(damage));
+    later(gunner.captain, hitTicks, () => onShipHit(damage, ammo.ball));
   }
   return damage;
 }
@@ -387,8 +390,8 @@ function man(player, boat, owned, loc, stats) {
   });
 }
 
-/** Leaves the cannon: everything manning set goes back (with the message when asked to). */
-function disengage(player, { message = false } = {}) {
+/** Leaves the cannon: everything manning set goes back (with the message when asked to, and without the reset for another sequence). */
+function disengage(player, { message = false, reset = true } = {}) {
   const key = manned.get(player.getIndex());
   manned.delete(player.getIndex());
   const gunner = key && gunners.get(key);
@@ -406,9 +409,15 @@ function disengage(player, { message = false } = {}) {
   sender.sendConfig(common.VARP.COM_MODE, gunner.previous.comMode);
   if (message) common.spam(player, DISENGAGE);
   if (player.isRegistered?.() !== false) {
-    player.performAnimation(common.core().Animation.DEFAULT_RESET_ANIMATION);
+    if (reset) player.performAnimation(common.core().Animation.DEFAULT_RESET_ANIMATION);
     if (common.core().Sailing.instanceAboard(player) === gunner.boat) animateCannon(gunner, LOC_ANIM.DISENGAGED);
   }
+}
+
+/** The gunner took something else in hand without a step, as a salvaging station across the deck. */
+function handsTaken({ player, by = player, hotspot }) {
+  const gunner = mannedBy(by);
+  if (gunner && gunner.hotspot !== hotspot) disengage(by, { reset: false });
 }
 
 /** A crewmate takes a cannon (crew/Cannon.Crew.js): they fire by the captain's orders. */
@@ -679,6 +688,7 @@ function attach(api) {
   api.onNpcAttackOption(attackOption);
   api.onCustomEvent("sailing:left", onLeft);
   api.onCustomEvent("sailing:cargo-changed", onCargoChanged);
+  for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, handsTaken);
   api.onPlayerLogout(onLogout);
   startTicking(api);
 }

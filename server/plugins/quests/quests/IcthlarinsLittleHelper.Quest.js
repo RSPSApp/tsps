@@ -160,7 +160,6 @@ module.exports = function registerIcthlarinsLittleHelperQuest(api) {
   api.onCustomEvent("door:toggle", talk.gateToggle);
   api.onCustomEvent("icthlarins-little-helper:east-door", ceremony.eastDoor);
   api.onCustomEvent("icthlarins-little-helper:pyramid-left", ceremony.sceneLeft);
-  api.onCustomEvent("interface:close", ceremony.protectScene);
   api.onObjectInteraction(objectClickedEvent);
   api.onItemOnObject(itemOnObject);
   api.onItemAction("Bucket of sap", { Empty: ceremony.emptyBucket });
@@ -173,4 +172,5 @@ module.exports = function registerIcthlarinsLittleHelperQuest(api) {
   api.onPlayerDeath(pyramid.died);
   api.onPlayerLogin(login);
   api.onPlayerLogout(pyramid.logout);
+  api.onPlayerLocationChange(pyramid.moved);
 };

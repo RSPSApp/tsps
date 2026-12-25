@@ -188,6 +188,15 @@ const TEMPLE = { x: 3239, y: 3613 };
 const PIRATE = 13489; // Chaos Temple zombie pirate; other four variants share the rivalry.
 const DRUID = core.NpcIdentifiers.ELDER_CHAOS_DRUID;
 
+test("the Ice Troll Caves' militia and the frenzied trolls are each other's enemies; Bork and the scene's guards fight no one", () => {
+  const [guard, trolls] = [1892, [5823, 5824, 5825, 5826]];
+  assert.deepEqual([...enemies.get(guard)], trolls);
+  for (const troll of trolls) assert.deepEqual([...enemies.get(troll)], [guard]);
+  for (const id of [5827, 2981, 2982, 1891]) assert.equal(enemies.has(id), false, `${id}`);
+  // The entrance's own landing is a square north of the line, and hears it.
+  for (const [x, y] of [[2394, 10300], [2394, 10280]]) assert.ok(rivalSquares.has(`${x >> 6},${y >> 6},1`));
+});
+
 test("Chaos Temple rivalry covers all five pirates, but no island pirates or ordinary chaos druids", () => {
   for (const id of [13489,13490,13491,13492,13493]) {
     assert.ok(enemies.get(id)?.has(DRUID));

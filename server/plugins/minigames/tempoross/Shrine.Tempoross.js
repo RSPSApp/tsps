@@ -34,7 +34,7 @@ function cook(event) {
     inventory.delete(ITEM.RAW, 1);
     inventory.adds(ITEM.COOKED, 1);
     inventory.refreshItems();
-    player.sendMessage("You successfully cook a harpoonfish.");
+    Shared.spam(player, "You successfully cook a harpoonfish.");
     Shared.addXp(player, "COOKING", COOKING_XP);
     fight.addPoints(player, DATA.points.cook);
     if (!inventory.contains(ITEM.RAW)) return false;

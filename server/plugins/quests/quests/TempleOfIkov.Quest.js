@@ -21,10 +21,13 @@
  * agreeing to help them sets "guardians" and hands over the Armadyl pendant; taking the staff
  * after beating a guardian sets "lucien".
  */
+const { landing } = require("../../world/Landing");
+
 module.exports = function registerTempleOfIkovQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { talkMaySetOff } = require("../../world/LastClick");
   ObstacleRunner.init(api);
 
   /** The world NPCs (ikov_lucien1, ikov_lucien2) and what they show as for one player. */
@@ -172,7 +175,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
 
   const START_LINE_PREFIX = "Here is my pendant.";
-  const SKILL_WARNING_STEP_ID = "HHJ-zD";
+  const SKILL_WARNING_STEP_ID = "UdGTse";
   const LOST_PENDANT_STEP_ID = "BH3ct0";
   /** Winelda's root hand-in (UB9hSI) and her repeat teleport (7xhwuW). */
   const WINELDA_ROOT_TELEPORT_STEP_ID = "UB9hSI";
@@ -409,7 +412,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const value = String(text).toLowerCase();
     if (value.includes("inventory is full")) return player.getInventory().isFull();
     // Wiki transcript: a warning before the start, not a refusal; the levels are needed to finish.
-    if (value.includes("skill levels are lower")) return startWarning(player) !== null;
+    // Re-fetched (2026-12-22) as "Without the required skills or recommended combat level to complete it:".
+    if (value.includes("skill levels are lower") || value.includes("without the required skills")) return startWarning(player) !== null;
     if (value.includes("lost the pendant")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("still has the pendant")) return ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;
@@ -743,14 +747,14 @@ module.exports = function registerTempleOfIkovQuest(api) {
       if (stepId === WINELDA_ROOT_TELEPORT_STEP_ID) {
         const stage = quest.getStage(player);
         if (stage < STAGE_FIRE_WARRIOR_KILLED || stage >= STAGE_CROSSED_LAVA) return;
-        if (limpwurtCount(player) < LIMPWURT_REQUIRED || ObstacleRunner.isBusy(player)) return;
+        if (limpwurtCount(player) < LIMPWURT_REQUIRED || ObstacleRunner.isBusy(player) || !talkMaySetOff(event)) return;
         takeLimpwurts(player);
         quest.setStage(player, STAGE_CROSSED_LAVA);
         playWineldaTeleport(player, event.npc);
         return;
       }
       if (stepId === WINELDA_REPEAT_TELEPORT_STEP_ID) {
-        if (quest.getStage(player) < STAGE_CROSSED_LAVA || ObstacleRunner.isBusy(player)) return;
+        if (quest.getStage(player) < STAGE_CROSSED_LAVA || ObstacleRunner.isBusy(player) || !talkMaySetOff(event)) return;
         playWineldaTeleport(player, event.npc);
         return;
       }
@@ -1421,7 +1425,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const stumble = api.core.CacheDefinitions.getSeqId("human_stumble_back") ?? -1;
     const force = new api.core.ForceMovement(here.clone(), new api.core.Location(0, -1, 0), 30, 56, 0, stumble);
     if (stumble >= 0) player.performAnimation(new api.core.Animation(stumble, STUMBLE_BACK_DELAY));
-    api.getTaskManager().submit(new api.core.ForceMovementTask(player, 1, force));
+    api.getTaskManager().submit(landing(new api.core.ForceMovementTask(player, 1, force), player));
   }
 
   function guardBootsStairs(event) {

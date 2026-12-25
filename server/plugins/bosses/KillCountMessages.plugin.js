@@ -8,7 +8,7 @@
  * before this hears the death; "combat-achievements:count" reads the count without changing it.
  */
 const { sendBossKillCount } = require("../interface/BossKillCount.plugin");
-const { monsters: MONSTERS } = require("./data/kill-count-messages.json");
+const { monsters: MONSTERS, told: TOLD } = require("./data/kill-count-messages.json");
 
 let api = null;
 
@@ -23,7 +23,7 @@ function tellKillCount({ npc, killer }) {
   const request = { player: killer, monster, total: null };
   api.emitCustomEvent("combat-achievements:count", request);
   if (!Number.isInteger(request.total) || request.total <= 0) return;
-  sendBossKillCount(killer, `Your ${name} kill count is: <col=ff0000>${request.total}</col>.`);
+  sendBossKillCount(killer, `Your ${TOLD[name] ?? name} kill count is: <col=ff0000>${request.total}</col>.`);
 }
 
 function init(pluginApi) {

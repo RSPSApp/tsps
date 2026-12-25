@@ -22,7 +22,7 @@ export class PlayerOptionPacketListener {
     if (option === 1) {
       // A plugin that gave slot 1 its own label ("Challenge" in the Emir's Arena) handles it.
       if (PlayerOptionPacketListener.routed(player, target, option)) return;
-      if (player.getCombat?.().getAutocastSpell?.() != null) player.getCombat().setCastSpell(null);
+      player.getCombat().setCastSpell?.(null); // a cast still waiting for the cooldown: this click replaces it
       player.getCombat().attack(target);
       PluginManager.emitPlayerAttack({ player, target });
       return;
@@ -35,6 +35,8 @@ export class PlayerOptionPacketListener {
     if (option === 3) return FollowPlayerPacketListener.request(player, index);
     if (PlayerOptionPacketListener.routed(player, target, option)) return;
     player.getMovementQueue().walkToEntity(target, () => {
+      // As the click itself is refused: a trade, a teleport or a death on the way ends the option.
+      if (player.busy()) return;
       PluginManager.emitPlayerOption({ player, target, option, handled: false });
     });
   }

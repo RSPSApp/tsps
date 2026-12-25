@@ -11,6 +11,9 @@
  * - Cutscenes, the telescope view, the fire and Ithoi's fight are corsaircurse/Scenes.CorsairCurse.js;
  *   the journal is corsaircurse/Journal.CorsairCurse.js.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerCorsairCurseQuest(api) {
   const {
     Animation, GameObject, MagicCombatMethod, CombatSpells, Projectile,
@@ -18,6 +21,7 @@ module.exports = function registerCorsairCurseQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { buildLines } = require("../corsaircurse/Journal.CorsairCurse");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const createScenes = require("../corsaircurse/Scenes.CorsairCurse");
 
   const VARP_CORSAIR_CURSE = 1677; // "corscurs"
@@ -338,13 +342,13 @@ module.exports = function registerCorsairCurseQuest(api) {
    * A voyage between the docks as its box: Colin's own "Please take me back to Rimmington." / "Yes please."
    * steps, or (Travel) the box alone. Every voyage goes through sail() on the box's action.
    */
-  function voyage(player, npcId, toCove, { withLine = true } = {}) {
+  function voyage(player, npc, npcId, toCove, { withLine = true } = {}) {
     if (voyages.has(player)) return false;
     const variant = toCove ? VARIANT_FERRY_FROM_RIMMINGTON : VARIANT_FERRY_FROM_COVE;
     return startTranscript(api, player, npcId, COLIN_PAGE, variant, (steps) => {
       const option = steps.find((step) => step.type === "choice")?.options?.[0]?.steps ?? [];
       return withLine ? option : option.filter((step) => step.type === "message");
-    });
+    }, npc);
   }
 
   function handleTravel(event) {
@@ -352,7 +356,7 @@ module.exports = function registerCorsairCurseQuest(api) {
     if (!player || !npc) return false;
     if (quest.getStage(player) === STAGE_NOT_STARTED) return false;
     if (Scenes.playing(player) || voyages.has(player)) return true;
-    voyage(player, npc.getId?.() ?? CAPTAIN_TOCK_FERRY, nearRimmington(npc), { withLine: false });
+    voyage(player, npc, npc.getId?.() ?? CAPTAIN_TOCK_FERRY, nearRimmington(npc), { withLine: false });
     return true;
   }
 
@@ -624,7 +628,7 @@ module.exports = function registerCorsairCurseQuest(api) {
    * click or a walk during the box neither replays the voyage nor walks them off before the move.
    */
   function sail(player, event, landing) {
-    if (voyages.has(player)) return;
+    if (voyages.has(player) || !talkMaySetOff(event)) return;
     const voyage = { generation: player.getMovementQueue().setBlockMovement(true).reset().getBlockMovementGeneration() };
     voyages.set(player, voyage);
     if (landing === COVE_LANDING) advance(player, STAGE_ARRIVED);
@@ -664,7 +668,7 @@ module.exports = function registerCorsairCurseQuest(api) {
     // Tock's menu option has no steps on his page: the voyage plays as Colin's does (his own page's).
     if (TOCK_NPC_IDS.has(npcId) && option === "Please take me back to Rimmington.") {
       event.end = true;
-      voyage(player, npcId, false);
+      voyage(player, event.npc, npcId, false);
     }
     if (GNOCCI_NPC_IDS.has(npcId) && option === "Search for the possessed doll and face the consequences." && cook(player) === COOK_HEARD) {
       event.end = true;
@@ -757,7 +761,7 @@ module.exports = function registerCorsairCurseQuest(api) {
   function climbVine(player, entering) {
     const north = player.getLocation().getY() > (entering ? 2861 : 9005);
     player.performAnimation(new Animation(entering ? 827 : 828));
-    later(player, 1, () => moveTo(player, entering
+    later(player, 1, () => died(player) || moveTo(player, entering
       ? { x: 2012, y: north ? 9006 : 9004, z: 1 }
       : { x: 2523, y: north ? 2862 : 2860, z: 0 }));
   }
@@ -1050,7 +1054,6 @@ module.exports = function registerCorsairCurseQuest(api) {
     removeDoll(player);
     burning.delete(player);
     endVoyage(player);
-    TaskManager.cancelTasks(player);
   }
 
   // ==========================================================================

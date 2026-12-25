@@ -480,9 +480,10 @@ class ScabarasPuzzleRoom extends Raid.Room {
     player.performAnimation(new Animation(ANIMATION.FLIP));
     Shared.sound(player, SOUND.FLIP);
     player.getMovementQueue().setBlockMovement(true);
-    this.later(FLIP_TICKS, () => {
+    // The player's own timer: the room drops its own when it is completed, failed or left, and the player stayed rooted.
+    Shared.later(player, FLIP_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      if (player.getHitpoints() <= 0 || !this.inChallenge(player)) return;
+      if (this.destroyed || !this.isStarted() || player.getHitpoints() <= 0 || !this.inChallenge(player)) return;
       if (this.stepLight(player, tile, true)) {
         player.sendMessage("You manage to flip the tile over.");
         this.puzzleHit(player, FLIP_DAMAGE);
@@ -530,7 +531,9 @@ class ScabarasPuzzleRoom extends Raid.Room {
 
   readTablet(player) {
     if (!this.canUse(player, PUZZLE.SUM, "You can't seem to make out the writing. Weird.")) return;
-    player.sendMessage(`The number <col=ff3045>${this.sumGoal}</col> has been hastily chipped into the stone.`);
+    // Live's colour form (`@mes_hl_red@31</col>`, rev 243): the Tombs of Amascut RuneLite plugin reads the target number
+    // from this tag, so an old-style `<col=ff3045>` id leaves its addition-puzzle helper without a goal.
+    player.sendMessage(`The number ${Shared.highlight("red", this.sumGoal)}</col> has been hastily chipped into the stone.`);
     Shared.sound(player, SOUND.TABLET);
   }
 

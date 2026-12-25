@@ -285,12 +285,12 @@ export class CombatFactory {
     }
 
     /** Reacts once to the selected damage roll, before any per-hit multiplier and HP cap. */
-    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage): HitDamage {
+    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage, protectionType?: CombatType, hitpointsLeft?: number, landsAsNothing = false): HitDamage {
         // The Elysian spirit shield cuts damage by 25% 70% of the time (Wiki).
         if (victim.isPlayer() && Math.random() < CombatConstants.ELYSIAN_ACTIVATION_CHANCE) {
             if (victim.getAsPlayer().getEquipment().getItems()[Equipment.SHIELD_SLOT].getId() == ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD) {
                 hitDamage.multiplyDamage(CombatConstants.ELYSIAN_DAMAGE_REDUCTION);
-                victim.performGraphic(new Graphic(321, 40)); // Elysian spirit shield effect gfx
+                if (!landsAsNothing) victim.performGraphic(new Graphic(321, 40)); // Elysian spirit shield effect gfx
             }
         }
 
@@ -299,10 +299,10 @@ export class CombatFactory {
             const meleeAttackBonusIndex = type == CombatType.MELEE && entity.isPlayer()
                 ? entity.getAsPlayer().getFightType().getBonusType()
                 : undefined;
-            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex });
+            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex, protectionType: protectionType ?? type, hitpointsLeft, landsAsNothing });
         }
 
-        if (type == CombatType.MELEE && isDeveloperQueuedAttackSpec(entity)) {
+        if (!landsAsNothing && type == CombatType.MELEE && isDeveloperQueuedAttackSpec(entity)) {
             hitDamage = new HitDamage(50, HitMask.RED);
         }
 
@@ -430,12 +430,28 @@ export class CombatFactory {
         hit.updateTotalDamage();
     }
 
-    /** Elysian first, then plugin-owned additive/flat equipment reductions. A miss reacts to nothing. */
+    /**
+     * Elysian first, then plugin-owned additive/flat equipment reductions. A miss reacts to nothing.
+     * The splats share the health the hit was cut to: what one of them, reduced here, leaves of it goes to
+     * the next one that was cut, as with a protection prayer. A splat that was not cut only takes the reduction.
+     * One they leave nothing for still lands as 0, with its reductions taken off what it rolled: Vengeance returns a
+     * share of the whole hit.
+     */
     private static applyImpactIncomingDamage(hit: PendingHit, hits: HitDamage[], attacker: Mobile, victim: Mobile): void {
+        let spare = 0;
+        let left = victim.getHitpoints();
         for (let i = 0; i < hits.length; i++) {
-            if (hits[i].getDamage() <= 0) continue;
-            const resolved = CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), hits[i]);
-            if (resolved !== hits[i]) hits[i] = resolved;
+            const before = hits[i].getDamage();
+            if (spare > 0 && hits[i].isCapped?.()) hits[i].changeRoll((rolled) => rolled, before + spare);
+            if (hits[i].getDamage() > 0) {
+                hits[i] = CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), hits[i], hit.getProtectionType?.(), left);
+            } else if (hits[i].isCapped?.()) {
+                const rolled = new HitDamage(hits[i].getUncappedDamage(), HitMask.RED);
+                CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), rolled, hit.getProtectionType?.(), left, true);
+                hits[i].changeRoll(() => rolled.getDamage());
+            }
+            spare += before - hits[i].getDamage();
+            left -= hits[i].getDamage();
         }
     }
 
@@ -581,6 +597,15 @@ export class CombatFactory {
         return target.isNeedsPlacement() && !(target.isNpc() && target.getAsNpc().isTeleportingWithoutJump?.() === true);
     }
 
+    /**
+     * Whether a hit due now misses `target` because it was placed elsewhere this tick. One who only went through a door,
+     * over an obstacle or was pushed takes it: live, hits land on the tick of such a move (rsprox 227/910370
+     * t4197, 11 tiles over the God Wars Dungeon's river, hit for 6 and 8; 227/910406 t6254, 7 tiles through a web).
+     */
+    private static placedOutOfReach(target: Mobile): boolean {
+        return CombatFactory.beingPlaced(target) && !(target.isPlayer() && target.getAsPlayer().isCrossing?.() === true);
+    }
+
     static validTarget(attacker: Mobile, target: Mobile) {
         if (attacker == null || target == null || attacker === target) {
             return false;
@@ -612,7 +637,10 @@ export class CombatFactory {
             }
         } else if (attacker.isPlayer() && target.isNpc()) {
             if (target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
-                attacker.getAsPlayer().sendMessage("This npc was not spawned for you.");
+                // `combat:not-owner` { player, npc, message }: content with its own line for it sets `message`.
+                const refusal = { player: attacker.getAsPlayer(), npc: target.getAsNpc(), message: "This npc was not spawned for you." };
+                PluginManager.emitCustomEvent("combat:not-owner", refusal);
+                attacker.getAsPlayer().sendMessage(refusal.message);
                 return false;
             }
         }
@@ -851,9 +879,11 @@ export class CombatFactory {
                 const by = mobile.getCombat().getAttacker();
                 return by != null && !(by.isNpc() && by.getAsNpc().isMultiCombat()) && !npcBrawl(mobile, by);
             };
+            // Nor do an always-multi NPC's hits on their way: a chaotic death spawn's shot doesn't stop its nechryarch.
+            const alwaysMulti = (by: Mobile) => by.isNpc() && by.getAsNpc().isMultiCombat();
             const hitQueueFree = (mobile: Mobile, except: Mobile) => mobile.isNpc() && except.isPlayer()
                 ? mobile.getCombat().getHitQueue().isEmptyButFreeNpcs(except)
-                : mobile.getCombat().getHitQueue().isEmpty(except);
+                : mobile.getCombat().getHitQueue().isEmptyBut(except, alwaysMulti);
             // A player may attack their own superior slayer monster while another monster attacks them, in
             // single-way combat (Wiki: Superior slayer monster). Only the busy-with-another-attacker clause is
             // lifted; the hit queue and the target checks below still apply.
@@ -880,7 +910,7 @@ export class CombatFactory {
                         // Hits already in flight from unowned monsters (the standard monster) do not hold the own
                         // superior's attack; hits from players and owned monsters still do.
                         ? attacker.getCombat().getHitQueue().isEmptyButFreeNpcs(target)
-                        : attacker.getCombat().getHitQueue().isEmpty(target))
+                        : attacker.getCombat().getHitQueue().isEmptyBut(target, alwaysMulti))
                 )
             ) {
                 return CanAttackResponse.ALREADY_UNDER_ATTACK;
@@ -1030,9 +1060,12 @@ export class CombatFactory {
         if (pluginCanAttack === false) {
             return CanAttackResponse.CANT_ATTACK_IN_AREA;
         }
-        return attacker.isPlayer() && target.isPlayer()
-            ? CanAttackResponse.CANT_ATTACK_IN_AREA
-            : CanAttackResponse.CAN_ATTACK;
+        if (!attacker.isPlayer() || !target.isPlayer()) return CanAttackResponse.CAN_ATTACK;
+        // Nothing opened this ground to PvP (rsprox 25ee7e2c t7219: a spell cast on a player in Lumbridge).
+        if (!Wilderness.isIn(attacker)) {
+            CombatFactory.pluginDenialMessages.set(attacker, "You can't attack players when you're not in the Wilderness.");
+        }
+        return CanAttackResponse.CANT_ATTACK_IN_AREA;
     }
 
     /**
@@ -1084,6 +1117,11 @@ export class CombatFactory {
         if (candidate.isNpc() && candidate.getTimers().has(TimerKey.ATTACK_IMMUNITY)) {
             return false;
         }
+        const area = attacker.getArea();
+        if (typeof area?.canHitSecondary === "function"
+            && PluginManager.callArea(area, "canHitSecondary", attacker, primaryTarget, candidate) === false) {
+            return false;
+        }
         if (CombatFactory.canAttackByPolicy(attacker, candidate) !== CanAttackResponse.CAN_ATTACK) {
             return false;
         }
@@ -1109,7 +1147,7 @@ export class CombatFactory {
             return;
         }
 
-        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
+        if (target.isUntargetable() || CombatFactory.placedOutOfReach(target)) {
             // If target is teleporting or needs placement, don't register the hit.
             return;
         }
@@ -1146,6 +1184,7 @@ export class CombatFactory {
         }
 
         // Add this hit to the target's hitQueue.
+        target.getCombat().noteAttackMadeBy?.(attacker);
         target.getCombat().getHitQueue().addPendingHit(
             qHit,
             World.getProcessCycle() + qHit.getDelay() + CombatFactory.hitProcessingDelay(qHit),
@@ -1188,7 +1227,7 @@ export class CombatFactory {
         }
 
         // If target is teleporting or needs placement, don't continue to add the hit.
-        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
+        if (target.isUntargetable() || CombatFactory.placedOutOfReach(target)) {
             return;
         }
 
@@ -1346,7 +1385,8 @@ export class CombatFactory {
                 CombatFactory.handleRecoil(target.getAsPlayer(), attacker, damage);
             }
             if (target.hasVengeanceReturn() && resolvedHit.triggersVengeance?.() !== false) {
-                CombatFactory.handleVengeance(target, attacker, damage);
+                // What was rolled, reductions included, not what the hitpoints left let through (docs/vengeance.md).
+                CombatFactory.handleVengeance(target, attacker, resolvedHit.getUncappedDamage?.() ?? damage);
             }
         }
 
@@ -1364,9 +1404,10 @@ export class CombatFactory {
             target.getCombat().markHeldHit(attacker);
         } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
-            CombatFactory.handleRetaliation(attacker, target);
+            CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);
+        target.getCombat().noteAttackBy?.(attacker);
     }
 
     public static rewardExp(player: Player, hit: PendingHit) {
@@ -1643,10 +1684,19 @@ export class CombatFactory {
     
     @param target
     */
+    /**
+     * "combat:pvp-skull" { attacker, target, seconds, anywhere, applying }: a world mode (Deadman) skulls everywhere, not only
+     * in the Wilderness, and for its own time instead of the Wilderness's 30 minutes.
+     */
+    private static pvpSkullPolicy(attacker: Player, target: Player, applying = false): { seconds: number; anywhere: boolean } {
+        const policy = { attacker, target, seconds: CombatFactory.PVP_SKULL_SECONDS, anywhere: false, applying };
+        PluginManager.emitCustomEvent("combat:pvp-skull", policy);
+        return policy;
+    }
+
     public static handleSkull(attacker: Player, target: Player) {
-        const attackerInWilderness = Wilderness.isIn(attacker);
-        const targetInWilderness = Wilderness.isIn(target);
-        if (!attackerInWilderness || !targetInWilderness) {
+        const policy = CombatFactory.pvpSkullPolicy(attacker, target, true);
+        if (!policy.anywhere && (!Wilderness.isIn(attacker) || !Wilderness.isIn(target))) {
             return;
         }
         const skulls = CombatFactory.wouldSkull(attacker, target);
@@ -1658,7 +1708,7 @@ export class CombatFactory {
         // run out mid-fight anyway, Player.processSkullTimer holds it).
         if (attacker.isSkulled()) {
             const retaliating = CombatFactory.wasAttackedBy(attacker, target) || attacker.getCombat().getAttacker() == target;
-            if (!retaliating) CombatFactory.extendSkull(attacker, CombatFactory.PVP_SKULL_SECONDS);
+            if (!retaliating) CombatFactory.extendSkull(attacker, policy.seconds);
             return;
         }
 
@@ -1667,7 +1717,7 @@ export class CombatFactory {
         }
 
         // Wiki: a white skull lasts 30 minutes after attacking a player.
-        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, CombatFactory.PVP_SKULL_SECONDS);
+        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, policy.seconds);
     }
 
     /**
@@ -1675,9 +1725,9 @@ export class CombatFactory {
      * only has their timer extended, and retaliation or a fight already underway never skulls.
      */
     public static wouldSkull(attacker: Player, target: Player): boolean {
-        if (!Wilderness.isIn(attacker) || !Wilderness.isIn(target) || attacker.isSkulled()) {
-            return false;
-        }
+        const anywhere = CombatFactory.pvpSkullPolicy(attacker, target).anywhere;
+        if (!anywhere && (!Wilderness.isIn(attacker) || !Wilderness.isIn(target))) return false;
+        if (attacker.isSkulled()) return false;
 
         // Player bots should behave as players so we don't check them here...
 
@@ -1793,7 +1843,13 @@ export class CombatFactory {
      */
     private static readonly NPC_COMBAT_TIMER_TICKS = 8;
 
-    static handleRetaliation(attacker: Mobile, target: Mobile) {
+    /**
+     * @param splash a player's magic splash arriving: it never lands, so it neither starts nor ends a
+     * retreat (that was decided on the cast tick, Combat.onPlayerSplash). rsprox captures (rev 242, from
+     * the review of #8888): an ice warrior and a hill giant splashed from out of range keep retreating
+     * after the caster comes into range, until the caster's next spell lands.
+     */
+    static handleRetaliation(attacker: Mobile, target: Mobile, splash = false) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
         const attackable = () => !target.isPlayer() || !attacker.isNpc()
             || attacker.getAsNpc().getCurrentDefinition(target.getAsPlayer())?.isAttackable() === true;
@@ -1853,8 +1909,13 @@ export class CombatFactory {
                     target.hasFlag?.("combat:no-retaliate") !== true;
             } else if (target.isNpc()) {
                 auto_ret = target.hasFlag?.("combat:no-retaliate") !== true
-                    // One walking home (AWAY) still fights back; only a retreat ignores hits.
-                    && target.getAsNpc().getMovementCoordinator().getCoordinateState() != CoordinateState.RETREATING;
+                    // One walking home (AWAY) still fights back. A player's hit landing goes through the
+                    // retreat rules: from outside the aggression range it starts or renews a retreat from
+                    // them, from inside it ends one and the NPC fights back; any other retreat ignores hits
+                    // (NPCMovementCoordinator.resolveRetreatOnHit, Combat.retreatReaction, #8831).
+                    && (splash
+                        ? target.getAsNpc().getMovementCoordinator().getCoordinateState() !== CoordinateState.RETREATING
+                        : target.getAsNpc().getMovementCoordinator().resolveRetreatOnHit(attacker));
             }
 
             if (!auto_ret) {
@@ -2081,15 +2142,17 @@ export class CombatFactory {
         const BOW_NEEDS_ARROWS = resolveChatHighlights("@mes_hl_red@You'll need to equip some suitable arrows to use the bow you're holding.</col>");
         const emptyAmmo = () => reject(CombatFactory.firesArrows(rangedWeapon) ? BOW_NEEDS_ARROWS : NO_AMMO);
         // rsprox 230/00356.txt:8615 "You can't use that ammo with your crossbow.", 227/00550.txt:395792 "...your bow.".
-        const wrongAmmo = () => {
-            const weaponName = String(player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getDefinition().getName() ?? "");
-            return reject(`You can't use that ammo with your ${/crossbow|ballista/i.test(weaponName) ? "crossbow" : "bow"}.`);
-        };
+        const isCrossbow = () => /crossbow|ballista/i.test(String(player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getDefinition().getName() ?? ""));
+        const wrongAmmo = () => reject(`You can't use that ammo with your ${isCrossbow() ? "crossbow" : "bow"}.`);
         if (ammoData == null) {
-            // Something in the ammo slot that no launcher fires (a blessing, an unlit fire arrow, a grapple) is the
+            // Something in the ammo slot that no launcher fires (a blessing, an unlit fire arrow) is the
             // wrong ammo, not none: rsprox 237/01156.txt:729513, a crossbow with an Honourable blessing.
             const slotItem = player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
             if (!CombatFactory.usesWeaponSlotAmmo(rangedWeapon) && slotItem != null && slotItem.getId() !== -1 && slotItem.getAmount() > 0) {
+                // A crossbow with a mith grapple has its own line (rsprox.com 2325d95e t5823, a dragon crossbow). Ours: a ballista says the same.
+                if (slotItem.getId() === ItemIdentifiers.MITH_GRAPPLE_2 && isCrossbow()) {
+                    return reject("You cannot use grapple-tipped bolts for combat.");
+                }
                 return wrongAmmo();
             }
             return emptyAmmo();

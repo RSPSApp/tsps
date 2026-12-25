@@ -37,6 +37,28 @@ const columns = new Map(fields.map((key, index) => [key, index]));
 const phaseLimit = 40;
 const stride = fields.length + phaseLimit * 2;
 const windowMs = 30_000;
+/**
+ * The session timeline: one sample every few seconds for the whole visit, so a recording shows
+ * whether memory-heavy state kept growing while the player explored. Taken from the frame that
+ * ends the period; `heapMB` only where the browser reports it (not Safari).
+ */
+const sessionFields = ["loadedMaps", "textures", "geometryBytes", "players", "npcs", "x", "y", "heapMB"] as const;
+const sessionStride = sessionFields.length + 1;
+const sessionEveryMs = 5_000;
+const sessionCapacity = 720;
+/** Changes when a saved state from another build could not be read back: the crash copy checks it. */
+export const RECORDER_LAYOUT = [stride, ...fields, ...sessionFields].join();
+
+/** The recorder's numbers in time order, cheap to copy and to store in IndexedDB. */
+export interface RecorderState {
+    rows: Float32Array;
+    starts: Float64Array;
+    durations: Float32Array;
+    session: Float64Array;
+    phases: [string, number][];
+    backend: string;
+    preset: string;
+}
 
 export class FrameRecorder {
     private readonly rows: Float32Array;
@@ -62,6 +84,12 @@ export class FrameRecorder {
     incident?: () => Trace;
     private ticks = 0;
     private tickMs = 0;
+    private readonly session = new Float64Array(sessionCapacity * sessionStride);
+    private sessionNext = 0;
+    private sessionCount = 0;
+    private lastSessionSample = -Infinity;
+    /** The recording kept from a visit that ended without the page closing, until saved or discarded. */
+    crashed?: { savedAt: number; hidden: boolean; trace: () => Trace };
 
     // Simulation runs on its own timer, between animation callbacks.
     noteTicks(count: number, ms: number) {
@@ -165,6 +193,7 @@ export class FrameRecorder {
         const interval = this.rows[this.current + columns.get("intervalMs")!];
         const budget = this.rows[this.current + columns.get("budgetMs")!];
         this.durations[this.next] = now - this.starts[this.next];
+        if (now - this.lastSessionSample >= sessionEveryMs) this.sampleSession(now);
         this.current = -1;
         this.next = (this.next + 1) % this.capacity;
         this.count = Math.min(this.capacity, this.count + 1);
@@ -172,20 +201,57 @@ export class FrameRecorder {
             this.deadline = 0;
         } else if (this.deadline && now >= this.deadline) {
             // Freeze the numeric buffer. Expand into trace objects only on a save tap.
-            const copy = new FrameRecorder(this.capacity);
-            copy.rows.set(this.rows);
-            copy.starts.set(this.starts);
-            copy.durations.set(this.durations);
-            copy.count = this.count;
-            copy.next = this.next;
-            copy.backend = this.backend;
-            copy.preset = this.preset;
-            for (const [key, id] of this.phases) copy.phases.set(key, id);
+            const copy = FrameRecorder.from(this.export(now));
             this.incident = () => copy.snapshot(now);
             this.deadline = 0;
         } else if (!this.deadline && interval >= Math.max(75, 2 * budget)) {
             this.deadline = now + 3000;
         }
+    }
+
+    private sampleSession(now: number) {
+        const at = this.sessionNext * sessionStride;
+        this.session[at] = now;
+        sessionFields.forEach((key, i) => {
+            this.session[at + 1 + i] = key === "heapMB" ? heapMB() : this.rows[this.current + columns.get(key)!];
+        });
+        this.sessionNext = (this.sessionNext + 1) % sessionCapacity;
+        this.sessionCount = Math.min(sessionCapacity, this.sessionCount + 1);
+        this.lastSessionSample = now;
+    }
+
+    /** The frames of the last `ms` (at most `limit`) and the whole session timeline, oldest first. */
+    export(now = performance.now(), ms = windowMs, limit = this.capacity): RecorderState {
+        let n = 0;
+        while (n < Math.min(this.count, limit) && now - this.starts[(this.next + this.capacity - n - 1) % this.capacity] <= ms) n++;
+        const rows = new Float32Array(n * stride), starts = new Float64Array(n), durations = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+            const index = (this.next + this.capacity - n + i) % this.capacity;
+            rows.set(this.rows.subarray(index * stride, (index + 1) * stride), i * stride);
+            starts[i] = this.starts[index];
+            durations[i] = this.durations[index];
+        }
+        const session = new Float64Array(this.sessionCount * sessionStride);
+        for (let i = 0; i < this.sessionCount; i++) {
+            const index = (this.sessionNext + sessionCapacity - this.sessionCount + i) % sessionCapacity;
+            session.set(this.session.subarray(index * sessionStride, (index + 1) * sessionStride), i * sessionStride);
+        }
+        return { rows, starts, durations, session, phases: [...this.phases], backend: this.backend, preset: this.preset };
+    }
+
+    static from(state: RecorderState) {
+        const copy = new FrameRecorder(Math.max(1, state.starts.length));
+        copy.rows.set(state.rows);
+        copy.starts.set(state.starts);
+        copy.durations.set(state.durations);
+        copy.count = state.starts.length;
+        copy.backend = state.backend;
+        copy.preset = state.preset;
+        for (const [key, id] of state.phases) copy.phases.set(key, id);
+        copy.session.set(state.session.subarray(0, sessionCapacity * sessionStride));
+        copy.sessionCount = Math.min(sessionCapacity, state.session.length / sessionStride);
+        copy.sessionNext = copy.sessionCount % sessionCapacity;
+        return copy;
     }
 
     recent(now = performance.now()) {
@@ -199,14 +265,15 @@ export class FrameRecorder {
         return samples.reverse();
     }
 
-    snapshot(now = performance.now()) {
+    snapshot(now = performance.now(), crash?: { savedAt: number; hidden: boolean }) {
         const events: TraceEvent[] = [];
         let origin = -1;
+        const sessionStart = this.sessionCount ? this.session[((this.sessionNext + sessionCapacity - this.sessionCount) % sessionCapacity) * sessionStride] : -1;
         for (let i = this.count; i > 0; i--) {
             const index = (this.next + this.capacity - i) % this.capacity;
             const start = this.starts[index];
             if (start < now - windowMs) continue;
-            if (origin < 0) origin = start;
+            if (origin < 0) origin = sessionStart >= 0 ? Math.min(sessionStart, start) : start;
             const ts = Math.round((start - origin) * 1000);
             const base = index * stride;
             const args: Record<string, number> = {};
@@ -222,17 +289,40 @@ export class FrameRecorder {
                 if (to > from) events.push(event(name, ts + from, to - from));
             }
         }
-        return { traceEvents: events, tsps: { version: 1, renderer: this.backend, preset: this.preset, uiFullReasons: Object.keys(UI_FULL),
-            build: process.env.REACT_APP_PROFILE_BUILD || process.env.REACT_APP_VERSION || "unknown" } };
+        const counters: TraceEvent[] = [];
+        if (origin >= 0) {
+            // Counter events, first: Perfetto draws each as a track over the whole visit.
+            for (let i = 0; i < this.sessionCount; i++) {
+                const at = ((this.sessionNext + sessionCapacity - this.sessionCount + i) % sessionCapacity) * sessionStride;
+                const args: Record<string, number> = {};
+                sessionFields.forEach((key, j) => {
+                    const value = this.session[at + 1 + j];
+                    if (Number.isFinite(value)) args[key] = Math.round(value * 1000) / 1000;
+                });
+                counters.push({ name: "Session", ts: Math.round((this.session[at] - origin) * 1000), args, ph: "C", pid: 1, tid: 1, cat: "tsps" });
+            }
+        }
+        return { traceEvents: [...counters, ...events], tsps: { version: 1, renderer: this.backend, preset: this.preset, uiFullReasons: Object.keys(UI_FULL),
+            build: process.env.REACT_APP_PROFILE_BUILD || process.env.REACT_APP_VERSION || "unknown",
+            ...crash && { crashed: { savedAt: new Date(crash.savedAt).toISOString(), hidden: crash.hidden } } } };
     }
 }
 
 function event(name: string, ts: number, dur: number, args?: Record<string, number>) {
-    return { name, ts, dur, args, ph: "X", pid: 1, tid: 1, cat: "tsps" };
+    return { name, ts, dur, args, ph: "X", pid: 1, tid: 1, cat: "tsps" } as TraceEvent;
 }
-type TraceEvent = ReturnType<typeof event>;
+interface TraceEvent { name: string; ts: number; dur?: number; args?: Record<string, number>; ph: "X" | "C"; pid: number; tid: number; cat: string }
+
+function heapMB() {
+    const memory = (performance as { memory?: { usedJSHeapSize: number } }).memory;
+    return memory ? memory.usedJSHeapSize / 1048576 : NaN;
+}
 export type Trace = ReturnType<FrameRecorder["snapshot"]>;
 
 export const recorder = typeof window !== "undefined" && new URLSearchParams(window.location?.search).has("profile")
     ? new FrameRecorder() : undefined;
-if (recorder) document.addEventListener("visibilitychange", () => recorder.interrupt());
+if (recorder) {
+    document.addEventListener("visibilitychange", () => recorder.interrupt());
+    // Kept out of the main bundle, and loaded after the recorder so it can import the class.
+    void import("./RecorderPersistence").then(m => m.startCrashRecovery(recorder));
+}

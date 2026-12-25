@@ -184,3 +184,17 @@ test("the golden tench asks minigame:chance and a molch pearl minigame:points; u
     assert.equal(s.player.counts.get(I.MOLCH_PEARL) ?? 0, pearls, `x${points}`);
   }
 });
+
+test("a league fragment or set may take the aerial catch (league:minigame-gather)", t => {
+  const s = scene();
+  const seen = [];
+  C.H.api = { emitCustomEvent(name, event) {
+    if (name === "league:minigame-gather") { seen.push([event.itemId, event.amount, event.xp]); event.stored = event.amount; }
+  } };
+  t.after(() => { C.H.api = { emitCustomEvent() {} }; });
+  Aerial.borrow(s);
+  catchFish(t, s);
+  advance(1);
+  assert.deepEqual(seen, [[core.ItemIdentifiers.BLUEGILL, 1, 11.5]]);
+  assert.equal(s.player.counts.get(core.ItemIdentifiers.BLUEGILL), undefined, "taken: not added again");
+});

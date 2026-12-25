@@ -13,6 +13,8 @@ const USING = "using-items-on-him-";
 const USED_BEFORE = `${USING}any-item-before-progressing-through-all-his-standard-dialogue`;
 const REFUND_MESSAGE = "You give Hagus the extract, and he gives [X] coins back.";
 const HAND_OVER_WRATH = "You hand Hagus a wrath rune.";
+const IRONMAN = "If the player is an ironman";
+const NOT_IRONMAN = "If the player is not an ironman";
 const FIRST_WRATH = "If using one on Hagus for the 1st time:";
 const WRATH_GIVEN = /^If using one on Hagus after giving him ([\d,]+)(?:-([\d,]+))? wrath runes:$/;
 
@@ -20,6 +22,12 @@ const WRATH_GIVEN = /^If using one on Hagus after giving him ([\d,]+)(?:-([\d,]+
 const offers = new WeakMap();
 
 const isHagus = (npcId) => npcId === Common.core.NpcIdentifiers.HAGUS;
+
+function isIronman(player) {
+  const query = { player, mode: null };
+  Common.api.emitCustomEvent("ironman:mode", query);
+  return Boolean(query.mode) && query.mode !== "none";
+}
 
 function useItem(event) {
   if (event.handled || !isHagus(event.target?.getId?.())) return;
@@ -46,6 +54,8 @@ function trackTalk(request) {
 
 function answerCondition({ player, npcId, text }) {
   if (!isHagus(npcId)) return null;
+  if (text === IRONMAN) return isIronman(player);
+  if (text === NOT_IRONMAN) return !isIronman(player);
   const offer = offers.get(player);
   if (text === "If the player entered 0:") return !(offer?.amount > 0);
   if (text === "If the player entered 1 or more:") return offer?.amount > 0;

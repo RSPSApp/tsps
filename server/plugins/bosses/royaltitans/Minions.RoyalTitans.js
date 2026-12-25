@@ -390,17 +390,19 @@ function explodeTrio(session, minion) {
   require("./Specials.RoyalTitans").areaSounds(Shared.SOUND.minionExplode, at.x, at.y, Shared.EXPLODE_SOUND_RANGE);
   session.players[0]?.getPacketSender().sendGlobalGraphic(
     new core.Graphic(Shared.MINION_EXPLODE_GFX[kind]), new core.Location(at.x, at.y, 0));
-  // The damage lands a tick after the explosion, on whoever is then within a tile of it (3398, 3402: 11
-  // of the 12 explosions followed by a player hitsplat have it 1 tick later).
-  // Plain damage, as before: no recording has Demonic Pacts against an elemental's explosion.
+  // The damage lands a tick after the explosion on whoever was within a tile of it as it went off, however far
+  // they are by then (2283 ticks 1620, 1667 and 1741, 3402 tick 1791; stepping up to it a tick late is safe, 3402
+  // tick 858). Plain damage: no recording has Demonic Pacts against an elemental's explosion.
+  const caught = session.players.filter((player) => {
+    if (!alive(player)) return false;
+    const pos = tileOf(player);
+    return Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) <= 1;
+  });
   later(EXPLODE_LANDS_AFTER, () => {
     if (session.area?.isDestroyed?.()) return;
-    for (const player of session.players) {
-      if (!alive(player)) continue;
-      const pos = tileOf(player);
-      if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) > 1) continue;
-      const damage = core.Misc.getRandom(Shared.EXPLODE_MAX);
-      if (damage <= 0) continue;
+    for (const player of caught) {
+      if (!alive(player) || !session.players.includes(player)) continue;
+      const damage = Shared.randomBetween(Shared.EXPLODE_MIN, Shared.EXPLODE_MAX);
       Shared.hitPlayer(null, player, damage);
       CombatAchievements.avoidableDamage(player, damage, "explode");
     }

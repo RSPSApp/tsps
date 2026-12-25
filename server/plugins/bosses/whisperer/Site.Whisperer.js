@@ -1,3 +1,4 @@
+const { died } = require("../../world/Landing");
 const Common = require('./Common.Whisperer');
 const { Fight } = require('./Fight.Whisperer');
 const Travel = require('./Travel.Whisperer');
@@ -76,13 +77,13 @@ class Session {
       return;
     const figure = this.figure;
     this.figure = null;
-    const [x, y] = Common.data.site.boss;
-    const npc = figure ?? this.spawn(Common.data.npcs.boss, x, y);
+    const [x, y] = Common.data.site.boss, { boss } = Common.formsOf(this);
+    const npc = figure ?? this.spawn(boss, x, y);
     if (!npc)
       return;
-    npc.setNpcTransformationId(Common.data.npcs.boss);
+    npc.setNpcTransformationId(boss);
     const awakened = this.awakened ? Common.data.awakened : null;
-    const hitpoints = awakened?.hitpoints ?? 900;
+    const hitpoints = (awakened ?? (this.quest ? Common.data.questFight : null))?.hitpoints ?? 900;
     npc.setCombatOverride(awakened ? { stats: Common.awakenedStats(awakened) } : null);
     npc.setStatDrainImmune(!!awakened);
     npc.setMaxHitpoints(hitpoints);
@@ -96,7 +97,7 @@ class Session {
     this.player.getPacketSender().sendSubInterface(Common.data.sanity.helper, Common.data.sanity.interface, 1);
     this.fight.wake();
     Common.fragment(this.fight, false);
-    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: Common.data.npcs.boss, current: hitpoints, maximum: hitpoints });
+    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: boss, current: hitpoints, maximum: hitpoints });
   }
   begin() {
     if (this.ended || this.starting || this.fight?.alive())
@@ -255,7 +256,7 @@ function enter(player, awakened = false) {
   const at = player.getLocation().clone();
   Common.travel(player, () => {
     entering.delete(player);
-    if (sessionOf(player) || !complete(player) || player.getLocation().getDistance(at) > 1)
+    if (died(player) || sessionOf(player) || !complete(player) || player.getLocation().getDistance(at) > 1)
       return;
     const session = new Session(player);
     session.awakened = awakened;
@@ -292,7 +293,7 @@ function leaveByTentacle(event) {
   session.leaving = true;
   event.player.getMovementQueue().reset();
   Common.travel(event.player, () => {
-    if (sessionOf(event.player) === session)
+    if (sessionOf(event.player) === session && !died(event.player))
       leave(event);
   });
   return true;
@@ -366,14 +367,27 @@ function grave(request) {
   if ((Number(request.player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) < 5)
     request.feeMultiplier = .25;
 }
+/**
+ * She is only ever spawned for a fight, in its private area. The map's own copies stay out: the quest's one stood in the
+ * Shadow Realm's cathedral, outside any fight.
+ */
 function suppressSpawn(event) {
-  const p = event.location;
-  if (event.npcId === Common.data.npcs.boss && Common.inBounds(Common.data.site.arena, p))
+  const { npcs, questFight, site } = Common.data, [minX, maxX, ...rest] = site.arena;
+  const arenas = [site.arena, [minX - site.realmOffset, maxX - site.realmOffset, ...rest]];
+  if ([npcs.boss, questFight.npcs.boss].includes(event.npcId) && arenas.some(arena => Common.inBounds(arena, event.location)))
     event.allow = false;
 }
 function startup() {
   const [x, y, z] = Common.data.site.boss;
-  Common.api.spawnNpc({ id: Common.data.npcs.figure, x, y, z, wanderRadius: 0 });
+  const figure = Common.api.spawnNpc({ id: Common.data.npcs.figure, x, y, z, wanderRadius: 0 });
+  figure?.setObserverFilter(seesFigure);
+}
+/**
+ * Desert Treasure II's player sees her from the end of the cathedral's cutscene until the kill (rsprox 1703: 12203 from
+ * 15829, none from 16251 until they leave Lassar), and again once the quest is done.
+ */
+function seesFigure(player) {
+  return complete(player) || questFight(player);
 }
 function counts({ player, counts }) {
   counts[Common.MONSTER] = Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0;
@@ -392,7 +406,7 @@ function best(request) {
 function attach(api) {
   Travel.attach(api);
   Records.attach(api);
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);

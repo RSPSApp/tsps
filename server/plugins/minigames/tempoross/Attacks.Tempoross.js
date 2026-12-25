@@ -23,10 +23,6 @@
  * The attacks first come ~49 ticks after Tempoross surfaces, then every 50-55 ticks, wave and
  * lightning in turn. Wiki: none at or below 10% energy; a wave puts out every fire; standing in a
  * fire costs items every 2 ticks; dousing gives 40 points.
- *
- * The fire's Douse has to be claimed through the attack-option hook: Royal Titans registers
- * "Douse" with `registerNpcCombatOption`, so core routes every Douse click as an attack before
- * NPC interaction hooks run (found in-game: the click produced CANT_ATTACK_IN_AREA).
  */
 
 const Shared = require("./Shared.Tempoross");
@@ -79,6 +75,13 @@ const BETWEEN_CRATES = (() => {
 const betweenCrates = (location) => BETWEEN_CRATES.has(`${location.getX()},${location.getY()}`);
 
 /**
+ * The ticks a knocked-down player takes no step: down, still down, and up on the third. None of the 94 players
+ * seen knocked down in six rsprox.com recordings moves sooner (0e9d7f0cbea341f4b39a64ff2903516f t321-323). Ours: a
+ * walk clicked meanwhile is kept, and begins after them.
+ */
+const KNOCKDOWN_TICKS = 3;
+
+/**
  * Knocks an untethered player down: the rev 241/242 captures show a same-tick relocation (not a
  * walk) up to `wavePush.tiles` along the eight-way octant away from the boss base, with
  * `human_knockdown_loop` and the player facing the boss. A player already at an edge stays put and
@@ -92,6 +95,7 @@ function wavePush(player, cove = coveOf(player)) {
   if (!destination || !cove) return false;
   const [bossX, bossY] = DATA.cove.boss;
   player.getMovementQueue().reset();
+  player.getMovementQueue().holdStepsFor(KNOCKDOWN_TICKS);
   if (!destination.location.equals(player.getLocation())) player.moveTo(destination.location);
   player.setPositionToFace(cove.tile([bossX, bossY, player.getLocation().getZ()]));
   Shared.animate(player, ANIM.KNOCKDOWN);
@@ -431,15 +435,40 @@ class Attacks {
     const loading = crates.filter((crate) => [...fight.players].some((player) => player.__temporossLoading === crate
       && Shared.actionOf(player) === "load"));
     const crate = Shared.pick(loading.length > 0 ? loading : crates);
+    const cannonAt = crate.cannonLoc.getLocation();
+    const warnRange = F.torrentWarnRange;
+    fight.forEachPlayer((player) => {
+      const at = player.getLocation();
+      if (Math.max(Math.abs(at.getX() - cannonAt.getX()), Math.abs(at.getY() - cannonAt.getY())) <= warnRange) {
+        player.sendMessage(`<col=${Shared.RED}>A charged torrent of water surges towards a nearby cannon...</col>`);
+      }
+    });
     Shared.animate(fight.boss, ANIM.BOSS_TORRENT);
     const from = this.cove.tile([...DATA.cove.bossCentre, 0]);
     this.cove.mapGraphic(GFX.TORRENT_CAST, from);
-    // The capture gives no heights for 1842. It leaves the boss's water pillar and falls to the
-    // cannon, so use the captured cannon shot's ends the other way round (90 at Tempoross to
-    // the deck). The 127 slope threw it high out of view.
-    this.cove.projectile(GFX.TORRENT, from, crate.cannonLoc.getLocation(), { cycles: 120, startHeight: 90, endHeight: 0 });
+    // Live rev 241-243 captures: cast sounds 4957/213 (range 30) and projectile 1842 originate
+    // from (3047, 2855) for north cannons and (3047, 2843) for south, aiming at the inboard side
+    // of the targeted ship (x = 3041 west, x = 3053 east, y = cannon y).
+    const edgeY = crate.data.cannonTile[1] >= DATA.cove.bossCentre[1] ? 2855 : 2843;
+    const edgeAt = this.cove.tile([DATA.cove.bossCentre[0], edgeY, 0]);
+    const targetAt = this.cove.tile([...(crate.data.torrentTarget ?? crate.data.cannonTile), 0]);
+    this.cove.areaSound(SOUND.TORRENT_APPEAR, edgeAt, 30);
+    this.cove.areaSound(SOUND.TORRENT_CAST, edgeAt, 30);
+    // Live sends startheight=0, endheight=0, angle=127, which threw the projectile out of view in
+    // our renderer; keep startHeight=90, endHeight=0 so the arc stays visible down to the deck.
+    this.cove.projectile(GFX.TORRENT, edgeAt, targetAt, { cycles: 120, startHeight: 90, endHeight: 0 });
+    this.at(F.torrentTicks - 2, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_1));
+    this.at(F.torrentTicks - 1, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_2));
     this.at(F.torrentTicks, () => fight.cannons.disable(crate));
   }
+}
+
+/** Cast +4/+5 (impact -2/-1): the targeted cannoneer is electrocuted with sounds 577 then 581 (range 5). */
+function shockCannoneer(cove, crate, soundId) {
+  if (!crate.cannoneer) return;
+  Shared.animate(crate.cannoneer, ANIM.ELECTRIC_SHOCK);
+  Shared.graphic(crate.cannoneer, GFX.ELECTRIC_SHOCK);
+  cove.areaSound(soundId, crate.cannoneer.getLocation(), 5);
 }
 
 /**
@@ -518,7 +547,7 @@ function douse(event) {
   player.getInventory().delete(ITEM.BUCKET_OF_WATER, 1);
   player.getInventory().adds(ITEM.BUCKET, 1);
   player.getInventory().refreshItems();
-  player.sendMessage("You extinguish the fire.");
+  Shared.spam(player, "You extinguish the fire.");
   cove.fight.addPoints(player, DATA.points.douse);
   CombatAchievements.doused(cove.fight, player);
   cove.fight.attacks.extinguish(fire);
@@ -534,26 +563,8 @@ function waterOnFire(event) {
   douse({ player: event.player, npc: event.target });
 }
 
-/**
- * Royal Titans registers "Douse" with `registerNpcCombatOption`, so core routes our fire's
- * Douse through the attack-option hook before any NPC interaction hook. Claim it here while
- * the NPC is one of our fires; other Douse NPCs (the Titans) fall through.
- */
-function fireCombatOption(event) {
-  if (event?.npc?.getId?.() !== NPC.FIRE) return;
-  const actions = event.npc.getCurrentDefinition?.(event.player)?.getActions?.() ?? [];
-  if (String(actions[event.clickType - 1] ?? "").toLowerCase() !== "douse") return;
-  if (!coveOfNpc(event.npc)?.fight?.attacks.fireOf(event.npc)) return;
-  event.handled = true;
-  untetherFor(event.player);
-  event.player.getMovementQueue().walkToEntity(event.npc, () => {
-    douse({ player: event.player, npc: event.npc });
-  }, 1, false, true);
-}
-
 function attachAttacks(api) {
   api.onNpcInteraction("<col=00ffff>Fire</col>", { Douse: douse });
-  api.onNpcAttackOption(fireCombatOption);
   api.onItemOnNpc(waterOnFire);
 }
 

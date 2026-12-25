@@ -49,6 +49,60 @@ function areaSound(session, spec, tile, delay = 0) {
   const location = tile?.getX ? tile : session.tile(tile);
   session.player.getPacketSender().sendAreaSound(spec.id, location.getX(), location.getY(), location.getZ(), 1, delay, spec.radius);
 }
+/** A loc animation on the six extremities, sent to the session's player. */
+function animateEyes(session, animation) {
+  const { GameObject, Animation } = api.core;
+  for (const eye of data.extremities)
+    session.player.getPacketSender().sendObjectAnimation(new GameObject(eye.id, session.tile(eye.tile), 10, eye.face, session.area), new Animation(animation));
+}
+/** Swap every extremity to its sleeping (offset 0), awake (3) or dead (6) loc. */
+function placeEyes(session, offset) {
+  for (const eye of data.extremities)
+    session.place(eye.id + offset, eye.tile, eye.face);
+}
+/**
+ * On every tick the player's hit lands on him he plays one positioned sound on his centre tile (rsprox 91, 555, 1703,
+ * 1751, 3285: 657 of 657 hit ticks). A splash lands nothing and plays nothing, as the engine's own hit sound (226/01696).
+ */
+function hitSound(session, hit) {
+  if (hit?.getCombatType?.() === api.core.CombatType.MAGIC && !hit.isAccurate())
+    return;
+  const cycle = api.core.World.getProcessCycle();
+  if (session.hitSoundCycle === cycle)
+    return;
+  session.hitSoundCycle = cycle;
+  areaSound(session, data.sounds.hit, data.sounds.hit.tile);
+}
+/**
+ * What a feeding shows besides the animation: the player turns to him as an entity on the click tick and lets go on the
+ * next (1703, 1751), not to the tile the click set, and he roars the tick after with no delay (156 of 156 feedings in
+ * 91, 555, 1703, 1751, 1827 and 3285).
+ */
+function fed(player, boss) {
+  player.setPositionToFace(null);
+  player.faceMobileBriefly(boss);
+  const { Task, TaskManager } = api.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() {
+      super(1, null, false);
+    }
+    execute() {
+      this.stop();
+      if (player.isRegistered())
+        sound(player, data.sounds.roar);
+    }
+  })());
+}
+/**
+ * Widens how far the player sees NPCs for a visit to the asylum, where live lists him from the tick of arrival, 20 tiles
+ * from the entrance (6 of 6 captured entries). Returns what to put back: null, the world's own (world.json, which an
+ * operator may change during the visit), unless another area had set it.
+ */
+function widenView(player) {
+  const own = player.getNpcViewDistance();
+  player.setNpcViewDistance(Math.max(own, data.npcViewDistance));
+  return own === api.core.WorldDefinition.getNpcViewDistance() ? null : own;
+}
 /** Precise timing, m:ss.cc, as the kill messages show it. */
 function formatTicks(ticks) {
   const centis = Math.round(ticks * 60);
@@ -151,7 +205,7 @@ function clearSupplies(player) {
 }
 module.exports = {
   init, data, sessions, sessionOf, random, count, kills, source, protectedFrom,
-  graphic, areaSound, formatTicks, messageBox, sound, give, hurt, strike, cancelPending, drainPrayer, faceCovered, clearSupplies,
+  graphic, areaSound, animateEyes, placeEyes, hitSound, fed, widenView, formatTicks, messageBox, sound, give, hurt, strike, cancelPending, drainPrayer, faceCovered, clearSupplies,
   INSIDE: INSIDE_ATTRIBUTE, KILLS: KILLS_ATTRIBUTE, AWAKENED_KILLS: AWAKENED_KILLS_ATTRIBUTE, BEST: BEST_ATTRIBUTE, AWAKENED_BEST: AWAKENED_BEST_ATTRIBUTE, DEMONBANE: DEMONBANE_ATTRIBUTE,
   get api() {
     return api;

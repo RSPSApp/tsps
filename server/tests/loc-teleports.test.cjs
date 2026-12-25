@@ -424,6 +424,28 @@ test("Ynysdail's cave entrance and the cavern's exit lead to each other, onto wa
   for (const [x, y, z] of [enter.to, exit.to]) assert.equal(core.RegionManager.getClipping(x, y, z, null) & 0x1200100, 0, `${x},${y} is walkable`);
 });
 
+test("both Gryphon Caves are entered and left by their own entrance and exit", () => {
+  const ways = [
+    { name: "conch_gryphon_lair_entrance", at: [3120, 2489, 0], from: [3122, 2490, 0], to: [3125, 8880, 0] },
+    { name: "conch_gryphon_lair_exit", at: [3126, 8879, 0], from: [3125, 8880, 0], to: [3122, 2490, 0] },
+    { name: "conch_gryphon_task_lair_entrance", at: [3235, 2417, 0], from: [3234, 2418, 0], to: [3237, 8882, 0] },
+    { name: "conch_gryphon_task_lair_exit", at: [3236, 8881, 0], from: [3237, 8882, 0], to: [3234, 2418, 0] },
+  ];
+  for (const way of ways) {
+    const id = CacheDefinitions.getLocId(way.name);
+    const object = locAt(id, ...way.at);
+    assert.ok(object, `${way.name} is placed at ${way.at}`);
+    assert.equal(core.RegionManager.getClipping(...way.to, null) & 0x1200100, 0, `${way.to} is walkable`);
+    const visit = explorer(way.from);
+    const request = { player: visit.player, object, objectId: id, clickType: 1, handled: false };
+    hooks.object(request);
+    assert.equal(request.handled, true, `${way.name} is handled`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], way.to, way.name);
+  }
+});
+
 test("the Fremennik Slayer Dungeon's Tunnel leads back out to its Cave Entrance, and the entrance back in", () => {
   const ways = [
     { name: "slayer_dungeon_entrance", at: [2797, 3614, 0], from: [2796, 3615, 0], to: [2808, 10002, 0] },
@@ -703,6 +725,24 @@ test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   assert.equal(event.handled, true);
   runTicks(visit, entry.tick);
   assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], entry.to);
+});
+
+test("the Keep Le Faye jail ladder climbs to the keep's ground floor", () => {
+  // The jail's ladder is also placed on plane 1 over the same tile, where there is no floor to leave
+  // by: Ladders took that for the other end and stranded the player there.
+  assert.ok(locAt(25663, 1887, 4269, 1), "the plane 1 copy that misled Ladders");
+  const KEEP_LADDER = [1696, 4262], landing = [1695, 4262, 0];
+  const object = locAt(25663, 1887, 4269, 0);
+  const visit = explorer([1887, 4268, 0]);
+  const request = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks["ladders:climb"](request);
+  assert.equal(request.handled, true, "claimed before Ladders guesses");
+  runTicks(visit, 3);
+  const at = visit.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing);
+  core.RegionManager.loadMapFiles(landing[0], landing[1]);
+  assert.equal(core.RegionManager.getClipping(...landing, null), 0, "a clear tile");
+  assert.equal(Math.abs(landing[0] - KEEP_LADDER[0]) + Math.abs(landing[1] - KEEP_LADDER[1]), 1, "beside the keep's ladder");
 });
 
 test("the DS2 main-ship ladder reaches the cache-backed upper deck", () => {
@@ -2451,7 +2491,6 @@ test("all three Taverley Dungeon caves crawl into the Key Master's hall with the
 
 test("one-way captures and a quest's own staircase are skipped, so no entry strands a player", () => {
   const skipped = [
-    ["brimhaven_slayer_dragon_tunnel", "Crevice", /Slayer-only/],
     ["viking_warrior_ladder", "Ladder", /strand/],
     ["ardougne_prison_entry", "Staircase", /Song of the Elves/],
   ];
@@ -2459,6 +2498,11 @@ test("one-way captures and a quest's own staircase are skipped, so no entry stra
     assert.match(choose(captured({ name }), nothing, display, decisions).reason, why, name);
     assert.equal(data.locs.some((loc) => loc.name === name), false, `${name} has no entry`);
   }
+  // The metal dragons' crevice is captured one way too; its entries were added by hand, both ways, with its guard.
+  const crevice = "brimhaven_slayer_dragon_tunnel";
+  assert.match(choose(captured({ name: crevice }), nothing, "Crevice", decisions).reason, /by hand both ways/);
+  assert.deepEqual(data.locs.filter((loc) => loc.name === crevice).map((loc) => [loc.x, loc.to]),
+    [[2685, [2697, 9436, 0]], [2696, [2684, 9436, 0]]]);
 });
 
 test("a dialogue decided for one option doesn't ask on the loc's other options", () => {

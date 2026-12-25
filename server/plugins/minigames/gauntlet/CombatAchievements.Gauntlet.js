@@ -39,7 +39,9 @@ function completed({ run, player, reason }) {
   if (run.echo) api.emitCustomEvent("combat-achievements:kill", { player, monster: MONSTER[run.mode] });
   else api.emitCustomEvent("combat-achievements:kill", { player, monster: MONSTER[run.mode], count: Run.statsOf(player).completions[run.mode] });
   const seconds = (Shared.core().World.getProcessCycle() - run.startCycle) * 0.6;
-  for (const [task, limit] of tasks.speed) if (seconds < limit) complete(task);
+  // Not an Echo run's: 38 recorded Echo kills (rsprox 227/910289-910661), in 1:46 to 3:44, all left an open
+  // Corrupted Gauntlet Speed-Runner (under 6:05) undone.
+  if (!run.echo) for (const [task, limit] of tasks.speed) if (seconds < limit) complete(task);
   const fight = run.hunllef;
   if (fight) {
     if (fight.taken.offPrayer === 0) complete(tasks.noOffPrayer);

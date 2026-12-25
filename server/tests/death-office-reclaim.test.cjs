@@ -116,18 +116,18 @@ test('Take-All reserves stack headroom and charges only what fits', t => {
     assert.equal(f.p.getInventory().getAmount(WHIP_NOTE), MAX);
     assert.equal(f.held()[0]?.amount, 9);
     assert.equal(f.held()[1]?.amount, 100);
-    assert.equal(f.held()[2], null, 'metadata-distinct coins used the sole empty slot');
-    assert.equal(f.held()[3].amount, 2, 'later nonstackable item remains stored');
+    assert.equal(f.held()[2]?.amount, 7, 'coins come out last, so these had no slot left');
+    assert.equal(f.held()[3]?.amount, 1, 'one of the two nonstackable items used the sole empty slot');
     assert.equal(f.p.getAttribute('gravestones:coffer'), 1000000 - each);
 });
 
-test('grave whole-entry capacity rejects overflow and incompatible metadata', t => {
+test('a grave stack has room up to the maximum and none beside incompatible metadata', t => {
     const f = fixture(t);
     f.add(COINS, MAX - 1);
-    assert.equal(GraveCommon.fits(f.p, { id: COINS, amount: 2, meta: null }), false);
-    assert.equal(GraveCommon.fits(f.p, { id: COINS, amount: 1, meta: null }), true);
+    assert.equal(GraveCommon.room(f.p, { id: COINS, amount: 2, meta: null }), 1);
+    assert.equal(GraveCommon.room(f.p, { id: COINS, amount: 1, meta: null }), 1);
     f.add(RUNE_SCIMITAR, 27);
-    assert.equal(GraveCommon.fits(f.p, { id: COINS, amount: 1, meta: { variant: 'other' } }), false);
+    assert.equal(GraveCommon.room(f.p, { id: COINS, amount: 1, meta: { variant: 'other' } }), 0);
 });
 
 test('capacity queries are read-only and match metadata, nonstackable and bank stacking rules', t => {

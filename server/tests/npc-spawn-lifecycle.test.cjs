@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/npc-spawn-lifecycle.test.cjs
 // An NPC's life in the world: a respawn comes back on its own tile, plane, facing, wander radius
-// and scope after its own delay (the Wiki's infobox respawn times: Smoke devil 7 ticks, Man 25);
+// and scope after its own delay (Smoke devil 7 ticks, the Wiki's; Man 24, recorded);
 // a ::reloadnpcspawns replaces the spawn file's NPCs without duplicating any, respawn clones and
 // queued respawns included; a unique boss can't be live twice; plugin spawns remember their
 // plugin, and the unowned ones go when the server shuts down.
@@ -444,7 +444,7 @@ test("returning to an activated square preserves identity, damage, position and 
   kill(npc);
   NpcSpawnDefinitionLoader.activateNear(new Location(3222, 3218, 0));
   assert.equal(live(MAN).length, 0, "re-entry cannot bypass the respawn delay");
-  assert.equal(ticksUntilRespawn(MAN), 25);
+  assert.equal(ticksUntilRespawn(MAN), 24);
 });
 
 test("a reload discards unvisited old spawns too", () => {
@@ -486,7 +486,7 @@ test("a respawn keeps its tile, plane, facing and wander radius", () => {
   npc.moveTo(new Location(3224, 3219, 1));
 
   kill(npc);
-  assert.equal(ticksUntilRespawn(MAN), 25);
+  assert.equal(ticksUntilRespawn(MAN), 24);
   const [respawn] = live(MAN);
   assert.notEqual(respawn, npc);
   assert.deepEqual([respawn.getLocation().getX(), respawn.getLocation().getY(), respawn.getLocation().getZ()], [3222, 3218, 1]);
@@ -494,7 +494,7 @@ test("a respawn keeps its tile, plane, facing and wander radius", () => {
   assert.equal(respawn.getMovementCoordinator().getRadius(), 2);
 });
 
-test("each NPC respawns after its own delay: Smoke devil 7 ticks, Man 25 (Wiki)", () => {
+test("each NPC respawns after its own delay: Smoke devil 7 ticks (Wiki), Man 24 (recorded)", () => {
   assert.equal(NPC.create(SMOKE_DEVIL, new Location(2400, 9440, 0)).getDefinition().getRespawn(), 7);
   const devil = NPC.create(SMOKE_DEVIL, new Location(2400, 9440, 0));
   World.getNpcs().add(devil);
@@ -550,7 +550,7 @@ test("a unique boss can't be live twice: spawned, queued, dying or respawning", 
 
   // Its own respawn, with nothing else in the way, still lands.
   kill(again);
-  assert.equal(ticksUntilRespawn(MAN), 25);
+  assert.equal(ticksUntilRespawn(MAN), 24);
   assert.equal(spawn(), null, "the respawn holds the key");
 });
 
@@ -731,7 +731,7 @@ test("7294 Outer Fortis buffalo loads on its clear captured footprint and remain
 
 // #7457 item 1: this cache gives Ikniu the same idle sequence for walking, so wandering slides him.
 test("7457 Ikniu's authored idle-only spawn does not queue or walk random steps", t => {
-  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 14380);
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 14379); // shows as 14380
   const definition = CacheDefinitions.getNpc(row.id);
   assert.equal(definition.idleSeqId, 12304);
   assert.equal(CacheDefinitions.getSeqName(definition.idleSeqId), "vmq4_ikniu_idle");

@@ -16,6 +16,7 @@
 
 const Shared = require("./Shared.Colosseum");
 const Run = require("./Run.Colosseum");
+const { died } = require("../../world/Landing");
 
 const LOBBY_STAIRS_ID = 50750;
 const TUNNEL_ID = 50751;
@@ -40,25 +41,43 @@ function syncGloryOnLogin({ player }) {
 }
 
 function goDown({ player }) {
-  Shared.fadeMove(player, () => player.moveTo(Shared.loc(Shared.LOBBY)));
+  Shared.fadeMove(player, () => died(player) || player.moveTo(Shared.loc(Shared.LOBBY)));
   return true;
 }
 
 function goUp(event) {
   if (event.objectId !== LOBBY_STAIRS_ID) return false;
-  Shared.fadeMove(event.player, () => event.player.moveTo(Shared.loc(Shared.CITY)));
+  Shared.fadeMove(event.player, () => died(event.player) || event.player.moveTo(Shared.loc(Shared.CITY)));
   return true;
 }
 
-function enterArena(player) {
+/**
+ * Into the arena. A league character carrying the Varlamore echo orb is asked first ("echo-boss:entry"); No (or an Echo's
+ * own Yes, which brings its `echoToken`) goes on to `enter`.
+ */
+function entryRefused(player) {
+  // `colosseum:enter` { player, refused }: asked on the warning's "Yes" too (Deadman: the skulled).
+  const request = { player, refused: false };
+  Shared.api().emitCustomEvent("colosseum:enter", request);
+  return request.refused;
+}
+
+function enterArena(player, { echoToken = null, asked = false } = {}) {
   if (Run.runOf(player)) return;
+  if (entryRefused(player)) return;
+  if (!echoToken && !asked) {
+    const entry = { player, boss: "sol-heredit", enter: () => enterArena(player, { asked: true }), handled: false };
+    Shared.api().emitCustomEvent("echo-boss:entry", entry);
+    if (entry.handled) return;
+  }
   // Capture (R1 t11): the entrance click sets the busy lock, which the arrival walk only
   // clears when Minimus finishes his greeting.
   player.getPacketSender().setBusyModal(true);
   player.setAttribute(Shared.ATTR.ENTERING, true);
   Shared.fadeMove(player, () => {
     player.setAttribute(Shared.ATTR.ENTERING, false);
-    Run.start(player);
+    if (died(player)) return player.getPacketSender().setBusyModal(false);
+    Run.start(player, { echoToken });
   });
 }
 
@@ -66,6 +85,7 @@ function confirmEntry(player) {
   Shared.options(player, "Are you sure you wish to enter the Fortis Colosseum?",
     "Yes, I understand the risks.", () => enterArena(player),
     "Yes, and don't ask again.", () => {
+      if (entryRefused(player)) return; // a refused answer changes nothing
       player.setAttribute(Shared.ATTR.NO_WARNING, true);
       enterArena(player);
     },

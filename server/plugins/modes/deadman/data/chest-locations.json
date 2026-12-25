@@ -1,0 +1,293 @@
+{
+ "$comment": "Permanent Deadman's chest spawn places: the pinned rows of https://oldschool.runescape.wiki/w/Deadman%27s_chest_(scenery)#Locations (rows with no pin are left out; the Fight Arena row repeats the Combat Training Camp's pin and is left out). Multi = a multicombat spot.",
+ "locations": [
+  {
+   "name": "east of the Wilderness Bandit Camp",
+   "tile": [
+    3052,
+    3671,
+    0
+   ],
+   "multi": true
+  },
+  {
+   "name": "outside the Al-Kharid bank",
+   "tile": [
+    3273,
+    3160,
+    0
+   ],
+   "multi": true
+  },
+  {
+   "name": "at the Tasakaal entrance",
+   "tile": [
+    1312,
+    10199,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "down a ladder, far south of Port Sarim",
+   "tile": [
+    2994,
+    9544,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "east of Castle Wars",
+   "tile": [
+    2455,
+    3086,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "east of the Heroes' Guild",
+   "tile": [
+    2912,
+    3503,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "east of the Hunter Guild",
+   "tile": [
+    1591,
+    3038,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "east of the Rimmington Mine",
+   "tile": [
+    2994,
+    3240,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "far southeast of the Silk Chasm",
+   "tile": [
+    3360,
+    3744,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "north of the Edgeville Monastery",
+   "tile": [
+    3045,
+    3512,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "northeast of River Amja",
+   "tile": [
+    2935,
+    3073,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "northeast of the Sorcerer's Tower",
+   "tile": [
+    2729,
+    3436,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "northwest within Mort'ton",
+   "tile": [
+    3468,
+    3304,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "on the Catherby Beach",
+   "tile": [
+    2848,
+    3431,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "south of the Forgotten Cemetery",
+   "tile": [
+    2974,
+    3731,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "south of the Lumbridge Swamp",
+   "tile": [
+    3169,
+    3147,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "south of the Resource Area",
+   "tile": [
+    3171,
+    3905,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "southeast of Outer Fortis",
+   "tile": [
+    1746,
+    3037,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "southeast of Pyre Cove",
+   "tile": [
+    3361,
+    3601,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "southeast of Taverley",
+   "tile": [
+    2927,
+    3429,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "southwest of Hunter's End",
+   "tile": [
+    3088,
+    3648,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "southwest of the Combat Training Camp",
+   "tile": [
+    2482,
+    3352,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "top floor within the Slayer Tower",
+   "tile": [
+    3421,
+    3547,
+    2
+   ],
+   "multi": false
+  },
+  {
+   "name": "west of Catherby",
+   "tile": [
+    2790,
+    3461,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "west of Draynor Manor",
+   "tile": [
+    3068,
+    3342,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "west of Port Khazard",
+   "tile": [
+    2621,
+    3161,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "west of Silvarea",
+   "tile": [
+    3338,
+    3481,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "west of the Mage Arena",
+   "tile": [
+    3072,
+    3936,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "within Canifis",
+   "tile": [
+    3494,
+    3484,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "within the Chicken Shrine",
+   "tile": [
+    2482,
+    4371,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "within the Dwarven Mine",
+   "tile": [
+    3037,
+    9814,
+    0
+   ],
+   "multi": false
+  },
+  {
+   "name": "within the Fremennik Slayer Cave",
+   "tile": [
+    2718,
+    10006,
+    0
+   ],
+   "multi": false
+  }
+ ]
+}

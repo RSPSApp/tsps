@@ -107,3 +107,22 @@ test("every clue step tile belongs to an area, is Sailing-only, or is open on th
     execFileSync(process.execPath, [path.join(__dirname, "..", "scripts", "audit-league-clue-areas.cjs"), league], { stdio: "pipe" });
   }
 });
+
+test("Trailblazer gives no Falo, Sherlock or music steps", () => {
+  const all = (tier) => Runtime.data(byName.get(tier)).rollable;
+  const banned = [all("easy").find((s) => s.family === "music"), all("master").find((s) => s.falo), all("elite").find((s) => s.skill),
+    all("master").find((s) => s.family === "skillchallenge" && s.target !== "none")];
+  const threePart = all("master").find((s) => s.family === "skillchallenge" && s.target === "none");
+  for (const step of banned) {
+    assert.ok(step);
+    as(2, [2], () => assert.equal(League.stepRuleMet(player, step), false, step.key));
+    as(4, [2], () => assert.equal(League.stepRuleMet(player, step), true, step.key));
+  }
+  as(2, [2], () => assert.equal(League.stepRuleMet(player, threePart), true));
+});
+
+test("Trailblazer Reloaded drops the Sir Vyvin cryptic and gates the Grand Exchange pink skirt on Kandarin", () => {
+  as(4, [KANDARIN], () => assert.equal(League.stepRuleMet(player, step("master", "cluehelper_cryptic_master_sir_vyvin")), false));
+  as(4, [], () => assert.equal(League.stepRuleMet(player, step("easy", "cluehelper_emote_easy_12")), false));
+  as(4, [KANDARIN], () => assert.equal(League.stepRuleMet(player, step("easy", "cluehelper_emote_easy_12")), true));
+});

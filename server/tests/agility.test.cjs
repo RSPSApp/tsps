@@ -16,6 +16,9 @@ const AchievementDiaries = require("../plugins/achievements/AchievementDiaries.p
 const DiaryData = require("../plugins/achievements/diaries/Data.AchievementDiaries");
 const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const YanilleGrappleDiary = require("../plugins/achievements/diaries/ArdougneYanilleGrappleDiary.AchievementDiaries");
+const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+
+MithGrapple.breakChance = 0; // no grapple breaks but where a test says so (catherby-grapple.test.cjs)
 
 /** Runs submitted tasks on demand instead of on the game loop. */
 const tasks = [];
@@ -64,6 +67,7 @@ const agilityApi = {
   onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerProcess() {},
   onNpcInteraction: (name, actions) => { hooks.npcs[name] = actions; },
+  onNpcDialogueCondition() {},
   onCustomEvent: (name, handler) => { hooks.listeners[name] = handler; },
   emitCustomEvent: (name, payload) => {
     hooks.events.push({ name, payload });
@@ -338,10 +342,12 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
     answerForm(LAP_FORMS[course.key]);
     const random = Math.random;
     if (LAP_ALWAYS_SUCCEEDS.has(course.key)) Math.random = () => 0;
+    MithGrapple.breakChance = 1; // never on Shayzien's course (Wiki)
     try {
       runLap(course, player);
     } finally {
       Math.random = random;
+      MithGrapple.breakChance = 0;
       answerForm(null);
     }
 
@@ -1782,9 +1788,79 @@ test("failures roll the OSRS low/high success chance the Wiki charts", () => {
     const unlucky = createPlayer(3208, 9572, 0, 1);
     operate(unlucky, ObjectIds.STEPPING_STONE_2, stones);
     assert.equal(unlucky.state.xp, 1, "failure: 1 XP");
-    assert.equal(unlucky.state.hits, 1);
   } finally {
     Math.random = random;
+  }
+});
+
+/** The Lumbridge Swamp Caves' two stones, both ways: [object, stone, near end, far end, the water tile a fall lands on]. */
+const SWAMP_CAVE_STONES = [
+  [5949, [3221, 9554, 0], [3221, 9556, 0], [3221, 9552, 0], [3222, 9554, 0]],
+  [5949, [3221, 9554, 0], [3221, 9552, 0], [3221, 9556, 0], [3220, 9554, 0]],
+  // Ours: every recording is of 5949, so this stone's falls mirror it.
+  [5948, [3206, 9572, 0], [3208, 9572, 0], [3204, 9572, 0], [3206, 9571, 0]],
+  [5948, [3206, 9572, 0], [3204, 9572, 0], [3208, 9572, 0], [3206, 9573, 0]],
+];
+
+test("the Lumbridge Swamp Caves' stones: two leaps three ticks apart, the XP with the second (rsprox.com 162a4e1e t19319, 57c9276c t11741)", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  for (const [id, stone, from, to] of SWAMP_CAVE_STONES) {
+    const player = createPlayer(...from, 1);
+    const ticks = timeline(player, id, stone);
+    assert.deepEqual(ticks.map((entry) => entry.tile), [stone, stone, stone, to, to, to, to], "placed as each leap starts");
+    assert.deepEqual(ticksWith(ticks, (entry) => entry.animations.includes(769)), [0, 3]);
+    assert.deepEqual(player.state.soundDetails, [[2461, 1, 35], [2461, 1, 35]]);
+    assert.deepEqual(ticks.map((entry) => entry.xp), [0, 0, 0, 3, 0, 0, 0]);
+    assert.deepEqual(player.state.animations, [769, 769], "no reset at the end");
+    assert.deepEqual(player.state.spam, ["You leap across with a mighty leap!"]);
+    assert.deepEqual(player.state.messages, player.state.spam, "spam only, and no end line");
+    assert.deepEqual(player.state.varbitLog.filter(([varbit]) => varbit === 12393), [[12393, 1], [12393, 0]]);
+    const { moves } = crossLogged(createPlayer(...from, 1), id, stone);
+    assert.deepEqual(moves.map((move) => move.cycles), [[47, 59], [47, 59]]);
+  }
+});
+
+test("falling off a Lumbridge Swamp Caves stone: into the water on the left, out on the far bank, unhurt (rsprox.com 38b2f7d2 t4088, 3501e226 t2547)", (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  for (const [id, stone, from, to, water] of SWAMP_CAVE_STONES) {
+    const player = createPlayer(...from, 1);
+    const ticks = timeline(player, id, stone);
+    assert.deepEqual(ticks.map((entry) => entry.tile), [stone, stone, stone, stone, water, water, to, to, to]);
+    assert.deepEqual(ticks.map((entry) => entry.messages), [
+      ["You leap across with a mighty leap!"], [], [], ["You slip over on the slimy stone."], [], [], [], [], ["You scramble out of the muddy water."],
+    ]);
+    assert.deepEqual(player.state.spam, player.state.messages, "all spam");
+    assert.deepEqual(ticks.map((entry) => entry.sounds), [[2461], [], [], [2493, 2493], [1658], [], [], [], []]);
+    assert.deepEqual(player.state.soundDetails[1], [2493, 7, 0]);
+    assert.deepEqual(player.state.animations, [769, 764], "no reset at the end");
+    assert.deepEqual(ticks.map((entry) => entry.render), [-1, -1, -1, -1, 765, 765, 765, -1, -1], "human_drowning in the water");
+    assert.deepEqual(player.state.tileGraphics, [[68, 1, ...water]], "the splash");
+    assert.deepEqual(ticks.map((entry) => entry.xp), [0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    assert.equal(player.state.hits, 0);
+    assert.equal(player.state.temporaryMovementType, 1, "two tiles to the bank, drawn as a walk");
+    const { moves } = crossLogged(createPlayer(...from, 1), id, stone);
+    assert.deepEqual(moves.map((move) => move.cycles), [[47, 59], [0, 5]]);
+  }
+});
+
+test("the swamp caves' water puts out a candle, not a sapphire or bullseye lantern (rsprox.com 3501e226 t2224, 38b2f7d2 t4094; Wiki: Light sources)", (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  const { Item } = require("../dist/game/model/Item");
+  const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
+  // Only its core: extinguishAll needs nothing else of the plugin.
+  require("../plugins/items/LightSources.plugin").register(new Proxy({ core: PluginManager.getCoreApi() }, { get: (api, key) => api[key] ?? (() => {}) }));
+  for (const [lights, after, sounds] of [
+    [[ItemIdentifiers.LIT_CANDLE], [ItemIdentifiers.CANDLE], [2412]],
+    [[ItemIdentifiers.SAPPHIRE_LANTERN_3, ItemIdentifiers.BULLSEYE_LANTERN_3], [ItemIdentifiers.SAPPHIRE_LANTERN_3, ItemIdentifiers.BULLSEYE_LANTERN_3], []],
+    [[], [], []],
+  ]) {
+    const player = createPlayer(3221, 9556, 0, 1);
+    const items = lights.map((id) => new Item(id, 1));
+    const inventory = player.getInventory();
+    player.getInventory = () => ({ ...inventory, getItems: () => items });
+    const ticks = timeline(player, 5949, [3221, 9554, 0]);
+    assert.deepEqual(items.map((item) => item.getId()), after);
+    assert.deepEqual(ticks[6].sounds, sounds, "as the player reaches the bank");
   }
 });
 
@@ -1828,6 +1904,57 @@ test("a failure that still crosses moves the player and hurts them (Wiki: Juttin
     assert.equal(player.state.hits, 1);
     assert.equal(player.state.xp, 6, "the failure's 6 XP");
   } finally {
+    Math.random = random;
+  }
+});
+
+test("Slayer Tower's spikey chains: a failed climb still arrives, with the recorded message, 6 XP and 2-5 damage on that tick", () => {
+  const RIPPED = "You rip your hands to pieces on the chain as you climb.";
+  const random = Math.random;
+  const chains = [
+    { id: 16537, at: [3422, 3550, 0], from: [3422, 3549, 0], level: 61, to: 1 },
+    { id: 16538, at: [3422, 3550, 1], from: [3422, 3549, 1], level: 61, to: 0 },
+    { id: 16537, at: [3447, 3576, 1], from: [3447, 3577, 1], level: 71, to: 2 },
+    { id: 16538, at: [3447, 3576, 2], from: [3447, 3577, 2], level: 71, to: 1 },
+  ];
+  // The Morytania Diary counts this event: only a climb without damage does (Wiki).
+  const cleared = [];
+  hooks.answers["agility:obstacle"] = ({ player }) => cleared.push(player);
+  try {
+    for (const { id, at, from, level, to } of chains) {
+      Math.random = () => 0.99;
+      const ripped = createPlayer(...from, level);
+      const ticks = timeline(ripped, id, at);
+      const arrival = ticks.findIndex((entry) => entry.moved);
+      assert.equal(ripped.getLocation().getZ(), to, "still climbed");
+      assert.equal(arrival, 1);
+      assert.deepEqual(ticks[arrival].messages, [RIPPED]);
+      assert.deepEqual(ripped.state.spam, [RIPPED], "a spam message");
+      assert.equal(ticks[arrival].xp, 6);
+      assert.equal(ripped.state.xp, 6);
+      assert.deepEqual(ripped.state.damage, [5], "the most it hurts");
+      assert.deepEqual(cleared, [], "a failed climb is no diary climb");
+
+      // The climb's roll fails, the damage rolls its lowest.
+      let rolls = 0;
+      Math.random = () => (rolls++ === 0 ? 0.99 : 0);
+      const scratched = createPlayer(...from, level);
+      timeline(scratched, id, at);
+      assert.deepEqual(scratched.state.damage, [2], "the least");
+      assert.deepEqual(cleared, []);
+
+      Math.random = () => 0;
+      const climbed = createPlayer(...from, level);
+      timeline(climbed, id, at);
+      assert.equal(climbed.getLocation().getZ(), to);
+      assert.equal(climbed.state.xp, 3);
+      assert.equal(climbed.state.hits, 0);
+      assert.deepEqual(climbed.state.messages, []);
+      assert.deepEqual(cleared, [climbed]);
+      cleared.length = 0;
+    }
+  } finally {
+    delete hooks.answers["agility:obstacle"];
     Math.random = random;
   }
 });
@@ -3440,10 +3567,12 @@ test("Agility Pyramid: jump gaps and low walls go straight over, never along (rs
   }
 });
 
-test("the ice troll caves' rope bridge: a step onto the end, then a three-tile gap jump, both ways, with no level, XP or message (rsprox 3026 tick 2917)", () => {
-  for (const [objectId, objectTile, from, to] of [
-    [21317, [2385, 10260, 1], [2384, 10259, 1], [2385, 10263]],
-    [21316, [2385, 10263, 1], [2385, 10266, 1], [2385, 10260]],
+test("the Ice Troll King's lair's rope bridges: a step onto the end, a three-tile gap jump and a step off, both ways, with no level, XP or message (rsprox 3026 ticks 2917, 2291, 2440)", () => {
+  for (const [objectId, objectTile, from, to, off] of [
+    [21317, [2385, 10260, 1], [2384, 10259, 1], [2385, 10263], [2385, 10264, 1]],
+    [21316, [2385, 10263, 1], [2385, 10266, 1], [2385, 10260], [2385, 10259, 1]],
+    [21318, [2397, 10258, 1], [2398, 10258, 1], [2394, 10258], [2393, 10258, 1]],
+    [21319, [2394, 10258, 1], [2393, 10258, 1], [2397, 10258], [2398, 10258, 1]],
   ]) {
     const player = createPlayer(...from, 1);
     const moves = [];
@@ -3458,11 +3587,10 @@ test("the ice troll caves' rope bridge: a step onto the end, then a three-tile g
     const ticks = timeline(player, objectId, objectTile);
     assert.deepEqual(moves.map((move) => move.to), [to], `${objectId}: one exact move across the gap`);
     assert.deepEqual(moves[0].cycles, [53, 85], "exactmove delay1 53, delay2 85");
-    assert.deepEqual(tileOf(player).slice(0, 2), to, `${objectId}: lands on the far end`);
     const jumps = ticksWith(ticks, (entry) => entry.animations.includes(3067));
     assert.deepEqual(jumps, [1], `${objectId}: agility_pyramid_gap_jump the tick after stepping onto the bridge end`);
     assert.deepEqual(ticks[1].sounds, [2465], "synth 2465 with the jump");
-    assert.deepEqual(tileOf(player), to.concat(1));
+    assert.deepEqual(tileOf(player), off, `${objectId}: steps off the far end`);
     assert.equal(player.state.xp, 0);
     assert.deepEqual(player.state.messages, []);
   }

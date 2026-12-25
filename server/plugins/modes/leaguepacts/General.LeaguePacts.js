@@ -25,7 +25,7 @@
  *   roll. Only runes are made again: a cast paid with something else (a blighted sack) is only
  *   saved (ours).
  *   Ammunition: each shot rolled on `ranged:ammo-saving` (quivers, thrown weapons, chinchompas,
- *   blowpipe darts and scales). A proc doesn't save the shot: the fired ammunition still breaks,
+ *   blowpipe darts; a blowpipe's scale is a charge, asked by its scale id, and fires no echo). A proc doesn't save the shot: the fired ammunition still breaks,
  *   drops where the target stood or is recovered by a device, and every copy comes back to the
  *   stack as `extra`, a net gain (rsprox recording rec-1098, League VI, iron arrows without a
  *   device: of ten shots the worn count fell by three while seven of the player's own arrows landed

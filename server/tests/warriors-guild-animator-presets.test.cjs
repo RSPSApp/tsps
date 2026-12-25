@@ -132,6 +132,16 @@ function kill(armour, by) {
   assert.equal(armour.isDyingFunction(), true);
 }
 const runDeath = () => { for (let tick = 0; tick < 8; tick++) core.TaskManager.process(); };
+test("a save made while the armour is up has the set with Shanomi, once", (t) => {
+  const { f, h } = risenArmour(t);
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const saved = () => PlayerSave.fromPlayer(f.p).attributes["warriors-guild:lost-armour"];
+  assert.deepEqual(saved(), [pieces()]);
+  assert.equal(setsHeld(f), 0, "the player isn't changed");
+  h.logout({ player: f.p });
+  assert.deepEqual(saved(), [pieces()]);
+});
+
 const setsHeld = (f) => (f.p.getAttribute("warriors-guild:lost-armour") ?? []).length;
 
 test("armour killed by its logged-in owner and abandoned while dying drops its set only: Shanomi keeps no second copy", (t) => {

@@ -25,14 +25,15 @@ test("opt-in, chronological ring, microsecond spans, missing fields and expirati
     frame(r, 0);
     frame(r, 33);
     frame(r, 66);
-    const events = r.snapshot(70).traceEvents;
-    assert.deepEqual(events.map(e => [e.name, e.ts, e.dur]), [
+    const events = r.snapshot(70).traceEvents.filter(e => e.ph === "X");
+    // Times count from the visit's first timeline sample, which the overwritten first frame took.
+    assert.deepEqual(events.map(e => [e.name, e.ts - 29000, e.dur]), [
         ["Frame", 0, 4000], ["mapApply", 1000, 3000],
         ["Frame", 33000, 4000], ["mapApply", 34000, 3000],
     ]);
     assert.equal(events[0].args!.mapsApplied, 2);
     assert.equal(events[0].args!.gpuSampleMs, undefined);
-    assert.equal(r.snapshot(30067).traceEvents.length, 0);
+    assert.equal(r.snapshot(30067).traceEvents.filter(e => e.ph === "X").length, 0);
 });
 
 test("exclude resume gaps, respect low FPS caps and preserve the incident after wrap", () => {
@@ -84,7 +85,7 @@ test("simulation work belongs to the next interval and presets start a clean buf
     r.begin("webgl", "low", new RenderStats(), 120);
     r.end(123);
     const trace = r.snapshot(125);
-    assert.equal(trace.traceEvents.length, 1);
+    assert.equal(trace.traceEvents.filter(e => e.ph === "X").length, 1);
     assert.equal(trace.tsps.renderer, "webgl");
     assert.equal(trace.traceEvents[0].args?.intervalMs, undefined);
 });
@@ -104,7 +105,7 @@ test("timed work counts once, for the innermost field, and never leaks into the 
     r.begin("webgpu", "high", stats, 30);
     r.pop(35);
     r.end(40);
-    const [first, second] = r.snapshot(50).traceEvents;
+    const [first, second] = r.snapshot(50).traceEvents.filter(e => e.ph === "X");
     assert.equal(first.args!.uiTreeMs, 5, "1-3, 7-8 and 10-12");
     assert.equal(first.args!.uiOverlayMs, 4);
     assert.equal(second.args!.uiCopyMs, undefined);

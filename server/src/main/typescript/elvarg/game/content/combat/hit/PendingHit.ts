@@ -96,6 +96,10 @@ export class PendingHit {
     private failedAccuracyChecks = 0;
     private handleAfterHitEffects: boolean;
     private experience = true;
+    /** PendingHitConfig.statusDamage. */
+    private statusDamage = false;
+    /** getBlockedDamage. */
+    private blockedDamage: number | undefined;
     /** Whether the hit sets off the target's Vengeance (an attack the Wiki says doesn't: the Echo Thermonuclear smoke devil's shots). */
     private vengeance = true;
     /** The skills the usual combat XP is split across, when not the attacker's fight style. */
@@ -118,6 +122,8 @@ export class PendingHit {
      * MagicCombatMethod sets it: every other hit, a chinchompa's blast victims included, keeps true.
      */
     private primaryTarget = true;
+    /** False when content ruled out the spell's effect on this target ("magic:hit-effects"): no Blood spell line. */
+    private spellEffect = true;
     /**
      * What of this hit's landing was already sent at the cast, delayed to the impact: an Ancient spell sends
      * every victim's impact (or splash) graphic, block animation and sound on the cast tick.
@@ -219,10 +225,16 @@ export class PendingHit {
             // Defensive reactions are resolved when the hit lands, not when it is rolled:
             // a PendingHit only records the raw damage (already capped to the target's HP).
             if (typeof delayOrConfig === "object" && delayOrConfig?.statusDamage === true) {
-                const amount = Math.max(0, Math.min(target.getHitpoints(), Math.floor(delayOrConfig.damage ?? 0)));
-                this.hits = [new HitDamage(amount, HitMask.RED)];
+                this.statusDamage = true;
+                const dealt = Math.max(0, Math.floor(delayOrConfig.damage ?? 0));
+                const unhurt = this.targetTakesNothing();
+                if (unhurt) this.blockedDamage = dealt;
+                const damage = new HitDamage(dealt, HitMask.RED);
+                if (unhurt) damage.block();
+                else damage.markCounted().capTo(target.getHitpoints());
+                this.hits = [damage];
                 this.accurate = true;
-                this.totalDamage = amount;
+                this.totalDamage = damage.getDamage();
                 this.experience = false;
                 this.protectionBypassed = true;
             } else {
@@ -263,6 +275,14 @@ export class PendingHit {
     }
     public getSpellContext(): SpellCastContext | null { return this.spellContext; }
 
+    public setSpellEffectApplied(applied: boolean): void {
+        this.spellEffect = applied;
+    }
+
+    public spellEffectApplied(): boolean {
+        return this.spellEffect;
+    }
+
     public setSpell(spell: CombatSpell | null): PendingHit {
         this.spell = spell;
         return this;
@@ -293,6 +313,11 @@ export class PendingHit {
 
     public getTotalDamage(): number {
         return this.totalDamage;
+    }
+
+    /** getTotalDamage before the splats were cut to the health the target had left (HitDamage.capTo). */
+    public getUncappedDamage(): number {
+        return this.hits.reduce((sum, damage) => sum + damage.getUncappedDamage(), 0);
     }
 
     public capDamageToBudget(): void {
@@ -399,6 +424,29 @@ export class PendingHit {
     }
 
     /**
+     * Changes what each splat rolled (a boss that takes half, a prayer that lets a share through) and
+     * cuts it to the target's health again, as OSRS does: the roll is reduced first. Reducing the
+     * damage already cut to the health left would turn the 1 that finishes the target into a 0.
+     * The splats of a cut hit share that health, so a later one can use what an earlier, now
+     * smaller, one leaves.
+     */
+    public changeRolls(change: (rolled: number) => number): void {
+        let left = this.hits.some((hit) => hit.isCapped())
+            ? this.hits.reduce((sum, hit) => sum + hit.getDamage(), 0)
+            : undefined;
+        for (const hit of this.hits) {
+            hit.changeRoll(change, left);
+            if (left !== undefined) left -= hit.getDamage();
+        }
+        this.updateTotalDamage();
+    }
+
+    /** changeRolls by a factor: 0.5 lets half of each roll through. */
+    public multiplyRolls(factor: number): void {
+        this.changeRolls((rolled) => rolled * factor);
+    }
+
+    /**
      * Lands with no hitsplat: the hit still resolves on its tick (after-hit effects, retaliation),
      * but no damage, not even a 0, is shown. For casts that splash or only drain, which live
      * shows without a splat.
@@ -421,6 +469,28 @@ export class PendingHit {
     /** Per-hitsplat extra reveal delays, or undefined when all land together. */
     public getHitDelays(): readonly number[] | undefined {
         return this.hitDelays;
+    }
+
+    /** An NPC nothing hurts just now (NPC.setTakesNoDamage): every hit on it rolls a 0. */
+    private static takesNoDamage(target: Mobile): boolean {
+        return target?.isNpc?.() === true && target.getAsNpc?.()?.isTakingNoDamage?.() === true;
+    }
+
+    /** Whether the target is immune to this hit as it is rolled: its content says so (onNpcImmune), or nothing hurts it. */
+    private targetTakesNothing(): boolean {
+        return (this.target?.isNpc?.() === true
+            && PluginManager.isNpcImmune(this.target.getAsNpc?.(), this, this.combatType, this.attacker))
+            || PendingHit.takesNoDamage(this.target);
+    }
+
+    /** A burn or another fixed hit that isn't an attack of its own (PendingHitConfig.statusDamage). */
+    public isStatusDamage(): boolean {
+        return this.statusDamage;
+    }
+
+    /** What the target's immunity kept off it, before the hitpoints cap; undefined when it was not immune as this was rolled. */
+    public getBlockedDamage(): number | undefined {
+        return this.blockedDamage;
     }
 
     private prepareHits(hitAmount: number, rollAccuracy: boolean, fixedDamage?: number, bypassProtectionPrayer = false): HitDamage[] {
@@ -480,12 +550,21 @@ export class PendingHit {
         // reactions are deliberately not applied here: they are read later, and scale
         // the roll this cap cut rather than the capped amount (HitDamage.capTo).
         let remaining = Math.max(0, this.target.getHitpoints());
+        const unhurt = this.targetTakesNothing();
+        if (unhurt) this.blockedDamage = 0;
         const capToRemaining = (damage: HitDamage): HitDamage => {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
             // `hits` is still being built: consumers edit `damage`, not getHits().
             PluginManager.emitCustomEvent("combat:hit-finalize", {
                 attacker: this.attacker, target: this.target, hit: this, damage, standard,
             });
+            if (unhurt) {
+                this.blockedDamage = (this.blockedDamage ?? 0) + damage.getDamage();
+                // The roll itself is kept: a Blood spell still heals from it (CombatSpell.wouldHaveDealt).
+                damage.block();
+            } else {
+                damage.markCounted();
+            }
             damage.capTo(remaining);
             remaining -= damage.getDamage();
             return damage;

@@ -66,8 +66,7 @@
       "floorTrapdoor": 7250,
       "lobbySafe": 7236,
       "mazeSafe": 7237,
-      "safeOpen": 7238,
-      "chest": 11735
+      "safeOpen": 7238
     },
     "npcs": {
       "brian": 3189,
@@ -170,7 +169,6 @@
     "lobbySafeSuccess": "You crack the safe open.",
     "lobbySafeLevel": "You need level 50 Thieving to crack this safe.",
     "shortcutLevel": "You need level 80 Thieving to pick this lock.",
-    "chestCoins": "You find 10 coins inside the chest.",
     "jewelOutside": "You don't really need my help do you? You're not even in the maze yet!",
     "full": "You need a free inventory space for that.",
     "noTile": "You need a tile to repair the mosaic.",

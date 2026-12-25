@@ -42,7 +42,7 @@ Outside the plugin:
 
 | Step | What happens | Source |
 | --- | --- | --- |
-| The light creature | After the quest, a lit sapphire lantern on the light creature at the top of the Chasm of Tears floats the player down; the two walls lead up to the temple door (as in the quest). | Wiki, capture (rec 3308) |
+| The light creatures | After the quest, a lit sapphire lantern on a light creature at the top of the Chasm of Tears offers "Travel across the chasm." and "Travel into the chasm."; the second carries the player down ([While Guthix Sleeps](quests/while-guthix-sleeps/README.md#into-the-chasm)). The two walls lead up to the temple door (as in the quest). | Wiki, capture (rec 3308) |
 | The temple door | `luc2_gt_main_temple_door` (54082, an Opening after the quest) takes the player to (4061, 4466, 0), and `td_multiway_indicator` goes 0 -> 2. | capture |
 | Guthixian temple teleport (29684) | "Teleport" lands at (4063, 4557, 0) before the walls, one scroll used. Before the quest: "You need to complete the While Guthix Sleeps quest before you can teleport to Ancient Guthixian Temple." No capture reads the scroll, so it uses the other teleport scrolls' animation 3864, graphic 1039 and sound 200. | Wiki |
 | Cannons | Already refused here (`plugins/items/data/cannon-restrictions.json`). | Wiki |
@@ -125,7 +125,7 @@ rsprox.net recordings 3315 (ticks 438-1776), 3333 (ticks 11847-12149) and 3314 (
 | On an anvil, battlestaff but no iron bar | Objectbox with an iron bar: "You need an iron bar to do that." | capture |
 | On an anvil with neither | Objectbox with the synapse: "You require either a battlestaff and an iron bar or Arclight to make a weapon out of this." | capture |
 | On an Arclight | objectbox_double (synapse, Arclight): "You try to attach the synapse to the sword. The blade sizzles for a moment, but the synapse just slides off it again." | capture |
-| On a battlestaff | "Nothing interesting happens." (sent by the plugin: item-on-item has no default line) | capture |
+| On a battlestaff | "Nothing interesting happens." | capture |
 
 Ours: the refusals for unread notes, a missing hammer, low levels and Emberlight's charges, and
 the menu when both an Arclight and a battlestaff are carried. Live takes the bow and the staff's

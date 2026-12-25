@@ -463,12 +463,14 @@ function depositOrBankAll({ player }) {
   const { Item, Bank } = Shared.core();
   const items = privateItems(player);
   for (const entry of [...items]) {
-    const bank = player.getBank(Bank.getTabForItem(player, entry.id));
+    // Loot left in the raid's chest is stored as its notes; a bank holds the item itself.
+    const id = definition(entry.id).unNote();
+    const bank = player.getBank(Bank.getTabForItem(player, id));
     // Only what the bank can hold leaves the storage (the stack cap, its space), with the entry's own meta, and
     // from that entry: the rest stays stored rather than being deleted.
-    const moving = bank.getAddableAmount(new Item(entry.id, entry.amount, entry.meta ?? null));
+    const moving = bank.getAddableAmount(new Item(id, entry.amount, entry.meta ?? null));
     if (moving <= 0) continue;
-    bank.add(new Item(entry.id, moving, entry.meta ?? null), false);
+    bank.add(new Item(id, moving, entry.meta ?? null), false);
     pullFrom(items, entry.id, moving, entry);
   }
   if (items.length > 0) player.sendMessage("Not enough space in your bank.");
@@ -673,6 +675,11 @@ function canEnter(player) {
 module.exports = function registerCoxStorage(api) {
   Shared.bind(api);
   api.persistAttribute(ATTR_PRIVATE);
+  // The chest's unclaimed loot goes here (Rewards.ChambersOfXeric.js), so its clues count towards the clue cap.
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) => {
+    const stored = player.getAttribute(ATTR_PRIVATE);
+    if (Array.isArray(stored)) items.push(...stored);
+  });
   api.persistAttribute(ATTR_DISMISSED);
   Shared.onObjectIds(api, [...UNIT_IDS, MOUNT_UNIT], useUnit);
   api.onInterfaceActionClick(chooseBuild);

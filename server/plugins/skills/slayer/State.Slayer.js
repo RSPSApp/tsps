@@ -152,9 +152,16 @@ function restore({ player }) {
   }
 }
 
+/** "slayer:smoke-toggle" { player, hidden, handled }: the Smoky cave's Smoke option (SmokeOverlay). */
+function smokeToggle(request) {
+  setVarbit(request.player, "slayer_smoke_toggle", request.hidden ? 1 : 0);
+  request.handled = true;
+}
+
 function attach(api) {
   api.persistAttribute(VARPS_ATTRIBUTE);
   api.onPlayerLogin(restore);
+  api.onCustomEvent("slayer:smoke-toggle", smokeToggle);
 }
 
 module.exports = {

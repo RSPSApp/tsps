@@ -214,7 +214,7 @@ test("no prompt without the orb in the inventory, for another boss's orb, or off
 
 test("every boss's entrance has a menu title, the uncaptured ones in the captured pattern", () => {
   const data = require("../plugins/modes/data/league-echo-orbs.json");
-  assert.equal(Object.keys(data.orbs).length, 9);
+  assert.equal(Object.keys(data.orbs).length, 10, "the nine regional bosses and Raging Echoes' Sol Heredit");
   for (const [boss, orb] of Object.entries(data.orbs)) {
     assert.match(orb.title, /^Fight the Echo of .+\?$/, boss);
     assert.ok(Number.isInteger(ORB()[orb.item]), `${boss}: ${orb.item}`);
@@ -277,9 +277,10 @@ test("a dropped orb stays the killer's and lies 18,000 ticks; the rest of the lo
   });
   NpcDrops.__internals.placeDrops(character("ground2"), [drops[0], { itemId: core.ItemIdentifiers.ASHES, amount: 1 }], new Location(3200, 3200, 0), { public: false });
   assert.deepEqual(placed, [
-    { id: ORB().ASGARNIA_ECHO_ORB, options: { public: false, goesGlobal: false, despawnDelay: 18000 } },
+    { id: ORB().ASGARNIA_ECHO_ORB, options: { loot: true, public: false, goesGlobal: false, despawnDelay: 18000 } },
+    // Both are a kill's loot, which its killer keeps if they leave the world as it falls (`loot`; NpcDrops ownerLeaves).
     // A tradeable monster drop lasts 200 ticks (Wiki, Drops; NpcDrops TRADEABLE_DROP_DESPAWN_TICKS).
-    { id: core.ItemIdentifiers.ASHES, options: { public: false, despawnDelay: 200 } },
+    { id: core.ItemIdentifiers.ASHES, options: { loot: true, public: false, despawnDelay: 200 } },
   ]);
 });
 

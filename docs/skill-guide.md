@@ -57,6 +57,7 @@ Its scripts draw it; close (214:30) closes it. The row is an ordinary `settings.
 
 - **Tabs** (860:7): no server response in any capture. The guide's scripts switch them.
 - **Close** (860:4): `if_closesub` on the floater.
+- **Check materials** lists cache-backed Construction costs in chat in both guide styles. Scripts 9344 and 9345 send the display item ID. [RSProx 4190](https://rsprox.net/download/4190), tick 1174, shows the old guide enabling the trigger. [RSProx 3947](https://rsprox.net/download/3947), revision 236, tick 634, shows the Trailblazer rug and Suit of armour replies, with red material text and nonbreaking spaces around the quantities, and the longer armour reply split across two game messages. The recorded backpack contains none of the listed materials. The downloaded recording has SHA-256 prefix `61531089b227f97a`. The generic armour guide icon shares the Mithril armour build icon's model and uses that cache recipe. The guide colours materials red when the inventory is short, consistent with mixed-colour Sailing replies in RSProx 934 and 937. The fixed chat width reproduces the recorded armour split. The exact server-side wrap rule and the effect of Construction storage on live guide colour remain unverified.
 - **A link to another skill's guide** (860:18, sent by cache script 9190 with `if_triggeroplocal` and one int, the skill's number): the guide opens again on that skill, the same three steps as above.
 - **"View-journal" on a Quest XP row** (860:17, sent by cache script 9189 with one int): script 9195 builds each row from a quest table row (table 0, whose column 33 lists the XP rewards) and passes that row's `id` column, the same id the quest list (399:7) sends. Live OSRS closes the guide, sets varp `latest_quest_journal` and opens that quest's journal. tsps closes the guide and runs the quest list's "Read journal": the overview for a quest not started yet, otherwise the journal. A quest tsps neither defines nor has start text for opens nothing, as in the quest list, and the guide stays open.
 
@@ -80,8 +81,7 @@ So that the hover text says what the click does (#779), `SetSkillLevel` relabels
 
 ## Not done yet
 
-- **The old guide's icons** (214:32): live sets `IF_SCRIPT_TRIGGER` on them for Construction and answers a click with the materials as game messages; tsps sends no events there and answers nothing.
-- **Clicking a list entry**: in the captures only Sailing entries answer, with a game message listing that entry's materials (for example "Adamant keel (skiff): # x Adamant keel parts, # x Lead bar").
+- **Clicking a list entry**: Construction icons without a verified recipe mapping and Sailing material listings remain unimplemented. For Sailing, the captures show them with a game message listing that entry's materials (for example "Adamant keel (skiff): # x Adamant keel parts, # x Lead bar").
 - **The clickable level-up chat line** (message type 118, "Check the skill guide to see what your new <skill> level unlocks!", a tick after the level-up message): the tsps client has no handling for that type, so it isn't sent.
 - **The Skills tab flash with "Level-up guide list" off**: no capture shows it. tsps sets no level then, so the tab flashes only for a level left waiting from before.
 - **Which levels unlock something**: tsps uses the Wiki unlock table, which differs from live on about 50 of 737 captured level-ups (live probably reads the guide's cache data).

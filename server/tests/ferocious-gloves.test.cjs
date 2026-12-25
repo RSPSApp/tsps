@@ -3,7 +3,7 @@
 // The Lithkren Vault machinery and hydra leather (docs/ferocious-gloves.md), from the rsprox.net
 // index: recordings 1527 and 722 (dormant), 1526 tick 817 (no hammer), 1527 ticks 19/38 and 1526
 // tick 895 (menus, human_smithing, 4 ticks to human_casting and sound 140, 3 more to the swap), and
-// 1521 (the leather's Inspect). A real Player and the real multiloc on varbit 6104.
+// 1521 (the leather's Inspect, and the broken machinery by the Alchemical Hydra's door). A real Player and the real multiloc on varbit 6104.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
@@ -16,7 +16,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const FerociousGloves = require("../plugins/items/FerociousGloves.plugin");
 
-const { RECIPES, DORMANT, NO_HAMMER, INSPECT, CAST_TICK, DONE_TICK, SOUND, investigate, useOnMachine, inspectLeather } = FerociousGloves._test;
+const { RECIPES, DORMANT, NO_HAMMER, INSPECT, BROKEN, BROKEN_LEATHER, CAST_TICK, DONE_TICK, SOUND, investigate, useOnMachine, inspectLeather } = FerociousGloves._test;
 const DS2_VARBIT = 6104;
 const DS2_COMPLETE = 215;
 
@@ -214,4 +214,49 @@ test("a newer movement hold (a cutscene) is left alone and its UI is not replace
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "the scene's hold stays");
   assert.equal(f.at(2), obj("hydra_leather"));
   assert.deepEqual(f.boxes, [], "no reward box over the scene's dialogue");
+});
+
+/** Clicks or uses an item on the broken machinery through the real hooks; what the chatbox shows, as sent. */
+function atBrokenMachinery(t, { items = [], use = null }) {
+  const id = loc("karuulm_hydra_room_broken_machine");
+  const f = fixture(t, { quest: 0, items });
+  f.player.getDialogueManager().startDialogues.mock.restore();
+  const sent = { strings: [], head: null };
+  const packets = f.player.getPacketSender();
+  t.mock.method(packets, "sendString", (text) => { sent.strings.push(text); return packets; });
+  t.mock.method(packets, "sendInterfaceAnimation", (_uid, seq) => { sent.head = seq; return packets; });
+  const object = new core.GameObject(id, new core.Location(1347, 10263, 0), 10, 0, null);
+  const event = use == null
+    ? { player: f.player, object, objectId: id, clickType: 1, location: object.getLocation(), handled: false }
+    : { player: f.player, object, objectId: id, itemId: obj(use), slot: 2, location: object.getLocation(), handled: false };
+  const handled = use == null ? PluginManager.emitObjectInteraction(event) : PluginManager.emitItemOnObject(event);
+  const shows = (line) => sent.strings.some((text) => String(text).replace(/<br>/g, " ") === line);
+  return { ...f, sent, handled, shows };
+}
+
+test("the broken machinery's Investigate is the player's own line, before Dragon Slayer II too (rec 1521 tick 1449)", (t) => {
+  assert.equal(BROKEN, "This machine doesn't look like it's in working order... I wonder if there's a fixed one, anywhere.");
+  for (const items of [[], [[2, "hydra_leather"], [5, "hammer"]]]) {
+    const f = atBrokenMachinery(t, { items });
+    assert.equal(f.handled, true);
+    assert.equal(f.shows(BROKEN), true, JSON.stringify(f.sent.strings));
+    assert.equal(f.sent.head, core.CacheDefinitions.getSeqId("chatneu2"));
+    assert.equal(prompts.length, 0, "it never offers the gloves (rec 1521 tick 1460, leather carried)");
+  }
+});
+
+test("hydra leather used on the broken machinery gets its own line and stays (Wiki, Broken machinery)", (t) => {
+  assert.equal(BROKEN_LEATHER, "I don't think this machine's going to do anything in this state.");
+  const f = atBrokenMachinery(t, { items: [[2, "hydra_leather"], [5, "hammer"]], use: "hydra_leather" });
+  assert.equal(f.handled, true);
+  assert.equal(f.shows(BROKEN_LEATHER), true, JSON.stringify(f.sent.strings));
+  assert.equal(prompts.length, 0);
+  ticks(DONE_TICK);
+  assert.equal(f.at(2), obj("hydra_leather"));
+});
+
+test("other items on the broken machinery are left to the default message", (t) => {
+  for (const item of ["ferocious_gloves", "hammer"]) {
+    assert.equal(atBrokenMachinery(t, { items: [[2, item]], use: item }).handled, false, item);
+  }
 });

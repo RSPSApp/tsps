@@ -13,7 +13,7 @@ const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
 const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
 const { MAIN_PROFILE } = require('../dist/game/entity/impl/player/persistence/PlayerProfile');
-let core, mm1, mm2, tunnel, stronghold, serial=0;
+let core, mm1, mm2, tunnel, stronghold, crashSite, serial=0;
 const spawned = [], errors = [], tasks = new Set();
 const dialogueTraces = new WeakMap();
 let originalError, originalSubmit;
@@ -33,7 +33,7 @@ before(async () => {
   originalSubmit = core.TaskManager.submit;
   core.TaskManager.submit = function(task, ...args) { tasks.add(task); return originalSubmit.call(this,task,...args); };
   core.RegionManager.init();
-  for (const [x,y] of [[2804,9145],[2383,3509],[2808,9200],[3055,5484]]) core.RegionManager.loadMapFiles(x,y);
+  for (const [x,y] of [[2804,9145],[2383,3509],[2808,9200],[3055,5484],[2026,5610]]) core.RegionManager.loadMapFiles(x,y);
   PM.emitServerStartup({});
   config.mock.restore();
   const observation = PM.createApi('GreegreeNativeDialogueObservation');
@@ -64,7 +64,7 @@ before(async () => {
     if (existing) return existing;
     const n=PM.spawnNpc({id,x,y,z,wanderRadius:0}); assert.ok(n); spawned.push(n); return n;
   }
-  tunnel=worldNpc(7193,2804,9145,0); stronghold=worldNpc(7194,2383,3509,1);
+  tunnel=worldNpc(7193,2804,9145,0); stronghold=worldNpc(7194,2383,3509,1); crashSite=worldNpc(1458,2026,5610,0);
 });
 after(() => {
   try {
@@ -117,12 +117,18 @@ async function advance(f){
   assert.ok(!options(f).length,'explicit option selection required');
   // The cutscene holds the conversation behind its curtain.
   for(let i=0;i<20 && f.p.getPacketSender().getChatboxGroupId()<=0;i++)turn();
+  if(!f.p.getDialogueManager().isActive())return; // it ended behind the closed chatbox (a refusal after Zooknock's pause)
   const group=f.p.getPacketSender().getChatboxGroupId(); assert.ok(group>0,JSON.stringify({group,text:text(f),kruk:amount(f,19525),trace:dialogueTraces.get(f.p)??[]}));
   const component = {193:0,229:4,11:4,217:5,231:5}[group];
   assert.ok(Number.isInteger(component),`known native Continue component for group ${group}`);
   await input(f,{type:'dialogue_continue',widgetId:(group<<16)|component,childIndex:group===193?0:-1});
 }
 async function drain(f,max=160){for(let i=0;i<max && f.p.getDialogueManager().isActive();i++){assert.equal(options(f).length,0,'unexpected menu while draining');await advance(f);}assert.equal(f.p.getDialogueManager().isActive(),false,'dialogue finished within bound');for(let i=0;i<20 && f.p.getPrivateArea();i++)turn();assert.equal(f.p.getPrivateArea(),null,'back from the cutscene');assert.equal(options(f).length,0,'no unexpected remaining menu');}
+/** Plays on to the box that shows the item, and leaves it open. */
+async function toBox(f,id){
+  for(let i=0;i<60&&current(f)?.getItemId?.()!==id;i++){if(f.p.getPacketSender().getChatboxGroupId()>0)await advance(f);else turn();}
+  assert.equal(current(f)?.getItemId?.(),id,'the box shows it');
+}
 async function choose(f,label){const opts=options(f),n=opts.findIndex(o=>(typeof o==='string'?o:o.getText?.() ?? o.text)===label);assert.ok(n>=0,`ordinary option ${label}; current text=${text(f)} options=${JSON.stringify(opts)}`);await input(f,{type:'dialogue_continue',widgetId:(219<<16)|1,childIndex:n+1});}
 async function talk(f){
   const d=f.npc.getCurrentDefinition(f.p);assert.ok(d);assert.equal(d.getName(),'Zooknock');const op=d.getActions().indexOf('Talk-to')+1;assert.ok(op>0);
@@ -156,7 +162,8 @@ test('completed MM1 with demon-killed flag opens ordinary repeat menu rather tha
 });
 for(const [remains,product] of variants)for(const talismanFirst of [false,true])test(`repeat exact ${remains}->${product}, ${talismanFirst?'talisman':'remains'} first`,async t=>{
   const f=actor(t);assert.equal(tunnel.getContentId(f.p),7170);add(f,remains);add(f,4023);const start=position(f);
-  await request(f);await exchange(f,remains,talismanFirst);
+  await request(f);await use(f,talismanFirst?4023:remains);await drain(f);await use(f,talismanFirst?remains:4023);
+  await toBox(f,product);assert.equal(amount(f,product),0,'but it comes at the end of the talk');await drain(f);
   assert.equal(amount(f,remains),0);assert.equal(amount(f,4023),0);assert.equal(amount(f,product),1);assert.deepEqual(position(f),start);assert.equal(mm1.getStage(f.p),9);
 });
 test('permission is per pair; exact selected variant among different carried bones; repeated same output is paid',async t=>{
@@ -193,12 +200,18 @@ for(const first of [3183,4023])test(`initial MM1 both-order/restarted scene ${fi
   const f=actor(t,7);add(f,3183);add(f,4023);await use(f,first);await drain(f);assert.equal(amount(f,first),0);assert.equal(amount(f,first===3183?4023:3183),1);
   await use(f,first===3183?4023:3183);assert.ok(f.p.getDialogueManager().isActive());
   await input(f,{type:'interface_close'});await talk(f);assert.ok(f.p.getDialogueManager().isActive());
-  // Continue until the real hand-back item statement, then interrupt the story.
-  for(let i=0;i<25 && amount(f,4031)===0;i++)await advance(f);
-  assert.equal(amount(f,4031),1);assert.equal(amount(f,3183),0);assert.equal(amount(f,4023),0);assert.equal(mm1.getStage(f.p),7);
+  // Continue until the real hand-back item statement, then interrupt the story: the greegree is still owed.
+  await toBox(f,4031);assert.equal(amount(f,4031),0);assert.equal(amount(f,3183),0);assert.equal(amount(f,4023),0);assert.equal(mm1.getStage(f.p),7);
   const saved=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});
   const g=actor(t,7);saved.applyToPlayer(g.p);g.p.onLogin();PM.emitPlayerLogin({player:g.p,username:g.p.getUsername(),isNewAccount:false});settlePlacement(g.p);
   await talk(g);await drain(g);assert.equal(amount(g,4031),1);assert.equal(mm1.getStage(g.p),8);
+});
+test('a greegree still owed after Monkey Madness II is handed over at the Stronghold, once',async t=>{
+  const f=actor(t);add(f,4034);add(f,4023);await request(f);await use(f,4034);await drain(f);await use(f,4023);
+  await toBox(f,4028);await input(f,{type:'interface_close'});assert.equal(amount(f,4028),0);
+  mm2.setStage(f.p,195);f.npc=stronghold;const at=stronghold.getLocation();f.p.moveTo(new core.Location(at.getX()+1,at.getY(),at.getZ()));settlePlacement(f.p);
+  await talk(f);assert.equal(current(f)?.getItemId?.(),4028);await drain(f);assert.equal(amount(f,4028),1);
+  await talk(f);assert.match(text(f),/Good day/);assert.equal(amount(f,4028),1);f.p.closeInterruptibleInterfaces();
 });
 test('legacy consumed initial credits recover with a full bag refusal and no guessed refund or duplicate reward',async t=>{
   const f=actor(t,7);f.p.setAttribute('quest.monkey_madness_i.talisman-given',true);f.p.setAttribute('quest.monkey_madness_i.remains-given',true);
@@ -224,7 +237,8 @@ test('MM2 missing Kruk replacement and postquest stronghold page retain ownershi
   assert.ok(trace.some(e=>e.type==='action' && e.id==='l9BRxu' && e.itemCount===1));
 });
 test('MM2 stage170 aftermath with existing Kruk retains Talk authority and does not accept paid materials',async t=>{
-  const f=actor(t,9,170);add(f,19525);add(f,3179);add(f,4023);await use(f,3179);assert.equal(amount(f,3179),1);await talk(f);
+  // The tunnel's Zooknock is gone by now: he stands at the crash site until the king is told.
+  const f=actor(t,9,170,crashSite);add(f,19525);add(f,3179);add(f,4023);await use(f,3179);assert.equal(amount(f,3179),1);await talk(f);
   assert.ok(f.p.getDialogueManager().isActive());assert.equal(options(f).includes('Can you make another monkey talisman?'),false);assert.equal(amount(f,4023),1);assert.equal(mm2.getStage(f.p),170);
   f.p.closeInterruptibleInterfaces();
 });

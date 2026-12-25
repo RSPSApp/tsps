@@ -335,8 +335,19 @@ function message(key, values = {}, type = null) {
   return (own ?? data.messages[key].text).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
+/**
+ * "gauntlet:starting-kit": the Wiki lets some relic items into the Gauntlet. The first carried item
+ * `isTool` picks joins the kit; the originals come back on the way out as ever.
+ */
+function keepInGauntlet(player, carried, isTool) {
+  const item = carried.find(isTool);
+  if (!item) return;
+  player.getInventory().adds(item.id, 1);
+  player.getInventory().refreshItems();
+}
+
 module.exports = {
-  init, leagueOf, effectLeague, destroyedOnDeath, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
+  keepInGauntlet, init, leagueOf, effectLeague, destroyedOnDeath, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
   RELOADED_ATTRIBUTE, reloadedTiers, cacheLeague, slug, ids, message, maxHitFor, restoreSpecial, bankHasRoom, bank, noted, multipliable,
   processedHasRoom, deliverProcessed,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,

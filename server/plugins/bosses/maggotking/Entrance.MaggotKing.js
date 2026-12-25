@@ -49,7 +49,7 @@ function recoverOnLogin({ player }) {
 
 function attach(api) {
   Common.init(api);
-  api.persistAttribute(Instance.INSTANCE_ATTRIBUTE, false);
+  api.persistAttribute(Instance.INSTANCE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(Instance.ENTERED_ATTRIBUTE, false);
   api.onObjectInteraction("Darkwood trees", { Enter: enterLair, Exit: exitLair, "Quick-exit": exitLair });
   api.onObjectRoute(approachExit);

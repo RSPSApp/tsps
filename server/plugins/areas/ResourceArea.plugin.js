@@ -41,8 +41,8 @@ const OPEN_LEAF_FACE = 2;
 const ENTER_SOUNDS = [71, 2400];
 const LEAVE_SOUND = 71;
 const LEAVE_DELAY_TICKS = 2;
-/** The enclosure (Wiki map x 3174-3197, y 3924-3945): its inside is up to the gate's own row. */
-const AREA = { minX: 3174, maxX: 3197, minY: 3925, maxY: 3944 };
+/** The inside of the enclosure (Wiki map x 3174-3197, y 3924-3945), up to the gate's own row; x 3197 is walked to from outside. */
+const AREA = { minX: 3174, maxX: 3196, minY: 3924, maxY: 3944 };
 const CLOSE_DELAY_TICKS = 2;
 const NOT_ENOUGH_COINS = "You don't have enough coins.";
 const FEES = [["elite", 0], ["hard", 3750], ["medium", 6000]];

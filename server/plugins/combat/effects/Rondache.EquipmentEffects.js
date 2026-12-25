@@ -25,7 +25,7 @@ function wearsRondache(player) {
   return id === ItemIdentifiers.RONDACHE || id === ItemIdentifiers.RONDACHE_2 || id === ItemIdentifiers.RONDACHE_3;
 }
 
-function applyRondache(entity, hitDamage) {
+function applyRondache(entity, hitDamage, context = {}) {
   if (!entity?.isPlayer?.() || !(hitDamage?.getDamage?.() > 0)) return;
   const player = entity.getAsPlayer();
   if (!wearsRondache(player)) return;
@@ -36,7 +36,7 @@ function applyRondache(entity, hitDamage) {
   const mitigated = Math.min(rolled, FLAT_ARMOUR);
   hitDamage.setDamage(rolled - mitigated);
   if (rolled > damage) hitDamage.capTo(damage);
-  setCharges(player, charges(player) + mitigated);
+  if (!context.landsAsNothing) setCharges(player, charges(player) + mitigated);
 }
 
 /** The shield's special follows what is worn, whichever path changed it (equip, death, banking...). */
@@ -51,7 +51,7 @@ module.exports = function registerRondacheEffects(api) {
   core = api.core;
   api.onCustomEvent?.("equipment:changed", refreshShieldSpecial);
   api.persistAttribute?.(CHARGES_ATTRIBUTE, 0);
-  api.registerIncomingDamageModifier(applyRondache);
+  api.registerIncomingDamageModifier(applyRondache, { reducesRoll: true });
   api.onPlayerLogin?.(({ player }) => setCharges(player, charges(player)));
 };
 

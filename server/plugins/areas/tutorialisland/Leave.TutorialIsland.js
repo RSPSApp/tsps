@@ -158,23 +158,28 @@ function isNearLumbridge(location) {
   return Math.abs(location.getX() - LUMBRIDGE.x) <= 32 && Math.abs(location.getY() - LUMBRIDGE.y) <= 32;
 }
 
+/** Players part-way through the island who logged in somewhere else: they left it on a world without it. */
+const elsewhere = new WeakSet();
+
 /**
  * Ends the tutorial where the player stands (or at the world's spawn when that isn't Lumbridge).
  * "tutorial-island:destination" { player, location, welcome } lets a mode send them elsewhere
  * (a Group Ironman goes to The Node) with its own welcome line. Lumbridge's box points to its
- * guide, so only a player who ends up there sees it.
+ * guide, so only a player who ends up there sees it. One who logged in `elsewhere` stays there, with
+ * what they carry: it isn't the island's.
  */
 function complete(player) {
+  const away = elsewhere.delete(player);
   player.setAttribute(SKIP_PENDING_ATTRIBUTE, null);
-  clearItems(player);
+  if (!away) clearItems(player);
   const toDrop = giveStarterKit(player);
   const destination = { player, location: null, welcome: null };
-  pluginApi.emitCustomEvent("tutorial-island:destination", destination);
+  if (!away) pluginApi.emitCustomEvent("tutorial-island:destination", destination);
   const spawn = core.GameConstants.DEFAULT_LOCATION;
   if (destination.location) {
     const { x, y, z = 0 } = destination.location;
     player.moveTo(new core.Location(x, y, z));
-  } else if (!isNearLumbridge(spawn) || T.atTutorial(player)) player.moveTo(spawn.clone());
+  } else if (!away && (!isNearLumbridge(spawn) || T.atTutorial(player))) player.moveTo(spawn.clone());
   dropStarterItems(player, toDrop);
   T.setProgress(player, STEP.COMPLETED);
   player.getPacketSender().sendVarbit(T.data.varbits.freeStuffCheck, 1);
@@ -195,8 +200,10 @@ function onLogin(event) {
   } else if (!T.isActive(player)) {
     // Done with the island (or from before it existed): the quest list reads the varp.
     player.getPacketSender().sendConfig(T.data.varps.progress, STEP.COMPLETED);
-  } else if (player.getAttribute(SKIP_PENDING_ATTRIBUTE) === true) {
+  } else if (player.getAttribute(SKIP_PENDING_ATTRIBUTE) === true || !T.atTutorial(player)) {
     // Left with the Ironman setup open: the skip was chosen, so finish it, once the gameframe is up.
+    // A player who is off the island already has finished with it too.
+    if (!T.atTutorial(player)) elsewhere.add(player);
     T.later(1, () => {
       if (T.isActive(player)) complete(player);
     });

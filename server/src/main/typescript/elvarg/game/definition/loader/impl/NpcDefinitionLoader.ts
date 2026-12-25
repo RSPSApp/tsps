@@ -444,6 +444,8 @@ export class NpcDefinitionLoader extends DefinitionLoader {
         // How long live keeps each NPC after its death animation (rsprox captures).
         const capturedDeaths = (this.readOptional(directory, "npc-captured-death-ticks.json")?.npcs ?? {}) as Record<string, CapturedDeath>;
         const deathTicksBySeq = deathTicksBySequence(capturedDeaths);
+        // Ticks from removal to return, measured in recordings (docs/npc-respawns.md).
+        const capturedRespawns = (this.readOptional(directory, "npc-captured-respawns.json")?.npcs ?? {}) as Record<string, { ticks?: number }>;
         let capturedDeathTicks = 0;
         let sequenceDeathTicks = 0;
         let capturedAnimations = 0;
@@ -549,6 +551,7 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             ...Object.keys(launchGraphics),
             ...Object.keys(projectileArcs),
             ...Object.keys(capturedDeaths),
+            ...Object.keys(capturedRespawns),
         ]);
         let applied = 0;
         let mismatched = 0;
@@ -615,7 +618,8 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             }
             if (projectileArcs[key]) definition.projectileArc = projectileArcs[key];
 
-            const respawn = animationFile.npcs?.[key]?.respawn;
+            // A hand-set respawn wins, then the recorded one; the definition's 25 otherwise.
+            const respawn = animationFile.npcs?.[key]?.respawn ?? capturedRespawns[key]?.ticks;
             if (Number.isInteger(respawn) && respawn >= 0) definition.setRespawn(respawn);
 
             const huntRange = animationFile.npcs?.[key]?.huntRange;

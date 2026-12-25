@@ -391,6 +391,8 @@ export class PrayerHandler {
             }
         }
 
+        // Read before the prayers this one replaces go off: a swap is charged (docs/prayer-drain.md, "The free tick").
+        const noneOn = !character.getPrayerActive().some(Boolean);
         switch (prayerId) {
             case PrayerHandler.THICK_SKIN:
             case PrayerHandler.ROCK_SKIN:
@@ -482,7 +484,7 @@ export class PrayerHandler {
                 Sounds.sendSound(player, activationSound);
             }
             PrayerHandler.startDrain(player);
-            player.markPrayerActivatedThisTick();
+            if (noneOn) player.markFreePrayerTick();
             player.notePrayerSwitched(prayerId, true);
             // Loaded lazily, as in canUse: PluginManager imports Player.
             require("../../plugins/PluginManager").PluginManager.emitCustomEvent("prayer:activated", { player, prayerId });
@@ -548,7 +550,12 @@ export class PrayerHandler {
         const defenceLevel = prayer === PrayerData.CHIVALRY ? 65
             : prayer === PrayerData.PIETY || prayer === PrayerData.RIGOUR || prayer === PrayerData.AUGURY ? 70
             : 0;
+        // `prayer:defence-level` { player, prayer, waived }: a game mode may drop the requirement (Deadman).
+        const waiver = { player, prayer: prayer.getPrayerName(), waived: false };
         if (defenceLevel > 0 && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < defenceLevel) {
+            require("../../plugins/PluginManager").PluginManager.emitCustomEvent("prayer:defence-level", waiver);
+        }
+        if (defenceLevel > 0 && !waiver.waived && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < defenceLevel) {
             if (msg) {
                 PrayerHandler.sendState(player, prayer, false);
                 player.sendMessage(`You need a Defence level of at least ${defenceLevel} to use ${prayer.getPrayerName()}.`);
@@ -701,10 +708,10 @@ export class PrayerHandler {
             player.setPrayerRunOutDeferred(false);
         }
 
-        // A prayer activated this tick takes effect immediately (the
-        // protection/boost applies right away) but isn't charged until the
-        // following tick - this is what makes 1-tick prayer flicking free.
-        const activatedThisTick = player.consumePrayerActivatedThisTick();
+        // Prayers switched on from none work at once but are charged from the next
+        // tick on, which is what makes 1-tick flicking free. One switched on beside
+        // others, or in place of one, is charged with them on its own tick.
+        const freeTick = player.consumeFreePrayerTick();
 
         // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
         // is switched off, with this message, on the next. After a Redemption heal the
@@ -722,7 +729,7 @@ export class PrayerHandler {
             PrayerHandler.stopDrain(player);
             return;
         }
-        if (activatedThisTick) {
+        if (freeTick) {
             return;
         }
 

@@ -31,7 +31,7 @@ before(async () => {
   events = [];
   const api = new Proxy({
     // Message boxes are recorded as their text (StatementDialogue itself is the engine's, checked live).
-    core: { ...core, TaskManager: { submit() {} }, Bank: { ...core.Bank, getTabForItem: () => 0 },
+    core: { ...core, TaskManager: { submit() {} }, Bank: Object.assign(Object.create(core.Bank), { getTabForItem: () => 0 }),
       StatementDialogue: { send: (player, text) => (player.boxes ??= []).push(text) } },
     persistAttribute: () => {},
     emitCustomEvent(name, event) {
@@ -110,7 +110,7 @@ function fakePlayer(x = 3363, y = 9644, z = 0) {
       },
       getItems: () => player.slots ?? [],
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, getAmount: () => 0 }),
     getBanks: () => [],
     getCurrentBankTab: () => 0,
     performAnimation: () => { player.anims += 1; },
@@ -1339,7 +1339,7 @@ test('re-entering or leaving ends the old storm, and a task of a player who left
 test('a bone hits for 2 three ticks after it appears if the player is still on its tile; stepping off dodges it', () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3363, 9637);
-  const stand = loc(3363, 9639, 1);
+  const stand = loc(3363, 9639, 1), aside = loc(3362, 9640, 1);
   for (const dodge of [false, true]) {
     const player = fakePlayer(3363, 9639, 1);
     const effects = recordEffects(player);
@@ -1353,13 +1353,15 @@ test('a bone hits for 2 three ticks after it appears if the player is still on i
       effects.graphics.length = 0;
       landings.length = 0;
       collecting(landings, () => tasks[0].execute());
-      found = effects.graphics.some((g) => g.x === stand.getX() && g.y === stand.getY());
+      // A burst is 40 random tiles: one with a bone on the tile stood on and none on the tile stepped to.
+      const lands = (tile) => effects.graphics.some((g) => g.x === tile.getX() && g.y === tile.getY());
+      found = lands(stand) && !lands(aside);
     }
     assert.ok(found, 'a bone lands on the tile');
     assert.equal(landings.length, 1, 'one landing for the burst');
     assert.equal(landings[0].delay, 3, 'three ticks later');
     assert.deepEqual(hits, [], 'nothing before it lands');
-    if (dodge) player.moveTo(loc(3362, 9640, 1));
+    if (dodge) player.moveTo(aside);
     effects.sounds.length = 0;
     landings[0].execute();
     assert.deepEqual(hits, dodge ? [] : [2], dodge ? 'dodged (rsprox 1757: 2 of 2)' : 'hit for 2 (rsprox 1757: 4 of 4)');
@@ -1489,7 +1491,7 @@ test('teleports out of the four rooms are refused (Wiki)', () => {
 
 function shopPlayer() {
   const player = fakePlayer(3362, 3318, 1);
-  player.getEquipment = () => ({ get: () => null, set() {}, refreshItems() {} });
+  player.getEquipment = () => ({ get: () => null, getAmount: () => 0, set() {}, refreshItems() {} });
   player.varbitsSent = [];
   player.getPacketSender = () => ({ sendConfig() {}, sendSubInterface() {}, sendInterfaceFlagsRange() {}, sendString() {}, sendInterfaceDisplayState() {},
     sendVarbit: (id, value) => player.varbitsSent.push([id, value]), isSubInterfaceOpen: () => player.shopOpen !== false });

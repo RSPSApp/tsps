@@ -866,7 +866,7 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   tick();
   p.getDialogueManager().reset?.();
   click(p, 12763, "Climb-down", [3441, 9899, 0]);
-  tick();
+  tick(2); // the climb, then the library on the next tick
   reached(360);
   assert.deepEqual(tile(p), [3360, 9904, 0], "in the library");
 

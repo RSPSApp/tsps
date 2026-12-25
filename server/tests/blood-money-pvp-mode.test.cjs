@@ -80,6 +80,34 @@ test("the repeat-kill guard keys a bot by its account, not by the host \"bot\" e
   assert.equal(botKiller.getAttribute("pvp:killstreak"), 1, "a bot's kill on another bot is not a kill on its own host");
 });
 
+test("the repeat-kill guard knows one address however it is written (direct as ::ffff:, through a proxy plain)", (t) => {
+  const direct = actor(t, { host: "::ffff:192.0.2.7" }).p;
+  const proxied = actor(t, { host: "192.0.2.7" }).p;
+  defeated({ killer: direct, victim: proxied });
+  assert.ok(!direct.getAttribute("pvp:killstreak"), "an alt on the killer's own address");
+
+  const killer = actor(t).p;
+  defeated({ killer, victim: direct });
+  defeated({ killer, victim: proxied });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 1, "two accounts on one address are one target");
+  defeated({ killer, victim: actor(t, { host: "192.0.2.8" }).p });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 2, "another address is another target");
+});
+
+test("recent kills saved in the other address form, and those of bots, still count as repeated kills", (t) => {
+  const killer = actor(t).p;
+  // The list is saved with the character; a direct connection's entry used to keep its "::ffff:".
+  killer.setAttribute("killstreaks:recent-kills", ["::ffff:192.0.2.9", "bot:bot 1005"]);
+  defeated({ killer, victim: actor(t, { host: "::ffff:192.0.2.9" }).p });
+  defeated({ killer, victim: actor(t, { host: "192.0.2.9" }).p });
+  const bot = actor(t, { bot: true, host: "bot" }).p;
+  bot.setUsername("Bot 1005");
+  defeated({ killer, victim: bot });
+  assert.ok(!killer.getAttribute("pvp:killstreak"));
+  defeated({ killer, victim: actor(t, { host: "192.0.2.10" }).p });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 1, "a new address still counts");
+});
+
 test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   Presets.register(new Proxy({}, { get: (object, name) => real[name] ?? (() => {}) }));
   assert.equal(Presets.isEnabled(), true);

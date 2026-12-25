@@ -2,10 +2,17 @@ const { Bank } = require("../../src/main/typescript/elvarg/game/model/container/
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
+const ZulrahAccess = require("../bosses/zulrah/Access.Zulrah");
 
 let pluginApi;
 /** The can-bank check's source for a deposit box (the Bank PIN, for one, lets these through). */
 const DEPOSIT_BOX_SOURCE = "deposit-box";
+
+/** Deposit boxes that aren't called one: Zul-Andra's chest and the Trahaearn mine's cart (Wiki, oldid=14703191 and 15330048). */
+const ZUL_ANDRA_CHEST = "snakeboss_bankchest";
+const OTHER_BOXES = [ZUL_ANDRA_CHEST, "prif_mine_wall_deposit"];
+/** What Zul-Urgish says to a player at the chest who hasn't offered to be Zulrah's sacrifice. */
+const NOT_ONE_OF_US = "standard-dialogue-using-the-zul-andra-deposit-chest-before-offering-yourself-as-a-sacrifice";
 
 // RuneLite/OpenRune: interface.bank_depositbox and its cache-native components.
 const IFACE = Bank.DEPOSIT_BOX_INTERFACE_ID;
@@ -33,6 +40,8 @@ const CONTAINER_FLAGS = 0x2047e | (1 << Bank.SIDE_ITEM_OP); // Op1-6, Op9-10, De
 function refresh(player) {
   const sender = player?.getPacketSender?.();
   if (!sender) return;
+  // "bank:deposit-box-refreshed" { player }: before the items redraw, for content that labels their ops.
+  pluginApi.emitCustomEvent("bank:deposit-box-refreshed", { player });
   sender.clearItemOnInterface(CONTAINER);
   sender.sendItemContainer(player.getInventory(), CONTAINER);
 }
@@ -107,7 +116,16 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
   if (interfaceId !== CONTAINER || player.getInterfaceId?.() !== IFACE) return false;
   if (clickType === Bank.SIDE_ITEM_OP) {
     const item = player.getInventory().forSlot(slot);
-    if (item && item.getId() === itemId) Bank.consumeFromSide(player, itemId, slot);
+    if (!item || item.getId() !== itemId) return true;
+    // Eating needs no leave to bank.
+    if (Bank.consumeFromSide(player, itemId, slot)) return true;
+    if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;
+    // An item's own bank op (a coal bag's Empty) works here too (Wiki, 27 September 2018), so the bank's handlers answer:
+    // `depositBox` tells them that no bank is open, and what banks something sets `deposited`.
+    const request = { player, item, slot, op: clickType, handled: false, depositBox: true, deposited: false };
+    pluginApi.emitCustomEvent(Bank.INVENTORY_OP_EVENT, request);
+    if (request.handled) refresh(player);
+    if (request.deposited) emitDeposited(player, sources.get(player));
     return true;
   }
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;
@@ -165,7 +183,25 @@ function handleDepositButton(player, button) {
   return false;
 }
 
+function isOtherBox(objectId) {
+  return OTHER_BOXES.some((name) => pluginApi.core.CacheDefinitions.getLocId(name) === objectId);
+}
+
+/** Zul-Andra's chest is for those who "volunteer themselves as sacrifice to Zulrah" (Wiki, Zul-Andra, oldid=15402994). */
+function keptOff(player, objectId) {
+  const { CacheDefinitions, NpcIdentifiers } = pluginApi.core;
+  if (objectId !== CacheDefinitions.getLocId(ZUL_ANDRA_CHEST) || ZulrahAccess.stageOf(player) >= ZulrahAccess.STAGE.ACCEPTED) return false;
+  pluginApi.emitCustomEvent("npc-dialogue:start", { player, npcId: NpcIdentifiers.ZUL_URGISH, variant: NOT_ONE_OF_US, exact: true, handled: false });
+  return true;
+}
+
+function openOtherBox(event) {
+  if (!isOtherBox(event.objectId)) return false;
+  if (!keptOff(event.player, event.objectId)) openDepositBox(event);
+}
+
 function isDepositBooth(event) {
+  if (isOtherBox(event.object?.getId?.())) return true;
   const name = event.object?.getDefinition?.()?.getName?.();
   return typeof name === "string" && name.trim().toLowerCase() === "bank deposit box";
 }
@@ -200,11 +236,13 @@ function openDepositBox({ player, source }) {
 
 module.exports = {
   name: "BankDepositBooth",
-  description: "Opens the bank deposit box from the Deposit option and handles its deposit buttons and items used on it.",
+  description: "Opens the bank deposit box from the Deposit option of a deposit box, Zul-Andra's chest and the Trahaearn mine's cart, and handles its deposit buttons and items used on it.",
   register(api) {
     pluginApi = api;
     api.onObjectInteraction("Bank deposit box", { Deposit: openDepositBox });
     api.onObjectInteraction("Bank Deposit Box", { Deposit: openDepositBox });
+    api.onObjectInteraction("Chest", { Deposit: openOtherBox });
+    api.onObjectInteraction("Mine cart", { Deposit: openOtherBox });
     // Quest-owned deposit boxes can open the same native bank-deposit modal
     // after validating their own scene and progression gates.
     api.onCustomEvent("bank:open-deposit-box", openDepositBox);
@@ -222,6 +260,7 @@ module.exports = {
     api.onItemOnObject((event) => {
       if (!isDepositBooth(event)) return;
       event.handled = true;
+      if (keptOff(event.player, event.object?.getId?.())) return;
       if (pluginApi.emitCanBank(event.player, DEPOSIT_BOX_SOURCE) === false) return;
       promptItemOnBooth(event);
     });

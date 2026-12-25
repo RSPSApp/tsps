@@ -232,7 +232,7 @@ function crawlInto(player, lair, at) {
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(Common.ANIMATION.CRAWL));
   Common.later(lair.entrance.crawlTicks, () => {
-    if (!player.isRegistered()) return;
+    if (!Common.canTravel(player)) return;
     player.moveTo(Common.randomTile(lair.entrance.arrive));
     player.performAnimation(new core.Animation(Common.ANIMATION.LAND));
     claim(player, areas.get(lair.key));
@@ -326,7 +326,7 @@ function exitLair(event) {
   if (!lair || event.objectId !== lair.exit.id) return false;
   const { player } = event;
   Common.later(1, () => {
-    if (!player.isRegistered()) return;
+    if (!Common.canTravel(player)) return;
     const destination = exitDestination(lair);
     player.moveTo(destination);
     if (Common.inEscapeCaves(destination)) EscapeCaves.enteredFromLair(player);
@@ -343,8 +343,9 @@ function enterEscapeCaves(event) {
     player.getMovementQueue().reset();
     player.performAnimation(new core.Animation(LONG_CRAWL));
     Common.later(1, () => {
-      if (!player.isRegistered()) return;
+      if (!Common.canTravel(player)) return;
       player.moveTo(Common.randomTile(entrance.arrive));
+      player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
       claim(player, EscapeCaves.area());
       EscapeCaves.enteredFromSurface(player);
     }, player);
@@ -352,7 +353,7 @@ function enterEscapeCaves(event) {
   return true;
 }
 
-/** The Escape Caves' ways out: a crawl (or a climb), out a tick later. */
+/** The Escape Caves' ways out: a crawl (or a climb), out a tick later, where it ends (rsprox 3338, all 13 crossings). */
 function exitEscapeCaves(event) {
   const exit = ESCAPE_EXITS.get(eventKey(event));
   if (!exit || event.objectId !== exit.id) return false;
@@ -360,7 +361,9 @@ function exitEscapeCaves(event) {
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(exit.animation));
   Common.later(1, () => {
-    if (player.isRegistered()) player.moveTo(Common.randomTile(exit.to));
+    if (!Common.canTravel(player)) return;
+    player.moveTo(Common.randomTile(exit.to));
+    player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
   }, player);
   return true;
 }
@@ -379,19 +382,24 @@ function mapSquareChanged({ player }) {
   }
 }
 
-/** Killed by a player since the last visit: the fee is lost, and the killer gets it. */
+/**
+ * Killed by a player since the last visit: the fee is lost, and the killer gets it. Not in a death long after their last
+ * fight, which is a PvM one (`wilderness:pvp-death`).
+ */
 function playerDied({ player, killer }) {
   if (!feePaid(player) || !killer?.isPlayer?.()) return;
   if (player.getAttribute(Common.VISITED_ATTRIBUTE) !== true) return;
+  const query = { player, pvp: true };
+  api.emitCustomEvent("wilderness:pvp-death", query);
+  if (!query.pvp) return;
   const amount = Number(player.getAttribute(Common.FEE_AMOUNT_ATTRIBUTE)) || 0;
   player.setAttribute(Common.FEE_PAID_ATTRIBUTE, false);
   player.setAttribute(Common.FEE_AMOUNT_ATTRIBUTE, 0);
   player.setAttribute(Common.VISITED_ATTRIBUTE, false);
   sendFeeState(player);
   if (amount > 0 && core.PlayerDeathTask.allowsLoot(player, killer, Common.COINS)) {
-    // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.lootOwner).
-    const owner = core.PlayerDeathTask.lootOwner(player, killer.getAsPlayer());
-    core.ItemOnGroundManager.registerLocation(owner, new core.Item(Common.COINS, amount), player.getLocation().clone());
+    // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.dropLoot).
+    core.PlayerDeathTask.dropLoot({ player, killer: killer.getAsPlayer() }, new core.Item(Common.COINS, amount));
   }
 }
 

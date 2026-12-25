@@ -113,6 +113,7 @@ class NexusRoom extends Raid.Room {
       return;
     }
     const go = () => {
+      if (!raid.stillIn(player, this)) return;
       forfeitSupplies(raid, this);
       this.selectPath(path.key);
       raid.enterRoom(player, path.first, { leaderOnly: true });
@@ -141,6 +142,7 @@ class NexusRoom extends Raid.Room {
       return;
     }
     const go = () => {
+      if (!raid.stillIn(player, this)) return;
       forfeitSupplies(raid, this);
       if (raid.enterRoom(player, "WARDENS_P1", { leaderOnly: true })) {
         raid.setHudPath(player, PATHS.length + 1);

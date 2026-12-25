@@ -23,7 +23,7 @@
  *   34 Rose's diary taken (display empty 34-35)
  *   35 Martin hands over Rose's note
  *   36 Rose's note read
- *   42 Forthos Ruins (stone piles 42-48, vines cut at 46)
+ *   42 Forthos Ruins (stone piles 42-48); 44 talked to Martin there, 46 vines cut, 48 panel checked
  *   50 Forthos panel open (open 50-54)
  *   52 second note taken; go to the Settlement Ruins
  *   56 Settlement Ruins (panel op 52-63)
@@ -32,14 +32,19 @@
  *   64 Settlement panel open (64-68)
  *   66 The Legless Faun (panel op 66-73)
  *   70 statues phase (pillar/battlement 70-78)
- *   74 final note / Martin's arrest
+ *   72 the panel's order read; 74 statues pressed, final note / Martin's arrest
+ *   76 Martin arrested, final note unread
  *   78 the shack's hidden trapdoor opens (78 only)
  *   82 Rose found in the basement (bed named 82-106)
  *   84 Orson revealed; go to Molch (Orson 84-104)
  *   88 lizardman egg searchable (88-90, Kaht gone at 95+)
  *   92 damp key taken
  *   93 temple door (closed-with-key 84-92; open 83/93)
- *   94 Xamphur's lair (Xamphur fight)
+ *   94 temple door unlocked (Xamphur's lair)
+ *   96 in the laboratory's entrance
+ *   98 through its gate: the voices
+ *   100 met Xamphur: the door leads straight to the fight
+ *   102 knocked out; the lizardmen come for the body
  *   104 research table searchable (104-106)
  *   108 Fullore at the shack; gather the five Houses
  *   110 the five leaders' halls (Lord meeting variants)
@@ -72,15 +77,10 @@
  *
  * Gaps / approximations (see also the final report):
  *  - Cutscenes are played as transcript dialogue plus summary messages; the
- *    cinematic camera/fade presentation is not reproduced. The Judge and
- *    Xamphur fights happen where their transcripts leave the player
- *    (Piscarilius docks and the lab instance at 3031,5943) rather than in a
- *    scripted instance with the special wave/hand mechanics.
- *  - The Forthos ROSE stone-pile combination is simplified: inspecting all
- *    four piles reveals the word, then checking the panel opens it (no
- *    per-player random digit entry UI exists).
- *  - The Legless Faun statue ordering is simplified: the panel gives the
- *    order, inspecting the statues advances the puzzle.
+ *    cinematic camera/fade presentation is not reproduced. The Judge's fight
+ *    plays on the pier as recorded (akd/Judge.AKingdomDivided.js). Xamphur's
+ *    plays in a copy of the lab as recorded, from the talk overheard behind
+ *    its gate on (akd/Xamphur.AKingdomDivided.js).
  *  - The Hughes house optional clue objects each give their wiki item once,
  *    but the exact per-object clue mapping is approximate.
  *  - Yama: the boss NPCs exist in the cache (14176 Yama, 14179-14185) but
@@ -99,8 +99,20 @@ module.exports = function registerAKingdomDividedQuest(api) {
     GameObject,
     ObjectManager,
     PrayerHandler,
+    DialogueChainBuilder,
+    ItemStatementDialogue,
+    ActionDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
+  const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
+  const { cinematicState, createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const VARBIT_BUSY = 12393;
+  const FUNERAL_ACTION = "WVk15p";
+  const FUNERAL_END = "tWEgbY";
+  const FULLORE_RETURN = "fullore-return";
+  const returningToFullore = (player) => Scenes.get(player)?.name === FULLORE_RETURN;
 
   const PAGE = "A Kingdom Divided";
   const FULLORE_PAGE = "Commander Fullore";
@@ -142,7 +154,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_NOTE = 35;
   const STAGE_NOTE_READ = 36;
   const STAGE_FORTHOS = 42;
-  const STAGE_FORTHOS_PANEL = 50;
+  const STAGE_FORTHOS_SEARCH = 44;
   const STAGE_FORTHOS_NOTE = 52;
   const STAGE_SETTLEMENT = 56;
   const STAGE_ASSASSIN = 57;
@@ -154,7 +166,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_FAUN = 66;
   const STAGE_FAUN_TALK = 67;
   const STAGE_FAUN_PANEL = 70;
-  const STAGE_FAUN_NOTE = 74;
+  const STAGE_FAUN_ORDER_READ = 72;
+  const STAGE_FAUN_STATUES = 74;
+  const STAGE_MARTIN_ARRESTED = 76;
   const STAGE_SHACK = 78;
   const STAGE_BASEMENT = 82;
   const STAGE_ORSON = 84;
@@ -162,8 +176,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_EGG_TAKEN = 90;
   const STAGE_KEY = 92;
   const STAGE_XAMPHUR = 94;
+  const STAGE_LAB_ENTERED = 96;
+  const STAGE_LAB_GATE = 98;
+  const STAGE_XAMPHUR_MET = 100;
+  const STAGE_KNOCKED_OUT = 102;
   const STAGE_TABLE = 104;
   const STAGE_NOTES_READ = 106;
+  const STAGE_FUNERAL = 108;
   const STAGE_HOUSES = 110;
   const STAGE_LOOKOUT = 119;
   const STAGE_MEETING = 122;
@@ -174,6 +193,25 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_ARREST = 146;
   const STAGE_CORONATION = 148;
   const STAGE_COMPLETE = 150;
+  /**
+   * Varbit 12296 only holds even values. These durable stages are sent as the value live has at that point (rsprox.com
+   * 832babad1e2b4c2d95c87d16d32050e7 for 2-18, 9405d6837b8244138374f753124a1f84 for 18-150). Every other stage is sent as it is.
+   */
+  const NATIVE_STAGES = new Map([
+    [STAGE_STARTED, 4], // talk to Commander Fullore
+    [STAGE_FULLORE_KINGSTOWN, 10], // on to the pub in Lovakengj; live has no such stage: 12, where Herbert replaces Veos, comes when Fuggy talks
+    [STAGE_FUGGY, 14], // talk to Cabin Boy Herbert
+    [STAGE_FULLORE_OUTSIDE, 26], // talk to Martin again
+    [STAGE_NOTE, 38], // read Rose's note
+    [STAGE_NOTE_READ, 40], // talk to Martin about it
+    [STAGE_SETTLEMENT, 54], // off to the Settlement Ruins; Martin is there from 52, and in Hosidius until 54
+    [STAGE_ASSASSIN, 56], // the assassin at the Settlement Ruins
+    [STAGE_SETTLEMENT_DONE, 66], // talk to Martin at the Settlement Ruins
+    [STAGE_FAUN, 68], // meet Martin at The Legless Faun
+    [STAGE_FAUN_TALK, 68],
+    [STAGE_BASEMENT, 80], // in the shack's basement; 82 comes when Rose has been found
+    [STAGE_LOOKOUT, 120], // talk to Commander Fullore at Xeric's Lookout
+  ]);
 
   const AGILITY_REQUIREMENT = 54;
   const THIEVING_REQUIREMENT = 52;
@@ -289,6 +327,18 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const ANTIQUE_LAMP_ITEM_ID = ItemIdentifiers.ANTIQUE_LAMP_24; // 25820
   const RESEARCH_NOTES_ITEM_ID = ItemIdentifiers.RESEARCH_NOTES_2; // 25824
   const TATTY_NOTE_ITEM_ID = ItemIdentifiers.TATTY_NOTE; // 23007
+  /** Note interface 291, line1-line12 (rsprox 243/970867 tick 6830). */
+  const TATTY_NOTE_LINES = [
+    "Rose", "",
+    "I don't know if you'll ever be in a position where you",
+    "can read this. However, if you do, I want you to know",
+    "that I'm sorry. I once believed that the choice between",
+    "right and wrong was a clear one. I now know that is",
+    "not the case. I never wanted to hurt you, but I did",
+    "what I did for a reason. To have chosen otherwise could",
+    "have hurt thousands. I hope one day you will",
+    "understand.", "", "L.O.",
+  ];
   const VOLCANIC_SULPHUR_ITEM_ID = ItemIdentifiers.VOLCANIC_SULPHUR;
   const DEFENCE_POTION_IDS = [
     ItemIdentifiers.DEFENCE_POTION_4_, // 2432 (4)
@@ -313,29 +363,29 @@ module.exports = function registerAKingdomDividedQuest(api) {
     [42436, { slot: 5, item: BLOODY_KNIFE_ITEM_ID, name: "the dresser" }],
     [42437, { slot: 6, item: CULTIST_ROBE_ITEM_ID, name: "the wardrobe" }],
     [41794, { slot: 6, item: CULTIST_ROBE_ITEM_ID, name: "the wardrobe" }],
-    [42438, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers", varbit: VARBIT_HUGHES_RECEIPT }],
-    [41797, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers", varbit: VARBIT_HUGHES_RECEIPT }],
-    [41798, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers", varbit: VARBIT_HUGHES_RECEIPT }],
+    [42438, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
+    [41797, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
+    [41798, { slot: 7, item: RECEIPT_ITEM_ID, name: "the drawers" }],
     [42439, { slot: 8, item: null, name: "the bed" }],
     [42440, { slot: 9, item: null, name: "the table" }],
     [42441, { slot: 10, item: null, name: "the skeleton" }],
   ]);
   const HUGHES_DRAWERS_SLOT = 7;
   const HUGHES_JUDGE_PORTAL_ID = 42442; // (1823,3684,0) Port Piscarilius re-entry
+  /** Where a logout or a death in the fight comes back to: the tile the recorded player clicked the portal from. */
+  const JUDGE_EXIT = [1822, 3686, 0];
+  /** Outside Kourend Castle, where the quest goes on once he is dead. */
+  const AFTER_JUDGE = [1634, 3684, 0];
   const ARCHIVE_DISPLAY_ID = 42443; // (1559,10219,0)
-  const FORTHOS_VINES_ID = 42444; // (1671,3577,0)
-  const FORTHOS_PANEL_ID = 42445; // (1672,3579,0)
-  const FORTHOS_STONE_PILE_ID = 42446; // four piles around the ruin
   const SETTLEMENT_PANEL_ID = 42447; // (1543,3892,0)
-  const PISCARILIUS_PANEL_ID = 42448; // (1768,3686,1)
-  const PISCARILIUS_STATUE_IDS = [42453, 42451, 42455, 42452, 42454]; // Lovakengj, Arceuus, Shayzien, Hosidius, Piscarilius
-  const PISCARILIUS_PILLAR_ID = 42449; // (1772,3680,0)
-  const PISCARILIUS_BATTLEMENT_ID = 42450; // (1772,3679,1)
   const ROSE_BASEMENT_ENTRY_ID = 42456; // (1281,3763,0) shack crates/trapdoor
   const ROSE_BASEMENT_LADDER_ID = 41853; // basement exit ladder
   const SHACK_LANDING = { x: 1280, y: 3764, z: 0 };
+  const UNLOCK_SOUND = 2419;
+  const DOOR_SOUND = 54;
   const TEMPLE_DOOR_ID = 42459; // (1323,10080,0)
   const LIZARD_EGG_OBJECT_IDS = new Set([42460, 42461, 42462]); // correct/center/corner
+  const LAB_DOORWAY_ID = 41872; // (3043,5894,0)
   const XAMPHUR_TABLE_ID = 42463; // (3031,5943,0)
   const XAMPHUR_TABLE_TILE = { x: 3031, y: 5943, z: 0 };
   const LOOKOUT_TRAPDOOR_ID = 42464; // (1590,3526,0)
@@ -343,12 +393,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const HOSIDIUS_OFFICE_CHEST_ID = 41931; // (1898,9957,0) Picklock
   const DOORS_OF_DINH_ID = ObjectIdentifiers.DOORS_OF_DINH; // 29322 (1627,3964,0)
 
-  const FORTHOS_STONE_TILES = [
-    { x: 1670, y: 3575 },
-    { x: 1672, y: 3571 },
-    { x: 1678, y: 3567 },
-    { x: 1680, y: 3576 },
-  ];
   const HUGHES_HOUSE_ZONE = { minX: 1665, maxX: 1690, minY: 3672, maxY: 3690, levels: [0, 1, 2] };
   const FORTHOS_ZONE = { minX: 1660, maxX: 1690, minY: 3560, maxY: 3590, levels: [0] };
   const SETTLEMENT_ZONE = { minX: 1530, maxX: 1560, minY: 3880, maxY: 3905, levels: [0] };
@@ -356,6 +400,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const SHACK_ZONE = { minX: 1270, maxX: 1290, minY: 3752, maxY: 3772, levels: [0] };
   const BASEMENT_ZONE = { minX: 1175, maxX: 1200, minY: 10255, maxY: 10275, levels: [0] };
   const TEMPLE_ZONE = { minX: 1310, maxX: 1345, minY: 10065, maxY: 10095, levels: [0] };
+  const LAB_REGION = { minX: 3008, maxX: 3071, minY: 5888, maxY: 5951, levels: [0] };
   const LAB_ZONE = { minX: 3020, maxX: 3045, minY: 5930, maxY: 5960, levels: [0] };
   const BARBARIAN_CAMP_ZONE = { minX: 1565, maxX: 1595, minY: 9815, maxY: 9850, levels: [0] };
   const LOOKOUT_ZONE = { minX: 1580, maxX: 1600, minY: 3515, maxY: 3535, levels: [0, 1] };
@@ -364,7 +409,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   const HUGHES_HOUSE_TILE = { x: 1677, y: 3686, z: 0 };
   const BASEMENT_LANDING = { x: 1186, y: 10264, z: 0 };
-  const XAMPHUR_LAB_TILE = { x: 3031, y: 5940, z: 0 };
+  const XAMPHUR_LAB_TILE = { x: 3032, y: 5938, z: 0 };
+  /** Outside the temple door. */
+  const XAMPHUR_EXIT = [1323, 10079, 0];
   const CHASM_FOREST_TILE = { x: 1404, y: 3660, z: 0 };
   const KOUREND_CASTLE_RESPAWN = { x: 1634, y: 3679, z: 0 };
 
@@ -386,9 +433,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const JUDGE_BEGIN_TEXT = "Now, in the name of Yama, let us begin.";
   const ACCORD_NAMED_TEXT = "I name this declaration Rose's Accord.";
 
-  const STONE_PILES_ATTRIBUTE = "quest.a_kingdom_divided.stone-piles";
-  const VINES_ATTRIBUTE = "quest.a_kingdom_divided.vines-cut";
-  const STATUES_ATTRIBUTE = "quest.a_kingdom_divided.statues";
   const RECRUITED_ATTRIBUTE = "quest.a_kingdom_divided.recruited";
   const HELPED_ATTRIBUTE = "quest.a_kingdom_divided.helped";
   const LAMPS_ATTRIBUTE = "quest.a_kingdom_divided.lamps-rubbed";
@@ -400,12 +444,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const JORRA_DONE_ATTRIBUTE = "quest.a_kingdom_divided.jorra-assassin-dead";
   const HERBERT_ASKED_ATTRIBUTE = "quest.a_kingdom_divided.herbert-asked";
   const FUGGY_TOLD_ATTRIBUTE = "quest.a_kingdom_divided.fuggy-told";
+  const RECEIPT_READ_ATTRIBUTE = "quest.a_kingdom_divided.receipt-read";
+  const TOMAS_MISLED_ATTRIBUTE = "quest.a_kingdom_divided.tomas-misled";
   const KAHT_ASKED_ATTRIBUTE = "quest.a_kingdom_divided.kaht-asked";
   const FORTHOS_NOTE_ATTRIBUTE = "quest.a_kingdom_divided.forthos-note-seen";
   const SETTLEMENT_NOTE_ATTRIBUTE = "quest.a_kingdom_divided.settlement-note-seen";
   const MARTIN_PRISON_ATTRIBUTE = "quest.a_kingdom_divided.martin-prison-told";
   const KANDUR_ACCORD_ATTRIBUTE = "quest.a_kingdom_divided.kandur-accord";
-  const FAUN_ORDER_ATTRIBUTE = "quest.a_kingdom_divided.faun-order";
 
   const RESPAWN_KOUREND = "kourend";
 
@@ -485,6 +530,17 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function setBitAttribute(player, key, bit) {
     player.setAttribute(key, countAttribute(player, key) | (1 << bit));
+  }
+
+  function inspectedReceipt(player) {
+    return countAttribute(player, RECEIPT_READ_ATTRIBUTE) === 1;
+  }
+
+  /** Fullore's directions are optional after sending Tomas away (rsprox.com 832babad1e2b4c2d95c87d16d32050e7). */
+  function knowsOfDeeperLode(player) {
+    const stage = stageOf(player);
+    return stage >= STAGE_FULLORE_KINGSTOWN
+      || (stage === STAGE_HOUSE && inspectedReceipt(player) && countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1);
   }
 
   function clueTaken(player, index) {
@@ -618,7 +674,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         ? "kourend-s-last-princess-talking-to-martin-holt-at-the-settlement-ruins-talking-to-martin-holt-again-before-leaving"
         : "kourend-s-last-princess-talking-to-martin-holt-at-the-settlement-ruins-talking-to-martin-holt-again-after-defeating-the-assassin";
     }
-    if (stage < STAGE_FAUN_NOTE) return "kourend-s-last-princess-talking-to-martin-holt-at-the-legless-faun";
+    if (stage < STAGE_SHACK) return "kourend-s-last-princess-talking-to-martin-holt-at-the-legless-faun";
     if (stage < STAGE_ARREST) {
       // Imprisoned in Shayzien for the Lady Lovakengj favour.
       return countAttribute(player, MARTIN_PRISON_ATTRIBUTE)
@@ -677,7 +733,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
     if (npcId === FUGGY_ID) {
       const stage = stageOf(player);
-      if (stage < STAGE_FULLORE_KINGSTOWN || stage >= STAGE_JUDGE_DEAD) return null;
+      if (!knowsOfDeeperLode(player) || stage >= STAGE_JUDGE_DEAD) return null;
       return countAttribute(player, FUGGY_TOLD_ATTRIBUTE)
         ? "the-disgraced-councillor-s-escape-talking-to-fuggy-talking-to-fuggy-again"
         : "the-disgraced-councillor-s-escape-talking-to-fuggy";
@@ -948,6 +1004,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
    * ordering. Asteros' respawn toggles are applied here as well.
    */
   const CONDITION_PREDICATES = new Map([
+    // Cabin Boy Herbert's "Can you take me somewhere?": "On non-members worlds:" and "On members worlds:".
+    ["8t_YGm", () => !api.core.WorldDefinition.isMembersWorld()],
+    ["umx2H4", () => api.core.WorldDefinition.isMembersWorld()],
     ["TSrl_5", (p) => !meetsRequirements(p)],
     ["XbjdFE", (p) => meetsRequirements(p)],
     ["_Vitw1", (p) => !held(p, ItemIdentifiers.A_DARK_DISPOSITION)],
@@ -974,7 +1033,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
         const copy = { ...step };
         if (Array.isArray(step.steps)) copy.steps = inlineConditions(player, step.steps);
         if (Array.isArray(step.options)) {
-          copy.options = step.options.map((option) => ({ ...option, steps: inlineConditions(player, option.steps) }));
+          copy.options = step.options.filter((option) => {
+            if (option.text === "I've found something that might be useful.") return inspectedReceipt(player);
+            if (option.text === "The Deeper Lode.") return knowsOfDeeperLode(player);
+            return true;
+          }).map((option) => ({ ...option, steps: inlineConditions(player, option.steps) }));
         }
         out.push(copy);
         continue;
@@ -999,27 +1062,45 @@ module.exports = function registerAKingdomDividedQuest(api) {
     return out;
   }
 
-  function play(player, npcId, variant, page = PAGE) {
+  /** `pick` keeps the part of the variant to play; `npc` is who it's with, where that matters (Herbert's trip). */
+  function play(player, npcId, variant, page = PAGE, pick = (steps) => steps, npc = null) {
     if (!variant) return false;
+    const select = (steps) => inlineConditions(player, stripUnavailable(pick(steps)));
     const request = {
       player,
-      npc: null,
+      npc,
       npcId,
       page,
       variant,
       handled: false,
-      select: (steps) => inlineConditions(player, stripUnavailable(steps)),
+      select,
     };
     api.emitCustomEvent("npc-dialogue:start", request);
     if (request.handled === true) return true;
     // Spawn ids the dialogue index does not know (and variants it cannot resolve)
     // still play: look the page up directly, as QuestRuntime.startTranscript does.
     try {
-      return startTranscript(api, player, npcId, page, variant,
-        (steps) => inlineConditions(player, stripUnavailable(steps)));
+      return startTranscript(api, player, npcId, page, variant, select, npc);
     } catch {
       return false;
     }
+  }
+
+  /**
+   * The steps of a variant between two of its actions (their ids; from its start or to its end without one). `heads` has
+   * each spoken line's face: [chathead NPC, animation], or the animation alone for a player's.
+   */
+  function playBetween(player, npcId, variant, after, before, heads) {
+    const at = (steps, id, none) => (id ? steps.findIndex((step) => step.id === id) : none);
+    return play(player, npcId, variant, PAGE, (steps) => {
+      const faces = [...heads];
+      return steps.slice(at(steps, after, -1) + 1, at(steps, before, steps.length)).map((step) => {
+        if (step.player) return { ...step, expression: faces.shift() };
+        if (step.type !== "line") return step;
+        const [speaker, expression] = faces.shift();
+        return { ...step, speaker_ids: [speaker], expression };
+      });
+    });
   }
 
   function playPage(player, npcId, page, variant) {
@@ -1099,7 +1180,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (npcId === FUGGY_ID) {
-      if (stage < STAGE_FULLORE_KINGSTOWN || stage >= STAGE_JUDGE_DEAD) return false;
+      if (!knowsOfDeeperLode(player) || stage >= STAGE_JUDGE_DEAD) return false;
       event.handled = true;
       play(player, FUGGY_ID, selectVariant({ npcId, player }));
       return true;
@@ -1108,7 +1189,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (HERBERT_IDS.has(npcId)) {
       if (stage < STAGE_FUGGY || stage >= STAGE_JUDGE_DEAD) return false;
       event.handled = true;
-      play(player, 10934, "the-disgraced-councillor-s-escape-talking-to-cabin-boy-herbert");
+      play(player, 10934, "the-disgraced-councillor-s-escape-talking-to-cabin-boy-herbert", PAGE, undefined, event.npc);
       return true;
     }
 
@@ -1219,6 +1300,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return;
     }
     if (FULLORE_STORY_IDS.has(npcId) && option === "Let's get going." && stage < STAGE_HOUSE) {
+      if (!talkMaySetOff(event)) return;
       player.moveTo(new Location(HUGHES_HOUSE_TILE.x, HUGHES_HOUSE_TILE.y, HUGHES_HOUSE_TILE.z));
       quest.setStage(player, STAGE_HOUSE);
       player.sendMessage("Commander Fullore leads you to Councillor Hughes' house.");
@@ -1304,6 +1386,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (MARTIN_STORY_IDS.has(npcId)) {
+      // rsprox 243/970867 tick 5268
+      if (stage === STAGE_FORTHOS && text.includes("There must be something hidden nearby")) {
+        quest.setStage(player, STAGE_FORTHOS_SEARCH);
+        return;
+      }
       if (text.includes(MARTIN_SPLIT_TEXT) && stage >= STAGE_NOTE_READ && stage < STAGE_FORTHOS) {
         quest.setStage(player, STAGE_FORTHOS);
         player.sendMessage("You agree to meet Martin at the Forthos Ruins, north-east of the Woodcutting Guild.");
@@ -1339,7 +1426,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
 
     if (FULLORE_STORY_IDS.has(npcId)) {
-      if (text.includes(FULLORE_DEED_LODE_TEXT) && stage < STAGE_FULLORE_KINGSTOWN) {
+      if (text.includes(FULLORE_DEED_LODE_TEXT) && stage === STAGE_HOUSE && knowsOfDeeperLode(player)) {
         quest.setStage(player, STAGE_FULLORE_KINGSTOWN);
         player.sendMessage("The Deeper Lode is the pub in Lovakengj, north-west of Kingstown.");
         return;
@@ -1363,8 +1450,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (HERBERT_IDS.has(npcId) && text.includes(JUDGE_BEGIN_TEXT)) {
       if (stage < STAGE_JUDGE) {
         quest.setStage(player, STAGE_JUDGE);
-        spawnJudge(player);
-        player.sendMessage("The Judge of Yama attacks! It is immune to magic and ranged - use melee.");
+        startJudgeAfterLine(player);
       }
       return;
     }
@@ -1458,14 +1544,19 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (!player || typeof player.getAttribute !== "function") return;
     const stage = stageOf(player);
     switch (stepId) {
+      case "h011LV": // the voices behind the temple door: a message box (recorded)
+        event.box = { statement: true };
+        return;
       case "8TtRNo": // Asteros replaces a lost A Dark Disposition
         if (!held(player, ItemIdentifiers.A_DARK_DISPOSITION)) {
           give(player, ItemIdentifiers.A_DARK_DISPOSITION, 1, "Asteros gives you a replacement page.");
         }
         return;
       case "NJKmeD": // Tomas departs for Mount Quidamortem
-        player.getPacketSender().sendVarbit(VARBIT_TOMAS_LIE, 1);
-        player.sendMessage("Tomas sets off for Mount Quidamortem, none the wiser.");
+        if (stage !== STAGE_HOUSE || !inspectedReceipt(player)) return;
+        // Recorded: he is gone from the house as this shows, and Fuggy can be asked from here on.
+        player.setAttribute(TOMAS_MISLED_ATTRIBUTE, 1);
+        syncStageVarbits(player);
         return;
       case "m0I43E": // You give Rose's diary to Martin
         take(player, ROSES_DIARY_ITEM_ID, 1);
@@ -1479,8 +1570,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
         return;
       }
       case "l6apnj": // Martin is taken away; the arrest cutscene ends
-        quest.setStage(player, STAGE_SHACK);
-        player.sendMessage("Martin is arrested by Tomas Lawry. Read the note - it points to a shack west of fairy ring CIR.");
+        quest.setStage(player, STAGE_MARTIN_ARRESTED);
+        player.sendMessage("Martin is arrested by Tomas Lawry. Read Rose's final note.");
         return;
       case "I2Qmi5": // the basement cutscene ends
         quest.setStage(player, STAGE_ORSON);
@@ -1500,7 +1591,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
           give(player, RESEARCH_NOTES_ITEM_ID, 1, "You take a research note from the table.");
         }
         return;
-      case "WVk15p": // funeral cutscene begins
+      case FUNERAL_END:
+      case FUNERAL_ACTION: // funeral cutscene begins
+        if (returningToFullore(player)) {
+          Scenes.get(player).completedAction = stepId;
+          return;
+        }
+        if (stepId === FUNERAL_END) return;
         player.setAttribute(FUNERAL_ATTRIBUTE, 1);
         quest.setStage(player, STAGE_HOUSES);
         player.sendMessage("You and Fullore bury Rose. Gather the five House leaders and send them to Xeric's Lookout.");
@@ -1649,15 +1746,38 @@ module.exports = function registerAKingdomDividedQuest(api) {
     return false;
   }
 
-  function spawnJudge(player) {
-    const location = player.getLocation();
-    ensureNpc(player, "judge", {
-      id: JUDGE_OF_YAMA_NPC_ID,
-      x: Math.max(0, location.getX() - 1),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 0,
-    });
+  const judgeFight = require("../akd/Judge.AKingdomDivided")(api, { scenes: Scenes, exit: JUDGE_EXIT, onSpawn: prayBossProtections });
+
+  const riddles = require("../akd/Riddles.AKingdomDivided")(api, {
+    stageOf, setStage: (player, stage) => quest.setStage(player, stage), giveNote, noteIds: ROSE_NOTE_ITEM_IDS,
+    arrest: (player) => play(player, 10890, "kourend-s-last-princess-martin-s-arrest"),
+  });
+
+  const xamphurFight = require("../akd/Xamphur.AKingdomDivided")(api, {
+    scenes: Scenes, exit: XAMPHUR_EXIT, onSpawn: prayBossProtections, say: playBetween,
+    setStage: (player, stage) => { if (stageOf(player) < stage) quest.setStage(player, stage); },
+    stages: { entered: STAGE_LAB_ENTERED, gate: STAGE_LAB_GATE, met: STAGE_XAMPHUR_MET, down: STAGE_KNOCKED_OUT, woken: STAGE_TABLE },
+  });
+
+  /**
+   * The fight starts once his last line is continued (recorded: the tick after). A player who has left
+   * the docks by then has the portal to go in by.
+   */
+  function startJudgeAfterLine(player) {
+    const from = player.getLocation().clone();
+    const wait = () => {
+      if (stageOf(player) !== STAGE_JUDGE || Scenes.get(player) || player.getHitpoints() <= 0) return;
+      if (player.getLocation().getDistance(from) > 15) return;
+      if (Scenes.chatOpen(player)) Scenes.later(player, 1, wait);
+      else judgeFight.start(player);
+    };
+    Scenes.later(player, 1, wait);
+  }
+
+  function enterJudgePortal(player) {
+    const from = player.getLocation().clone();
+    const ready = () => stageOf(player) === STAGE_JUDGE && player.getHitpoints() > 0 && player.getLocation().equals(from);
+    if (ready() && !Scenes.get(player)) judgeFight.enterByPortal(player, ready);
   }
 
   function spawnAssassin(player, id, x, y) {
@@ -1691,20 +1811,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
         removeNpc(player, spawn.key);
       }
     }
-    if (stage === STAGE_JUDGE) {
-      // Re-entry after a death/relog: the portal and a fresh login must both
-      // still leave a Judge to fight.
-      spawnJudge(player);
-    } else {
-      removeNpc(player, "judge");
-    }
-    if (stage === STAGE_XAMPHUR) {
-      // Likewise for Xamphur's lair: re-entering the door or relogging inside
-      // must leave the fight resumable.
-      ensureNpc(player, "xamphur", { id: XAMPHUR_ID, x: 3031, y: 5938, z: 0, wanderRadius: 0 });
-    } else {
-      removeNpc(player, "xamphur");
-    }
     if (stage !== STAGE_MEETING && stage !== STAGE_ACCORD) removeNpc(player, "warlord");
   }
 
@@ -1722,26 +1828,35 @@ module.exports = function registerAKingdomDividedQuest(api) {
     api.emitCustomEvent("quest:get-stage", queen);
     const queenStage = queen.stage ?? Number(player.getAttribute("quest.the_queen_of_thieves.stage") ?? 0);
     // The Queen of Thieves leaves Tomas at the castle (1) when it completes (RSProx capture
-    // 106155 tick 4759); this quest only takes him from there to the house and back.
+    // 106155 tick 4759). From this quest's start he is only at the house, until he is sent the wrong way
+    // (rsprox.com 832babad1e2b4c2d95c87d16d32050e7); he is back at the castle as the Judge dies (9405d6837b8244138374f753124a1f84 tick 4179).
     const tomasAfterQueen = queenStage >= QUEEN_OF_THIEVES_COMPLETE_STAGE ? 1 : 0;
-    sender.sendVarbit(VARBIT_TOMAS_LOCATION, stage === STAGE_HOUSE ? 2 : tomasAfterQueen);
+    const misled = stage > STAGE_HOUSE || countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1;
+    const tomas = stage === STAGE_HOUSE && !misled ? 2 : stage >= STAGE_STARTED && stage < STAGE_JUDGE_DEAD ? 0 : tomasAfterQueen;
+    sender.sendVarbit(VARBIT_TOMAS_LOCATION, tomas);
+    sender.sendVarbit(VARBIT_TOMAS_LIE, misled ? 1 : 0);
+    sender.sendVarbit(VARBIT_HUGHES_RECEIPT, stage > STAGE_HOUSE || inspectedReceipt(player) ? 1 : 0);
     const appearance = stage >= STAGE_HOUSES || queenStage >= 8 ? 1 : 0;
     sender.sendVarbit(VARBIT_QUEEN_VISIBLE, Math.max(sender.getVarbit(VARBIT_QUEEN_VISIBLE), appearance));
+    riddles.syncStatues(player);
     sender.sendVarbit(VARBIT_ORSON_LOOKOUT, stage >= STAGE_MEETING && stage < STAGE_ACCORD ? 1 : 0);
   }
 
   function handleNpcDeath(event) {
-    const killer = event.killer?.isPlayer?.() ? event.killer : null;
+    // The Judge's fight is its owner's, whoever is credited with the last hit.
+    const killer = event.killer?.isPlayer?.() ? event.killer
+      : event.npcId === JUDGE_OF_YAMA_NPC_ID ? event.npc?.__questSceneOwner : null;
     if (!killer || typeof killer.getAttribute !== "function") return;
     const stage = stageOf(killer);
     switch (event.npcId) {
       case JUDGE_OF_YAMA_NPC_ID:
-        removeNpc(killer, "judge");
         if (stage >= STAGE_JUDGE && stage < STAGE_JUDGE_DEAD) {
           quest.setStage(killer, STAGE_JUDGE_DEAD);
           killer.getPacketSender().sendVarbit(VARBIT_DEMON_FOUND, 1);
-          killer.sendMessage("The Judge of Yama is defeated. Councillor Andrews will want to hear of this.");
-          killer.moveTo(new Location(1634, 3684, 0));
+          // The kill counts for a player dying with him, or gone by now; their own way out stays theirs.
+          if (!judgeFight.standing(killer, event.npc)) return;
+          Scenes.end(killer, false);
+          killer.moveTo(new Location(...AFTER_JUDGE));
         }
         return;
       case ASSASSIN_SETTLEMENT_ID:
@@ -1756,13 +1871,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
           removeNpc(killer, "assassin-shayzien");
           killer.setAttribute(JORRA_DONE_ATTRIBUTE, 1);
           killer.sendMessage("The assassin is dead. Speak to Jorra again.");
-        }
-        return;
-      case XAMPHUR_ID:
-        if (stage >= STAGE_XAMPHUR && stage < STAGE_TABLE) {
-          removeNpc(killer, "xamphur");
-          quest.setStage(killer, STAGE_TABLE);
-          killer.sendMessage("Xamphur is defeated. Search the table in the north of the room.");
         }
         return;
       case BARBARIAN_WARLORD_ID:
@@ -1791,6 +1899,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
       (!zone.levels || zone.levels.includes(tile.z));
   }
 
+  function receiptBox(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, RECEIPT_ITEM_ID, text)));
+  }
+
   function searchHughesObject(player, objectId) {
     const stage = stageOf(player);
     if (stage !== STAGE_HOUSE) {
@@ -1799,15 +1911,19 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
     const clue = HUGHES_OBJECTS.get(objectId);
     if (!clue) return;
-    if (clueTaken(player, clue.slot)) {
+    const lostReceipt = clue.slot === HUGHES_DRAWERS_SLOT && !held(player, RECEIPT_ITEM_ID);
+    if (clueTaken(player, clue.slot) && !lostReceipt) {
       player.sendMessage("You have already searched this.");
+      return;
+    }
+    if (clue.item && player.getInventory().isFull()) {
+      player.sendMessage("You need a free inventory space.");
       return;
     }
     markClue(player, clue.slot);
     if (clue.varbit !== undefined) player.getPacketSender().sendVarbit(clue.varbit, 1);
     if (clue.slot === HUGHES_DRAWERS_SLOT) {
-      give(player, RECEIPT_ITEM_ID, 1, "You search the drawers and find a receipt. There is an order for a bed at The Deeper Lode.");
-      player.sendMessage("Read the receipt, then tell Tomas Lawry what you found.");
+      if (give(player, RECEIPT_ITEM_ID, 1)) receiptBox(player, "You search the drawers and find a receipt.");
       return;
     }
     if (clue.item) {
@@ -1832,62 +1948,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
       quest.setStage(player, STAGE_DIARY);
       player.sendMessage("Take the diary to Martin Holt.");
     }
-  }
-
-  function cutForthosVines(player) {
-    if (stageOf(player) < STAGE_FORTHOS || stageOf(player) >= STAGE_FORTHOS_NOTE) {
-      player.sendMessage("You have no reason to cut these vines.");
-      return;
-    }
-    if (countAttribute(player, VINES_ATTRIBUTE)) {
-      player.sendMessage("The vines are already cut.");
-      player.moveTo(new Location(1671, 3579, player.getLocation().getZ()));
-      return;
-    }
-    player.setAttribute(VINES_ATTRIBUTE, 1);
-    player.sendMessage("You cut through the vines and squeeze into the hidden room.");
-    player.moveTo(new Location(1671, 3579, player.getLocation().getZ()));
-  }
-
-  function searchForthosPile(player, tile) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FORTHOS || stage >= STAGE_FORTHOS_PANEL) {
-      player.sendMessage("You search the stone pile but find nothing.");
-      return;
-    }
-    const index = FORTHOS_STONE_TILES.findIndex((entry) => entry.x === tile.x && entry.y === tile.y);
-    if (index < 0) return;
-    if (bitAttribute(player, STONE_PILES_ATTRIBUTE, index)) {
-      player.sendMessage("You have already read this stone pile.");
-      return;
-    }
-    setBitAttribute(player, STONE_PILES_ATTRIBUTE, index);
-    const letters = ["R", "O", "S", "E"];
-    player.sendMessage(`The inscription reads: ${letters[index]} - ${1 + index}.`);
-    if (countAttribute(player, STONE_PILES_ATTRIBUTE) === (1 << FORTHOS_STONE_TILES.length) - 1) {
-      player.sendMessage("The word ROSE is clear now. Check the panel behind the vines.");
-    }
-  }
-
-  function checkForthosPanel(player) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FORTHOS || stage >= STAGE_FORTHOS_NOTE) {
-      player.sendMessage("The panel is closed and silent.");
-      return;
-    }
-    if (stage >= STAGE_FORTHOS_PANEL) {
-      player.sendMessage("You have already taken the note.");
-      return;
-    }
-    if (!countAttribute(player, VINES_ATTRIBUTE)) {
-      player.sendMessage("The panel is behind the vines to the south.");
-      return;
-    }
-    quest.setStage(player, STAGE_FORTHOS_PANEL);
-    if (!held(player, ROSE_NOTE_ITEM_IDS[1])) {
-      giveNote(player, 1, "You set the dials to ROSE. The panel opens and you take a note.");
-    }
-    player.sendMessage("Read the note, then talk to Martin.");
   }
 
   function searchSettlementPanel(player) {
@@ -1916,94 +1976,147 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
   }
 
-  function searchFaunPanel(player) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FAUN || stage >= STAGE_FAUN_NOTE) {
-      player.sendMessage("The panel is closed.");
-      return;
-    }
-    // The pillar only gains its Climb option from stage 70 (cache transform), so
-    // the order is read on the first check at any Faun stage and from then the
-    // player can climb up to it.
-    if (!countAttribute(player, FAUN_ORDER_ATTRIBUTE)) {
-      player.setAttribute(FAUN_ORDER_ATTRIBUTE, 1);
-      if (stage < STAGE_FAUN_PANEL) quest.setStage(player, STAGE_FAUN_PANEL);
-      player.sendMessage("The panel names the cities in order: Lovakengj, Arceuus, Shayzien, Hosidius, Piscarilius. Press the matching statues below.");
-      return;
-    }
-    if (countAttribute(player, STATUES_ATTRIBUTE) < 5) {
-      player.sendMessage("You must press the five statues in the order shown first.");
-      return;
-    }
-    if (!held(player, ROSE_NOTE_ITEM_IDS[3])) {
-      giveNote(player, 3, "Something clicks. You climb back up and take the final note from the panel.");
-    }
-    quest.setStage(player, STAGE_FAUN_NOTE);
-    play(player, 10890, "kourend-s-last-princess-martin-s-arrest");
-  }
-
-  function pressFaunStatue(player, objectId) {
-    const stage = stageOf(player);
-    if (stage < STAGE_FAUN_PANEL || stage >= STAGE_FAUN_NOTE) {
-      player.sendMessage("The statue is fixed in place.");
-      return;
-    }
-    const pressed = countAttribute(player, STATUES_ATTRIBUTE);
-    if (pressed >= 5) {
-      player.sendMessage("You have already pressed all five statues.");
-      return;
-    }
-    if (PISCARILIUS_STATUE_IDS[pressed] !== objectId) {
-      player.setAttribute(STATUES_ATTRIBUTE, objectId === PISCARILIUS_STATUE_IDS[0] ? 1 : 0);
-      player.sendMessage(objectId === PISCARILIUS_STATUE_IDS[0]
-        ? "The first statue sinks with a click. (1/5)"
-        : "The statue doesn't move. The panel named the cities in a specific order.");
-      return;
-    }
-    player.setAttribute(STATUES_ATTRIBUTE, pressed + 1);
-    player.sendMessage(pressed + 1 >= 5
-      ? "The fifth statue sinks with a click. Climb up and check the panel again."
-      : `The statue sinks with a click. (${pressed + 1}/5)`);
-  }
-
+  /** The shack's note is a clue and not a step: the quest never asks for it (rsprox 243/970867 ticks 6822-6825). */
   function searchTattyBed(player) {
-    if (stageOf(player) < STAGE_SHACK || stageOf(player) >= STAGE_BASEMENT) {
-      player.sendMessage("The bed is damp and unremarkable.");
+    if (held(player, TATTY_NOTE_ITEM_ID)) {
+      player.sendMessage("You have already searched the bed."); // ours
       return;
     }
-    if (!countAttribute(player, "quest.a_kingdom_divided.tatty-note")) {
-      player.setAttribute("quest.a_kingdom_divided.tatty-note", 1);
-      give(player, TATTY_NOTE_ITEM_ID, 1, "You find a tatty note under the bed.");
-      player.sendMessage("Read the note, then inspect the crates in the north-western corner.");
-      return;
-    }
-    player.sendMessage("You have already searched the bed.");
+    if (!give(player, TATTY_NOTE_ITEM_ID, 1)) return;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, TATTY_NOTE_ITEM_ID, "You find a tatty note under the bed.")));
+  }
+
+  /** Inspect on the crates: live asks before the climb (rsprox 243/970867 ticks 6838-6845). */
+  function inspectShackCrates(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_SHACK || stage >= STAGE_ORSON) return enterRoseBasement(player);
+    api.sendMultiChatboxPrompt(player, "There's a trapdoor hidden under the crates.",
+      "Climb through it.", () => enterRoseBasement(player),
+      "Leave it alone.", () => {});
   }
 
   function enterRoseBasement(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_SHACK || stage >= STAGE_ORSON) {
+    const returning = stage >= STAGE_NOTES_READ && stage < STAGE_HOUSES;
+    if (!returning && (stage < STAGE_SHACK || stage >= STAGE_ORSON)) {
       player.sendMessage("The trapdoor is locked.");
       return;
     }
-    if (!countAttribute(player, "quest.a_kingdom_divided.tatty-note")) {
-      player.sendMessage("The crates hide a trapdoor, but you should search the bed first.");
-      return;
-    }
+    if (returning) return returnToFullore(player);
     player.moveTo(new Location(BASEMENT_LANDING.x, BASEMENT_LANDING.y, BASEMENT_LANDING.z));
     if (stage < STAGE_BASEMENT) quest.setStage(player, STAGE_BASEMENT);
-    player.sendMessage("You climb down into the basement beneath the shack.");
-    if (stageOf(player) < STAGE_ORSON) {
-      // The sleeping-princess cutscene; interrupted attempts can re-inspect the
-      // crates until Orson has been revealed (the I2Qmi5 action sets 84).
-      play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
+    // Interrupted attempts can re-inspect the crates until Orson has been revealed (I2Qmi5 sets 84).
+    play(player, 10943, "kourend-s-last-princess-the-sleeping-princess");
+  }
+
+  /** From Inspect to "You're back." (rsprox 243/970867 ticks 8386-8396), with no further click. */
+  function returnToFullore(player) {
+    if (Scenes.get(player)) return;
+    const fullore = NpcIdentifiers.COMMANDER_FULLORE_2;
+    const variant = fulloreVariant(player, fullore);
+    const bounds = [SHACK_ZONE, BASEMENT_ZONE].map(({ minX, maxX, minY, maxY }) => [minX, maxX, minY, maxY, 0]);
+    const scene = Scenes.open(player, FULLORE_RETURN, bounds, {
+      beforeEnd() {
+        Scenes.closeFade(player);
+        const sender = player.getPacketSender();
+        sender.sendVarbit(VARBIT_BUSY, 0);
+        const chat = sender.getChatboxGroupId();
+        if (chat >= 0) sender.closeInterface(chat);
+        player.getDialogueManager().reset();
+      },
+    });
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 1).sendTypedMessage(api.core.ChatType.SPAM, "You climb through the hidden trapdoor.");
+    Scenes.controls(player, true);
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, 2, () => {
+      Scenes.controls(player, true, true);
+      Scenes.place(player, [1185, 10265, 0]);
+      Scenes.face(player, [1187, 10265]);
+      Scenes.actor(scene, fullore, [1188, 10263, 0], [1188, 10265]);
+    });
+    Scenes.later(scene, 4, () => Scenes.camera(player, [1183, 10264, 390], [1190, 10264, 290]));
+    const queue = player.getMovementQueue();
+    for (let step = 0; step < 3; step++) {
+      Scenes.later(scene, 5 + step, () => {
+        if (!step) Scenes.fade(player, false);
+        queue.reset().setBlockMovement(false);
+        Scenes.walk(player, [1186 + step, 10265, 0]);
+      });
+    }
+    Scenes.later(scene, 8, () => {
+      queue.reset().setBlockMovement(true);
+      Scenes.face(player, [1188, 10263]);
+    });
+    // Keep the two halves of the transcript on their own maps. The player chooses when to continue.
+    function talk(outside, next) {
+      const endAction = outside ? FUNERAL_END : FUNERAL_ACTION;
+      const started = play(player, fullore, variant, PAGE, (steps) => {
+        const at = steps.findIndex((step) => step.id === FUNERAL_ACTION);
+        if (at < 0) return [];
+        return outside ? steps.slice(at + 1) : steps.slice(0, at + 1);
+      });
+      if (!started) return Scenes.end(player, false);
+      const manager = player.getDialogueManager();
+      const owner = manager.getOwner();
+      function waitForClose() {
+        if (scene.completedAction === endAction) next();
+        else if (manager.isActive() && manager.getOwner() === owner) Scenes.later(scene, 1, waitForClose);
+        else Scenes.end(player, false);
+      }
+      Scenes.later(scene, 1, waitForClose);
+    }
+    Scenes.later(scene, 10, () => talk(false, funeral));
+
+    // The grave is outside the shack. Both face it until the conversation ends (ticks 8523-8656).
+    function funeral() {
+      quest.setStage(player, STAGE_FUNERAL);
+      Scenes.hold(player);
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        Scenes.removeActor(scene, scene.actors[0]);
+        Scenes.place(player, [1274, 3760, 0]);
+        Scenes.face(player, [1273, 3762]);
+        Scenes.actor(scene, fullore, [1272, 3760, 0], [1273, 3762]);
+      });
+      Scenes.later(scene, 3, () => {
+        Scenes.camera(player, [1273, 3763, 230], [1273, 3774, 130]);
+        Scenes.camera(player, [1273, 3756, 230], [1273, 3774, 130], { rate: 1, rate2: 0 });
+      });
+      Scenes.later(scene, 7, () => Scenes.fade(player, false, 110));
+      Scenes.later(scene, 36, () => talk(true, leave));
+    }
+
+    // The last Continue starts the fade. Two ticks to the exit and another three to release (8656-8661).
+    function leave() {
+      player.setAttribute(FUNERAL_ATTRIBUTE, 1);
+      quest.setStage(player, STAGE_HOUSES);
+      Scenes.hold(player);
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        Scenes.removeActor(scene, scene.actors[0]);
+        cinematicState(player, false);
+        Scenes.place(player, [1273, 3760, 0]);
+        Scenes.face(player, [1273, 3762]);
+        player.getPacketSender().sendCameraReset();
+      });
+      Scenes.later(scene, 5, () => {
+        Scenes.end(player, false);
+        Scenes.fade(player, false);
+      });
     }
   }
 
   function openTempleDoor(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_KEY || stage >= STAGE_TABLE) {
+    if (stage < STAGE_KEY || stage >= STAGE_HOUSES) {
       player.sendMessage("The door is locked tight.");
+      return;
+    }
+    if (Scenes.get(player)) return;
+    if (stage >= STAGE_TABLE) {
+      player.moveTo(new Location(XAMPHUR_LAB_TILE.x, XAMPHUR_LAB_TILE.y, XAMPHUR_LAB_TILE.z));
       return;
     }
     if (stage < STAGE_XAMPHUR) {
@@ -2013,11 +2126,29 @@ module.exports = function registerAKingdomDividedQuest(api) {
       }
       take(player, DAMP_KEY_ITEM_ID, 1);
       quest.setStage(player, STAGE_XAMPHUR);
-      play(player, 10951, "the-mysterious-mage-through-the-doorway");
+      player.getPacketSender().sendSoundEffect(UNLOCK_SOUND, 1, 0).sendSoundEffect(DOOR_SOUND, 1, 5);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new ItemStatementDialogue(0, DAMP_KEY_ITEM_ID, "You use the key to unlock the door."))
+        .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "Go through the door?",
+          "Yes.", () => enterXamphurLair(player), "No.", () => {}) })));
+      return;
     }
-    player.moveTo(new Location(XAMPHUR_LAB_TILE.x, XAMPHUR_LAB_TILE.y, XAMPHUR_LAB_TILE.z));
-    ensureNpc(player, "xamphur", { id: XAMPHUR_ID, x: 3031, y: 5938, z: 0, wanderRadius: 0 });
-    player.sendMessage("Xamphur attacks! Protect from Magic and kill the phantom hands.");
+    enterXamphurLair(player);
+  }
+
+  function enterXamphurLair(player) {
+    const stage = stageOf(player);
+    const from = player.getLocation().clone();
+    const ready = () => stageOf(player) === stage && player.getHitpoints() > 0 && !Scenes.get(player) && player.getLocation().equals(from);
+    if (stage >= STAGE_KNOCKED_OUT) return xamphurFight.enterKnockedOut(player, ready);
+    if (stage >= STAGE_XAMPHUR_MET) return xamphurFight.enter(player, ready);
+    xamphurFight.visit(player, ready);
+  }
+
+  /** The doorway at the laboratory's entrance, back out to the temple. */
+  function leaveLab(player) {
+    Scenes.end(player, false);
+    player.moveTo(new Location(...XAMPHUR_EXIT));
   }
 
   function searchLizardEggs(player) {
@@ -2062,9 +2193,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
       }
       return;
     }
-    if (PISCARILIUS_STATUE_IDS.includes(objectId)) {
+    if (riddles.handleObject(event, tile)) {
       event.handled = true;
-      pressFaunStatue(player, objectId);
       return;
     }
     if (LIZARD_EGG_OBJECT_IDS.has(objectId)) {
@@ -2075,49 +2205,23 @@ module.exports = function registerAKingdomDividedQuest(api) {
     switch (objectId) {
       case HUGHES_JUDGE_PORTAL_ID:
         event.handled = true;
-        player.moveTo(new Location(1690, 5918, 0));
-        player.sendMessage("You step through the portal.");
+        if (stageOf(player) !== STAGE_JUDGE) return;
+        api.sendMultiChatboxPrompt(player, "Are you sure you want to enter the portal?",
+          "Yes.", () => enterJudgePortal(player),
+          "No.", () => {});
         return;
       case ARCHIVE_DISPLAY_ID:
         event.handled = true;
         searchArchiveDisplay(player);
         return;
-      case FORTHOS_VINES_ID:
-        event.handled = true;
-        cutForthosVines(player);
-        return;
-      case FORTHOS_PANEL_ID:
-        event.handled = true;
-        checkForthosPanel(player);
-        return;
-      case FORTHOS_STONE_PILE_ID:
-        if (tile) {
-          event.handled = true;
-          searchForthosPile(player, tile);
-        }
-        return;
       case SETTLEMENT_PANEL_ID:
         event.handled = true;
         searchSettlementPanel(player);
         return;
-      case PISCARILIUS_PANEL_ID:
-        event.handled = true;
-        searchFaunPanel(player);
-        return;
-      case PISCARILIUS_PILLAR_ID: // climb to the pub's upper floor
-        event.handled = true;
-        player.moveTo(new Location(1772, 3680, 1));
-        player.sendMessage("You climb up the pillar onto the pub's upper floor.");
-        return;
-      case PISCARILIUS_BATTLEMENT_ID: // climb back down
-        event.handled = true;
-        player.moveTo(new Location(1772, 3679, 0));
-        player.sendMessage("You climb back down to the ground floor.");
-        return;
       case ROSE_BASEMENT_ENTRY_ID:
         if (inZone(SHACK_ZONE, tile)) {
           event.handled = true;
-          enterRoseBasement(player);
+          inspectShackCrates(player);
         }
         return;
       case ROSE_BASEMENT_LADDER_ID:
@@ -2134,6 +2238,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
       case TEMPLE_DOOR_ID:
         event.handled = true;
         openTempleDoor(player);
+        return;
+      case LAB_DOORWAY_ID:
+        event.handled = true;
+        leaveLab(player);
         return;
       case XAMPHUR_TABLE_ID:
         event.handled = true;
@@ -2180,17 +2288,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
   }
 
-  /** Statues of the Great Kourend puzzle (any "Statue" object in the pub). */
-  function handleStatue(event) {
-    const { player, objectId } = event;
-    if (!player || typeof player.getAttribute !== "function") return false;
-    const stage = stageOf(player);
-    if (stage < STAGE_FAUN_PANEL || stage >= STAGE_FAUN_NOTE) return false;
-    event.handled = true;
-    pressFaunStatue(player, objectId);
-    return true;
-  }
-
   // ==========================================================================
   // Items
   // ==========================================================================
@@ -2204,7 +2301,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function readNotes(player, itemId) {
     const lines = [];
     if (itemId === RECEIPT_ITEM_ID) {
-      lines.push("The receipt is for a bed, ordered to The Deeper Lode in Lovakengj.");
+      player.setAttribute(RECEIPT_READ_ATTRIBUTE, 1);
+      syncStageVarbits(player);
+      receiptBox(player, "It's a receipt for a bed at The Deeper Lode. It lists an arrival date of Fentuary 27th.");
     } else if (itemId === ROSES_DIARY_ITEM_ID) {
       lines.push("You flick through Rose's diary, but find nothing of note.");
     } else if (itemId === ROSE_NOTE_ITEM_IDS[0]) {
@@ -2219,6 +2318,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       player.setAttribute(SETTLEMENT_NOTE_ATTRIBUTE, 1);
       if (stageOf(player) < STAGE_SETTLEMENT_DONE) quest.setStage(player, STAGE_SETTLEMENT_DONE);
     } else if (itemId === ROSE_NOTE_ITEM_IDS[3]) {
+      if (stageOf(player) === STAGE_MARTIN_ARRESTED) quest.setStage(player, STAGE_SHACK);
       lines.push("The final note points to a shack west of fairy ring CIR, south of Mount Karuulm.");
     } else if (itemId === RESEARCH_NOTES_ITEM_ID) {
       lines.push("The note reveals Xamphur was behind the events of The Ascent of Arceuus.");
@@ -2229,7 +2329,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
     } else if (itemId === DECLARATION_ITEM_ID) {
       lines.push("The declaration shows Unkar planned to overthrow Lady Lovakengj.");
     } else if (itemId === TATTY_NOTE_ITEM_ID) {
-      lines.push("The tatty note is a letter to Rose signed L.O. It mentions the shack.");
+      const sender = player.getPacketSender();
+      TATTY_NOTE_LINES.forEach((line, index) => sender.sendString(line, (291 << 16) | (5 + index)));
+      sender.sendInterface(291);
     }
     for (const line of lines) player.sendMessage(line);
   }
@@ -2282,12 +2384,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (!pair.includes(VOLCANIC_SULPHUR_ITEM_ID)) return;
     const potionId = pair.find((id) => DEFENCE_POTION_IDS.includes(id));
     if (potionId === undefined) return;
+    event.handled = true;
     const doses = DEFENCE_POTION_IDS.indexOf(potionId); // 0 = (4) ... 3 = (1)
     if (doses > 1) {
       player.sendMessage("The potion needs at least 3 doses.");
       return;
     }
-    event.handled = true;
     take(player, VOLCANIC_SULPHUR_ITEM_ID, 1);
     take(player, potionId, 1);
     give(player, SULPHUR_POTION_ITEM_ID, 1, "You mix the volcanic sulphur into the defence potion.");
@@ -2356,6 +2458,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function handleLogin({ player }) {
     if (!player || typeof player.getAttribute !== "function") return;
+    // Saved in the real laboratory before his fight had a copy of it: nothing of the fight is there any more.
+    const stage = stageOf(player), at = player.getLocation();
+    if (stage >= STAGE_XAMPHUR && stage < STAGE_TABLE && inZone(LAB_REGION, { x: at.getX(), y: at.getY(), z: at.getZ() })) {
+      player.moveTo(new Location(...XAMPHUR_EXIT));
+    }
     syncStoryNpcs(player);
     sendQuestProgressVarbits(player);
     refreshQuestList(player);
@@ -2369,6 +2476,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function handleLogout({ player }) {
     clearNpcs(player);
+    Scenes.end(player, true);
+    Scenes.cancel(player);
   }
 
   function handlePlayerDeath(event) {
@@ -2502,18 +2611,34 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should search the shack.",
       ];
     }
-    if (stage >= STAGE_FAUN_NOTE) {
+    if (stage >= STAGE_MARTIN_ARRESTED) {
       return [
-        "<str>I solved the Legless Faun's statue puzzle and took the final</str>",
-        "<str>note, but Tomas arrested Martin on the Council's orders.</str>",
+        "<str>Martin was arrested by Tomas Lawry.</str>",
+        "",
+        held(player, ROSE_NOTE_ITEM_IDS[3])
+          ? "I should read <col=800000>Rose's final note</col>."
+          : "I should check the upstairs panel at The Legless Faun.",
       ];
     }
-    if (stage >= STAGE_FAUN_PANEL) {
+    if (stage >= STAGE_FAUN_STATUES) {
+      return [
+        "<str>At The Legless Faun I pressed the five statues in order.</str>",
+        "",
+        "I should check the <col=800000>panel</col> again.",
+      ];
+    }
+    if (stage >= STAGE_FAUN_ORDER_READ) {
       return [
         "<str>At The Legless Faun the panel named the cities in order.</str>",
         "",
         "I should press the <col=800000>five statues</col> in that order and",
         "check the panel again.",
+      ];
+    }
+    if (stage >= STAGE_FAUN_PANEL) {
+      return [
+        "I should check the <col=800000>panel</col> upstairs at",
+        "<col=800000>The Legless Faun</col>.",
       ];
     }
     if (stage >= STAGE_FAUN) {
@@ -2613,7 +2738,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         "I should look for her at the <col=800000>Port Piscarilius docks</col>.",
       ];
     }
-    if (stage >= STAGE_FULLORE_KINGSTOWN) {
+    if (knowsOfDeeperLode(player)) {
       return [
         "<str>The receipt names The Deeper Lode in Lovakengj.</str>",
         "",
@@ -2719,11 +2844,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(MARTIN_PRISON_ATTRIBUTE);
   api.persistAttribute(KANDUR_ACCORD_ATTRIBUTE);
   api.persistAttribute("quest.a_kingdom_divided.clues");
-  api.persistAttribute("quest.a_kingdom_divided.tatty-note");
-  api.persistAttribute(STONE_PILES_ATTRIBUTE);
-  api.persistAttribute(VINES_ATTRIBUTE);
-  api.persistAttribute(STATUES_ATTRIBUTE);
   api.persistAttribute(FUGGY_TOLD_ATTRIBUTE);
+  api.persistAttribute(RECEIPT_READ_ATTRIBUTE);
+  api.persistAttribute(TOMAS_MISLED_ATTRIBUTE);
   api.persistAttribute(HERBERT_ASKED_ATTRIBUTE);
   api.persistAttribute(KAHT_ASKED_ATTRIBUTE);
   api.persistAttribute(EGG_SEARCHED_ATTRIBUTE);
@@ -2731,7 +2854,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(JORRA_DONE_ATTRIBUTE);
   api.persistAttribute(FORTHOS_NOTE_ATTRIBUTE);
   api.persistAttribute(SETTLEMENT_NOTE_ATTRIBUTE);
-  api.persistAttribute(FAUN_ORDER_ATTRIBUTE);
   api.persistAttribute(`${HELPED_ATTRIBUTE}.piscarilius`);
   api.persistAttribute(`${HELPED_ATTRIBUTE}.arceuus`);
   api.persistAttribute(`${HELPED_ATTRIBUTE}.lovakengj`);
@@ -2744,6 +2866,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     name: "A Kingdom Divided",
     varpId: VARP_AKD,
     varbitId: VARBIT_STAGE,
+    varbitValue: (stage) => NATIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
@@ -2760,6 +2883,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     onReward: grantReward,
   });
 
+  holdSceneClicks(api, returningToFullore, (player) => Scenes.end(player, false));
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleTalk);
@@ -2772,12 +2896,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onObjectInteraction(handleObjectInteraction);
-  api.onObjectInteraction("Statue", {
-    Inspect: handleStatue,
-    Push: handleStatue,
-    Press: handleStatue,
-    "Press statue": handleStatue,
-  });
   api.onItemAction(handleItemAction);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject);

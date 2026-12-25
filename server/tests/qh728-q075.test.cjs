@@ -11,6 +11,7 @@
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -32,7 +33,7 @@ function harness(names = ['MonkeyMadnessI']) {
   const firstQuest = runtime.getRegisteredQuests().length;
   const hooks = {}, events = {}, npcs = [], zones = [];
   const api = new Proxy({
-    core: { ...core, World: { ...core.World, getNpcsNear: () => npcs, getNpcs: () => npcs } },
+    core: { ...core, World: { ...core.World, getProcessCycle: () => cycle, getNpcsNear: () => npcs, getNpcs: () => npcs } },
     onZoneEnter(zone, fn) { zones.push({ zone, fn }); },
     getItemOnGroundManager: () => ({ registerLocation: noop }),
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
@@ -88,8 +89,8 @@ function harness(names = ['MonkeyMadnessI']) {
       }
       return null;
     },
-    line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId, handled: false }; h.emit('npc-dialogue:action', event); return event; },
+    line(p, npcId, text) { const event = { player: p, startedOn: p.getLocation(), npcId, text }; h.emit('npc-dialogue:line', event); return event; },
+    action(p, npcId, stepId) { const event = { player: p, startedOn: p.getLocation(), npcId, stepId, handled: false }; h.emit('npc-dialogue:action', event); return event; },
     choice(p, npcId, option) { h.emit('npc-dialogue:choice', { player: p, npcId, option }); },
     npc(p, npcId, option = 'Talk-to') {
       const event = { player: p, npcId, clickType: 1, definition: { getActions: () => [option] }, handled: false };
@@ -172,9 +173,9 @@ function player() {
     getVarbit: id => varbits.get(id) ?? 0,
     getVarp: () => 0, sendInterfaceRemoval: noop, getChatboxGroupId: () => -1,
   }, { get: (t, key) => t[key] ?? (() => packet) });
-  let manager, blocked = false, area = null;
+  let manager, blocked = false, holds = 0, area = null;
   const movement = {
-    reset: () => movement, setBlockMovement: value => { blocked = !!value; return movement; },
+    reset: () => movement, setBlockMovement: value => { blocked = !!value; holds++; return movement; }, getBlockMovementGeneration: () => holds,
     isMovementBlocked: () => blocked, walkStep: noop, addStep: noop,
     // A held walk (gates, doors) takes its step at once: there is no movement phase here.
     stepWhileHeld(dx, dy) { location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ()); },
@@ -200,6 +201,7 @@ function player() {
     getArea: () => area, setArea: value => { area = value; }, getIndex: () => 2047, getAsPlayer: () => p,
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
   };
+  freeToAct(p);
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'manager', { value: manager });
@@ -247,9 +249,14 @@ function transcriptLine(text) {
   return JSON.stringify(pages['Monkey Madness I']).includes(JSON.stringify(text));
 }
 
+/** The game clock, which only `ticks` moves. */
+let cycle = 0;
 /** Runs the game's scheduled tasks (fades, trips, cutscene steps) for this many ticks. */
 function ticks(count) {
-  for (let i = 0; i < count; i++) core.TaskManager.process();
+  for (let i = 0; i < count; i++) {
+    cycle++;
+    core.TaskManager.process();
+  }
 }
 
 /**
@@ -513,6 +520,9 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.equal(h.condition(p, N.ZOOKNOCK_3, 'aH18LQ'), true,
     'the transcript checks the all-items-given condition after FYkajk consumes the bar');
   // The last part is followed by the spell, which returns the enchanted bar and the mould (URF9yW).
+  for (let i = 0; i < 20 && p.manager.getCurrent()?.getText; i++) p.manager.advance();
+  assert.equal(p.inventory.getAmount(I.ENCHANTED_BAR), 0, 'Zooknock casts for four ticks first');
+  ticks(5);
   continueDialogue(p);
   assert.equal(p.inventory.getAmount(I.ENCHANTED_BAR), 1);
   assert.equal(p.inventory.getAmount(I.MAMULET_MOULD), 1);
@@ -561,18 +571,22 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   h.itemOnNpc(p, N.ZOOKNOCK_3, I.MONKEY_TALISMAN);
   h.action(p, N.ZOOKNOCK_3, 'RiFs2s');
   h.itemOnNpc(p, N.ZOOKNOCK_3, I.MONKEY_BONES);
+  said(h, p, N.ZOOKNOCK_3, transcriptLineStarting('Bear with me human'));
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 0, 'Zooknock casts for four ticks first');
+  ticks(4);
   h.action(p, N.ZOOKNOCK_3, '-wRWky');
   assert.equal(p.inventory.getAmount(I.MONKEY_TALISMAN), 0);
   assert.equal(p.inventory.getAmount(I.MONKEY_BONES), 0);
-  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1);
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 0, 'the box only shows it');
   // hOYpYN is chapter 3's cutscene ("Meanwhile, somewhere far below the Ape Atoll..."); the chapter
   // starts as its curtain falls.
   const chapterThree = h.action(p, N.ZOOKNOCK_3, 'hOYpYN');
   assert.equal(h.quest.getStage(p), STAGE.atoll, 'the initial scene is not complete before its cutscene ends');
   // A repeated hand-back during the unfinished scene cannot charge or grant again.
   h.action(p, N.ZOOKNOCK_3, '-wRWky');
-  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1);
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 0);
   assert.equal(settle(chapterThree), true);
+  assert.equal(p.inventory.getAmount(I.KARAMJAN_MONKEY_GREEGREE), 1, 'it comes with the landing');
   assert.equal(h.quest.getStage(p), STAGE.chapters);
   assert.equal(p.configs.get(MM_MAIN), 4, 'Quest Helper keys the zoo trip on mm_main 4');
   assert.equal(p.varbits.get(127), 6, 'capture: "main 4", "zooknock 6"');
@@ -775,11 +789,11 @@ test('Monkey Madness I claims only its own climbs, in the direction the option n
   assert.equal(climbs.at(-1).direction, 'up');
   assert.deepEqual(tile(climbs.at(-1)), [2807, 2784, 0]);
 
-  // The mould-room rope in the cavern climbs up to the denture house.
+  // The mould-room rope in the cavern climbs up into the western building.
   const mouldRope = climbRequest(p, O.CLIMBING_ROPE_8, 2764, 9165, 0);
   h.emit('ladders:climb', mouldRope);
   assert.equal(mouldRope.handled, true);
-  assert.deepEqual(tile(climbs.at(-1)), [2770, 2767, 0]);
+  assert.deepEqual(tile(climbs.at(-1)), [2749, 2767, 0]);
 
   // The watchtower's top ladder is on the tower's upper floor and climbs down.
   const watchtower = climbRequest(p, O.BAMBOO_LADDER_7, 2729, 2766, 2);

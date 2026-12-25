@@ -279,3 +279,16 @@ test("a second player's open cut short leaves the first player's open chest show
   assert.equal(at(a, "The chest slams shut on your hands."), 3);
   assert.deepEqual(shownIds(), [chestId]);
 });
+
+test("the shield left half fills its collection log slot", async (t) => {
+  const Progress = require("../plugins/achievements/collectionlog/Progress.CollectionLog");
+  const index = Dark().PRE_ROLLS.findIndex(([key]) => key === "SHIELD_LEFT_HALF");
+  assert.ok(index >= 0);
+  const f = actor(t);
+  f.inv.add(new core.Item(I.DARK_KEY, 1), false);
+  rolls(t, [...Array(index).fill(0.99), 0, 0]);
+  await openChest(f);
+  ticksHits(f, 5);
+  assert.equal(f.inv.getAmount(I.SHIELD_LEFT_HALF), 1);
+  assert.equal(Progress.obtained(f.player, I.SHIELD_LEFT_HALF), 1);
+});

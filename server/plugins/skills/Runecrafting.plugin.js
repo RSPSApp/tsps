@@ -21,14 +21,19 @@ let RUINS_BY_ID;
 const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
+const DarkMage = require("./runecrafting/DarkMage.Runecrafting");
+const Shared = require("./runecrafting/Shared.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
+const Sunfire = require("./runecrafting/Sunfire.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
+const Lantern = require("./runecrafting/Lantern.Runecrafting");
 const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
 const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
 const { actionExperience } = require("./SkillActions");
+const { talkMaySetOff } = require("../world/LastClick");
 let RUINS;
 /** The exit portal's sound (synth 200). */
 const EXIT_PORTAL_SOUND = 200;
@@ -63,7 +68,12 @@ const BLOOD_RIFT_UNLOCK_TEXT = "The power of the Dark Altar redirects the rift t
 const KOUREND_BLOOD_CRAFTED_ATTRIBUTE = "runecrafting:kourend-blood-crafted";
 /** Set once dark essence has redirected the blood rift. Exit-through (Kourend) then uses the blood talisman's altar tile. */
 const BLOOD_RIFT_UNLOCK_ATTRIBUTE = "runecrafting:blood-rift-kourend";
+/** Wiki (Skull (status)): the Abyss's skull "disappears 10 minutes after exiting the Abyss", and entering again resets it. */
 const ABYSS_SKULL_SECONDS = 10 * 60;
+/** Set while the player's skull waits for them to leave the Abyss: saved, so a logout inside doesn't start its 10 minutes. */
+const ABYSS_SKULL_ATTRIBUTE = "runecrafting:abyss-skull";
+/** `[minX, minY, maxX, maxY]`: the Abyss with the Abyssal Nexus, which a passage inside leads to. */
+const ABYSS_BOXES = require("./data/slayer-areas.json").areas["38"].boxes;
 /**
  * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line, animation
  * 1818 (human_teleport_other_casting), graphic 343 (teleport_other_casting) and sound 199, two ticks
@@ -252,8 +262,9 @@ function initialize(api) {
     // The ruins say "Blood Talisman" when it's held to them (rsprox captures 1636, 1840, 1850); the
     // altar's exit portal leads to (3559, 9780), beside the ruins under Mort'ton (rsprox capture 1636).
     [ItemIdentifiers.BLOOD_TALISMAN, { name: "Blood talisman", holdName: "Blood Talisman", runeId: ItemIdentifiers.BLOOD_RUNE, x: 1722, y: 3826, ruinX: 3559, ruinY: 9780, locateMessage: "The talisman doesn't seem to work. Maybe the ruins are deep underground." }],
-    // Wiki (Mysterious ruins, Wrath): the ruins are at (2445, 2824), south of the Myths' Guild.
-    [ItemIdentifiers.WRATH_TALISMAN, { name: "Wrath talisman", runeId: ItemIdentifiers.WRATH_RUNE, x: 2335, y: 4826, ruinX: 2445, ruinY: 2824 }],
+    // Wiki (Mysterious ruins, Wrath): the ruins are at (2445, 2824), south of the Myths' Guild. They stand on that tile,
+    // so the exit portal (no click on it on rsprox.net or rsprox.com) leads to the walkable one south of them.
+    [ItemIdentifiers.WRATH_TALISMAN, { name: "Wrath talisman", runeId: ItemIdentifiers.WRATH_RUNE, x: 2335, y: 4826, ruinX: 2445, ruinY: 2824, exitY: 2823 }],
   ]);
 
   // Ruins are unnamed base locs; the cache supplies their named variants and tiara varbits.
@@ -298,6 +309,7 @@ function initialize(api) {
     [ObjectIdentifiers.PORTAL_48, ItemIdentifiers.CHAOS_TALISMAN],
     [ObjectIdentifiers.PORTAL_49, ItemIdentifiers.DEATH_TALISMAN],
     [ObjectIdentifiers.PORTAL_100, ItemIdentifiers.BLOOD_TALISMAN],
+    [ObjectIdentifiers.PORTAL_73, ItemIdentifiers.WRATH_TALISMAN],
   ].map(([portal, talisman]) => [portal, TALISMANS.get(talisman)]));
 
   RIFT_RUNES = new Map([
@@ -326,15 +338,8 @@ function initialize(api) {
   ]);
 }
 
-function runeMultiplier(level, runeData) {
-  let amount = 1;
-  for (const [requiredLevel, multiplier] of runeData.multiplier) {
-    if (level >= requiredLevel) {
-      amount = multiplier;
-    }
-  }
-  return amount;
-}
+const craftMultiplier = (player, runeId, altarId) => Shared.craftMultiplier(pluginApi, player, runeId, altarId);
+const runeMultiplier = (level, runeData) => Shared.levelMultiplier(level, runeData.multiplier);
 
 /**
  * Wiki (Abyss): the rock needs a "Pickaxe" and the tendrils an "Axe"; "the quality of the pickaxe does not impact
@@ -420,7 +425,7 @@ function ouraniaWeights(level) {
 }
 
 function rollOuraniaRune(weights) {
-  let roll = Math.floor(Math.random() * OURANIA_DATA.rolls);
+  let roll = Math.floor(Math.random() * weights.reduce((sum, weight) => sum + weight, 0));
   for (let index = 0; index < weights.length; index++) {
     roll -= weights[index];
     if (roll < 0) return OURANIA_RUNES[index];
@@ -446,7 +451,10 @@ function craftOurania(player) {
     return;
   }
 
-  const weights = ouraniaWeights(player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING));
+  // Content may reweight the roll ("runecrafting:ourania-weights"; `runes` names each weight's rune).
+  const request = { player, runes: OURANIA_RUNES.map((rune) => rune.rune), weights: [...ouraniaWeights(player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING))] };
+  pluginApi.emitCustomEvent("runecrafting:ourania-weights", request);
+  const { weights } = request;
   const diary = ardougneMediumComplete(player);
   // Roll and simulate the whole batch before spending essence, including diary bonus runes.
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
@@ -455,38 +463,45 @@ function craftOurania(player) {
     while (preview.contains(essence.id)) {
       preview.deleted(essence.id, 1, false);
       const rune = rollOuraniaRune(weights);
-      const amount = diary && Math.random() * 100 < rune.extraChance ? 2 : 1;
+      const multiplier = craftMultiplier(player, rune.runeId, OURANIA_ALTAR);
+      const amount = (diary && Math.random() * 100 < rune.extraChance ? 2 : 1) * multiplier;
       const output = new Item(rune.runeId, amount);
       if (preview.getAddableAmount(output) < amount) {
         inventory.full();
         return;
       }
       preview.add(output, false);
-      plan.push({ essence, rune, amount });
+      plan.push({ essence, rune, amount, multiplier });
     }
   }
 
   /** The essence each rune was crafted from, for the rift guardian's rolls. */
   const crafted = new Map();
   let xp = 0;
-  for (const { essence, rune, amount } of plan) {
+  for (const { essence, rune, amount, multiplier } of plan) {
     inventory.deleteNumber(essence.id, 1);
     inventory.addItem(new Item(rune.runeId, amount));
     xp += rune.xp * essence.xpScale;
-    const entry = crafted.get(rune) ?? { essence: 0, runeAmount: 0, essenceIds: new Set() };
+    const entry = crafted.get(rune) ?? { essence: 0, base: 0, runeAmount: 0, essenceIds: new Set() };
+    entry.base += multiplier;
     entry.essence++;
     entry.runeAmount += amount;
     entry.essenceIds.add(essence.id);
     crafted.set(rune, entry);
   }
-  // The raiments' bonus runes, a share of each colour's base runes and no XP (Wiki: Ourania Altar).
+  // The raiments' and the abyssal lantern's bonus runes, a share of each colour's base runes and no XP (Wiki:
+  // Ourania Altar). Ours: the lantern's line comes once for the whole craft.
+  let lanternExtra = false;
   for (const [rune, entry] of crafted) {
-    const bonus = Raiments.bonusRunes(player, entry.essence);
+    const lantern = Lantern.roll(player, rune.runeId, entry.base);
+    lanternExtra ||= lantern.extra;
+    const bonus = Raiments.bonusRunes(player, entry.base) + lantern.amount;
     if (bonus <= 0) continue;
     inventory.addItem(new Item(rune.runeId, bonus));
     entry.runeAmount += bonus;
     entry.bonus = bonus;
   }
+  Lantern.announce(player, { extra: lanternExtra });
 
   player.performGraphic(CRAFT_RUNES_GRAPHIC);
   player.performAnimation(CRAFT_RUNES_ANIMATION);
@@ -517,16 +532,7 @@ function reportDaeyalt(player, essenceIds) {
   if (essenceIds.includes(ItemIdentifiers.DAEYALT_ESSENCE)) pluginApi.emitCustomEvent("runecrafting:daeyalt-used", { player });
 }
 
-/**
- * What content binds in place of pure essence, or with `dark` of Kourend's dark essence fragments
- * ("runecrafting:essence" { player, dark, pure }: push item ids to `pure`, a league relic's soul
- * shards).
- */
-function standIns(player, dark = false) {
-  const request = { player, dark, pure: [] };
-  pluginApi.emitCustomEvent("runecrafting:essence", request);
-  return [...new Set(request.pure.filter((id) => Number.isInteger(id) && id >= 0))];
-}
+const standIns = (player, dark) => Shared.standIns(pluginApi, player, dark);
 
 /** The essence an altar binds: its own, and what binds in place of its pure or dark essence. */
 function bindable(player, essence) {
@@ -601,7 +607,7 @@ function handleCraftRunes(event) {
     return true;
   }
 
-  const amountPerEssence = runeMultiplier(level, runeData);
+  const amountPerEssence = runeMultiplier(level, runeData) * craftMultiplier(player, runeData.runeId, event.objectId);
   let craftedXp = 0;
   const inventory = player.getInventory();
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
@@ -613,7 +619,9 @@ function handleCraftRunes(event) {
   // Runic extracts, one an essence; they go before the runes are added, so a last one frees its slot.
   const extracts = Extracts.plan(player, runeData.runeId, essences);
   Extracts.take(preview, extracts);
-  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
+  // The abyssal lantern's share of the base runes, not of the raiments' or the blood essence's (Wiki).
+  const lantern = Lantern.roll(player, runeData.runeId, essences * amountPerEssence);
+  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + lantern.amount + blood.amount;
   const bonusRunes = bonus;
   bonus += extracts.runes;
   for (const essenceId of essenceIds) {
@@ -648,6 +656,7 @@ function handleCraftRunes(event) {
 
   if (craftedEssence > 0) {
     BloodEssence.spend(player, blood);
+    Lantern.announce(player, lantern);
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
@@ -691,7 +700,7 @@ function bindCores(player, event, runeData, level) {
   const inventory = player.getInventory();
   const cores = core ? inventory.getAmount(core.itemId) : 0;
   if (cores <= 0) return false;
-  const runeAmount = cores * core.essence * runeMultiplier(level, runeData);
+  const runeAmount = cores * core.essence * runeMultiplier(level, runeData) * craftMultiplier(player, runeData.runeId, event.objectId);
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
   preview.deleted(core.itemId, cores, false);
   if (preview.getAddableAmount(new Item(runeData.runeId, runeAmount)) < runeAmount) {
@@ -719,7 +728,7 @@ function answerAltarRune(request) {
   if (!runeData || !request.player) return;
   const level = request.player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING);
   request.rune = {
-    runeId: runeData.runeId, level: runeData.level, xp: runeData.xp, amount: runeMultiplier(level, runeData),
+    runeId: runeData.runeId, level: runeData.level, xp: runeData.xp, amount: runeMultiplier(level, runeData) * craftMultiplier(request.player, runeData.runeId, request.objectId),
     petBase: riftGuardianBase(request.objectId),
   };
 }
@@ -930,17 +939,19 @@ function teleportToEssenceMine(player, wizard) {
   // for the teleport's ticks and a `land` that replaces the move into the mine.
   const claim = { player, wizard, from: [at.getX(), at.getY(), at.getZ()], steps: {}, land: null };
   pluginApi.emitCustomEvent("runecrafting:essence-teleport", claim);
-  travel(player, ESSENCE_TELEPORT_TICKS, RUNE_ESSENCE_MINE.clone(), claim.steps, undefined, () => {
-    if (wizardName === "Archmage Sedridor") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "have-sedridor-teleport-you-to-the-essence-mine" });
-    } else if (wizardName === "Wizard Cromperty") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_ESSENCE_TELEPORT_TASK });
-    } else if (wizardName === "Brimstail") {
-      pluginApi.emitCustomEvent("runecrafting:brimstail-essence", { player });
-    } else if (wizardName === "Aubury") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "varrock", task: VARROCK_ESSENCE_TELEPORT_TASK });
-    }
-  }, typeof claim.land === "function" ? claim.land : undefined);
+  travel(player, ESSENCE_TELEPORT_TICKS, RUNE_ESSENCE_MINE.clone(), claim.steps, undefined, undefined,
+    typeof claim.land === "function" ? claim.land : undefined);
+  // Live credits each wizard's diary task as he casts, four ticks before the landing: Sedridor (rsprox 95, ticks 4449 and
+  // 4453), Aubury (70, 855 and 859), Cromperty (911540, 26615 and 26619) and Brimstail (923339, 1832 and 1836).
+  if (wizardName === "Wizard Cromperty") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_ESSENCE_TELEPORT_TASK });
+  } else if (wizardName === "Brimstail") {
+    pluginApi.emitCustomEvent("runecrafting:brimstail-essence", { player });
+  } else if (wizardName === "Archmage Sedridor") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "have-sedridor-teleport-you-to-the-essence-mine" });
+  } else if (wizardName === "Aubury") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "varrock", task: VARROCK_ESSENCE_TELEPORT_TASK });
+  }
   if (wizard) {
     wizard.forceChat?.(ESSENCE_TELEPORT_LINE);
     wizard.setPositionToFace?.(at);
@@ -990,7 +1001,6 @@ function travel(player, ticks, destination, steps = {}, onRelease = undefined, o
       if (tick < ticks) return;
       releaseTravel(player, token);
       if (land) {
-        // Not in the mine, so the mine-teleport diary tasks (onLanded) don't count.
         land();
         this.stop();
         return;
@@ -1106,10 +1116,6 @@ function teleportToAbyss(player, mage) {
   if (!TeleportHandler.checkReqs(player, ABYSS_OUTER_RING_LANDING)) {
     return;
   }
-  // The Mage of Zamorak skulls the player for 10 minutes (Wiki), unless a worn abyssal bracelet prevents it.
-  if (!abyssalBraceletProtects(player)) {
-    pluginApi.core.CombatFactory.skull(player, pluginApi.core.SkullType.WHITE_SKULL, ABYSS_SKULL_SECONDS);
-  }
   player.getPacketSender().sendInterfaceRemoval();
   // The outer ring: its obstacles (the inner ring's way in) and its monsters come first.
   const leave = { [ABYSS_LEAVE_TICK]: () => leaveForAbyss(player) };
@@ -1121,6 +1127,44 @@ function teleportToAbyss(player, mage) {
   player.getPacketSender().sendSound(ABYSS_CAST_SOUND, 1, 0);
 }
 
+/**
+ * The Mage of Zamorak skulls the player (Wiki): on the landing, with no chat line (rsprox 1636, ticks 6877-6882). A skull
+ * the player already has keeps its colour, and is never shortened (as in CombatFactory.handleSkull).
+ */
+function skullForAbyss(player) {
+  const { CombatFactory, Flag, Misc, SkullType } = pluginApi.core;
+  if (player.isSkulled()) {
+    CombatFactory.extendSkull(player, ABYSS_SKULL_SECONDS);
+    return;
+  }
+  player.setSkullType(SkullType.WHITE_SKULL);
+  player.setSkullTimer(Misc.getTicks(ABYSS_SKULL_SECONDS));
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
+}
+
+const inAbyss = (location) => ABYSS_BOXES.some(([x1, y1, x2, y2]) =>
+  location.getX() >= x1 && location.getX() <= x2 && location.getY() >= y1 && location.getY() <= y2);
+
+/**
+ * "player:skull-hold" { player, hold }, each tick a skulled player's timer would run: inside, the Abyss's skull never
+ * falls under its 10 minutes, so they run from the tick the player is out. A death takes the skull, and the wait with it.
+ */
+function holdAbyssSkull(request) {
+  const { player } = request;
+  if (!player.getAttribute(ABYSS_SKULL_ATTRIBUTE)) return;
+  if (!inAbyss(player.getLocation())) {
+    player.setAttribute(ABYSS_SKULL_ATTRIBUTE, false);
+    return;
+  }
+  const { CombatFactory, Misc } = pluginApi.core;
+  CombatFactory.extendSkull(player, ABYSS_SKULL_SECONDS);
+  if (player.getSkullTimer() <= Misc.getTicks(ABYSS_SKULL_SECONDS)) request.hold = true;
+}
+
+function endAbyssSkullHold({ player }) {
+  player.setAttribute(ABYSS_SKULL_ATTRIBUTE, false);
+}
+
 function leaveForAbyss(player) {
   player.performGraphic(new Graphic(ABYSS_LEAVE_GRAPHIC, 0, 92));
   player.performAnimation(new Animation(ABYSS_LEAVE_ANIMATION));
@@ -1128,6 +1172,9 @@ function leaveForAbyss(player) {
 }
 
 function landInAbyss(player) {
+  const skulls = !abyssalBraceletProtects(player);
+  if (skulls) skullForAbyss(player);
+  player.setAttribute(ABYSS_SKULL_ATTRIBUTE, skulls);
   player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
   player.getSkillManager().setCurrentLevels(Skill.PRAYER, 0);
   // The Wilderness Diary's "Have the Mage of Zamorak teleport you to the Abyss."
@@ -1145,6 +1192,8 @@ function handleDialogueAction(event) {
   }
 
   const player = event.player;
+  if (event.stepId !== ABYSS_TELEPORT_STEP && event.stepId !== CROMPERTY_ESSENCE_TELEPORT_STEP && !ESSENCE_TELEPORT_STEPS.has(event.stepId)) return;
+  if (!talkMaySetOff(event)) return;
   if (event.stepId === ABYSS_TELEPORT_STEP) {
     teleportToAbyss(player, event.npc);
   } else if (event.stepId === CROMPERTY_ESSENCE_TELEPORT_STEP) {
@@ -1155,14 +1204,10 @@ function handleDialogueAction(event) {
     } else {
       teleportToEssenceMine(player, event.npc);
     }
-  } else if (ESSENCE_TELEPORT_STEPS.has(event.stepId)) {
-    if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage(ESSENCE_REFUSAL);
-    } else {
-      teleportToEssenceMine(player, event.npc);
-    }
+  } else if (!hasCompletedRuneMysteries(player)) {
+    player.sendMessage(ESSENCE_REFUSAL);
   } else {
-    return;
+    teleportToEssenceMine(player, event.npc);
   }
 
   event.handled = true;
@@ -1189,7 +1234,9 @@ function handleAbyssObstacle(event) {
     return true;
   }
 
-  if (Math.random() * 100 < abyssObstacleChance(player, obstacle)) {
+  const rolled = { player, success: Math.random() * 100 < abyssObstacleChance(player, obstacle) };
+  if (obstacle.skill === Skill.THIEVING) pluginApi.emitCustomEvent("thieving:roll", rolled);
+  if (rolled.success) {
     if (obstacle.skill != null) {
       player.getSkillManager().addExperiences(obstacle.skill, ABYSS_OBSTACLE_XP);
     }
@@ -1211,7 +1258,7 @@ function handleExitPortal(event) {
   const talisman = EXIT_PORTALS.get(event.objectId);
   if (!talisman || talisman.ruinX === undefined) return false;
   const { player } = event;
-  player.moveTo(new Location(talisman.ruinX, talisman.ruinY, 0));
+  player.moveTo(new Location(talisman.ruinX, talisman.exitY ?? talisman.ruinY, 0));
   player.getPacketSender().sendSound(EXIT_PORTAL_SOUND, 1, 0);
   spam(player, "You step through the portal...");
   return true;
@@ -1330,7 +1377,7 @@ module.exports = {
   }).filter(([runeId]) => Number.isInteger(runeId))),
   /** The wizards whose Teleport option takes a player to the Rune Essence mine once Rune Mysteries is done (handleRuneEssenceTeleport). */
   essenceTeleporters: () => [...RUNE_ESSENCE_TELEPORT_NPCS],
-  description: "Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
+  description: "Runecrafting: entering altars with talismans or tiaras, crafting runes (combination, aether and sunfire runes too), binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals.",
   register(api) {
     require("../items/JewelleryPlaceholders")(api, [ABYSSAL_BRACELETS]);
     initialize(api);
@@ -1338,11 +1385,14 @@ module.exports = {
     api.persistAttribute(ESSENCE_MINE_RETURN_ATTRIBUTE);
     api.persistAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE);
     api.persistAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE);
+    api.persistAttribute(ABYSS_SKULL_ATTRIBUTE, false);
 
     api.onPlayerLogin(syncTiaraOptions);
     api.onPlayerDeath(cancelTravelOnDeath);
     api.onCustomEvent("equipment:changed", syncTiaraOptions);
     api.onCustomEvent("runecrafting:dark-altar-venerate", venerateDarkAltar);
+    api.onCustomEvent("player:skull-hold", holdAbyssSkull);
+    api.onCustomEvent("player:died", endAbyssSkullHold);
     for (const [index] of ABYSSAL_BRACELETS.entries()) {
       api.onItemAction(`Abyssal bracelet(${ABYSSAL_BRACELETS.length - index})`, { Check: checkAbyssalBracelet });
     }
@@ -1357,9 +1407,12 @@ module.exports = {
     api.onObjectInteraction("Portal", { Use: handleExitPortal });
 
     Pouches.attach(api);
+    DarkMage.attach(api);
     Combination.attach(api, { standIns });
+    Sunfire.attach(api);
     ElementalAmulets.attach(api);
     Raiments.attach(api);
+    Lantern.attach(api);
     BloodEssence.attach(api);
     Extracts.attach(api);
     DarkEssence.attach(api);

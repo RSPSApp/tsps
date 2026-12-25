@@ -37,6 +37,7 @@ neither in these recordings nor in the Wiki it is marked **estimate**.
 | `Shield.PhantomMuspah.js` | The shockwave, the prayer shield and Soul Split. |
 | `Corruption.PhantomMuspah.js` | The corruption status its magic attack and shockwave inflict. |
 | `Hits.PhantomMuspah.js` | Styled hits through prayer, typeless damage, map animations, projectiles. |
+| `CombatAchievements.PhantomMuspah.js` | Its own Combat Achievements. |
 | `Loot.PhantomMuspah.js` | Kill count, fight duration, Charged ice, the Venator shard rule, the frozen cache. |
 | `StrangeCreature.PhantomMuspah.js` | Secrets of the North's Strange Creature: this fight with the creature's numbers. |
 | `Commands.PhantomMuspah.js` | Developer commands for testing. |
@@ -48,7 +49,7 @@ neither in these recordings nor in the Wiki it is marked **estimate**.
 | Crevice `ghorrock_dungeon_cave_entry` (46597, Enter) at (2908, 10316) | Needs Secrets of the North complete (before that, the quest's own crevice handling runs). Face west; "You enter the icy cavern." in a box with `fade_overlay` [0, 200, 0, 0, 50]; minimap off a tick later; two ticks in, the move into a copy of the lair at (2859, 4259) facing west, the area's music, then the fade back in ([0, 0, 0, 255, 50]) with the box again. | Leagues V/Grid Master capture (174 attempts) |
 | The instance | All 8x8 chunks of the lair's map square (2816-2879, 4224-4287), planes 0 and 1, unturned. | Leagues V/Grid Master capture (`build_area`) |
 | Escape crevice `sotn_muspah_escape` (46599) | Placed at (2860, 4258), shape 10, rotation 0, when the boss spawns. Escape takes the player back to (2909, 10317) behind the same fade ("You leave the icy cavern."); Quick-escape at once. | Leagues V/Grid Master capture (the loc); ours (the trip out and its message: one Leagues V/Grid Master capture, no response recorded) |
-| Logging out, teleporting, dying | Ends the instance. A player saved inside logs back in by the crevice. A death is a normal death; the grave appears outside the lair (Wiki), and what fell on the lair's floor (the supply pile) is carried out to the crevice with it. | Wiki (the grave); ours (the floor) |
+| Logging out, teleporting, dying | Ends the instance. A player saved inside logs back in by the crevice. A death is a normal death; the grave appears outside the lair (Wiki), and what lay on the lair's floor at the player's last hitpoint, dropped or loot, is carried out to the crevice with it. Loot that had not fallen by then is lost with the lair: [a death with the boss](npc-drops.md#a-death-with-the-boss). For a player who leaves alive before it falls, or within 5 ticks of it, it lies by the crevice: [leaving a private room](npc-drops.md#leaving-a-private-room). | Wiki (the grave); ours (the floor and the loot) |
 
 Sergeant Raymond stands at (2910, 10315, 0) facing north. The cache spawns his base form
 (11970) and shows Sergeant Raymond (12071) at Secrets of the North stage 90. The first
@@ -122,7 +123,7 @@ Waves:
 - **After the shield:** every fourth attack, one under the player and a growing number next to the
   existing clusters, so the arena slowly fills. Leagues V/Grid Master capture (the timing); **estimate** (how many).
 
-Knock-back damage: the captures cluster at 9-15. **estimate**: 9-15.
+Knock-back damage: 11-17. The recorded hits are 10-15, in Leagues V and Grid Master, where combat masteries take 15% off damage taken: a hit of `d` shows as `d - floor(0.15 x d)`. 179 hits fit 11-17 and no other range; 13 and 14 both show as 12, which is twice as common as the rest.
 
 ## Specials
 
@@ -144,7 +145,7 @@ diagonally and never through a standing spike, with spot 2326 and area sounds 66
 (delay 30) each step; the tile it left clears on the same tick. Reaching the player knocks them
 back like a rising spike. After 34 ticks, or when the shield goes up, they harden where they stand
 into ordinary spikes. Leagues V/Grid Master capture; Wiki (34 ticks, the shield ending them: the 22 July 2026 update.
-Every Leagues V and Grid Master capture predates it and shows the old 50 ticks, with the spikes moving through the shield). Damage: **estimate** 9-15, as the other spikes.
+Every Leagues V and Grid Master capture predates it and shows the old 50 ticks, with the spikes moving through the shield). Damage: **estimate**, 11-17 as the other spikes. The knock-backs recorded during the special are in the same range, but they don't tell which kind of spike hit.
 
 ### Lightning clouds
 
@@ -208,14 +209,28 @@ npc, so a boss HUD the player opened in those 4 ticks stays.
 The next Muspah spawns 30 seconds later (Wiki; the Leagues and Grid Master captures show the next
 one 20 ticks after the kill count, 25 after seq 9941).
 
-Loot is the Wiki table in `npc-drops.json`, plus:
+Loot is the Wiki table in `npc-drops.json`. How a kill rolls it is `correctPhantomMuspah` in `NpcDrops.plugin.js`
+(Wiki). The recorded kills, all on Leagues worlds, are put together the same way, bar a few with one regular item
+and no supplies (rsprox 227/01762, 227/01767, 227/01774, 235/03329):
+
+- One of the uniques, in 100: ancient essence 540 to 599 (60), 885 to 995 in steps of 5 (23) or 1,970 to 2,060 in steps
+  of 10 (10), the frozen cache (4), the ancient icon (2) or the Venator shard (1).
+- Two rolls on the secondary table of 235. The combat herbs (5) and the shark table (10) are rows of it.
+- A 2/9 chance that the supplies take the place of one of the two: a super restore or prayer potion, an ancient brew or
+  ranging potion, and sharks or summer pies.
+
+A world's boss rare multiplier makes the cache, icon and shard that many times as heavy in the roll of 100, so a kill
+still gives one unique.
+
+Plus:
 
 - Charged ice: guaranteed for a kill under 3:00 when the player doesn't have one or a Muphin that
   has used one (Wiki). "Untradeable drop: Charged ice" (Leagues V/Grid Master capture) comes from the loot drop notification, after the other drop lines.
-- A Venator shard comes with no other main-table loot (Wiki).
+- A Venator shard comes with no regular loot and no supplies (Wiki). Clues, the pet, Charged ice and a Konar task's
+  brimstone key still drop beside it (the key: rsprox 235/03329).
 - The frozen cache opens into the Wiki's table (pre-roll 1/50: another cache, Ancient icon,
   Venator shard), with "You open the frozen cache and find... another frozen cache inside! How
-  peculiar." for a cache.
+  peculiar." for a cache. The reward fills its collection log slot.
 
 ## The scoreboard
 
@@ -238,7 +253,7 @@ file replaces the Muspah's values: ids 12073-12076, 550 hitpoints, a melee start
 and 275 (clouds first) and the shockwave at 110. It gives no kill count or loot and never dies: the
 killing blow hands over to the quest. Source: normal-world recording
 226/1694 (ticks 7956-8260) and the Wiki
-(`Secrets_of_the_North`); the form-switch thresholds are an **estimate**.
+(`Secrets_of_the_North`); the form-switch thresholds are an **estimate**. Its spikes hit 5-8, an **estimate**: half of the Muspah's 11-17, as most of its other maximum hits are about half the Muspah's (Wiki). The only knock-back in 1694 was a 6.
 
 Where the two differ the Wiki's numbers are used: the Quest infobox gives the shielded and
 post-shield forms an attack speed of 6 and the post-shield form a magic max of 33, while recording 1694
@@ -259,8 +274,8 @@ With the agent MCP (`::muspah`, `::muspahhp`, `::muspahshield`, `::muspahkill`):
 - The shockwave at 126 (hit and corrupted with base 4), the shield on the HUD (75, npc 12079),
   2 drained per attack, Smite breaking it, the post-shield form with its HUD and a spike wave.
 - The kill: kill count, fight duration, Charged ice with its message, loot on its centre tile,
-  the next Muspah 30 seconds later; the escape crevice; a death ending the lair, with the supply
-  pile carried out to the crevice.
+  the next Muspah 30 seconds later; the escape crevice; a death ending the lair (its loot was
+  still carried out to the crevice then).
 - After Secrets of the North, the crevice played all eleven warning lines outside the lair.
   Closing the warning early left its flag unset. The flag appeared with the last line
   and survived a relog. Each confirmation choice was checked. Opting out persisted
@@ -274,13 +289,14 @@ With the agent MCP (`::muspah`, `::muspahhp`, `::muspahshield`, `::muspahkill`):
 - `tests/phantom-muspah-scoreboard.test.cjs`: the board's rows from the real kill hook, deaths,
   world records across players and a restart, the route to its front tile.
 - `tests/phantom-muspah.test.cjs`: the arena, instance tiles, durations, the frozen cache, Charged
-  ice, the Venator shard rule, the shockwave's shelter, corruption's ticks and drains, the freeze
+  ice, the Venator shard rule (`tests/phantom-muspah-loot.test.cjs`: how a kill rolls), the shockwave's shelter, corruption's ticks and drains, the freeze
   resistance.
 
 How it all looks (graphics, the overlay, spikes rising and moving) is left to playing it.
 
 ## Estimates
 
+- The second essence amount is the Wiki's 885 to 995. The recorded ones, all on Leagues worlds, are 885, 890 and 895.
 - "Yes." enters and leaves the prompt enabled. The option text and the recorded opt-out
   establish the distinction, and no cited capture selects the first option.
 - "No." closes the prompt and leaves the player outside. No cited capture selects it.
@@ -293,12 +309,35 @@ How it all looks (graphics, the overlay, spikes rising and moving) is left to pl
   break at zero. The cited recordings show that presentation for Smite and contain no
   Clear Mind proc on the shield.
 
+## Combat Achievements
+
+`CombatAchievements.PhantomMuspah.js` keeps one record per fight and judges it between the kill-count
+line and the fight's length, where live prints these tasks (rsprox 227/910663 tick 799). The kill-count and
+speed tasks are told there too (`combat-achievements:tell`). The failure lines, their order (the
+Manipulator's first) and their missing full stops are rsprox.net 227/1762's, 39 fights on a Leagues V
+world. The rules are the Wiki's, but for Can't Escape's.
+
+- **Can't Escape** fails when the player takes any step with Run on. In 227/1762 turning Run on fails
+  nothing by itself and the first run step does, 12 times of 12 (on at tick 12986, stood until 12987,
+  ran at 12988, the line at 12990; here the line comes a tick after the step, not two). The Wiki
+  (revision 15118524) has turning it on during the fight fail it too. The recording is of a Leagues V
+  world, whose league doesn't change this rule.
+- **Walk Straight Pray True** fails when a cloud, a spike, the shockwave, the melee hit, the magic
+  orb or an unprayed ranged hit does damage, or when Protect from Magic wasn't on as the orb was
+  launched.
+- **Space is Tight** needs a spike on each of the tiles around it, corners included, as it falls.
+- **Phantom Muspah Manipulator** needs all three. An attack that reaches the player without its
+  protection prayer fails it too, with no line, even if it does nothing (Wiki).
+- **Essence Farmer** counts ten kills in one stay in the lair.
+- **Versatile Drainer** needs three different sources to drain the prayer shield: Smite, enchanted
+  sapphire bolts and the Ancient mace's special attack, which drains it by its damage. The corruption
+  spells, the Wiki's fourth source, only work on players here.
+- **More than just a ranged weapon** needs every point of damage, on the shield too, to come from a
+  salamander. A thrall, recoil or Vengeance spoils it.
+
 ## Not in yet
 
 - Corruption spells draining the shield.
-- Combat Achievements counts the kill from the Muspah's death, so its task messages come before
-  the kill count (live sends the kill count first). Counting it by event instead would lose the
-  speed and other tasks derived from the fight.
 - Estimates, to check against a normal-world recording: the melee form's still-standing bonus, spike and homing
   spike damage, how many tiles each post-shield growth adds, where clouds start and what they hit
   for.

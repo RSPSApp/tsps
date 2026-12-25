@@ -99,15 +99,17 @@ class AcidPools {
     if (this.pools.size === 0 || player.getHitpoints() <= 0) return;
     const at = player.getLocation();
     if (!this.has(at.getX(), at.getY())) return;
+    this.run.achievements.steppedInAcid();
     this.run.hurt(Shared.random(...ACID.damage), "GREEN");
     Shared.core().CombatFactory.poisonEntity(player, 6, 2);
   }
 
+  /** Whether there was a pool to clear. */
   clearAt(x, y) {
     const pool = this.pools.get(key(x, y));
-    if (!pool) return;
+    if (!pool) return false;
     Shared.core().ObjectManager.deregister(pool, true);
-    this.pools.delete(key(x, y));
+    return this.pools.delete(key(x, y));
   }
 
   clear() {

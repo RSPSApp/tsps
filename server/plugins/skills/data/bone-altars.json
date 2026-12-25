@@ -1,5 +1,5 @@
 {
-  "$comment": "Altars that take bones for Prayer experience (docs/bone-altars.md). Names are gamevals. xpScale times the bone's burying experience (plugins/skills/data/bones.json); spareChance: the chance an offering keeps its bone, with spareMessage. Chaos altar from the OSRS Wiki (Chaos Temple (church), Pay-to-play Prayer training). The offering itself (seq, spotanim, sound, the 4-tick repeat, the message) is as captured on a player-owned house altar (rsprox recording 2850, rev 230).",
+  "$comment": "Altars that take bones for Prayer experience (docs/bone-altars.md). Names are gamevals. xpScale times the bone's burying experience (plugins/skills/data/bones.json); spareChance: the chance an offering keeps its bone, with spareMessage; message: null suppresses the default house-altar offering line (normal-world rev 241-242 rsprox.com captures 97d45a9e, 764f5cba, 01341c27, 1d28e11c confirm unspared Chaos Temple altar offerings send no chat message). Chaos altar rules from the OSRS Wiki (Chaos Temple (church), Pay-to-play Prayer training) and those four captures; house-altar offerings from rsprox recording 2850, rev 230.",
   "seq": "human_bone_sacrifice",
   "spotanim": "poh_bone_sacrifice",
   "sound": 958,
@@ -16,6 +16,7 @@
       "loc": "chaosaltar",
       "x": 2947, "y": 3820, "z": 0,
       "xpScale": 3.5,
+      "message": null,
       "spareChance": 0.5,
       "spareMessage": "The Dark Lord spares your sacrifice but still rewards you for your efforts."
     }

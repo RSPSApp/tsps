@@ -21,3 +21,11 @@ test("long values retain precision, values are local, and ordinary markup surviv
     assert.equal(resolveTextTemplates("<int_n=9223372036854775808><int_n>"), "0");
     assert.equal(resolveTextTemplates("<str_label=Value: ><int_n=45><str_label><int_n:spacer_1_z>"), "Value: 4.5");
 });
+test("a name defined twice is read from its closest definition (skill tooltip, script 395)", () => {
+    const text = "Thieving XP:|Next level at:|Remaining XP:" +
+        "<int_0=167490><int_0:spacer>|<int_0=184040><int_0:spacer>|<int_1=16550><int_1:spacer>";
+    assert.equal(resolveTextTemplates(text), "Thieving XP:|Next level at:|Remaining XP:167,490|184,040|16,550");
+    // No look-ahead: a reference before any definition reads -1 (r241 TextTemplateVariables.getInt).
+    assert.equal(resolveTextTemplates("<int_n:spacer><int_n=1000>|<int_n:spacer>"), "-1|1,000");
+    assert.equal(resolveTextTemplates("<int_n:percent><int_n=5>"), "-1%");
+});

@@ -83,13 +83,19 @@ function resetWillowBranches(state, at) {
     state.branches = 0;
     state.branchAt = at;
 }
+/**
+ * Grows a Tithe Farm plant to `now`; true once a dead one has gone from its plot. Live keeps a dead plant for one more
+ * stage, 100 ticks (rsprox.com af6afa0d78294779aa9b7d8bdf23f8a5: 1289 to 1389, and the same in all 80 deaths).
+ */
 function advanceTithe(plant, now) {
-    while (!plant.dead && plant.stage < 3 && plant.nextAt <= now) {
-        if (!plant.watered && !plant.undying) { plant.dead = true; break; }
-        plant.stage++;
+    while (plant.stage < 3 && plant.nextAt <= now) {
+        if (plant.dead) return true;
+        if (!plant.watered && !plant.undying) plant.dead = true;
+        else plant.stage++;
         plant.watered = false;
-        plant.nextAt += plant.fertilized ? 30_000 : MINUTE;
+        plant.nextAt += plant.fertilized && !plant.dead ? 30_000 : MINUTE;
     }
+    return false;
 }
 function titheDeposit(score, amount, harvestXp) {
     const count = Math.min(amount, 100 - score);

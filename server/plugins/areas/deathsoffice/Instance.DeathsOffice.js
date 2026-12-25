@@ -127,6 +127,11 @@ function inOffice(player) {
   return sessionOf(player) != null;
 }
 
+/** Whether the player is in the office, or left the world in there: their next login builds a new copy around them. */
+function savedInOffice(player) {
+  return player.getAttribute(INSIDE_ATTRIBUTE) === true;
+}
+
 /** The player's Death, when they are in their office. */
 function deathOf(player) {
   return sessionOf(player)?.death ?? null;
@@ -151,9 +156,15 @@ function portalOverlay(player) {
 function throughPortal(player, move) {
   const { COMPONENT, SCRIPT } = Common;
   portalOverlay(player);
-  player.getMovementQueue().reset();
+  player.getMovementQueue().setBlockMovement(true).reset();
+  player.setTeleporting(true);
   Common.later(player, PORTAL_TELEPORT_TICKS, () => {
-    move();
+    // A death during the hold ends where it happened; leave the movement block to the death.
+    if (player.getHitpoints() > 0 && !player.isDyingReturn()) {
+      move();
+      player.getMovementQueue().setBlockMovement(false).reset();
+    }
+    player.setTeleporting(false);
     player.getPacketSender().sendInterfaceScript(SCRIPT.overlayPortalRemove, [COMPONENT.portalBackground, COMPONENT.portalForeground, -1, -1]);
     Common.later(player, 1, () => player.getPacketSender().closeInterface(Common.ID.portalInterface));
   });
@@ -267,10 +278,10 @@ function onLeave(handler) {
 
 function attach(api) {
   Common.bind(api);
-  api.persistAttribute(INSIDE_ATTRIBUTE);
+  api.persistAttribute(INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(login);
   api.onItemDropPolicy(dropItem);
   api.onCustomEvent("deaths-office:enter", enterRequest);
 }
 
-module.exports = { attach, enter, leave, approachDesk, throughPortal, inOffice, deathOf, tileOf, onGreet, onLeave };
+module.exports = { attach, enter, leave, approachDesk, throughPortal, inOffice, savedInOffice, deathOf, tileOf, onGreet, onLeave };

@@ -202,7 +202,7 @@ test("the entrance, exit and exact options match the live cache", () => {
 });
 
 test("Blood Moon access opens a private solo lair and cleans it up on escape and logout", () => {
-  assert.deepEqual(persisted, [["maggot-king:kills", 0], ["maggot-king:best-ticks", 0], ["maggot-king:deaths", 0], [Instance.INSTANCE_ATTRIBUTE, false], [Instance.ENTERED_ATTRIBUTE, false], [Resupply.BUILT_ATTRIBUTE, 0]]);
+  assert.deepEqual(persisted, [["maggot-king:kills", 0], ["maggot-king:best-ticks", 0], ["maggot-king:deaths", 0], [Instance.INSTANCE_ATTRIBUTE, false, { boundToPlace: true }], [Instance.ENTERED_ATTRIBUTE, false], [Resupply.BUILT_ATTRIBUTE, 0]]);
   assert.deepEqual(beforeObjectHandlers.map(handler => handler.name), ["refuseStaleBuild"],
     "the hybrid API retains the required production before-object registration");
   const enter = handlers.get("Darkwood trees").Enter;
@@ -628,7 +628,7 @@ test("Camping shutdown callback retires the run instead of saving it for a new e
     assert.equal(Instance.sessionOf(owner), null);
     assert.equal(Instance.enter(owner), true);
     assert.equal(Instance.sessionOf(owner).campingKills, 0);
-    assert.deepEqual(persisted, [["maggot-king:kills", 0], ["maggot-king:best-ticks", 0], ["maggot-king:deaths", 0], [Instance.INSTANCE_ATTRIBUTE, false], [Instance.ENTERED_ATTRIBUTE, false], [Resupply.BUILT_ATTRIBUTE, 0]],
+    assert.deepEqual(persisted, [["maggot-king:kills", 0], ["maggot-king:best-ticks", 0], ["maggot-king:deaths", 0], [Instance.INSTANCE_ATTRIBUTE, false, { boundToPlace: true }], [Instance.ENTERED_ATTRIBUTE, false], [Resupply.BUILT_ATTRIBUTE, 0]],
       "no persisted Camping counter or login catch-up");
   } finally { Instance.sessionOf(owner)?.area.leave(owner, false); }
 });

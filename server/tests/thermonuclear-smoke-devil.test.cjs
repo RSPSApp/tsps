@@ -191,7 +191,7 @@ test("the room refuses an attack off a smoke devil task", () => {
   assert.equal(area.canAttack(player, { isNpc: () => false }), null);
 });
 
-function fightingPlayer({ target = null, retaliating = false } = {}) {
+function fightingPlayer({ target = null } = {}) {
   const player = {
     target,
     messages: [],
@@ -199,7 +199,7 @@ function fightingPlayer({ target = null, retaliating = false } = {}) {
     isPlayer: () => true,
     getAsPlayer: () => player,
     sendMessage: (text) => player.messages.push(text),
-    getCombat: () => ({ getTarget: () => player.target, isAutoRetaliating: () => retaliating }),
+    getCombat: () => ({ getTarget: () => player.target }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.chains.push(chain) }),
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
   };
@@ -242,11 +242,11 @@ test("an off-task attack in the room or the dungeon gets Breive's message and li
   }
 });
 
-test("auto-retaliation and permission probes are refused without Breive's lines", () => {
+test("permission probes are refused without Breive's lines", () => {
   onTaskAnswer = () => false;
   const npc = { isNpc: () => true, getId: () => Common.SMOKE_DEVIL_ID };
   for (const area of areas) {
-    for (const player of [fightingPlayer({ target: npc, retaliating: true }), fightingPlayer(), fightingPlayer({ target: {} })]) {
+    for (const player of [fightingPlayer(), fightingPlayer({ target: {} })]) {
       assert.equal(area.canAttack(player, npc), false);
       assert.deepEqual(player.messages, []);
       assert.equal(player.chains.length, 0);

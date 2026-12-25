@@ -40,6 +40,7 @@
  */
 module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const { giveReward } = require("../QuestRuntime");
+  const { standsIn, closeSideTabs, reopenSideTabs } = require("../QuestScenes");
   const {
     ActionDialogue,
     Animation,
@@ -992,6 +993,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
       const scene = scenes.get(mobile);
       if (mobile === this.owner && scene?.area === this) {
         scene.area = null;
+        scene.leftArea = this;
         endScene(mobile, logout);
       }
       super.postLeave(mobile, logout);
@@ -1010,6 +1012,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(active);
     player.setUntargetable(active);
     player.getPacketSender().sendVarbit(CUTSCENE_STATUS_VARBIT, active ? 1 : 0).sendVarbit(MINIMAP_STATE_VARBIT, active ? 2 : 0);
+    if (active) closeSideTabs(player);
+    else reopenSideTabs(player);
   }
 
   /** An empty chatbox the player cannot continue: the capture's held moments. */
@@ -1265,10 +1269,14 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     controls(player, false);
     player.getPacketSender().closeSubInterface(OVERLAY_UID).sendCameraReset();
     const area = scene.area;
+    const inside = standsIn(area ?? scene.leftArea, player);
     scene.area = null;
     if (area && player.getArea() === area) area.leave(player, logout);
-    player.moveTo(new Location(...SCENE_END_TILE, 0));
-    player.setPositionToFace(new Location(SCENE_END_TILE[0] - 1, SCENE_END_TILE[1], 0));
+    // A death's respawn has already put them somewhere else, which stays.
+    if (inside) {
+      player.moveTo(new Location(...SCENE_END_TILE, 0));
+      player.setPositionToFace(new Location(SCENE_END_TILE[0] - 1, SCENE_END_TILE[1], 0));
+    }
     if (!logout) player.getDialogueManager().reset();
   }
 

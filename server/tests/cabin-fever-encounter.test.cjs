@@ -115,6 +115,26 @@ test("Let's go Cap'n! plays the encounter at sea in a copy of the hold, as live 
   assert.equal(p.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false, "765: the song and its unlock come with the click");
 });
 
+// Recording 930052 (rev 242.1) sends the cannon's shake (axis 1, amplitude 4, rate 4) at the start of the scene; the camera
+// settings' "atmospheric" master (varbit 16106 is combat, 16110 atmospheric) keeps it from a player who turned it off.
+for (const [label, off] of [["on", false], ["off", true]]) {
+  test(`the encounter's camera shake follows the atmospheric camera shake setting (${label})`, async (t) => {
+    const f = await setSail(t);
+    const sender = f.player.getPacketSender();
+    sender.sendVarbit(16110, off ? 1 : 0);
+    const shakes = [];
+    const sendCameraShake = sender.sendCameraShake?.bind(sender);
+    t.mock.method(sender, "sendCameraShake", (...args) => { shakes.push(args); return sendCameraShake ? sendCameraShake(...args) : sender; });
+    let resets = 0;
+    const sendCameraReset = sender.sendCameraReset.bind(sender);
+    t.mock.method(sender, "sendCameraReset", () => { resets++; return sendCameraReset(); });
+    h.ticks(f, 12);
+    assert.deepEqual(shakes, off ? [] : [[1, 0, 4, 4]], "the recorded shake, only when the setting allows it");
+    h.ticks(f, 150);
+    assert.ok(resets >= 1, "the scene's end resets the camera, which ends any shake");
+  });
+}
+
 test("a logout during the encounter comes back in the hold, on the cannon objective", async (t) => {
   const f = await setSail(t);
   h.ticks(f, 40);

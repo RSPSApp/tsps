@@ -21,6 +21,8 @@ async function build() {
   PM.loadFromDirectory(path.join(ROOT, "plugins"));
   PM.emitServerStartup({});
   RegionManager.init();
+  // What is undead or a demon is not the cache's: Crumble Undead's and the demonbane spells' targets need the monsters' own definitions.
+  await new (require(path.join(ROOT, "dist/game/definition/loader/impl/NpcDefinitionLoader")).NpcDefinitionLoader)().load();
   const core = PM.getCoreApi();
   const sdk = path.join(ROOT, "plugins", "player-sdk");
   const req = (file) => require(path.join(ROOT, "plugins", file));
@@ -86,6 +88,9 @@ async function build() {
     // The Slayer gear a monster asks for, by its name (player-sdk-skill-methods.cjs slayerNeeds): the combat rows' `needs`.
     slayerNeeds: Object.fromEntries([...require("./player-sdk-skill-methods.cjs").slayerNeeds(core)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   };
+  // The quest each item is worn after, by item id (Equipment.Quests' own table): sdk.data.canWearWithStats' `questDone`.
+  const { quests: wornAfter } = req("quests/data/quest-equipment.json");
+  server.wearQuests = Object.fromEntries(wornAfter.flatMap(({ quest, items }) => items.map((item) => [core.ItemIdentifiers[item], quest])).sort(([a], [b]) => a - b));
   const skillMethods = JSON.parse(JSON.stringify(require("./player-sdk-skill-methods.cjs").staticMethods(core)));
   return { "server.json": server, "skill-methods.json": skillMethods };
 }

@@ -380,8 +380,7 @@ module.exports = function registerFrozenDoorQuest(api) {
   /** A letter that is in neither the backpack nor the bank is not held, whatever happened to it. */
   function reconcileLetter(player) {
     if (stageOf(player) !== 0 || !holdsLetter(player)) return;
-    const banked = player.getBanks?.().some((bank) => bank?.contains?.(LETTER)) === true;
-    if (!player.getInventory().contains(LETTER) && !banked) player.setAttribute(LETTER_ATTRIBUTE, false);
+    if (!api.core.Bank.owns(player, LETTER)) player.setAttribute(LETTER_ATTRIBUTE, false);
   }
 
   function handleLogin({ player }) {
@@ -420,4 +419,5 @@ module.exports = function registerFrozenDoorQuest(api) {
   api.onCustomEvent("nex:frozen-door-unsealed", doorUnsealed);
   api.onCustomEvent("nex:prison-door", prisonDoor);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(({ player }) => dismiss(player));
 };

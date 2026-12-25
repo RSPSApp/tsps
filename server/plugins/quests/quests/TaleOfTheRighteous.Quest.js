@@ -5,7 +5,7 @@
  * "Archeio" page for his standard archive teleport, and the "Historian Duffy"
  * and "Gnosi" pages for the post-quest variants). This plugin supplies the
  * per-stage variant selectors for Phileas, Pagida, Istoria, Duffy, Gnosi and
- * Lord Shiro Shayzien, the start hook, the four prose-condition answers, the
+ * Lord Shiro Shayzien, the start, the four prose-condition answers, the
  * crevice rope/entry, the Corrupt Lizardman fight, the unstable altar, the
  * trashed house and the completion reward.
  *
@@ -14,7 +14,7 @@
  * page is 143 ("quest_taleoftherighteous"), and `yarn dump:cs2 4024` maps that
  * row to varbit 6358. The stub's 7901 was a placeholder.
  *   1  started (agreed to help Phileas)
- *   2  Pagida teleported me into the Tower of Magic prison
+ *   2  Pagida offered to show me the Tower of Magic prison
  *   3  read the writing beside the skeleton
  *   4  reported to Phileas (he sends me to Lord Shayzien)
  *   5  Lord Shayzien approved the research
@@ -55,11 +55,10 @@
  * - The crevice/rope state is Jagex's own cave-mouth multi-loc 32502 driven by
  *   varbit 6358, so no object is registered; the rope is consumed when the
  *   attach message plays and the loc turns roped because the stage reaches 9.
- * - Phileas Rimor is not in npc-spawns.json, so he is a per-player owner-only
- *   spawn at his house that is removed once the house is trashed; the summit
- *   expedition NPCs and Lord Shiro are static spawns resolved through their
- *   cache transform parents (8191->8163, 8190->8023, 11148->11038,
- *   11151->11112), which is why the selectors key on the resolved ids.
+ * - Phileas, the summit expedition NPCs and Lord Shiro are static spawns resolved
+ *   through their cache transform parents (7596->7999 until varbit 6358 is 15,
+ *   8191->8163, 8190->8023, 11148->11038, 11151->11112), which is why the
+ *   selectors key on the resolved ids.
  * - Searching the south-west skeleton gives the dusty note silently: the wiki
  *   has no search message and the note's transcript is not in npc-dialogues.
  * - The dump has no post-quest Phileas variant (he goes missing), so a
@@ -72,15 +71,19 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const {
     Item,
     ItemIdentifiers,
+    DialogueChainBuilder,
+    ItemStatementDialogue,
+    OptionDialogue,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { maySetOff, placeOf, talkMaySetOff } = require("../../world/LastClick");
+  const scenes = require("../QuestScenes").createQuestScenes(api);
 
   const PAGE = "Tale of the Righteous";
-  const START_HOOK = "quest:tale-of-the-righteous:start";
 
   const VARP_SHAYZIEN_QUEST = 1729; // "shayzienquest_main"
   const VARBIT_SHAYZIEN_QUEST = 6358; // "shayzienquest" bits 0-5
@@ -104,10 +107,11 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const STAGE_COMPLETE = 17;
 
   // Durable stages 3-7 are internal labels, not the Quest Helper loadSteps keys.
-  // Canonical varbit 6358 uses skeleton found=5, reported=6, permission=7,
+  // Canonical varbit 6358 uses prison offered=3 (never 2), skeleton found=5, reported=6, permission=7,
   // Duffy told=8 and crevice found=8. Stage 9+ already matches the cache's
   // multi-loc transform indices (rope 9, summit hidden 12, furniture 15).
   const VARBIT_VALUE_BY_STAGE = new Map([
+    [STAGE_PRISON, 3],
     [STAGE_SKELETON_FOUND, 5],
     [STAGE_PHILEAS_REPORTED, 6],
     [STAGE_PERMISSION, 7],
@@ -132,6 +136,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     NpcIdentifiers.ISTORIA, // 11112 (11151 resolves here through varbit 12296)
     NpcIdentifiers.ISTORIA_2, // 11113
   ]);
+  const ISTORIA_MAP_ID = 11151;
   const DUFFY_NPC_IDS = new Set([
     NpcIdentifiers.HISTORIAN_DUFFY, // 8007, the cave spawn
     NpcIdentifiers.HISTORIAN_DUFFY_2, // 8163 (summit 8191 resolves here)
@@ -153,6 +158,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const DUSTY_NOTE_ITEM_ID = ItemIdentifiers.DUSTY_NOTE; // 25706
   const HISTORY_AND_HEARSAY_ITEM_ID = ItemIdentifiers.HISTORY_AND_HEARSAY; // 21766
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
+  const SCROLL_CRYSTAL_ITEM_ID = 22366; // shayzienquest_crystal_dummy, only ever a model on the scroll
+  const COMPLETION_JINGLE = 154; // quest complete 3
 
   // The cave mouth is a multi-loc (shayzienquest_cave, no identifier constant)
   // that resolves to the crevices by stage varbit 6358; item-on-object events
@@ -174,25 +181,28 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const ALTAR_CONDITION_ID = "RnxTcK";
   // Message/action step ids.
   const SKELETON_WRITING_MESSAGE_ID = "oYSkWr";
-  const ALTAR_VOICE_MESSAGE_ID = "7bxu8Q";
   const COMPLETE_ACTION_ID = "Iz9UXn";
   const ARCHEIO_TELEPORT_ACTION_ID = "CggcE8"; // "Transcript:Archeio" standard dialogue
 
-  const PHILEAS_TILE = { x: 1542, y: 3571, z: 0 };
-  const CREVICE_SURFACE_TILE = { x: 1213, y: 3560, z: 0 };
-  const CAVE_LANDING_TILE = { x: 1168, y: 9972, z: 0 };
+  const CREVICE_SURFACE_TILE = { x: 1214, y: 3557, z: 0 };
+  // Where live lands, in and out (docs/quests/tale-of-the-righteous/README.md).
+  const CAVE_LANDING_TILE = { x: 1169, y: 9973, z: 0 };
   const GATE_NORTH_TILE = { x: 1171, y: 9945, z: 0 };
   const LIZARD_TILE = { x: 1171, y: 9950, z: 0 };
-  const PRISON_LANDING_TILE = { x: 1577, y: 10199, z: 0 };
+  const PRISON_LANDING_TILE = { x: 1588, y: 10199, z: 0 };
   const ARCHIVE_LANDING_TILE = { x: 1552, y: 10221, z: 0 };
+  // Beside Archeio, where Istoria sends a player back to (rsprox.com 9405d6837b8244138374f753124a1f84 [4901]).
+  const LIBRARY_LANDING_TILE = { x: 1625, y: 3807, z: 0 };
+  const LEAVE_ARCHIVE_PROMPT = "Leave the Library Historical Archive?"; // Transcript:Istoria; its "Yes please." has no action
 
   // Phileas' lounge: the room the shayzienquest_* furniture stands in (walls at
   // x 1536/1548 and y 3566/3575 in the cache map).
-  const PHILEAS_HOUSE_ZONE = { minX: 1538, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
+  // The door is on the east side of 1540,3570: in five public recordings, players stood outside it for ticks and saw
+  // nothing until they stepped inside (docs/quests/tale-of-the-righteous/README.md).
+  const PHILEAS_HOUSE_ZONE = { minX: 1541, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
   const CAVE_ZONE = { minX: 1158, maxX: 1210, minY: 9920, maxY: 9985, levels: [0] };
 
   let quest;
-  const phileasSpawns = new Map();
   const caveEncounters = new Map();
   const caveBoulders = require("./Quidamortem.TaleOfTheRighteous").createCaveBoulders(api, {
     zone: CAVE_ZONE,
@@ -200,17 +210,42 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     onClose: player => clearCaveNpcs(player),
     active: player => quest.getStage(player) >= STAGE_ROPE_ATTACHED && quest.getStage(player) < STAGE_LIZARD_KILLED,
   });
-  /** Players who have just attached the rope and are being asked to enter. */
-  const pendingCreviceEntry = new WeakSet();
+
+  /** Players for whom the team is leaving right now, and when: ticks from the end of Duffy's last line. */
+  const leaving = new WeakSet();
+  const TEAM_GONE_TICKS = 2;
+  const SCREEN_BACK_TICKS = 3;
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
-  function normText(value) {
-    return String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-  }
-
   function moveTo(player, tile) {
     player.moveTo(new Location(tile.x, tile.y, tile.z ?? 0));
+  }
+
+  // Archeio's and Pagida's teleport, as public rsprox.com recordings show it (44d8e050b28d435994838b4c3f8d6dbf ticks
+  // 591-595 and 671-675; docs/quests/tale-of-the-righteous/README.md has the rest): the cast as the last line is
+  // continued, the landing on the third tick after it.
+  const { Animation, Graphic, GraphicHeight, Priority, TeleportHandler, TeleportType } = api.core;
+  const CAST_TICKS = 3;
+  const CAST_ANIMATION = 3865; // arceuus_necromancy_anim
+  const CAST_GRAPHIC = 1296; // arceuus_teleport_spotanim
+  const CAST_SOUND = 199; // tele_other_cast, beside the teleport sound everyone near hears
+  const TELEPORT_SOUND_RANGE = 10;
+  const NPC_TELEPORT = new TeleportType(
+    CAST_TICKS,
+    new Animation(CAST_ANIMATION, Priority.HIGH),
+    null,
+    Animation.DEFAULT_RESET_ANIMATION,
+    new Graphic(CAST_GRAPHIC, GraphicHeight.LOW, Priority.HIGH),
+    null,
+    null,
+    { busy: true, repeatEndAnimation: true, areaSoundRange: TELEPORT_SOUND_RANGE },
+  );
+
+  function castTeleport(player, tile) {
+    if (player.isTeleportingReturn()) return;
+    player.getPacketSender().sendSound(CAST_SOUND, 1, 0);
+    TeleportHandler.teleport(player, new Location(tile.x, tile.y, tile.z), NPC_TELEPORT, false);
   }
 
   function tileOf(value) {
@@ -317,44 +352,46 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (hook !== START_HOOK || !PHILEAS_NPC_IDS.has(npcId)) return;
-    if (quest.getStage(player) !== 0 || !meetsRequirements(player)) return;
-    quest.setStage(player, STAGE_STARTED);
+  /**
+   * The line each stage comes with on live, by who the talk is with (public rsprox.com recordings
+   * 44d8e050b28d435994838b4c3f8d6dbf and 4489e72b748545f59b1bfe4957adf49f; ticks in the quest's README).
+   */
+  const STAGE_LINES = [
+    { npcs: PHILEAS_NPC_IDS, from: 0, to: STAGE_STARTED, text: /^We need to find out more about that expedition\./ },
+    { npcs: new Set([PAGIDA_NPC_ID]), from: STAGE_STARTED, to: STAGE_PRISON, text: /^Well the prison is abandoned/ },
+    { npcs: PHILEAS_NPC_IDS, from: STAGE_SKELETON_FOUND, to: STAGE_PHILEAS_REPORTED, text: /^First things first, you'll need to talk to Lord Shayzien\./ },
+    { npcs: LORD_SHIRO_NPC_IDS, from: STAGE_PHILEAS_REPORTED, to: STAGE_PERMISSION, text: /^Excellent\. Consider your research approved\./ },
+    { npcs: DUFFY_NPC_IDS, from: STAGE_PERMISSION, to: STAGE_DUFFY_TOLD, text: /^We recently found a small crevice/ },
+    { npcs: new Set([MYSTERIOUS_VOICE_NPC_ID]), from: STAGE_LIZARD_KILLED, to: STAGE_ALTAR_INSPECTED, text: /^Oh well, I may as well go and tell Historian Duffy/ },
+    { npcs: DUFFY_NPC_IDS, from: STAGE_DUFFY_RETURNED, to: STAGE_DUFFY_CAVE, text: /^Anyway, I'm going to carry on with my research\./ },
+    { npcs: GNOSI_NPC_IDS, from: STAGE_DUFFY_CAVE, to: STAGE_GNOSI_TOLD, text: /^Hmm, I can see why he would take an interest\./ },
+    { npcs: LORD_SHIRO_NPC_IDS, from: STAGE_GNOSI_TOLD, to: STAGE_LORD_TOLD, text: /^Well you need to find out\. Go to Phileas Rimor/ },
+  ];
+
+  function reachStage(player, { from, to }) {
+    if (caveBoulders.retrievalOnly(player) || quest.getStage(player) !== from) return;
+    if (to === STAGE_STARTED && !meetsRequirements(player)) return;
+    quest.setStage(player, to);
+    if (to === STAGE_STARTED) player.sendMessage(questStartMessage(player, PAGE));
   }
 
+  /** The event arrives as the talk is built, so each change waits in the line's `before`, which runs as the line comes up. */
   function handleDialogueLine(event) {
-    if (caveBoulders.retrievalOnly(event.player)) return;
-    const { player, npcId, text } = event;
-    const stage = quest.getStage(player);
-    if (PHILEAS_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_SKELETON_FOUND && text === "I guess I'll be on my way then.") {
-        quest.setStage(player, STAGE_PHILEAS_REPORTED);
-      }
+    const { player, npcId } = event;
+    if (caveBoulders.retrievalOnly(player)) return;
+    const text = String(event.text ?? "");
+    const change = STAGE_LINES.find((entry) => entry.npcs.has(npcId) && entry.text.test(text));
+    if (change) {
+      const previous = event.before;
+      event.before = () => {
+        previous?.();
+        reachStage(player, change);
+      };
       return;
     }
-    if (LORD_SHIRO_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_PHILEAS_REPORTED && text === "Good luck citizen.") {
-        quest.setStage(player, STAGE_PERMISSION);
-      } else if (stage === STAGE_GNOSI_TOLD && text === "Eugh, so much walking. Fine, I'll go see Phileas.") {
-        quest.setStage(player, STAGE_LORD_TOLD);
-      }
-      return;
-    }
-    if (DUFFY_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_PERMISSION && text === "Alright, I'll start there.") {
-        quest.setStage(player, STAGE_DUFFY_TOLD);
-      } else if (stage === STAGE_ALTAR_INSPECTED && text === "Well in that case, we'll go take a look.") {
-        quest.setStage(player, STAGE_DUFFY_RETURNED);
-      } else if (stage === STAGE_DUFFY_RETURNED && String(text).includes("I'd recommend you talk to Gnosi")) {
-        quest.setStage(player, STAGE_DUFFY_CAVE);
-      }
-      return;
-    }
-    if (GNOSI_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_DUFFY_CAVE && text === "Will do, see you later.") {
-        quest.setStage(player, STAGE_GNOSI_TOLD);
-      }
+    if (DUFFY_NPC_IDS.has(npcId) && quest.getStage(player) === STAGE_ALTAR_INSPECTED
+      && text === "Well in that case, we'll go take a look.") {
+      event.after = () => sendTeamToCave(player);
     }
   }
 
@@ -367,53 +404,98 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
           quest.setStage(player, STAGE_SKELETON_FOUND);
         }
         return;
-      case ALTAR_VOICE_MESSAGE_ID: // message: a strange voice
-        if (quest.getStage(player) >= STAGE_LIZARD_KILLED && quest.getStage(player) < STAGE_ALTAR_INSPECTED) {
-          quest.setStage(player, STAGE_ALTAR_INSPECTED);
-        }
-        return;
       case COMPLETE_ACTION_ID:
         event.handled = true;
         if (quest.getStage(player) >= STAGE_HOME_TRASHED && !quest.isComplete(player)) {
+          // The talk stops for the scroll, and goes on once it is closed (afterScroll).
+          event.end = true;
+          talkAfterScroll.set(player, { npcId: event.npcId, npc: event.npc ?? null });
           quest.complete(player);
         }
         return;
       case ARCHEIO_TELEPORT_ACTION_ID: // the standard Archeio dialogue teleports visitors
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
-        moveTo(player, ARCHIVE_LANDING_TILE);
+        castTeleport(player, ARCHIVE_LANDING_TILE);
         return;
       default:
         return;
     }
   }
 
-  function handleChoice(event) {
-    if (caveBoulders.retrievalOnly(event.player)) return;
-    const { player, npcId, option } = event;
-    const choice = normText(option);
-    if (npcId === PAGIDA_NPC_ID && choice === "yesplease") {
-      if (quest.getStage(player) >= STAGE_STARTED && !quest.isComplete(player)) {
-        if (quest.getStage(player) < STAGE_PRISON) quest.setStage(player, STAGE_PRISON);
-        moveTo(player, PRISON_LANDING_TILE);
-      }
-      return;
-    }
-    if (pendingCreviceEntry.has(player)) {
-      if (npcId !== MYSTERIOUS_VOICE_NPC_ID) return;
-      pendingCreviceEntry.delete(player);
-      if (choice === "yes") enterCave(player);
-    }
+  /** Who a player was talking to when they completed the quest, while its scroll is up. */
+  const talkAfterScroll = new WeakMap();
+
+  /** The scroll's close button: Lord Shayzien goes on to his ordinary questions. */
+  function afterScroll({ player, key }) {
+    const talk = key === quest.key ? talkAfterScroll.get(player) : null;
+    if (!talk) return;
+    talkAfterScroll.delete(player);
+    if (player.getHitpoints() <= 0) return;
+    startTranscript(api, player, talk.npcId, "Lord Shiro Shayzien", "standard-dialogue",
+      ([, ...questions]) => [{ npc: "Need anything else citizen?" }, ...questions], talk.npc);
+  }
+
+  /** Duffy, Gnosi and the historian leave for the cave behind a black screen, once his last line is continued. */
+  function sendTeamToCave(player) {
+    if (quest.getStage(player) !== STAGE_ALTAR_INSPECTED || leaving.has(player)) return;
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const hold = movement.getBlockMovementGeneration();
+    leaving.add(player);
+    scenes.fade(player, true);
+    scenes.later(player, TEAM_GONE_TICKS, () => {
+      if (quest.getStage(player) === STAGE_ALTAR_INSPECTED) quest.setStage(player, STAGE_DUFFY_RETURNED);
+    });
+    scenes.later(player, SCREEN_BACK_TICKS, () => {
+      leaving.delete(player);
+      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+      scenes.fade(player, false);
+    });
   }
 
   // ==========================================================================
   // Quidamortem Cave
   // ==========================================================================
 
+  /** The rope goes on with a click on the crevice, or the rope used on it. */
+  function attachRope(player) {
+    player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
+    quest.setStage(player, STAGE_ROPE_ATTACHED);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, ROPE_ITEM_ID, "You attach a rope to the crevice."))
+      .add(enterMenu(1, player)));
+  }
+
+  function askToEnter(player) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(enterMenu(0, player)));
+  }
+
+  const ENTER_YES = 1; // the menu's first option
+  function enterMenu(index, player) {
+    const from = player.getLocation().clone();
+    return new OptionDialogue(index, {
+      executeOption(option) {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (Number(option) === ENTER_YES && player.getLocation().equals(from)) enterCave(player);
+      },
+    }, "Yes.", "No.").setTitle("Do you want to enter the crevice?");
+  }
+
   function enterCave(player) {
     if (quest.getStage(player) < STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
-    caveBoulders.enter(player);
-    moveTo(player, CAVE_LANDING_TILE);
-    ensureCaveNpcs(player);
+    climbRope("ladders:climbDown", player, CAVE_LANDING_TILE, () => {
+      caveBoulders.enter(player);
+      ensureCaveNpcs(player);
+    });
+  }
+
+  function leaveCave(player) {
+    climbRope("ladders:climbUp", player, CREVICE_SURFACE_TILE, () => clearCaveNpcs(player));
+  }
+
+  /** The shared climb: its animation, and the far end on the next tick. */
+  function climbRope(climb, player, { x, y, z }, onArrival) {
+    api.emitCustomEvent(climb, { player, destination: new Location(x, y, z), onArrival });
   }
 
   function ensureCaveNpcs(player) {
@@ -436,6 +518,29 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     });
     caveBoulders.attach(player, lizard);
     caveEncounters.set(player, { lizard });
+  }
+
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  ObstacleRunner.init(api);
+  /**
+   * The magic gate's two columns, and the tiles beside it to the north and the south. GATE_NORTH_TILE is on the altar's
+   * side, the south: the north end of the altar's room.
+   */
+  const GATE = { minX: GATE_NORTH_TILE.x, maxX: 1172, north: 9948, south: GATE_NORTH_TILE.y };
+  const BUSY_VARBIT = 12393;
+  const WALK = 1;
+
+  /** The player is walked through the gate, either way, from the tick after the click on it. */
+  function walkThroughGate(player) {
+    if (ObstacleRunner.isBusy(player)) return;
+    const at = player.getLocation();
+    const x = Math.min(Math.max(at.getX(), GATE.minX), GATE.maxX);
+    const y = at.getY() >= GATE.north ? GATE.south : GATE.north;
+    ObstacleRunner.run({ player }, [
+      { wait: 1 },
+      { varbit: [BUSY_VARBIT, 1] },
+      { walk: [[x, y]], traversalType: WALK },
+    ], { onFinish: () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0) });
   }
 
   function clearCaveNpcs(player) {
@@ -463,8 +568,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   function claimCaveRopeClimb(request) {
     if (request.objectId !== CAVE_ROPE_OBJECT_ID) return;
     request.handled = true;
-    moveTo(request.player, CREVICE_SURFACE_TILE);
-    clearCaveNpcs(request.player);
+    leaveCave(request.player);
   }
 
   function handleCaveZoneEnter({ player }) {
@@ -480,37 +584,22 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // Phileas and his house
   // ==========================================================================
 
-  function ensurePhileas(player) {
-    if (!player) return;
-    if (quest.getStage(player) >= STAGE_LORD_TOLD) {
-      removePhileas(player);
-      return;
-    }
-    if (phileasSpawns.has(player)) return;
-    const npc = api.spawnNpc({
-      id: NpcIdentifiers.PHILEAS_RIMOR,
-      x: PHILEAS_TILE.x,
-      y: PHILEAS_TILE.y,
-      z: PHILEAS_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) phileasSpawns.set(player, npc);
-  }
-
-  function removePhileas(player) {
-    const npc = phileasSpawns.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    phileasSpawns.delete(player);
-  }
-
   function handleHouseZoneEnter({ player }) {
     if (quest.getStage(player) !== STAGE_LORD_TOLD) return;
-    removePhileas(player);
     quest.setStage(player, STAGE_HOME_TRASHED);
     startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "finishing-up-entering-phileas-home");
+  }
+
+  const HOUSE_LOOK_TICKS = 1;
+
+  /** The player takes in the room the tick after stepping into it, if they are still there. */
+  function lookAroundHouse({ player }) {
+    if (quest.getStage(player) !== STAGE_LORD_TOLD) return;
+    scenes.later(player, HOUSE_LOOK_TICKS, () => {
+      if (!inZone(PHILEAS_HOUSE_ZONE, player.getLocation())) return;
+      if (player.getHitpoints() <= 0 || player.isDyingReturn() || player.isTeleportingReturn()) return;
+      handleHouseZoneEnter({ player });
+    });
   }
 
   // ==========================================================================
@@ -527,6 +616,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         const stage = quest.getStage(player);
         if (stage < STAGE_DUFFY_TOLD || quest.isComplete(player)) return;
         event.handled = true;
+        if (stage < STAGE_ROPE_ATTACHED && held(player, ROPE_ITEM_ID)) {
+          attachRope(player);
+          return;
+        }
         if (stage === STAGE_DUFFY_TOLD) quest.setStage(player, STAGE_CREVICE_FOUND);
         startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "another-expedition-investigating-the-crevice");
         return;
@@ -534,7 +627,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       case CREVICE_ROPED_OBJECT_ID:
         if (quest.getStage(player) < STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
         event.handled = true;
-        enterCave(player);
+        askToEnter(player);
         return;
       case SKELETON_CELL_OBJECT_ID:
         if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
@@ -558,13 +651,12 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         return;
       case MAGIC_GATE_OBJECT_ID:
         event.handled = true;
-        if (quest.getStage(player) >= STAGE_LIZARD_KILLED) moveTo(player, GATE_NORTH_TILE);
+        if (quest.getStage(player) >= STAGE_LIZARD_KILLED) walkThroughGate(player);
         else ensureCaveNpcs(player);
         return;
       case CAVE_ROPE_OBJECT_ID:
         event.handled = true;
-        moveTo(player, CREVICE_SURFACE_TILE);
-        clearCaveNpcs(player);
+        leaveCave(player);
         return;
       case PRISON_PORTAL_OBJECT_ID:
         event.handled = true;
@@ -582,15 +674,57 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     event.handled = true;
     const stage = quest.getStage(player);
     if (stage < STAGE_DUFFY_TOLD || stage >= STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
-    player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
-    quest.setStage(player, STAGE_ROPE_ATTACHED);
-    pendingCreviceEntry.add(player);
-    startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "another-expedition-using-a-rope-on-the-crevice");
+    attachRope(player);
   }
 
   /** The standard Archeio dialogue's "Teleport" option is a second way in. */
   function handleArcheioTeleportOption(event) {
-    moveTo(event.player, ARCHIVE_LANDING_TILE);
+    castTeleport(event.player, ARCHIVE_LANDING_TILE);
+  }
+
+  /** Istoria's "Teleport" option: the way out of the archive. */
+  function handleIstoriaTeleportOption(event) {
+    castTeleport(event.player, LIBRARY_LANDING_TILE);
+  }
+
+  /** The same way out, asked for in her talk. */
+  function handleLeaveArchiveChoice(event) {
+    if (!ISTORIA_NPC_IDS.has(event.npcId) || event.prompt !== LEAVE_ARCHIVE_PROMPT || event.option !== "Yes please.") return;
+    event.end = true;
+    if (maySetOff(event.player, placeOf(event))) castTeleport(event.player, LIBRARY_LANDING_TILE);
+  }
+
+  /** Pagida casts once her last line is continued. */
+  function handlePagidaLine(event) {
+    const { player, npcId, text } = event;
+    if (npcId !== PAGIDA_NPC_ID || text !== "Very well, prepare yourself.") return;
+    event.after = () => {
+      if (quest.getStage(player) >= STAGE_STARTED && !quest.isComplete(player) && maySetOff(player, placeOf(event))) castTeleport(player, PRISON_LANDING_TILE);
+    };
+  }
+
+  // ==========================================================================
+  // Chat heads
+  // ==========================================================================
+
+  // The chat animation live sends with each line, by speaker and words: twelve public rsprox.com recordings
+  // (docs/quests/tale-of-the-righteous/README.md), which agree on every line they show. A line repeated in a talk
+  // none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/tale-of-the-righteous-chatheads.json");
+  // The speakers whose recorded lines can come from their own ordinary page, which carries their name, and not from the
+  // quest's: Archeio's greeting, and what Lord Shayzien says once the completion scroll is closed.
+  const OWN_PAGES = new Set(["Archeio", "Lord Shiro Shayzien"]);
+
+  /** Only on the quest's page for the player, who says "Hello." or "What is it?" with another head elsewhere. */
+  function recordedHead({ playing, step }) {
+    if (OWN_PAGES.has(playing?.page)) return CHATHEADS[playing.page][step.npc];
+    if (playing?.page !== PAGE) return undefined;
+    if (typeof step.player === "string") return CHATHEADS.player[step.player];
+    return CHATHEADS[step.speaker]?.[step.text];
+  }
+
+  function handleChatHead(event) {
+    event.expression = recordedHead(event) ?? event.expression;
   }
 
   // ==========================================================================
@@ -675,7 +809,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleLogin({ player }) {
-    ensurePhileas(player);
     caveBoulders.login(player);
     if (inZone(CAVE_ZONE, player.getLocation())) ensureCaveNpcs(player);
     sendRewardVarbit(player);
@@ -687,10 +820,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleLogout({ player }) {
-    pendingCreviceEntry.delete(player);
-    removePhileas(player);
     clearCaveNpcs(player);
     caveBoulders.leave(player);
+    talkAfterScroll.delete(player);
   }
 
   quest = registerQuest(api, {
@@ -705,28 +837,37 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 1500, label: "Mining" }],
     rewardItemId: HISTORY_AND_HEARSAY_ITEM_ID,
-    rewardItemLabel: "History and Hearsay (Kharedst's memoirs page)",
-    otherRewards: ["8,000 Coins", "Shayzien graceful outfit recolour", "Nightmare Zone: Corrupt Lizardman"],
+    // The scroll as five public rsprox.com recordings show it (docs/quests/tale-of-the-righteous/README.md).
+    rewardItemLabel: "A Memoir Page",
+    otherRewards: ["8,000 Coins"],
+    rewardOrder: ["xp", "other", "item"],
+    scrollItemId: SCROLL_CRYSTAL_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("ladders:climb", claimCaveRopeClimb);
+  api.onCustomEvent("quest:completed-scroll-closed", afterScroll);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject);
   api.onNpcClick([ARCHEIO_NPC_ID], 3, handleArcheioTeleportOption);
+  api.onNpcClick([...ISTORIA_NPC_IDS, ISTORIA_MAP_ID], 3, handleIstoriaTeleportOption);
+  api.onCustomEvent("npc-dialogue:choice", handleLeaveArchiveChoice);
+  api.onCustomEvent("npc-dialogue:line", handlePagidaLine);
   api.onNpcDeath(handleNpcDeath);
-  api.onZoneEnter(PHILEAS_HOUSE_ZONE, handleHouseZoneEnter);
+  api.onZoneEnter(PHILEAS_HOUSE_ZONE, lookAroundHouse);
   api.onZoneEnter(CAVE_ZONE, handleCaveZoneEnter);
   api.onZoneExit(CAVE_ZONE, handleCaveZoneExit);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
-  api.onCustomEvent("player:dying", caveBoulders.playerDying);
+  api.onCustomEvent("npc-dialogue:line", handleChatHead);
+  api.onCustomEvent("player:death-held", caveBoulders.playerDying);
   api.onCustomEvent("gravestones:grave-location", caveBoulders.graveLocation);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

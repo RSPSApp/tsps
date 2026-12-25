@@ -132,7 +132,7 @@ Checked (Grotesque Guardians, /Strategies):
 | Rockfall | 9-10 rocks, edges up to 22, direct hit stuns 10 ticks | 9 rocks, 22, 10 |
 | Lightning | 5-10 a tick on or adjacent, one always on the player | same |
 | Energy spheres | three, 90 hp each to Dawn | same |
-| Prison | 3x3 cell, one missing flame, 5 ticks, up to 65, heals Dusk, Dusk invulnerable during the first | same |
+| Prison | 3x3 cell, one missing flame, 5 ticks, up to 65, heals Dusk, Dusk invulnerable during the first | same, but the flames stay 4 ticks, as recorded |
 | Trample | under Dusk in phases 2 and 4, up to 40 | 30-40 |
 | Dusk phase 4 ranged | first orb fixed at 60% of max, second rolls 0..rolled; prayer halves both | same |
 | Dusk phase 4 style | 2/3 the unprayed style first, then 1/6 (1/3 if prayed against) | same |
@@ -140,10 +140,10 @@ Checked (Grotesque Guardians, /Strategies):
 
 Discrepancies:
 
-1. **The prison does not drag the player.** The main page says "he will immediately use his prison
-   attack, dragging the player somewhere within the arena"; the code builds the cell on the tile
-   the player already stands on. The destination rule ("sometimes … to the edges") is not
-   specified, so no teleport was invented.
+1. **The prison did not drag the player.** The main page says "he will immediately use his prison
+   attack, dragging the player somewhere within the arena". Fixed since: 105 recorded prisons give
+   the destination (`_prison` in `data/grotesque-guardians.json`). The cell is wholly on the roof
+   and clear of Dusk, its opening is never a corner, and its flames block walking until they are out.
 2. Dusk's blinding/explosion cadence is `every: 6` attacks, marked calibrated. Capture 1144 shows
    Dusk slashing in phase 2 at ticks 293, 299, 305, 311, 317 and 328 (6-tick intervals) and one
    `GG_DUSK_ATTACK_SPECIAL` (`7792`) after them, i.e. a six-attack cycle, though in the seventh
@@ -276,7 +276,7 @@ consistent with the capture; the random element (if any) has no published distri
 - Cerberus non-target lava pool placement and the souls' row.
 - Alchemical Hydra flame-phase stun, the enraged one-blob probability, the `17x2` phase-1/2 hits,
   and the fire walls' damage/burn.
-- Grotesque Guardians prison drag, Dusk's explosion cadence, overlapping lightning vortices.
+- Grotesque Guardians: Dusk's explosion cadence, overlapping lightning vortices.
 - Kraken respawn timing, the private instance, and the Wiki's pre-impact damage claim.
 - Thermonuclear smoke devil accuracy model (ranged attack vs magic defence).
 - Skotizo's "random" attack speed.

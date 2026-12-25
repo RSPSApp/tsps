@@ -1,10 +1,10 @@
 "use strict";
 
-const { groundItemsSeen } = require("../../player-sdk/ClientView.PlayerSdk");
+const { groundItemsSeen } = require("../../player-sdk/client/mirror/ClientView.PlayerSdk");
 
 // The agent MCP's admin view of any player: the server's own lists of NPCs, map objects, ground items and players around them, read
 // on demand (nothing is cached). This is not the player SDK: a script never sees these lists (its reads are the client's scene,
-// player-sdk/ClientWorld.PlayerSdk.js).
+// player-sdk/client/mirror/ClientWorld.PlayerSdk.js).
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
@@ -91,7 +91,7 @@ function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = 
   const objects = [];
   for (const object of sceneObjects.values()) {
     if (object.getId() < 0) continue;
-    const definition = ObjectDefinition.forPlayer(object.getId(), require("../../player-sdk/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions));
+    const definition = ObjectDefinition.forPlayer(object.getId(), require("../../player-sdk/client/navigation/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions));
     const options = definition?.getInteractions()?.filter(Boolean);
     const at = object.getLocation();
     const name = definition?.getName?.();

@@ -50,7 +50,7 @@ const FREE_SLOTS_FOR_FLAG = 2;
 const inBoxZ = (tile, [x0, y0, x1, y1, z]) => M.inBox(tile, [x0, y0, x1, y1], z);
 
 function worn(sdk, slot, handle = sdk.client.read.self()) {
-  return sdk.client.read.equipment(handle)?.[sdk.data.slots[slot]]?.id ?? -1;
+  return sdk.client.read.equipment(handle)?.[sdk.data.server.slots[slot]]?.id ?? -1;
 }
 
 /** A player's team (its own by default), from the cloak the game gave it (any player's worn items show). */
@@ -236,7 +236,7 @@ function takeStandard(ctx, here, nowMs) {
   if (!standard) return null;
   const free = 28 - sdk.client.read.getInventory().length;
   if (free < FREE_SLOTS_FOR_FLAG) {
-    const spare = sdk.client.read.getInventory().find((item) => !(sdk.data.item(item.id)?.actions ?? []).some((action) => /^(Wield|Wear|Eat|Drink)$/i.test(action ?? "")));
+    const spare = sdk.client.read.getInventory().find((item) => !(sdk.data.db.item(item.id)?.actions ?? []).some((action) => /^(Wield|Wear|Eat|Drink)$/i.test(action ?? "")));
     if (spare) return { do: "item", item: spare.id, option: "Drop" };
   }
   return click(memo, nowMs, { do: "object", id: standard.id, x: standard.x, y: standard.y, z: enemy.stand.z, option: 1 });
@@ -333,7 +333,6 @@ function play(ctx, nowMs) {
 
 
 const TIERS = ["novice", "intermediate", "veteran"];
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 const castleWars = M.defineMinigameScript({
   id: "castle_wars",
@@ -341,25 +340,13 @@ const castleWars = M.defineMinigameScript({
   description:
     "Plays Castle Wars: joins from a lobby portal, then in its role runs for the enemy standard and carries it home, " +
     "storms the enemy's large door and flag room, or guards its own stand, fighting enemies close by. " +
-    "The kit leaves the head and cape bare for the team's hood and cloak.",
+    "The plan's kit leaves the head and cape bare for the team's hood and cloak, and carries no food.",
   activity: "castle-wars",
   params: {
     role: { type: "choice", label: "Role", choices: ROLES, default: "attacker" },
     team: { type: "choice", label: "Portal", choices: ["guthix", "saradomin", "zamorak"], default: "guthix" },
     tier: { type: "choice", label: "Kit tier", choices: ["any", ...TIERS], default: "any" },
     again: { type: "boolean", label: "Join again after a game", default: false },
-  },
-  prepare({ state, params }) {
-    M.assignTierKit(state, { tier: TIERS.includes(params.tier) ? params.tier : pick(TIERS), excludeF2p: true, emptySlots: ["cape", "head"] });
-  },
-  // Non-combat items stay out of the arena (the portal refuses them): the kit carries no food.
-  adjustKit({ data }, kit) {
-    kit.inventory = (kit.inventory ?? []).filter((entry) => !data.isFood(entry?.id));
-  },
-  // No food goes in (the portal refuses it), so running out is no reason to retreat: in the lobby,
-  // the waiting rooms or the arena it plays on (a retreat would undo its portal click every turn).
-  defensive() {
-    return { handled: false, status: "running" };
   },
   play,
 });

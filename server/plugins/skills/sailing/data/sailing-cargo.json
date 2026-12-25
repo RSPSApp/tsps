@@ -6,6 +6,7 @@
     { "slot": 3, "name": "Crowbar", "give": [31807], "accept": [31807], "refuseIfHeld": true, "unlockVarbits": {"18314": 50, "18317": 20} },
     { "slot": 4, "name": "Diving gear", "give": [7534, 7535], "accept": [7534, 7535], "unlockVarbits": {"18314": 50, "1895": 40} }
   ],
+  "unstorable": [32370, 32373, 32376, 32379, 32382, 32385],
   "categories": {
     "salvage": {
       "lostOnRecovery": true,
@@ -41,6 +42,10 @@
         "Ironwood repair kit", "Rosewood repair kit", "Granite cannonball",
         "Bronze cannonball", "Iron cannonball", "Steel cannonball", "Mithril cannonball",
         "Adamant cannonball", "Rune cannonball", "Dragon cannonball",
+        "Bronze chainshot cannonball", "Iron chainshot cannonball", "Steel chainshot cannonball", "Mithril chainshot cannonball",
+        "Adamant chainshot cannonball", "Rune chainshot cannonball", "Dragon chainshot cannonball",
+        "Bronze incendiary cannonball", "Iron incendiary cannonball", "Steel incendiary cannonball", "Mithril incendiary cannonball",
+        "Adamant incendiary cannonball", "Rune incendiary cannonball", "Dragon incendiary cannonball",
         "Beer glass", "Grog", "Cider", "Whirlpool surprise", "Kraken ink stout",
         "Perildance bitter", "Trawler's trust", "Horizon's lure",
         "Fish offcuts", "Fine fish offcuts", "Camphor crate", "Ice cooler", "Fish crate (empty)"

@@ -70,3 +70,42 @@ test('the receive action alone cannot award seeds for an unqualified flower',t=>
  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.MARIGOLDS),1);
  assert.equal(f.player.getPacketSender().getVarbit(967),1);
 });
+// Quest Helper: varbit 967 is 2 with the marigold in the ground and 3 with it picked; 969/970 and 974/975 are the onions' and the cabbages' two allotments.
+const farming=()=>({F:require('../plugins/skills/farming/Patches.Farming'),D:require('../plugins/skills/farming/Data.Farming'),M:require('../plugins/skills/farming/Model.Farming')});
+function patchIn(type,[x1,y1,x2,y2]){return farming().D.CACHE.patches.find(p=>p.type===type&&p.z===0&&p.x>=x1&&p.x<=x2&&p.y>=y1&&p.y<=y2);}
+function sow(f,patch,seed,amount,{weeds=0}={}){
+ const {F,D,M}=farming(),farm=F.farmFor(f.player);
+ farm.patches[D.patchKey(patch)]={...M.emptyPatch(Date.now(),farm),weeds};
+ f.player.getInventory().add(new h.core.Item(seed,amount),false);f.player.getInventory().add(new h.core.Item(h.core.ItemIdentifiers.SEED_DIBBER,1),false);
+ f.player.moveTo(new h.core.Location(patch.x-1,patch.y,0));
+ const location=new h.core.Location(patch.x,patch.y,0),object=new h.core.GameObject(patch.id,location,10,0,null);
+ assert.equal(h.PM.emitItemOnObject({player:f.player,itemId:seed,itemSlot:f.player.getInventory().getSlot(seed),objectId:patch.id,object,location}),true);
+ h.ticks(f,5);
+}
+test('the marigold in the ground, then picked, is what the client is told of Elstan\'s task',async t=>{
+ const f=actor(t,{grown:false,flowers:false}),I=h.core.ItemIdentifiers,sent=()=>f.player.getPacketSender().getVarbit(967);
+ const {F,D}=farming(),patch=patchIn('FLOWER',[3046,3302,3062,3316]),state=()=>F.farmFor(f.player).patches[D.patchKey(patch)];
+ sow(f,patch,I.MARIGOLD_SEED,1,{weeds:3});
+ assert.ok(!state().crop);assert.equal(sent(),1,'nothing grows among the weeds');
+ sow(f,patch,I.MARIGOLD_SEED,1);
+ assert.equal(state().crop,'MARIGOLD');assert.equal(sent(),2);
+ Object.assign(state(),{status:'grown',stage:4,lives:1});
+ F.harvest(f.player,patch);
+ assert.equal(sent(),3);
+ assertReward(f,await handIn(f));
+});
+test('each onion and cabbage allotment tells of itself when its seed is in the ground, not at a click on the weeds',t=>{
+ const {F,D}=farming(),g=require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test,I=h.core.ItemIdentifiers;
+ const all=[969,970,972,973,974,975]; // live never sends 972 and 973
+ for(const [id,seed,task,varbit,ready] of [[8556,I.ONION_SEED,968,969,'onionsGrown'],[8557,I.ONION_SEED,968,970,'onionsGrown'],
+  [8554,I.CABBAGE_SEED,971,974,'cabbagesGrown'],[8555,I.CABBAGE_SEED,971,975,'cabbagesGrown']]){
+  const f=actor(t,{grown:false,flowers:false});g.vset(f.player,968,1);g.vset(f.player,971,1);
+  const patch=D.CACHE.patches.find(p=>p.id===id),told=()=>all.filter(v=>f.player.getPacketSender().getVarbit(v)===1);
+  assert.ok(patch,`patch ${id}`);
+  sow(f,patch,seed,3,{weeds:3});assert.deepEqual(told(),[],`${id} among the weeds`);
+  sow(f,patch,seed,3);assert.deepEqual(told(),[varbit],`${id} planted`);
+  assert.equal(g[ready](f.player),false);
+  Object.assign(F.farmFor(f.player).patches[D.patchKey(patch)],{status:'grown',stage:4,lives:3});
+  assert.equal(g[ready](f.player),true,`${id} grown counts for the gardener`);
+ }
+});

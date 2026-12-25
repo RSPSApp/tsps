@@ -45,12 +45,20 @@ damage dealt, and the XP paid for it, stay capped.
   (`onNpcHitModify`). Examples are the Desert Treasure II totems, and Surok's warriors in While Guthix
   Sleeps until they are weakened. The cast has already taken the heal from the roll by then, so such
   a target heals the caster, as the Wiki says.
+- A monster that is immune as the hit is rolled (`onNpcImmune`, `NPC.setTakesNoDamage`) has its
+  hitsplats capped to 0 (`HitDamage.capTo`), which keeps the roll, so the heal is the same.
 - A monster under attack immunity (`TimerKey.ATTACK_IMMUNITY`) can't be attacked at all
   (`TARGET_IS_IMMUNE`), so no cast reaches it and it gives no heal.
 - The bloodbark armour's top-up and the blood ancient sceptre's overheal scale the same roll
   ([bloodbark-armour.md](bloodbark-armour.md)).
-- Not modelled: monsters immune to life leech, which the Blood spells page lists (Zebak, the Desert
-  Treasure II wights, Sotetseg, the Wardens).
+- Monsters immune to life leech, which the Blood spells page lists: Zebak, Sotetseg, Elidinis' and
+  Tumeken's Wardens and the Desert Treasure II wights (Persten's Wighted Leech is one, by the Wiki's
+  Wight page). The [Life leech](https://oldschool.runescape.wiki/w/Life_leech) page adds the totems of the
+  Nightmare and Phosani's Nightmare, and Lowerniel Drakan in "the finale of The Blood Moon Rises", which we take as
+  his last fight only (npc 16204). They take the damage, but the cast heals nothing, bloodbark's and the Ancient
+  sceptre's extra included, and "You drain some of your opponent's health." isn't sent for them: the page ties that
+  line to "activation of the life leech effect". `SpellExemptNpcs.plugin.js` holds the list. The Wardens'
+  core and the Wardens of the Deadman breaches aren't on the Wiki's list, so they still heal.
 - Between players, the heal is taken at the roll, before the protection prayer's cut at the hit. No
   source covers this.
 
@@ -75,10 +83,9 @@ area sound (227, range 10) at its own tile.
 Every Ancient combat spell sends its landing on the cast tick, delayed to the landing: each
 victim's impact (or splash) graphic, its block animation (even on a victim the hit then kills) and
 its impact (or spellfail) area sound, each delayed by 46 + 10 client cycles a tile, measured as the
-hit delay is (to a barrage's primary target's south-west tile, to the nearest tile otherwise): 56 at
-1 tile, 146 at 10. Recorded bursts on large monsters time to the south-west tile as barrages do (see
-Left out); they keep the nearest tile here, as the Wiki's
-[Hit delay](https://oldschool.runescape.wiki/w/Hit_delay) page names only barrages as the exception. A burst or barrage's caught victims land with the primary target, on the primary
+hit delay is (to a burst's or barrage's primary target's south-west tile, to the nearest tile otherwise): 56 at
+1 tile, 146 at 10. The Wiki's [Hit delay](https://oldschool.runescape.wiki/w/Hit_delay) page names only
+barrages as the exception; the recorded bursts (see Evidence) are followed over it. A burst or barrage's caught victims land with the primary target, on the primary
 target's tick, whatever their own distance.
 
 Each spell's impact graphic and travel projectile. Every projectile is launched at cycle 51, lands
@@ -140,22 +147,19 @@ spell's.
   Ice Barrage that landed on five victims and one that missed all five, each victim with its own
   impact or splash graphic and sound.
 
+- Ice Bursts on large monsters are timed to the south-west tile, in three recordings and with every cast where
+  that differs from the nearest tile: rsprox.net 3273 (revision 234, a Grid Master event world, the Inferno),
+  17 casts on monsters of size 2 to 4 (tick 1897: 86 cycles, 4 tiles to a Jal-ImKot's south-west tile, where the nearest gives 56); rsprox.com
+  `4356f05d60654a6da6a829269c3b77e4` (revision 243, normal world 342), ticks 2317, 2322 and 2327 on a Nechryarch (2x2,
+  66 cycles, not 56, the hits 3 ticks later, not 2); and `6b833ac5b1b2445d84ece8d8e5d3e9f5` (revision 241, normal world 344),
+  ticks 6511 to 6531, five casts on a Pest Control Brawler (2x2, 136, not 126).
+
 ## Left out
 
-- Burst timing on large monsters. Public recording 234/3273 (Ice Bursts in the Inferno) has 28 casts
-  on monsters of size 2 to 4, and all of them delay the graphic, sound and projectile by 46 + 10 a
-  tile to the target's south-west tile, as a barrage does: on the 17 where the two rules differ,
-  none fits the nearest tile (tick 1897: 86 cycles, 4 tiles to the south-west tile of a Jal-ImKot,
-  where the nearest tile gives 56; tick 1907: 106, not 76). The hitsplats follow (+3 and +4 ticks
-  at those two casts, +2 and +3 by the nearest tile). This branch keeps the Wiki's
-  [Hit delay](https://oldschool.runescape.wiki/w/Hit_delay) rule, which names only barrages (and
-  thralls) as measured to the south-west tile, and all 28 casts come from one recording. Counting
-  bursts with barrages in `MagicCombatMethod.isBarrage` (a one-line change) would follow the
-  recording.
 - Rush and blitz timing beyond 1 tile follows 46 + 10 a tile to the nearest tile; the review of
   PR #7928 tabulated recorded Ice Rush (48 casts), Blood Blitz (138) and Ice Blitz (432) casts that
   fit it. The Smoke spells and the Shadow and Blood bursts beyond 1 tile have too few recorded
-  casts to check.
+  casts to check; those bursts follow the Ice Burst.
 - NPC casters keep presenting at the impact.
 - Shadow Barrage's impact carried height 124 on the Abyssal Sire (4 casts) and none on the ankous;
   the rule behind that is not known, so it plays at 0.

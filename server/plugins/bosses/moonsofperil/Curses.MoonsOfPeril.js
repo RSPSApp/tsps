@@ -79,8 +79,7 @@ function onPlayerHit(fight, hit) {
     const { glanceMaxHit, fullAt } = Common.data.curses.blind;
     if (Math.random() < Math.min(1, fight.condition / fullAt)) {
       const less = fight.state.clones ? glanceMaxHit * 2 / 3 : glanceMaxHit;
-      for (const part of hit.getHits()) part.setDamage(Math.max(0, part.getDamage() - Math.floor(less)));
-      hit.updateTotalDamage();
+      hit.changeRolls((rolled) => Math.max(0, rolled - Math.floor(less)));
     }
   }
   return hit.getTotalDamage();

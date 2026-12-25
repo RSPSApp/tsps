@@ -130,13 +130,18 @@ function claimable(player) {
   return storeReadable ? rows.filter((row) => remaining(player, row) > 0) : [];
 }
 
+const NOT_NOW = "You can't claim a seasonal rare right now.";
+
 /** Why this player cannot claim anything where they are, or null. */
 function refusal(player) {
   if ((player.getProfile?.() ?? MAIN_PROFILE) !== MAIN_PROFILE) return "Seasonal rares can only be claimed on your main character.";
   if (player.getArea?.() != null || player.busy?.() || api.getCombatFactory().inCombat(player)) {
-    return "You can't claim a seasonal rare right now.";
+    return NOT_NOW;
   }
-  return null;
+  // "seasonal-rares:can-claim" { player, allow, message }: places that hold the player's things without being an area.
+  const request = { player, allow: true, message: NOT_NOW };
+  api.emitCustomEvent("seasonal-rares:can-claim", request);
+  return request.allow ? null : request.message;
 }
 
 function itemName(row) {

@@ -36,3 +36,9 @@ From the [Tekton](https://oldschool.runescape.wiki/w/Tekton) page:
   The page doesn't say whether that's 5% of his current or his base Defence. We use current,
   as the specials themselves do.
 - A Bandos godsword special that fails to land drains 10 levels instead, in Warstrike's order.
+
+## Guardians (Chambers of Xeric)
+
+A Guardian takes no damage without a pickaxe, but a dragon warhammer special that would have dealt some still drains its
+usual 30%: the special "applies before the attack's damage roll is reduced to zero"
+([Guardian](https://oldschool.runescape.wiki/w/Guardian_(Chambers_of_Xeric)), citing Mod Ash).

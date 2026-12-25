@@ -103,7 +103,7 @@ function elysianCut(player, damage) {
 function hurtPlayer(player, amount) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   return damage;
 }
 
@@ -111,20 +111,24 @@ function message(key, values = {}) {
   return data.messages[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 }
 
+/** Whether the player's Slayer task lets them fight Cerberus. */
+function onTask(player, npc) {
+  return Boolean(npc?.__echoCerberus) || onTaskAt(player, npc.getLocation());
+}
+
 /**
- * Whether the player's Slayer task lets them fight Cerberus (a hellhound or Cerberus task). Only
- * her attacking form carries the hellhound task in the cache (param 50), so she is asked about
+ * Whether the player's Slayer task lets them fight a Cerberus at `location` (a hellhound or Cerberus task), there or
+ * yet to respawn. Only her attacking form carries the hellhound task in the cache (param 50), so she is asked about
  * as that form wherever she is sitting.
  */
-function onTask(player, npc) {
-  if (npc?.__echoCerberus) return true;
-  const request = { player, npcId: ids.npcs.attacking, location: npc.getLocation(), onTask: false };
+function onTaskAt(player, location) {
+  const request = { player, npcId: ids.npcs.attacking, location, onTask: false };
   api.emitCustomEvent("slayer:on-task", request);
   return request.onTask === true;
 }
 
 module.exports = {
-  init, later, toLocation, randomInt, isCerberus, isSoul, distanceToFootprint, tileGraphic, hurtPlayer, elysianCut, message, onTask,
+  init, later, toLocation, randomInt, isCerberus, isSoul, distanceToFootprint, tileGraphic, hurtPlayer, elysianCut, message, onTask, onTaskAt,
   KILLS_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

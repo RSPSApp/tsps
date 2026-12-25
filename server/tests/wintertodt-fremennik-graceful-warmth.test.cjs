@@ -16,7 +16,7 @@ const NAMES = { hood: /^Graceful hood$/, gloves: /^Graceful gloves$/, top: /^Gra
 async function wearing(t, pieces) {
   const s = await scenario(t, { at: [1630, 3944], inventory: Object.values(pieces).map((id) => [id, 1]) });
   const run = await s.run(async (sdk) => {
-    for (const piece of Object.keys(pieces)) await sdk.actions.equipItem(NAMES[piece]);
+    for (const piece of Object.keys(pieces)) await sdk.client.actions.equipItem(NAMES[piece]);
   }, { maxTicks: 60 });
   assert.equal(run.reached, true, run.why);
   const worn = s.player.getEquipment().getItems().map((item) => item?.getId?.() ?? -1).filter((id) => id > 0);

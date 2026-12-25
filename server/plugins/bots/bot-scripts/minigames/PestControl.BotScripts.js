@@ -13,7 +13,6 @@
 // trigger (pest-control-landers, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
-const Briefing = require("../Briefing.BotScripts");
 
 const OUTPOST = [2626, 2632, 2682, 2681];
 const ISLAND = [2616, 2556, 2691, 2624];
@@ -146,7 +145,7 @@ function play(ctx, nowMs) {
   const memo = ctx.minigame.memo;
   if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
   const here = S.client.read.location(self);
-  if (M.inBox(here, ISLAND, 0) && Briefing.instance(S, self) != null) {
+  if (M.inBox(here, ISLAND, 0) && ctx.params.briefing?.instance != null) {
     if (!memo.played) Object.assign(memo, { played: true, dead: new Set(), open: null, last: null, post: null });
     return island(ctx, here, nowMs);
   }
@@ -163,16 +162,12 @@ const pestControl = M.defineMinigameScript({
   name: "Pest Control",
   description:
     "Plays Pest Control: crosses its lander's gangplank, then on the island defends the Void Knight or takes a portal " +
-    "(an open one first, spinners first) through the fort's gates. Kitted for its lander's level.",
+    "(an open one first, spinners first) through the fort's gates. The plan kits it for its lander's level.",
   activity: "pest-control",
   params: {
     lander: { type: "choice", label: "Lander", choices: Object.keys(LANDERS), default: "novice" },
     role: { type: "choice", label: "Role", choices: ["any", "attacker", "defender"], default: "any" },
     again: { type: "boolean", label: "Board again after a game", default: false },
-  },
-  prepare({ state, params }) {
-    const lander = LANDERS[params.lander] ?? LANDERS.novice;
-    M.assignTierKit(state, { tier: lander.tier, band: lander.band, excludeF2p: true });
   },
   play,
 });

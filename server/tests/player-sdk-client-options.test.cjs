@@ -19,7 +19,7 @@ function multiNpc(core) {
     const [a, b] = type.transforms.map((form) => (form === -1 ? null : NpcDefinition.forId(form)));
     const nameOf = (definition) => definition?.getName?.();
     if (nameOf(a) && nameOf(b) && nameOf(a) !== nameOf(b) && nameOf(a) !== "null" && nameOf(b) !== "null") {
-      return { id, varbit: type.transformVarbit, forms: [nameOf(a), nameOf(b)] };
+      return { id, varbit: type.transformVarbit, forms: [nameOf(a), nameOf(b)], formIds: type.transforms.slice(0, 2) };
     }
   }
   throw new Error("no multi-NPC with two named forms in the cache");
@@ -34,12 +34,16 @@ test("a multi-NPC is read in the form its varbit gives, as the client draws it",
   const npc = s.core.PluginManager.spawnNpc({ id: multi.id, x: AT[0] + 2, y: AT[1], z: 0, wanderRadius: 0 }, "ClientOptionsTest");
   t.after(() => npc?.isRegistered?.() && s.core.PluginManager.removeNpc(npc));
   const nameShown = () => s.sdk.client.read.getNearbyNpcs().find((entry) => entry.index === npc.getIndex())?.name;
+  // Quest Helper asks for both: the type's id and the shown form's (NPC.getId and NPC.getComposition().getId in RuneLite).
+  const helperIds = () => { const seen = s.sdk.client.read.getQuestHelperSnapshot().npcs.find((entry) => entry.index === npc.getIndex()); return [seen.id, seen.transformedId]; };
   s.player.getPacketSender().sendVarbit(multi.varbit, 0);
   tick(s.core, 2);
   assert.equal(nameShown(), multi.forms[0]);
+  assert.deepEqual(helperIds(), [multi.id, multi.formIds[0]]);
   s.player.getPacketSender().sendVarbit(multi.varbit, 1);
   tick(s.core);
   assert.equal(nameShown(), multi.forms[1], "the form follows the varbit the client was sent");
+  assert.deepEqual(helperIds(), [multi.id, multi.formIds[1]]);
 });
 
 test("no NPC or ground item click while the client hides those options", async (t) => {
@@ -91,7 +95,7 @@ test("a travel click on an NPC takes the option's own slot, not its place among 
   assert.ok(attackSlot >= 0 && pickpocketSlot > attackSlot && pickpocketSlot < 5, `a Man has Attack before Pickpocket: ${actions}`);
   npc.setEnabledOps(0x1f & ~(1 << attackSlot));
   tick(s.core, 2);
-  const travel = require("../plugins/player-sdk/Travel.PlayerSdk").createTravel(s.core);
+  const travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk").createTravel(s.core);
   const thing = travel.nearby(s.player, 10).npcs.find((entry) => entry.index === npc.getIndex());
   assert.ok(thing && !thing.options.includes("Attack"), `Attack hidden: ${thing?.options}`);
   assert.equal(travel.clickPacket(s.player, { kind: "npc", thing, option: "Pickpocket" }).clickType, pickpocketSlot + 1,

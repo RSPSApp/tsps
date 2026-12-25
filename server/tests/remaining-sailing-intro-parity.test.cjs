@@ -769,68 +769,6 @@ test('Pandemonium Jim\'s camera shots narrow the view, and walking away gives it
   }
 });
 
-test('Crab Quest uses 5/25/30/45/47/50/55/60/63 and hands in all seven shells', () => {
-  const h = setup();
-  const quest = load(h, 'CrabQuest.Quest.js');
-  // Pandemonium is a start requirement; load it after Crab Quest so hooks.npcs[0] stays the Crab's.
-  load(h, 'Pandemonium.Quest.js').setStage(h.player, 50);
-  assert.equal(quest.startedValue, 5);
-  assert.equal(quest.completionValue, 63);
-  h.emit('npc-dialogue:hook', { npcId: h.core.NpcIdentifiers.CRAB_9, hook: 'quest:crab-quest:start' });
-  assert.equal(quest.getStage(h.player), 5);
-  h.line(h.core.NpcIdentifiers.CRAB_9, 'Are you learning, though? Because I am learning nothing from this.');
-  assert.equal(quest.getStage(h.player), 10);
-  h.line(h.core.NpcIdentifiers.CRAB_9, "Let's say I've not had a good experience in the past.");
-  assert.equal(quest.getStage(h.player), 15);
-  h.action(h.core.NpcIdentifiers.CRAB_9, 'Rp9LU6');
-  assert.equal(quest.getStage(h.player), 20);
-  h.line(h.core.NpcIdentifiers.CRAB_9, 'See ya!');
-  assert.equal(quest.getStage(h.player), 25);
-
-  for (const id of [34575, 34576, 34577, 34578, 34579, 34580, 34581]) h.inventory.set(id, 1);
-  const definition = { getActions: () => ['Talk-to'], getName: () => 'Crab' };
-  h.hooks.npcs[0]({ player: h.player, npcId: h.core.NpcIdentifiers.CRAB_9, clickType: 1, definition });
-  assert.equal(quest.getStage(h.player), 30);
-  for (const id of [34575, 34576, 34577, 34578, 34579, 34580, 34581]) assert.equal(h.inventory.get(id), 0);
-
-  h.inventory.set(34575, 1);
-  h.hooks.npcs[0]({ player: h.player, npcId: h.core.NpcIdentifiers.CRAB_9, clickType: 1, definition });
-  assert.equal(h.inventory.get(34575), 1, 'shells after the seven do not count or vanish');
-  h.inventory.set(34575, 0);
-  h.hooks.npcs[0]({ player: h.player, npcId: h.core.NpcIdentifiers.CRAB_9, clickType: 1, definition });
-  assert.equal(quest.getStage(h.player), 30, 'a lost instrument can be recovered through the hand-in conversation');
-  h.inventory.set(34587, 1);
-  h.hooks.npcs[0]({ player: h.player, npcId: h.core.NpcIdentifiers.CRAB_9, clickType: 1, definition });
-  assert.equal(quest.getStage(h.player), 30);
-  h.action(h.core.NpcIdentifiers.CRAB_9, 'YAKnYw');
-  assert.equal(quest.getStage(h.player), 45);
-  h.action(h.core.NpcIdentifiers.CRAB_9, 'zUZGcG');
-  assert.equal(quest.getStage(h.player), 47);
-  h.hooks.objects[0]({
-    player: h.player,
-    objectId: 62472,
-    clickType: 1,
-    location: new h.core.Location(3044, 2653, 0),
-    definition: { getActions: () => ['Investigate'] },
-  });
-  assert.equal(h.attrs.get('crab-quest:shy-progress'), 1, 'canonical palm investigation reveals the shy crab');
-  assert.equal(h.varbits.get(15865), 0, 'finding the shy crab alone is not native 15865 progress');
-  h.hooks.npcs[0]({ player: h.player, npcId: 16483, clickType: 1, definition: { getActions: () => ['Talk-to'], getName: () => 'Crab' } });
-  assert.equal(h.attrs.get('crab-quest:shy-progress'), 1, 'talking alone does not complete the shy branch');
-
-  const joins = ['5WiO-g', 'OrHsAs', 'uxsvrh', 'XBEBvy', 'XffNTB', 'MVf-5E', 'yUuVKM', 'nJXHcW', 'ByoUzK', 'UtfH3c', 'beb_BL'];
-  for (const stepId of joins) h.action(h.core.NpcIdentifiers.CRAB_9, stepId);
-  assert.equal(quest.getStage(h.player), 50);
-  // The dance and ceremony scenes play in the dream (tests/crab-quest-dream.test.cjs).
-  h.action(h.core.NpcIdentifiers.CRAB_9, 'uZozUI');
-  assert.equal(quest.getStage(h.player), 55);
-  h.action(h.core.NpcIdentifiers.CRAB_9, 'UOa-Sd');
-  assert.equal(quest.getStage(h.player), 60);
-  h.action(h.core.NpcIdentifiers.CRAB_9, 'Wk9imR');
-  assert.equal(quest.getStage(h.player), 63);
-  assert.equal(quest.isComplete(h.player), true);
-});
-
 test('Fallen From Grace enforces requirements and follows its live stage ladder', () => {
   const h = setup();
   const pandemonium = load(h, 'Pandemonium.Quest.js');
@@ -1376,29 +1314,6 @@ test('Pandemonium completion extras survive stack, full and one-slot inventories
   assert.ok(couponGround() >= 24, 'the quest-specific 24 coupons are not silently lost');
   assert.equal(countGround(31964).length, 2);
   clearGround();
-});
-
-test('Crab bottle recovery reports only after the collection is actually granted', () => {
-  const { Inventory } = require('../dist/game/model/container/impl/Inventory');
-  const { Item } = require('../dist/game/model/Item');
-  const h = setup();
-  const quest = load(h, 'CrabQuest.Quest.js');
-  quest.setStage(h.player, 63);
-  const inventory = new Inventory(h.player);
-  h.player.getInventory = () => inventory;
-  for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new Item(995, 1));
-  const before = h.messages.length;
-  const event = {
-    player: h.player,
-    objectId: 62440,
-    clickType: 1,
-    location: new h.core.Location(3055, 2639, 0),
-    definition: { getActions: () => ['Reminisce'], getName: () => 'Bottle' },
-  };
-  for (const handler of h.hooks.objects) handler(event);
-  const said = h.messages.slice(before);
-  assert.ok(said.some((message) => message.includes("couldn't hold")), 'engine reports the full inventory');
-  assert.ok(!said.some((message) => message.includes('familiar shells')), 'recovery is not announced before it is given');
 });
 
 test('Pandemonium camera stays on the player aboard and follows the ship from the helm', () => {

@@ -2,6 +2,8 @@
  * Warriors' Guild: what the rooms share - the token ledger the staff pay out from, the ids every
  * room names, and small helpers for timing, speech and walking through the guild's doors.
  */
+const { landing } = require("../../world/Landing");
+
 let core;
 let pluginApi;
 
@@ -27,6 +29,7 @@ function init(api) {
     GHOMMAL: Npcs.GHOMMAL_3,
     HARRALLAK: Npcs.HARRALLAK_MENAROUS_5,
     SLOANE: Npcs.SLOANE_3,
+    YADECH_STRONGARM: Npcs.YADECH_STRONGARM,
     GAMFRED: Npcs.GAMFRED,
     AJJAT: Npcs.AJJAT,
     KAMFREENA: Npcs.KAMFREENA,
@@ -65,12 +68,17 @@ function credit(player, amount) {
   player.setAttribute(LEDGER_ATTRIBUTE, ledger(player) + award.points * tokenMultiplier(player));
 }
 
+/** Whether everything in the ledger fits: a stack near its limit takes no more, whatever slots are free. */
+function hasRoom(player) {
+  const amount = Math.max(1, Math.floor(ledger(player)));
+  return player.getInventory().getAddableAmount(new core.Item(ITEMS.TOKEN, amount)) >= amount;
+}
+
 /** Pays the ledger out as tokens; false when there is nowhere to put them. */
 function payOut(player) {
   const amount = ledger(player);
-  const inventory = player.getInventory();
-  if (amount <= 0 || (!inventory.contains(ITEMS.TOKEN) && inventory.getFreeSlots() === 0)) return false;
-  inventory.adds(ITEMS.TOKEN, amount);
+  if (amount <= 0 || !hasRoom(player)) return false;
+  player.getInventory().adds(ITEMS.TOKEN, amount);
   player.setAttribute(LEDGER_ATTRIBUTE, 0);
   return true;
 }
@@ -104,12 +112,12 @@ function at(player, x, y, z) {
   return location.getX() === x && location.getY() === y && location.getZ() === z;
 }
 
-/** The nearest NPC with this id within `range` of the player, if any. */
+/** The nearest NPC this player sees as `npcId` within `range`, if any. */
 function npcNear(player, npcId, range = 16) {
   const from = player.getLocation();
   let found = null;
   for (const npc of core.World.getNpcs()) {
-    if (!npc || npc.getId() !== npcId || npc.getLocation().getZ() !== from.getZ()) continue;
+    if (!npc || npc.getContentId(player) !== npcId || npc.getLocation().getZ() !== from.getZ()) continue;
     if (npc.getLocation().getDistance(from) <= range) found = npc;
   }
   return found;
@@ -178,8 +186,8 @@ function crossDoor(player, door, to) {
   player.getPacketSender().sendObjectRemoval(door);
   const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
   // 30 client cycles is one tick; the task moves the player once it has played out.
-  core.TaskManager.submit(new core.ForceMovementTask(player, 2,
-    new core.ForceMovement(from, tile(dx, dy), 0, 30, direction, WALK_ANIMATION)));
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, 2,
+    new core.ForceMovement(from, tile(dx, dy), 0, 30, direction, WALK_ANIMATION)), player));
   later(player, 3, () => player.getPacketSender().sendObject(door));
 }
 
@@ -220,7 +228,7 @@ function damage(player, amount) {
 }
 
 module.exports = {
-  init, ITEMS, NPCS, LEDGER_ATTRIBUTE, ledger, credit, tokenMultiplier, payOut, baseLevel, later, every, tile, at,
+  init, ITEMS, NPCS, LEDGER_ATTRIBUTE, ledger, credit, tokenMultiplier, hasRoom, payOut, baseLevel, later, every, tile, at,
   npcNear, talk, npcSays, playTranscript, crossDoor, spawnFor, despawn, wearing, wearsAttackCape, random, damage,
   get core() { return core; },
   /** A custom event for content outside the guild (a league's Warriors' Guild tasks). */

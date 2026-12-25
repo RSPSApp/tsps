@@ -19,7 +19,7 @@ const META = "crystal-harpoon";
 
 before(async () => {
   await CachePipeline.initialize();
-  const api = { core, emitCustomEvent() {}, onItemAction() {}, onItemOnItem() {} };
+  const api = { core, emitCustomEvent() {}, onItemAction() {}, onItemOnItem() {}, onCustomEvent() {}, persistAttribute() {} };
   Shared.bind(api);
   CrystalHarpoon.attach(api);
 });

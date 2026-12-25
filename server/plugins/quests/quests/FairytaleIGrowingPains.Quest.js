@@ -58,6 +58,19 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const GATEKEEPER_PAGE = "Gatekeeper";
   const QUEST_NAME = "Fairytale I - Growing Pains";
 
+  /**
+   * Each recorded line's chat head, by speaker and words (docs/quests/fairytale-i-growing-pains/README.md). Live picks
+   * the head by the rows the line fills, so a line with a name or an item in it holds its one-row head, and one that
+   * fills two boxes the head of each.
+   */
+  const CHATHEADS = require("../data/fairytale-i-chatheads.json");
+  const TALK_PAGES = new Set([
+    PAGE, GATEKEEPER_PAGE, "Fairy Nuff", "Malignius Mortifer", "Zandar Horfyre", "Martin the Master Gardener",
+    "Fairy Godfather", "Slim Louie", "Fat Rocco", "Fairy chef",
+  ]);
+  const FILLED_WORDS = /\[(?:player name|item ?\d)\]/i;
+  const GARDENER_LABEL = /^\[Gardener(?: #\d+)?\]$/;
+
   const MARTIN_NPC_ID = NpcIdentifiers.MARTIN_THE_MASTER_GARDENER; // 5832
   const FAIRY_NUFF_NPC_IDS = new Set([NpcIdentifiers.FAIRY_NUFF, NpcIdentifiers.FAIRY_NUFF_2]); // 1841, 5836
   const FAIRY_GODFATHER_NPC_IDS = new Set([
@@ -160,6 +173,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const GHOSTSPEAK_AMULET_ITEM_ID = ItemIdentifiers.GHOSTSPEAK_AMULET; // 552
   const SPADE_ITEM_ID = ItemIdentifiers.SPADE; // 952
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
+  const SCROLL_SECATEURS_ZOOM = 400;
+  const SCROLL_SECATEURS_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 154; // quest complete 3
+  const SYNTH_SECATEURS = 1106; // ft_secateurs
   const SECATEURS_PRICE = 40000;
   const SECATEURS_BUY_OPTION = "Ok, great.";
 
@@ -188,15 +205,15 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
 
   /**
    * The Wiki's ordered nature-item list. The varbit is the row's index from 0. The journal and
-   * Malignius name the items as live does where a capture shows them (rows 11-13, 18-20); the
+   * Malignius name the items as live does where a capture shows them (rows 3-5 and 11-20); the
    * other names are Ours.
    */
   const NATURE_ITEMS = [
     { id: ItemIdentifiers.WHITE_BERRIES, name: "white berries" },
-    { id: ItemIdentifiers.MORT_MYRE_PEAR, name: "a mort myre pear" },
-    { id: ItemIdentifiers.MORT_MYRE_STEM, name: "a mort myre stem" },
-    { id: ItemIdentifiers.MORT_MYRE_FUNGUS, name: "a mort myre fungus" },
-    { id: ItemIdentifiers.NATURE_TALISMAN, name: "a nature talisman" },
+    { id: ItemIdentifiers.MORT_MYRE_PEAR, name: "a Mort Myre pear" },
+    { id: ItemIdentifiers.MORT_MYRE_STEM, name: "a Mort Myre stem" }, // e0026b10 ticks 2024, 2072
+    { id: ItemIdentifiers.MORT_MYRE_FUNGUS, name: "a Mort Myre mushroom" }, // e0026b10
+    { id: ItemIdentifiers.NATURE_TALISMAN, name: "a Nature talisman" }, // e0026b10
     { id: ItemIdentifiers.AVANTOE, name: "clean avantoe" },
     { id: ItemIdentifiers.IRIT_LEAF, name: "clean irit leaf" },
     { id: ItemIdentifiers.BLUE_DRAGON_SCALE, name: "a blue dragon scale" },
@@ -205,10 +222,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     { id: ItemIdentifiers.POTATO_CACTUS, name: "a Potato cactus" }, // 1001455 tick 1943
     { id: ItemIdentifiers.CRUSHED_GEM, name: "a crushed gemstone" }, // 1001455 tick 1943
     { id: ItemIdentifiers.SNAPDRAGON, name: "some Snapdragon" }, // 1001455 tick 1943
-    { id: ItemIdentifiers.SUPERCOMPOST, name: "supercompost" },
-    { id: ItemIdentifiers.VOLENCIA_MOSS, name: "clean volencia moss" },
-    { id: ItemIdentifiers.BABYDRAGON_BONES, name: "babydragon bones" },
-    { id: ItemIdentifiers.UNCUT_DIAMOND, name: "an uncut diamond" },
+    { id: ItemIdentifiers.SUPERCOMPOST, name: "a bucket of supercompost" }, // 6b502198 ticks 4069, 4127
+    { id: ItemIdentifiers.VOLENCIA_MOSS, name: "some Volencia moss" }, // 6b502198
+    { id: ItemIdentifiers.BABYDRAGON_BONES, name: "some baby dragon bones" }, // 6b502198
+    { id: ItemIdentifiers.UNCUT_DIAMOND, name: "an uncut diamond" }, // cb8f268e tick 9602
     { id: ItemIdentifiers.RAW_CAVE_EEL, name: "a raw cave eel" }, // ticks 2413, 2480
     { id: ItemIdentifiers.EDIBLE_SEAWEED, name: "some edible seaweed" }, // ticks 2413, 2480
     { id: ItemIdentifiers.OYSTER, name: "an unopened oyster" }, // ticks 2413, 2480
@@ -219,8 +236,8 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     { id: ItemIdentifiers.RAW_SLIMY_EEL, name: "a raw slimy eel" },
     { id: ItemIdentifiers.GRAPES, name: "grapes" },
     { id: ItemIdentifiers.UNCUT_RUBY, name: "an uncut ruby" },
-    { id: ItemIdentifiers.JOGRE_BONES, name: "jogre bones" },
-    { id: ItemIdentifiers.KING_WORM, name: "a king worm" },
+    { id: ItemIdentifiers.JOGRE_BONES, name: "some Jogre bones" },
+    { id: ItemIdentifiers.KING_WORM, name: "a kingworm" },
     { id: ItemIdentifiers.SNAPE_GRASS, name: "snape grass" },
     { id: ItemIdentifiers.LIME, name: "a lime" },
   ];
@@ -233,6 +250,11 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const COMPLETE_ACTION_ID = "Z_ZWiI";
   const LOST_SECATEURS_CONDITION_ID = "jC0-xh";
 
+  /** Combat from the Wiki's transcript; Farming from an editor's comment in its quest page's source. b85fec74 has 30 and gets no box. */
+  const RECOMMENDED_COMBAT = 50;
+  const RECOMMENDED_FARMING = 30;
+  const START_PROMPT = "Start the Fairytale I - Growing Pains quest?";
+  const START_WARNING_STEP_ID = "i_bts5";
   const START_HOOK = "quest:fairytale-i-growing-pains:start";
   const GARDENER_QUESTION = "Are you a member of the Group of Advanced Gardeners?";
   const GARDENER_REPORTED_ACTION = "fairytale-i-growing-pains:gardener-reported";
@@ -266,6 +288,15 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const NUFF_INITIAL_VARIANT = "initial-dialogue-before-fairytale-part-1";
   const NUFF_SUBSEQUENT_VARIANT = "initial-dialogue-before-fairytale-part-1-subsequent-dialogue";
   const NATURE_SPIRIT_LOST_VARIANT = "in-the-nature-grotto-talking-to-the-nature-spirit-after-losing-the-secateurs";
+
+  /**
+   * Options the player says aloud and the Wiki's transcript leaves unsaid: Martin's (b85fec74 tick 605) and the
+   * Godfather's (tick 1470). "Oh dear..." shares Martin's menu; no public recording picks it (inferred).
+   */
+  const SPOKEN_OPTIONS = {
+    "starting-the-quest": new Set(["Anything I can help with?", "Oh dear. I hope you can sort them out by yourself."]),
+    "entering-zanaris-talking-to-the-fairy-godfather": new Set(["Where's the Fairy Queen?"]),
+  };
 
   /**
    * The transcript's quest=No options, which the export leaves empty: each plays its branch from
@@ -521,7 +552,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     const { player, npcId } = event;
     const text = rawText(event);
     if (GARDENER_NPC_IDS.has(npcId) || INVALID_GARDENER_NPC_IDS.has(npcId)) {
-      if (/^\[Gardener(?: #\d+)?\]$/.test(event.step?.speaker ?? "")) event.speakerName = event.definition.getName();
+      if (GARDENER_LABEL.test(event.step?.speaker ?? "")) event.speakerName = event.definition.getName();
       return;
     }
     fillItems(event);
@@ -597,6 +628,32 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   function handleDialogueLine(event) {
     if (onPage(event)) handleQuestLine(event);
     handleOwnPageLine(event);
+    setChathead(event);
+  }
+
+  function speakerOf({ step, definition }) {
+    if (step.player !== undefined) return "player";
+    if (GARDENER_LABEL.test(step.speaker ?? "")) return "gardener";
+    return step.speaker ?? definition?.getName?.();
+  }
+
+  function setChathead(event) {
+    if (!event.pages?.some(({ page }) => TALK_PAGES.has(page))) return;
+    const words = String(rawText(event)).replace(/\s+/g, " ").trim();
+    const speaker = speakerOf(event);
+    // The shared chathead-animations.json is read first; this quest's own recordings go before it.
+    const head = CHATHEADS[`${speaker} to ${event.definition?.getName?.()}`]?.[words] ?? CHATHEADS[speaker]?.[words];
+    if (head === undefined) return;
+    const { ChatTextLayout } = api.core;
+    if (Array.isArray(head)) {
+      const [first, second] = ChatTextLayout.pages(event.text);
+      event.text = first;
+      event.expression = head[0];
+      event.steps = [{ ...event.step, text: second, expression: head[1] }];
+      return;
+    }
+    const shown = event.text.replace(/\[player name\]/gi, event.player.getDisplayName());
+    event.expression = FILLED_WORDS.test(words) ? head + ChatTextLayout.wrap(shown).length - 1 : head;
   }
 
   function startQuest(player) {
@@ -670,12 +727,21 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     return null;
   }
 
+  /** Puts the player's own line before the answer to an option live has them say. */
+  function speakOption(event) {
+    const page = event.pages?.find(({ page: name }) => name === PAGE);
+    const variant = page && Object.keys(SPOKEN_OPTIONS).find((name) => SPOKEN_OPTIONS[name].has(event.option));
+    if (!variant) return;
+    event.steps = [{ player: event.option }, ...findOption(ownPageSteps(PAGE, variant), event.option)];
+  }
+
   function handleDialogueChoice(event) {
     const { player, npc, npcId, option, definition } = event;
     if (npcId === MALIGNIUS_NPC_ID) {
       if (option === SECATEURS_BUY_OPTION) secateursPurse.set(player, readPurse(player));
       else secateursPurse.delete(player);
     }
+    speakOption(event);
     const own = ownPageFor(npcId, definition);
     if (!own?.options.includes(option)) return;
     // Nuff's first-meeting menu shares the subsequent menu's healing and goodbye branches.
@@ -685,8 +751,23 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     if (playOwnOption(player, npc, npcId, own.page, own.variant, option)) event.end = true;
   }
 
+  /**
+   * The box before Martin's offer. Recorded for a low skill (e0026b10 tick 433); the Wiki has the one for both. The
+   * combat sentence alone is other quests' wording for a player who only lacks that (Dragon Slayer I).
+   */
+  function startWarning(player) {
+    const skills = player.getSkillManager();
+    const lowSkill = skills.getMaxLevel(Skill.FARMING) < RECOMMENDED_FARMING;
+    if (skills.getCombatLevel() >= RECOMMENDED_COMBAT) {
+      return lowSkill ? "Before starting this quest, be aware that one or more of your skill levels are lower than recommended." : null;
+    }
+    return `Before starting this quest, be aware that your combat level is lower than the recommended level of ${RECOMMENDED_COMBAT}.`
+      + (lowSkill ? " One or more of your skill levels are also lower than recommended." : "");
+  }
+
   /** Malignius's necromancy questions come back without the one just asked (2031, 2038, 2052). */
   function handleMenu(notice) {
+    if (notice.npcId === MARTIN_NPC_ID && notice.prompt === START_PROMPT) notice.warning = startWarning(notice.player);
     if (notice.npcId !== MALIGNIUS_NPC_ID || !notice.chosen) return;
     const options = notice.options ?? [];
     if (!options.some((option) => option.text === MALIGNIUS_NECROMANCY_LAST)) return;
@@ -745,6 +826,11 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     if (event.action === GARDENER_REPORTED_ACTION) {
       event.handled = true;
       recordGardener(event);
+      return;
+    }
+    if (stepId === START_WARNING_STEP_ID) {
+      // startWarning has shown it, in the words for this player.
+      event.handled = true;
       return;
     }
     if (stepId === GROVE_ENTER_ACTION_ID) {
@@ -905,7 +991,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     startTranscript(api, player, GATEKEEPER_NPC_ID, PAGE, variant);
   }
 
-  /** The Queen's secateurs are the kill's proof: stage 80 once they are taken (3997), by hand or Telekinetic Grab. */
+  /** The Queen's secateurs are the kill's proof: stage 80 once they are taken (3997), by hand only (Wiki). */
   function handleItemTaken({ player, itemId, amount }) {
     if (itemId !== QUEENS_SECATEURS_ITEM_ID || !(amount > 0)) return;
     if (quest.getStage(player) !== STAGE_HAS_MAGIC_SECATEURS) return;
@@ -1106,6 +1192,9 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     // The scroll (4181): the Queen's secateurs as its model, "Some Magic Secateurs" after the XP.
     rewardItemLabel: "Some Magic Secateurs",
     scrollItemId: QUEENS_SECATEURS_ITEM_ID,
+    scrollItemZoom: SCROLL_SECATEURS_ZOOM,
+    scrollItemPosition: SCROLL_SECATEURS_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -1120,6 +1209,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
       && quest.getStage(player) === LEGACY_STAGE_COMPLETE) return true;
     return isComplete(player);
   };
+
+  // The magic secateurs swing with a sound of their own, in every style: Stab (b85fec74 ticks 2876-2894, 39e3bdf7
+  // ticks 77-228) and Slash (b85fec74 ticks 2899-2940). The stab's animation is the item's `attackAnim`.
+  api.registerWeaponProfile({ itemIds: [MAGIC_SECATEURS_ITEM_ID], attackSound: new Sound(SYNTH_SECATEURS, 1, 0, 0) });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

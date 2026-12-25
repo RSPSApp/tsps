@@ -28,6 +28,12 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **fixed** A gold room bird vanished before its flight: the flight sent only its landing spotanim, not the takeoff on the bird's own tile (delay 20, t1526, t1627) that covers the loc going a tick on until the projectile sets off at cycle 60. #6943
 - **fixed** The kebbit's jump left the player two tiles back. Live puts them on 1971,4880, beside it, with the stumble's exactmove drawing only the first two tiles (t1257), and their next run starts from there (t1301); the kebbit appears with the camera's reset four ticks on (t1261). #6943
 - **fixed** The desert boulder was a squeeze past it, either way. From the cave side it is now live's push: the player slides five tiles north with eaglepeak_desert_boulder_push and the boulder rolls a tile a tick (t3186-3193); from the eagles' side it is "Pushing the boulder from this side will just make it harder to get out." (t2942). The eyries' big openings give the player's "big drop" line (t2855, t2934, t2977), and the caves their "You enter/exit the cave." with no fade. #6943
+- **fixed** A feather put in the eagle door said "engravings", the Wiki's word. Live says "...feather-shaped indentations in the engraving." (t1194, t1936; rsprox.com d9ad5cd6 t7467, t7472; c0a13f5c t18382, t18389; 2a5cc979 t2299, t2309; 6df563b3 t755, t763).
+- **fixed** The kebbit stood still until taunted, and fled and dropped the feather a tick late. It now wanders until the stare's box, turns to the player with it and flees with its line (recordings under Capture facts).
+- **fixed** A fight with the kebbit went on after the stare and "Try something else.". It now ends there: the kebbit turns away and wanders (rsprox 243/930060, under Capture facts).
+- **fixed** A kebbit killed as it fled dropped two feathers, its own and the escape's. Now only its death drops one.
+- **fixed** A winch, eagle lever, bird feeder or silver room rock acted a tick early for a player who had just walked up, and the opening's search a tick late for one already standing there. They now follow live's arrive delay (table below).
+- **fixed** The opening searched twice a tick apart for a lost silver feather gave two. It gives one, with a full inventory too.
 - **open** The feathered journal's ground spawn in ground-items.json is on plane 0. Live has it on the eyrie's plane 3 (2004,4983,3). It is a legacy importer row with no export row behind it.
 
 ## Capture facts
@@ -47,11 +53,44 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **Silver room (t1211-1326):** in a copy. The pedestal sets 3099 to 1, the first rock (19458) to 2, the second (19461) to 3. The opening at 3 sets 4 and plays the kebbit's jump: camera, shake, its projanim 965 and spotanim 966, and the player stumbles back saying "Er...".
   - Threaten: "Hey, give me that!" said and in the chatbox, the stare's box, then Taunt / Try something else.
   - Taunt: the two lines, then it walks a tile a tick into the tunnel and drops the feather (owner only) with 3099 = 5.
+  - Six public recordings of normal worlds agree on how it moves (rsprox.com):
+
+    | Recording | Out | Seen walking | Stare's box | "Scurries away", first step | Last step | Feather, gone |
+    |---|---|---|---|---|---|---|
+    | d9ad5cd6 (rev 243) | t6773 | t6779-6797 | t6798 | t6815 | t6821 | t6822 |
+    | c0a13f5c (rev 243) | t17742 | t17746-17747 | t17750 | t17764 | t17769 | t17770 |
+    | 2a5cc979 (rev 242) | t1654 | no (5 ticks) | t1662 | t1672 | t1675 | t1676 |
+    | 6df563b3 (rev 242) | t81 | no (3 ticks) | t91 | t109 | t112 | t113 |
+    | ca4bb6bb (rev 242) | t10904 | t10907-10926 | t10930 | t10944 | t10948 | t10949 |
+    | 19639f2a (rev 242) | t9533 | t9542-9553 | t9556 | t9564 | t9568 | t9569 |
+
+    On "Hey, give me that!" only the player turns; the kebbit turns to the player with the stare's box (d9ad5cd6 t6794 and t6798, c0a13f5c t17747 and t17750) and stands still from then until it flees. It was seen up to three tiles from 1971,4881.
+  - "Try something else." in a fight, t1273-1285 of rsprox 243/930060, as read by the reviewer of #9396 (it is not on the public sites, and we have not read it):
+
+    | Tick | What happens |
+    |---|---|
+    | t1273 | the kebbit's last attack; the player then threatens it |
+    | t1275 | the stare's box; no attack while it or the menu is open |
+    | t1280 | "Try something else." |
+    | t1281-1285 | it turns away on t1281 and wanders: 1972,4881, then 1973,4880 and 1974,4879. It never attacks again |
 - **Gold room (t1376-1903):** in a copy. 3089 holds gates 1-4 (1, 2, 4, 8) and mechbirds 1-5 (16-256).
   - Levers: lever1 turns wings A and C over, lever2 C, lever3 B and D, lever4 E. At 0, C and D are open.
   - A seed in a feeder calls the bird whose rail ends there: projanim 961 out or 964 back, a landing spotanim, the camera over it, and the bird moved after its flight.
   - A shut wing turns the bird back (t1621), and the feeder's other bird comes instead (t1627).
   - The reset lever outside sets 3089 to 0.
+- **Arrive delay:** ticks from the player's last step to the loc acting, in seven public recordings of normal worlds (rsprox.com d9ad5cd6, c0a13f5c, 2a5cc979, 6df563b3, ca4bb6bb, 19639f2a, 7a913a61; revisions 242-243). 6df563b3 starts after the bronze room and the first rock. 7a913a61 has only those: winches t16294-16296, t16304-16306, t16313-16315 and t16321-16323, rock 19458 t16415-16417.
+
+  | Loc | Walked up | Already there |
+  |---|---|---|
+  | Winches 19976-19979 | 2 (d9ad5cd6 t6543-6547) | not recorded |
+  | Eagle levers 19946-19949 | 2 (d9ad5cd6 t6945-6948) | not recorded |
+  | Bird feeders | 2 (d9ad5cd6 t6987-6991) | at once (c0a13f5c t17918, t18064) |
+  | Rocks 19458, 19461 | 2 (d9ad5cd6 t6697-6700) | not recorded |
+  | Opening 19456 at 3, the kebbit due | camera 1, search 2 (d9ad5cd6 t6764-6766) | both at once (c0a13f5c t17735) |
+  | Opening 19456 before the second rock, or after the feather | 2, inferred | at once, inferred |
+  | Tunnels, pedestals, seed holder | 1, no delay | at once |
+
+  The net trap (19980) is its own case, not changed: live moves the camera on the walk's last step and starts the take two ticks on (d9ad5cd6 t6527-6529), a tick earlier than ours.
 - **Eagle door:** the bronze feather sets 3106 bit 2, the gold one bit 1, the silver one 3099 = 6; the last of the three sets 20 (t1941). Open swaps the leaf for its open loc over an invisible wall for two ticks while the player steps across (t1947, t2061).
 - **The eagle (1490):** without the disguise, the swipe; hits of 2 (t1994) and 0 (t2805) were recorded. With it, Walk-past is a four-tile walk through the eagle with the sidestep animations (t2002-2006).
 - **Disguise:** the box on Nickolaus's talk; on its continue the spare goes and the stage is 25 (t2025). Out of the cave is 30 a tick later (t2094).
@@ -61,18 +100,20 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 ## Recorded differences (Wiki wording kept)
 
 - Asyff's "Errr...what are you saying exactly?" (live: "Errr... what").
-- The door's "...indentations in the engravings." (live: "engraving", t1194, t1936).
 
 ## Not capture-verified (Wiki or Ours)
 
 - The silver pedestal's low-Hunter box; a rock out of order; reclaiming the silver feather; a second bronze or golden feather; a feeder whose bird is already there; the reset lever with nothing to reset. These are from Transcript:Eagles' Peak.
 - Ours:
+  - The arrive delay for the rocks that hold no tracks and for the opening's searches that bring no kebbit out, and no delay for a winch or feeder that does nothing.
   - "The winch doesn't seem to turn any further." for a winch before the trap is sprung (the Wiki has no line).
   - The swipe's 0-2 damage range.
   - The lower door leaf's open rotation.
   - Bird2's turn-back tile.
   - The cameras of the feeders the capture did not use.
   - The kebbit coming out again on a revisit while 3099 is 4.
+  - The kebbit's wander radius of 3 (inferred from the furthest recorded tile), and its starting a new walk while "Hey, give me that!" is open (inferred: only the end of one is recorded).
+  - What ends the stare by Escape, by walking away or by an attack. Ours: Escape and walking away end the fight as "Try something else." does. An Attack clicked after the stare began closes it on that tick, the kebbit is let go on the next, and the hit then starts a new fight.
   - The journal at 10, 30, 35 and 40.
 
 ## Runs

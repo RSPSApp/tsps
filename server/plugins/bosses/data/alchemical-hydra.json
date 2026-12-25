@@ -190,11 +190,12 @@
     "monster": "Alchemical Hydra",
     "slayerXp": 1320,
     "_slayerXp": "monsters-complete's slayer_xp",
-    "respawnTicks": 43,
-    "_respawn": "the Wiki infobox's 43 ticks. Recorded difference: rsprox shows the next Hydra 12 ticks after the dead one is removed (22 after its death sequence starts), in 150 of 155 kills.",
+    "respawnTicks": 42,
+    "leagueRespawnTicks": 12,
+    "_respawn": "rsprox: the next Hydra stands there 42 ticks after the dead one is removed on a main world (227/910176 ticks 504 and 795; the Wiki infobox says 43), and 12 after on a Raging Echoes league world (all 152 kills followed by another there).",
     "deathStartTicks": 3,
     "deathTicks": 7,
-    "_death": "rsprox: the enraged form plays hydra_stage_4_death, 3 ticks later becomes the dead form playing hydra_death, and is removed 7 ticks after that, with the fight duration and kill count (152 kills)"
+    "_death": "rsprox: the enraged form plays hydra_stage_4_death, 3 ticks later becomes the dead form playing hydra_death, and is removed 7 ticks after that, with the fight duration, kill count and loot (155 kills); npc-combat-defs.json has the enraged form's 9 death ticks, counted from the tick after the killing hit"
   },
   "messages": {
     "noTask": "You need a hydra Slayer task to fight the Alchemical Hydra.",

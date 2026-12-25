@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const { clientOf } = require("./helpers/client-fake.cjs");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
 
 const ME = { x: 100, y: 100, z: 0 };
 const BEHIND_WALL = { id: 1278, name: "Tree", x: 103, y: 100, z: 0, options: ["Chop down"], distance: 3 };

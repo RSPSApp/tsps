@@ -209,10 +209,18 @@ function cancelFor(player, message = Common.MESSAGES.challengeCancelled) {
   return changed;
 }
 
+/** Whether someone is there to answer the challenge ("player:can-answer"). */
+function canAnswer(player) {
+  const query = { player, canAnswer: true };
+  api.emitCustomEvent("player:can-answer", query);
+  return query.canAnswer;
+}
+
 function validatePair(player, target, ignoreInvite = null) {
   const pit = Common.playerPit(player);
   if (!pit || Common.playerPit(target) !== pit) return { ok: false, message: Common.MESSAGES.samePitOnly };
   if (player === target) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
+  if (!canAnswer(target)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   if (isBusy(player, ignoreInvite)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   if (isBusy(target, ignoreInvite)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   const own = Common.playerEligibility(player, pit);

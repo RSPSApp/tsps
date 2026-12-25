@@ -213,6 +213,7 @@ test("only the canonical Crumble Undead spell one-shots Vorkath's spawn", () => 
     },
     getPrayerHandler: () => ({}),
     getCombatFactory: () => ({}),
+    onNpcImmune() {},
     onNpcHitModify: (callback) => { onHit = callback; },
     onCombatHitRoll: (callback) => { onRoll = callback; },
     registerNpcCombatMethodProvider() {},
@@ -324,7 +325,7 @@ test("the protection lines go to the spam channel; only \"horribly burnt\" is a 
   const Vorkath = require("../plugins/bosses/vorkath/Combat.Vorkath");
   Vorkath.attach({
     core, getPrayerHandler: () => ({}), getCombatFactory: () => ({}),
-    onNpcHitModify() {}, onCombatHitRoll() {}, registerNpcCombatMethodProvider() {},
+    onNpcImmune() {}, onNpcHitModify() {}, onCombatHitRoll() {}, registerNpcCombatMethodProvider() {},
   });
   const { breathMessages, sendBreathLine } = Vorkath._test;
   const sent = [];

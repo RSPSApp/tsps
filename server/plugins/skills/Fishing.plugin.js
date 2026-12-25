@@ -18,7 +18,7 @@ const SpiritFlakes = require("./fishing/SpiritFlakes.Fishing");
 const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
-const { pauseForLevelUp, modalPause, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionExperience, giveBonusItem, scaledTicks } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
@@ -347,7 +347,8 @@ const FISH = Object.freeze({
   PARK_JADE: new Fish({ id: ItemIds.JADE, ...parkFind("a jade") }),
   PARK_RED_TOPAZ: new Fish({ id: ItemIds.RED_TOPAZ, ...parkFind("a red topaz") }),
   // The moon key's loop half: a tertiary, on top of the catch and its experience.
-  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a loop half of a key"), xp: 0 }),
+  // Its line is the Wiki's (Transcript:Loop half of key (moon key)). keychests/LoopHalf finds the rest of Varlamore's.
+  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a key half"), message: () => "You find a key half!", xp: 0 }),
 
   // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): 7.5 XP a catch, whatever it lands.
   // "You find <what>." is the park pond's wording, ours here (no capture of the Stranglewood).
@@ -566,6 +567,9 @@ const TOOLS = Object.freeze({
   // Wiki (Fishing): the spots never move. Captures 75, 83, 96, 792 and 1779 for the messages.
   KARAMBWAN_VESSEL: new FishingTool({
     id: ItemIds.KARAMBWAN_VESSEL, level: 65, animation: ANIM.VESSEL, fish: [FISH.KARAMBWAN],
+    // Wiki (Karambwan vessel): "players must first learn from Lubufu". The refusal is ours: neither the Wiki nor a
+    // recording has one. At his own spot he answers himself (Lubufu.TaiBwoWannaiTrio.js).
+    unlock: "karambwan_vessel", unlockMessage: "You need to learn from Lubufu how to fish for Karambwan first.",
     variants: [{ ids: [ItemIds.KARAMBWAN_VESSEL_3, ItemIds.KARAMBWAN_VESSEL], level: 1, bonus: 100 }],
     interval: KARAMBWAN_INTERVAL_TICKS, vessel: KarambwanVessel, stationary: true,
     startMessage: "You lower the Karambwan vessel.",
@@ -851,10 +855,10 @@ function findTool(player, tool) {
 }
 
 /** Ticks to the next catch roll: the tool's, as content adjusts it ("fishing:interval", a league relic's faster harpoon). */
-function catchInterval(player, tool) {
+function catchInterval(player, tool, limit = Infinity) {
   const request = { player, ticks: rollInterval(tool), tool };
   pluginApi?.emitCustomEvent("fishing:interval", request);
-  return Math.max(1, request.ticks | 0);
+  return scaledTicks(pluginApi, "Fishing", Math.min(limit, request.ticks | 0));
 }
 
 /**
@@ -913,17 +917,30 @@ function storageRoom(player, itemId) {
   return request.room;
 }
 
+/**
+ * A catch the player keeps, for the collection log: the big fish and Camdozaal's barronite handle. A chromium ingot
+ * from the Stranglewood does not fill its slot (Wiki: Chromium ingot).
+ */
+function logCatch(player, itemId, amount) {
+  if (amount > 0 && itemId !== ItemIds.CHROMIUM_INGOT) pluginApi?.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
+}
+
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
 function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefined) {
   const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
   const stored = Math.max(0, Math.min(amount, request.stored));
-  if (amount === stored) return stored;
+  const bonusAmount = request.bonusAmount ?? 0;
+  if (amount === stored) {
+    logCatch(player, itemId, stored + bonusAmount);
+    return { credited: stored, bonusAmount };
+  }
   const inventory = player.getInventory();
   const item = new Item(itemId, amount - stored);
   const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
   inventory.addItem(item);
-  return stored + accepted;
+  logCatch(player, itemId, stored + accepted + bonusAmount);
+  return { credited: stored + accepted, bonusAmount };
 }
 
 /** Messages and returns null when the player can't fish with this tool, else the variant. */
@@ -1143,14 +1160,22 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
-    if (!hasRoom(player, fish)) break;
+    if (!hasRoom(player, fish)) {
+      // Wiki (Loop half of key (moon key)): with a full inventory it falls at the player's feet.
+      if (fish === FISH.PARK_LOOP_HALF) {
+        player.getInventory().forceAdd(player, new Item(fish.id, 1));
+        spam(player, fish.message(1));
+      }
+      break;
+    }
     const amount = fish.amount(player);
     const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
     const xp = fish.experience * xpMultiplier;
     let credited = 0;
+    let bonusAmount = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      credited = giveCatch(player, fish.id, amount, xp, tool, after);
+      ({ credited, bonusAmount } = giveCatch(player, fish.id, amount, xp, tool, after));
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
@@ -1159,7 +1184,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     }
     // Ours: a catch the infernal harpoon cooks away still counts (see FISH_CAUGHT_VARP).
     countFish(player, amount);
-    landed.push({ fish, kind, amount, flaked, credited, regularCatch });
+    landed.push({ fish, kind, amount, flaked, credited, bonusAmount, regularCatch });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
@@ -1186,9 +1211,12 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Wiki (Heron): a big net catch rolls the pet once per kind of fish in it.
   // A listener may take over the session (the tutorial stops after one catch).
   let stop = false;
-  for (const fish of new Set(landed.map((entry) => entry.fish))) {
-    if (fish.junk) continue;
-    const event = { player, skill: Skill.FISHING, itemId: fish.id, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
+  const catches = new Map();
+  for (const { fish, amount, bonusAmount } of landed) {
+    if (!fish.junk) catches.set(fish, (catches.get(fish) ?? 0) + amount + bonusAmount);
+  }
+  for (const [fish, amount] of catches) {
+    const event = { player, skill: Skill.FISHING, itemId: fish.id, amount, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
     pluginApi.emitCustomEvent("fishing:success", event);
     if (event.stop) stop = true;
   }
@@ -1252,12 +1280,25 @@ function startFishing(player, npc, tool, activeSessions) {
  * rod clicked again 4 ticks after a catch caught the tick after, on the old 5-tick beat). Never on the click's own
  * tick: a spot must be interacted with for two consecutive ticks to roll (Wiki Tick_manipulation, 2-tick fishing), so
  * a timer running out on the click rolls the tick after. Once it has run out the first roll is the tool's `firstRoll`
- * after the start line, as recorded with the timer clear.
+ * after the start line, as recorded with the timer clear. `now` is the caller's own tick, for a rod at a deep sea shoal.
  */
-function firstCatchTick(player, tool) {
-  const ready = SkillingTimer.readyAt(player, fishingTick);
-  if (ready !== undefined && ready >= fishingTick) return Math.max(ready, fishingTick + 1);
-  return fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool));
+function firstCatchTick(player, tool, now = fishingTick) {
+  const ready = SkillingTimer.readyAt(player, now);
+  if (ready !== undefined && ready >= now) return Math.max(ready, now + 1);
+  return now + catchInterval(player, tool, tool.firstRoll ?? Infinity);
+}
+
+/**
+ * The tick a player's spot moves, the player lets go of it and turns to the tile it left: live sends one
+ * face-angle update toward that tile and no animation reset, so the player stays in the fishing pose
+ * looking at the water (rsprox captures: local 1001517 t9180, t9658, t12014, t15037 and 13 more moves,
+ * local 1001502 t16665, t16732, t16987: 20 of 20 moves beside the player). Without it the client keeps
+ * facing the spot NPC and turns the player to its new tile, as if still fishing it.
+ */
+function faceLeftSpot(player, npc, session) {
+  if (player.getInteractingMobile() === npc) player.setMobileInteraction(null);
+  // After the clear: it turns the player toward the spot NPC, which already stands on its new tile.
+  player.forcePositionToFace(new pluginApi.core.Location(session.spotX, session.spotY, npc.getLocation().getZ()));
 }
 
 /** Content may keep fishing when its spot would normally end the session. */
@@ -1307,6 +1348,7 @@ class FishingTask extends Task {
         // rsprox captures: the player's animation isn't reset when their spot moves (Relocation.Fishing).
         // The minnow platform's own rotation isn't captured, so it keeps the reset.
         stopFishing(this.activeSessions, player, Boolean(session.tool.spot));
+        faceLeftSpot(player, npc, session);
         // A spot module that moves its own spots (the minnow platform) is never followed: the Wiki's
         // Endless Harvest notes, "You will not chase minnows, and will stop harvesting when they move."
         if (!session.tool.spot && continuesFishing(player) && player.getLocation().getZ() === npc.getLocation().getZ() &&
@@ -1396,7 +1438,7 @@ class FishingTask extends Task {
       const stopAfterCatch = landCatch(player, session.tool, variant, catchRequest.caught, session.npcId);
       // A catch uses up a diabolic worm, and the next roll may come a tick sooner (`haste`).
       if (session.tool.haste > 0 && Math.random() < session.tool.haste) {
-        session.nextCatchTick -= 1;
+        session.nextCatchTick = Math.max(this.cycle + 1, session.nextCatchTick - 1);
         SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
       }
       // That catch may have used the last diabolic worm: carry on with sandworms (anglerfishRod).
@@ -1447,7 +1489,14 @@ function endFishingSession({ player }) {
 
 module.exports = {
   name: "Fishing",
+  config: {
+    "Fishing:tickRateMultiplier": require("./SkillActions").tickRateConfig("catch attempts"),
+  },
   SPOT_TOOLS_BY_OPTIONS,
+  SPOT_TOOLS_BY_NPC,
+  BOAT_SPOTS,
+  TOOL_NAMES,
+  LIT_LANTERNS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;
@@ -1459,6 +1508,9 @@ module.exports = {
     World = api.getWorld();
     const activeSessions = new Map();
     activeSessionsRef = activeSessions;
+    // Spots move first in a tick, so a session on one that moved ends, and its player turns, on the move tick itself
+    // (rsprox captures: the face update and the spot's telejump share a tick, Relocation.Fishing).
+    Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
     TaskManager.submit(new FishingTask(activeSessions));
     InfernalHarpoon.attach(api);
     RadasBlessing.attach(api);
@@ -1469,7 +1521,6 @@ module.exports = {
     MinnowPlatform.attach(api);
     KarambwanVessel.attach(api);
     ClueBottles.attach(api);
-    Relocation.attach(api, { spotTools: npcSpotTools, names: FISHING_SPOT_NAMES });
 
     api.onPlayerDisconnect(endFishingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
@@ -1503,6 +1554,7 @@ module.exports = {
   rollTable,
   findTool,
   catchInterval,
+  firstCatchTick,
   giveCatch,
   getSpotTool,
   hasHarpoon,

@@ -70,6 +70,10 @@ function actor(t, at, skill) {
   Math.random = () => {
     const stack = new Error().stack;
     if (stack.includes("rollCatch")) return 0;
+    // Fishing.plugin's random stop (1 in 91 a catch, on a spot Relocation.Fishing has not picked up yet) never comes.
+    if (/getRandom[^\n]*\n[^\n]*Fishing\.plugin/.test(stack)) return 0.999999;
+    // Mining.plugin's ore roll succeeds, and its gem roll (1/256, a gem in the ore's place) misses.
+    if (stack.includes("rollSucceeds") || stack.includes("rollGemTable")) return 0;
     if (stack.includes("rollClueBottles") || stack.includes("Pet") || stack.includes("pet")) return 0.999999;
     // The spot stays put for the whole test: its relocation timer rolls its longest.
     if (stack.includes("Relocation.Fishing")) return 0.999999;

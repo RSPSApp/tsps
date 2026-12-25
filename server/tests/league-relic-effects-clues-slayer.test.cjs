@@ -56,7 +56,7 @@ before(async () => {
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     getAreaManager: () => ({ inMulti: () => false }),
-    getItemOnGroundManager: () => ({}),
+    getItemOnGroundManager: () => ({ registerLocation() {} }), // a kill may drop something (Slayer's own rolls)
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
     registerMagicAttackAccuracyModifier() {},
     registerMagicDamageBonusModifier() {},
@@ -70,7 +70,7 @@ before(async () => {
     spawnNpc: (spawn) => {
       const definition = core.NpcDefinition.forId(spawn.id);
       const at = new Location(spawn.x, spawn.y, spawn.z ?? 0);
-      return { getCombat: () => ({ attack() {} }), getId: () => spawn.id, getDefinition: () => definition, getCurrentDefinition: () => definition, getLocation: () => at, isPlayer: () => false };
+      return { getOwner: () => spawn.owner, isRegistered: () => false, isDyingFunction: () => false, getId: () => spawn.id, getDefinition: () => definition, getCurrentDefinition: () => definition, getLocation: () => at, isPlayer: () => false };
     },
     onItemAction() {},
     onInterfaceActionButton() {},
@@ -486,7 +486,9 @@ test("Slayer Master: every Slayer monster on task (XP, no count), free rewards, 
     SlayerTasks.current = () => ({ masterId: master });
     placed.length = 0;
     Keys.taskKill({ player: who.relic, npc: demon, offTask: false }, () => 0);
-    assert.deepEqual([...new Set(placed)].sort(), [...keyIds].sort(), `master ${master}: both keys on task`);
+    // Krystilia's own task (7) may leave a Slayer's enchantment as well; the relic gives none.
+    const expected = master === 7 ? [...keyIds, core.CacheDefinitions.getObjId("slayer_enchantment")] : keyIds;
+    assert.deepEqual([...new Set(placed)].sort(), [...expected].sort(), `master ${master}: both keys on task`);
     assert.equal(placed.length, new Set(placed).size, `master ${master}: no key twice`);
   }
   SlayerTasks.current = realCurrent;

@@ -35,9 +35,15 @@
  *    pressure-pad doors are plugins/areas/WaterbirthPressureDoors.plugin.js, and the rune
  *    thrownaxe special knocks down the three door-supports. Lower ladders come from the
  *    captured loc-teleport rows where present and the generic ladder mapper otherwise.
- *  - The market fight is a per-player instance in OSRS; here owner-only basilisk waves spawn in
- *    the Rellekka market. Varbit 9466 uses the captured 0-31 scale (1 per basilisk, 3 per
- *    Monstrous Basilisk), reaching 100% at 31. Leaving the market mid-fight is not tracked.
+ *  - The market fight is a private multi-combat copy of Rellekka (13 x 13 chunks from (2600, 3616),
+ *    as live's rebuild_region, rsprox_transcripts/227/01768.txt ticks 3464-3702) opened by QuestScenes. It
+ *    opens with the 12 recorded basilisks, a new one follows each kill, and varbit 9466 counts 1 per
+ *    basilisk and 3 per Monstrous Basilisk to 30 (stage 85, the fight stays up until the boat).
+ *    Brundt at stage 77/80 enters it again. Guesses: the Fremennik allies only stand in it (live's
+ *    fight NPC-against-NPC, so no kills but the player's, no replacements for them), the foes that
+ *    are not "huntplayer" wait for the player, a kill keeps its points when the fight is left, a
+ *    reinforcement comes two ticks after the kill and none after 30, and the re-entry skips the
+ *    cutscene. The new-music-track unlock and the opening Brundt overhead timings are not done.
  *  - Stage 110 is entered on the first Jormungand hit. The captured gaze warning drains
  *    Magic/Defence when the player is not facing away; the stone bind and Typhor's magic stay
  *    presentation-only (conditions C6zHQ6/DLVETM answered false).
@@ -80,7 +86,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const { loadTranscripts, registerQuest, startTranscript } = require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
   const { createQuestScenes } = require("../QuestScenes");
-  const Scenes = createQuestScenes(api);
+  const { altarTalk } = require("../fremenniktrials/Altar.FremennikTrials");
+  const Scenes = createQuestScenes(api, { onEnd: handleSceneEnd });
 
   const PAGE = "The Fremennik Exiles";
 
@@ -157,11 +164,16 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const SAILOR_2 = NpcIdentifiers.SAILOR_2; // 3936, the Rellekka dock
   const SAILOR_NPC_IDS = new Set([SAILOR, SAILOR_2]);
 
-  /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
-  function ferry(player, route, fallback) {
-    const request = { player, route, handled: false };
+  /**
+   * Hands an ordinary crossing, chosen in a talk, to the Ferries plugin's captured trip; without it, the plain move.
+   * The talk ends unless the player is under way.
+   */
+  function ferry(choice, route, fallback) {
+    // Ferries answers for every route it has; the plain move is for a server without it.
+    const request = { player: choice.player, npc: choice.npc, startedOn: choice.startedOn, route, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled) player.moveTo(fallback);
+    if (request.handled === undefined) choice.player.moveTo(fallback);
+    if (request.handled === false || request.walking) choice.end = true;
   }
   const HASKELL_NPC_IDS = new Set([
     NpcIdentifiers.HASKELL, // 9270
@@ -242,6 +254,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const RING_OF_CHAROS_A_ITEM = ItemIdentifiers.RING_OF_CHAROS_A_; // 6465
   const COINS_ITEM = ItemIdentifiers.COINS; // 995
   const SHIELD_PRICE = 150000;
+  const VS_SHIELD_PRICE = 50000;
 
   const UNSEALED_LETTER_ITEMS = new Set([UNSEALED_LETTER_ITEM, UNSEALED_LETTER_2_ITEM]);
   const FREMENNIK_SHIELD_ITEMS = new Set([FREMENNIK_SHIELD_ITEM, FREMENNIK_SHIELD_2_ITEM]);
@@ -375,12 +388,14 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const STAGE_FINISHING = 125;
   const STAGE_COMPLETE = 130;
 
-  // varbit 9466 is the 0-100% invasion counter stored as 0-31; capture ends at 31.
+  // Varbit 9466 counts the points. The messages are out of 30 (28 is 93%), and both recorded fights go from 28 to 31 with a
+  // Monstrous Basilisk (rsprox 227/01768 tick 3671, 227/910302), so 30 ends it and the last kill may go past it.
   const BASILISK_POINTS = 1;
   const MONSTROUS_POINTS = 3;
-  const BASILISK_TARGET = 31;
+  const BASILISK_TARGET = 30;
   const SECOND_KEG_LINE = "The chieftain quickly drinks the second keg and stumbles off.";
   const SECOND_KEG_STEP_ID = "F4atZx";
+  const SEAL_OPTION = "Ask about a Seal of Passage.";
   const KEG_TAIL_VARIANT = "making-v-s-shield-making-the-shield-brundt-with-v-s-shield-without-two-kegs-of-beer-bringing-the-kegs-afterwards";
 
   const SCHEMA_ATTRIBUTE = "the-fremennik-exiles:schema";
@@ -429,15 +444,67 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   // Tiles (checked walkable against the cache map).
   const WATERBIRTH_LANDING = new Location(2545, 3760, 0);
   const RELLEKKA_JARVALD_PIER = new Location(2641, 3709, 0);
-  const RELLEKKA_MARKET_TILES = [
-    new Location(2660, 3648, 0),
-    new Location(2665, 3652, 0),
-    new Location(2670, 3648, 0),
-    new Location(2655, 3655, 0),
-    new Location(2675, 3658, 0),
-    new Location(2668, 3658, 0),
+  // rsprox_transcripts/227/01768.txt ticks 3461-3482 (lines 62600-64400): the fade, a rebuild_region of 13 x 13 chunks from
+  // (2600, 3616) with the player teleported to (2650, 3665), Brundt 9278 beside them at (2651, 3666), the camera at
+  // (2649, 3663, 500) looking at (2645, 3673, 100), track 135, then stage 77 -> 80 as the cutscene ends.
+  const MARKET_SCENE_NAME = "Fremennik Exiles market fight";
+  const MARKET_SOURCE_CHUNK = [325, 452];
+  const MARKET_BOUNDS = [[2600, 2703, 3616, 3719, 0]];
+  const MARKET_ENTRY = [2650, 3665, 0];
+  const MARKET_EXIT = [2659, 3665, 0];
+  const MARKET_FACE = [2645, 3673];
+  const MARKET_BRUNDT_TILE = [2651, 3666, 0];
+  const MARKET_BRUNDT_FACE = [2650, 3667];
+  const MARKET_CAMERA = [[2649, 3663, 500], [2645, 3673, 100]];
+  const JAWS_OF_THE_BASILISK = 135;
+  const MARKET_BOAT_HINT = [2622, 3692, 0];
+  /** The 12 foes of the opening (ticks 3464-3465): ids and tiles. */
+  const MARKET_OPENING_FOES = [
+    [NpcIdentifiers.MONSTROUS_BASILISK_2, 2630, 3670], [NpcIdentifiers.MONSTROUS_BASILISK_2, 2629, 3678], [NpcIdentifiers.MONSTROUS_BASILISK_2, 2640, 3676],
+    [NpcIdentifiers.BASILISK_5, 2628, 3674], [NpcIdentifiers.BASILISK_5, 2635, 3676], [NpcIdentifiers.BASILISK_5, 2641, 3671], [NpcIdentifiers.BASILISK_5, 2642, 3680],
+    [NpcIdentifiers.BASILISK, 2635, 3668], [NpcIdentifiers.BASILISK, 2639, 3683], [NpcIdentifiers.BASILISK, 2634, 3680], [NpcIdentifiers.BASILISK, 2644, 3675], [NpcIdentifiers.BASILISK, 2649, 3678],
   ];
-  const PRISON_ENTRY = new Location(2455, 10390, 0);
+  /** The Fremennik fighting beside Brundt in the same tick: Warriors, Thorvald, Koschei (they stand there here). */
+  const MARKET_ALLIES = [
+    [NpcIdentifiers.FREMENNIK_WARRIOR_2, 2629, 3674], [NpcIdentifiers.THORVALD_THE_WARRIOR_3, 2631, 3679], [NpcIdentifiers.FREMENNIK_WARRIOR, 2634, 3671],
+    [NpcIdentifiers.FREMENNIK_WARRIOR, 2637, 3677], [NpcIdentifiers.FREMENNIK_WARRIOR, 2637, 3677], [NpcIdentifiers.FREMENNIK_WARRIOR_2, 2639, 3682],
+    [NpcIdentifiers.FREMENNIK_WARRIOR, 2640, 3671], [NpcIdentifiers.KOSCHEI_THE_DEATHLESS_7, 2645, 3674], [NpcIdentifiers.FREMENNIK_WARRIOR, 2643, 3679],
+    [NpcIdentifiers.FREMENNIK_WARRIOR_2, 2648, 3679],
+  ];
+  /** The foes the recording adds after the first kills, in order (ticks 3500-3694), then round again. */
+  const MARKET_REINFORCEMENTS = [
+    [NpcIdentifiers.BASILISK_6, 2648, 3674], [NpcIdentifiers.BASILISK_5, 2632, 3681], [NpcIdentifiers.BASILISK_6, 2626, 3677], [NpcIdentifiers.BASILISK_6, 2643, 3671],
+    [NpcIdentifiers.BASILISK_6, 2631, 3669], [NpcIdentifiers.BASILISK_5, 2626, 3677], [NpcIdentifiers.BASILISK_6, 2634, 3669], [NpcIdentifiers.BASILISK_5, 2643, 3678],
+    [NpcIdentifiers.BASILISK_5, 2642, 3683], [NpcIdentifiers.BASILISK_4, 2626, 3678], [NpcIdentifiers.BASILISK_4, 2641, 3676], [NpcIdentifiers.BASILISK_5, 2634, 3669],
+    [NpcIdentifiers.MONSTROUS_BASILISK_2, 2643, 3681], [NpcIdentifiers.BASILISK_5, 2628, 3671], [NpcIdentifiers.BASILISK_6, 2648, 3678], [NpcIdentifiers.BASILISK_5, 2634, 3669],
+    [NpcIdentifiers.BASILISK_4, 2648, 3674], [NpcIdentifiers.BASILISK_4, 2642, 3672], [NpcIdentifiers.BASILISK, 2648, 3678], [NpcIdentifiers.MONSTROUS_BASILISK_3, 2628, 3676],
+    [NpcIdentifiers.BASILISK_6, 2642, 3674], [NpcIdentifiers.MONSTROUS_BASILISK_2, 2637, 3682], [NpcIdentifiers.BASILISK_5, 2645, 3682], [NpcIdentifiers.BASILISK_5, 2639, 3684],
+    [NpcIdentifiers.BASILISK_4, 2648, 3674], [NpcIdentifiers.BASILISK, 2642, 3677],
+  ];
+  /** The "huntplayer" forms come at the player the tick they appear. */
+  const MARKET_HUNTERS = new Set([NpcIdentifiers.BASILISK_4, NpcIdentifiers.BASILISK_6, NpcIdentifiers.MONSTROUS_BASILISK_3]);
+  const MARKET_REINFORCE_TICKS = 2;
+  /** Ticks from the fade to the copy (3461 -> 3464), the camera one tick on, the fade back in and the overlay closed. */
+  const MARKET_OPEN_TICKS = 3;
+  const MARKET_FADE_IN_TICKS = 5;
+  const MARKET_CLOSE_FADE_TICKS = 8;
+  /** The warrior's line pauses the conversation until the copy is up, so Brundt's overheads have an actor. */
+  const MARKET_ENTRY_PAUSE_TICKS = 4;
+  /** Ticks live's opening cutscene runs (3461-3482) as a backstop for a dialogue that never ends. */
+  const MARKET_INTRO_LIMIT_TICKS = 40;
+  // rsprox_transcripts/227/01768.txt tick 4142 (lines 80696-80709): the cave lands the player on (2455, 10393) facing
+  // south and adds Brundt 9279 at (2453, 10393); ticks 4145-4152 both walk eight tiles south, to (2455, 10385) and
+  // (2453, 10385), and Typhor's "Humans!" opens on tick 4153. Brundt keeps (2453, 10385) through the Typhor fight; the
+  // tick-4199 cutscene walks him to (2453, 10380), where the tick-4357 rebuild after the Jormungand puts him again.
+  const PRISON_LANDING = new Location(2455, 10393, 0);
+  const PRISON_LANDING_FACING = new Location(2455, 10392, 0);
+  const PRISON_WALK_TO = [2455, 10385, 0];
+  const PRISON_BRUNDT_ID = NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_12; // 9279, vikingexile_brundt_boss (no options)
+  const PRISON_BRUNDT_LANDING = new Location(2453, 10393, 0);
+  const PRISON_BRUNDT = new Location(2453, 10385, 0);
+  const PRISON_BRUNDT_JORMUNGAND = new Location(2453, 10380, 0);
+  const PRISON_ENTRY_WALK_TICKS = 3; // first step on tick 4145, landing + 3
+  const PRISON_ENTRY_SCENE_TICKS = 11;
   // rsprox_transcripts/227/01768.txt tick 4142 (the prison rebuild, rotation-0 copy of this map): Bakuna 9294 at
   // (2453, 10379), Typhor 9295 at (2455, 10382), Vritra 9297 at (2451, 10382); the tick-4199 copy repeats Bakuna and Vritra.
   const PRISON_BAKUNA = new Location(2453, 10379, 0);
@@ -452,15 +519,18 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const ISLAND_LANDING = new Location(2472, 3994, 0);
   const ISLAND_LANDING_FACING = new Location(2472, 3995, 0);
 
-  const INVASION_CAMERA = [[2659, 3665, 600], [2659, 3670, 100]];
-  const INVASION_CAMERA_TWO = [[2655, 3670, 600], [2659, 3675, 100]];
-  const INVASION_CAMERA_THREE = [[2659, 3675, 600], [2659, 3669, 100]];
   const CELEBRATION_CAMERA = [[2659, 3671, 700], [2659, 3685, 200]];
   const CELEBRATION_CAMERA_TWO = [[2659, 3671, 700], [2659, 3674, 200]];
   const BALLAD_SINGER_ID = NpcIdentifiers.OLAF_THE_BARD_2; // 9274 during the celebration
   const BALLAD_SINGER_TILE = { x: 2659, y: 3683 };
   const CELEBRATION_START = new WeakSet();
   const JORM_PHASE_STARTED = new WeakSet();
+  /** Players in the cutscene after Typhor dies, while Vritra and Bakuna are still to fall. */
+  const TYPHOR_AFTERMATH = new WeakSet();
+  /** Players whose aftermath timers have started (from Typhor's death animation, or his death at the latest). */
+  const TYPHOR_AFTERMATH_TIMED = new WeakSet();
+  /** Players walking into the prison with their run switched off for the walk: restored after it, or on logout. */
+  const PRISON_WALK_RUN = new WeakSet();
 
   const RUNE_NAMES = ["Air", "Water", "Earth", "Fire", "Astral", "Cosmic"];
   const PUZZLE_SLOTS = 4;
@@ -487,9 +557,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const ISLAND_CLOSE_FADE_TICKS = 6;
   const ISLAND_ARRIVAL_MESSAGE = "You board the boat and travel to the Island of Stone.";
   const trackedNpcs = new Map();
-  const marketNpcs = new Map();
+  /** Players in the market fight: { scene, foes, next, introDone }. */
+  const marketFights = new Map();
 
   let quest;
+  let retrieval;
 
   // ==========================================================================
   // Small state helpers
@@ -546,9 +618,10 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     return false;
   }
 
+  /** In a bank tab. A placeholder (the id at amount 0) is not the item: live's is an object of its own (placeholder_v_shield 24267). */
   function inBank(player, itemId) {
     for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-      if (player.getBank(tab)?.contains?.(itemId)) return true;
+      if (tab !== Bank.BANK_SEARCH_TAB_INDEX && player.getBank(tab)?.getAmount?.(itemId) > 0) return true;
     }
     return false;
   }
@@ -633,6 +706,14 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     return hasAnyItem(player, FREMENNIK_SHIELD_ITEMS);
   }
 
+  /** Bardur's question later: "in their inventory, bank, or any item retrieval service" (Transcript:The Fremennik Exiles). */
+  function fremennikShieldKept(player) {
+    if (hasAnyItemAnywhere(player, FREMENNIK_SHIELD_ITEMS)) return true;
+    const kept = { player, items: [] };
+    api.emitCustomEvent("item-retrieval:items", kept);
+    return kept.items.some((item) => FREMENNIK_SHIELD_ITEMS.has(item?.itemId) && item.amount > 0);
+  }
+
   function hasGlovesEquipped(player) {
     const gloves = player.getEquipment().get(Equipment.HANDS_SLOT);
     const id = gloves?.getId?.();
@@ -657,6 +738,16 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
   function rockAttempted(player) {
     return player.getAttribute(ROCK_ATTEMPTED_ATTRIBUTE) === true;
+  }
+
+  /**
+   * What the client is told of the pet rock: 1 asked Brundt, 2 could not boil it, 3 Peer cleared the
+   * memories (rsprox 227/01768 ticks 1740, 3147 and 3209).
+   */
+  function rockInfo(player) {
+    if (peerForgot(player)) return 3;
+    if (rockAttempted(player)) return 2;
+    return Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 0;
   }
 
   function peerForgot(player) {
@@ -689,7 +780,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function setKillPercent(player, value) {
-    const capped = Math.max(0, Math.min(BASILISK_TARGET, value | 0));
+    const capped = Math.max(0, Math.min(BASILISK_TARGET + MONSTROUS_POINTS - 1, value | 0));
     player.setAttribute(BASILISK_KILLS_ATTRIBUTE, capped);
     player.getPacketSender().sendVarbit(VARBIT_BASILISK_KILLS, capped);
     return capped;
@@ -742,7 +833,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     sender.sendVarbit(VARBIT_LETTER_READ, letterRead(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_SHIELD_INFO, Number(player.getAttribute(SHIELD_INFO_ATTRIBUTE)) || 0);
     sender.sendVarbit(VARBIT_GLASS_INFO, Number(player.getAttribute(GLASS_INFO_ATTRIBUTE)) || 0);
-    sender.sendVarbit(VARBIT_ROCK_INFO, Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 0);
+    sender.sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
     sender.sendVarbit(VARBIT_SIGIL_INFO, Number(player.getAttribute(SIGIL_INFO_ATTRIBUTE)) || 0);
     sender.sendVarbit(VARBIT_BASILISK_KILLS, killPercent(player));
     sender.sendVarbit(VARBIT_FREYGERD_TOLD, freygerdTold(player));
@@ -777,6 +868,10 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     player.getPacketSender().sendCameraReset();
     CELEBRATION_START.delete(player);
     JORM_PHASE_STARTED.delete(player);
+    TYPHOR_AFTERMATH.delete(player);
+    TYPHOR_AFTERMATH_TIMED.delete(player);
+    // A logout during the prison walk would otherwise save the run setting switched off.
+    if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
     const tracked = trackedNpcs.get(player);
     if (tracked) {
       for (const npc of tracked.values()) {
@@ -784,7 +879,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       }
       trackedNpcs.delete(player);
     }
-    clearMarketNpcs(player);
+    if (Scenes.get(player)?.name === MARKET_SCENE_NAME) Scenes.end(player, true);
+    marketFights.delete(player);
   }
 
   // ==========================================================================
@@ -829,14 +925,24 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     syncTracked(player, "ballad-singer", stage >= STAGE_CELEBRATION && stage < STAGE_COMPLETE
       ? { id: BALLAD_SINGER_ID, ...BALLAD_SINGER_TILE, z: 0, wanderRadius: 0 }
       : null);
-    if (stage >= STAGE_MARKET_FIGHT && stage < STAGE_MARKET_DONE && !marketWaveAlive(player)) {
-      spawnMarketWave(player);
-    }
     if (stage >= STAGE_PRISON && stage < STAGE_JORMUNGAND_DEAD && !typhorDead(player)) {
       ensurePrisonScene(player);
     } else if (stage >= STAGE_PRISON && stage < STAGE_JORMUNGAND_DEAD && typhorDead(player) && !jormungandDead(player)) {
       ensureJormungand(player);
     }
+    // Brundt fights beside the player from the prison entry until the talk after the Jormungand (stage 115).
+    if (stage < STAGE_PRISON || stage > STAGE_JORMUNGAND_DEAD) syncTracked(player, "brundt", null);
+    else if (stage === STAGE_JORMUNGAND_DEAD) {
+      // Only an old save (migrateStage) is left here: his talk's last line is handled as the talk opens, so in play the
+      // quest is at STAGE_CELEBRATION before the first line shows. The recording's 9279 has no options, so that player
+      // could never go on: the Brundt with Talk-to stands on the same tile (ours).
+      syncTracked(player, "brundt", { id: BRUNDT_ISLAND_PRISON, ...PRISON_BRUNDT_JORMUNGAND, z: 0, wanderRadius: 0 });
+    }
+  }
+
+  /** The prison Brundt; one already standing keeps his tile (he walks between the phases). */
+  function ensurePrisonBrundt(player, tile) {
+    return syncTracked(player, "brundt", { id: PRISON_BRUNDT_ID, ...tile, z: 0, wanderRadius: 0 });
   }
 
   function ensurePrisonScene(player) {
@@ -844,12 +950,17 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     syncTracked(player, "vritra", { id: VRITRA, ...PRISON_VRITRA, z: 0, wanderRadius: 0 });
     // 9295 is the non-attackable Typhor; 9296 carries the Attack option.
     syncTracked(player, "typhor", { id: TYPHOR_2, ...PRISON_TYPHOR, z: 0, wanderRadius: 0 });
+    ensurePrisonBrundt(player, PRISON_BRUNDT);
   }
 
   function ensureJormungand(player) {
-    syncTracked(player, "bakuna", null);
-    syncTracked(player, "vritra", null);
+    // Vritra and Bakuna fall during the cutscene after Typhor (startTyphorAftermath); otherwise they are gone.
+    if (!TYPHOR_AFTERMATH.has(player)) {
+      syncTracked(player, "bakuna", null);
+      syncTracked(player, "vritra", null);
+    }
     syncTracked(player, "typhor", null);
+    ensurePrisonBrundt(player, PRISON_BRUNDT_JORMUNGAND);
     // 9289 is the non-attackable Jormungand; 9291 carries the Attack option.
     // Retail spawns him facing north (rsprox recording 1768, line 83192: angle 1024; NPC.ts angle 1024 is north).
     // Direction NORTH is id 1; without a face the spawn faces south, 180 degrees off.
@@ -898,60 +1009,98 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     return fx * tx + fy * ty < 0;
   }
 
-  function clearMarketNpcs(player) {
-    const wave = marketNpcs.get(player) ?? [];
-    for (const npc of wave) {
-      if (npc?.isRegistered?.()) api.removeNpc(npc);
-    }
-    marketNpcs.delete(player);
+  function marketFightOf(player) {
+    return Scenes.get(player)?.name === MARKET_SCENE_NAME ? marketFights.get(player) ?? null : null;
   }
 
-  function marketWaveAlive(player) {
-    const wave = marketNpcs.get(player) ?? [];
-    return wave.some((npc) => npc?.isRegistered?.() && npc.getHitpoints?.() > 0);
+  /** A foe or ally in the copy; the foes join the fight's set and the hunters come at the player. */
+  function spawnMarketNpc(player, fight, [id, x, y], isFoe) {
+    const npc = Scenes.actor(fight.scene, id, [x, y, 0], null, { wanderRadius: 0 });
+    if (!npc || !isFoe) return npc;
+    fight.foes.add(npc);
+    if (MARKET_HUNTERS.has(id)) npc.getCombat?.().attack?.(player);
+    return npc;
   }
 
-  function spawnMarketWave(player) {
-    clearMarketNpcs(player);
-    const wave = [];
-    RELLEKKA_MARKET_TILES.forEach((tile, index) => {
-      const isMonstrous = index === RELLEKKA_MARKET_TILES.length - 1;
-      const npc = api.spawnNpc({
-        id: isMonstrous ? NpcIdentifiers.MONSTROUS_BASILISK_2 : NpcIdentifiers.BASILISK,
-        x: tile.getX(),
-        y: tile.getY(),
-        z: tile.getZ(),
-        wanderRadius: 4,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (npc) wave.push(npc);
-    });
-    marketNpcs.set(player, wave);
+  function spawnMarketReinforcement(player) {
+    const fight = marketFightOf(player);
+    if (!fight || fight.finished) return;
+    spawnMarketNpc(player, fight, MARKET_REINFORCEMENTS[fight.next % MARKET_REINFORCEMENTS.length], true);
+    fight.next++;
   }
 
-  function startMarketFight(player) {
+  /**
+   * Brundt's "Basilisks in the market!" starts the fight (the first time with the cutscene, stage 77), and at
+   * stage 77/80 enters it again: live fades out, copies Rellekka (ticks 3461-3464) and fades back in.
+   */
+  function startMarketFight(player, intro = true) {
+    if (Scenes.get(player)?.name === MARKET_SCENE_NAME) return;
     setMarketStarted(player, true);
-    setStage(player, STAGE_MARKET_FIGHT);
-    playInvasionScene(player);
-    spawnMarketWave(player);
-    setStage(player, STAGE_INVASION);
-    player.sendMessage("Basilisks pour into the Rellekka market!");
+    if (stageOf(player) < STAGE_MARKET_FIGHT) setStage(player, STAGE_MARKET_FIGHT);
+    Scenes.fade(player, true);
+    if (intro) Scenes.later(player, 2, () => Scenes.controls(player, true, true));
+    Scenes.later(player, MARKET_OPEN_TICKS, () => openMarketScene(player, intro));
+    Scenes.later(player, MARKET_FADE_IN_TICKS, () => Scenes.fade(player, false));
+    Scenes.later(player, MARKET_CLOSE_FADE_TICKS, () => Scenes.closeFade(player));
   }
 
-  /** Captured 25189/25217-25765: fade, Rellekka camera frames, then reset. */
-  function playInvasionScene(player) {
-    Scenes.fade(player, true);
-    Scenes.controls(player, true, true);
-    Scenes.later(player, 2, () => Scenes.camera(player, INVASION_CAMERA[0], INVASION_CAMERA[1], { rate: 0, rate2: 100 }));
-    Scenes.later(player, 4, () => Scenes.camera(player, INVASION_CAMERA_TWO[0], INVASION_CAMERA_TWO[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 6, () => Scenes.camera(player, INVASION_CAMERA_THREE[0], INVASION_CAMERA_THREE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 8, () => Scenes.fade(player, false));
-    Scenes.later(player, 11, () => {
-      player.getPacketSender().sendCameraReset();
-      Scenes.closeFade(player);
+  function openMarketScene(player, intro) {
+    const stage = stageOf(player);
+    if (player.isDyingReturn?.() === true || stage < STAGE_MARKET_FIGHT || stage >= STAGE_MARKET_DONE) {
       Scenes.controls(player, false);
-    });
+      return;
+    }
+    const scene = Scenes.open(player, MARKET_SCENE_NAME, MARKET_BOUNDS, {
+      multi: true,
+      canTeleport: () => null,
+      npcAggression: () => null,
+      musicTrack: JAWS_OF_THE_BASILISK,
+    }, { instance: { sourceChunk: MARKET_SOURCE_CHUNK, size: 13 }, at: MARKET_ENTRY, exit: MARKET_EXIT });
+    const fight = { scene, foes: new Set(), next: 0, introDone: !intro, finished: false, brundt: null };
+    marketFights.set(player, fight);
+    Scenes.face(player, MARKET_FACE);
+    fight.brundt = Scenes.actor(scene, NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_11, MARKET_BRUNDT_TILE, MARKET_BRUNDT_FACE);
+    for (const ally of MARKET_ALLIES) spawnMarketNpc(player, fight, ally, false);
+    for (const foe of MARKET_OPENING_FOES) spawnMarketNpc(player, fight, foe, true);
+    if (intro) {
+      Scenes.controls(player, true, true);
+      Scenes.later(scene, 1, () => Scenes.camera(player, MARKET_CAMERA[0], MARKET_CAMERA[1]));
+      Scenes.later(scene, MARKET_INTRO_LIMIT_TICKS, () => endMarketIntro(player));
+    } else if (stage === STAGE_MARKET_FIGHT) {
+      setStage(player, STAGE_INVASION);
+    }
+  }
+
+  /** Live ends the cutscene on the stage 77 -> 80 tick: controls and camera come back. */
+  function endMarketIntro(player) {
+    const fight = marketFightOf(player);
+    if (!fight || fight.introDone) return;
+    fight.introDone = true;
+    if (stageOf(player) === STAGE_MARKET_FIGHT) setStage(player, STAGE_INVASION);
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+  }
+
+  /** 30 points: stage 85, Brundt calls for the boat and the arrow points at it; the fight stays up until then. */
+  function finishMarketFight(player) {
+    const fight = marketFightOf(player);
+    setStage(player, STAGE_MARKET_DONE);
+    if (!fight) return;
+    fight.finished = true;
+    fight.brundt?.forceChat?.(`${fremennikName(player)}! Get to the boat. It's time for us to go!`);
+    const at = Scenes.tileFor(player, MARKET_BOAT_HINT);
+    player.getPacketSender().sendPositionalHint(at, 4, 164, at.getZ());
+  }
+
+  function handleSceneEnd(player, scene, logout) {
+    if (scene?.name !== MARKET_SCENE_NAME) return;
+    marketFights.delete(player);
+    player.getPacketSender().clearHintArrow();
+    Scenes.closeFade(player);
+    const stage = stageOf(player);
+    if (!logout && stage >= STAGE_MARKET_FIGHT && stage < STAGE_MARKET_DONE && player.isDyingReturn?.() !== true) {
+      player.sendMessage("You leave the battle.");
+    }
   }
 
   // ==========================================================================
@@ -1069,13 +1218,13 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     ["Brundt the Chieftain", BRUNDT_ISLAND_PRISON],
   ]);
 
-  function playScene(player, npcId, variant) {
+  function playScene(player, npcId, variant, select = (all) => all) {
     const record = loadTranscripts(api)?.[PAGE];
     const steps = record?.variants?.[variant];
     if (!Array.isArray(steps) || steps.length === 0) return false;
     const definition = NpcDefinition.forId(npcId);
     const event = { player, npc: null, npcId, definition };
-    startDialogue(api, event, steps, record.branches, {
+    startDialogue(api, event, select(steps), record.branches, {
       player,
       npc: null,
       npcId,
@@ -1174,6 +1323,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         npc: event.npc,
         npcId,
         variant: "making-v-s-shield-v-sigil-fossegrimen",
+        select: altarTalk,
       });
       return true;
     }
@@ -1229,7 +1379,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return "island-of-stone-brundt-again-after-unlocking-the-door";
     }
     if (npcId === BRUNDT_ISLAND_PRISON) {
-      if (stage < STAGE_PRISON || stage >= STAGE_JORMUNGAND_DEAD) return null;
+      if (stage === STAGE_JORMUNGAND_DEAD) return "island-of-stone-after-killing-the-jormungand";
+      if (stage < STAGE_PRISON || stage > STAGE_JORMUNGAND_DEAD) return null;
       return "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison";
     }
     // The longhall Brundt.
@@ -1237,7 +1388,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       // Let Lunar Diplomacy reclaim a lost Seal of Passage before offering this quest.
       if (npcId === BRUNDT_LONGHALL &&
           hasQuestCompleted(player, QUEST_KEYS.lunar_diplomacy) &&
-          !hasItemAnywhere(player, ItemIdentifiers.SEAL_OF_PASSAGE)) return null;
+          sealLost(player)) return null;
       if (!meetsRequirements(player)) return null;
       return "starting-out-brundt-the-chieftain";
     }
@@ -1251,7 +1402,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return "being-exiled-brundt";
     }
     if (stage < STAGE_MARKET_DONE) {
-      if (stage === STAGE_MARKET && !marketStarted(player)) {
+      // Also after leaving that talk early (75, 76): only its end starts the fight.
+      if (stage < STAGE_MARKET_FIGHT && !marketStarted(player)) {
         return "basilisks-in-the-market-brundt";
       }
       return "basilisks-in-the-market-brundt-again";
@@ -1266,7 +1418,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       // Yield only when Lunar needs to replace a lost Seal; otherwise keep the
       // Exiles postquest page on Brundt.
       if (hasQuestCompleted(player, QUEST_KEYS.lunar_diplomacy) &&
-          !hasItemAnywhere(player, ItemIdentifiers.SEAL_OF_PASSAGE)) return null;
+          sealLost(player)) return null;
       return "standard-dialogue-after-the-fremennik-exiles";
     }
     return null;
@@ -1307,9 +1459,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       case "rNkcIz":
         return !hasFremennikShield(player);
       case "0Ac_mq":
-        return hasAnyItemAnywhere(player, FREMENNIK_SHIELD_ITEMS);
+        return fremennikShieldKept(player);
       case "3ppJYa":
-        return !hasAnyItemAnywhere(player, FREMENNIK_SHIELD_ITEMS);
+        return !fremennikShieldKept(player);
       // Molten glass and molten glass (i).
       case "hia57h":
       case "L9f-vG":
@@ -1370,6 +1522,15 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         return !hasItem(player, GLASSBLOWING_PIPE_ITEM);
       case "3gyYTy":
         return hasItem(player, GLASSBLOWING_PIPE_ITEM);
+      // Brundt sells a lost V's shield back after the quest (Transcript:Brundt the Chieftain).
+      case "HRh1-m":
+        return Bank.owns(player, [...VS_SHIELD_ITEMS]);
+      case "afK7ic":
+        return !Bank.owns(player, [...VS_SHIELD_ITEMS]);
+      case "PiQzNz":
+        return hasItem(player, COINS_ITEM, VS_SHIELD_PRICE);
+      case "KviDgd":
+        return !hasItem(player, COINS_ITEM, VS_SHIELD_PRICE);
       // The Jormungand's specials are not simulated.
       case "C6zHQ6":
       case "DLVETM":
@@ -1416,6 +1577,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       case "0vNIwJ":
         buyFremennikShield(player, event);
         return;
+      case "mNkzD7":
+        if (quest.isComplete(player) && !Bank.owns(player, [...VS_SHIELD_ITEMS])) sellShield(player, event, VS_SHIELD_ITEM, VS_SHIELD_PRICE);
+        return;
       case "rVPVWw":
         receiveCharmedShield(player);
         return;
@@ -1451,10 +1615,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       case "RhgQ8J":
         collectPolishingRock(player);
         return;
-      case "hneqPY":
-        player.setAttribute(ROCK_INFO_ATTRIBUTE, 2);
-        player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, 2);
-        return;
       case "mOTzCI":
         makeShield(player);
         return;
@@ -1465,20 +1625,19 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         drinkKegs(player);
         return;
       case "mSB9hO":
-        if (!shieldMade(player)) addItem(player, VS_SHIELD_ITEM);
+        // Given once (76), so no room puts it on the ground.
+        if (stageOf(player) < 76 && !shieldMade(player)) player.getInventory().forceAdd(player, new Item(VS_SHIELD_ITEM, 1));
         if (stageOf(player) >= STAGE_MARKET && stageOf(player) < STAGE_MARKET_FIGHT) setStage(player, 76);
         return;
       case "M7J2_U":
         if (stageOf(player) >= STAGE_MARKET && stageOf(player) < STAGE_MARKET_FIGHT) startMarketFight(player);
         return;
       case "GciOqM":
-        clearMarketNpcs(player);
+        if (Scenes.get(player)?.name === MARKET_SCENE_NAME) Scenes.end(player, false);
         return;
       case "DwWDam":
-        if (player) syncTracked(player, "bakuna", null);
-        return;
-      case "qY-jfP":
-        player.sendMessage("Brundt's item retrieval service isn't available here.");
+        // "The Jormungand kills Bakuna in one hit", past "Good, for I have one final use of you...".
+        if (player) jormungandDrainsBakuna(player);
         return;
       case "TxYAiw":
         player.getPacketSender().sendVarbit(VARBIT_BALLAD, 1);
@@ -1508,29 +1667,35 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   /**
-   * Why Bardur can't sell the shield now, or null. Worked out on a copy of the inventory, as paying with
+   * Why a shield can't be sold to the player now, or null. Worked out on a copy of the inventory, as paying with
    * the whole stack frees its slot. The no-room wording is ours; no capture shows a full inventory.
    */
-  function shieldRefusal(player) {
-    if (!hasItem(player, COINS_ITEM, SHIELD_PRICE)) return "You don't have 150,000 coins.";
+  function shieldRefusal(player, shieldId, price) {
+    if (!hasItem(player, COINS_ITEM, price)) return `You don't have ${price.toLocaleString("en-US")} coins.`;
     const plan = new Inventory(player).setItems(player.getInventory().getCopiedItems());
-    plan.deleted(COINS_ITEM, SHIELD_PRICE, false);
-    return plan.getAddableAmount(new Item(FREMENNIK_SHIELD_ITEM, 1)) < 1
+    plan.deleted(COINS_ITEM, price, false);
+    return plan.getAddableAmount(new Item(shieldId, 1)) < 1
       ? "You don't have enough inventory space."
       : null;
   }
 
-  function buyFremennikShield(player, event) {
-    const refusal = shieldRefusal(player);
+  /** Takes the price and gives the shield, or says why not and ends the talk. */
+  function sellShield(player, event, shieldId, price) {
+    const refusal = shieldRefusal(player, shieldId, price);
     if (refusal) {
       player.sendMessage(refusal);
-      // Ends the transcript, so he doesn't go on to thank the player for a sale that didn't happen.
+      // Ends the transcript, so the seller doesn't go on to a sale that didn't happen.
       event.handled = true;
       event.end = true;
-      return;
+      return false;
     }
-    player.getInventory().deleteNumber(COINS_ITEM, SHIELD_PRICE);
-    addItem(player, FREMENNIK_SHIELD_ITEM);
+    player.getInventory().deleteNumber(COINS_ITEM, price);
+    addItem(player, shieldId);
+    return true;
+  }
+
+  function buyFremennikShield(player, event) {
+    if (!sellShield(player, event, FREMENNIK_SHIELD_ITEM, SHIELD_PRICE)) return;
     player.setAttribute(BARDUR_GOT_ATTRIBUTE, true);
     player.setAttribute(SHIELD_INFO_ATTRIBUTE, 1);
     player.getPacketSender().sendVarbit(VARBIT_SHIELD_INFO, 1);
@@ -1570,8 +1735,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       player.getPacketSender().sendVarbit(VARBIT_ROCK_GONE, 0);
     }
     if (!hasItem(player, POLISHING_ROCK_ITEM)) addItem(player, POLISHING_ROCK_ITEM);
-    player.setAttribute(ROCK_INFO_ATTRIBUTE, 3);
-    player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, 3);
   }
 
   function makeShield(player) {
@@ -1631,10 +1794,47 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (asked && stageOf(player) === STAGE_EXILED_BRIEFED) setStage(player, STAGE_COMPONENTS);
   }
 
+  /**
+   * Not carried, worn, in a bank tab (a placeholder for it there counts: Wiki, Lunar Diplomacy), in the player's grave, with
+   * Death or kept by an item retrieval service: the Seal of Passage has to be replaced. Lunar Diplomacy answers, so the longhall and the woods agree ("seal-of-passage:owned").
+   */
+  function sealLost(player) {
+    const question = { player, owned: true };
+    api.emitCustomEvent("seal-of-passage:owned", question);
+    return question.owned === false;
+  }
+
+  /**
+   * Brundt in the woods has the longhall's seal option while the seal is lost: an exile can't go in to ask him there, and
+   * V's shield needs Lunar Isle. With the seal the menu has only his four questions and "Goodbye." (227/01768 t1706).
+   * Offering it here is ours; the option and his lines are the longhall's (Transcript:Lunar Diplomacy).
+   */
+  function sealMenu(notice) {
+    const { player, npcId, options } = notice;
+    if (npcId !== BRUNDT_SOUTH_EAST || !player || !isExiled(player) || !Array.isArray(options)) return;
+    const texts = options.map((option) => option.text);
+    if (!texts.includes("Where can I find a Fremennik Shield?") || !texts.includes("Goodbye.") || !sealLost(player)) return;
+    notice.options = [{ text: SEAL_OPTION, steps: [] }, ...options];
+  }
+
+  /** The longhall's lines for a lost seal, with or without room for another. */
+  function sealSteps(player) {
+    const menu = loadTranscripts(api)?.["Lunar Diplomacy"]?.variants
+      ?.["getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage"]?.[0];
+    const steps = menu?.options?.find(({ text }) => text === SEAL_OPTION)?.steps ?? [];
+    const full = player.getInventory().getFreeSlots() === 0;
+    return steps.flatMap((step) => step.type !== "condition" ? [step] : full ? step.steps : []);
+  }
+
   function handleChoice(event) {
     const { player, option } = event;
     if (!player) return;
     const npcId = contentNpcId(event);
+
+    if (npcId === BRUNDT_SOUTH_EAST && option === SEAL_OPTION) {
+      event.steps = sealSteps(player);
+      return;
+    }
 
     if (BRUNDT_NPC_IDS.has(npcId)) {
       if (startMenu.has(player)) {
@@ -1665,7 +1865,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       }
       if (option === "How do I make the Polishing Rock?") {
         player.setAttribute(ROCK_INFO_ATTRIBUTE, Math.max(1, Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 0));
-        player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 1);
+        player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
         finishShieldQuestions(player);
         return;
       }
@@ -1693,32 +1893,32 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
     if ((npcId === JARVALD || npcId === JARVALD_2 || npcId === JARVALD_3)) {
       if (npcId === JARVALD && option === "Please Jarvald, it's really important!") {
-        ferry(player, "waterbirth", WATERBIRTH_LANDING);
+        ferry(event, "waterbirth", WATERBIRTH_LANDING);
         return;
       }
       if (npcId !== JARVALD && option === "Yes please.") {
-        ferry(player, "waterbirth-back", RELLEKKA_JARVALD_PIER);
+        ferry(event, "waterbirth-back", RELLEKKA_JARVALD_PIER);
         return;
       }
     }
 
     if (SAILOR_NPC_IDS.has(npcId)) {
       if (npcId === SAILOR_2 && option === "Please, I must get to Miscellania.") {
-        ferry(player, "miscellania", new Location(2581, 3847, 0));
+        ferry(event, "miscellania", new Location(2581, 3847, 0));
         return;
       }
       if (npcId === SAILOR && option === "Let's go!") {
-        ferry(player, "miscellania-back", RELLEKKA_JARVALD_PIER);
+        ferry(event, "miscellania-back", RELLEKKA_JARVALD_PIER);
         return;
       }
     }
 
     if (HASKELL_NPC_IDS.has(npcId) && option === "Yes please.") {
-      if (npcId === NpcIdentifiers.HASKELL_3) {
-        player.moveTo(RELLEKKA_PORT);
-      } else {
-        sailToIsland(player);
-      }
+      event.end = true;
+      const action = () => (npcId === NpcIdentifiers.HASKELL_3 ? player.moveTo(RELLEKKA_PORT) : sailToIsland(player));
+      const request = { player, npc: event.npc, startedOn: event.startedOn, action, handled: undefined };
+      api.emitCustomEvent("ferries:beside", request);
+      if (request.handled === undefined) action();
       return;
     }
   }
@@ -1767,10 +1967,20 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return;
     }
 
-    if (PEER_NPC_IDS.has(npcId) && text.startsWith("Now be gone with you, exile!")) {
+    if (text.startsWith("You're right... I'll talk to Peer the Seer.")) {
+      player.setAttribute(ROCK_ATTEMPTED_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
+      return;
+    }
+
+    if (PEER_NPC_IDS.has(npcId) && text.startsWith("Thank you, Seer!")) {
       player.setAttribute(PEER_FORGOT_ATTRIBUTE, true);
-      player.setAttribute(ROCK_INFO_ATTRIBUTE, 2);
-      player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, 2);
+      player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
+      return;
+    }
+
+    if (npcId === BRUNDT_SOUTH_EAST && text.startsWith("Then you had better take a replacement")) {
+      if (isExiled(player) && sealLost(player) && player.getInventory().getFreeSlots() > 0) addItem(player, ItemIdentifiers.SEAL_OF_PASSAGE);
       return;
     }
 
@@ -1796,6 +2006,21 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
     if (BRUNDT_NPC_IDS.has(npcId) && stageOf(player) === STAGE_EXILED_BRIEFED && text.startsWith("Then you have the Polishing Rock")) {
       setStage(player, STAGE_COMPONENTS);
+      return;
+    }
+
+    // The warrior's cry is the cutscene's start (first time) or the way back into the fight (stage 77/80).
+    if (BRUNDT_NPC_IDS.has(npcId) && text.startsWith("Basilisks in the market!")) {
+      const stage = stageOf(player);
+      if (stage >= STAGE_MARKET && stage < STAGE_MARKET_DONE) {
+        event.after = () => startMarketFight(player, stage < STAGE_MARKET_FIGHT);
+        event.pauseTicks = MARKET_ENTRY_PAUSE_TICKS;
+      }
+      return;
+    }
+
+    if (BRUNDT_NPC_IDS.has(npcId) && text.startsWith("Kill them all!") && event.step?.presentation !== "overhead") {
+      event.after = () => endMarketIntro(player);
       return;
     }
 
@@ -1890,17 +2115,23 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return;
     }
     if (CAVE_IDS.has(objectId) || rawId === CAVE_PARENT) {
-      event.handled = true;
-      enterIslandCave(player);
+      if (enterIslandCave(player)) event.handled = true;
       return;
     }
     // The Waterbirth cave entrances (8929/8930) deliberately fall through to
     // LocTeleports, which plays their captured landings inside the real dungeon.
+    // Craft-rune on the Astral Altar enchants the imbued glass (rsprox 227/01768: a plain first click,
+    // nothing used on it). Someone short of astral runes can still bind the essence they carry.
+    if (objectId === ASTRAL_ALTAR && String(event.option ?? "").toLowerCase() === "craft-rune"
+      && hasItem(player, MOLTEN_GLASS_I_ITEM)
+      && stageOf(player) >= STAGE_COMPONENTS && stageOf(player) < STAGE_MARKET
+      && (hasItem(player, ASTRAL_RUNE_ITEM, 100) || ![ItemIdentifiers.PURE_ESSENCE, ItemIdentifiers.DAEYALT_ESSENCE].some((id) => hasItem(player, id)))) {
+      event.handled = true;
+      startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-lunar-glass-enchanting-the-molten-glass-i");
+      return;
+    }
     if (objectId === STRANGE_ALTAR || rawId === STRANGE_ALTAR) {
-      if (isExiled(player) && stageOf(player) >= STAGE_COMPONENTS) {
-        event.handled = true;
-        summonFossegrimen(player);
-      }
+      if (summonFossegrimen(player)) event.handled = true;
     }
   }
 
@@ -1968,7 +2199,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     }
     if (!peerForgot(player)) {
       if (!rockAttempted(player)) {
-        player.setAttribute(ROCK_ATTEMPTED_ATTRIBUTE, true);
         startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-polishing-rock-large-geyser");
       } else {
         startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-polishing-rock-large-geyser-when-tried-again");
@@ -2031,6 +2261,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     const dying = () => player.isDyingReturn?.() === true;
     Scenes.later(player, ISLAND_TRAVEL_TICKS, () => {
       if (dying()) return;
+      // Out of the market copy first, keeping the held controls for the rest of the trip.
+      if (Scenes.get(player)) Scenes.end(player, false, { release: false });
       player.sendMessage(ISLAND_ARRIVAL_MESSAGE);
       player.moveTo(ISLAND_LANDING);
       player.setPositionToFace(ISLAND_LANDING_FACING);
@@ -2047,25 +2279,58 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     Scenes.later(player, ISLAND_CLOSE_FADE_TICKS, () => Scenes.closeFade(player));
   }
 
-  function enterIslandCave(player) {
+  /** Whether the player is in the prison during the quest: its map square, stages Typhor and the Jormungand. */
+  function fightingInPrison(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_ISLAND || stage >= STAGE_JORMUNGAND_DEAD) return;
+    const at = player.getLocation();
+    return stage >= STAGE_PRISON && stage < STAGE_JORMUNGAND_DEAD && at.getZ() === PRISON_LANDING.getZ()
+      && at.getX() >> 6 === PRISON_LANDING.getX() >> 6 && at.getY() >> 6 === PRISON_LANDING.getY() >> 6;
+  }
+
+  /**
+   * The cave on the Island of Stone, during the quest. Once the Jormungand is dead the click is LocTeleports': the
+   * prison stays open (Wiki, Jormungand's Prison), and at STAGE_JORMUNGAND_DEAD Brundt waits inside to be talked to.
+   */
+  function enterIslandCave(player) {
+    if (retrieval.warn(player)) return true;
+    const stage = stageOf(player);
+    if (stage >= STAGE_JORMUNGAND_DEAD) return false;
+    if (stage < STAGE_ISLAND) return true;
     if (!puzzleOpen(player) && stage < STAGE_DOOR_OPEN) {
       startDoorPuzzle(player);
-      return;
+      return true;
     }
     enterPrison(player);
+    return true;
   }
 
   function enterPrison(player) {
     if (stageOf(player) < STAGE_PRISON) setStage(player, STAGE_PRISON);
-    player.moveTo(PRISON_ENTRY);
+    TYPHOR_AFTERMATH.delete(player);
+    player.moveTo(PRISON_LANDING);
+    player.setPositionToFace(PRISON_LANDING_FACING);
+    let brundt = null;
     if (!typhorDead(player)) {
       ensurePrisonScene(player);
+      // Brundt comes in with the player and walks down beside them (PRISON_LANDING notes).
+      brundt = tracked(player, "brundt");
+      brundt?.moveTo?.(PRISON_BRUNDT_LANDING);
     } else if (!jormungandDead(player)) {
       ensureJormungand(player);
     }
-    playScene(player, BRUNDT_ISLAND_PRISON, "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison");
+    // The recorded walk is one tile a tick, so the player walks rather than runs, as the scene sets it.
+    const wasRunning = player.isRunningReturn?.() === true;
+    Scenes.later(player, PRISON_ENTRY_WALK_TICKS, () => {
+      if (wasRunning) PRISON_WALK_RUN.add(player);
+      player.setRunning?.(false);
+      player.getMovementQueue().reset();
+      Scenes.walk(player, PRISON_WALK_TO);
+      if (brundt?.isRegistered?.()) Scenes.walk(brundt, [PRISON_BRUNDT.getX(), PRISON_BRUNDT.getY(), 0]);
+    });
+    Scenes.later(player, PRISON_ENTRY_SCENE_TICKS, () => {
+      if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
+      playScene(player, BRUNDT_ISLAND_PRISON, "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison");
+    });
   }
 
   // ==========================================================================
@@ -2150,9 +2415,21 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function summonFossegrimen(player) {
-    if (!isExiled(player) || stageOf(player) < STAGE_COMPONENTS) return;
-    if (!hasItem(player, V_SIGIL_ITEM) && !hasItem(player, V_SIGIL_E_ITEM)) return;
-    startTranscript(api, player, FOSSEGRIMEN, PAGE, "making-v-s-shield-v-sigil-fossegrimen");
+    if (!bringsSigil(player)) return false;
+    startTranscript(api, player, FOSSEGRIMEN, PAGE, "making-v-s-shield-v-sigil-fossegrimen", altarTalk);
+    return true;
+  }
+
+  function bringsSigil(player) {
+    return isExiled(player) && stageOf(player) >= STAGE_COMPONENTS
+      && (hasItem(player, V_SIGIL_ITEM) || hasItem(player, V_SIGIL_E_ITEM));
+  }
+
+  /** The altar's lyre charging uses the Fossegrimen this quest keeps there, and leaves Summon to it for the sigil. */
+  function answerFossegrimenAtAltar(request) {
+    const npc = tracked(request.player, "fossegrimen");
+    if (npc?.isRegistered?.()) request.npc = npc;
+    request.busy = bringsSigil(request.player);
   }
 
   // ==========================================================================
@@ -2348,9 +2625,12 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     const { player } = event;
     if (!player) return;
     const pair = new Set([event.usedItemId, event.usedWithItemId]);
-    const hasSigil = pair.has(V_SIGIL_E_ITEM) || pair.has(V_SIGIL_ITEM);
-    const hasShield = [...FREMENNIK_SHIELD_ITEMS].some((id) => pair.has(id));
-    if (!hasSigil || !hasShield) return;
+    // Any two of the four parts will do: rsprox 227/01768 tick 3282 uses the sigil on the polishing rock.
+    const part = (id) => id === LUNAR_GLASS_ITEM || id === POLISHING_ROCK_ITEM || id === V_SIGIL_E_ITEM
+      || id === V_SIGIL_ITEM || [...FREMENNIK_SHIELD_ITEMS].includes(id);
+    if (pair.size !== 2 || ![...pair].every(part)) return;
+    if (![...FREMENNIK_SHIELD_ITEMS].some((id) => hasItem(player, id))) return;
+    event.handled = true;
     if (!hasItem(player, GLASSBLOWING_PIPE_ITEM)) {
       player.sendMessage("You need a glassblowing pipe to work the lunar glass.");
       return;
@@ -2363,7 +2643,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       player.sendMessage("The V sigil must be enchanted first.");
       return;
     }
-    event.handled = true;
     startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-making-the-shield-using-the-items-on-each-other");
   }
 
@@ -2376,7 +2655,65 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (!player?.isPlayer?.()) return;
     const npcId = npc?.getContentId?.(player) ?? npc?.getId?.();
     if (!JORMUNGAND_NPC_IDS.has(npcId)) return;
-    if (stageOf(player) === STAGE_TYPHOR_DEAD) setStage(player, STAGE_JORMUNGAND_PHASE);
+    if (stageOf(player) === STAGE_TYPHOR_DEAD) {
+      // A fight begun before the cutscene finished: Vritra and Bakuna are gone by then (startTyphorAftermath).
+      TYPHOR_AFTERMATH.delete(player);
+      setStage(player, STAGE_JORMUNGAND_PHASE);
+    }
+  }
+
+  /**
+   * rsprox_transcripts/227/01768.txt, the cutscene after Typhor (stage 105 on tick 4196, lines 81944-83120): Vritra
+   * plays basilisk_knight_death (8501) on tick 4206 and goes on 4211; Brundt walks two tiles south on 4212-4213. The
+   * continue past "Good, for I have one final use of you..." (tick 4231) has the Jormungand cast jormungand_magic (8511)
+   * at Bakuna, who plays 8501 on 4234 and goes on 4239, as Brundt walks on to (2453, 10380) (4239-4241).
+   */
+  const VRITRA_FALLS_TICKS = 10;
+  const VRITRA_GONE_TICKS = 15;
+  const BRUNDT_STEPS_TICKS = 16;
+  const BAKUNA_FALLS_TICKS = 3;
+  const BAKUNA_GONE_TICKS = 8;
+  const BASILISK_KNIGHT_DEATH_ANIM = 8501;
+  const JORMUNGAND_MAGIC_ANIM = 8511;
+  const BRUNDT_AFTERMATH_STEP = [2453, 10383, 0];
+
+  function animate(npc, id) {
+    if (npc?.isRegistered?.()) npc.performAnimation(new api.core.Animation(id));
+  }
+
+  function startTyphorAftermath(player) {
+    if (TYPHOR_AFTERMATH_TIMED.has(player)) return;
+    TYPHOR_AFTERMATH_TIMED.add(player);
+    Scenes.later(player, VRITRA_FALLS_TICKS, () => animate(tracked(player, "vritra"), BASILISK_KNIGHT_DEATH_ANIM));
+    Scenes.later(player, VRITRA_GONE_TICKS, () => syncTracked(player, "vritra", null));
+    Scenes.later(player, BRUNDT_STEPS_TICKS, () => {
+      const brundt = tracked(player, "brundt");
+      if (brundt?.isRegistered?.()) Scenes.walk(brundt, BRUNDT_AFTERMATH_STEP);
+    });
+  }
+
+  /**
+   * The recording counts the cutscene from Typhor's death animation (tick 4196), which plays before the death hook
+   * (NPCDeathTask: the death follows the animation by the NPC's death ticks), so its timers start here.
+   */
+  function handleNpcDeathAnimation({ npc, npcId }) {
+    if (!TYPHOR_NPC_IDS.has(npcId)) return;
+    const player = npc?.getOwner?.();
+    if (!player?.isPlayer?.() || tracked(player, "typhor") !== npc || stageOf(player) < STAGE_PRISON) return;
+    TYPHOR_AFTERMATH.add(player);
+    startTyphorAftermath(player);
+  }
+
+  function jormungandDrainsBakuna(player) {
+    animate(tracked(player, "jormungand"), JORMUNGAND_MAGIC_ANIM);
+    Scenes.later(player, BAKUNA_FALLS_TICKS, () => animate(tracked(player, "bakuna"), BASILISK_KNIGHT_DEATH_ANIM));
+    Scenes.later(player, BAKUNA_GONE_TICKS, () => {
+      TYPHOR_AFTERMATH.delete(player);
+      syncTracked(player, "bakuna", null);
+      syncTracked(player, "vritra", null);
+      const brundt = tracked(player, "brundt");
+      if (brundt?.isRegistered?.()) Scenes.walk(brundt, [PRISON_BRUNDT_JORMUNGAND.getX(), PRISON_BRUNDT_JORMUNGAND.getY(), 0]);
+    });
   }
 
   function handleNpcDeath(event) {
@@ -2398,22 +2735,26 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       if (stage < STAGE_MARKET || stage >= STAGE_MARKET_DONE) return;
       const points = MARKET_MONSTROUS_IDS.has(npcId) ? MONSTROUS_POINTS : BASILISK_POINTS;
       const total = setKillPercent(player, killPercent(player) + points);
+      player.sendMessage(`You have defeated ${Math.min(100, Math.floor((total * 100) / BASILISK_TARGET))}% of the basilisks.`);
+      const fight = marketFightOf(player);
+      fight?.foes.delete(event.npc);
       if (total >= BASILISK_TARGET) {
-        clearMarketNpcs(player);
-        setStage(player, STAGE_MARKET_DONE);
-        player.sendMessage("You have held back the basilisk invasion. Brundt waves you towards the boat.");
-      } else if (!marketWaveAlive(player)) {
-        spawnMarketWave(player);
+        finishMarketFight(player);
+      } else if (fight && !fight.finished) {
+        Scenes.later(fight.scene, MARKET_REINFORCE_TICKS, () => spawnMarketReinforcement(player));
       }
       return;
     }
 
     if (TYPHOR_NPC_IDS.has(npcId)) {
       if (stageOf(player) < STAGE_PRISON) return;
+      TYPHOR_AFTERMATH.add(player);
       player.setAttribute(TYPHOR_DEAD_ATTRIBUTE, true);
       setStage(player, STAGE_TYPHOR_DEAD);
       ensureJormungand(player);
       playScene(player, THE_JORMUNGAND, "island-of-stone-the-jormungand");
+      startTyphorAftermath(player); // no-op when his death animation already started it
+      TYPHOR_AFTERMATH_TIMED.delete(player);
       return;
     }
 
@@ -2584,7 +2925,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     skills.addExperiences(Skill.SLAYER, 50000);
     skills.addExperiences(Skill.CRAFTING, 50000);
     skills.addExperiences(Skill.RUNECRAFTING, 30000);
-    if (!hasAnyItemAnywhere(player, VS_SHIELD_ITEMS)) {
+    // One worn is still the player's: live gives a wearer no second (227/01768 t4431-4478).
+    if (!Bank.owns(player, [...VS_SHIELD_ITEMS])) {
       player.getInventory().forceAdd(player, new Item(VS_SHIELD_ITEM, 1));
     }
     player.getPacketSender().sendVarbit(VARBIT_BALLAD, 1);
@@ -2642,11 +2984,12 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     onReward: grantReward,
   });
 
-  api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talksToMyQuest });
+  api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talksToMyQuest, Collect: (event) => retrieval.collect(event) });
   api.onNpcInteraction("Baba Yaga", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Peer the Seer", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Askeladden", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Sailor", { "Talk-to": talksToMyQuest });
+  api.onCustomEvent("fossegrimen:at-altar", answerFossegrimenAtAltar);
   api.onNpcInteraction("Fossegrimen", { "Talk-to": talksToMyQuest });
   api.onNpcInteraction("Haskell", { "Island of Stone": travelWithHaskell, Rellekka: travelWithHaskell });
   api.onNpcInteraction("Door-support", { Destroy: destroyWaterbirthSupport });
@@ -2654,6 +2997,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", sealMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onObjectInteraction(handleObjectInteraction);
@@ -2667,8 +3011,15 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     LOCK_CLOSE_BUTTON,
   ], handleLockButton);
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeathAnimation(handleNpcDeathAnimation);
   api.onNpcHitModify(handleJormungandHit);
   api.onPlayerLogin(handleLogin);
+  retrieval = require("./Retrieval.TheFremennikExiles")(api, {
+    fighting: fightingInPrison,
+    askJormungand: (player) => stageOf(player) >= STAGE_PRISON && stageOf(player) < STAGE_JORMUNGAND_DEAD,
+    reachesIsland: (player) => stageOf(player) >= STAGE_BOAT,
+    play: playScene,
+  });
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

@@ -65,15 +65,15 @@ test("the Graveyard's mooring point boards a boat moored there and lands the pla
   const { s, boat, seen } = await atTheGraveyard(t, 65);
   assert.ok(boat, "a boat can be kept at The Graveyard (dock 61)");
   const board = await s.run(async (sdk) => {
-    sdk.write.interactLoc(GRAVEYARD.x, GRAVEYARD.y, MOORING_LOC, "Board");
-    await sdk.actions.waitForTicks(4);
+    sdk.client.write.interactLoc(GRAVEYARD.x, GRAVEYARD.y, MOORING_LOC, "Board");
+    await sdk.client.actions.waitForTicks(4);
   });
   assert.equal(board.reached, true, board.why);
   assert.ok(Sailing.instanceAboard(s.player), "Board on the Mooring point puts the player on the raft");
 
   const leave = await s.run(async (sdk) => {
-    sdk.write.interactLoc(GRAVEYARD.x, GRAVEYARD.y, MOORING_LOC, "Disembark");
-    await sdk.actions.waitForTicks(4);
+    sdk.client.write.interactLoc(GRAVEYARD.x, GRAVEYARD.y, MOORING_LOC, "Disembark");
+    await sdk.client.actions.waitForTicks(4);
   });
   assert.equal(leave.reached, true, leave.why);
   assert.ok(!Sailing.instanceAboard(s.player), "Disembark takes the player off");
@@ -86,14 +86,14 @@ test("the Graveyard's mooring point boards a boat moored there and lands the pla
 test("docking at the Graveyard's buoy needs 65 Sailing, unboosted", async (t) => {
   const { s, seen } = await atTheGraveyard(t, 64);
   const board = await s.run(async (sdk) => {
-    sdk.write.interactLoc(GRAVEYARD.x, GRAVEYARD.y, MOORING_LOC, "Board");
-    await sdk.actions.waitForTicks(4);
+    sdk.client.write.interactLoc(GRAVEYARD.x, GRAVEYARD.y, MOORING_LOC, "Board");
+    await sdk.client.actions.waitForTicks(4);
   });
   assert.equal(board.reached, true, board.why);
   assert.ok(Sailing.instanceAboard(s.player), "boarding a boat moored there needs no level");
   const dock = await s.run(async (sdk) => {
-    sdk.write.interactLoc(BUOY.x, BUOY.y, BUOY_LOC, "Dock");
-    await sdk.actions.waitForTicks(3);
+    sdk.client.write.interactLoc(BUOY.x, BUOY.y, BUOY_LOC, "Dock");
+    await sdk.client.actions.waitForTicks(3);
   });
   assert.equal(dock.reached, true, dock.why);
   assert.ok(seen.includes("You need a Sailing level of 65 to dock here."), seen.join("\n"));
@@ -101,8 +101,8 @@ test("docking at the Graveyard's buoy needs 65 Sailing, unboosted", async (t) =>
   s.player.getSkillManager().setMaxLevel?.(s.core.Skill.SAILING, 65);
   s.player.getSkillManager().setCurrentLevel(s.core.Skill.SAILING, 65);
   const docked = await s.run(async (sdk) => {
-    sdk.write.interactLoc(BUOY.x, BUOY.y, BUOY_LOC, "Dock");
-    await sdk.actions.waitForTicks(3);
+    sdk.client.write.interactLoc(BUOY.x, BUOY.y, BUOY_LOC, "Dock");
+    await sdk.client.actions.waitForTicks(3);
   });
   assert.equal(docked.reached, true, docked.why);
   assert.ok(seen.includes("You dock the boat at The Graveyard. You will return here if you have to abandon your boat for any reason."),
@@ -119,8 +119,8 @@ test("a Fremennik graceful ornament kit on a plain graceful piece makes the Frem
   const seen = messages(s.player);
   const run = await s.run(async (sdk) => {
     for (let i = 0; i < 6; i++) {
-      sdk.write.useItemOnItem(i, 6 + i);
-      await sdk.actions.waitForTicks(1);
+      sdk.client.write.useItemOnItem(i, 6 + i);
+      await sdk.client.actions.waitForTicks(1);
     }
   });
   assert.equal(run.reached, true, run.why);
@@ -132,8 +132,8 @@ test("a Fremennik graceful ornament kit on a plain graceful piece makes the Frem
 test("the Fremennik kit does nothing on a recoloured graceful piece", async (t) => {
   const s = await scenario(t, { at: [2669, 3660], inventory: [[KIT, 1], [ARCEUUS_HOOD, 1]] });
   const run = await s.run(async (sdk) => {
-    sdk.write.useItemOnItem(0, 1);
-    await sdk.actions.waitForTicks(1);
+    sdk.client.write.useItemOnItem(0, 1);
+    await sdk.client.actions.waitForTicks(1);
   });
   assert.equal(run.reached, true, run.why);
   assert.deepEqual(s.player.getInventory().getItems().slice(0, 2).map((item) => item.getId()), [KIT, ARCEUUS_HOOD]);

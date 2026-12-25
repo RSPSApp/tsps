@@ -41,8 +41,9 @@ assembler or a Ranging cape is not recorded. Ours: the same line in every state.
 ## Not covered
 
 Other items whose cache options include Inspect with no handler (echo pearl, narwhal horn, ray
-barbs, aquanite tendon, reef snake gland and more) have no Inspect recording yet, so they are left
-out rather than guessed. Inspect lines that depend on state are left to their features: the Death
+barbs, reef snake gland and more) have no Inspect recording yet, so they are left
+out rather than guessed. The aquanite tendon's is the Wiki's transcript, with its recipe
+([aquanite-hopper.md](aquanite-hopper.md)). Inspect lines that depend on state are left to their features: the Death
 on the Isle evidence (quest varbits), the broken zombie axe (its line names the player's skill), the
 torn master clue parts (Combine), the Mastering Mixology potions (quality) and the DT2 quartz (Leagues
 recordings only). The abyssal needle (Leagues V rec 1840), the ancient icon, the berserker and ultor

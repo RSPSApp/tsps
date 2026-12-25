@@ -91,7 +91,7 @@ function shutdown() { for (const session of [...sessions.values()]) { session.pl
 function attach(pluginApi) {
   api = pluginApi;
   EchoFight.init(api.core);
-  api.persistAttribute(RETURN_ATTRIBUTE, null);
+  api.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   api.onCustomEvent("echo-boss:start", start);
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onNpcDeath(died);

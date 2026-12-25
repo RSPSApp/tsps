@@ -1,0 +1,14 @@
+{
+  "item": "Skills/Cooking",
+  "note": "2026-12-24, branch feat/ugthanki-kebab: kebab mix used on pitta bread makes an ugthanki kebab for 40 XP, or a smelling one for none below Cooking 37 (OSRS Wiki, Ugthanki kebab: 118 at level 1 to 492 at 99, out of 256, with Mod Ash's answer quoted). It did nothing before. Ours: no line in the chat and no bowl back, because the Wiki gives neither. The smelling kebab usually heals nothing and sometimes 9, where it healed 19 like the good one (OSRS Wiki, Ugthanki kebab (bad); ours: one in four heals), and Prison Pete gives two good kebabs, not two smelling ones. Verified by server/tests/cooking.test.cjs, server/tests/food-effects.test.cjs and server/tests/random-events.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/data/food.json",
+    "server/plugins/npcs/random-events/EvilBob.RandomEvents.js",
+    "server/plugins/skills/cooking/Common.Cooking.js",
+    "server/plugins/skills/cooking/Recipes.Cooking.js",
+    "server/plugins/skills/data/cooking.json",
+    "server/tests/cooking.test.cjs",
+    "server/tests/food-effects.test.cjs",
+    "server/tests/random-events.test.cjs"
+  ]
+}

@@ -50,8 +50,9 @@ function start(cannon) {
         this.stop();
         return;
       }
-      Decay.tick(cannon);
-      if (!cannon.gone && !cannon.broken) tick(cannon);
+      // On the break tick live turns one final step before breaking on the same tick (rsprox.com 84ffdbe8 t3031).
+      if (!cannon.broken && cannon.age + 1 < Data.LOSE_TICKS) tick(cannon);
+      if (!cannon.gone) Decay.tick(cannon);
     }
   })());
 }
@@ -73,11 +74,11 @@ function tick(cannon) {
   const target = targetFor(cannon, owner);
   if (target) {
     Cannon.animate(cannon, kind.fire + cannon.direction);
-    Cannon.areaSound(cannon.centre, Data.SOUND.FIRE);
+    Cannon.areaSound(cannon.sw, Data.SOUND.FIRE);
     shoot(cannon, owner, target);
   }
   cannon.direction = (cannon.direction + 1) % Data.DIRECTIONS.length;
-  Cannon.areaSound(cannon.centre, Data.SOUND.TURN);
+  Cannon.areaSound(cannon.sw, Data.SOUND.TURN);
   Cannon.animate(cannon, kind.turn + cannon.direction);
   if (target) ammoNotification(owner, Cannon.balls(cannon));
   if (target && Cannon.balls(cannon) === 0) {
@@ -164,7 +165,9 @@ function shoot(cannon, owner, npc) {
   Cannon.sendVars(cannon);
   Cannon.save(cannon);
 
-  const cycles = cannon.direction % 2 === 0 ? Data.PROJECTILE.straightCycles : Data.PROJECTILE.diagonalCycles;
+  const at = npc.getLocation();
+  const distance = Math.max(Math.abs(at.getX() - cannon.centre.getX()), Math.abs(at.getY() - cannon.centre.getY()));
+  const cycles = Data.PROJECTILE.baseCycles + distance * Data.PROJECTILE.cyclesPerTile;
   new Projectile(cannon.centre, Projectile.centreOf(npc), npc, granite ? Data.PROJECTILE.granite : Data.PROJECTILE.steel,
     0, cycles, Data.PROJECTILE.startHeight, Data.PROJECTILE.endHeight, null)
     .withAngle(Data.PROJECTILE.angle).withProgress(Data.PROJECTILE.progress).sendProjectile();

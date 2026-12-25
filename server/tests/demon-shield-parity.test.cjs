@@ -13,7 +13,7 @@ const sharedButtons = new Map();
 let actorIndex = 1;
 function register(name, key) {
   const hooks = new Map(), custom = new Map(), buttons = sharedButtons, namedNpc = new Map(), namedObject = new Map();
-  const spawned = [], removed = [], ground = [], prompts = [], areas = [], tasks = [];
+  const spawned = [], removed = [], prompts = [], areas = [], tasks = [];
   const api = new Proxy({
     core: { ...core, TaskManager: {
       submit: (task) => { task.setRunning(true); tasks.push(task); },
@@ -30,9 +30,7 @@ function register(name, key) {
       if (typeof nameOrFn === 'function') { if (!hooks.has('onObjectInteraction')) hooks.set('onObjectInteraction', []); hooks.get('onObjectInteraction').push(nameOrFn); }
       else for (const [action, fn] of Object.entries(actions)) namedObject.set(`${nameOrFn}:${action}`, fn);
     },
-    getItemOnGroundManager: () => ({
-      registerLocation: (owner, item, location) => { ground.push({ owner, item, location }); }, getGroundItem: () => null,
-    }),
+    getItemOnGroundManager: () => core.ItemOnGroundManager,
     spawnNpc: (definition) => {
       let area = null, transform = -1, hp = 7, location = new core.Location(definition.x, definition.y, definition.z);
       const index = actorIndex++;
@@ -60,7 +58,7 @@ function register(name, key) {
     };
   } });
   require(`../plugins/quests/quests/${name}.Quest`)(api);
-  return { api, hooks, buttons, namedNpc, namedObject, spawned, removed, ground, prompts, areas,
+  return { api, hooks, buttons, namedNpc, namedObject, spawned, removed, prompts, areas,
     quest: getRegisteredQuests().findLast((quest) => quest.key === key),
     emit: (event, payload) => api.emitCustomEvent(event, payload),
     call: (event, payload) => { for (const fn of hooks.get(event) || []) fn(payload); },
@@ -340,14 +338,21 @@ test('Shield curator grants certificates on the real message event and combining
   assert.equal(p.getInventory().getFreeSlots(), 1);
 });
 
-test('Shield crossbow hand-over asks first and drops the item for the partner', () => {
+test('Shield crossbow hand-over asks first and drops the item for the partner', (t) => {
+  const ground = () => core.World.getItems().filter((stack) => stack.getItem().getId() === 767);
+  t.after(() => ground().forEach((stack) => core.ItemOnGroundManager.deregister(stack)));
+  const noted = t.mock.method(core.ItemOnGroundManager, 'cameFrom');
   const q = register('ShieldOfArrav', 'shield_of_arrav'), p = player(), partner = player(); p.items.set(767, 1);
+  partner.getUsername = () => 'QuestPartner';
   const event = { player: p, target: partner, itemId: 767 }; q.call('onItemOnPlayer', event);
   assert.equal(event.handled, true); assert.equal(p.items.get(767), 1);
-  choose(q.prompts.at(-1), 'No'); assert.equal(q.ground.length, 0);
+  choose(q.prompts.at(-1), 'No'); assert.equal(ground().length, 0);
   q.call('onItemOnPlayer', event); choose(q.prompts.at(-1), 'Yes');
-  assert.equal(q.ground.length, 1); assert.equal(q.ground[0].owner, partner);
-  assert.equal(q.ground[0].item.getId(), 767); assert.equal(p.items.get(767), 0);
+  assert.equal(ground().length, 1);
+  const [stack] = ground();
+  assert.equal(stack.getOwner(), 'QuestPartner'); assert.equal(p.items.get(767), 0);
+  assert.ok(core.Location.isSameTile(stack.getPosition(), p.getLocation()));
+  assert.ok(noted.mock.calls.some(({ arguments: [from, what] }) => from === p && what === stack), 'saved together with the one who gave it');
   assert.ok(p.messages.includes('QuestTester can now take the item from the ground.'));
   assert.ok(partner.messages.includes('<col=ef1020>QuestTester has dropped something for you to take.</col>'));
 });

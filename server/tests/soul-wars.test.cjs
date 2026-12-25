@@ -19,6 +19,7 @@ const { Location } = require('../dist/game/model/Location');
 
 let Common, Lobby, Match, Avatars, Control, Souls, Death, Supplies, Rewards, Tutorial, Scoreboard, hooks, core;
 const scoreboardDir = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'soul-wars-scoreboard-'));
+const { withRolls } = require('./helpers/roll-hit.cjs');
 const online = [];
 const obtains = [];
 let config = {};
@@ -41,6 +42,7 @@ before(() => {
   const api = {
     core,
     persistAttribute() {},
+    displacedAttribute() {},
     getPluginConfig: (key, fallback) => config[key] ?? fallback,
     onObjectInteraction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.objects, `${name}:${op}`, fn); },
     onNpcInteraction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.npcs, `${name}:${op}`, fn); },
@@ -58,6 +60,7 @@ before(() => {
     onShouldDropItemsOnDeath: (fn) => hooks.drops.push(fn),
     onPlayerLogin: (fn) => (hooks.login ??= []).push(fn),
     onPlayerLogout() {},
+    onCanUnequip() {},
     onCustomEvent: (name, fn) => { const events = (hooks.events ??= {}); const prior = events[name]; events[name] = prior ? (e) => { prior(e); fn(e); } : fn; },
     emitCustomEvent(name, event) { if (name === 'collection-log:obtain') obtains.push(event); },
     onCanShop: (fn) => { hooks.canShop = fn; },
@@ -337,7 +340,7 @@ test('the start: balanced teams in their bases, the varbits, capes, HUD and line
 
 function hitOn(npc, attacker, damage) {
   const parts = [{ d: damage, getDamage() { return this.d; }, setDamage(v) { this.d = v; } }];
-  return { getAttacker: () => attacker, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].d, parts };
+  return withRolls({ getAttacker: () => attacker, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].d, parts });
 }
 
 test('avatar strength blocks its share of each hit; at 100% nothing lands, with the line', () => {
@@ -746,6 +749,16 @@ test('experience: floor(L*L/600) * 30 a token at 99, from level 30; tokens and l
   assert.equal(zealTokens(p), 5, 'under level 30 refused');
 });
 
+test('a purchase of experience spends no more than content allows (soul-wars:spend-cap)', (t) => {
+  const p = fakePlayer();
+  const emit = Common.api.emitCustomEvent;
+  t.mock.method(Common.api, 'emitCustomEvent', (name, event) => { if (name === 'soul-wars:spend-cap') event.max = 4; return emit.call(Common.api, name, event); });
+  Common.addVarp(p, 'zeal_tokens', 15);
+  button('confirm_xp')({ player: p, slot: 5 });
+  assert.equal(zealTokens(p), 11);
+  assert.deepEqual(p.xp, [['Strength', Math.floor((99 * 99) / 600) * 30 * 4]]);
+});
+
 test('experience X: the amount comes from the prompt, and Prayer pays 14 a token', () => {
   const p = fakePlayer();
   Common.addVarp(p, 'zeal_tokens', 40);
@@ -995,6 +1008,91 @@ test('tutorial: a cape put on during the entry fade stops the entry, and the cap
   assert.equal(Tutorial.inTutorial(p), false);
   assert.equal(p.worn[1]?.getId(), 6570, 'the cape is still worn');
   assert.ok(p.messages.includes(Common.message('restricted')));
+});
+
+/**
+ * The pose the client still shows after these animations, by its own rules (PlayerAnimController):
+ * -1 ends any, another takes over only at an equal or higher interrupt priority. Only those the
+ * cache keeps on screen for 8 ticks or more count: they fold or freeze the player, and withhold
+ * their steps, until something ends them.
+ */
+function heldPose(p) {
+  let held = -1;
+  const seq = (id) => core.CacheDefinitions.getSeq(id);
+  for (const id of p.anims) {
+    if (id === -1 || id === 65535) held = -1;
+    else if (held === -1 || seq(id).forcedPriority >= seq(held).forcedPriority) held = holds(seq(id)) ? id : -1;
+  }
+  return held;
+}
+
+/** One pass, and the looped tail (the last frameStep frames, maxLoops times), in client cycles. */
+function holds(seq) {
+  const frames = [...seq.frameLengths];
+  const cycles = (list) => list.reduce((sum, delay) => sum + delay, 0);
+  const tail = seq.frameStep > 0 ? cycles(frames.slice(-seq.frameStep)) * (seq.maxLoops - 1) : 0;
+  return seq.priority === 0 && cycles(frames) + tail >= 240;
+}
+
+function atRedBase() {
+  const p = newRecruit();
+  p.setAttribute(Tutorial.ATTRIBUTES.step, 12);
+  return p;
+}
+
+test("tutorial: the Nomad's teleport animation ends on arrival (234/03277 [100]), so the player is seen and can walk", () => {
+  const p = fakePlayer({ demonstrated: false });
+  talkTo(p, lobbyNomad());
+  p.getDialogueManager().continueAll();
+  p.getDialogueManager().choose(1);
+  p.getDialogueManager().continueAll();
+  assert.equal(heldPose(p), 1816, 'folded away by the tele-other');
+  ticks(5);
+  assert.ok(Tutorial.inTutorial(p));
+  assert.equal(heldPose(p), -1, 'ended as they land');
+});
+
+test('tutorial: the teleport to the red base ends beside the Nomad there (234/03277 [318]), not before the look at the avatar', () => {
+  const p = atRedBase();
+  talkThrough(p);
+  ticks(19);
+  assert.equal(step(p), 13);
+  assert.deepEqual(Tutorial.states.get(p).area.templateOf(p.getLocation()), T().redBaseWalk, '[317]');
+  assert.equal(heldPose(p), 714, 'out of sight while the camera is on the avatar');
+  ticks(1);
+  assert.equal(heldPose(p), -1);
+});
+
+test('tutorial: an entry stopped by a cape put on mid-fade ends the teleport animation too', () => {
+  const p = fakePlayer({ demonstrated: false });
+  talkTo(p, lobbyNomad());
+  p.getDialogueManager().continueAll();
+  p.getDialogueManager().choose(1);
+  p.getDialogueManager().continueAll();
+  p.worn[1] = new core.Item(6570, 1);
+  ticks(6);
+  assert.equal(Tutorial.inTutorial(p), false);
+  assert.equal(heldPose(p), -1);
+});
+
+test("tutorial: leaving in the middle of a scene never leaves its pose on the player", () => {
+  for (const wait of [1, 4, 6, 8]) {
+    const p = atRedBase();
+    talkThrough(p); ticks(25);
+    talkThrough(p); // the Nomad's blast: "Argh!" at 3, the graveyard at 9
+    ticks(wait);
+    Tutorial.leave(p);
+    ticks(12);
+    assert.equal(Tutorial.inTutorial(p), false);
+    assert.equal(heldPose(p), -1, `left ${wait} ticks into the blast`);
+    assert.equal(p.transform, -1);
+  }
+  const p = atRedBase();
+  talkThrough(p); // the teleport to the red base
+  ticks(5);
+  Tutorial.leave(p);
+  ticks(12);
+  assert.equal(heldPose(p), -1, 'left on the way to the red base');
 });
 
 // ------------------------------------------------------------------ the scoreboard

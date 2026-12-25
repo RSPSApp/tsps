@@ -11,6 +11,7 @@
  *   inside logs in outside. A death's grave goes outside the rocks (Wiki: unprotected items go to
  *   a grave).
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.Vardorvis");
 const Scoreboard = require("./Scoreboard.Vardorvis");
 
@@ -172,6 +173,7 @@ function enter(player, awakened) {
   player.getMovementQueue().reset();
   travel(player, site.enterMessage, () => {
     if (session.ended) return;
+    if (died(player)) return session.end();
     session.area.enter(player);
     player.moveTo(session.tile(site.arrival));
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
@@ -213,6 +215,7 @@ function leave(player) {
   player.getMovementQueue().reset();
   Common.api.emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
   travel(player, null, () => {
+    if (session.ended || died(player) || !session.area.contains(player.getLocation())) return; // gone another way already
     player.moveTo(Common.toWorld(Common.data.site.outside));
     session.end();
   });
@@ -276,7 +279,7 @@ function diedAtSite({ victim: player }) {
 
 function attachSite(api) {
   const { site } = Common.data;
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onObjectFirstClick([site.entryLoc], climbOver);
   api.onObjectSecondClick([site.exitLoc], leaveByRocks);

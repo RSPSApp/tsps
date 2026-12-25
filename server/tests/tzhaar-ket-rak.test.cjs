@@ -47,7 +47,7 @@ before(async () => {
     removeNpc: (npc) => { npc.registered = false; },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
-  Dialogue.attach(api, { start: Challenge.start });
+  Dialogue.attach(api, { start: Challenge.start, refusal: Challenge.refusal });
   Challenge.attach(api, { lastJadDown: Rewards.lastJadDown, completed: Rewards.completed, failed: Rewards.failed, refused: Rewards.refused });
 });
 
@@ -125,6 +125,7 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
     getPacketSender: () => ({
       sendConfig: (id, v) => { player.varps[id] = v; },
       sendVarbit: (id, v) => { player.varbits[id] = v; },
+      sendString: () => {},
       sendInterfaceRemoval: () => { player.interface = -1; },
       sendInterface: (id) => { player.interface = id; },
       sendClientScript: (...args) => player.scripts.push(args),
@@ -237,7 +238,7 @@ test('"Challenge interface opens." opens the menu next tick; a pick starts that 
   assert.equal(player.interface, Common.ids.menu);
   const [, , title, labels] = player.scripts.at(-1);
   assert.equal(title, 'Which challenge would you like?');
-  assert.deepEqual(labels.split('|').slice(0, 2), ["TzHaar-Ket-Rak's First Challenge", "TzHaar-Ket-Rak's Second Challenge"]);
+  assert.deepEqual(labels.split('|').slice(0, 2), ["TzHaar-Ket-Rak's First Challenge", "<col=5f5f5f>TzHaar-Ket-Rak's Second Challenge</col>"]);
   assert.equal(labels.split('|').length, 7, 'six and Cancel: no Infinite Challenge before the Sixth (rsprox 237/01161)');
   assert.equal(labels.split('|')[6], '(Cancel)', 'as recorded');
   const pick = { player, groupId: Common.ids.menu, childId: 3, slot: 0, handled: false };
@@ -259,7 +260,7 @@ test('the entry is staged: the line and the fade at the pick, landing at 3, the 
   assert.deepEqual(at(player), [2541, 5111], 'still outside');
   assert.equal(spawned.length, 0);
   assert.deepEqual([Common.data.arena.landTicks, Common.data.arena.fadeInTicks, Common.data.arena.jadTicks], [3, 6, 18]);
-  const [land, fadeIn, close, jads] = tasks;
+  const [, land, fadeIn, ready, release, , jads] = tasks;
   tasks = [];
   land.execute();
   assert.deepEqual(at(player), [2271, 5344]);
@@ -268,9 +269,12 @@ test('the entry is staged: the line and the fade at the pick, landing at 3, the 
   assert.deepEqual(player.anims, [4367]);
   fadeIn.execute();
   assert.deepEqual(player.fades.at(-1), [174, [0, 0, 0, 255, 50]]);
-  assert.equal(player.blocked, false, 'free once the screen is back');
-  close.execute();
+  assert.equal(player.blocked, true, 'held past the fade (rsprox.net 3886; tzhaar-ket-rak-entry.test.cjs)');
+  ready.execute();
   assert.equal(player.fades.at(-1), 'closed');
+  assert.equal(player.blocked, true);
+  release.execute();
+  assert.equal(player.blocked, false);
   tick(challenge);
   assert.equal(challenge.elapsedTicks(), 0, 'the clock waits for the Jads');
   jads.execute();
@@ -565,6 +569,8 @@ test('dying, the cave exit and logging out fail it: nothing lost, the copy gone,
   assert.equal(death.handled, true);
   assert.equal(Scoreboard.worldRecords().deaths[1], deathsBefore + 1, 'a death in the challenge reaches the scoreboard');
   assert.equal(Challenge.challengeOf(player), null);
+  assert.deepEqual(player.messages, [], 'the line comes the tick after');
+  flush();
   assert.match(player.messages.at(-1), /^You survived for <col=ff0000>\d:\d\d\.\d<\/col> but failed to kill JalTok-Jad before perishing\.$/);
   assert.deepEqual(player.fades.at(-1), 'closed');
   assert.ok(spawned.every((npc) => !npc.registered || npc.getId() !== Common.ids.npcs.healer));
@@ -574,6 +580,7 @@ test('dying, the cave exit and logging out fail it: nothing lost, the copy gone,
   events = [];
   begin(player, 1);
   assert.equal(Challenge.exitCave({ player }), true);
+  flush();
   assert.deepEqual(said(), [Dialogue.VARIANT.failed]);
   assert.match(player.messages.at(-1), /but failed to kill JalTok-Jad\.$/, 'the exit: no perishing');
   assert.equal(Challenge.exitCave({ player }), false, "outside a challenge it is the Inferno's exit");
@@ -581,6 +588,7 @@ test('dying, the cave exit and logging out fail it: nothing lost, the copy gone,
   events = [];
   Challenge.start(player, 1);
   Challenge.leaveWorld({ player });
+  flush();
   assert.equal(Challenge.challengeOf(player), null);
   assert.equal(Scoreboard.worldRecords().deaths[1], deathsBefore + 1, 'the cave exit and logging out are not deaths');
   assert.deepEqual(said(), [], 'no line to a player logging out');
@@ -602,6 +610,7 @@ test('a failure with kills: how many fell, and the TokKul of the challenge with 
   tick(challenge);
   player.messages = [];
   Challenge.onDeath({ player, handled: false });
+  flush();
   assert.match(player.messages.at(-1), /^You survived for <col=ff0000>[\d:.]+<\/col> and killed two JalTok-Jads before perishing\.$/);
   assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 190);
   assert.deepEqual(said(), [Dialogue.VARIANT.completed], 'the reward line');
@@ -618,9 +627,11 @@ test('a failure with kills: how many fell, and the TokKul of the challenge with 
   const one = begin(player, 2);
   spawned.at(-1).hp = 0;
   tick(one);
+  player.messages = [];
   Challenge.leaveWorld({ player });
+  flush();
   assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 190 + 80);
-  assert.match(player.messages.at(-1), /and killed one JalTok-Jad\.$/);
+  assert.deepEqual(player.messages, []);
   assert.deepEqual(said(), []);
 });
 
@@ -807,6 +818,7 @@ test('the Infinite Challenge: the Sixth six Jads, each killed one back on its ti
 
   player.messages = [];
   atCycle(1038, () => Challenge.onDeath({ player, handled: false }));
+  flush();
   assert.equal(player.messages.at(-1), 'Challenge time: <col=ff0000>0:22.80</col>. JalTok-Jads killed: <col=ff0000>7</col> (new personal best)', 'from the Jads to the death (rsprox 227/00227)');
   assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 7430, "past six, the Sixth's TokKul");
   assert.deepEqual(said(), [Dialogue.VARIANT.completed]);
@@ -823,6 +835,7 @@ test('the Infinite Challenge: the Sixth six Jads, each killed one back on its ti
   const second = atCycle(2000, () => begin(player, Common.INFINITE));
   second.startTick = 2000;
   atCycle(2037, () => Challenge.onDeath({ player, handled: false }));
+  flush();
   assert.equal(player.messages.at(-1), 'Challenge time: <col=ff0000>0:22.20</col>. JalTok-Jads killed: <col=ff0000>0</col>. Personal best: <col=ff0000>7</col>', 'rsprox 227/00232');
   assert.deepEqual(said(), [Dialogue.VARIANT.failed]);
 
@@ -830,6 +843,7 @@ test('the Infinite Challenge: the Sixth six Jads, each killed one back on its ti
   events = [];
   atCycle(3000, () => begin(player, Common.INFINITE));
   atCycle(3050, () => Challenge.onDeath({ player, handled: false }));
+  flush();
   assert.equal(player.messages.at(-1), 'Challenge time: <col=ff0000>0:30</col>. JalTok-Jads killed: <col=ff0000>0</col>. Personal best: <col=ff0000>7</col>');
   const board = Scoreboard.text(player);
   assert.match(board, /TzHaar-Ket-Rak's Infinite Challenge<br><br>Personal Best Kills: 7<br>Global Best Kills: [\d,]+<br><br>Personal Deaths: 3<br>Global Deaths: [\d,]+$/);
@@ -977,7 +991,7 @@ test('only the leagues the Wiki names waive the Inferno and offer the League-onl
   }
 });
 
-test('in a league the second completed the first time without TzKal-Zuk unlocks the third', () => {
+test('in a league the second completed without TzKal-Zuk still says the third needs the Inferno, and the third is open', () => {
   const emit = Common.api.emitCustomEvent;
   Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = 6; else emit.call(Common.api, name, payload); };
   try {
@@ -987,10 +1001,84 @@ test('in a league the second completed the first time without TzKal-Zuk unlocks 
     player.messages = [];
     spawned.forEach((npc) => { npc.hp = 0; });
     tick(challenge);
-    assert.ok(!player.messages.some((m) => m.includes('complete the Inferno')), player.messages.join(' | '));
-    assert.equal(challenge.result.unlocked, true);
+    assert.ok(player.messages.includes("You need to complete the Inferno to unlock TzHaar-Ket-Rak's Third Challenge."), player.messages.join(' | '));
+    assert.equal(challenge.result.unlocked, false, 'his line leaves out the new challenge');
+    assert.equal(Challenge.refusal(player, 3), null, 'it can be entered all the same');
     Challenge.end(player);
   } finally {
     Common.api.emitCustomEvent = emit;
   }
+});
+
+function inLeague(league, action) {
+  const emit = Common.api.emitCustomEvent;
+  Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = league; else emit.call(Common.api, name, payload); };
+  try { return action(); } finally { Common.api.emitCustomEvent = emit; }
+}
+
+test('the menu greys the challenges the player cannot enter, and a pick of one is refused', () => {
+  const plain = (n) => `TzHaar-Ket-Rak's ${Common.data.ordinals[n - 1]} Challenge`;
+  const menu = (player) => { Dialogue.openMenu(player); return player.scripts.at(-1)[3]; };
+  const from = (open) => [1, 2, 3, 4, 5, 6].map((n) => (n <= open ? plain(n) : `<col=5f5f5f>${plain(n)}</col>`)).concat('(Cancel)').join('|');
+  const pick = (player, number) => {
+    events = [];
+    Dialogue.chooseOption({ player, groupId: Common.ids.menu, childId: 3, slot: number - 1, handled: false });
+    assert.equal(Challenge.challengeOf(player), null, 'not entered');
+    assert.deepEqual(player.messages, []);
+    return said();
+  };
+  // rsprox 237/01141, ticks 12462, 12601 and 12955.
+  inLeague(6, () => {
+    const player = fakePlayer();
+    assert.equal(menu(player), from(1));
+    setCompleted(player, 1);
+    assert.equal(menu(player), from(2));
+    setCompleted(player, 2);
+    assert.equal(menu(player), from(3), 'the third needs no Inferno in a league');
+    assert.deepEqual(pick(player, 4), [Dialogue.VARIANT.needPrevious]);
+  });
+  const outside = fakePlayer();
+  setCompleted(outside, 1, 2);
+  assert.equal(menu(outside), from(2), 'outside a league the third waits for TzKal-Zuk');
+  assert.deepEqual(pick(outside, 3), [Dialogue.VARIANT.needZuk]);
+  outside.attributes['inferno:completions'] = 1;
+  assert.equal(menu(outside), from(3));
+});
+
+test("a league's first sixth unlocks the Infinite and the League-only Challenge", () => {
+  const unlockedLine = "You've unlocked TzHaar-Ket-Rak's Infinite & League-Only Challenge.";
+  const finish = (player) => {
+    events = [];
+    const challenge = begin(player, 6);
+    player.messages = [];
+    challenge.jads.forEach((entry) => { entry.npc.hp = 0; });
+    tick(challenge);
+    challenge.endAt = 0;
+    tick(challenge);
+    flush();
+    const line = { player, definition: { getName: () => 'TzHaar-Ket-Rak' }, text: 'Challenge complete. Have some TokKul. Now, a new challenge awaits.' };
+    Dialogue.fillLine(line);
+    return { variants: said(), line: line.text };
+  };
+  const ready = (options) => { const player = fakePlayer(options); setCompleted(player, 1, 2, 3, 4, 5); return player; };
+  inLeague(6, () => {
+    // rsprox 227/910409: this win unlocks the metamorphosis too.
+    const player = ready();
+    assert.deepEqual(finish(player).variants, [Dialogue.VARIANT.sixthFirst]);
+    assert.equal(player.messages[2], unlockedLine, 'after the count and the duration');
+    for (const number of [Common.INFINITE, Common.SPECIAL]) assert.equal(Challenge.refusal(player, number), null, `${number} is open`);
+    Dialogue.openMenu(player);
+    assert.deepEqual(player.scripts.at(-1)[3].split('|').slice(6), ["TzHarr-Ket-Rak's Infinite Challenge", "TzHarr-Ket-Rak's League-only Challenge", '(Cancel)']);
+    assert.deepEqual(finish(player).variants, [Dialogue.VARIANT.sixthAgain]);
+    assert.ok(!player.messages.includes(unlockedLine), 'once');
+
+    // rsprox 227/01757 and 237/01161: the metamorphosis was unlocked before.
+    const had = ready();
+    had.attributes[Common.PET_UNLOCK_ATTRIBUTE] = true;
+    assert.deepEqual(finish(had), { variants: [Dialogue.VARIANT.completed], line: 'Challenge complete. Have some TokKul. Now, a new challenge awaits.' });
+    assert.ok(had.messages.includes(unlockedLine));
+  });
+  const outside = ready({ zuk: true });
+  assert.deepEqual(finish(outside).variants, [Dialogue.VARIANT.sixthFirst]);
+  assert.ok(!outside.messages.some((message) => message.includes('unlocked')), 'nothing recorded outside a league');
 });

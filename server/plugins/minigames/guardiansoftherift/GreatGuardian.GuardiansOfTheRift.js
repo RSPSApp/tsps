@@ -16,6 +16,7 @@
 
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
+const Temple = require("./Temple.GuardiansOfTheRift");
 
 const STONES = [
   { item: Shared.ITEM.ELEMENTAL_STONE, type: "elemental", energy: 2 },
@@ -61,6 +62,70 @@ const IDLE_FLOURISH_TICKS = 50;
 const IDLE_FLOURISH_SEQ = 9372;
 
 /**
+ * Rift-close power beam at C+29 (3 ticks before close; normal-world rev 242 captures 05fd6b26
+ * t795, 62d9bedf t175, 2e9b54c6 t444, 97cd0690 t396): portal_guardian_surge (9371), area sound
+ * 5406 at (3615, 9506, 0) range 15, 19 fx_beam_attack01 (2064) tiles north from y=9507..9525
+ * (delay 109; heights 122, 182, then 242), and firewave_impact (157, delay 109, height 242) at
+ * (3615, 9526, 0).
+ */
+const CLOSE_BEAM_SOUND = 5406;
+const CLOSE_BEAM_SOUND_X = 3615;
+const CLOSE_BEAM_SOUND_Y = 9506;
+const CLOSE_BEAM_SOUND_RANGE = 15;
+const CLOSE_BEAM_SPOTANIM = "fx_beam_attack01";
+const CLOSE_IMPACT_SPOTANIM = "firewave_impact";
+const CLOSE_BEAM_DELAY = 109;
+const CLOSE_BEAM_X = 3615;
+const CLOSE_BEAM_START_Y = 9507;
+const CLOSE_BEAM_END_Y = 9525;
+const CLOSE_IMPACT_Y = 9526;
+/** Live OSRS delivers zone updates (map_anim / sound_area) within +/-3 8x8 zones of the viewer. */
+const CLOSE_BEAM_ZONE_RADIUS = 3;
+
+function tileInScene(player, x, y, z = 0) {
+  const session = player.getSession?.();
+  return typeof session?.isTileInScene === "function" ? session.isTileInScene(x, y, z) : true;
+}
+
+function inViewerZoneWindow(player, x, y, z = 0) {
+  if (!tileInScene(player, x, y, z)) return false;
+  const loc = player.getLocation?.();
+  if (!loc || loc.getZ() !== z) return false;
+  return Math.abs((loc.getX() >> 3) - (x >> 3)) <= CLOSE_BEAM_ZONE_RADIUS
+    && Math.abs((loc.getY() >> 3) - (y >> 3)) <= CLOSE_BEAM_ZONE_RADIUS;
+}
+
+function closeBeam() {
+  guardianAnimation("portal_guardian_surge");
+  const { Graphic, Location } = Shared.core();
+  const beamId = Shared.spotanim(CLOSE_BEAM_SPOTANIM);
+  const impactId = Shared.spotanim(CLOSE_IMPACT_SPOTANIM);
+  const beamGraphics = new Map([
+    [122, Graphic.atHeight(beamId, 122, CLOSE_BEAM_DELAY)],
+    [182, Graphic.atHeight(beamId, 182, CLOSE_BEAM_DELAY)],
+    [242, Graphic.atHeight(beamId, 242, CLOSE_BEAM_DELAY)],
+  ]);
+  const impactGraphic = Graphic.atHeight(impactId, 242, CLOSE_BEAM_DELAY);
+  const tiles = [];
+  for (let y = CLOSE_BEAM_START_Y; y <= CLOSE_BEAM_END_Y; y++) {
+    const height = y === CLOSE_BEAM_START_Y ? 122 : y === CLOSE_BEAM_START_Y + 1 ? 182 : 242;
+    tiles.push({ y, loc: new Location(CLOSE_BEAM_X, y, 0), graphic: beamGraphics.get(height) });
+  }
+  tiles.push({ y: CLOSE_IMPACT_Y, loc: new Location(CLOSE_BEAM_X, CLOSE_IMPACT_Y, 0), graphic: impactGraphic });
+
+  for (const player of Temple.inTemple()) {
+    if (!player?.isRegistered?.() || player.getPrivateArea?.() != null) continue;
+    const sender = player.getPacketSender();
+    if (inViewerZoneWindow(player, CLOSE_BEAM_SOUND_X, CLOSE_BEAM_SOUND_Y, 0)) {
+      sender.sendAreaSound?.(CLOSE_BEAM_SOUND, CLOSE_BEAM_SOUND_X, CLOSE_BEAM_SOUND_Y, 0, 1, 0, CLOSE_BEAM_SOUND_RANGE);
+    }
+    for (const tile of tiles) {
+      if (inViewerZoneWindow(player, CLOSE_BEAM_X, tile.y, 0)) sender.sendGraphic?.(tile.graphic, tile.loc);
+    }
+  }
+}
+
+/**
  * Between games the Guardian sleeps (rsprox captures): portal_guardian_sleep 3 ticks after "The
  * Great Guardian successfully closed the rift!" and 1 tick after "The Great Guardian was
  * defeated!" (a loss has no death animation of its own), then portal_guardian_sleep_loop every
@@ -89,14 +154,14 @@ function wakeUp() {
   guardianAnimation("portal_guardian_wakeup");
 }
 
-/** Capture 1840: the Guardian's idle flourish every 50 ticks while a game runs. */
+/** Capture 1840: the Guardian's idle flourish every 50 ticks while a game runs (paused once charged, 05fd6b26). */
 function idleFlourish() {
   const clock = Game.clock();
   if (asleepAt >= 0) {
     if (clock > asleepAt && (clock - asleepAt) % SLEEP_LOOP_TICKS === 0) guardianAnimation("portal_guardian_sleep_loop");
     return;
   }
-  if (!Game.isRunning() || clock === 0 || clock % IDLE_FLOURISH_TICKS !== 0) return;
+  if (!Game.isRunning() || Game.phase() === Game.PHASE.CHARGED || clock === 0 || clock % IDLE_FLOURISH_TICKS !== 0) return;
   const npc = Game.greatGuardian();
   if (npc?.isRegistered()) npc.performAnimation(new (Shared.core().Animation)(IDLE_FLOURISH_SEQ));
 }
@@ -148,6 +213,7 @@ module.exports = {
     api.onNpcInteraction("The Great Guardian", { "Power-up": powerUp });
     api.onNpcDialogueCondition(answerCondition);
     Game.on("tick", idleFlourish);
+    Game.on("close-beam", closeBeam);
     Game.on("ended", fallAsleep);
     Game.on("open", wakeUp);
   },

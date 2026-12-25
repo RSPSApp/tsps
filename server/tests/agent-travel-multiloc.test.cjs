@@ -85,8 +85,8 @@ test('from a side the trapdoor\'s access mask closes, travel walks to its east s
 });
 
 test('the player SDK\'s walkTo takes the trapdoor from its one open side in one call: Open, then Go-down (#7942)',async()=>{
- const {PlayerSDK}=require('../plugins/player-sdk/Sdk.PlayerSdk');
- const {PlayerActions}=require('../plugins/player-sdk/PlayerActions.PlayerSdk');
+ const {PlayerSDK}=require('../plugins/player-sdk/runtime/Sdk.PlayerSdk');
+ const {PlayerActions}=require('../plugins/player-sdk/runtime/PlayerActions.PlayerSdk');
  const h=setup();
  const sdk=new PlayerSDK({core,username:h.p.getUsername(),owner:h.p});
  const clicks=[];

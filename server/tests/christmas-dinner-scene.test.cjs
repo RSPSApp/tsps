@@ -101,7 +101,7 @@ test('private dinner scenery copies and destroys through real object owners with
     assert.deepEqual(clipping(),flags,'private footprints cannot change public clipping');
     assert.deepEqual(clipping(area),flags,'private actor pathing retains the same scene collision');
     area.destroy();
-    assert.deepEqual(c.World.getObjects(),publicObjects);assert.deepEqual(c.World.getRemovedObjects(),publicRemoved);
+    assert.deepEqual(c.World.getObjects(),publicObjects);assert.deepEqual([...c.World.getRemovedObjects()],publicRemoved);
     assert.equal(Scene.active(),true);
   }finally{area.destroy();assert.equal(Scene.close(api).handled,true);}
 });
@@ -116,6 +116,9 @@ test('native final Table Serve enforces source capacity and calendar closure can
   const player=new Player(new PlayerSession(channel)),connection=new ClientConnection(channel);connection.player=player;
   assert.equal(c.World.getPlayers().add(player),true);
   player.getPacketSender().sendVarbit(c.CacheDefinitions.getVarbitId('fov_clamp'),3);
+  const tabs={closed:0,back:0},tabSender=player.getPacketSender(),closeSub=tabSender.closeSubInterface.bind(tabSender),sendTab=tabSender.sendTabInterface.bind(tabSender);
+  tabSender.closeSubInterface=(id,...rest)=>{if(id===((161<<16)|79))tabs.closed++;return closeSub(id,...rest);};
+  tabSender.sendTabInterface=(slot,id,...rest)=>{if(id===149)tabs.back++;return sendTab(slot,id,...rest);};
   t.after(()=>{PM.emitCustomEvent('events:active',{key:'christmas-2025',active:false});player.closeInterruptibleInterfaces();c.TaskManager.cancelTasks(player.getIndex());c.World.getPlayers().remove(player);});
   PM.emitCustomEvent('events:active',{key:'christmas-2025',active:true});
   const puffinId=c.CacheDefinitions.getArchivedId('christmas-2025','npc','xmas25_puffin');
@@ -157,6 +160,7 @@ test('native final Table Serve enforces source capacity and calendar closure can
   assert.equal(player.getMovementQueue().isMovementBlocked(),true);assert.equal(player.isUntargetable(),true);
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('cutscene_status')),1,'native layout enters cutscene mode');
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('fov_clamp')),1,'native camera uses the fixed cutscene field of view');
+  assert.deepEqual(tabs,{closed:1,back:0},'the side tabs close with the cutscene');
   assert.equal(Progress.read(player).phase,'ready');
   PM.emitCustomEvent('events:active',{key:'christmas-2025',active:false});
   assert.equal(player.getPrivateArea(),null);assert.equal(area.isDestroyed(),true);
@@ -164,6 +168,7 @@ test('native final Table Serve enforces source capacity and calendar closure can
   assert.equal(publicPuffin.isRegistered(),false);
   assert.equal(player.getMovementQueue().isMovementBlocked(),false);assert.equal(player.isUntargetable(),false);
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('cutscene_status')),0,'calendar cancellation restores native gameframe mode');
+  assert.deepEqual(tabs,{closed:1,back:1},'calendar cancellation gives them back');
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('fov_clamp')),3,'calendar cancellation restores the previous viewport policy');
   assert.equal(Progress.read(player).phase,'ready');assert.equal(player.getAttribute('holiday-rewards:unlocked'),undefined);
   assert.equal(player.getInventory().getAmount(32928),0);
@@ -230,6 +235,7 @@ test('native final Table Serve enforces source capacity and calendar closure can
   assert.equal(cook.getId(),c.CacheDefinitions.getArchivedId('christmas-2025','npc','xmas25_cutscene_chef_no_plate'));
   assert.equal(player.getInterfaceId(),c.CacheDefinitions.getInterfaceId('eventscroll'));
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('fov_clamp')),3,'normal completion also restores the previous viewport policy');
+  assert.deepEqual(tabs,{closed:tabs.back,back:tabs.back},'so does normal completion');
   player.getSession().flushPackets();
   const jingle=require('../dist/net/protocol/ClientProtocol').encodePlayJingle(297,0);
   assert.ok(packets.some(packet=>Buffer.from(packet).includes(jingle)),'the real completion path sends the sourced Christmas jingle');
@@ -408,9 +414,12 @@ test('original upstairs carpet boundary clears four modern blue tiles and restor
   assert.equal(Scene.open(api).handled,true);
   for(const row of original)assert.equal(c.MapObjects.get(row.id,row.location,null),null,'blue strip remains outside the original red carpet');
   assert.equal(Scene.objects().length,125,'vacant tiles are not fabricated scenery objects');
-  foreign=new c.GameObject(original[0].id,original[0].location.clone(),22,0,null);c.ObjectManager.register(foreign,true);
-  assert.equal(Scene.close(api).handled,false,'a later runtime floor keeps its ownership');
-  assert.ok(c.World.getObjects().includes(foreign));c.ObjectManager.deregister(foreign,true);foreign=null;
+  foreign=new c.GameObject(original[1].id,original[0].location.clone(),22,0,null);c.ObjectManager.register(foreign,true);
+  assert.equal(Scene.close(api).handled,true);
+  assert.ok(c.World.getObjects().includes(foreign),'a later runtime floor keeps its ownership');c.ObjectManager.deregister(foreign,true);foreign=null;
+  for(let i=0;i<11;i++)c.TaskManager.process();
+  for(const row of original)assert.equal(c.MapObjects.get(row.id,row.location,null),row.object,'native floor back once its tile is clear');
+  assert.equal(Scene.open(api).handled,true);
   assert.equal(c.RegionManager.reloadRegion(c.RegionManager.regionIdForTile(3220,3401)),true);
   for(const row of original)assert.equal(c.MapObjects.get(row.id,row.location,null),null,'region reload must replay the empty historical boundary');
   assert.equal(Scene.close(api).handled,true);
@@ -499,7 +508,7 @@ test('original surface/cellar objects and real collision restore after two nativ
     assert.equal(Scene.close(api).handled,true);assert.equal(Scene.objects().length,0);
     for(const entry of before)for(const object of entry.objects)assert.equal(c.MapObjects.get(object.getId(),object.getLocation(),null),object);
     assert.deepEqual(clipping(),flags,'no invisible clipping remains around either original scene');
-    assert.deepEqual(c.World.getRemovedObjects(),removed,'no archived/map-removal tombstones leak');
+    assert.deepEqual([...c.World.getRemovedObjects()],removed,'no archived/map-removal tombstones leak');
     assert.deepEqual(c.CacheDefinitions.getDefinitionArchiveBundles(),[]);
   }
 });
@@ -514,23 +523,26 @@ test('scene allocation and teardown preserve independently installed archive con
     assert.equal(Scene.close(api).handled,true);assert.deepEqual(c.CacheDefinitions.getDefinitionArchiveBundles(),[other]);
   }finally{Scene.close(api);install([]);}
 });
-test('an existing runtime object refuses activation without replacing it or publishing an archive',()=>{
+test('an existing runtime object keeps its tile, and the scene opens around it and fills in later',()=>{
   const row=data.placements.find(r=>r.symbol==='xmas25_table_1');
   const foreign=new c.GameObject(c.ObjectIdentifiers.CRATE,at(row),row.shape,0,null);
   c.ObjectManager.register(foreign,true);
   try{
-    const response=Scene.open(api);assert.equal(response.handled,false);assert.match(response.error,/runtime|owner|occupied/i);
-    assert.ok(c.World.getObjects().includes(foreign));assert.deepEqual(c.CacheDefinitions.getDefinitionArchiveBundles(),[]);
-  }finally{c.ObjectManager.deregister(foreign,true);}
+    assert.equal(Scene.open(api).handled,true);assert.ok(c.World.getObjects().includes(foreign));
+    const missing=()=>Scene.objects().filter(entry=>!c.World.getObjects().includes(entry.object)).map(entry=>entry.symbol);
+    assert.deepEqual(missing(),['xmas25_table_1']);
+    c.ObjectManager.deregister(foreign,true);for(let i=0;i<11;i++)c.TaskManager.process();
+    assert.deepEqual(missing(),[]);
+  }finally{c.ObjectManager.deregister(foreign,true);assert.equal(Scene.close(api).handled,true);}
 });
-test('a later foreign replacement is not overwritten during teardown and normal cleanup can retry',()=>{
+test('a later foreign replacement is not overwritten during teardown and does not hold it up',()=>{
   assert.equal(Scene.open(api).handled,true);
   const entry=Scene.objects().find(r=>r.symbol==='xmas25_table_1');
   const foreign=new c.GameObject(c.ObjectIdentifiers.CRATE,entry.object.getLocation().clone(),entry.object.getType(),0,null);
   c.ObjectManager.register(foreign,true);
   try{
-    const response=Scene.close(api);assert.equal(response.handled,false);assert.match(response.error,/runtime|owner|occupied/i);
-    assert.ok(c.World.getObjects().includes(foreign));assert.equal(c.CacheDefinitions.getDefinitionArchiveBundles().length,1);
+    assert.equal(Scene.close(api).handled,true);
+    assert.ok(c.World.getObjects().includes(foreign));assert.deepEqual(c.CacheDefinitions.getDefinitionArchiveBundles(),[]);
   }finally{c.ObjectManager.deregister(foreign,true);assert.equal(Scene.close(api).handled,true);}
 });
 test('real region reload keeps exactly one seasonal loc per tile and does not resurrect native interactions',()=>{
@@ -585,16 +597,16 @@ test('window close takes a leftover platter; shutdown keeps it for the save; a c
   PM.emitServerShutdown({timestamp:Date.now()});
   assert.equal(Scene.active(),false);assert.equal(player.getInventory().getAmount(platter),1,'a restart mid-event keeps it in the save');
 });
-test('the shipped events.json window opens the dinner on 10 December and closes it on 7 January',t=>{
+test('the shipped events.json window opens the 2025 dinner on 10 December 2025 and closes it on 7 January 2026',t=>{
   // Real EventScheduler (registered in before), real data/events.json and its owned clock task; only Date.now is mocked.
-  let now=Date.parse('2026-12-09T23:59:59Z');t.mock.method(Date,'now',()=>now);
+  let now=Date.parse('2025-12-09T23:59:59Z');t.mock.method(Date,'now',()=>now);
   const clock=()=>{const task=[...c.TaskManager.pendingTasks.toArray(),...c.TaskManager.activeTasks].find(k=>k.key==='event-scheduler:clock'&&k.isRunning());assert.ok(task,'scheduler owns one clock');task.execute();};
   t.after(()=>{PM.emitServerShutdown({timestamp:now});assert.equal(Scene.active(),false);});
   PM.emitServerStartup({timestamp:now});assert.equal(Scene.active(),false,'closed the second before the window');
-  now=Date.parse('2026-12-10T00:00:00Z');clock();assert.equal(Scene.active(),true,'opens at the window start');
+  now=Date.parse('2025-12-10T00:00:00Z');clock();assert.equal(Scene.active(),true,'opens at the window start');
   const q={key:'christmas-2025',active:null};PM.emitCustomEvent('events:status',q);assert.equal(q.active,true);
-  now=Date.parse('2027-01-06T23:59:59Z');clock();assert.equal(Scene.active(),true);
-  now=Date.parse('2027-01-07T00:00:00Z');clock();assert.equal(Scene.active(),false,'closes at the window end');
+  now=Date.parse('2026-01-06T23:59:59Z');clock();assert.equal(Scene.active(),true);
+  now=Date.parse('2026-01-07T00:00:00Z');clock();assert.equal(Scene.active(),false,'closes at the window end');
   assert.deepEqual(c.CacheDefinitions.getDefinitionArchiveBundles(),[],'no archive left installed after the window');
 });
 test('real per-player morph owners expose only the appropriate table and bar operations',t=>{

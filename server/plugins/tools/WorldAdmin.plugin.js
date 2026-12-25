@@ -5,6 +5,7 @@ const { resolveAccess } = require("./worldadmin/Access.WorldAdmin");
 const { createPageServer, reloadCertificate, watchCertificate } = require("./worldadmin/Tls.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("./worldadmin/Http.WorldAdmin");
 const { playerRoutes } = require("./worldadmin/Players.WorldAdmin");
+const { broadcastRoutes } = require("./worldadmin/Broadcast.WorldAdmin");
 const { PLAYER_TOOLS_CONFIG } = require("./worldadmin/PlayerTools.WorldAdmin");
 const { botRoutes } = require("./worldadmin/Bots.WorldAdmin");
 const { scriptBotRoutes, registerBotScripts } = require("./worldadmin/BotScripts.WorldAdmin");
@@ -397,6 +398,7 @@ const actions = {
     }
     if (await scriptBotRoutes(request, response, url, pluginApi)) return true;
     if (await botRoutes(request, response, url, pluginApi)) return true;
+    if (await broadcastRoutes(request, response, url, pluginApi)) return true;
     return playerRoutes(request, response, url, pluginApi);
   },
   importPlugin: (body) => installRelease(readPluginZip(body)),

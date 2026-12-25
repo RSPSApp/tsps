@@ -21,7 +21,7 @@ const DROPS = require("../data/definitions/npc-drops.json");
  * Grotesque Guardians' data, the revenants' and the giant lairs' chests) and are checked in
  * league-passives.test.cjs.
  */
-const OWN_TABLES = new Set(["Grotesque Guardians", "Revenants", "Revenants (Raging Echoes)", "Obor", "Bryophyta"]);
+const OWN_TABLES = new Set(["Grotesque Guardians", "Grotesque Guardians (Shattered Relics)", "Wintertodt (Shattered Relics)", "Tempoross (Shattered Relics)", "Revenants", "Revenants (Raging Echoes)", "Obor", "Bryophyta"]);
 
 /**
  * Items a row names that no table drops: what a league gives in place of a part (the page's
@@ -124,4 +124,14 @@ test("Trailblazer 2020 boosts only the sources its nine Areas/<region>/Notable d
   assert.equal(BoostedDrops.patternsFor(2, "treasure-trails-casket").length, 0, "the later leagues' casket global is not 2020's");
   assert.ok(boosted(4, "Vorkath", "Draconic visage") && boosted(5, "Obor", "Hill giant club"), "the later leagues keep theirs");
   assert.ok(BoostedDrops.patternsFor(1001, "Nex").length > 0, "Grid Master's rows keep applying");
+});
+
+test("Trailblazer boosts dragon defenders (Wiki: Leagues II fixes)", () => {
+  const { sources } = require("../plugins/modes/data/league-boosted-drops.json");
+  assert.ok(sources.some((source) => source.leagues.includes(2) && source.npcs?.includes("Cyclops") && source.items.includes("Dragon defender")));
+});
+
+test("the Corporeal Beast's holy elixir is boosted from Trailblazer Reloaded on (21 November 2023 changes), not in Trailblazer 2020", () => {
+  const boosted = (league) => BoostedDrops.patternsFor(league, "Corporeal Beast").some((p) => p.test("Holy elixir"));
+  assert.deepEqual([2, 4, 5, 6].map(boosted), [false, true, true, true]);
 });

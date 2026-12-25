@@ -76,27 +76,58 @@ function targetAt(x, y) {
   return object;
 }
 
-test("a native Fire-at click outside a round answers in place", async (t) => {
-  const f = actor(t, [2671, 3418, 0]);
-  const target = targetAt(2679, 3426);
-  const before = [f.player.getLocation().getX(), f.player.getLocation().getY()];
-  await fire(f, target);
-  assert.ok(f.messages.includes("You need to enter the competition before you can use the targets."),
-    `the existing refusal ran; messages=${JSON.stringify(f.messages)}`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], before,
-    "the click doesn't walk toward the target");
-});
+const PEN_TILE = [2672, 3420, 0];
+const where = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
 
-test("native Fire-at still takes a shot during an active round", async (t) => {
-  const f = actor(t, SHOOTING_TILE);
-  const target = targetAt(2681, 3425);
+function startRound(f) {
   f.player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 200), false);
   f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(841, 1));
   assert.equal(Session.startRound(f.player), true);
-  await fire(f, target);
-  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.BRONZE_ARROW), 9,
-    "the reachable target consumes exactly one provided arrow");
-  assert.equal(Session.sessionOf(f.player).shots, 1);
-  assert.ok(f.messages.some((text) => ["You missed!", "Hit Black!", "Hit Blue!", "Hit Red!", "Hit Yellow!", "Bulls-Eye!"].includes(text)),
-    "the target reports the shot result");
+  // The player wields the judge's arrows, as in 1003245 tick 155.
+  f.player.getInventory().delete(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 10));
+  f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 10));
+}
+
+const worn = (f) => f.player.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT]?.getAmount?.() ?? 0;
+
+test("a native Fire-at click outside a round answers in place", async (t) => {
+  const f = actor(t, [2673, 3426, 0]); // 1003245 tick 42
+  const before = where(f);
+  await fire(f, targetAt(2679, 3426));
+  assert.ok(f.messages.includes("Maybe you should ask before using those."), `messages=${JSON.stringify(f.messages)}`);
+  assert.deepEqual(where(f), before, "the click doesn't walk toward the target");
+});
+
+test("in a round, Fire-at from behind the hay bales shoots where the player stands (the report: it ran up to the target)", async (t) => {
+  const f = actor(t, PEN_TILE);
+  const strings = {};
+  const sender = f.player.getPacketSender();
+  const sendString = sender.sendString.bind(sender);
+  t.mock.method(sender, "sendString", (text, id, ...rest) => { strings[id] = text; return sendString(text, id, ...rest); });
+  startRound(f);
+  await fire(f, targetAt(2679, 3426));
+  assert.deepEqual(where(f), PEN_TILE.slice(0, 2), "no step toward the target (1003245 ticks 157-197)");
+  assert.equal(worn(f), 9, "one worn arrow used");
+  assert.ok(f.messages.includes("You carefully aim at the target..."));
+  assert.equal(Session.sessionOf(f.player).shots, 1, "the result landed");
+  assert.ok(["Missed!", "Hit Black!", "Hit Blue!", "Hit Red!", "Hit Yellow!", "Bulls-Eye!"].includes(strings[(325 << 16) | 123]),
+    `the Target View caption: ${strings[(325 << 16) | 123]}`);
+  assert.equal(sender.getVarp?.(156) ?? 2, 2, "targetcount");
+});
+
+test("in a round, Fire-at from beside the targets is refused: behind the hay bales", async (t) => {
+  const f = actor(t, [2681, 3429, 0]);
+  startRound(f);
+  await fire(f, targetAt(2679, 3428));
+  assert.ok(f.messages.includes("You should probably be behind the hay bales."), `messages=${JSON.stringify(f.messages)}`);
+  assert.equal(worn(f), 10, "nothing shot");
+});
+
+test("a target out of sight from the pen is walked to, as live (1003245 ticks 204-213)", async (t) => {
+  const f = actor(t, PEN_TILE);
+  startRound(f);
+  await fire(f, targetAt(2682, 3425));
+  assert.deepEqual(where(f), [2681, 3429], "the same tile live stopped on");
+  assert.ok(f.messages.includes("I can't reach that!"), `messages=${JSON.stringify(f.messages)}`);
+  assert.equal(worn(f), 10, "nothing shot");
 });

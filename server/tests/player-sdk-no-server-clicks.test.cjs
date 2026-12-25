@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const source = fs.readFileSync(path.join(__dirname, "../plugins/player-sdk/Messages.PlayerSdk.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../plugins/player-sdk/client/write/Messages.PlayerSdk.js"), "utf8");
 
 test("click builders do not read the live player", () => {
   const found = source.match(/\b(?:p|player)\.get[A-Z]\w*\(|getPacketSender|getPrivateArea|MultiChatboxPrompt\.getPending|DialogueManager|TaskManager/g) ?? [];

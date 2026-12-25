@@ -29,8 +29,15 @@ const family = {
   accepts: (id) => id === Storage.core.ItemIdentifiers.COAL,
   room: (player, _id, held) => capacity(player) - held.reduce((sum, entry) => sum + entry.amount, 0),
   gathers: (player) => Storage.hasOpen(player, family),
-  bankEmpty: emptyToBank,
-  bankBulk: true,
+  bankEmpty: bankUse,
+  bankBulk: (player) => {
+    if (Storage.emptyToBank(player, family, { bulk: true }) > 0) sayLeft(player);
+  },
+  /**
+   * The bank op fills while the inventory has coal (rsprox 243/923607 t6412); its label follows (Events.StorageItems.js).
+   * Not in the deposit box: "Coal bags can no longer be filled from the Bank Deposit Box interface." (Wiki, 30 September 2020)
+   */
+  bankFills: (player, depositBox) => !depositBox && player.getInventory().contains(Storage.core.ItemIdentifiers.COAL),
 };
 
 /** The Smithing cape's perk (the max cape's too), asked of the SkillCapes plugin. */
@@ -40,9 +47,12 @@ function capacity(player) {
   return request.result === true ? CAPE_CAPACITY : CAPACITY;
 }
 
-/** Client plugins parse these lines for the bag's count: "The coal bag contains 27 pieces of coal." */
-function contains(amount) {
-  return `The coal bag contains ${amount} ${amount === 1 ? "piece" : "pieces"} of coal.`;
+/**
+ * Client plugins parse these lines for the bag's count: "The coal bag contains 27 pieces of coal.", and
+ * "The coal bag still contains one piece of coal." after an Empty the inventory had no room for (74bcbb87 t506).
+ */
+function contains(amount, still = false) {
+  return `The coal bag ${still ? "still " : ""}contains ${amount === 1 ? "one piece" : `${amount} pieces`} of coal.`;
 }
 
 function fill({ player }) {
@@ -70,16 +80,30 @@ function empty({ player }) {
     player.sendMessage(MESSAGE.EMPTY);
     return;
   }
-  const { left } = Storage.emptyToInventory(player, family);
-  player.sendMessage(left > 0 ? contains(left) : MESSAGE.NOW_EMPTY);
+  Storage.emptyToInventory(player, family);
+  sayLeft(player);
 }
 
+function sayLeft(player) {
+  const left = Storage.total(player, family);
+  player.sendMessage(left > 0 ? contains(left, true) : MESSAGE.NOW_EMPTY);
+}
+
+/** The bank's op: Fill with coal in the inventory, Empty without. The deposit box's is always Empty. */
+function bankUse(player, depositBox) {
+  if (!family.bankFills(player, depositBox)) return emptyToBank(player);
+  fill({ player });
+  Storage.refreshBank(player);
+}
+
+/** Emptied into the bank it says so as in the inventory (rsprox 227/910554 t20422). Ours: a full bank's "still contains". */
 function emptyToBank(player) {
   if (Storage.total(player, family) === 0) {
     player.sendMessage(MESSAGE.EMPTY);
     return;
   }
   Storage.emptyToBank(player, family);
+  sayLeft(player);
 }
 
 function toggle({ player, item }) {

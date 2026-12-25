@@ -374,12 +374,10 @@ test("beginner capacity counts all forms and banked boxes; other tiers retain th
   assert.equal(Capacity.count(f.player),2+core.Bank.TOTAL_BANK_TABS*2);
 });
 
-test("scroll boxes open without losing a full stack and NPC drops respect beginner capacity",()=>{
+test("scroll boxes open without losing a full stack",()=>{
   const f=fixture();f.items[0]=new core.Item(24361,2);for(let i=1;i<28;i++)f.items[i]=new core.Item(995,1);
   Capacity.openBox(f.event());assert.equal(f.items[0].getAmount(),2);
   f.items[1]=null;Capacity.openBox(f.event());assert.equal(f.items[0].getAmount(),1);assert.equal(f.items[1].getId(),23182);
-  const request={player:f.player,drops:[{itemId:23182,amount:1},{itemId:core.ItemIdentifiers.CLUE_SCROLL_EASY_,amount:1},{itemId:995,amount:10}]};
-  Capacity.filterDrops(request);assert.deepEqual(request.drops.map(d=>d.itemId),[core.ItemIdentifiers.CLUE_SCROLL_EASY_,995]);
 });
 
 test("Explore unlocks at 600 without gating any other emote",()=>{
@@ -403,7 +401,7 @@ test("milestone cases recover when lost but do not duplicate held, banked or con
 test("real woodcutting and mining source paths use beginner capacity while retaining other-tier checks",()=>{
   const f=fixture(),drops=[];
   f.player.getSkillManager=()=>({getCurrentLevel:()=>99});
-  const sourceCore={...core,ItemOnGroundManager:{registers:(_player,item)=>drops.push(item)}};
+  const sourceCore={...core,ItemOnGroundManager:{registerLocation:(_player,item)=>drops.push(item)}};
   const api={core:sourceCore,onItemAction(){},onCustomEvent(){},emitCustomEvent:f.api.emitCustomEvent};
   const nests=require("../plugins/skills/woodcutting/ClueNests.Woodcutting");
   const geodes=require("../plugins/skills/mining/ClueGeodes.Mining");

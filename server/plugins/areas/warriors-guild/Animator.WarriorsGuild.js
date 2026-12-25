@@ -223,6 +223,12 @@ function logoutArmour({ player }) {
   abandon(player, true);
 }
 
+/** "persistence:snapshot": a save made while the armour is up leaves the set with Shanomi, as a logout then would. */
+function savedArmour({ player, save }) {
+  const state = animated.get(player);
+  if (state) save.attributes = { ...save.attributes, [LOST_ARMOUR_ATTRIBUTE]: [...lostSets(player), state.set.slice(0, 3)] };
+}
+
 /**
  * The armour's killer, as its death will find it. With none (no player's damage counted), its death drops nothing and
  * the set goes to Shanomi now, so the owner isn't held as "already summoned" for the rest of its five minutes.
@@ -291,6 +297,7 @@ module.exports = function attachAnimator(pluginApi) {
   api.onCustomEvent("npc-drops:roll", bonusArmourTokens);
   api.onPlayerDeath(abandonArmour);
   api.onPlayerLogout(logoutArmour);
+  api.onCustomEvent("persistence:snapshot", savedArmour);
   api.onNpcBeforeDeath(armourDying);
   api.onNpcDialogueVariant(shanomiVariant);
   api.onNpcDialogueCondition(shanomiCondition);

@@ -24,7 +24,13 @@ const MEMOIRS_TASK = "use-kharedst-s-memoirs-to-teleport-to-all-five-c";
 const XERIC_TASK = "teleport-to-xeric-s-heart-using-xeric-s-talisman";
 const MEMOIRS_CITIES = ["hosidius", "piscarilius", "shayzien", "lovakengj", "arceuus"];
 const CITIES_ATTRIBUTE = "kourend-travel-finish:memoirs-cities";
-const FARMING_GUILD_ZONE = { minX: 1237, maxX: 1269, minY: 3723, maxY: 3746, levels: [0] };
+/**
+ * Wiki, Kourend & Kebos Diary medium task 5: "You have to walk through the guild's main entrance", and the Farming
+ * Guild page: a player who teleports inside "must leave and re-enter the guild". The entrance is the double door
+ * (locs 34463/34464) on the south edge of 1248,3723 and 1249,3723, so a walk in is a step from y 3722 onto y 3723
+ * beside it; a run may carry the step a tile further.
+ */
+const FARMING_GUILD_ENTRANCE = { minX: 1247, maxX: 1250, outsideY: [3721, 3722], insideY: [3723, 3724] };
 
 let api = null;
 
@@ -47,8 +53,12 @@ function switchedBook({ player }) {
   credit(player, SPELLBOOK_TASK);
 }
 
-function enteredGuild({ player }) {
-  if (!active(player)) return;
+function enteredGuild({ player, previous, location }) {
+  if (!active(player) || !previous || !location || previous.getZ() !== 0 || location.getZ() !== 0) return;
+  const { minX, maxX, outsideY, insideY } = FARMING_GUILD_ENTRANCE;
+  const by = (at) => at.getX() >= minX && at.getX() <= maxX;
+  const within = (y, [low, high]) => y >= low && y <= high;
+  if (!by(previous) || !by(location) || !within(previous.getY(), outsideY) || !within(location.getY(), insideY)) return;
   credit(player, FARMING_GUILD_TASK);
 }
 
@@ -75,11 +85,11 @@ module.exports = {
     api.onCustomEvent("tyss:spellbook-switched", switchedBook);
     api.onCustomEvent("kharedst:teleported", memoirs);
     api.onCustomEvent("xerics-talisman:teleported", xericsTalisman);
-    api.onZoneEnter(FARMING_GUILD_ZONE, enteredGuild);
+    api.onPlayerLocationChange(enteredGuild);
   },
   _test: {
     BOAT_TASK, SPELLBOOK_TASK, FARMING_GUILD_TASK, MEMOIRS_TASK, XERIC_TASK,
-    MEMOIRS_CITIES, CITIES_ATTRIBUTE, FARMING_GUILD_ZONE, arrived, switchedBook, enteredGuild,
+    MEMOIRS_CITIES, CITIES_ATTRIBUTE, FARMING_GUILD_ENTRANCE, arrived, switchedBook, enteredGuild,
     memoirs, xericsTalisman,
   },
 };

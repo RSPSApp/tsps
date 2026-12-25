@@ -161,11 +161,17 @@ function disallowedLocation(player) {
     ((y >= 3060 && y <= 3165) || (y >= 9400 && y <= 9620)));
 }
 
+/** Bots get no random events (one stops a script that doesn't answer it) unless their plan asks for them (`randomEvents`). */
+function leftAlone(player) {
+  return player?.isPlayerBot?.() === true && player.botRule?.("randomEvents") !== true;
+}
+
 function login({ player }) {
   if (Teleports.hasSession(player)) Teleports.departed(player, true);
   cleanup({ player });
-  if (player?.isPlayerBot?.() === true) return;
+  // For every bot too: one that logs back in where it was saved is as unbidden in an event area as a player is.
   Teleports.recover(player);
+  if (leftAlone(player)) return;
   const now = Date.now();
   let nextAt = Number(player.getAttribute(NEXT_EVENT_ATTRIBUTE));
   if (!Number.isFinite(nextAt) || nextAt <= 0 || nextAt > now + MAX_INTERVAL_MS) nextAt = nextEventAt(now);
@@ -175,7 +181,7 @@ function login({ player }) {
 }
 
 function eligible(player, forCommand = false) {
-  return player.isRegistered() && player.isPlayerBot?.() !== true &&
+  return player.isRegistered() && !leftAlone(player) &&
     player.getHitpoints() > 0 && !player.busy() && !player.isDyingReturn?.() &&
     !player.isTeleportingReturn?.() && player.getForceMovement?.() == null &&
     !disallowedLocation(player) &&
@@ -425,6 +431,7 @@ function processPlayer({ player }) {
   if (!api) return;
   let state = players.get(player);
   if (!state) {
+    if (leftAlone(player)) return;
     login({ player });
     state = players.get(player);
   }
@@ -625,6 +632,13 @@ function cleanup({ player }) {
   if (Teleports.hasSession(player)) Teleports.departed(player, false);
 }
 
+/** A death on an event's stay is safe for a Hardcore Ironman (Wiki, Ironman Mode), not for a Hardcore group or World. */
+function safeForHardcore(death) {
+  if (!Teleports.hasSession(death.player)) return;
+  death.dangerous = false;
+  death.groupDangerous = true;
+}
+
 function removeLeaving(player) {
   for (const active of [...(players.get(player)?.leaving ?? [])]) finish(active);
 }
@@ -663,4 +677,4 @@ function advanceTime({ player, ms, handledBy }) {
   handledBy.push("RandomEvents");
 }
 
-module.exports = { DEFINITIONS_EVENT, leave, initialize, login, processPlayer, spawnCommand, listEvents, startEvent, talk, chooseSandwich, chooseCerter, dismiss, cleanup, logoutCleanup, shutdown, activeFor, finish, serve, valid, advanceTime };
+module.exports = { DEFINITIONS_EVENT, leave, initialize, login, processPlayer, spawnCommand, listEvents, startEvent, talk, chooseSandwich, chooseCerter, dismiss, cleanup, logoutCleanup, safeForHardcore, shutdown, activeFor, finish, serve, valid, advanceTime };

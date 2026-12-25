@@ -741,6 +741,27 @@ through the real plugin dispatch order, including an earlier quest with similar 
 An unscoped Sins of the Father requirements check answered Mori's Ascent conditions before
 Ascent's correct handler could run. Testing the owning handler alone missed that failure.
 
+`tests/dialogue-conditions-answered.test.cjs` asks the loaded plugins every condition on the pages NPCs
+play, for a new player, one with every quest done and three part-way. A condition nothing answers counts
+as true when no condition beside it does, and an option it guards is always shown. The test names it: answer
+it from the plugin that owns the content, list its step in `plugins/npcs/data/dialogue-common-conditions.json` when its
+wording alone settles it (a completed quest or diary tier, a number of coins) and a talk in game takes and gives what
+the branch says, or add it to `tests/data/dialogue-conditions-unanswered.json` under a
+reason, with how many steps of the page ask it. Take an entry off the list once it is answered or its page
+no longer has it; the test fails until you do. It checks that there is an answer, not that the answer is
+right, and it leaves out event and activity pages (`"activation": "explicit"`).
+
+The reasons are `refused` (the talk always takes the other branch), `own` (Talk-to is a plugin's own conversation),
+`scene` (a part of the page a plugin starts), and for what the condition is about `quest` (quest, diary or activity
+progress), `items`, `skill`, `chat` (what was said before), `account` (world or account) and `state` (anything else in
+the world). After a dialogue re-fetch, `UPDATE_DIALOGUE_CONDITIONS=1 node --test tests/dialogue-conditions-answered.test.cjs`
+rewrites the list: entries keep their reason and answered ones go. It prints what it added and removed, per page with
+the first conditions named. Every added condition is filed under `unsorted`, whatever its page or wording, and the ordinary
+run fails while anything is `unsorted`. A condition that used to be answered and now is not is what a broken handler
+looks like (with the Dialogue Handouts plugin's answer switched off the update added 80 conditions on a long run of
+pages, and with one wording renamed in the dialogue data it added 2), so check whether a handler broke before you file
+them, and file each under its reason only when it is really new.
+
 ## Report template
 
 ```md

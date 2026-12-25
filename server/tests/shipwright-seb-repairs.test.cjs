@@ -461,7 +461,7 @@ test('native destruction preserves required quest cargo until it is returned to 
   const facility=facilities.facilityNamed('Cargo hold');
   const hot=facilities.hotspotsOf('raft').find(h=>h.allowed.includes(facility));
   assert.ok(hot); facilities.setFacility(owned,hot.id,facility);
-  core.RegionManager.loadMapFiles(3028,3194); p.setLocation(new core.Location(3028,3193)); p.setNeedsPlacement(false);
+  core.RegionManager.loadMapFiles(3028,3194); p.setLocation(new core.Location(3029,3194)); p.setNeedsPlacement(false);
   const sourceId=core.CacheDefinitions.getLocId('dock_loading_bay_ledger_table_port_sarim');
   await f.native({type:'object_option',id:sourceId,x:3028,y:3194,clickType:1});
   core.TaskManager.processWalkTo(p.getIndex()); ticks(2);
@@ -508,11 +508,13 @@ test('native destruction preserves required quest cargo until it is returned to 
   assert.equal(ports.heldCrate(p), task.crate);
   assert.equal(cargo.countIn(owned, task.crate), 0);
   assert.equal(core.Sailing.disembark(p, 'port_sarim'), null); ticks(2);
-  p.closeInterruptibleInterfaces(); p.setLocation(new core.Location(3028, 3193)); p.setNeedsPlacement(false);
+  p.closeInterruptibleInterfaces(); p.setLocation(new core.Location(3029, 3194)); p.setNeedsPlacement(false);
   const deposit = core.ObjectDefinition.forPlayer(sourceId, p).getActions().indexOf('Deposit-cargo') + 1;
   assert.ok(deposit > 0);
   await f.native({ type: 'object_option', id: sourceId, x: 3028, y: 3194, clickType: deposit });
   core.TaskManager.processWalkTo(p.getIndex()); ticks(2);
+  // The crate is not for this port, so the ledger asks first (rsprox: Deposit the cargo?); Yes sends it back to its source.
+  { const dm = p.getDialogueManager(); dm.advance(); const options = dm.getCurrent(); assert.equal(options.getTitle(), 'Deposit the cargo?'); options.execute(1); }
   assert.equal(ports.heldCrate(p), undefined);
   assert.deepEqual(ports.slots(p)[0], { id: 599, taken: 0, delivered: 0 });
   assert.equal(quest.getStage(p), 42, 'return is no delivery or quest progress');

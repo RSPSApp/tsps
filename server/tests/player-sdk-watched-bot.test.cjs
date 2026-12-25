@@ -80,7 +80,7 @@ test("a wait that starts while the client's scene is being rebuilt waits on, ins
   // Watching a bot restarts its frame stream (Player.setSession moves the frame taps), and until the new stream's first player
   // update the client knows no tile of its own, as between login and the first update. Live, a walk then threw
   // "Cannot read properties of null (reading 'x')" in waitForSettle.
-  const ClientScene = require("../plugins/player-sdk/ClientScene.PlayerSdk");
+  const ClientScene = require("../plugins/player-sdk/client/mirror/ClientScene.PlayerSdk");
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   assert.deepEqual(here(bot), [3222, 3218]);
   const ownTile = ClientScene.ownTile;

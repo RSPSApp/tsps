@@ -10,6 +10,7 @@
  * stays (examined at tick 457) and no angel comes back.
  */
 const Common = require("./Common.MadAngel");
+const Achievements = require("./CombatAchievements.MadAngel");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const BOSS_NAME = "Mad Angel";
 /** Fallen From Grace's corpse lies there for as long as the player's cathedral lasts. */
@@ -46,6 +47,7 @@ function onAngelDeath(event) {
   } else {
     player.sendMessage(`Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col>. Personal best: ${Common.formatTicks(best)}`);
   }
+  Achievements.killed(session);
 
   Common.later(hud.fadeOutAfterDeathTicks, () => player.isRegistered() && fight.hideHud());
   // The corpse goes with the respawn; a fresh angel waits on the spot for the next fight.

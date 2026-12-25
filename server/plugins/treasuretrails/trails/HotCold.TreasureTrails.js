@@ -1,9 +1,10 @@
 "use strict";
 
 // Master hot/cold (Wiki "Strange device", Transcript:Jorral; messages from live captures,
-// rsprox.net). "… a man called Jorral may have a clue." sends the player to Jorral, who hands over
-// the master strange device; the clue then holds one of the cache's master hot/cold targets. Feeling
-// the device tells the temperature, and hurts; digging inside the target's 9x9 square summons the
+// rsprox.net). "… a man called Jorral may have a clue." sends a player without the master strange device
+// to Jorral, who hands it over. The clue then holds one of the cache's master hot/cold targets: from his
+// talk, or from the first Feel of a device the player already has (rsprox 3929 ticks 595-783, 3931 ticks
+// 3695-3736 and 3952-3958: two players who already owned one do not go back to him for a new clue). Feeling the device tells the temperature, and hurts; digging inside the target's 9x9 square summons the
 // row's fight, and digging again once it is beaten gives the next clue. The device is kept.
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
@@ -14,14 +15,25 @@ const League = require("./LeagueAreas.TreasureTrails");
 const { reading, playFeelSound } = require("../beginner/Runtime.BeginnerTreasureTrails");
 const MAKING_HISTORY = "making_history";
 const NO_HISTORY = "treasure-trails-master-when-player-has-not-completed-making-history";
-const WITHOUT_DEVICE = "treasure-trails-master-when-player-does-not-have-a-strange-device-in-their-inventory";
-const WITH_DEVICE = "treasure-trails-master-when-player-has-a-strange-device-in-their-inventory";
+// Chathead animations and lines of the recorded talks (rsprox 1034 ticks 2338-2352, 2473-2484, 2640-2655, 2770-2772).
+const CHATQUIZ2 = 555, CHATHAP1 = 567, CHATHAP2 = 568, CHATNEU1 = 588, CHATNEU2 = 589, CHATNEU3 = 590, CHATSAD1 = 610;
+const ASK_HELP = "Hi Jorral, I have come to ask you to help with something.";
+const WHAT_CAN_I_DO = name => `What can I do for you ${name}?`;
+const SHOWN = "You show Jorral your clue scroll.";
+const REMEMBER_KEY = "Ah! Remember that enchanted key you had to use previously?";
+const YES = "Yes, I do.";
+const NO = "No, I don't.";
+const ABOUT_KEY = "Ah, well the enchanted key can lead you to treasure. The magical nature of the key heats it up or cools it down, depending on your proximity to the treasure.";
+const SAME_AS_KEY = "Well this should function much the same, the deeper magic of the key itself is stored within this strange device.";
+const FEEL_IT = "You should feel it, and it will guide you to where you need to go.";
 const NO_ROOM = "You should make some room for it before I can give you it.";
+const BE_CAREFUL = "Be careful with it, the raw magic can damage you unexpectedly when you feel it.";
+const ASK_ADVICE = "Hey Jorral, I have one of those clue scrolls again, do you have any advice?";
+const ADVICE = "That strange device will guide you in the same way the key did. Feel it, but be careful as it is very powerful. Good luck.";
 const HANDED = "Jorral hands you the strange device.";
 const HURTS = "The power of the strange device hurts you in the process.";
 const COOLS = "The strange device cools as you find your treasure.";
 const INACTIVE = "The strange device is inactive.";
-const NOT_YET = "This device won't function yet.";
 // Wiki: "Each location has a 9x9 dig square", and each feel deals 3-8 damage.
 const DIG_SQUARE = 4;
 const DAMAGE = [3, 8];
@@ -46,15 +58,31 @@ function questComplete(player, key) {
   return request.complete !== false;
 }
 
-/** A transcript's spoken lines, taking the first answer of any choice and skipping its messages. */
+/** A transcript's spoken lines. */
 function said(steps) {
-  const spoken = [];
-  for (const step of steps ?? []) {
-    if (typeof step.npc === "string") spoken.push({ npc: step.npc });
-    else if (typeof step.player === "string") spoken.push({ player: step.player });
-    else if (step.type === "choice" && step.options?.length) spoken.push(...said(step.options[0].steps));
-  }
-  return spoken;
+  return (steps ?? []).filter(step => typeof step.npc === "string" || typeof step.player === "string")
+    .map(step => typeof step.npc === "string" ? { npc: step.npc } : { player: step.player });
+}
+
+/**
+ * Plays { npc | player, expression }, { itemId, text } boxes and { run } steps in order. A `run` that opens no
+ * chat of its own has to move on (`endChat`): an action step never does, and the last line would stay up.
+ */
+function converse(player, npcId, steps) {
+  const chain = new core.DialogueChainBuilder();
+  steps.forEach((step, index) => {
+    if (step.run) chain.add(new core.ActionDialogue(index, { execute: step.run }));
+    else if (step.itemId) chain.add(new core.ItemStatementDialogue(index, step.itemId, step.text));
+    else if (step.player) chain.add(new core.PlayerDialogue(index, step.player, step.expression));
+    else chain.add(new core.NpcDialogue(index, npcId, step.npc, undefined, step.expression));
+  });
+  chain.add(new core.EndDialogue(steps.length));
+  player.getDialogueManager().startDialogues(chain);
+}
+
+/** On from an action step to the chat's end, which closes it on the same Continue (rsprox 1034 tick 2772). */
+function endChat(player) {
+  player.getDialogueManager().advance();
 }
 
 /** Master trails holding a hot/cold target, or about to (the Jorral step). */
@@ -85,29 +113,50 @@ function talk(event) {
     return;
   }
   if (holds(player, device())) {
-    Dialogue.play(player, npcId, said(Dialogue.transcript(player, npc, npcId, WITH_DEVICE)), () => aim(player, trail));
+    converse(player, npcId, [{ player: ASK_ADVICE, expression: CHATHAP2 }, { npc: ADVICE, expression: CHATNEU3 },
+      { run: () => { aim(player, trail); endChat(player); } }]);
     return;
   }
+  converse(player, npcId, [{ player: ASK_HELP, expression: CHATQUIZ2 }, { npc: WHAT_CAN_I_DO(player.getDisplayName()), expression: CHATNEU1 },
+    { itemId: trail.item.getId(), text: SHOWN }, { npc: REMEMBER_KEY, expression: CHATHAP2 },
+    { run: () => api.sendMultiChatboxPrompt(player, "Select an option",
+      YES, () => explain(player, npcId, trail, [{ player: YES, expression: CHATHAP1 }]),
+      NO, () => explain(player, npcId, trail, [{ player: NO, expression: CHATSAD1 }, { npc: ABOUT_KEY, expression: CHATNEU3 }])) }]);
+}
+
+/** After his question: what the device does, then the device itself, or his word that there is no room for it. */
+function explain(player, npcId, trail, answer) {
+  converse(player, npcId, [...answer, { npc: SAME_AS_KEY, expression: CHATNEU3 }, { npc: FEEL_IT, expression: CHATNEU2 },
+    { run: () => handOver(player, npcId, trail) }]);
+}
+
+function handOver(player, npcId, trail) {
+  if (!Runtime.stillHeld(player, trail) || holds(player, device())) { endChat(player); return; }
   if (player.getInventory().getFreeSlots() < 1) {
-    Dialogue.play(player, npcId, [{ npc: NO_ROOM }]);
+    converse(player, npcId, [{ npc: NO_ROOM, expression: CHATNEU2 }]);
     return;
   }
-  Dialogue.play(player, npcId, said(Dialogue.transcript(player, npc, npcId, WITHOUT_DEVICE)), () => {
-    if (!Runtime.stillHeld(player, trail) || holds(player, device()) || player.getInventory().getFreeSlots() < 1) return;
-    player.getInventory().forceAdd(player, new core.Item(device(), 1));
-    player.getInventory().refreshItems();
-    aim(player, trail);
-    Dialogue.itemBox(player, device(), HANDED);
-  });
+  player.getInventory().forceAdd(player, new core.Item(device(), 1));
+  player.getInventory().refreshItems();
+  aim(player, trail);
+  converse(player, npcId, [{ itemId: device(), text: HANDED }, { npc: BE_CAREFUL, expression: CHATNEU2 }]);
+}
+
+/** The hot/cold trail the device answers to: one with a target, else Jorral's clue, which gets its target now. */
+function activeTrail(player) {
+  const aimed = masterTrails(player).find(entry => entry.state.hotcold != null);
+  if (aimed) return aimed;
+  const starter = masterTrails(player).find(entry => Runtime.MASTER_PARTS.hotColdStarters.includes(entry.step.key));
+  if (!starter) return null;
+  aim(player, starter);
+  return masterTrails(player).find(entry => entry.state.hotcold != null) ?? null;
 }
 
 function feel(event, random = Math.random) {
   const { player } = event;
   if (event.itemId !== device()) return false;
-  const trails = masterTrails(player);
-  if (!trails.length) { player.sendMessage(NOT_YET); return true; }
-  const trail = trails.find(entry => entry.state.hotcold != null);
-  // Live shows it as an item box with the device (rsprox 227/01710, 235/01042).
+  const trail = activeTrail(player);
+  // Live shows it as an item box with the device when there is no master clue (rsprox 1042 ticks 31 and 131); with one on another step is an inference.
   if (!trail) { Dialogue.itemBox(player, device(), INACTIVE); return true; }
   const target = Runtime.data(trail.tier).byRow.get(trail.state.hotcold);
   const current = distance(location(player), target.location);
@@ -136,7 +185,7 @@ function dig(event) {
   // Wiki: the dig summons the target's fight; dig again once it is beaten.
   if (target.encounter && trail.state.defeated !== true) {
     const fight = { ...trail, step: target };
-    if (!Runtime.liveEncounter(player, fight)) Runtime.summon(player, fight);
+    if (!Runtime.encounterOn(player, fight)) Runtime.summon(player, fight);
     return;
   }
   player.sendMessage(COOLS);
@@ -151,4 +200,4 @@ module.exports = function attachHotCold(pluginApi) {
   api.onCanUseItem(dig);
 };
 
-Object.assign(module.exports, { talk, feel, dig, DIG_SQUARE, NOT_YET, INACTIVE, HURTS, COOLS });
+Object.assign(module.exports, { talk, feel, dig, DIG_SQUARE, INACTIVE, HURTS, COOLS });

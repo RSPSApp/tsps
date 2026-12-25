@@ -1,5 +1,6 @@
 /** H.A.M. entrance: its own Wiki success chart, cache multiloc and live capture 3199. */
 let core;
+let pluginApi;
 const HAM_TRAPDOOR_ID = 5492; // ham_multi_trapdoor is nameless in the cache
 const OPEN_VARBIT = 235;
 const PICK_ANIMATION = 537;
@@ -40,13 +41,19 @@ function spam(player, text) {
  * fingers, decreasing their Thieving level by 1 every time." The recorded failure line comes with it.
  * The one recording drains only some failures; the Wiki's every time is followed.
  */
-function fumbled(player) {
+function fumbled(player, drain = 1) {
   const skills = player.getSkillManager();
   spam(player, NUMB_MESSAGE);
   // Not below 1: the attempt needs Thieving 1 to go on, and no drain below it is recorded.
   // The drain is not sent on its own: the failure XP below sends the stat once, drain included,
   // as the recording's one update_stat_v2 a failed tick (227/01723.txt tick 8605).
-  skills.setCurrentLevels(core.Skill.THIEVING, Math.max(1, skills.getCurrentLevel(core.Skill.THIEVING) - 1), false);
+  skills.setCurrentLevels(core.Skill.THIEVING, Math.max(1, skills.getCurrentLevel(core.Skill.THIEVING) - drain), false);
+  failureXp(player);
+}
+
+/** A failed pick's half an XP, sent with whatever it drained. */
+function failureXp(player) {
+  const skills = player.getSkillManager();
   // Wiki: failures "will occasionally grant the player 1 experience", kept as half an XP a failure.
   // The stored experience keeps its tenths (getExperience shows whole XP, and half an XP may not
   // change it): addExperiences sends the stat exactly when it adds to this.
@@ -98,7 +105,9 @@ function pickLock(player) {
       // Every roll tick starts with the attempt line and plays human_openchest (rsprox 1723, 3199, 3275).
       spam(player, ATTEMPT_MESSAGE);
       player.performAnimation(new core.Animation(OPEN_ANIMATION));
-      if (Math.random() < chance) {
+      const picked = { player, success: Math.random() < chance };
+      pluginApi.emitCustomEvent("thieving:roll", picked);
+      if (picked.success) {
         spam(player, "You pick the lock on the trapdoor.");
         player.getPacketSender().sendVarbit(OPEN_VARBIT, 1);
         player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
@@ -149,11 +158,13 @@ function cancel({ player }) {
 }
 
 module.exports = function attach(api) {
+  pluginApi = api;
   core = api.core;
   api.onBeforeObjectInteraction(useTrapdoor);
   api.onCustomEvent("loc-teleports:arrived", arrived);
   api.onCustomEvent("player:world-input", cancel);
 };
-/** A failed pick's numb fingers, shared with the hideout's jail door (HamHideout.Thieving.js). */
+/** A failed pick's numb fingers, shared with the hideout's jail door (HamHideout.Thieving.js) and the Ogre coffins (OgreCoffins.Thieving.js). */
 module.exports.fumbled = fumbled;
+module.exports.failureXp = failureXp;
 module.exports._test = { successChance, fumbled, pickLock, NUMB_MESSAGE };

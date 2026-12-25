@@ -20,6 +20,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const submitted = [];
 const handlers = new Map();
+const itemOnObjectHooks = [];
 const api = {
   core: { ...PluginManager.getCoreApi(), TaskManager: { submit: (task) => { task.setRunning(true); submitted.push(task); } } },
   emitCustomEvent: (name, payload) => (handlers.get(name) ?? []).forEach((handler) => handler(payload)),
@@ -28,7 +29,7 @@ const api = {
   onGroundItemPickup() {},
   onGroundItemClick() {},
   onItemFirstAction() {},
-  onItemOnObject() {},
+  onItemOnObject(handler) { itemOnObjectHooks.push(handler); },
   onCanUseItem() {},
   onPlayerLogout() {},
   onPlayerDisconnect() {},
@@ -116,6 +117,98 @@ test("the Chaos altar keeps the experience's tenths, as the Wiki lists them", ()
   } finally {
     GameConstants.EXPERIENCE_MULTIPLIER = multiplier;
   }
+});
+
+test("Chaos altar sends no chat message on unspared or Zealot-spared offerings, and spam only when the Dark Lord spares", () => {
+  const altar = DATA.altars[0];
+  const blessing = BoneAltars._test.dataBlessing(altar);
+  assert.equal(blessing({ xp: 72 }).message, null, "Chaos altar has no normal offering chat line (rev 241-242 captures)");
+  assert.equal(blessing({ xp: 15 }).experience, 52.5, "big bones give exact 52.5 XP");
+
+  // Unspared and spared live-packet flow through BoneAltars.register via real item_on_object hook.
+  const makeTestPlayer = (bones, worn = []) => {
+    const inv = bones.map((name) => CacheDefinitions.getObjId(name));
+    const messages = [];
+    const sounds = [];
+    const graphics = [];
+    const anims = [];
+    const xp = [];
+    const packets = {
+      sendTypedMessage: (type, text) => { messages.push({ type, text }); return packets; },
+      sendSound: (id) => { sounds.push(id); return packets; },
+      sendGlobalGraphic: (gfx, tile) => { graphics.push([gfx.getId(), tile.getX(), tile.getY()]); return packets; },
+    };
+    return {
+      messages, sounds, graphics, anims, xp, inv,
+      getIndex: () => 42,
+      isRegistered: () => true,
+      getHitpoints: () => 99,
+      getPrivateArea: () => null,
+      getLocation: () => new Location(2948, 3820, 0),
+      setPositionToFace() {},
+      performAnimation: (anim) => anims.push(anim.getId()),
+      sendMessage: (text) => messages.push({ type: "game", text }),
+      getPacketSender: () => packets,
+      getEquipment: () => ({ getItems: () => worn.map((name) => ({ getId: () => CacheDefinitions.getObjId(name) })) }),
+      getInventory: () => ({
+        getSlotForItemId: (id) => inv.indexOf(id),
+        deleteAtSlot: (slot) => inv.splice(slot, 1),
+        getAmount: (id) => inv.filter((x) => x === id).length,
+      }),
+      getSkillManager: () => ({ getMaxLevel: () => 99, addExperiences: (_skill, amount) => xp.push(amount) }),
+    };
+  };
+
+  const fireItemOnObject = (ev) => {
+    for (const hook of itemOnObjectHooks) hook(ev);
+  };
+  const altarId = CacheDefinitions.getLocId("chaosaltar");
+  const dragonBonesId = CacheDefinitions.getObjId("dragon_bones");
+  const altarObj = {
+    getId: () => altarId,
+    getLocation: () => new Location(2947, 3820, 0),
+    getDefinition: () => ({ sizeX: 2, sizeY: 1 }),
+    getFace: () => 1,
+  };
+
+  // Unspared offering (97d45a9e t16, 764f5cba t352, 01341c27 t18741, 1d28e11c t1931): silent, bone consumed, anim/sound/gfx sent.
+  const unspared = makeTestPlayer(["dragon_bones"]);
+  Math.random = () => 0.99;
+  cycle++;
+  const ev1 = { player: unspared, object: altarObj, objectId: altarId, itemId: dragonBonesId, location: CHAOS_ALTAR, handled: false };
+  fireItemOnObject(ev1);
+  assert.equal(ev1.handled, true);
+  assert.deepEqual(unspared.messages, [], "unspared Chaos altar offering emits no chat message");
+  assert.equal(unspared.inv.length, 0, "unspared bone removed");
+  assert.deepEqual(unspared.xp, [252]);
+  assert.deepEqual(unspared.anims, [3705]);
+  assert.deepEqual(unspared.sounds, [958]);
+  assert.deepEqual(unspared.graphics, [[624, 2947, 3820]]);
+
+  // Spared offering (all 4 captures): spam Dark Lord line, bone kept.
+  const saved = makeTestPlayer(["dragon_bones"]);
+  Math.random = () => 0.1;
+  cycle++;
+  const ev2 = { player: saved, object: altarObj, objectId: altarId, itemId: dragonBonesId, location: CHAOS_ALTAR, handled: false };
+  fireItemOnObject(ev2);
+  assert.equal(ev2.handled, true);
+  assert.deepEqual(saved.messages, [{
+    type: api.core.ChatType.SPAM,
+    text: "The Dark Lord spares your sacrifice but still rewards you for your efforts.",
+  }]);
+  assert.equal(saved.inv.length, 1, "spared bone kept");
+  assert.deepEqual(saved.xp, [252]);
+
+  // Zealot's robes spare (fails 0.5 altar roll, passes 0.05 robes roll): silent, bone kept.
+  const zealot = makeTestPlayer(["dragon_bones"], ["shades_prayer_helm", "shades_prayer_top", "shades_prayer_bottom", "shades_prayer_boots"]);
+  const rolls = [0.9, 0.01];
+  Math.random = () => rolls.shift();
+  cycle++;
+  const ev3 = { player: zealot, object: altarObj, objectId: altarId, itemId: dragonBonesId, location: CHAOS_ALTAR, handled: false };
+  fireItemOnObject(ev3);
+  assert.equal(ev3.handled, true);
+  assert.deepEqual(zealot.messages, [], "Zealot's robes save at Chaos altar emits no chat message");
+  assert.equal(zealot.inv.length, 1, "Zealot's robes kept the bone");
 });
 
 test("the offering graphic plays on the altar tile nearest the player", () => {
@@ -421,13 +514,36 @@ test("native altar offerings respond to inventory and equipment actions", async 
       return;
     }
     if (mode === "repeat" || mode === "widget-examine") {
+      if (mode === "repeat") {
+        // Real ClientConnection path: unspared offering is silent; altar-spared offering emits only Dark Lord spam.
+        const sentSpam = [];
+        const sender = player.getPacketSender();
+        t.mock.method(sender, "sendTypedMessage", (type, text) => {
+          sentSpam.push({ type, text });
+          return sender;
+        });
+        Math.random = () => 0.99;
+        for (let i = 0; i < 4; i++) turn();
+        assert.deepEqual(gains, [15.75, 15.75], "automatic offering remains functional");
+        assert.equal(amount(), before - 1, "unspared offering consumes one bone");
+        assert.deepEqual(sentSpam, [], "real ClientConnection unspared Chaos altar offering sends no chat message");
+        Math.random = () => 0.1;
+        for (let i = 0; i < 4; i++) turn();
+        assert.deepEqual(gains, [15.75, 15.75, 15.75], "spared offering still awards XP");
+        assert.equal(amount(), before - 1, "spared offering keeps the bone");
+        assert.deepEqual(sentSpam, [{
+          type: core.ChatType.SPAM,
+          text: "The Dark Lord spares your sacrifice but still rewards you for your efforts.",
+        }], "real ClientConnection spared Chaos altar offering sends Dark Lord spam");
+        return;
+      }
       if (mode === "widget-examine") {
         await inventoryWidget("Examine");
         turn();
         assert.deepEqual(gains, [15.75], "Examine awards no burial experience");
         assert.equal(amount(), before, "Examine consumes no bone");
       }
-      for (let i = 0; i < (mode === "widget-examine" ? 3 : 4); i++) turn();
+      for (let i = 0; i < 3; i++) turn();
       assert.deepEqual(gains, [15.75, 15.75], "automatic offering remains functional");
       assert.ok([before - 1, before].includes(amount()));
       return;

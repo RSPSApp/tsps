@@ -51,6 +51,11 @@ async function main() {
     client.handleLoginError(LoginErrorCode.TOO_MANY_INCORRECT);
     assert.equal(client.loginState.loginIndex, LoginIndex.TRY_AGAIN);
     assert.deepEqual(responses(client.loginState), ["", "Too many login attempts.", "Please wait a few minutes", "before trying again."]);
-    console.log("New User opens the login form; code 16 says to wait");
+
+    // Code 24: a character with progress staff still have to restore (docs/player-saves.md).
+    client.handleLoginError(LoginErrorCode.PROFILE_ERROR);
+    assert.equal(client.loginState.loginIndex, LoginIndex.TRY_AGAIN);
+    assert.deepEqual(responses(client.loginState), ["", "Your character is being restored.", "Please contact staff.", ""]);
+    console.log("New User opens the login form; codes 16 and 24 say what to do");
 }
 void main().catch(error => { console.error(error); process.exitCode = 1; });

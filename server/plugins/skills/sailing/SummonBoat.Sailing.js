@@ -290,6 +290,8 @@ function summonLast(player, by, dock) {
 }
 
 module.exports = {
+  SPELL_NAME,
+  SPELL_EXPERIENCE,
   register(pluginApi) {
     api = pluginApi;
     core = api.core;

@@ -235,6 +235,25 @@ function restorePrayer(player, flat, percent) {
   getSkillManager(player).increaseCurrentLevel(Skill.PRAYER, restored, cap);
 }
 
+/**
+ * A dose that cures says so, diseased or not. One that leaves some of a stronger disease (Slash Bash's 75) gives "You feel
+ * slightly better." instead (rsprox.com e56637e7af85445dae01523129a7e314, revision 243: 75 -> 25 at tick 1829, and the
+ * cured lines with the next dose, tick 1836).
+ */
+function sanfewLines(player) {
+  const disease = { player, value: 0 };
+  pluginApi?.emitCustomEvent("disease:state", disease);
+  const cured = disease.value > SANFEW_DISEASE_CURE
+    ? [{ text: "You feel slightly better.", game: true }]
+    : [{ text: "You're cured from disease.", game: true }, "You've become immunised against disease."];
+  return ["You're temporarily immunised against poison.", ...cured];
+}
+
+/** The lines a potion sends before its drink line, read before its effect. */
+function leadLinesOf(potion, player) {
+  return typeof potion.leadLines === "function" ? potion.leadLines(player) : potion.leadLines ?? [];
+}
+
 /** Sanfew serum (Wiki): 4 + 30% to every stat, prayer 4 + 30% (32% with the bonus). */
 function applySanfewRestore(player) {
   restorePrayer(player, 4, hasPrayerRestoreBonus(player) ? 0.32 : 0.3);
@@ -388,9 +407,14 @@ function applyAncientBrew(player, magicFlat, magicPercent) {
   }
 }
 
-const MENAPHITE_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC, Skill.HITPOINTS];
+/**
+ * The stats a Menaphite remedy restores. Not Hitpoints: the Wiki's "combat stats (excluding prayer)" are the ones that
+ * can be drained, its Hitpoints page lists every way to heal and the remedy isn't one, and RuneLite's item stats
+ * (ItemStatChanges) give the remedy these five.
+ */
+const MENAPHITE_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC];
 
-/** Menaphite remedy (Wiki): 6 + 16% of every combat stat, never above base. */
+/** Menaphite remedy (Wiki): 6 + 16% of each, never above base. */
 function restoreCombatStats(player) {
   for (const skill of MENAPHITE_SKILLS) {
     const max = getMaxLevel(player, skill);
@@ -890,8 +914,11 @@ function registerPotion(definition) {
     sipped: definition.sipped ?? !definition.area,
     // A beverage (registerDrink): Bottomless Brew does not keep its doses. Potions with an area keep the perk.
     beverage: definition.beverage === true,
-    // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines).
-    leadLines: Array.isArray(definition.leadLines) ? definition.leadLines : [],
+    // Spam lines sent before the potion's own drink line (rsprox: the Sanfew serum's immunity lines), or a
+    // function (player) that picks them by what the dose is about to do.
+    leadLines: Array.isArray(definition.leadLines) || typeof definition.leadLines === "function" ? definition.leadLines : [],
+    // Whether automatic vial smashing breaks what the last dose leaves.
+    smashable: definition.smashable === true,
     // null: nothing is left once the last dose is drunk.
     emptyItemId: definition.emptyItemId === null
       ? NO_EMPTY_ITEM
@@ -1645,11 +1672,13 @@ registerPotion({
   effect: (player) => restoreRunEnergy(player, 40),
 });
 // The Gauntlet's potion (Wiki): restores prayer like a prayer potion, 40% run energy, and works
-// as a stamina potion. Made with 3 doses; the guides' one vial per potion suggests no vial is left.
+// as a stamina potion. The last dose leaves the Gauntlet's vial, which automatic smashing breaks (Wiki,
+// The Gauntlet, changes of 2 July 2020); Gauntlet Prep swaps in the corrupted one.
 registerPotion({
   name: "Egniol potion",
   chains: [doseChain("EGNIOL_POTION_4_", "EGNIOL_POTION_3_", "EGNIOL_POTION_2_", "EGNIOL_POTION_1_")],
-  emptyItemId: null,
+  emptyItemId: 23879,
+  smashable: true,
   effect: (player) => {
     applyPrayerRestore(player, false);
     restoreRunEnergy(player, 40);
@@ -1694,7 +1723,7 @@ registerPotion({
   // 237 the game line "You're cured from disease." comes between them, diseased or not
   // (237/01149.txt, 241/900122.txt tick 1926); the newest is followed. The varp takes 50 off and
   // leaves -50 (231/03034.txt: 39 -> -11 -> -50), fifteen minutes of immunity (the Disease plugin).
-  leadLines: ["You're temporarily immunised against poison.", { text: "You're cured from disease.", game: true }, "You've become immunised against disease."],
+  leadLines: sanfewLines,
   chains: [
     doseChain("SANFEW_SERUM_4_", "SANFEW_SERUM_3_", "SANFEW_SERUM_2_", "SANFEW_SERUM_1_"),
     doseChain("SANFEW_SERUM_4__2", "SANFEW_SERUM_3__2", "SANFEW_SERUM_2__2", "SANFEW_SERUM_1__2"),
@@ -2275,7 +2304,9 @@ function processOverload(player) {
   }
 
   if (state.damageHitsRemaining > 0 && now >= state.nextDamageAt) {
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
+    const hit = new HitDamage(10, HitMask.RED);
+    hit.selfInflicted = true; // not for content to scale (a raid's extra damage)
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
     state.damageHitsRemaining--;
     state.nextDamageAt = now + OVERLOAD_DAMAGE_INTERVAL_MS;
   }
@@ -2330,14 +2361,15 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   Sounds.sendSound(player, Sound.DRINK);
 
   const meta = inventory.getItems()[slot]?.getMeta();
-  const smashVial = entry.replacementId === ItemIds.VIAL
-    && entry.replacementId === entry.potion.emptyItemId
+  const emptied = entry.replacementId === entry.potion.emptyItemId;
+  const smashVial = emptied && (entry.replacementId === ItemIds.VIAL || entry.potion.smashable)
     && player.getPacketSender().getVarbit?.(AUTO_SMASH_VIALS_VARBIT) === 1;
-  const replacement = smashVial ? NO_EMPTY_ITEM : entry.replacementId;
   // "potions:dose": content may keep the dose (Grid Master's Bottomless Brew), and give the spam line
   // that then stands in for the doses left.
   const dose = { player, itemId, name: entry.potion.name, sipped: entry.potion.sipped !== false, beverage: entry.potion.beverage === true, keep: false, keptLine: null };
   pluginApi.emitCustomEvent("potions:dose", dose);
+  // A listener may name the vessel the last dose leaves (dose.emptyItemId: the Corrupted Gauntlet's vial).
+  const replacement = smashVial ? NO_EMPTY_ITEM : (emptied && dose.emptyItemId) || entry.replacementId;
   if (!dose.keep) inventory.setItem(slot, new Item(replacement, replacement === NO_EMPTY_ITEM ? 0 : 1, meta)).refreshItems();
   // Live sends the drink lines as spam (filterable): rsprox has "You drink some of your goading
   // potion." and its doses-left lines, the beer and cider lines, "You have finished your potion."
@@ -2346,7 +2378,7 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
   const spam = (text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
   // Any lead lines, then the potion's own line, then its effect's lines, then the doses left (rsprox: e.g.
   // "You drink some of your antivenom potion." / "It grants you immunity from poison.").
-  for (const lead of entry.potion.leadLines) {
+  for (const lead of leadLinesOf(entry.potion, player)) {
     if (lead?.game === true) player.sendMessage(lead.text);
     else spam(lead);
   }
@@ -2374,7 +2406,7 @@ function handlePotionDrink(player, itemId, slot, preserveInterface = false) {
     // The finished line, then the smash (rsprox 236/03932.txt:72353-72354, 237/01104.txt:464410; 62 recorded).
     spam("You have finished your potion.");
     spam("You quickly smash the empty vial using the trick a Barbarian taught you.");
-  } else if (entry.replacementId === entry.potion.emptyItemId) {
+  } else if (emptied) {
     // The gourd line is spam too (rsprox local 1000495, rev 227: strong Xeric's aid(1) ticks 2216 and
     // 4476, strong revitalisation(1) tick 2325).
     spam(entry.potion.area === "chambers-of-xeric" ? "You have finished your potion. The gourd vial disintegrates." : "You have finished your potion.");
@@ -2788,6 +2820,7 @@ module.exports = {
     };
   },
   countSip,
+  leadLinesOf,
   drinkRefusal,
   drinkPermissionRefusal,
   drinkCanUseRefusal,

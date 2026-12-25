@@ -634,3 +634,32 @@ test("the player's own poison or venom is put aside for the fight and comes back
   assert.equal(a.getPoisonDamage(), 8, 'their venom ticks again: a hit of 6, then 8 next');
   assert.equal(b.getPoisonDamage(), 3, 'their poison ticks again');
 });
+
+test('the winner cannot carry the duel load-out through the Gateway in Guide prices (#8945)', (t) => {
+  require("../plugins/items/ItemDefinitionLoader.plugin").register(PluginManager.createApi("ArenaItems"));
+  const checker = PluginManager.createApi('ArenaPriceChecker');
+  require('../plugins/interface/PriceChecker.plugin').register(checker);
+  hooks.custom['price-checker:remove-temporary-items'] = [
+    event => checker.emitCustomEvent('price-checker:remove-temporary-items', event),
+  ];
+  t.after(() => { delete hooks.custom['price-checker:remove-temporary-items']; });
+  const [a, b] = toLoadouts(t);
+  b.getInventory().add(new core.Item(995, 1234));
+  for (const player of [a, b]) click(player, 'pvp_arena_unrankedduel:opponent_confirm');
+  tick(21);
+  Battle.fightFor(a).forfeit(a);
+  const button = (buttonId) => PluginManager.emitInterfaceActionClick({ player: b, buttonId, action: 1, handled: false });
+  const occupied = () => b.getInventory().getValidItems().length;
+  const before = occupied();
+  button((387 << 16) | 3);
+  assert.equal(b.getInterfaceId(), 464);
+  button((464 << 16) | 10);
+  assert.ok(occupied() < before, 'a real load-out item entered the checker');
+  hooks.objects.get(cache.getLocId('pvpa_battlearea_trapdoor'))({ player: b });
+  assert.equal(Battle.fightFor(b), null);
+  const open = b.getInterfaceId();
+  b.getPacketSender().sendInterfaceRemoval();
+  assert.equal(occupied(), 1, 'only the original coins remain after closing');
+  assert.equal(b.getInventory().getAmount(995), 1234);
+  assert.notEqual(open, 464);
+});

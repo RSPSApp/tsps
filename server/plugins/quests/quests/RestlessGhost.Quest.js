@@ -25,6 +25,8 @@ module.exports = function registerRestlessGhostQuest(api) {
   /** Skull altar in the Wizards' Tower: a varbit loc that resolves to one of these. */
   const SKULL_ALTAR_IDS = [SKULL_ALTAR_OBJECT_ID, ObjectIdentifiers.ALTAR_41, ObjectIdentifiers.ALTAR_42];
 
+  const GOODBYE_BEFORE_ASKING = "BMkvmv";
+  const GOODBYE_AFTER_ASKING = "lHju5O";
   const QUEST_START_HOOK = "quest:the-restless-ghost:start";
   /** "Father Urhney hands you an amulet." on page "The Restless Ghost". */
   const URHNEY_GIVE_AMULET_MESSAGE_ID = "-lD7kh";
@@ -269,6 +271,13 @@ module.exports = function registerRestlessGhostQuest(api) {
     }
   }
 
+  /** Aereck's "Thank you, but I'd better be going." is for a player who has asked him nothing yet (Wiki transcript). */
+  function goodbyeOption(notice) {
+    if (notice.npcId !== NpcIdentifiers.FATHER_AERECK) return;
+    const unused = notice.chosen ? GOODBYE_BEFORE_ASKING : GOODBYE_AFTER_ASKING;
+    if (notice.options.some((option) => option.id === unused)) notice.options = notice.options.filter((option) => option.id !== unused);
+  }
+
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== NpcIdentifiers.FATHER_AERECK || hook !== QUEST_START_HOOK) return;
     if (quest.getStage(player) >= STAGE_STARTED) return;
@@ -282,10 +291,12 @@ module.exports = function registerRestlessGhostQuest(api) {
     if (stepId === URHNEY_GIVE_AMULET_MESSAGE_ID || stepId === "xk28r_" || URHNEY_GIVE_AMULET_ACTION_IDS.has(stepId)) {
       event.handled = true;
       if (stepId === "xk28r_") event.text = "Father Urhney hands you an amulet of ghostspeak.";
-      if (giveGhostspeakAmulet(player)) {
-        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_URHNEY);
-        event.box = { items: [GHOSTSPEAK_AMULET_ID] };
-      }
+      // An amulet the player already owns (carried, worn or banked) counts as given: without this the stage stayed at
+      // the start and every later talk replayed Urhney's whole introduction.
+      const owned = ownsGhostspeakAmulet(player) || bankedAmulet(player);
+      const given = !owned && giveGhostspeakAmulet(player);
+      if (given) event.box = { items: [GHOSTSPEAK_AMULET_ID] };
+      if ((owned || given) && quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_URHNEY);
     }
   }
 
@@ -481,6 +492,7 @@ module.exports = function registerRestlessGhostQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
+  api.onCustomEvent("npc-dialogue:menu", goodbyeOption);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.persistAttribute(FINISH_ATTRIBUTE, 0);

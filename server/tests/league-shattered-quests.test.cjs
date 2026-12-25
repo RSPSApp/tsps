@@ -77,7 +77,7 @@ test("completing every pack hands out the final rewards but no experience item, 
   assert.deepEqual(data.experienceItems.filter((id) => held(id) > 0), [], "no lamp or tome is left");
   assert.deepEqual(prompts, [], "The Fremennik Isles offers no combat XP");
   assert.deepEqual(opened, [], "no completion scroll (153) or jingle");
-  for (const [id, label] of [[19564, "Monkey Madness II's royal seed pod"], [22400, "A Taste of Hope's Drakan's medallion"], [4212, "Roving Elves' crystal bow"]]) {
+  for (const [id, label] of [[19564, "Monkey Madness II's royal seed pod"], [22400, "A Taste of Hope's Drakan's medallion"], [core.ItemIdentifiers.CRYSTAL_BOW, "Roving Elves' crystal bow"]]) {
     assert.equal(held(id) > 0, true, `${label}: rewards past a full inventory go to the bank`);
   }
   assert.equal(player.getInventory().getFreeSlots(), 0, "the inventory filled up on the way");
@@ -340,9 +340,11 @@ test("league:complete-quests with items: false: Demonic Pacts' start quests hand
   const { ItemIdentifiers: I } = core;
   const rewarded = fresh("start-quests-items");
   Unlocks._test.completeNamedQuests({ player: rewarded, quests: ["Rune Mysteries", "Elemental Workshop I", "Priest in Peril"] });
-  for (const id of [I.AIR_TALISMAN, I.ELEMENTAL_SHIELD, I.WOLFBANE]) {
-    assert.ok(rewarded.getInventory().getAmount(id) > 0, `a pack (items kept) still gives item ${id}`);
-  }
+  // The shield is the one made at the workbench: live ends the quest with that one and the scroll lists only
+  // "Ability to make Elemental Shields" (rsprox 930061 tick 518), so completing it unplayed hands none.
+  assert.ok(named(["Elemental Workshop I"])[0].isComplete(rewarded));
+  assert.deepEqual(rewarded.getInventory().getValidItems().map((item) => [item.getId(), item.getAmount()]).sort(([a], [b]) => a - b),
+    [[I.AIR_TALISMAN, 1], [I.WOLFBANE, 1]].sort(([a], [b]) => a - b), "a pack (items kept) still gives the talisman and Wolfbane, and no shield");
 });
 
 test("every quest the Trailblazer Reloaded areas complete is a registered quest, apart from Recipe for Disaster pages and Desert Treasure II (and the Demonic Pacts Desert list has Black Knights' Fortress)", () => {
@@ -357,4 +359,18 @@ test("every quest Raging Echoes' areas complete is a registered quest, apart fro
   const names = [...new Set(Object.values(areas).flat())].filter((name) => !name.startsWith("Recipe for Disaster"));
   assert.deepEqual(names.filter((name) => !QuestRuntime.questNamed(name)), [], "league 5 names resolve");
   assert.ok(areas["8"].includes("Hazeel Cult") && !areas["8"].includes("Desert Treasure I"), "Fremennik carries Secrets of the North's subtree but not Desert Treasure I");
+});
+
+test("a character who already holds Camelot II and Troll III gets the waves and fires at login", (t) => {
+  const player = fresh("held-packs");
+  player.setProfile("league");
+  player.setAttribute("league:type", 3);
+  player.setAttribute(Unlocks._test.UNLOCKS_ATTRIBUTE, { skills: [], bosses: [], quests: ["Camelot II", "Troll III"] });
+  const api = require("../plugins/modes/league/Common.LeagueMode").api;
+  const sent = [];
+  const real = api.emitCustomEvent;
+  api.emitCustomEvent = (name) => sent.push(name);
+  t.after(() => { api.emitCustomEvent = real; });
+  Unlocks._test.login({ player });
+  assert.ok(sent.includes("knight-waves:auto-complete") && sent.includes("fire-pits:light-all"), sent.join());
 });

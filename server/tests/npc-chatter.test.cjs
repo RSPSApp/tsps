@@ -286,6 +286,21 @@ test("an NPC with a fixed cycle says its lines in that order", (t) => {
   stub.said.forEach((text, i) => assert.equal(text, expert.order[(start + i) % expert.order.length]));
 });
 
+test("the plague sheep of the world say their shown form's Baa, but not while hidden", (t) => {
+  for (const [id, shown] of [[6179, "herder_plaguesheep_1"], [6180, "herder_plaguesheep_2"], [6181, "herder_plaguesheep_3"], [6182, "herder_plaguesheep_4"]]) {
+    assert.deepEqual(chatterById.get(id).lines, entry(shown).lines);
+  }
+  assert.equal(chatterById.has(3990), false, "the penned sheep are silent in every recording");
+  const sheep = npc(6179, { at: [2609, 3344, 0] });
+  let visible = false;
+  sheep.isVisible = () => visible;
+  run(t, [sheep], 1, 200);
+  assert.deepEqual(sheep.said, []);
+  visible = true;
+  run(t, [sheep], 201, 500);
+  assert.ok(sheep.said.length >= 7 && sheep.said.every((text) => text === "Baa"), `${sheep.said}`);
+});
+
 test("an NPC that leaves the active regions or the world is dropped", (t) => {
   const duck = npc(core.CacheDefinitions.getNpcId("duck"));
   run(t, [duck], 1, 10);

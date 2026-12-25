@@ -51,6 +51,7 @@ function say(player, text) {
 }
 
 function withdraw(player, house, toBank) {
+  if (toBank && !Bank.takesDeliveries(player)) return;
   const jar = jarOf(house);
   for (const [field, itemId] of [["coins", COINS], ["platinum", PLATINUM]]) {
     const amount = jar[field];
@@ -98,10 +99,11 @@ function tip(player, house, itemId, noun, amount) {
   if (House.houseFor(player) !== house || house.isDestroyed()) return;
   const given = Math.min(Math.floor(amount), player.getInventory().getAmount(itemId));
   if (given <= 0) return;
+  if (!House.canSaveBoth(house, player)) return player.sendMessage(`The tip could not be given. You keep your ${noun}.`); // Ours
   player.getInventory().delete(itemId, given);
   const jar = jarOf(house);
   jar[itemId === COINS ? "coins" : "platinum"] += given;
-  House.saveHouse(house);
+  House.saveHouse(house, player);
   player.sendMessage(`You tip ${given.toLocaleString("en-US")} ${noun}.`);
   if (!jar.muted) house.owner.sendMessage(`${player.getDisplayName()} has tipped you ${given.toLocaleString("en-US")} ${noun}.`);
 }
@@ -136,7 +138,7 @@ function setup(event) {
 function bankOnLogout({ player }) {
   const saved = House.houseStateFor(player);
   const jar = saved?.tipJar;
-  if (!jar?.bankOnLogout || (!jar.coins && !jar.platinum)) return;
+  if (!jar?.bankOnLogout || (!jar.coins && !jar.platinum) || !Bank.takesDeliveries(player)) return;
   if (jar.coins) jar.coins -= bank(player, COINS, jar.coins);
   if (jar.platinum) jar.platinum -= bank(player, PLATINUM, jar.platinum);
   player.setAttribute(Data.HOUSE_ATTRIBUTE, saved);

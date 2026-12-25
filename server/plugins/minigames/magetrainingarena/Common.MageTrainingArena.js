@@ -208,12 +208,7 @@ function refreshHat(player) {
 }
 
 function ownsHat(player) {
-  const { Equipment } = core;
-  const head = player.getEquipment?.()?.get?.(Equipment.HEAD_SLOT);
-  if (hatIds().includes(head?.getId?.())) return true;
-  if (hatIds().some((id) => player.getInventory().contains(id))) return true;
-  const searchTab = core.Bank?.BANK_SEARCH_TAB_INDEX;
-  return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && hatIds().some((id) => bank?.contains?.(id)));
+  return core.Bank.owns(player, hatIds());
 }
 
 // --- Overlays

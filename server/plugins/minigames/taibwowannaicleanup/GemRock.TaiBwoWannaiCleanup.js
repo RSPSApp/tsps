@@ -91,6 +91,8 @@ function step(player, session) {
   player.getInventory().add(gemItem);
   Common.xp(player, "MINING", gem().xp);
   player.sendMessage(gem().mined.replace("{gem}", name));
+  // Not "mining:success": that would roll the Mining plugin's pet and geodes on these rocks.
+  Common.api.emitCustomEvent("tai-bwo-wannai-cleanup:gem-mined", { player, itemId: gemItem.getId(), location: rock.getLocation() });
   const next = rockIds().indexOf(rock.getId()) + 1;
   const jungle = Events._finders.get(`${rock.getLocation().getX()},${rock.getLocation().getY()},${rock.getLocation().getZ()}`)?.jungle ?? Common.data.jungle[0];
   if (next < rockIds().length) {

@@ -8,10 +8,10 @@ const { test } = require("node:test");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
 const Control = require("../plugins/bots/Control.Bots");
 const Host = require("../plugins/bots/Host.Bots");
-const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
-const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
-const Sandbox = require("../plugins/player-sdk/Sandbox.PlayerSdk");
+const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
+const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
+const Sandbox = require("../plugins/player-sdk/llm/Sandbox.PlayerSdk");
 
 function fakeBot(username, attributes = new Map()) {
   return {
@@ -195,7 +195,6 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
 
 
 test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
-  const { createInitialState } = require("../plugins/bots/bot-scripts/BotState.BotScripts");
   const entered = [];
   const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
   const asked = [];
@@ -214,7 +213,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   const { control } = world();
   Host.host.entries.clear();
   const player = Object.assign(fakeBot("lw1"), { requestLogout() { this.loggedOut = true; } });
-  const entry = { player, username: "lw1", script: director, state: createInitialState({ x: 1, y: 1, z: 0 }, Host.BEHAVIOR_MODE), action: null, source: "test", held: null, ready: true, playing: null };
+  const entry = { player, username: "lw1", script: director, state: { home: { x: 1, y: 1, z: 0 } }, action: null, source: "test", held: null, ready: true, playing: null };
   Host.host.entries.set("lw1", entry);
 
   Host.directNext(entry, 1_000);
@@ -222,7 +221,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   assert.equal(entry.playing.script, "control_test_child");
   assert.equal(entry.action.id, "script_control_test_child");
   assert.equal(entry.playing.until, 61_000);
-  assert.equal(entered.length, 1, "each job gets its enter hook (pvp_fighter puts its kit on there)");
+  assert.equal(entered.length, 0, "the host has no enter hook any more: a kit is the plan's (onDeath, rollKit)");
   const described = control.describe({ username: "lw1" });
   assert.equal(described.script.id, "control_test_director");
   assert.deepEqual({ script: described.playing.script, label: described.playing.label }, { script: "control_test_child", label: "job 1" });

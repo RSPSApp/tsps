@@ -24,10 +24,9 @@ In the first run, 234 weapons got a type they didn't have and 112 had theirs cor
 - Arclight is a slash sword, not a two-handed sword;
 - the Elder maul's type was in the cache's "egg" category (32); it's blunt (2).
 
-New types for categories tsps had none for: `BLADED_STAFF`, `BULWARK`, `GUN`, `MULTI_MELEE` (Infernal tecpatl), `SLASH_FLAIL` (Hallowed flail) and `EXTENDING_CHAINMACE` (Obligator, from the Wiki's "Extending Chain Mace"). `yarn dump:item-combat-styles` filled their styles from the cache.
+New types for categories tsps had none for: `BLADED_STAFF`, `BULWARK`, `GUN`, `MULTI_MELEE` (Infernal tecpatl), `SLASH_FLAIL` (Hallowed flail) and `EXTENDING_CHAINMACE` (Obligator, from the Wiki's "Extending Chain Mace") and `TRIBRID` (Nature's reprisal, the cache's `tribrid` category 31: Melee, Ranged (Rapid), Magic (Defensive); the combat method follows the chosen style, `plugins/items/NaturesReprisal.plugin.js`). `yarn dump:item-combat-styles` filled their styles from the cache.
 
 **Left without a type** (listed in the test):
-- **Nature's reprisal** ("Multi-style"): its attacks change combat method with the chosen style, which the combat engine can't do yet.
 - **Broken axes, the Teasing stick and Arrav's axe:** no Wiki combat style.
 
 ## Attack speed
@@ -151,6 +150,19 @@ The captures also confirm, unchanged: the Abyssal whip, the two-handed swords' s
 
   Turn and side-step animations without their own name use the walk.
 - **Dinh's bulwark's Pummel:** `human_dinhs_bulwark_crush` 7507 (Pummel is a crush attack; `_bash` is its special).
+
+## Cosmetic forms
+
+A weapon with an ornament kit, a dye or a paint is its plain weapon with another look (Wiki: Ornament kit). `plugins/items/CosmeticWeapons.plugin.js` makes every weapon in `plugins/items/data/ornament-kits.json` stand in for its plain one (`ItemAliases`), so it has the same special attack, cost, ranged weapon and weapon profile. An id with an entry of its own keeps it. Add a new form to the JSON, not to the specials.
+
+Item data (`item-gameplay.json`) is still per id: `tests/cosmetic-weapon-specials.test.cjs` compares every worn form with its plain item and names the differences the game itself has.
+
+Some forms have an animation of their own, because an animation can draw the held weapon itself (`replaceheldright`):
+
+- the ornamented godswords' specials: 7645, 7643, 7641 and 7639, one above the plain sword's (cache `ags/bgs/sgs/zgs_special_ornate_player`; Wiki, Armadyl godsword (or), Changes);
+- the Blazing blowpipe's shot: 10656 (cache `snakeboss_blowpipe_attack_ornament`; a live recording has a player shooting with it).
+
+Not done: the Rune crossbow (or) and the Heavy ballista (or) have animations in the cache too (`human_xbows_league03_attack`, `ballista02_attack` and `ballista02_special_attack`). No recording was found of a player using them, so both still play the plain weapon's.
 
 ## Arrow launch graphics
 

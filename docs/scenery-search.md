@@ -61,8 +61,8 @@ where a message box is noted. The lines are in `server/plugins/objects/data/crat
   - Unhandled quest-area crates, their empty case only, in a message box:
     `castle_drakan_tinderbox_crate`, `castle_drakan_searchable_crate` (4288) and
     `dt2_digsite_pickaxe_crate` (3229) "You search the crate, but find nothing of interest.";
-    `godwars_crate` "There is nothing in the crate." (local 1000491). What they give when not
-    empty is not done here.
+    `godwars_crate` "There is nothing in the crate." (local 1000491). What the first three give when
+    not empty is not done here.
 - Ours: a single "Box" loc keeps "You search the box, but find nothing of interest." (no
   capture).
 - Left to other handlers: quest crates (Goblin Village, Myreque, Waterfall Quest, ...), the
@@ -78,3 +78,47 @@ where a message box is noted. The lines are in `server/plugins/objects/data/crat
   mill): after the quest, "The crate is empty." (3179 tick 13286, dttd_main 13), answered by
   `Mill.DeathToTheDorgeshuun.js`; during the quest's last chapter it plays Zanik's lines. Before
   the quest is unrecorded and keeps the plain crate line.
+
+## Crates that hold something
+
+`gives` and `stock` in `crate-search.json`, and the two functions for Armadyl's Eyrie in the plugin. A crate gives its item to a player
+who lacks it. A second search says that there is nothing, or no more; Dishop Dennis's crates give another every time.
+
+| Crate | Gives | To a player | Source |
+|---|---|---|---|
+| Armadyl's Eyrie (`godwars_crate`, 2875,5265,2) | A bronze crossbow and a mith grapple, whichever is missing | with no crossbow, or no grapple, carried or worn | rsprox 801 (a Grid Master world), ticks 3233-3235 (neither); Wiki, oldid=15022918 and 14836883 |
+| Land's End (`lands_end_hunter_crate`) | Box trap (1505,3436), insect net (1500,3425), bird snare (1509,3415) | not carrying one | Wiki, oldid=15399427 and 15399064 |
+| Ruins of Unkah (`tempoross_lobby_egg_crate`) | Damp egg | not carrying one | Wiki, oldid=15013452 and 14946573 |
+| Crash Site (`mm2_crashsite_monkeycrate`) | Monkey | who has finished Monkey Madness II and owns no untransformed one | rsprox 1149 (Leagues VI), tick 8291: the box, with sound 1679; Wiki, oldid=15202796, 14838479 and 15419191 |
+| Elemental Workshop (`elemental_workshop_box_7`) | Needle | not carrying one, from the start of Elemental Workshop II | Wiki, oldid=15349379 |
+| The same crate | A stone bowl | who owns none, after Elemental Workshop II | the same page |
+| Elemental Workshop (`elemental_workshop_box_8`) | Thread | who owns none, after Elemental Workshop II | Wiki, oldid=15349395 |
+| Dishop Dennis's house (`anl_crate_stacked`) | Bowl | always | Wiki, oldid=15435280 |
+
+**Crates that never run out** ask first:
+
+- Wydin's raw chickens (`chicken_crate`) are his potatoes and cabbages over again (rsprox 465, ticks 7498-7505): "There are a lot of raw
+  chickens in the crate.", four ticks later "Do you want to take a raw chicken?", then "You take a raw chicken." with sound 2582.
+- Ape Atoll's eight (`mm_eye_of_gnome_crate`, `mm_needle_crate`, `mm_thread_crate`, `mm_tinderbox_crate`, `mm_bronze_scimitar_crate`,
+  `mm_iron_scimitar_crate`, `mm_chisel_crate`, `mm_hammer_crate`) work as the denture and mould crates beside them do in recordings:
+  "You search the crate.", three ticks later the question in the item's box with No and Yes in it, and a Yes gives one with sound 2582
+  and no line (rsprox.com, rev 243, 317dacf489ae4a2db13f59e894d3a491@2123-2130 and @2173-2182; rev 243,
+  c083e0bca0444119b7e065a14d8b64d3@2286-2294, where the busy varbit 12393 is set for those ticks). What each asks is from its
+  transcript (oldid=15320640, 15320642, 15320637, 15320638, 15320632, 15320634, 15320631 and 15320641).
+
+**Ours**, as neither the Wiki nor a recording shows it (rsprox.net and rsprox.com searched by object, item and words):
+
+- With no room for what a crate gives, the crate keeps it and says that there is not enough space. Armadyl's Eyrie keeps both when only
+  one fits.
+- The Elemental Workshop's lines: "You find a needle.", "You find a stone bowl." and "It's empty." are its other crates' lines, "You find
+  some thread." follows them, and the needle comes before the bowl.
+- Dishop Dennis's crates say "You find a bowl."
+- The two lines at the Ruins of Unkah come together.
+- A death that loses nothing (a minigame's) leaves the player the monkey, as it does every other item that a death destroys.
+
+A death deletes the monkey, carried or worn, and the crate then gives another ("always deleted upon player death", Wiki, oldid=15419191;
+[never kept on death](items-kept-on-death.md#never-kept-on-death-wiki-items-kept-on-death-items-that-are-never-kept)).
+
+The Pandemonium's crate is the [Medallion of the Deep](medallion-of-the-deep.md)'s.
+
+Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz) and the monkey's own Release, Transform and Lap-count options.

@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const { scenario } = require("./helpers/scenario.cjs");
-const WorldLocations = require("../plugins/player-sdk/WorldLocations.PlayerSdk");
+const WorldLocations = require("../plugins/player-sdk/data/WorldLocations.PlayerSdk");
 
 test("objectSites: Doric's anvils carry their quest, an ordinary anvil none", async (t) => {
   const bot = await scenario(t, { at: [2950, 3448, 0] });
@@ -90,4 +90,23 @@ test("objectSites: Cam Torum's Forge carries Perilous Moons from furnaces.json, 
   for (const site of forges) assert.deepEqual(site.quests, ["Perilous Moons"], site.x + "," + site.y);
   const lumbridge = bot.sdk.data.cache.objectSites({ name: "Furnace", near: { x: 3226, y: 3254, z: 0 }, radius: 10 });
   assert.ok(lumbridge.length > 0 && lumbridge.every((site) => site.quests === undefined), "the Lumbridge furnace is open to all");
+});
+
+test("objectSites: by object id, however many others share its name (the mayor's stairs in The Feud are one Staircase of thousands)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const sites = (query) => bot.sdk.data.cache.objectSites(query).map((s) => [s.id, s.x, s.y, s.z]);
+  const STAIRS = 6244, AT = [STAIRS, 3373, 2978, 0];
+  assert.deepEqual(sites({ id: STAIRS }), [AT]);
+  assert.deepEqual(sites({ name: "Staircase", id: [STAIRS] }), [AT], "with the name");
+  assert.deepEqual(sites({ id: STAIRS, near: { x: 3222, y: 3218 }, radius: 20 }), [], "with a place");
+  assert.deepEqual(sites({ id: 1e6 }), []);
+  // A loc with no option to click, that a player uses items on: by its id as by its name.
+  const CAULDRON = 2142, IT = [CAULDRON, 2893, 9831, 0];
+  assert.deepEqual(sites({ id: CAULDRON }), [IT]);
+  assert.deepEqual(sites({ name: "Cauldron of Thunder", id: CAULDRON }), [IT]);
+  assert.deepEqual(sites({ name: /thunder/i, id: CAULDRON }), [IT]);
+  assert.deepEqual(sites({ name: "Staircase", id: CAULDRON }), [], "not under another name");
+  assert.deepEqual(sites({ id: [STAIRS, CAULDRON] }).sort((a, b) => b[0] - a[0]), [AT, IT]);
+  assert.equal(bot.sdk.data.cache.objectSites({ id: CAULDRON })[0].name, "Cauldron of Thunder");
+  assert.deepEqual(sites({ name: /thunder/i }), [], "a RegExp alone still finds clickable ones only");
 });

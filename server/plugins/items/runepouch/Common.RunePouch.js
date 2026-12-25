@@ -15,9 +15,9 @@ const MAX_AMOUNT = 16000;
 const SLOTS = 4;
 const POUCHES = [
   { name: "Rune pouch", slots: 3 },
-  { name: "Rune pouch (l)", slots: 3 },
+  { name: "Rune pouch (l)", slots: 3, locked: true },
   { name: "Divine rune pouch", slots: 4 },
-  { name: "Divine rune pouch (l)", slots: 4 },
+  { name: "Divine rune pouch (l)", slots: 4, locked: true },
 ];
 const SLOTS_BY_POUCH = new Map(POUCHES.map((pouch) => [pouch.name, pouch.slots]));
 /** Rune pouch type -> rune obj (rune_pouch_type_N's values). */
@@ -84,6 +84,11 @@ function isPouch(item) {
   // Minigame replacement pouches share the name but never store a player's saved runes.
   return SLOTS_BY_POUCH.has(itemName(item)) &&
     core.CacheDefinitions.getItem(item.getId()).inventoryActions?.includes("Open") === true;
+}
+
+/** A pouch Perdu locked, which a player's kill doesn't take. */
+function isLocked(item) {
+  return POUCHES.some((pouch) => pouch.locked === true && pouch.name === itemName(item));
 }
 
 /**
@@ -355,6 +360,7 @@ module.exports = {
   typeOf,
   isRune,
   isPouch,
+  isLocked,
   findPouch,
   slotCount,
   slots,

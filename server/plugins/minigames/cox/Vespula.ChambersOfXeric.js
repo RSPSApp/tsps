@@ -406,19 +406,20 @@ class VespulaRoom extends Raid.Room {
     }
   }
 
-  modifyHit(npc, hit) {
+  /** Landed, Vespula and the soldiers can't be hurt by Ranged or Magic. */
+  immune(npc, hit) {
+    const form = npc.getNpcTransformationId() > 0 ? npc.getNpcTransformationId() : npc.getId();
+    if (form !== NPC.LANDED && form !== NPC.SOLDIER_LANDED) return false;
     const { CombatType } = Shared.core();
     const type = hit.getCombatType?.();
+    return type === CombatType.RANGED || type === CombatType.MAGIC;
+  }
+
+  modifyHit(npc, hit) {
     const form = npc.getNpcTransformationId() > 0 ? npc.getNpcTransformationId() : npc.getId();
     if (npc === this.portal) {
       this.portalHitAt = this.raid.ticks;
       this.closeTendrils();
-      return;
-    }
-    // Landed, Vespula and the soldiers can't be reached by Ranged or Magic.
-    if ((form === NPC.LANDED || form === NPC.SOLDIER_LANDED) && (type === CombatType.RANGED || type === CombatType.MAGIC)) {
-      for (const part of hit.getHits()) part.setDamage(0);
-      hit.updateTotalDamage();
       return;
     }
     if (npc === this.vespula && form !== NPC.LANDED) {

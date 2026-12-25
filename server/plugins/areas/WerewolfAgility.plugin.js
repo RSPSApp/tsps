@@ -63,7 +63,7 @@ const LINES = Object.freeze({
   fetch: "FETCH!!!!!",
   stickNotHandedIn: "Why didn't you hand the stick over?!!?",
 });
-/** rsprox 1849: leaving the course (there, by a teleport) takes the stick. */
+/** rsprox 1849 and 910371: a teleport takes the stick, even one that lands elsewhere on the course. */
 const STICK_REMOVED = "The werewolf trainer removes your stick as you leave.";
 
 let pluginApi;
@@ -163,9 +163,14 @@ function removeSticks(player) {
   return amount > 0;
 }
 
-/** The stick disappears on logout (Wiki). */
-function dropStickOnLogout({ player }) {
+/** The stick disappears on logout (Wiki); after a server stop, at the next login. */
+function dropStick({ player }) {
   removeSticks(player);
+}
+
+/** The stick and its line come on the landing tick, before the teleport's own line (rsprox 1849). */
+function teleported({ player }) {
+  if (removeSticks(player)) player.sendMessage(STICK_REMOVED);
 }
 
 function randomStickTile() {
@@ -245,6 +250,8 @@ module.exports = {
     api.onCustomEvent("ladders:climb", claimClimb);
     api.onCustomEvent("agility:obstacle-start", onObstacleStart);
     api.onNpcDialogueVariant(selectVariant);
-    api.onPlayerLogout(dropStickOnLogout);
+    api.onCustomEvent("teleport:landed", teleported);
+    api.onPlayerLogin(dropStick);
+    api.onPlayerLogout(dropStick);
   },
 };

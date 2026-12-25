@@ -230,3 +230,30 @@ test("the peaceful spirit and its reward appear on the station's spirit tile whe
   assert.deepEqual([peaceful.getLocation().getX(), peaceful.getLocation().getY()], [SITE.x, SITE.y]);
   assert.deepEqual(drops.map((d) => [d.getX(), d.getY()]), [[SITE.x, SITE.y]]);
 });
+
+// Normal world 9d2729d2b4e6440a9ecc7e8781d5c267, ticks 9387–9405.
+// Compare against the station stages: the first carved log lasts 3 or 4 ticks across captures.
+for (const [option, axe, carve] of [["Construct", BRONZE_AXE, 6744], ["Use logs", 1359, 6738]]) {
+  test(`${option} animates the builder at each carve and when lighting starts (#6439)`, async t => {
+    const f = actor(t, [axe, LOGS, CHEWED, TINDERBOX]);
+    const seen = [];
+    const perform = f.p.performAnimation.bind(f.p);
+    t.mock.method(f.p, "performAnimation", animation => {
+      perform(animation);
+      if (animation.getId() === carve || animation.getId() === 733) {
+        seen.push([stationId(), f.p.getAnimation().getId(), f.p.getAnimation().getDelay()]);
+      }
+    });
+    if (option === "Construct") {
+      await f.c.dispatch([{ type: "object_option", id: L.PYRE_SITE, ...SITE, clickType: 1 }]);
+      for (let n = 0; n < 20 && !f.messages.length; n++) turn(f);
+    } else await useOnSite(f, LOGS);
+    assert.equal(stationId(), L.CARVED_LOG);
+    for (let n = 0; n < 27; n++) turn(f);
+    assert.equal(stationId(), L.BOAT_STATION);
+    assert.deepEqual(seen, [
+      [L.CARVED_LOG, carve, 0], [L.CARVED_LOG_SHAPED, carve, 1],
+      [L.PYRE_BOAT, carve, 2], [L.PYRE_BOAT_BONES, 733, 0],
+    ]);
+  });
+}

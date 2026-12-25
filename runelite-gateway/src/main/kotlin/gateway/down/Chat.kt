@@ -32,7 +32,8 @@ class TspsChatMessage(
      * The speaker and text of the MESSAGE_GAME this goes out as. NPC_SAY's name lives in the text on
      * the real wire - "Name|Text" with no name field (live: 9 of 9 npc_say lines); passing the name
      * separately leaves the client to read the whole text as the speaker, and the line shows as
-     * "<text>:" (no pipe to split).
+     * "<text>:" (no pipe to split). A `<lt>`, `<gt>` or `<at>` in a game message, as `::yell` sends, stays:
+     * the client draws it as the character (RuneLite's Text.unescapeJagex reads all three).
      */
     val wireName: String? get() = if (isNpcSay) null else from.ifEmpty { null }
     val wireText: String get() = if (isNpcSay) "$from|$text" else text
@@ -43,15 +44,17 @@ class TspsChatMessage(
     val modIcon: Int get() = Regex("""<img=(\d+)>""").find(from)?.groupValues?.get(1)?.toInt()?.plus(1) ?: 0
 
     /**
-     * The text with tsps's `<lt>` and `<gt>` turned back into the brackets typed. PLAYER_INFO chat
-     * carries plain text, which the OSRS client escapes itself as it decodes it.
+     * The text with tsps's `<lt>`, `<gt>` and `<at>` turned back into what was typed. PLAYER_INFO chat
+     * and the private, friends-chat and clan packets carry plain text, which the OSRS client
+     * escapes itself as it decodes it.
      */
-    val plainText: String get() = ESCAPED_BRACKET.replace(text) { if (it.value == "<lt>") "<" else ">" }
+    val plainText: String get() = ESCAPE.replace(text) { ESCAPED.getValue(it.value) }
 
     companion object {
         private const val NO_PLAYER = 0xFFFF
 
-        private val ESCAPED_BRACKET = Regex("<lt>|<gt>")
+        private val ESCAPED = mapOf("<lt>" to "<", "<gt>" to ">", "<at>" to "@")
+        private val ESCAPE = Regex("<lt>|<gt>|<at>")
 
         /** tsps's NPC_SAY chat type (ClientProtocol.NPC_SAY = 116). */
         const val NPC_SAY = 116

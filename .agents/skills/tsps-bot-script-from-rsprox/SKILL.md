@@ -53,8 +53,8 @@ root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/do
 6. **Try it over the agent MCP before writing the file**: `execute_code` the body on a test
    account set up to match the log's starting state (see the MCP skill). Compare with the log:
    same options clicked, same order, same items gained.
-7. **Promote** it to `plugins/bots/bot-scripts/<Name>Script.plugin.js` with its `<script>_solo` plan in
-   `plugins/bots/plans/solo/` (with a `category`), let the server restart, run it with `bot_plan op run`, and say in the PR
+7. **Promote** it to `plugins/bots/bot-scripts/<Name>.script.js` with its `<script>_solo` plan in
+   `plugins/bots/plans/solo/` (with a `category`), call `reload_scripts` (it loads the script and the plan), run it with `bot_plan op run`, and say in the PR
    what you ran and saw.
 
 ## Checks

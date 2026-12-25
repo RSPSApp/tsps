@@ -31,6 +31,8 @@ const BURNT = { sourceChunk: [2968 >> 3, 9864 >> 3], size: [3, 2] };
 const KITCHEN_BOUNDS = [[2968, 2991, 9904, 9919, 0]];
 /** Where the player stands as the conversation ends (RFD-GoblinGenerals tick 864). */
 const SCENE_START = [2981, 9908, 0];
+/** The player's walk round to the cauldron's east side (ticks 864-866). */
+const WALK = [[2982, 9909], [2983, 9909], [2983, 9910]];
 const SURFACE_BOUNDS = [[2936, 2975, 3488, 3527, 0]];
 const BURNT_BOUNDS = [[2968, 2991, 9864, 9879, 0]];
 /** cam_moveto_v3 / cam_lookat_v3 rate 0, rate2 100, as captured. */
@@ -53,7 +55,7 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
   // The scene's exit is saved while it plays and restored by the quest's own login handler (`recover`),
   // so the quest keeps one login hook.
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
-  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   const playing = new WeakSet();
 
   function at(scene, [x, y, z = 0]) { return Scenes.tileFor(scene, [x, y, z]); }
@@ -78,20 +80,17 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
     ObstacleRunner.run({ player }, [{ walk: path, tilesPerTick }], {});
   }
 
-  function inBounds(tile, bounds) {
-    return bounds.some(([minX, maxX, minY, maxY, z]) => tile.getX() >= minX && tile.getX() <= maxX
-      && tile.getY() >= minY && tile.getY() <= maxY && tile.getZ() === z);
-  }
-
   /** The scene's timeline, keyed by ticks after the last continue (capture tick 864 = 0). */
   function play(player) {
     if (playing.has(player)) return;
     playing.add(player);
     onCharcoal(player);
-    // From where the player stands in the intact kitchen. An old save can hand the charcoal to the charred cook in the
-    // burnt kitchen (main's ladder always led there); the scene then starts on the capture's tile (tick 864).
+    // From where the player stands beside the walk's first tile. Mudknuckles wanders, so the player can be further off,
+    // or in the burnt kitchen (an old save whose cook is the charred one). Ours: the scene then starts on the capture's
+    // tile (864), so the walk is over before the player turns to the cauldron and never crosses it.
     const here = Scenes.toSource(player);
-    const start = inBounds(here, KITCHEN_BOUNDS) ? [here.getX(), here.getY(), 0] : SCENE_START;
+    const beside = here.getZ() === 0 && Math.abs(here.getX() - WALK[0][0]) <= 1 && Math.abs(here.getY() - WALK[0][1]) <= 1;
+    const start = beside ? [here.getX(), here.getY(), 0] : SCENE_START;
     const scene = Scenes.open(player, "Recipe for Disaster: Mudknuckles's explosion", KITCHEN_BOUNDS,
       { canTeleport: () => false, npcAggression: () => false },
       { instance: KITCHEN, at: start, exit: BURNT_LANDING });
@@ -100,11 +99,12 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
     const later = (ticks, run) => Scenes.later(scene, ticks, () => { if (Scenes.get(player) === scene) run(); });
 
     // Round the cauldron (864-866).
-    walkPlayer(player, scene, [[2982, 9909], [2983, 9909], [2983, 9910]]);
+    walkPlayer(player, scene, WALK);
     Scenes.walk(cook, [2982, 9909, 0]);
     later(1, () => Scenes.walk(cook, [2981, 9909, 0]));
-    later(2, () => Scenes.face(cook, [2981, 9910]));
     later(3, () => {
+      // He arrives on tick 2 here (865 live), and a turn sent with a step is lost to the step's own facing.
+      Scenes.face(cook, [2981, 9910]);
       player.getMovementQueue().reset().setBlockMovement(true);
       Scenes.face(player, [2982, 9910]);
       camera(player, scene, [2979, 9914, 325], [2981, 9911, 325]);

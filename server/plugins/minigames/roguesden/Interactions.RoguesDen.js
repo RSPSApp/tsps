@@ -5,6 +5,7 @@
  * maze loc to its unit (the obstacles themselves are in Obstacles.RoguesDen). Everything is keyed
  * on the cache's ids and placements from Common.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.RoguesDen");
 const Run = require("./Run.RoguesDen");
 const Maze = require("./Obstacles.RoguesDen");
@@ -56,8 +57,9 @@ function moveThrough(player, to, ticks = 1, onArrive = null) {
     execute() {
       this.stop();
       if (!player.isRegistered?.()) return;
-      player.moveTo(to);
       player.getMovementQueue().setBlockMovement?.(false);
+      if (died(player)) return;
+      player.moveTo(to);
       onArrive?.();
     }
     stop() {
@@ -118,10 +120,6 @@ function mosaicDoor(event) {
   return require("./Puzzles.RoguesDen").mosaicDoor(event);
 }
 
-function chest(event) {
-  return require("./Puzzles.RoguesDen").chest(event);
-}
-
 function mazeSafe(event) {
   return require("./Safes.RoguesDen").crackMaze(event);
 }
@@ -152,7 +150,6 @@ function attach(api) {
     if (id === ids.mazeDoor) return mazeDoor(event);
     if (id === ids.gearDoor) return gearDoor(event);
     if (id === ids.mosaicDoor) return mosaicDoor(event);
-    if (id === ids.chest) return chest(event);
     if (id === ids.mazeSafe) return mazeSafe(event);
     if (id === ids.lobbySafe) return lobbySafe(event);
     if (id === ids.wallSpikes || id === ids.wallGas || id === ids.wallCrusher

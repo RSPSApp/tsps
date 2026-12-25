@@ -20,6 +20,10 @@
  * it (Zulrah's, which counted each kill twice before #3577). The boss pages show the count through
  * the monster's kill-count varp (data/bosses.json).
  *
+ * A quest's own kill of Desert Treasure II's bosses is in the kill count but not in the tasks (rsprox 1703;
+ * Wiki): its plugin adds `quest: true` to the request, or sets QUEST_KILL on the boss it leaves to be counted
+ * here. Those kills are saved beside the counts, so a later kill or login doesn't count them either.
+ *
  * Counts are saved by monster name: the cache's monster keys (enum 3970) are alphabetical and move
  * when a monster is added. Saves keyed by number are from before, and read through the keys of
  * the cache they were written on (data/legacy-monster-keys.json).
@@ -30,6 +34,10 @@ const Wilderness = require("../../bosses/wildernessbosses/Common.WildernessBosse
 const LEGACY_KEYS = require("./data/legacy-monster-keys.json").names;
 
 const KILLS_ATTRIBUTE = "combat-achievements:kills";
+/** The kills among them, by monster name, that no task counts. */
+const QUEST_KILLS_ATTRIBUTE = "combat-achievements:quest-kills";
+/** Set on an NPC: this boss is a quest's, so no Combat Achievement counts its fight. */
+const QUEST_KILL = "combat-achievements:quest-kill";
 
 let pluginApi;
 
@@ -52,9 +60,39 @@ function sendKillCount(player, monster) {
   player.getPacketSender().sendConfig(monster.killVarps[0], killCount(player, monster));
 }
 
+/**
+ * The monsters an Echo boss's kill counts for (Raging Echoes, 10 December 2024: "Echo boss kills now count
+ * towards the Kill Count tasks of Combat Achievements"), by echo-boss key. Sol Heredit and the Corrupted
+ * Hunllef are not here: the Colosseum and the Gauntlet report their Echo kills themselves (rsprox.net 1158).
+ */
+const ECHO_MONSTERS = {
+  cerberus: ["Cerberus"], "kalphite-queen": ["Kalphite Queen"],
+  "dagannoth-kings": ["DK: Rex", "DK: Prime", "DK: Supreme"],
+  "thermonuclear-smoke-devil": ["Thermonuclear Smoke Devil"], "grotesque-guardians": ["Grotesque Guardians"],
+  "king-black-dragon": ["King Black Dragon"], hespori: ["Hespori"], amoxliatl: ["Amoxliatl"],
+};
+
+/** The saved Echo kills that count for `name`: added for the tasks only, never to the normal kill count. */
+function echoKills(player, name) {
+  const request = { player };
+  pluginApi?.emitCustomEvent?.("echo-boss:progress", request);
+  let total = 0;
+  for (const [boss, names] of Object.entries(ECHO_MONSTERS)) if (names.includes(name)) total += request.kills?.[boss] ?? 0;
+  return total;
+}
+
+/** "league:echo-statistics" { player }: after an Echo kill's own lines, and at login. */
+function onEchoStatistics({ player }) {
+  for (const name of Object.values(ECHO_MONSTERS).flat()) {
+    const monster = Data.monsterNamed(name);
+    if (monster) checkTasks(player, monster);
+  }
+}
+
 /** Finishes the monster's kill-count tasks its count now reaches. */
 function checkTasks(player, monster, { silent = false } = {}) {
-  const count = killCount(player, monster);
+  const questKills = Number(player.getAttribute(QUEST_KILLS_ATTRIBUTE)?.[monster.name]) || 0;
+  const count = killCount(player, monster) - questKills + echoKills(player, monster.name);
   for (const task of monster.tasks) {
     if (task.killCount !== null && count >= task.killCount) Progress.complete(player, task, { silent });
   }
@@ -69,10 +107,14 @@ function setCount(player, monster, value) {
 
 /**
  * One more kill (or `amount`), raised to the plugin's own `count` when it is ahead. `announce`
- * hears the new count before any kill-count task finishes.
+ * hears the new count before any kill-count task finishes. `quest`: the tasks don't count this one.
  */
-function addKill(player, monster, { amount = 1, count = null, announce = null } = {}) {
+function addKill(player, monster, { amount = 1, count = null, announce = null, quest = false } = {}) {
   if (!player || !monster) return;
+  if (quest) {
+    const quests = player.getAttribute(QUEST_KILLS_ATTRIBUTE) ?? {};
+    player.setAttribute(QUEST_KILLS_ATTRIBUTE, { ...quests, [monster.name]: (Number(quests[monster.name]) || 0) + amount });
+  }
   const next = Math.max(killCount(player, monster) + amount, Number.isFinite(count) ? count : 0);
   setCount(player, monster, next);
   if (typeof announce === "function") announce(next);
@@ -90,7 +132,7 @@ function onNpcDeath(event) {
   if (!player?.isPlayer?.() && !player?.getPacketSender) return;
   const monster = Data.monsterForNpc(npcName(event.npc) ?? "");
   if (!monster || monster.byEvent) return;
-  addKill(player, monster);
+  addKill(player, monster, { quest: event.npc.getAttribute?.(QUEST_KILL) === true });
 }
 
 function onKill(request) {
@@ -100,6 +142,7 @@ function onKill(request) {
     amount: Number(request.amount ?? 1),
     count: Number.isFinite(request.count) ? request.count : null,
     announce: request.announce ?? null,
+    quest: request.quest === true,
   });
   request.total = killCount(request.player, monster);
 }
@@ -240,6 +283,7 @@ function restore(player) {
   }
 }
 
+/** `::ca reset`. The quest kills stay: plugins that keep their own count give it back at login, the quest's with it. */
 function reset(player) {
   const all = counts(player);
   player.setAttribute(KILLS_ATTRIBUTE, {});
@@ -252,10 +296,12 @@ function reset(player) {
 module.exports = function attachKills(api) {
   pluginApi = api;
   api.persistAttribute(KILLS_ATTRIBUTE, {});
+  api.persistAttribute(QUEST_KILLS_ATTRIBUTE, {});
   api.onNpcDeath(onNpcDeath);
   api.onCustomEvent("combat-achievements:kill", onKill);
+  api.onCustomEvent("league:echo-statistics", onEchoStatistics);
   api.onCustomEvent("combat-achievements:count", onCount);
   api.onCustomEvent("collection-log:category-count", onCollectionLogCount);
 };
 
-Object.assign(module.exports, { KILLS_ATTRIBUTE, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });
+Object.assign(module.exports, { KILLS_ATTRIBUTE, QUEST_KILLS_ATTRIBUTE, QUEST_KILL, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onEchoStatistics, ECHO_MONSTERS, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });

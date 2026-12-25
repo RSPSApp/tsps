@@ -107,7 +107,7 @@ The ladder recording covers the normal lairs.
 | Prime | Magic, AoE 3x3 | 2854 | 162, impact 477 | 4 | 12 | 50 |
 | Supreme | Ranged, multi 6x6 | 2855 | 475 | 4 | 10 | 30 |
 | Rex | Melee | 2853 | - | 4 | edge | 26 |
-| Spinolyp | Ranged 60% / Magic 40% | 2868 | 476 / 124 | 4 | 10 | 10 |
+| Spinolyp | Ranged (5947), Magic (5961), either (5963) | 2868 | 294 / 94 | 4 | 10 | 10 |
 
 - **Prayers work:** Protect from Magic/Missiles/Melee each cut their king (captured
 prayer flicking and the failedspell splash on blocked Prime hits). Nothing here
@@ -138,9 +138,32 @@ pets 1/5000).
 
 ## Spinolyps
 
-- **Styles:** 60% ranged (spine 476, poisons, starts at 6 - the engine's poison
-severity 30 lands exactly there), 40% magic (124, drains 1 prayer point on a
-damaging hit). Both max 10, speed 4 (dumps + Wiki).
+- **Styles go by form.** `dagannoth_water_creature_1x1` (5947) shoots spines (2,118 of its 2,126 recorded shots; the
+other 8 are one run of eight casts in a row), `_1x12` (5961) casts Water Strike (3,189 of 3,189), and `_1x13` (5963)
+does either, evenly and independently of its last shot (2,050 magic, 2,008 ranged). Both max 10, speed 4 (Wiki; 6,890 recorded
+intervals of 4 ticks, the next commonest 8 of 5). It used to be 60/40 for every form.
+- **The shots, as recorded** (client cycles, 30 a tick; distance is tile to tile, the larger axis):
+
+| Style | Projectile | Start | End | Angle, progress | Heights | Launch sound | Impact, sent with the cast and delayed to the end |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ranged | `horror_spines_travel` (294) | 10 | 46 + 5 a tile | 25, 50 | 27.5 to 27.5 | 1623 | none |
+| Magic, hit | `waterstrike_travel` (94) | 51 | 46 + 5 a tile | 16, 64 | 43 to 31 | none | `waterstrike_impact` (95), height 124, sound 212 |
+| Magic, splash | the same | 51 | 46 + 5 a tile | 16, 64 | 43 to 31 | none | `failedspell_impact` (85), height 124, sound 227, no hitsplat |
+
+The end cycle held in 9,373 of 9,373 shots. The hitsplat shows after the flight's whole ticks (1 tick at 1-2 tiles, 2 at
+3-8, 3 at 9-14, 4 at 15). The player's block animation goes out on the cast tick with the same delay. Sounds are area
+sounds of range 10. A ranged miss shows its 0; a magic splash shows nothing (1,355 of 1,528 recorded splashes with no other
+spinolyp or king shot landing had no splat on their tick; we read the rest as other damage, such as Rex's melee). The Wiki agrees that the magic "takes the appearance of Water Strike".
+- **Poison:** only the ranged attack poisons (Wiki: "Their ranged attack is poisonous"), starting at 6 - the engine's
+poison severity 30 lands exactly there. The magic drains 1 prayer point on a damaging hit.
+- **Recordings:** rsprox captures 1000243, 1000273, 1000371, 1000416, 1000433, 1000513, 1000564 (private, rev 227), 1856 and 1863
+(rev 227), all Leagues V worlds, and 3433 (rev 235, a Grid Master world). None is a normal world, so they rank below the Wiki
+(sources.md); the Wiki gives no timing or ids, and nothing it says disagrees. The two revisions agree on every figure above
+except how heights are logged: rev 227 in quarters, rounded down (27 and 43 to 31), rev 235 as sent (110 and 172 to 124).
+The table has the sent values divided by 4, which is what `sendProjectile` takes.
+- **Not matched yet:** they are recorded attacking from up to 15 tiles (10 here), and staying under for 35, 45 or 50 ticks (5 here).
+When the player fires a bow on the tick a Water Strike is cast, the arrow's launch graphic replaces the impact or splash
+graphic (one graphic slot is used); live shows both, the launch in slot 1 (recording 1856, tick 1595).
 - **Magic defence:** the magic rolls ranged accuracy against Ranged defence (Mod
 Ash; `accuracyDefenceType`), with magic damage and the Magic splash graphic - the
 Kree'arra pattern. Prayer-wise it is Magic: Protect from Magic blocks it.
@@ -246,9 +269,12 @@ Echo profile applies (EchoBosses).
   Its strategy section ("Acid is only ever thrown during Prime's attack") contradicts that line; the
   mechanics line is the one followed. See [Recorded difference](#recorded-difference).
 - **Death:** the king struck dies of the hit; the poison clears on that tick (155 of 155; live puts an
-  invisible loc over each tile, here the poison loc is removed); the other two die the tick after
-  (most endings). Live plays the struck king's death animation on that tick (128 of 155); the engine
-  plays each a tick later, as for the normal kings. Each king a player damaged drops its own table
+  invisible loc over each tile, here the poison loc is removed), and the other two are out of
+  hitpoints on the same tick (155 of 155). The struck king and Prime fall the tick after and are gone
+  3 ticks after the blow; Supreme falls at once and is gone after 2 unless he was the one struck. So
+  with Rex struck last, Prime goes with him and Supreme a tick before (63 of 102; Rex goes later when he
+  was walking, 24 of 102). With Prime struck, Rex and Supreme go together a tick before him (13 of 15).
+  With Supreme struck, all three go together when Rex stands still. Each king a player damaged drops its own table
   (no undamaged king dropped, 155 of 155; Wiki: the player must deal at least 1 damage to each king
   for its loot). The credit lasts the whole encounter: as the pool runs out, each king the player
   damaged credits them afresh, so a king struck only in an early window still drops. The encounter
@@ -316,8 +342,14 @@ as live does. It is a client rendering fix of its own.
 - "Rapid Succession" (Elite): all three within 9 seconds (already implemented;
 captured firing in 89).
 - "Toppling the Diarchy" (Elite): Rex + one other same tick (already implemented).
+- Echo kills finish both. Only kings the player damaged count, however early in the encounter
+  (Leagues V, rsprox 227): both came on the first kill with all three hurt in 89 (tick 5351), 910295
+  (17779) and 910414 (3771), and neither in the eleven kills of 910469, where Prime was never hurt.
+  In 910477, kill 12 gave Rapid Succession alone (each king went on a tick of its own), kill 13 no
+  Toppling (Prime went with Rex, unhurt) and kill 14 gave it (both hurt).
 - "Death to the Seer/Archer/Warrior King" (Elite): kill while under attack by the
-other two (follow-ups, not implemented here).
+other two; "A Frozen King" (Medium) and "From One King to Another" (Elite). All of the
+fight tasks are in `combatachievements/tasks/DagannothKings.CombatAchievements.js`.
 
 ## Not built
 

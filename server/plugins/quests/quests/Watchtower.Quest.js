@@ -14,6 +14,9 @@
  * Rewards (the capture's scroll, tick 6062; the Wiki): 4 Quest points, 15,250 Magic XP, 5,000 coins
  * and the Watchtower Teleport spell scroll.
  */
+const { died } = require("../../world/Landing");
+const agilityWaived = require("../../skills/AgilityWaiver");
+
 module.exports = function registerWatchtowerQuest(api) {
   const core = api.core;
   const { Skill, Location, Animation, Graphic, ItemIdentifiers: I, DialogueChainBuilder, ItemStatementDialogue } = core;
@@ -88,14 +91,10 @@ module.exports = function registerWatchtowerQuest(api) {
   // ------------------------------------------------------------------ helpers
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-  function bankHas(player, itemId) {
-    try {
-      return Number(player.getBank?.()?.getAmount?.(itemId) ?? 0) > 0;
-    } catch {
-      return false;
-    }
-  }
-  const owns = (player, itemId) => held(player, itemId) || bankHas(player, itemId);
+  /** Carried or in any bank tab. */
+  const owns = (player, itemId) => api.core.Bank.owns(player, itemId);
+  /** In the bank and not carried: "stored somewhere". */
+  const bankHas = (player, itemId) => !held(player, itemId) && owns(player, itemId);
   const give = (player, itemId) => { if (!held(player, itemId)) player.getInventory().adds(itemId, 1); };
   const take = (player, itemId, amount = 1) => { if (held(player, itemId)) player.getInventory().deleteNumber(itemId, amount); };
   const stage = (player) => quest.getStage(player);
@@ -175,10 +174,11 @@ module.exports = function registerWatchtowerQuest(api) {
   function buildJournal(player) {
     return journal(stage(player), {
       fingernails: held(player, ITEMS.FINGERNAILS), gold: held(player, ITEMS.GOLD), tooth: held(player, ITEMS.TOOTH),
-      map: held(player, ITEMS.MAP),
+      bones: held(player, ITEMS.DRAGON_BONES), map: held(player, ITEMS.MAP),
       spokenOg: state.hasBit(player, BITS.SPOKEN_OG), helpedOg: state.hasBit(player, BITS.HELPED_OG),
       spokenGrew: state.hasBit(player, BITS.SPOKEN_GREW), helpedGrew: state.hasBit(player, BITS.HELPED_GREW),
-      helpedToban: state.hasBit(player, BITS.HELPED_TOBAN), eastGatePaid: state.hasBit(player, BITS.EAST_GATE_PAID),
+      spokenToban: state.hasBit(player, BITS.SPOKEN_TOBAN), helpedToban: state.hasBit(player, BITS.HELPED_TOBAN),
+      rockCakeGiven: state.hasBit(player, BITS.MARKET_GIVEN), eastGatePaid: state.hasBit(player, BITS.EAST_GATE_PAID),
       learning: state.hasBit(player, BITS.LEARNING_SKAVID),
       learnedIg: state.hasBit(player, BITS.LEARNED_IG), learnedAr: state.hasBit(player, BITS.LEARNED_AR),
       learnedCur: state.hasBit(player, BITS.LEARNED_CUR), learnedNod: state.hasBit(player, BITS.LEARNED_NOD),
@@ -977,7 +977,7 @@ module.exports = function registerWatchtowerQuest(api) {
 
   /** The trellis: the two messages and the climb, then the first floor and 31 Agility XP two ticks later (t330-332; Wiki). */
   function climbTrellis({ player }) {
-    if (level(player, Skill.AGILITY) < 18) {
+    if (level(player, Skill.AGILITY) < 18 && !agilityWaived(api.core, player)) {
       // Ours: the requirement is the Wiki's; no capture shows the refusal.
       player.sendMessage("You need an Agility level of 18 to climb this wall.");
       return true;
@@ -1431,7 +1431,7 @@ module.exports = function registerWatchtowerQuest(api) {
         scenes.playEnclaveScene(player, () => near(player, ENCLAVE_DOOR, 6));
         return;
       }
-      later(player, 3, () => { if (near(player, ENCLAVE_DOOR, 6)) player.moveTo(new Location(...TILES.ENCLAVE_INSIDE)); });
+      later(player, 3, () => { if (!died(player) && near(player, ENCLAVE_DOOR, 6)) player.moveTo(new Location(...TILES.ENCLAVE_INSIDE)); });
     };
     const warning = { player, warning: 12, proceed };
     api.emitCustomEvent("warning-screen:show", warning);
@@ -1499,7 +1499,7 @@ module.exports = function registerWatchtowerQuest(api) {
     if (ObstacleRunner.isBusy(player)) return true;
     // The pour lands only on a player still where it began, alive, with the potion (a teleport or death cancels it).
     const from = player.getLocation().clone();
-    const stillThere = () => !player.isDying?.() && player.getHitpoints() > 0 && held(player, ITEMS.MAGIC_POTION)
+    const stillThere = () => !player.isDying && player.getHitpoints() > 0 && held(player, ITEMS.MAGIC_POTION)
       && player.getLocation().getZ() === from.getZ() && player.getLocation().getDistance(from) <= 1;
     ObstacleRunner.run({ player }, [{ anim: SEQ.POUR_POTION }, { wait: 8 }, { run: () => { if (stillThere()) shamanDestroyed(player, shaman); } }]);
     return true;

@@ -488,6 +488,23 @@ test("kit texts: no room, a staff already carried, both sword and shield carried
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.SHORTBOW), 0);
 });
 
+test("Claim-weapons with one of the sword and shield: the other half, or his no-space line (Wiki)", async (t) => {
+  const { BRONZE_SHORTSWORD, WOODEN_SHIELD, LOGS } = core.ItemIdentifiers;
+  const sword = at(t, [3218, 3239, 0], { stage: 32, items: [BRONZE_SHORTSWORD] });
+  await talkTo(sword, harlanAt(sword), 3);
+  await choose(sword, "Claim a shortsword and a shield.");
+  await until(sword, "You already have a bronze shortsword, but Captain Harlan gives you a wooden shield to go with it.");
+  assert.equal(sword.player.getInventory().getAmount(WOODEN_SHIELD), 1);
+  assert.equal(sword.player.getInventory().getAmount(BRONZE_SHORTSWORD), 1);
+
+  const shield = at(t, [3218, 3239, 0], { stage: 32, items: [WOODEN_SHIELD] });
+  while (shield.player.getInventory().getFreeSlots() > 0) shield.player.getInventory().add(new core.Item(LOGS, 1), false);
+  await talkTo(shield, harlanAt(shield), 3);
+  await choose(shield, "Claim a shortsword and a shield.");
+  await until(shield, "I can see you already have a shield. I'd give you a shortsword to go with it, but you don't have enough space for one.");
+  assert.equal(shield.player.getInventory().getAmount(BRONZE_SHORTSWORD), 0);
+});
+
 test("with 99 Defence the cape menu hands the sale and the hood to the skillcape sellers (Wiki)", async (t) => {
   const f = at(t, [3218, 3239, 0]);
   f.player.getSkillManager().addExperience(core.Skill.DEFENCE, 13034431, true);

@@ -11,6 +11,7 @@
 const DIARY = "varrock";
 const DiaryProgress = require("./Progress.AchievementDiaries");
 const DIARY_DATA = require("./Data.AchievementDiaries").BY_KEY.get(DIARY);
+const { inPolygon } = require("../../items/dwarfcannon/Restrictions.DwarfCannon");
 
 const TASK = {
   iron: "mine-some-iron-in-the-south-east-mining-patch-ne",
@@ -50,6 +51,14 @@ const LUNAR_PLANK_TARGET = 20;
 /** Cache object placements: `yarn dump:loc "Iron rocks"`, "Dying tree", "Yew tree". */
 const SOUTH_EAST_MINE = { minX: 3278, maxX: 3296, minY: 3360, maxY: 3378, z: 0 };
 const LUMBER_YARD = { minX: 3290, maxX: 3325, minY: 3488, maxY: 3520, z: 0 };
+/**
+ * The yard inside its fence, for the Plank Make task: "You must stand within the Lumber Yard, past the fence" (Wiki).
+ * The Wiki Lumber Yard page's outline (revision 15267116); the box above also covers the streets around it.
+ */
+const LUMBER_YARD_FENCE = [
+  [3298, 3518], [3293, 3513], [3293, 3504], [3296, 3501], [3296, 3497], [3300, 3493], [3300, 3492], [3306, 3492],
+  [3307, 3493], [3314, 3493], [3326, 3505], [3326, 3514], [3322, 3518],
+];
 const BARBARIAN_VILLAGE_RIVER = { minX: 3090, maxX: 3125, minY: 3410, maxY: 3445, z: 0 };
 const BARBARIAN_VILLAGE_POTTERY = { minX: 3078, maxX: 3093, minY: 3400, maxY: 3416, z: 0 };
 const VARROCK_CITY = { minX: 3150, maxX: 3280, minY: 3360, maxY: 3520, z: 0 };
@@ -275,6 +284,8 @@ function countDarts(player, attribute, amount = 1) {
 /** Plank Make's repeat task: one event per genuine log conversion, an end event on interruption. */
 function lunarPlank({ player, plankId }) {
   if (plankId !== api.core.ItemIdentifiers.MAHOGANY_PLANK || !publicAt(player, LUMBER_YARD)) return;
+  const at = player.getLocation();
+  if (!inPolygon(LUMBER_YARD_FENCE, at.getX(), at.getY())) return;
   const made = (Number(player.getAttribute(LUNAR_PLANKS_ATTRIBUTE)) || 0) + 1;
   if (made >= LUNAR_PLANK_TARGET) {
     player.setAttribute(LUNAR_PLANKS_ATTRIBUTE, 0);
@@ -331,7 +342,7 @@ module.exports = {
     api.onPlayerLogin(resetLunarBatch);
   },
   _test: {
-    TASK, SOUTH_EAST_MINE, LUMBER_YARD, BARBARIAN_VILLAGE_RIVER, VARROCK_CITY, SOUTH_VARROCK_FENCE,
+    TASK, SOUTH_EAST_MINE, LUMBER_YARD, LUMBER_YARD_FENCE, BARBARIAN_VILLAGE_RIVER, VARROCK_CITY, SOUTH_VARROCK_FENCE,
     VARROCK_CHURCH_TOP, VARROCK_WEST_BANK, COOKING_GUILD, STRONGHOLD_EMOTES,
     mined, chopped, fenceJumped, fished, runesCrafted, potteryMade, dialogueAction, dialogueCondition,
     spoken, teleported, spiritTree, balloon, jewelleryTeleport, emote, burned,

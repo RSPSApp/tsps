@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Animal Magnetism",
+  "note": "2026-12-24, branch fix/small-skill-gaps: cutting undead twigs can bring down an egg, seed or ring bird nest at 1 in 268, on a tile beside the player or the tree's own (OSRS Wiki, Undead tree). The twig comes as well. The axe needs 35 Woodcutting and 18 Slayer, and every tree's nest lies for 2 minutes (Wiki, Bird nest (egg) and Clue nest). Ours: each of those tiles is equally likely. Verified by server/tests/animal-magnetism-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/animalmagnetism/Items.AnimalMagnetism.js",
+    "server/plugins/skills/Woodcutting.plugin.js",
+    "server/tests/animal-magnetism-capture.test.cjs"
+  ]
+}

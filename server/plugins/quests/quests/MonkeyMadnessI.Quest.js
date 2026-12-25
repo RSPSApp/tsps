@@ -104,6 +104,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     TaskManager,
   } = api.core;
   const { loadTranscripts, registerQuest, questStartMessage, startTranscript } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   // ==========================================================================
   // Ids and constants
@@ -299,6 +300,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   ]);
   const TEMPLE_ROPE_ID = ObjectIdentifiers.CLIMBING_ROPE_7; // 4881
   const MOULD_ROOM_ROPE_ID = ObjectIdentifiers.CLIMBING_ROPE_8; // 4889, at 2764,9165
+  const HOLE_ROPE_ID = ObjectIdentifiers.CLIMBING_ROPE_6; // 4728, where the hole under the crate comes out
   // The south-east bridge ladder climbs from the ground straight to plane 2,
   // where Ladders (one plane at a time) finds nothing above it.
   const BRIDGE_LADDER_BOTTOM_ID = ObjectIdentifiers.BAMBOO_LADDER; // 4743
@@ -341,9 +343,13 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const NO_ANIMATION = 856;
   const FURNACE_ANIMATION = 899;
   const FURNACE_SOUND = 2725;
-  const SPELL_SOUND = 190; // Zooknock's two castings
+  const AMULET_SPELL_LINE_END = "Now give me a moment.";
   const OOKS_SOUND = 1679;
-  const DENTURES_SOUND = 2582;
+  /**
+   * The dentures' and the mould's crates (rsprox.com 317dacf489ae4a2db13f59e894d3a491 ticks 2130 and 2182, the mould's
+   * also c083e0bca0444119b7e065a14d8b64d3 tick 2294); neither recording takes the spare controls.
+   */
+  const CRATE_SOUND = 2582;
   const ARROW_ITEM = ItemIdentifiers.IRON_ARROW_P_; // 885
   const COINS_PILE_ITEM = 1004; // the reward box's heap of coins
   const HOLE_TICKS = 8;
@@ -352,6 +358,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const CRATE_HOLE = Object.freeze({ low: 20, high: 190, share: 1 / 3 }); // Wiki: Crate (Temple of Marimbo Dungeon entrance)
   const TEMPLE_ROPE_TILE = new Location(2808, 9201, 0);
   const MOULD_ROOM_ROPE_TILE = new Location(2764, 9165, 0);
+  const HOLE_ROPE_TILE = new Location(2798, 9169, 0);
   const WATCHTOWER_Y = 2766;
   const BRIDGE_LADDER_BOTTOM_TILE = new Location(2803, 2734, 0);
   const BRIDGE_LADDER_TOP_TILE = new Location(2803, 2734, 2);
@@ -371,7 +378,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const THRONE_DOORWAY = Object.freeze({ x: 2802, inside: 2759, outside: 2756 });
   const ELDER_GUARD_PAGE = "Elder Guard";
   const MOULD_ROOM_LANDING = new Location(2802, 9167, 0);
-  const DENTURE_HOUSE_LANDING = new Location(2770, 2767, 0);
+  /**
+   * Beside the trapdoor of the western and of the eastern building, whose tiles LostCity's 2004 rebuild lands on
+   * (quest_mm.rs2). The cache names the ropes for them: mm_climbing_rope_bottom_western_warehouse and _eastern_warehouse.
+   */
+  const MOULD_HOUSE_LANDING = new Location(2749, 2767, 0);
+  const HOLE_HOUSE_LANDING = new Location(2764, 2768, 0);
   const TEMPLE_DUNGEON_LANDING = new Location(2807, 9201, 0);
   const TEMPLE_SURFACE_LANDING = new Location(2807, 2784, 0);
   /**
@@ -396,6 +408,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const HANGAR_EXIT_LANDING = new Location(2393, 3466, 0);
 
   const ZOO_IDS = { minX: 2594, maxX: 2612, minY: 3272, maxY: 3286 };
+  /** The floor of the monkeys' pen, which the zoo's visitors can't reach. */
+  const ZOO_PEN_ZONES = [
+    { minX: 2600, maxX: 2606, minY: 3278, maxY: 3282, levels: [0] },
+    { minX: 2600, maxX: 2601, minY: 3275, maxY: 3277, levels: [0] },
+  ];
   const WEST_VALLEY_ZONE = { minX: 2687, maxX: 2737, minY: 2745, maxY: 2766, levels: [0] };
   const HANGAR_ZONES = [
     { minX: 2380, maxX: 2406, minY: 9869, maxY: 9913, levels: [0] },
@@ -509,16 +526,17 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const starting = new WeakSet();
 
   let quest;
-  const exchanges = require("./Greegrees.MonkeyMadnessI")(api, {
-    stageOf, setStage, startTranscript, talismanGiven: TALISMAN_GIVEN_ATTRIBUTE,
-    remainsGiven: REMAINS_GIVEN_ATTRIBUTE, garkorAsked: player => flag(player, GARKOR_ASKED_ATTRIBUTE),
-    chapterThree,
-  });
-
   const DIRECTORY = "../monkeymadnessi";
+  const { journalLines } = require(`${DIRECTORY}/Journal.MonkeyMadnessI`);
   const progress = require(`${DIRECTORY}/Progress.MonkeyMadnessI`)(api, gnomeOf);
   const scenes = require(`${DIRECTORY}/Scenes.MonkeyMadnessI`)(api, { hangar: PUZZLE_LANDING });
   const common = require(`${DIRECTORY}/Common.MonkeyMadnessI`)(api, { stageOf, atollStage: STAGE_ATOLL, questComplete });
+  const spell = require(`${DIRECTORY}/Spell.MonkeyMadnessI`)(api, common);
+  const exchanges = require("./Greegrees.MonkeyMadnessI")(api, {
+    stageOf, setStage, startTranscript, talismanGiven: TALISMAN_GIVEN_ATTRIBUTE,
+    remainsGiven: REMAINS_GIVEN_ATTRIBUTE, garkorAsked: player => flag(player, GARKOR_ASKED_ATTRIBUTE),
+    chapterThree, spell,
+  });
   const jail = require(`${DIRECTORY}/Jail.MonkeyMadnessI`)(api, common, { scenes: scenes.Scenes, woken });
   const guards = require(`${DIRECTORY}/Guards.MonkeyMadnessI`)(api, common, jail);
   const village = require(`${DIRECTORY}/Village.MonkeyMadnessI`)(api, common, {
@@ -528,6 +546,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const battle = require(`${DIRECTORY}/Battle.MonkeyMadnessI`)(api, common, {
     scenes, beaten: demonBeaten, dead: player => flag(player, DEMON_KILLED_ATTRIBUTE),
   });
+  const usePlantationWay = require(`${DIRECTORY}/Plantation.MonkeyMadnessI`)(api, common, { scenes, returned: backOnPlatform });
 
   // ==========================================================================
   // Small state helpers
@@ -608,6 +627,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function inHangar(player) {
     return HANGAR_ZONES.some((zone) => inZone(player.getLocation(), zone));
+  }
+
+  /** Caught by the minder and still in the pen: a teleport or a death gets a player out without him. */
+  function isCaged(player) {
+    return flag(player, MONKEY_CAPTURED_ATTRIBUTE) && ZOO_PEN_ZONES.some((zone) => inZone(player.getLocation(), zone));
   }
 
   function inArena(player) {
@@ -902,8 +926,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function selectZooMonkeyVariant({ npcId, player }) {
     if (!ZOO_MONKEY_IDS.has(npcId)) return null;
     if (stageOf(player) < STAGE_CHAPTERS) return null;
-    if (!flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return null;
-    if (!inZone(player.getLocation(), ZOO_IDS)) return null;
+    if (!isCaged(player)) return null;
     if (hasItem(player, MONKEY_ITEM)) return null;
     return "chapter-3-talking-to-a-monkey-in-the-cage";
   }
@@ -934,17 +957,15 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   /** Muruwoi praises the visitor only once the captive monkey is delivered (the Wiki's two chapter 3 talks). */
   /**
-   * A human at the zoo: the Monkey minder page's introduction the first time, its menu after that, and during the
-   * quest the menu with the Wiki's two extra options (chapter 3, "Talking to the monkey minder"). Greegree and cage
-   * talks are the quest's own (talkTo).
+   * A human at the zoo: the Monkey minder page's introduction the first time, its menu after that. The Wiki no longer
+   * lists a during-quest menu (its two extra options, both refusals, were taken off the page) and no recording shows
+   * one, so the quest plays the same menu. Greegree and cage talks are the quest's own (talkTo).
    */
   function selectMinderVariant({ npcId, player }) {
-    if (!MONKEY_MINDER_IDS.has(npcId) || monkeyForm(player) || flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return null;
+    if (!MONKEY_MINDER_IDS.has(npcId) || monkeyForm(player) || isCaged(player)) return null;
     if (!flag(player, MINDER_TALKED_ATTRIBUTE)) {
       return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-not-talked-to-a-monkey-minder-before" };
     }
-    const stage = stageOf(player);
-    if (stage >= STAGE_CHAPTERS && stage < STAGE_COMPLETE) return { page: MINDER_PAGE, variant: "during-monkey-madness-i" };
     return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-talked-with-a-monkey-minder-before" };
   }
 
@@ -960,7 +981,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (!GLOUGH_IDS.has(npcId)) return null;
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) return "post-quest-glough";
-    if (stage === STAGE_DAERO && inHangar(player)) return "chapter-1-the-underground-hangar-talking-to-glough";
+    // He stands in his house in the Stronghold: once Daero has told of the panel, he sells the way round it (Wiki).
+    if (stage === STAGE_DAERO && progress.at(player, "daero") >= 5) return "chapter-1-the-underground-hangar-talking-to-glough";
     return null;
   }
 
@@ -1028,9 +1050,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       case "LE1sym": // Glough: at least 200,000 coins
         return hasItem(player, COINS_ITEM, GLOUGH_PRICE);
       case "_hsne3": // Lumo: first time talking again
-        return attribute(player, LUMO_TALKS_ATTRIBUTE) <= 1;
+        return attribute(player, LUMO_TALKS_ATTRIBUTE) <= 2; // this talk is counted already
       case "OJ0Xrw": // Lumo: subsequent times
-        return attribute(player, LUMO_TALKS_ATTRIBUTE) > 1;
+        return attribute(player, LUMO_TALKS_ATTRIBUTE) > 2;
+      case "TRv5Yg": // Garkor: "I've lost the sigil.", offered only without one
+        return !hasItem(player, SQUAD_SIGIL_ITEM);
       case "rDup8m": // caught 5/10/15/20/50/100 times (the sent-back page picks them)
       case "rpSCo_":
       case "2JIjG3":
@@ -1193,11 +1217,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         }, () => progress.raise(player, "garkor", 5));
         return;
       case "aogNZK": // Waydar flies the player back to the stronghold
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         trip(event, STRONGHOLD_LANDING);
         return;
       case "MOs3FO": // after the quest, Waydar on Crash Island drops the player off near the Gnomeball pitch
-        if (onCrashIsland(player)) scenes.travel(player, STRONGHOLD_LANDING);
+        if (onCrashIsland(player) && talkMaySetOff(event)) scenes.travel(player, STRONGHOLD_LANDING);
         return;
       case "aWGUt5": // the archers' arrows
         event.box = { items: [ARROW_ITEM] };
@@ -1238,17 +1263,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         event.box = { items: [GOLD_BAR_ITEM] };
         return;
       case "URF9yW": // Zooknock returns the enchanted bar and the mould
-        if (!allGiven(player)) {
-          event.handled = true;
-          return;
-        }
-        player.setAttribute(MOULD_GIVEN_ATTRIBUTE, false);
-        player.setAttribute(DENTURES_GIVEN_ATTRIBUTE, false);
-        player.setAttribute(BAR_GIVEN_ATTRIBUTE, false);
-        giveReward(player, ENCHANTED_BAR_ITEM, 1);
-        giveReward(player, MAMULET_MOULD_ITEM, 1);
-        common.sound(player, SPELL_SOUND);
-        event.box = { items: [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM] };
+        if (spell.justGiven(player)) event.box = { items: spell.justGiven(player) };
+        else event.handled = true;
         return;
       case "RO3XS3": // "Uncle!"
         event.handled = true;
@@ -1299,6 +1315,9 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         }
         player.setAttribute(SIGIL_GIVEN_ATTRIBUTE, true);
         event.box = { items: [SQUAD_SIGIL_ITEM] };
+        return;
+      case "vEetSW": // Yes to the sigil: a walk may have gone on while its question was open
+        if (!sigilTeleports(player)) event.handled = event.end = true;
         return;
       case "HCYL75": // the sigil's teleport, the statue and the squad
         event.handled = true;
@@ -1374,7 +1393,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function takeOne(player, itemId) {
     if (hasItem(player, itemId) || !roomFor(player)) return;
     addItem(player, itemId);
-    if (itemId === MONKEY_DENTURES_ITEM) common.sound(player, DENTURES_SOUND);
+    if (itemId !== SPARE_CONTROLS_ITEM) common.sound(player, CRATE_SOUND);
   }
 
   function handOver(player, itemId, givenAttribute) {
@@ -1385,6 +1404,28 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function allGiven(player) {
     return flag(player, MOULD_GIVEN_ATTRIBUTE) && flag(player, DENTURES_GIVEN_ATTRIBUTE) && flag(player, BAR_GIVEN_ATTRIBUTE);
+  }
+
+  /** What the amulet's spell gives for the three parts. A player who logs out without the room gets it another time. */
+  function giveEnchantedBar(player, leaving) {
+    const items = [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM];
+    if (!allGiven(player) || (leaving && player.getInventory().getFreeSlots() < items.length)) return null;
+    for (const { given } of AMULET_PARTS.values()) player.setAttribute(given, false);
+    for (const id of items) giveReward(player, id, 1);
+    return items;
+  }
+
+  /**
+   * Ours: a player who left before the amulet's spell, with all three parts handed over, gets it at the next talk or
+   * the next part used on Zooknock.
+   */
+  function resumeAmuletSpell(event) {
+    const { player, npcId } = event;
+    if (event.handled || !allGiven(player) || !exchanges.owns(event)) return false;
+    event.handled = true;
+    startTranscript(api, player, npcId, PAGE, AMULET_PARTS.get(GOLD_BAR_ITEM).variant,
+      (steps) => steps.filter(({ type }) => type === "condition"), event.npc ?? event.target);
+    return true;
   }
 
   /** Players the drop hurt: their landing has no catlike words. */
@@ -1400,7 +1441,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     else fallen.add(player);
     scenes.travel(player, MOULD_ROOM_LANDING, { arrived: () => {
       if (safe) {
-        player.performAnimation(new Animation(CATLIKE_LANDING_ANIMATION));
+        // It repeats for over a minute by itself; live ends it two ticks in (rsprox.com
+        // 317dacf489ae4a2db13f59e894d3a491, ticks 2160 to 2162).
+        const landing = new Animation(CATLIKE_LANDING_ANIMATION);
+        player.performAnimation(landing);
+        TaskManager.submit(new CountdownTask(player, 2, () => player.cancelOwnedAnimation(landing)));
         return;
       }
       const damage = Math.floor(player.getHitpoints() * share);
@@ -1527,7 +1572,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     { npcs: WAYDAR_IDS, start: "I am not sure. We appear to have landed", run: (player) => {
       player.setAttribute(WAYDAR_CRASH_TALK_ATTRIBUTE, true);
     } },
-    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player) => {
+    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       if (onCrashIsland(player)) {
         if (stageOf(player) >= STAGE_ATOLL) scenes.travel(player, STRONGHOLD_LANDING);
         return;
@@ -1538,7 +1584,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       } });
     } },
     // Lumdo rows to whichever island the player is not on.
-    { npcs: LUMDO_IDS, start: "As you wish.", run: (player) => {
+    { npcs: LUMDO_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       scenes.travel(player, onCrashIsland(player) ? ATOLL_LANDING : CRASH_ISLAND_LANDING);
     } },
     { npcs: GARKOR_IDS, start: "Just go and find my squad mage, human.", run: (player) => {
@@ -1577,9 +1624,13 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const { player, npcId, text } = event;
     if (!DIALOGUE_NPC_IDS.has(npcId) && npcId !== AWOWOGEI_CHATHEAD_ID && !SHIPYARD_WORKER_IDS.has(npcId)) return;
     const effect = LINE_EFFECTS.find(({ npcs, start }) => npcs.has(npcId) && text.startsWith(start));
-    if (effect) progress.afterLine(event, () => effect.run(player));
+    if (effect) progress.afterLine(event, () => effect.run(player, event));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
+    if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) {
+      event.pauseTicks = spell.ticks;
+      progress.afterLine(event, () => spell.begin(player, event.npc, giveEnchantedBar));
+    }
   }
 
   /** The cage comes after the Minder's last word, and the way out before the player's thanks. */
@@ -1588,7 +1639,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const from = player.getAttribute(MINDER_CAGE_FROM_ATTRIBUTE);
     if (text.startsWith(MINDER_INTRODUCED_LINE)) player.setAttribute(MINDER_TALKED_ATTRIBUTE, true);
     if (text === MINDER_LAST_LINE && from) progress.afterLine(event, () => placeInCage(player, from));
-    if (!text.startsWith("Well, don't worry. We'll have you out of there") || !flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return;
+    if (!text.startsWith("Well, don't worry. We'll have you out of there") || !isCaged(player)) return;
     event.pauseTicks = ZOO_RELEASE_TICKS;
     progress.afterLine(event, () => {
       scenes.travel(player, ZOO_OUTSIDE, { fadeInTicks: 1, landed: () => player.setAttribute(MONKEY_CAPTURED_ATTRIBUTE, false) });
@@ -1621,7 +1672,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (exchanges.item(event)) return;
     if (!flag(player, GARKOR_ASKED_ATTRIBUTE)) return;
     const part = AMULET_PARTS.get(itemId);
-    if (!part) return;
+    if (!part || resumeAmuletSpell(event)) return;
     event.handled = true;
     // In any order (#6614): the last of the three is followed by the spell, whichever it is.
     const others = [...AMULET_PARTS.values()].filter(({ given }) => given !== part.given && !flag(player, given));
@@ -1721,14 +1772,29 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     wearSigil(player);
   }
 
+  /**
+   * Whether the sigil may take the player from where they stand; a refusal is told. It is a teleport the player
+   * chooses, so the teleport rules hold. Wiki (10th squad sigil): anywhere in the Wilderness it only answers with
+   * its own line. That is the Wilderness itself: on a PvP world the rest of the map is attackable too.
+   */
+  function sigilTeleports(player) {
+    if (scenes.isPlaying(player) || battle.isFighting(player) || jail.isCaught(player)) return false;
+    if (api.core.Wilderness.isGeographicPvp(player.getLocation())) {
+      player.sendMessage("You cannot teleport out of the Wilderness using the sigil.");
+      return false;
+    }
+    return api.core.TeleportHandler.checkReqs(player, battle.landing);
+  }
+
   /** The sigil stays in the pack and calls the squad (Wiki). */
   function wearSigil(player) {
     if (stageOf(player) < STAGE_CHAPTERS || !flag(player, SIGIL_GIVEN_ATTRIBUTE)) {
       player.sendMessage("You are not ready to use the sigil.");
       return;
     }
-    if (scenes.isPlaying(player) || battle.isFighting(player) || jail.isCaught(player)) return;
-    startTranscript(api, player, GARKOR_CHATHEAD_ID, PAGE, "chapter-4-equipping-the-sigil");
+    if (!sigilTeleports(player)) return;
+    api.core.TeleportHandler.confirm(player, battle.landing,
+      () => startTranscript(api, player, GARKOR_CHATHEAD_ID, PAGE, "chapter-4-equipping-the-sigil"));
   }
 
   // ==========================================================================
@@ -1751,6 +1817,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       }
       event.handled = true;
       talkAwowogei(player);
+      return;
+    }
+    if (usePlantationWay(player, objectId, event.location)) {
+      event.handled = true;
       return;
     }
     if (JAIL_DOOR_IDS.has(objectId) && option === "Pick-lock") {
@@ -1913,7 +1983,13 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (request.objectId === MOULD_ROOM_ROPE_ID && atTile(location, MOULD_ROOM_ROPE_TILE)) {
       if (direction !== "up") return;
       request.handled = true;
-      climbTo(request, "ladders:climbUp", DENTURE_HOUSE_LANDING);
+      climbTo(request, "ladders:climbUp", MOULD_HOUSE_LANDING);
+      return;
+    }
+    if (request.objectId === HOLE_ROPE_ID && atTile(location, HOLE_ROPE_TILE)) {
+      if (direction !== "up") return;
+      request.handled = true;
+      climbTo(request, "ladders:climbUp", HOLE_HOUSE_LANDING);
       return;
     }
     const tower = WATCHTOWER_LADDERS.get(request.objectId);
@@ -2008,7 +2084,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       return true;
     }
     if (option !== "Talk-to") return false;
-    if (exchanges.talk(event)) return true;
+    if (exchanges.talk(event) || resumeAmuletSpell(event)) return true;
     if (village.talk(event)) return true;
     if (ELDER_GUARD_IDS.has(npcId) && mayEnterThroneRoom(player)) {
       event.handled = true;
@@ -2034,7 +2110,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       // Any Minder talk starts from a clean slate: a capture abandoned before its last line leaves no pending placement.
       player.setAttribute(MINDER_CAGE_FROM_ATTRIBUTE, null);
       if (monkeyForm(player) && stageOf(player) >= STAGE_CHAPTERS
-        && !flag(player, MONKEY_CAPTURED_ATTRIBUTE) && inZone(player.getLocation(), ZOO_IDS)) {
+        && !isCaged(player) && inZone(player.getLocation(), ZOO_IDS)) {
         event.handled = true;
         // The captured flag is set when the player is placed in the pen (placeInCage), so an abandoned capture can be retried.
         // The cage comes after the Minder's last line (handleMinderCageLine), not before his speech.
@@ -2042,8 +2118,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         startTranscript(api, player, npcId, PAGE, "chapter-3-getting-captured-by-the-monkey-minder");
         return true;
       }
-      if (!monkeyForm(player) && flag(player, MONKEY_CAPTURED_ATTRIBUTE)
-        && inZone(player.getLocation(), ZOO_IDS)) {
+      if (!monkeyForm(player) && isCaged(player)) {
         event.handled = true;
         startTranscript(api, player, npcId, PAGE, "chapter-3-escaping-the-cage");
         return true;
@@ -2054,10 +2129,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   /** Kruk's word gets an envoy past the Elder Guard from then on (Wiki, Elder Guard). */
   function mayEnterThroneRoom(player) {
-    // After Monkey Madness II anybody may (Wiki); before it, a monkey with Kruk's word.
+    // After Monkey Madness II anybody may (Wiki); before it, a monkey with Kruk's word. A finished Monkey Madness I
+    // stands for that word: one completed for the player (a league pack, ::quest) never had the talks that set it.
     if (questComplete(player, "monkey_madness_ii")) return true;
     return Boolean(common.form(player)) && wearingSpeakAmulet(player)
-      && (flag(player, KRUK_PERMISSION_ATTRIBUTE) || flag(player, AWOWOGEI_MET_ATTRIBUTE));
+      && (flag(player, KRUK_PERMISSION_ATTRIBUTE) || flag(player, AWOWOGEI_MET_ATTRIBUTE) || questComplete(player, "monkey_madness_i"));
   }
 
   function inThroneRoom(player) {
@@ -2077,8 +2153,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   /** From inside the zoo pen the Monkey minder is reached across the fence. */
   function routeMinderTalk(request) {
     const { player, npcId } = request;
-    if (!MONKEY_MINDER_IDS.has(npcId) || !flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return;
-    if (!inZone(player.getLocation(), ZOO_IDS)) return;
+    if (!MONKEY_MINDER_IDS.has(npcId) || !isCaged(player)) return;
     request.range = Math.max(request.range ?? 1, MINDER_TALK_RANGE);
     request.ignoreProjectileClip = true;
   }
@@ -2113,6 +2188,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function handleDoorToggle(request) {
     const { player, objectId, location } = request;
+    if (usePlantationWay(player, objectId, location)) {
+      request.handled = true;
+      return;
+    }
     // Doors treats every "Trapdoor" as a door leaf and would swap in the open
     // trapdoor a tile off, out of reach; the plugin's own Open drops the player
     // into the temple dungeon instead.
@@ -2191,6 +2270,14 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     // Owner-only NPCs don't outlive a logout: back in the arena, the squad (and the demon, if it
     // lives) are summoned again, so Zooknock can still send the player out.
     if (stage === STAGE_CHAPTERS && flag(player, SIGIL_USED_ATTRIBUTE)) battle.resume(player);
+    // Completed by a game mode from inside the arena, which has no way out of its own: where Zooknock would send them.
+    if (stage >= STAGE_COMPLETE && battle.inRoom(player)) player.moveTo(ATOLL_SURFACE_LANDING.clone());
+  }
+
+  /** Back on the platform from below: a demon still alive is fought on; after it, the gnomes are gone (Wiki, Bonzara). */
+  function backOnPlatform(player) {
+    if (stageOf(player) !== STAGE_CHAPTERS || !flag(player, SIGIL_USED_ATTRIBUTE)) return;
+    if (!flag(player, DEMON_KILLED_ATTRIBUTE)) battle.resume(player);
   }
 
   function handleBootstrap({ player }) {
@@ -2223,117 +2310,28 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   }
 
   function buildJournal(player, handle) {
-    const stage = handle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      const lines = [
-        "<str>King Narnode Shareen sent me to find the missing 10th squad of the Royal Guard.</str>",
-        "<str>I tracked them to Ape Atoll, where Zooknock's magic let me pass as a Karamjan monkey.</str>",
-        "<str>I won King Awowogei's trust and joined the 10th squad to defeat the Jungle Demon.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-      if (stage >= STAGE_TRAINING) {
-        lines.push("", "<str>I completed the Royal Guard training programme with Daero.</str>");
-      } else {
-        lines.push("", "I can train with <col=800000>Daero</col> in the Grand Tree as a member of the 10th squad.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_CHAPTERS) {
-      const lines = [
-        "<str>I was disguised as a monkey and met the 10th squad on Ape Atoll.</str>",
-      ];
-      if (flag(player, MONKEY_DELIVERED_ATTRIBUTE)) {
-        lines.push("<str>I rescued a monkey from Ardougne Zoo and won Awowogei's trust.</str>");
-      } else {
-        lines.push("I must win <col=800000>King Awowogei's</col> trust by bringing him a monkey from Ardougne Zoo.");
-      }
-      if (flag(player, DEMON_KILLED_ATTRIBUTE)) {
-        lines.push("<str>We defeated the Jungle Demon in the underground banana plantation.</str>", "");
-        lines.push("I should report back to <col=800000>King Narnode</col> in the Grand Tree.");
-      } else if (flag(player, SIGIL_GIVEN_ATTRIBUTE)) {
-        lines.push("I have the 10th squad sigil: wearing it will summon me to the final battle.");
-      } else {
-        lines.push("I should speak to <col=800000>Sergeant Garkor</col> outside the Marim temple.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_ATOLL) {
-      const lines = [
-        "<str>I landed on Ape Atoll and was thrown into the monkeys' jail.</str>",
-      ];
-      if (hasItem(player, KARAMJAN_GREEGREE_ITEM)) {
-        lines.push("<str>Zooknock turned my monkey talisman into a greegree.</str>");
-      } else if (hasItem(player, MONKEY_TALISMAN_ITEM)) {
-        lines.push("I have the monkey talisman; <col=800000>Zooknock</col> can make it into a greegree.");
-      } else if (hasItem(player, MSPEAK_AMULET_UNSTRUNG_ITEM) || hasItem(player, ENCHANTED_BAR_ITEM)) {
-        lines.push("I should take the enchanted bar to the <col=800000>wall of flame</col> in the temple dungeon.");
-      } else if ((wearingSpeakAmulet(player) || hasItem(player, MSPEAK_AMULET_ITEM))) {
-        lines.push("I can now understand the monkeys. I need a monkey talisman from the monkey child.");
-      } else {
-        lines.push("I must gather a gold bar, monkey dentures and an m'amulet mould for <col=800000>Zooknock</col>.");
-      }
-      if (attribute(player, JAIL_STATE_ATTRIBUTE) === 1) {
-        lines.push("", "I am locked in a cell; the door lock can be picked.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_CRASH_ISLAND) {
-      return [
-        "<str>Daero sent me to the underground military glider hangar.</str>",
-        "<str>I broke Glough's reinitialisation code and flew south with Waydar.</str>",
-        "",
-        "We crashed-landed on <col=800000>Crash Island</col>. I must reach the island to the west.",
-      ];
-    }
-    if (stage >= STAGE_REINITIALISED) {
-      return [
-        "<str>Daero sent me to the underground military glider hangar.</str>",
-        "<str>Glough's reinitialisation code has been entered.</str>",
-        "",
-        "I should speak to <col=800000>Waydar</col> to fly south.",
-      ];
-    }
-    if (stage >= STAGE_DAERO) {
-      return [
-        "<str>I investigated the shipyard and reported back to King Narnode.</str>",
-        "<str>I delivered the King's orders to Daero at the Grand Tree.</str>",
-        "",
-        "In the <col=800000>underground hangar</col> I must help complete the",
-        "<col=800000>reinitialisation</col> (the control panel, or Glough for 200,000 coins).",
-      ];
-    }
-    if (stage >= STAGE_ORDERS) {
-      return [
-        "<str>I investigated Glough's old shipyard for the 10th squad.</str>",
-        "",
-        "King Narnode gave me <col=800000>his orders</col> to deliver to",
-        "<col=800000>Daero</col>, the new Head Tree Guardian on the Grand Tree.",
-      ];
-    }
-    if (stage >= STAGE_SHIPYARD) {
-      return [
-        "<str>King Narnode asked me to find the missing 10th squad.</str>",
-        "<str>I questioned G.L.O. Caranock at the Karamja shipyard.</str>",
-        "",
-        "I should report back to <col=800000>King Narnode</col> in the Grand Tree.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>King Narnode asked me to find the missing 10th squad of the Royal Guard.</str>",
-        "",
-        "I should take the <col=800000>Gnome royal seal</col> to Glough's old",
-        "shipyard on the eastern coast of <col=800000>Karamja</col>.",
-      ];
-    }
-    return [
-      "I can start this quest by talking to <col=800000>King Narnode Shareen</col>",
-      "in the <col=800000>Grand Tree</col>.",
-      "",
-      "I need to have completed <col=800000>The Grand Tree</col> and",
-      "<col=800000>Tree Gnome Village</col>.",
-    ];
+    const given = exchanges.given(player);
+    return journalLines({
+      stage: handle.getStage(player),
+      garkorMet: flag(player, GARKOR_MET_ATTRIBUTE),
+      zooknockMet: flag(player, ZOOKNOCK_MET_ATTRIBUTE),
+      barGiven: flag(player, BAR_GIVEN_ATTRIBUTE),
+      mouldGiven: flag(player, MOULD_GIVEN_ATTRIBUTE),
+      denturesGiven: flag(player, DENTURES_GIVEN_ATTRIBUTE),
+      enchantedBar: hasItem(player, ENCHANTED_BAR_ITEM),
+      unstrungAmulet: hasItem(player, MSPEAK_AMULET_UNSTRUNG_ITEM),
+      amulet: wearingSpeakAmulet(player) || hasItem(player, MSPEAK_AMULET_ITEM),
+      talisman: hasItem(player, MONKEY_TALISMAN_ITEM),
+      talismanGiven: given.talisman,
+      remainsGiven: given.remains,
+      jailed: attribute(player, JAIL_STATE_ATTRIBUTE) === 1,
+      garkorDisguised: flag(player, GARKOR_DISGUISED_ATTRIBUTE),
+      awowogeiMet: flag(player, AWOWOGEI_MET_ATTRIBUTE),
+      monkeyCarried: hasItem(player, MONKEY_ITEM),
+      monkeyDelivered: flag(player, MONKEY_DELIVERED_ATTRIBUTE),
+      sigilGiven: flag(player, SIGIL_GIVEN_ATTRIBUTE),
+      demonSlain: flag(player, DEMON_KILLED_ATTRIBUTE),
+    });
   }
 
   // ==========================================================================
@@ -2354,13 +2352,14 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     questPoints: 3,
     xpRewards: [],
     rewardItemId: COINS_ITEM,
-    rewardItemLabel: "10,000 Coins",
-    otherRewards: [
-      "3 Diamonds",
-      "The ability to buy and wield the Dragon scimitar",
-      "Full access to Ape Atoll",
-    ],
+    // The scroll as both whole-quest recordings have it (rsprox.com 317dacf489ae4a2db13f59e894d3a491 tick 9350 and
+    // c083e0bca0444119b7e065a14d8b64d3 tick 9760).
+    scrollItemId: MONKEY_ITEM,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: ["3 Quest Points", "Access to Ape Atoll", "10,000 Coins", "3 Diamonds", "Access to Daero's Training"],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

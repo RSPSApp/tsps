@@ -23,7 +23,11 @@ const gl: any = { SCISSOR_TEST: 3089, enable() {}, disable() {}, scissor() {} };
 const canvas: any = { width: W, height: H, clientWidth: W, clientHeight: H, getBoundingClientRect: () => ({ width: W, height: H }) };
 
 let preciseRects: Rect[] = [];
+let preciseWidgets: any[] = [];
 let rootDirty = false;
+let staleRootDirty = false;
+let globalDirty = false;
+let consumedAll = 0;
 const calls: string[] = [];
 const widgetManager: any = {
     rootInterface: 161,
@@ -31,12 +35,14 @@ const widgetManager: any = {
     updateCompassAngle() {}, updateMinimap() {},
     getWidgetByUid: () => undefined,
     flushChildRebuilds() { calls.push("flush"); },
-    isAnyRootDirty: () => rootDirty,
+    isAnyRootDirty: () => rootDirty || staleRootDirty || globalDirty,
     isRootDirty: () => rootDirty,
-    consumeRootDirty() {}, consumeAllRootDirty() {},
-    getPreciseDirtyWidgets: () => [],
+    isGlobalDirty: () => globalDirty,
+    consumeRootDirty() {},
+    consumeAllRootDirty() { consumedAll++; rootDirty = false; staleRootDirty = false; globalDirty = false; },
+    getPreciseDirtyWidgets: () => preciseWidgets,
     getPreciseDirtyRects: () => preciseRects,
-    beginFrame() { calls.push("beginFrame"); preciseRects = []; },
+    beginFrame() { calls.push("beginFrame"); preciseRects = []; preciseWidgets = []; },
 };
 
 const overlay: any = new WidgetsOverlay(undefined as any, {
@@ -100,6 +106,32 @@ assert.equal(args.uiTrees, 1);
 
 overlay.rootSetChanged = true;
 assert.equal(frame().uiFullReasons, UI_FULL.rootsChanged);
+
+// Precise dirt that clamps to nothing (an offscreen rect or a widget off the canvas) has no
+// pixels to repaint and must not force a full pass.
+preciseRects = [{ x: 900, y: 700, w: 10, h: 10 }];
+args = frame();
+assert.equal(args.uiRedraw, UI_REDRAW.none);
+assert.equal(args.uiRects, undefined);
+assert.equal(args.uiPixels, undefined);
+preciseWidgets = [{ _absX: 900, _absY: 700, _absWidth: 10, _absHeight: 10 }];
+args = frame();
+assert.equal(args.uiRedraw, UI_REDRAW.none);
+
+// A dirty root that is no longer among the drawn roots is stale: consume it without redrawing
+// or rebuilding the whole UI.
+staleRootDirty = true;
+const consumedBefore = consumedAll;
+args = frame();
+assert.equal(args.uiRedraw, UI_REDRAW.none);
+assert.equal(consumedAll, consumedBefore + 1, "the stale dirty root is consumed");
+assert.equal(staleRootDirty, false);
+
+// A whole-UI invalidation still takes the full pass.
+globalDirty = true;
+args = frame();
+assert.equal(args.uiRedraw, UI_REDRAW.full);
+assert.equal(args.uiFullReasons, UI_FULL.noRects);
 
 console.log("The frame recorder notes how much of the interface was redrawn, and why");
 }

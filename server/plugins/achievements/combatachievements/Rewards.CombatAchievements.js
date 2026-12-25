@@ -21,12 +21,19 @@
 const Data = require("./Data.CombatAchievements");
 const Progress = require("./Progress.CombatAchievements");
 
-const REWARD_NPCS = new Set(["Ghommal", "Laidee Gnonock", "Leagues Tutor"]);
+const REWARD_NPCS = new Set(["Ghommal", "Laidee Gnonock", "Leagues Tutor", "The Sage"]);
 /** The NPCs whose Talk-to plays Ghommal's rewards variant. */
 const VARIANT_NPCS = new Set(["Ghommal", "Laidee Gnonock"]);
 const TUTOR_PAGE = "Leagues Tutor (Demonic Pacts League)";
 const TUTOR_NONE = "No claimable rewards:";
 const TUTOR_SOME = "Has unclaimed rewards:";
+const SAGE_PAGE = "The Sage (Trailblazer Reloaded League)";
+const SAGE_PAGES = new Set([SAGE_PAGE, "The Sage (Raging Echoes League)"]);
+const SAGE_ASK = "Can I claim some combat achievement rewards?";
+const SAGE_NONE = "If the player has not completed any Combat Achievements tiers:";
+const SAGE_SOME = "If the player has completed any Combat Achievements tiers:";
+/** Laidee Gnonock's "I think I've completed a combat tier!". */
+const LAIDEE_SOME = "If the player has unclaimed rewards:";
 const CLAIM_PAGE = "Ghommal";
 const CLAIM_OPTION = "I think I've completed a combat tier!";
 const rewardSessions = new WeakMap();
@@ -73,14 +80,13 @@ function validPlayer(player) {
   );
 }
 function validContext(player, context) {
-  if (
-    !context ||
-    rewardSessions.get(player) !== context ||
-    !validPlayer(player)
-  )
-    return false;
-  const npc = context.npc;
+  if (!context || rewardSessions.get(player) !== context) return false;
+  return stillWith(player, context.npc);
+}
+/** Whether the player is still with the NPC they talk to: a death, a move or the NPC's leaving closes no menu. */
+function stillWith(player, npc) {
   return (
+    validPlayer(player) &&
     npc.isRegistered() &&
     npc.getHitpoints() > 0 &&
     npc.getPrivateArea() === player.getPrivateArea() &&
@@ -130,6 +136,11 @@ function dialogueCondition({ player, definition, text, playing }) {
     if (text === TUTOR_SOME && some) tutorClaims.add(player);
     return text === TUTOR_SOME ? some : !some;
   }
+  if (playing?.page === SAGE_PAGE && (text === SAGE_NONE || text === SAGE_SOME)) {
+    const some = Progress.claimableTiers(player).length > 0;
+    return text === SAGE_SOME ? some : !some;
+  }
+  if (text === LAIDEE_SOME) return Progress.claimableTiers(player).length > 0;
   const tierMatch = TIER_CONDITION.exec(String(text).trim());
   if (tierMatch) {
     const next = Progress.claimableTiers(player)[0];
@@ -257,6 +268,17 @@ function tutorClaim(action) {
   action.steps = steps;
 }
 
+/**
+ * The Sage's own pages say there is nothing (Raging Echoes) or name "medium" at every tier (Reloaded),
+ * so with a tier to claim Ghommal's claim follows the question (rsprox 227/00100, 227/00554).
+ */
+function sageClaim(request) {
+  const { player, npc, npcId, playing } = request;
+  if (request.text !== SAGE_ASK || !SAGE_PAGES.has(playing?.page) || !Progress.claimableTiers(player).length) return;
+  const variant = { page: playing.page, variant: playing.variant ?? "standard-dialogue" };
+  request.after = () => pluginApi.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant, select: tutorClaimSteps });
+}
+
 /** Wiki: the full thrall-duration extension requires claiming Master rewards. */
 function thrallDuration(event) {
   if (Progress.claimedTiers(event.player).has(MASTER_TIER)) event.ticks *= 2;
@@ -323,12 +345,14 @@ module.exports = function attachRewards(api) {
   api.onNpcDialogueVariant(dialogueVariant);
   api.onNpcDialogueCondition(dialogueCondition);
   api.onCustomEvent("npc-dialogue:line", dialogueLine);
+  api.onCustomEvent("npc-dialogue:line", sageClaim);
   api.onCustomEvent("npc-dialogue:action", tutorClaim);
   api.onCustomEvent("magic:thrall-duration", thrallDuration);
   api.onItemAction("Antique lamp", { Rub: rubLamp });
 };
 
 Object.assign(module.exports, {
+  stillWith,
   LAMPS,
   rewardItems,
   dialogueVariant,

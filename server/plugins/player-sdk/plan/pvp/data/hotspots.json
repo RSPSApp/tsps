@@ -1,0 +1,6 @@
+[
+  {"id": "edge_low", "combat": [55, 85], "smite": true, "profiles": ["novice", "standard", "veteran"], "fightsPerHour": 4, "maxFights": 2},
+  {"id": "edge_mid", "combat": [88, 100], "smite": true, "profiles": ["standard", "veteran"], "fightsPerHour": 4, "maxFights": 2},
+  {"id": "edge_mains", "combat": [115, 126], "smite": true, "profiles": ["standard", "veteran", "elite"], "fightsPerHour": 4, "maxFights": 2},
+  {"id": "varrock_ditch", "fightsPerHour": 120, "maxFights": 8}
+]

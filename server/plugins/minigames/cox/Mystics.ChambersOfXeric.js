@@ -138,7 +138,6 @@ class MysticsRoom extends Raid.Room {
   attack(npc, player) {
     if (this.adjacent(npc, player) && (Shared.isProtected(player, "magic") || Shared.random(0, 1) === 0)) {
       Shared.animate(npc, ANIM.MELEE);
-      Shared.sound(player, 511);
       Shared.strike(npc, player, "melee", Monsters.maxHitFor(npc, BASE.MELEE, Monsters.LEVELS.STRENGTH), 0, { prayerMultiplier: 0.5 });
       return;
     }

@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const Knockback = require("../../npcs/gryphons/Knockback.Gryphons");
 
 const KILLS_ATTRIBUTE = "shellbane-gryphon:kills";
 
@@ -84,7 +85,7 @@ function tileGraphic(player, location, id, delay = 0) {
 function hurtPlayer(player, amount) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   return damage;
 }
 
@@ -92,18 +93,8 @@ function message(key, values = {}) {
   return data.messages[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 }
 
-/** Kilograms worn: only equipped items count (Wiki: the knockback's 40 kg). */
-function wornWeight(player) {
-  const items = player.getEquipment?.()?.getItems?.() ?? [];
-  let grams = 0;
-  for (const item of items) {
-    const id = item?.getId?.() ?? -1;
-    if (id < 0) continue;
-    grams += Number(core.ItemDefinition.forId(id)?.getWeight?.()) || 0;
-  }
-  // Item weights are kept in grams.
-  return grams / 1000;
-}
+/** Kilograms worn (Wiki: the knockback's 40 kg). */
+const wornWeight = (player) => Knockback.wornWeight(core, player);
 
 function wearingShield(player) {
   const { Equipment } = core;

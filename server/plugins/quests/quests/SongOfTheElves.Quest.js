@@ -3,10 +3,12 @@
  * for dialogue and cutscene ids; quest state mirrors the cache's sote varbit.
  */
 const Saws = require("../../items/Saws");
+const StoryVarbits = require("../songoftheelves/StoryVarbits.SongOfTheElves");
 
 module.exports = function registerSongOfTheElves(api) {
   const { Area, Boundary, Equipment, GameObject, HitDamage, HitMask, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, PrivateArea, Skill, World } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { findBestPickaxe } = require("../../skills/Mining.plugin.js");
   const { findBestUsableAxe } = require("../../skills/Woodcutting.plugin.js");
   const PAGE = "Song of the Elves";
@@ -14,13 +16,16 @@ module.exports = function registerSongOfTheElves(api) {
   const START_HOOK = "quest:song-of-the-elves:start";
   const CHEMICAL_CHOICE = "quest.song_of_the_elves.chemical-choice";
   const TABARD_PAID = "quest.song_of_the_elves.tabard-paid";
+  /** How far the tabard is, as varbit sote (9016) tells the client: asked for, its materials handed over, made (rsprox 236/911323). */
+  const TABARD_PROGRESS = "quest.song_of_the_elves.tabard-progress";
+  const TABARD = { asked: 12, paid: 14, made: 16 };
   const FALLS_PILLARS = "quest.song_of_the_elves.falls-pillars";
   const FALLS_ORDER = "quest.song_of_the_elves.falls-order";
   const INCITEMENTS = "quest.song_of_the_elves.incitements";
   const RESISTANCE_MEMBERS = "quest.song_of_the_elves.resistance-members";
   const RESISTANCE_BRIEFING = "quest.song_of_the_elves.resistance-briefing";
   const HEADQUARTERS_WARNING_HEARD = "song-of-the-elves:headquarters-warning-heard";
-  const HEADQUARTERS_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38;
+  const HEADQUARTERS_DOOR = 2036, HEADQUARTERS_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38;
   const BATTLE_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_95; // mourning_hideout_trap_door_battle
   const WEST_BATTLE_KILLS = "quest.song_of_the_elves.west-battle-kills";
   const KING_SCENE_PROGRESS = "song-of-the-elves:king-scene-progress";
@@ -43,29 +48,35 @@ module.exports = function registerSongOfTheElves(api) {
   const LATE_CHAPTER = "quest.song_of_the_elves.late-chapter";
   const WAR_END_ARIANWYN_DONE = "quest.song_of_the_elves.war-end-arianwyn-done";
   const VALLEY_FIGURE = "quest.song_of_the_elves.valley-figure";
+  /** Where the enchanted seed lands, and the Mysterious Figure two tiles up from there (rev 236 capture, 4507). */
+  const VALLEY_LANDING = [3050, 4484, 0], VALLEY_FIGURE_TILE = { x: 3051, y: 4486 };
+  const FIGURE_VARIANT = "preparing-to-enter-prifddinas-a-mysterious-figure";
   const LIBRARY_INSTANCE = "quest.song_of_the_elves.library-instance";
   const LIBRARY_SEALS = "quest.song_of_the_elves.library-seals";
-  const LIBRARY_PUZZLE = "quest.song_of_the_elves.library-puzzle";
-  const LIBRARY_MIRRORS = "quest.song_of_the_elves.library-mirrors";
-  const LIBRARY_CRYSTALS = "quest.song_of_the_elves.library-crystals";
-  const LIBRARY_PILLAR_STATE = "quest.song_of_the_elves.library-pillar-state";
   const LIBRARY_MEMORY_ACTORS = new WeakMap();
+  /** The seal whose memory is speaking: its bit, and the line it counts from. */
+  const PENDING_SEALS = new WeakMap();
   const RECRUITED_ELDERS = "quest.song_of_the_elves.recruited-elders";
   const REVELATIONS_MEETING_STARTED = "quest.song_of_the_elves.revelations-meeting-started";
   const CRWYS_CLUE_HEARD = "quest.song_of_the_elves.crwys-clue-heard";
   // Cache transform for the Crwys disguise: hidden tree, chop-able tree, revealed elf.
   const CRWYS_TREE_TRANSFORM_VARBIT = 9022;
   const HEFIN_CLUE_HEARD = "quest.song_of_the_elves.hefin-clue-heard";
+  const HEFIN_REVEALED = "song-of-the-elves:hefin-revealed";
+  const AMLODD_REVEALED = "song-of-the-elves:amlodd-revealed";
+  // -1: Baxtorian has sent the player to Elena; 0: she has told them of the trail; then the clues found, and 7 at its end.
   const YSGAWYN_TRACK_STEP = "quest.song_of_the_elves.ysgawyn-track-step";
   const YSGAWYN_CLEARING_NPC = "quest.song_of_the_elves.ysgawyn-clearing-npc";
+  // Inspected in this order (rsprox 236/911325 t1258-1359).
   const YSGAWYN_TRACKS = [
-    { id: 37292, x: 2302, y: 3195, clue: "You notice a disturbed patch among the mushrooms." },
-    { id: 37297, x: 2291, y: 3187, clue: "The marks on the rock show where someone climbed down." },
-    { id: 37296, x: 2277, y: 3184, clue: "You find another set of boot prints on the rock." },
-    { id: 3918, x: 2269, y: 3164, clue: "You inspect the old lamp and find fresh signs of passage." },
-    { id: 3916, x: 2259, y: 3159, clue: "You find more disturbed mushrooms leading north-west." },
-    { id: 37297, x: 2244, y: 3170, clue: "The final rock bears fresh climbing marks." },
+    { id: 37292, x: 2302, y: 3195, clue: "The mushrooms have been disturbed recently." },
+    { id: 37297, x: 2291, y: 3187, clue: "The rocks have been disturbed recently." },
+    { id: 37296, x: 2277, y: 3184, clue: "The rock has been disturbed recently." },
+    { id: 37301, x: 2269, y: 3164, clue: "The lamp has been disturbed recently." },
+    { id: 37299, x: 2259, y: 3158, clue: "The mushrooms have been disturbed recently." },
+    { id: 37297, x: 2244, y: 3170, clue: "The rocks have been disturbed recently." },
   ];
+  const INSPECT_TRACK_ANIMATION = 5216; // hunting_searching_bushes
   const HEFIN_CROSSING = "quest.song_of_the_elves.hefin-crossing";
   const HEFIN_JUMP_ANIMATION = 769; // human_steppingstonejump
   const HEFIN_STONE_ROUTE = [
@@ -114,11 +125,17 @@ module.exports = function registerSongOfTheElves(api) {
   const LLETYA_BAXTORIAN_NPC = "quest.song_of_the_elves.lletya-baxtorian-npc";
   const HEFIN_GUIDE_SPAWNED = "quest.song_of_the_elves.hefin-guide-spawned";
   const LLETYA_ARIANWYN_NPC = "quest.song_of_the_elves.lletya-arianwyn-npc";
+  const LLETYA_MAWRTH_NPC = "song-of-the-elves:lletya-mawrth-npc";
+  // The attack is on the cache's own copy of the village, 576 east and 3008 north of it (rsprox 236/911325 t1446-1750).
+  const BURNING_LLETYA = { west: 2880, east: 2943, south: 6144, north: 6207 };
+  const BURNING_LLETYA_ENTRY = [2910, 6174, 0];
   const LLETYA_CHILDREN = "quest.song_of_the_elves.lletya-children";
   const LLETYA_TRAITOR_REVEALED = "quest.song_of_the_elves.lletya-traitor-revealed";
   const LLETYA_ARIANWYN_CONFRONTED = "quest.song_of_the_elves.lletya-arianwyn-confronted";
   const LLETYA_BOSS = "quest.song_of_the_elves.lletya-boss";
   const FRAGMENT_DEFEATED = "quest.song_of_the_elves.fragment-defeated";
+  // Set once her quest fight has begun: the scout's cave only asks to go back to it after that (returnToBattle).
+  const FRAGMENT_FOUGHT = "quest.song_of_the_elves.fragment-fought";
   const ORB_CAVE_AREA = "quest.song_of_the_elves.orb-cave-area";
   const ORB_CAVE_ENTRY_PENDING = "song-of-the-elves:orb-cave-entry-pending";
   const YSGAWYN_RETURN_MEETING = "quest.song_of_the_elves.ysgawyn-return-meeting";
@@ -129,24 +146,30 @@ module.exports = function registerSongOfTheElves(api) {
   // the older, non-stackable Castle Wars barricade potion.
   const CAMP_EXPLOSIVE_ITEM = ItemIdentifiers.EXPLOSIVE_POTION_3;
   const CAMP_EXPLOSIVES = "quest.song_of_the_elves.camp-explosives";
+  // Set by Baxtorian's chapter 17 talk at the camp. Elena hands out the
+  // explosive potions only after it (236/911325: Baxtorian t3225-3240, Elena t3247).
+  const CAMP_BAXTORIAN_BRIEFED = "quest.song_of_the_elves.camp-baxtorian-briefed";
   const CAMP_DEFENSE = "quest.song_of_the_elves.camp-defense";
   const CAMP_DEFENSE_COMPLETE = "quest.song_of_the_elves.camp-defense-complete";
   const CAMP_BATTLE = "quest.song_of_the_elves.camp-battle";
   const CAMP_ARRIVAL_STARTED = "quest.song_of_the_elves.camp-arrival-started";
   const TEMPLE_CUTSCENE_STARTED = "quest.song_of_the_elves.temple-cutscene-started";
-  const CAMP_HOLE_ID = 35887;
+  const CAMP_MEETING_HEARD = "song-of-the-elves:camp-meeting-heard";
   const CAMP_CAVE_ID = ObjectIdentifiers.CAVE_STAIRS_2;
+  // The bits of CAMP_HOLES in order: the cache's holes 7 to 1 (locs 37317 to 37311).
   const CAMP_HOLE_TILES = [[2439, 6126], [2444, 6129], [2450, 6127], [2452, 6122], [2456, 6119], [2459, 6114], [2457, 6109]];
   const CAMP_CENTER = new Location(2445, 6092, 0);
+  // rsprox 236/911325 t3178: where the Underground Pass scout's cave lands in the camp.
+  const CAMP_CAVE_LANDING = new Location(2464, 6082, 0);
   const LIBRARY_SEAL_DATA = [
-    { name: "ithell", id: ObjectIdentifiers.SEAL_OF_ITHELL, mapId: 36730, memory: NpcIdentifiers.MEMORY_OF_SEREN_2, tile: [2676, 6101, 1], tileRotation: 1, source: [2651, 6102, 1], sourceDirection: "south", steps: ["E", "N", "E", "N", "E", "S", "W", "S", "E", "N", "E", "N", "E"], targets: [[2651, 6098, 1], [2655, 6098, 1], [2655, 6106, 1], [2659, 6106, 1], [2659, 6110, 1], [2663, 6110, 1], [2663, 6098, 1], [2659, 6098, 1], [2659, 6094, 1], [2667, 6094, 1], [2667, 6098, 1], [2671, 6098, 1], [2671, 6102, 1]] },
-    { name: "cadarn", id: ObjectIdentifiers.SEAL_OF_CADARN, mapId: 36725, memory: NpcIdentifiers.MEMORY_OF_SEREN_3, tile: [2622, 6097, 0], tileRotation: 2, source: [2609, 6130, 1], sourceDirection: "north", steps: ["E", "D", "S", "W", "S", "red", "E", "S"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2609, 6102, 0], [2623, 6102, 0]] },
-    { name: "crwys", id: ObjectIdentifiers.SEAL_OF_CRWYS, mapId: 36726, memory: NpcIdentifiers.MEMORY_OF_SEREN_4, tile: [2576, 6171, 1], tileRotation: 3, source: [2609, 6158, 1], sourceDirection: "south", steps: ["W", "N", "W", "fractured", "N", "green", "D", "E", "U", "cyan", "S", "D", "S"], targets: [[2609, 6144, 1], [2595, 6144, 1], [2595, 6158, 1], [2581, 6158, 1], [2567, 6158, 1], [2567, 6172, 1], [2567, 6200, 1], [2567, 6200, 0], [2581, 6200, 0], [2581, 6200, 1], [2581, 6200, 2], [2581, 6186, 2], [2581, 6186, 1]] },
-    { name: "amlodd", id: ObjectIdentifiers.SEAL_OF_AMLODD, mapId: 36727, memory: NpcIdentifiers.MEMORY_OF_SEREN_5, tile: [2614, 6157, 0], tileRotation: 1, source: [2623, 6144, 1], sourceDirection: "west", steps: ["fractured", "N", "red", "E", "N", "W", "D", "S", "E", "D", "S", "W", "S", "W", "N", "green", "yellow", "E", "E", "S"], targets: [[2609, 6144, 1], [2595, 6144, 1], [2595, 6158, 1], [2595, 6172, 1], [2609, 6172, 1], [2609, 6186, 1], [2595, 6186, 1], [2595, 6186, 0], [2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2595, 6116, 0], [2595, 6130, 0], [2595, 6144, 0], [2595, 6158, 0], [2595, 6172, 0], [2609, 6172, 0]], branches: { 8: { fromStep: 0 }, 18: { fromStep: 7 } } },
-    { name: "meilyr", id: ObjectIdentifiers.SEAL_OF_MEILYR, mapId: 36731, memory: NpcIdentifiers.MEMORY_OF_SEREN_6, tile: [2580, 6163, 2], tileRotation: 0, source: [2595, 6158, 1], sourceDirection: "east", steps: ["E", "D", "S", "W", "S", "W", "N", "W", "N", "U", "red", "N", "U", "N", "W", "N", "W", "S", "W"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2595, 6116, 0], [2595, 6130, 0], [2581, 6130, 0], [2581, 6144, 0], [2581, 6144, 1], [2581, 6144, 2], [2637, 6144, 1], [2637, 6144, 2], [2637, 6158, 2], [2609, 6158, 2], [2609, 6172, 2], [2595, 6172, 2], [2595, 6158, 2]], branches: { 12: { source: [2637, 6130, 1], direction: "north" } } },
-    { name: "hefin", id: ObjectIdentifiers.SEAL_OF_HEFIN, mapId: 36728, memory: NpcIdentifiers.MEMORY_OF_SEREN_7, tile: [2562, 6129, 2], tileRotation: 3, source: [2595, 6158, 1], sourceDirection: "east", steps: ["E", "D", "S", "W", "S", "W", "N", "W", "S", "W", "N", "D", "E", "U", "N", "W", "U", "N", "W", "S"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2595, 6116, 0], [2595, 6130, 0], [2595, 6102, 1], [2595, 6088, 1], [2567, 6088, 1], [2567, 6116, 1], [2567, 6116, 0], [2581, 6116, 0], [2581, 6130, 0], [2581, 6144, 0], [2567, 6144, 0], [2581, 6116, 2], [2581, 6130, 2], [2567, 6144, 2]], branches: { 8: { source: [2595, 6116, 1], direction: "south" }, 14: { source: [2581, 6116, 0], direction: "north" }, 17: { source: [2581, 6102, 2], direction: "north" }, 19: { source: [2567, 6172, 2], direction: "south" } } },
-    { name: "trahaearn", id: ObjectIdentifiers.SEAL_OF_TRAHAEARN, mapId: 36732, memory: NpcIdentifiers.MEMORY_OF_SEREN_8, tile: [2646, 6143, 2], tileRotation: 3, source: [2595, 6116, 1], sourceDirection: "south", steps: ["S", "W", "N", "D", "E", "U", "N", "E", "S", "E", "blue", "S", "E", "N", "W", "N", "N", "E", "U", "E", "N", "W", "S"], targets: [[2595, 6102, 1], [2595, 6088, 1], [2567, 6088, 1], [2567, 6116, 1], [2567, 6116, 0], [2581, 6116, 0], [2581, 6116, 2], [2581, 6130, 2], [2609, 6130, 2], [2609, 6102, 2], [2637, 6102, 2], [2651, 6102, 2], [2651, 6094, 2], [2665, 6094, 2], [2665, 6110, 2], [2651, 6110, 2], [2651, 6130, 1], [2651, 6144, 1], [2665, 6144, 1], [2665, 6144, 2], [2679, 6144, 2], [2679, 6158, 2], [2651, 6158, 2]], branches: { 16: { source: [2651, 6116, 1], direction: "north" } } },
-    { name: "iorwerth", id: ObjectIdentifiers.SEAL_OF_IORWERTH, mapId: 36729, memory: NpcIdentifiers.MEMORY_OF_SEREN_9, tile: [2650, 6167, 1], tileRotation: 2, source: [2637, 6130, 1], sourceDirection: "north", steps: ["cyan", "blue", "W", "D", "N", "fractured", "E", "U", "S", "E", "yellow", "N", "W", "N", "U", "S", "magenta", "N", "E", "red", "N", "W", "N", "E", "N", "U", "N", "W", "S", "D", "S", "D"], targets: [[2637, 6144, 1], [2637, 6158, 1], [2637, 6172, 1], [2623, 6172, 1], [2623, 6172, 0], [2623, 6186, 0], [2623, 6200, 0], [2637, 6200, 0], [2637, 6186, 0], [2637, 6172, 0], [2651, 6172, 0], [2665, 6172, 0], [2665, 6186, 0], [2651, 6186, 0], [2651, 6200, 0], [2651, 6200, 1], [2637, 6200, 1], [2651, 6130, 1], [2651, 6144, 1], [2665, 6144, 1], [2679, 6144, 1], [2679, 6158, 1], [2665, 6158, 1], [2665, 6172, 1], [2679, 6172, 1], [2679, 6186, 1], [2679, 6186, 2], [2679, 6200, 2], [2665, 6200, 2], [2665, 6186, 2], [2637, 6200, 2], [2637, 6186, 2]], branches: { 8: { fromStep: 5 }, 16: { source: [2637, 6186, 1], direction: "north" }, 17: { source: [2651, 6116, 1], direction: "north" }, 30: { source: [2637, 6186, 2], direction: "north" } } },
+    { name: "ithell", id: ObjectIdentifiers.SEAL_OF_ITHELL, mapId: 36730, memory: NpcIdentifiers.MEMORY_OF_SEREN_2, tile: [2676, 6101, 1], tileRotation: 1 },
+    { name: "cadarn", id: ObjectIdentifiers.SEAL_OF_CADARN, mapId: 36725, memory: NpcIdentifiers.MEMORY_OF_SEREN_3, tile: [2622, 6097, 0], tileRotation: 2 },
+    { name: "crwys", id: ObjectIdentifiers.SEAL_OF_CRWYS, mapId: 36726, memory: NpcIdentifiers.MEMORY_OF_SEREN_4, tile: [2576, 6171, 1], tileRotation: 3 },
+    { name: "amlodd", id: ObjectIdentifiers.SEAL_OF_AMLODD, mapId: 36727, memory: NpcIdentifiers.MEMORY_OF_SEREN_5, tile: [2614, 6157, 0], tileRotation: 1 },
+    { name: "meilyr", id: ObjectIdentifiers.SEAL_OF_MEILYR, mapId: 36731, memory: NpcIdentifiers.MEMORY_OF_SEREN_6, tile: [2580, 6163, 2], tileRotation: 0 },
+    { name: "hefin", id: ObjectIdentifiers.SEAL_OF_HEFIN, mapId: 36728, memory: NpcIdentifiers.MEMORY_OF_SEREN_7, tile: [2562, 6129, 2], tileRotation: 3 },
+    { name: "trahaearn", id: ObjectIdentifiers.SEAL_OF_TRAHAEARN, mapId: 36732, memory: NpcIdentifiers.MEMORY_OF_SEREN_8, tile: [2646, 6143, 2], tileRotation: 3 },
+    { name: "iorwerth", id: ObjectIdentifiers.SEAL_OF_IORWERTH, mapId: 36729, memory: NpcIdentifiers.MEMORY_OF_SEREN_9, tile: [2650, 6167, 1], tileRotation: 2 },
   ];
   // The cache's seal destination anchors are blocked object tiles. Land on
   // the adjacent clear floor so the player can approach the seal normally.
@@ -155,19 +178,6 @@ module.exports = function registerSongOfTheElves(api) {
     [2613, 6158, 0], [2581, 6162, 2], [2563, 6130, 2],
     [2647, 6144, 2], [2651, 6168, 1],
   ];
-  const LIBRARY_OPERATIONS = { E: "east", W: "west", N: "north", S: "south", U: "up", D: "down" };
-  const LIBRARY_CRYSTAL_ITEMS = {
-    red: ItemIdentifiers.RED_CRYSTAL_2, yellow: ItemIdentifiers.YELLOW_CRYSTAL_2,
-    green: ItemIdentifiers.GREEN_CRYSTAL_2, cyan: ItemIdentifiers.CYAN_CRYSTAL_2,
-    blue: ItemIdentifiers.BLUE_CRYSTAL_2, magenta: ItemIdentifiers.MAGENTA_CRYSTAL_2,
-    fractured: ItemIdentifiers.FRACTURED_CRYSTAL_3,
-  };
-  const LIBRARY_PILLAR_IDS = new Set(Object.entries(ObjectIdentifiers)
-    .filter(([name]) => name.startsWith("PILLAR_OF_LIGHT"))
-    .map(([, id]) => id)
-    // The cache substitutes these ids into its static library beam pillars.
-    .concat(Array.from({ length: 20 }, (_, index) => 36705 + index)));
-  const LIBRARY_DIRECTIONS = { east: "E", west: "W", north: "N", south: "S", up: "U", down: "D" };
   const PILLAR_ITEMS = [
     [ItemIdentifiers.NATURE_RUNE,"Nature rune",[]],
     [ItemIdentifiers.IRIT_LEAF,"Irit leaf",[ItemIdentifiers.GRIMY_IRIT_LEAF,
@@ -235,6 +245,7 @@ module.exports = function registerSongOfTheElves(api) {
     "npc:west:priest": 9079, "npc:east:estate agent": 9080,
     "npc:east:eastern baker": 9081,
   };
+  const RESISTANCE_NEEDED = 80;
   const FIRE_SUPPORT = { "y9pqh3": 8, "Nn3EkA": 8, "AWdFbp": 8 };
   const STAGE = { NOT_STARTED: 0, STARTED: 10, COMPLETE: 200 };
   const IORWERTH_CAMP_TELEPORT_IDS = new Set([
@@ -284,6 +295,7 @@ module.exports = function registerSongOfTheElves(api) {
     [Skill.SMITHING, "Smithing"], [Skill.WOODCUTTING, "Woodcutting"],
   ];
   let quest;
+  let retrieval;
   const battleInstances = new Map();
   const arianwynInstances = new Map();
   const libraryInstances = new Map();
@@ -299,6 +311,10 @@ module.exports = function registerSongOfTheElves(api) {
       if (!mobile?.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
       if (quest.isComplete(player)) return;
+      if (currentChapter(player) === 15) {
+        player.moveTo(new Location(...BURNING_LLETYA_ENTRY));
+        return;
+      }
       if (currentChapter(player) === 16 && (Number(player.getAttribute(ITHELL_CLUE_STAGE)) || 0) > 0) {
         ensureIthellSymbolObjects();
       }
@@ -312,12 +328,12 @@ module.exports = function registerSongOfTheElves(api) {
       // Lletya's map NPC is a cache scenery variant (5292) with no Talk-to
       // action. Use the cache's actual Talk-to Arianwyn variant for this chapter.
       const arianwynCurrent = player.getAttribute(LLETYA_ARIANWYN_NPC);
-      if ([13, 15].includes(currentChapter(player)) && !arianwynCurrent?.isRegistered?.()) {
+      if (currentChapter(player) === 13 && !arianwynCurrent?.isRegistered?.()) {
         const arianwyn = api.spawnNpc({ id: NpcIdentifiers.ARIANWYN_6, x: 2353, y: 3173, z: 0,
           wanderRadius: 0, owner: player, ownerOnly: true });
         if (arianwyn) player.setAttribute(LLETYA_ARIANWYN_NPC, arianwyn);
       }
-      if (![13, 15].includes(currentChapter(player))) {
+      if (currentChapter(player) !== 13) {
         const arianwyn = player.getAttribute(LLETYA_ARIANWYN_NPC);
         if (arianwyn) api.removeNpc(arianwyn);
         player.setAttribute(LLETYA_ARIANWYN_NPC, null);
@@ -347,6 +363,37 @@ module.exports = function registerSongOfTheElves(api) {
         api.removeNpc(kelyn);
         player.setAttribute(ITHELL_KELYN_NPC, null);
       }
+    }
+  }
+
+  /** The village under attack, for the whole of chapter 15: Mawrth until the orb is taken, then Arianwyn. */
+  class BurningLletyaArea extends Area {
+    process(mobile) {
+      if (!mobile?.isPlayer?.()) return;
+      const player = mobile.getAsPlayer();
+      if (quest.isComplete(player) || currentChapter(player) !== 15) {
+        player.moveTo(new Location(2353, 3172, 0));
+        return;
+      }
+      const revealed = player.getAttribute(LLETYA_TRAITOR_REVEALED) === true;
+      this.keep(player, LLETYA_MAWRTH_NPC, !revealed && { id: NpcIdentifiers.MAWRTH_2, x: 2911, y: 6175 });
+      this.keep(player, LLETYA_ARIANWYN_NPC, revealed && { id: NpcIdentifiers.ARIANWYN_6, x: 2906, y: 6179 });
+    }
+
+    keep(player, key, wanted) {
+      const npc = player.getAttribute(key);
+      if (!wanted) {
+        if (npc) api.removeNpc(npc);
+        if (npc) player.setAttribute(key, null);
+      } else if (!npc?.isRegistered?.()) {
+        player.setAttribute(key, api.spawnNpc({ ...wanted, z: 0, wanderRadius: 0, owner: player, ownerOnly: true }));
+      }
+    }
+
+    postLeave(mobile) {
+      if (!mobile?.isPlayer?.()) return;
+      this.keep(mobile.getAsPlayer(), LLETYA_MAWRTH_NPC, null);
+      this.keep(mobile.getAsPlayer(), LLETYA_ARIANWYN_NPC, null);
     }
   }
 
@@ -421,6 +468,11 @@ module.exports = function registerSongOfTheElves(api) {
 
     postLeave(mobile, logout) {
       super.postLeave(mobile, logout);
+      // The logout step below puts back only a player who logs out in the battle, not one who died or teleported out.
+      if (mobile?.isPlayer?.() && mobile.getAttribute(BATTLE_AREA) === this
+        && !(logout && this.getBoundaries().some((boundary) => boundary.inside(mobile.getLocation())))) {
+        mobile.setAttribute(BATTLE_AREA, null);
+      }
       if (this.isDestroyed?.()) battleInstances.delete(this);
     }
   }
@@ -551,7 +603,7 @@ module.exports = function registerSongOfTheElves(api) {
 
   class LletyaArianwynArea extends PrivateArea {
     constructor(owner) {
-      super([new Boundary(2320, 2390, 3150, 3210, 0)]);
+      super([new Boundary(BURNING_LLETYA.west, BURNING_LLETYA.east, BURNING_LLETYA.south, BURNING_LLETYA.north, 0)]);
       this.owner = owner;
     }
     isMulti() { return true; }
@@ -783,11 +835,25 @@ module.exports = function registerSongOfTheElves(api) {
       ensureWarEndActors(player);
     };
   }
+  /** The tabard gets one step further; it never goes back (another tabard is asked for and paid for the same way). */
+  function advanceTabard(player, to) {
+    if (currentChapter(player) !== 1 || (Number(player.getAttribute(TABARD_PROGRESS)) || 0) >= to) return;
+    player.setAttribute(TABARD_PROGRESS, to);
+    sendProgress(player);
+  }
+  function askForTabardMaterials(event) {
+    if (event?.player && event.npcId === NpcIdentifiers.ALRENA && event.text?.includes("Could you bring me some silk and some purple dye")) {
+      event.before = () => advanceTabard(event.player, TABARD.asked);
+    }
+  }
   function finishDisguiseBriefing(event) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 1 || ![NpcIdentifiers.EDMOND, NpcIdentifiers.EDMOND_2].includes(event.npcId)) return;
     if (event.text?.startsWith("My wife should be able to help you with the tabard.")) {
-      event.after = () => player.setAttribute(DISGUISE_BRIEFED, true);
+      event.before = () => {
+        player.setAttribute(DISGUISE_BRIEFED, true);
+        sendProgress(player);
+      };
     } else if (wearingDisguise(player) && event.text?.includes("Now get yourself down to the prison")) {
       event.after = () => setChapter(player, 2);
     }
@@ -800,7 +866,12 @@ module.exports = function registerSongOfTheElves(api) {
     clearEarlyStoryActors(player);
     clearFallsActors(player);
     clearPreparationActors(player);
-    const guide=player.getAttribute(LLETYA_GUIDE_NPC);if(guide)api.removeNpc(guide);player.setAttribute(LLETYA_GUIDE_NPC,null);
+    for (const key of [LLETYA_GUIDE_NPC, LLETYA_MAWRTH_NPC, LLETYA_ARIANWYN_NPC, LLETYA_BAXTORIAN_NPC, ITHELL_KELYN_NPC,
+      MEILYR_FFION_NPC, YSGAWYN_CLEARING_NPC, HEFIN_GUIDE_SPAWNED]) {
+      const npc = player.getAttribute(key);
+      if (npc) api.removeNpc(npc);
+      player.setAttribute(key, null);
+    }
     const area = player.getAttribute(BATTLE_AREA);
     if (area instanceof ArdougneBattleArea) {
       if (!area.isDestroyed()) area.leave(player, true);
@@ -828,8 +899,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (inLibrary(player) && event.action === "teleport" &&
       event.text === "The player is teleported to the central chamber.") {
       event.handled = true;
-      player.moveTo(new Location(2623, 6144, 0));
-      player.sendMessage("Seren's memory returns you to the central chamber of the Grand Library.");
+      player.moveTo(new Location(2623, 6117, 1)); // rsprox 236/911323 t5771
       return;
     }
     const inventory = player.getInventory();
@@ -843,7 +913,14 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.adds(DISGUISE.BODY, 1);
     } else if (["tNiXqt", "0nVxB-"].includes(event.stepId)) {
       // A tabard already paid for (the player logged out before it was given) is given now, not paid for again.
-      if (player.getAttribute(TABARD_PAID) === true) return;
+      if (player.getAttribute(TABARD_PAID) === true) {
+        event.handled = true;
+        if (inventory.getFreeSlots() < 1) {
+          event.end = true;
+          player.sendMessage("Make room in your inventory for the tabard.");
+        }
+        return;
+      }
       // Alrena makes the tabard from the silk and purple dye handed over here: without them there is no tabard, and
       // the conversation ends here (`handled` alone only hides this line; her "Here you go" would still follow).
       if (!hasItems(player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE])) {
@@ -855,11 +932,19 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.deleteNumber(DISGUISE.SILK, 1);
       inventory.deleteNumber(DISGUISE.PURPLE_DYE, 1);
       player.setAttribute(TABARD_PAID, true);
+      advanceTabard(player, TABARD.paid);
     } else if (["Y45282", "bGd6H8"].includes(event.stepId)) {
       // Only the tabard paid for at the step before; the silk and dye were taken there, not a second set here.
       if (player.getAttribute(TABARD_PAID) !== true) return;
-      player.setAttribute(TABARD_PAID, false);
+      const held = inventory.getAmount(DISGUISE.TABARD);
       inventory.adds(DISGUISE.TABARD, 1);
+      if (inventory.getAmount(DISGUISE.TABARD) === held) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      player.setAttribute(TABARD_PAID, false);
+      advanceTabard(player, TABARD.made);
     } else if (["QMXa3C", "taCC98"].includes(event.stepId)) {
       if (!CHEMICALS.some(id => inventory.getAmount(id) > 0) && inventory.getFreeSlots() < 1) {
         event.handled = true;
@@ -883,7 +968,7 @@ module.exports = function registerSongOfTheElves(api) {
       player.getPacketSender().sendVarbit(9016, 26);
     }
     if (FIRE_SUPPORT[event.stepId] && currentChapter(player) === 4 && wearingMourner(player)) {
-      addResistanceSupport(player, FIRE_SUPPORT[event.stepId], `fire:${event.stepId}`);
+      addResistanceSupport(player, FIRE_SUPPORT[event.stepId], `fire:${event.stepId}`, event);
     }
     if (event.kind === "message") {
       const itemByMessage = {
@@ -901,6 +986,7 @@ module.exports = function registerSongOfTheElves(api) {
           if (itemId === ItemIdentifiers.ORB_OF_LIGHT_5 && currentChapter(player) === 14) {
             player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
           }
+          syncStory(player);
           if (itemId === ItemIdentifiers.ODE_TO_ETERNITY) {
             if (!player.getAttribute(FALLS_ORDER)) randomizeFallsOrder(player);
           }
@@ -918,8 +1004,8 @@ module.exports = function registerSongOfTheElves(api) {
       }
       if (event.stepId === "koxQh3") player.setAttribute(REVELATIONS_MEETING_STARTED, true);
       if (event.stepId === "XhOxpi") {
-        player.moveTo(new Location(2353, 3172, 0));
         setChapter(player, 15);
+        player.moveTo(new Location(...BURNING_LLETYA_ENTRY));
         startTranscript(api, player, NpcIdentifiers.MAWRTH_3, PAGE, "attack-on-lletya-a-village-on-fire");
       }
       if (event.stepId === "UNrb5z") recordElder(player, 1);
@@ -944,7 +1030,7 @@ module.exports = function registerSongOfTheElves(api) {
         }
         if (inventory.getAmount(CAMP_EXPLOSIVE_ITEM) === 0) inventory.adds(CAMP_EXPLOSIVE_ITEM, 7);
         event.box = { items: [CAMP_EXPLOSIVE_ITEM] };
-        player.setAttribute(CAMP_EXPLOSIVES, 7);
+        openCampHoles(player);
         player.sendMessage("You take seven explosive potions from Elena.");
       }
       return;
@@ -952,14 +1038,6 @@ module.exports = function registerSongOfTheElves(api) {
     const chapter = ACTION_CHAPTER[event.stepId];
     if (chapter !== undefined && (event.stepId !== "jtPiC1" || wearingDisguise(player))) {
       setChapter(player, chapter);
-    }
-    if (event.stepId === "UeAKgA") {
-      clearPreparationActors(player);
-      player.moveTo(new Location(3050,4485,0));
-      player.setAttribute(VALLEY_FIGURE, true);
-      const figure = api.spawnNpc({ id: NpcIdentifiers.MYSTERIOUS_FIGURE, x: 3051, y: 4485, z: 0,
-        wanderRadius: 0, owner: player, ownerOnly: true });
-      if (figure) PREPARATION_ACTORS.set(player,[figure]);
     }
     if (event.stepId === "v3r3p_") player.moveTo(new Location(2353, 3172, 0));
     if (event.stepId === "D1wXY6") {
@@ -972,7 +1050,7 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.deleteNumber(ItemIdentifiers.ORB_OF_LIGHT_5, inventory.getAmount(ItemIdentifiers.ORB_OF_LIGHT_5));
       setChapter(player, 15);
     }
-    if (event.stepId === "eIlh1C") {
+    if (event.stepId === "whAnp6") {
       // The chapter was already entered earlier in this transcript, so its
       // stage write can be a no-op. Sync the newly earned native milestone now.
       player.setAttribute(LLETYA_TRAITOR_REVEALED, true);
@@ -986,7 +1064,7 @@ module.exports = function registerSongOfTheElves(api) {
       setChapter(player, 19);
       if (!startFragmentBattle(player)) player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
     }
-    if (event.stepId === "YAPX-R") {
+    if (event.stepId === "SCHkko") {
       event.handled = true;
       beginEssylltEncounter(player);
     }
@@ -1080,7 +1158,8 @@ module.exports = function registerSongOfTheElves(api) {
   function recordElder(player, bit) {
     const recruited = (Number(player.getAttribute(RECRUITED_ELDERS)) || 0) | bit;
     player.setAttribute(RECRUITED_ELDERS, recruited);
-    player.getPacketSender?.()?.sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
+    sendProgress(player);
+    syncStory(player);
     syncCrwysTree(player);
     if ((recruited & 3) === 3 && currentChapter(player) === 14) {
       const arianwyn = player.getAttribute(LLETYA_ARIANWYN_NPC);
@@ -1266,7 +1345,10 @@ module.exports = function registerSongOfTheElves(api) {
     const spot = MEILYR_DIG_SPOTS[step - 1];
     if (!spot || x !== spot.x || y !== spot.y || location?.getZ?.() !== 0) return false;
     event.handled = true;
-    player.performAnimation?.(new api.core.Animation(831));
+    const dig = new api.core.Animation(831);
+    player.performAnimation?.(dig);
+    // It digs on for over a minute by itself; live ends a clue's dig six ticks in (rsprox 370 t112-118).
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 6, () => player.cancelOwnedAnimation?.(dig)));
     const next = Math.min(4, step + 1);
     player.getInventory().deleteNumber(meilyrClueItem(player), 1);
     player.setAttribute(MEILYR_CLUE, next);
@@ -1302,7 +1384,81 @@ module.exports = function registerSongOfTheElves(api) {
     return ffion;
   }
 
+  function sendProgress(player) {
+    player.getPacketSender?.()?.sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
+  }
+
+  function syncStory(player) {
+    const chapter = currentChapter(player);
+    const done = quest.isComplete(player);
+    const past = (last) => done || chapter > last;
+    const has = (id) => (player.getInventory?.()?.getAmount?.(id) ?? 0) > 0;
+    const children = player.getAttribute(LLETYA_CHILDREN) ?? {};
+    const holes = Number(player.getAttribute(CAMP_HOLES)) || 0;
+    const amlodd = past(11) || (Number(player.getAttribute(PREPARATION_ELDERS)) & 1) ? 4 : chapter < 11 ? 0
+      : player.getAttribute(AMLODD_REVEALED) === true ? 3
+      : player.getAttribute(VALLEY_FIGURE) === true || has(ItemIdentifiers.CRYSTAL_SEED_5) ? 2
+      : has(ItemIdentifiers.CRYSTAL_SEED_3) ? 1 : 0;
+    const hefin = past(14) || (chapter === 14 && Number(player.getAttribute(RECRUITED_ELDERS)) & 2) ? 3
+      : chapter !== 14 || player.getAttribute(HEFIN_CLUE_HEARD) !== true ? 0
+      : player.getAttribute(HEFIN_REVEALED) === true ? 2 : 1;
+    StoryVarbits.send(player, {
+      amlodd, hefin,
+      trail: !done && chapter === 14 ? Number(player.getAttribute(YSGAWYN_TRACK_STEP)) || 0 : 0,
+      eoin: past(15) || (chapter === 15 && children.eoin), iona: past(15) || (chapter === 15 && children.iona),
+      holes: CAMP_HOLE_TILES.map((_, index) => holes & (1 << index)).reverse(),
+      holesOpen: chapter === 17 && player.getAttribute(CAMP_EXPLOSIVES) != null,
+      holesGone: past(18) || (chapter === 18 && campMeetingHeard(player)),
+    });
+  }
+
+  /** Baxtorian's last talk before the siege; saves already in the siege have had it. */
+  function campMeetingHeard(player) {
+    return player?.getAttribute(CAMP_MEETING_HEARD) === true || Number(player?.getAttribute(CAMP_DEFENSE)) > 0 ||
+      player?.getAttribute(CAMP_DEFENSE_COMPLETE) === true;
+  }
+
+  function openCampHoles(player) {
+    player.setAttribute(CAMP_EXPLOSIVES, 7);
+    sendProgress(player);
+    syncStory(player);
+  }
+
+  /** Changes live makes as a line comes up, rather than when it is answered. */
+  function followStoryLine(event) {
+    const player = event?.player;
+    if (!player || quest.isComplete(player) || !event.pages?.some((page) => page.page === PAGE)) return;
+    const chapter = currentChapter(player);
+    const text = event.text ?? "";
+    const flag = (key) => () => player.setAttribute(key, true);
+    let change = null;
+    if (chapter === 11 && player.getAttribute(VALLEY_FIGURE) === true && text === "So you are Lord Amlodd?") change = flag(AMLODD_REVEALED);
+    else if (chapter === 14 && text.startsWith("The Hefin clan are our religious leaders.")) change = flag(HEFIN_CLUE_HEARD);
+    else if (chapter === 14 && text.startsWith("Baxtorian? I see. Then I have good news for you human")) change = flag(HEFIN_REVEALED);
+    else if (chapter === 14 && text.startsWith("I'm afraid not. Elena said she saw him leaving though")) {
+      change = () => { if (player.getAttribute(YSGAWYN_TRACK_STEP) == null) player.setAttribute(YSGAWYN_TRACK_STEP, -1); };
+    } else if (chapter === 14 && text.startsWith("He only left recently, maybe you can pick up his trail.")) {
+      change = () => { if (!(Number(player.getAttribute(YSGAWYN_TRACK_STEP)) > 0)) player.setAttribute(YSGAWYN_TRACK_STEP, 0); };
+    } else if (chapter === 17 && text === "Here's the explosives. If you need more just let me know.") {
+      // A full pack gets no potions, and so no holes to fill.
+      change = () => { if (canTakeExplosives(player)) player.setAttribute(CAMP_EXPLOSIVES, 7); };
+    } else if (chapter === 18 && text.startsWith("Thank you friend. Now, Lord Iorwerth is unlikely to be patient")) change = flag(CAMP_MEETING_HEARD);
+    else if (PENDING_SEALS.get(player)?.line === text) change = () => receiveSealMemory(player);
+    if (!change) return;
+    const earlier = event.before;
+    event.before = () => {
+      earlier?.();
+      change();
+      sendProgress(player);
+      syncStory(player);
+    };
+  }
+
   function setChapter(player, chapter) {
+    writeChapter(player, chapter);
+    syncStory(player);
+  }
+  function writeChapter(player, chapter) {
     if (chapter < currentChapter(player)) return;
     if (chapter >= 19) {
       // Stage 200 is the cache completion value; retain stage 190 through the
@@ -1329,6 +1485,7 @@ module.exports = function registerSongOfTheElves(api) {
         return true;
       }
       if (player.getAttribute(LLETYA_ARIANWYN_CONFRONTED) === true) {
+        if (retrieval.warn(player, "lletya")) return true;
         player.sendMessage("Arianwyn stands in your way. Prepare to fight.");
         return startArianwynBattle(player);
       }
@@ -1345,7 +1502,7 @@ module.exports = function registerSongOfTheElves(api) {
     const { objectId, location } = event ?? {};
     if (!player || currentChapter(player) !== 15 || !location || String(event.option ?? "").toLowerCase() !== "search") return false;
     const children = { ...(player.getAttribute(LLETYA_CHILDREN) ?? {}) };
-    if (objectId === ObjectIdentifiers.TABLE_75 && location.x === 2340 && location.y === 3158 && location.z === 0) {
+    if (objectId === 35873 && location.x === 2916 && location.y === 6166 && location.z === 0) {
       event.handled = true;
       if (children.eoin) {
         player.sendMessage("Eoin has already escaped from the table.");
@@ -1354,12 +1511,13 @@ module.exports = function registerSongOfTheElves(api) {
       if (startTranscript(api, player, NpcIdentifiers.EOIN_2, PAGE, "attack-on-lletya-a-village-on-fire-finding-eoin")) {
         children.eoin = true;
         player.setAttribute(LLETYA_CHILDREN, children);
-        player.getPacketSender?.()?.sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
+        sendProgress(player);
+        syncStory(player);
       }
       return true;
     }
-    const isIonaPot = [ObjectIdentifiers.COOKING_POTS, ObjectIdentifiers.COOKING_POTS_2].includes(objectId) &&
-      ((location.x === 2338 && location.y === 3157) || (location.x === 2339 && location.y === 3156)) && location.z === 1;
+    const isIonaPot = location.z === 1 && ((objectId === 35875 && location.x === 2915 && location.y === 6164) ||
+      (objectId === 35876 && location.x === 2914 && location.y === 6165));
     if (!isIonaPot) return false;
     event.handled = true;
     if (!children.eoin) {
@@ -1373,30 +1531,20 @@ module.exports = function registerSongOfTheElves(api) {
     if (startTranscript(api, player, NpcIdentifiers.IONA_2, PAGE, "attack-on-lletya-a-village-on-fire-finding-iona")) {
       children.iona = true;
       player.setAttribute(LLETYA_CHILDREN, children);
-      player.getPacketSender?.()?.sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
+      sendProgress(player);
+      syncStory(player);
       player.sendMessage("Take the children back to Mawrth in the village square.");
     }
     return true;
   }
 
-  function examineLletyaChild(event) {
-    const player = event?.player;
-    if (!player || currentChapter(player) !== 15) return;
-    const targets = [
-      { id: ObjectIdentifiers.TABLE_75, x: 2340, y: 3158, z: 0 },
-      { id: ObjectIdentifiers.COOKING_POTS_2, x: 2338, y: 3157, z: 1 },
-      { id: ObjectIdentifiers.COOKING_POTS, x: 2339, y: 3156, z: 1 },
-    ];
-    const location = player.getLocation();
-    const target = targets.find((tile) => tile.id === event.objectId &&
-      location.getZ() === tile.z && Math.max(Math.abs(location.getX() - tile.x), Math.abs(location.getY() - tile.y)) <= 1);
-    if (!target) return;
-    const object = api.core.MapObjects.get(target.id, new Location(target.x, target.y, target.z), player.getPrivateArea?.());
-    if (!object) return;
+  /** The burning village's tree gates lead out where Lletya's own do. */
+  function leaveBurningLletya(event) {
+    const { player, location } = event;
+    if (location?.x !== 2881 || ![6199, 6203].includes(location.y)) return false;
     event.handled = true;
-    searchLletyaChild({
-      player, object, objectId: target.id, location: target, option: "Search", handled: false,
-    });
+    player.moveTo(new Location(2304, location.y === 6199 ? 3192 : 3195, 0));
+    return true;
   }
 
   function handleLletyaConfrontationLine(event) {
@@ -1418,8 +1566,12 @@ module.exports = function registerSongOfTheElves(api) {
     if (amount > 0) inventory.deleteNumber(ItemIdentifiers.ORB_OF_LIGHT_5, amount);
   }
 
+  function canTakeExplosives(player) {
+    return player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM) > 0 || player.getInventory().getFreeSlots() > 0;
+  }
+
   function campElenaSupplySteps(player, steps) {
-    const canTake = player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM) > 0 || player.getInventory().getFreeSlots() > 0;
+    const canTake = canTakeExplosives(player);
     return steps.flatMap(step => {
       // Resolve these two branches before another quest's global inventory-prose hook can claim them.
       if (["P2yzxj", "eU_IkG"].includes(step.id)) {
@@ -1466,6 +1618,7 @@ module.exports = function registerSongOfTheElves(api) {
         return true;
       }
       if (player.getAttribute(LLETYA_ARIANWYN_CONFRONTED) === true) {
+        if (retrieval.warn(player, "lletya")) return true;
         player.sendMessage("Arianwyn stands in your way. Prepare to fight.");
         return startArianwynBattle(player);
       }
@@ -1524,7 +1677,7 @@ module.exports = function registerSongOfTheElves(api) {
     }
     if (currentChapter(player) === 14 && npcName === "elena" &&
       player.getInventory().getAmount(ItemIdentifiers.ORB_OF_LIGHT_5) > 0) {
-      if (player.getAttribute(YSGAWYN_TRACK_STEP) == null) player.setAttribute(YSGAWYN_TRACK_STEP, 0);
+      if (player.getAttribute(YSGAWYN_TRACK_STEP) == null) player.setAttribute(YSGAWYN_TRACK_STEP, -1);
       player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
       return startTranscript(api, player, event.npcId, PAGE, "recovering-the-orb-talking-to-elena");
     }
@@ -1539,6 +1692,8 @@ module.exports = function registerSongOfTheElves(api) {
     if (npcName === "baxtorian" && currentChapter(player) === 17) {
       const wasAtCamp = player.getArea?.() instanceof DwarvenCampArea;
       ensureDwarvenCamp(player);
+      if (wasAtCamp) player.setAttribute(CAMP_BAXTORIAN_BRIEFED, true);
+      sendProgress(player);
       return startTranscript(api, player, event.npcId, PAGE, wasAtCamp
         ? "preparations-at-the-dwarf-camp-talking-to-baxtorian"
         : "preparations-at-the-dwarf-camp-talking-to-baxtorian-at-lletya");
@@ -1546,11 +1701,19 @@ module.exports = function registerSongOfTheElves(api) {
     if (npcName === "baxtorian" && currentChapter(player) === 19 &&
       player.getAttribute(CAMP_DEFENSE_COMPLETE) === true &&
       player.getAttribute(FRAGMENT_DEFEATED) !== true && !(player.getArea?.() instanceof DwarvenCampArea)) {
+      if (retrieval.warn(player, "pass")) return true;
       ensureDwarvenCamp(player);
       player.sendMessage("Baxtorian leads you back to the dwarven camp to face Essyllt.");
       return true;
     }
     if (npcName === "elena" && currentChapter(player) === 17 && player.getArea?.() instanceof DwarvenCampArea) {
+      // Saves from before the flag already have potions out or placed: count them as briefed.
+      const briefed = player.getAttribute(CAMP_BAXTORIAN_BRIEFED) === true ||
+        player.getAttribute(CAMP_EXPLOSIVES) != null || (Number(player.getAttribute(CAMP_HOLES)) || 0) > 0 ||
+        player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM) > 0;
+      if (!briefed) {
+        return startTranscript(api, player, event.npcId, PAGE, "preparations-at-the-dwarf-camp-talking-to-elena-before-talking-to-baxtorian");
+      }
       if (!player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM)) {
         if (player.getInventory().getFreeSlots() < 1) {
           player.sendMessage("Make one inventory space so Elena can hand you the stackable explosive potions.");
@@ -1568,10 +1731,7 @@ module.exports = function registerSongOfTheElves(api) {
       return startTranscript(api, player, event.npcId, PAGE, "preparations-at-the-dwarf-camp-a-final-meeting");
     }
     if (npcName === "lord ieuan amlodd" && player.getArea?.() instanceof GrandLibraryArea) {
-      const area = player.getArea();
-      area.leave(player, false);
-      player.setAttribute(LIBRARY_INSTANCE, null);
-      player.moveTo(new Location(2353, 3172, 0));
+      leaveLibrary(player, [2353, 3172, 0]);
       player.sendMessage("Lord Ieuan guides you back to Lletya. You can return to the library when you are ready.");
       return true;
     }
@@ -1682,11 +1842,9 @@ module.exports = function registerSongOfTheElves(api) {
         : "after-the-attack-talking-to-baxtorian";
       return startTranscript(api, player, event.npcId, PAGE, variant);
     }
-    if (currentChapter(player) === 11 && npcName === "lord ieuan amlodd" && player.getAttribute(VALLEY_FIGURE) === true) {
-      player.setAttribute(VALLEY_FIGURE, false);
-      player.moveTo(new Location(2353, 3172, 0));
-      return startTranscript(api, player, event.npcId, PAGE,
-        "preparing-to-enter-prifddinas-a-mysterious-figure-talking-to-lord-amlodd-once-he-is-in-lletya");
+    if (event.npcId === NpcIdentifiers.MYSTERIOUS_FIGURE && currentChapter(player) === 11 && player.getAttribute(VALLEY_FIGURE) === true) {
+      // The page's first step is the seed's teleport, which has brought the player here.
+      return startTranscript(api, player, event.npcId, PAGE, FIGURE_VARIANT, (steps) => steps.filter((step) => step.id !== "UeAKgA"), event.npc);
     }
     if (npcName === "edmond" && currentChapter(player) >= 3) {
       return startTranscript(api, player, event.npcId, PAGE,
@@ -1782,22 +1940,28 @@ module.exports = function registerSongOfTheElves(api) {
     return selected ? startTranscript(api, player, event.npcId, PAGE, selected) : false;
   }
 
-  function handleYsgawynTrackExamine(event) {
+  /** Inspect on the next clue of Ysgawyn's trail: a search of two ticks, then its line and the footprints to the next. */
+  function inspectYsgawynTrack(event) {
     const player = event?.player;
-    if (!player || quest.isComplete(player) || currentChapter(player) !== 14 ||
-      player.getInventory().getAmount(ItemIdentifiers.ORB_OF_LIGHT_5) <= 0) return;
-    const step = Number(player.getAttribute(YSGAWYN_TRACK_STEP) ?? 0);
+    if (!player || String(event.option ?? "").toLowerCase() !== "inspect" || quest.isComplete(player) || currentChapter(player) !== 14) return false;
+    const step = Number(player.getAttribute(YSGAWYN_TRACK_STEP) ?? -1);
     const clue = YSGAWYN_TRACKS[step];
-    if (!clue || event.objectId !== clue.id) return;
-    const location = player.getLocation();
-    if (location.getZ() !== 0 || Math.max(Math.abs(location.getX() - clue.x), Math.abs(location.getY() - clue.y)) > 5) return;
+    if (!clue || event.objectId !== clue.id || event.location?.x !== clue.x || event.location.y !== clue.y || event.location.z !== 0) return false;
     event.handled = true;
-    player.setAttribute(YSGAWYN_TRACK_STEP, step + 1);
-    player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-    player.sendMessage(clue.clue);
-    if (step + 1 === YSGAWYN_TRACKS.length) {
-      player.sendMessage("The tracks lead through the tripwire into a clearing to the north-west.");
-    }
+    const { Animation, CountdownTask, TaskManager } = api.core;
+    const movement = player.getMovementQueue();
+    movement.reset();
+    movement.setBlockMovement(true);
+    player.performAnimation(new Animation(INSPECT_TRACK_ANIMATION));
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      movement.setBlockMovement(false);
+      if (player.getAttribute(YSGAWYN_TRACK_STEP) !== step || currentChapter(player) !== 14) return;
+      player.setAttribute(YSGAWYN_TRACK_STEP, step + 1);
+      sendProgress(player);
+      syncStory(player);
+      player.sendMessage(`${clue.clue} Someone came this way.`);
+    }));
+    return true;
   }
 
   function processYsgawynTrail({ player }) {
@@ -1883,15 +2047,27 @@ module.exports = function registerSongOfTheElves(api) {
     return Number(player.getAttribute(RESISTANCE_MEMBERS)) || 0;
   }
 
-  function addResistanceSupport(player, amount, key) {
+  function addResistanceSupport(player, amount, key, dialogue) {
     const completed = new Set(String(player.getAttribute(INCITEMENTS) ?? "").split(",").filter(Boolean));
     if (completed.has(key)) return;
     completed.add(key);
     player.setAttribute(INCITEMENTS, [...completed].join(","));
-    player.setAttribute(RESISTANCE_MEMBERS, Math.min(80, resistanceSupport(player) + amount));
+    const before = resistanceSupport(player);
+    const members = Math.min(RESISTANCE_NEEDED, before + amount);
+    player.setAttribute(RESISTANCE_MEMBERS, members);
     syncResistanceProgress(player);
-    if (resistanceSupport(player) >= 80 && currentChapter(player) === 4) {
-      player.sendMessage("The resistance has recruited 80 people. Report back to Elena.");
+    if (before >= RESISTANCE_NEEDED || currentChapter(player) !== 4) return;
+    // rsprox 236/911323 ticks 2500 and 2517: the count with each recruit, and sote on to 42 with the last.
+    if (members >= RESISTANCE_NEEDED) player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
+    const missing = RESISTANCE_NEEDED - members;
+    player.sendMessage(`<col=dc143c>${amount} new people have been recruited into the Ardougne Resistance.<br><col=dc143c>The Ardougne Resistance now has ${
+      missing > 0 ? `${members} members. ${missing} more members are needed.` : `the required ${RESISTANCE_NEEDED} members.`}`);
+    if (missing === 0) {
+      const variant = "causing-an-insurrection-once-enough-people-have-been-recruited";
+      if (!dialogue) return startTranscript(api, player, 0, PAGE, variant);
+      const reminder = loadTranscripts(api)[PAGE].variants[variant];
+      // Keep the fire message and the following conversation without triggering its reward again.
+      dialogue.steps = dialogue.kind === "message" ? [{ type: "message", text: dialogue.text }, ...reminder] : reminder;
     }
   }
 
@@ -1933,14 +2109,16 @@ module.exports = function registerSongOfTheElves(api) {
     const amount = CITIZEN_SUPPORT[name];
     if (!amount) return;
     const citizen = ["Aemad", "Kortan"].includes(name) ? "general-store" : name.toLowerCase();
-    addResistanceSupport(player, amount, `npc:${west ? "west" : "east"}:${citizen}`);
+    addResistanceSupport(player, amount, `npc:${west ? "west" : "east"}:${citizen}`, event);
   }
 
   function disguiseCondition(event) {
     if (event.stepId === "H43Lmv") return wearingDisguise(event.player);
     if (event.stepId === "H5jIPU") return event.player.getSkillManager().getMaxLevel(Skill.DEFENCE) >= 5;
     if (event.stepId === "bQLjI3") return event.player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 5;
-    if (event.stepId === "kiR0oJ") return hasItems(event.player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE]);
+    if (event.stepId === "kiR0oJ") {
+      return event.player.getAttribute(TABARD_PAID) === true || hasItems(event.player, [DISGUISE.SILK, DISGUISE.PURPLE_DYE]);
+    }
     if (event.stepId === "Ne_wSN") {
       return event.player.getInventory().getAmount(ItemIdentifiers.CLEAR_LIQUID) > 0 ||
         event.player.getInventory().getAmount(SULPHURIC_ACID) > 0;
@@ -1992,9 +2170,8 @@ module.exports = function registerSongOfTheElves(api) {
       }
       const player = event.player;
       ensureLibraryInstance(player);
-      player.moveTo(new Location(2623, 6144, 0));
+      player.moveTo(new Location(2623, 6089, 1)); // rsprox 236/911323 t5125
       player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-      player.sendMessage("You enter the Grand Library. Its doors seal behind you; find the Seal of the Forgotten in the central chamber.");
       return;
     }
     if (currentChapter(event.player) === 14 &&
@@ -2003,7 +2180,6 @@ module.exports = function registerSongOfTheElves(api) {
         event.player.setAttribute(CRWYS_CLUE_HEARD, true);
         syncCrwysTree(event.player);
       }
-      if (event.option === "How do I find Lady Hefin?") event.player.setAttribute(HEFIN_CLUE_HEARD, true);
     }
     if (currentChapter(event.player) === 16 &&
       String(event.definition?.getName?.() ?? "").toLowerCase() === "baxtorian") {
@@ -2064,6 +2240,7 @@ module.exports = function registerSongOfTheElves(api) {
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (guide) area.enter(guide);
     ensureLibraryMemories(player, area);
+    library.sendBeams(player);
     return area;
   }
 
@@ -2074,6 +2251,7 @@ module.exports = function registerSongOfTheElves(api) {
       location.getY() < 6078 || location.getY() > 6220 ||
       location.getZ() < 0 || location.getZ() > 2) return;
     ensureLibraryInstance(player);
+    player.getPacketSender?.()?.sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
   }
 
   function inLibrary(player) {
@@ -2091,14 +2269,21 @@ module.exports = function registerSongOfTheElves(api) {
     return (mask & 1) !== 0 || (mask & ~1) !== 0;
   }
 
+  function leaveLibrary(player, tile) {
+    player.getArea().leave(player, false);
+    player.setAttribute(LIBRARY_INSTANCE, null);
+    player.moveTo(new Location(...tile));
+  }
+
   function ensureLibraryMemories(player, area) {
-    if (!area || !hasForgottenMemory(player)) return;
+    const mask = librarySealMask(player) | (PENDING_SEALS.get(player)?.bit ?? 0);
+    if (!area || !mask) return;
     let actors = LIBRARY_MEMORY_ACTORS.get(player);
     if (!actors) LIBRARY_MEMORY_ACTORS.set(player, actors = new Map());
     const unlocked = [{ id: NpcIdentifiers.MEMORY_OF_SEREN, tile: [2623, 6135, 1], bit: 0 },
       ...LIBRARY_SEAL_DATA.map((seal, index) => ({ id: seal.memory, tile: seal.tile, bit: index + 1 }))]
-      .filter(({ bit }) => (librarySealMask(player) & (1 << bit)) !== 0);
-    for (const { id, tile, bit } of unlocked) {
+      .filter(({ bit }) => (mask & (1 << bit)) !== 0);
+    for (const { id, tile } of unlocked) {
       const existing = actors.get(id);
       if (existing?.area === area) continue;
       const npc = api.spawnNpc({ id, x: tile[0], y: tile[1], z: tile[2],
@@ -2151,260 +2336,62 @@ module.exports = function registerSongOfTheElves(api) {
     api.sendMultiChatboxPrompt(player, "Where would you like to go?", ...choices);
   }
 
+  const library = require("../songoftheelves/Library.SongOfTheElves")(api, {
+    seals: LIBRARY_SEAL_DATA, inLibrary,
+    currentSeal: (player) => {
+      const index = currentLibrarySeal(player);
+      return index < 0 && hasForgottenMemory(player) ? LIBRARY_SEAL_DATA.length : index;
+    },
+    sendProgress: (player) => player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player)),
+  });
+
   function currentLibrarySeal(player) {
     if (!hasForgottenMemory(player)) return -1;
     const completed = librarySealMask(player);
     return LIBRARY_SEAL_DATA.findIndex((_, index) => !(completed & (1 << (index + 1))));
   }
 
-  function libraryPuzzleState(player) {
-    const [seal, step] = String(player.getAttribute(LIBRARY_PUZZLE) ?? "0:0").split(":").map(Number);
-    return { seal: Number.isInteger(seal) ? seal : 0, step: Number.isInteger(step) ? step : 0 };
-  }
-
-  function libraryPillarState(player) {
-    try { return JSON.parse(String(player.getAttribute(LIBRARY_PILLAR_STATE) || "{}")); }
-    catch { return {}; }
-  }
-  function resetLibraryPuzzle(player, sealIndex) {
-    player.setAttribute(LIBRARY_PUZZLE, `${sealIndex}:0`);
-    player.setAttribute(LIBRARY_PILLAR_STATE, "{}");
-  }
-
-  function beamReaches(previous, location, area, placements) {
-    const direction = previous?.operation === "fractured" ? "fractured" :
-      (LIBRARY_OPERATIONS[previous?.operation] ?? previous?.direction);
-    if (!previous || !location || !direction) return true;
-    const { x, y, z } = previous;
-    const dx = location.x - x;
-    const dy = location.y - y;
-    const dz = location.z - z;
-    let step;
-    switch (direction) {
-      case "east": if (dz === 0 && dy === 0 && dx > 0) step = [1, 0, 0]; break;
-      case "west": if (dz === 0 && dy === 0 && dx < 0) step = [-1, 0, 0]; break;
-      case "north": if (dz === 0 && dx === 0 && dy > 0) step = [0, 1, 0]; break;
-      case "south": if (dz === 0 && dx === 0 && dy < 0) step = [0, -1, 0]; break;
-      case "up": if (dx === 0 && dy === 0 && dz > 0) step = [0, 0, 1]; break;
-      case "down": if (dx === 0 && dy === 0 && dz < 0) step = [0, 0, -1]; break;
-      // A fractured crystal sends light down both branches; the next mirror
-      // must be on one of those rays. Its own direction is checked afterward.
-      case "fractured":
-        if (dz === 0 && dx !== 0 && dy === 0) step = [Math.sign(dx), 0, 0];
-        else if (dz === 0 && dy !== 0 && dx === 0) step = [0, Math.sign(dy), 0];
-        break;
-    }
-    if (!step) return false;
-    for (let x = previous.x + step[0], y = previous.y + step[1], z = previous.z + step[2];
-      x !== location.x || y !== location.y || z !== location.z;
-      x += step[0], y += step[1], z += step[2]) {
-      // A placed mirror/crystal intercepts the outgoing beam. Ground walking
-      // collision is unrelated: the puzzle's light travels above scenery.
-      if (Object.values(placements ?? {}).some((placed) =>
-        placed.x === x && placed.y === y && placed.z === z)) return false;
-    }
+  /** The memory speaks first: the seal counts from the line live raises the progress at. */
+  function hearSealMemory(player, bit, memory, name, lineOf) {
+    const variant = `the-grand-library-of-prifddinas-the-seal-of-${name}`;
+    const line = lineOf((loadTranscripts(api)[PAGE]?.variants?.[variant] ?? []).filter((step) => step.type === "line")
+      .map((step) => step.text));
+    PENDING_SEALS.set(player, { bit, line });
+    ensureLibraryMemories(player, player.getArea());
+    if (!line || !startTranscript(api, player, memory, PAGE, variant)) receiveSealMemory(player);
     return true;
   }
 
-  // Keep every numbered solution honest, including the independent cyan and
-  // blue rays that branch away from a route's last mirror. This runs at plugin
-  // load so a bad later-puzzle source cannot survive until a full live replay.
-  function validateLibraryRoutes() {
-    for (const seal of LIBRARY_SEAL_DATA) {
-      if (seal.steps.length !== seal.targets.length) {
-        throw new Error(`Incomplete ${seal.name} light-puzzle route: every operation needs a pillar.`);
-      }
-      const placements = {};
-      for (let step = 0; step < seal.steps.length; step++) {
-        const operation = seal.steps[step];
-        const [x, y, z] = seal.targets[step] ?? [];
-        if ((!LIBRARY_OPERATIONS[operation] && !Object.hasOwn(LIBRARY_CRYSTAL_ITEMS, operation)) ||
-          !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z)) {
-          throw new Error(`Invalid ${seal.name} light-puzzle step ${step + 1}.`);
-        }
-        const branch = seal.branches?.[step];
-        const previous = branch?.fromStep !== undefined
-          ? Object.values(placements).find((placed) => placed.step === branch.fromStep) ?? null
-          : branch?.source
-            ? { x: branch.source[0], y: branch.source[1], z: branch.source[2], direction: branch.direction }
-            : Object.values(placements).at(-1) ?? {
-              x: seal.source[0], y: seal.source[1], z: seal.source[2], direction: seal.sourceDirection,
-            };
-        const key = `${x},${y},${z}`;
-        if (Object.hasOwn(placements, key) || !beamReaches(previous, { x, y, z }, null, placements)) {
-          throw new Error(`Unreachable ${seal.name} light-puzzle step ${step + 1}; check its independent beam source.`);
-        }
-        placements[key] = {
-          operation,
-          direction: LIBRARY_OPERATIONS[operation] ?? previous?.direction ?? "",
-          x, y, z, step,
-        };
-      }
-    }
+  function receiveSealMemory(player) {
+    const { bit } = PENDING_SEALS.get(player);
+    PENDING_SEALS.delete(player);
+    const mask = librarySealMask(player) | bit;
+    player.setAttribute(LIBRARY_SEALS, mask);
+    if (LIBRARY_SEAL_DATA.every((_, index) => mask & (1 << (index + 1)))) setChapter(player, 13);
+    sendProgress(player);
   }
-  validateLibraryRoutes();
 
-  function dispenserCollect(event) {
-    const player = event?.player;
-    if (!player || !inLibrary(player) || quest.isComplete(player)) return false;
-    if (!hasForgottenMemory(player)) {
-      event.handled = true;
-      player.sendMessage("Touch the Seal of the Forgotten and receive its memory before collecting another seal's puzzle tools.");
-      return true;
-    }
-    const sealIndex = currentLibrarySeal(player);
-    if (sealIndex < 0) return false;
+  /** Not recorded: where the portal leads (a logout in the library ends at this tile, 911324 t0) and the pack's words. */
+  function useLibraryExit(event) {
+    if (!inLibrary(event.player)) return false;
     event.handled = true;
+    leaveLibrary(event.player, [2351, 3181, 0]);
+    return true;
+  }
+
+  function searchLibraryPack(event) {
+    const { player } = event;
+    if (!inLibrary(player)) return false;
+    event.handled = true;
+    const { DialogueChainBuilder, ItemStatementDialogue, StatementDialogue } = api.core;
     const inventory = player.getInventory();
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const mirrors = seal.steps.filter((step) => LIBRARY_OPERATIONS[step]).length;
-    const colors = seal.steps.filter((step) => LIBRARY_CRYSTAL_ITEMS[step]);
-    const supplies = [[ItemIdentifiers.HAND_MIRROR_2, mirrors], ...[...new Set(colors)].map((color) =>
-      [LIBRARY_CRYSTAL_ITEMS[color], colors.filter((entry) => entry === color).length])];
-    const neededSlots = supplies.filter(([id, amount]) => inventory.getAmount(id) < amount).length;
-    if (inventory.getFreeSlots() < neededSlots) {
-      player.sendMessage(`You need ${neededSlots} free inventory spaces to collect the ${seal.name} puzzle tools.`);
-      return true;
-    }
-    for (const [id, amount] of supplies) {
-      const missing = amount - inventory.getAmount(id);
-      if (missing > 0) inventory.adds(id, missing);
-    }
-    player.setAttribute(LIBRARY_MIRRORS, mirrors);
-    player.setAttribute(LIBRARY_CRYSTALS, colors.join(","));
-    player.setAttribute(LIBRARY_PUZZLE, `${sealIndex}:0`);
-    player.setAttribute(LIBRARY_PILLAR_STATE, "{}");
-    player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-    player.sendMessage(`You collect ${mirrors} hand mirrors and the crystals needed to direct light to the Seal of ${seal.name[0].toUpperCase()}${seal.name.slice(1)}.`);
-    return true;
-  }
-
-  function isLibraryPillar(player, objectId, location, seal) {
-    if (!inLibrary(player) || !location || !seal) return false;
-    const definition = api.core.ObjectDefinition?.forPlayer?.(objectId, player);
-    const cacheName = definition?.getName?.() ?? definition?.name;
-    // The item-on-object hook already selected the visible Pillar of Light
-    // name. Static library locs can have a different raw map id from their
-    // resolved menu variant, so do not require that variant id to equal the
-    // map object's parent id here; the exact seal route validates the tile.
-    return cacheName === "Pillar of Light" || LIBRARY_PILLAR_IDS.has(objectId);
-  }
-
-  function submitLibraryOperation(player, sealIndex, operation, location) {
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const state = libraryPuzzleState(player);
-    if (currentLibrarySeal(player) !== sealIndex || state.seal !== sealIndex || state.step >= seal.steps.length) return;
-    const target = seal.targets?.[state.step];
-    if (target && (!location || target[0] !== location.x || target[1] !== location.y || target[2] !== location.z)) {
-      resetLibraryPuzzle(player, sealIndex);
-      player.sendMessage("The light has reached a different pillar. Return to the numbered route and direct it from the correct pillar.");
-      return;
-    }
-    if (seal.steps[state.step] !== operation) {
-      resetLibraryPuzzle(player, sealIndex);
-      player.sendMessage("The light scatters. The seal's mirror sequence has reset; follow the beam from its source and try again.");
-      return;
-    }
-    const next = state.step + 1;
-    if (location) {
-      const key = `${location.x},${location.y},${location.z}`;
-      const placements = libraryPillarState(player);
-      if (Object.hasOwn(placements, key)) {
-        resetLibraryPuzzle(player, sealIndex);
-        player.sendMessage("The beam returns to a mirror you have already placed. The seal's route resets; use a fresh pillar for each turn.");
-        return;
-      }
-      const branch = seal.branches?.[state.step];
-      const previous = branch?.fromStep !== undefined
-        ? Object.values(placements).find((placed) => placed.step === branch.fromStep) ?? null
-        : branch?.source
-          ? { x: branch.source[0], y: branch.source[1], z: branch.source[2], direction: branch.direction }
-          : Object.values(placements).at(-1) ?? (seal.source ? {
-            x: seal.source[0], y: seal.source[1], z: seal.source[2], direction: seal.sourceDirection,
-          } : null);
-      if (!beamReaches(previous, location, player.getArea(), placements)) {
-        resetLibraryPuzzle(player, sealIndex);
-        player.sendMessage("The beam cannot reach that pillar from the previous mirror. The seal's route resets; follow the lit beam to the next pillar.");
-        return;
-      }
-      placements[key] = { operation, direction: LIBRARY_OPERATIONS[operation] ?? previous?.direction ?? "", x: location.x, y: location.y, z: location.z, step: state.step };
-      player.setAttribute(LIBRARY_PILLAR_STATE, JSON.stringify(placements));
-    }
-    player.setAttribute(LIBRARY_PUZZLE, `${sealIndex}:${next}`);
-    player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-    player.sendMessage(next === seal.steps.length
-      ? `The beam reaches the Seal of ${seal.name[0].toUpperCase()}${seal.name.slice(1)}. Touch it to receive the memory.`
-      : "The light bends along the passage. Follow its new direction to the next pillar.");
-  }
-
-  function useLibraryMirror(event) {
-    const player = event?.player;
-    if (!player || !inLibrary(player)) return false;
-    if (!hasForgottenMemory(player)) {
-      event.handled = true;
-      player.sendMessage("The Forgotten seal must be touched before you can direct light to the clan seals.");
-      return true;
-    }
-    const sealIndex = currentLibrarySeal(player);
-    if (sealIndex < 0) return false;
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const state = libraryPuzzleState(player);
-    const loc = event.location;
-    // A library pillar is commonly a transformed loc. The generic item-on-
-    // object event retains the raw parent id in objectId; its definition is
-    // the visible cache variant the player actually used.
-    const visibleObjectId = event.definition?.id ??
-      api.core.ObjectDefinition?.forPlayer?.(event.objectId, player)?.id ?? event.objectId;
-    if (!isLibraryPillar(player, visibleObjectId, loc, seal)) return false;
-    if (state.seal !== sealIndex || !LIBRARY_OPERATIONS[seal.steps[state.step]]) {
-      player.sendMessage("This pillar is not where the current beam needs to be redirected.");
-      return true;
-    }
-    if (player.getInventory().getAmount(ItemIdentifiers.HAND_MIRROR_2) < 1) {
-      player.sendMessage("You need a hand mirror from the crystal dispenser.");
-      return true;
-    }
-    const choose = (direction) => {
-      const current = libraryPuzzleState(player);
-      if (current.seal !== sealIndex) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.HAND_MIRROR_2, 1);
-      submitLibraryOperation(player, sealIndex, LIBRARY_DIRECTIONS[direction], loc);
-    };
-    api.sendMultiChatboxPrompt(player, "Which direction should the mirror face?",
-      "Reflect east", () => choose("east"),
-      "Reflect south", () => choose("south"),
-      "Reflect west", () => choose("west"),
-      "Reflect north", () => choose("north"),
-      "More directions...", () => api.sendMultiChatboxPrompt(player, "Choose a vertical direction.",
-        "Reflect up", () => choose("up"),
-        "Reflect down", () => choose("down"),
-        "Back", () => useLibraryMirror(event)));
-    event.handled = true;
-    return true;
-  }
-
-  function useLibraryCrystal(event) {
-    const player = event?.player;
-    if (!player || !inLibrary(player)) return false;
-    if (!hasForgottenMemory(player)) {
-      event.handled = true;
-      player.sendMessage("The Forgotten seal must be touched before you can direct light to the clan seals.");
-      return true;
-    }
-    const color = Object.keys(LIBRARY_CRYSTAL_ITEMS).find((name) => LIBRARY_CRYSTAL_ITEMS[name] === event.itemId);
-    const sealIndex = currentLibrarySeal(player);
-    if (!color || sealIndex < 0) return false;
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const state = libraryPuzzleState(player);
-    if (!isLibraryPillar(player, event.objectId, event.location, seal)) return false;
-    if (state.seal !== sealIndex || seal.steps[state.step] !== color) {
-      player.sendMessage("The crystal colour does not match the light at this pillar.");
-      event.handled = true;
-      return true;
-    }
-    player.getInventory().deleteNumber(event.itemId, 1);
-    submitLibraryOperation(player, sealIndex, color, event.location);
-    event.handled = true;
+    const wheel = ItemIdentifiers.COLOUR_WHEEL; // the Wiki: the pack by the dispenser has one, also to replace a lost one
+    const found = inventory.getAmount(wheel) < 1 && inventory.getFreeSlots() > 0;
+    if (found) inventory.adds(wheel, 1);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(found
+      ? new ItemStatementDialogue(0, wheel, "You search the pack and find a colour wheel.")
+      : new StatementDialogue(0, inventory.getAmount(wheel) > 0 ? "You find nothing of interest."
+        : "You don't have enough inventory space.")));
     return true;
   }
 
@@ -2415,13 +2402,8 @@ module.exports = function registerSongOfTheElves(api) {
     if (event.objectId === ObjectIdentifiers.SEAL_OF_THE_FORGOTTEN) {
       if (completed & 1) return startTranscript(api, player, NpcIdentifiers.MEMORY_OF_SEREN, PAGE,
         "the-grand-library-of-prifddinas-the-seal-of-the-forgotten-talking-to-the-memory-again");
-      player.setAttribute(LIBRARY_SEALS, completed | 1);
-      player.setAttribute(LIBRARY_MIRRORS, null);
-      player.setAttribute(LIBRARY_CRYSTALS, null);
-      resetLibraryPuzzle(player, 0);
-      ensureLibraryMemories(player, player.getArea());
-      player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-      return startTranscript(api, player, NpcIdentifiers.MEMORY_OF_SEREN, PAGE, "the-grand-library-of-prifddinas-the-seal-of-the-forgotten");
+      return hearSealMemory(player, 1, NpcIdentifiers.MEMORY_OF_SEREN, "the-forgotten",
+        (lines) => lines.find((text) => text.startsWith("Start with the Seal of Ithell")));
     }
     const index = LIBRARY_SEAL_DATA.findIndex((seal) => seal.id === event.objectId || seal.mapId === event.objectId);
     if (index < 0) return false;
@@ -2434,22 +2416,11 @@ module.exports = function registerSongOfTheElves(api) {
     if (completed & (1 << (index + 1))) {
       return startTranscript(api, player, seal.memory, PAGE, `the-grand-library-of-prifddinas-the-seal-of-${seal.name}`);
     }
-    const state = libraryPuzzleState(player);
-    if (currentLibrarySeal(player) !== index || state.seal !== index || state.step < seal.steps.length ||
-      Object.keys(libraryPillarState(player)).length !== seal.steps.length) {
+    if (currentLibrarySeal(player) !== index || !library.isLit(player, index)) {
       player.sendMessage("The seal remains dark. Direct every beam of light to it first.");
       return true;
     }
-    player.setAttribute(LIBRARY_SEALS, completed | (1 << (index + 1)));
-    player.setAttribute(LIBRARY_MIRRORS, null);
-    player.setAttribute(LIBRARY_CRYSTALS, null);
-    resetLibraryPuzzle(player, index + 1);
-    ensureLibraryMemories(player, player.getArea());
-    const done = LIBRARY_SEAL_DATA.every((_, sealIndex) => (Number(player.getAttribute(LIBRARY_SEALS)) & (1 << (sealIndex + 1))) !== 0);
-    if (done) setChapter(player, 13);
-    else player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-    startTranscript(api, player, seal.memory, PAGE, `the-grand-library-of-prifddinas-the-seal-of-${seal.name}`);
-    return true;
+    return hearSealMemory(player, 1 << (index + 1), seal.memory, seal.name, (lines) => lines.findLast((text) => text.startsWith("'")));
   }
 
   function enterOrbSupplyCave(event) {
@@ -2580,7 +2551,11 @@ module.exports = function registerSongOfTheElves(api) {
   function handleLibraryObject(event) {
     const player = event?.player;
     if (!player || !inLibrary(player)) return false;
-    if (event.objectId === ObjectIdentifiers.CRYSTAL_DISPENSER_3) return dispenserCollect(event);
+    if (event.objectId === ObjectIdentifiers.CRYSTAL_DISPENSER_3) {
+      event.handled = true;
+      library.openTray(player);
+      return true;
+    }
     if (event.objectId === ObjectIdentifiers.SEAL_OF_THE_FORGOTTEN ||
       LIBRARY_SEAL_DATA.some((seal) => seal.id === event.objectId || seal.mapId === event.objectId)) return touchLibrarySeal(event);
     return false;
@@ -2646,14 +2621,6 @@ module.exports = function registerSongOfTheElves(api) {
       pendingArrivalAt: postEssyllt && player.getAttribute(CAMP_ARRIVAL_STARTED) !== true
         ? World.getProcessCycle() + 2 : 0,
       pendingEssylltAt: retryingEssyllt ? World.getProcessCycle() + 2 : 0 });
-    const holesFilled = Number(player.getAttribute(CAMP_HOLES)) || 0;
-    for (const [index, [x, y]] of CAMP_HOLE_TILES.entries()) {
-      const id = holesFilled & (1 << index) ? ObjectIdentifiers.HOLE_59 : CAMP_HOLE_ID;
-      const object = new GameObject(id, new Location(x, y, 0), 10, 0, area);
-      area.add(object);
-      ObjectManager.register(object, true);
-      player.getPacketSender().sendObject(object);
-    }
     for (const [id, x, y] of [
       [NpcIdentifiers.BAXTORIAN_2, 2444, 6092], [NpcIdentifiers.ELENA_3, 2454, 6091],
       [NpcIdentifiers.NILOOF_2, 2437, 6084], [NpcIdentifiers.KAMEN_2, 2453, 6087],
@@ -2682,14 +2649,14 @@ module.exports = function registerSongOfTheElves(api) {
 
   function placeCampExplosive(event) {
     const player = event?.player;
-    if (!player || currentChapter(player) !== 17 || event.itemId !== CAMP_EXPLOSIVE_ITEM) return false;
+    if (!player || currentChapter(player) !== 17 || (event.itemId !== undefined && event.itemId !== CAMP_EXPLOSIVE_ITEM)) return false;
     const area = player.getArea?.();
     if (!(area instanceof DwarvenCampArea) || area.owner !== player.getUsername?.()) return false;
     const targetLocation = event.location ?? event.object?.getLocation?.();
     const x = targetLocation?.x ?? targetLocation?.getX?.();
     const y = targetLocation?.y ?? targetLocation?.getY?.();
     const index = CAMP_HOLE_TILES.findIndex(([hx, hy]) => hx === x && hy === y);
-    if (![CAMP_HOLE_ID, ObjectIdentifiers.HOLE_58].includes(event.objectId) || index < 0) return false;
+    if (index < 0) return false;
     event.handled = true;
     const placed = Number(player.getAttribute(CAMP_HOLES)) || 0;
     if (placed & (1 << index)) {
@@ -2703,19 +2670,18 @@ module.exports = function registerSongOfTheElves(api) {
     }
     inventory.deleteNumber(CAMP_EXPLOSIVE_ITEM, 1);
     player.setAttribute(CAMP_HOLES, placed | (1 << index));
-    player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-    const object = event.object;
-    const location = object?.getLocation?.() ?? new Location(x, y, 0);
-    if (object) ObjectManager.deregister(object, true);
-    const filled = new GameObject(ObjectIdentifiers.HOLE_59, location.clone(), 10, object?.getFace?.() ?? 0, area);
-    area.add(filled);
-    ObjectManager.register(filled, true);
-    player.getPacketSender().sendObject(filled);
-    player.sendMessage("You place the potion in the hole and gently cover the top with dirt.");
+    if (player.getAttribute(CAMP_EXPLOSIVES) == null) player.setAttribute(CAMP_EXPLOSIVES, 7);
+    const { Animation, DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.performAnimation(new Animation(827)); // human_pickupfloor
+    player.getPacketSender().sendSound(2738, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, CAMP_EXPLOSIVE_ITEM, "You place the potion in the hole and gently cover the top with dirt.")));
     if ((placed | (1 << index)) === 127) {
       setChapter(player, 18);
       player.sendMessage("All seven charges are in place. Return to Baxtorian and report that the camp is ready.");
     }
+    sendProgress(player);
+    syncStory(player);
     return true;
   }
 
@@ -2872,6 +2838,34 @@ module.exports = function registerSongOfTheElves(api) {
     return true;
   }
 
+  /** Whose battle a death now is in, for the Rebel Scouts (Retrieval.SongOfTheElves.js); the rematch loses nothing. */
+  function retrievedBattle(player) {
+    const area = player.getPrivateArea?.();
+    if (area instanceof LletyaArianwynArea) return "lletya";
+    if (area instanceof DwarvenCampArea) return "pass";
+    return area instanceof FragmentArea && !inRematch(player) ? "pass" : null;
+  }
+
+  /**
+   * The cave by the Underground Pass scout (3222) leads back to the battle once the scout has nothing of the player's.
+   * After a fight with the Fragment it asks to go back to her (rsprox 236/911325 t5443-5449: Yes goes straight into her
+   * arena); before the first one it isn't asked (the same recording meets her through Iorwerth's scene, t4176-4189).
+   * Otherwise, from chapter 17 until she is beaten, it leads down to the dwarven camp, by its cave: the recording does
+   * so while the charges are still to be placed (t3170-3178, the first at t3275), and the Wiki's way back after a
+   * death at the camp is the Underground Pass. True when it did.
+   */
+  function returnToBattle(player) {
+    const chapter = currentChapter(player);
+    if (quest.isComplete(player) || chapter < 17 || chapter > 19 || player.getAttribute(FRAGMENT_DEFEATED) === true) return false;
+    if (chapter === 19 && player.getAttribute(CAMP_BATTLE) === true && player.getAttribute(FRAGMENT_FOUGHT) === true) {
+      api.sendMultiChatboxPrompt(player, "Return to the Temple of Light?", "Yes.", () => startFragmentBattle(player, true), "No.", () => {});
+      return true;
+    }
+    ensureDwarvenCamp(player);
+    player.moveTo(CAMP_CAVE_LANDING);
+    return true;
+  }
+
   function handleQuestPlayerDeath(event) {
     const player = event?.player;
     if (!player) return;
@@ -2903,7 +2897,7 @@ module.exports = function registerSongOfTheElves(api) {
     const area = player.getAttribute(FRAGMENT_AREA);
     const state = area && fragmentInstances.get(area);
     if (!state || state.player !== player || state.finished) return;
-    event.handled = true;
+    // The player then stands up at their usual respawn (rsprox 236/911325 t4333).
     state.finished = true;
     for (const npc of [...state.beams, ...state.clones, state.boss]) api.removeNpc(npc);
     state.beams.clear();
@@ -2912,9 +2906,6 @@ module.exports = function registerSongOfTheElves(api) {
     area.leave(player, false);
     player.setAttribute(FRAGMENT_AREA, null);
     player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
-    ensureDwarvenCamp(player);
-    player.moveTo(CAMP_CENTER);
-    player.sendMessage("You can return through the cave by the camp and face the Fragment again.");
   }
 
   class FallsStoryArea extends Area {
@@ -2959,7 +2950,7 @@ module.exports = function registerSongOfTheElves(api) {
       if(elders&1)specs.push({id:NpcIdentifiers.LORD_IEUAN_AMLODD_2,x:2349,y:3171});
       if(elders&2)specs.push({id:NpcIdentifiers.LADY_TANGWEN_TRAHAEARN,x:2348,y:3172});
     }
-    if(player.getAttribute(VALLEY_FIGURE)===true && from.getX()>=3040 && from.getX()<=3060 && from.getY()>=4475 && from.getY()<=4495)specs.push({id:NpcIdentifiers.MYSTERIOUS_FIGURE,x:3051,y:4485});
+    if(player.getAttribute(VALLEY_FIGURE)===true && from.getX()>=3040 && from.getX()<=3060 && from.getY()>=4475 && from.getY()<=4495)specs.push({id:NpcIdentifiers.MYSTERIOUS_FIGURE,...VALLEY_FIGURE_TILE});
     if(specs.length)PREPARATION_ACTORS.set(player,specs.map(spec=>api.spawnNpc({...spec,z:0,wanderRadius:0,owner:player,ownerOnly:true})).filter(Boolean));
   }
   class PreparationStoryArea extends Area {
@@ -2982,6 +2973,7 @@ module.exports = function registerSongOfTheElves(api) {
     const player=event?.player;if(!player || currentChapter(player)!==11)return false;
     const inventory=player.getInventory(),id=event.stepId;
     if(id==="iNVHlg")setPreparationProgress(player,74);
+    else if(id==="D1wXY6" && !talkMaySetOff(event))return true;
     else if(id==="rlWDAM") {
       if(inventory.getAmount(ItemIdentifiers.CRYSTAL_SEED_3)<1 && inventory.getAmount(ItemIdentifiers.CRYSTAL_SEED_5)<1 && inventory.getFreeSlots()>0)inventory.adds(ItemIdentifiers.CRYSTAL_SEED_3,1);
     } else if(id==="eS601c") {
@@ -3004,6 +2996,7 @@ module.exports = function registerSongOfTheElves(api) {
     }
     else if(id==="_2-0Qk") {clearPreparationActors(player);setChapter(player,12);}
     else return false;
+    syncStory(player);
     event.handled=true;return true;
   }
   function finishPreparationLine(event) {
@@ -3021,6 +3014,7 @@ module.exports = function registerSongOfTheElves(api) {
     return variant?startTranscript(api,player,event.npcId,PAGE,"preparing-to-enter-prifddinas-"+variant):false;
   }
   function syncPreparationLogin({player}) {
+    syncStory(player);
     player.getPacketSender().sendVarbit(TRAHAEARN_CREVICE_VARBIT,Number(player.getAttribute(TRAHAEARN_CREVICE))||0);
     if(player.getAttribute(VALLEY_FIGURE)===true)ensurePreparationActors(player);
   }
@@ -3311,12 +3305,28 @@ module.exports = function registerSongOfTheElves(api) {
       spawnBattleWave(player, area, 1);
     };
   }
+  /**
+   * The headquarters in the battle (rsprox 911323 tick 2724): the front door is an invisible wall that is
+   * walked through, the back one a door without options. In the town both stay as they are, with Biohazard's mourner behind them.
+   */
+  const HEADQUARTERS_BATTLE_DOORS = [
+    { x: 2551, y: 3320, face: 1, id: 27122 }, // inviswall_active
+    { x: 2551, y: 3328, face: 3, id: 34932 }, // poordoor_noop. Ours: which door without options it is
+  ];
+  function openHeadquarters(area) {
+    for (const { x, y, face, id } of HEADQUARTERS_BATTLE_DOORS) {
+      const at = new Location(x, y, 0);
+      ObjectManager.deregister(new GameObject(HEADQUARTERS_DOOR, at, 0, face, area), true);
+      ObjectManager.register(new GameObject(id, at, 0, face, area), true);
+    }
+  }
   function startBattle(player, battle) {
     const existing = player.getAttribute(BATTLE_AREA);
     if (existing && existing.isDestroyed?.() !== true) return;
     const area = new ArdougneBattleArea(battle, player.getUsername?.());
     player.setAttribute(BATTLE_AREA, area);
     area.enter(player);
+    if (battle === "west") openHeadquarters(area);
     const wave = battle === "west" && Number(player.getAttribute(WEST_BATTLE_KILLS)) >= 10 ? 1 : 0;
     const start = battle === "west" ? (wave === 0 ? new Location(2547,3314,0) : new Location(2039,4637,0)) : new Location(2583,3287,0);
     player.moveTo(start);
@@ -3402,6 +3412,7 @@ module.exports = function registerSongOfTheElves(api) {
     area.enter(boss);
     player.setAttribute(FRAGMENT_AREA, area);
     player.setAttribute(FRAGMENT_DEFEATED, false);
+    player.setAttribute(FRAGMENT_FOUGHT, true);
     player.moveTo(spawn);
     fragmentInstances.set(area, {
       // Captured: her first cast four ticks after she appears.
@@ -3457,7 +3468,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (existing && !existing.isDestroyed?.()) return true;
     if (player.getAttribute(LLETYA_TRAITOR_REVEALED) !== true || currentChapter(player) !== 15) return false;
     const area = new LletyaArianwynArea(player.getUsername?.());
-    const boss = api.spawnNpc({ id: NpcIdentifiers.ARIANWYN_2, x: 2353, y: 3173, z: 0,
+    const boss = api.spawnNpc({ id: NpcIdentifiers.ARIANWYN_2, x: 2906, y: 6179, z: 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
       player.sendMessage("Arianwyn cannot be reached in the chaos. Speak to him again to try.");
@@ -3468,7 +3479,7 @@ module.exports = function registerSongOfTheElves(api) {
     area.enter(player);
     area.enter(boss);
     player.setAttribute(LLETYA_BOSS, area);
-    player.moveTo(new Location(2351, 3172, 0));
+    player.moveTo(new Location(2910, 6179, 0)); // rsprox 236/911325 t1700
     arianwynInstances.set(area, {
       player, boss, finished: false, lastCycle: -1, nextSpecialAt: World.getProcessCycle() + 8,
       specialCount: 0, bomb: null,
@@ -3979,14 +3990,14 @@ module.exports = function registerSongOfTheElves(api) {
   }
   function nativeEarlyProgress(value, player) {
     if (value === 10) return 2;
-    if (value === 20) return player?.getAttribute(DISGUISE_BRIEFED) === true ? 10 : 4;
+    if (value === 20) return player?.getAttribute(DISGUISE_BRIEFED) === true ? Math.max(10, Number(player.getAttribute(TABARD_PROGRESS)) || 0) : 4;
     if (value === 30) {
       const progress = Number(player?.getAttribute(ELENA_ESCAPE_PROGRESS)) || 18;
       // Existing saves may have taken the clear liquid before its menu updated the native stage.
       return progress === 22 && player?.getInventory?.()?.getAmount?.(ItemIdentifiers.CLEAR_LIQUID) > 0 ? 24 : progress;
     }
     if (value === 40) return player?.getAttribute(RESISTANCE_BRIEFING) === true ? 32 : 28;
-    if (value === 50) return 40;
+    if (value === 50) return player && resistanceSupport(player) >= RESISTANCE_NEEDED ? 42 : 40;
     if (value === 60) return Number(player?.getAttribute(WEST_BATTLE_KILLS)) >= 10 ? 45 : 44;
     if (value === 70) return player?.getAttribute(BATTLE_AREA)?.battle === "east" ? 48 : 46;
     if (value === 80) return [50,52,54][Number(player?.getAttribute(KING_SCENE_PROGRESS)) || 0];
@@ -4002,9 +4013,7 @@ module.exports = function registerSongOfTheElves(api) {
       }
       const index = currentLibrarySeal(player);
       if (index < 0) return 110;
-      const puzzle = libraryPuzzleState(player);
-      const solved = puzzle.seal === index && puzzle.step >= LIBRARY_SEAL_DATA[index].steps.length;
-      return 94 + index * 2 + (solved ? 1 : 0);
+      return 94 + index * 2 + (library.isLit(player, index) ? 1 : 0);
     }
     if (value === 110) return Number(player?.getAttribute(FALLS_PILLARS))===63 ? 70 : player?.getAttribute(FALLS_INTRODUCTION) === true ? 68 : player?.getAttribute(FALLS_DEPARTURE) === true ? 66 : 64;
     if (value === 140) return 110;
@@ -4015,8 +4024,7 @@ module.exports = function registerSongOfTheElves(api) {
       if (player?.getAttribute(YSGAWYN_TRACK_STEP) != null) {
         const step = Number(player.getAttribute(YSGAWYN_TRACK_STEP)) || 0;
         if (step >= YSGAWYN_TRACKS.length + 1) return 140;
-        if (step > 0) return 138;
-        return 134;
+        return step > 0 ? 138 : step === 0 ? 136 : 134;
       }
       if ((recruited & 3) === 3) return 120;
       if (recruited & 2) return 116;
@@ -4033,9 +4041,8 @@ module.exports = function registerSongOfTheElves(api) {
     }
     if (value === 170) return (Number(player?.getAttribute(RECRUITED_ELDERS)) & 12) === 12 ? 164 : 160;
     if (value === 180) {
-      const holes = Number(player?.getAttribute(CAMP_HOLES)) || 0;
-      const placed = (holes & 127).toString(2).replace(/0/g, "").length;
-      return 166 + placed * 2;
+      if (player?.getAttribute(CAMP_EXPLOSIVES) != null || Number(player?.getAttribute(CAMP_HOLES)) > 0) return 167;
+      return player?.getAttribute(CAMP_BAXTORIAN_BRIEFED) === true ? 166 : 164;
     }
     if (value === 190) {
       const late = Number(player?.getAttribute(LATE_CHAPTER)) || 0;
@@ -4043,7 +4050,7 @@ module.exports = function registerSongOfTheElves(api) {
       if (late >= 20) return player?.getAttribute(WAR_END_ARIANWYN_DONE) === true ? 192 : 190;
       if (player?.getAttribute(CAMP_DEFENSE_COMPLETE) === true) return 184;
       if ((Number(player?.getAttribute(CAMP_DEFENSE)) || 0) > 0) return 182;
-      return 180;
+      return campMeetingHeard(player) ? 170 : 168;
     }
     return value;
   }
@@ -4134,7 +4141,16 @@ module.exports = function registerSongOfTheElves(api) {
     if (!player || event.itemId !== ItemIdentifiers.CRYSTAL_SEED_5 || String(event.option).toLowerCase()!=="rub" || currentChapter(player) !== 11 || quest.isComplete(player)) return;
     if(player.getInventory().getAmount(ItemIdentifiers.CRYSTAL_SEED_5)<1)return;
     event.handled = true;
-    startTranscript(api, player, 0, PAGE, "preparing-to-enter-prifddinas-a-mysterious-figure");
+    // The standard teleport, and no talk on landing: the figure waits to be spoken to (rev 236 capture, 4504-4513).
+    const { TeleportHandler, TeleportType } = api.core, valley = new Location(...VALLEY_LANDING);
+    if (!TeleportHandler.checkReqs(player, valley)) return;
+    TeleportHandler.confirm(player, valley, () => TeleportHandler.teleport(player, valley, TeleportType.NORMAL, false, () => {
+      clearPreparationActors(player);
+      // Once found, Lord Amlodd is in Lletya and the valley is empty.
+      if (!((Number(player.getAttribute(PREPARATION_ELDERS)) || 0) & 1)) player.setAttribute(VALLEY_FIGURE, true);
+      ensurePreparationActors(player);
+      player.setPositionToFace(new Location(valley.getX(), valley.getY() + 1, 0));
+    }), 20, { item: event.itemId });
   }
 
   function useIorwerthCampTeleport(event) {
@@ -4299,10 +4315,10 @@ module.exports = function registerSongOfTheElves(api) {
 
   const ACTION_CHAPTER = {
     "jtPiC1": 2, "LeWWCS": 3,
-    "Rc0W1H": 7, "UeAKgA": 11,
+    "Rc0W1H": 7,
     "x04RMY": 11, "D1wXY6": 11, "EMxiFg": 11,
     "ycGZ1J": 12, "koxQh3": 13, "FoLVmk": 14,
-    "XhOxpi": 15, "YAPX-R": 19, "FK0kOz": 19,
+    "XhOxpi": 15, "SCHkko": 19, "FK0kOz": 19,
   };
   quest = registerQuest(api, {
     key: "song_of_the_elves",
@@ -4326,7 +4342,10 @@ module.exports = function registerSongOfTheElves(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(fallsInventoryCondition);
   api.onNpcDialogueCondition(preparationCondition);
+  // Before the quest's own login hooks, so they run after the scouts' reminder.
+  retrieval = require("./Retrieval.SongOfTheElves")(api, { battle: retrievedBattle, back: returnToBattle });
   api.onPlayerLogin(syncPreparationLogin);
+  library.register(); // before the library's own login, which shows what it moved over from an old save
   api.onPlayerLogin(syncLibraryLogin);
   api.onPlayerLogin(syncYsgawynReturnMeeting);
   api.onItemOnObject(useTrahaearnCrevice, {noted:false});
@@ -4336,6 +4355,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.onCustomEvent("npc-dialogue:line", finishCampMeetingLine);
   api.onCustomEvent("npc-dialogue:line", finishEssylltChallengeLine);
   api.onCustomEvent("npc-dialogue:line", finishPreparationLine);
+  api.onCustomEvent("npc-dialogue:line", followStoryLine);
   api.onItemOnObject("Cadantine seed", "Farming patch", plantPreparationSeed, {noted:false});
   api.persistAttribute(PREPARATION_PROGRESS);
   api.persistAttribute(PREPARATION_ELDERS);
@@ -4386,14 +4406,13 @@ module.exports = function registerSongOfTheElves(api) {
   api.onCustomEvent("npc-dialogue:line", finishArdougneBattleBriefing);
   api.onCustomEvent("npc-dialogue:line", finishHeadquartersWarning);
   api.onCustomEvent("npc-dialogue:line", finishDisguiseBriefing);
+  api.onCustomEvent("npc-dialogue:line", askForTabardMaterials);
   api.onCustomEvent("npc-dialogue:line", finishWarEndArianwynLine);
   api.onCustomEvent("npc-dialogue:line", startOrbCaveAmbush);
   api.onCustomEvent("npc-dialogue:line", fillOrbCavePlayerName);
   api.onCustomEvent("npc-dialogue:line", finishEarlyStoryLine);
   api.onCustomEvent("npc-dialogue:line", handleLletyaConfrontationLine);
-  api.onCustomEvent("world:object-examine", examineLletyaChild);
   api.onCustomEvent("world:object-examine", handleIthellSymbolExamine);
-  api.onCustomEvent("world:object-examine", handleYsgawynTrackExamine);
   api.onCustomEvent("quest-song-of-the-elves:claim-arianwyn", claimArianwynAfterLibrary);
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
@@ -4408,12 +4427,12 @@ module.exports = function registerSongOfTheElves(api) {
     handleCrystalSeedAction(event);
     useIorwerthCampTeleport(event);
   });
-  api.onItemOnObject("Hand mirror", "Pillar of Light", useLibraryMirror, { noted: false });
-  for (const color of Object.keys(LIBRARY_CRYSTAL_ITEMS)) {
-    const name = color === "fractured" ? "Fractured crystal" : `${color[0].toUpperCase()}${color.slice(1)} crystal`;
-    api.onItemOnObject(name, "Pillar of Light", useLibraryCrystal, { noted: false });
-  }
   api.onObjectInteraction(handleLibraryObject);
+  api.onObjectInteraction("Portal", { Use: useLibraryExit });
+  api.onObjectInteraction("Pack", { Search: searchLibraryPack });
+  api.onObjectInteraction("Tree", { Pass: leaveBurningLletya });
+  api.onObjectInteraction("Hole", { Fill: placeCampExplosive });
+  api.onObjectInteraction(inspectYsgawynTrack);
   api.onObjectInteraction(touchIthellSymbol);
   api.onObjectInteraction(buildIthellStatue);
   api.onObjectInteraction("Table", { Search: searchLletyaChild });
@@ -4426,12 +4445,16 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(REVELATIONS_MEETING_STARTED);
   api.persistAttribute(CRWYS_CLUE_HEARD);
   api.persistAttribute(HEFIN_CLUE_HEARD);
+  api.persistAttribute(HEFIN_REVEALED, false);
+  api.persistAttribute(AMLODD_REVEALED, false);
+  api.persistAttribute(CAMP_MEETING_HEARD, false);
   api.persistAttribute(YSGAWYN_TRACK_STEP);
   api.persistAttribute(YSGAWYN_RETURN_MEETING);
   api.persistAttribute(ELENA_PRE_MEETING_RESPONSE);
   api.persistAttribute(FALLS_PILLARS);
   // Paid but not yet given: a logout between the two keeps the tabard owed.
   api.persistAttribute(TABARD_PAID);
+  api.persistAttribute(TABARD_PROGRESS);
   api.persistAttribute(FALLS_ORDER);
   api.persistAttribute(INCITEMENTS);
   api.persistAttribute(RESISTANCE_MEMBERS);
@@ -4456,10 +4479,6 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(WAR_END_ARIANWYN_DONE);
   api.persistAttribute(VALLEY_FIGURE);
   api.persistAttribute(LIBRARY_SEALS);
-  api.persistAttribute(LIBRARY_PUZZLE);
-  api.persistAttribute(LIBRARY_MIRRORS);
-  api.persistAttribute(LIBRARY_CRYSTALS);
-  api.persistAttribute(LIBRARY_PILLAR_STATE);
   api.persistAttribute(RECRUITED_ELDERS);
   api.persistAttribute(MEILYR_CLUE);
   api.persistAttribute(MEILYR_CLUE_ITEMS_MIGRATED);
@@ -4469,12 +4488,14 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(ITHELL_RECRUITED);
   api.persistAttribute(CAMP_HOLES);
   api.persistAttribute(CAMP_EXPLOSIVES);
+  api.persistAttribute(CAMP_BAXTORIAN_BRIEFED);
   api.persistAttribute(CAMP_DEFENSE);
   api.persistAttribute(CAMP_DEFENSE_COMPLETE);
   api.persistAttribute(CAMP_BATTLE);
   api.persistAttribute(CAMP_ARRIVAL_STARTED);
   api.persistAttribute(TEMPLE_CUTSCENE_STARTED);
   api.persistAttribute(FRAGMENT_DEFEATED);
+  api.persistAttribute(FRAGMENT_FOUGHT);
   api.persistAttribute(LLETYA_CHILDREN);
   api.persistAttribute(LLETYA_TRAITOR_REVEALED);
   api.persistAttribute(LLETYA_ARIANWYN_CONFRONTED);
@@ -4496,6 +4517,8 @@ module.exports = function registerSongOfTheElves(api) {
   api.registerArea(new LletyaStoryArea([
     new Boundary(2320, 2390, 3150, 3210, 0), new Boundary(2320, 2390, 3150, 3210, 1),
   ]));
+  api.registerArea(new BurningLletyaArea([0, 1].map((z) =>
+    new Boundary(BURNING_LLETYA.west, BURNING_LLETYA.east, BURNING_LLETYA.south, BURNING_LLETYA.north, z))));
   api.registerArea(new FallsStoryArea([new Boundary(2598,2609,9904,9918,0)]));
   api.registerArea(new PreparationStoryArea([new Boundary(2330,2338,9570,9580,0)]));
   api.registerArea(new MeilyrPassArea([new Boundary(2298, 2320, 3202, 3222, 0)]));

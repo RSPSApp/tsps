@@ -36,7 +36,9 @@ reward. Ticks are the capture's.
 - Under way, a talk opens with a random opening and then the menu "I have some <colour> armour
   here." / "Why are you arguing about the colour of your armour?" / "Wouldn't you prefer peace?" /
   "I'll leave you to it." (blue 221-224, brown 253-262). The hand-in plays from the first option.
-- Dyeing: "You dye the goblin mail blue." (161), "You dye the goblin mail orange." (164).
+- Dyeing: "You dye the goblin mail blue." (161), "You dye the goblin mail orange." (164). `plugins/items/GoblinMail.plugin.js`
+  handles yellow, blue, orange, purple and black dye on every goblin mail except pink mail. Red, green and pink
+  dye still do nothing.
 
 ### The fitting (orange 188-217, blue 227-251, brown 265-290)
 

@@ -1,5 +1,5 @@
 {
- "$comment": "Achievement diaries. Per diary: 'index' (diary tab row, cache enum 595), the varbits the cache's diary scripts read (56: started/complete, 2200: count/total/reward; Karamja's legacy easy-hard tiers are complete at 2), each tier's tasks exactly as OSRS writes them in the journal (with its line wrapping), the literal journal lines around them, the reward items and lamp, and the claim conversation from the Wiki transcript ('reward' marks when the items are given). 'npcAt' is how messages name the reward NPC; only Ardougne's and the captured reminder lines are verified, the rest follow the Wiki's location. Task text and layout: rsprox capture of every diary's journal; varbits: cache; rewards: Wiki.",
+ "$comment": "Achievement diaries. Per diary: 'index' (diary tab row, cache enum 595), the varbits the cache's diary scripts read (56: started/complete, 2200: count/total/reward; Karamja's legacy easy-hard tiers are complete at 2), each tier's tasks exactly as OSRS writes them in the journal (with its line wrapping), the literal journal lines around them, the reward items and lamp, and the claim conversation from the Wiki transcript ('reward' marks when the items are given). 'npcAt' is how messages name the reward NPC; Ardougne's, the captured reminder lines and the tier-complete messages of the Desert (rsprox 1788), Fremennik (102) and Varrock (1757, 1844) are verified, the rest ('npcAtUnverified') follow the Wiki's location. 'tierNpcAt', on a diary or one tier, is the tier-complete message's own wording where it differs (Karamja: rsprox 73, 1102, 1858; its elite tier: 910377). Task text and layout: rsprox capture of every diary's journal; varbits: cache; rewards: Wiki.",
  "lamps": {
   "13145": {
    "xp": 2500,
@@ -42,6 +42,7 @@
    "startedVarbit": 3576,
    "npc": "Pirate Jackie the Fruit",
    "npcAt": "Pirate Jackie the Fruit in Brimhaven",
+   "tierNpcAt": "Pirate Jackie the Fruit",
    "itemNoun": "Karamja gloves",
    "tiers": {
     "easy": {
@@ -479,7 +480,8 @@
        "player": "Wow, thanks!"
       }
      ],
-     "npcAt": "the Pirate Jackie the Fruit in Brimhaven"
+     "npcAt": "the Pirate Jackie the Fruit in Brimhaven",
+     "tierNpcAt": "Jackie the Fruit"
     }
    }
   },
@@ -1379,8 +1381,7 @@
    ],
    "startedVarbit": 4450,
    "npc": "Thorodin",
-   "npcAt": "Thorodin just south of Rellekka",
-   "npcAtUnverified": true,
+   "npcAt": "Thorodin south of Rellekka",
    "itemNoun": "Fremennik sea boots",
    "tiers": {
     "easy": {
@@ -2215,8 +2216,7 @@
    ],
    "startedVarbit": 4452,
    "npc": "Jarr",
-   "npcAt": "Jarr at the Shantay Pass",
-   "npcAtUnverified": true,
+   "npcAt": "Jarr at the Shantay pass",
    "itemNoun": "Desert amulet",
    "tiers": {
     "easy": {
@@ -3472,8 +3472,7 @@
    ],
    "startedVarbit": 4455,
    "npc": "Toby",
-   "npcAt": "Toby behind the general store in Varrock",
-   "npcAtUnverified": true,
+   "npcAt": "Toby in Varrock square",
    "itemNoun": "Varrock armour",
    "tiers": {
     "easy": {

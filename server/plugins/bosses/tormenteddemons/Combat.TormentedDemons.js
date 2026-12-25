@@ -166,8 +166,7 @@ function singleBomb(npc, player) {
 
 /** The first ranged or magic attack: a quarter of the damage (a protection prayer still stops it). */
 function weaken(hit) {
-  for (const part of hit.getHits()) part.setDamage(Math.floor((part.getDamage() * Shared.FIRST_ATTACK_DAMAGE_PERCENT) / 100));
-  hit.updateTotalDamage();
+  hit.changeRolls((rolled) => (rolled * Shared.FIRST_ATTACK_DAMAGE_PERCENT) / 100);
 }
 
 function methodClass() {

@@ -228,8 +228,58 @@ test("Fairy's Flight (both leagues): live's chat, then the real fairy ring dials
     assert.match(who.relic.messages.at(-1), /haven't unlocked/);
     custom["league:area-at"] = custom["league:area-at"].filter((handler) => handler !== area);
     custom["league:areas"] = custom["league:areas"].filter((handler) => handler !== unlocked);
+
+    // DIQ, the ring in the player's own house: from the house's portal on inside, as a house teleport.
+    undo.push(spy("construction:fairy-ring-travel"));
+    asked.length = 0;
+    for (const [label, house] of [["AJR", false], ["DIQ", true]]) {
+      who.relic.setAttribute("league:last-destination:fairy-mushroom", { label, x: 2544, y: 3096, z: 0 });
+      click("Fairy mushroom", "Last-destination", who.relic);
+      for (let i = 0; i < 10; i++) core.TaskManager.process();
+      assert.deepEqual(at({ location: who.relic.getLocation() }), [2544, 3096, 0]);
+      assert.equal(asked.some(([name]) => name === "construction:fairy-ring-travel"), house, label);
+      who.relic.setLocation(new Location(3222, 3218, 0));
+      who.relic.setNeedsPlacement(false);
+    }
   } finally {
     for (const restore of undo) restore();
+  }
+});
+
+test("Fairy's Flight: Last-destination after a ring lands on the ring's centre, though the movement queue counts it solid", () => {
+  const list = [];
+  custom["fairy-rings:destinations"].forEach((handler) => handler({ list }));
+  const ring = list.find(({ code }) => code === "AIQ").location;
+  const tile = [ring.getX(), ring.getY(), ring.getZ()];
+  // The ring's centre is solid to the movement queue in game; the test's map has no collision loaded.
+  const realBlocked = core.RegionManager.blocked;
+  core.RegionManager.blocked = (location, ...rest) => location.equals(ring) || realBlocked.call(core.RegionManager, location, ...rest);
+  const asked = [];
+  const saved = custom["fairy-rings:configure"];
+  custom["fairy-rings:configure"] = [(request) => asked.push(request)];
+  const lastDestination = (who) => {
+    who.relic.setLocation(new Location(3222, 3218, 0));
+    who.relic.setNeedsPlacement(false);
+    click("Fairy mushroom", "Last-destination", who.relic);
+    for (let i = 0; i < 10; i++) core.TaskManager.process();
+    return at({ location: who.relic.getLocation() });
+  };
+  try {
+    const who = cases(FAIRYS_FLIGHT_TR, 4);
+    click("Fairy mushroom", "Fairy-Ring", who.relic);
+    // What the dials' Confirm hands the relic for AIQ (FairyRings confirmDial).
+    asked[0].relic.chosen({ code: "AIQ", destination: ring });
+    const last = who.relic.getAttribute("league:last-destination:fairy-mushroom");
+    assert.deepEqual([last.x, last.y, last.z, last.exact], [...tile, true]);
+    assert.deepEqual(lastDestination(who), tile, "on the ring, not south-west of it");
+    assert.equal(who.relic.getAttribute("league:last-destination:fairy-mushroom").exact, true, "still exact after the trip");
+    assert.deepEqual(lastDestination(who), tile, "and again on the next trip");
+    // Any other destination on a solid tile still lands beside it.
+    who.relic.setAttribute("league:last-destination:fairy-mushroom", { label: "x", x: tile[0], y: tile[1], z: tile[2] });
+    assert.deepEqual(lastDestination(who), [tile[0] - 1, tile[1] - 1, tile[2]], "the first open tile landing finds: south-west");
+  } finally {
+    core.RegionManager.blocked = realBlocked;
+    custom["fairy-rings:configure"] = saved;
   }
 });
 

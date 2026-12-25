@@ -102,7 +102,7 @@ async function chooseStart(f, yes) {
 }
 test('a real Bandit brew does not admit base 29 Thieving', async t => {
   const f = actor(t, 29); drinkBrew(f);
-  const keys = ['quest.the_feud.beers', 'quest.the_feud.gangs', 'quest.the_feud.receipts'];
+  const keys = ['the-feud:drink', 'the-feud:talk-gangs', 'the-feud:comp-gangs'];
   const initial = keys.map(key => f.player.getAttribute(key));
   await chooseStart(f, true);
   assert.equal(quest().getStage(f.player), 0);

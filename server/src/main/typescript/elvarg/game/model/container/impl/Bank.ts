@@ -318,11 +318,20 @@ export class Bank extends ItemContainer {
     /** A full bank accepts reserved placeholders or live stacks with matching metadata. */
     public canTake(item: Item): boolean {
         if (this.getFreeSlots() > 0) return true;
-        const id = ItemDefinition.forId(item.getId()).unNote();
-        const meta = JSON.stringify(item.getMeta() ?? null);
+        const id = ItemDefinition.unnotedId(item.getId());
+        const meta = JSON.stringify(item.clone().toPlainForm().getMeta() ?? null);
         return this.items.some((held) => held != null && (
             (held.getId() === id && (held.getAmount() === 0 || JSON.stringify(held.getMeta() ?? null) === meta))
             || (held.getAmount() === 0 && Bank.sharesPlaceholder(held.getId(), id))));
+    }
+
+    /** Whichever way it comes in, a fresh item is banked as its plain form. */
+    public add(item: Item, refresh: boolean = true): ItemContainer {
+        return super.add(item.toPlainForm(), refresh);
+    }
+
+    public getAddableAmount(item: Item): number {
+        return super.getAddableAmount(item.clone().toPlainForm());
     }
 
     public isEmpty(): boolean {
@@ -813,7 +822,7 @@ export class Bank extends ItemContainer {
         const item = player.getInventory().getItems()[slot];
         if (!item || item.getId() < 0 || item.getId() !== itemId) return;
         if (getPluginManager().emitCanBankItem(player, item) === false) return;
-        const unnoted = item.getDefinition().unNote();
+        const unnoted = ItemDefinition.unnotedId(itemId);
         let target = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((index) => player.getBank(index).contains(unnoted));
         if (target === undefined) {
             target = tab === undefined ? Bank.getTabForItem(player, itemId) : Bank.dropTab(player, tab);
@@ -1390,18 +1399,19 @@ export class Bank extends ItemContainer {
     }
 
     /**
-     * Reconfigures our bank tabs
-     *
-     * @param player
+     * Closes the gaps emptied tabs leave: the tabs that hold something move down in order, however many emptied at
+     * once (Remove placeholders, a cleared filler). The client draws one new-tab button at the first empty tab and
+     * getTabCount stops there, so a gap would hide the tabs after it.
      */
     public static reconfigureTabs(player: Player): boolean {
-        let updateRequired = false;
-        for (let k = 1; k < this.BANK_SEARCH_TAB_INDEX - 1; k++) {
-            if (this.isEmpty(player.getBank(k)) || updateRequired) {
-                player.setBank(k, player.getBank(k + 1));
-                player.setBank(k + 1, new Bank(player));
-                updateRequired = true;
+        let next = 1;
+        for (let k = 1; k < this.BANK_SEARCH_TAB_INDEX; k++) {
+            if (this.isEmpty(player.getBank(k))) continue;
+            if (k !== next) {
+                player.setBank(next, player.getBank(k));
+                player.setBank(k, new Bank(player));
             }
+            next++;
         }
 
         // Check if we're in a tab that's empty
@@ -1439,9 +1449,7 @@ export class Bank extends ItemContainer {
      * @return
      */
     public static getTabForItem(player: Player, itemID: number): number {
-        if (ItemDefinition.forId(itemID).isNoted()) {
-            itemID = ItemDefinition.forId(itemID).unNote();
-        }
+        itemID = ItemDefinition.unnotedId(itemID);
         for (let k = 0; k < this.TOTAL_BANK_TABS; k++) {
             if (k === this.BANK_SEARCH_TAB_INDEX) {
                 continue;
@@ -1477,6 +1485,15 @@ export class Bank extends ItemContainer {
             }
         }
         return 0;
+    }
+
+    /**
+     * Whether content may put things in the player's bank for them, a reward chest's Bank-all or what the inventory has
+     * no room for: as at a deposit box, a Bank PIN not yet entered doesn't matter, but an Ultimate Ironman has no bank.
+     * One who may not is told, and what was meant for the bank must stay where it is or go to the ground.
+     */
+    public static takesDeliveries(player: Player): boolean {
+        return getPluginManager().emitCanBank(player, "deposit-box") !== false;
     }
 
     /** Whether the bank holds at least `item`'s amount of its id (a note's item), in every tab together. */
@@ -1571,6 +1588,7 @@ export class Bank extends ItemContainer {
         if (opening) {
             Sounds.sendSound(this.getPlayer(), Sound.CONTAINER_OPEN);
             getPluginManager().emitCustomEvent(Bank.OPENED_EVENT, { player });
+            player.settleFacingOnInteractingNpc();
         }
 
         return this;

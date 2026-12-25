@@ -302,8 +302,11 @@ function createMill(api, ctx) {
       fight.tick(player, state);
     };
     stagehand.at(player, state, 1, () => {
-      if (first) S.play(player, N.ZANIK_7, [S.say("Zanik", "It worked! Now we've just got to deal with Sigmund!")]);
+      if (first) S.talk(player, N.ZANIK_7, `${P}arriving-in-the-water-mill-cellar`);
       else if (stage === STAGE.MACHINE_SMASHED) S.talk(player, N.ZANIK_7, `${P}leaving-and-returning-to-the-water-mill-cellar`);
+      else if (stage === STAGE.SIGMUND_DEFEATED) {
+        S.talk(player, N.ZANIK_7, `${P}leaving-and-returning-to-the-water-mill-cellar-before-smashing-the-machine`);
+      }
       else if (stage === STAGE.MILL) S.talk(player, N.ZANIK_7, `${P}re-entering-the-water-mill-cellar`);
       loop();
     });
@@ -456,12 +459,14 @@ function createMill(api, ctx) {
     stagehand.speak(player, state, N.ZANIK_7, steps, () => {
       const lit = hasLightSource(player);
       const room = ctx.freeSlots(player) > 0;
+      stagehand.closeChat(player);
       ctx.complete(player);
       // With the completion, so a logout in the fade cannot lose it; she says so once the cave is in sight.
       if (!lit && room) player.getInventory().adds(ItemIdentifiers.LIT_TORCH, 1);
       Scenes.fade(player, true);
       stagehand.at(player, state, 3, () => {
-        stagehand.leave(player, state, lit || room ? HOME : REAL_CELLAR);
+        // The scroll and its box stay up through the move (rsprox.com a3ea7b13567246248821e3962dc67445 ticks 2722-2739).
+        stagehand.leave(player, state, lit || room ? HOME : REAL_CELLAR, { keepChat: true });
         Scenes.later(player, 1, () => {
           stagehand.cinematic(player, false);
           Scenes.fade(player, false);

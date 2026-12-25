@@ -30,8 +30,8 @@ const FIRST_WORN_OPTION_CLICK = 2;
 let core;
 let I;
 let raidDeaths = 0;
-/** Enough ticks for a player death to resolve (four after animation 836 starts, 18a208f32). */
-const DEATH_TICKS = 6;
+/** Enough ticks for a player death to resolve (seven after the blow, four after animation 836 starts). */
+const DEATH_TICKS = 8;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -182,7 +182,7 @@ test("the admin and save commands address the league character on a league world
     exists: (name, profile) => (calls.push(["exists", name, profile]), false),
     supportsHistory: () => true,
     listSnapshots: (name, limit, profile) => (calls.push(["listSnapshots", name, limit, profile]), [snapshot]),
-    restoreSnapshot: (name, id, options, profile) => (calls.push(["restoreSnapshot", name, id, profile]), { snapshot, pending: false }),
+    restoreSnapshot: (name, id, profile) => (calls.push(["restoreSnapshot", name, id, profile]), snapshot),
     resolveFilePath: (name, profile) => (calls.push(["resolveFilePath", name, profile]), path.join(__dirname, "nowhere", profile, `${name}.json`)),
     requestSave() {},
     cancelRequestedSave() {},

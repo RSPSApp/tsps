@@ -1,4 +1,4 @@
-// The clan packets in the SDK's client mirror (plugins/player-sdk/Frames.PlayerSdk.js applyClan): sdk.client.read.getClan,
+// The clan packets in the SDK's client mirror (plugins/player-sdk/client/mirror/Frames.PlayerSdk.js applyClan): sdk.client.read.getClan,
 // sdk.client.queries.getGroup (what the Group Ironman tab draws), sdk.client.queries.accountMode (the ironman varbit), and group chat in getChat.
 // Run after `yarn build`: node --test tests/player-sdk-clan.test.cjs
 
@@ -57,7 +57,7 @@ test("clan settings and channel keep signed guest ranks and the missing owner sl
   chat.users[0].rank = -1;
   const frame = P.encodeClanSettingsFull(GIM, cfg);
   const mirror = { clans: {} };
-  require("../plugins/player-sdk/Frames.PlayerSdk").applyClan(mirror, frame);
+  require("../plugins/player-sdk/client/mirror/Frames.PlayerSdk").applyClan(mirror, frame);
   assert.equal(mirror.clans[GIM].settings.ownerSlot, -1);
   await s.send(frame);
   await s.send(P.encodeClanChannelFull(GIM, chat));

@@ -240,7 +240,7 @@ test("a pass-through close timer does not repopulate a destroyed private area", 
     "the close task does not restore the closed loc into the destroyed world index");
 });
 
-test("Living lower door: Bind landing on the delayed commit cancels Open without sound or loc swap", async (t) => {
+test("Living lower door: Bind cast before the delayed commit cancels Open without sound or loc swap", async (t) => {
   settle();
   assert.ok(isShut());
   const opener = nativeActor(t, [DOOR.x - 1, DOOR.y + 3], true);
@@ -273,7 +273,7 @@ test("Living lower door: Bind landing on the delayed commit cancels Open without
     if (opener.player.getTimers().has(core.TimerKey.FREEZE)) freezeCycle = core.World.getProcessCycle();
   }
   assert.ok(Number.isInteger(freezeCycle), "the native Bind hit lands on the opener");
-  assert.equal(freezeCycle, arrivalCycle + 2, "Bind lands on the delayed commit turn");
+  assert.equal(freezeCycle, arrivalCycle + 1, "Bind holds on the cast turn, before the delayed door commit");
   assert.equal(at(opener.player)[0], DOOR.x - 1, "the frozen opener cannot cross the west edge");
   assert.ok(isShut(), "the door remains closed when the crossing step is refused");
   assert.deepEqual(opener.sounds.filter(([, id]) => id === 62), [], "a failed crossing produces no Open sound");

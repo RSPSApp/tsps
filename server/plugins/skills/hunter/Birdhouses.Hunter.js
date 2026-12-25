@@ -1,7 +1,7 @@
 "use strict";
 
 const ValueWarning = require("../../interface/ValueWarning");
-const { H, ANIM, level, requireLevel, hasTool, nearby, roll, exchange, drop, xp, begin } = require("./Context.Hunter");
+const { H, ANIM, level, requireLevel, hasTool, nearby, roll, exchange, drop, xp, begin, active } = require("./Context.Hunter");
 const ATTRIBUTE = "hunter.birdhouses";
 const DURATION = 50 * 60 * 1000;
 const SEEDS = 10;
@@ -10,6 +10,8 @@ const BIRDS = 10;
 const FEATHERS = [30, 40, 50, 60];
 const PICKUP_SOUND = 2433;
 const MAKE_SOUND = 2605;
+// skillmulti's mode for a "Which ... would you like?" (rsprox 243/923350 t2079, the chompy hats).
+const LOGS_MENU_MODE = 33;
 // Hunter actions reset the player's animation before finishing; -1 starts none of its own.
 const NO_ANIMATION = -1;
 const bases = new Map();
@@ -152,10 +154,27 @@ function use(event) {
   else seed(event.player, event.object, event.itemId);
 }
 
-/** The best tier the player's logs, Hunter and Crafting levels allow. */
-function logTier(player) {
-  return [...H.data.birdhouses].reverse().find(t => player.getInventory().contains(t.logs)
+/** The tiers the player's logs, Hunter and Crafting levels allow, the lowest first. */
+function logTiers(player) {
+  return H.data.birdhouses.filter(t => player.getInventory().contains(t.logs)
     && level(player) >= t.level && level(player, H.core.Skill.CRAFTING) >= t.crafting);
+}
+
+/**
+ * Wiki (Bird house trapping, on Reset): "If the player has multiple types of logs in their inventory, there will
+ * still be a prompt for the type of log to use." `run(tier)` gets the one picked, or null with nothing to ask.
+ * Ours: the menu and its words, only logs the player can build with being listed, and Reset asking before it
+ * empties the house, so that closing the menu changes nothing.
+ */
+function askLogs(player, object, run) {
+  const tiers = logTiers(player);
+  if (tiers.length < 2) { run(null); return; }
+  player.getPacketSender().sendCreationMenu(new H.core.CreationMenu("Which logs would you like to use?", tiers.map(t => t.logs), {
+    execute(logs) {
+      player.getPacketSender().sendInterfaceRemoval();
+      if (active(player) && nearby(player, object)) run(tiers.find(t => t.logs === logs));
+    },
+  }, { mode: LOGS_MENU_MODE, maxAmount: 1, lastAmount: 1 }));
 }
 
 /** Gives a clockwork held back for a rebuild to the player, or drops it when the bag is full. */
@@ -167,13 +186,20 @@ function returnClockwork(player) {
 /**
  * Captures (recording 716): birdhouse_make, the birdhouse made two ticks later and placed a tick after that.
  * Reset passes `heldClockwork` when the emptied house's clockwork found no free slot: it goes straight
- * into the new house, and is given back (or dropped) if the rebuild stops.
+ * into the new house, and is given back (or dropped) if the rebuild stops. `chosen` is the tier whose
+ * logs were picked (askLogs). Without one there was nothing to ask at the click: if a carried birdhouse has gone since
+ * and several kinds of logs could take its place, they are asked about now (ours).
  */
-function makeAndPlace(player, object, delay = 0, heldClockwork = false) {
+function makeAndPlace(player, object, chosen, delay = 0, heldClockwork = false) {
   const I = H.core.ItemIdentifiers;
   const giveBack = heldClockwork ? () => returnClockwork(player) : undefined;
   const making = () => {
-    const tier = logTier(player);
+    // Reset only (Build has placed it by now): a carried birdhouse goes before the logs (Wiki: Bird house trapping).
+    const carried = chosen ? null : carriedTier(player);
+    if (carried) { place(player, object, carried); giveBack?.(); return; }
+    const tiers = logTiers(player);
+    if (!chosen && tiers.length > 1) { giveBack?.(); askLogs(player, object, pick => makeAndPlace(player, object, pick)); return; }
+    const tier = chosen ? tiers.find(t => t === chosen) : tiers.at(-1);
     const fail = message => { player.sendMessage(message); giveBack?.(); };
     if (!tier) { fail("You need logs to make a birdhouse."); return; }
     if (!hasTool(player, I.HAMMER) || !hasTool(player, I.CHISEL)) { fail("You need a hammer and a chisel."); return; }
@@ -190,15 +216,22 @@ function makeAndPlace(player, object, delay = 0, heldClockwork = false) {
   else make();
 }
 
-/** Wiki: a carried birdhouse is used first; otherwise one is made from logs on the spot. */
+/** The best birdhouse in the bag that the player's Hunter level can place. */
+function carriedTier(player) {
+  return H.data.birdhouses.findLast(t => player.getInventory().contains(t.item) && level(player) >= t.level);
+}
+
+/**
+ * Wiki: a carried birdhouse is used first; otherwise one is made from logs on the spot. Ours: one above the player's
+ * Hunter level is passed over for logs they can use, as on Reset, and refused only when there are none.
+ */
 function build({ player, object }) {
   if (!bases.has(object.getId())) return false;
   if (!nearby(player, object)) return true;
-  const carried = H.data.birdhouses.filter(t => player.getInventory().contains(t.item));
-  const tier = [...carried].reverse().find(t => level(player) >= t.level);
+  const tier = carriedTier(player);
   if (tier) place(player, object, tier);
-  else if (carried.length) player.sendMessage("You do not have a birdhouse with the required hunter level to build here.");
-  else makeAndPlace(player, object);
+  else if (!logTiers(player).length && H.data.birdhouses.some(t => player.getInventory().contains(t.item))) player.sendMessage("You do not have a birdhouse with the required hunter level to build here.");
+  else askLogs(player, object, chosen => makeAndPlace(player, object, chosen));
   return true;
 }
 
@@ -258,9 +291,12 @@ function loot(player, state) {
         clue = tier; break;
       }
       if (clue) {
-        const boxes = require("./Context.Hunter").questComplete(player,"x_marks_the_spot");
-        result.push([I[`${boxes ? "SCROLL_BOX" : "CLUE_NEST"}_${clue}_`],1]);
-        if (boxes) drop(player,[[I.BIRD_NEST_6,1]],player.getLocation());
+        const nest = I[`CLUE_NEST_${clue}_`], id = require("./Context.Hunter").clueItem(player, nest);
+        result.push([id,1]);
+        // Rev 241-242 rsprox.com captures (3a01727a t2659/t22950, f25e2442 t588, b5d86f7d t5609):
+        // when the clue comes as a scroll box, the accompanying empty bird nest enters the
+        // inventory (falling back to the ground only when full) and counts once in the summary.
+        if (id !== nest) result.push([I.BIRD_NEST_6,1]);
         clueGiven = true; continue;
       }
     }
@@ -274,7 +310,7 @@ function loot(player, state) {
 
 function nests(items) {
   const count = items.filter(([id]) => /^(Bird|Clue) nest/.test(H.core.ItemDefinition.forId(id).getName())).length;
-  return count === 1 ? "a nest" : `${count} nests`;
+  return count === 0 ? "" : count === 1 ? "a nest, " : `${count} nests, `;
 }
 
 /**
@@ -282,14 +318,15 @@ function nests(items) {
  * the floor, the loot and one summary message). Reset then makes and places a new one from logs,
  * reusing the clockwork: the logs are checked two ticks after the empty (recording 716).
  */
-function collect(event, destroy = false, rebuild = false) {
+function collect(event, { destroy = false, rebuild = false, logs = null } = {}) {
   const { player, object } = event;
   if (!bases.has(object.getId())) return false;
   if (!nearby(player, object)) return true;
   const state = houses(player)[object.getId()];
   if (!valid(state)) return true;
   if (!destroy && !ready(state)) {
-    player.sendMessage(state.seeds < SEEDS ? "The birdhouse needs more seeds." : `The birdhouse will be ready in ${Math.ceil((state.filled + DURATION - Date.now()) / 60000)} minutes.`);
+    if (state.seeds < SEEDS) player.sendMessage("The birdhouse needs more seeds.");
+    else warnEarly(event, state, () => collect(event, { destroy: !ready(state) }));
     return true;
   }
   begin(player, 1, NO_ANIMATION, () => {
@@ -305,22 +342,66 @@ function collect(event, destroy = false, rebuild = false) {
       else drop(player, [item], player.getLocation());
     }
     sync({ player });
-    if (destroy) { player.sendMessage("You dismantle the birdhouse and recover the clockwork."); return; }
+    if (destroy) {
+      player.sendMessage("You dismantle the birdhouse and recover the clockwork.");
+      if (rebuild) makeAndPlace(player, object, logs, 2, held);
+      return;
+    }
     drop(player, [[H.core.ItemIdentifiers.RAW_BIRD_MEAT, BIRDS]], player.getLocation());
     const hunterXp = H.data.birdhouses[state.tier].xp;
     xp(player, hunterXp, "birdhouse");
     const feathers = items.find(([id]) => id === H.core.ItemIdentifiers.FEATHER)[1];
-    player.sendMessage(`You dismantle and discard the trap, retrieving ${nests(items)}, ${BIRDS} dead birds, ${feathers} feathers and ${hunterXp} Hunter XP.`);
+    // Rev 241-242 rsprox.com captures (fbeb42e0 t8467/t8650, 835c79e4 t4181, 0b5d4661 t6307, aef823aa t362):
+    // dismantle summary is filterable spam chat and omits the nest clause when zero nests are retrieved.
+    player.getPacketSender().sendTypedMessage(
+      H.core.ChatType.SPAM,
+      `You dismantle and discard the trap, retrieving ${nests(items)}${BIRDS} dead birds, ${feathers} feathers and ${hunterXp} Hunter XP.`
+    );
     // `birdhouse:emptied` { player }: a filled birdhouse dismantled for its catch (a league's "Dismantle 20 Filled Bird Houses"), not the empty one's destroy above.
     H.api.emitCustomEvent("birdhouse:emptied", { player });
-    if (rebuild) makeAndPlace(player, object, 2, held);
+    if (rebuild) makeAndPlace(player, object, logs, 2, held);
   });
   return true;
 }
 
+/**
+ * Wiki (Bird house trapping): emptying a house before it is ready saves the clockwork but loses the house, its
+ * seeds and its catch, and "a warning message is given". Ours: the warning's words, after the seed warning's, and
+ * the same warning on Reset, which then rebuilds. A house that got ready while the warning stood is emptied as usual.
+ */
+function warnEarly({ player, object }, state, proceed) {
+  const minutes = Math.ceil((state.filled + DURATION - Date.now()) / 60000);
+  ValueWarning.confirm(H.core, player, {
+    itemId: H.data.birdhouses[state.tier].item,
+    text: `The birdhouse won't be ready for another ${minutes} minute${minutes === 1 ? "" : "s"}.<br>`
+      + "Emptying it now only saves the clockwork: <col=7f0000>the house, its seeds and its catch are lost</col>.",
+    title: "Empty the birdhouse early?",
+    yes: "Empty it.",
+    no: "No, leave it.",
+    proceed: () => { if (stands(player, object, state)) proceed(); },
+  });
+}
+
+/** Whether the player is still beside the same house, for an answer that comes later. */
+function stands(player, object, state) {
+  return active(player) && nearby(player, object) && houses(player)[object.getId()] === state;
+}
+
 function empty(event) { return collect(event); }
-function reset(event) { return collect(event, false, true); }
-function dismantle(event) { return collect(event, true); }
+function dismantle(event) { return collect(event, { destroy: true }); }
+
+function reset(event) {
+  const { player, object } = event;
+  const state = bases.has(object.getId()) && nearby(player, object) ? houses(player)[object.getId()] : null;
+  if (!valid(state) || state.seeds < SEEDS) return collect(event, { rebuild: true });
+  const refill = logs => {
+    if (stands(player, object, state)) collect(event, { destroy: !ready(state), rebuild: true, logs });
+  };
+  const rebuild = () => (carriedTier(player) ? refill(null) : askLogs(player, object, refill));
+  if (ready(state)) rebuild();
+  else warnEarly(event, state, rebuild);
+  return true;
+}
 
 /** Seeds: the seed level only (captures 545, 1863, 1875); seeds go in by using them on the house. */
 function seeds({ player, object }) {

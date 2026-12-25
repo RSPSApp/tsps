@@ -637,6 +637,21 @@ test("Thorns leaves a task-only monster alone off task, with no XP (rsprox 237/0
   assert.ok(xp > 0);
 });
 
+test("Thorns on an NPC nothing hurts (NPC.setTakesNoDamage) pays no XP", () => {
+  const player = character("pact-thorns-unhurt", { pacts: { [effect("thorns_damage")]: 1 } });
+  shield(player, ITEMS.runeKiteshield);
+  let xp = 0;
+  player.getSkillManager().addExperience = (_skill, amount) => { xp += amount; };
+  const attacker = giant();
+  const attack = () => hooks.onCombatHitResolved({ attacker, target: player, hit: landed(core.CombatType.MELEE, [splat(0)]) });
+  attacker.isTakingNoDamage = () => true;
+  attack();
+  assert.equal(xp, 0);
+  attacker.isTakingNoDamage = () => false;
+  attack();
+  assert.ok(xp > 0, "any other NPC pays it");
+});
+
 test("Thorns pays the current melee style's XP; Attack off a melee weapon or autocasting (rsprox captures)", () => {
   const xp = (player) => {
     const gained = {};

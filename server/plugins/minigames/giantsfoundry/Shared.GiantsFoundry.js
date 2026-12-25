@@ -321,17 +321,18 @@ function statement(player, text) {
   ));
 }
 
-function playerSays(player, text) {
+function playerSays(player, text, expression) {
   const { DialogueChainBuilder, PlayerDialogue, EndDialogue } = core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new PlayerDialogue(0, text),
+    new PlayerDialogue(0, text, expression),
     new EndDialogue(1),
   ));
 }
 
-function kovacSays(player, text, then = null) {
+/** Kovac's line, with chat-head animation `expression` (the calm one when left out), then `then`. */
+function kovacSays(player, text, then = null, expression = undefined) {
   const { DialogueChainBuilder, NpcDialogue, EndDialogue, ActionDialogue } = core();
-  const chain = new DialogueChainBuilder().add(new NpcDialogue(0, NPC.KOVAC, text));
+  const chain = new DialogueChainBuilder().add(new NpcDialogue(0, NPC.KOVAC, text, undefined, expression));
   if (then) chain.add(new ActionDialogue(1, { execute: then }));
   else chain.add(new EndDialogue(1));
   player.getDialogueManager().startDialogues(chain);

@@ -159,9 +159,13 @@ function talkTo(event) {
   return true;
 }
 
+const ELISE_HAS_ROOM = "HpdHuW";
+const ELISE_NO_ROOM = "1Rebay";
+
 /** "<NPC> gives you another ...": the highest claimed tier's item, when none is owned. */
 function reclaim(action) {
-  if (action.kind !== "message" || !/gives you (another|some more)/i.test(String(action.text ?? ""))) return;
+  // Elise's is an action step; a message step is emitted twice, as an action and as kind "message".
+  if ((action.kind !== "message" && action.step?.type !== "action") || !/gives you (another|some more)/i.test(String(action.text ?? ""))) return;
   const diary = BY_NPC.get(action.definition?.getName?.());
   if (!diary) return;
   const { player } = action;
@@ -172,8 +176,16 @@ function reclaim(action) {
   player.sendMessage(String(action.text));
 }
 
+/** Elise's two answers to "Can I have another Rada's blessing?", by room for it. */
+function blessingRoom({ player, stepId }) {
+  if (stepId === ELISE_HAS_ROOM) return player.getInventory().getFreeSlots() > 0;
+  if (stepId === ELISE_NO_ROOM) return player.getInventory().getFreeSlots() < 1;
+  return null;
+}
+
 module.exports = function attachRewards(api) {
   pluginApi = api;
+  api.onNpcDialogueCondition(blessingRoom);
   api.onNpcsInteraction(REWARD_NPCS, { "Talk-to": talkTo });
   api.onCustomEvent("npc-dialogue:action", reclaim);
 };

@@ -139,13 +139,94 @@ test('Scry Mode: a pick views the destination, then counts the players there and
   assert.equal(House.houseFor(f.p), null, 'the view is outside the house');
   assert.deepEqual(at(f), [3219, 3217, 0]);
   assert.equal(f.p.getPacketSender().isChatboxInterface(229), true);
+  // rsprox 2901 tick 552 / 2899 tick 1036: the view tick hides the player and transforms them into NPC 716.
+  assert.equal(f.p.isAppearanceHidden(), true);
+  assert.equal(f.p.getNpcTransformationId(), 716);
+  core.TaskManager.process();
+  // 2901 tick 555: still hidden, transform cleared.
+  assert.equal(f.p.isAppearanceHidden(), true);
+  assert.equal(f.p.getNpcTransformationId(), -1);
   const overlay = core.CacheDefinitions.getInterfaceId('poh_scrying_pool');
   assert.ok(overlay > 0);
   await continueBox(f);
   assert.ok(f.messages.includes('You see no adventurers in the area.'), f.messages.join(' | '));
   for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
   assert.ok(House.houseFor(f.p), 'back in the house');
+  // 2901 tick 557: visible again.
+  assert.equal(f.p.isAppearanceHidden(), false);
+  assert.equal(f.p.getNpcTransformationId(), -1);
+  assert.equal(f.p.isUntargetable(), false);
 });
+
+test('Scry Mode: a player hidden before the view stays hidden afterwards', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  f.p.setAppearanceHidden(true);
+  f.p.setNpcTransformationId(1);
+  await scryOn(f);
+  await pause(f, 'rows1', 0);
+  assert.equal(f.p.isAppearanceHidden(), true);
+  await continueBox(f);
+  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  assert.ok(House.houseFor(f.p), 'back in the house');
+  assert.equal(f.p.isAppearanceHidden(), true);
+  assert.equal(f.p.getNpcTransformationId(), 1);
+});
+
+test('Scry Mode: the view closes the side tabs and ignores a world click', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  const sender = f.p.getPacketSender(), closed = [];
+  const closeSub = sender.closeSubInterface.bind(sender);
+  t.mock.method(sender, 'closeSubInterface', (uid, ...rest) => { closed.push(uid); return closeSub(uid, ...rest); });
+  await scryOn(f);
+  await pause(f, 'rows1', 0);
+  // rsprox 2901 tick 552: combat, skills, inventory and the other side tabs close.
+  assert.ok(closed.includes((161 << 16) | 76), JSON.stringify(closed));
+  assert.equal(f.p.isUntargetable(), true);
+  const viewAt = at(f);
+  await f.conn.dispatch([{ type: 'move', worldX: viewAt[0] + 1, worldY: viewAt[1], modifierFlags: 0, run: false }]);
+  f.conn.processTurnPackets();
+  core.TaskManager.process();
+  assert.deepEqual(at(f), viewAt);
+  await continueBox(f);
+  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  assert.ok(House.houseFor(f.p), 'back in the house');
+  assert.equal(f.p.isUntargetable(), false);
+});
+
+test('Scry Mode: a death during the view ends it and shows the player', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  f.p.setAppearanceHidden(true);
+  f.p.setNpcTransformationId(1);
+  await scryOn(f);
+  await pause(f, 'rows1', 0);
+  assert.equal(f.p.isAppearanceHidden(), true);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false);
+  f.p.appendDeath();
+  assert.equal(f.p.isAppearanceHidden(), false);
+  assert.equal(f.p.getNpcTransformationId(), -1);
+  for (let tick = 0; tick < 50; tick++) core.TaskManager.process();
+  assert.equal(f.p.isAppearanceHidden(), false, 'and stays shown');
+  assert.equal(f.p.isDyingReturn(), false, 'a safe death, by the house\'s rules');
+  assert.ok(f.p.getHitpoints() > 0);
+});
+
+for (const wait of [0, 1, 2, 3]) {
+  test(`Scry Mode: a pick ${wait} ticks into a teleport starts no view`, async t => {
+    const f = actor(t, { slots: ['lumbridge teleport'] });
+    const tablet = core.ItemIdentifiers.VARROCK_TELEPORT;
+    f.p.getInventory().add(new core.Item(tablet, 1), false);
+    await scryOn(f);
+    await f.conn.dispatch([{ type: 'inventory_action', widgetId: 3214, slot: 0, itemId: tablet, optionIndex: 0, option: 'Break' }]);
+    f.conn.processTurnPackets();
+    assert.equal(f.p.isTeleportingReturn(), true, 'the tablet is broken');
+    for (let tick = 0; tick < wait; tick++) core.TaskManager.process();
+    await pause(f, 'nexus_model');
+    for (let tick = 0; tick < 8; tick++) { core.TaskManager.process(); PM.emitPlayerProcess({ player: f.p }); }
+    assert.ok(within(at(f), [3213, 3424, 0], 5), at(f).join());
+    assert.equal(f.p.isUntargetable(), false);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
 
 test('Scry Mode: other players near the view are counted', async t => {
   const f = actor(t, { slots: ['falador teleport'] });
@@ -154,6 +235,7 @@ test('Scry Mode: other players near the view are counted', async t => {
   await scryOn(f);
   await pause(f, 'rows1', 0);
   assert.deepEqual(at(f), [2960, 3385, 0]);
+  assert.equal(f.p.isAppearanceHidden(), true);
   await continueBox(f);
   assert.ok(f.messages.includes('You see 2 adventurers in the area.'), f.messages.join(' | '));
 });
@@ -185,6 +267,19 @@ test('Scry Mode: building mode refuses it and a Wilderness destination only coun
   assert.ok(f.messages.includes('You see no adventurers in the area.'));
   assert.equal(f.p.getInterfaceId(), -1);
   assert.ok(House.houseFor(f.p), 'no view of the Wilderness');
+});
+
+// rsprox 239/04260: Teleport Menu rows and keys are enabled 0-40 (rev 230 captures used 0-30).
+test('nexus Teleport Menu enables destination rows 0-40', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  const sender = f.p.getPacketSender(), flags = [];
+  const range = sender.sendInterfaceFlagsRange.bind(sender);
+  t.mock.method(sender, 'sendInterfaceFlagsRange', (uid, ...args) => { flags.push([uid, ...args]); return range(uid, ...args); });
+  objectAction(f, 'teleport menu');
+  const rows = core.CacheDefinitions.getComponentId('telenexus_teleport:rows1');
+  const keys = core.CacheDefinitions.getComponentId('telenexus_teleport:key_listeners');
+  assert.ok(flags.some(([uid, from, to]) => uid === rows && from === 0 && to === 40), JSON.stringify(flags));
+  assert.ok(flags.some(([uid, from, to]) => uid === keys && from === 0 && to === 40), JSON.stringify(flags));
 });
 
 test('nexus teleports land anywhere in the spell\'s 5x5 square', async t => {
@@ -317,7 +412,7 @@ test('nexus forged absent-parent alternate cannot travel even with all rewards',
   objectAction(f, 'teleport'); for(let i=0;i<3;i++)core.TaskManager.process(); assert.equal(House.houseFor(f.p), f.house);
 });
 
-test('nexus guest uses their own rewards and saved choices, not host rewards/default', async t => {
+test('nexus guest uses their own rewards and the host destinations, not host rewards or the guest slots', async t => {
   const host = actor(t, { slots: ['varrock teleport'] });
   host.p.setAttribute('achievement-diaries:rewards', { varrock: ['elite'] });
   host.p.setAttribute('construction:nexus', { slots: [idOf('varrock teleport')], left: 151 });
@@ -325,12 +420,146 @@ test('nexus guest uses their own rewards and saved choices, not host rewards/def
   p.moveTo(new core.Location(2542,3096,0)); p.setNeedsPlacement(false);
   House.visitHouse(p, host.p.getUsername(), 6);
   assert.equal(House.houseFor(p), host.house);
-  p.setAttribute('construction:nexus', { slots: [idOf('varrock teleport')], left: 0 });
+  p.setAttribute('construction:nexus', { slots: [idOf('lumbridge teleport')], left: 0 });
   const guest = { ...host, p, conn };
   objectAction(guest, 'teleport menu'); await pause(guest, 'rows2', 0); assert.equal(House.houseFor(p), host.house);
   p.setAttribute('achievement-diaries:rewards', { varrock: ['medium'] });
   host.p.setAttribute('achievement-diaries:rewards', {});
   await pause(guest, 'rows2', 0); assert.equal(House.houseFor(p), null); assert.ok(within(at(guest), [3163,3478,0], 2));
+});
+
+test('nexus guest sees the host destinations and left-click option', t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  const varrock = idOf('varrock teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock], left: varrock });
+  const { p } = connect(t, `pohscryguest${++actorIndex}`);
+  const lumbridge = idOf('lumbridge teleport');
+  p.setAttribute('construction:nexus', { slots: [lumbridge], left: lumbridge });
+  const slot1 = core.CacheDefinitions.getVarbitId('poh_nexus_tele_1');
+  const leftClick = core.CacheDefinitions.getVarbitId('poh_nexus_left_click');
+  p.getPacketSender().sendVarbit(slot1, lumbridge);
+  p.getPacketSender().sendVarbit(leftClick, lumbridge);
+  const sent = [];
+  const sender = p.getPacketSender(), sendObject = sender.sendObject.bind(sender);
+  t.mock.method(sender, 'sendObject', (object, ops, opFlags) => { sent.push({ id: object.getId(), ops, opFlags }); return sendObject(object, ops, opFlags); });
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  assert.equal(House.houseFor(p), host.house);
+  assert.equal(p.getPacketSender().getVarbit(slot1), lumbridge);
+  assert.equal(p.getPacketSender().getVarbit(leftClick), lumbridge);
+  assert.ok(sent.some(entry => entry.id === host.object.getId() && entry.ops?.[0] === 'Varrock'), JSON.stringify(sent));
+  assert.deepEqual(p.getAttribute('construction:nexus'), { slots: [lumbridge], left: lumbridge });
+});
+
+test('nexus guest Teleport Menu lists the host destinations', async t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  const varrock = idOf('varrock teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock], left: varrock });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.setAttribute('construction:nexus', { slots: [idOf('lumbridge teleport')], left: 0 });
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport menu');
+  assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1_temp')), varrock);
+  await pause(guest, 'rows1', 0);
+  assert.equal(House.houseFor(p), null);
+});
+
+test('nexus guest left-click uses the host destination', t => {
+  const host = actor(t, { slots: ['lumbridge teleport'] });
+  const lumbridge = idOf('lumbridge teleport');
+  host.p.setAttribute('construction:nexus', { slots: [lumbridge], left: lumbridge });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  const varrock = idOf('varrock teleport');
+  p.setAttribute('construction:nexus', { slots: [varrock], left: varrock });
+  const slot1 = core.CacheDefinitions.getVarbitId('poh_nexus_tele_1');
+  const leftClick = core.CacheDefinitions.getVarbitId('poh_nexus_left_click');
+  p.getPacketSender().sendVarbit(slot1, varrock);
+  p.getPacketSender().sendVarbit(leftClick, varrock);
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport');
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  assert.equal(House.houseFor(p), null);
+  assert.equal(p.getPacketSender().getVarbit(slot1), varrock);
+  assert.equal(p.getPacketSender().getVarbit(leftClick), varrock);
+});
+
+test('nexus guest menu pick uses the slots the menu opened with', async t => {
+  const host = actor(t, { slots: ['varrock teleport', 'falador teleport'] });
+  const varrock = idOf('varrock teleport'), falador = idOf('falador teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock, falador], left: 0 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport menu');
+  host.p.setAttribute('construction:nexus', { slots: [falador, varrock], left: 0 });
+  await pause(guest, 'rows1', 0);
+  assert.equal(House.houseFor(p), null);
+  const landing = Nexus.destinations().get(varrock).tile;
+  assert.ok(within(at(guest), [landing.getX(), landing.getY(), landing.getZ()], 3));
+});
+
+test('nexus guest menu pick does not use a destination the owner has removed', async t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  const varrock = idOf('varrock teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock], left: 0 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport menu');
+  host.p.setAttribute('construction:nexus', { slots: [], left: 0 });
+  await pause(guest, 'rows1', 0);
+  assert.equal(House.houseFor(p), host.house);
+});
+
+test('nexus guest alternate pick uses the slots the menu opened with', async t => {
+  const host = actor(t, { slots: ['varrock teleport', 'camelot teleport'] });
+  const varrock = idOf('varrock teleport'), camelot = idOf('camelot teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock, camelot], left: 0 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.setAttribute('achievement-diaries:rewards', { varrock: ['medium'] });
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport menu');
+  host.p.setAttribute('construction:nexus', { slots: [camelot, varrock], left: 0 });
+  await pause(guest, 'rows2', 0);
+  assert.equal(House.houseFor(p), null);
+  assert.ok(within(at(guest), [3163, 3478, 0], 2));
+});
+
+test('nexus guest Configuration is refused with the portal line and the nexus tier', t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  const messages = [];
+  const send = p.sendMessage.bind(p);
+  p.sendMessage = (message, ...rest) => { messages.push(message); return send(message, ...rest); };
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'configuration');
+  assert.deepEqual(messages, ['This is not your portal to configure.']);
+  assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_id')), 1);
+  assert.notEqual(p.getInterfaceId(), core.CacheDefinitions.getInterfaceId('telenexus'));
+  assert.equal(House.houseFor(p), host.house);
+});
+
+test('nexus guest left-click of a diary alternate they lack opens the Teleport Menu', t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  host.p.setAttribute('construction:nexus', { slots: [idOf('varrock teleport')], left: 151 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport');
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  assert.equal(House.houseFor(p), host.house);
+  assert.equal(p.getInterfaceId(), core.CacheDefinitions.getInterfaceId('telenexus_teleport'));
 });
 async function configAction(f, name, slot = -1) {
   const widgetId = core.CacheDefinitions.getComponentId(`telenexus:${name}`);

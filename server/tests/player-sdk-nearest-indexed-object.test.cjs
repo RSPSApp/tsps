@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const os = require("node:os");
 const path = require("node:path");
 const { scenario } = require("./helpers/scenario.cjs");
-const ObjectIndex = require("../plugins/player-sdk/ObjectIndex.PlayerSdk");
+const ObjectIndex = require("../plugins/player-sdk/data/ObjectIndex.PlayerSdk");
 
 const LOG_BALANCE = 23145;
 const regionOf = (x, y) => ((x >> 6) << 8) + (y >> 6);

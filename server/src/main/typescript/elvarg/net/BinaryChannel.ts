@@ -1,6 +1,7 @@
 import { isIP, Socket } from "net";
 import type { IncomingMessage } from "http";
 import { RawData, WebSocket } from "ws";
+import { TrustedProxies } from "./TrustedProxies";
 
 export const MAX_GAME_MESSAGE_BYTES = 64 * 1024;
 
@@ -18,8 +19,8 @@ export interface BinaryChannel {
    */
   readonly sourceAddress?: string;
   /**
-   * Whether many players come from its address, so it names none of them: a TURN relay, a proxy
-   * on another host, the browser host or a headless client. The limit on wrong passwords then
+   * Whether many players come from its address, so it names none of them: a TURN relay, a trusted
+   * proxy that names no player, the browser host or a headless client. The limit on wrong passwords then
    * counts per account rather than per address (LoginLimiter.sharedAddressKey).
    */
   readonly sharedAddress?: boolean;
@@ -41,18 +42,22 @@ export class WebSocketBinaryChannel implements BinaryChannel {
 
   public get remoteAddress(): string {
     const address = this.socketAddress;
-    const realIp = this.request?.headers["x-real-ip"];
-    // nginx overwrites this header; only a local proxy may supply player identity.
-    if (LOOPBACK.includes(address) && typeof realIp === "string" && isIP(realIp)) return realIp;
+    // nginx overwrites this header; only a local proxy, or one the operator listed, may supply
+    // player identity. Any client can send it, so from anywhere else it changes nothing.
+    if (LOOPBACK.includes(address) || TrustedProxies.includes(address)) return this.namedAddress ?? address;
+    if (this.request?.headers["x-real-ip"] !== undefined) TrustedProxies.warnUnlisted(address);
     return address;
   }
 
-  /**
-   * A proxy on another host (the RuneLite gateway run elsewhere) names its player in X-Real-IP,
-   * which isn't trusted from there, so every player behind it comes from the proxy's address.
-   */
+  /** A listed proxy that names no player: all of its players come from its address. */
   public get sharedAddress(): boolean {
-    return !LOOPBACK.includes(this.socketAddress) && this.request?.headers["x-real-ip"] !== undefined;
+    return this.namedAddress === undefined && TrustedProxies.includes(this.socketAddress);
+  }
+
+  /** The player's address by X-Real-IP, if it holds one; whether to believe it is up to the caller. */
+  private get namedAddress(): string | undefined {
+    const realIp = this.request?.headers["x-real-ip"];
+    return typeof realIp === "string" && isIP(realIp) ? realIp : undefined;
   }
 
   private get socketAddress(): string {

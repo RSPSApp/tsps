@@ -13,7 +13,9 @@
  * - Zamorak: the ice bridge. A swim (godwars_human_swim_double) under it; on the Zamorak side the
  *   area's evil drains Prayer.
  */
+const agilityWaived = require("../../skills/AgilityWaiver");
 const Common = require("./Common.GodWars");
+const MithGrapple = require("../../skills/agility/MithGrapple.Agility");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 function level(player, skill) {
@@ -83,7 +85,7 @@ function grapple(event) {
     { move: end, speed: [0, 21], ticks: 1 },
     { sound: pillar.landSound },
     { msg: { spam: "...and swing safely to the other side." } },
-  ]);
+  ], { onFinish: (completed) => { if (completed) MithGrapple.untie(Common.core, player); } });
   return true;
 }
 
@@ -96,7 +98,7 @@ function tieRope({ player, objectId }) {
   if (!rope) return false;
   const { crossings } = Common.data;
   if (player.getAttribute(Common.ropeAttribute(rope.varbit)) === true) return climbDownRope({ player, objectId });
-  if (level(player, "AGILITY") < crossings.ropeAgility) {
+  if (level(player, "AGILITY") < crossings.ropeAgility && !agilityWaived(Common.core, player)) {
     player.sendMessage(`You need an Agility level of ${crossings.ropeAgility} to climb down here.`);
     return true;
   }

@@ -26,6 +26,7 @@ const Flares = require("./Flares.Yama");
 const Hazards = require("./Hazards.Yama");
 const Attacks = require("./Attacks.Yama");
 const Domain = require("./Domain.Yama");
+const CombatAchievements = require("./CombatAchievements.Yama");
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
@@ -115,6 +116,7 @@ function begin(fight) {
     fight.hideHud();
     fall(fight, transition.landTicks - transition.fallTicks, () => {
       player.getPacketSender().sendVarbit(transition.phaseVarbit, 1);
+      CombatAchievements.exiled(fight);
       player.moveTo(fight.session.tile(transition.landing));
       player.setPositionToFace(fight.session.tile([transition.landing[0], transition.landing[1] + 5, 0]));
       spawnJudge(fight);
@@ -227,7 +229,7 @@ function sendSurges(fight) {
 function surgeHit(fight, surge) {
   surge.hit = true;
   const { player } = fight;
-  Hits.damage(player, Hits.randomInt(0, Common.data.judge.surge.maxHit));
+  Hits.damage(player, Hits.randomInt(0, Common.data.judge.surge.maxHit), { source: "fire" });
   player.performGraphicInSlot(2, Hits.graphic(Common.data.judge.surge.spot, { height: Common.data.judge.surge.spotHeight }));
   player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
 }
@@ -281,7 +283,10 @@ function fireball(fight, counted = true) {
   fight.at(spec.hitTicks, () => {
     if (!state.npc?.isRegistered()) return;
     const [px, py] = session.worldTile(player.getLocation());
-    if (px === tx && py === ty) Hits.damage(player, Hits.randomInt(...spec.damage));
+    if (px === tx && py === ty) {
+      Hits.damage(player, Hits.randomInt(...spec.damage), { source: "fire" });
+      player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
+    }
     const [jx, jy] = session.worldTile(state.npc.getLocation());
     if (tx >= jx && tx < jx + 3 && ty >= jy && ty < jy + 3) {
       const { HitDamage, HitMask } = Common.core;
@@ -299,25 +304,59 @@ function judgeHitRoll(roll) {
   roll.forceMaxHit = true;
 }
 
-function judgeHitModify({ npc, hit }) {
-  const fight = npc?.__yamaJudge;
-  if (!fight?.judge) return;
+/** Two protection prayers at once: Missiles always, with Melee or Magic (Wiki). */
+function praysAgainst(prayers, type) {
   const { CombatType } = Common.core;
-  const type = hit?.getCombatType?.();
-  if (!hit?.getAttacker?.()?.isPlayer?.()) return;
-  const prayers = fight.judge.prayers;
-  const blocked = type === CombatType.RANGED
+  return type === CombatType.RANGED
     || (type === CombatType.MELEE && prayers === "meleeRanged")
     || (type === CombatType.MAGIC && prayers === "rangedMagic");
-  if (blocked) {
-    for (const part of hit.getHits()) part.setDamage(0);
-    hit.updateTotalDamage?.();
-  }
-  const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : prayers;
-  if (next !== prayers) {
-    fight.judge.prayers = next;
-    npc.setHeadIcon(Common.data.judge.icons[next]);
-  }
+}
+
+/**
+ * "combat:attack-started": a melee or magic attack turns its prayer as it is made, not as it lands (940001: cast and icon 6
+ * at 322, 54 lands 325; slash and icon 7 at 327, 59 lands 328), so the next attack meets the new prayer even with the first
+ * still in the air. The style is the attack's own: a hit that comes with it, as Frostweaver's spear with a cast, turns
+ * nothing (ours: no recording has one).
+ */
+function judgeAttacked({ attacker, target, method }) {
+  const judge = target?.__yamaJudge?.judge;
+  if (!judge || !attacker?.isPlayer?.()) return;
+  const { CombatType, World } = Common.core;
+  const type = method.type();
+  judge.attack = { at: World.getProcessCycle(), type };
+  const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : judge.prayers;
+  if (next === judge.prayers) return;
+  judge.turned = { at: World.getProcessCycle(), from: judge.prayers };
+  judge.prayers = next;
+  target.setHeadIcon(Common.data.judge.icons[next]);
+}
+
+/**
+ * onNpcImmune: a player's hit of a style it prays against is a 0 as it is rolled. Every hit of one attack meets the prayer
+ * the attack began with. Prayer penetration, a league's or Grid Master's, lets its share through: 60% of the hit in 3347,
+ * 3386 and 3389 (casts at 131 and 132 pay for 152 and 68 before either lands: about 109 with the magic mastery's 40% for the
+ * wait, then with its 5% for one tick and times 0.6). An attack that gets through this way is not in the wrong style for
+ * Back so soon? (3285: the kill at 5618 earns it with nothing but a bow on both Judges, 37 to 43 a hit under icon 7).
+ */
+function judgeImmune(event) {
+  const fight = event.npc?.__yamaJudge;
+  const judge = fight?.judge;
+  if (!judge || !event.attacker?.isPlayer?.()) return;
+  const now = Common.core.World.getProcessCycle();
+  const met = judge.turned?.at === now ? judge.turned.from : judge.prayers;
+  if (!praysAgainst(met, event.combatType)) return;
+  const status = event.hit.isStatusDamage?.();
+  if (!status && penetrates(event)) return;
+  event.immune = true;
+  // Only the attack's own hits: one in another style that comes with it, as Frostweaver's spear, is no choice of style.
+  if (!status && judge.attack?.at === now && judge.attack.type === event.combatType) CombatAchievements.wrongStyle(fight);
+}
+
+/** "combat:npc-prayer-penetration": whether some of this hit goes through the prayer; whoever answers cuts it. */
+function penetrates({ npc, hit, combatType, attacker }) {
+  const request = { attacker, target: npc, hit, combatType, share: 0 };
+  Common.api.emitCustomEvent("combat:npc-prayer-penetration", request);
+  return request.share > 0;
 }
 
 // ------------------------------------------------------------------ the stones
@@ -404,6 +443,7 @@ function onJudgeDeath(event) {
       sender.sendVarbit(Common.data.varbits.busy, 1);
       sender.sendVarbit(transition.damageVarbit, 0);
       sender.sendVarbit(transition.phaseVarbit, 0);
+      CombatAchievements.returned(fight);
       fight.yama?.moveTo(fight.session.tile(transition.yamaReturn));
     });
     fight.at(judge.returnTicks + 1, () => {
@@ -485,7 +525,8 @@ function attachJudge(api) {
   api.onObjectInteraction("Stone", { Jump: jump });
   api.onObjectRoute(stayToJump);
   api.onCombatHitRoll(judgeHitRoll);
-  api.onNpcHitModify(judgeHitModify);
+  api.onNpcImmune(Common.data.judge.npc, judgeImmune);
+  api.onCustomEvent("combat:attack-started", judgeAttacked);
   api.onCanAttack(surgeCanAttack);
   api.onCombatHitRoll(surgeHitRoll);
   api.onNpcHitModify(surgeDoused);

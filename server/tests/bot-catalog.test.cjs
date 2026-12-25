@@ -8,7 +8,7 @@ test("lists every script with its parameters, the shipped and solo plans, and th
   const data = catalog();
   const scripts = new Map(data.scripts.map((script) => [script.id, script]));
   for (const id of ["gather", "pvp_fighter", "castle_wars", "roam", "walk_to"]) assert.ok(scripts.has(id), id);
-  assert.ok(scripts.get("pvp_fighter").params.kit.choices.length > 1, "parameters that read game data are filled in");
+  assert.ok(scripts.get("pvp_fighter").params.kit, "the kit parameter is listed (free text: the plan draws the kit)");
   const plans = new Map(data.plans.map((plan) => [plan.id, plan]));
   assert.equal(plans.get("castle-wars").source, "default");
   assert.equal(plans.get("gather_solo").solo, true);

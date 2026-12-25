@@ -16,25 +16,29 @@
  * OSRS Wiki rewards. The stub's varp 574 is the same parent; writing the varbit
  * keeps the sibling bits (arianwyn_told, temple mirror trays) alive.
  *
- * Stages (varbit 1103):
+ * Saved stages (the player attribute). The client is never sent these: liveStage() translates
+ * them to the values varbit 1103 takes in the live game (rsprox 243/960001), which Quest
+ * Helper keys its steps on. Saved -> live: 1 -> 5 (tick 39), 2 -> 10 (190), 3-4 -> 20 (256),
+ * 5-10 -> 40 (808), 11 -> 50 (4764), 60 -> 60 (4914). Live also passes through 30 for two
+ * ticks while Eluned holds the sample (806-808); no saved stage stands for that.
  *   1  STARTED        Arianwyn agreed to the plan (hook quest:mourning-s-end-part-ii:start)
  *   2  TUNNEL_ACCESS  Essyllt's new key received
- *   3  TEMPLE_FOUND   the dig team found dead outside the temple (Vm3Uax)
+ *   3  TEMPLE_FOUND   the dig team found dead outside the temple (Vm3Uax), on walking up to them
  *   4  SAMPLE         blackened crystal chiselled off (sXEe4m path)
  *   5  CRYSTAL_MADE   Eluned's newly made crystal received (sbwN7P)
  *   6  PUZZLE         crystal dispenser reset; altar light door (varbit 1158) opens
  *   7  ALTAR          Thorgel met at the Death Altar (GOaSlo)
  *   8  LIST           Thorgel's item list received (w-k6Vo)
- *   9  TALISMAN       last of Thorgel's items handed in (D9BEmz)
+ *   9  TALISMAN       last of Thorgel's items handed in (IP61t_)
  *   10 POWERED        newly made crystal charged on the altar (vExKj3)
  *   11 RESEALED       powered crystal placed among the shards (IvFJds)
  *   60 COMPLETE       Arianwyn told the temple is safe (uE8R1r; cache DB value)
  *
  * Object ids (cache placements): crystal dispenser 9748/9749 at 1914,4639,1;
- * blackened crystal loc 10014 at 1908,4638,0; altar-chamber loc 34823 at
- * 1859,4638,0 (no identifier; the cache has no interactive Death Altar loc);
- * Pillar of Light 9973; dead guards 9763 (inside, 1910,4635,1), 9764/9765
- * (outside the entrance), slaves 9766/9767; the altar light door is the varbit
+ * blackened crystal multiloc 9750 at 1908,4638,2 (10014 is a plain copy below it on plane 0);
+ * Death Altar ruins 34823 at 1859,4638,0 and the altar itself 34770 at 2204,4835,0;
+ * Pillar of Light 9973; dead guards 9763 (inside, 1910,4635,1), 34963 (outside at
+ * 1925,4642, has the journal), 9764/9765 (outside, nothing), slaves 9766/9767; the altar light door is the varbit
  * 1158 door 9788 at 1865,4638-4640,0. Thorgel's appearance is varbit 8467
  * (varp 594 bits 27-28): the altar dwarf 6184 only transforms to Thorgel 4010
  * when it is 1, and the plugin sets it when the player passes the light door.
@@ -48,12 +52,10 @@
  *    messages and opens the altar door via varbit 1158. Pillar of Light
  *    searches/uses replay the wiki crystal lines for flavour only.
  *  - The wiki's chisel and "searching the crystal" message text is an image alt
- *    ("Blackened crystal detail.png") in the dump; the plugin sends "You chip
- *    off a piece of the blackened crystal." instead. There is no Search option
- *    on loc 10014, so only the chisel path exists.
- *  - The cache has no interactive Death Altar loc, so charging the crystal is
- *    bound to the 3x3 altar-chamber loc 34823 at 1859,4638 (documented
- *    stand-in); the altar-door pass uses the real varbit-1158 door 9788.
+ *    ("Blackened crystal detail.png") in the dump; the chisel's line is the
+ *    recording's (960001 tick 770). Searching the crystal is not scripted.
+ *  - The crystal is charged on the Death Altar (960001 tick 4621). Using it on the ruins
+ *    outside with a death talisman also still charges it, which live is not known to do.
  *  - Lletya's static Eluned covers the "Eluned appears" stage direction; if a
  *    transform or another state removes her, the plugin puts an owned copy beside
  *    Arianwyn and clears it on her closing line.
@@ -71,7 +73,7 @@
  *    larger than a backpack, so it takes several trips).
  */
 module.exports = function registerMourningsEndPartIIQuest(api) {
-  const { ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, Task, TaskManager } = api.core;
+  const { CacheDefinitions, ItemDefinition, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, Task, TaskManager } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "Mourning's End Part II";
@@ -104,6 +106,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const DEATH_TALISMAN = ItemIdentifiers.DEATH_TALISMAN; // 1456
   const CHISEL = ItemIdentifiers.CHISEL; // 1755
   const CRYSTAL_TRINKET = ItemIdentifiers.CRYSTAL_TRINKET; // 6653
+  const TRINKET_CHEST = ObjectIdentifiers.OPEN_CHEST_26; // 35836, sote_trinket_chest_open; Chests opens it
   const FRACTURED_CRYSTALS = new Set([
     ItemIdentifiers.FRACTURED_CRYSTAL, // 6646
     ItemIdentifiers.FRACTURED_CRYSTAL_2, // 6647
@@ -117,10 +120,16 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     ObjectIdentifiers.CRYSTAL_DISPENSER, // 9748
     ObjectIdentifiers.CRYSTAL_DISPENSER_2, // 9749
   ]);
-  const BLACKENED_CRYSTAL_ROCK = ObjectIdentifiers.CRYSTAL_3; // 10014
-  const TEMPLE_DEATH_ALTAR = 34823; // cache loc 34823, the 3x3 altar-chamber object at 1859,4638 (no identifier)
+  const BLACKENED_CRYSTAL_ROCKS = new Set([
+    9750, // mourning_temple_obsidian_crystal at 1908,4638,2 (a multiloc, no identifier)
+    ObjectIdentifiers.CRYSTAL_3, // 10014, the plain copy on plane 0
+  ]);
+  const DEATH_ALTAR = ObjectIdentifiers.ALTAR_56; // 34770, inside the Death Altar
+  const DEATH_ALTAR_RUINS = 34823; // deathtemple_ruined, the 3x3 ruins at 1859,4638 (no identifier)
+  const TUNNEL_DOOR = ObjectIdentifiers.DOOR_205; // 8789 at 2034,4636, the HQ basement's door to the Mourner Tunnels
   const PILLAR_OF_LIGHT = ObjectIdentifiers.PILLAR_OF_LIGHT_41; // 9973
   const GUARD_INSIDE = ObjectIdentifiers.GUARD; // 9763, by the crystal dispenser
+  const GUARD_WITH_JOURNAL = ObjectIdentifiers.GUARD_4; // 34963, outside the entrance
   const GUARDS_OUTSIDE = new Set([
     ObjectIdentifiers.GUARD_2, // 9764
     ObjectIdentifiers.GUARD_3, // 9765
@@ -133,11 +142,14 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const ALTAR_DOOR_X = 1865;
   const ALTAR_DOOR_Y = [4638, 4639, 4640];
   const ALTAR_DOOR_OFFSET = 4;
+  const ALTAR_TUNNEL = 9977; // the way from the altar to the dwarves' camp (loc-teleports.json)
 
   const VARP_MOURNINGS_END_PART_II = 574; // mourning_quest_part2
   const VARBIT_STAGE = 1103; // mourning_quest_main, base varp 574 bits 0-7
+  const VARBIT_ARIANWYN_TOLD = 1104; // mourning_arianwyn_told; 1 = he explained what the new crystal is for
   const VARBIT_ALTAR_DOOR = 1158; // mourning_door_1_c, base varp 579 bit 9; 1 = light door open
   const VARBIT_THORGEL_APPEARS = 8467; // varp 594 bits 27-28; 1 = altar dwarf 6184 is Thorgel
+  const VARBIT_LIGHT_DOOR_PASSED = 1330; // mourning_light_door_1_c_first_time; 1 = the dwarf camp's cave (9974) shows
 
   const STAGE_STARTED = 1;
   const STAGE_TUNNEL_ACCESS = 2;
@@ -152,8 +164,21 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const STAGE_RESEALED = 11;
   const STAGE_COMPLETE = 60; // cache DB completion value
 
+  // What varbit 1103 holds in the live game (rsprox 243/960001; ticks in the header).
+  const LIVE_STARTED = 5;
+  const LIVE_TUNNEL_ACCESS = 10;
+  const LIVE_TEMPLE_FOUND = 20;
+  const LIVE_CRYSTAL_MADE = 40;
+  const LIVE_RESEALED = 50;
+  const LIVE_COMPLETE = 60;
+
+  // The cave before the temple: live finds the dig team on reaching x 1942 (960001 tick 256).
+  const DIG_TEAM_AREA = { minX: 1919, maxX: 1942, minY: 4590, maxY: 4687 };
+
   const THORGEL_LIST_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-list";
+  const LIGHT_DOOR_PASSED_ATTRIBUTE = "quest.mournings_end_part_ii.light-door-passed";
   const THORGEL_TURNED_IN_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-turned-in";
+  const ELEMENTAL_WORKSHOP_KEY_BIT = 1 << 2; // elemental_workshop_key, set when the book is slashed
 
   /** Lletya's Eluned (the cache spawn beside Arianwyn; the identifiers file stores no constant for it). */
   const ELUNED_LLETYA_ID = 6286;
@@ -162,55 +187,56 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   /** Players whose dialogue watcher will clear that copy once their conversation closes. */
   const elunedWatchers = new WeakSet();
 
-  // Thorgel's shopping list: 47 fixed items plus one of each trio (OSRS Wiki).
+  // Thorgel's shopping list: one of each trio, then 47 fixed items (OSRS Wiki), in the order the list shows them
+  // (rsprox_transcripts/243/960001.txt ticks 4442, 4455, 4569).
   const THORGEL_FIXED_ITEMS = [
-    ItemIdentifiers.BABYDRAGON_BONES, // 534
-    ItemIdentifiers.BALL_OF_WOOL, // 1759
-    ItemIdentifiers.BRONZE_BAR, // 2349
-    ItemIdentifiers.BRONZE_MED_HELM, // 1139
-    ItemIdentifiers.BUCKET_OF_MILK, // 1927
-    ItemIdentifiers.CAKE_TIN, // 1887
-    ItemIdentifiers.CHEESE, // 1985
-    CHISEL,
-    ItemIdentifiers.COOKED_MEAT, // 2142
-    ItemIdentifiers.EGG, // 1944
-    ItemIdentifiers.FACEMASK, // 4164
-    ItemIdentifiers.FISHING_ROD, // 307
-    ItemIdentifiers.FLAX, // 1779
-    ItemIdentifiers.GOLD_RING, // 1635
-    ItemIdentifiers.HAMMER, // 2347
-    ItemIdentifiers.IRON_AXE, // 1349
-    ItemIdentifiers.IRON_NAILS, // 4820
+    ItemIdentifiers.ROPE, // 954
+    ItemIdentifiers.SPADE, // 952
     ItemIdentifiers.IRON_PICKAXE, // 1267
+    ItemIdentifiers.IRON_AXE, // 1349
+    ItemIdentifiers.KNIFE, // 946
+    ItemIdentifiers.PLANK, // 960
+    ItemIdentifiers.PIE_DISH, // 2313
+    ItemIdentifiers.POTATOES_10_, // 5438
+    ItemIdentifiers.POT_OF_FLOUR, // 1933
+    ItemIdentifiers.BUCKET_OF_MILK, // 1927
+    ItemIdentifiers.BALL_OF_WOOL, // 1759
+    ItemIdentifiers.OAK_LOGS, // 1521
+    CHISEL,
+    ItemIdentifiers.SHEARS, // 1735
+    ItemIdentifiers.NEEDLE, // 1733
+    ItemIdentifiers.THREAD, // 1734
+    ItemIdentifiers.COOKED_MEAT, // 2142
+    ItemIdentifiers.IRON_NAILS, // 4820
+    ItemIdentifiers.UNICORN_HORN_DUST, // 235
+    ItemIdentifiers.BRONZE_BAR, // 2349
+    ItemIdentifiers.WHITE_BERRIES, // 239
+    ItemIdentifiers.HAMMER, // 2347
+    ItemIdentifiers.POTATO_CACTUS, // 3138
+    ItemIdentifiers.SKULL, // 964
+    ItemIdentifiers.BABYDRAGON_BONES, // 534
+    ItemIdentifiers.FACEMASK, // 4164
+    ItemIdentifiers.PURE_ESSENCE, // 7936
+    ItemIdentifiers.LOBSTER_POT, // 301
+    ItemIdentifiers.FISHING_ROD, // 307
+    ItemIdentifiers.TINDERBOX, // 590
+    ItemIdentifiers.LOCKPICK, // 1523
+    ItemIdentifiers.BRONZE_MED_HELM, // 1139
+    ItemIdentifiers.WHITE_APRON, // 1005
     ItemIdentifiers.JUG_OF_WINE, // 1993
     ItemIdentifiers.KEBAB, // 1971
-    ItemIdentifiers.KNIFE, // 946
     ItemIdentifiers.LEATHER_BOOTS, // 1061
-    ItemIdentifiers.LEATHER_GLOVES, // 1059
-    ItemIdentifiers.LOBSTER_POT, // 301
-    ItemIdentifiers.LOCKPICK, // 1523
-    ItemIdentifiers.NECKLACE_MOULD, // 1597
-    ItemIdentifiers.NEEDLE, // 1733
-    ItemIdentifiers.OAK_LOGS, // 1521
-    ItemIdentifiers.PIE_DISH, // 2313
-    ItemIdentifiers.PLANK, // 960
-    ItemIdentifiers.POT_OF_FLOUR, // 1933
-    ItemIdentifiers.POTATO_CACTUS, // 3138
-    ItemIdentifiers.POTATOES_10_, // 5438
-    ItemIdentifiers.PURE_ESSENCE, // 7936
-    ItemIdentifiers.REDBERRIES, // 1951
-    ItemIdentifiers.ROPE, // 954
-    ItemIdentifiers.ROTTEN_TOMATO, // 2518
-    ItemIdentifiers.SHEARS, // 1735
-    ItemIdentifiers.SKULL, // 964
-    ItemIdentifiers.SPADE, // 952
     ItemIdentifiers.SWAMP_PASTE, // 1941
-    ItemIdentifiers.THREAD, // 1734
-    ItemIdentifiers.TINDERBOX, // 590
-    ItemIdentifiers.UNICORN_HORN_DUST, // 235
+    ItemIdentifiers.REDBERRIES, // 1951
+    ItemIdentifiers.CHEESE, // 1985
     ItemIdentifiers.VIAL_OF_WATER, // 227
-    ItemIdentifiers.WHITE_APRON, // 1005
-    ItemIdentifiers.WHITE_BERRIES, // 239
+    ItemIdentifiers.FLAX, // 1779
+    ItemIdentifiers.GOLD_RING, // 1635
+    ItemIdentifiers.EGG, // 1944
+    ItemIdentifiers.LEATHER_GLOVES, // 1059
+    ItemIdentifiers.CAKE_TIN, // 1887
+    ItemIdentifiers.NECKLACE_MOULD, // 1597
+    ItemIdentifiers.ROTTEN_TOMATO, // 2518
   ];
   const THORGEL_TICKETS = [
     ItemIdentifiers.AGILITY_ARENA_TICKET, // 2996
@@ -219,7 +245,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   ];
   const THORGEL_BOOKS = [
     ItemIdentifiers.CRUMBLING_TOME, // 4707
-    ItemIdentifiers.BATTERED_BOOK, // 2886
+    ItemIdentifiers.BATTERED_BOOK, // 2886; the slashed book once it is slashed, see wantedId
     ItemIdentifiers.PRIFDDINAS_HISTORY, // 6073
   ];
   const THORGEL_KEYS = [
@@ -241,12 +267,12 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   // Action + condition step ids handled below (all from the ME2 transcript page).
   const ACTION_STEP_IDS = new Set([
-    "_RGtoi", "8y9fFM", "hI2ckG", "vIeP1X", "whXSmi", "sbwN7P", "uE8R1r",
+    "SmowPk", "nm6-Ym", "hI2ckG", "vIeP1X", "whXSmi", "sbwN7P", "uE8R1r",
     "GOaSlo", "w-k6Vo", "Vm3Uax", "RkA8UR", "oF2-c3", "vExKj3", "IvFJds",
   ]);
   const CONDITION_STEP_IDS = new Set([
-    "Dd-_Wd", "YLGj-v", "iQOpYQ", "mQu-Pn", "nKELKC", "EKz9kc", "PMOAnI",
-    "CtRddU", "HMxi_o", "XK9eNO", "4mvfGW", "D9BEmz", "ax9rpu", "yACKOx",
+    "moiZQH", "u8yH7K", "A-zdhj", "8jrXeC", "nKELKC", "EKz9kc", "PMOAnI",
+    "CtRddU", "HMxi_o", "XK9eNO", "g6Q3-3", "IP61t_", "ax9rpu", "yACKOx",
     "yt4j4P",
   ]);
 
@@ -255,6 +281,17 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // ==========================================================================
   // Small state helpers
   // ==========================================================================
+
+  /** The live value of varbit 1103 for a saved stage. */
+  function liveStage(stage) {
+    if (stage >= STAGE_COMPLETE) return LIVE_COMPLETE;
+    if (stage >= STAGE_RESEALED) return LIVE_RESEALED;
+    if (stage >= STAGE_CRYSTAL_MADE) return LIVE_CRYSTAL_MADE;
+    if (stage >= STAGE_TEMPLE_FOUND) return LIVE_TEMPLE_FOUND;
+    if (stage >= STAGE_TUNNEL_ACCESS) return LIVE_TUNNEL_ACCESS;
+    if (stage >= STAGE_STARTED) return LIVE_STARTED;
+    return 0;
+  }
 
   function stageOf(player) {
     return quest.getStage(player);
@@ -315,9 +352,33 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     if (stageOf(player) < STAGE_RESEALED) setStage(player, STAGE_RESEALED);
   }
 
+  /**
+   * The altar's light door, and the cave the dwarves dug to the altar from their camp in the Underground Pass: open once
+   * the player has been through the door. Speaking to Thorgel behind it proves that for saves from before the mark.
+   */
   function syncAltarDoor(player) {
     const open = stageOf(player) >= STAGE_PUZZLE ? 1 : 0;
     player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR, open);
+    const passed = player.getAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE) === true || stageOf(player) >= STAGE_ALTAR;
+    player.getPacketSender().sendVarbit(VARBIT_LIGHT_DOOR_PASSED, passed ? 1 : 0);
+  }
+
+  function markLightDoorPassed(player) {
+    player.setAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE, true);
+    syncAltarDoor(player);
+  }
+
+  /** `loc-teleports:arrived`: a save from before the mark can be behind the light door, and leave by the tunnel. */
+  function leftByTunnel({ player, objectId }) {
+    if (objectId === ALTAR_TUNNEL && stageOf(player) >= STAGE_PUZZLE) markLightDoorPassed(player);
+  }
+
+  /**
+   * The sibling bit that tells live 40's long stretch apart: until Arianwyn has explained the
+   * crystal the next step is still to talk to him. (Varbit 1330, past the altar door, is the light-door mark's.)
+   */
+  function syncProgressBits(player) {
+    player.getPacketSender().sendVarbit(VARBIT_ARIANWYN_TOLD, stageOf(player) >= STAGE_CRYSTAL_MADE ? 1 : 0);
   }
 
   /**
@@ -341,11 +402,22 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       .split(",")
       .map((value) => Number(value))
       .filter((value) => Number.isInteger(value) && value > 0);
-    if (parsed.length > 0) return parsed;
+    if (parsed.length > 0) return parsed.map((itemId) => wantedId(player, itemId));
     const roll = (items) => items[Math.floor(Math.random() * items.length)];
-    const picks = [...THORGEL_FIXED_ITEMS, roll(THORGEL_TICKETS), roll(THORGEL_BOOKS), roll(THORGEL_KEYS)];
+    const picks = [roll(THORGEL_TICKETS), roll(THORGEL_BOOKS), roll(THORGEL_KEYS), ...THORGEL_FIXED_ITEMS];
     player.setAttribute(THORGEL_LIST_ATTRIBUTE, picks.join(","));
-    return picks;
+    return picks.map((itemId) => wantedId(player, itemId));
+  }
+
+  /**
+   * The battered book on a list is the slashed book for a player who has slashed theirs in Elemental Workshop I, as the
+   * bookcase has no battered one for them any more (Wiki, Item list; rsprox_transcripts/243/960001.txt tick 4442).
+   */
+  function wantedId(player, itemId) {
+    if (itemId !== ItemIdentifiers.BATTERED_BOOK) return itemId;
+    const workshop = { player, key: "elemental_workshop_i", stage: 0 };
+    api.emitCustomEvent("quest:get-stage", workshop);
+    return workshop.stage & ELEMENTAL_WORKSHOP_KEY_BIT ? ItemIdentifiers.SLASHED_BOOK : itemId;
   }
 
   function requiredSet(player) {
@@ -357,7 +429,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const ids = raw
       .split(",")
       .map((value) => Number(value))
-      .filter((value) => Number.isInteger(value) && value > 0);
+      .filter((value) => Number.isInteger(value) && value > 0)
+      .map((itemId) => wantedId(player, itemId)); // a battered book handed in before the player slashed one
     return new Set(ids);
   }
 
@@ -384,6 +457,21 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       done.add(itemId);
     }
     player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, [...done].join(","));
+  }
+
+  /** Read on the list: what is still to be handed in, struck through while the player carries it (the same recording). */
+  function readItemList({ player }) {
+    const place = (itemId) => THORGEL_FIXED_ITEMS.indexOf(itemId); // the ticket, book and key (-1) come first
+    const lines = outstandingIds(player)
+      .sort((a, b) => place(a) - place(b)) // lists from before this window were saved in another order
+      .map((itemId) => {
+        const name = ItemDefinition.forId(itemId).getName();
+        return `${hasItem(player, itemId) ? `<str>${name}</str>` : name}<br><br>`;
+      });
+    player.getPacketSender()
+      .sendString(lines.join(""), CacheDefinitions.getComponentId("mourning_deathaltar_list:text"))
+      .sendInterfaceScript(2524, [-1, -1])
+      .sendInterface(CacheDefinitions.getInterfaceId("mourning_deathaltar_list"));
   }
 
   function issueList(player) {
@@ -503,12 +591,38 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // NPC Talk-to handlers
   // ==========================================================================
 
+  /**
+   * After the quest a lost crystal trinket is replaced (Wiki, Crystal trinket), as the temple's entrance asks for it: by
+   * Arianwyn, and from the start of Song of the Elves, when he leaves, by the chest in Lletya's main building
+   * (sote_trinket_chest). Ours: the words, and that a banked one is not lost.
+   */
+  function replaceTrinket(player, words) {
+    if (api.core.Bank.owns(player, CRYSTAL_TRINKET) || !giveItem(player, CRYSTAL_TRINKET)) return false;
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(
+      new api.core.ItemStatementDialogue(0, CRYSTAL_TRINKET, words)));
+    return true;
+  }
+
+  function songOfTheElvesStarted(player) {
+    const request = { player, key: "song_of_the_elves", started: false };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
+  }
+
+  function searchTrinketChest({ player, objectId }) {
+    if (objectId !== TRINKET_CHEST || stageOf(player) < STAGE_COMPLETE || !songOfTheElvesStarted(player)
+      || api.core.Bank.owns(player, CRYSTAL_TRINKET)) return false;
+    replaceTrinket(player, "You find a crystal trinket in the chest.");
+    return true;
+  }
+
   function talkToArianwyn(event) {
     const { player, npcId } = event;
     if (!ARIANWYN_IDS.has(npcId)) return false;
     clearEluned(player);
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
+      if (!songOfTheElvesStarted(player) && replaceTrinket(player, "Arianwyn gives you another crystal trinket.")) return;
       const soteRequest = { player, npcId, handled: false };
       api.emitCustomEvent("quest-song-of-the-elves:claim-arianwyn", soteRequest);
       if (soteRequest.handled) return;
@@ -546,14 +660,14 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const stage = stageOf(player);
     if (stage === 0) return false;
     if (stage < STAGE_TUNNEL_ACCESS) {
-      startTranscript(api, player, npcId, PAGE, "talking-to-essylt");
+      startTranscript(api, player, npcId, PAGE, "talking-to-essyllt");
       return;
     }
     if (stage < STAGE_TEMPLE_FOUND || stage >= STAGE_COMPLETE) {
-      startTranscript(api, player, npcId, PAGE, "talking-to-essylt-talking-to-essylt-again");
+      startTranscript(api, player, npcId, PAGE, "talking-to-essyllt-talking-to-essyllt-again");
       return;
     }
-    startTranscript(api, player, npcId, PAGE, "reaching-the-temple-talking-to-essylt-after-finding-the-temple");
+    startTranscript(api, player, npcId, PAGE, "reaching-the-temple-talking-to-essyllt-after-finding-the-temple");
   }
 
   function talkToThorgel(event) {
@@ -583,11 +697,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const { player, stepId } = event;
     if (!CONDITION_STEP_IDS.has(stepId) && !THORGEL_OPTION_ITEMS.has(stepId)) return null;
     switch (stepId) {
-      case "Dd-_Wd":
-      case "YLGj-v":
+      case "moiZQH":
+      case "u8yH7K":
         return inventoryFull(player);
-      case "iQOpYQ":
-      case "mQu-Pn":
+      case "A-zdhj":
+      case "8jrXeC":
         return !hasItem(player, NEW_KEY);
       case "nKELKC":
         return freeSlots(player) < 2;
@@ -601,9 +715,9 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
         return hasItem(player, DEATH_TALISMAN);
       case "XK9eNO":
         return !hasItem(player, DEATH_TALISMAN);
-      case "4mvfGW":
+      case "g6Q3-3":
         return stageOf(player) >= STAGE_LIST && hasAnyOutstanding(player) && !hasAllOutstanding(player);
-      case "D9BEmz":
+      case "IP61t_":
         // "After the player has turned in all the items": true on the final trip
         // (all remaining items held) and on repeat visits once the list is done.
         return stageOf(player) >= STAGE_LIST && (hasAllOutstanding(player) || outstandingIds(player).length === 0);
@@ -618,7 +732,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     }
     const optionItem = THORGEL_OPTION_ITEMS.get(stepId);
     if (optionItem !== undefined) {
-      return stageOf(player) >= STAGE_LIST && requiredSet(player).has(optionItem);
+      // The option says "Battered book" for the slashed one too (the same recording, tick 4476).
+      return stageOf(player) >= STAGE_LIST && requiredSet(player).has(wantedId(player, optionItem));
     }
     return null;
   }
@@ -630,7 +745,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   function handleCondition(event) {
     const { player, stepId } = event;
     if (!CONDITION_STEP_IDS.has(stepId)) return;
-    if (stepId === "mQu-Pn") {
+    if (stepId === "8jrXeC") {
       grantKey(player);
       return;
     }
@@ -638,14 +753,18 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       if (!hasItem(player, ITEM_LIST)) player.getInventory().adds(ITEM_LIST, 1);
       return;
     }
-    if (stepId === "4mvfGW") {
+    if (stepId === "g6Q3-3") {
       deleteHeldOutstanding(player);
       return;
     }
-    if (stepId === "D9BEmz") {
+    if (stepId === "IP61t_") {
       if (stageOf(player) < STAGE_LIST) return;
       deleteHeldOutstanding(player);
-      if (!hasItem(player, DEATH_TALISMAN)) player.getInventory().adds(DEATH_TALISMAN, 1);
+      if (freeSlots(player) < 1) return; // The list stays handed in: they get the talisman once there is room.
+      player.getInventory().adds(DEATH_TALISMAN, 1);
+      // One talisman for each list (Wiki, Death talisman): another one needs a new list.
+      player.setAttribute(THORGEL_LIST_ATTRIBUTE, "");
+      player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, "");
       if (stageOf(player) < STAGE_TALISMAN) setStage(player, STAGE_TALISMAN);
     }
   }
@@ -654,8 +773,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const { player, stepId } = event;
     if (!ACTION_STEP_IDS.has(stepId)) return;
     switch (stepId) {
-      case "_RGtoi":
-      case "8y9fFM":
+      case "SmowPk":
+      case "nm6-Ym":
         grantKey(player);
         return;
       case "hI2ckG":
@@ -707,15 +826,49 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // Object + item interactions
   // ==========================================================================
 
-  function searchGuardOutside(player) {
-    if (stageOf(player) < STAGE_TUNNEL_ACCESS) return;
-    if (stageOf(player) < STAGE_TEMPLE_FOUND) {
-      playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple");
+  /**
+   * The Mourner HQ basement's door to the tunnels (8789, opened by Doors.plugin.js) is locked until Essyllt's new key is
+   * in hand, which is the saved tunnel-access stage. Live's line for a locked door is the one at tick 166 (the other
+   * door); the keyless click on this one is not recorded.
+   */
+  function guardTunnelDoor(request) {
+    if (request.handled || request.objectId !== TUNNEL_DOOR) return;
+    if (stageOf(request.player) >= STAGE_TUNNEL_ACCESS) return;
+    request.handled = true;
+    request.player.sendMessage("The door is locked.");
+  }
+
+  function findDigTeam(player) {
+    setStage(player, STAGE_TEMPLE_FOUND);
+    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple");
+  }
+
+  /** Walking up to the temple is what finds the dig team; the player stops there and speaks. */
+  function reachTemple({ player, location }) {
+    if (!location || location.getZ() !== 0) return;
+    const x = location.getX(), y = location.getY();
+    if (x < DIG_TEAM_AREA.minX || x > DIG_TEAM_AREA.maxX || y < DIG_TEAM_AREA.minY || y > DIG_TEAM_AREA.maxY) return;
+    if (stageOf(player) !== STAGE_TUNNEL_ACCESS) return;
+    player.getMovementQueue().reset();
+    findDigTeam(player);
+  }
+
+  function searchGuardOutside(player, objectId) {
+    const stage = stageOf(player);
+    if (stage < STAGE_TUNNEL_ACCESS) return;
+    if (stage < STAGE_TEMPLE_FOUND) {
+      findDigTeam(player); // logged in or teleported here without a step
       return;
     }
-    if (!hasItem(player, EDERNS_JOURNAL)) {
-      playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-dead-mourner-outside-the-temple");
+    if (objectId !== GUARD_WITH_JOURNAL) {
+      api.core.StatementDialogue.send(player, "The mourner died with nothing."); // 960001 ticks 518, 527
+      return;
     }
+    if (hasItem(player, EDERNS_JOURNAL)) {
+      api.core.StatementDialogue.send(player, "The dead mourner had nothing other than the journal which you've taken."); // tick 495
+      return;
+    }
+    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-dead-mourner-outside-the-temple");
   }
 
   function searchGuardInside(player) {
@@ -727,7 +880,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   function searchSlave(player) {
     if (stageOf(player) < STAGE_TUNNEL_ACCESS) return;
-    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-slaves");
+    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-slaves-and-some-of-the-slaves");
   }
 
   function searchPillar(player) {
@@ -774,6 +927,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const fromWest = player.getLocation().getX() < location.x;
     const offset = fromWest ? ALTAR_DOOR_OFFSET : -ALTAR_DOOR_OFFSET;
     syncThorgelAppearance(player);
+    markLightDoorPassed(player);
     player.moveTo(new Location(location.x + offset, location.y, 0));
   }
 
@@ -784,9 +938,9 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       collectFromDispenser(player);
       return;
     }
-    if (GUARDS_OUTSIDE.has(objectId)) {
+    if (objectId === GUARD_WITH_JOURNAL || GUARDS_OUTSIDE.has(objectId)) {
       event.handled = true;
-      searchGuardOutside(player);
+      searchGuardOutside(player, objectId);
       return;
     }
     if (objectId === GUARD_INSIDE) {
@@ -828,8 +982,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     }
     player.getInventory().adds(BLACKENED_CRYSTAL, 1);
     if (stageOf(player) < STAGE_SAMPLE) setStage(player, STAGE_SAMPLE);
-    // The wiki dump's message for this step is an image alt, not a line.
-    player.sendMessage("You chip off a piece of the blackened crystal.");
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(
+      new api.core.ItemStatementDialogue(0, BLACKENED_CRYSTAL, "You chip off one of the many blackened crystal shards.")));
   }
 
   function placeFracturedCrystal(event) {
@@ -848,22 +1002,23 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
-    if (itemId === CHISEL && objectId === BLACKENED_CRYSTAL_ROCK) {
+    if (itemId === CHISEL && BLACKENED_CRYSTAL_ROCKS.has(objectId)) {
       event.handled = true;
       chipBlackenedCrystal(player);
       return;
     }
-    if (itemId === NEWLY_MADE_CRYSTAL && objectId === TEMPLE_DEATH_ALTAR) {
+    if (itemId === NEWLY_MADE_CRYSTAL && (objectId === DEATH_ALTAR || objectId === DEATH_ALTAR_RUINS)) {
       event.handled = true;
-      if (stageOf(player) < STAGE_ALTAR) return;
-      if (!hasItem(player, DEATH_TALISMAN)) {
+      // Someone who brought a talisman of their own may never have spoken to Thorgel.
+      if (stageOf(player) < STAGE_PUZZLE) return;
+      if (objectId === DEATH_ALTAR_RUINS && !hasItem(player, DEATH_TALISMAN)) {
         player.sendMessage("You need a death talisman to reach the altar."); // original line
         return;
       }
       playVariant(player, THORGEL_ID, "the-temple-of-light-charging-the-newly-made-crystal-on-the-death-altar");
       return;
     }
-    if (itemId === POWERED_CRYSTAL && objectId === BLACKENED_CRYSTAL_ROCK) {
+    if (itemId === POWERED_CRYSTAL && BLACKENED_CRYSTAL_ROCKS.has(objectId)) {
       event.handled = true;
       if (stageOf(player) < STAGE_POWERED) return;
       playVariant(player, THORGEL_ID, "the-temple-of-light-resealing-the-temple");
@@ -996,11 +1151,13 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   function handleLogin({ player }) {
     syncAltarDoor(player);
+    syncProgressBits(player);
     syncThorgelAppearance(player);
   }
 
   function handleBootstrap({ player }) {
     syncAltarDoor(player);
+    syncProgressBits(player);
     syncThorgelAppearance(player);
   }
 
@@ -1009,8 +1166,10 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     if (event.stage === 0) {
       event.player.setAttribute(THORGEL_LIST_ATTRIBUTE, "");
       event.player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, "");
+      event.player.setAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE, false);
     }
     syncAltarDoor(event.player);
+    syncProgressBits(event.player);
   }
 
   // ==========================================================================
@@ -1019,12 +1178,14 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   api.persistAttribute(THORGEL_LIST_ATTRIBUTE);
   api.persistAttribute(THORGEL_TURNED_IN_ATTRIBUTE);
+  api.persistAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE);
 
   quest = registerQuest(api, {
     key: "mournings_end_part_ii",
     name: "Mourning's End Part II",
     varpId: VARP_MOURNINGS_END_PART_II,
     varbitId: VARBIT_STAGE,
+    varbitValue: liveStage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
@@ -1039,14 +1200,19 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   api.onNpcInteraction("Arianwyn", { "Talk-to": talkToArianwyn });
   api.onNpcInteraction("Essyllt", { "Talk-to": talkToEssyllt });
   api.onNpcInteraction("Thorgel", { "Talk-to": talkToThorgel });
+  api.onItemAction("Item list", { Read: readItemList });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
+  api.onObjectInteraction("Open Chest", { Search: searchTrinketChest });
+  api.onPlayerLocationChange(reachTemple);
+  api.onCustomEvent("door:toggle", guardTunnelDoor);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
+  api.onCustomEvent("loc-teleports:arrived", leftByTunnel);
 };

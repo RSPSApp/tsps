@@ -85,6 +85,8 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
 function leagueCharacter(t, type) {
   const f = pactsCharacter(t, undefined, Array.from({ length: 30 }, (_, index) => index));
   f.player.setAttribute("league:type", type);
+  // Shattered Relics locks its skills until they are unlocked (Unlocks.LeagueMode): an experience task is about an unlocked one.
+  if (type === 3) f.player.setAttribute("league:unlocks", { skills: Array.from({ length: 25 }, (_, index) => index), bosses: [], quests: [] });
   f.type = type;
   return f;
 }
@@ -111,7 +113,7 @@ function itemNamed(name) {
   }
   return item(name);
 }
-const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 2, name: "Trailblazer 2020" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
+const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 2, name: "Trailblazer 2020" }, { type: 3, name: "Shattered Relics" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
 /** A league's catalog tasks with the trigger the league really uses (the overlay replaces a derived one). */
 const tasksOf = (type) => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(type)];
@@ -301,7 +303,7 @@ function tileInArea(area, type) {
     areaTilesByLeague.set(type, areaTiles);
     for (let x = 1000; x < 4000; x += 16) {
       for (let y = 2500; y < 4200; y += 16) {
-        const query = { x, y, league: type, area: null };
+        const query = { x, y, league: type, orBase: true, area: null };
         PM.emitCustomEvent("league:area-at", query);
         if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
       }
@@ -415,9 +417,9 @@ for (const league of LEAGUES) {
 /** `league type/task id`: tasks of a driven kind the harness cannot drive, with why. Any other undrivable one fails. */
 const UNDRIVABLE = new Map([
   // Counted through `magic:lunar-cast`, for which the harness has no driver.
-  ...[2, 4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
+  ...[2, 3, 4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
   // The catalog gives "Gain N unique items" the distinct-slot trigger of "Fill N slots"; the Beginner category holds 16 items.
-  ...[2, 4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
+  ...[2, 3, 4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
 ]);
 /**
  * `league type/task id:item name` for the eat and drink tasks the real click does not complete: no handler reports
@@ -425,7 +427,7 @@ const UNDRIVABLE = new Map([
  */
 const CLICK_GAPS = new Set([
   // Nothing handles Drink on a Poison chalice (no message, the item stays).
-  ...[4, 5, 6].map((type) => `${type}/drink-a-poison-chalice:Poison chalice`),
+  ...[3, 4, 5, 6].map((type) => `${type}/drink-a-poison-chalice:Poison chalice`),
   // drinkGrog (Giants' Foundry rewards) sends its message but emits neither potions:drunk nor food:eaten.
   "6/drink-kovac-s-grog:Kovac's grog",
 ]);
@@ -512,6 +514,27 @@ async function wearByClick(f, id) {
 /** A league's own items are keyed with its type but Demonic Pacts' (the first league) with none. */
 const fallbackKey = (league, task, named) => `${league.type === 6 ? "" : `${league.type}/`}${task.id}:${named}`;
 const NEEDS_FALLBACK = new Set([
+  // Shattered Relics (3): the same quest, kill-count or id gated items as the other leagues'.
+  "3/equip-a-crystal-bow:Crystal bow",
+  "3/equip-a-crystal-shield:Crystal shield",
+  "3/equip-a-dragon-archer-chompy-hat:2993",
+  "3/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
+  "3/equip-a-dragon-scimitar:Dragon scimitar",
+  "3/equip-a-dragon-weapon:Dragon battleaxe",
+  "3/equip-a-dragon-weapon:Dragon halberd",
+  "3/equip-a-dragon-weapon:Dragon mace",
+  "3/equip-a-dragon-weapon:Dragon scimitar",
+  "3/equip-a-dragon-weapon:Dragon scimitar (or)",
+  "3/equip-a-heavy-ballista:Heavy ballista",
+  "3/equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "3/equip-a-marksman-chompy-hat:2983",
+  "3/equip-a-neitiznot-faceguard:Neitiznot faceguard",
+  "3/equip-a-spottier-cape:Spottier cape",
+  "3/equip-an-expert-dragon-archer-chompy-hat:2995",
+  "3/equip-an-ogre-expert-chompy-hat:2990",
+  "3/equip-an-ogre-forester-chompy-hat:2986",
+  "3/equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "3/equip-an-ornament-kit-item:Heavy ballista (or)",
   // `task id:item name` (a chompy hat by its id): only these items fall back, so a broken wear click on any other
   // item of the same task still fails. Probably quest, kill-count or id gated; the reasons are not checked one by one.
   "equip-an-egg:Egg",
@@ -655,9 +678,53 @@ for (const league of LEAGUES) {
     };
     walk(path.resolve(__dirname, "../plugins"));
     walk(path.resolve(__dirname, "../src/main/typescript"));
+    // The task list's own file sends an event too; the rest of its folder only names them.
+    sources.push(fs.readFileSync(path.resolve(__dirname, "../plugins/modes/leaguetasks/Interface.LeagueTasks.js"), "utf8"));
     const text = sources.join("\n");
     const missing = [...new Set(tasksOf(league.type).filter((task) => task.trigger?.kind === "deed").map((task) => task.trigger.event))]
       .filter((event) => !text.includes(`"${event}"`) && !text.includes(`'${event}'`) && !text.includes(`\`${event}\``));
     assert.deepEqual(missing, [], "a deed event no plugin names is never sent");
   });
 }
+
+// The kill drivers make an NPC of the trigger's own name anywhere in the area, so this asks the spawn list whether one really stands there.
+test("harness: every Shattered Relics area kill has a spawn of its NPC inside its area", () => {
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const areaAt = ({ x, y }) => {
+    const query = { x, y, league: 3, orBase: true, area: null };
+    PM.emitCustomEvent("league:area-at", query);
+    return query.area;
+  };
+  const missing = tasksOf(3)
+    .filter(({ trigger }) => trigger?.kind === "kill" && trigger.area !== undefined && trigger.npcs)
+    .filter(({ trigger }) => !spawns.some((spawn) => trigger.npcs.some((npc) => npc === spawn.id || npc === spawn.name) && areaAt(spawn) === trigger.area))
+    .map((task) => task.id);
+  assert.deepEqual(missing, []);
+});
+
+// Recordings 227/910763 and 227/910250 (a later league): the Fremennik troll task completes on an Ice troll female (5830) and
+// an Ice troll runt (5828).
+test("harness: the Fremennik Province troll task completes on each ice troll (runt, male, female, grunt) at its real spawn tile", (t) => {
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const areaAt = ({ x, y }) => {
+    const query = { x, y, league: 3, orBase: true, area: null };
+    PM.emitCustomEvent("league:area-at", query);
+    return query.area;
+  };
+  for (const id of [5828, 5829, 5830, 5831]) {
+    const spawn = spawns.find((each) => each.id === id && areaAt(each) === 8);
+    assert.ok(spawn, `NPC ${id} has a spawn in the Fremennik Province`);
+    const f = leagueCharacter(t, 3);
+    f.player.setAttribute("league:areas", Array.from({ length: 30 }, (_, index) => index));
+    f.player.moveTo(new core.Location(spawn.x - 1, spawn.y, spawn.level ?? 0));
+    f.player.needsPlacement = false;
+    const npc = new NPC(id, new core.Location(spawn.x, spawn.y, spawn.level ?? 0));
+    npc.getCombat().addDamage(f.player, 1);
+    const task = new NPCDeathTask(npc);
+    task.execute();
+    task.execute();
+    assert.ok(completed(f).includes("defeat-a-troll-in-the-fremennik-province"), `NPC ${id} at ${spawn.x},${spawn.y}`);
+  }
+});

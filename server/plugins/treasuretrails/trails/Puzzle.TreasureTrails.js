@@ -6,9 +6,7 @@
 // piece next to the blank may move. Solved is piece i in slot i with the blank last.
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
-// Live captures (rsprox.net) of puzzle and light boxes.
-const SOLVED = "Well done, hand this back!";
-const ALREADY_SOLVED = "You've already solved this challenge! Go hand it back.";
+const { SOLVED, ALREADY_SOLVED } = Dialogue;
 const { TIERS } = require("./Tiers.TreasureTrails");
 const SIZE = 5;
 const CELLS = SIZE * SIZE;
@@ -117,7 +115,8 @@ function open(event) {
 }
 
 function click({ player, slot }) {
-  if (!shown.has(player)) return;
+  // Another puzzle's click (Monkey Madness I's panel): any answer but false would end it here.
+  if (!shown.has(player)) return false;
   // The box on the interface, not the first box in the inventory: a player holding a hard and a
   // master box who opened the later one had every click dropped here while the client, which
   // predicts each slide, still drew the piece moving (issue 8558).

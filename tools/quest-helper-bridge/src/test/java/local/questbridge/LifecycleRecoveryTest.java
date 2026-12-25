@@ -57,6 +57,127 @@ class LifecycleRecoveryTest {
     }
   }
 
+  private static JsonObject flight(int sequence, int dist, int height) {
+    var req = BridgeTest.request("balloon", sequence, "enlightened_journey");
+    var s = req.getAsJsonObject("snapshot");
+    s.getAsJsonObject("questStates")
+        .addProperty(
+            "" + com.questhelper.questinfo.QuestHelperQuest.ENLIGHTENED_JOURNEY.getId(), "IN_PROGRESS");
+    var varbits = s.getAsJsonObject("varbits");
+    varbits.addProperty("" + com.questhelper.questinfo.QuestVarbits.QUEST_ENLIGHTENED_JOURNEY.getId(), 90);
+    varbits.addProperty("" + net.runelite.api.gameval.VarbitID.ZEP_IF_CURRENT_MAP, 1);
+    varbits.addProperty("" + net.runelite.api.gameval.VarbitID.ZEP_IF_SCREEN_DIST, dist);
+    varbits.addProperty("" + net.runelite.api.gameval.VarbitID.ZEP_IF_BALLOON_HEIGHT, height);
+    s.add("widgets", JsonParser.parseString("[{\"id\":" + ((471 << 16) | 1) + ",\"text\":\"Balloon Controls\"}]"));
+    return req;
+  }
+
+  @Test
+  void aPuzzleStepFollowsItsVariables() {
+    try (var engine = new BridgeEngine()) {
+      engine.evaluate(flight(1, 0, 5));
+      String[] texts = new String[3];
+      int[][] moves = {{0, 5}, {1, 7}, {2, 8}};
+      for (int i = 0; i < 3; i++) {
+        var result = engine.evaluate(flight(i + 2, moves[i][0], moves[i][1]));
+        assertEquals("active", result.get("status").getAsString(), result.toString());
+        texts[i] = result.getAsJsonObject("activeStep").get("text").toString();
+      }
+      assertTrue(texts[1].contains("Burn a log."), String.join(" ", texts));
+      assertTrue(texts[2].contains("Press relax."), String.join(" ", texts));
+      // The last screen left (no such section): the step's own exception does not take the guide away.
+      var last = flight(5, 2, 8);
+      last.getAsJsonObject("snapshot")
+          .getAsJsonObject("varbits")
+          .addProperty("" + net.runelite.api.gameval.VarbitID.ZEP_IF_CURRENT_MAP, 0);
+      var result = engine.evaluate(last);
+      assertEquals("active", result.get("status").getAsString(), result.toString());
+    }
+  }
+
+  @Test
+  void changedVariablesAreToldAsRuneLiteTellsThem() {
+    var state = BridgeTest.snapshot();
+    state.getAsJsonObject("varps").addProperty("10", 1);
+    state.getAsJsonObject("varbits").addProperty("20", 1);
+    state.getAsJsonObject("varbits").addProperty("21", 4);
+    var snapshot = new SnapshotClient(state);
+    snapshot.variableEvents.clear();
+    snapshot.update(state.deepCopy());
+    assertTrue(snapshot.variableEvents.isEmpty());
+    var next = state.deepCopy();
+    next.getAsJsonObject("varps").remove("10");
+    next.getAsJsonObject("varbits").addProperty("20", 3);
+    next.getAsJsonObject("varbits").addProperty("22", 7); // asked for since: not a change
+    snapshot.update(next);
+    assertEquals(
+        java.util.List.of("10/-1=0", "-1/20=3"),
+        snapshot.variableEvents.stream()
+            .map(e -> e.getVarpId() + "/" + e.getVarbitId() + "=" + e.getValue())
+            .toList());
+  }
+
+  @Test
+  void tasteOfHopeRecognisesTheCrateChainAndSavedChains() {
+    try (var engine = new BridgeEngine()) {
+      for (int chain : new int[] {32886, 22414}) {
+        var session = "flail-" + chain;
+        var req = BridgeTest.request(session, 1, "taste_of_hope");
+        var s = req.getAsJsonObject("snapshot");
+        s.addProperty("baseX", 3544);
+        s.addProperty("baseY", 9560);
+        s.add(
+            "localPlayer",
+            JsonParser.parseString("{\"name\":\"fixture\",\"x\":3600,\"y\":9610,\"plane\":0}"));
+        s.getAsJsonObject("questStates")
+            .addProperty(
+                "" + com.questhelper.questinfo.QuestHelperQuest.A_TASTE_OF_HOPE.getId(), "IN_PROGRESS");
+        s.getAsJsonObject("varbits")
+            .addProperty("" + com.questhelper.questinfo.QuestVarbits.QUEST_A_TASTE_OF_HOPE.getId(), 125);
+        s.add("inventory", JsonParser.parseString("[{\"id\":2963,\"quantity\":1}]"));
+        var result = engine.evaluate(req);
+        assertEquals("active", result.get("status").getAsString(), result.toString());
+        assertTrue(
+            result.getAsJsonObject("activeStep").get("text").toString().contains("crate for a chain"),
+            result.toString());
+
+        s.add(
+            "inventory",
+            JsonParser.parseString(
+                "[{\"id\":22435,\"quantity\":1},{\"id\":7639,\"quantity\":1},{\"id\":"
+                    + chain + ",\"quantity\":1}]"));
+        for (int tick = 2; tick <= 3; tick++) {
+          if (tick == 3) assertTrue(engine.closeSession(session));
+          req.addProperty("sequence", tick);
+          s.addProperty("tick", tick);
+          result = engine.evaluate(req);
+          assertEquals("active", result.get("status").getAsString(), result.toString());
+          assertTrue(
+              result.getAsJsonObject("activeStep").get("text").toString().contains("rod of ivandis"),
+              result.toString());
+        }
+      }
+    }
+  }
+
+  @Test
+  void crabQuestKnowsTheFlotsamByItsNewIds() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("flotsam", 1, "crab_quest");
+      var s = req.getAsJsonObject("snapshot");
+      for (var f : net.runelite.api.gameval.VarbitID.class.getFields())
+        if (f.getName().startsWith("CRAB_")) s.getAsJsonObject("varbits").addProperty("" + f.getInt(null), 0);
+      s.getAsJsonObject("varbits").addProperty("" + net.runelite.api.gameval.VarbitID.CRAB_MAIN, 35);
+      s.getAsJsonObject("questStates")
+          .addProperty("" + com.questhelper.questinfo.QuestHelperQuest.valueOf("CRAB_QUEST").getId(), "IN_PROGRESS");
+      engine.evaluate(req);
+      var step = (com.questhelper.steps.NpcStep)
+          BridgeEngine.field(engine.sessions.get("flotsam").helper, "fishSeaSoakedBowstring");
+      assertTrue(step.allIds().containsAll(java.util.List.of(16475, 16817, 16818, 16819)));
+    } catch (IllegalAccessException error) {
+      throw new IllegalStateException(error);
+    }
+  }
   public static class DefinitionsOnTick {
     final SnapshotClient snapshot;
 

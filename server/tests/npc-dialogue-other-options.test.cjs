@@ -412,3 +412,44 @@ test('the Makeover Mage goes back to the menu RSProx 1608 shows, and Charles McA
   assert.match(texts(last), /^Perildance bitter\. \| Trawler's trust\. \| Horizon's lure\./);
   assert.equal(last.chosen, 'Kraken ink stout.');
 });
+
+test('the spirits of the Elid and the Nardah genie show the menus of the whole-quest recording', () => {
+  const { variants, branches } = data['Spirits of the Elid'];
+  const spirits = variants['the-waterfall-talking-to-the-spirits-of-the-elid'];
+  const topics = ['Wow how do you finish each others sentences like that?', 'Give Nardah its water back!',
+    "Yes, it wasn't so easy getting in here.", 'I come as an emissary from the people of Nardah.',
+    'What manner of beings are you?'];
+  const without = (left) => topics.filter((topic) => topic !== left).join(' | ');
+  const fountain = 'Is there anything they can do to get their fountain working again?';
+  const sentences = "Hey you've stopped finishing each others sentences.";
+  const towns = "Don't many other towns not follow Elidinis though?";
+  const story = 'Yes I would like to hear this story.';
+  // RSProx 930110 (rev 243) t2515-2563.
+  assert.deepEqual(converse(spirits, [topics[0], topics[1], 'I come as an emissary from the people of Nardah',
+    sentences, towns, story], { branches }).map(texts), [
+    topics.join(' | '), without(topics[0]),
+    'I come as an emissary from the people of Nardah | Who are you calling little? | '
+      + 'Just tell me what it takes to get Nardah some water.',
+    [fountain, sentences, towns].join(' | '), [fountain, towns].join(' | '), [story, fountain].join(' | '),
+  ]);
+  // No recording picks this one: it is a topic like the others, not a "Yes" to a question, and is left out as they are.
+  assert.deepEqual(converse(spirits, [topics[2]], { branches }).map(texts), [topics.join(' | '), without(topics[2])]);
+
+  const genie = variants['the-crevice-talking-to-the-genie'];
+  const ask = ["I'm after a statue that was thrown down here.", "You're a genie, grant me a wish.",
+    'Why are you sitting here in the dark?', "I'm just looking around."];
+  const wish = ['Well you seem quite scary.', ask[0], 'Why are you sitting here in the dark.', 'Well I must be off now.'];
+  // t2937-2965.
+  assert.deepEqual(converse(genie, [ask[1], wish[0], wish[2], wish[3]], { branches }).map(texts), [
+    ask.join(' | '), wish.join(' | '), wish.slice(1).join(' | '),
+    ['Very pleasant, the snakes are a nice touch.', ask[0], ask[1], wish[3]].join(' | '),
+  ]);
+  // t3000-3030.
+  const deal = ["Isn't that a little harsh?", "How am I meant to remove someone's soul?", 'Ok I agree to the deal.',
+    'No way am I agreeing to that.'];
+  const unsure = "I'm not sure they know you're down here.";
+  assert.deepEqual(converse(genie, [ask[0], unsure, deal[0], deal[1], deal[0], deal[3]], { branches }).map(texts), [
+    ask.join(' | '), `Maybe I can make a deal for it? | ${unsure}`, deal.join(' | '),
+    deal.slice(1).join(' | '), [deal[0], deal[2], deal[3]].join(' | '), deal.slice(1).join(' | '),
+  ]);
+});

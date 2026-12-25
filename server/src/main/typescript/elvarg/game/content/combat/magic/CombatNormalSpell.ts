@@ -27,6 +27,8 @@ export interface CombatNormalSpellOptions {
     impactSound?: () => number
     /** Whether it accepts this target before runes are spent (Crumble Undead: the undead only). */
     canCastOnTarget?: (cast: Mobile, target: Mobile) => boolean
+    /** The projectile's look depends on the accuracy roll (CombatSpell.launchProjectile). */
+    projectileFollowsRoll?: boolean
     /** Its own line for a cast without the required equipment (the god spells name their staves). */
     missingEquipmentMessage?: string
   }
@@ -42,6 +44,10 @@ export class CombatNormalSpell extends CombatSpell {
 
     public canCastOnTarget(cast: Mobile, target: Mobile): boolean {
         return this.options.canCastOnTarget ? this.options.canCastOnTarget(cast, target) : true;
+    }
+
+    protected projectileFollowsRoll(): boolean {
+        return this.options.projectileFollowsRoll === true;
     }
 
     public missingEquipmentMessage(player: Player): string {

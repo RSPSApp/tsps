@@ -14,7 +14,9 @@
 | `Data`, `Common` | shared numbers and state |
 
 **Sources:**
-- **an OSRS capture** (rsprox) of a cannon's whole life at the Woodcutting Guild's ents: setup, auto-load, Fire, two shots, Empty, Load X, Pick-up;
+- **OSRS captures** (rsprox):
+  - a cannon's whole life at the Woodcutting Guild's ents: setup, auto-load, Fire, two shots, Empty, Load X, Pick-up;
+  - normal-world rev 241 captures on World 338 (`2026-10-25`) at Greater Demons ([`84ffdbe8` t3029–t3044](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=3029&to=3044) break/repair/firing resume, [`t568–t660`](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=568&to=660) 15 shots), Hellhounds ([`835c79e4` t6412–t6460](https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=6412&to=6460) 3 shots) and Suqahs / Kalphites ([`f0d893de` t1535–t1595](https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=1535&to=1595) & [`t9590–t9665`](https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=9590&to=9665): 70 additional resolved shots spanning distances 1–13 tiles);
 - **the OSRS Wiki:** "Dwarf multicannon" (its prohibited-areas list too), "Shattered cannon ornament kit", and Nulodion's transcript;
 - **this cache:** ids;
 - **Near-Reality's code**, historically, for the firing polygons and most older area outlines. Their central 49 firing tiles are now independently checked against the Wiki diagram; the outer polygons and older outlines remain flagged where unverified.
@@ -33,7 +35,8 @@
 | varp 2 | parts added (1–4) |
 | varp 3 | balls loaded |
 | varp 4, varp 3551 | the cannon's packed south-west tile `(z << 28) \| (x << 14) \| y` |
-| varbit 2180 | the tick of the last part |
+| varbit 2180 | the tick of the last part added or last repair (`mcannon_setuptime`) |
+| varbit 13672 | broken state (`mcannon_decayed`, bit 21 of varp 2903: `1` while broken, `0` when repaired or cleared) |
 | varbit 1968 | the world, modulo 128. **Ours:** 45, world 301 (what the client reports), so the buff bar's cannon ammo, which checks it against the client's world, shows. |
 
 Only changed vars are sent, as in the capture; all of them are sent again on login.
@@ -60,10 +63,10 @@ missing. The Wiki doesn't cover finishing a cannon.
 
 ## Firing (captured)
 - **Starting:** "Fire" tops the cannon up from the inventory. The next tick varp 1 (`mcannonmulti`) is set to `1 << 20`, and from the tick after, the barrel turns one step a tick, N → NE → … → NW.
-- **Each turn:** area sound 2877 and `mcannon_<dir>_turn` (514 N … 521 NW).
-- **A shot:** on a tick when something is in the direction it faces, it plays `mcannon_<dir>_fire` (506 N … 513 NW) and sound 1667, then turns in the same tick.
-- **The ball:** projectile 53 from the cannon's centre, heights 145 → 140 (36 → 35 here), angle 2, progress 11. The capture's two shots took 35 cycles (north) and 40 (south-west). **Ours:** 35 for straight directions and 40 for diagonals.
-- **The hit** lands the next tick, as the owner's (kill credit, retaliation).
+- **Each turn:** area sound 2877 (range 10, at the cannon's south-west tile; 261/261 turns across the four audited windows) and `mcannon_<dir>_turn` (514 N … 521 NW).
+- **A shot:** on a tick when something is in the direction it faces, it plays `mcannon_<dir>_fire` (506 N … 513 NW) and area sound 1667 (range 10, at the cannon's south-west tile; 89/89 shots across the four audited windows), then turns in the same tick.
+- **The ball:** projectile 53 from the cannon's centre, heights 145 → 140 (36 → 35 here), angle 2, progress 11. Flight duration is `25 + 5 * Chebyshev distance(cannon centre, target south-west tile)` client cycles (88/88 shots with resolved target south-west coordinates across [`84ffdbe8` t568–t660](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=568&to=660), [`835c79e4` t6412–t6460](https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=6412&to=6460), [`f0d893de` t1535–t1595](https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=1535&to=1595) and [`f0d893de` t9590–t9665](https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=9590&to=9665), from `d = 1` / `30` cycles to `d = 13` / `90` cycles — plus one off-screen Suqah shot at `f0d893de` t1551 with `endtime = 115` — also matching the Woodcutting Guild capture's `d = 2` / `35` and `d = 3` / `40`).
+- **The hit** lands the next tick, as the owner's (kill credit, retaliation), even on long-range shots with flight times over 30 cycles.
 
 **From the Wiki:**
 - **Damage:** up to 30, or 35 with granite.
@@ -97,12 +100,12 @@ The existing Combat Achievements tier event raises capacity to 35 (Medium), 45 (
 
 Also works on a broken cannon or a part-built one. **Ours:** the no-space message.
 
-## Decay (Wiki)
-- **Breaking:** after 25 minutes set up it breaks: the broken multicannon (14916; ornament 43028), with "Repair" and "Pick-up". Repair starts the 25 minutes again.
-- **Loss:** 10 more minutes unrepaired and it's gone. Its parts and loaded balls wait at Nulodion; reclaimed ammunition loads into the next cannon that player sets up.
+## Decay (captured & Wiki)
+- **Breaking (captured, [`84ffdbe8`](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=3029&to=3044) t541→t3031; cache struct 341):** 2,490 ticks after the furnace (or last repair) it breaks on the same tick after its final turn, resets its barrel to north (`loc_anim` 514), swaps to the broken multicannon (14916; ornament 43028) with "Repair" and "Pick-up", sets varbit 13672 (`mcannon_decayed`, `varp 2903` bit 21) to `1`, and sends `"<col=ef1020>Your cannon has broken!"` (gamemessage). `varp 1` (`mcannonmulti`) stays set if the cannon was firing. The OSRS Wiki ("Dwarf multicannon", Breaking/Decay/Death) states `"continually set up for 25 minutes"` (2,500 ticks), which is overridden here by rev 241 normal-world capture `84ffdbe8` (World 338, `setuptime` 703381 → break 705871 at t3031, `+2,490`) and cache struct 341 param 1541 (`2490`).
+- **Repair (captured, [`84ffdbe8`](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=3029&to=3044) t3037–t3039):** sets varbit 12393 (`busy`) to `1` and plays animation 6845 (`PROFESSOR_FIXING_SCOPE_SCREW_DRIVER`) and synth sound 1770, then one tick later clears varbit 12393 to `0`, restores loc 6 (ornament 43027), updates varbit 2180 (`mcannon_setuptime`) to the current tick, clears varbit 13672 to `0`, resets the 2,490-tick break timer, and sends `"You repair your cannon, restoring it to working order."` (spam). If the cannon was firing when it broke, it resumes turning from north (`515` NE) on the next tick.
+- **Loss:** 1,000 more ticks unrepaired (`3,490` ticks total, cache struct 342) and it's gone. Its parts and loaded balls wait at Nulodion; reclaimed ammunition loads into the next cannon that player sets up.
 - **Logout:** the cannon stays up while the owner is logged out. If the server restarts, a cannon saved on a player but missing from the world counts as lost.
 - **Lost:** "<col=ef1020>Your cannon has decayed. Speak to Nulodion to get a new one!", on the tick it goes or at the next login (rsprox 1511, 1512).
-- **Messages (ours, unverified):** "Your cannon has broken!", "You repair your cannon, restoring it to working order."
 - **Testing:** `::cannondecay` (developer) breaks your cannon, and on a broken one makes it disappear, each on the next tick.
 
 ## Nulodion (Wiki transcript)
@@ -153,5 +156,6 @@ These four remain listed without guessed rectangles. Older imported Near-Reality
 
 ## Follow-ups
 - not yet done, from the Wiki: a Forestry event spawning where the cannon stands decays it; the Kalphite Queen, King Black Dragon, thermonuclear smoke devil, God Wars Dungeon inhabitants and the Giant Roc destroy cannons; a very low accuracy bonus can deal 1 instead of 0;
+- rev 241 `buff_bar_start` (`runclientscript 5931`, structs `341` / `342`) observed in `84ffdbe8` on setup, break, and repair (kept out of scope here; see `docs/settings.md`);
 - the four unsupported active outlines listed above, and independent verification of older imported outlines;
 - the real messages for the parts marked "ours".

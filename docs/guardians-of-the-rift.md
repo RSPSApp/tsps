@@ -124,6 +124,7 @@ Ticks from the rift opening:
 | 60% power | | `<col=ef1020>The rift burns intensely... More creatures from the Abyss are emerging!</col>` |
 | 100% power (C) | | `@mes_hl_gre@The Great Guardian is fully charged.</col>`; the creatures die on C+1 |
 | | C+2, C+18, C+27 | The Great Guardian says "Humans, I now have the power to close the rift. Thank you, brave ones.", "Now, for the final blow. Let the Scar be no more!", "Brace yourselves!" |
+| | C+29 | The Great Guardian plays `portal_guardian_surge` (9371), `sound_area` 5406 (`gotr_guardian_close_rift_power_beam_04`, range 15) plays at `(3615, 9506, 0)`, 19 `fx_beam_attack01` (2064, delay 109) tile graphics run north from `(3615, 9507, 0)` to `(3615, 9525, 0)` (heights 122, 182, then 242), and `firewave_impact` (157, delay 109, height 242) hits `(3615, 9526, 0)` (rev 242 normal-world captures [`05fd6b26`](https://rsprox.com/recordings/05fd6b2600734df79cdd5d99ecaa21a1/) t795, [`62d9bedf`](https://rsprox.com/recordings/62d9bedf8bd54fbbaffaacedea00ed70/) t175, [`2e9b54c6`](https://rsprox.com/recordings/2e9b54c6476148c78177f238fd5f990b/) t444, [`97cd0690`](https://rsprox.com/recordings/97cd0690d8014510a2853568cc7e2be7/) t396). |
 | Rift closed | C+32 | `@mes_hl_gre@The Great Guardian successfully closed the rift!</col>`, the four reward lines (see Rewards), `gotr_player_has_finished_game` 1, jingle 292, "The Portal Guardians will keep their rifts open for another 30 seconds." Players stay in until they leave or the next game opens. |
 | Altars close | close +51 | "The Portal Guardians close their rifts."; the HUD's altars go to 0 |
 | Lobby | close +54 | "The rift will become active in 30 seconds."; the guardian stones go and `gotr_mining_count` goes to 0 (65 catalytic stones in the capture). Cells stay. |
@@ -299,10 +300,24 @@ Ticks from the rift opening:
     Rune, pure or daeyalt essence crafts as plain Runecraft.
   - Cell tiers (Wiki): weak at air, mind and body; medium at water, cosmic and chaos; strong at
     earth, nature and law; overcharged at fire, death and blood.
-  - Portal talismans (Wiki): 1/250 an essence unless Toggle-talisman turned them off, and they
-    stack past one (capture 566); "You
-    discover a strange talisman during the runecrafting process!" (Leagues capture).
-  - Combination runes and polyelemental stones aren't built.
+  - Portal talismans (Wiki): 1/250 an essence (more with a lantern, below) unless Toggle-talisman
+    turned them off, and they stack past one (capture 566); "You discover a strange talisman during
+    the runecrafting process!" (Leagues capture).
+  - Ours: a pack without room for the charged cell or the talisman gets neither, and keeps its
+    uncharged cell. Without room for both the runes (the lantern's with them) and the stones nothing is
+    crafted or spent ("Not enough space in your inventory."), as at the ordinary altars. One essence frees
+    one slot, and they need two when neither is held.
+  - With "Rune-picking behaviour" on, a rune pouch that holds the rune and has room for all of them takes
+    the runes (Wiki: Rune pouch), so in a full pack only the stones need a slot.
+- **Combination and aether runes (Wiki: Guardians of the Rift, Combination runes):** a rune, talisman or
+  catalyst used on the altar crafts as it does outside ([runecrafting.md](runecrafting.md#combination-and-aether-runes)),
+  with guardian essence before any other.
+  - Each essence that binds gives a polyelemental stone, at the Cosmic Altar a polycatalytic one,
+    besides its rune ("Only if successfully crafted a rune", in the Wiki's recipes). The Raiments of the Eye and the lantern add runes, not stones.
+  - The altar decides the cell and the portal talisman, as for its own rune.
+  - Ours: nothing charged when none
+    binds, and the talisman's chance for each essence used. No recording on rsprox.net or rsprox.com
+    was found that shows one crafted.
 - **Portal talisman on its Guardian (Wiki):** enters even while the Guardian is dormant. It's
   used up unless the Guardian is active: "The portal talisman shatters and you find yourself at
   the altar it originated from." (captured). Enter on a dormant Guardian does the same when its
@@ -313,7 +328,23 @@ Ticks from the rift opening:
   is also sent the moment the altars change, not on its next two-tick update.
 - **Toggle-talisman:** flips `gotr_talisman_toggle_<rune>`. The chat line ("You will no longer
   find portal talismans at the Air Altar.") is ours.
-- Lantern bonus runes ("Your lantern gets you a bonus rune.") come with the rewards phase.
+- **Abyssal lantern bonus runes:** a guardian essence craft asks Runecrafting for them
+  (`runecrafting:lantern-bonus`); "Your lantern gets you a bonus rune." comes before the cell's line
+  (rsprox local 1002458 tick 561). The numbers are in [runecrafting.md](runecrafting.md#abyssal-lantern).
+- **Abyssal lantern, the other logs** (`runecrafting:lantern-rift`; Wiki: Abyssal lantern), worn or carried:
+  - Normal and coloured logs 10% and maple 20% more portal talismans: 1/225 and 1/200 an essence.
+    Mod Ash: "That's buffed to 1/200 for the 20% boost"; 1/225 is worked out the same way. A talisman
+    found with one shows its spotanim (2097 to 2102 normal and coloured, 2105 maple) in place of the
+    altar's: "every time your Abyssal Lantern gives you a benefit" (Wiki, 8 June 2022), and rsprox.com
+    4333fc9a697a44e9a5c4ddbadd30ab61 tick 2704 for the craft. Ours: any talisman found counts, not
+    only the lantern's share.
+  - Oak and redwood a 5% and yew a 10% chance to double a gain of energy, and as much
+    more energy a game: 1,260 and 1,320 instead of 1,200 in all. The 1,000 a kind stays. Recorded for
+    stones and cells; that repairs double too is ours, from the Wiki's "for an action".
+  - The two kinds double apart: in 26 normal-world recordings on rsprox.com, cells that pay 9 and 9
+    paid 18 and 9 seven times and 9 and 18 four times. The lantern's spotanim (2103 oak, 2106 yew,
+    2109 redwood) plays on the player on that tick, without a line or sound
+    (1190ec109c664e2ba5345c9832584a08 tick 2795, 29cc2cad91574fd5bd67d21fd0ad7532 tick 3105).
 - **Power-up on the Great Guardian (rev 241):**
   - Two ticks after the click: anim `human_runecraft_walkmerge`, spotanim `runecrafting` (height 92),
     sound 5369 and a `pyramid_waterstrike_travel` projectile to the Guardian (start 25, end 60,
@@ -321,9 +352,8 @@ Ticks from the rift opening:
   - A tick later every stone leaves the inventory, the energy varbit rises and the XP lands:
     5 Runecraft XP a stone (64 stones: 320).
   - Energy is 2 a stone for air, water, fire, nature and body stones (64 -> 128, 61 -> 122,
-    13 -> 26). Twice in the recording, 62-64 law stones gave 4 a stone (256 and 248); the Wiki
-    says 2 for every stone and the stones are the same item, so the plugin gives 2 (3 for
-    polyelemental and polycatalytic, Wiki). Worth a recheck with death or blood stones.
+    13 -> 26), and 3 for polyelemental and polycatalytic ones (Wiki). Twice in the recording, 62-64
+    law stones gave 4 a stone (256 and 248): what a lantern's doubled gain pays (above).
   - Wiki: 1% run energy a stone, plus 1-11% from the special attack bar.
   - Without stones or while it rests, the Guardian's transcript (npc-dialogues.json): "The Great
     Guardian seems to be resting. You should probably not disturb it." (captured), "My power level
@@ -451,8 +481,14 @@ Ticks from the rift opening:
   - Rift guardians go for the nearest creature anywhere in the temple. In capture
     20261020T162558 they walk at creatures 11-26 tiles away, so there is no sight limit (a
     10-tile one left guardians idle at the far end of their post; issue 2698).
-- **The Great Guardian** plays `9372` every 50 ticks of a game (capture 1840). The close's map anims
-  (2064 x3, sound 5406) aren't built.
+- **The Great Guardian** plays `9372` every 50 ticks of a game while uncharged (capture 1840;
+  paused once charged, `05fd6b26`). Three ticks before the close (`C+29`), it plays
+  `portal_guardian_surge` (`9371`) and fires the power beam north to the rift (`sound_area` `5406`
+  at `(3615, 9506, 0)` range 15, 19 `fx_beam_attack01` `2064` tile graphics at `y=9507..9525` delay
+  `109` heights `122`/`182`/`242`, and `firewave_impact` `157` at `(3615, 9526, 0)` delay `109`
+  height `242`; rev 242 `05fd6b26`, `62d9bedf`, `2e9b54c6`, `97cd0690`), filtered by each temple
+  viewer's loaded scene (`isTileInScene`) and OSRS ±3-zone (7×7) update window (`y <= 9519` when
+  standing at `y = 9488..9495`, as in `2e9b54c6` and `97cd0690`).
 - **Creature hits on the Great Guardian** (two solo losses): hitsplat 17 with no health bar, and
   half the splat, rounded up, off its power. Leeches show 1-2 (1 power), walkers 5-6 (3 power).
   Abyssal guardians attack from range and couldn't be told apart; the plugin gives them 3. On busy
@@ -528,8 +564,9 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
   - Abyssal pearls used on the Rewards Guardian: 25 buy one roll (Wiki: "use 25 pearls on the
     Rewards Guardian for an additional loot roll"), searched like a single Search. With fewer,
     "You need 25 abyssal pearls to search the rift with them." (ours: no capture or Wiki text).
-  - A search is rolled first and given only if the whole roll fits. Otherwise the inventory-full
-    message shows and the points stay.
+  - Every search needs two free slots, asked before it is rolled: "You'll need two free inventory spaces
+    to keep searching the rift." as a mesbox. rsprox 1840 t9559: a Big-search stops there after its third
+    reward. The rare and main tables fill one each; the Pets plugin places a pet itself.
 - **Loot** (Wiki; `server/plugins/minigames/data/guardians-of-the-rift-rewards.json`):
   - The main table out of 140: pouches, runes, talismans, pearls, the intricate pouch, ashes and
     the needle. Its 14-16 pearls go to the inventory like any other roll.
@@ -542,6 +579,8 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
 - **Intricate pouch** (Wiki): Open needs two free slots ("You need at least two free inventory
   spaces to open this pouch."). Pre-roll, main and hard-clue tertiary tables. Objectbox "You open
   the intricate pouch and find something inside!" (Leagues capture), showing the first item found.
+  A clue adds "You find a clue scroll at the bottom of the pouch." (spam, for a scroll box too)
+  and stands beside that item in the box (rsprox 243/921873 t12463, 243/923088 t4581).
 - **Atlax's diary** (Wiki): Read opens the book interface from
   `server/plugins/minigames/data/atlax-diary.js`. The text isn't in the cache and isn't
   transcribed yet; until it is, Read says so in the chat.
@@ -566,8 +605,9 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
     the inventory: a refused purchase leaves them untouched.
   - The Repair option's chat lines are ours.
 - **Chatter:** Tamara and Cordelia say the captured lines during a game, every 25-50 ticks (ours).
-- **Not built:** the abyssal lantern's effects ("Your lantern gets you a bonus rune."),
-  combination runes and polyelemental stones, and Tamara's barrier lock (themed worlds only).
+- **Not built:** Tamara's barrier lock (themed worlds only), and the spotanim of the lantern's logs that give
+  bonus runes, in place of the altar's. When it shows is unknown: with magic logs on 6 of 6 crafts
+  (rsprox.com 62d9bedf8bd54fbbaffaacedea00ed70 ticks 515 to 749), with redwood on 1 of 17.
 
 ## Existing code it touches
 

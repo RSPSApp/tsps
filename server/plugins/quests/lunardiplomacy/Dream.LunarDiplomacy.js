@@ -22,7 +22,8 @@
  *
  * A logout in the dream comes back at 2074,3911 (QuestScenes' recovery); the challenges a player has won
  * stay won and the number and dice counts are kept (Wiki: "any progress made in the Dream World will be saved"),
- * and a new soaked kindling from the Oneiromancer is needed to go back.
+ * and a new soaked kindling from the Oneiromancer is needed to go back. A death in it is safe (Wiki, Ironman Mode): the
+ * player keeps everything and gets up at their usual respawn point (no source has another).
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { startTranscript, loadTranscripts } = require("../QuestRuntime");
@@ -1715,6 +1716,16 @@ function createLunarDream(api, ctx) {
     syncVarbits(player);
   }
 
+  /** Wiki (Ironman Mode, Hardcore Ironman): a death in the Dream World during Lunar Diplomacy is a safe one, so nothing is lost. */
+  function keepItemsOnDeath(event) {
+    if (inDream(event.player)) event.shouldDrop = false;
+  }
+
+  /** Wiki (Group Ironman Mode, Hardcore Worlds): it still costs a Hardcore group a life, and counts on a Hardcore World. */
+  function dangerousToGroups(death) {
+    if (inDream(death.player)) death.groupDangerous = true;
+  }
+
   function reset(player) {
     if (inDream(player)) Scenes.end(player, false);
     clearVars(player);
@@ -1738,6 +1749,8 @@ function createLunarDream(api, ctx) {
   api.onObjectInteraction("Log pile", { Deposit: inDreamOnly(deposit) });
   api.onObjectRoute(routeJump);
   silenceEscapes(api, inDream);
+  api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousToGroups);
   api.onCanEquip(canEquip);
   api.onCanUnequip(canUnequip);
   api.onNpcDeath(handleNpcDeath);

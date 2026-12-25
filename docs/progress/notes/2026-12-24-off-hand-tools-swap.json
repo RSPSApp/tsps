@@ -1,0 +1,16 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-24, branch fix/imcando-hammer-swap: Swap turns the Imcando hammer and Amy's saw into their off-hand versions and back: in the pack, in the same slot as for the bruma torch (rsprox 233/00727 tick 4439), and worn into the other hand (Wiki, Imcando hammer, revision 15325383, and Amy's saw (off-hand), revision 15284105; update post \"Slayer Partners\", 14 August 2024, Wiki revision 14724217). What that hand holds goes to the first free pack slot with its own sound, as rsprox 233/03263 tick 106 shows for the bruma torch. The option did nothing before. Tower of Life, Sleeping Giants, Shades of Mort'ton and Prying Times now take the off-hand hammer too, in the pack or worn (Wiki, Imcando hammer (off-hand), revision 15397614: it \"functions identically to the normal variant\"), and so does a broken strut in the Motherlode Mine, which only took a plain hammer from the pack: with an Imcando hammer the animation is 8947, and the swing ends on the tick the strut is fixed (rsprox.com, revision 242, 8b2796bbe2c94e4bb5f6819a0a3e44a9 ticks 140-148, the off-hand hammer worn). Ours: that animation for the main hammer and for either one in the pack; without room in the pack it refuses as an equip does (the line is in rsprox 227/00075 tick 12292), and a move to an empty hand plays no sound; and for hammer, saw and torch alike, Swap does nothing at 0 Hitpoints, and a worn one stays in its hand while a trade is open. Verified by server/tests/off-hand-tools.test.cjs and server/tests/motherlode-mine.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/motherlode/Machine.MotherlodeMine.js",
+    "server/plugins/items/Hammers.js",
+    "server/plugins/items/OffHandSwap.js",
+    "server/plugins/items/OffHandTools.plugin.js",
+    "server/plugins/quests/quests/PryingTimes.Quest.js",
+    "server/plugins/quests/quests/ShadesOfMortton.Quest.js",
+    "server/plugins/quests/quests/SleepingGiants.Quest.js",
+    "server/plugins/quests/quests/TowerOfLife.Quest.js",
+    "server/tests/motherlode-mine.test.cjs",
+    "server/tests/off-hand-tools.test.cjs"
+  ]
+}

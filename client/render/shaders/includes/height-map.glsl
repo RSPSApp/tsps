@@ -42,9 +42,21 @@ float getHeightInterp(vec2 pos, uint plane) {
     return max(h0, h1);
 }
 
-// A tile's surface kind (TileSurface.ts), stored behind the four height layers.
-int getTileSurface(int x, int z, uint plane) {
+// A tile's surface entry (TileSurface.ts), stored behind the four height layers: the kind in the
+// low byte, TILE_SURFACE_WATER (0x100) on a water floor.
+int getTileSurfaceEntry(int x, int z, uint plane) {
     return texelFetch(u_heightMap, ivec3(u_sceneBorderSize + x, u_sceneBorderSize + z, plane + 4u), 0).r;
+}
+
+// A tile's surface kind (TileSurface.ts).
+int getTileSurface(int x, int z, uint plane) {
+    return getTileSurfaceEntry(x, z, plane) & 0xFF;
+}
+
+// Whether the floor under a local x/z (units) is water (TileSurface.ts TILE_SURFACE_WATER).
+bool isWaterFloor(vec2 xz, uint plane) {
+    ivec2 tile = ivec2(floor(xz / 128.0));
+    return (getTileSurfaceEntry(tile.x, tile.y, plane) & 0x100) != 0;
 }
 
 // The ground of one tile at `offset` (0-1 across it), from its corners (SW, SE, NW, NE), as the
@@ -117,6 +129,15 @@ float actorFloorY(vec2 xz, uint plane, float groundOffset) {
     return -getHeightInterp(xz, plane) + groundOffset;
 }
 
+// How far (local units) a point lies under the surface of the water it is in: the water floor is
+// the surface, as the sea is drawn. 0 above the surface or anywhere off water.
+float actorWaterDepth(vec4 localPos, uint plane) {
+    if (!isWaterFloor(localPos.xz, plane)) {
+        return 0.0;
+    }
+    return max(localPos.y + getHeightInterp(localPos.xz, plane), 0.0);
+}
+
 // OSRS paints an actor after its floor, so a death or emote that sinks part of the model into the
 // ground still shows it; a depth-tested floor would hide it. For an actor vertex below the floor
 // (`localPos` in local units after its tile height and ground offset), this is the view-space point
@@ -125,14 +146,35 @@ float actorFloorY(vec2 xz, uint plane, float groundOffset) {
 // is the first one on the height map along the ray: marched in 8-unit steps (up to 8 tiles) to
 // bracket it, then bisected. With no crossing in reach the vertex keeps its own depth.
 // `worldToView` is rigid.
+// The sunk parts must still hide each other as OSRS paints them, far before near: all of a
+// swimming Bull shark lies under the water, and on one plane its mouth tied with the body in
+// front of it and showed through (#8881). So a vertex comes up through a plane a little under the
+// floor, lower the deeper it lies (sunkFloorShift): along one line of sight the deeper point is
+// the farther one, so the order holds. The shift stays inside the actor's ground clearance (the
+// floor plane is that far above the terrain), so every sunk part still shows over the terrain.
 const float ACTOR_FLOOR_MARCH_STEP = 8.0;
 const int ACTOR_FLOOR_MARCH_STEPS = 128;
-const int ACTOR_FLOOR_BISECTIONS = 6;
+const int ACTOR_FLOOR_BISECTIONS = 10;
+const float ACTOR_SUNK_SPREAD = 0.75;
+const float ACTOR_SUNK_SPREAD_DEPTH = 128.0;
+// The ground clearance actors stand at (RENDER_CONSTANTS.ACTOR_GROUND_CLEARANCE_MODEL_UNITS).
+const float ACTOR_SUNK_CLEARANCE = 10.0;
 
-vec4 actorFloorViewPos(vec4 viewPos, vec4 localPos, uint plane, float groundOffset, mat4 worldToView, mat4 projection) {
-    if (localPos.y <= actorFloorY(localPos.xz, plane, groundOffset)) {
+// How far under the floor (local units, y down) a vertex `depth` under it comes up: rising with
+// the depth, never past ACTOR_SUNK_SPREAD of the ground clearance. The offset also carries a boat
+// deck's or a raised graphic's height, which is not clearance: sized by it, the plane could fall
+// under the vertex itself and hide it (review of #8883), so only up to the 10 units counts.
+float sunkFloorShift(float depth, float groundOffset) {
+    float clearance = clamp(-groundOffset, 0.0, ACTOR_SUNK_CLEARANCE);
+    return clearance * ACTOR_SUNK_SPREAD * depth / (depth + ACTOR_SUNK_SPREAD_DEPTH);
+}
+
+vec4 actorFloorViewPos(vec4 viewPos, vec4 localPos, uint plane, float floorOffset, mat4 worldToView, mat4 projection) {
+    float sunkDepth = localPos.y - actorFloorY(localPos.xz, plane, floorOffset);
+    if (sunkDepth <= 0.0) {
         return viewPos;
     }
+    float groundOffset = floorOffset + sunkFloorShift(sunkDepth, floorOffset);
     bool ortho = projection[3][3] > 0.5;
     vec3 towardEye = ortho ? vec3(0.0, 0.0, 1.0) : -viewPos.xyz;
     // Local units moved per unit of t along the ray; in perspective t = 1 is the eye.

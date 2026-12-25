@@ -15,6 +15,7 @@ const runtime = require('../plugins/quests/QuestRuntime');
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers;
 const N = core.NpcIdentifiers;
+const freeToAct = require('./free-to-act.cjs');
 const noop = () => {};
 
 const STAGE_ATTR = 'quest.a_tail_of_two_cats.stage';
@@ -96,7 +97,7 @@ function makePlayer() {
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
   };
-  return player;
+  return freeToAct(player);
 }
 
 function harness() {
@@ -152,12 +153,12 @@ function harness() {
       fire('npc-dialogue:choice', { player, npcId, option, stepId: undefined });
     },
     action(player, stepId, extra = {}) {
-      const event = { player, stepId, kind: 'action', handled: false, ...extra };
+      const event = { player, stepId, kind: 'action', startedOn: player.getLocation(), handled: false, ...extra };
       fire('npc-dialogue:action', event);
       return event;
     },
     message(player, stepId, text = '') {
-      const event = { player, stepId, kind: 'message', text, handled: false };
+      const event = { player, stepId, kind: 'message', text, startedOn: player.getLocation(), handled: false };
       fire('npc-dialogue:action', event);
       return event;
     },

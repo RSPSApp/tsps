@@ -306,7 +306,7 @@ test("Dig Site: the journal remembers the curator's stamp after a stage 1 reload
   const restored = await reloadDigSite(t, started);
   assert.equal(restored.inv.getAmount(I.SEALED_LETTER), 1);
   const digSite = quest(DIG);
-  assert.match(digSite.buildJournal(restored.p, digSite).join(" "), /curator stamped my letter/);
+  assert.match(digSite.buildJournal(restored.p, digSite).join(" ").replace(/<col=\w+>/g, ""), /(?<!<str>)I need to return the letter of recommendation from the/);
 });
 
 test("Dig Site: a reload after letter delivery still offers the first exam", async (t) => {
@@ -320,7 +320,7 @@ test("Dig Site: a reload after letter delivery still offers the first exam", asy
   const restored = await reloadDigSite(t, started);
   assert.equal(stageOf(restored, DIG), 2);
   const digSite = quest(DIG);
-  assert.match(digSite.buildJournal(restored.p, digSite).join(" "), /take the level 1 exam/);
+  assert.match(digSite.buildJournal(restored.p, digSite).join(" ").replace(/<col=\w+>/g, ""), /(?<!<str>)I need to study for my first exam\./);
 });
 
 // Icthlarin's Little Helper: the pit's symbol hand-out is tests/icthlarins-little-helper-capture.test.cjs (the flashback
@@ -387,6 +387,8 @@ test("Curse of Arrav: the chest's code key waits for room and comes back", async
   await clickLoc(t, f, O.CHEST_237);
   assert.ok(anyRoomMessage(f), JSON.stringify(f.messages));
   assert.equal(f.messages.includes("You unlock the chest and find a code key inside."), false, "a full bag doesn't find it");
+  assert.ok(f.messages.includes("You unlock the chest and find a code key inside, but you don't have enough room to take it."),
+    "the transcript's own full-inventory line");
   freeSlot(f);
   await clickLoc(t, f, O.CHEST_237);
   assert.equal(f.inv.getAmount(I.CODE_KEY), 1, "with room it gives it");
@@ -395,6 +397,19 @@ test("Curse of Arrav: the chest's code key waits for room and comes back", async
   drop(f, I.CODE_KEY);
   await clickLoc(t, f, O.CHEST_237);
   assert.equal(f.inv.getAmount(I.CODE_KEY), 1, "a dropped key comes back");
+});
+
+test("Curse of Arrav: the west table's decoder strips wait for room, with the transcript's line", async (t) => {
+  const f = actor(t, CURSE, 44);
+  fill(f);
+  await clickLoc(t, f, O.TABLE_406);
+  assert.ok(f.messages.includes("You search the table and find some strange pieces of paper with holes in, but you don't have enough room to take them."),
+    JSON.stringify(f.messages));
+  assert.equal(f.inv.getAmount(I.DECODER_STRIPS), 0, "a full bag takes nothing");
+  freeSlot(f);
+  await clickLoc(t, f, O.TABLE_406);
+  assert.ok(f.messages.includes("You search the table and find some strange pieces of paper with holes in."), JSON.stringify(f.messages));
+  assert.equal(f.inv.getAmount(I.DECODER_STRIPS), 1, "with room they come");
 });
 
 // ------------------------------------------------------------------ Eagles' Peak

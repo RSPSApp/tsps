@@ -139,5 +139,9 @@ module.exports = function attachTraining(api, { isComplete, experienceWithheld }
     request.complete = sessions(request.player) >= SESSIONS;
   });
 
+  api.onCustomEvent("monkey-madness-ii:duke-trained-setup", ({ player }) => {
+    player.setAttribute(SESSIONS_ATTRIBUTE, SESSIONS);
+  });
+
   return { handleTalk };
 };

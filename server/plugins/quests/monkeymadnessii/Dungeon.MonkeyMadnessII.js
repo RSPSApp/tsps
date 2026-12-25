@@ -7,6 +7,9 @@ const SHORTCUT_ATTRIBUTE = "monkey-madness-ii:maze-return";
 const SHORTCUT_VARBIT = 5029; // mm2_maze_return
 const SHORTCUT_MULTI = 28814; // mm2_maze_return_multi
 const SURFACE_LANDING = [2714, 2787, 0];
+// Wiki, Rope (Kruk's Dungeon): a one-way way out, into a building in Marim.
+const EXIT_ROPE = [2513, 9206, 1];
+const EXIT_ROPE_LANDING = [2754, 2799, 0];
 const SHORTCUT_ENTRANCE = [2515, 9173, 1];
 const SHORTCUT_ENTRANCE_BANK = [2514, 9173, 1];
 const SHORTCUT_ENDS = [
@@ -26,6 +29,59 @@ const CHECKPOINTS = [
   { hole: [2607, 9268], rope: [2415, 9267], upper: [2607, 9269], lower: [2414, 9268], fall: [2416, 9271] },
   { hole: [2556, 9264], rope: [2363, 9264], upper: [2555, 9264], lower: [2363, 9263], fall: [2368, 9263] },
 ];
+
+// The upper and lower tunnels have different layouts. Resolve a fall by the
+// section the player is in, including the far side of each checkpoint room.
+// The next hole can be closer across a wall than the one behind the player.
+function checkpointFor([x, y]) {
+  if (y >= 9268) return CHECKPOINTS[3]; // northern corridor above the last squeeze
+  if (y >= 9225 && x < 2567) return CHECKPOINTS[4]; // both approaches to Kruk
+  if (y >= 9196 || (y >= 9188 && x <= 2610)) return CHECKPOINTS[2]; // through the bronze door
+  // The two ways into hole 2 are the pad from the south and the swing from the north.
+  if (x >= 2576 || (x >= 2567 && y >= 9166 && y <= 9178)) return CHECKPOINTS[1];
+  return CHECKPOINTS[0];
+}
+
+// Wiki, Monkey Madness II, The Agility Route. The working branch belongs to
+// the player. Group parallel clicks together, using the first loc of each
+// crossing in Crossings.MonkeyMadnessII and the entry pillars of the last fork.
+const ROUTE_ATTRIBUTE = "monkey-madness-ii:agility-route";
+const FORKS = {
+  entrance: [[[2513, 9138]], [[2517, 9148]]],
+  north: [[[2528, 9170]], [[2535, 9165], [2535, 9166]]],
+  bronzeKey: [[[2591, 9161], [2591, 9162], [2591, 9163]], [[2589, 9177]]],
+  bronzeDoor: [[[2596, 9195]], [[2600, 9197]]],
+  northFloor: [[[2583, 9259]], [[2589, 9252]], [[2611, 9246]]],
+  lair: [[[2546, 9258]], [[2554, 9256], [2554, 9255]]],
+};
+const branches = new Map();
+for (const [fork, paths] of Object.entries(FORKS)) {
+  paths.forEach((tiles, path) => {
+    for (const tile of tiles) branches.set(tile.join(","), { fork, path });
+  });
+}
+
+function wrongRoute(player, branch) {
+  if (!branch) return false;
+  const { fork, path } = branch;
+  const route = player.getAttribute(ROUTE_ATTRIBUTE) ?? {};
+  if (route[fork] != null) return route[fork] !== path;
+  const choice = Math.floor(Math.random() * FORKS[fork].length);
+  player.setAttribute(ROUTE_ATTRIBUTE, { ...route, [fork]: choice });
+  return choice !== path;
+}
+
+/**
+ * The monkeybars (28724 at 2504,9190 and 28727 at 2504,9202), from the tile south of them to the tile north. Wiki
+ * (Kruk's Dungeon): they "can only be used while the player is holding a Kruk monkey greegree".
+ */
+const BARS_SOUTH = [2504, 9189, 1];
+const BARS_NORTH = [2504, 9203, 1];
+const BARS_REFUSED = "A magical force prevents you from gripping the monkeybars.";
+// As the Ape Atoll Agility Course's monkeybars, a rung a tick.
+const BARS_JUMP_UP = 3482;
+const BARS_MOVE = 3483;
+const BARS_JUMP_DOWN = 3484;
 
 const CLIMB_UP = 828;
 const CLIMB_DOWN = 827;
@@ -142,6 +198,20 @@ function squeezeSteps(from, to) {
   ];
 }
 
+/** Ours: the ticks and moves of the Ape Atoll course's bars, as no source shows these ones used. */
+function barsSteps(to) {
+  const north = to === BARS_NORTH;
+  const dir = north ? "north" : "south";
+  const [x, end, z] = to;
+  const from = north ? BARS_SOUTH[1] : BARS_NORTH[1];
+  const steps = [{ faceDir: dir }, { anim: BARS_JUMP_UP }, { wait: 1 }];
+  for (let y = from + (north ? 1 : -1); y !== end; y += north ? 1 : -1) {
+    steps.push({ move: [x, y, z], anim: BARS_MOVE, speed: [0, 30], dir, ticks: 1 });
+  }
+  steps.push({ move: to, anim: BARS_JUMP_DOWN, speed: [0, 30], dir, ticks: 1 }, { anim: -1 });
+  return steps;
+}
+
 function attach(api, { hasAccess, entry }) {
   const {
     Animation, Area, Boundary, GameObject, Graphic, ItemIdentifiers: I, Location, MapObjects,
@@ -191,7 +261,10 @@ function attach(api, { hasAccess, entry }) {
           first[1] + index * Math.sign(last[1] - first[1]),
         ])
         : tiles;
-      const crossing = { option, steps, render, keepAnimation, a: [a[0], a[1], a[2] ?? 1], b: [b[0], b[1], b[2] ?? 1], type };
+      const crossing = {
+        option, steps, render, keepAnimation, type, branch: branches.get(first.join(",")),
+        a: [a[0], a[1], a[2] ?? 1], b: [b[0], b[1], b[2] ?? 1],
+      };
       for (const [x, y, z = 1] of clickTiles) {
         for (const id of ids) routes.set(`${id},${x},${y},${z}`, crossing);
       }
@@ -213,10 +286,10 @@ function attach(api, { hasAccess, entry }) {
   // The open chest each closed one shows its unlocker.
   const openChests = new Map([[O.CHEST_91, O.CHEST_92], [O.CHEST_93, O.CHEST_94]]);
   const unlockedChests = new WeakMap();
-  const lastCheckpoint = new WeakMap();
 
+  /** Every click passes through here: some objects have no options for this player. */
   function optionOf(event) {
-    return event.definition?.getActions?.()[event.clickType - 1];
+    return event.definition?.getActions?.()?.[event.clickType - 1];
   }
 
   function routeFor(event) {
@@ -253,8 +326,7 @@ function attach(api, { hasAccess, entry }) {
   // The Wiki describes the danger from the monkeys below. No separate
   // impact hit is documented for falling through the floor.
   function fall(player, tile, floor = null) {
-    const checkpoint = lastCheckpoint.get(player) ?? CHECKPOINTS.reduce((nearest, entry) =>
-      distance(tile, entry.hole) < distance(tile, nearest.hole) ? entry : nearest);
+    const checkpoint = checkpointFor(tile);
     if (floor) player.getPacketSender().sendObjectAnimation(floor, new Animation(TILE_BREAK));
     obstacle.run({ player }, [
       { anim: FALL },
@@ -263,7 +335,12 @@ function attach(api, { hasAccess, entry }) {
     ], { agility: true });
   }
 
-  function attempt(player, from, to, steps, { render = null, keepAnimation = false } = {}) {
+  function attempt(player, from, steps, { render = null, keepAnimation = false, branch } = {}) {
+    if (wrongRoute(player, branch)) {
+      player.sendMessage("Something about this route feels wrong.");
+      fall(player, from);
+      return;
+    }
     const level = player.getSkillManager().getCurrentLevel(Skill.AGILITY);
     // The Wiki describes a skill-dependent risk but gives no threshold or
     // roll. Keep higher levels more reliable and retain a chance of failure.
@@ -290,7 +367,7 @@ function attach(api, { hasAccess, entry }) {
       return;
     }
     const loc = { tile: coords(object.getLocation()), face: object.getFace() };
-    attempt(player, from, to, route.steps(from, to, loc), route);
+    attempt(player, from, route.steps(from, to, loc), route);
   }
 
   function jumpPillar({ player, object }) {
@@ -301,7 +378,7 @@ function attach(api, { hasAccess, entry }) {
       player.sendMessage("You are too far away to jump to that pillar.");
       return;
     }
-    attempt(player, from, to, pillarSteps(to));
+    attempt(player, from, pillarSteps(to), { branch: branches.get(to.slice(0, 2).join(",")) });
   }
 
   function stepOffPillar(event) {
@@ -314,17 +391,21 @@ function attach(api, { hasAccess, entry }) {
     if (to[2] !== from[2] || steps < 1 || steps > 2 || !atMapObject(O.PILLAR_64, from)) return;
     if (RegionManager.blocked(new Location(...to), null) || atMapObject(O.DODGY_GROUND_2, to)) return;
     event.handled = true;
-    attempt(player, from, to, pillarSteps(to));
+    attempt(player, from, pillarSteps(to));
   }
 
   function climbCheckpoint(event, tile, option) {
     const down = event.objectId === O.HOLE_44 && option === "Enter";
     const up = event.objectId === O.ROPE_30 && option === "Climb-up";
     if (!down && !up) return false;
+    if (up && onTile(tile, EXIT_ROPE)) {
+      lockChests(event.player);
+      obstacle.run(event, [{ anim: CLIMB_UP }, { wait: 2 }, { tele: EXIT_ROPE_LANDING }]);
+      return true;
+    }
     // The first hole and its return rope already use recorded LocTeleports entries.
     const match = CHECKPOINTS.slice(1).find(checkpoint => onTile(tile, [...(down ? checkpoint.hole : checkpoint.rope), 1]));
     if (!match) return false;
-    lastCheckpoint.set(event.player, match);
     obstacle.run(event, [
       { anim: down ? CLIMB_DOWN : CLIMB_UP },
       { wait: down ? 1 : 2 },
@@ -428,10 +509,32 @@ function attach(api, { hasAccess, entry }) {
     if (x !== 2510 || y !== 9173 || (z !== 1 && z !== 2)) return;
     event.handled = true;
     if (!obstacle.isBusy(player)) {
-      lastCheckpoint.delete(player);
       lockChests(player);
       obstacle.run({ player }, [{ anim: CLIMB_UP }, { wait: 2 }, { tele: SURFACE_LANDING }]);
     }
+  }
+
+  const isBars = (event) => (event.objectId === O.MONKEYBARS_7 || event.objectId === O.MONKEYBARS_8)
+    && optionOf(event) === "Swing across";
+
+  function routeBars(event) {
+    if (event.itemId != null || event.destination || !isBars(event)) return;
+    const [x, y, z] = event.objectId === O.MONKEYBARS_7 ? BARS_SOUTH : BARS_NORTH;
+    event.destination = { x, y, z };
+  }
+
+  /** Any other form, and a human, gets the transcript's refusal (Transcript:Monkeybars (Kruk's Dungeon)). */
+  function swingBars(player) {
+    const from = coords(player.getLocation());
+    const south = onTile(from, BARS_SOUTH);
+    if (!south && !onTile(from, BARS_NORTH)) return;
+    const request = { player, form: null };
+    api.emitCustomEvent("greegree:form", request);
+    if (request.form !== "kruk") {
+      player.sendMessage(BARS_REFUSED);
+      return;
+    }
+    obstacle.run({ player }, barsSteps(south ? BARS_NORTH : BARS_SOUTH), { agility: true });
   }
 
   function handleObject(event) {
@@ -440,7 +543,10 @@ function attach(api, { hasAccess, entry }) {
     const tile = coords(object.getLocation());
     const option = optionOf(event);
     const route = routeFor(event);
-    if (route) {
+    if (isBars(event)) {
+      event.handled = true;
+      if (!obstacle.isBusy(player)) swingBars(player);
+    } else if (route) {
       event.handled = true;
       if (!obstacle.isBusy(player)) cross(event, route);
     } else if (objectId === O.PILLAR_64 && option === "Jump-on") {
@@ -473,12 +579,7 @@ function attach(api, { hasAccess, entry }) {
       const player = mobile.getAsPlayer();
       if (!hasAccess(player) || obstacle.isBusy(player)) return;
       const tile = coords(player.getLocation());
-      if (player.getLocation().equals(entry)) {
-        lastCheckpoint.delete(player);
-        lockChests(player);
-      }
-      const checkpoint = CHECKPOINTS.find(entry => distance(tile, entry.hole) <= 2);
-      if (checkpoint) lastCheckpoint.set(player, checkpoint);
+      if (player.getLocation().equals(entry)) lockChests(player);
       const run = player.getRunningDirection();
       // A running player also stood on the intermediate tile in this tick.
       if (run && (run.getX() || run.getY())) {
@@ -495,8 +596,10 @@ function attach(api, { hasAccess, entry }) {
   }
 
   api.persistAttribute(SHORTCUT_ATTRIBUTE, 0);
+  api.persistAttribute(ROUTE_ATTRIBUTE, null);
   api.registerArea(new KruksDungeon([new Boundary(2497, 2684, 9133, 9276, 1)]));
   api.onObjectRoute(routeObstacle);
+  api.onObjectRoute(routeBars);
   api.onWalkRoute(stepOffPillar);
   // Ladders can run first and otherwise pairs the two underground copies.
   api.onCustomEvent("ladders:climb", claimLadder);

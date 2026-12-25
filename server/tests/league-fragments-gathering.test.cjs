@@ -129,6 +129,7 @@ function character(name, { league = 3, profile = "league" } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   worldLeague = previous;
   return Object.assign(player, { messages });
 }
@@ -452,4 +453,43 @@ test("Message In A Bottle: clue vessels x3 at level 1; Catch Of The Day rolls th
   assert.deepEqual(level3.rewards, [[I.CHINCHOMPA, 2]]);
   const ferret = emit("hunter:rewards", { player: hunter.owner, kind: "box", npcId: core.NpcIdentifiers.FERRET, rewards: [[I.FERRET, 1]], xp: 115 });
   assert.equal(ferret.xp, 115, "not a chinchompa");
+});
+
+test("Seedy Business: a seed sown in a plant pot may be kept (farming:sow-pot)", () => {
+  const { owner, unequipped } = cases(F.seedyBusiness);
+  Math.random = () => 0;
+  assert.equal(emit("farming:sow-pot", { player: owner, keepSeed: false }).keepSeed, true);
+  assert.equal(emit("farming:sow-pot", { player: unequipped, keepSeed: false }).keepSeed, false);
+});
+
+test("Chef's Catch's fish and Slash & Burn's logs are reported to the tasks", () => {
+  const seen = [];
+  (custom["league:food-cooked"] ??= []).push((event) => seen.push(["cooked", event.itemId, event.amount]));
+  (custom["league:log-burnt"] ??= []).push((event) => seen.push(["burnt", event.itemId, event.tasks]));
+  const fisher = shattered("taskFisher");
+  equip(fisher, F.chefsCatch);
+  const cutter = shattered("taskCutter");
+  equip(cutter, F.slashAndBurn);
+  Math.random = () => 0.1;
+  gather(fisher, "FISHING", I.RAW_SHARK, 110);
+  gather(cutter, "WOODCUTTING", I.YEW_LOGS, 175);
+  assert.deepEqual(seen, [["cooked", I.SHARK, 1], ["burnt", I.YEW_LOGS, true]]);
+});
+
+test("Greedy Gatherer answers minigame catches too (Tempoross, aerial fishing)", () => {
+  const player = shattered("minigamer");
+  equip(player, F.messageInABottle, F.justDruid);
+  Math.random = () => 0.99;
+  const request = emit("league:minigame-gather", { player, itemId: I.RAW_SHARK, amount: 1, stored: 0, skill: core.Skill.FISHING, xp: 10 });
+  assert.equal(request.stored, 1);
+  assert.equal(player.getInventory().getAmount(I.RAW_SHARK), 2);
+});
+
+test("Personal Banker leaves a catch that must stay in the pack (noBank, Tempoross)", () => {
+  const player = shattered("harpooner");
+  equip(player, F.messageInABottle, F.justDruid, F.smithingDouble, F.alchemaniac);
+  Math.random = () => 0;
+  const request = emit("league:minigame-gather", { player, itemId: I.RAW_SHARK, amount: 1, stored: 0, skill: core.Skill.FISHING, xp: 10, noBank: true });
+  assert.equal(request.stored, 1);
+  assert.equal(player.getInventory().getAmount(I.RAW_SHARK), 2);
 });

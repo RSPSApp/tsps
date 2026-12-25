@@ -42,12 +42,6 @@
  * Gaps / approximations:
  *   - The pedestal remains a shared world object; the statue, wall, entrances,
  *     temple NPCs/cutscene actors and open quest doors are player-local.
- *   - The four limb-door cutscenes are staged in the temple hall from the Wiki
- *     transcript and screenshots; their spoken lines remain the transcript's.
- *     Recording 243/923317 now shows all four (right arm, left leg, left arm,
- *     right leg doors): each rebuilds a private region and plays on plane 3 with
- *     its own actor tiles and camera moves. Staging them from that recording is
- *     not done yet.
  *   - The transcript dump has no refusal lines for locked doors or an unsolved
  *     barrier; short system messages are used. It also marks the Lazim/Zamorak/
  *     Icthlarin granite-chisel results and the "after choosing a head" variant as
@@ -64,8 +58,12 @@
  *     Tunnel climb-down landings are the recorded loc-teleports tiles; climbing a
  *     sand pile surfaces one tile south of its hole.
  *   - The temple Lazim stays in the starting room instead of following the
- *     player; the magic barrier
- *     is gated only by its Pass-through handler, not by collision.
+ *     player. The magic barrier is solid in the map, so its Pass-through walks
+ *     the player over it.
+ *   - Recording 7471478c (rev 243) lights the candle brazier with an unlit candle;
+ *     the Wiki lists a lit one. Both work here.
+ *   - On live the furnace, ice and Crumble Undead results come with the cast; ours
+ *     come when the spell lands.
  */
 module.exports = function registerEnakhrasLamentQuest(api) {
   const {
@@ -81,13 +79,15 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     Item,
     Skill,
     CountdownTask,
+    Direction,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, startDialogue, loadTranscripts } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createDoorScenes } = require("../enakhraslament/DoorScenes.EnakhrasLament");
 
   const PAGE = "Enakhra's Lament";
-  const Scenes = createQuestScenes(api, { onEnd: onCutsceneEnded });
+  /** The four limb-door cutscenes, as recorded (rsprox 243/923317). */
+  const doorScenes = createDoorScenes(api);
 
   const DOOR_OPEN_OFFSETS = Object.freeze([
     [-1, 0],
@@ -103,10 +103,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ["f7ZwRX", "south-west"],
     ["3ytddX", "south-east"],
   ]);
-  // Cutscene-only actions inside those four transcripts.
-  const CUTSCENE_STEP_IDS = new Set(["cJK5o4", "oAfIIv", "2oV4rp", "aK0oAQ"]);
-  const CUTSCENE_BOUNDS = [[3099, 3109, 9308, 9318, 0]];
-  const CUTSCENE_PLAYER_TILE = [3104, 9314, 0];
 
   const LAZIM_NPC_ID = NpcIdentifiers.LAZIM; // 3580
   const PENTYN_NPC_ID = NpcIdentifiers.PENTYN; // 3568
@@ -209,6 +205,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ATTR_HEAD_CHOICE = "quest.enakhras_lament.head-choice";
   const ATTR_HEAD_MADE = "quest.enakhras_lament.head-made";
   const ATTR_WALL_TAKEN = "quest.enakhras_lament.wall-taken";
+  const ATTR_BODY_TOLD = "quest.enakhras_lament.body-told";
   const ATTR_POST_QUEST = "quest.enakhras_lament.post-quest";
   const ATTR_CAMULET_UNLIMITED = "quest.enakhras_lament.camulet-unlimited";
   const ATTR_ENTRANCES = "quest.enakhras_lament.entrances";
@@ -280,6 +277,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const SOFT_CLAY = ItemIdentifiers.SOFT_CLAY; // 1761
   const COAL = ItemIdentifiers.COAL; // 453
   const LIT_CANDLE = ItemIdentifiers.LIT_CANDLE; // 33
+  const CANDLE = ItemIdentifiers.CANDLE; // 36
   const LOGS = ItemIdentifiers.LOGS; // 1511
   const OAK_LOGS = ItemIdentifiers.OAK_LOGS; // 1521
   const WILLOW_LOGS = ItemIdentifiers.WILLOW_LOGS; // 1519
@@ -311,6 +309,51 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const LIMB_REMOVE_ANIMATION = 3102;
   const CARVE_HEAD_ANIMATION = 1248;
   const CHISEL_STONE_SOUND = 1553;
+  // Recording 7471478c (rev 243): the animation and sound each action sends with its line.
+  const BLOCK_CARVE_ANIMATION = 898; // human_smithing
+  const PUSH_ANIMATION = 810; // human_push
+  const PICK_UP_ANIMATION = 827; // human_pickupfloor
+  const STATUE_CHISEL_SOUND = 2586; // chisel
+  const ATTACH_SOUND = 1550; // enak_attach
+  const PLACE_SIGIL_SOUND = 1558; // enak_place_sigil
+  // The two arm doors sound as stone; the leg and sigil doors have their own (rsprox 243/923317, 1796, 1878, 1959, 2062).
+  const ARM_DOOR_SOUND = 86; // stone_door
+  const TEMPLE_DOOR_SOUND = 1555; // enak_door
+  const PICK_SOUND = 2581; // pick
+  const CHISEL_WALL_SOUND = 1549; // enak_chisel_wall
+  const WIND_SOUND = 1560; // enak_wind
+  const HISS_SOUND = 1556; // enak_hiss
+  const FIRE_LIT_SOUND = 2596; // fire_lit
+  const BARRIER_SOUND = 1551; // enak_barrier
+  const LIMB_LOCK = { animation: PUSH_ANIMATION, sound: PLACE_SIGIL_SOUND };
+  const BRAZIER_LIT = { sound: FIRE_LIT_SOUND };
+  const SIGIL_LOCK_STEP = "EGt0Xb";
+  /** The sigil door each player last fitted a sigil to; its box is the same for all four. */
+  const sigilDoorClicked = new WeakMap();
+  /** By transcript message step. `box`: live shows a message box there, not a chat line. */
+  const MESSAGE_FEEDBACK = new Map([
+    ["Hxefkx", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t3968, the 32 kg block
+    ["OhjIoQ", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t4086, the 20 kg block
+    ["h7fYCS", { sound: PICK_SOUND }], // t4435, a sigil
+    ["BdkAa1", LIMB_LOCK], // t4463, t4543 and t4636, the limb locks
+    ["GDq0-D", LIMB_LOCK],
+    ["Sg9dPc", LIMB_LOCK],
+    ["qunwq1", LIMB_LOCK],
+    [SIGIL_LOCK_STEP, { ...LIMB_LOCK, box: true }], // t4730, a sigil lock
+    ["8nkKls", { animation: PUSH_ANIMATION, box: true }], // t4804, the mould
+    ["EkI0FQ", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t4816, the granite
+    ["3AT6Gx", { ...LIMB_LOCK, box: true }], // t4828, the pedestal head
+    ["W5fJ9l", { sound: WIND_SOUND }], // t4949, the furnace
+    ["YfKeQ7", { sound: HISS_SOUND }], // t5035, the fountain
+    ["jv8UkR", BRAZIER_LIT], // t4972-5011, the braziers
+    ["3QPBFQ", BRAZIER_LIT],
+    ["Zpy89y", BRAZIER_LIT],
+    ["4pN1ww", BRAZIER_LIT],
+    ["IwMXgb", BRAZIER_LIT],
+    ["5vRDNK", BRAZIER_LIT],
+    ["oPHnbo", LIMB_LOCK], // t5290, a stone on the wall
+    ["Gh_iu-", { animation: LIMB_REMOVE_ANIMATION, sound: CHISEL_WALL_SOUND }], // t5300, trimming it
+  ]);
   // Lazim's carving line is from capture 105537, the camel's from the Wiki transcript.
   // Neither source has the Zamorak or Icthlarin message, so those carve without one.
   const CARVE_MESSAGES = new Map([
@@ -370,6 +413,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   ]);
   const PEDESTAL = ObjectIdentifiers.PEDESTAL; // 10988
   const PEDESTAL_HEAD = ObjectIdentifiers.PEDESTAL_2; // 10989
+  const BARRIER_X = 3104; // the middle of its three panels
+  const BARRIER_Y = 9319;
   const PEDESTAL_TILE = { x: 3104, y: 9312, z: 1 };
   const MAGIC_BARRIER = ObjectIdentifiers.MAGIC_BARRIER; // 11005
   const FOUNTAIN = ObjectIdentifiers.FOUNTAIN_12; // 11007
@@ -423,9 +468,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // 11066 right arm (north), 11068 left leg (north-west), 11064 left arm
   // (south-west), 11070 right leg (south-east).
   const LIMB_DOORS = new Map([
-    [ObjectIdentifiers.DOOR_263, { openId: ObjectIdentifiers.DOOR_264, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north", item: RIGHT_ARM, bit: BIT_DOOR_RIGHT_ARM }], // 11066 -> 11067
+    [ObjectIdentifiers.DOOR_263, { openId: ObjectIdentifiers.DOOR_264, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north", item: RIGHT_ARM, bit: BIT_DOOR_RIGHT_ARM, sound: ARM_DOOR_SOUND }], // 11066 -> 11067
     [ObjectIdentifiers.DOOR_265, { openId: ObjectIdentifiers.DOOR_266, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north-west", item: LEFT_LEG, bit: BIT_DOOR_LEFT_LEG }], // 11068 -> 11069
-    [ObjectIdentifiers.DOOR_261, { openId: ObjectIdentifiers.DOOR_262, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-west", item: LEFT_ARM, bit: BIT_DOOR_LEFT_ARM }], // 11064 -> 11065
+    [ObjectIdentifiers.DOOR_261, { openId: ObjectIdentifiers.DOOR_262, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-west", item: LEFT_ARM, bit: BIT_DOOR_LEFT_ARM, sound: ARM_DOOR_SOUND }], // 11064 -> 11065
     [ObjectIdentifiers.DOOR_267, { openId: ObjectIdentifiers.DOOR_268, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-east", item: RIGHT_LEG, bit: BIT_DOOR_RIGHT_LEG }], // 11070 -> 11071
   ]);
   // Cache names: 11051 Z, 11053 M, 11055 R, 11057 K. Each door consumes its
@@ -489,14 +534,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     },
   ];
   const ENTRANCE_BITS = { n: 1, e: 2, s: 4, w: 8 };
+  const east = SECRET_ENTRANCES.find((entry) => entry.key === "e").surface;
+  const eastApproach = new api.core.Boundary(east.x - 16, east.x + 16, east.y - 16, east.y + 16, east.z);
   const SAND_PILE_EXITS = new Map(SECRET_ENTRANCES.map((entrance) => [entrance.pile, entrance]));
 
   let quest;
   let worldInstalled = false;
   /** Owner-scoped temple NPCs, one set per player. */
   const playerNpcs = new WeakMap();
-  /** Active limb-door cutscene per player. */
-  const cutsceneState = new WeakMap();
   /** Per-player open quest doors: player -> Map(viewKey -> state). */
   const playerDoorStates = new WeakMap();
   /** Transient food/brazier context per player, never persisted. */
@@ -580,7 +625,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     // fallen statue's fixed top bits (3) turn 0/1/2/3 into 24-27, which has no
     // transform and makes the flat ground/statue vanish into the black 2x2 pit.
     const values = [
-      [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK ? 1 : 0],
+      [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK || attrNumber(player, ATTR_BODY_TOLD) > 0 ? 1 : 0],
       [VARBIT_STATUE_HEAD_BLURB, stage >= STAGE_STATUE_CHISELLED ? 1 : 0],
       [VARBIT_LAZIM_REALLYAMAGE, stage >= STAGE_TEMPLE_BRIEFED ? 1 : 0],
       [VARBIT_BLOOD_ROOM, hasBit(player, BIT_BLOOD) ? 1 : 0],
@@ -612,15 +657,37 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     for (const [id, value] of values) sender.sendVarbit(id, value | 0);
   }
 
-  /** The secret entrances this player has unlocked (one bit per compass). */
+  /**
+   * The east boulder opens with the first limb lock, whether right arm (rsprox
+   * 243/923317 tick 1792, 970588 tick 3625) or right leg (971060 tick 4493).
+   * Early teleport recovery is inferred: only east leads back to the starting
+   * room before those doors open. Offer it on approach without saving an unlock.
+   */
   function entrances(player) {
-    return attrNumber(player, ATTR_ENTRANCES);
+    const unlocked = attrNumber(player, ATTR_ENTRANCES);
+    if (quest.getStage(player) < STAGE_IN_TEMPLE) return unlocked;
+    if (hasBit(player, BIT_LIMB_DOOR_BITS) || (!unlocked && eastApproach.inside(player.getLocation()))) {
+      return unlocked | ENTRANCE_BITS.e;
+    }
+    return unlocked;
+  }
+
+  function refreshEastEntrance(character) {
+    if (character.isPlayer() && quest.getStage(character) >= STAGE_IN_TEMPLE) {
+      character.getPacketSender().sendVarbit(VARBIT_BOULDER_IDS.e, entrances(character) & ENTRANCE_BITS.e ? 1 : 0);
+    }
+  }
+
+  class EastEntranceArea extends api.core.Area {
+    postEnter(character) { refreshEastEntrance(character); }
+    postLeave(character, logout) { if (!logout) refreshEastEntrance(character); }
   }
 
   function unlockEntrance(player, entrance) {
     const bit = ENTRANCE_BITS[entrance.key];
-    if (!bit || (entrances(player) & bit) !== 0) return;
-    player.setAttribute(ATTR_ENTRANCES, entrances(player) | bit);
+    const unlocked = attrNumber(player, ATTR_ENTRANCES);
+    if (!bit || (unlocked & bit) !== 0) return;
+    player.setAttribute(ATTR_ENTRANCES, unlocked | bit);
     sendAuxVarbits(player);
   }
 
@@ -643,17 +710,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return false;
   }
 
-  /** Banked is not lost: the transcript distinguishes "in the bank" from "lost". */
+  /** Banked is not lost: the transcript distinguishes "in the bank" from "lost". A placeholder (amount 0) is lost. */
   function bankHas(player, itemId) {
-    const banks = player.getBanks?.();
-    if (Array.isArray(banks)) return banks.some((bank) => bank?.contains?.(itemId) === true);
-    if (typeof player.getBank === "function") {
-      for (let tab = 0; tab < 10; tab++) {
-        if (player.getBank(tab)?.contains?.(itemId) === true) return true;
-      }
-    }
-    return false;
+    const { Bank } = api.core;
+    return (player.getBanks?.() ?? []).some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.getAmount?.(itemId) > 0);
   }
+
+  const carriesCamulet = (player) => has(player, CAMULET) || player.getEquipment().getAmount(CAMULET) > 0;
 
   function bankHasAny(player, itemIds) {
     for (const itemId of itemIds) if (bankHas(player, itemId)) return true;
@@ -966,12 +1029,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (BRAZIER_CONDITION_IDS.has(stepId)) return brazierContext.get(player)?.conditionId === stepId;
       if (BRAZIER_INVESTIGATE_IDS.has(stepId)) return brazierContext.get(player)?.investigateId === stepId;
       // Post-quest camulet flows.
-      if (stepId === "Y-IaPG") return !has(player, CAMULET) && !bankHas(player, CAMULET);
+      if (stepId === "Y-IaPG") return !carriesCamulet(player) && !bankHas(player, CAMULET);
       if (stepId === "KtrrxI") return player.getInventory().getFreeSlots() <= 0;
       if (stepId === "aOgB3U") return player.getInventory().getFreeSlots() > 0;
       if (stepId === "X4KEXi") return attrNumber(player, ATTR_CAMULET_UNLIMITED) > 0;
-      if (stepId === "VvEJ5Q") return !has(player, CAMULET) && bankHas(player, CAMULET);
-      if (stepId === "DSFW44") return has(player, CAMULET);
+      if (stepId === "VvEJ5Q") return !carriesCamulet(player) && bankHas(player, CAMULET);
+      if (stepId === "DSFW44") return carriesCamulet(player);
       if (stepId === "YxdsZN") return !has(player, COINS, 1000000);
       if (value.startsWith("If the player has sandstone")) return hasAnySandstone(player);
       return null;
@@ -1138,6 +1201,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         }
       };
     }
+    // Quest Helper sends the player for the 20 kg once enakh_lazim_statue_body_blurb says Lazim has asked for it.
+    if (quest.getStage(request.player) === STAGE_BASE_PLACED && request.text.includes("Twenty kilograms should be enough")) {
+      request.after = () => {
+        setAttrNumber(request.player, ATTR_BODY_TOLD, 1);
+        sendAuxVarbits(request.player);
+      };
+    }
     if (quest.getStage(request.player) >= STAGE_COMPLETE && attrNumber(request.player, ATTR_POST_QUEST) === 0 &&
         [
           "What did you expect from a Zamorakian mage?",
@@ -1270,6 +1340,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
   }
 
+  function playFeedback(player, { animation, sound }) {
+    if (animation !== undefined) player.performAnimation(new Animation(animation));
+    if (sound !== undefined) player.getPacketSender().sendSound(sound, 1, 0);
+  }
+
   /** Capture 105537: message, then the player's line, with anim 1248 and sound 1553. */
   function carveHeadFeedback(player, pick, said) {
     player.performAnimation(new Animation(CARVE_HEAD_ANIMATION));
@@ -1338,12 +1413,22 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
 
+    const feedback = event.kind === "message" ? MESSAGE_FEEDBACK.get(stepId) : undefined;
+    if (feedback) {
+      playFeedback(player, feedback);
+      if (feedback.box) event.box = { statement: true };
+      if (stepId === SIGIL_LOCK_STEP) {
+        const door = sigilDoorClicked.get(player);
+        event.after = () => unlockSigilDoor(player, door);
+      }
+      return;
+    }
     if (stepId === "ARRUvf") {
       event.handled = true;
       setBit(player, BIT_HEAD_PLACED);
+      player.moveTo(new Location(TEMPLE_ARRIVAL_TILE.x, TEMPLE_ARRIVAL_TILE.y, TEMPLE_ARRIVAL_TILE.z));
       advanceTo(player, STAGE_IN_TEMPLE);
       ensureTempleNpcs(player);
-      player.moveTo(new Location(TEMPLE_ARRIVAL_TILE.x, TEMPLE_ARRIVAL_TILE.y, TEMPLE_ARRIVAL_TILE.z));
       return;
     }
     if (stepId === "HPMCYO") {
@@ -1383,163 +1468,20 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
     if (stepId === "BNC2HB") {
       // Message step: hand the Camulet back but let the words through.
-      if (!has(player, CAMULET) && player.getInventory().getFreeSlots() > 0) {
+      if (!api.core.Bank.owns(player, CAMULET) && player.getInventory().getFreeSlots() > 0) {
         player.getInventory().adds(CAMULET, 1);
       }
       return;
     }
     if (LIMB_DOOR_CUTSCENE_ACTIONS.has(stepId)) {
       event.handled = true;
-      if (quest.getStage(player) >= STAGE_IN_TEMPLE) {
-        startDoorCutscene(player, LIMB_DOOR_CUTSCENE_ACTIONS.get(stepId));
-      }
+      // The scene says the rest of the transcript's lines itself.
+      event.end = true;
+      const side = LIMB_DOOR_CUTSCENE_ACTIONS.get(stepId);
+      const door = [...LIMB_DOORS.values()].find((entry) => entry.variant === doorScenes.SCENES[side].variant);
+      if (quest.getStage(player) < STAGE_IN_TEMPLE || !has(player, door.item)) return;
+      doorScenes.play(player, side, () => unlockLimbDoor(player, door));
       return;
-    }
-    if (CUTSCENE_STEP_IDS.has(stepId)) {
-      event.handled = true;
-      handleCutsceneStep(player, stepId);
-      return;
-    }
-  }
-
-  // ==========================================================================
-  // Limb-door cutscenes
-  // ==========================================================================
-
-  function startDoorCutscene(player, kind) {
-    if (!player) return;
-    endDoorCutscene(player);
-    const state = {
-      kind,
-      returnTo: player.getLocation().clone(),
-      scene: null,
-      enakhra: null,
-      knights: [],
-      akthanakos: null,
-    };
-    cutsceneState.set(player, state);
-    Scenes.fade(player, true, 15);
-    const scene = Scenes.open(player, `enakhra-${kind}`, CUTSCENE_BOUNDS, {
-      canTeleport: () => false,
-      canAttack: () => false,
-      npcAggression: () => false,
-    }, { at: CUTSCENE_PLAYER_TILE });
-    state.scene = scene;
-    Scenes.controls(player, true, true);
-    Scenes.hideTabs(player);
-    buildCutsceneCast(player, state, scene);
-    Scenes.camera(player, [3104, 9317, 700], [3104, 9309, 330]);
-    Scenes.later(player, 3, () => {
-      if (cutsceneState.get(player) !== state) return;
-      Scenes.fade(player, false, 20);
-    });
-    watchCutsceneChat(player, state);
-  }
-
-  function buildCutsceneCast(player, state, scene) {
-    if (state.kind === "north-west") {
-      // Enakhra against four Knights of Avarrocka.
-      state.enakhra = Scenes.actor(scene, NpcIdentifiers.ENAKHRA, [3104, 9310, 0], [3104, 9314]);
-      for (const x of [3102, 3103, 3105, 3106]) {
-        state.knights.push(Scenes.actor(scene, NpcIdentifiers.KNIGHT, [x, 9311, 0], [3104, 9310]));
-      }
-      return;
-    }
-    if (state.kind === "south-west") {
-      state.enakhra = Scenes.actor(scene, NpcIdentifiers.ENAKHRA, [3105, 9310, 0], [3103, 9311]);
-      state.akthanakos = Scenes.actor(scene, NpcIdentifiers.AKTHANAKOS, [3103, 9311, 0], [3105, 9310]);
-      return;
-    }
-    state.enakhra = Scenes.actor(scene, NpcIdentifiers.ENAKHRA, [3104, 9310, 0], [3104, 9314]);
-  }
-
-  function handleCutsceneStep(player, stepId) {
-    const state = cutsceneState.get(player);
-    if (!state || !state.scene) return;
-    applyCutsceneStep(player, state, stepId);
-  }
-
-  function applyCutsceneStep(player, state, stepId) {
-    const scene = state.scene;
-    if (!scene) return;
-    if (stepId === "cJK5o4") {
-      // Enakhra's spell kills three of the four knights; the last one stays.
-      for (const knight of state.knights.slice(0, 3)) {
-        if (knight) Scenes.removeActor(scene, knight);
-      }
-      state.knights = state.knights.slice(3);
-      return;
-    }
-    if (stepId === "oAfIIv") {
-      // The final knight is frozen; the line that follows is their last.
-      return;
-    }
-    if (stepId === "2oV4rp") {
-      // Akthanakos walks away and Enakhra laughs.
-      const akthanakos = state.akthanakos;
-      if (akthanakos && typeof akthanakos.getMovementQueue === "function") {
-        Scenes.walk(akthanakos, [3101, 9312, 0]);
-        Scenes.later(player, 8, () => {
-          if (cutsceneState.get(player) === state && state.scene) Scenes.removeActor(state.scene, akthanakos);
-        });
-      }
-      return;
-    }
-    if (stepId === "aK0oAQ") {
-      // Enakhra's spell raises a skeleton, then it collapses back into bones.
-      const skeleton = Scenes.actor(scene, NpcIdentifiers.SKELETON_30, [3103, 9311, 0], [3104, 9310]);
-      if (skeleton) {
-        Scenes.later(player, 4, () => {
-          if (cutsceneState.get(player) === state && state.scene) Scenes.removeActor(state.scene, skeleton);
-        });
-      }
-    }
-  }
-
-  function watchCutsceneChat(player, state) {
-    Scenes.later(player, 1, () => {
-      if (cutsceneState.get(player) !== state) return;
-      if (Scenes.chatOpen(player)) {
-        watchCutsceneChat(player, state);
-        return;
-      }
-      endDoorCutscene(player);
-    });
-  }
-
-  /**
-   * A scene can end from our own chat-close/logout path or externally (the
-   * private area leaving on a teleport/death/etc.). Clear the watcher/tabs for
-   * either; only a deliberate end returns the player to the door tile.
-   */
-  function onCutsceneEnded(player, scene, logout) {
-    const state = cutsceneState.get(player);
-    if (!state || state.scene !== scene) return;
-    cutsceneState.delete(player);
-    Scenes.cancel(player);
-    Scenes.closeFade(player);
-    if (!logout) Scenes.restoreTabs(player);
-    if (state.returnTo && (state.returnOnEnd || logout)) {
-      if (logout) player.setLocation(state.returnTo.clone());
-      else player.moveTo(state.returnTo.clone());
-    }
-  }
-
-  function endDoorCutscene(player, logout = false) {
-    const state = cutsceneState.get(player);
-    if (!state) return;
-    state.returnOnEnd = true;
-    if (state.scene && Scenes.get(player) === state.scene) {
-      Scenes.end(player, logout);
-      return;
-    }
-    cutsceneState.delete(player);
-    Scenes.cancel(player);
-    Scenes.closeFade(player);
-    if (!logout) Scenes.restoreTabs(player);
-    if (state.returnTo) {
-      if (logout) player.setLocation(state.returnTo.clone());
-      else player.moveTo(state.returnTo.clone());
     }
   }
 
@@ -1628,6 +1570,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_BASE_MADE || !has(player, SANDSTONE_BASE)) return;
       take(player, SANDSTONE_BASE, 1);
+      playFeedback(player, { animation: PUSH_ANIMATION, sound: ATTACH_SOUND }); // t3982
       advanceTo(player, STAGE_BASE_PLACED);
       return;
     }
@@ -1635,12 +1578,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_BODY_MADE || !has(player, SANDSTONE_BODY)) return;
       take(player, SANDSTONE_BODY, 1);
+      playFeedback(player, { animation: PUSH_ANIMATION, sound: ATTACH_SOUND }); // t4098
       advanceTo(player, STAGE_BODY_PLACED);
       return;
     }
     if (isStatueObject(statueId) && isChiselItem(itemId)) {
       event.handled = true;
       if (quest.getStage(player) !== STAGE_BODY_PLACED) return;
+      playFeedback(player, { animation: LIMB_REMOVE_ANIMATION, sound: STATUE_CHISEL_SOUND }); // t4107
       advanceTo(player, STAGE_STATUE_CHISELLED);
       return;
     }
@@ -1653,6 +1598,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       }
       take(player, itemId, 1);
       setBit(player, BIT_HEAD_PLACED);
+      playFeedback(player, { animation: PUSH_ANIMATION, sound: ATTACH_SOUND }); // t4206
       startTranscript(api, player, LAZIM_NPC_ID, PAGE, "starting-out-using-the-head-on-the-statue-after-confirming-it-with-lazim");
       return;
     }
@@ -1673,9 +1619,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const brazier = BRAZIERS_BY_TILE.get(tileKey(event.location));
     if (brazier) {
       event.handled = true;
-      if (brazier.fuel !== itemId || !has(player, itemId)) return;
+      const unlitCandle = itemId === CANDLE && brazier.fuel === LIT_CANDLE;
+      if ((brazier.fuel !== itemId && !unlitCandle) || !has(player, itemId)) return;
       take(player, itemId, 1);
-      lightBrazier(player, brazier);
+      lightBrazier(player, brazier, unlitCandle);
     }
   }
 
@@ -1842,7 +1789,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         removeQuestNpc(player, BONEGUARD_NPC_ID);
         advanceTo(player, STAGE_BONEGUARD1);
         dropFreedSpiritBones(player);
-        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-crumble-undead-on-the-boneguard");
+        // t5093: the sigh comes with the spirit's thanks.
+        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-casting-crumble-undead-on-the-boneguard", messageFirst);
       } else if (action === "furnace") {
         setBit(player, BIT_SMOKE);
         checkGlobes(player);
@@ -1857,12 +1805,18 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }));
   }
 
-  function lightBrazier(player, brazier) {
+  function lightBrazier(player, brazier, unlitCandle) {
     brazierContext.set(player, brazier);
     setBit(player, brazier.bit);
     if ((bits(player) & BIT_BRAZIERS) === BIT_BRAZIERS) {
       setBit(player, BIT_SHADOW);
       checkGlobes(player);
+    }
+    if (unlitCandle) {
+      // t4995; the Wiki's line is the lit candle's.
+      playFeedback(player, BRAZIER_LIT);
+      player.sendMessage("You place the candle in the brazier, and carefully light it.");
+      return;
     }
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-using-items-on-braziers");
   }
@@ -1888,8 +1842,17 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_WALL_AGREED) return;
-    if (attrNumber(player, ATTR_WALL_TAKEN) >= 3 && !has(player, SANDSTONE_5KG)) return;
-    give(player, SANDSTONE_5KG, 1);
+    const mayTake = () => attrNumber(player, ATTR_WALL_TAKEN) < 3 || has(player, SANDSTONE_5KG);
+    if (!mayTake()) return;
+    if (player.getInventory().getFreeSlots() <= 0) {
+      give(player, SANDSTONE_5KG, 1); // says there is no room
+      return;
+    }
+    // t5263: the animation; t5264: the stone.
+    playFeedback(player, { animation: PICK_UP_ANIMATION });
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (player.isRegistered() && mayTake()) give(player, SANDSTONE_5KG, 1);
+    }));
   }
 
   function investigateBrazier(event) {
@@ -1910,7 +1873,31 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       player.sendMessage("The barrier repels you.");
       return;
     }
+    const side = Math.sign(BARRIER_Y - player.getLocation().getY());
+    if (Math.abs(player.getLocation().getX() - BARRIER_X) > 1 || side === 0) return;
+    if (!player.getMovementQueue().getMobility().canMove()) return;
+    playFeedback(player, { sound: BARRIER_SOUND });
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-pass-through-magic-barrier");
+    crossBarrier(player, side);
+  }
+
+  /**
+   * t5050: from (3104,9318) to (3104,9320) in the message's tick, drawn at walk speed whatever the
+   * run setting. Two steps in one tick, sent as Doors.plugin.js carryAcrossDiagonal sends them.
+   * Ours: the side panels (3103 and 3105, no recording) cross in their own column.
+   */
+  function crossBarrier(player, side) {
+    const queue = player.getMovementQueue();
+    const direction = Direction.fromDeltas(0, side);
+    const x = player.getLocation().getX();
+    const { z } = PEDESTAL_TILE;
+    queue.reset();
+    player.setLocation(new Location(x, BARRIER_Y, z));
+    player.setWalkingDirection(direction);
+    player.setLocation(new Location(x, BARRIER_Y + side, z));
+    player.setRunningDirection(direction);
+    queue.handleRegionChange();
+    player.setTemporaryMovementType(1);
   }
 
   /** Climb a temple sand pile: it unlocks that tunnel's surface entrance. */
@@ -1985,7 +1972,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
    * object (the same player-local layer RegionManager uses for collision).
    * Bystanders keep the shared closed door and its clipping.
    */
-  function openDoorForPlayer(player, object, closedId, openId) {
+  function openDoorForPlayer(player, object, closedId, { openId, sound = TEMPLE_DOOR_SOUND }) {
     if (!object) return;
     const baseLocation = object.getLocation().clone();
     let states = playerDoorStates.get(player);
@@ -1999,6 +1986,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const pose = openLeafPose(object);
     const openObject = new GameObject(openId, pose.location, pose.type, pose.face, null).setOwner(player);
     ObjectManager.register(openObject, true);
+    player.getPacketSender().sendSound(sound, 1, 0);
     const state = { key, closedId, baseLocation, openObject };
     states.set(key, state);
     TaskManager.submit(new CountdownTask(state, QUEST_DOOR_AUTO_CLOSE_TICKS, () => {
@@ -2024,6 +2012,26 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     for (const state of [...states.values()]) closeDoorForPlayer(player, state, logout);
   }
 
+  function messageFirst(steps) {
+    return [...steps.filter((step) => step.type === "message"), ...steps.filter((step) => step.type !== "message")];
+  }
+
+  /** The end of a limb door's scene: the lock keeps the limb. */
+  function unlockLimbDoor(player, door) {
+    if (hasBit(player, door.bit) || !has(player, door.item)) return;
+    take(player, door.item, 1);
+    setBit(player, door.bit);
+    if ((bits(player) & BIT_LIMB_DOOR_BITS) === BIT_LIMB_DOOR_BITS) advanceTo(player, STAGE_DOORS_OPEN);
+  }
+
+  /** The sigil's box is continued: the lock keeps the sigil (rsprox 243/923317, 2049-2053; 241/911550, 3287-3362). */
+  function unlockSigilDoor(player, door) {
+    if (!door || hasBit(player, door.bit) || !has(player, door.sigil)) return;
+    take(player, door.sigil, 1);
+    setBit(player, door.bit);
+    advanceTo(player, STAGE_INNER_OPEN);
+  }
+
   function handleDoorToggle(request) {
     const { player, objectId, object } = request;
     if (!player || !object) return;
@@ -2032,18 +2040,17 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       request.handled = true;
       if (quest.getStage(player) < STAGE_IN_TEMPLE) return;
       if (hasBit(player, limbDoor.bit)) {
-        openDoorForPlayer(player, object, objectId, limbDoor.openId);
+        openDoorForPlayer(player, object, objectId, limbDoor);
         return;
       }
       if (!has(player, limbDoor.item)) {
         player.sendMessage("The door has an odd-shaped lock. It looks like it needs a large stone limb.");
         return;
       }
-      take(player, limbDoor.item, 1);
-      setBit(player, limbDoor.bit);
-      if ((bits(player) & BIT_LIMB_DOOR_BITS) === BIT_LIMB_DOOR_BITS) advanceTo(player, STAGE_DOORS_OPEN);
-      startTranscript(api, player, LAZIM_NPC_ID, PAGE, limbDoor.variant);
-      openDoorForPlayer(player, object, objectId, limbDoor.openId);
+      // The limb is taken and the lock set as the scene ends (rsprox 243/923317, 1792, 1874, 1955 and 2021).
+      // t4463: the lock's line and the headache come on the same tick.
+      // The door stays shut: the player clicks it again after the scene (rsprox 243/923317, 1796, 1878 and 1959).
+      startTranscript(api, player, LAZIM_NPC_ID, PAGE, limbDoor.variant, messageFirst);
       return;
     }
     const innerDoor = INNER_DOORS.get(objectId);
@@ -2051,18 +2058,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     request.handled = true;
     if (quest.getStage(player) < STAGE_DOORS_OPEN) return;
     if (hasBit(player, innerDoor.bit)) {
-      openDoorForPlayer(player, object, objectId, innerDoor.openId);
+      openDoorForPlayer(player, object, objectId, innerDoor);
       return;
     }
     if (!has(player, innerDoor.sigil)) {
       player.sendMessage("The door has no handle or keyhole. It looks like it needs a sigil.");
       return;
     }
-    take(player, innerDoor.sigil, 1);
-    setBit(player, innerDoor.bit);
-    advanceTo(player, STAGE_INNER_OPEN);
+    sigilDoorClicked.set(player, innerDoor);
+    // As with the limbs, the door stays shut until it is clicked again (rsprox 243/923317, 2062, 2106 and 2306).
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "bottom-floor-of-enakhra-s-temple-placing-sigil-in-the-door");
-    openDoorForPlayer(player, object, objectId, innerDoor.openId);
   }
 
   // ==========================================================================
@@ -2163,7 +2168,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function cleanupPlayerTemple({ player }) {
-    endDoorCutscene(player, true);
+    doorScenes.loggedOut(player);
     closeAllDoorsForPlayer(player, true);
     pendingSpellTargets.delete(player);
     const npcs = playerNpcs.get(player);
@@ -2224,9 +2229,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_HEAD_CHOICE);
   api.persistAttribute(ATTR_HEAD_MADE);
   api.persistAttribute(ATTR_WALL_TAKEN);
+  api.persistAttribute(ATTR_BODY_TOLD, 0);
   api.persistAttribute(ATTR_POST_QUEST, 0);
   api.persistAttribute(ATTR_CAMULET_UNLIMITED);
   api.persistAttribute(ATTR_ENTRANCES, 0);
+  api.registerArea(new EastEntranceArea([eastApproach]));
 
   api.onServerStartup(installWorld);
   api.onPlayerLogin(handleLogin);

@@ -13,6 +13,7 @@ const Lair = require("./phantommuspah/Lair.PhantomMuspah");
 const Fight = require("./phantommuspah/Fight.PhantomMuspah");
 const Loot = require("./phantommuspah/Loot.PhantomMuspah");
 const Scoreboard = require("./phantommuspah/Scoreboard.PhantomMuspah");
+const CombatAchievements = require("./phantommuspah/CombatAchievements.PhantomMuspah");
 const StrangeCreature = require("./phantommuspah/StrangeCreature.PhantomMuspah");
 
 function describeEncounters({ npcIds }) {
@@ -31,6 +32,7 @@ module.exports = {
     Fight.attachFight(api);
     Loot.attachLoot(api);
     Scoreboard.attachScoreboard(api);
+    CombatAchievements.attachCombatAchievements(api);
     StrangeCreature.attachStrangeCreature(api);
     require("./phantommuspah/Commands.PhantomMuspah")(api);
   },

@@ -151,6 +151,7 @@ test('kill time runs from waking to the kill count message and adds to the exist
   h.step(4);s.fight.won(h.p); // counted by event: the death itself adds nothing
   assert.equal(h.p.getAttribute(h.C.KILLS),42);
   assert.equal(h.p.getAttribute(h.C.BEST),7);
+  assert.deepEqual(h.messages.filter(line=>/kill count is/.test(line)),['Your Duke Sucellus kill count is: <col=ff0000>42</col>.']); // rsprox 227/00091 tick 11014
   assert.ok(h.messages.includes('Fight duration: <col=ff0000>0:04.20</col> (new personal best)'));
 });
 test('actual NPC death task records once and respawns an asleep encounter',t=>{

@@ -606,6 +606,7 @@ test("quest-owned deposit boxes open the native bank deposit interface", () => {
       if (name === "bank:open-deposit-box") openQuestDeposit = handler;
     },
     emitCanBank: () => null,
+    emitCustomEvent() {}, // bank:deposit-box-refreshed: nobody labels the items here
   });
   const player = {
     setInterfaceId: (id) => calls.push(["interface", id]),

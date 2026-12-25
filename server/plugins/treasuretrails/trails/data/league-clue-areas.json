@@ -21,7 +21,12 @@
       [50, 36, "The Great Conch (master hot/cold)"]
     ]
   },
+  "excludedKinds": {
+    "2": { "kinds": ["falo", "sherlock", "music"], "source": "Wiki Update:Revenant_Cave_Tweaks_and_Leagues_II_Fixes: 'Clue hunters will no longer receive steps for Falo, Sherlock, music and Zeah.'" }
+  },
   "steps": {
+    "cluehelper_cryptic_master_sir_vyvin": {"leagues": [4], "never": true, "step": "Sir Vyvin in a white platebody and legs", "source": "Wiki Update:More_Leagues_IV_Changes: 'We've removed this clue from the League entirely.'"},
+    "cluehelper_emote_easy_12": {"leagues": [4], "all": ["kandarin"], "step": "Dance at the entrance to the Grand Exchange. Equip a pink skirt, pink robe top and a body tiara.", "source": "Wiki Update:More_Leagues_IV_Changes: 'no longer obtainable for players who have not unlocked Kandarin.'"},
     "_comment": "Steps live gates beyond where they are, by the areas their items or route need (league-areas.json keys), keyed by the cache's step key. `leagues`: the league types the rule is sourced for. `never`: not given; `all`: every area unlocked; `any`: one of them. The same whatever relics the player chose.",
     "cluehelper_emote_easy_vm01": {
       "leagues": [5, 6], "all": ["kandarin"],

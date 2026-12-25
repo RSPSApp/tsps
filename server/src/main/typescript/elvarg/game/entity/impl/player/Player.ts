@@ -35,6 +35,8 @@ import { PlayerStatus } from "../../../model/PlayerStatus";
 import { SecondsTimer } from "../../../model/SecondsTimer";
 import { Skill } from "../../../model/Skill";
 import { AreaManager } from "../../../model/areas/AreaManager";
+import { CacheMaps } from "../../../cache/CacheMaps";
+import { RegionManager } from "../../../collision/RegionManager";
 import { Bank } from "../../../model/container/impl/Bank";
 import { Equipment } from "../../../model/container/impl/Equipment";
 import { Inventory } from "../../../model/container/impl/Inventory";
@@ -64,7 +66,7 @@ import { Task } from "../../../task/Task";
 import { World } from "../../../World";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { ServerPerf } from "../../../../util/ServerPerf";
-import { getSequencePriority } from "../../../cache/NpcAnimationScanner";
+import { getSequenceForcedPriority, getSequenceHold, getSequencePriority } from "../../../cache/NpcAnimationScanner";
 import { LOGIN_TOKENS_ATTRIBUTE } from "../../../../net/login/LoginTokens";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import type { GameObject } from "../object/GameObject";
@@ -72,6 +74,10 @@ import { type LocMergeBounds, validateLocMerge } from "../../../../net/protocol/
 import { Music } from "../../../Music";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
+/** The cache's wearpos for the beard: a helm with it as its second or third hides the face. */
+const JAW_WEAR_POS = 11;
+/** All Settings: this server's main interface, but an overlay on live (IF_OPENSUB type 1), so play goes on behind it. */
+const ALL_SETTINGS_INTERFACE_ID = 134;
 const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
     18: 0,
     // The music settings the client sets: only their bits of varp 19 (Music.SETTINGS_MASK).
@@ -87,6 +93,13 @@ const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
 };
 const PACKED_AUDIO_VARPS = new Set([3109, 3797]);
 
+/** The switches a bot's plan sets on it (`Player.setBotRules`). */
+export interface BotRules { randomEvents?: boolean; fullSpeed?: boolean }
+
+/** The empty animation: the client stops what plays. */
+const isReset = (animation: Animation): boolean =>
+    animation.getId() < 0 || animation.getId() === Animation.DEFAULT_RESET_ANIMATION.getId();
+
 export class Player extends Mobile {
     public static readonly INFINITE_HEALTH_ATTRIBUTE = "admin:infinite-health";
     public static readonly BANK_NOTE_WITHDRAWAL_ATTRIBUTE = "bank:note-withdrawal";
@@ -94,6 +107,8 @@ export class Player extends Mobile {
     public static readonly BANK_QUANTITY_MODE_ATTRIBUTE = "bank:quantity-mode";
     public static readonly BANK_CUSTOM_QUANTITY_ATTRIBUTE = "bank:custom-quantity";
     public static readonly BANK_PLACEHOLDERS_ATTRIBUTE = "bank:placeholders";
+    /** Items of a closed window that the inventory had no room for, given back at the next login: [{ id, amount, meta }], or null. */
+    public static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
 
     getSize(): number {
         return 1;
@@ -156,10 +171,22 @@ export class Player extends Mobile {
     public forcedLogoutTimer = new SecondsTimer();
     /** Why the connection ended, for the disconnect hooks fired when the player leaves the world. */
     private disconnectSource: string | null = null;
+    /** Whether the server took them out (`requestLogout`) before they left by themselves. */
+    private removedByServer = false;
     /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
+    /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
+    private deathTask: PlayerDeathTask | null = null;
+    private deathHoldCycle = -1;
+    /** Cycle the latest death began (`isInputHeldByDeath`). */
+    private deathBeganCycle = 0;
+    private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
+    /** Out of the world, with the last save made (`saveLast`). */
+    private leftWorld = false;
+    /** World.removeNow is taking them out of the world. */
+    private removingNow = false;
     // Trading
     private trading = new Trading(this);
     // Owned boats and where they are
@@ -187,6 +214,7 @@ export class Player extends Mobile {
     private multiIcon: number;
     private isRunning = true;
     private playerBot = false;
+    private botRules: BotRules = {};
     /**
      * Whether the player's tile blocks NPC movement. Live (LostCity's PLAYER_OCC): a player who
      * has not moved or teleported since logging in does not block NPCs yet - they walk through -
@@ -219,15 +247,16 @@ export class Player extends Mobile {
     /** Equipment slot -> item id shown in the appearance instead of the worn item (-1 shows the slot empty). */
     private displayedEquipment: Map<number, number> | null = null;
     private displayedKits: Map<number, number> | null = null;
+    /** Items shown in the beard's place: `shown`, or `covered` while a helm hides the face. */
+    private displayedJaw: { shown: number; covered: number } | null = null;
     private drainingPrayer = false;
     private prayerPointDrain = 0;
     /**
-     * True when a prayer was newly activated this tick. OSRS applies the
-     * prayer's effect immediately but skips that tick's drain, which is what
-     * makes 1-tick "flicking" free. Consumed (read + reset) by
-     * PrayerHandler.processDrain each tick.
+     * True when a prayer was switched on this tick with no other on. The prayers
+     * work at once but this tick's drain is skipped, which is what makes 1-tick
+     * "flicking" free. Consumed (read + reset) by PrayerHandler.processDrain each tick.
      */
-    private prayerActivatedThisTick = false;
+    private freePrayerTick = false;
     /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
     private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
@@ -297,7 +326,32 @@ export class Player extends Mobile {
 
     public resetUpdating(): void {
         super.resetUpdating();
+        this.endedPose = null;
         this.temporaryMovementType = undefined;
+        const location = this.getLocation();
+        // A respawn or a teleport is no way across, however near it ends.
+        this.stoodAt.alive = this.isRegistered() && this.getHitpoints() > 0 && !this.isDying && !this.isTeleportingReturn();
+        this.stoodAt.x = location.getX();
+        this.stoodAt.y = location.getY();
+        this.stoodAt.z = location.getZ();
+        this.stoodAt.privateArea = this.getPrivateArea();
+    }
+
+    /** Where the last tick left the player. */
+    private readonly stoodAt: { alive: boolean; x: number; y: number; z: number; privateArea: object | null } =
+        { alive: false, x: 0, y: 0, z: 0, privateArea: null };
+    /** How far a way across takes a player at most (rsprox: hits land on the tick of moves of 1 to 13 tiles). */
+    private static readonly CROSSING_TILES = 15;
+
+    /**
+     * Whether this tick's placement only took the player across something: a door, a barrier, an Agility
+     * obstacle, a push. They are still in view, on the same floor and in the same private area.
+     */
+    public isCrossing(): boolean {
+        const { alive, x, y, z, privateArea } = this.stoodAt;
+        const location = this.getLocation();
+        return alive && location.getZ() === z && this.getPrivateArea() === privateArea
+            && Math.max(Math.abs(location.getX() - x), Math.abs(location.getY() - y)) <= Player.CROSSING_TILES;
     }
 
     // Rights
@@ -379,6 +433,8 @@ export class Player extends Mobile {
         try {
             this.onLogout();
         } finally {
+            // A logout step that failed before the save doesn't cost the player it.
+            this.saveLast();
             // The NPCs and players it fought forget it, so they don't keep it in memory after it leaves,
             // even when a logout step fails.
             this.getCombat().forgetFights();
@@ -386,8 +442,11 @@ export class Player extends Mobile {
     }
 
     public appendDeath() {
+        // Someone who has left the world (saved by onLogout) can't die in it. One still held in it, for
+        // combat or for a death, can.
+        if (this.loggingOut) return;
         if (!this.isDying) {
-            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
+            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string; delay?: number } =
                 { player: this, preventDeath: false, announce: true };
             if (PluginManager.emitPlayerBeforeDeath(beforeDeath)) {
                 return;
@@ -400,9 +459,12 @@ export class Player extends Mobile {
             World.getPlayers().forEach((other) => {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
-            TaskManager.submit(new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined));
+            this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined,
+                typeof beforeDeath.delay === "number" ? beforeDeath.delay : PlayerDeathTask.DEATH_DELAY_TICKS);
+            TaskManager.submit(this.deathTask);
             this.isDying = true;
+            this.deathBeganCycle = World.getProcessCycle();
         }
     }
 
@@ -520,6 +582,24 @@ export class Player extends Mobile {
     /** An arrival-step animation held for one cycle (see performAnimation). */
     private arrivalAnimation: Animation | null = null;
 
+    isArrivalAnimation(request: Animation): boolean {
+        return this.arrivalAnimation === request;
+    }
+
+    /** Use a distinct Animation instance per action. Never reset a newer action. */
+    cancelOwnedAnimation(request: Animation): void {
+        if (this.isArrivalAnimation(request)) {
+            this.arrivalAnimation = null;
+        } else if (!this.arrivalAnimation && (this.isLastAppliedAnimation(request) || this.holdsPose(request))) {
+            this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        }
+    }
+
+    /** Whether the client keeps this pose on the player, whatever weaker animation has been sent since. */
+    private holdsPose(request: Animation): boolean {
+        return this.heldPose?.animation === request && World.getProcessCycle() < this.heldPose.until;
+    }
+
     /**
      * OSRS p_arrivedelay, applied globally: the client drops a priority-1 seq
      * (skilling loops) that lands in the same update as a step, so one started on
@@ -533,6 +613,9 @@ export class Player extends Mobile {
             return;
         }
         this.arrivalAnimation = null;
+        // This tick's reset ends a pose the client would keep over this one, so the reset is what it must get.
+        if (animation != null && this.endedPose != null && !isReset(animation) &&
+            getSequenceForcedPriority(animation.getId()) < this.endedPose) return;
         const previousGeneration = this.getAnimationGeneration();
         super.performAnimation(animation);
         // Wiki: Animation stall. A swing's animation is measured here, the one place every
@@ -540,7 +623,41 @@ export class Player extends Mobile {
         // including any presentation replacement.
         if (this.getAnimationGeneration() !== previousGeneration) {
             this.getCombat().onAnimationStarted(this.getAnimation().getId());
+            this.trackHeldPose(this.getAnimation());
         }
+    }
+
+    /** The pose the client keeps on this player under anything weaker, from the cycle it has stopped moving. */
+    private heldPose: { animation: Animation; forcedPriority: number; from: number; until: number; stepped?: boolean } | null = null;
+    /** The interrupt priority of the held pose this tick's reset ends, until the tick is sent. */
+    private endedPose: number | null = null;
+
+    private trackHeldPose(animation: Animation): void {
+        const id = animation.getId();
+        const now = World.getProcessCycle();
+        const reset = isReset(animation);
+        const held = this.heldPose != null && now < this.heldPose.until ? this.heldPose : null;
+        // As the client does it: a weaker animation leaves the one playing as it is.
+        if (!reset && held && getSequenceForcedPriority(id) < held.forcedPriority) return;
+        if (reset && held) this.endedPose = held.forcedPriority;
+        const hold = reset ? null : getSequenceHold(id);
+        const from = now + Math.ceil(animation.getDelay() / 30) + (hold?.ticks ?? 0);
+        this.heldPose = hold && { animation, forcedPriority: getSequenceForcedPriority(id), from, until: from + hold.heldTicks };
+    }
+
+    /**
+     * A step of the player's own ends a pose that has nothing left but its hold. The client shows it, and
+     * withholds every step, for up to minutes (getSequenceHold), so a player who can walk again must not
+     * keep it. A step taken while it still moves ends it as soon as only the hold is left. Content ends its
+     * own poses on the recorded tick; this is for a scene left half way.
+     */
+    endHeldPose(): void {
+        const pose = this.heldPose;
+        if (pose == null) return;
+        const now = World.getProcessCycle();
+        if (now < pose.from) pose.stepped = true;
+        else if (now < pose.until) this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        else this.heldPose = null;
     }
 
     /** The hitpoints orb's poison state as last sent (varp 102); undefined sends it on the first tick. */
@@ -567,8 +684,11 @@ export class Player extends Mobile {
         const timed = <T>(phase: string, fn: () => T): T =>
             ServerPerf.measurePhase(`player.process.${phase}`, fn);
 
+        // A reward hold under way ends on the first tick nothing is owed (`heldByRewards`).
+        if (this.rewardHoldCycle >= 0) this.heldByRewards();
         // Client input first: packets received since the last turn act now, on the tick.
         timed("client_input", () => this.getSession()?.processPackets());
+        if (this.leftWorld) return;
         // The tick count, every tick, as live sends it (varp map_clock): the client's timers
         // (buff bar cooldowns, script4678 and script5940) count against it.
         // Client-only packets: a bot an administrator drives has their client, so it gets them as a player does.
@@ -608,6 +728,7 @@ export class Player extends Mobile {
         const held = this.arrivalAnimation;
         this.arrivalAnimation = null;
         if (held && !movement.didMoveThisCycle()) super.performAnimation(held);
+        if (this.heldPose?.stepped) this.endHeldPose();
 
         // Reach checks for walk-to interactions run here, after this cycle's steps,
         // so arriving at an object/npc/ground item resolves on the same cycle.
@@ -626,6 +747,8 @@ export class Player extends Mobile {
         // Run immediately when moving/forced movement, otherwise downsample.
         const shouldProcessArea =
             !isBot ||
+            this.botRule("fullSpeed") ||
+            this.getArea()?.runsEveryTurnForBots?.() === true ||
             this.getMovementQueue().isMovings() ||
             this.getForceMovement() != null ||
             ((this.botAreaProcessTick = (this.botAreaProcessTick + 1) % 3) === 0);
@@ -715,7 +838,7 @@ export class Player extends Mobile {
                     if (skill === Skill.HITPOINTS || skill === Skill.PRAYER) continue;
                     // Up to the resting level: the base, or above it with a permanent boost.
                     const max = skills.getRestingLevel(skill);
-                    if (skills.getCurrentLevel(skill) < max) skills.increaseCurrentLevel(skill, points, max);
+                    if (skills.getCurrentLevel(skill) < max) skills.increaseCurrentLevel(skill, points, max, "regeneration");
                 }
             }
         }
@@ -737,7 +860,7 @@ export class Player extends Mobile {
         if (!regen) return;
         if (current < max) {
             if (!regen.fast && elapsed < Player.STAT_RESTORE_TICKS) return;
-            skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max);
+            skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max, "regeneration");
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
         } else if (current > max) {
@@ -815,6 +938,10 @@ export class Player extends Mobile {
     public static readonly LOGOUT_COMBAT_TICKS = 16;
     /** Ticks a player removed in combat stays in the world before being forced out: 60 seconds (OSRS Wiki). */
     public static readonly LOGOUT_HOLD_TICKS = 100;
+    /** Ticks a leaving player waits for their death to finish: twice the 5 a death takes, so only a stuck one runs out. */
+    public static readonly DEATH_HOLD_TICKS = 10;
+    /** Ticks a leaving player waits for the rewards due to them: the longest NPC death (Skotizo's) takes 19. */
+    public static readonly REWARD_HOLD_TICKS = 20;
 
     /** Whether the player was hit in combat too recently to log out. */
     inLogoutCombat(): boolean {
@@ -823,7 +950,12 @@ export class Player extends Mobile {
 
     /** Why the logout button is refused right now, or null when it works. Plugins add their own refusals. */
     logoutRefusal(): string | null {
-        return this.inLogoutCombat() ? "You can't log out until 10 seconds after the end of combat." : null;
+        // A live line (rsprox 227/00069, 227/910251), recorded for other waits; its use while dying, or while a
+        // kill's rewards are due, is our choice.
+        const wait = "You need to wait a few moments before you can log out.";
+        if (this.isFinishingDeath()) return wait;
+        if (this.inLogoutCombat()) return "You can't log out until 10 seconds after the end of combat.";
+        return this.heldByRewards() ? wait : null;
     }
 
     /** Records why the connection ended; the first reason wins. */
@@ -835,17 +967,79 @@ export class Player extends Mobile {
         return this.disconnectSource;
     }
 
+    /** Whether a death is still running: from the killing blow until the respawn. */
+    isFinishingDeath(): boolean {
+        return this.deathTask?.isRunning() === true;
+    }
+
     /**
-     * Whether a player queued for removal leaves the world this tick. Out of combat they
-     * leave at once; a player hit in the last 16 ticks stays (and can still be attacked)
-     * until combat ends or 60 seconds pass, as after a disconnect in live OSRS.
+     * Whether a player queued for removal must wait for their death to finish, so that what is saved is the death's
+     * outcome. Every way out waits (a lost connection, a kick, an update). A death that never ends holds them for
+     * DEATH_HOLD_TICKS; `onLogout` then drops it.
+     */
+    heldByDeath(): boolean {
+        if (!this.isFinishingDeath()) {
+            this.deathHoldCycle = -1;
+            return false;
+        }
+        const cycle = World.getProcessCycle();
+        if (this.deathHoldCycle < 0) this.deathHoldCycle = cycle;
+        return cycle - this.deathHoldCycle < Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
+     * Whether a death has the player's input (`ClientConnection.dispatch`): from the tick after the hitpoints reach 0
+     * until the respawn. A click on the tick they reach 0 is still answered, as live's is (rsprox 237/01148, 237/01161),
+     * since a tick's input comes before its hits. A death that never ends lets go after DEATH_HOLD_TICKS.
+     */
+    isInputHeldByDeath(): boolean {
+        if (!this.isDying || !this.isFinishingDeath()) return false;
+        const since = World.getProcessCycle() - this.deathBeganCycle;
+        return since > 0 && since <= Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
+     * Whether a leaving player must wait for a kill of theirs to be settled: someone they fought is still dying, and the
+     * rewards come as that ends (`Task.owes`). Counted from the first time it is asked, on a logout click or in the
+     * removal queue; kills that follow one another without a break don't extend it. Once nothing is owed it ends
+     * (`process` asks every tick while it runs), so a later kill starts it again.
+     */
+    heldByRewards(): boolean {
+        if (!TaskManager.owesRewards(this)) {
+            this.rewardHoldCycle = -1;
+            return false;
+        }
+        const cycle = World.getProcessCycle();
+        if (this.rewardHoldCycle < 0) this.rewardHoldCycle = cycle;
+        return cycle - this.rewardHoldCycle < Player.REWARD_HOLD_TICKS;
+    }
+
+    /** Whether a death, theirs or one they are rewarded for, keeps a leaving player in the world for now. Every way out waits. */
+    heldToSettle(): boolean {
+        return this.heldByDeath() || this.heldByRewards();
+    }
+
+    /**
+     * Whether a player queued for removal leaves the world this tick. A dying player finishes
+     * their death first (`heldByDeath`), and one with a kill's rewards due gets them first
+     * (`heldByRewards`). Out of combat they leave at once; a player hit in the last 16 ticks stays
+     * (and can still be attacked) until combat ends or 60 seconds pass, as after a disconnect in
+     * live OSRS.
      */
     readyToLeaveWorld(): boolean {
-        if (this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished()) return true;
-        if (!this.inLogoutCombat()) return true;
-        const cycle = World.getProcessCycle();
-        if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
-        return cycle - this.logoutHoldCycle >= Player.LOGOUT_HOLD_TICKS;
+        if (this.heldByDeath()) return false;
+        const forced = this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished();
+        if (!forced && this.inLogoutCombat()) {
+            const cycle = World.getProcessCycle();
+            if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
+            if (cycle - this.logoutHoldCycle < Player.LOGOUT_HOLD_TICKS) return false;
+        }
+        return !this.heldByRewards();
+    }
+
+    /** The cycle this leaving player's way out began: when a fight first held them, or now for one nothing holds. */
+    public leavingSince(): number {
+        return this.logoutHoldCycle >= 0 ? this.logoutHoldCycle : World.getProcessCycle();
     }
 
     /**
@@ -857,6 +1051,7 @@ export class Player extends Mobile {
      */
     requestLogout() {
         if (!World.getRemovePlayerQueue().includes(this)) {
+            this.removedByServer = true;
             World.getRemovePlayerQueue().push(this);
         }
         if (World.isPlayerSessionConnected(this)) {
@@ -865,13 +1060,104 @@ export class Player extends Mobile {
         }
     }
 
+    /**
+     * Whether the server ended this session (a kick, an update, an error in their turn) rather than the player, whose logout
+     * button or lost connection does: content where leaving is a death counts it only for the latter.
+     */
+    public wasRemovedByServer(): boolean {
+        return this.removedByServer;
+    }
+
     /** Whether onLogout is running (its hooks and task sweeps), so a stopped task can finish rather than abort. */
     public isLoggingOut(): boolean {
         return this.loggingOut;
     }
 
+    /**
+     * Whether this player is on the way out: `onLogout` is running, or the removal queue takes them as they are now. A lost
+     * connection closes their trade, and the disconnect hooks their windows, before `onLogout`. One whom a fight, a death or
+     * a kill's rewards still hold in the world is not leaving yet.
+     */
+    public isLeavingWorld(): boolean {
+        return this.loggingOut || this.removingNow || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
+    }
+
+    public setRemovingNow(): void {
+        this.removingNow = true;
+    }
+
+    /** Whether World.removeNow is taking them out: what a window has no room for is always kept, never put on the floor. */
+    public isRemovingNow(): boolean {
+        return this.removingNow;
+    }
+
+    /** Whether this player's connection is gone, or they asked to leave: they are out of the world now or once nothing holds them. */
+    public isQueuedToLeave(): boolean {
+        return this.loggingOut || World.getRemovePlayerQueue().includes(this);
+    }
+
+    /** Whether their connection is gone and a fight, a death or a kill's rewards still hold them in an instance (or on a boat). */
+    public isHeldInInstance(): boolean {
+        return this.isQueuedToLeave() && this.getPrivateArea() != null && !this.isLeavingWorld();
+    }
+
+    /**
+     * Whether what a closing window has no room for waits for the next login (`keepForNextLogin`) and not on the floor: as
+     * they leave the world, and already while they are held in an instance, whose floor may be gone by then. A dying
+     * player's waits for the death, which counts it with the rest of what they own.
+     */
+    public keepsOverflow(): boolean {
+        return this.isLeavingWorld() || this.isHeldInInstance() || this.isFinishingDeath();
+    }
+
+    /**
+     * Items of a closing window that the inventory has no room for, as the player leaves: they wait beside it and come back
+     * at the next login (OpenWindowItems), which may be somewhere else. An activity being left can still take its own.
+     */
+    public keepForNextLogin(items: Item[]): void {
+        if (items.length === 0) return;
+        const waiting = this.getAttribute(Player.WINDOW_ITEMS_ATTRIBUTE);
+        this.setAttribute(Player.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []),
+            ...items.map((item) => ({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null }))]);
+    }
+
+    /** Whether this player is out of the world, with their last save made: they are not saved again. */
+    public hasLeftWorld(): boolean {
+        return this.leftWorld;
+    }
+
+    private saveLast(): void {
+        if (this.leftWorld) return;
+        try {
+            if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
+                GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
+                GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
+            }
+        } finally {
+            this.leftWorld = true;
+        }
+    }
+
+    /**
+     * A death or a teleport that ended on the tick they leave the world has moved the player out of the area they are
+     * still recorded in. They leave it here as their own turn would have done, so its logout spot is not used for them;
+     * an area they now stand in has its say at the logout. A tile off the world map that no area holds can't be saved:
+     * the old area's logout spot stands.
+     */
+    public leaveAreaBehind(): void {
+        const area = this.getArea();
+        if (area == null) return;
+        const at = this.getLocation();
+        if (AreaManager.inside(at, area)) return;
+        if (CacheMaps.getArchiveIds(RegionManager.regionIdForTile(at.getX(), at.getY())) || AreaManager.get(at) != null) AreaManager.process(this);
+    }
+
     onLogout() {
         this.loggingOut = true;
+        // A death still running here (stuck past its hold) ends with this session: the save below has the items as
+        // they are now, and nothing may take them from it afterwards. The task has no key for cancelTasks to match.
+        this.deathTask?.stop();
+        this.deathTask = null;
         // Notify us
         if (!this.isPlayerBot()) {
             console.log("[World] Deregistering player - [username, host] : [" + this.getUsername() + ", " + this.getHostAddress() + "]");
@@ -912,10 +1198,7 @@ export class Player extends Mobile {
         this.getVengeanceTimer().stop();
         ArceuusSpells.clearStatuses(this);
         LunarSpells.clearStatuses(this);
-        if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
-            GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
-            GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
-        }
+        this.saveLast();
 
         const ch: any = this.getSession()?.getChannel();
         if (ch && ch.connected) {
@@ -954,8 +1237,9 @@ export class Player extends Mobile {
         }
         CombatPoisonEffect.resume(this);
         ArceuusSpells.syncDeathCharge(this);
-        // 3109 also holds All Settings row 316 (bit 31), which this copy may hold stale: the Settings
-        // plugin's login restore sends the row after this, so nothing may resend 3109 from here later.
+        // 3109 also holds All Settings row 316 (bit 31) and "Disable prayer filtering" (bit 30), which this
+        // copy may hold stale: the Settings and TabFilters plugins' login restores send them after this, so
+        // nothing may resend 3109 from here later.
         for (const [varpId, value] of Object.entries(this.audioSettings)) {
             const id = Number(varpId);
             // The music settings share varp 19 with bits the server owns.
@@ -991,6 +1275,7 @@ export class Player extends Mobile {
     }
 
     private mainInterfaceAllowsGameplay(groupId: number): boolean {
+        if (groupId === ALL_SETTINGS_INTERFACE_ID) return true;
         const { CustomInterfaceRegistry } = require("../../../interfaces/CustomInterfaceRegistry") as typeof import("../../../interfaces/CustomInterfaceRegistry");
         return CustomInterfaceRegistry.get(groupId)?.lifecycle?.blocksGameplay === false;
     }
@@ -1029,6 +1314,8 @@ export class Player extends Mobile {
      * drops the attack with the rest (docs/weapon-switching.md).
      */
     clearPendingAction(): void {
+        // As walkToReset: a cast still waiting for the cooldown ends with the attack, or the next one would be that spell.
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         TaskManager.cancelWalkToTasks(this.getIndex());
         // Following is an interaction too, so an inventory item action ends it.
@@ -1052,6 +1339,7 @@ export class Player extends Mobile {
      * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         // As a walk click (MovementQueue.walkToReset): every task keyed to the player ends, the
         // walk-to route and a make-X loop (fletching, herblore) with it.
@@ -1536,6 +1824,25 @@ export class Player extends Mobile {
         return shown;
     }
 
+    /**
+     * Shows an item in the beard's place, as live shows a Clan wars cape (its cache wearpos is the jaw): `shown`, or
+     * `covered` while a helm hides the face. Nothing is worn; null shows the player's own beard again.
+     */
+    public setDisplayedJaw(items: { shown: number; covered: number } | null): Player {
+        this.displayedJaw = items;
+        this.getUpdateFlag().flag(Flag.APPEARANCE);
+        return this;
+    }
+
+    /** The item id shown in the beard's place, or -1 for the player's own beard. */
+    public getAppearanceJawItem(): number {
+        if (!this.displayedJaw) return -1;
+        const head = this.getAppearanceEquipmentIds()[Equipment.HEAD_SLOT];
+        const helm = head >= 0 ? CacheDefinitions.getItem(head) : null;
+        const covered = helm?.wearPos2 === JAW_WEAR_POS || helm?.wearPos3 === JAW_WEAR_POS;
+        return covered ? this.displayedJaw.covered : this.displayedJaw.shown;
+    }
+
     /** The displayed equipment ids, or the worn ids when display overrides are excluded. */
     public getAppearanceEquipmentIds(includeDisplayed = true): number[] {
         const overrides = includeDisplayed ? this.displayedEquipment : null;
@@ -1621,15 +1928,15 @@ export class Player extends Mobile {
         this.prayerPointDrain = prayerPointDrain;
     }
 
-    public markPrayerActivatedThisTick(): void {
-        this.prayerActivatedThisTick = true;
+    public markFreePrayerTick(): void {
+        this.freePrayerTick = true;
     }
 
     /** Reads and clears the flag in one step so it only ever applies to a single tick. */
-    public consumePrayerActivatedThisTick(): boolean {
-        const activated = this.prayerActivatedThisTick;
-        this.prayerActivatedThisTick = false;
-        return activated;
+    public consumeFreePrayerTick(): boolean {
+        const free = this.freePrayerTick;
+        this.freePrayerTick = false;
+        return free;
     }
 
     public isPrayerRunOutDeferred(): boolean {
@@ -1691,6 +1998,12 @@ export class Player extends Mobile {
         const inPvpCombat = combat.getTarget?.()?.isPlayer?.() === true || combat.getAttacker?.()?.isPlayer?.() === true
             || combat.getHitQueue?.()?.hasIncomingPlayerHit?.() === true;
         if (this.skullTimer <= 1 && inPvpCombat) {
+            return;
+        }
+        // "player:skull-hold" { player, hold }: a world mode (Deadman) pauses the countdown in instances and when standing still.
+        const hold = { player: this, hold: false };
+        PluginManager.emitCustomEvent("player:skull-hold", hold);
+        if (hold.hold) {
             return;
         }
         if (--this.skullTimer === 0) {
@@ -1842,6 +2155,18 @@ export class Player extends Mobile {
         this.playerBot = playerBot;
     }
 
+    /**
+     * What the plan a bot runs in sets for it (sdk.plan's `randomEvents` and `fullSpeed`); nothing set is the default for every bot.
+     * Meaningless for a real player: only code that already treats a bot apart asks.
+     */
+    public botRule(name: keyof BotRules): boolean {
+        return this.playerBot && this.botRules[name] === true;
+    }
+
+    public setBotRules(rules: BotRules): void {
+        this.botRules = rules;
+    }
+
     public getSpecialAttackRestore(): SecondsTimer {
         return this.specialAttackRestore;
     }
@@ -1864,6 +2189,11 @@ export class Player extends Mobile {
         this.skullIconOverride = normalizedIconId;
         this.skullIconOverrideAlways = normalizedAlways;
         this.getUpdateFlag().flag(Flag.APPEARANCE);
+    }
+
+    /** Whether the skull drawn is one that shows whatever the player's own skull is (risk skulls, the Fight Pits champion's). */
+    public hasFixedSkullIcon(): boolean {
+        return this.skullIconOverrideAlways;
     }
 
     /** The skull drawn over the player's head, or -1 for none. */

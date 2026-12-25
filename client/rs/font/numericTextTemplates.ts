@@ -9,14 +9,20 @@ export function parseNumericTemplateValue(name: string, digits: string): bigint 
 }
 /** Integer templates emitted by revision 243 client scripts. Values stay exact above 2^53. */
 export function resolveNumericTextTemplates(text: string): string {
+    // One pass in text order, as the native formatter does: a reference reads the closest
+    // definition before it (the skill tooltip, script 395, defines int_0 as the XP and then as the
+    // next level's XP), and one with no definition before it reads -1.
     const values = new Map<string, bigint>();
-    const stripped = text.replace(/<((?:int|long)[a-z0-9_]+)=([^<>]*)>/gi, (_, name: string, digits: string) => {
-        values.set(name.toLowerCase(), parseNumericTemplateValue(name, digits));
-        return "";
-    });
-    return stripped.replace(/<((?:int|long)[a-z0-9_]+)(?::([a-z0-9_]+))?>/gi, (_, name: string, format: string | undefined) => {
-        const value = values.get(name.toLowerCase());
-        if (value === undefined) return "-1";
+    return text.replace(/<((?:int|long)[a-z0-9_]+)(?:=([^<>]*)|:([a-z0-9_]+))?>/gi, (_, name: string, defined: string | undefined, format: string | undefined) => {
+        if (defined !== undefined) {
+            values.set(name.toLowerCase(), parseNumericTemplateValue(name, defined));
+            return "";
+        }
+        // A name with no definition before it reads -1 (native getInt/getLong), formatted as a
+        // defined int would be; a long draws it plainly.
+        const known = values.get(name.toLowerCase());
+        if (known === undefined && !/^int/i.test(name)) return "-1";
+        const value = known ?? -1n;
         if (format === "percent") return `${value}%`;
         const spacer = /^spacer(?:_(\d+)(_z)?)?$/.exec(format ?? "");
         if (!spacer) return value.toString();

@@ -4,7 +4,7 @@
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage, restoreAtCompletion } = require("../QuestRuntime");
   const CameraShake = require("../../interface/CameraShake.plugin");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
@@ -27,10 +27,38 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const DWARF_DAD_MET = 0x100;
   /** After "Several beers later....": Rohak sits drunk at his table (multi_dad 2) until the fee is agreed. */
   const DWARF_DRUNK_AT_TABLE = 0x1000;
-  /** Ticks per sobering step once the fee is paid (RFD-MountainDwarf ticks 1089-1392: 4 -> 0). */
+  /**
+   * Rohak sobers a step every 100 ticks, counted from his first ale; a step that falls due while a chat or window is
+   * open waits for it to close (RFD-MountainDwarf: ale at 976, steps at 1089, 1189, 1290 and 1392; recordings 1003072
+   * and 1003172 alike). It runs before the deal too (Wiki: "Quickly give them to him to get him drunk, or he will sober
+   * up and you will need to get more Asgoldian ales again"); every recording is quicker than that.
+   */
   const DWARF_SOBER_TICKS = 100;
+  /**
+   * The interfaces that still answer during his scenes: none of them ends one, but for the All Settings window's close
+   * button (DWARF_HELD_BUTTON), and the client changes some of their settings itself (attack style, special attack),
+   * which a dropped click would leave out of step.
+   */
+  const DWARF_OPEN_INTERFACES = [
+    "orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap", "combat_interface", "settings_side", "settings", "logout",
+    "chatbox", "toplevel", "toplevel_osrs_stretch", "toplevel_pre_eoc", "toplevel_osm",
+  ];
+  /** It closes the talk along with its window, as Esc would. */
+  const DWARF_HELD_BUTTON = "settings:close";
+  let dwarfOpenGroups;
+  /** An item's Examine. */
+  const EXAMINE_OP = 10;
+  /** Ours: how near his table a player sees him sober up. */
+  const DWARF_SEEN_WITHIN = 15;
+  /** Players held while Rohak drinks the rest of his beers or bakes. */
+  const DWARF_HELD = new WeakMap();
+  /** Rohak's latest bake, which keeps him at his fire. */
+  const DWARF_BAKES = new WeakMap();
   /** Rohak's table, where his hot rock cake is put down (capture ticks 1129, 1576). */
   const DWARF_CAKE_TABLE = { x: 2867, y: 9875, z: 0 };
+  /** Where he bakes, and the fire he turns to (ticks 1108-1111, 1555-1558; recordings 1003072 and 1003172 alike). */
+  const DWARF_OVEN = { x: 2866, y: 9875, z: 0 };
+  const DWARF_FIRE = { x: 2865, y: 9875, z: 0 };
   /** The capture's ground timers for that cake: the quest's first one, then a bought one. */
   const DWARF_CAKE_DESPAWN = 50;
   const DWARF_BOUGHT_CAKE_DESPAWN = 500;
@@ -40,7 +68,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   // Hot cakes being taken: a second click in the tick before one is removed does nothing.
   const DWARF_CAKES_TAKEN = new WeakSet();
   const DWARF_SOBER_TIMERS = new WeakMap();
-  /** A rescue's Aris line, held until its completion scroll closes. */
+  /** What follows a subquest's completion scroll (a rescue's Aris line, the Cook's feast prompt), held until it closes. */
   const RESCUE_SCROLL_PENDING = new WeakMap();
   // Players whose completion scroll is open: the tally (1852) counts the new rescue once it is closed (tick 1309).
   const RESCUE_TALLY_HELD = new WeakSet();
@@ -90,6 +118,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /** human_herbing_vial and human_herbing_grind: the brulee mixes and the dramen grind (RFD-SirAmikVarze 1599, 1820, 2107, 2116, 2907). */
   const HERBING_VIAL_ANIMATION = 363;
   const HERBING_GRIND_ANIMATION = 364;
+  const SLICE_BREAD_ANIMATION = 1248;
   // One Small Favour's Rantz stages, Tindel's ask to the comfy mattress (110-135 on varp 416).
   const OSF_RANTZ_STAGES = new Set([110, 115, 120, 125, 130, 135]);
   const TCHIKI_COURSE_SWUNG = 256;
@@ -101,8 +130,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AWOWOGEI_MONKEYS_BRIEFED = 4096;
   /** Tchiki nuts picked from the bush (hundred_ilm_nuts 20, RFD-KingAwowogei tick 4213). */
   const AWOWOGEI_TCHIKI_TAKEN = 8192;
-  /** A red banana being pulled down (hundred_ilm_red_banana_tree 2, ticks 4081-4084). */
+  /** Using the rope on the red banana tree, until the banana is down. */
   const AWOWOGEI_PICKING = new WeakSet();
+  /** South-west of the tree (15580 at 2696,2785, two wide), where it is pulled down. */
+  const RED_BANANA_TREE_PULL_TILE = [2696, 2784];
   const ORDINARY_BANANAS = [ItemIdentifiers.BANANA, ItemIdentifiers.BANANA_2];
   const ORDINARY_NUTS = [ItemIdentifiers.MONKEY_NUTS, ItemIdentifiers.MONKEY_NUTS_2];
   const START_HOOK = "quest:recipe-for-disaster:start";
@@ -134,6 +165,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * The feast's casting Aris stays the plain 11891, as live spawns it.
    */
   const FROZEN_ARIS = 4847;
+  // `ids`: the council's own forms only. The Lumbridge Guide in Lumbridge (306) and Sir Amik in Falador (4771) aren't frozen.
   const RESCUES = [
     { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf",
       // RFD-MountainDwarf tick 1301: the subquest's own scroll (hot cake model at 78,128); Aris speaks once it closes.
@@ -147,7 +179,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       // RFD-PiratePete tick 1843: the diving backpack (7535) at zoom 400 and 78,128; Aris speaks at 1850, once it closes.
       scroll: { title: "You have freed Pirate Pete!", model: ItemIdentifiers.DIVING_APPARATUS, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "1,000 Cooking XP", "1,000 Fishing XP", "1,000 Smithing XP", "1,000 Crafting XP", "Increased Culinaromancer's", "Chest Access"] } },
-    { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide",
+    { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide",
       // RFD-LumbridgeGuide tick 2403: the cake at zoom 400, opened on the hand-in; Aris speaks once it closes (2407).
       scroll: { title: "You have freed the Lumbridge Guide!", model: ItemIdentifiers.CAKE_OF_GUIDANCE, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "2,500 Cooking XP", "2,500 Magic XP", "Increased Culinaromancer's", "Chest Access"] } },
@@ -159,7 +191,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       // RFD-SkrachUglogwee tick 1868.
       scroll: { title: "You have freed Skrach 'Bone Crusher' Uglogwee!", model: ItemIdentifiers.COOKED_JUBBLY, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "1,500 Cooking XP", "1,500 Woodcutting XP", "1,500 Ranged XP", "1,500 Crafting XP", "Increased Culinaromancer's", "Chest Access"] } },
-    { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze",
+    { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze",
       // RFD-SirAmikVarze tick 3145: the Evil Chicken's egg at zoom 400, opened on the hand-in; Aris speaks once it closes (3149).
       scroll: { title: "You have freed Sir Amik Varze!", model: ItemIdentifiers.EVIL_CHICKENS_EGG, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "4,000 Cooking XP", "4,000 Hitpoints XP", "Increased Culinaromancer's", "Chest Access"] } },
@@ -178,6 +210,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     [ObjectIdentifiers.EVIL_DAVE_2, 16], [ObjectIdentifiers.SKRACH_UGLOGWEE_2, 32],
     [ObjectIdentifiers.SIR_AMIK_VARZE_2, 64], [ObjectIdentifiers.AWOWOGEI_3, 128],
   ]);
+  // A freed guest leaves an empty chair where they sat, on the tile and facing of their loc (loc_add of 12318, and 12319
+  // for Skrach, in the eight rescue recordings, on the hand-in and each entry). The generals leave one between them: they
+  // hold up the chair they fight over (12335), which live swaps for an empty one (RFD-GoblinGenerals tick 1430).
+  const EMPTY_CHAIR = ObjectIdentifiers.CHAIR_55; // empty_chair
+  const EMPTY_CHAIR_OGRE = ObjectIdentifiers.CHAIR_56; // empty_chair_ogre
+  const GENERALS_CHAIR = 12335; // hundred_goblin_chair, no display name so no ObjectIdentifiers entry
+  const GENERALS_FLAG = 2;
 
   const STAGE_STARTED = 1;
   const STAGE_OPENING_COMPLETE = 4;
@@ -268,6 +307,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const TIMEBUBBLE_EXPOSITION_VARBIT = 1854;
   const TIMEBUBBLE_ATTRIBUTE = "recipe-for-disaster:timebubble-exposition";
   const { createQuestScenes } = require("../QuestScenes");
+  const { refuseTelegrab } = require("../../items/NoTelegrab");
+  const { died } = require("../../world/Landing");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
   // RFD-KingAwowogei ticks 4532-4632: the scene after the last council member is freed.
   const AllFreed = createQuestScenes(api, { onEnd: (player, scene, logout) => allFreedEnded(player, scene, logout) });
@@ -351,6 +392,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const PIRATE_SWIM_TO_FLOOR_ANIMATION = 3416;
   const PIRATE_FLOOR_TO_SWIM_ANIMATION = 3417;
   const PIRATE_UNDERWATER_OVERLAY = 169; // underwater_shallow
+  const INVENTORY_TAB = 3;
   const GIANT_CRAB_IDS = new Set([NpcIdentifiers.CRAB_3, NpcIdentifiers.CRAB_4]);
   // RFD-PiratePete boat scenes (ticks 556-591 out, 1341-1372 back).
   const PIRATE_BOAT_TILE = [1887, 4827, 1];
@@ -364,6 +406,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const PIRATE_BOAT_JINGLE = 1;
   // A logout on the boat saves at its exit (the dock); no recovery attribute, so the quest keeps one login hook.
   const PirateBoat = createQuestScenes(api, { onEnd: pirateBoatEnded });
+  const Swimming = require("./Swimming.RecipeForDisaster")(api);
   const GOBLIN_PAGE = "Recipe for Disaster/Freeing the Goblin generals";
   const DWARF_PAGE = "Recipe for Disaster/Freeing the Mountain Dwarf";
   const MURPHY_IDS = new Set([NpcIdentifiers.MURPHY, NpcIdentifiers.MURPHY_2, NpcIdentifiers.MURPHY_3, NpcIdentifiers.MURPHY_4]);
@@ -689,8 +732,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * The capture's varbits (RFD-MountainDwarf): hundred_dwarf_quest 1892 is the stage; hundred_dwarf_beer 1891 is
    * the barmaid's secret (tick 464); hundred_dwarf_multi_dad 1890 picks Rohak's form, 0 "An old Dwarf", 1 Rohak,
    * 2 drunk Rohak at his table (npc 6255), from the "Several beers later" box (1015) until the fee is agreed (1046), then again
-   * from the paid fee on (1089, and still after the rescue); hundred_dwarf_drunk 1893 counts the ales and sobers
-   * down a step every 100 ticks once the fee is paid (1089-1392).
+   * from his first sobering step on (1089, paid or not: recordings 1003072 and 1003172 have it before the fee, and still
+   * after the rescue); hundred_dwarf_drunk 1893 counts the ales and sobers down (DWARF_SOBER_TICKS).
    */
   function syncDwarfQuestVarbits(player) {
     const state = dwarfState(player);
@@ -698,25 +741,44 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const sender = player.getPacketSender();
     sender.sendVarbit(1892, progress);
     sender.sendVarbit(1891, state & DWARF_BEER_KNOWN || progress >= 60 ? 1 : 0);
-    sender.sendVarbit(1890, progress >= 40 ? 2 : progress >= 30 ? 1 : state & DWARF_DRUNK_AT_TABLE ? 2 : dwarfDadMet(player) ? 1 : 0);
+    sender.sendVarbit(1890, progress >= 50 ? 2 : progress >= 30 ? ((state & 7) < 4 ? 2 : 1) : state & DWARF_DRUNK_AT_TABLE ? 2 : dwarfDadMet(player) ? 1 : 0);
     sender.sendVarbit(1893, state & 7);
     // 100dwarfvisible: the frozen dwarf still sits at the banquet (cleared on the rescue, tick 1301).
     sender.sendVarbit(1858, stage(player) >= STAGE_OPENING_COMPLETE && progress < 60 ? 1 : 0);
   }
-  /** One sobering step every 100 ticks while Rohak still has ales in him after the paid fee. */
+  /**
+   * Rohak sobers from his first ale on (DWARF_SOBER_TICKS). Ours: sobering below four ales before the deal, he is up from
+   * his table and needs another ale, as the Wiki has it but no recording shows.
+   */
   function startDwarfSobering(player) {
-    if (DWARF_SOBER_TIMERS.has(player) || (dwarfState(player) & 7) === 0 || dwarfQuestStage(player) < 40) return;
-    const task = new api.core.CountdownTask(player, DWARF_SOBER_TICKS, () => {
-      DWARF_SOBER_TIMERS.delete(player);
-      if (player.isRegistered?.() === false) return;
-      const count = dwarfState(player) & 7;
-      if (count === 0) return;
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count - 1));
-      syncDwarfQuestVarbits(player);
-      startDwarfSobering(player);
-    });
+    if (DWARF_SOBER_TIMERS.has(player) || (dwarfState(player) & 7) === 0) return;
+    const { Task, TaskManager, World } = api.core;
+    let due = World.getProcessCycle() + DWARF_SOBER_TICKS;
+    const task = new (class extends Task {
+      constructor() { super(1, {}); }
+      execute() {
+        const count = dwarfState(player) & 7;
+        if (player.isRegistered?.() === false || count === 0) return this.stop();
+        if (World.getProcessCycle() < due || DWARF_HELD.has(player) || player.hasBlockingInterface?.()) return;
+        // Saves from before the stage was stored know his first talk only by the ales, so it is kept as they wear off.
+        player.setAttribute(DWARF_STATE_ATTRIBUTE,
+          (dwarfState(player) & ~(7 | DWARF_DRUNK_AT_TABLE)) | DWARF_DAD_MET | (count - 1));
+        syncDwarfQuestVarbits(player);
+        // 1003172 tick 855, by his table. 4 to 3 is silent there (755), and so are the steps of players elsewhere; no
+        // recording has a player near him for the last two.
+        const table = new api.core.Location(DWARF_CAKE_TABLE.x, DWARF_CAKE_TABLE.y, DWARF_CAKE_TABLE.z);
+        if (count === 3 && player.getLocation().isWithinDistance(table, DWARF_SEEN_WITHIN)) {
+          player.sendMessage("Rohak the dwarf looks a little more sober.");
+        }
+        due = World.getProcessCycle() + DWARF_SOBER_TICKS;
+      }
+      stop() {
+        super.stop();
+        if (DWARF_SOBER_TIMERS.get(player) === this) DWARF_SOBER_TIMERS.delete(player);
+      }
+    })();
     DWARF_SOBER_TIMERS.set(player, task);
-    api.core.TaskManager.submit(task);
+    TaskManager.submit(task);
   }
   function goblinQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 2)) return 40;
@@ -818,25 +880,25 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     if (!DWARF_NPCS.has(npcId)) return;
+    // Rohak's own steps land as the line shows, not when the talk is laid out.
     if (text?.startsWith("You're delusional. Never would old Rohak give away his special recipe")) {
       // Capture tick 839: stage 20 and Rohak's name (multi_dad 1) as he says it.
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DAD_MET);
-      setDwarfStage(player, 20);
+      event.before = () => {
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DAD_MET);
+        setDwarfStage(player, 20);
+      };
     } else if (text === "Fer you! Anyfin'! Fer a price of course!") {
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x200);
-      setDwarfStage(player, 30);
+      // Tick 1046: he stands up for the deal, until his next sobering step.
+      event.before = () => {
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x200);
+        setDwarfStage(player, 30);
+      };
     } else if (text?.startsWith("You didn't say I'd have to run around... but ok!")) {
-      // Stage 40 on the line after the fee's box (tick 1086); Rohak goes back to his table a little
-      // drunk three ticks later (1089: multi_dad 2, drunk 4 -> 3) and sobers from there.
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x400);
-      setDwarfStage(player, 40);
-      api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
-        if (player.isRegistered?.() === false) return;
-        const count = dwarfState(player) & 7;
-        if (count > 3) player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 3);
-        syncDwarfQuestVarbits(player);
-        startDwarfSobering(player);
-      }));
+      // Stage 40 on the line after the fee's box (tick 1086).
+      event.before = () => {
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x400);
+        setDwarfStage(player, 40);
+      };
     }
   }
   /**
@@ -846,6 +908,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   const TIMEBUBBLE_LINES = new Set(["So... I don't suppose you can remember exactly how I defeated him can you?",
     "Gah! This time travel stuff makes my head hurt!"]);
+  /**
+   * Another Cook's Quest's own scroll, on the hand-in's tick (RFD-Start tick 354), before the feast. The Cook
+   * goes on once it is closed (tick 364).
+   */
+  const OPENING_SCROLL = { title: "You have assisted the Lumbridge Cook... again!", model: ItemIdentifiers.CHEFS_HAT,
+    zoom: 400, position: [78, 128],
+    lines: ["1 Quest Point", "An invitation to the most", "amazing feast you will ever", "see!"] };
   /** RFD-Start capture tick 364: the game message arrives with the Cook's first line after the hand-in. */
   const FEAST_PROMPT_LINE = "You absolutely MUST go through into the dining room just there and see the feast I have prepared.";
   function handleFeastPromptLine(event) {
@@ -918,7 +987,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function frozenRoomFromCache() {
     if (frozenRoomLayout) return frozenRoomLayout;
     const { CacheDefinitions, Location, MapObjects } = api.core;
-    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys()]);
+    // The room's own empty chair, by the Culinaromancer, and the generals' stand only in the frozen copy.
+    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys(),
+      GENERALS_CHAIR, EMPTY_CHAIR]);
     const { minX, maxX, minY, maxY, z } = FROZEN_ROOM_SOURCE;
     const layout = [];
     for (let x = minX; x <= maxX; x++) {
@@ -931,9 +1002,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     return frozenRoomLayout = layout;
   }
-  function showFrozenRoom(player) {
+  /** What a loc of the frozen room is for this player: itself, a freed guest's empty chair, or nothing. */
+  function frozenRoomLoc(player, loc) {
+    const flag = loc.id === GENERALS_CHAIR ? GENERALS_FLAG : COUNCIL_LOC_FLAGS.get(loc.id) ?? 0;
+    if (!hasFlag(player, flag) && !(flag && quest.isComplete(player))) return loc;
+    // The two generals go; the chair between them is the one that stays.
+    if (flag === GENERALS_FLAG && loc.id !== GENERALS_CHAIR) return null;
+    return { ...loc, id: loc.id === ObjectIdentifiers.SKRACH_UGLOGWEE_2 ? EMPTY_CHAIR_OGRE : EMPTY_CHAIR };
+  }
+  function emptyChairs(player) {
+    return frozenRoomFromCache().map((loc) => frozenRoomLoc(player, loc))
+      .filter((loc) => loc?.id === EMPTY_CHAIR || loc?.id === EMPTY_CHAIR_OGRE);
+  }
+  function showFrozenRoom(player, wanted = frozenRoomFromCache().map((loc) => frozenRoomLoc(player, loc)).filter(Boolean)) {
     const { GameObject, Location, ObjectManager } = api.core;
-    const wanted = frozenRoomFromCache().filter(({ id }) => !hasFlag(player, COUNCIL_LOC_FLAGS.get(id) ?? 0));
     const previous = FROZEN_ROOM_BY_PLAYER.get(player) ?? [];
     const current = previous.filter(object => {
       if (wanted.some(({ id, x, y, z }) => object.getId() === id
@@ -958,7 +1040,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (AllFreed.get(player)) return;
     if (stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
       || player.getAttribute(FEAST_PENDING_ATTRIBUTE) || Feast.get(player)) {
-      hideFrozenRoom(player);
+      // Ours: the large doors still lead here after the quest. Nobody is frozen then, but the map's own chair for the
+      // feast's squabbling generals (100_goblin_vibrating_chair) would hang in the air, so the empty ones stay.
+      if (quest.isComplete(player) && inZone(player, DINING_DIMENSION)) showFrozenRoom(player, emptyChairs(player));
+      else hideFrozenRoom(player);
       return;
     }
     if (inZone(player, DINING_DIMENSION)) showFrozenRoom(player);
@@ -1044,7 +1129,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return ["family_crest", "heroes_quest", "lost_city", "merlins_crystal", "shield_of_arrav",
       "dragon_slayer_i", "shilo_village", "jungle_potion", "druidic_ritual", "underground_pass",
       "biohazard", "plague_city", "waterfall_quest"]
-      .every((key) => completedQuest(player, key)) && (legends?.getStage(player) ?? 0) >= 5;
+      .every((key) => completedQuest(player, key)) && legends?.isStarted(player) === true;
   }
   function rescueRequirement(player, flag) {
     const all = (keys) => keys.every((key) => completedQuest(player, key));
@@ -1095,6 +1180,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function hasOrEquipped(player, itemId, slot) {
     return has(player, itemId) || equipmentId(player, slot) === itemId;
   }
+  /** Wiki (Mogre Camp, oldid=15434803): the Medallion of the Deep on the neck stands in for the fishbowl helmet and the diving apparatus. */
+  function wearsMedallion(player) {
+    return equipmentId(player, api.core.Equipment.AMULET_SLOT) === ItemIdentifiers.MEDALLION_OF_THE_DEEP;
+  }
+  function dressedToDive(player) {
+    const { HEAD_SLOT, CAPE_SLOT } = api.core.Equipment;
+    return wearsMedallion(player) || (equipmentId(player, HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
+      && equipmentId(player, CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS);
+  }
+  /** Ours: Murphy has no spare to hand a player who wears the medallion instead. */
+  function lostDivingGear(player, itemId, slot) {
+    return !wearsMedallion(player) && !hasOrEquipped(player, itemId, slot);
+  }
   function carriedWeight(player) {
     let weight = 0;
     for (const container of [player.getInventory(), player.getEquipment()]) {
@@ -1107,11 +1205,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     return weight;
   }
+  /** A cat in the inventory, as the pet system knows them (a catspeak amulet is none). */
   function hasPetCarried(player) {
-    return (player.getInventory().getItems?.() ?? []).some((item) => {
-      const name = item?.getDefinition?.().getName?.() ?? "";
-      return /^(?:pet |wily |lazy |overgrown )?(?:kitten|cat|hellcat|hell cat|hell-kitten)/i.test(name);
-    });
+    const request = { player, cats: [] };
+    api.emitCustomEvent("pets:cats", request);
+    return request.cats.some((cat) => cat.itemId);
   }
   function follower(player) {
     const npc = player.getAttribute("pets:current");
@@ -1143,19 +1241,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (COOK_IDS.has(npcId) && page) {
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
-      // Live (RFD-Start ticks 1006-1249): with Pirate Pete inspected, the first talk after the feast is still the
-      // opening's time-bubble talk; the pirate's recap is one of its menu options. His own page's copy has no
-      // first-time lines, so it serves only later talks.
-      if ((pirateState(player) & 16) && player.getAttribute(TIMEBUBBLE_ATTRIBUTE)) {
-        const pirateVariant = pages.find((entry) => entry.page === PIRATE_PAGE);
-        // RFD-PiratePete ticks 129 and 1776: the recipe talk until all four ingredients are carried, then
-        // "I have all the ingredients for fishcakes!".
-        const ingredients = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,
-          ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, ItemIdentifiers.BREADCRUMBS].every((id) => has(player, id));
-        if (pirateVariant) {
-          return { page: PIRATE_PAGE, variant: ingredients ? "finishing-up-talking-to-the-cook" : "starting-out-talking-to-the-cook" };
-        }
-      }
       if (stage(player) === 0 && hasCookAssistant(player)) return { page: PAGE, variant: "starting-out" };
       if (stage(player) === STAGE_STARTED) {
         const all = [ItemIdentifiers.EYE_OF_NEWT, ItemIdentifiers.GREENMANS_ALE,
@@ -1223,6 +1308,34 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
     }
     return null;
+  }
+
+  /** The first talk goes on to its menu (rsprox.com bc569379cf424414a50ea90176dae961, ticks 832-844); the Wiki's copy ends after "Gah!". */
+  const pastTimebubble = new WeakSet();
+  function noteTimebubbleEnd({ player, npcId, text }) {
+    if (!player || !COOK_IDS.has(npcId)) return;
+    if (text === "Gah! This time travel stuff makes my head hurt!") pastTimebubble.add(player);
+    else pastTimebubble.delete(player);
+  }
+  function goOnPastTimebubble(action) {
+    if (action.step?.type !== "end" || !COOK_IDS.has(action.npcId) || !pastTimebubble.delete(action.player)) return;
+    action.handled = true;
+  }
+
+  /**
+   * The Cook's one menu serves the whole quest (rsprox.com c6cf251c9fa64c5181db7ffb1577348e and bc569379cf424414a50ea90176dae961: the same four options with
+   * Pete's varbit 1895 at 10 and at 90; RFD-PiratePete ticks 129 and 1776). The pirate's own page writes only his
+   * option, so it answers that one until he is freed: the recipe, then "I have all the ingredients for fishcakes!".
+   */
+  function adviseOnPirate(choice) {
+    const { player, npcId, option, playing } = choice;
+    if (!COOK_IDS.has(npcId) || playing?.page !== PAGE || playing.variant !== "recipe-for-success"
+      || option !== "Protecting the Pirate" || hasFlag(player, 4) || !(pirateState(player) & 16)) return;
+    const ingredients = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,
+      ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, ItemIdentifiers.BREADCRUMBS].every((id) => has(player, id));
+    const talk = loadTranscripts(api)?.[PIRATE_PAGE]?.variants?.[ingredients ? "finishing-up-talking-to-the-cook" : "starting-out-talking-to-the-cook"];
+    const steps = talk?.find((step) => step.type === "choice")?.options?.find(({ text }) => text === option)?.steps;
+    if (steps) choice.steps = [...steps, { type: "end" }];
   }
 
   function answerCondition({ npcId, player, stepId, text, pages }) {
@@ -1330,25 +1443,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       || (ownPage && value.includes("has a full inventory"))) return !hasSpace(player);
     if (ownPage && value.includes("doesn't have a fishbowl")) return !has(player, ItemIdentifiers.EMPTY_FISHBOWL);
     if (ownPage && value.includes("has a fishbowl")) return has(player, ItemIdentifiers.EMPTY_FISHBOWL);
-    if (ownPage && value.includes("lost their diving helmet")) return !hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
-    if (ownPage && value.includes("lost their diving apparatus")) return !hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("all their equipment")) return hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
-      && hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("doesn't have the diving equipment on")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS;
-    }
+    if (ownPage && value.includes("lost their diving helmet")) return lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
+    if (ownPage && value.includes("lost their diving apparatus")) return lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("all their equipment")) return !lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
+      && !lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("doesn't have the diving equipment on")) return !dressedToDive(player);
     if (stepId === "bPnGSr") return !!follower(player) && !followerIsCat(player);
     if (stepId === "V2XqCw") return !!follower(player) && followerIsCat(player);
     if (stepId === "gnpYPb") return hasPetCarried(player);
     if (ownPage && value.includes("weighs more than 27kg")) return carriedWeight(player) >= 28_000;
-    if (ownPage && value.includes("properly equipped")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
-        && equipmentId(player, Equipment.CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS
-        && carriedWeight(player) < 28_000;
-    }
+    if (ownPage && value.includes("properly equipped")) return dressedToDive(player) && carriedWeight(player) < 28_000;
     if (DWARF_NPCS.has(npcId)) {
       const ingredients = [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG,
         ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
@@ -1356,8 +1460,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (value.includes("has none of the items")) return count === 0;
       if (value.includes("only has some of the items")) return count > 0 && count < ingredients.length;
       if (value.includes("has all the items")) return count === ingredients.length;
-      if (value.includes("doesn't have enough money")) return !has(player, ItemIdentifiers.COINS, 100);
-      if (value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 100);
+      if (ROHAK_IDS.has(npcId) && value.includes("doesn't have enough money")) return !has(player, ItemIdentifiers.COINS, 100);
+      if (ROHAK_IDS.has(npcId) && value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 100);
       // The barmaids' ale menu (3 coins a drink).
       if (value.includes("does not have 3 or more coins")) return !has(player, ItemIdentifiers.COINS, 3);
       if (value.includes("has 3 or more coins")) return has(player, ItemIdentifiers.COINS, 3);
@@ -1369,32 +1473,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stepId === "WVCcz4") return pirateRocks(player) < 5;
     if (stepId === "DiCCHX") return pirateRocks(player) >= 5;
     if (stepId === "EqX7Md") return !(pirateState(player) & 8) || pirateRocks(player) < 5;
-    if (stepId === "vcTNGD") return (pirateState(player) & PIRATE_INTRO_MASK) !== 0;
+    if (stepId === "vcTNGD" || stepId === "YW0eOW") return (pirateState(player) & PIRATE_INTRO_MASK) !== 0;
     if (DWARF_NPCS.has(npcId)) {
       if (value.includes("does not have a chocolate bar or a plain pizza")) {
         return !has(player, ItemIdentifiers.CHOCOLATE_BAR) && !has(player, ItemIdentifiers.PLAIN_PIZZA);
       }
       if (value.includes("has a chocolate bar")) return has(player, ItemIdentifiers.CHOCOLATE_BAR);
       if (value.includes("has a plain pizza")) return has(player, ItemIdentifiers.PLAIN_PIZZA);
-      if (stepId === "Q7t6lW") return !has(player, ItemIdentifiers.COINS, 50);
-      if (stepId === "w7YUwx") return has(player, ItemIdentifiers.COINS, 50);
-      if (stepId === "1bnxLR") return !has(player, ItemIdentifiers.COINS, 100);
-      if (stepId === "tkGHyl") return has(player, ItemIdentifiers.COINS, 100);
-      if (stepId === "3_RhO9") return !has(player, ItemIdentifiers.COINS, 200);
-      if (stepId === "YI4hrK") {
-        return has(player, ItemIdentifiers.COINS, 200) && equipmentId(player, api.core.Equipment.RING_SLOT) !== ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (stepId === "_2PKzo") {
-        return has(player, ItemIdentifiers.COINS, 150) && equipmentId(player, api.core.Equipment.RING_SLOT) === ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (value.includes("does not have enough money")) return !has(player, ItemIdentifiers.COINS, 200);
-      if (value.includes("has enough money and does not have the ring of charos")) {
-        return has(player, ItemIdentifiers.COINS, 200) && equipmentId(player, api.core.Equipment.RING_SLOT) !== ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (value.includes("has enough money and the ring of charos")) {
-        return has(player, ItemIdentifiers.COINS, 150) && equipmentId(player, api.core.Equipment.RING_SLOT) === ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 200);
+      if (stepId === "Oumq6n") return !has(player, ItemIdentifiers.COINS, 50);
+      if (stepId === "n-wCQS") return has(player, ItemIdentifiers.COINS, 50);
+      if (stepId === "CgPHnG") return !has(player, ItemIdentifiers.COINS, 100);
+      if (stepId === "cb-Mx3") return has(player, ItemIdentifiers.COINS, 100);
+      // The secret for coins alone: 200, or 150 with the Ring of Charos(a) on.
+      const charmed = equipmentId(player, api.core.Equipment.RING_SLOT) === ItemIdentifiers.RING_OF_CHAROS_A_;
+      if (stepId === "3_RhO9") return !has(player, ItemIdentifiers.COINS, charmed ? 150 : 200);
+      if (stepId === "YI4hrK") return !charmed && has(player, ItemIdentifiers.COINS, 200);
+      if (stepId === "_2PKzo") return charmed && has(player, ItemIdentifiers.COINS, 150);
+      if (stepId === "y_RHZl") return charmed; // "(Persuade)": recordings without the ring do not list it
     }
     return null;
   }
@@ -1484,27 +1579,99 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (equipmentId(player, slot) > 0) EquipPacketListener.unequip(player, slot);
     }
   }
+  /** Whether the pack takes both hands' items, so that swimUnequip leaves nothing worn. */
+  function roomForHands(player) {
+    const { EquipPacketListener, Equipment } = api.core;
+    const inventory = player.getInventory();
+    let slotsNeeded = 0;
+    for (const slot of [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT]) {
+      if (!(equipmentId(player, slot) > 0)) continue;
+      const item = player.getEquipment().getItems()[slot];
+      const joinsStack = item.getDefinition().isStackable()
+        && inventory.getItems().some((held) => EquipPacketListener.sameStack(held, item));
+      if (!joinsStack) slotsNeeded++;
+      // A full stack takes no more, and unequip never starts a second one beside it.
+      else if (inventory.getAddableAmount(item) < item.getAmount()) return false;
+    }
+    return slotsNeeded === 0 || inventory.getFreeSlots() >= slotsNeeded;
+  }
+  /** Ours: no recording leaves the sea bed with a full pack. The player stays there, where the inventory is open. */
+  function handsStuck(player) {
+    if (roomForHands(player)) return false;
+    player.sendMessage(api.core.EquipPacketListener.UNEQUIP_NO_SPACE_MESSAGE);
+    return true;
+  }
   /** Whether the floor change `move` is still the player's latest one, and they are still under the sea. */
   function pirateFloorMoveCurrent(player, move) {
     return PIRATE_FLOOR_MOVES.get(player) === move && inZone(player, UNDERWATER_ZONE);
   }
-  function kickOff(player, message) {
+  /** Players going through a sea-bed door: the movement hold they are under. */
+  const PIRATE_DOOR_HOLDS = new WeakMap();
+  const atSeaBedDoor = (player) => PIRATE_DOOR_HOLDS.has(player);
+  /** Live's busy: from a sea-bed door the player is held `ticks` ticks, and walks clicked meanwhile do nothing (1301-1303). */
+  function holdAtDoor(player, ticks) {
+    const queue = player.getMovementQueue();
+    queue.reset().setBlockMovement(true);
+    const hold = queue.getBlockMovementGeneration();
+    PIRATE_DOOR_HOLDS.set(player, hold);
+    PirateBoat.later(player, ticks, () => { if (PIRATE_DOOR_HOLDS.get(player) === hold) releaseAtDoor(player); });
+  }
+  /** Ours: nothing is worn under a door's hold or while swimming, though the inventory tab closes only as the swimming starts. */
+  function refuseWearingAtSea(event) {
+    if (atSeaBedDoor(event.player) || Swimming.swimming(event.player)) event.allow = false;
+  }
+  /** Ours: the diving gear stays on under the sea, also on the sea bed, or its wearer could swim out bareheaded. */
+  function keepDivingGearOn(event) {
+    const { Equipment } = api.core;
+    const gear = event.slot === Equipment.HEAD_SLOT ? ItemIdentifiers.FISHBOWL_HELMET
+      : event.slot === Equipment.CAPE_SLOT ? ItemIdentifiers.DIVING_APPARATUS : null;
+    if (gear !== null && event.item?.getId() === gear && inZone(event.player, UNDERWATER_ZONE)) event.allow = false;
+  }
+  function releaseAtDoor(player) {
+    const hold = PIRATE_DOOR_HOLDS.get(player);
+    if (hold === undefined) return;
+    PIRATE_DOOR_HOLDS.delete(player);
+    const queue = player.getMovementQueue();
+    if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+  }
+  /**
+   * `held`: the ticks from the door until the player can move, 6 at the cave (1045-1051) and 5 at the pen (1298-1303). The
+   * kick-off is three ticks before that at both (1048, 1300). `back`: the sea-bed tile they left, for a pack that filled up
+   * after the door.
+   */
+  function kickOff(player, message, held, back) {
     setPirateFloor(player, false);
+    holdAtDoor(player, held);
     const move = PIRATE_FLOOR_MOVES.get(player);
-    PirateBoat.later(player, 3, () => {
+    PirateBoat.later(player, held - 3, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
+      if (handsStuck(player)) {
+        moveTo(player, ...back);
+        setPirateFloor(player, true);
+        releaseAtDoor(player);
+        return;
+      }
       player.sendMessage(message);
       player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
       swimUnequip(player);
+      // Ticks 1049, 1301: swimming a tick after the kick-off.
+      PirateBoat.later(player, 1, () => {
+        if (!pirateFloorMoveCurrent(player, move)) return;
+        Swimming.swim(player, { kickOff: true });
+      });
     });
   }
   function landOnFloor(player, ticks, messages) {
     setPirateFloor(player, true);
+    holdAtDoor(player, ticks + 4); // 916-921, 1172-1178
     const move = PIRATE_FLOOR_MOVES.get(player);
     PirateBoat.later(player, ticks, () => {
       if (!pirateFloorMoveCurrent(player, move)) return;
       for (const line of messages) player.sendMessage(line);
       player.performAnimation(new api.core.Animation(PIRATE_SWIM_TO_FLOOR_ANIMATION));
+      Swimming.land(player);
+      // Ticks 921, 1178, 1582: the tabs four ticks after the landing.
+      PirateBoat.later(player, 4, () => { if (pirateFloorMoveCurrent(player, move)) Swimming.openTabs(player); });
     });
   }
   function showUnderwaterOverlay(player) {
@@ -1524,12 +1691,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function takePirateRock(event) {
     const { player, groundItem, groundItemId } = event;
     if (groundItemId !== ItemIdentifiers.ROCK_7 || !inZone(player, UNDERWATER_ZONE)) return;
+    if (event.casting && pirateRocks(player) < 5) return;
     event.handled = true;
     if (pirateRocks(player) >= 5) {
       player.sendMessage("You have enough rocks to stand on the sea bed if you need to.");
       return;
     }
-    player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
+    if (event.source !== "telegrab") player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
     player.getPacketSender().sendSound(PIRATE_UNDERWATER_PICK_SOUND, 1, 0);
     PirateBoat.later(player, 2, () => {
       const { ItemOnGroundManager, World } = api.core;
@@ -1544,6 +1712,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
     if (!inZone(player, UNDERWATER_ZONE) || event.clickType !== 1) return;
+    if (atSeaBedDoor(player)) {
+      event.handled = true;
+      return;
+    }
     if ([ObjectIdentifiers.KELP, ObjectIdentifiers.KELP_2].includes(objectId)) {
       // Ticks 620-622: the pick animation and sound, then the kelp and its spam line two ticks on.
       event.handled = true;
@@ -1561,10 +1733,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (caveExits.includes(objectId) || (caveEntrances.includes(objectId) && inZone(player, MUDSKIPPER_CAVE))) {
       // Tick 1045: out through the mouth (five tiles south), then the kick-off three ticks later.
       event.handled = true;
-      const at = player.getLocation();
+      if (handsStuck(player)) return;
+      const at = player.getLocation().clone();
       player.sendMessage("You exit the cave.");
       moveTo(player, at.getX(), 9515, 1);
-      kickOff(player, "You kick off the sea bed and begin swimming again.");
+      kickOff(player, "You kick off the sea bed and begin swimming again.", 6, [at.getX(), at.getY(), 1]);
       return;
     }
     if (caveEntrances.includes(objectId)) {
@@ -1590,8 +1763,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const doorX = objectId === ObjectIdentifiers.PEN_DOOR ? 2974 : 2975;
       if (player.getLocation().getY() >= 9515) {
         // Tick 1298: a step out of the pen, then the kick-off.
+        if (handsStuck(player)) return;
         moveTo(player, doorX, 9514, 1);
-        kickOff(player, "You kick off from the sea bed and begin swimming again.");
+        kickOff(player, "You kick off from the sea bed and begin swimming again.", 5, [doorX, 9515, 1]);
         return;
       }
       const { startTranscript } = require("../QuestRuntime");
@@ -1650,6 +1824,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         "I think I'll leave it.", () => player.sendMessage("You leave the fishcake for now.")) })));
   }
   /**
+   * Wiki transcript (Freeing King Awowogei, "Eating stuffed snake"): Eat asks first; No just closes. It names no
+   * stage, so it always asks, as the cooked jubbly's recorded prompt does.
+   */
+  function confirmSnakeEat(request) {
+    if (request.itemId !== ItemIdentifiers.STUFFED_SNAKE) return;
+    request.held = true;
+    api.sendMultiChatboxPrompt(request.player, "Are you sure you want to eat the cooked snake?",
+      "Yes", () => request.eat(),
+      "No", () => {});
+  }
+  /**
    * Hides only come from the sea bed, and the Wiki says they "will disappear" on surfacing (no recording
    * surfaces with any). Main's line is kept for the message.
    */
@@ -1665,17 +1850,34 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   function checkLeftSea(player) {
     if (inZone(player, UNDERWATER_ZONE) || PirateBoat.get(player)) return;
+    releaseAtDoor(player);
     loseSurfacedHides(player);
     if (pirateRocks(player) > 0) player.sendMessage("You have lost all of the rocks you had collected.");
-    if (pirateRocks(player) > 0 || pirateOnFloor(player)) {
+    if (pirateRocks(player) > 0 || pirateOnFloor(player) || Swimming.active(player)) {
       player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
       setPirateFloor(player, false);
+      Swimming.leave(player);
       player.getPacketSender().closeSubInterface((161 << 16) | 1);
     }
   }
+  /**
+   * A login in the sea carries on swimming or standing on the sea bed. Every gameframe mount (the login's, then Play's on
+   * the welcome screen) opens all the tabs, so this runs after each. No recording logs in there: this part is ours.
+   */
   function handlePirateLogin({ player }) {
-    if (inZone(player, UNDERWATER_ZONE)) showUnderwaterOverlay(player);
-    else checkLeftSea(player);
+    PIRATE_CLIMBERS.delete(player);
+    releaseAtDoor(player);
+    if (!inZone(player, UNDERWATER_ZONE)) return checkLeftSea(player);
+    if (pirateOnFloor(player)) Swimming.land(player);
+    else {
+      swimUnequip(player); // a logout between the pen door and the kick-off
+      Swimming.swim(player, { kickOff: true });
+    }
+    showUnderwaterOverlay(player);
+  }
+  /** Any other way out of the sea (a move that is no teleport): the swimming never follows the player ashore. */
+  function handlePirateSquareChange({ player }) {
+    if (Swimming.active(player)) checkLeftSea(player);
   }
   function handlePirateTeleported({ player }) {
     if (player) PirateBoat.later(player, 1, () => checkLeftSea(player));
@@ -1716,12 +1918,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.getDialogueManager().reset?.();
     player.getPacketSender().sendInterfaceRemoval();
   }
-  /** Murphy's trawler at anchor: an instance of 1872-1903, 4816-4839 (both trips, ticks 559 and 1345). */
-  function openPirateBoat(player) {
+  /**
+   * Murphy's trawler at anchor: an instance of 1872-1903, 4816-4839 (both trips, ticks 559 and 1345). The way out has no
+   * side tabs until the sea; the way back opens them all as the boat appears (`tabs`).
+   */
+  function openPirateBoat(player, { tabs = false } = {}) {
     const scene = PirateBoat.open(player, "pirate-boat", [[1872, 1903, 4816, 4839, 1]], {},
       { instance: { sourceChunk: [234, 602], size: [4, 3] }, at: PIRATE_BOAT_TILE, exit: PIRATE_DOCK_TILE });
     PirateBoat.controls(player, true, true);
-    PirateBoat.hideTabs(player);
+    if (tabs) {
+      PirateBoat.restoreTabs(player);
+      player.getPacketSender().sendTab(INVENTORY_TAB);
+    } else PirateBoat.hideTabs(player);
     return scene;
   }
   function boatShot(player) {
@@ -1767,10 +1975,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
   function arriveUnderwater(player) {
-    player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-    swimUnequip(player);
     PirateBoat.controls(player, false);
     PirateBoat.restoreTabs(player);
+    if (!inZone(player, UNDERWATER_ZONE)) {
+      // Moved away in the dark: no swimming ashore.
+      player.getPacketSender().sendCameraReset();
+      PirateBoat.closeFade(player);
+      return;
+    }
+    player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
+    swimUnequip(player);
+    Swimming.swim(player, { kickOff: false });
     player.performAnimation(new api.core.Animation(PIRATE_SWIM_DIVE_ANIMATION));
     PirateBoat.camera(player, [2963, 9487, 1000], [2963, 9477, 200], { rate: 100, rate2: 100 });
     syncPirateQuestVarbits(player);
@@ -1779,6 +1994,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       showUnderwaterOverlay(player);
     });
   }
+  /** Players on the chain, whose further clicks on it do nothing. */
+  const PIRATE_CLIMBERS = new WeakSet();
   /**
    * Back up the anchor chain (ticks 1341-1372): the rocks go, the climb and a blue dim, the boat at +4 with
    * Murphy's three timed lines, the dock at +26 and "You return to port." at +31.
@@ -1797,7 +2014,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     PirateBoat.later(player, 1, () => player.getPacketSender().mountSubInterface((161 << 16) | 1, 174, 1, {
       postScripts: [{ scriptId: 948, args: [PIRATE_SEA_FADE_COLOUR, 140, 0, 0, 50] }] }));
     PirateBoat.later(player, 4, () => {
-      const scene = openPirateBoat(player);
+      PIRATE_CLIMBERS.delete(player);
+      if (died(player) || !inZone(player, UNDERWATER_ZONE)) {
+        PirateBoat.controls(player, false);
+        player.getPacketSender().sendCameraReset();
+        PirateBoat.fade(player, false);
+        return;
+      }
+      Swimming.leave(player);
+      const scene = openPirateBoat(player, { tabs: true });
       PirateBoat.face(player, [1887, 4826]);
       const at = (ticks, run) => PirateBoat.later(scene, ticks, run);
       at(1, () => { PirateBoat.actor(scene, PORT_MURPHY_ID, [1885, 4827, 1], [1887, 4827]); boatShot(player); });
@@ -1830,8 +2055,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (event.clickType !== 1 || !inZone(player, UNDERWATER_ZONE)
       || ![ObjectIdentifiers.ANCHOR_4, ObjectIdentifiers.ANCHOR_5, ObjectIdentifiers.ANCHOR_6, ObjectIdentifiers.ANCHOR_7].includes(objectId)) return;
     event.handled = true;
-    if (PirateBoat.get(player)) return;
-    climbPirateAnchor(player);
+    if (PirateBoat.get(player) || PIRATE_CLIMBERS.has(player)) return;
+    // Ticks 1339-1341: the last step, the turn to the anchor, then the climb. Started with the turn, the climb plays while
+    // the client is still drawing the last step, off the chain.
+    const from = player.getLocation().clone();
+    PirateBoat.later(player, 1, () => {
+      if (PIRATE_CLIMBERS.has(player) || died(player) || !player.getLocation().equals(from)) return;
+      PIRATE_CLIMBERS.add(player);
+      climbPirateAnchor(player);
+    });
   }
 
   function isItemPair(event, first, second) {
@@ -1846,25 +2078,36 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * through Pirate Pete, gets the make menu; local 1001343, with no Recipe for Disaster, doesn't).
    */
   function handleBreadcrumbsQuery(request) {
-    if (stage(request.player) >= STAGE_OPENING_COMPLETE && !hasFlag(request.player, 4)) request.available = true;
+    const now = stage(request.player);
+    if (now >= STAGE_OPENING_COMPLETE && now < STAGE_COMPLETE && !hasFlag(request.player, 4)) request.available = true;
   }
 
   function handlePirateFoodItems(event) {
     const { player } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 4)) return;
+    if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
+    // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
+    // knife is still the breadcrumbs' own, with Murphy's line.
+    if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
+      const sandwich = { player, known: false };
+      api.emitCustomEvent("below-ice-mountain:knows-sandwich", sandwich);
+      if (sandwich.known) return;
+    }
+    // rsprox c6cf251c t26375, t26382, t27478, t27484: a spam line, the animation and, for the pestle, its sound.
     const recipes = [
-      [ItemIdentifiers.RAW_COD, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_COD, "finishing-up-using-raw-cod-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.GIANT_CRAB_MEAT, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, "finishing-up-using-crab-meat-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.KELP, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_KELP, "finishing-up-using-kelp-on-a-pestle-and-mortar"],
-      [ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE, ItemIdentifiers.BREADCRUMBS, "finishing-up-using-a-knife-on-bread"],
+      [ItemIdentifiers.RAW_COD, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_COD, "You grind the Cod into a paste."],
+      [ItemIdentifiers.GIANT_CRAB_MEAT, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, "You grind the giant crab meat into a paste."],
+      [ItemIdentifiers.KELP, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_KELP, "You grind the Kelp into flakes."],
+      [ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE, ItemIdentifiers.BREADCRUMBS, "You slice the bread into breadcrumbs."],
     ];
-    for (const [ingredient, tool, output, variant] of recipes) {
+    for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
       player.getInventory().deleteNumber(ingredient, 1);
       player.getInventory().adds(output, 1);
-      const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, variant);
+      const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
+      if (grinding) player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
+      player.performAnimation(new api.core.Animation(grinding ? HERBING_GRIND_ANIMATION : SLICE_BREAD_ANIMATION));
       return;
     }
     const pieces = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,
@@ -1953,9 +2196,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     if (stepId === "azBBMr") {
-      const { Equipment } = api.core;
-      if (equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS
+      if (!dressedToDive(player)
         || carriedWeight(player) >= 28_000 || player.getInventory().getFreeSlots() < 7
         || player.getAttribute("pets:current")?.isRegistered?.() || hasPetCarried(player)) {
         player.sendMessage("To dive, wear the fishbowl helmet and diving apparatus, weigh less than 28 kg, leave seven inventory slots free, and put away any pet.");
@@ -1990,6 +2231,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       quest.setStage(player, STAGE_OPENING_COMPLETE);
       awardPoint(player);
       spawnCouncil(player);
+      event.handled = true;
+      event.wait = (resume) => {
+        openRescueScroll(player, OPENING_SCROLL);
+        RESCUE_SCROLL_PENDING.set(player, resume);
+      };
       return;
     }
   }
@@ -2137,12 +2383,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
 
-  // RFD-EvilDave capture (2026-12-16, ticks 1232-1537): every hell-rat the cat catches after Doris's
-  // line drops one spice of 1-4 doses beside its ashes, owner-only for 200 ticks, with no game
-  // message (the player's "Hey well done puss, you got it!" is the cat's).
+  // RFD-EvilDave capture (2026-12-16, ticks 1232-3160): every hell-rat the cat catches leaves its ashes
+  // (others see them after 100 ticks) and one spice of 1-4 doses, owner-only, both for 200 ticks, with
+  // no game message. Wiki (Hell-Rat): before Doris has been spoken to it leaves only the ashes.
   function dropDaveSpice({ player, verminName, location }) {
-    if (verminName !== "Hell-Rat" || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)
-      || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2) || !location) return;
+    if (verminName !== "Hell-Rat" || !location) return;
+    api.getItemOnGroundManager().registerLocation(player, new api.core.Item(ItemIdentifiers.ASHES, 1), location.clone(),
+      player.getPrivateArea(), { despawnDelay: 200 });
+    if (stage(player) < STAGE_OPENING_COMPLETE || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2)) return;
     const spice = DAVE_SPICES[Math.floor(Math.random() * DAVE_SPICES.length)];
     const dose = 1 + Math.floor(Math.random() * spice.ids.length);
     const { Item, Location } = api.core;
@@ -2378,7 +2626,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // With one left Aris says "one council member" (RFD-SirAmikVarze tick 3149).
     const count = (text) => text.replaceAll("[number] council members", left === 1 ? "one council member" : `${left} council members`)
       .replaceAll("[number]", String(left));
-    const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
+    // The last rescue, whoever it is: nobody is left to count, and Aris restarts time (as finishAroundScroll does).
+    const finish = left === 0 ? () => startAllFreed(player) : () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
       (steps) => JSON.parse(count(JSON.stringify(steps))));
     if (rescue.scroll?.before) {
       finishAroundScroll(player, npcId, rescue, left);
@@ -2397,6 +2646,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function openRescueScroll(player, scroll) {
     const sender = player.getPacketSender();
     const uid = (child) => (153 << 16) | child;
+    restoreAtCompletion(api, player);
     sender.sendJingle(152, 0); // quest complete 1
     sender.sendInterfaceRemoval();
     sender.sendInterfaceScript(2524, [-1, -1]);
@@ -2407,6 +2657,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendItemOnInterfaces(uid(5), scroll.model, scroll.zoom ?? 1);
     sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
     for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
+  }
+
+  /**
+   * The reward's level-ups wait for the rescue's scroll and what Aris says after it (RFD-MountainDwarf: the scroll at
+   * 1301, her line continued at 1314, the Slayer level at 1316). Her talk holds them itself once it is open.
+   */
+  function holdRescueLevelUps(request) {
+    if (request?.player && RESCUE_TALLY_HELD.has(request.player)) request.hold = true;
   }
 
   function rescueScrollClosed({ player, interfaceId }) {
@@ -2742,12 +3000,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     const shaker = ItemIdentifiers.COCKTAIL_SHAKER;
     if (![usedItemId, usedWithItemId].includes(shaker)) return;
+    event.handled = true;
     const ingredients = [ItemIdentifiers.PINEAPPLE_CHUNKS, ItemIdentifiers.LEMON_SLICES, ItemIdentifiers.ORANGE_SLICES];
     if (!ingredients.every((id) => has(player, id)) || !hasSpace(player)) {
       player.sendMessage("You need a cocktail shaker, pineapple, lemon and orange slices to make a fruit blast.");
       return;
     }
-    event.handled = true;
     for (const id of ingredients) player.getInventory().deleteNumber(id, 1);
     player.getInventory().adds(ItemIdentifiers.FRUIT_BLAST, 1);
     player.sendMessage("You shake the ingredients together to make a fruit blast.");
@@ -2917,14 +3175,101 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.getPacketSender().sendSound(1014, 1, 0); // 100_drop_rockcake
   }
 
-  /** Rohak bakes (seq dwarf_mountain_dad_cooking, sound 100_dwarf_cooking) 3 ticks after the hand-over. */
-  function startDwarfBaking(player, npc) {
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
-      if (player.isRegistered?.() === false) return;
-      const sequence = api.core.CacheDefinitions.getSeqId("dwarf_mountain_dad_cooking");
-      if (npc && sequence != null && sequence >= 0) npc.performAnimation(new api.core.Animation(sequence));
-      player.getPacketSender().sendSound(1017, 1, 0);
+  /**
+   * Holds the player for `ticks` while a scene with Rohak plays: walks and clicks are dropped, as live ignored them
+   * during the bake (RFD-MountainDwarf tick 1113; recording 1003172 ticks 815 and 820).
+   */
+  function holdForDwarf(player, ticks) {
+    const held = {};
+    DWARF_HELD.set(player, held);
+    player.getCombat().holdFullStall(true);
+    player.delayFor(ticks);
+    api.core.TaskManager.submit(new api.core.CountdownTask(held, ticks, () => {
+      if (DWARF_HELD.get(player) !== held) return;
+      DWARF_HELD.delete(player);
+      player.getCombat().releaseFullStall();
     }));
+  }
+  /** Esc has nothing to close while the player is held: it would drop the talk, and the cake with it. */
+  function keepDwarfScene(event) {
+    if (event?.player && DWARF_HELD.has(event.player)) event.handled = true;
+  }
+
+  /**
+   * Rohak bakes: he is moved to his fire at once, cooks (seq dwarf_mountain_dad_cooking, sound 100_dwarf_cooking) 3 ticks
+   * later, and turns to the table as the cake is done. He stays at the fire meanwhile, as at RFD-MountainDwarf 1555-1577
+   * and 1003072 ticks 1229-1252 (at 1108 and in 1003172 he wanders off as he cooks). Players share him: the latest bake
+   * holds him.
+   */
+  function startDwarfBaking(player, npc) {
+    const { Animation, CacheDefinitions, CountdownTask, Location, TaskManager } = api.core;
+    const tile = ({ x, y, z }) => new Location(x, y, z);
+    holdForDwarf(player, DWARF_BAKE_TICKS);
+    const bake = {};
+    if (npc) {
+      DWARF_BAKES.set(npc, bake);
+      npc.setMobileInteraction(null);
+      npc.getMovementQueue().reset().setBlockMovement(true);
+      npc.teleportInView(tile(DWARF_OVEN));
+      TaskManager.submit(new CountdownTask(bake, DWARF_BAKE_TICKS, () => {
+        if (DWARF_BAKES.get(npc) !== bake) return;
+        DWARF_BAKES.delete(npc);
+        npc.getMovementQueue().setBlockMovement(false);
+      }));
+    }
+    TaskManager.submit(new CountdownTask({}, 3, () => {
+      const sequence = CacheDefinitions.getSeqId("dwarf_mountain_dad_cooking");
+      if (npc && sequence != null && sequence >= 0) {
+        npc.faceTile(tile(DWARF_FIRE));
+        npc.performAnimation(new Animation(sequence));
+      }
+      if (player.isRegistered?.() !== false) player.getPacketSender().sendSound(1017, 1, 0);
+    }));
+    if (npc) TaskManager.submit(new CountdownTask({}, DWARF_BAKE_TICKS - 1, () => npc.faceTile(tile(DWARF_CAKE_TABLE))));
+  }
+
+  /**
+   * The rest of Rohak's beers (RFD-MountainDwarf ticks 1009-1018; recordings 1003072 and 1003172 alike): the screen fades
+   * out, "Several beers later...." shows 2 ticks later without a continue, drunk Rohak is there as the screen fades back
+   * in at 6, and at 9 the box closes with "looks very drunk".
+   */
+  function startDwarfBeers(player) {
+    const { CountdownTask, TaskManager } = api.core;
+    const at = (ticks, run) => TaskManager.submit(new CountdownTask({}, ticks, () => {
+      if (player.isRegistered?.() !== false) run();
+    }));
+    holdForDwarf(player, 9);
+    Feast.fade(player, true);
+    at(6, () => {
+      seatDrunkDwarf(player);
+      syncDwarfQuestVarbits(player);
+      Feast.fade(player, false);
+    });
+    at(9, () => player.sendMessage("Rohak the dwarf looks very drunk."));
+  }
+  function seatDrunkDwarf(player) {
+    player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DRUNK_AT_TABLE);
+  }
+  /** Catches up on a talk closed, or a logout, between the fourth ale and his table. */
+  function resumeDwarf(player) {
+    const state = dwarfState(player);
+    if ((state & 7) >= 4 && dwarfQuestStage(player) < 30 && !DWARF_HELD.has(player)) seatDrunkDwarf(player);
+  }
+  /**
+   * Worn items can't be taken off in his scenes: clicks at ticks 1017 (beers) and 1123 (bake) did nothing. Ours: every
+   * other tab's clicks do nothing either (an item dropped, a spell, a quest list row), as many close the talk and lose the
+   * cake. Examine and DWARF_OPEN_INTERFACES answer.
+   */
+  function holdDwarfClicks(event) {
+    if (!event?.player || !DWARF_HELD.has(event.player) || event.packet?.type !== "widget_action") return;
+    dwarfOpenGroups ??= new Set(DWARF_OPEN_INTERFACES.map((name) => api.core.CacheDefinitions.getInterfaceId(name)));
+    const { groupId, widgetId, buttonNum } = event.packet;
+    if (buttonNum === EXAMINE_OP) return;
+    if (!dwarfOpenGroups.has(groupId) || widgetId === api.core.CacheDefinitions.getComponentId(DWARF_HELD_BUTTON)) event.handled = true;
+  }
+  /** Ours: no teleport starts in his scenes, wherever it was clicked (the Grouping tab's, say). */
+  function keepAtDwarfTable(event) {
+    if (event?.player && DWARF_HELD.has(event.player)) event.allow = false;
   }
 
   function dwarfIngredients() {
@@ -2961,11 +3306,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return true;
     }
     switch (stepId) {
-      case "QrDkgJ": case "nEtD3S": case "9KHClW": case "VIoVIB": {
-        const cost = { "9KHClW": 50, VIoVIB: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
+      case "QrDkgJ": case "nEtD3S": case CHOCOLATE_PAID: case PIZZA_PAID: {
+        const cost = { [CHOCOLATE_PAID]: 50, [PIZZA_PAID]: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
         player.getInventory().deleteNumber(ItemIdentifiers.COINS, cost);
-        if (stepId === "9KHClW") player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
-        if (stepId === "VIoVIB") player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
+        if (stepId === CHOCOLATE_PAID) player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
+        if (stepId === PIZZA_PAID) player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
         // "You hand over 200 gold." is a coins box (tick 462).
         if (stepId === "QrDkgJ" || stepId === "nEtD3S") event.box = coinBox;
         return true;
@@ -2976,6 +3321,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
           player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
           player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
           syncDwarfQuestVarbits(player);
+          startDwarfSobering(player);
         }
         event.box = aleBox;
         return true;
@@ -2983,19 +3329,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         event.box = aleBox;
         return true;
       case "mP-U6j":
-        // "Several beers later...." (1011); Rohak is at his table drunk once it is continued (1015) and
-        // "looks very drunk" three ticks on (1018).
-        event.box = { statement: true };
-        event.after = () => {
-          player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DRUNK_AT_TABLE);
-          syncDwarfQuestVarbits(player);
-          api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
-            if (player.isRegistered?.() !== false) player.sendMessage("Rohak the dwarf looks very drunk.");
-          }));
-        };
+        event.box = { statement: true, delayTicks: 2, holdTicks: 7, advance: true };
+        startDwarfBeers(player);
         return true;
       case "f9I7o9":
         player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
+        // Paid with the coins: a talk closed on this box is not charged again. The stage follows on the next line.
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x400);
         event.box = coinBox;
         return true;
       case "v6k1zE": case "ALTCu0":
@@ -3017,22 +3357,26 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
   }
 
-  /** The second to fourth ales: drunk on Rohak's "Don't mind if I do!" (ticks 994, 1004, 1008). */
+  /**
+   * The second to fourth ales: drunk as Rohak's "Don't mind if I do!" shows (ticks 994, 1004, 1008); the second and
+   * third are remarked on once it is continued (995, 1005).
+   */
   function handleDwarfAleLine(event) {
     const { player, npcId, text, playing } = event;
     if (!DWARF_NPCS.has(npcId) || playing?.page !== DWARF_PAGE || text !== "Don't mind if I do!"
       || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 1)) return;
     const count = dwarfState(player) & 7;
-    if (count < 1 || count >= 4 || !has(player, ItemIdentifiers.ASGOLDIAN_ALE)) return;
-    player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-    player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
-    syncDwarfQuestVarbits(player);
-    const said = { 2: "Rohak the dwarf looks a bit drunk.", 3: "Rohak the dwarf looks a little more drunk." }[count + 1];
-    if (said) {
-      api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
-        if (player.isRegistered?.() !== false) player.sendMessage(said);
-      }));
-    }
+    if (count < 1 || count >= 4) return;
+    let drank = false;
+    event.before = () => {
+      if ((dwarfState(player) & 7) !== count || !has(player, ItemIdentifiers.ASGOLDIAN_ALE)) return;
+      drank = true;
+      player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
+      player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
+      syncDwarfQuestVarbits(player);
+    };
+    const said = { 1: "Rohak the dwarf looks a bit drunk.", 2: "Rohak the dwarf looks a little more drunk." }[count];
+    if (said) event.after = () => { if (drank) player.sendMessage(said); };
   }
 
   /**
@@ -3045,7 +3389,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function takeDwarfCake(event) {
     const { player, groundItem } = event;
     // The table or wherever a juggled cake was dropped (rsprox 3250 tick 7285 takes it from the floor).
-    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE) return;
+    // Wiki (Dwarven rock cake): Telekinetic Grab brings a hot one as gloves do.
+    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || event.source === "telegrab") return;
     const hands = equipmentId(player, api.core.Equipment.HANDS_SLOT);
     const gloved = hands != null && hands >= 0;
     if (gloved && !hasSpace(player)) return;
@@ -3141,6 +3486,33 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return true;
   }
 
+  /** Emily's messages as she is paid: "You hand over the chocolate and money.", "You hand over the pizza and money." */
+  const CHOCOLATE_PAID = "47j4vt", PIZZA_PAID = "jgX9Nd";
+  /**
+   * The pizza deal's two answers stop before Emily's last line (t5dgKt, n52Q8v): the Wiki leaves out the colon
+   * after her name there, so the data lacks it. It is the chocolate deal's: the secret once she is paid, "Your
+   * loss!" once she is refused.
+   */
+  function fillPizzaDeal(steps) {
+    const after = (list, last) => {
+      for (const step of list ?? []) {
+        const at = (step?.steps ?? []).findIndex(last);
+        const found = at >= 0 ? step.steps.slice(at + 1)
+          : after(step?.steps, last) ?? after((step?.options ?? []).filter((option) => option.text !== "Sorry, that pizza is mine."), last);
+        if (found) return found;
+      }
+      return null;
+    };
+    const ends = {
+      t5dgKt: after(steps, (step) => step?.id === CHOCOLATE_PAID),
+      n52Q8v: after(steps, (step) => step?.player === "Sorry, no deal."),
+    };
+    const fill = (list) => list.flatMap((step) => ends[step?.id] ?? [{ ...step,
+      ...(Array.isArray(step?.steps) ? { steps: fill(step.steps) } : {}),
+      ...(Array.isArray(step?.options) ? { options: step.options.map((option) => ({ ...option, steps: fill(option.steps ?? []) })) } : {}) }]);
+    return fill(steps);
+  }
+
   function fillDwarfBartenderJump(steps, npcId, variant, speaker) {
     const sourceVariant = variant.endsWith("-again")
       ? "the-golden-nectar-talking-to-emily-again" : "the-golden-nectar-talking-to-emily";
@@ -3148,6 +3520,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const sourceOption = source?.find((step) => step.type === "choice")?.options
       ?.find((option) => option.text === "What can you tell me about dwarves and ale?");
     if (!sourceOption?.steps) return steps;
+    const secretTalk = fillPizzaDeal(sourceOption.steps);
     const replaceSpeaker = (value) => {
       if (Array.isArray(value)) return value.map(replaceSpeaker);
       if (!value || typeof value !== "object") return value;
@@ -3171,20 +3544,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         const options = (step.options ?? []).map((option) =>
           option.text === "What can you tell me about dwarves and ale?"
             && (option.steps ?? []).some((entry) => entry?.type === "jump")
-            ? { ...option, steps: replaceSpeaker(sourceOption.steps) }
+            ? { ...option, steps: replaceSpeaker(secretTalk) }
             : option.text === "What ales are you serving?" && !(option.steps ?? []).length && alesOption?.steps
               ? { ...option, steps: fill(asSpeaker(alesOption.steps)) }
               : { ...option, steps: fill(option.steps) });
         // Live's ale menu ends with the dwarves question too (RFD-MountainDwarf tick 488); the Wiki's lists four.
         if (options.some((option) => option.text === "One Asgarnian Ale, please.")
           && !options.some((option) => option.text === "What can you tell me about dwarves and ale?")) {
-          options.push({ text: "What can you tell me about dwarves and ale?", steps: replaceSpeaker(sourceOption.steps) });
+          options.push({ text: "What can you tell me about dwarves and ale?", steps: replaceSpeaker(secretTalk) });
         }
         return { ...step, options };
       }
       return { ...step, ...(Array.isArray(step.steps) ? { steps: fill(step.steps) } : {}) };
     });
-    return fill(steps);
+    return fill(fillPizzaDeal(steps));
   }
 
   const DWARF_REMAKE_VARIANT = "getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake";
@@ -3252,6 +3625,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (option !== "Talk-to") return false;
     event.handled = true;
     const { startTranscript } = require("../QuestRuntime");
+    if (ROHAK_IDS.has(npcId)) resumeDwarf(player);
     const variant = dwarfNpcVariant(player, npcId);
     const speaker = event.definition?.getName?.() ?? api.core.NpcDefinition.forId(npcId)?.getName?.();
     const select = [NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.KAYLEE_2,
@@ -3260,7 +3634,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       : variant === DWARF_REMAKE_VARIANT ? fillDwarfRemakeJump : undefined;
     // The ales are handed over on their own lines (handleAction's dqFo5Y, handleDwarfAleLine), as live
     // counts them (capture ticks 976, 994, 1004, 1008), not when the talk starts.
-    startTranscript(api, player, npcId, DWARF_PAGE, variant, select);
+    startTranscript(api, player, npcId, DWARF_PAGE, variant, select, event.npc ?? null);
     syncDwarfQuestVarbits(player);
     return true;
   }
@@ -3420,7 +3794,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.getPacketSender().sendSoundEffect(1010, 1, 0, 255);
     player.delayFor?.(1);
     api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
-      if (player.isRegistered?.() === false) return;
+      if (player.isRegistered?.() === false || died(player)) return;
       moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
     }));
   }
@@ -3545,7 +3919,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const derived = briefed ? 20 : state & 64 ? 10 : 0;
     return Math.max(saved === 15 ? 20 : saved, derived);
   }
-  function syncAwowogeiQuestVarbits(player) {
+  function syncAwowogeiQuestVarbits(player, pulling = false) {
     const state = awowogeiState(player);
     const freed = awowogeiQuestStage(player) >= 50;
     const sender = player.getPacketSender();
@@ -3558,7 +3932,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendVarbit(1917, freed ? 0 : state & AWOWOGEI_SNAKE_FOUND ? 10 : 0);
     // hundred_ilm_red_banana_tree: 1 once told of the tree (726), 2 while a banana is pulled down,
     // 3 once one has been (4081-4084, 4098-4101); it stays 3 after the hand-in.
-    sender.sendVarbit(1918, AWOWOGEI_PICKING.has(player) ? 2
+    sender.sendVarbit(1918, pulling ? 2
       : state & AWOWOGEI_RED_TREE_FOUND ? 3 : state & 16 ? 1 : 0);
   }
   function setAwowogeiStage(player, value) {
@@ -3611,7 +3985,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const later = (ticks, run) => api.core.TaskManager.submit(new api.core.CountdownTask(player, ticks, () => {
         if (player.isRegistered?.() !== false) run();
       }));
-      later(1, () => moveTo(player, 3024, 5457, 0));
+      later(1, () => !died(player) && moveTo(player, 3024, 5457, 0));
       later(2, () => player.sendMessage("You scamper through the vine choked hole..."));
       later(3, () => player.sendMessage("...and find yourself in front of a magnificent Monkey Nut bush."));
     }
@@ -3801,21 +4175,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return;
       }
       if (!hasSpace(player)) return player.sendMessage("You do not have space in your inventory for that item.");
-      // Ticks 4081-4084: the gorilla pulls the tree down (seqs 3479 and 3478, sound 1032), the tree
-      // is 2, and the banana comes three ticks later.
-      AWOWOGEI_PICKING.add(player);
-      player.performAnimation(new api.core.Animation(3479));
-      player.getPacketSender().sendSound(1032, 1, 0);
-      syncAwowogeiQuestVarbits(player);
-      api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
-        AWOWOGEI_PICKING.delete(player);
-        if (player.isRegistered?.() === false) return;
-        if (hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
-          player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
-          player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
-        }
-        syncAwowogeiQuestVarbits(player);
-      }));
+      pullRedBananaTree(player, event.object);
       return;
     }
     const objectDefinition = event.object?.getDefinition?.();
@@ -3846,6 +4206,43 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       cookStuffedSnake(player);
     }
+  }
+
+  /**
+   * The gorilla pulls the tree down (RFD-KingAwowogei ticks 4080-4084 and 4097-4101; rsprox.com 545344de ticks
+   * 1459-1463): a tick after the use they step to the tree's south-west and it bends with them (seq 3478 on the tree,
+   * 3479 on the player, rope and all) while hundred_ilm_red_banana_tree is 2; the banana comes three ticks later.
+   */
+  function pullRedBananaTree(player, tree) {
+    const { Animation, CountdownTask, Location, TaskManager } = api.core;
+    const queue = player.getMovementQueue();
+    const [x, y] = RED_BANANA_TREE_PULL_TILE;
+    AWOWOGEI_PICKING.add(player);
+    // Released only while the hold is still ours: a death or another scene may have taken its own since.
+    const hold = queue.reset().setBlockMovement(true).getBlockMovementGeneration();
+    const serial = player.getTeleportSerial();
+    const stays = () => player.isRegistered() && player.getHitpoints() > 0 && player.getTeleportSerial() === serial;
+    const letGo = () => {
+      AWOWOGEI_PICKING.delete(player);
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+      syncAwowogeiQuestVarbits(player);
+    };
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (!stays()) return letGo();
+      const at = player.getLocation();
+      if (at.getY() === y && at.getX() === x + 1) queue.stepWhileHeld(-1, 0);
+      player.setPositionToFace(new Location(x, y + 1, 0));
+      syncAwowogeiQuestVarbits(player, true);
+      player.performAnimation(new Animation(3479));
+      player.getPacketSender().sendObjectAnimation(tree, new Animation(3478)).sendSound(1032, 1, 0);
+      TaskManager.submit(new CountdownTask(player, 3, () => {
+        if (stays() && equippedMonkey(player, GORILLA_GREEGREE_IDS) && hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
+          player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
+          player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
+        }
+        letGo();
+      }));
+    }));
   }
 
   /**
@@ -3890,6 +4287,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const playerLocation = event.player.getLocation();
     const objectLocation = event.object?.getLocation?.();
     if (!objectLocation) return;
+    if (isBananaTree) {
+      // Only the two tiles south of it are walkable. Live ends on 2697,2784 from the east and from the north
+      // (545344de ticks 1455-1458), and uses the pull tile itself from there (RFD-KingAwowogei tick 4096).
+      const [x, y] = RED_BANANA_TREE_PULL_TILE;
+      const south = playerLocation.getX() <= x && playerLocation.getY() <= y;
+      event.destination = { x: south ? x : x + 1, y, z: 0 };
+      return;
+    }
     const definition = event.object.getDefinition?.();
     const size = Math.max(definition?.getSizeX?.() ?? 1, definition?.getSizeY?.() ?? 1);
     const reach = Math.max(
@@ -3899,8 +4304,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       playerLocation.getY() - (objectLocation.getY() + size - 1),
       0
     );
-    // This shore tree's footprint blocks every adjacent route mask. Once the
-    // player reaches its footprint, use the current tile for the interaction.
+    // The rock is used from the tile the player has come to beside it.
     if (reach <= 2) event.destination = { x: playerLocation.getX(), y: playerLocation.getY(), z: playerLocation.getZ() };
   }
 
@@ -4489,11 +4893,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return request.claimed === true;
   }
 
+  /** The council members freed: the subquests the chest's stock and its weapons count (Wiki: Culinaromancer's Chest). */
+  const rescueCount = (player) => (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
+
+  /** "recipe-for-disaster:subquests" { player, count }: 0 to 8; a finished quest means every rescue. */
+  function answerSubquests(request) {
+    if (request?.player) request.count = quest.isComplete(request.player) ? 8 : rescueCount(request.player);
+  }
+
   function chestShopName(player, food) {
     const variants = food ? CHEST_FOOD_VARIANTS : CHEST_ITEM_VARIANTS;
     if (quest.isComplete(player)) return `${CHEST_SHOP} (${variants[chestDiscount(player) ? 1 : 0]})`;
-    const rescued = (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
-    return `${CHEST_SHOP} (${variants[rescued + 2]})`;
+    return `${CHEST_SHOP} (${variants[rescueCount(player) + 2]})`;
   }
 
   // Apply the canonical full-stock coefficients before rounding. Stock-dependent
@@ -4749,6 +5160,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       for (const npc of COUNCIL_BY_PLAYER.get(player) ?? []) api.removeNpc(npc);
       COUNCIL_BY_PLAYER.delete(player);
+      // A window opened over the scroll (Equipment stats) would cover the whole scene; `hold` below puts the chat back.
+      sender.sendInterfaceRemoval();
       const scene = AllFreed.open(player, "recipe-for-disaster-all-freed", [[1855, 1870, 5338, 5358, 0]]);
       scene.finished = false;
       AllFreed.controls(player, true, true);
@@ -4795,7 +5208,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         aris = AllFreed.actor(scene, NpcIdentifiers.ARIS_3, [1865, 5344, 0], [1864, 5343]);
         culinaromancer = AllFreed.actor(scene, NpcIdentifiers.CULINAROMANCER, [FEAST_HEAD[0], FEAST_HEAD[1], 0], [1863, 5342]);
         allFreedAnim(culinaromancer, 3364);
-        AllFreed.loc(scene, { id: ObjectIdentifiers.CHAIR_56, x: 1863, y: 5352 }, 0);
+        // Every guest's empty chair, as live places them for this half too (RFD-KingAwowogei ticks 4535 and 4569).
+        for (const chair of emptyChairs(player)) AllFreed.loc(scene, chair, 0);
         sender.sendCameraReset();
       });
       at(38, () => allFreedCamera(player, [1863, 5345, 300], [1863, 5341, 300], 232));
@@ -4912,6 +5326,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
   }
 
+  /** The drop table's "Always" corpse is the one handleBigSnakeDeath gives; left in, a kill drops two (#8321). */
+  function stripBigSnakeCorpse({ npcId, drops }) {
+    if (npcId !== NpcIdentifiers.BIG_SNAKE) return;
+    const index = drops.findIndex((drop) => drop.itemId === ItemIdentifiers.SNAKE_CORPSE);
+    if (index >= 0) drops.splice(index, 1);
+  }
+
   function refuseHotCake(event) {
     if (event.npcId !== NpcIdentifiers.MOUNTAIN_DWARF
       || event.itemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || stage(event.player) < STAGE_OPENING_COMPLETE) return;
@@ -4943,6 +5364,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       Feast.end(player, true);
       Feast.cancel(player);
       hideFrozenRoom(player);
+      for (const npc of [...(COUNCIL_BY_PLAYER.get(player) ?? []), EVIL_CHICKEN_BY_PLAYER.get(player)]) if (npc) api.removeNpc(npc);
+      COUNCIL_BY_PLAYER.delete(player);
+      EVIL_CHICKEN_BY_PLAYER.delete(player);
       KKlik.logout(player);
       Culinaromancer.logout(player);
     }
@@ -4984,10 +5408,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stage(player) < STAGE_OPENING_COMPLETE) return ["I must help the Cook prepare the banquet before I can face the Culinaromancer."];
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return ["I should enter the dining room in Lumbridge Castle to attend the banquet."];
     if (flags(player) !== ALL_RESCUES) {
-      const remaining = [...journalStages].filter(([name, read]) => {
-        const steps = rescueJournals[name];
-        return read(player) < steps[steps.length - 1][0];
-      }).length;
+      const remaining = [...journalStages.keys()].filter((name) => !councilMemberFreed(player, name)).length;
       if (remaining === 0) {
         // Old saves can have completed numeric child stages without rescue flags.
         // Report those journals honestly without opening a mechanically gated portal.
@@ -5035,16 +5456,49 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ], { wrapped: true });
   }
 
+  /** recipe_for_disaster_subquests: draws the eight portraits, named by enum 1540, in journalStages' order. */
+  const SCRIPT_COUNCIL_PORTRAITS = 3757;
+  function councilMemberFreed(player, name) {
+    const steps = rescueJournals[name];
+    return journalStages.get(name)(player) >= steps[steps.length - 1][0];
+  }
+  /**
+   * From the feast until the last guest is freed, the quest's own row opens the council's portraits and a click
+   * opens that guest's journal (RFD-Start ticks 1022-1056 and 1186-1216, RFD-MountainDwarf ticks 296-310). With all
+   * eight freed it is text again (RFD-Finish tick 63).
+   */
+  function councilSelector(player, _quest, { row }) {
+    if (row.displayname?.[0] !== "Recipe for Disaster") return null;
+    if (stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
+      || player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return null;
+    const names = [...journalStages.keys()];
+    if (names.every((name) => councilMemberFreed(player, name))) return null;
+    return { script: SCRIPT_COUNCIL_PORTRAITS, rows: names.map((name) => `Recipe for Disaster - ${name}`) };
+  }
+
+  /** Between the hand-in and the feast (rsprox 241/911429 tick 249). */
+  function feastJournal() {
+    return Object.assign([
+      "<str>I spoke to the Cook in Lumbridge, who asked for my help again",
+      "<str>in preparing a feast for some very important visitors to the",
+      "<str>castle.",
+      "<str>He needed a 'Dirty Blast', a greenman's ale, a rotten tomato",
+      "<str>and an eye of newt for the feast.",
+      "<str>I brought all of the ingredients to him and he rewarded me with",
+      "<str>some cooking experience!",
+      "@qj_normal@I should go into the @qj_highlight@Dining Room@qj_normal@ next to the kitchen and see",
+      "@qj_normal@what this @qj_highlight@Feast@qj_normal@ he was telling me about is like!",
+    ], { wrapped: true });
+  }
+
   function councilJournal(player) {
     if (flags(player) === ALL_RESCUES && canBeginFinale(player)) return portalJournal();
+    if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && !quest.isComplete(player)) return feastJournal();
     const guidance = finaleJournal(player);
-    if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && !quest.isComplete(player)) return guidance;
-    // Informational progress, not the retail interactive member selector (CS2
-    // recipe_for_disaster_subquests). Use the same completion as each child and
-    // the remaining count; zero alone does not tell us whether a guest was inspected.
-    const members = [...journalStages].map(([name, read]) => {
-      const steps = rescueJournals[name];
-      const complete = read(player) >= steps[steps.length - 1][0];
+    // Ours, once every guest is freed but the finale can't begin yet; until then the journal is live's
+    // portraits (councilSelector). Use the same completion as each child and the remaining count.
+    const members = [...journalStages.keys()].map((name) => {
+      const complete = councilMemberFreed(player, name);
       const label = name === "Wartface & Bentnoze" ? "Goblin generals (Wartface & Bentnoze)" : name;
       const line = `${label}: ${complete ? "rescue complete" : "still needs rescuing"}.`;
       return complete ? `<str>${line}</str>` : line;
@@ -5261,6 +5715,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ensureOgreBoatTalkActions();
     handlePirateLogin({ player });
     syncRescueQuestVarbits(player);
+    resumeDwarf(player);
+    syncDwarfQuestVarbits(player);
     startDwarfSobering(player);
     spawnCouncil(player);
     Culinaromancer.recover(player);
@@ -5283,7 +5739,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(GUIDE_STATE_ATTRIBUTE);
   api.persistAttribute(GUIDE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(GUIDE_QUIZ_ATTRIBUTE, null);
-  api.persistAttribute(GUIDE_VISION_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(GUIDE_VISION_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   api.persistAttribute(DAVE_STATE_ATTRIBUTE);
   api.persistAttribute(DAVE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(DAVE_RECIPE_ATTRIBUTE);
@@ -5294,7 +5750,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(AWOWOGEI_STATE_ATTRIBUTE);
   api.persistAttribute(AWOWOGEI_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(AWOWOGEI_COOKING_ATTRIBUTE, null);
-  api.persistAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(ALL_FREED_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   api.persistAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, 0);
   api.persistAttribute(AMIK_STATE_ATTRIBUTE);
   api.persistAttribute(AMIK_STAGE_ATTRIBUTE, 0);
@@ -5323,10 +5779,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [77, 128],
     buildJournal,
+    journalSelector: councilSelector,
   });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("recipe-for-disaster:subquests", answerSubquests);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:line", handleStartLine);
   api.onCustomEvent("recipe-for-disaster:rescue-status", handleRescueStatusQuery);
@@ -5350,13 +5808,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);
   api.onCustomEvent("npc-dialogue:line", handlePirateMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleTimebubbleLine);
+  api.onCustomEvent("npc-dialogue:line", noteTimebubbleEnd);
+  api.onCustomEvent("npc-dialogue:choice", adviseOnPirate);
+  api.onCustomEvent("npc-dialogue:action", goOnPastTimebubble);
   api.onCustomEvent("npc-dialogue:line", handleFeastPromptLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateNungMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateSpokenMilestone);
   api.onCustomEvent("npc-dialogue:line", handlePenGuardLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAwowogeiMilestoneLine);
-  api.onCustomEvent("pets:vermin-caught", dropDaveSpice);
+  api.onCustomEvent("pets:vermin-killed", dropDaveSpice);
   api.onItemOnItem(handleFruitBlast, { noted: false });
   api.onItemOnItem(handleGoblinIngredients, { noted: false });
   api.onItemOnItem(handleDwarfItems, { noted: false });
@@ -5384,10 +5845,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemAction("Spicy stew", { Smell: handleDaveStewSmell });
   api.onNpcDeath(handlePirateCrabDeath);
   api.onCustomEvent("food:confirm", confirmFishcakeEat);
+  api.onCustomEvent("food:confirm", confirmSnakeEat);
   api.onCustomEvent("player:died", handlePirateDied);
   api.onNpcDeath(handleAmikCombatDrop);
   api.onGroundItemPickup(handleAmikPickup);
   api.onNpcDeath(handleBigSnakeDeath);
+  api.onCustomEvent("npc-drops:roll", stripBigSnakeCorpse);
   api.onCanAttack(enforceFlambeedIceGloves);
   api.onPrayerDisabled(disableFinalRoomPrayers);
   api.onNpcDeath(coolCakeAfterIcefiend);
@@ -5405,6 +5868,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemAction("Asgoldian ale", { Drink: refuseAsgoldianAle });
   api.onCustomEvent("npc-dialogue:line", handleDwarfAleLine);
   api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
+  api.onCustomEvent("skill-level-up:hold", holdRescueLevelUps);
+  api.onCustomEvent("interface:close", keepDwarfScene);
+  api.onCustomEvent("player:widget-action", holdDwarfClicks);
+  api.onCustomEvent("teleport:can-start", keepAtDwarfTable);
   api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });
@@ -5421,9 +5888,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Iwazaru", { "Talk-to": handleWiseMonkey });
   api.onObjectInteraction(handlePirateObjects);
   api.onObjectInteraction(handlePirateAnchor);
-  api.onGroundItemPickup(takePirateRock);
+  api.onGroundItemPickup(takePirateRock, { atCast: true });
+  refuseTelegrab(api, (_player, groundItem) => groundItem.getItem().getId() === ItemIdentifiers.DRAGON_TOKEN); // Wiki
   api.onServerStartup(installPirateRocks);
   api.onCustomEvent("teleport:landed", handlePirateTeleported);
+  api.onCanEquip(refuseWearingAtSea);
+  api.onCanUnequip(keepDivingGearOn);
+  api.onPlayerMapSquareChange(handlePirateSquareChange);
+  api.onCustomEvent("gameframe:ready", handlePirateLogin);
   api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);
   api.onObjectInteraction(handleAmikObjects);
   api.onObjectInteraction(handleTchikiCourse);

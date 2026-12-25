@@ -18,7 +18,7 @@ const root = path.join(__dirname, "..");
 const TESTS = ["mirror-coverage", "packet-roundtrip", "click-coverage", "cache-smoke", "groups", "read-sources", "no-server-reads", "debt", "namespace-docs", "api"].map((name) => `tests/player-sdk-${name}.test.cjs`);
 
 require("../dist/Server").Server.installProductionPathResolver();
-const View = require("../plugins/player-sdk/ClientView.PlayerSdk.js");
+const View = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk.js");
 const write = process.stdout.write.bind(process.stdout);
 process.stdout.write = () => true; // requiring a test file registers its tests: keep their output out of the report
 const Click = require("../tests/player-sdk-click-coverage.test.cjs");

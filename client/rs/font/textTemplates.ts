@@ -23,7 +23,7 @@ const resolved = new Map<string, string>();
 /**
  * Text macros: a script names a piece of text once (`translations_set("or4", "<col=ff981f>")`)
  * and any text drawn or measured afterwards may place it as `@or4@`. A name no script has set
- * draws nothing. `<at>` is the escape for a literal @.
+ * draws nothing. `<at>` is the escape for a literal @, read with the tags as `<lt>` and `<gt>` are.
  */
 const macros = new Map<string, string>();
 const MACRO_NAME = /^[a-z0-9_]+$/i;
@@ -75,7 +75,7 @@ export function expandTextMacros(text: string): string {
 
 /**
  * Text as it is drawn and measured: macros placed, every `<strNAME=value>` definition removed,
- * every `<strNAME>` replaced, and `<at>` turned into @.
+ * and every `<strNAME>` replaced. `<at>` stays, and is drawn as an @ where the tags are read.
  */
 export function resolveTextTemplates(text: string): string {
     return resolveText(text, false);
@@ -83,13 +83,19 @@ export function resolveTextTemplates(text: string): string {
 
 function resolveText(text: string, keepEscapes: boolean, placeMacros = true): string {
     if (!text) return text;
-    if (text.indexOf(DEFINITION_PREFIX) === -1 && text.indexOf("<int") === -1 && text.indexOf("<long") === -1 && text.indexOf("<bool") === -1 && text.indexOf("<cond,") === -1 && text.indexOf("@") === -1 && text.indexOf("<at>") === -1) return text;
+    if (text.indexOf(DEFINITION_PREFIX) === -1 && text.indexOf("<int") === -1 && text.indexOf("<long") === -1 && text.indexOf("<bool") === -1 && text.indexOf("<cond,") === -1 && text.indexOf("@") === -1) return text;
     const cached = keepEscapes ? undefined : resolved.get(text);
     if (cached !== undefined) return cached;
 
     const source = resolveNumericTextTemplates(resolveConditionalTextTemplates(placeMacros ? expandTextMacros(text) : text));
+    // One pass in text order, as the native formatter does: a reference reads the closest
+    // definition before it, so a name defined twice draws each value in its place.
     const values = new Map<string, string>();
-    let stripped = "";
+    // Only a name that was defined is a reference: `<str>` alone is strikethrough.
+    const place = (part: string) => part.replace(/<str([a-z0-9_]+)>/gi, (tag, name: string) =>
+        values.has(name.toLowerCase()) ? values.get(name.toLowerCase())! : name.startsWith("_") ? "" : tag);
+    let placed = "";
+    let pending = "";
     let i = 0;
     while (i < source.length) {
         const start = source.indexOf(DEFINITION_PREFIX, i);
@@ -98,28 +104,24 @@ function resolveText(text: string, keepEscapes: boolean, placeMacros = true): st
         const close = source.indexOf(">", start);
         const name = equals === -1 ? "" : source.slice(start + DEFINITION_PREFIX.length, equals);
         if (equals === -1 || (close !== -1 && close < equals) || !NAME.test(name)) {
-            // A reference (or not a template at all): kept for the second pass.
-            stripped += source.slice(i, start + 1);
+            // A reference (or not a template at all): placed with the values defined before it.
+            pending += source.slice(i, start + 1);
             i = start + 1;
             continue;
         }
         const end = textTemplateValueEnd(source, equals + 1);
         if (end === -1) break;
-        stripped += source.slice(i, start);
+        placed += place(pending + source.slice(i, start));
+        pending = "";
         values.set(name.toLowerCase(), source.slice(equals + 1, end));
         i = end + 1;
     }
-    stripped += source.slice(i);
-
-    // Only a name that was defined is a reference: `<str>` alone is strikethrough.
-    const placed = stripped.replace(/<str([a-z0-9_]+)>/gi, (tag, name: string) =>
-        values.has(name.toLowerCase()) ? values.get(name.toLowerCase())! : name.startsWith("_") ? "" : tag);
-    const out = keepEscapes ? placed : placed.replace(/<at>/g, "@");
+    placed += place(pending + source.slice(i));
     if (!keepEscapes) {
         if (resolved.size >= MAX_CACHED) resolved.delete(resolved.keys().next().value as string);
-        resolved.set(text, out);
+        resolved.set(text, placed);
     }
-    return out;
+    return placed;
 }
 
 /** Templates placed, with macros and `<at>` left as they are (for code that strips markup next). */

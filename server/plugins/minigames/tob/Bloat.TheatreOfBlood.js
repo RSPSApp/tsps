@@ -110,8 +110,7 @@ class BloatRoom extends Raid.Room {
       state.hitWhileAsleep = true;
     } else {
       if (!hit.rolledResistance) {
-        for (const part of hit.getHits?.() ?? []) part.setDamage(Math.floor(part.getDamage() / 2));
-        hit.updateTotalDamage?.();
+        hit.multiplyRolls(0.5);
       }
       if (npc.getHitpoints() / Math.max(1, npc.getMaxHitpoints()) < 0.4) state.running = !state.running;
     }

@@ -37,7 +37,7 @@ function harness(name) {
     spawnNpc(definition) {
       let location = new core.Location(definition.x, definition.y, definition.z), area = null;
       const npc = { ...definition, animations: [], graphics: [], getId: () => definition.id, getIndex: () => npc.index,
-        index: nextIndex++, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
+        index: nextIndex++, getHitpoints: () => 1, getMaxHitpoints: () => 1, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
         getArea: () => area, setArea: value => { area = value; }, isNpc: () => true, isPlayer: () => false, getAsNpc: () => npc,
         isRegistered: () => !npc.removed, setPositionToFace: noop, forceChat: text => { npc.said = text; },
         performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
@@ -68,28 +68,30 @@ function harness(name) {
 function player() {
   const attrs = new Map(), items = new Map(), configs = new Map(), varbits = new Map(), log = [], xp = [];
   let location = new core.Location(3210, 3220, 0), area = null;
-  const inv = { getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id)??0)>0,
+  const inv = { refreshItems: noop, getAmount: id => items.get(id) ?? 0, isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28, contains: id => (items.get(id)??0)>0,
     adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount); items.set(id, items.get(id) - amount); },
   };
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
-    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
+    sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; }, getChatboxGroupId: () => -1,
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null }),
-    getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 938 }),
+    getSession: () => ({ getCurrentMusicTrack: () => -1, sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked),
+      getBlockMovementGeneration: () => 0, didMovePreviousCycle: () => false, didMoveThisCycle: () => false }),
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
-    isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
+    isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true, isDyingReturn: () => false, getHitpoints: () => 10,
     getCombat: () => ({getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
-    getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
+    getUsername: () => 'Parity', getNpcViewDistance: () => 15, getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
+    forcePositionToFace: at => { p.facing = [location.getX(), location.getY(), at.getX(), at.getY()]; },
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
-  }; p.manager = new DialogueManager(p); return p;
+  }; p.manager = new DialogueManager(p); return require("./side-tabs-stand-in.cjs")(p);
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
 
@@ -142,13 +144,15 @@ test('Ribbiting starts the private hop-off after the invitation, replays exact c
   p.manager.advance(); assert.equal(p.blocked, true); h.tick(3);
   assert.deepEqual(p.log.find(row => row[0] === 'sendCameraMoveTo'), ['sendCameraMoveTo', 1685, 2989, 550, { rate: 232, rate2: 100, heightRelative: false }]);
   assert.deepEqual(p.log.find(row => row[0] === 'sendCameraLookAt'), ['sendCameraLookAt', 1697, 2981, 350, { rate: 232, rate2: 100, heightRelative: false }]);
-  assert.equal(p.getArea().getNpcs().length, 9); h.tick(3);
+  assert.equal(p.getArea().getNpcs().length, 9);
+  assert.deepEqual(p.facing, [1696, 2983, 1694, 2983], 'lands beside Gary looking west at the hoppers (226/1695 tick 9104, 237/1102 tick 5861)'); h.tick(3);
   h.continueUntil(p, () => p.text.includes("first contender")); p.manager.advance(); h.tick(1);
   const sue = h.npcs.find(npc => npc.id === 12948); assert.deepEqual(sue.exact, { startCycles: 7, endCycles: 24, angle: 512 });
   h.tick(2); assert.match(p.text, /corker/);
   h.continueUntil(p, () => p.text.includes('Next up')); p.manager.advance(); h.tick(1);
   const cuthbert = h.npcs.find(npc => npc.id === 12956); assert.deepEqual(cuthbert.exact, { startCycles: 13, endCycles: 30, angle: 512 });
   h.tick(6); assert.match(p.text, /he's dead/);
+  h.continueUntil(p, () => p.text.includes("I'm sorry, what")); assert.deepEqual(p.facing, [1696, 2983, 1696, 2982], 'turns to Gary to question him');
   h.continueUntil(p, () => p.text.includes('winner!')); p.manager.advance(); assert.equal(h.quest.getStage(p), 16);
   h.tick(6); assert.equal(p.getArea(), null); assert.equal(p.blocked, false); assert.match(p.text, /talks underway/);
   assert.ok(p.log.some(row => row[0] === 'sendCameraReset'));

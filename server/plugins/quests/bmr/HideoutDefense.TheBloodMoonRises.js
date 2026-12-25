@@ -216,7 +216,10 @@ module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStag
       run.lowerniel?.performAnimation(new Animation(anim, Priority.HIGH));
       run.lowerniel?.performGraphic(new Graphic(gfx));
     });
-    Scenes.later(scene, SPEECH_AT - 2, () => speech(player));
+    Scenes.later(scene, SPEECH_AT - 2, () => {
+      run.speaking = true;
+      speech(player);
+    });
   }
 
   function trapped(scene, run) {
@@ -304,7 +307,10 @@ module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStag
   /** The scene's own tick (the area's process, once a tick for the owner). */
   function tick(mobile) {
     const run = runOf(mobile);
-    if (!run || run.phase !== "fight" || !mobile?.isPlayer?.()) return;
+    if (!run || !mobile?.isPlayer?.()) return;
+    // The scene holds the player and only the speech's last line goes on, so it opens again whenever something closes it.
+    if (run.phase === "speech" && run.speaking && !mobile.getDialogueManager().isActive()) speech(mobile);
+    if (run.phase !== "fight") return;
     const player = mobile, scene = sceneOf(player);
     if (!scene) return;
     const t = World.getProcessCycle() - run.start;
@@ -366,6 +372,7 @@ module.exports = function createHideoutDefense({ api, Scenes, stage, hideoutStag
       runs.delete(player);
       Scenes.end(player, false);
       player.moveTo(new Location(...COURTYARD.exit));
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION); // rsprox 4288 t1068
       done(player);
     });
     // On the player's own clock, which outlives the scene (and skips a player who has logged out).

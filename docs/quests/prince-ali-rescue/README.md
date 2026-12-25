@@ -42,6 +42,19 @@ sets varp 273 0, 10, 20, 30, 31, 40, 50, 100, 110. Facts the plugin relies on:
   inventory 3 ticks after their message box.
 - **Hassan.** The completion update adds the 700 coins and removes the bronze key.
 
+## Journal
+
+`server/plugins/quests/princealirescue/Journal.PrinceAliRescue.js`.
+
+| Page | Words from |
+| --- | --- |
+| Quest taken (10), Osman's task before Leela (20), the Prince freed (100), complete (110) | live recordings, rev 240 |
+| Leela's plan (20 after her first talk), with the disguise carried | live recordings, rev 243, without their colour tags that have no effect |
+| "I do not have all of these with me.", the key made or carried (21, 22), the guard (30, 31), Lady Keli (40), the cell (50) | ours: OSRS may word them differently until a recording shows them |
+
+Quest Helper knows that Osman has the imprint by "made a copy of the key to his cell" on one line. The recorded struck-out line
+has those words; ours for 21 and 22 keep them.
+
 ## Runs
 
 ### 2026-11-07 · agent · claude-opus-5-5

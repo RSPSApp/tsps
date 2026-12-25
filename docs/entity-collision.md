@@ -61,6 +61,7 @@ The NPC flag is one bit a tile, not a count of who stands there.
 | Animated armours | not recorded |
 | The Mimic | not recorded |
 | Callisto, Venenatis, Vet'ion, Chaos Elemental, Chaos Fanatic, Crazy archaeologist, Scorpia | Venenatis over a standing player (3377 tick 920) |
+| Maniacal monkey, the Hunter creature (7212) | not recorded |
 
 None of them steps onto its own target: a chase ends beside it.
 
@@ -111,11 +112,32 @@ osrs-docs lists these as excluded; recorded, they act as ordinary NPCs and are l
 osrs-docs has only players lower a player's hold on a tile; recorded, an NPC stepping off the
 tile lowers it too ("Players" above).
 
+## Personal NPCs
+
+A personal NPC (`ownerOnly`: a quest's own stray dog, guard, scene actor or monster) is out of the
+world for every player but its owner, so collision goes by who sees whom (`World.seenTogether`):
+
+- It neither stops nor is stopped by another player's personal NPCs.
+- Players who cannot see it do not stop it, and its steps off their tile do not lower their hold;
+  its steps off another player's personal NPC do not lower that NPC's flag.
+- Shared NPCs and its owner's other personal NPCs stop it, and it stops shared NPCs: its owner
+  sees both.
+
+Recordings do not mark which NPCs are personal, and other players' personal NPCs are never sent,
+so these rules follow from what each player can see, not from a recording.
+
 ## The full flag
 
 `blockWalk: "all"`, or `NPC.BLOCKS_PLAYERS_FLAG` (with `NPC.BLOCKS_PROJECTILES_FLAG` for shots)
 set by a plugin: Pest Control brawlers, Castle Wars and Soul Wars barricades, the Agility
-Pyramid's blocks.
+Pyramid's blocks, and on Ape Atoll the bearded Monkey Guard (5276) and the two Elder Guards (5277, 5278).
+
+- Bearded guards: "cannot be walked through" (Wiki Monkey Guard); the Elder Guards "block entry to the
+  palace" (Wiki Elder Guard). No recorded player walked onto one, except in the Elder Guard's own scripted
+  escort (local 1003229 ticks 406-408 and 596-598).
+- The Monkey Guard without a beard (5275) does not hold it: players walked through it 13 times (local
+  1003229 ticks 2202 and 2214, local 1003132 tick 5461).
+- With the full flag the guards stop shots as well; no recording shoots past one.
 
 It stops other monsters as well as players (Wiki Brawler: "this impassibility also affects
 other monsters"): torchers, defilers, shifters and spinners never stepped onto a standing
@@ -138,6 +160,11 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
   its own rule, and every pest but the brawler passes players (the item above). So in a match a
   brawler stops players and shots only. Sending
   ordinary pests round brawlers needs routes that go round what stands in the way.
+- A personal NPC passes its own owner (a quest dog leading the way), unless it is fighting them: a
+  chase still ends beside its target. In 60 recordings of escorts (Mudfoot following, Lucien's spy) 38
+  steps ended beside or on the player and none on the player's tile; the quest dog stepped onto its
+  player's tile twice in four recordings, on the tick the player moved. Live, a player standing on
+  the dog's next step held it there for good (A Ruff Situation, 2026-12-22).
 - A wanderer no player can see drops a blocked destination, so its region can sleep.
 - Players stop Scurrius: no recording has a player standing in his way. He stepped onto a standing
   player 4 times in recording 1845 (of 181 steps ending beside one), below an ordinary rat's 30 of 724.
@@ -151,10 +178,9 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
 - The full flag being lowered: osrs-docs has full-blocking NPCs remove it, so one brawler
   leaving a tile it shares with another would open it (local 1001541 tick 9413, a torcher onto
   the brawler left behind). Here it is never lowered.
-- Full flag for the bearded monkey guards and the Elder Guard on Ape Atoll, the Stranger and
-  Vanstrom Klause in Canifis and the sitting desert bandits (osrs-docs): which spawns they are
-  is not settled.
-- Chambers of Xeric NPCs and Hunter creatures as excluded NPCs (osrs-docs). Chinchompas were
+- Full flag for the Stranger and Vanstrom Klause in Canifis and the sitting desert bandits
+  (osrs-docs): which spawns they are is not settled.
+- Chambers of Xeric NPCs and the other Hunter creatures as excluded NPCs (osrs-docs). Chinchompas were
   recorded walking onto a standing player (323 of 636).
 - The Sulphur Mine's clouds, which players do not stop but NPCs do: not spawned, so there is no
   opt-out for players alone.

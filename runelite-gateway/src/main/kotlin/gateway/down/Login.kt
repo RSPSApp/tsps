@@ -37,7 +37,11 @@ class TspsLoginResult(
             return TspsLoginResult(ok, code, error, name, token)
         }
 
-        private fun disallowed(message: String) = LoginResponse.DisallowedByScript(message, "", "")
+        /** The login screen has three lines and doesn't wrap: each sentence gets its own. */
+        private fun disallowed(message: String): LoginResponse {
+            val lines = message.split(Regex("(?<=\\.) "), 3)
+            return LoginResponse.DisallowedByScript(lines[0], lines.getOrElse(1) { "" }, lines.getOrElse(2) { "" })
+        }
     }
 }
 

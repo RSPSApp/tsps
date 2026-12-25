@@ -18,6 +18,7 @@ const WARNING_TEXT = `Do you wish to use 150,000 ancient essence to saturate you
 const CONFIRM_TITLE = "Do you wish to saturate your imbued heart?";
 const DONE_TEXT = `You use 150,000 ancient essence to saturate your<br>imbued heart, turning it into a saturated heart.`;
 
+let api = null;
 let core = null;
 
 function heartSlot(player) {
@@ -38,6 +39,7 @@ function saturate(player) {
   player.getPacketSender().sendGraphic(core.Graphic.delayed(graphicId, SATURATE_GRAPHIC_DELAY), player.getLocation());
   player.getPacketSender().sendSoundEffect(SATURATE_SOUND, 1, 0);
   player.getSkillManager().addExperience(Skill.MAGIC, MAGIC_EXPERIENCE, true);
+  api.emitCustomEvent("items:made", { player, itemId: ItemIdentifiers.SATURATED_HEART, amount: 1 });
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
     new core.ItemStatementDialogue(0, ItemIdentifiers.SATURATED_HEART, DONE_TEXT),
   ));
@@ -65,7 +67,8 @@ function useEssence(event) {
   ));
 }
 
-function attach(api) {
+function attach(pluginApi) {
+  api = pluginApi;
   core = api.core;
   api.onItemOnItem("Ancient essence", "Imbued heart", useEssence, { noted: false });
 }

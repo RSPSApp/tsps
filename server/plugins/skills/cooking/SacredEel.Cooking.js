@@ -42,6 +42,7 @@ function dissect(event) {
   if (!inventory.contains(ids.eel)) return;
   inventory.deleteNumber(ids.eel, 1);
   inventory.addItem(new Common.core.Item(ids.scales, scales));
+  Common.api.emitCustomEvent("collection-log:obtain", { player, itemId: ids.scales, amount: scales });
   Common.addXp(player, xp);
   Common.api.emitCustomEvent("cooking:sacred-eel-dissected", { player, itemId: ids.eel, scales });
   Common.api.emitCustomEvent("skills:produced", {

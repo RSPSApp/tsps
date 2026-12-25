@@ -22,8 +22,8 @@ order:
   (8 on 7, 10 on 7, 16 on 14, results in 7, 7, 14) fit the same rule;
 - no Crafting experience.
 
-Goblin Diplomacy used to mix orange dye itself, with its own message; it now only dyes the
-goblin mail.
+Goblin Diplomacy used to mix orange dye itself, with its own message. Dyeing goblin mail
+is `plugins/items/GoblinMail.plugin.js`.
 
 ## Capes
 

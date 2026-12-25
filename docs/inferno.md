@@ -179,6 +179,12 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **Every creature of the run counts as on task** (`slayer:on-task-match`, by `__infernoRun`): the Slayer
   helmet's bonus, and each kill's hitpoints in Slayer XP without taking a kill off the task (rsprox 198, a Leagues
   V run: every wave creature's hitpoints x16 in Slayer XP).
+- **Without a task**, a Tzkal slayer helmet boosts as it would on one, here and in the Fight Cave, once the player has
+  shown one to TzHaar-Ket-Keh (Wiki: Tzkal slayer helmet (i), Transcript:TzHaar-Ket-Keh; `SlayerHelmet.Inferno.js`). It
+  gives no Slayer XP and no better pet chance, and it stops while the player no longer has the grandmaster points. No
+  recording was found, so these are ours: he endorses as his "Very well." line is continued past (not if he is gone, the player is dead or they are more than 5
+  tiles apart by then), for good, shown a helmet
+  again he says it all again, and he takes a plain helmet as well as an imbued one (Combat Achievements says "When imbued").
 - **Zuk gives 101,890 Slayer XP**, not his 1,200 hitpoints, with "You are granted an extra reward of 100k Slayer XP
   for slaying TzKal-Zuk." (rsprox 199: one drop of 101,890 x16, on the tick of his kill count line, after it). The
   credit comes with the kill count line through `slayer:credit-kill`, and his death event gives no second one.
@@ -226,6 +232,9 @@ repeat this wave."; the wave then completes as usual, 1548 goes to 2 with "The I
 You may now log out.", and the run is saved at the wave it would have played next, with the supports'
 damage, so the next login resumes there. A logout forced with a wave under way repeats that wave. A
 logout never pays TokKul.
+
+Once TzKal-Zuk is down the run is won, from the tick his killing hit lands: a connection lost then is the win, as a
+death on that tick is. The cape and the TokKul that don't fit in the pack of a player who is gone wait for the next login.
 
 The resumed run leaves the player on the tile they logged out on, as live's did (out and back in on
 the same tile north of a support, not the arena's middle). Live's resumed run sent the Inferno track on

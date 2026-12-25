@@ -86,6 +86,7 @@ Virilis at the foot of the altar unnotes the bones for 10 coins each (docs/note-
 | Starting | Sunfire splinters used on a jug of wine, or the jug on the splinters, with a pestle and mortar carried |
 | Each jug | 2 splinters and the jug of wine become a jug of sunfire wine in the wine's slot, on the click's tick. `human_herbing_grind_restart` with sound 2608 (delay 25). No experience (Wiki) |
 | Pace | One at once, then one every 4 ticks while the parts last (Wiki: "1, then 4 ticks"; 4054 tick 3954: +0, +4). Each click makes one at once, at most one a tick |
+| League tasks | `items:made` { player, itemId, amount } for each jug, which "Create 100 Jugs of Blessed Sunfire Wine" counts (server/docs/leagues.md); blessing a jug counts nothing |
 | Missing a part | Message box: "You need two sunfire splinters, a jug of wine, and a pestle and mortar to create sunfire wine." (4054 tick 3939, local 1001303 tick 5967) |
 | Other jugs | Splinters on a jug of sunfire wine or a jug of blessed wine: "Nothing interesting happens." (the default) |
 

@@ -291,17 +291,15 @@ test("standing on poison: 6-7 a tick as a poison splat, and poisoned", () => {
   assert.equal(log.filter((e) => e[1] === "hurt").length, 3, "off the poison, nothing");
 });
 
-test("the pool runs out: the king struck dies, the poison goes, the other two die a tick later, and it completes 3 on", () => {
+test("the pool runs out: the king struck dies, the poison goes, the other two die with it, and it completes 3 on", () => {
   const { fight, kings, damage, run, log, now } = setup();
   fight.land(2905, 4450);
   run(5);
   damage(kings.supreme, 1800);
   const end = now();
   assert.equal(kings.supreme.hp, 0);
-  assert.deepEqual([kings.prime.hp, kings.rex.hp], [1800, 1800], "the other two stand this tick");
+  assert.deepEqual([kings.prime.hp, kings.rex.hp], [0, 0], "the other two too (recorded)");
   assert.ok(log.some((e) => e[1] === "loc-del" && e[0] === end), "the poison clears as the pool runs out");
-  run(end + 1);
-  assert.deepEqual([kings.prime.hp, kings.rex.hp], [0, 0]);
   run(end + 2);
   assert.equal(log.filter((e) => e[1] === "complete").length, 0);
   run(end + 10);

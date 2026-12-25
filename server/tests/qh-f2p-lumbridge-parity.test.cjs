@@ -410,10 +410,11 @@ test('X Marks grants the beginner box once, defers owned/full rewards, and migra
 test('real PluginManager Veos Talk-to recovers rewards and keeps the Port Sarim menu', () => {
   if (!global.__lumbridgeRealNpcDialogues) {
     require('../plugins/quests/quests/XMarksTheSpot.Quest')(PluginManager.createApi('XMarksRecoveryReal'));
-    assert.equal(PluginManager.registerPluginCandidate({
+    // It returns the plugin's API (or null), a huge object: compare with null, never with equal(..., true), whose failure prints it.
+    assert.notEqual(PluginManager.registerPluginCandidate({
       pluginPath: 'NpcDialogues.plugin.js', pluginName: 'NpcDialogues',
       plugin: require('../plugins/npcs/NpcDialogues.plugin'), dependsOn: [],
-    }), true, 'real NpcDialogues registers');
+    }), null, 'real NpcDialogues registers');
     global.__lumbridgeRealNpcDialogues = true;
   }
   const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');

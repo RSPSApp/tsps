@@ -28,12 +28,15 @@ events["destroy-item:confirm"] = (request) => {
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  core.ItemOnGroundManager.registerLocation = (owner, item) => ground.push({ owner, item }); // PlayerDeathTask.dropLoot's
   require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   Weapons.register({
-    core: { ...core, World: { getProcessCycle: () => cycle }, ItemOnGroundManager: { registerLocation: (owner, item) => ground.push({ owner, item }) } },
-    onItemOnItem: (handler) => { hooks.charge = handler; },
+    core: { ...core, World: { getProcessCycle: () => cycle } },
+    persistAttribute() {},
+    onItemOnItem: (handler) => { hooks[handler.name === "chargeWithEther" ? "charge" : handler.name] = handler; },
     onItemAction: (name, options) => { actions[name] = options; },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
+    onSpecialAttackDisabled: (handler) => { hooks.special = handler; },
     registerRangedAmmoHandler: (handler) => { hooks.ammo = handler; },
     registerRangedCombatModifier: (handler) => { hooks.ranged = handler; },
     registerMeleeHitModifier: (handler) => { hooks.meleeHit = handler; },

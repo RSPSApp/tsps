@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
 
 test("sdk.client holds the four groups, and there are no top-level aliases", () => {
   const sdk = Object.create(PlayerSDK.prototype);
@@ -22,11 +22,11 @@ test("a script runs on sdk.client and sdk.data, and the old top-level paths are 
     groups: Object.keys(sdk.client).sort(),
     same: sdk.client.read.getPlayer === undefined || typeof sdk.client.read.getPlayer === "function",
     data: Object.keys(sdk.data).filter((key) => ["cache", "db", "server"].includes(key)).sort(),
-    own: typeof sdk.client.read.client,
+    own: [typeof sdk.client.read.client, typeof sdk.client.read.forceChat].join(),
     old: [typeof sdk.read, typeof sdk.queries, typeof sdk.write, typeof sdk.actions].join(),
   }), { maxTicks: 5 });
   assert.deepEqual(result.groups, ["actions", "queries", "read", "write"]);
   assert.deepEqual(result.data, ["cache", "db", "server"]);
-  assert.equal(result.own, "function");
+  assert.equal(result.own, "undefined,undefined", "read.client(handle) is gone and forceChat is sdk.admin's");
   assert.equal(result.old, "undefined,undefined,undefined,undefined");
 });

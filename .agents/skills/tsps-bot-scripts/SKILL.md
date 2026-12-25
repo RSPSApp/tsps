@@ -11,14 +11,14 @@ One page that says which path to take and where everything is. It holds no rules
 
 ## The model in four lines
 
-- A **script** (`plugins/bots/bot-scripts/<Name>Script.plugin.js`) is one player's brain. It gets `sdk` and nothing
+- A **script** (`plugins/bots/bot-scripts/<Name>.script.js`) is one player's brain. It gets `sdk` and nothing
   else: `sdk.client.read` / `sdk.client.queries` (what a client sees or works out), `sdk.client.write` (one client click each),
   `sdk.client.actions` (composed clicks and waits), and `sdk.llm` only when a plan granted the bot a model. Static facts are `sdk.data.cache|db` (a plan gets `sdk.plan` + `sdk.data`). There are no top-level `sdk.read|queries|write|actions`; a new static fact is never a new `sdk.client` method (`tests/player-sdk-client-purity.test.cjs`).
 - A **plan** (JSON in `plugins/bots/plans/`) says who plays what, where, how many, with what setup and when. Every
   script ships a solo plan `plans/solo/<script>_solo.json` with a `category`.
 - **`sdk.plan`** runs plans and **`sdk.admin`** sets players up; both are the agent MCP's and throw for a script.
 - A fact no client could see is a plan parameter or briefing field, never an `sdk` read.
-- **Model a new script on `gather` / `walk_to` / `roam`, never on the PvP engine.** A new script requires nothing from `plugins/player-sdk/`, passes its own `sdk` to its helpers, and never uses `read.client(handle)`, `turnView`, `handleOf`, `currentTurnServer` or `setMovementRules` (legacy in `bot-scripts/pvp/`, ratcheted by `tests/bot-scripts-legacy-side-doors.test.cjs`). [What not to copy, and what to do instead](../../../server/docs/agents/bot-scripts.md#building-a-new-script-the-shape-and-what-not-to-copy).
+- **Model a new script on `gather` / `walk_to` / `roam`; `pvp_fighter` is the worked example of a large one.** A new script requires nothing from `plugins/player-sdk/`, passes its own `sdk` to its helpers and keeps no module state (`tests/bot-scripts-legacy-side-doors.test.cjs`).
 
 ## Pick your path
 
@@ -59,15 +59,15 @@ and [Before you push](../../../server/docs/agents/bot-scripts.md#before-you-push
 | --- | --- |
 | Every SDK call, grouped, with who may call it and why it is there | `server/plugins/player-sdk/API.md` (generated: `node scripts/player-sdk-api.cjs`) |
 | What a model may call (`<group>_<method>`) | `server/plugins/player-sdk/llm-tools.json` (generated with API.md) |
-| Which reads are client reads, and where each comes from | `CLIENT_READS`, `READ_SOURCES` in `server/plugins/player-sdk/Reads.PlayerSdk.js` |
-| Why each method exists | `server/plugins/player-sdk/Reasons.PlayerSdk.js` |
+| Which reads are client reads, and where each comes from | `CLIENT_READS`, `READ_SOURCES` in `server/plugins/player-sdk/runtime/Reads.PlayerSdk.js` |
+| Why each method exists | `server/plugins/player-sdk/runtime/Reasons.PlayerSdk.js` |
 | Every way to train a skill (level, XP, tools, inputs, outputs, what to click; Prayer's burying, altar offerings and Ectofuntus too) | `sdk.data.server.skillMethods({ skill, level })`, exported from the skill plugins by `scripts/player-sdk-data.cjs` |
 | The SDK's design, namespaces and what is left | `server/docs/player-sdk.md` |
 | Writing scripts, the boundary, the checklist | `server/docs/agents/bot-scripts.md` |
 | Plans, triggers, `sdk.plan`, LLM brains | `server/docs/agents/bot-deployment.md` |
 | Running and testing with the agent MCP | `server/docs/agents/testing.md`, `scripts/agents/mcp <tool> '<json>'` |
 | Briefing fields (facts no client could see) | `FIELDS` in `server/plugins/bots/Briefing.Bots.js` |
-| Existing scripts to copy from | `server/plugins/bots/bot-scripts/`: `GatherScript` (any gathering skill, by parameters: most skilling bots are a `gather` plan, not new code), `WalkToScript`, `RoamScript`, `LlmChatScript`, `minigames/`, `pvp/` |
+| Existing scripts to copy from | `server/plugins/bots/bot-scripts/`: `Gather.script.js` (any gathering skill, by parameters: most skilling bots are a `gather` plan, not new code), `WalkTo.script.js`, `Roam.script.js`, `LlmChat.script.js`, `minigames/`, `pvp-fighter/` (the worked example of a large script) |
 | Shipped plans | `server/plugins/bots/plans/` (solo plans in `solo/`) |
 | Quoting an RSProx capture in a PR | `scripts/rsprox-excerpt.mjs` (never commit a raw log) |
 | Where the SDK work stands | `server/docs/player-sdk-handoff.md` |
@@ -81,7 +81,7 @@ When something goes wrong, the symptom table is [bot-scripts.md, "When a bot scr
 - Look a name up in API.md before using it; the error for a wrong one only shows when the bot runs.
 - `sdk.data.cache.objectSites({ name })` lists sites in map order, across the whole world; pass `near: { x, y, z }`
   (and `radius`) for the nearest first.
-- A draft script lives in memory: a server restart (nodemon restarts on any saved `.js`, `.ts` or `.json`) drops it
+- A draft script lives in memory: a server restart (nodemon restarts on any saved `.js`, `.ts` or `.json` but the script and plan files) drops it
   and every bot running it. Redefine it after a restart.
 - A bot spawned by `bot_plan op run` is not online at once; wait a few seconds, or read `list_bots`, before an
   `execute_code` on it.

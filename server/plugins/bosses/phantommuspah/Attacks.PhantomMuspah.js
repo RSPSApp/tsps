@@ -15,6 +15,7 @@ const Common = require("./Common.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
 const Shield = require("./Shield.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 
 /** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
 const dataOf = (fight) => fight?.data ?? Common.data;
@@ -72,15 +73,17 @@ function magic(fight) {
   Common.animate(muspah, spec.anim);
   muspah.performGraphic(Common.graphic(spec.spot));
   Common.sounds(player, spec.sounds);
+  let prayedAtLaunch = false;
   fight.at(spec.projectileTicks, () => {
     if (fight.stopped || !muspah.isRegistered()) return;
+    prayedAtLaunch = Hits.protectedFrom(player, "magic");
     Hits.projectile(fight.session.area, muspah, player, spec.projectile);
     Common.sound(player, spec.projectileSound);
   });
   fight.at(spec.hitDelay, () => {
     player.performGraphic(Common.graphic(spec.impact.spot, { height: spec.impact.height }));
     const blocked = Hits.protectedFrom(player, "magic");
-    land(fight, "magic", max);
+    land(fight, "magic", max, null, { prayedAtLaunch });
     if (!blocked && Common.alive(player)) Corruption.corrupt(player, dataOf(fight).corruption.magicBase, dataOf(fight));
   });
 }
@@ -94,15 +97,17 @@ function melee(fight) {
   Common.animate(muspah, spec.anim);
   muspah.performGraphic(Common.graphic(spec.spot));
   Common.sound(player, spec.sound);
-  fight.at(spec.hitDelay, () => land(fight, "melee", max, null, throughPrayer));
+  fight.at(spec.hitDelay, () => land(fight, "melee", max, null, { throughPrayer }));
 }
 
 /** The hit lands: rolled now, against the prayer the player has on now. */
-function land(fight, style, max, onHit, throughPrayer = 0) {
+function land(fight, style, max, onHit, { throughPrayer = 0, prayedAtLaunch } = {}) {
   const { muspah, player } = fight;
   if (fight.stopped || !muspah.isRegistered() || !Common.alive(player)) return;
+  const prayed = Hits.protectedFrom(player, style);
   const hit = Hits.strike(muspah, player, style, max, 0, { throughPrayer });
   const dealt = hit.getTotalDamage();
+  Achievements.struck(fight, style, { dealt, prayed, prayedAtLaunch });
   if (dealt > 0) onHit?.();
   if (fight.form === "shielded") {
     Shield.soulSplit(fight, dealt);

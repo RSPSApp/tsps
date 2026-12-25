@@ -4,9 +4,9 @@
  *
  * Handlers see the instance tile; `templateOf` gives the source tile the data is keyed on.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.VolcanicMine");
 const Game = require("./Game.VolcanicMine");
-const Capacity = require("./Capacity.VolcanicMine");
 
 /**
  * Clearing a blockage (recorded, rsprox 1858): the swing line and animation the tick after the
@@ -43,7 +43,7 @@ function stairs(event) {
   }
   Common.animate(player, "ladder");
   Common.later(1, () => {
-    if (Game.gameOf(player) === game) player.moveTo(game.area.at(to));
+    if (Game.gameOf(player) === game && !died(player)) player.moveTo(game.area.at(to));
   });
   return true;
 }
@@ -208,7 +208,7 @@ function feel(event) {
     Common.sound(player, "jump");
   });
   Common.later(4, () => {
-    if (still()) player.moveTo(game.area.at(to));
+    if (still() && !died(player)) player.moveTo(game.area.at(to));
   });
   Common.later(6, () => {
     if (!still()) return;
@@ -277,7 +277,9 @@ function throwWater(event) {
   const { data } = Common;
   const throws = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
   if (throws <= 0) {
+    // A vessel with nothing left (the last throw has already taken it away): the same line and the vessel gone.
     player.sendMessage(Common.message("vesselEmpty"));
+    if (player.getInventory().getAmount(data.items.vessel) > 0) player.getInventory().delete(data.items.vessel, 1);
     return true;
   }
   const tile = target(game, player);
@@ -290,8 +292,16 @@ function throwWater(event) {
   harden(game, tile);
   const left = throws - 1;
   player.setAttribute("volcanic-mine:throws", left);
-  // Recorded: the count on throws 1, 6, 11, 16... (35, 30, 25, 20 left).
-  if ((Number(player.getAttribute(Capacity.INITIAL_THROWS_ATTRIBUTE) ?? data.water.throws) - left) % 5 === 1) player.sendMessage(Common.message("throwsLeft", { n: left }));
+  // Recording 227/910574 ticks 6158 and 6230: every throw plays synth 2412.
+  Common.sound(player, "jump");
+  // Recorded: the count whenever a multiple of five is left, whatever the vessel started with (227/1858, 910571, 910574, 910587).
+  // Recording 227/910574 (tick 6158): "...enough water for one more throw."
+  if (left === 0) {
+    // Tick 6230, that game's last throw: the lava hardens and the vessel goes in that same tick.
+    player.sendMessage(Common.message("vesselEmpty"));
+    if (player.getInventory().getAmount(data.items.vessel) > 0) player.getInventory().delete(data.items.vessel, 1);
+  } else if (left === 1) player.sendMessage(Common.message("throwOneLeft"));
+  else if (left % 5 === 0) player.sendMessage(Common.message("throwsLeft", { n: left }));
   game.addPoints(player, data.points.throw);
   return true;
 }
@@ -300,7 +310,7 @@ function checkLevel(event) {
   const { player } = event;
   if (!Game.gameOf(player)) return false;
   const left = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
-  player.sendMessage(Common.message("throwsLeft", { n: left }));
+  player.sendMessage(Common.message(left === 1 ? "throwOneLeft" : "throwsLeft", { n: left }));
   return true;
 }
 

@@ -1432,35 +1432,40 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             if (!host.uiHidden) {
                 // Reset the per-actor 2D element offsets before this frame's draws.
                 host.actor2dStacks.clear();
-                host.overlayManager?.update({
-                    time,
-                    delta: deltaTime,
-                    resolution: { width: host.app.width, height: host.app.height },
-                    state: {
-                        hoverEnabled: !!host.osrsClient.hoverOverlayEnabled,
-                        hoverTile: undefined,
-                        playerLevel,
-                        playerRawLevel,
-                        destTile: undefined,
-                        clientTickPhase: host.clientTickPhase,
-                        playerFrameCount,
-                        playerFreezeFrame: host.playerFreezeFrame,
-                        playerFixedFrame: host.playerFixedFrame,
-                        playerFrameHeightTiles: playerFrameHeights,
-                        playerDefaultHeightTiles,
-                        playerWorldX,
-                        playerWorldZ,
-                        hitsplats,
-                        healthBars: healthBars.length > 0 ? healthBars : undefined,
-                        overheadTexts: overheadTexts.length > 0 ? overheadTexts : undefined,
-                        overheadPrayers: overheadPrayers.length > 0 ? overheadPrayers : undefined,
-                        groundItems: groundOverlayEntries,
-                        gameCycle: clientCycle | 0,
-                        actor2dStacks: host.actor2dStacks,
-                        // spotAnimations removed
-                    },
-                    helpers: host.getOverlayHelpers(),
-                });
+                // Reuse the scene-pass args (drawSceneTileOverlays has already run this frame)
+                // instead of allocating a fresh args/state/resolution tree every frame.
+                const args = host.ensureOverlayUpdateArgs(true);
+                args.time = time;
+                args.delta = deltaTime;
+                args.resolution.width = host.app.width;
+                args.resolution.height = host.app.height;
+                const state = args.state;
+                state.hoverEnabled = !!host.osrsClient.hoverOverlayEnabled;
+                state.hoverTile = undefined;
+                state.playerLevel = playerLevel;
+                state.playerRawLevel = playerRawLevel;
+                state.destTile = undefined;
+                state.currentTile = undefined;
+                state.tileHighlights = undefined;
+                state.headingIndicator = undefined;
+                state.clientTickPhase = host.clientTickPhase;
+                state.playerFrameCount = playerFrameCount;
+                state.playerFreezeFrame = host.playerFreezeFrame;
+                state.playerFixedFrame = host.playerFixedFrame;
+                state.playerFrameIndex = undefined;
+                state.playerFrameHeightTiles = playerFrameHeights;
+                state.playerDefaultHeightTiles = playerDefaultHeightTiles;
+                state.playerWorldX = playerWorldX;
+                state.playerWorldZ = playerWorldZ;
+                state.actorServerTiles = undefined;
+                state.hitsplats = hitsplats;
+                state.healthBars = healthBars.length > 0 ? healthBars : undefined;
+                state.overheadTexts = overheadTexts.length > 0 ? overheadTexts : undefined;
+                state.overheadPrayers = overheadPrayers.length > 0 ? overheadPrayers : undefined;
+                state.groundItems = groundOverlayEntries;
+                state.gameCycle = clientCycle | 0;
+                state.actor2dStacks = host.actor2dStacks;
+                host.overlayManager?.update(args);
                 if (!holdScene) host.overlayManager?.draw(RenderPhase.ToFrameTexture, effectiveSceneViewport);
             }
         } catch {}

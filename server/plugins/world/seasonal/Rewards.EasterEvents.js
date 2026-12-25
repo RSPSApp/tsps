@@ -59,6 +59,10 @@ function plan(api, player) {
 function missingSlots(api, player) {
   return plan(api, player)?.missing ?? 0;
 }
+/** Any completed Easter event unlocks Rabbit Hop (Wiki: Rabbit Hop). The line is the one live sends in Halloween's event. */
+function unlockEmote(api, player, announce = true) {
+  api.emitCustomEvent("emotes:unlock", { player, varbit: "emote_bunny_hop", announce });
+}
 function claim(api, player) {
   const next = plan(api, player);
   if (!next || next.missing) return false;
@@ -80,12 +84,14 @@ function claim(api, player) {
       const inventory = player.getInventory(), slot = inventory.getSlotForItemId(itemId(api, RUNAWAY));
       if (slot >= 0) inventory.deleteAtSlot(slot, 1);
       api.emitCustomEvent("holiday-rewards:unlock", { player, items: [...UNLOCKS], accepted: false });
+      unlockEmote(api, player);
     }
     return false;
   }
   const state = Progress.read(player);
   state.complete = true;
   Progress.write(api, player, state);
+  unlockEmote(api, player);
   return next.rows;
 }
 function show(api, player, rows) {
@@ -119,7 +125,9 @@ function clear({ player }) { scrolls.delete(player); }
 
 // Saves that finished before EventScheduler kept completions are imported on login.
 function importClaim(api, { player }) {
-  if (Progress.read(player).complete) api.emitCustomEvent("events:record-completion", { player, completion: EVENT_KEY });
+  if (!Progress.read(player).complete) return;
+  api.emitCustomEvent("events:record-completion", { player, completion: EVENT_KEY });
+  unlockEmote(api, player, false);
 }
 
 module.exports = { EVENT_KEY, importClaim, UNLOCKS, RARE_PLAY_SECONDS, plan, missingSlots, claim, show, showNextTick, closeScroll, clear };

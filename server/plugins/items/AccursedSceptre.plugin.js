@@ -28,7 +28,8 @@
  * Dismantle ask on the destroy prompt first; Thammaron's Dismantle shows its objectbox before that.
  */
 
-const { definePoweredStaff, restricted, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther } = require("./PoweredStaff");
+const BankCharges = require("./BankCharges");
+const { definePoweredStaff, restricted, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, ANYWHERE } = require("./PoweredStaff");
 
 const CHARGES_KEY = "accursed-sceptre-charges";
 // Set only when addEther takes the activation ether: a sceptre from a spawn, load-out or older save has
@@ -96,6 +97,7 @@ function look({ Animation, Projectile }) {
 function config(pairs, specialId) {
   return {
     name: "Accursed sceptre",
+    pvpPlaces: ANYWHERE, // Wiki (both sceptres): unlike the other powered staves, it attacks players anywhere
     chargesKey: CHARGES_KEY,
     maxCharges: MAX_CHARGES,
     pairs,
@@ -365,10 +367,10 @@ function dismantleThammaronsNow(player, item) {
 function deathItemDrop(event) {
   const { player, killer, item, location } = event;
   const staff = variantOf(item?.getId?.());
-  if (!event.shouldDropItems || !killer || killer === player || !staff || !isActivated(item) || restricted(item)
-      || !core.Wilderness.isInLocation(location)) return;
+  if (!event.shouldDropItems || !staff || !isActivated(item) || restricted(item)
+      || !core.PlayerDeathTask.isPvpDeath(player, killer, location)) return;
   const lost = depositOf(item) + staff.chargesOf(item);
-  if (lost > 0) core.ItemOnGroundManager.registerLocation(killer, new core.Item(ids().REVENANT_ETHER, lost), location);
+  if (lost > 0) core.PlayerDeathTask.dropLoot(event, new core.Item(ids().REVENANT_ETHER, lost));
   staff.setCharges(item, 0);
   if (!(depositOf(item) > 0)) item.setMetaValue(UNPAID_META, true);
   item.setMetaValue(DEPOSIT_META, undefined);
@@ -377,11 +379,26 @@ function deathItemDrop(event) {
   if (event.kept) event.handled = true;
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a charged sceptre falls uncharged, as any tradeable item. */
+function answerLostToPvpKiller(query) {
+  const { item } = query;
+  const staff = variantOf(item?.getId?.());
+  if (!staff || !isActivated(item) || restricted(item)) return;
+  if (new core.Item(staff.unchargedByCharged.get(item.getId()), 1).isPlayerTradeable()) query.lost = true;
+}
+
 function defineSceptres() {
   const I = ids();
   sceptre = definePoweredStaff(api, config([[I.ACCURSED_SCEPTRE, I.ACCURSED_SCEPTRE_U_], [I.THAMMARONS_SCEPTRE, I.THAMMARONS_SCEPTRE_U_]], "accursed_sceptre"));
   autocasting = definePoweredStaff(api, config([[I.ACCURSED_SCEPTRE_A_, I.ACCURSED_SCEPTRE_AU_], [I.THAMMARONS_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_AU_]], "accursed_sceptre"));
 }
+
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.WILDERNESS_WEAPONS, max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  items: ["THAMMARONS_SCEPTRE", "THAMMARONS_SCEPTRE_A_", "ACCURSED_SCEPTRE", "ACCURSED_SCEPTRE_A_"],
+  read: (item) => variantOf(item.getId()).chargesOf(item),
+  write: (item, charges) => variantOf(item.getId()).setCharges(item, charges),
+};
 
 module.exports = {
   name: "AccursedSceptre",
@@ -401,6 +418,7 @@ module.exports = {
     pluginApi.registerCombatMethodResolver({ resolve: resolveSceptre });
     pluginApi.onCustomEvent("powered-staff:spell", answerSpell);
     pluginApi.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onCustomEvent("combat:magic-max-hit", boostMaxHit);
     pluginApi.onCustomEvent("combat:magic-attack-roll-modify", boostAccuracy);
     pluginApi.onCustomEvent("magic:cast-committed", spellCast);
@@ -414,5 +432,6 @@ module.exports = {
     pluginApi.onItemAction("Thammaron's sceptre (au)", { Swap: swap, Dismantle: dismantleThammarons });
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
     pluginApi.onPlayerDeathItemDrop(deathItemDrop);
+    pluginApi.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
 };

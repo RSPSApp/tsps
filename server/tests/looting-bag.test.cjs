@@ -622,11 +622,12 @@ test("a confirmed Destroy inside the Ferox Enclave loses everything, though the 
 test("on death the killer gets everything but food and potions (Wiki)", () => {
   const bag = bagWith(OPEN_BAG, [{ id: COINS, amount: 5 }, { id: 1963, amount: 2 }]);
   const victim = player({ items: [bag] });
-  const death = { player: victim, item: bag, location: victim.location, handled: false };
+  const killer = player();
+  const death = { player: victim, killer, item: bag, location: victim.location, handled: false };
   hooks.death(death);
   assert.equal(death.handled, true);
   const before = dropped.length;
-  hooks.defeated({ killer: player(), victim });
+  hooks.defeated({ killer, victim });
   assert.deepEqual(dropped.slice(before).map((entry) => entry.getId()), [COINS]);
 });
 

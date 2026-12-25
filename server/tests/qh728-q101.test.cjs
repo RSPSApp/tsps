@@ -42,6 +42,7 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     emitCustomEvent(name, event) {
       for (const handler of custom.get(name) ?? []) handler(event);
     },
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
   custom.set('quest:is-complete', [(request) => {
     if (request?.name === "Alfred Grimhand's Barcrawl") request.complete = barcrawl;
@@ -80,6 +81,8 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
+    getEquipment: () => null,
+    getBanks: () => [],
     getPacketSender: () => sender,
     getSkillManager: () => ({
       getCurrentLevel: (skill) => (skill === core.Skill.PRAYER ? prayerCurrent : 1),
@@ -127,6 +130,11 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     // Runs the plugin's CountdownTasks one game tick.
     tick: () => core.TaskManager.process(),
     start: () => emit('npc-dialogue:hook', { npcId: N.THORMAC, hook: 'quest:scorpion-catcher:start' }),
+    // The Seer names the crack in the wall: the line varp 76 goes to 2 on.
+    hint: () => {
+      const text = "The scorpion seems to be going through some crack in the wall. It's gone into some sort of secret room.";
+      emit('npc-dialogue:line', { npcId: N.SEER, text, playing: { page: 'Scorpion Catcher' } }).before?.();
+    },
     choose: (npcId, option) => emit('npc-dialogue:choice', { npcId, option }),
     action: (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId }),
     enchantAction: (npcId = N.THORMAC) => emit('npc-dialogue:action', {
@@ -184,11 +192,13 @@ test('the start is gated on Barcrawl, not Prayer: 31 Prayer is needed only to en
   assert.equal(h.items.get(I.SCORPION_CAGE), 1, 'the start hook does not grant a second cage');
 });
 
-test('the first Seer answer publishes the first hint and enables all three catches in any order', () => {
+test('the Seer\'s line about the crack in the wall publishes the first hint and enables all three catches in any order', () => {
   const h = harness();
   h.start();
   assert.equal(h.variant(N.SEER), 'first-scorpion-help-from-a-seer');
   h.choose(N.SEER, 'I need to locate some scorpions.');
+  assert.equal(h.stage(), 1, 'choosing the question alone is not the hint');
+  h.hint();
   assert.equal(h.stage(), 2, 'the first hint advances durable stage');
   assert.equal(h.wire(), 2);
 
@@ -209,7 +219,7 @@ test('the first Seer answer publishes the first hint and enables all three catch
 test('a different catch order yields the same cache cage item', () => {
   const h = harness();
   h.start();
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE, 1);
   h.cage(N.KHARID_SCORPION_2, I.SCORPION_CAGE); // B first
   assert.equal(h.items.get(I.SCORPION_CAGE_5), 1);
@@ -237,7 +247,7 @@ test('catches before the first hint are refused and an already caught scorpion i
   assert.equal(notPickUp.handled, false, 'only a pick-up attempt stings');
   assert.equal(h.hits.length, 1);
 
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE_2, 1); // already holds A
   h.cage(N.KHARID_SCORPION, I.SCORPION_CAGE_2);
   assert.equal(h.items.get(I.SCORPION_CAGE_2), 1);
@@ -247,7 +257,7 @@ test('catches before the first hint are refused and an already caught scorpion i
 test('the second Seer answer records the optional second/third detail without blocking the catches', () => {
   const h = harness();
   h.start();
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE_2, 1); // A already caught
   assert.equal(h.variant(N.SEER), 'second-and-third-scorpions-more-help-from-a-seer');
   h.choose(N.SEER, "I've retrieved the scorpion from near the spiders.");
@@ -259,7 +269,7 @@ test('the second Seer answer records the optional second/third detail without bl
 test('Thormac hands in the full cage, completes once, and does not re-grant the cage', () => {
   const h = harness();
   h.start();
-  h.choose(N.SEER, 'I need to locate some scorpions.');
+  h.hint();
   h.items.set(I.SCORPION_CAGE_8, 1);
   assert.equal(h.variant(N.THORMAC), 'finishing-up');
 
@@ -321,7 +331,7 @@ test('Peksa keeps his shop on Trade and replays the scorpion variant only on Tal
   try {
     const h = harness();
     h.start();
-    h.choose(N.SEER, 'I need to locate some scorpions.');
+    h.hint();
 
     const trade = h.npcTalk(N.PEKSA, ['Talk-to', null, 'Trade'], 3);
     assert.equal(trade.handled, false, 'Peksa still opens his helmet shop');
@@ -460,26 +470,13 @@ test("only closing Thormac's screen ends the enchanting service", () => {
   assert.deepEqual(early.interfaces, [], 'a cancelled service does not open the screen');
 });
 
-test('the secret wall crosses the side the player stands on and is closed before the first hint', () => {
+test('the secret wall is closed before the first hint (crossing it: scorpion-catcher-capture.test.cjs)', () => {
   const h = harness();
   h.start();
   h.player.setLocation(2875, 9800, 0);
   h.object(O.OLD_WALL);
   assert.equal(h.moves.length, 0, 'the wall does nothing before the Seer hint');
   assert.ok(h.messages.includes('It looks like an ordinary wall.'));
-
-  h.quest.setStage(h.player, 2);
-  h.object(O.OLD_WALL);
-  assert.deepEqual(h.moves.at(-1), [2875, 9798, 0], 'the south approach enters the room to the north');
-
-  h.player.setLocation(2875, 9798, 0);
-  h.object(O.OLD_WALL);
-  assert.deepEqual(h.moves.at(-1), [2875, 9800, 0], 'searching from inside exits to the south');
-
-  h.player.setLocation(2874, 9799, 0);
-  h.object(O.OLD_WALL);
-  assert.deepEqual(h.moves.at(-1), [2876, 9799, 0], 'a side approach crosses in X');
-  assert.ok(h.messages.includes("You've found a secret door."));
 });
 
 // Registered NPC/transcript/interface route with canonical seeded diary progress, not an enchant helper.

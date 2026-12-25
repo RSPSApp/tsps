@@ -1,5 +1,5 @@
 {
- "_source": "Hand-held wording for the Rogue Trader conversations the generated npc-dialogues.json has no page for (Ali's introduction, reminders, reports and thanks, Aubury's proposal, Siamun, the blackjack seller, the street urchin). The generated page does have Ali Morrisane's variant standard-dialogue-after-completing-rogue-trader (the blackjack, clothes and runes/casket menus and the expand-your-business answers), which the plugin uses for his later visits. 'scenes' are copied from rsprox 3169 (rev 232) t8217-8289, 1756 (rev 227) t13560-13599, 3170 (rev 232) and 549 (rev 227) by knowledge/tsps/opus-team/2623/build-scenes.py and its siblings; 'wikiScenes' are Transcript:Rogue Trader on the OSRS Wiki, not in any capture; 'oursScenes' are lines this server wrote because no capture or Wiki line has them.",
+ "_source": "Hand-held wording for the Rogue Trader conversations the generated npc-dialogues.json has no page for (Ali's introduction, reminders, reports and thanks, Aubury's proposal, Siamun, the blackjack seller, the street urchin). The generated page does have Ali Morrisane's variant standard-dialogue-after-completing-rogue-trader (the blackjack, clothes and runes/casket menus and the expand-your-business answers), which the plugin uses for his later visits. 'scenes' are copied from rsprox 3169 (rev 232) t8217-8289, 1756 (rev 227) t13560-13599, 3170 (rev 232) and 549 (rev 227) and 1003246 (rev 243, a local recording); 'wikiScenes' are Transcript:Rogue Trader on the OSRS Wiki, not in any capture; 'oursScenes' are lines this server wrote because no capture or Wiki line has them.",
  "scenes": {
   "hello": [
    [
@@ -208,7 +208,7 @@
    ],
    [
     "ali",
-    "Well the rune market is a limited one, if I were to sell his runes from a location nearby his shop, then I would take part of his market share so he would in fact not benefit from me sel"
+    "Well the rune market is a limited one, if I were to sell his runes from a location nearby his shop, then I would take part of his market share so he would in fact not benefit from me selling runes."
    ],
    [
     "player",
@@ -406,7 +406,7 @@
    ],
    [
     "seller",
-    "What are we talking about here? Nothing dodgy I hope. I don't like anything dodgy, I had enough of that sort of thing when the bandits and those rogue Menaphites were running things here, so I packed up my things and left."
+    "What are we talking about here? Nothing dodgy I hope. I don't like anything dodgy, I had enough of that sort of thing when the bandits and those rogue Menaphites were running things here, so I packed up my things"
    ],
    [
     "seller",
@@ -897,7 +897,7 @@
    ],
    [
     "player",
-    "Sure, why not. The Sultan himself might even buy some of the new range."
+    "Sure, why not. The Emir himself might even buy some of the new range."
    ],
    [
     "ali",
@@ -929,6 +929,179 @@
    [
     "ali",
     "I insist."
+   ]
+  ],
+  "siaPeltsAgain": [
+   [
+    "player",
+    "Umm... What do you need again?"
+   ],
+   [
+    "siamun",
+    "Just get me 3 cowhides, 3 wolf or snake skins or the shearings of 3 sheep and whatever you do, don't bring me banknotes!"
+   ]
+  ],
+  "siaWhatPelt": [
+   [
+    "player",
+    "What do you mean by animal pelt?"
+   ],
+   [
+    "siamun",
+    "Just get me 3 cowhides, 3 wolf or snake skins or the shearings of 3 sheep. Simpler still get me 3 pots of dye and whatever you do, don't bring me banknotes!"
+   ],
+   [
+    "player",
+    "Ok, I'll get you the materials."
+   ],
+   [
+    "siamun",
+    "Unless you've got the materials on you?"
+   ]
+  ],
+  "siaDyeAsk": [
+   [
+    "player",
+    "Hello Siamun."
+   ],
+   [
+    "siamun",
+    "Hello adventurer. How are sales going?"
+   ],
+   [
+    "player",
+    "Not too bad, Ali was well impressed by the reaction and demand they had initially but he's a little concerned about how the sales have dropped off of recent."
+   ],
+   [
+    "siamun",
+    "Hmmm... Maybe I could produce a different range of products."
+   ],
+   [
+    "siamun",
+    "I'll tell you what, get me 3 pots of dye and I'll change the type of garments I'm sending to Ali and whatever you do, don't bring me banknotes!"
+   ]
+  ],
+  "siaAfter": [
+   [
+    "player",
+    "Hello Siamun."
+   ],
+   [
+    "siamun",
+    "Hello adventurer. Have you checked with Ali M whether my garments are selling or not?"
+   ],
+   [
+    "player",
+    "Not yet, I have a few things to do first."
+   ],
+   [
+    "siamun",
+    "Well I would be very much obliged if you could have a talk with him sooner rather than later, I'm not all that sure of the trustworthiness of those carpet men."
+   ],
+   [
+    "player",
+    "Don't worry, I'll get to it."
+   ]
+  ],
+  "siaNo": [
+   [
+    "player",
+    "Ummm.. No."
+   ],
+   [
+    "siamun",
+    "Keh! Come back when you have what I need."
+   ]
+  ],
+  "buyAll": [
+   [
+    "ali",
+    "As always it's a pleasure doing business with you."
+   ],
+   [
+    "player",
+    "Likewise."
+   ]
+  ],
+  "auburyAgain": [
+   [
+    "aubury",
+    "Oh, sorry [player name], I didn't recognise you for a second, you're back again so soon. Have you spoken to Ali Morrisane yet about the runes?"
+   ],
+   [
+    "player",
+    "Umm... not yet, I'll try to get around to doing that soon."
+   ],
+   [
+    "aubury",
+    "Great! Now, do want to buy some runes?"
+   ]
+  ],
+  "bjStock": [
+   [
+    "seller",
+    "I've only got one model in stock at the moment. It's a Willow Blackjack which I'd be willing to let go for 600 gold coins."
+   ]
+  ],
+  "bjAskAgain": [
+   [
+    "seller",
+    "Hello. Could I interest you in a Blackjack?"
+   ],
+   [
+    "player",
+    "Look will you create a larger variety of blackjacks or not?"
+   ],
+   [
+    "seller",
+    "I don't know."
+   ],
+   [
+    "player",
+    "What do I have to do to convince you that you should make a larger variety?"
+   ],
+   [
+    "seller",
+    "Well I suppose if you could demonstrate to me that they weren't up to the job."
+   ]
+  ],
+  "bjPsst": "Psst... [player name] Come here.",
+  "reminderBlackjacks": [
+   [
+    "ali",
+    "In Pollnivneach go and talk to the blackjack seller. Convince him to supply me with his produce."
+   ],
+   [
+    "player",
+    "Any ideas how I should go about that?"
+   ],
+   [
+    "ali",
+    "You're a bright chap. I'm sure you'll work something out."
+   ]
+  ],
+  "reminderEnd": [
+   [
+    "player",
+    "I'll get to it right away."
+   ]
+  ],
+  "reminderSiamun": [
+   [
+    "player",
+    "Who did you want me to talk to again?"
+   ],
+   [
+    "ali",
+    "Go see Siamun in Sophanem about some clothes."
+   ],
+   [
+    "player",
+    "Right, so I'll go see Siamun of Sophanem."
+   ],
+   [
+    "ali",
+    "Good, good."
    ]
   ]
  },
@@ -997,58 +1170,10 @@
     "Is there any chance of getting you to look up a merchant to supply me?"
    ]
   ],
-  "reminderSiamun": [
-   [
-    "player",
-    "Who did you want me to talk to again?"
-   ],
-   [
-    "ali",
-    "Go see Siamun in Sophanem about some clothes."
-   ],
-   [
-    "player",
-    "Right, so I'll go see Siamun of Sophanem."
-   ],
-   [
-    "ali",
-    "Good, good."
-   ]
-  ],
   "reminderWho": [
    [
     "player",
     "Who did you want me to talk to again?"
-   ]
-  ],
-  "reminders": [
-   [
-    "ali",
-    "Could you talk to your friend Aubury in Varrock about supplying me with runes?"
-   ],
-   [
-    "player",
-    "Hmm, that could work out quite well. Varrock is always quite busy, so I might try to get a couple of other things done while I'm there."
-   ],
-   [
-    "ali",
-    "Don't tarry there too long, I'm quite anxious to get a rune store open before anyone else in this area."
-   ],
-   [
-    "ali",
-    "In Pollnivneach go and talk to the blackjack seller. Convince him to supply me with his produce."
-   ],
-   [
-    "player",
-    "Any ideas how I should go about that?"
-   ],
-   [
-    "ali",
-    "You're a bright chap. I'm sure you'll work something out."
-   ],
-   [
-    "player",
-    "I'll get to it right away."
    ]
   ],
   "yaSoon": [
@@ -1107,12 +1232,6 @@
     "Don't worry, I'll get to it."
    ]
   ],
-  "bjSellerHello": [
-   [
-    "seller",
-    "Hello. Could I interest you in a Blackjack?"
-   ]
-  ],
   "bjUrchinAfter": [
    [
     "urchin",
@@ -1149,34 +1268,6 @@
     "Pity, maybe we can do it again sometime."
    ]
   ],
-  "siaWhatPelt": [
-   [
-    "player",
-    "What do you mean by animal pelt?"
-   ],
-   [
-    "siamun",
-    "Just get me 3 cowhides, 3 wolf or snake skins or the shearings of 3 sheep. Simpler still get me 3 pots of dye and, remember, I won't accept banknotes."
-   ],
-   [
-    "player",
-    "Ok, I'll get you the materials."
-   ],
-   [
-    "siamun",
-    "Unless you've got the materials on you?"
-   ]
-  ],
-  "siaNo": [
-   [
-    "player",
-    "Ummm.. No."
-   ],
-   [
-    "siamun",
-    "Keh! Come back when you have what I need."
-   ]
-  ],
   "siaWhatAgain": [
    [
     "player",
@@ -1201,46 +1292,6 @@
     "Ok."
    ]
   ],
-  "siaDyeAsk": [
-   [
-    "player",
-    "Hello Siamun."
-   ],
-   [
-    "siamun",
-    "Hello adventurer. How are sales going?"
-   ],
-   [
-    "player",
-    "Not too bad, Ali was well impressed by the reaction and demand they had initially but he's a little concerned about how the sales have dropped off of recent."
-   ],
-   [
-    "siamun",
-    "Hmmm... Maybe I could produce a different range of products."
-   ],
-   [
-    "siamun",
-    "I'll tell you what, get me 3 pots of dye and I'll change the type of garments I'm sending to Ali and, remember, I won't accept banknotes."
-   ]
-  ],
-  "siaAfter": [
-   [
-    "siamun",
-    "Hello adventurer. Have you checked with Ali M whether my garments are selling or not?"
-   ],
-   [
-    "player",
-    "Not yet, I have a few things to do first."
-   ],
-   [
-    "siamun",
-    "Well I would be very much obliged it you could have a talk with him sooner rather than later, I'm not all that sure of the trustworthiness of those carpet men."
-   ],
-   [
-    "player",
-    "Don't worry, I'll get to it."
-   ]
-  ],
   "siaTwo": [
    [
     "player",
@@ -1250,14 +1301,21 @@
     "siamun",
     "Unless you've got the materials on you?"
    ]
-  ]
- },
- "oursScenes": {
-  "bjKnockedOut": [
+  ],
+  "reminderAubury": [
    [
-    "box",
-    "The blackjack seller knocks you out cold. You wake up a little while later with a sore head."
+    "ali",
+    "Could you talk to your friend Aubury in Varrock about supplying me with runes?"
+   ],
+   [
+    "player",
+    "Hmm, that could work out quite well. Varrock is always quite busy, so I might try to get a couple of other things done while I'm there."
+   ],
+   [
+    "ali",
+    "Don't tarry there too long, I'm quite anxious to get a rune store open before anyone else in this area."
    ]
   ]
- }
+ },
+ "oursScenes": {}
 }

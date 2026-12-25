@@ -2,7 +2,8 @@
 
 The plugin's units: `Roof` (the roof instance, entrance, bell, exit and hits), `Fight` (the
 normal four phases and their hazards), `Combat` (the normal attacks), `Kills` (deaths, loot and
-kill count), `Echo` (the Leagues VI Echo's entry) and `EchoFight` (the Echo encounter).
+kill count), `CombatAchievements` (the tasks the fight decides: [docs/combat-achievements.md](../../../../docs/combat-achievements.md)), `Retrieval` (the magical chest that keeps a death's items:
+[docs/gravestones.md](../../../../docs/gravestones.md#the-grotesque-guardians-magical-chest)), `Echo` (the Leagues VI Echo's entry) and `EchoFight` (the Echo encounter).
 
 ## The Echo (Leagues VI)
 

@@ -252,6 +252,9 @@ function handIn(event) {
 
 function onItemOnNpc(event) {
   if (event.handled || !bookIds.has(event.itemId)) return;
+  const request = { player: event.player, npcId: event.npcId, closed: false };
+  api.emitCustomEvent("content:closed", request);
+  if (request.closed) return;
   handIn(event);
 }
 

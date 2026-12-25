@@ -573,16 +573,21 @@ test("a script's account setup is its default plan: default-<script> holds it, t
   const defaults = Plans.list().filter((plan) => plan.id.startsWith("default-"));
   assert.ok(defaults.length >= 4);
   for (const plan of defaults) assert.ok(ids.has(plan.rows[0].script), `${plan.id} names a script that exists`);
-  Host.host.scripts = new Map([["bounty_hunter", { params: {} }], ["last_man_standing", { params: { mode: { type: "choice", default: "casual" } } }]]);
-  const coins = [{ inventory: [["Coins", 300000]] }];
-  assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {} }), coins, "the script's default plan");
+  Host.host.scripts = new Map([["pvp_fighter", { params: {} }], ["bounty_hunter", { params: {} }], ["last_man_standing", { params: { mode: { type: "choice", default: "casual" } } }]]);
+  const fighter = Plan.expandSetup({ script: "pvp_fighter", params: {} })[0];
+  assert.deepEqual(fighter.quests, { all: "complete" });
+  assert.equal(fighter.postQuestEquipment, true);
+  assert.deepEqual(Plan.expandSetup({ script: "pvp_fighter", params: {}, players: true }), []);
+  const draw = { postQuestEquipment: true, quests: { all: "complete" }, pvpKit: { band: null, game: "bounty_hunter", index: null, profile: null, style: null } };
+  const coins = [{ inventory: [["Coins", 300000]] }, draw];
+  assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {} }), coins, "the script's default plan (coins, quests and the plan's kit draw)");
   assert.deepEqual(Plan.expandSetup({ script: "last_man_standing", params: {} }), []);
   assert.equal(Plan.expandSetup({ script: "last_man_standing", params: { mode: "highstakes" } })[0].skills.agility, 70);
   assert.deepEqual(Plan.expandSetup({ script: "roam", params: {}, setup: { skills: { attack: 5 } } }), [{ skills: { attack: 5 } }], "no default plan: the row's own");
   assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {}, setup: { skills: { attack: 5 } } }), [...coins, { skills: { attack: 5 } }], "the row goes on top");
   assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {}, players: true }), [], "players ask for it");
   assert.deepEqual(Plan.expandSetup({ script: "bounty_hunter", params: {}, players: true, setup: ["default", { skills: { attack: 5 } }] }), [...coins, { skills: { attack: 5 } }]);
-  assert.throws(() => require("../plugins/player-sdk/Script.PlayerSdk").defineBotScript({ id: "x", name: "x", setup: {}, run() {} }), /no setup/);
+  assert.throws(() => require("../plugins/player-sdk/runtime/Script.PlayerSdk").defineBotScript({ id: "x", name: "x", setup: {}, run() {} }), /no setup/);
 });
 
 test("a plan deployed again is a copy of its own: market_1, market_2; stopping a plan stops every copy", () => {
@@ -641,7 +646,7 @@ test("only plans have categories; every shipped plan has one; a script's solo pl
 test("plan-params changes a run's script parameters live: its bots, and the rows a trigger logs later bots in with; the saved plan stays", () => {
   setup();
   const control = (action, args = {}) => Control.actions[action](args);
-  const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
+  const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
   const roam = Scripts.defineBotScript({ id: "roam_params", name: "Roam", params: { radius: { type: "number", default: 1, min: 0, max: 99 } }, style: "tick", tick() {} });
   const players = new Map();
   Host.entryOf = (name) => {

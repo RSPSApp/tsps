@@ -143,7 +143,7 @@ function ghastSwing(trek, npc, target) {
   }
   const damage = Common.randomInt(0, GHAST_MAX_HITS[tierIndex(trek)]);
   npc.performAnimation(new Animation(npc.getDefinition().getAttackAnim()));
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
 }
 
 /** Whether `npc` (of any size) stands next to `target`. */
@@ -348,6 +348,17 @@ function nailBeastDrops({ killer, npc }) {
   if (Math.random() < 1 / NAIL_BEAST_DROPS.curvedBone[1]) drop(NAIL_BEAST_DROPS.curvedBone[0], 1);
 }
 
+/** Adds what fits in the inventory and leaves the rest on the floor under the player. */
+function giveOrDrop(player, itemId, amount) {
+  const inventory = player.getInventory();
+  const fits = Math.min(amount, inventory.getFreeSlots());
+  if (fits > 0) inventory.adds(itemId, fits);
+  const ground = Common.api.getItemOnGroundManager();
+  for (let i = fits; i < amount; i++) {
+    ground.registerLocation(player, new Common.core.Item(itemId, 1), player.getLocation().clone(), undefined, lootOptions(player, itemId));
+  }
+}
+
 function skinSnake(event) {
   const { player, npc } = event;
   const trek = Trek.trekOf(player);
@@ -358,7 +369,7 @@ function skinSnake(event) {
   }
   player.performAnimation(new Common.core.Animation(SKIN_ANIMATION));
   trek.despawn(npc);
-  player.getInventory().adds(Common.data.items.templetrek_swamp_snake_hide, Common.randomInt(...SNAKE_HIDES));
+  giveOrDrop(player, Common.data.items.templetrek_swamp_snake_hide, Common.randomInt(...SNAKE_HIDES));
   return true;
 }
 

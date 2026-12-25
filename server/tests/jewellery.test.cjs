@@ -238,7 +238,7 @@ test("the worn Rub on an uncharged piece says it has no charges, as the inventor
     inventoryClick(player, piece, "Rub");
     const inventoryLine = player.messages.pop();
     player.inventory.setItem(0, new Item(-1, 0));
-    player.equipment.setItem(Equipment.AMULET_SLOT, piece);
+    player.equipment.setItem(itemId === ItemIds.COMBAT_BRACELET ? Equipment.HANDS_SLOT : Equipment.AMULET_SLOT, piece);
     // No option name on the event: the handler reads the worn option from the cache, as a real click does.
     assert.equal(equippedClick(player, piece, 2).handled, true, `item ${itemId}`);
     assert.equal(player.messages.at(-1), inventoryLine);

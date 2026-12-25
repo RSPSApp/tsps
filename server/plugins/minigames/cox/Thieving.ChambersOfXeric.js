@@ -103,7 +103,8 @@ class ThievingRoom extends Raid.Room {
     const raiders = this.raid.scale;
     this.needed = raiders === 1 ? 30 : 16 * raiders;
     const thieving = [...this.raid.players].reduce((sum, player) => sum + Shared.baseLevel(player, "THIEVING"), 0);
-    this.pointsCap = Math.max(4500, Math.floor(thieving / 6) * 150);
+    // Not `pointsCap`: that is the room's combat points, which the raid sets as it starts.
+    this.grubPointsCap = Math.max(4500, Math.floor(thieving / 6) * 150);
   }
 
   /** Where the awake scavenger stands nobody walks (the tiles are marked its tiles as floor). */
@@ -216,7 +217,7 @@ class ThievingRoom extends Raid.Room {
         this.trough.object = Shared.replaceObject(this.map, this.trough.object ?? object, OBJECT.TROUGH_FULL);
       }
     });
-    const points = Math.max(0, Math.min(this.pointsCap - this.grubPoints, amount * POINTS_PER_GRUB));
+    const points = Math.max(0, Math.min(this.grubPointsCap - this.grubPoints, amount * POINTS_PER_GRUB));
     this.grubPoints += points;
     this.raid.addPoints(player, points);
   }
@@ -234,7 +235,9 @@ class ThievingRoom extends Raid.Room {
     }
     Shared.animate(player, 536);
     const lockpick = ITEM.LOCKPICKS.some((id) => Shared.has(player, id));
-    if (Math.random() >= openChance(Shared.level(player, "THIEVING"), lockpick)) return true;
+    const rolled = { player, success: Math.random() < openChance(Shared.level(player, "THIEVING"), lockpick) };
+    Shared.api().emitCustomEvent("thieving:roll", rolled);
+    if (!rolled.success) return true;
     Shared.later(player, 1, () => this.openChest(player, object, at));
     return false;
   }
@@ -267,7 +270,7 @@ class ThievingRoom extends Raid.Room {
       return;
     }
     const amount = Math.min(grubsFound(Shared.level(player, "THIEVING")), GRUB_CAP - held);
-    player.sendMessage("Some cavern grubs have hatched; you take them.");
+    Shared.spam(player, "Some cavern grubs have hatched; you take them.");
     Shared.give(player, ITEM.GRUBS, amount);
     Shared.addXp(player, "THIEVING", GRUB_XP[amount - 1] ?? GRUB_XP[0]);
     this.chests.set(at, { object: Shared.replaceObject(this.map, object, OBJECT.CHEST_GRUBS), relockAt: this.raid.ticks + Shared.random(...RELOCK_TICKS) });

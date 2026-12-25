@@ -19,9 +19,10 @@
  *   and no one can enter once it has started.
  */
 
+const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
-const { Raid } = require("./RaidState.ChambersOfXeric");
+const { Raid, raidOf } = require("./RaidState.ChambersOfXeric");
 const Storage = require("./Storage.ChambersOfXeric");
 
 // rsprox captures: the board's buttons (contents, 0-1) and party rows (list, 0-39) and the party
@@ -162,11 +163,15 @@ function viewedParty(player) {
   return party && Parties.all().includes(party) ? party : null;
 }
 
-/** The party of the viewer's own channel, for the leader's buttons; null with a reason given. */
+/** The party of the viewer's own channel, for the leader's buttons; null if they don't lead one. */
 function ownParty(player) {
   const party = Parties.partyOf(player);
   if (!party) {
     Shared.statement(player, "That party is no longer recruiting.");
+    return null;
+  }
+  if (!party.isLeader(player)) {
+    openParty(player, party);
     return null;
   }
   return party;
@@ -320,6 +325,11 @@ function clickPartyButton(event) {
 
 function enterChambers(event) {
   const { player } = event;
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player, name: "Great Olm", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
+  if (Entering.refused(player)) return true;
   if (!player.getAttribute(Shared.ATTR.WARNED)) {
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -327,6 +337,8 @@ function enterChambers(event) {
       new ActionDialogue(1, {
         execute: () => Shared.options(player, "Select an Option",
           "Accept warning and proceed.", () => {
+            // Answered late: the entrance is only here, and not for someone already inside.
+            if (!Shared.onMount(player) || raidOf(player)) return;
             player.setAttribute(Shared.ATTR.WARNED, true);
             enterChambers(event);
           },
@@ -347,10 +359,6 @@ function enterChambers(event) {
     return true;
   }
   party.raid ??= new Raid(party);
-  if (party.raid.stage !== 0) {
-    player.sendMessage("The raid has already been started.");
-    return true;
-  }
   if (!party.isLeader(player) && !party.raid.players.size && channel.rankOf(player) < channel.ranks.General) {
     Shared.statement(player, "Only Generals and above may enter the raid before the party leader.");
     return true;
@@ -361,16 +369,24 @@ function enterChambers(event) {
 
 // ---------------------------------------------------------------- leaving the channel
 
-/** A raider who leaves the chat-channel leaves the party (and the raid, if inside it). */
+/**
+ * A raider who leaves the chat-channel leaves the party (and the raid, if inside it). A logout takes them out of the channel
+ * too, but login puts them back: while anyone is inside its raid, the party waits for a leader who only logged out.
+ */
 function leftChannel({ player, channelKey }) {
   const party = Parties.partyForChannel(channelKey);
   if (!party) return;
+  const loggedOut = player.isLoggingOut?.() === true;
+  // Not coming in any more, and their place is free.
+  if (party.raid?.firstIn === player) party.raid.firstIn = null;
   if (party.raid?.players.has(player)) {
-    party.raid.leave(player);
+    // Logged out in the fade on their way in: the raid's map never saw them, so nothing has told the raid yet.
+    if (loggedOut) party.raid.playerLeftArea(player, true);
+    else party.raid.leave(player);
     return;
   }
   if (!party.isLeader(player)) return;
-  if (Parties.appointLeader(party, player)) return;
+  if (party.raid?.leaderGone(player, loggedOut)) return;
   if (Shared.onMount(player)) Shared.raidMessage(player, "You are no longer eligible to lead the party.");
   Parties.disband(party);
 }

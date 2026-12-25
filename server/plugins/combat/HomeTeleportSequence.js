@@ -86,6 +86,9 @@ const DEFAULT_CAST = { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK };
 /** The cast each player has running: a new cast replaces it (see the top of this file). */
 const running = new WeakMap();
 
+/** Whether the player's cast is under way: until it locks nothing else marks them as teleporting. */
+const isCasting = (player) => running.get(player)?.isRunning() === true;
+
 /** Enabled home teleport animations, a bitmask in the picker's bit order (varp 4560); bit 0 is the default. */
 const TOGGLES_ATTRIBUTE = "home-teleport:animation-toggles";
 
@@ -104,6 +107,28 @@ const COSMETIC_CASTS = new Map([
     steps: [[1, 9209, 2025], [4, 9210, 2026], [7, 9211, 2027], [10, 9212, 2028], [13, 9213, 2029], [16, 9214, 2030]],
     lockTick: 16,
     landTick: 19,
+  }],
+  // Trailblazer Reloaded: home_teleport_human_fire_1..5, with league_4_home_teleport_spotanim_3..5
+  // (their sequences are spotanim_fire_3..5), chained; lands at the Wiki's 21 ticks.
+  [7, {
+    steps: [[1, 8811], [4, 8812], [9, 8813, 2619], [14, 8815, 2620], [18, 8817, 2621]],
+    lockTick: 18,
+    landTick: 20,
+  }],
+  // Raging Echoes: home_teleport_human_echoes_1..5 with vfx_league_5_home_teleport_01..05, chained;
+  // lands at the Wiki's 21 ticks.
+  [8, {
+    steps: [[1, 11875, 3180], [4, 11876, 3181], [9, 11877, 3182], [14, 11878, 3183], [18, 11879, 3184]],
+    lockTick: 18,
+    landTick: 20,
+  }],
+  // Demonic Pacts: leagues_6_home_teleport_player_01..08 with spotanim_01..08, chained; lands at the
+  // Wiki's 23 ticks.
+  [10, {
+    steps: [[1, 13764, 3755], [4, 13766, 3756], [7, 13768, 3757], [10, 13770, 3758], [13, 13772, 3759],
+      [16, 13774, 3760], [19, 13776, 3761], [22, 13817, 3762]],
+    lockTick: 22,
+    landTick: 23,
   }],
 ]);
 
@@ -249,4 +274,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

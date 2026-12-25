@@ -39,6 +39,7 @@ const Patterns = require("./SolPatterns.Colosseum");
 const Hazards = require("./Hazards.Colosseum");
 const Effects = require("./ModifierEffects.Colosseum");
 const Hud = require("./Hud.Colosseum");
+const EchoSol = require("./Echo.Colosseum");
 const Waves = require("./Waves.Colosseum");
 const DIALOGUES = require("../../../data/definitions/npc-dialogues.json")["Sol Heredit"].variants;
 
@@ -424,6 +425,14 @@ function land(run) {
   });
   const npc = run.spawnEnemy({ id: SOL, ...LANDING });
   if (!npc) return;
+  // Raging Echoes' Echo Sol Heredit: the normal Sol with the Wiki's Echo profile (Echo.Colosseum). A session that
+  // no longer holds (the orb is gone) ends the run rather than fighting an undressed Sol.
+  const echo = run.echoToken ? EchoSol.configure(run, npc) : false;
+  if (run.echoToken && !echo) {
+    run.player.sendMessage("The Echo could not be summoned.");
+    run.end("left");
+    return;
+  }
   npc.performAnimation(new Animation(ANIM.land));
   npc.performGraphic(gfx(GFX.land, 15));
   npc.faceTile?.(Shared.loc(LANDING_FACE));
@@ -450,9 +459,9 @@ function land(run) {
   npc.setMovementSteps?.(RUN_STEPS);
   run.solFight = {
     npc, phase: 0, forced: "spear", last: null, second: false, specialCooldown: 0,
-    crystals: [], laserCooldown: LASER.minCooldown, enragedSandIn: SAND.enragedEvery, grapple: null,
+    crystals: [], laserCooldown: LASER.minCooldown, enragedSandIn: SAND.enragedEvery, grapple: null, echo,
     maxHitUntil: -1, triple: null, queued: null,
-    achievements: { onlyAllowedWeapons: true, ran: false, perfectFootwork: true },
+    achievements: { onlyAllowedWeapons: true, ran: false, perfectFootwork: true, saluted: new Set() },
   };
   // Capture: the fade clears and busy (12393) and the minimap come back on the landing tick; the
   // camera shakes on the next one (+7) on all three axes and is released four ticks later (+10).
@@ -713,6 +722,7 @@ function grabLanded({ hit }) {
 
 /** A slot clicked while he grapples: the item stays on, and the click is the player's answer. */
 function defend(event) {
+  if (event.replacement) return; // Wearing something else is not a click on the worn item (Wiki).
   const { Animation } = Shared.core();
   const run = require("./Run.Colosseum").runOf(event.player);
   const fight = run?.solFight;
@@ -885,7 +895,9 @@ function placeSand(run, tiles) {
  * special in progress is never cut into.
  */
 function phaseDue(fight) {
-  return fight.phase + 1 < PHASES.length && fight.npc.getHitpoints() <= PHASES[fight.phase + 1].hp;
+  // The Echo's phases come at the same percentages of its 1,725 hitpoints (Wiki: "the regular phase change HP percentages").
+  const scale = fight.echo ? fight.npc.getMaxHitpoints() / PHASES[0].hp : 1;
+  return fight.phase + 1 < PHASES.length && fight.npc.getHitpoints() <= PHASES[fight.phase + 1].hp * scale;
 }
 
 function transition(run, fight) {
@@ -894,6 +906,8 @@ function transition(run, fight) {
   tell(run, line(PHASES[fight.phase].variant));
   Hud.phaseChanged(run);
   if (fight.phase === ENRAGED) fight.laserCooldown = LASER.enragedCooldown;
+  // Echo: after each phase change healing totems rise (Wiki); the last phase's stand in the corners.
+  if (fight.echo) Hazards.echoTotems(run, fight.phase === ENRAGED);
   fight.npc.getTimers?.().registers(TimerKey.FREEZE, 5);
   fight.forced = "spear";
   fight.queued = null;
@@ -929,7 +943,17 @@ function patrol(run, crystal) {
   if (run.waveTicks < crystal.busyUntil || run.waveTicks % CRYSTAL_STEP_TICKS !== 0) return;
   const here = tileOf(crystal.npc);
   let target = crystal.data.ends[crystal.end];
-  if (sameTile(here, target)) {
+  // Echo: the first crystal keeps lining up with the player along its edge (Wiki: the orbs "line up with the player more
+  // aggressively, with at least one of them constantly following"). Ours: the first, one tile a step.
+  if (run.solFight?.echo && run.solFight.crystals[0] === crystal) {
+    const [ax, ay] = crystal.data.along;
+    const ends = crystal.data.ends;
+    const at = tileOf(run.player);
+    target = ax
+      ? { x: Math.min(Math.max(at.x, Math.min(ends[0].x, ends[1].x)), Math.max(ends[0].x, ends[1].x)), y: here.y }
+      : { x: here.x, y: Math.min(Math.max(at.y, Math.min(ends[0].y, ends[1].y)), Math.max(ends[0].y, ends[1].y)) };
+    if (sameTile(here, target)) return;
+  } else if (sameTile(here, target)) {
     crystal.end = (crystal.end + 1) % crystal.data.ends.length;
     target = crystal.data.ends[crystal.end];
   }
@@ -981,7 +1005,8 @@ function tick(run) {
     fight.npc.setMobileInteraction?.(run.player);
   }
   Hud.tick(run);
-  if (fight.phase === ENRAGED && --fight.enragedSandIn <= 0) {
+  // Echo: the pools come every 3 ticks from the start, as the enraged phase's do (Wiki).
+  if ((fight.phase === ENRAGED || fight.echo) && --fight.enragedSandIn <= 0) {
     fight.enragedSandIn = SAND.enragedEvery;
     placeSand(run, Patterns.sandTargets(tileOf(run.player), 1, run.random, (tile) => Hazards.hasSand(run, tile)));
   }
@@ -1021,7 +1046,8 @@ function defeated(run) {
     if (run.solFight === fight) tell(run, lastWords);
   });
   const player = run.player;
-  player.setAttribute(ATTR.KILLS, (Number(player.getAttribute(ATTR.KILLS)) || 0) + 1);
+  // An Echo kill is its own count (Progress.EchoBosses), not the normal Sol's.
+  if (!run.echoToken) player.setAttribute(ATTR.KILLS, (Number(player.getAttribute(ATTR.KILLS)) || 0) + 1);
 }
 
 /**
@@ -1110,4 +1136,4 @@ module.exports.cleared = cleared;
 module.exports.method = method;
 module.exports.nextAttack = nextAttack;
 module.exports.SPECIAL_GAP = SPECIAL_GAP;
-module.exports._test = { hurtBySolAttack, method, AOE };
+module.exports._test = { hurtBySolAttack, method, AOE, phaseDue, patrol, tileOf };

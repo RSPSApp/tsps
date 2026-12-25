@@ -26,7 +26,7 @@ baseMethod.type = () => CombatType.MELEE;
 baseMethod.handleAfterHitEffects = () => {};
 
 const core = {
-  CombatType, CombatMethod, Equipment, ItemIdentifiers, Misc,
+  CombatType, CombatMethod, Equipment, ItemIdentifiers, Misc, Bank: {},
   Flag: require("../dist/game/model/Flag").Flag,
   Graphic: require("../dist/game/model/Graphic").Graphic,
   BonusManager: { update() {} }, CombatFactory: { MELEE_COMBAT: baseMethod },
@@ -38,6 +38,7 @@ const core = {
 
 BloodFury.register({
   core,
+  persistAttribute() {},
   onServerStartup: (handler) => handler(),
   getBonusManager: () => ({ update() {} }),
   getCombatFactory: () => ({ MELEE_COMBAT: baseMethod }),

@@ -21,14 +21,16 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `PartnerStore.Slayer.js` | The partnerships, both sides in one file (`data/saves/slayer-partners.json`) |
 | `Helper.Slayer.js` | The Slayer helper overlay: opened by the gem's Check, an assignment or a task kill |
 | `Rewards.Slayer.js` | The Slayer Rewards interface |
-| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses |
+| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses; monsters only harmed with an item worn or carried |
 | `CaveHorror.Slayer.js` | Cave horrors' scream and magical melee |
 | `WallBeast.Slayer.js` | Wall beasts' grab, the helmet repelling it, and the beast going back into the wall |
+| `WarpedCreatures.Slayer.js` | Warped terrorbirds' shots and bites, and ringing the crystal chime |
 | `SlaughterBracelet.Slayer.js` | Bracelet of slaughter effects, shared charges, Check and Break |
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
+| `Molanisk.Slayer.js` | Molanisks on their walls, and the Slayer bell that brings them down |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
-| `Keys.Slayer.js` | Brimstone and Larran's keys from Konar's and Krystilia's task kills |
+| `Keys.Slayer.js` | Brimstone and Larran's keys and the Slayer's enchantment from Konar's and Krystilia's task kills |
 | `NotedDrops.Slayer.js` | Duly Noted: noted mithril bars from mithril dragons on assignment |
 
 ## From the cache
@@ -57,8 +59,12 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 
 - **`slayer-masters.json`:** each master's names, requirements and points per task (Wiki, Slayer
   Master), the streak multipliers, the NPCs of the Boss task's bosses, and the sub-tasks whose
-  monsters carry their parent's task id (fever spiders, metal dragons, araxytes), and the quests
-  each task needs (Wiki, Slayer task).
+  monsters carry their parent's task id (fever spiders, metal dragons, araxytes), the monsters the
+  Wiki lists for a task but the cache gives another one, or none (the revenants and the death wing for Ghosts,
+  zogres, skogres and mogres for Ogres, frenzied ice trolls for Trolls, and the skeleton hellhounds
+  of In Search of the Myreque, Vet'ion and Calvar'ion for Hellhounds), and the quests each task
+  needs (Wiki, Slayer task). An entry is a name, or an NPC id where a monster that doesn't count
+  shares the name: the Nightmare Zone's Skeleton Hellhound (6387) gives nothing.
 - **Diary points:** a master's `diaryPoints` replace its points per task once that diary tier is
   complete (asked with `diary:is-complete`): Nieve and Steve give 15 with the elite Western
   Provinces Diary, Konar 20 with the elite Kourend & Kebos Diary. The streak milestones multiply
@@ -70,6 +76,9 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 
 ## Client state
 
+- **Combat bracelet:** a charged one tells its wearer the count every 10 kills ([Wiki](https://oldschool.runescape.wiki/w/Combat_bracelet)),
+  as the count changes to a multiple of 10 ([recorded](https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2879#t2877)).
+  Unrecorded, so silent: a partner's kill, and extra credit that steps over a multiple of 10.
 - **Task:** varps `slayer_count`, `slayer_target`, `slayer_count_original` and `slayer_area`;
   varbits `slayer_master` and `slayer_target_bossid`.
 - **Progress:** varbits `slayer_points`, `slayer_tasks_completed` and
@@ -188,11 +197,48 @@ matches one of a table's items multiplies that table's chance (a league's booste
 is asked first on `slayer:superior-spawn` { player, npc, unlocked, chance }: Bigger and Badder's
 bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always holds.
 
+### Superiors waiting and leaving
+
+- **Waiting:** a superior stands where it appeared until its player attacks it, except the Dreadborn Araxyte, which
+  attacks first (Wiki, Superior slayer monster; `attacksFirst` in `slayer-superiors.json`). The Wiki calls the
+  Basilisk Sentinel aggressive too, but the four recorded waited 14 to 17 ticks for their player's own attack (rsprox
+  227/01862, ticks 10626, 12402, 13538 and 13696).
+  In the recordings a King kurask stood 22 ticks (rsprox 971176, tick 28282) and an Abhorrent spectre 87 (921943,
+  tick 1665) before their players swung. The King kurask and the Ancient custodian are aggressive in the NPC data, but
+  start no fight as superiors. A goading potion still turns one on the player.
+- **Someone else's:** attacking another player's superior is refused with "That is not your superior creature." (Wiki;
+  rsprox 227/01862, tick 11449, and 227/910263).
+- **Ignored:** it leaves after 200 ticks (2 minutes) without a hit from its player: seven that were never attacked
+  left exactly 200 ticks after they appeared (rsprox 911856, 911884, 912038, 912123, 920480, 920866, 921402), and
+  one 200 ticks after the last hit on it (921119, ticks 19429 and 19629). A hit already on its way lands first, so
+  a killing one still counts (ours, also when its player is gone).
+- **Left behind:** every 50 ticks (30 seconds) it looks for its player, and leaves if they have logged out, died or
+  gone (Wiki, Mod Ash). A player back before that finds it still there and still theirs, also after logging in again
+  (Wiki, update of 1 November 2017).
+- **One at a time:** while a player's superior stands, their kills bring no other, though two may appear on the same
+  tick (Wiki).
+- **Ours:** the 50 ticks count from when it appeared, and a player more than 15 tiles away, or on another plane, has
+  left it.
+
 ### Kills
 
 - **Counting:** a kill counts when the monster counts for the task. Konar's kills must be in her
   area, and Krystilia's in the Wilderness.
 - **XP:** a monster's hitpoints in Slayer XP.
+- **Shared by two players** (Wiki, Slayer/Experience table): half the XP goes to the player who dealt the most
+  damage and half to the one who attacked last, each rounded down to one decimal; one who did both gets it all.
+  Recordings agree: half the XP and one kill off the task for the last hit without the loot (rsprox 922948 tick 7867)
+  and for a player who got the loot (900105 tick 18241).
+  - **Attacked last** is the last attack made, not the last to land: a 0 counts, also while another player's arrow is
+    still in the air. Burns, poison, recoil and thralls are no attack. `Combat.getLastToAttack`, sent with the death
+    event as `lastToAttack`. Like damage, an attack counts for 60 seconds, and until its player leaves the world (ours).
+  - **Each player's own task:** the kill takes one off each task it counts for, with that player's bracelet, unlocks
+    and roll for a superior (Wiki, Superior slayer monster: any player with partial credit). A half whose player has no
+    task for the monster goes to nobody.
+  - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key or a Slayer's
+    enchantment (ours).
+  - **Ironmen** another player helped get half at most, even with the most damage and the last attack: `docs/ironman.md`.
+    Content can lower a player's share the same way, on `slayer:kill-share` `{ player, damagers, share }`.
 - **Counted as the task's by an encounter** (`slayer:on-task-match`: the Fight Caves' monsters on a
   TzTok-Jad task, the Inferno's on a TzKal-Zuk one): the monster's hitpoints in Slayer XP, added to
   the task's XP for its completion line, and no kill taken off the task (Wiki, Slayer task/TzHaar:
@@ -204,7 +250,27 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   for Larran's). Monsters with a Slayer level are 20% likelier, and Larran's keys a further 15%
   inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
-  a brimstone key from every superior kill, on task or not.
+  a brimstone key from every superior kill, on task or not. A key is part of the kill's own loot, first in it, so
+  whatever hears of that loot hears of the key: the loot tracker and the chat's loot messages (rsprox 2960 tick 1149,
+  main game: "Untradeable drop: Brimstone key", and the key first in the kill's loot tracker entry; so on all 182 kills
+  with a key in rsprox 3329 and 821, Grid Master event worlds, and rsprox.com 387b0757f46c45e29ae209dbb689dc90 tick
+  4567, a Deadman world, for Larran's).
+  It is rolled on `npc-drops:add`, before the kill is credited, and lies where the loot does: the Alchemical Hydra's
+  comes 10 ticks after the Slayer credit, Vorkath's 6. A plugin that rolls a monster's loot itself on its death asks for
+  it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). A Wilderness boss's
+  lair is told of its other drops, not of a key: rsprox 829 tick 2901 (Artio) and 3376 tick 2796 (Venenatis) tell its
+  owner alone. Where the loot comes later than the death (the Maggot King's, Araxxor's and the Royal Titans' corpses, a
+  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told.
+- **Slayer's enchantment ([Wiki](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment), from Mod Ash):** a kill that
+  counts for a Krystilia task may also drop one, on a roll of its own beside Larran's key: 1 in 320 - floor(0.8 x
+  hitpoints), hitpoints counted to 300 (so 1 in 80 at best), and 1 in 30 from a boss (NPC param 1361, which marks the ten
+  bosses whose pages say so). A Slayer level, the cave or a superior changes nothing. rsprox 1545 tick 6262 (main game)
+  shows one land after a bear's bones and before its meat and fur, so it comes second in the loot (no other recording
+  found shows one beside other drops); rsprox.com c16ac862f61549bda93b1ec202095cef tick 4956 (a Deadman world, on
+  Krystilia's task) tells the loot tracker of a giant spider's. `NpcDrops` strips the Wiki's rows for it from the
+  imported tables: the level 130 bandit's, which dropped it on any kill, and the ent's, which isn't in use (the ent's
+  loot is in the trunk it leaves). Leagues' `slayer:keys-anywhere` gives keys only: rsprox 820, 821, 829, 3376 and 3395
+  (Grid Master event worlds) tell the loot tracker of 6,798 kills with 121 Larran's keys and no enchantment.
 - **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their
   mithril bars noted while they count for the assignment, whether it is mithril dragons or metal
   dragons. A bonus that only counts them as on task does not note the bars.
@@ -212,6 +278,7 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 ### Cave horrors
 
 Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
+[Cave abomination](https://oldschool.runescape.wiki/w/Cave_abomination),
 [Witchwood icon](https://oldschool.runescape.wiki/w/Witchwood_icon) and
 [Magical melee](https://oldschool.runescape.wiki/w/Magical_melee); rsprox captures 4053 and 4066
 (Leagues VI), 3279 (an event world) and 1846 (Leagues V). `CaveHorror.Slayer.js`.
@@ -229,8 +296,38 @@ Sources: Wiki [Cave horror](https://oldschool.runescape.wiki/w/Cave_horror),
   attack. The kick is the horror's own attack animation (4234/4235 in the captures).
 - **Regular attacks are magical melee:** accuracy rolls against the player's Magic defence, and
   Protect from Melee blocks them (Wiki: Magical melee).
-- **Not built:** the Wiki says the scream also hits players standing beside the horror who are not
-  already in combat with it; no capture shows it. Cave abominations are not covered.
+- **The scream hits everyone beside the horror:** "any players standing next to the cave horror not already in combat
+  with it", even in a single-way area (Wiki). It is the same scream for them: a tenth of their base Hitpoints level, a
+  regular roll with the icon, 0 with Protect from Melee. Ours: "next to" counts corners, and it starts no fight with
+  them: no auto-retaliation, and their own fight goes on. I found no recording of it. Whatever spares the horror's target from
+  a hit spares them (a teleport under way, Spear Wall). Their hit is settled as the horror screams, before their clicks
+  of that tick, so a prayer or teleport clicked on that very tick is too late for them; the target's is in time.
+- **The cave abomination,** its superior (7401), has the same scream and magical melee (Wiki), but the icon nullifies its scream, for
+  its target and for anyone beside it; its other attack still gets through. It has the horror's animations and
+  sound (rsprox.net 75, ticks 35031-35084 and 35145-35207, and 4066). It attacks every 4 ticks (Wiki), after a scream too: seven
+  of nine waits after one in 75, a Leagues V world, where most of the ordinary horror's are 4 as well; the horror keeps its page's 5.
+
+### Molanisks
+
+Ten molanisks cling to the walls of the Dorgesh-Kaan South Dungeon as locs of the map (22545), on the
+Wiki's ten places (`Molanisk.Slayer.js`, `molanisks.json`). Ringing a Slayer bell within 3 tiles of one
+(Wiki), with the 39 Slayer to fight it, brings it down: the loc plays the jump that starts from its pose
+(6019) and becomes the empty wall (22544), and the molanisk attacks the ringer. A monster already
+fighting them stops (Wiki), and in single combat no longer holds them. Other monsters are kept off until
+the molanisk has them, for 8 ticks at most.
+
+- No recording on rsprox.net or rsprox.com shows a molanisk, on a wall or off it: the ids are the cache's,
+  by their reference names. One shows the bell rung, elsewhere and by another player (rsprox.com
+  `f0c60b96fa0b4c73b4d2818a718b2f39`, revision 242, tick 80): the animation 6083, and no sound or message
+  for the player watching.
+- **Left out:** the bell's chat message. The Wiki mentions that there is one ("resounding loudly
+  throughout the cavern"), not its words.
+- It is aggressive towards the player who rang (Wiki) and leaves everyone else alone, as somebody below 39
+  Slayer could not fight it off. When its ringer leaves it goes home. Another player who attacks it has a
+  fight.
+- **Ours:** a ring calls none while one is already out for that player; below 39 Slayer nothing comes
+  down; the 8 ticks above; it climbs back 20 ticks after it was last fought, and is on its wall again
+  20 ticks after it died or left (Wiki: "relatively quickly").
 
 ### Wall beasts
 
@@ -266,10 +363,52 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
 - **Its normal attacks** are ordinary: a player who took the helmet off mid-fight is not punished
   (Wiki: "Once it has started attacking normally, it can no longer grab the player's head,
   allowing a black mask to be used").
-- **Not built:** the `level_change` (combat level 49) update the transformation sends; the Wiki's
-  "killing one wall beast will respawn the others"; the 5-tick wait before the second grab in
+- **Coming back early** (Wiki): killing one brings back every other that is dead, as it leaves the
+  world; the one by the entrance (3162, 9574) comes back when a player enters the caves, by the rope or a
+  teleport. The rest wait out their ordinary respawn, the killed one included. A league world did it differently:
+  in rsprox.net 75 (Leagues V, revision 227) one beast is killed five times and is back on the very tick it is
+  removed each time (11848, 11899, 11949, 11992, 12035). No recording of a kill in the main game was found, so
+  the main game's rule is kept, and a league world here gives its usual faster respawn.
+- **Not built:** the Wiki's other way back, an uninterruptible animation begun while the beast dies, after which it
+  "will respawn instantly"; the `level_change` (combat level 49) update the transformation sends; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
+
+### Warped creatures
+
+The Poison Waste Dungeon has 36 warped terrorbirds and 15 warped tortoises (`npc-spawns.json`). Their
+tiles are the Wiki's. Two recordings show the dungeon: rsprox 1694 (revision 226, ticks 3918-4240) and
+rsprox.com `2325d95e5ef64b31aebeca3c6ba4ca78` (revision 243, ticks 5732-6287, called 2325d95e here). In each
+of them the creatures of the chambers around the quest's fight stand exactly on those tiles and the others
+near them, which gives each tile its terrorbird id. One tortoise the Wiki puts on the upper floor (1476,
+4237) is on the lower one in both. The Path of Glouphrie's fight has its own three birds (12499-12501),
+which are not spawned with the world. They wait in the last chamber, behind the metal gate 49889 (1506,
+4319, upper floor), which lets the player through and shuts (`Doors.plugin.js`, rsprox 1694 tick 4073,
+2325d95e tick 6001). It works from both sides, during the quest and after it. Live moves the fight to a
+copy of the chamber, with its own gate out (49891, Escape); there is no copy here.
+
+- **Crystal chime:** without one in the inventory they take no damage (Wiki). `slayer-gear.json`'s
+  `needsCarried`, applied where a hit is queued, so it pays no combat XP either. Ours: no message, since
+  no recording or page has one, and the same rule for the two superiors.
+- **Terrorbirds** (`warped-creatures.json`) shoot from up to 8 tiles and bite next to their target. An
+  attack stopped by the right protection prayer makes them change style; one that can't reach a player
+  after Protect from Missiles stops attacking (Wiki). They find players from 8 tiles and never become
+  tolerant (Wiki, Mod Ash).
+- **How hard:** the Wiki gives one max hit, 10, and 16 for the quest's birds and the superior. The formula
+  for an NPC's max hit gives those numbers for their Strength, so they are the bite's. A shot's comes from
+  the Ranged level by the same formula: 5, and 8 for the quest's birds. Both recordings stay under it: 119
+  shots of the quest's birds at a player without ear protection never did more than 8 (2325d95e, ticks
+  6007-6286), and a player in a Slayer helmet took no more than 2, half of 5, from the others (1694). The
+  superior has no recording and follows the same rule (8).
+- **Ear protection:** earmuffs or a Slayer helmet halve the shots' max hit (Wiki, Mod Ash), to 2 and 4.
+  Without them the shots get through Protect from Missiles (Wiki, The Path of Glouphrie).
+- **Ours:** next to an unprayed player they bite 4 times in 5 (28 of 35 in 1694); a fifth of a shot gets
+  through the prayer without ear protection, so at most 1 (27 of 27 shots did nothing in 2325d95e, and a
+  fifth is the least that leaves anything of a 5); the tortoises' attack is silent, as neither recording has
+  one fighting back; recoil and Vengeance still hurt them without the chime.
+- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19), and its tar.
+- **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
+  The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 
 ### Protective gear
 
@@ -283,10 +422,10 @@ the monster's unprotected damage and drains the listed stats.
   for 20-30, drains current Attack and Defence by 90% and the player shouts "Argh! My eyes!". Protected,
   its max hit is 6.
 - **Fever spider** (Wiki, Fever spider): without Slayer gloves it hits for 12.5% of the Hitpoints
-  level (the infobox's 1-12). Not done: the disease it also gives (Wiki, Disease: an 8 hitsplat that
-  falls by 1 every 1.5 minutes, draining a skill every 18 seconds) because player disease is not
-  modelled and the Wiki lists no messages for it. No recording shows an unprotected sourhog or
-  fever spider hit.
+  level (the infobox's 1-12) and diseases them for 40, five times the 8 the Wiki's Disease page gives.
+  rsprox.net 3034 (revision 231, a normal world) tick 64: the hit of 12, "You have become diseased!" and the
+  varp at 40 on one tick. Ours: a repeated hit puts the varp back to 40 without starting the 30-tick drain
+  over, or a spider's attacks would keep it from ever draining. No recording shows an unprotected sourhog hit.
 
 ### Bracelet of slaughter
 
@@ -376,6 +515,9 @@ its task-kill path now calls.
   Both numbers are asked first on `slayer:task-reward` { player, master, freeTasks, multiplier }
   (Mortimer's completions ask too): a listener may lower the free tasks or multiply the points
   (a league's tier passive, [server/docs/leagues.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/leagues.md)).
+- **A Boss task** also gives 5,000 Slayer XP as it ends, however short it was
+  ([Wiki](https://oldschool.runescape.wiki/w/Boss_Slayer)), but not to a Slayer partner who killed no boss for it (Wiki, Slayer § Changes).
+  Ours: the completion line's XP stays what the kills gave. No recording on rsprox.net or rsprox.com shows a Boss task end.
 
 ### Other rules
 
@@ -480,6 +622,7 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     distances), and in the same private instance or both outside one;
   - the partner's task isn't done, and the monster counts for it (Konar's area, Krystilia's
     Wilderness included).
+  Partners who split the kill's XP (§ Kills) have each had it counted already, so neither is credited again.
   The partner's credit is one kill: none of the killer's unlocks or bracelets, and no XP — Slayer XP
   stays the killer's (Wiki). A slaughter bracelet that keeps its wearer's count still lets the kill
   count for the partner. A partner who has finished cannot contribute to the other's task (Wiki).
@@ -529,9 +672,7 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
 - **Not built:** showing how many kills a partner has on the current task; a partner's bracelets
   activating on a kill whose XP is split between the two (Wiki — tsps credits a kill to one player);
   the Slayer helper opening for a partner's kill (it redraws from the varps if already open; no
-  source says it opens). The changelog's "5,000 XP boss task bonus needs the player's own boss
-  kills" has nothing to act on: tsps doesn't pay that bonus yet. Offers don't check the target's
-  ignore list; no source says whether live does.
+  source says it opens). Offers don't check the target's ignore list; no source says whether live does.
 
 ## Captured messages (rsprox captures)
 
@@ -580,6 +721,12 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     "Nothing interesting happens.";
   - Disassemble: "You disassemble your Slayer helm." (spam, sound 2241), the mask, the components and
     the head;
+  - the Tztok, Vampyric and Tzkal colours come from Laidee Gnonock and Ghommal
+    ([combat-achievements.md](combat-achievements.md#a-slayer-helmets-look)), and have no head to give back;
+  - the Radiant colour is made with the Purifying sigil and 2,500 aether runes on an Oathplate helmet, any
+    imbued copy included, and Revert makes it Oathplate again (`OrnamentKits.plugin.js`); Disassemble gives
+    the demonic quill back with the components, never the runes (Wiki, Radiant slayer helmet). Ours: that
+    Revert stops at the Oathplate helmet;
   - the Soul Wars imbued mask makes the Soul Wars imbued helmet, and its recolours stay Soul Wars
     copies.
 - **Black mask Uncharge** (recording 2767, ticks 37-39): on Black mask (10) the chatbox asks
@@ -594,9 +741,12 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   Achievement rewards), refused when the points would pass the cap. Any other mask, a scroll imbue
   or one imbued before the mark, gives a scroll of imbuing back, refused with no room for it. No
   recording shows it, so it asks with the plain masks' prompt, plays sound 2672 and sends no line.
-  The Soul Wars ids (zeal) aren't built.
+  A Soul Wars mask gives back its Zeal Tokens and an Emir's Arena one its scroll, asked with "Remove the
+  imbue?" (`ScrollOfImbuing.plugin.js`).
 - **Finishing items:** the gargoyle's "The gargoyle cracks apart." and the zygomite's "The Zygomite
   is covered in fungicide. It bubbles away to nothing!"
+- **Who a finished kill is credited to** (ours; no source found): whoever had the kill at the last damage, however
+  long the monster then waits for its item. Kill credit otherwise forgets damage after a minute.
 - **Finishing thresholds** (Wiki pages Rockslug and Desert Lizard): a bag of salt finishes a
   rockslug at 4 or fewer hitpoints, an ice cooler a desert lizard below 5. Used above that, the bag
   or cooler is consumed with no effect.
@@ -637,6 +787,12 @@ Konar's lines are the Wiki's.
 
 - **Below a master's requirements:** the master's line.
 - **Slayer helmet:** the full-inventory line for Disassemble.
+- **Preset copies** (untradeable, unbankable): "Preset items cannot be used for this." for a preset mask, part,
+  scroll of imbuing, recolour's head or helmet used on another item, for Disassemble on a preset helmet and for
+  Uncharge on a preset black mask (i), so none of them becomes a plain item. A preset black mask's imbue paid for
+  in Nightmare Zone points is still refunded; a preset helmet's stays spent, as it can't be taken apart. A clicked
+  preset scroll, head or helmet is always refused. For a clicked preset part or mask the plain copy may be used
+  instead, if there is one; otherwise it is refused too.
 - **Drains:** where the Wiki only says "greatly reduced", unprotected drains take 10% of the level
   per hit.
 - **Gem:** its Activate gives the same answer as Check (live opens the master's chat, recording
@@ -678,7 +834,7 @@ end=49 OP1`) and script 1584's arguments — the 50 names in order, a kills arra
 which the server's cache (242) runs as script 9525. Rsprox 4083 (recorded on 237.1) passes the same
 call 54 rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
 and the Reset flags follow its length rather than a fixed 49. A row is a Slayer task id, attributed
-the way the task system attributes a kill: the NPC's param 50, or the task's named monsters in
+the way the task system attributes a kill: the NPC's param 50, or the task's listed monsters in
 `slayer-masters.json` (`taskNpcs`) — Fever spiders, Brine rats, Brutal black dragons and Araxytes
 carry another value there (4, 3, 27, 4), so their rows count through the named list alone. A name
 filter splits a row where live splits one task into several (Basilisk knights out of
@@ -693,10 +849,6 @@ Streak (`slayer:kill-log-bases`), the boss log's model.
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
   the generic line, as for the other masters.
-- **Slayer helmet:** reinforced goggles in the helmet (assembling leaves them in the inventory, so
-  Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
-  making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** killerwatts, fever spiders, harpie bug swarms and mogres.
-  Zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
+- **Equipment and monsters:** zygomites don't regenerate. Slayer Partners don't show a partner's kill count (Slayer Partners
   above).

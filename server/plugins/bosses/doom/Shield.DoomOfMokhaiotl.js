@@ -112,22 +112,25 @@ class ShieldPhase {
     }
   }
 
-  /** A hit on the shield: demonbane only, always landing, and it resets the charge. */
+  /** A hit now being rolled at the shield: anything but demonbane does nothing, told as it is made (capture). */
+  immune(attacker, silent = false) {
+    if (!this.up || (attacker?.isPlayer?.() && isDemonbane(attacker))) return false;
+    if (!silent) attacker?.sendMessage?.(SHIELD.message);
+    return true;
+  }
+
+  /**
+   * A hit landing on the shield: demonbane, always for something, or any shot that was in flight as it
+   * went up (rsprox_transcripts/235/03340.txt: a 135 a tick after it took 135 points). It resets the charge.
+   */
   hit(hit) {
+    if (hit.getBlockedDamage?.() !== undefined) return;
     const attacker = hit.getAttacker?.();
-    if (!this.up) {
-      for (const part of hit.getHits()) part.setDamage(0);
-      hit.updateTotalDamage();
-      return;
+    if (attacker?.isPlayer?.() && isDemonbane(attacker)) {
+      for (const part of hit.getHits()) part.setDamage(Math.max(1, part.getDamage()));
     }
-    if (!attacker?.isPlayer?.() || !isDemonbane(attacker)) {
-      for (const part of hit.getHits()) part.setDamage(0);
-      hit.updateTotalDamage();
-      attacker?.sendMessage?.(SHIELD.message);
-      return;
-    }
-    for (const part of hit.getHits()) part.setDamage(Math.max(1, part.getDamage()));
     hit.updateTotalDamage();
+    if (hit.getTotalDamage() <= 0) return;
     this.run.boss.setDisplayedHealth?.(this.shieldHealth(this.points - hit.getTotalDamage()));
     this.damage(hit.getTotalDamage());
     if (this.up) this.restartCharge(true);

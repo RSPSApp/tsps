@@ -51,6 +51,27 @@ assert.ok(cut.canvas.width <= widget.width + 12, "and no more than it");
 // Drawn at the widget's centre minus offsetX: the cut is centred on it.
 assert.ok(Math.abs(cut.offsetX - cut.canvas.width / 2) <= 4, `centred (offset ${cut.offsetX} of ${cut.canvas.width})`);
 
+// One drawn far outside its own small widget (The Feud's safe, 330:1, 32 by 32) keeps the cap's size: cut to the
+// widget, all but a small square of the open safe vanished.
+const lastFrame = factory.getSeqTypeLoader().load(1883).frameIds.length - 1;
+const openSafe = renderer.applySequence(
+    factory.getModelLoader().getModel(6039)!.light(factory.getTextureLoader(), 64, 768, -50, -10, -50), 1883, lastFrame);
+const safe = renderer.renderModelExtents(openSafe, { xan2d: 41, yan2d: 2036, zan2d: 0, zoom2d: 207, offsetX2d: 0, offsetY2d: 0 },
+    6039, canvas(), { width: 32, height: 32 });
+assert.ok(safe.canvas.width > 500 && safe.canvas.height > 300, `the open safe (${safe.canvas.width}x${safe.canvas.height})`);
+
+// The snow (interface 167) rises from a widget one pixel high at the bottom of the screen: cut to the
+// cap around it, snow fell on the lower half only. With the screen's reach given it covers it all.
+(globalThis as any).document = { createElement: canvas };
+const snow = { zoom2d: 82, offsetY2d: 20, sequenceId: 1489, sequenceFrame: 20 };
+const half: any = renderer.renderToCanvasExtents(4961, snow, 512, 1);
+assert.ok(half.offsetY <= 518, `the cap's reach above the widget (${half.offsetY})`);
+const full: any = renderer.renderToCanvasExtents(4961, { ...snow, screenAbove: 1300, screenBelow: 512 }, 512, 1);
+assert.ok(full.offsetY >= 1000 && full.offsetY <= 1306, `up to the top of the screen (${full.offsetY})`);
+let flakes = 0;
+for (let i = 3; i < full.canvas.width * 600 * 4; i += 4) if (full.canvas.pixels[i] > 0) flakes++;
+assert.ok(flakes > 1000, `snow in the upper part (${flakes} pixels)`);
+
 // A model within the cap is untouched by its widget.
 const small = { ...params, zoom2d: 2000 };
 const plain = renderer.renderModelExtents(model, small, 16240, canvas());

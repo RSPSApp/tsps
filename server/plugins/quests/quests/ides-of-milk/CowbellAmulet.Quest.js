@@ -1,4 +1,5 @@
 /** Cowbell amulet: Wiki mechanics; Ring/no-air statements and sounds from rsprox 4153. */
+const BankCharges = require("../../../items/BankCharges");
 const { plainAmount, takePlain, PRESET_TEXT } = require("../../../items/PoweredStaff");
 module.exports = function attachCowbellAmulet(api) {
   const { Item, ItemIdentifiers: I, Equipment, DialogueChainBuilder, StatementDialogue, ItemStatementDialogue,
@@ -126,6 +127,10 @@ module.exports = function attachCowbellAmulet(api) {
 
   api.onItemAction("Cowbell amulet", { Ring: ring, Charge: charge, Teleport: teleport, Check: check, Uncharge: uncharge });
   api.onItemOnItem(chargeWithRune, { noted: false });
+  BankCharges.register(api, {
+    group: 9644, attribute: "bank-charges:cowbell-amulet", max: MAX_CHARGES, materials: [["AIR_RUNE", 1]],
+    read: charges, write: (item, count, player) => setCharges(player, item, count),
+  });
   api.onCustomEvent("equipment:changed", showEquippedCharges);
   api.onPlayerLogin(showEquippedCharges);
 };

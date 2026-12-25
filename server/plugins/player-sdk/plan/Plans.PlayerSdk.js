@@ -3,8 +3,8 @@
 // The plan store and engine behind sdk.plan (Plan.PlayerSdk): named sets of deployments started and
 // stopped together. A plan is
 //
-//   { id, name, description?, variables?, trigger?, auto?, onDeath?, onKill?,
-//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain?, onDeath?, onKill? }
+//   { id, name, description?, variables?, trigger?, auto?, onDeath?, onKill?, onOutOfFood?,
+//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain?, onDeath?, onKill?, onOutOfFood?, <BOT_FLAGS>? }
 //          | { script, players: [names], params?, minutes? }] }
 //
 // A row with `players` runs the script on players already online (real ones too); a row with
@@ -32,7 +32,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { choiceKey } = require("../Script.PlayerSdk");
+const { choiceKey } = require("../runtime/Script.PlayerSdk");
 const Llm = require("./Llm.PlayerSdk");
 
 const MAX_ROWS = 12;
@@ -50,10 +50,12 @@ const CATEGORIES = Object.freeze(["skilling", "combat", "quests", "minigames", "
 const NEAR_WILDERNESS_PLAYERS = "wilderness-players";
 const MAX_NEAR_COUNT = 1000;
 const KEEP_EVERY_TICKS = 8;
+/** How often a run's `randomEvents` and `fullSpeed` are put on its bots: a new bot or a live edit has them within this many ticks. */
+const BOT_RULES_EVERY_TICKS = 5;
 const EMPTY_REGION_MS = 60_000;
 const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
 
-// The plans the server ships with: the folder the BotScripts plugin names (useShipped), read once. Each plan is
+// The plans the server ships with: the folder the BotScripts plugin names (useShipped), read at the start and on a reload (Plan.prepareShipped). Each plan is
 // one JSON file (a plan object, `requires` listing the scripts, triggers and generators it needs), so a plan
 // can be packaged, added or removed on its own.
 let shippedFile = null;
@@ -71,19 +73,29 @@ function planFiles(folder) {
     .flatMap((entry) => entry.isDirectory() ? planFiles(path.join(folder, entry.name)) : entry.name.endsWith(".json") ? [path.join(folder, entry.name)] : []);
 }
 
-function defaults() {
-  if (!shipped) {
-    const plans = [];
-    if (shippedFile) {
-      for (const file of planFiles(shippedFile)) {
-        const plan = JSON.parse(fs.readFileSync(file, "utf8"));
-        if (plans.some((other) => other.id === plan.id)) fail(`Shipped plan ${plan.id} is in two files (${path.basename(file)})`);
-        plans.push(plan);
-      }
+/** The shipped plans as their files are now. */
+function readShipped() {
+  const plans = [];
+  for (const file of shippedFile ? planFiles(shippedFile) : []) {
+    let plan;
+    try {
+      plan = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (error) {
+      fail(`${path.basename(file)}: ${error.message}`);
     }
-    shipped = deepFreeze(plans);
+    if (plans.some((other) => other.id === plan?.id)) fail(`Shipped plan ${plan.id} is in two files (${path.basename(file)})`);
+    plans.push(plan);
   }
-  return shipped;
+  return deepFreeze(plans);
+}
+
+function defaults() {
+  return (shipped ??= readShipped());
+}
+
+/** The shipped plans read again (readShipped), in the place of the ones there were. */
+function replaceShipped(plans) {
+  shipped = plans;
 }
 
 function deepFreeze(value) {
@@ -458,6 +470,8 @@ const ON_DEATH = Object.freeze(["regear", "restore", "restock", "return", "stop"
 const ON_KILL = Object.freeze(["restore", "restock"]);
 /** Ticks a bot must stay out of combat after a kill (and after any attack on it) before `onKill` runs: 30 seconds at 600 ms. */
 const KILL_QUIET_TICKS = 50;
+/** How often the plan looks for bots that have run out of food (`onOutOfFood`). */
+const FOOD_EVERY_TICKS = 10;
 
 /**
  * `onDeath` checked: a list of "regear" (the row's `setup` again), "restore" (the loadout the bot logged in with, at full health), "return" (back to the row's location), "stop" (the bot leaves the
@@ -477,12 +491,57 @@ function normalizeOnDeath(given, where) {
   return out;
 }
 
-/** `noBotDrops` checked: true or false (or nothing: undefined, the option is not set at that level). */
-function normalizeNoBotDrops(given, where) {
+/** What a failing script does when nothing says: start again after these waits (the last repeats), give up after this many in a row. */
+const DEFAULT_RETRY = Object.freeze({ max: 6, backoffSeconds: Object.freeze([5, 15, 30, 60]) });
+const MAX_RETRIES = 1000;
+const MAX_BACKOFF_SECONDS = 3600;
+const MAX_BACKOFF_STEPS = 10;
+
+/**
+ * `retry` checked: `{ max?, backoffSeconds? }` (or nothing: undefined, the option is not set at that level). `max` is how many
+ * failures in a row end the bot's run (1-${MAX_RETRIES}); `backoffSeconds` is the wait before each next start (a list, or one
+ * number; the last wait repeats). Either alone is fine: the other keeps its default.
+ */
+function normalizeRetry(given, where) {
   if (given === undefined || given === null) return undefined;
-  if (typeof given !== "boolean") fail(`${where}: noBotDrops is true or false`);
-  return given;
+  if (typeof given !== "object" || Array.isArray(given)) fail(`${where}: retry is { max, backoffSeconds }`);
+  const unknown = Object.keys(given).filter((key) => key !== "max" && key !== "backoffSeconds");
+  if (unknown.length) fail(`${where}: retry has max and backoffSeconds, not ${unknown.join(", ")}`);
+  const out = {};
+  if (given.max !== undefined) {
+    if (!Number.isInteger(given.max) || given.max < 1 || given.max > MAX_RETRIES) fail(`${where}: retry.max is a whole number 1-${MAX_RETRIES}`);
+    out.max = given.max;
+  }
+  if (given.backoffSeconds !== undefined) {
+    const list = [].concat(given.backoffSeconds);
+    if (!list.length || list.length > MAX_BACKOFF_STEPS || list.some((seconds) => typeof seconds !== "number" || !(seconds >= 1) || seconds > MAX_BACKOFF_SECONDS)) {
+      fail(`${where}: retry.backoffSeconds is 1-${MAX_BACKOFF_STEPS} numbers, each 1-${MAX_BACKOFF_SECONDS} seconds`);
+    }
+    out.backoffSeconds = list;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
+
+/**
+ * The on/off options for a run's bots, each on a row, the plan or a script's default plan and off unless one of them says true:
+ * `noBotDrops` (a bot's kill of a bot pays no currency), `publicBotLoot` (what such a kill leaves goes public, as a player's does),
+ * `randomEvents` (they get random events) and `fullSpeed` (they get every game turn, idle with nobody near too).
+ */
+const BOT_FLAGS = ["noBotDrops", "publicBotLoot", "randomEvents", "fullSpeed"];
+
+/** The on/off options `given` sets, checked: only those that are there (one that is not set is left to the next level). */
+function normalizeBotFlags(given, where) {
+  const out = {};
+  for (const flag of BOT_FLAGS) {
+    if (given[flag] === undefined || given[flag] === null) continue;
+    if (typeof given[flag] !== "boolean") fail(`${where}: ${flag} is true or false`);
+    out[flag] = given[flag];
+  }
+  return out;
+}
+
+/** A run's own copy of its plan's on/off options (null: not set). */
+const runFlags = (plan) => Object.fromEntries(BOT_FLAGS.map((flag) => [flag, plan[flag] ?? null]));
 
 /**
  * `onKill` checked: what the plan does for a bot that has killed a player, once it has been out of combat for a while: "restore" (the
@@ -497,6 +556,17 @@ function normalizeOnKill(given, where) {
     if (entry && typeof entry === "object" && !Array.isArray(entry) && Object.keys(entry).join() === "restock" && entry.restock && typeof entry.restock === "object" && !Array.isArray(entry.restock)) return { restock: { ...entry.restock } };
     return fail(`${where}: onKill action ${JSON.stringify(entry)} is not restore or { restock: { ...an account setup } }`);
   });
+}
+
+/**
+ * `onOutOfFood` checked: what the plan does for a bot that has eaten the last of the food it logged in with, once it has been out of
+ * combat as long as after a kill: "restore", "return" and/or `{ restock: <an account setup> }`. Nothing given: undefined.
+ */
+function normalizeOnOutOfFood(given, where) {
+  if (given === undefined || given === null || given === false) return undefined;
+  const list = Array.isArray(given) ? given : [given];
+  if (!list.length || list.length > 4) fail(`${where}: onOutOfFood is 1-4 actions (restore, return, restock)`);
+  return list.map((entry) => (entry === "return" ? entry : normalizeOnKill([entry], `${where} (onOutOfFood)`)[0]));
 }
 
 // The longest a player row's run may last: a day.
@@ -523,14 +593,16 @@ function normalizeLeaf(row, where, known, declared) {
     }
     const onDeath = normalizeOnDeath(row.onDeath, where);
     const onKill = normalizeOnKill(row.onKill, where);
-    const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
+    const onOutOfFood = normalizeOnOutOfFood(row.onOutOfFood, where);
+    const flags = normalizeBotFlags(row, where);
+    const retry = normalizeRetry(row.retry, where);
     // How long the run on each player lasts (a player run otherwise stops after the runner's default, 10 minutes).
     let minutes;
     if (row.minutes != null) {
       minutes = Number(row.minutes);
       if (!Number.isFinite(minutes) || minutes <= 0 || minutes > MAX_MINUTES) fail(`${where}: minutes must be more than 0 and at most ${MAX_MINUTES}`);
     }
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(noBotDrops !== undefined ? { noBotDrops } : {}) };
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(onOutOfFood ? { onOutOfFood } : {}), ...flags, ...(retry ? { retry } : {}) };
   }
   // `minutes` is a player row's: new bots stay for the plan's run, so a bot row that names one is refused, not silently ignored.
   if (row.minutes != null) fail(`${where}: minutes is for a row of players (players: [names]); bots stay for the run`);
@@ -553,8 +625,11 @@ function normalizeLeaf(row, where, known, declared) {
   if (onDeath) out.onDeath = onDeath;
   const onKill = normalizeOnKill(row.onKill, where);
   if (onKill) out.onKill = onKill;
-  const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
-  if (noBotDrops !== undefined) out.noBotDrops = noBotDrops;
+  const onOutOfFood = normalizeOnOutOfFood(row.onOutOfFood, where);
+  if (onOutOfFood) out.onOutOfFood = onOutOfFood;
+  Object.assign(out, normalizeBotFlags(row, where));
+  const retry = normalizeRetry(row.retry, where);
+  if (retry) out.retry = retry;
   if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
   if (Array.isArray(row.names) && row.names.length) out.names = row.names.map(String).slice(0, max);
   if (row.activity) out.activity = String(row.activity).slice(0, 32);
@@ -578,7 +653,9 @@ function normalize(given, known = {}) {
   const trigger = normalizeTrigger(given.trigger, id, known, variables);
   const onDeath = normalizeOnDeath(given.onDeath, `Plan ${id}`);
   const onKill = normalizeOnKill(given.onKill, `Plan ${id}`);
-  const noBotDrops = normalizeNoBotDrops(given.noBotDrops, `Plan ${id}`);
+  const onOutOfFood = normalizeOnOutOfFood(given.onOutOfFood, `Plan ${id}`);
+  const flags = normalizeBotFlags(given, `Plan ${id}`);
+  const retry = normalizeRetry(given.retry, `Plan ${id}`);
   if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
   const scopes = new Set();
   const tidy = (list, scope, prefix, depth) => list.map((row, index) => {
@@ -618,7 +695,9 @@ function normalize(given, known = {}) {
     ...(trigger ? { trigger } : {}),
     ...(onDeath ? { onDeath } : {}),
     ...(onKill ? { onKill } : {}),
-    ...(noBotDrops !== undefined ? { noBotDrops } : {}),
+    ...(onOutOfFood ? { onOutOfFood } : {}),
+    ...flags,
+    ...(retry ? { retry } : {}),
     rows: tidied,
   };
 }
@@ -795,7 +874,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   const name = nextInstanceName(plan);
   if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
-  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null, noBotDrops: plan.noBotDrops ?? null };
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null, onOutOfFood: plan.onOutOfFood ?? null, ...runFlags(plan), retry: plan.retry ?? null };
   const problems = [];
   // A run with a trigger waits: nothing logs in until the trigger sees what it waits for.
   if (trigger) {
@@ -1110,9 +1189,11 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
   return done;
 }
 
-const keeper = { died: new Set(), dead: new Map(), kills: new Map() };
+/** How long a death settled at its start still withholds: the death task lasts seven ticks. */
+const WITHHELD_TICKS = 20;
+const keeper = { died: new Set(), dead: new Map(), kills: new Map(), fed: new WeakSet(), ranOut: new WeakSet(), withheld: new WeakMap(), publicLoot: new WeakMap(), ruled: new Map() };
 
-/** The shipped or saved plan that sets a script up by default (`default-<script>`): it may carry `onDeath` and `onKill` for every run of that script. */
+/** The shipped or saved plan that sets a script up by default (`default-<script>`): it may carry `onDeath`, `onKill` and `onOutOfFood` for every run of that script. */
 const scriptDefault = (script) => (script ? list().find((plan) => plan.id === `default-${String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32)}`.slice(0, 48)) ?? null : null);
 const regionKey = (tile) => `${tile.z ?? 0}:${tile.x >> 6}:${tile.y >> 6}`;
 
@@ -1199,22 +1280,78 @@ function keepPlans(S, deps, nowMs = Date.now()) {
   keeper.died.clear();
 }
 
+/** Whether a player is fighting, or has been attacked in the last 50 ticks. */
+function inCombat(player) {
+  const combat = player.getCombat?.();
+  return !!combat && !!(combat.getTarget() || combat.getAttacker() || combat.ticksSinceAttacked() < KILL_QUIET_TICKS || combat.getHitQueue().hasIncomingPlayerHit());
+}
+
+/** The value of an `onKill` or `onOutOfFood` list for a row's bots: the row's, else the run's, else the script's default plan's. */
+const listFor = (record, row, option) => row?.[option] ?? record[option] ?? scriptDefault(row?.script)?.[option];
+
+/**
+ * One pass over the runs that say `onOutOfFood`: a bot seen with food that has none left and is out of combat gets their actions, once.
+ * While it waits for a kill's `onKill` those go first; if they brought food, only the return is left to do.
+ */
+function runOutOfFood(S, deps, isFood = (id) => require("../data/Data.PlayerSdk").gameData().isFood(id)) {
+  for (const [, record] of state.deployed) {
+    const lists = new Map();
+    for (const bot of [...(record.bots ?? [])]) {
+      const row = rowOfBot(record, bot);
+      if (!lists.has(row)) lists.set(row, listFor(record, row, "onOutOfFood"));
+      const list = lists.get(row);
+      if (!list?.length) continue;
+      const player = S.resolve(S.playerNamed(bot));
+      if (!player || player.isRegistered?.() === false || player.isDyingReturn?.() || player.getHitpoints?.() <= 0) continue;
+      const killPending = keeper.kills.has(bot.toLowerCase());
+      let actions = list;
+      if (player.getInventory().getItems().some((item) => item && item.getId() > 0 && isFood(item.getId()))) {
+        keeper.fed.add(player);
+        if (!keeper.ranOut.has(player) || killPending || inCombat(player)) continue;
+        actions = list.filter((action) => action === "return");
+      } else {
+        if (!keeper.fed.has(player)) continue;
+        if (killPending) keeper.ranOut.add(player);
+        if (killPending || inCombat(player)) continue;
+        keeper.fed.delete(player);
+      }
+      keeper.ranOut.delete(player);
+      try {
+        outOfFood(S, deps, record, row, bot, actions);
+      } catch (error) {
+        S.log("plan_onoutoffood_failed", { player: bot, error: error.message });
+      }
+    }
+  }
+}
+
+/** Carries out `onOutOfFood` for one bot. A roaming row's bot (`near`) that got out of the Wilderness has no place to return to: it is replaced, as after a death. */
+function outOfFood(S, deps, record, row, bot, list) {
+  if (row?.near && list.includes("return") && !S.wildernessTile(S.location(S.playerNamed(bot)))) {
+    keeper.died.add(bot.toLowerCase());
+    return;
+  }
+  const home = row?.near ? null : row?.location ?? record.at;
+  for (const action of list) {
+    if (action === "restore") deps.restore?.(bot);
+    else if (action === "return") {
+      if (home && typeof home === "object") deps.setup({ username: bot, setup: { teleport: { x: home.x, y: home.y, z: home.z ?? 0 } }, script: row?.script, params: row?.params });
+    } else deps.setup({ username: bot, setup: action.restock, script: row?.script, params: row?.params });
+  }
+}
+
 /** One pass over the bots waiting to be restored after a kill: those that have been out of combat long enough get their `onKill` actions. */
 function runKills(S, deps) {
   for (const [key, kill] of [...keeper.kills]) {
     const player = S.resolve(kill.killer);
-    if (!player || player.isRegistered?.() === false) { keeper.kills.delete(key); deps.restoreWait?.(kill.name, false); continue; }
+    if (!player || player.isRegistered?.() === false) { keeper.kills.delete(key); continue; }
     if (S.worldCycle() < kill.at || player.isDyingReturn?.() || player.getHitpoints?.() <= 0) continue;
-    const combat = player.getCombat?.();
-    if (combat && (combat.getTarget() || combat.getAttacker() || combat.ticksSinceAttacked() < KILL_QUIET_TICKS || combat.getHitQueue().hasIncomingPlayerHit())) continue;
+    if (inCombat(player)) continue;
     keeper.kills.delete(key);
     try {
       runKill(kill.name, deps);
     } catch (error) {
       S.log("plan_onkill_failed", { player: kill.name, error: error.message });
-    } finally {
-      // A failed restock must not leave the fighter waiting: release it either way, once.
-      deps.restoreWait?.(kill.name, false);
     }
   }
 }
@@ -1229,16 +1366,31 @@ function startKeeper(S, deps) {
     const name = victim ? S.name(victim) : null;
     if (!name) return;
     keeper.died.add(name.toLowerCase());
-    if (keeper.kills.delete(name.toLowerCase())) deps.restoreWait?.(name, false);
+    keeper.kills.delete(name.toLowerCase());
+    const dead = S.resolve(victim);
+    if (dead) keeper.ranOut.delete(dead);
     if (deathActions(name)) keeper.dead.set(name.toLowerCase(), { name, victim, since: Date.now() });
     // onKill: a bot of a run that names it has killed a player; it runs once the bot has been out of combat long enough.
     const killerName = killer ? S.name(killer) : null;
     if (killerName && killer !== victim && S.resolve(victim)?.isPlayer?.() && killActions(killerName)) {
       keeper.kills.set(killerName.toLowerCase(), { name: killerName, killer, at: S.worldCycle() + KILL_QUIET_TICKS });
-      deps.restoreWait?.(killerName, true);
     }
   });
   // noBotDrops: the death's currency is not paid or dropped to a bot that kills a bot (the game's own two hooks, answered from the plan).
+  // It is settled as the death begins, on the killing blow (the death task's `player:death-began`): the run ending
+  // before or while the death plays out does not change it.
+  S.on("player:death-began", ({ player, killer }) => {
+    if (killer && player && killer !== player && S.isBot(killer) && S.isBot(player) && noBotDrops(S.name(killer))) {
+      keeper.withheld.set(player, { killer, until: S.worldCycle() + WITHHELD_TICKS });
+    }
+    // publicBotLoot is settled there too, either way: one death's drops are all public or all the killer's.
+    if (killer && player && killer !== player && S.isBot(killer) && S.isBot(player)) {
+      keeper.publicLoot.set(player, { killer, until: S.worldCycle() + WITHHELD_TICKS, allowed: botFlag(S.name(killer), "publicBotLoot") });
+    }
+  }, { live: true });
+  S.on("player-death:bot-loot", (event) => {
+    if (lootGoesPublic(S, event.killer, event.player)) event.public = true;
+  }, { live: true });
   S.on("player-death:allow-loot", (event) => {
     if (withholdsCurrency(S, event.killer, event.player, event.itemId)) event.allow = false;
   }, { live: true });
@@ -1251,6 +1403,8 @@ function startKeeper(S, deps) {
     if (pending) pending.at = S.worldCycle() + KILL_QUIET_TICKS;
   });
   const stopKills = S.every(1, () => runKills(S, deps));
+  const stopFood = S.every(FOOD_EVERY_TICKS, () => runOutOfFood(S, deps));
+  const stopRules = S.every(BOT_RULES_EVERY_TICKS, () => syncBotRules(S));
   const stopKeeping = S.every(KEEP_EVERY_TICKS, () => keepPlans(S, deps));
   // onDeath: once the player is back up (respawned, not dying), the plan's actions run, as a trigger's would.
   const stopDeaths = S.every(2, () => {
@@ -1266,7 +1420,7 @@ function startKeeper(S, deps) {
       }
     }
   });
-  return () => { stopKeeping?.(); stopDeaths?.(); stopKills?.(); };
+  return () => { stopKeeping?.(); stopDeaths?.(); stopKills?.(); stopFood?.(); stopRules?.(); };
 }
 
 /**
@@ -1332,7 +1486,7 @@ function killActions(username) {
     if (!bot) continue;
     let row = record.rowOf.get(bot);
     if (typeof row === "number") row = record.rows[row];
-    const list = row?.onKill ?? record.onKill ?? scriptDefault(row?.script)?.onKill;
+    const list = listFor(record, row, "onKill");
     if (!list?.length) return null;
     return { record, row, bot, actions: list.map((action) => (action === "restore" ? { type: "restore" } : { type: "restock", setup: action.restock })) };
   }
@@ -1340,19 +1494,80 @@ function killActions(username) {
 }
 
 /**
- * `noBotDrops`: whether the run the bot `username` plays in withholds currency (coins, blood money) from bot-versus-bot kills: its row,
- * else its plan, else the script's default plan. Off (false) when nothing says so.
+ * `retry`: what the supervisor does when the script of the bot `username` fails: its row, else its plan, else the script's default
+ * plan, else the built-in default. Each part (`max`, `backoffSeconds`) is looked up on its own, so a row can change one.
  */
-function noBotDrops(username) {
+function retryOf(username) {
   const key = String(username ?? "").toLowerCase();
   for (const [, record] of state.deployed) {
     const bot = [...(record.bots ?? [])].find((name) => name.toLowerCase() === key);
     if (!bot) continue;
     let row = record.rowOf.get(bot);
     if (typeof row === "number") row = record.rows[row];
-    return (row?.noBotDrops ?? record.noBotDrops ?? scriptDefault(row?.script)?.noBotDrops) === true;
+    const levels = [row?.retry, record.retry, scriptDefault(row?.script)?.retry];
+    return {
+      max: levels.find((level) => level?.max !== undefined)?.max ?? DEFAULT_RETRY.max,
+      backoffSeconds: levels.find((level) => level?.backoffSeconds !== undefined)?.backoffSeconds ?? DEFAULT_RETRY.backoffSeconds,
+    };
+  }
+  return { ...DEFAULT_RETRY };
+}
+
+/** The value a run gives an on/off option (`BOT_FLAGS`) for its bots on `row`: the row's, else the plan's, else the script's default plan's; off when nothing says so. */
+const rowFlag = (record, row, flag) => (row?.[flag] ?? record[flag] ?? scriptDefault(row?.script)?.[flag]) === true;
+
+/** The row a run's bot plays on. */
+function rowOfBot(record, bot) {
+  const row = record.rowOf.get(bot);
+  return typeof row === "number" ? record.rows[row] : row;
+}
+
+/** Whether the run the bot `username` plays in sets the on/off option `flag` for it. */
+function botFlag(username, flag) {
+  const key = String(username ?? "").toLowerCase();
+  for (const [, record] of state.deployed) {
+    const bot = [...(record.bots ?? [])].find((name) => name.toLowerCase() === key);
+    if (bot) return rowFlag(record, rowOfBot(record, bot), flag);
   }
   return false;
+}
+
+/** `noBotDrops`: whether the run the bot `username` plays in withholds currency (coins, blood money) from bot-versus-bot kills. */
+const noBotDrops = (username) => botFlag(username, "noBotDrops");
+
+/** Whether what a bot's kill of a bot leaves goes public (`publicBotLoot`): as settled on the killing blow, else as the killer's run says now. */
+function lootGoesPublic(S, killer, victim) {
+  const settled = victim ? keeper.publicLoot.get(victim) : null;
+  if (settled && settled.killer === killer && S.worldCycle() <= settled.until) return settled.allowed;
+  return botFlag(S.name(killer), "publicBotLoot");
+}
+
+/**
+ * Puts `randomEvents` and `fullSpeed` on the runs' bots (`Player.setBotRules`), and takes them off a bot whose run ended or no longer
+ * asks: the game reads them every tick, so it doesn't look through the plans. Only bots, never a player a row names.
+ */
+function syncBotRules(S) {
+  const wanted = new Map();
+  for (const [, record] of state.deployed) {
+    const rules = new Map();
+    for (const bot of record.bots ?? []) {
+      const row = rowOfBot(record, bot);
+      if (!rules.has(row)) rules.set(row, { randomEvents: rowFlag(record, row, "randomEvents"), fullSpeed: rowFlag(record, row, "fullSpeed") });
+      const rule = rules.get(row);
+      if (rule.randomEvents || rule.fullSpeed) wanted.set(bot, rule);
+    }
+  }
+  for (const [bot, player] of keeper.ruled) {
+    if (wanted.has(bot)) continue;
+    player.setBotRules({});
+    keeper.ruled.delete(bot);
+  }
+  for (const [bot, rule] of wanted) {
+    const player = S.resolve(S.playerNamed(bot));
+    if (!player || !S.isBot(player)) continue;
+    player.setBotRules(rule);
+    keeper.ruled.set(bot, player);
+  }
 }
 
 /**
@@ -1362,6 +1577,8 @@ function noBotDrops(username) {
 function withholdsCurrency(S, killer, victim, itemId) {
   const { COINS, BLOOD_MONEY } = S.core.ItemIdentifiers;
   if (itemId !== COINS && itemId !== BLOOD_MONEY) return false;
+  const settled = victim ? keeper.withheld.get(victim) : null;
+  if (settled && settled.killer === killer && S.worldCycle() <= settled.until) return true;
   if (!killer || !victim || killer === victim || !S.isBot(killer) || !S.isBot(victim)) return false;
   return noBotDrops(S.name(killer));
 }
@@ -1389,8 +1606,8 @@ function reset() {
 }
 
 module.exports = {
-  useShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
+  useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, normalizeNoBotDrops, noBotDrops, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
+  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

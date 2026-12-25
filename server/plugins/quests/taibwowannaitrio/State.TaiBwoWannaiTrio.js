@@ -44,8 +44,10 @@ module.exports = function createState(api) {
       TINSAY: [N.TINSAY, N.TINSAY_2], // 4701, 4702
       TAMAYU: [N.TAMAYU, N.TAMAYU_2, N.TAMAYU_3, N.TAMAYU_4], // 4703-4706
       LUBUFU: N.LUBUFU, // 4707
+      LUBUFU_SPOT: N.FISHING_SPOT_62, // 4714, lubufu_karambwan
       HUNT_TAMAYU: 4705, // tbwt_tamayu_hunter
       HUNT_TAMAYU_VICTOR: 4706, // tbwt_tamayu_final_hunter
+      SHAIKAHAN: 4708,
       HUNT_SHAIKAHAN: 4709, // tbwt_beast_cutscene
     }),
 
@@ -108,6 +110,8 @@ module.exports = function createState(api) {
       SPEAR: "quest.tai_bwo_wannai_trio.spear",
       TITLE: "quest.tai_bwo_wannai_trio.title",
       KARAMBWAN: "quest.tai_bwo_wannai_trio.karambwan",
+      /** 1 once the player has killed the Shaikahan. */
+      SHAIKAHAN_SLAIN: "quest.tai_bwo_wannai_trio.shaikahan-slain",
       LUBUFU_COUNT: "quest.tai_bwo_wannai_trio.lubufu-count",
       /** 1 from Timfraku's coin box (stage 5, coins paid) until the completion: a save in between is finished at login. */
       REWARD_PENDING: "quest.tai_bwo_wannai_trio.reward-pending",

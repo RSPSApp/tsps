@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the quest's speakers have live's chat head animation on the lines six rsprox.com recordings (rev 243) show. Verified by server/tests/tourist-trap-chatheads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/tourist-trap-chatheads.json",
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Chatheads.TouristTrap.js",
+    "server/tests/tourist-trap-chatheads.test.cjs"
+  ]
+}

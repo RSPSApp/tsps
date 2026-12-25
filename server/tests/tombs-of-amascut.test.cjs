@@ -39,9 +39,33 @@ test('the chest follows the Wiki: unique and pet chances, and the unique weights
   // 1% per 10,500 - 20 x RL points, RL scaled at 310 (a third) and 430 (a sixth).
   assert.equal(Rewards.uniqueChancePercent(20000, 300).toFixed(2), (20000 / 4500).toFixed(2));
   assert.equal(Rewards.uniqueChancePercent(20000, 430).toFixed(4), (20000 / (10500 - 20 * 350)).toFixed(4));
-  assert.equal(Rewards.uniqueChancePercent(90000, 600), Rewards.uniqueChancePercent(64000, 600), 'points capped at 64,000');
+  // The points are the party's: 64,000 is one raider's limit, so only the 55% stops three from having more.
+  assert.equal(Rewards.uniqueChancePercent(90000, 300), 20, 'three raiders on 30,000 each');
+  assert.equal(Rewards.uniqueChancePercent(177000, 300).toFixed(2), '39.33', 'three on the most each can have');
+  assert.equal(Rewards.uniqueChancePercent(177000, 600), 55, 'at most 55%');
   // 1% per 350,000 - 700 x RL points, RL scaled at 400 and 550.
   assert.equal(Rewards.petChancePercent(35000, 0).toFixed(2), '0.10', '35,000 points at raid level 0');
+  assert.equal(Rewards.petChancePercent(177000, 0).toFixed(3), '0.506', 'the party’s points, as for a unique');
+});
+
+test('each raider’s points raise the party’s chance of a unique and the pet, past what one raider can have', (t) => {
+  toaApi();
+  const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
+  const roll = (size, value) => {
+    const players = Array.from({ length: size }, (_, i) => playerStub(`sharer${size}${i}`));
+    t.mock.method(Math, 'random', () => value);
+    const result = Rewards.rollRaidLoot({
+      players, raidLevel: 300, totalDeaths: 0, lootPoints: () => 59000, pathLevels: [0, 0, 0, 0], settings: { isActive: () => false },
+    });
+    Math.random.mock.restore();
+    return result;
+  };
+  // 59,000 each at raid level 300: 13.1% alone, 39.3% for three (14.2% with one raider's limit on their sum).
+  assert.equal(roll(1, 0.3).uniqueWinner, null);
+  assert.ok(roll(3, 0.3).uniqueWinner, 'a roll of 30%');
+  // The pet: 1% per 140,000 points, so 0.42% alone and 1.26% for three (0.46% with that limit).
+  assert.equal(roll(1, 0.01).petWinner, null);
+  assert.ok(roll(3, 0.01).petWinner, 'a roll of 1%');
 });
 
 test('reward points: a 5,000 start, room points capped and added on completion, and the MVP bonus (Wiki)', () => {
@@ -51,7 +75,7 @@ test('reward points: a 5,000 start, room points capped and added on completion, 
   const room = { def: { key: 'CRONDIS_PUZZLE', puzzle: true, path: 'CRONDIS' } };
   const members = new Map([[a, { points: 5000, roomPoints: 0, roomScores: [], tallies: {} }], [b, { points: 5000, roomPoints: 0, roomScores: [], tallies: {} }]]);
   const raid = Object.assign(Object.create(Raid.prototype), {
-    players: [a, b], members, member: (player) => members.get(player), roomFor: () => room,
+    players: [a, b], members, totalTicks: -1, member: (player) => members.get(player), roomFor: () => room,
   });
   raid.addPoints(a, 25000);
   raid.addPoints(b, 1000);
@@ -87,10 +111,10 @@ test('::toaskiptoreward can force a unique and the pet to one player', () => {
   Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
   const playerStub = () => {
     const attributes = new Map();
-    const empty = { contains: () => false };
+    const empty = { contains: () => false, getAmount: () => 0 };
     return {
       getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     };
   };
   const a = playerStub();
@@ -142,10 +166,10 @@ test('the collection log gets the loot when it is claimed (as in OSRS), once; th
   Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: (name, event) => events.push({ name, ...event, drops: event.drops && [...event.drops] }) });
   const playerStub = () => {
     const attributes = new Map();
-    const empty = { contains: () => false };
+    const empty = { contains: () => false, getAmount: () => 0 };
     return {
       getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     };
   };
   const a = playerStub();
@@ -208,12 +232,12 @@ test("boss drops (Wiki): the capture book for those without it, the trophy for t
     emitCustomEvent: (name, event) => events.push({ name, ...event }),
   });
   const player = (name, { varbit = 0, banked = false } = {}) => {
-    const none = { contains: () => false };
+    const none = { contains: () => false, getAmount: () => 0 };
     return {
       name,
       getPacketSender: () => ({ getVarbit: () => varbit }),
-      getInventory: () => none,
-      getBank: () => ({ contains: () => banked }),
+      getInventory: () => none, getEquipment: () => none,
+      getBanks: () => [{ getAmount: () => (banked ? 1 : 0) }],
     };
   };
   const a = player('a');
@@ -1109,14 +1133,14 @@ function toaApi(events = []) {
 
 function playerStub(name = 'a') {
   const attributes = new Map();
-  const empty = { contains: () => false, getValidItems: () => [] };
+  const empty = { contains: () => false, getAmount: () => 0, getValidItems: () => [] };
   const messages = [];
   const varbits = new Map();
   return {
     name, messages, varbits,
     getUsername: () => name,
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+    getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     sendMessage: (message) => messages.push(message),
     getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value) }),
   };
@@ -1155,7 +1179,7 @@ test('challenge rewards (Wiki): the kit at 350, the ornament kit at 425, remnant
   const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
   const roll = (raidLevel, invocations, pathLevels = [0, 0, 0, 0], totalDeaths = 0) => {
     const player = playerStub();
-    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 0, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
+    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 1500, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
     return Rewards.lootOf(player).map((entry) => entry.id);
   };
   assert.ok(!roll(349, []).includes(I.MASORI_CRAFTING_KIT));
@@ -1277,7 +1301,7 @@ test('the unique chance follows the Wiki worked example', () => {
   toaApi();
   const { uniqueChancePercent } = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
   assert.equal(uniqueChancePercent(37000, 400).toFixed(2), '10.00', 'the Wiki: 1% per 3,700 points at raid level 400');
-  assert.equal(uniqueChancePercent(64000, 150), 64000 / (10500 - 3000), 'capped by points');
+  assert.equal(uniqueChancePercent(64000, 150), 64000 / (10500 - 3000));
 });
 
 test("titles: the Wiki's conditions in the varbits' order, The Leech never for the top damager", () => {
@@ -1855,7 +1879,7 @@ test('the challenge’s damage counters count from its own start, beside the rai
   sent.length = 0;
   land(attack(56));
   land(attack(2));
-  hooks.hit({ target: player, attacker: npc, hit: { getTotalDamage: () => 7 } });
+  hooks['combat:damage-applied']({ target: player, hit: { getHealthLost: () => 7, getSource: () => npc } });
   const values = (id) => sent.filter(([key, varbit]) => key === 'sendVarbit' && varbit === id).map(([, , value]) => value);
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE), [871, 873], 'the raid’s total keeps counting');
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE_CURRENT), [56, 58], 'the challenge’s counter starts from 0, not from the total');
@@ -2567,7 +2591,7 @@ function creditFixture(t, { hitpoints = 500, points = 1 } = {}) {
   const { api } = handlerApi({
     core,
     onPlayerDealtDamage: (handler) => { hooks.dealt = handler; },
-    onCombatHitResolved: (handler) => { hooks.hit = handler; },
+    onCustomEvent: (name, handler) => { hooks[name] = handler; },
   });
   require('../plugins/minigames/toa/Raid.TombsOfAmascut')(api);
   const method = new (class extends core.CombatMethod { type() { return core.CombatType.MELEE; } })();
@@ -3181,7 +3205,7 @@ test('the Path of Apmeken end barrier leaves its three tiles walkable, not merel
     getObjects: () => [],
     add(entity) { entity.setArea(area); this.entities.push(entity); },
     detach(entity) { this.entities = this.entities.filter((entry) => entry !== entity); },
-    removeTemplateObject() {}, restoreTemplateObject() {},
+    removeTemplateObject() {}, restoreTemplateObject() {}, isDestroyed: () => false,
     hasClip: (location) => clips.has(`${location.getX()},${location.getY()},${location.getZ()}`),
     getClip: (location) => clips.get(`${location.getX()},${location.getY()},${location.getZ()}`) ?? 0,
     setClip: (location, mask) => clips.set(`${location.getX()},${location.getY()},${location.getZ()}`, mask | 0),
@@ -4153,6 +4177,19 @@ test('an addition plate’s 6561 is a synth on the player who stepped, for a ste
   assert.equal(player.sent.filter(([key]) => key === 'sendAreaSound').length, 0, 'nothing positioned at either plate');
   assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 6561).length, 2,
     'a synth 6561 on the player for each of the two steps, as live sends one per sum step (227/01852)');
+});
+
+test('the addition tablet reads its number in live’s colour form, which the RuneLite helper matches (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('reader', 3538, 5277);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, { sumGoal: 31, canUse: () => true });
+  player.messages.length = 0;
+  room.readTablet(player);
+  assert.deepEqual(player.messages, ['The number @mes_hl_red@31</col> has been hastily chipped into the stone.'],
+    'live rev 243 (two raids: 31 and 34); the plugin strips tags and matches `The number @.*@(\\d+) has been...`');
+  const stripped = player.messages[0].replace(/<[^>]*>/g, '');
+  assert.ok(/^The number @.*@(\d+) has been hastily chipped into the stone\.$/.test(stripped), 'what the plugin’s pattern sees');
 });
 
 test('a matched pair plays 6561 at both its tiles, and the last pair sends no found_gem', (t) => {
@@ -5316,18 +5353,24 @@ function clippedCore(blocked = []) {
   return { ...core, RegionManager: { ...core.RegionManager, blocked: (location) => walls.has(`${location.getX()},${location.getY()}`) } };
 }
 
-test('a spear hurts the whole row it covers, the trap’s own column and the far side alike', () => {
+/** A room that runs the traps for one player who stands on `now` and ended the last tick on `last`. */
+function trapRoom(Room, player, last) {
+  const tile = last ?? { getX: () => player.getLocation().getX(), getY: () => player.getLocation().getY() };
+  return Object.assign(Object.create(Room.prototype), {
+    recentHits: new Map(), water: new Map(), acid: [], steps: new Map(),
+    raid: { failTask() {}, member: () => ({ lastTile: tile }) },
+    challengePlayers: () => [player], maxHit: (base) => base,
+    soundAt() {}, areaSound() {}, animateLoc() {}, later() {},
+  });
+}
+
+test('a spear hurts its own row from the spear tile to two tiles past it', () => {
   const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
-  // (3929,5296) is the east spear of the row at x 3925 and the corridor runs 3927..3931; its five rows
-  // are 5293..5301. Live hits on the far side of a row as well as the trap's own column (25 of 42 classified
-  // hits are off it: 223/00014 tick 192, a player on x 3931).
+  // The room at x 3925: its west spear tiles are x 3927 on rows 5293, 5295 .. 5301 and its east spear tiles
+  // x 3929 on rows 5294, 5296 .. 5302; the corridor runs 3927..3931.
   const hitsAt = (x, y) => {
     const player = roomPlayerSeen('c', x, y);
-    const room = Object.assign(Object.create(Room.prototype), {
-      recentHits: new Map(), water: new Map(), raid: { failTask() {} },
-      challengePlayers: () => [player], maxHit: (base) => base,
-      soundAt() {}, areaSound() {}, animateLoc() {}, later() {},
-    });
+    const room = trapRoom(Room, player);
     for (let phase = 0; phase < 10; phase++) {
       player.seen.hits = 0;
       room.tickSpears(phase);
@@ -5335,10 +5378,125 @@ test('a spear hurts the whole row it covers, the trap’s own column and the far
     }
     return false;
   };
-  assert.equal(hitsAt(3929, 5296), true, "the trap's own column");
-  assert.equal(hitsAt(3931, 5296), true, 'four tiles along the row: live hits there too');
-  assert.equal(hitsAt(3926, 5296), false, 'outside the corridor');
+  assert.deepEqual([3929, 3930, 3931].map((x) => hitsAt(x, 5296)), [true, true, true], 'east spear tile and the two tiles past it');
+  assert.equal(hitsAt(3928, 5296), false, 'behind the east spear tile');
+  assert.deepEqual([3927, 3928, 3929].map((x) => hitsAt(x, 5295)), [true, true, true], 'west spear tile and the two tiles past it');
+  assert.deepEqual([3926, 3930, 3931].map((x) => hitsAt(x, 5295)), [false, false, false], 'behind it, and beyond its reach');
+  assert.deepEqual([5295, 5297].map((y) => hitsAt(3930, y)), [false, false], 'the rows beside an east spear row are not hurt by it');
   assert.equal(hitsAt(3929, 5292), false, 'a y no trap row is on');
+  assert.equal(hitsAt(3945, 5296), true, 'the other corridor: x 3943 + 2 on the east row at x 3939');
+});
+
+test('the traps read the tile the player ended the previous tick on', () => {
+  // On the real World the palm runs the room's tick before any player moves, so `getLocation()` is that tile too; the
+  // room reads `lastTile`, which this pins, so it holds whichever mobile runs the tick (here the player has moved).
+  const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const at = (x, y) => ({ getX: () => x, getY: () => y });
+  const spearHits = (now, last) => {
+    const player = roomPlayerSeen('c', ...now);
+    const room = trapRoom(Room, player, at(...last));
+    for (let phase = 0; phase < 10; phase++) {
+      player.seen.hits = 0;
+      room.tickSpears(phase);
+      if (player.seen.hits > 0) return true;
+    }
+    return false;
+  };
+  assert.equal(spearHits([3930, 5300], [3930, 5296]), true, 'it ended the last tick on the row, a run has taken it off since');
+  assert.equal(spearHits([3930, 5296], [3930, 5297]), false, 'it only just stepped onto the row');
+
+  // A trail from the north base (3929, 5303) running south reaches (3929, 5300) at born + 4 + floor(3 / 3) = 5.
+  const trail = { x: 3929, y: 5303, north: false, born: 0 };
+  const acidHits = (now, last, tick) => {
+    const player = roomPlayerSeen('c', ...now);
+    const room = trapRoom(Room, player, at(...last));
+    room.checkAcid(player, trail, tick);
+    return player.seen.hits > 0;
+  };
+  assert.equal(acidHits([3929, 5298], [3929, 5300], 5), true, 'the acid is on the tile it stood on');
+  assert.equal(acidHits([3929, 5300], [3929, 5297], 5), false, 'not on the tile it has run to');
+});
+
+test('a spear hurts a run’s middle tile, a tick after the run starts or ends', () => {
+  const { Room, Shared, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const { Location } = core;
+  let cycle = 0;
+  // The steps are kept by Shared.cycle(); bind a clock this test moves one tick at a time.
+  Shared.bind({ core: { ...core, World: { getProcessCycle: () => cycle } }, emitCustomEvent: () => {} });
+  const at = (x, y) => new Location(x, y, 0);
+  const room = (member) => Object.assign(Object.create(Room.prototype), {
+    recentHits: new Map(), water: new Map(), acid: [], steps: new Map(), maxHit: (base) => base,
+    raid: { failTask() {}, member }, soundAt() {}, areaSound() {}, later() {},
+  });
+
+  // The tiles one spear check reads: the tile the player ended the previous tick on, and the middle tile of a run.
+  // `entered` holds the tiles stepped on each tick before the check (null: no step, so the player stood still).
+  const caughtTiles = (entered) => {
+    const player = roomPlayerSeen('c', 3933, 5296);         // spear 3929 + 4: out of reach itself
+    const standing = { lastTile: at(3933, 5296) };
+    const subject = room(() => standing);
+    entered.forEach((steps, index) => {
+      cycle = 400 + index;
+      for (const [x, y] of steps ?? []) subject.onStep(player, at(3933, 5296), at(x, y));
+    });
+    cycle = 400 + entered.length;
+    return subject.spearTiles(player).map((tile) => `${tile.getX()},${tile.getY()}`);
+  };
+  const base = '3933,5296';
+  assert.deepEqual(caughtTiles([[[3931, 5296], [3932, 5296]]]), [base, '3931,5296'],
+    'the middle tile of a run that started last tick, at spear+2 and inside the reach');
+  assert.deepEqual(caughtTiles([null, [[3931, 5296], [3932, 5296]]]), [base, '3931,5296'],
+    'it counts the tick the run happens, not the tick it lands on');
+  assert.deepEqual(caughtTiles([[[3931, 5296], [3932, 5296]], null]), [base, '3931,5296'],
+    'and one tick later again, once the run has ended');
+  assert.deepEqual(caughtTiles([[[3929, 5296], [3930, 5296]], [[3931, 5296], [3932, 5296]], null]), [base, '3931,5296'],
+    'a run’s last tick counts even when it started earlier (227/01838 tick 228)');
+  assert.deepEqual(caughtTiles([[[3927, 5296], [3928, 5296]], [[3929, 5296], [3930, 5296]], null]), [base, '3929,5296'],
+    'the spear tile itself, the tile the run stopped on being cold');
+  assert.deepEqual(caughtTiles([[[3929, 5296], [3930, 5296]], [[3931, 5296], [3932, 5296]]]), [base],
+    'a run’s middle tick: neither its start nor its end, so nothing counts');
+  assert.deepEqual(caughtTiles([null, [[3931, 5296]]]), [base], 'not a two-tile step: a walk has no middle tile');
+
+  /** Plays `ticks` ticks of a room for one player and returns the cycles a spear hurt on and those it fired on. */
+  const play = (first, start, ticks, move) => {
+    const hits = [], fires = [];
+    let pos = { ...start }, last = { ...start };
+    const player = roomPlayerSeen('c', start.x, start.y);
+    player.getLocation = () => at(pos.x, pos.y);
+    const subject = room(() => ({ get lastTile() { return at(last.x, last.y); } }));
+    // The east spear of the row at 5296: the runs below cross it.
+    subject.animateLoc = (id, tile, face, animation) => {
+      if (animation === 9565 && tile.x === 3929 && tile.y === 5296) fires.push(cycle);
+    };
+    Object.assign(subject, { challengePlayers: () => [player] });
+    for (let i = 0; i < ticks; i++) {
+      cycle = first + i;
+      player.seen.hits = 0;
+      subject.tickSpears(cycle % 10);        // the room ticks, then the tick's steps are reported, as the raid does
+      if (player.seen.hits > 0) hits.push(cycle);
+      const to = move(i);
+      if (to) {
+        const dx = Math.sign(to.x - pos.x), dy = Math.sign(to.y - pos.y);
+        const steps = [{ x: pos.x + dx, y: pos.y + dy }];
+        if (steps[0].x !== to.x || steps[0].y !== to.y) steps.push(to);
+        for (const step of steps) subject.onStep(player, at(pos.x, pos.y), at(step.x, step.y));
+        last = pos; pos = { ...to };
+      } else last = pos;
+    }
+    return { hits, fires };
+  };
+
+  // (3930,5295) is out of reach of the row's spears (x 3927 reaches 3927..3929) and so is (3930,5297).
+  const still = play(0, { x: 3930, y: 5295 }, 10, () => null);
+  assert.deepEqual(still.hits, [], 'standing a row below is never hurt');
+  assert.equal(still.fires.length, 1, 'the east spear of the row at 5296 fires once a cycle');
+  const fire = still.fires[0] % 10;
+
+  // The run starts on the tick the spear fires, so the check that sees its middle tile is the spear's +1 tick.
+  const run = play(100, { x: 3930, y: 5295 }, 20, (i) => (i === fire ? { x: 3930, y: 5297 } : null));
+  assert.deepEqual(run.hits, [100 + fire + 1], 'the tile the run passed through hurts one tick after the run');
+  const far = play(200, { x: 3931, y: 5295 }, 20, (i) => (i === fire ? { x: 3931, y: 5297 } : null));
+  assert.deepEqual(far.hits, [200 + fire + 1], 'and the spear’s +2 tile counts too');
 });
 
 test("a trap's hit plays the pose of what the player is holding", () => {
@@ -5381,6 +5539,27 @@ test('the Water option on the palm resolves a tick later than using the containe
   }
 });
 
+test('a container is taken with the reach for it by hand, and without it by Telekinetic Grab', () => {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { hooks, Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const original = Raid.roomOf;
+  Raid.roomOf = () => Object.assign(Object.create(Room.prototype), { destroyed: false, isCompleted: () => false });
+  try {
+    const animations = (source) => {
+      const player = roomPlayerSeen('c', 3940, 5300);
+      const taken = [], played = [];
+      player.getInventory = () => ({ contains: () => false, getFreeSlots: () => 28, adds: (id) => taken.push(id) });
+      player.performAnimation = () => played.push('reach');
+      hooks.onGroundItemPickup[0]({ player, source, groundItem: { getItem: () => ({ getId: () => 27295 }) }, handled: false });
+      assert.deepEqual(taken, [27295], source);
+      return played;
+    };
+    assert.deepEqual([animations('pickup'), animations('telegrab')], [['reach'], []]);
+  } finally {
+    Raid.roomOf = original;
+  }
+});
+
 test('a spill is a filtered spam line, as live sends it in ten of ten captures', () => {
   const { Room, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
   const player = roomPlayerSeen('c', 3940, 5300);
@@ -5391,6 +5570,124 @@ test('a spill is a filtered spam line, as live sends it in ten of ten captures',
   const typed = player.sent.filter(([name]) => name === 'sendTypedMessage');
   assert.deepEqual(typed, [['sendTypedMessage', core.ChatType.SPAM, 'Water spills out of your container.']]);
   assert.equal(room.waterOf(player), 50, 'half of it goes');
+});
+
+test('a crocodile bites someone carrying water, then the palm, then someone without a container who hit it', () => {
+  const { Room, Shared, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const { Location } = core;
+  const player = roomPlayerSeen('c', 3934, 5280);
+  let holding = true;
+  player.getInventory = () => ({ contains: (id) => holding && id === 27295 });
+  const calls = [];
+  let target = null;
+  const crocodile = {
+    getHitpoints: () => 100, isRegistered: () => true,
+    getLocation: () => new Location(3933, 5278, 0), getSize: () => 1,
+    performAnimation() {}, setPositionToFace() {},
+    __toaCrocodile: { attackTicks: 0, wakeAt: 0, attackers: new Set([player]) },
+    getCombat: () => ({ getTarget: () => target, reset: () => { target = null; calls.push('reset'); },
+      attack: (who) => { target = who; calls.push('attack'); } }),
+  };
+  const room = Object.assign(Object.create(Room.prototype), {
+    crocodiles: new Set([crocodile]), water: new Map(), watered: 0, teamSize: 1,
+    challengePlayers: () => [player], later() {}, soundAt() {}, palmSplat() {}, updatePalm() {},
+    raid: { failTask() {} },
+    palm: { getLocation: () => new Location(3934, 5278, 0) },
+  });
+
+  // The third attempt of a live room: no water anywhere, the player holding an empty container one tile off the
+  // crocodile for 258 ticks, and it never bites, even after being hit ten times: it turns to face them and resets.
+  calls.length = 0;
+  target = player;
+  room.tickCrocodiles();
+  assert.deepEqual(calls, ['reset'], 'an empty container is safe even after hitting it');
+
+  // The Wiki's third target: no container at all, and it hit the crocodile.
+  calls.length = 0;
+  holding = false;
+  target = player;
+  room.tickCrocodiles();
+  assert.deepEqual(calls, [], 'without a container, the one who hit it is kept');
+  crocodile.__toaCrocodile.attackers.clear();
+  room.tickCrocodiles();
+  assert.deepEqual(calls, ['reset'], 'but not someone who never hit it');
+  holding = true;
+
+  // Carrying water is what it goes for.
+  calls.length = 0;
+  room.water.set(player, 25);
+  room.tickCrocodiles();
+  assert.deepEqual(calls, ['attack'], 'a player with water in reach is attacked');
+
+  // Nobody carries any but the palm holds water: it leaves the player and drinks from the palm instead.
+  calls.length = 0;
+  room.water.set(player, 0);
+  room.watered = 40;
+  room.palm = { getLocation: () => new Location(3934, 5278, 0), getSize: () => 2 };
+  room.tickCrocodiles();
+  assert.deepEqual(calls, ['reset'], 'the player is dropped, then the palm is bitten');
+  assert.ok(40 - room.watered >= 2 && 40 - room.watered <= 5, 'a bite of 2 to 5');
+
+  // The combat method refuses the swing too, so a target the engine set when the player hit it never lands a bite.
+  const methods = [];
+  require('../plugins/minigames/toa/Crondis.TombsOfAmascut')(new Proxy({
+    core: Shared.api().core,
+    registerNpcCombatMethodProvider: (_ids, method) => methods.push(method),
+  }, { get: (api, name) => (name in api ? api[name] : () => {}) }));
+  const method = new methods[0]();
+  const biter = { __toaRoom: room, __toaCrocodile: { attackers: new Set([player]) } };
+  room.water.set(player, 0);
+  holding = true;
+  assert.equal(method.canAttack(biter, player), false, 'an empty container cannot be swung at, hit or not');
+  room.water.set(player, 1);
+  assert.equal(method.canAttack(biter, player), true, 'one carrying any water can');
+  room.water.set(player, 0);
+  holding = false;
+  assert.equal(method.canAttack(biter, player), true, 'and so can one without a container who hit it');
+  biter.__toaCrocodile.attackers.clear();
+  assert.equal(method.canAttack(biter, player), false, 'but not one who never did');
+});
+
+test('a trap or a bite takes half the water, the larger half staying, a bite silently, both costing Perfect Crondis', () => {
+  const { Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const player = roomPlayerSeen('c', 3934, 5280);
+  const failed = [];
+  const room = Object.assign(Object.create(Room.prototype), {
+    water: new Map([[player, 25]]), later: (_ticks, run) => run(), raid: { failTask: (task) => failed.push(task) },
+  });
+  room.halveWater(player);
+  assert.equal(room.waterOf(player), 13, 'a bite: half of 25 goes and the larger half stays, as live shows 25 % -> 13 %');
+  assert.deepEqual(player.sent, [], 'no spill line and no sound');
+  assert.deepEqual(failed, ['Perfect Crondis'], 'the Wiki fails the task on anyone losing water');
+  room.water.set(player, 13);
+  room.spill(player);
+  assert.equal(room.waterOf(player), 7, 'a trap’s hit keeps the larger half too');
+  assert.equal(player.sent.filter(([name]) => name === 'sendTypedMessage').length, 1, 'and says it');
+  // Live: a player filled once takes 21 trap hits, each with its spill line, before filling again.
+  room.water.set(player, 100);
+  player.sent.length = 0;
+  for (let hit = 0; hit < 21; hit++) room.spill(player);
+  assert.equal(player.sent.filter(([name]) => name === 'sendTypedMessage').length, 21, 'every one of 21 hits still spills');
+  assert.equal(room.waterOf(player), 1, 'the container is never emptied this way');
+});
+
+test('a crocodile takes 2 to 5 from a solo palm, not 3 to 5', () => {
+  const { Room, Shared } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const room = Object.assign(Object.create(Room.prototype), {
+    watered: 100, teamSize: 1, raid: { failTask() {} }, palmSplat() {}, updatePalm() {},
+  });
+  const random = Shared.random;
+  try {
+    Shared.random = (low) => low;
+    room.biteFromPalm();
+    assert.equal(room.watered, 98, 'the lowest bite is 2 (31 live bites: 2 x10, 3 x7, 4 x9, 5 x5)');
+    Shared.random = (_low, high) => high;
+    room.watered = 100;
+    room.biteFromPalm();
+    assert.equal(room.watered, 95, 'and the highest 5');
+  } finally {
+    Shared.random = random;
+  }
 });
 
 test("a roar's pools are the iteration's fixed tiles, wherever its rocks fell", () => {
@@ -6325,19 +6622,17 @@ test('the trailing orbs materialise around you, as live says', (t) => {
     'live 2046 and 2140; 227/00553 says the same, with the client’s purple tag');
 });
 
-test('the immune line goes out with the shadows, not on the crossing tick', (t) => {
+test('the shadows line goes out alone: the immune line answers an attack', (t) => {
   const { room, player } = akkhaFixture(t);
   player.messages.length = 0;
   room.spawnShadows(true);
-  assert.equal(player.messages[0], '@mes_hl_mag@Shadows appear throughout the room!</col>',
-    'the shadows line first, both lines on the same tick, one after the hit (live 1867 -> 1868, 4 of 4)');
-  assert.equal(player.messages[1], '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
-    'and the immune line second (1868, 1925, 2017 and 2155)');
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>'],
+    'live 234/00014 tick 2312; its immune line comes with the next swing, at 2316');
   player.messages.length = 0;
   room.immune = false;
   room.isImmune = () => true;
   room.tickImmunity();
-  assert.deepEqual(player.messages, [], 'the tick loop no longer sends it on the crossing tick');
+  assert.deepEqual(player.messages, [], 'nor does the tick loop send it');
 });
 
 test('Stay Vigilant keeps his style when he has not attacked since the last special', (t) => {
@@ -6446,7 +6741,7 @@ function akkhaCombatMethod(t) {
   const providers = [];
   Akkha({
     core: PluginManager.getCoreApi(), emitCustomEvent: () => {},
-    onCustomEvent() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onPlayerDealtDamage() {},
+    onCustomEvent() {}, onNpcImmune() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onPlayerDealtDamage() {},
     registerNpcCombatMethodProvider: (ids, ctor) => providers.push({ ids, ctor }),
   });
   const entry = providers[providers.length - 1];
@@ -6564,7 +6859,7 @@ test('the living shadows do not block him, and he still holds his own tiles', (t
   assert.equal(engine('holdsNpcFlag'), true, 'and he keeps his own NPC tiles');
 });
 
-test('the immune and shadow lines come one tick after the crossing hit, in the real tick order', (t) => {
+test('the shadows line comes one tick after the crossing hit, in the real tick order', (t) => {
   const { room, player, State, queue } = akkhaFixture(t);
   room.stage = State.STAGE.STARTED;
   room.akkha.max = 1090;
@@ -6576,9 +6871,8 @@ test('the immune and shadow lines come one tick after the crossing hit, in the r
   // The crossing hit lands after that tick and stops exactly on the floor (live 872 of 1,090).
   room.akkha.hitpoints = 872;
   room.tick();
-  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>',
-    '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>'],
-  'both lines on the tick after the hit, the shadows line first, as live (1867 -> 1868, 4 of 4)');
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>'],
+    'on the tick after the hit, as live (1867 -> 1868, 4 of 4)');
   assert.equal(room.shadows.filter(Boolean).length, 4, 'and the shadows are there with them');
   assert.equal(queue.filter((entry) => entry.ticks === 1).length, 0,
     'nothing is deferred a further tick, which put the lines at +2');
@@ -6683,6 +6977,7 @@ test('the room’s lines use the client’s highlight tags, and an orb’s spawn
   room.challengePlayers = () => [player];
   player.messages.length = 0;
   room.spawnShadows(true);
+  room.sayImmune(player);
   room.finalStand();
   runLater();
   room.trailTicks = 21;
@@ -6752,11 +7047,16 @@ test('the seal’s mining damage reaches both of the raid’s damage counters', 
 /** A tile with the Location semantics the room's helpers use (transform, distance, equals). */
 const wardensPoint = (x, y, z = 1) => new (require('../dist/game/model/Location').Location)(x, y, z);
 
+/** The raid's area, which every actor in it is in, as real ones are. */
+const wardensArea = { add() {}, detach() {} };
+const inWardensArea = { getArea: () => wardensArea, getPrivateArea: () => wardensArea };
+
 /** A stand-in NPC: the room tells it what to do and the test reads it back. */
 function wardensNpc({ id = 0, x = 3797, y = 5152, z = 1, hitpoints = 1000 } = {}) {
   const npc = {
     id, hitpoints, max: hitpoints, x, y, z, bar: null, barShown: 0, points: 1,
     graphics: [], animations: [], transforms: [], faced: [], steps: [], moves: [], took: [],
+    ...inWardensArea,
     getLocation: () => wardensPoint(npc.x, npc.y, npc.z),
     getId: () => id,
     getSize: () => 1,
@@ -6799,7 +7099,7 @@ function wardensRaid(players, invocations = []) {
   const raid = {
     players, original: new Set(players), pathLevels: [0, 0, 0, 0],
     settings: { isActive: (key) => invocations.includes(key), mode: 'Expert', raidLevel: 355 },
-    area: { add() {}, detach() {} },
+    area: wardensArea,
     member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false }),
     addPoints() {}, tally() {}, failTask() {}, completeTask() {}, startChallengeState() {},
     scale() {}, hitpointFactor: () => 1, damageFactor: () => 1, refreshHudStates() {}, sendHud() {},
@@ -6815,6 +7115,7 @@ function wardensPlayer(name, x, y) {
   player.at = { x, y };
   player.damage = [];
   Object.assign(player, {
+    ...inWardensArea,
     getHitpoints: () => 99,
     getLocation: () => wardensPoint(player.at.x, player.at.y),
     getSize: () => 1,
@@ -6959,6 +7260,8 @@ test('a wrong style on the shield or a siphon is the block splat, and melee on a
   room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4 };
   room.down = false;
   npc.__toaRoom = room;
+  assert.equal(room.movingImmune(CombatType.RANGED), true);
+  hit.getBlockedDamage = () => 17;
   hitModify({ npc, hit });
   assert.equal(hit.getTotalDamage(), 0, 'a wrong style still does nothing');
   assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[12, 13]],
@@ -7477,6 +7780,7 @@ test('a shield form’s HUD is drawn blue and carries the shield already gone', 
   require('../plugins/interface/BossHud.plugin').register({
     core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
     onCustomEvent: (name, handler) => handlers.set(name, handler),
+    onPlayerLogout() {},
   });
   hud = (name, event) => handlers.get(name)?.(event);
 
@@ -7559,3 +7863,38 @@ test('the core shows no overhead bar, and every other NPC keeps live’s', (t) =
   assert.equal(room.moving.isHealthBarVisible(), true);
 });
 })();
+
+test('a league unique at raid level 500+ gives every raider one of their own', () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { ItemIdentifiers: I } = require('../dist/util/ItemIdentifiers');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  require('../plugins/modes/league/Common.LeagueMode').init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = [];
+  const api = { core, onCustomEvent: (name, handler) => handlers.push([name, handler]) };
+  require('../plugins/modes/league/Passives.LeagueMode')(new Proxy(api, { get: (target, key) => target[key] ?? (() => {}) }));
+  Shared.bind({ core, emitCustomEvent: (name, event) => handlers.filter(([key]) => key === name).forEach(([, handler]) => handler(event)) });
+  const sealed = (type, raidLevel) => {
+    const players = [0, 1, 2].map(() => {
+      const attributes = new Map([['league:type', type]]);
+      const empty = { contains: () => false, getAmount: () => 0 };
+      return {
+        getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+        getProfile: () => 'league', getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
+      };
+    });
+    Rewards.rollRaidLoot({
+      players, raidLevel, totalDeaths: 1, lootPoints: () => 0, settings: { isActive: () => false },
+      forcedLoot: { player: players[0], unique: I.OSMUMTENS_FANG },
+    });
+    const uniques = new Set(Rewards.uniqueTable(I, raidLevel).map((entry) => entry.id));
+    assert.equal(players.filter((player) => Rewards.sealedUnique(player) !== -1).length, 1, 'only the finder’s is sealed');
+    return players.filter((player) => Rewards.sealedUnique(player) !== -1
+      || Rewards.lootOf(player).some((entry) => uniques.has(entry.id))).length;
+  };
+  assert.equal(sealed(5, 500), 3);
+  assert.equal(sealed(6, 540), 3);
+  assert.equal(sealed(5, 495), 1);
+  assert.equal(sealed(4, 500), 1);
+});

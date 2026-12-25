@@ -183,7 +183,7 @@ function startCleave(npc, target) {
         // Captured: the message arrives with the blow, two ticks after the swing, and no hit lands.
         const negated = araneaNegates(target, Shared.ARANEA_CLEAVE_ATTRIBUTE, Shared.ARANEA_CLEAVE_COOLDOWN_TICKS, damage);
         if (damage > 0 && !negated) {
-          target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+          target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
           // Perfect Araxxor forbids melee taken off prayer; the cleave is her melee.
           if (!protect && target.isPlayer?.()) CombatAchievements.avoidableDamage(target.getAsPlayer(), damage);
         }
@@ -257,20 +257,18 @@ function combatClass() {
       // again (at the roll or at impact): that would zero every hit through the matching prayer.
       if (this.attack === Shared.Attack.MELEE) {
         const hit = new core.PendingHit(character, target, this, { delay: 0, bypassProtectionPrayer: true });
-        const rolled = Math.min(Shared.MELEE_MAX, hit.getTotalDamage());
-        hit.setTotalDamage(protect.melee ? Math.min(rolled, Shared.PROTECT_MELEE_CAP) : rolled);
+        hit.changeRolls((rolled) => Math.min(rolled, protect.melee ? Shared.PROTECT_MELEE_CAP : Shared.MELEE_MAX));
         return [hit];
       }
       const ranged = this.attack === Shared.Attack.RANGED;
       const delay = this.shotDelay ?? 1;
       const hit = new core.PendingHit(character, target, this, { delay, bypassProtectionPrayer: true });
-      const rolled = Math.min(ranged ? Shared.RANGED_MAX : Shared.MAGIC_MAX, hit.getTotalDamage());
       const factor = ranged ? protect.ranged : protect.magic;
       const prayerReduced = ranged ? Shared.PROTECT_RANGED_FACTOR : Shared.PROTECT_MAGIC_FACTOR;
-      const reduced = factor ? Math.floor(rolled * prayerReduced) : rolled;
+      hit.changeRolls((rolled) => Math.min(ranged ? Shared.RANGED_MAX : Shared.MAGIC_MAX, rolled) * (factor ? prayerReduced : 1));
       // Captured: the boots' message goes out with the shot, and the splat that lands is a 0.
-      const negated = ranged && araneaNegates(target, Shared.ARANEA_RANGED_ATTRIBUTE, Shared.ARANEA_RANGED_COOLDOWN_TICKS, reduced);
-      hit.setTotalDamage(negated ? 0 : reduced);
+      const negated = ranged && araneaNegates(target, Shared.ARANEA_RANGED_ATTRIBUTE, Shared.ARANEA_RANGED_COOLDOWN_TICKS, hit.getTotalDamage());
+      if (negated) hit.setTotalDamage(0);
       hit.araxxorKind = this.attack;
       return [hit];
     }

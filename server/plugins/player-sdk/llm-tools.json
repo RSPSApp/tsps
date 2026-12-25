@@ -9,6 +9,11 @@
     "description": "Switch a prayer on (by name or id), if the player can use it.",
     "section": "Combat and prayer"
   },
+  "actions_answerWarning": {
+    "signature": "sdk.client.actions.answerWarning(proceed = true)",
+    "description": "Answer the open warning screen (queries.getWarning): `proceed` clicks its Yes, false its No. Succeeds once the screen is gone; `not_open` when none asks. What the Yes lets happen (a gate walked through, a ladder climbed) follows: wait for it.",
+    "section": "Clicking things"
+  },
   "actions_attack": {
     "signature": "sdk.client.actions.attack(target, { timeoutTicks = 10 } = {})",
     "description": "Attack an NPC (an sdk entry, a name or a pattern); succeeds once the player is fighting it.",
@@ -24,6 +29,16 @@
     "description": "A door `walkTo` gave up on stays out of routes for `ticks` (rs-sdk's temporary door block).",
     "section": "Waits and composed clicks (the SDK's own)"
   },
+  "actions_buildFurniture": {
+    "signature": "sdk.client.actions.buildFurniture(space, slot, { option = \"Build\", timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there. `option` \"Upgrade\" on a standing piece makes the next one from it (a furniture row's `at.upgrades`).",
+    "section": "Skilling"
+  },
+  "actions_buildRoom": {
+    "signature": "sdk.client.actions.buildRoom(roomId, { door = /door/i, tries = 6, timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: a new room of type `roomId` (the cache's poh_room room_type) through the nearest empty doorway. Build on a door space opens the room list; the room is picked and built from the chat menu as it is first turned (to meet a doorway). A doorway into a built room asks to remove it: No, and the next doorway is tried. A refusal (level, coins, the house's size) ends it with the game's words. Judged by the room's cost leaving the bag.",
+    "section": "Skilling"
+  },
   "actions_burnLogs": {
     "signature": "sdk.client.actions.burnLogs(logs = /logs/i, { timeoutTicks = 20 } = {})",
     "description": "Light logs with a tinderbox and wait for the fire.",
@@ -31,12 +46,12 @@
   },
   "actions_buyFromShop": {
     "signature": "sdk.client.actions.buyFromShop(target, amount = 1)",
-    "description": "Buy `amount` of a stock item in 50/10/5/1 clicks.",
+    "description": "Buy `amount` of a stock item (a string is its whole name, a RegExp as written) in 50/10/5/1 clicks (at most 50 clicks; more is refused before the first).",
     "section": "Banks and shops"
   },
   "actions_cancelGEOffer": {
     "signature": "sdk.client.actions.cancelGEOffer(slot)",
-    "description": "Abort the offer in `slot`.",
+    "description": "Abort the offer in `slot`. Success is the offer seen stopped; `outcome` says how: `\"refunded\"` (what was put in waits in the slot) or `\"filled\"` (it traded before the abort arrived, so the trade's result waits there).",
     "section": "The Grand Exchange"
   },
   "actions_castSpell": {
@@ -71,7 +86,7 @@
   },
   "actions_clickTransport": {
     "signature": "sdk.client.actions.clickTransport(transport)",
-    "description": "Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click opened a closed loc and the transport's own click is still to come. `{ error }` when nothing near offers it.",
+    "description": "Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click opened a closed loc and the transport's own click is still to come. `{ error }` when nothing near offers it, with `down: true` while the plant it cuts through is a stump.",
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_closeBank": {
@@ -91,17 +106,17 @@
   },
   "actions_collectGE": {
     "signature": "sdk.client.actions.collectGE({ toBank = false } = {})",
-    "description": "Collect every finished offer (to the inventory, or `{ toBank: true }`).",
+    "description": "Collect every finished offer (to the inventory, or `{ toBank: true }`). Answers as collectGEOffer does; nothing waiting is a success.",
     "section": "The Grand Exchange"
   },
   "actions_collectGEOffer": {
     "signature": "sdk.client.actions.collectGEOffer(slot)",
-    "description": "Collect one finished offer into the inventory.",
+    "description": "Collect one finished offer into the inventory. Success is every part seen leaving the slot; `collected` and `remaining` list the parts, and calling it again after `partial` takes only what remains.",
     "section": "The Grand Exchange"
   },
   "actions_craftJewelry": {
-    "signature": "sdk.client.actions.craftJewelry(product, bar = /gold bar|silver bar/i)",
-    "description": "Use a gold or silver bar on a nearby furnace, then pick `product` from its menu.",
+    "signature": "sdk.client.actions.craftJewelry(product, bar = /gold bar|silver bar/i, { component = null, timeoutTicks = 120 } = {})",
+    "description": "Use a gold or silver bar on a nearby furnace with the mould carried. That opens crafting_gold (446) or silver_crafting (6), where this clicks All and then the product's button `component` (a skill-methods row's `at.component`), as a player does; any other furnace menu is a make menu, where `product` is picked by name.",
     "section": "Skilling"
   },
   "actions_craftLeather": {
@@ -126,12 +141,12 @@
   },
   "actions_depositAll": {
     "signature": "sdk.client.actions.depositAll()",
-    "description": "Deposit the whole inventory into the open bank.",
+    "description": "Deposit the whole inventory into the open bank (locked slots stay). Success is items seen leaving it, or nothing to deposit.",
     "section": "Banks and shops"
   },
   "actions_depositItem": {
     "signature": "sdk.client.actions.depositItem(target, amount = -1)",
-    "description": "Deposit matching items; amount -1 (or \"all\") deposits every one.",
+    "description": "Deposit an item (a string is its whole name, a RegExp as written); amount -1 (or \"all\") deposits every one. Success is items seen leaving the inventory: `deposited` says how many.",
     "section": "Banks and shops"
   },
   "actions_depositToGroupStorage": {
@@ -146,7 +161,7 @@
   },
   "actions_dropItem": {
     "signature": "sdk.client.actions.dropItem(target, amount = \"all\")",
-    "description": "Drop matching items: `amount` stacks/slots, or \"all\".",
+    "description": "Drop an item (a string is its whole name, a RegExp as written): `amount` stacks/slots, or \"all\".",
     "section": "Items"
   },
   "actions_eatFood": {
@@ -156,7 +171,7 @@
   },
   "actions_enchantItem": {
     "signature": "sdk.client.actions.enchantItem(target, spell, { timeoutTicks = 5 } = {})",
-    "description": "Cast a spell on an inventory item (alchemy, enchanting).",
+    "description": "Cast a spell on an inventory item (alchemy, enchanting): a string is its whole name, a RegExp as written.",
     "section": "Combat and prayer"
   },
   "actions_equipItem": {
@@ -216,7 +231,7 @@
   },
   "actions_offerTradeItems": {
     "signature": "sdk.client.actions.offerTradeItems(items)",
-    "description": "Offer items on the open trade screen: `[{ item, amount }]` (amount \"all\" for every one).",
+    "description": "Offer items on the open trade screen: `[{ item, amount }]` (a string is the item's whole name, a RegExp as written; amount \"all\" for every one).",
     "section": "Trading with players"
   },
   "actions_openBank": {
@@ -244,6 +259,11 @@
     "description": "Open the Group Ironman group storage from the open bank (its Group Storage button), as a member of a group.",
     "section": "Banks and shops"
   },
+  "actions_openQuestJournal": {
+    "signature": "sdk.client.actions.openQuestJournal(name, { timeoutTicks = 5 } = {})",
+    "description": "Open a quest's journal from the quest list (Read journal) by the quest's name, as a player does. `lines` are its words. Fails with `not_started` when the click opens the quest's overview instead, as it does for most quests not yet started.",
+    "section": "Quest Helper and quest journals"
+  },
   "actions_openShop": {
     "signature": "sdk.client.actions.openShop(target = /shop|store|general/i, { timeoutTicks = 30 } = {})",
     "description": "Open a shop by its keeper (name or pattern), walking to them.",
@@ -261,18 +281,23 @@
   },
   "actions_placeGEOffer": {
     "signature": "sdk.client.actions.placeGEOffer({ type, item, quantity = 1, price, slot } = {})",
-    "description": "Place an offer: `{ type: \"buy\" | \"sell\", item, quantity, price, slot? }`. The item is a name or id for a buy and an inventory item for a sale; price defaults to the guide price.",
+    "description": "Place an offer: `{ type: \"buy\" | \"sell\", item, quantity, price, slot? }`. The item is a whole name or an id (for a sale also an inventory entry or a RegExp; a noted stack sells as its item); price defaults to the guide price. Nothing is confirmed until the setup screen shows that item, quantity and price in that slot. `unconfirmed` and `unexpected_offer` carry `reconcile: true`: the client did not see what became of the click, so read the offers before trying again.",
     "section": "The Grand Exchange"
   },
   "actions_planRoute": {
     "signature": "sdk.client.actions.planRoute(x, y, z, options = {})",
-    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
+    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer lets short ones past and is finished in order with the other long ones. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
     "section": "Getting about"
   },
   "actions_questHelper": {
     "signature": "sdk.client.actions.questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {})",
-    "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's).",
-    "section": "Quest Helper"
+    "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements; a puzzle's button it draws a box on is among `widgetHighlights` as `{ kind: \"drawn\", id, child? }`, two joined by an arrow as `{ kind: \"drag\", id, child, to }`) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's).",
+    "section": "Quest Helper and quest journals"
+  },
+  "actions_removeFurniture": {
+    "signature": "sdk.client.actions.removeFurniture(piece, { timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Remove a built piece (a loc {x, y, id} or a name) and answer \"Really remove it?\" Yes.",
+    "section": "Skilling"
   },
   "actions_sailTo": {
     "signature": "sdk.client.actions.sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {})",
@@ -291,7 +316,7 @@
   },
   "actions_sellToShop": {
     "signature": "sdk.client.actions.sellToShop(target, amount = 1)",
-    "description": "Sell an amount of an inventory item to the open shop.",
+    "description": "Sell an amount of one inventory item to the open shop (at most 50 clicks; more is refused before the first). A string is the item's whole name, so \"Logs\" never sells Oak logs; a RegExp, an id or an inventory entry pick as written. The item picked first is the only one sold and counted, wherever its stack moves.",
     "section": "Banks and shops"
   },
   "actions_serveTrades": {
@@ -341,17 +366,17 @@
   },
   "actions_useItemOnItem": {
     "signature": "sdk.client.actions.useItemOnItem(item, other, { timeoutTicks = 10 } = {})",
-    "description": "Use one inventory item on another (a knife on logs, a needle on leather).",
+    "description": "Use one inventory item on another (a knife on logs, a needle on leather): a string is the whole name, a RegExp as written.",
     "section": "Clicking things"
   },
   "actions_useItemOnLoc": {
     "signature": "sdk.client.actions.useItemOnLoc(item, target, { timeoutTicks = 30 } = {})",
-    "description": "Use an inventory item on a map object (a furnace, a range, a door), walking to it.",
+    "description": "Use an inventory item (a string is its whole name, a RegExp as written) on a map object (a furnace, a range, a door), walking to it.",
     "section": "Clicking things"
   },
   "actions_useItemOnNpc": {
     "signature": "sdk.client.actions.useItemOnNpc(item, target, { timeoutTicks = 30 } = {})",
-    "description": "Use an inventory item on an NPC, walking to it.",
+    "description": "Use an inventory item (a string is its whole name, a RegExp as written) on an NPC, walking to it.",
     "section": "Clicking things"
   },
   "actions_wait": {
@@ -420,8 +445,8 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_walkTo": {
-    "signature": "sdk.client.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, stopOnQuestion = false } = {})",
-    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default. With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.",
+    "signature": "sdk.client.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, charters = false, stopOnQuestion = false } = {})",
+    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default. With `charters`, the route may take a charter ship and pays its fare (200 to 5,200 coins); off by default: when a ship is the only way, the walk fails with `needs_requirements` and names it. With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.",
     "section": "Getting about"
   },
   "actions_withdrawFromGroupStorage": {
@@ -431,7 +456,7 @@
   },
   "actions_withdrawItem": {
     "signature": "sdk.client.actions.withdrawItem(target, amount = 1, { asNote = false } = {})",
-    "description": "Withdraw an item from the open bank: an amount, or as notes.",
+    "description": "Withdraw an item (a string is its whole name, a RegExp as written) from the open bank: an amount, or as notes. Success is that item seen arriving: `withdrawn` of `requested` (less when the inventory filled up).",
     "section": "Banks and shops"
   },
   "queries_accountMode": {
@@ -476,7 +501,7 @@
   },
   "queries_canCast": {
     "signature": "sdk.client.queries.canCast(handle, spellName)",
-    "description": "Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
+    "description": "Whether the player can cast a combat or teleport spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
     "section": "queries"
   },
   "queries_canPray": {
@@ -544,6 +569,11 @@
     "description": "The shop a general store keeper runs, by NPC, or null.",
     "section": "queries"
   },
+  "queries_getCombatStyle": {
+    "signature": "sdk.client.queries.getCombatStyle()",
+    "description": "The selected attack style: its combat-tab button (slot) and fight type name.",
+    "section": "queries"
+  },
   "queries_getGroup": {
     "signature": "sdk.client.queries.getGroup()",
     "description": "The Group Ironman group as its tab draws it (clan type 1): `{ name, leader, size, prestige, lives, members: [{ name, leader, online, world, prestige }] }`, or null outside a group. online/world from the clan channel; a member's prestige star is extra-info bit 28; size, group prestige and Hardcore lives are clan settings 37, 39 and 41 (gim_sidepanel's scripts).",
@@ -552,6 +582,16 @@
   "queries_getGroupStorage": {
     "signature": "sdk.client.queries.getGroupStorage()",
     "description": "The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.",
+    "section": "queries"
+  },
+  "queries_getWarning": {
+    "signature": "sdk.client.queries.getWarning()",
+    "description": "The open warning screen (the cache's cws_warning_<n>: Shantay Pass's desert, a dark cellar, a boss's ladder), or null: `{ warning, interfaceId, question, yes, no }`. `question`: it holds the click until it is answered (actions.answerWarning), with the widget uids of its two answers; a notice (Death Plateau) only informs. The Wilderness's own screen is not one of these.",
+    "section": "queries"
+  },
+  "queries_getWorldEntities": {
+    "signature": "sdk.client.queries.getWorldEntities()",
+    "description": "Boats and other world entities the client draws.",
     "section": "queries"
   },
   "queries_inLevelRange": {
@@ -566,7 +606,7 @@
   },
   "queries_inWilderness": {
     "signature": "sdk.client.queries.inWilderness(handle)",
-    "description": "Whether the player is in the Wilderness.",
+    "description": "Whether the player is on Wilderness ground, where players can be attacked: not in the Ferox Enclave or another safe spot.",
     "section": "queries"
   },
   "queries_isDoorTemporarilyBlocked": {
@@ -582,16 +622,6 @@
   "queries_measure": {
     "signature": "sdk.client.queries.measure(phase, fn)",
     "description": "Runs `fn` timed as a named phase of the server's tick (the server's performance meter); returns its result.",
-    "section": "queries"
-  },
-  "queries_membersArea": {
-    "signature": "sdk.client.queries.membersArea(x, y)",
-    "description": "Whether the tile is members-only land on this world (a free world's land outside its f2p zones).",
-    "section": "queries"
-  },
-  "queries_membersWorld": {
-    "signature": "sdk.client.queries.membersWorld()",
-    "description": "Whether this is a members world.",
     "section": "queries"
   },
   "queries_movementBlocked": {
@@ -624,6 +654,11 @@
     "description": "Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each.",
     "section": "queries"
   },
+  "queries_onCooldown": {
+    "signature": "sdk.client.queries.onCooldown(handle, kind)",
+    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation within 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
+    "section": "queries"
+  },
   "queries_planSail": {
     "signature": "sdk.client.queries.planSail(x, y, { tolerance = 2 } = {})",
     "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it.",
@@ -631,7 +666,7 @@
   },
   "queries_planTravel": {
     "signature": "sdk.client.queries.planTravel(x, y, z, options = {})",
-    "description": "A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor, joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests, varbits) this player meets. `{ result: \"planned\", legs: [{ kind: \"walk\", tiles } | { kind: \"transport\", transport, arrive }], cost }`; `{ result: \"needs-requirements\", needs }` when only transports this player can't use lead there; `{ result: \"no-route\" }`. `avoid` lists transport keys (from a leg's `key`) to route around. `maxExpansions` bounds each search (a quick \"is it near\" check): a search it stops is `{ result: \"no-route\", reason: \"search-limit\" }`, not remembered. actions.planRoute is the same plan spread over game ticks. `reach` (0 to 10 tiles) ends the route that close to (x, y), as a player stands across a bank booth or a counter from the NPC behind it: a route to a tile no one can stand on (a banker, a booth) is then one search that arrives, not a search of the whole map that never does. Default: within 1 tile; `exact` means 0.",
+    "description": "A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor, joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports (plugins/player-sdk/client/navigation/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests, varbits) this player meets. `{ result: \"planned\", legs: [{ kind: \"walk\", tiles } | { kind: \"transport\", transport, arrive }], cost }`; `{ result: \"needs-requirements\", needs }` when only transports this player can't use lead there; `{ result: \"no-route\" }`. `avoid` lists transport keys (from a leg's `key`) or whole kinds (`\"charter_ships\"`, a leg's `transport.type`) to route around. `maxExpansions` bounds each search (a quick \"is it near\" check): a search it, or the planner's own bound, stops is `{ result: \"no-route\", reason: \"search-limit\" }`, not remembered. actions.planRoute is the same plan spread over game ticks. `reach` (0 to 10 tiles) ends the route that close to (x, y), as a player stands across a bank booth or a counter from the NPC behind it: a route to a tile no one can stand on (a banker, a booth) is then one search that arrives, not a search of the whole map that never does. Default: within 1 tile; `exact` means 0.",
     "section": "queries"
   },
   "queries_projectileClear": {
@@ -659,6 +694,11 @@
     "description": "Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or undefined while it is still planning (its per-tick budget is spent: ask again next tick).",
     "section": "queries"
   },
+  "queries_staffEquipped": {
+    "signature": "sdk.client.queries.staffEquipped(handle)",
+    "description": "Whether the player wields a staff (it may autocast).",
+    "section": "queries"
+  },
   "queries_strengthBonus": {
     "signature": "sdk.client.queries.strengthBonus(handle, style)",
     "description": "The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear.",
@@ -671,7 +711,12 @@
   },
   "queries_unmetRequirements": {
     "signature": "sdk.client.queries.unmetRequirements(requirement = {})",
-    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"`, `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"` (`\"WORN_616=1\"`: worn, not only carried), `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "section": "queries"
+  },
+  "queries_weaponInterface": {
+    "signature": "sdk.client.queries.weaponInterface(handle)",
+    "description": "The attack-style tab of the weapon the player wields (\"SHORTBOW\", \"STAFF\", \"UNARMED\"...; sdk.data.item's names), or null.",
     "section": "queries"
   },
   "queries_wildernessLevel": {
@@ -686,7 +731,7 @@
   },
   "queries_wildernessTile": {
     "signature": "sdk.client.queries.wildernessTile(tile)",
-    "description": "Whether a tile is in the Wilderness.",
+    "description": "Whether a tile is Wilderness ground, where players can be attacked: not the Ferox Enclave or another safe spot.",
     "section": "queries"
   },
   "queries_worldCycle": {
@@ -752,11 +797,6 @@
   "read_casting": {
     "signature": "sdk.client.read.casting(handle)",
     "description": "Whether the player was seen casting a combat spell in the last few ticks (the cast animation; a client never sees which spell).",
-    "section": "read"
-  },
-  "read_client": {
-    "signature": "sdk.client.read.client(handle)",
-    "description": "Bot-only: the client SDK a server bot clicks through when its script has none bound (the brain's support turn eating for any routine). Its clicks queue for the bot's turn, as a client's do. Legacy: only the PvP engine calls it. A new script never does; it uses the `sdk` it is given (tests/bot-scripts-legacy-side-doors.test.cjs).",
     "section": "read"
   },
   "read_componentId": {
@@ -829,11 +869,6 @@
     "description": "The nearest visible player matching a name or pattern, or null.",
     "section": "read"
   },
-  "read_forceChat": {
-    "signature": "sdk.client.read.forceChat(handle, text)",
-    "description": "Bot-only: text over the player's head, without a chat message.",
-    "section": "read"
-  },
   "read_forceMoving": {
     "signature": "sdk.client.read.forceMoving(handle)",
     "description": "Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk.",
@@ -879,11 +914,6 @@
     "description": "Everything else the client was told, in order: `{ serial, tick, method, args }`.",
     "section": "read"
   },
-  "read_getCombatStyle": {
-    "signature": "sdk.client.read.getCombatStyle()",
-    "description": "The selected attack style: its combat-tab button (slot) and fight type name.",
-    "section": "read"
-  },
   "read_getConnectionState": {
     "signature": "sdk.client.read.getConnectionState()",
     "description": "\"connected\" while the player is logged in, \"disconnected\" after.",
@@ -911,7 +941,7 @@
   },
   "read_getGEState": {
     "signature": "sdk.client.read.getGEState()",
-    "description": "The Grand Exchange as its client sees it: offer slots from their varps, or null outside it.",
+    "description": "The Grand Exchange as its client was sent it: `{ isOpen, collectionBoxOpen, searching, setup, offersKnown, offers, usableSlots }`. Each offer: `{ slot, type, itemId, item, quantity, price, finished, traded, collectable: [{ slot, itemId, item, quantity }] }` (`finished` with nothing `traded` was aborted). The offers come with the exchange or the collection box: until one was opened since login `offersKnown` is false and `offers` empty, which is not \"no offers\". Closed, they stay as last sent.",
     "section": "read"
   },
   "read_getGraphics": {
@@ -966,7 +996,7 @@
   },
   "read_getNearbyNpcs": {
     "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, name, position, options, health.",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health.",
     "section": "read"
   },
   "read_getNearbyPlayers": {
@@ -1050,7 +1080,7 @@
     "section": "read"
   },
   "read_getTemplateTile": {
-    "signature": "sdk.client.read.getTemplateTile(x = this.#here().x, y = this.#here().y, z = this.#here().z)",
+    "signature": "sdk.client.read.getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z)",
     "description": "The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.",
     "section": "read"
   },
@@ -1094,11 +1124,6 @@
     "description": "The last text sent to a widget (packed group << 16 | child), or null.",
     "section": "read"
   },
-  "read_getWorldEntities": {
-    "signature": "sdk.client.read.getWorldEntities()",
-    "description": "Boats and other world entities the client draws.",
-    "section": "read"
-  },
   "read_hasVengeance": {
     "signature": "sdk.client.read.hasVengeance(handle)",
     "description": "Whether the player has Vengeance cast on it (the next hit it takes is partly returned).",
@@ -1126,7 +1151,7 @@
   },
   "read_interfaceComponents": {
     "signature": "sdk.client.read.interfaceComponents(groupId)",
-    "description": "The interface's static layout from the cache: every named component, `{ id, uid, name }`.",
+    "description": "The interface's static layout from the cache: every named component, `{ id, uid, name }`, with the `text` it is drawn with when it has its own.",
     "section": "read"
   },
   "read_interfaceName": {
@@ -1244,11 +1269,6 @@
     "description": "NPCs within `radius` of the bot, in its instance (any region, not only those near players): handles.",
     "section": "read"
   },
-  "read_onCooldown": {
-    "signature": "sdk.client.read.onCooldown(handle, kind)",
-    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation within 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
-    "section": "read"
-  },
   "read_online": {
     "signature": "sdk.client.read.online(handle)",
     "description": "Whether the player is in the world (logged in and placed).",
@@ -1351,12 +1371,7 @@
   },
   "read_spellbook": {
     "signature": "sdk.client.read.spellbook(handle)",
-    "description": "The player's spellbook: \"normal\", \"ancient\" or \"lunar\".",
-    "section": "read"
-  },
-  "read_staffEquipped": {
-    "signature": "sdk.client.read.staffEquipped(handle)",
-    "description": "Whether the player wields a staff (it may autocast).",
+    "description": "The player's spellbook: \"normal\", \"ancient\", \"lunar\" or \"arceuus\".",
     "section": "read"
   },
   "read_takeClient": {
@@ -1392,11 +1407,6 @@
   "read_vengeanceReady": {
     "signature": "sdk.client.read.vengeanceReady(handle)",
     "description": "Whether Vengeance's cooldown is over for the player.",
-    "section": "read"
-  },
-  "read_weaponInterface": {
-    "signature": "sdk.client.read.weaponInterface(handle)",
-    "description": "The attack-style tab of the weapon the player wields (\"SHORTBOW\", \"STAFF\", \"UNARMED\"...; sdk.data.item's names), or null.",
     "section": "read"
   },
   "write_acceptCharacterDesign": {
@@ -1442,6 +1452,16 @@
   "write_chatFilter": {
     "signature": "sdk.client.write.chatFilter(publicMode, privateMode, tradeMode)",
     "description": "Set the chat filters: public, private and trade chat modes (0 on, 1 friends, 2 off, 3 hide...).",
+    "section": "write"
+  },
+  "write_chooseFurniture": {
+    "signature": "sdk.client.write.chooseFurniture(slot)",
+    "description": "Pick row `slot` (1-based, as the menu lists them) of the open house furniture menu (a hotspot's Build).",
+    "section": "write"
+  },
+  "write_chooseRoom": {
+    "signature": "sdk.client.write.chooseRoom(roomId)",
+    "description": "Pick a room (its type id, the cache's poh_room room_type) from the open house room list (a doorway's Build).",
     "section": "write"
   },
   "write_clanChannelAction": {
@@ -1506,7 +1526,7 @@
   },
   "write_emote": {
     "signature": "sdk.client.write.emote(index, loop = false)",
-    "description": "Perform an emote by its index in the emote tab.",
+    "description": "Perform an emote by its index in the emote tab (data.cache.emotes() lists them by name and sprite).",
     "section": "write"
   },
   "write_examineNpc": {

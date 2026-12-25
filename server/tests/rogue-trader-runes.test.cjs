@@ -58,9 +58,14 @@ test('without Ali\'s request Aubury has no such option', async (t) => {
 });
 
 test('3170 t179-249: the return to Ali, the casket menus, and a failed Force box (agility roll)', async (t) => {
-  const f = H.actor(t); levels(f, 99, 1); randoms(t, 0.6);
+  const f = H.actor(t); levels(f, 99, 1);
   H.setState(f, { clothes: 1, blackjacks: 1, runes: 2, obtRunes: 1 });
-  await H.replay(f, H.fixture('runes-return-force-fail'));
+  const events = H.fixture('runes-return-force-fail');
+  await H.replay(f, events.slice(0, -2));
+  f.varbits.length = 0;
+  const rolls = [0.99, 0]; // Strength fails, and nothing is drained: only the chest line, as recorded
+  t.mock.method(Math, 'random', () => rolls.shift() ?? 0.5);
+  await H.replay(f, events.slice(-2), { start: false });
   assert.equal(H.varbit(f, 922), 1);
 });
 
@@ -94,6 +99,7 @@ test('a level gained from forcing the box waits for the casket offer menu to be 
   assert.ok(!f.messages.slice(from).some(levelUp), 'no level-up while the menu is open');
   assert.ok(H.MultiChatboxPrompt.getPending(f.p), 'the menu is still open');
   await H.choose(f, 1);
+  await H.read(f); // the price refused, or the thanks
   await H.drain(f);
   assert.ok(f.messages.slice(from).some(levelUp), 'the level-up follows once the menu is answered');
 });
@@ -109,13 +115,13 @@ test('a failed strength roll shows the arms-tire line before the failure (3170 t
 });
 
 test('3170 t289-306: forcing the large casket always fails with its own line', async (t) => {
-  const f = H.actor(t);
+  const f = H.actor(t); randoms(t, 0.9); // drains three levels, as recorded: with none drained there is no "Your arms tire..."
   H.setState(f, { clothes: 1, blackjacks: 1, runes: 3, stallvar: 1 });
   await H.replay(f, H.fixture('runes-large-force-fail'));
 });
 
 test('3170 t309-328: picking the large casket always fails with its own line', async (t) => {
-  const f = H.actor(t);
+  const f = H.actor(t); randoms(t, 0.9);
   H.setState(f, { clothes: 1, blackjacks: 1, runes: 3, stallvar: 1 });
   await H.replay(f, H.fixture('runes-large-pick-fail'));
 });
@@ -127,9 +133,9 @@ test('3170 t330-344: Examine lock opens the runedoku with a captured board in th
   assert.equal(f.p.getInterfaceId(), open292());
   const id = H.varbit(f, 12161);
   assert.ok(PUZZLES[id], 'puzzle id is one of the captured');
-  assert.equal(H.varbit(f, 934), PUZZLES[id].transpose);
+  const turn = H.varbit(f, 934) - PUZZLES[id].transpose; // each step of the transpose moves every rune one on
   assert.equal(H.varbit(f, 12163), 1);
-  assert.equal(board(f), PUZZLES[id].board);
+  assert.equal(board(f), [...PUZZLES[id].board].map((c) => (c === '0' ? 0 : ((Number(c) - 1 + turn + 9) % 9) + 1)).join(''));
 });
 
 test('3170 t411-481: the captured clicks solve puzzle 8; Open says the lock clicks open, 913 -> 5, the whole-casket offer', async (t) => {
@@ -138,9 +144,11 @@ test('3170 t411-481: the captured clicks solve puzzle 8; Open says the lock clic
   await H.talk(f); await H.read(f); await H.choose(f, 1); await H.read(f);
   await H.choose(f, 2); await H.read(f); await H.choose(f, 3);
   assert.equal(H.varbit(f, 12161), 8);
+  assert.equal(H.varbit(f, 934), 8, 'the clicks were made at transpose 2: every rune is six on');
+  await H.click(f, 292, 9, 7);
   for (const c of clicks) {
     if (c.k === 'cell') await H.click(f, 292, 14, c.sub);
-    else if (c.k === 'rune') await H.click(f, 292, 9, c.sub);
+    else if (c.k === 'rune') await H.click(f, 292, 9, ((c.sub + 5) % 9) + 1);
     else await H.click(f, 292, 10);
   }
   assert.ok(f.messages.includes('You hear the locking mechanism click open!'));

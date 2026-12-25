@@ -23,6 +23,7 @@ const Flares = require("./Flares.Yama");
 const Judge = require("./Judge.Yama");
 const PhaseThree = require("./PhaseThree.Yama");
 const Contracts = require("./Contracts.Yama");
+const CombatAchievements = require("./CombatAchievements.Yama");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
@@ -44,6 +45,7 @@ class Fight {
     this.contract = Contracts.take(session);
     this.rules = Common.rulesFor(this.contract?.key ?? null);
     Hits.bind(this.player, this);
+    this.record = CombatAchievements.newRecord();
     this.yama = null;
     this.flames = [];
     this.tick = 0;
@@ -72,6 +74,8 @@ class Fight {
     this.hudShown = false;
     this.over = false;
     this.stopped = false;
+    /** Counts the kill, from Yama's fall until it is counted. */
+    this.countKill = null;
   }
 
   /** Runs `action` `ticks` ticks into the fight. */
@@ -173,6 +177,7 @@ class Fight {
   process() {
     if (this.stopped) return;
     this.tick++;
+    CombatAchievements.settle(this);
     // His attacks aren't the combat engine's: refresh the combat stopwatch so he counts as
     // fighting.
     if (this.yama?.isRegistered()) this.yama.getCombat().getLastAttack().reset();
@@ -298,6 +303,7 @@ class Fight {
   /** Yama falls (his death starting): the kill's captured timeline. */
   won() {
     if (this.over) return;
+    CombatAchievements.settle(this);
     this.over = true;
     this.state = "over";
     const { kill, varbits } = Common.data;
@@ -309,10 +315,15 @@ class Fight {
     Hits.holdRun(this.player, false, Common.data.specials.meteor.noRun.varp);
     this.placeFlames(Common.data.fight.flames.open);
     const ticks = Common.core.World.getProcessCycle() - this.startTick;
-    this.at(kill.throneTicks, () => {
-      sender.sendVarbit(varbits.throneState, 0);
+    this.countKill = () => {
+      this.countKill = null;
       Contracts.fulfil(this);
       this.count(ticks);
+      CombatAchievements.award(this, ticks);
+    };
+    this.at(kill.throneTicks, () => {
+      sender.sendVarbit(varbits.throneState, 0);
+      this.countKill?.();
       const throne = this.session.throne;
       throne?.performAnimation(new Common.core.Animation(kill.throneAnim));
       throne?.performGraphic(Hits.graphic(kill.throneSpot));
@@ -372,9 +383,10 @@ class Fight {
     }
   }
 
-  /** Yama's damage on the challenger, as it lands (Hits.Yama). */
-  hurt(amount) {
+  /** Yama's damage on the challenger, as it lands (Hits.Yama); `source` when they could have kept it off. */
+  hurt(amount, source) {
     Contracts.hurt(this, amount);
+    CombatAchievements.hurt(this, amount, source);
   }
 
   /** The player flees through the flames: an escape, and Yama back on his throne. */
@@ -388,9 +400,13 @@ class Fight {
     this.session.fight = null;
   }
 
-  /** The fight ends without a kill (death, escape, the domain closing). */
+  /**
+   * The fight ends (death, escape, the domain closing). A Yama who has already fallen is a kill, also for a player who
+   * dies with him: it counts here if it has not yet (docs/npc-drops.md, "A kill as its player dies").
+   */
   stop() {
     if (this.stopped) return;
+    if (this.player.isRegistered?.()) this.countKill?.();
     this.stopped = true;
     this.events = [];
     // The hold of a landing or a fall goes with the events that would lift it.

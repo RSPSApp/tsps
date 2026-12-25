@@ -2,6 +2,7 @@
 module.exports = function registerPrinceAliRescueQuest(api) {
   const { ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, GameObject, Animation, Skill, Task, TaskManager, StatementDialogue, Item } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { journalLines } = require("../princealirescue/Journal.PrinceAliRescue");
 
   const VARP_PRINCE_ALI_RESCUE = 273;
   const STAGE_STARTED = 10;
@@ -81,7 +82,10 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const LEELA_GIVES_KEY = "NVdPNU";
   const LEELA_GIVES_REPLACEMENT_KEY = "QWXeY9";
   const OSMAN_TAKES_IMPRINT = "3VGxE9";
-  const NED_GIVES_WIG = "PNcI7G";
+  // The wig hand-over is found by its own box text: Prince Ali Rescue's Ned page, his post-quest page and the
+  // Dragon Slayer I pages that offer the request are copies of one conversation, and each copy's step id changes
+  // whenever the data is regenerated.
+  const NED_GIVES_WIG_TEXT = "Ned gives you a pretty good wig.";
   const AGGIE_TAKES_INGREDIENTS = "NxwQUL";
   const AGGIE_GIVES_PASTE = "pJjbEz";
   const KELI_TAKES_IMPRINT = "yhHGpM";
@@ -119,86 +123,12 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const readyForRescue = (player) => hasDisguise(player) && held(player, BRONZE_KEY_ITEM_ID) && held(player, ROPE_ITEM_ID);
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage === 0) {
-      return [
-        "I can start this quest by speaking to <col=800000>Chancellor Hassan</col>",
-        "in <col=800000>Al Kharid Palace</col>.",
-      ];
-    }
-    if (stage === STAGE_STARTED) {
-      return [
-        "<str>I offered to help Chancellor Hassan.</str>",
-        "He told me to report to <col=800000>Osman</col>, the spymaster.",
-      ];
-    }
-    const summary = [
-      "<str>Prince Ali was kidnapped and is held near Draynor Village.</str>",
-      "<str>I must disguise him and tie up Lady Keli to free him.</str>",
-    ];
-    if (stage >= STAGE_SPOKEN_TO_OSMAN && stage < STAGE_PREPARATION_COMPLETE) {
-      return [
-        ...summary,
-        "",
-        "I should speak to <col=800000>Leela</col> near Draynor Village.",
-        held(player, BRONZE_KEY_ITEM_ID)
-          ? "<str>I have the duplicate bronze key.</str>"
-          : stage < STAGE_KEY_MADE
-            ? "I must give <col=800000>Osman</col> the key print and a bronze bar."
-            : "I should collect the bronze key from <col=800000>Leela</col>.",
-        held(player, ROPE_ITEM_ID) ? "<str>I have rope for Lady Keli.</str>" : "I need rope to tie Lady Keli up.",
-        held(player, SKIN_PASTE_ITEM_ID)
-          ? "<str>I have skin paste.</str>"
-          : "I need something to lighten the Prince's skin.",
-        held(player, PINK_SKIRT_ITEM_ID)
-          ? "<str>I have a pink skirt.</str>"
-          : "I need a pink skirt like Lady Keli's.",
-        held(player, BLONDE_WIG_ITEM_ID) ? "<str>I have a blonde wig.</str>" : "I need a blonde wig.",
-      ];
-    }
-    if (stage === STAGE_PREPARATION_COMPLETE) {
-      return [
-        ...summary,
-        "",
-        "Before freeing Prince Ali, I need to deal with the door guard.",
-        "Leela suggested finding his weakness.",
-      ];
-    }
-    if (stage === STAGE_GUARD_DRUNK) {
-      return [
-        ...summary,
-        "<str>I got Joe drunk so he cannot interfere.</str>",
-        "",
-        "I should use my <col=800000>rope</col> on <col=800000>Lady Keli</col>.",
-      ];
-    }
-    if (stage === STAGE_KELI_TIED) {
-      return [
-        ...summary,
-        "<str>I got Joe drunk and tied Lady Keli in a cupboard.</str>",
-        "",
-        "I can now unlock the cell and give Prince Ali the full disguise.",
-      ];
-    }
-    if (stage === STAGE_PRINCE_SAVED) {
-      return [
-        ...summary,
-        "<str>I disguised Prince Ali and helped him escape.</str>",
-        "",
-        "I should return to <col=800000>Chancellor Hassan</col> for my reward.",
-      ];
-    }
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        ...summary,
-        "<str>I got Joe drunk and tied Lady Keli up.</str>",
-        "<str>I disguised Prince Ali and helped him escape.</str>",
-        "<str>Chancellor Hassan rewarded me for the rescue.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    return summary;
+    return journalLines({
+      stage: questHandle.getStage(player),
+      leela: Boolean(player.getAttribute(LEELA_MET_ATTRIBUTE)),
+      disguise: hasDisguise(player),
+      key: held(player, BRONZE_KEY_ITEM_ID),
+    });
   }
 
   function hassanVariant(stage) {
@@ -319,6 +249,9 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   function answerCondition({ npcId, player, text }) {
     const value = String(text).toLowerCase();
     const stage = quest.getStage(player);
+
+    // Ned's menus offer the wig request only while this quest still needs it (rsprox 900240).
+    if (value.includes("needs a wig for prince ali rescue")) return npcId === NED_NPC_ID && nedVariant(player, stage) !== null;
 
     if (OSMAN_NPC_IDS.has(npcId)) {
       if (value.includes("has the key imprint but no bronze bar")) {
@@ -526,7 +459,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       return;
     }
 
-    if (stepId === NED_GIVES_WIG) {
+    if (npcId === NED_NPC_ID && event.text === NED_GIVES_WIG_TEXT) {
       if (!held(player, BALL_OF_WOOL_ITEM_ID, 3)) return;
       player.getInventory().deleteNumber(BALL_OF_WOOL_ITEM_ID, 3);
       player.getInventory().adds(GREY_WIG_ITEM_ID, 1);
@@ -788,6 +721,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     rewardItemLabel: "700 Coins",
     otherRewards: ["Free passage through the Al Kharid gate"],
     buildJournal,
+    journalAsSent: true,
     onReward: rewardOnCompletion,
   });
 

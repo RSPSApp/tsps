@@ -20,6 +20,7 @@ const Attacks = require("./Attacks.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
 const Clouds = require("./Clouds.PhantomMuspah");
 const Shield = require("./Shield.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 const { SpikeField } = require("./Spikes.PhantomMuspah");
 
 const OTHER_FORM = { ranged: "melee", melee: "ranged" };
@@ -78,6 +79,8 @@ class Fight {
     this.over = false;
     this.stopped = false;
     this.startCycle = Common.core.World.getProcessCycle();
+    /** What the Combat Achievements read of this fight (null for the Strange Creature). */
+    this.achievements = Achievements.track(this);
   }
 
   /** Runs `action` `ticks` ticks into the fight. */
@@ -135,6 +138,7 @@ class Fight {
   process() {
     if (this.stopped) return;
     this.tick++;
+    if (!this.over) Achievements.watchRunning(this);
     // Its attacks aren't the combat engine's, which would count it out of combat and regenerate it.
     if (this.muspah?.isRegistered()) this.muspah.getCombat().getLastAttack().reset();
     const due = this.events.filter((event) => event.tick <= this.tick);
@@ -292,6 +296,7 @@ class Fight {
   /** A hit on the Muspah: the shield, the shield skip, and the form switch's count. */
   hitMuspah(hit) {
     if (this.over) return;
+    Achievements.hit(this, hit);
     if (this.form === "shielded") {
       Shield.hitShield(this, hit);
       return;
@@ -380,6 +385,7 @@ class Fight {
   /** It falls: no more turns; the kill itself comes with its death (Loot.PhantomMuspah). */
   fell() {
     if (this.over) return;
+    Achievements.fell(this);
     this.over = true;
     this.events = [];
     this.spikes.homing = [];
@@ -499,7 +505,9 @@ function onClearMind({ npc }) {
   const fight = npc?.__muspahFight;
   if (fight?.form !== "shielded" || fight.stopped || fight.over) return;
   // Wiki: Clear Mind drains a tenth of the target's current Ranged level, rounded down.
-  Shield.drain(fight, Math.floor(npc.getCurrentLevel(Common.core.Skill.RANGED) / 10));
+  if (Shield.drain(fight, Math.floor(npc.getCurrentLevel(Common.core.Skill.RANGED) / 10))) {
+    Achievements.drained(fight, "sapphire bolts");
+  }
 }
 
 /** It never dies before the shield is dealt with; otherwise its fall stops the fight. */

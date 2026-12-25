@@ -36,6 +36,7 @@ function player({ thieving = 99, items = {}, attributes = {} } = {}) {
     setAttribute: (key, value) => attrs.set(key, value),
     getSkillManager: () => ({
       getCurrentLevel: () => thieving,
+      getMaxLevel: () => thieving,
       addExperiences: (_, amount) => { p.xp += amount; },
     }),
     getInventory: () => ({

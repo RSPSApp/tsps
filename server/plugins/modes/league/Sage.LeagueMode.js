@@ -123,11 +123,12 @@ function nearSage(player) {
     && npc.getLocation().getZ() === location.getZ() && location.getDistance(npc.getLocation()) <= config().nearDistance);
 }
 
-/** A world running Shattered Relics has the Sage at Catherby. */
+/** A world running Shattered Relics has the Sage and the League Tutor at Catherby. */
 function spawn() {
   if (Common.worldLeague() !== data.league) return;
-  const [x, y, z] = config().spawn;
-  Common.api.spawnNpc({ id: config().npc, x, y, z, wanderRadius: 0 });
+  for (const { npc, spawn: [x, y, z] } of [config(), data.tutor]) {
+    Common.api.spawnNpc({ id: npc, x, y, z, wanderRadius: 0 });
+  }
 }
 
 module.exports = function attach(api) {

@@ -28,7 +28,10 @@ module.exports = function registerBiohazardQuest(api) {
     Skill, Equipment, Location, GameObject, ObjectManager,
     ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
+  const { died, aboard } = require("../../world/Landing");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   let obstacleRunnerReady = false;
 
@@ -109,18 +112,29 @@ module.exports = function registerBiohazardQuest(api) {
   const MOURNER_HQ_DOOR_ID = 2036;
   const MOURNER_HQ = { minX: 2542, maxX: 2557, minY: 3321, maxY: 3327 };
   const HQ_BACK_DOOR = { x: 2551, y: 3328, z: 0 };
-  const HQ_DOOR_MOURNER_NPC_ID = NpcIdentifiers.MOURNER_12;
+  const HQ_DOOR_MOURNER_NPC_ID = NpcIdentifiers.MOURNER_15; // 9009, live 9231 (3dbbd0ed t731, a8eb6d76 t896)
   const HQ_TRAPDOOR_ID = 8783;
   const HQ_TRAPDOOR = { x: 2542, y: 3327, z: 0 };
   const SICKEST_MOURNER_ATTACK_IDS = new Set(["DQWtoR", "MoUbVk", "PmbGHX"]);
 
   const MOURNER_CAGE_GATE_IDS = new Set([2058, 2060]);
+  const GATE_LOCKED_MESSAGE = "The gate is locked. You need a key.";
   const MOURNER_CRATE_ID = 2064;
   const BEDROOM_DOOR_CLOSED_ID = 2032;
-  const BEDROOM_DOOR_OPEN_ID = 2033;
 
   const FREE_GOWN_ATTRIBUTE = "biohazard:free-gown-given";
   const MET_JULIE_ATTRIBUTE = "biohazard:met-julie";
+  /**
+   * Omart has asked for a distraction: he and Jerico then speak of it (the Wiki's "after talking to Omart" and "again").
+   * biohazard_met_omart is set as he names the pigeons (74938f9aaa0948ed964b0af3a92708aa t18983).
+   */
+  const VARBIT_MET_OMART = 9104;
+  const MET_OMART_ATTRIBUTE = "biohazard:met-omart";
+  const OMART_PIGEONS_LINE = "I reckon some of Jerico's pigeons might help us out here.";
+  /** Elena has asked about the king, so her next talk after the quest is the Wiki's other one. */
+  const ELENA_TOLD_ATTRIBUTE = "biohazard:elena-told";
+  const ELENA_DONE_VARIANT = "return-to-ardougne-talking-to-elena-after-finishing-the-quest";
+  const ELENA_TOLD_LINE = "I hope so. Even without the plague,";
   const GIVEN_VIALS_ATTRIBUTE = "biohazard:given-vials";
   /** Refunded wrong-vial transactions, one entry per failed courier hand-over. */
   const CHANCY_REFUND_ATTRIBUTE = "biohazard:chancy-refunds";
@@ -211,10 +225,19 @@ module.exports = function registerBiohazardQuest(api) {
   const SULPHURIC_BROLINE_ITEM_ID = ItemIdentifiers.SULPHURIC_BROLINE;
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
 
-  const START_HOOK = "quest:biohazard:start";
+  const PAGE = "Biohazard";
+  const START_VARIANT = "getting-started-talking-to-elena";
+  const START_LINE = "My father's friend Jerico is in communication with West Ardougne.";
   const COMPLETE_ACTION_ID = "vxKtyO";
+  const KING_VARIANT = "return-to-ardougne-talking-to-king-lathas-after-talking-to-elena-about-the-plague";
+  /** The completion scroll (six public recordings, a8eb6d76 t2035): the distillator's zoom and place, and the jingle. */
+  const SCROLL_DISTILLATOR_ZOOM = 400, SCROLL_DISTILLATOR_POSITION = [71, 128], COMPLETION_JINGLE = 152;
+  /** Ours: how far the player may be from King Lathas and still be asked his last question. */
+  const LAST_WORDS_DISTANCE = 15;
 
   const ASYFF_NPC_ID = NpcIdentifiers.ASYFF; // 2887
+  const ASYFF_GOWN_OPTION = "txU5uf"; // on his own page: "Do you have a spare Priest Gown?", "During Biohazard:"
+  const ASYFF_GOWN_MESSAGE = "AWfD6H";
   /**
    * The Combat Training Camp guards and its entrance gate in West Ardougne.
    * King Lathas only opens the camp once Biohazard is done, so the guards use
@@ -229,6 +252,7 @@ module.exports = function registerBiohazardQuest(api) {
   const GUARD_NPC_ID = NpcIdentifiers.GUARD_19; // 1147, Guard (East Varrock)
   /** The sickest mourner upstairs (spawned 9230, content id 9008); drops the key. */
   const SICKEST_MOURNER_NPC_ID = NpcIdentifiers.MOURNER_14; // 9008
+  const SICKEST_MOURNER_IDS = new Set([SICKEST_MOURNER_NPC_ID, 9230]);
   const GUARD_VIAL_MESSAGE_IDS = new Map([
     ["FXDpRm", ETHENEA_ITEM_ID],
     ["vIH9dQ", LIQUID_HONEY_ITEM_ID],
@@ -248,6 +272,11 @@ module.exports = function registerBiohazardQuest(api) {
   let quest;
   /** Doors the quest opens once a conversation ends ("door:open" through Doors.plugin). */
   const pendingDoors = new WeakMap();
+  /** Players King Lathas has a question for once their screen is clear, and the king they spoke to. */
+  const lastWords = new WeakMap();
+  /** Sickest mourners dying with nobody given the kill, and the player each was fighting. */
+  const uncreditedKills = new WeakMap();
+  const chatOpen = (player) => player.getDialogueManager().isActive() || !!api.core.MultiChatboxPrompt.getPending(player);
   /** A door opened for the quest, so its own door:toggle passes it to Doors. */
   const passingDoors = new WeakSet();
 
@@ -277,13 +306,13 @@ module.exports = function registerBiohazardQuest(api) {
 
   const freeSlots = (player) => player.getInventory().getFreeSlots();
 
-  function plagueCityComplete(player) {
-    // Asked through the shared quest registry so Plague City's own completion
-    // value (currently 29) stays owned by its plugin.
-    const request = { player, key: "plague_city", complete: null };
+  /** Asked through the shared quest registry, so each quest's completion value stays owned by its plugin. */
+  function questComplete(player, key) {
+    const request = { player, key, complete: null };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
   }
+  const plagueCityComplete = (player) => questComplete(player, "plague_city");
 
   /**
    * Whether Asyff's eagle costumes are Eagles' Peak's business right now (asked for and not yet handed
@@ -295,18 +324,28 @@ module.exports = function registerBiohazardQuest(api) {
     return request.owns === true;
   }
 
-  function hasElenaLoan(player) {
-    const courierVials = courierHeldVials(player);
-    return held(player, PLAGUE_SAMPLE_ITEM_ID) &&
-      [ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID]
-        .every((itemId) => held(player, itemId) || courierVials.has(itemId));
-  }
+  /** What Elena hands out, in the order it lands in the backpack (3dbbd0ed t1011: the first in the distillator's slot). */
+  const ELENA_LOAN = [LIQUID_HONEY_ITEM_ID, ETHENEA_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID, PLAGUE_SAMPLE_ITEM_ID];
+  const hasElenaLoan = (player) => elenaMissingItems(player).length === 0;
 
   /** Elena's sample/vials that are neither held nor already with a courier. */
   function elenaMissingItems(player) {
     const courierVials = courierHeldVials(player);
-    return [PLAGUE_SAMPLE_ITEM_ID, ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID]
-      .filter((itemId) => !held(player, itemId) && !courierVials.has(itemId));
+    return ELENA_LOAN.filter((itemId) => !held(player, itemId) && !courierVials.has(itemId));
+  }
+
+  /** Every copy the player has: those carried and, with `banked`, those in the bank too. */
+  function takeAll(player, itemId, banked = false) {
+    const carried = player.getInventory().getAmount(itemId);
+    if (carried > 0) player.getInventory().deleteNumber(itemId, carried);
+    if (banked) removeBanked(player, itemId);
+  }
+
+  function removeBanked(player, itemId) {
+    player.getBanks().forEach((bank, tab) => {
+      const amount = tab === api.core.Bank.BANK_SEARCH_TAB_INDEX ? 0 : Number(bank?.getAmount(itemId) ?? 0);
+      if (amount > 0) bank.deleteNumber(itemId, amount);
+    });
   }
 
   /** Adds each missing item only when the bag can hold all of them. */
@@ -389,15 +428,17 @@ module.exports = function registerBiohazardQuest(api) {
     player.setAttribute(CHANCY_REFUND_ATTRIBUTE, [...refunds].join(","));
   }
 
+  /** Chancy's coins; "Drops to floor with full inventory" (the Wiki's transcript). */
   function giveCoins(player, amount) {
     const inventory = player.getInventory();
+    const coins = new api.core.Item(COINS_ITEM_ID, amount);
     // Every coin must fit: a stack near the cap, or one with other metadata and no free slot, kept part or none.
-    if (inventory.getAddableAmount(new api.core.Item(COINS_ITEM_ID, amount)) < amount) {
-      player.sendMessage("You need a free inventory space to take the coins.");
-      return false;
-    }
-    inventory.adds(COINS_ITEM_ID, amount);
-    return true;
+    if (inventory.getAddableAmount(coins) >= amount) inventory.adds(COINS_ITEM_ID, amount);
+    else dropFor(player, coins, player.getLocation());
+  }
+
+  function dropFor(player, item, at) {
+    api.getItemOnGroundManager().registerLocation(player, item, at.clone(), player.getPrivateArea?.() ?? null);
   }
 
   function vialFromText(text) {
@@ -408,7 +449,7 @@ module.exports = function registerBiohazardQuest(api) {
     return null;
   }
 
-  function replaceObject(object, newId, face = object.getFace()) {
+  function replaceObject(object, newId) {
     const location = object.getLocation();
     ObjectManager.deregister(object, true);
     ObjectManager.register(
@@ -416,7 +457,7 @@ module.exports = function registerBiohazardQuest(api) {
         newId,
         new Location(location.getX(), location.getY(), location.getZ()),
         object.getType(),
-        face,
+        object.getFace(),
         object.getPrivateArea() ?? null
       ),
       true
@@ -515,14 +556,20 @@ module.exports = function registerBiohazardQuest(api) {
     });
     const [x, y] = westbound ? LADDER_TILES[0] : LADDER_TILES[1];
     later(player, 2, () => player.setPositionToFace(new Location(x, y, 0)));
-    // The drop box ends the scene; an interrupted one must not leave the ladder up.
-    later(player, LADDER_BOX_TICKS * 2, () => { if (ladderScenes.get(player) === scene) endLadderScene(player); });
+    // The drop box ends the scene; an interrupted one must not leave the ladder up, whatever became of the player.
+    later(scene, LADDER_BOX_TICKS * 2, () => { if (ladderScenes.get(player) === scene) endLadderScene(player); });
   }
 
   /** "You climb up the rope ladder...": the climb, and the landing a tick later. */
   function climbRopeLadder(player, westbound) {
     animate(player, CLIMB_LADDER_ANIMATION);
+    const stillHere = aboard(player);
     later(player, 1, () => {
+      // Whoever has died, been moved or cast a teleport since stays on their side.
+      if (!present(player) || !stillHere()) {
+        endLadderScene(player);
+        return;
+      }
       // Omart's first crossing counts once the player lands (the varp moves with the landing).
       if (westbound && quest.getStage(player) === STAGE_RELEASED_PIGEONS) quest.setStage(player, STAGE_CLIMBED_LADDER);
       player.moveTo(westbound ? WEST_ARDOUGNE_LANDING : EAST_ARDOUGNE_LANDING);
@@ -626,20 +673,20 @@ module.exports = function registerBiohazardQuest(api) {
 
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 1250);
-    // The cage key leaves the backpack as the quest completes (tick 1241).
-    const keys = player.getInventory().getAmount(MOURNER_KEY_ITEM_ID);
-    if (keys > 0) player.getInventory().deleteNumber(MOURNER_KEY_ITEM_ID, keys);
+    // The cage key leaves the backpack as the quest completes (tick 1241), and every copy the bank (Wiki).
+    takeAll(player, MOURNER_KEY_ITEM_ID, true);
   }
 
   function elenaVariant(stage, player) {
-    if (stage >= STAGE_COMPLETE) return "return-to-ardougne-talking-to-elena-after-finishing-the-quest";
+    if (stage >= STAGE_COMPLETE) {
+      return Number(player.getAttribute(ELENA_TOLD_ATTRIBUTE)) === 1
+        ? `${ELENA_DONE_VARIANT}-talking-to-elena-again-after-finishing-the-quest`
+        : ELENA_DONE_VARIANT;
+    }
     if (stage === STAGE_REPORTED_TO_ELENA) {
       return "return-to-ardougne-talking-to-elena-after-talking-to-guidor-talking-to-elena-again-before-talking-to-the-king";
     }
-    if (stage === STAGE_FOUND_SECRET) {
-      quest.setStage(player, STAGE_REPORTED_TO_ELENA);
-      return "return-to-ardougne-talking-to-elena-after-talking-to-guidor";
-    }
+    if (stage === STAGE_FOUND_SECRET) return "return-to-ardougne-talking-to-elena-after-talking-to-guidor";
     if (stage >= STAGE_GIVEN_DISTILLATOR) {
       return "delivering-the-samples-talking-to-elena-again-before-visiting-the-chemist";
     }
@@ -655,22 +702,32 @@ module.exports = function registerBiohazardQuest(api) {
     if (stage >= STAGE_STARTED) {
       return "infiltrating-the-mourner-hq-talking-to-elena-without-the-distillator";
     }
-    return "getting-started-talking-to-elena";
+    return START_VARIANT;
   }
 
-  function jericoVariant(stage) {
+  const metOmart = (player, stage) => stage >= STAGE_USED_BIRD_FEED || Number(player.getAttribute(MET_OMART_ATTRIBUTE)) === 1;
+
+  /** Out of the quest he has only his own page. Ours: from the distillator's return on. */
+  function jericoVariant(stage, player) {
+    if (stage < STAGE_STARTED || stage >= STAGE_GIVEN_DISTILLATOR) return null;
     if (stage >= STAGE_CLIMBED_LADDER) return "infiltrating-the-mourner-hq-talking-to-jerico-after-entering-west-ardougne";
     if (stage >= STAGE_RELEASED_PIGEONS) return "getting-started-talking-to-jerico-after-freeing-the-birds";
-    if (stage >= STAGE_USED_BIRD_FEED) return "getting-started-talking-to-jerico-after-talking-to-omart";
+    if (stage >= STAGE_SPOKEN_TO_JERICO && metOmart(player, stage)) return "getting-started-talking-to-jerico-after-talking-to-omart";
     if (stage >= STAGE_SPOKEN_TO_JERICO) return "getting-started-talking-to-jerico-again";
     return "getting-started-talking-to-jerico";
   }
 
-  function omartVariant(stage) {
+  /**
+   * Jerico sends the player to him, so before that he has only his own page; after Song of the Elves too
+   * (Transcript:Omart marks it "Before Plague City and after SotE").
+   */
+  function omartVariant(stage, player) {
+    if (stage < STAGE_SPOKEN_TO_JERICO) return null;
+    if (stage >= STAGE_COMPLETE && questComplete(player, "song_of_the_elves")) return null;
     if (stage >= STAGE_GIVEN_DISTILLATOR) return "delivering-the-samples-talking-to-omart-after-returning-the-distillator";
     if (stage >= STAGE_CLIMBED_LADDER) return "getting-started-talking-to-omart-after-entering-west-ardougne";
     if (stage >= STAGE_RELEASED_PIGEONS) return "getting-started-talking-to-omart-after-freeing-the-birds";
-    if (stage >= STAGE_USED_BIRD_FEED) return "getting-started-talking-to-omart-talking-to-omart-again";
+    if (metOmart(player, stage)) return "getting-started-talking-to-omart-talking-to-omart-again";
     return "getting-started-talking-to-omart";
   }
 
@@ -679,27 +736,43 @@ module.exports = function registerBiohazardQuest(api) {
     // once Biohazard is finished, defer so their selectors can answer.
     if (stage >= STAGE_COMPLETE) return null;
     if (stage >= STAGE_REPORTED_TO_ELENA) {
-      return "return-to-ardougne-talking-to-king-lathas-after-talking-to-elena-about-the-plague";
+      return KING_VARIANT;
     }
     return null;
   }
 
+  /** The couriers carry vials until Guidor has had them; their own words (Chancy's page, "after Biohazard") are the "before" ones. */
+  const vialsWanted = (stage) => stage >= STAGE_SPOKEN_TO_CHEMIST && stage < STAGE_FOUND_SECRET;
+
   function rimmingtonCourierVariant(stage, player, courier) {
     const base = `visiting-the-chemist-house-in-rimmington-talking-to-${courier.role}-in-rimmington`;
-    if (givenVials(player).has(courier.role)) return `${base}-after-giving-him-a-vial`;
-    return stage >= STAGE_SPOKEN_TO_CHEMIST
-      ? `${base}-after-talking-to-the-chemist`
-      : `${base}-before-talking-to-the-chemist`;
+    if (!vialsWanted(stage)) return `${base}-before-talking-to-the-chemist`;
+    return givenVials(player).has(courier.role)
+      ? `${base}-after-giving-him-a-vial`
+      : `${base}-after-talking-to-the-chemist`;
   }
 
   function varrockCourierVariant(stage, player, courier) {
     const base = `visiting-south-east-varrock-talking-to-${courier.role}-in-varrock`;
-    if (stage < STAGE_SPOKEN_TO_CHEMIST) return `${base}-before-talking-to-the-chemist`;
+    if (!vialsWanted(stage)) return `${base}-before-talking-to-the-chemist`;
     const vial = givenVials(player).get(courier.role);
     if (!vial) return `${base}-before-talking-to-the-chemist`;
     return vial === courier.vial
       ? `${base}-after-giving-him-${courier.suffix}`
       : `${base}-after-giving-him-the-wrong-vial`;
+  }
+
+  function sickestMournerVariant(player, stage) {
+    if (stage < STAGE_POISONED_STEW || stage >= STAGE_COMPLETE) return null;
+    return held(player, MOURNER_KEY_ITEM_ID) || stage >= STAGE_FOUND_DISTILLATOR
+      ? "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-talking-to-sickest-mourner-again-while-holding-the-key"
+      : "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs";
+  }
+
+  /** The dialogue index has no entry for him (9008), so his talk is started here rather than chosen from his pages. */
+  function talkToSickestMourner({ player, npc, npcId }) {
+    const variant = npcId === SICKEST_MOURNER_NPC_ID ? sickestMournerVariant(player, quest.getStage(player)) : null;
+    return variant !== null && startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
   }
 
   function selectVariant({ npcId, player }) {
@@ -712,13 +785,10 @@ module.exports = function registerBiohazardQuest(api) {
       if (stage < STAGE_STARTED && !plagueCityComplete(player)) return null;
       return elenaVariant(stage, player);
     }
-    if (npcId === JERICO_NPC_ID) {
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_TO_JERICO);
-      return jericoVariant(stage);
-    }
+    if (npcId === JERICO_NPC_ID) return jericoVariant(stage, player);
     if (OMART_NPC_IDS.has(npcId)) {
       // Crossing is an action at the end of the menu, not on opening it.
-      return omartVariant(stage);
+      return omartVariant(stage, player);
     }
     if (KILRON_NPC_IDS.has(npcId)) {
       if (stage < STAGE_CLIMBED_LADDER) return null;
@@ -729,11 +799,8 @@ module.exports = function registerBiohazardQuest(api) {
       // Regicide reuses the Rimmington chemist for bomb-making; let it own him
       // once that quest has started.
       if ((Number(player.getAttribute("quest.regicide.stage")) || 0) >= 1) return null;
-      if (stage < STAGE_GIVEN_DISTILLATOR) return null;
-      if (stage === STAGE_GIVEN_DISTILLATOR) {
-        quest.setStage(player, STAGE_SPOKEN_TO_CHEMIST);
-        return "visiting-the-chemist-house-in-rimmington-talking-to-chemist";
-      }
+      if (stage < STAGE_GIVEN_DISTILLATOR || stage >= STAGE_FOUND_SECRET) return null;
+      if (stage === STAGE_GIVEN_DISTILLATOR) return "visiting-the-chemist-house-in-rimmington-talking-to-chemist";
       return "visiting-the-chemist-house-in-rimmington-talking-to-the-chemist-again";
     }
     if (npcId === JULIE_NPC_ID) {
@@ -764,7 +831,7 @@ module.exports = function registerBiohazardQuest(api) {
         : "visiting-south-east-varrock-talking-to-asyff";
     }
     if (npcId === NURSE_SARAH_NPC_ID) {
-      return stage >= STAGE_CLIMBED_LADDER ? "infiltrating-the-mourner-hq-talking-to-nurse-sarah" : null;
+      return stage >= STAGE_CLIMBED_LADDER && stage < STAGE_COMPLETE ? "infiltrating-the-mourner-hq-talking-to-nurse-sarah" : null;
     }
     if (RIMMINGTON_COURIERS.has(npcId)) {
       return rimmingtonCourierVariant(stage, player, RIMMINGTON_COURIERS.get(npcId));
@@ -772,14 +839,9 @@ module.exports = function registerBiohazardQuest(api) {
     if (VARROCK_COURIERS.has(npcId)) {
       return varrockCourierVariant(stage, player, VARROCK_COURIERS.get(npcId));
     }
-    if (npcId === SICKEST_MOURNER_NPC_ID) {
-      if (stage < STAGE_POISONED_STEW) return null;
-      return held(player, MOURNER_KEY_ITEM_ID) || stage >= STAGE_FOUND_DISTILLATOR
-        ? "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-talking-to-sickest-mourner-again-while-holding-the-key"
-        : "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs";
-    }
+    if (npcId === SICKEST_MOURNER_NPC_ID) return sickestMournerVariant(player, stage);
     if (MOURNER_NPC_IDS.has(npcId)) {
-      if (stage < STAGE_CLIMBED_LADDER) return null;
+      if (stage < STAGE_CLIMBED_LADDER || stage >= STAGE_COMPLETE) return null;
       const at = player.getLocation();
       const inside = at.getZ() <= 1 && at.getX() >= MOURNER_HQ.minX && at.getX() <= MOURNER_HQ.maxX
         && at.getY() >= MOURNER_HQ.minY && at.getY() <= MOURNER_HQ.maxY;
@@ -805,17 +867,26 @@ module.exports = function registerBiohazardQuest(api) {
     return null;
   }
 
+  /** Asyff's own page offers the gown too; he gives it once, while the quest needs it. */
+  function wantsPriestGown(player) {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_SPOKEN_TO_CHEMIST && stage < STAGE_FOUND_SECRET && Number(player.getAttribute(FREE_GOWN_ATTRIBUTE)) !== 1;
+  }
+
   function answerCondition({ player, text, stepId, pages }) {
+    if (stepId === ASYFF_GOWN_OPTION) return wantsPriestGown(player);
     if (!pages?.some(({ page }) => page === "Biohazard")) return null;
     const value = String(text).toLowerCase();
     const inventory = player.getInventory();
     if (value.includes("no inventory space")) {
       // uk2LGd guards Elena's multi-item replacement; a partially free bag is
       // still too small when it cannot hold every missing sample/vial.
+      if (stepId === "1GYcGy" && quest.getStage(player) >= STAGE_USED_BIRD_FEED) return false;
       if (stepId === "uk2LGd") return freeSlots(player) < elenaMissingItems(player).length;
       return inventory.isFull();
     }
-    if (value.includes("already has bird feed")) return held(player, BIRD_FEED_ITEM_ID);
+    // Once some is thrown the player "will no longer be able to acquire any more bird feed" (Wiki). Ours: his words for it.
+    if (value.includes("already has bird feed")) return held(player, BIRD_FEED_ITEM_ID) || quest.getStage(player) >= STAGE_USED_BIRD_FEED;
     // The pigeon cage's two branches, then the feed's (getting-started-opening-pigeon-cage,
     // getting-started-throwing-bird-feed).
     if (value.includes("in the wrong place or has not thrown the bird feed")) {
@@ -855,10 +926,52 @@ module.exports = function registerBiohazardQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!ELENA_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (!plagueCityComplete(player)) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** Runs `action` as the line is shown: a talk's lines are all announced as it begins. */
+  function whenShown(event, action) {
+    const { before } = event;
+    event.before = () => {
+      before?.();
+      action();
+    };
+  }
+
+  /**
+   * Live starts the quest as Elena names Jerico, two lines after "Yes.", with its message
+   * (rsprox.com 3dbbd0ed20244e8bbb768da411822849 ticks 289-300, and five more recordings).
+   */
+  function startOnLine(event) {
+    const { player, npcId, playing, text } = event;
+    if (!ELENA_NPC_IDS.has(npcId) || playing?.page !== PAGE || playing.variant !== START_VARIANT || !String(text).startsWith(START_LINE)) return;
+    whenShown(event, () => {
+      if (!plagueCityComplete(player) || quest.getStage(player) >= STAGE_STARTED) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE));
+    });
+  }
+
+  /** Lines that move the quest on as they are shown: Jerico's (3dbbd0ed t395, a8eb6d76 t543), and Elena's (a8eb6d76 t1861). */
+  const LINE_STAGES = [
+    [new Set([JERICO_NPC_ID]), "I have arranged for two of them to aid you", STAGE_STARTED, STAGE_SPOKEN_TO_JERICO],
+    [ELENA_NPC_IDS, "Yes. King Lathas of East Ardougne.", STAGE_FOUND_SECRET, STAGE_REPORTED_TO_ELENA],
+  ];
+
+  function moveStageOnLine(event) {
+    const { player, npcId, playing: talk, text } = event;
+    if (talk?.page !== PAGE) return;
+    const row = LINE_STAGES.find(([npcIds, words]) => npcIds.has(npcId) && String(text).startsWith(words));
+    if (!row) return;
+    const [, , from, to] = row;
+    whenShown(event, () => { if (quest.getStage(player) === from) quest.setStage(player, to); });
+  }
+
+  /** The chat heads the recordings show, by speaker and words (docs/quests/biohazard/README.md, "Chat heads"). */
+  const CHATHEADS = require("../data/biohazard-chatheads.json");
+
+  function setRecordedHead(event) {
+    const { playing: talk, step, definition } = event;
+    if (talk?.page !== PAGE || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    event.expression = CHATHEADS[speaker]?.[step.player ?? step.npc ?? step.text] ?? event.expression;
   }
 
   /** Lines the quest acts on: the feed, Julie's request, and the doors a conversation opens. */
@@ -872,8 +985,21 @@ module.exports = function registerBiohazardQuest(api) {
       return;
     }
     if (value === "Thank you, but I just want him to see a priest.") {
-      player.setAttribute(MET_JULIE_ATTRIBUTE, 1);
-      player.getPacketSender().sendVarbit(VARBIT_MET_JULIE, 1);
+      whenShown(request, () => {
+        player.setAttribute(MET_JULIE_ATTRIBUTE, 1);
+        player.getPacketSender().sendVarbit(VARBIT_MET_JULIE, 1);
+      });
+      return;
+    }
+    if (value.startsWith(OMART_PIGEONS_LINE)) {
+      whenShown(request, () => {
+        player.setAttribute(MET_OMART_ATTRIBUTE, 1);
+        player.getPacketSender().sendVarbit(VARBIT_MET_OMART, 1);
+      });
+      return;
+    }
+    if (value.startsWith(ELENA_TOLD_LINE)) {
+      whenShown(request, () => player.setAttribute(ELENA_TOLD_ATTRIBUTE, 1));
       return;
     }
     if (value === "You may now pass." || value === "You heard right. Head on in and see what you can do.") {
@@ -885,19 +1011,30 @@ module.exports = function registerBiohazardQuest(api) {
     handleGuidorLine(request);
   }
 
-  function handleGuidorLine({ player, npcId, text }) {
-    if (npcId !== GUIDOR_NPC_ID) return;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_SPOKEN_TO_CHEMIST || stage >= STAGE_FOUND_SECRET) return;
-    if (!wearingPriestGown(player) || !hasAllItems(player)) return;
-    const value = String(text ?? "").toLowerCase();
-    if (value.includes("this result can only mean one thing") && value.includes("there is no plague")) {
-      for (const itemId of [PLAGUE_SAMPLE_ITEM_ID, ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID,
-        SULPHURIC_BROLINE_ITEM_ID, TOUCH_PAPER_ITEM_ID]) {
-        player.getInventory().deleteNumber(itemId, 1);
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /**
+   * Guidor takes the sample, the vials and the touch paper as he says what they show (3dbbd0ed t1521, a8eb6d76
+   * t1705). He looked for them a few lines sooner, so one of them gone since then ends the talk instead.
+   */
+  function handleGuidorLine(event) {
+    const { player, npcId, text } = event;
+    if (npcId !== GUIDOR_NPC_ID || !String(text).startsWith("This result can only mean one thing")) return;
+    whenShown(event, () => {
+      const stage = quest.getStage(player);
+      if (stage < STAGE_SPOKEN_TO_CHEMIST || stage >= STAGE_FOUND_SECRET) return;
+      if (!wearingPriestGown(player) || !hasAllItems(player)) {
+        endTalk(player);
+        return;
       }
+      // The Wiki: every copy of the vials carried, and of the other two in the bank as well.
+      for (const itemId of [ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID]) takeAll(player, itemId);
+      for (const itemId of [PLAGUE_SAMPLE_ITEM_ID, TOUCH_PAPER_ITEM_ID]) takeAll(player, itemId, true);
       quest.setStage(player, STAGE_FOUND_SECRET);
-    }
+    });
   }
 
   function handleAction(event) {
@@ -918,6 +1055,10 @@ module.exports = function registerBiohazardQuest(api) {
     if (stepId === COMPLETE_ACTION_ID && KING_LATHAS_NPC_IDS.has(npcId)) {
       if (quest.getStage(player) >= STAGE_REPORTED_TO_ELENA && !quest.isComplete(player)) {
         quest.complete(player);
+        // The quest scroll comes first, and his question as it is closed (askLastWords).
+        lastWords.set(player, { npc: event.npc, npcId });
+        event.handled = true;
+        event.end = true;
       }
       return;
     }
@@ -939,14 +1080,24 @@ module.exports = function registerBiohazardQuest(api) {
       clearResolvedFailedReservations(player);
       return;
     }
-    if (npcId === CHEMIST_NPC_ID && (stepId === "CQkuOd" || stepId === "9S8xcG")) {
+    if (npcId === CHEMIST_NPC_ID && stepId === "9S8xcG") {
+      // "Touch paper falls to ground with full inventory" (the Wiki's transcript).
+      if (held(player, TOUCH_PAPER_ITEM_ID)) return;
+      if (freeSlots(player) > 0) player.getInventory().adds(TOUCH_PAPER_ITEM_ID, 1);
+      else dropFor(player, new api.core.Item(TOUCH_PAPER_ITEM_ID, 1), player.getLocation());
+      return;
+    }
+    if (npcId === CHEMIST_NPC_ID && stepId === "CQkuOd") {
       if (!giveMissingItems(player, [TOUCH_PAPER_ITEM_ID])) {
         event.handled = true;
         event.end = true;
+      } else if (quest.getStage(player) === STAGE_GIVEN_DISTILLATOR) {
+        // With the touch paper's box (3dbbd0ed t1163).
+        quest.setStage(player, STAGE_SPOKEN_TO_CHEMIST);
       }
       return;
     }
-    if (npcId === ASYFF_NPC_ID && stepId === "K6WP1U") {
+    if (npcId === ASYFF_NPC_ID && (stepId === "K6WP1U" || stepId === ASYFF_GOWN_MESSAGE)) {
       if (!givePriestGown(player)) {
         event.handled = true;
         event.end = true;
@@ -966,11 +1117,10 @@ module.exports = function registerBiohazardQuest(api) {
       const transaction = `${role}:${givenVials(player).get(role) ?? 0}`;
       const refunds = refundedTransactions(player);
       if (refunds.has(transaction)) return;
-      if (giveCoins(player, 10)) {
-        refunds.add(transaction);
-        saveRefundedTransactions(player, refunds);
-        player.sendMessage("You receive 10 coins.");
-      }
+      giveCoins(player, 10);
+      refunds.add(transaction);
+      saveRefundedTransactions(player, refunds);
+      player.sendMessage("You receive 10 coins.");
       return;
     }
     const rimmington = RIMMINGTON_COURIERS.get(npcId);
@@ -978,6 +1128,8 @@ module.exports = function registerBiohazardQuest(api) {
       const vial = vialFromText(text);
       if (vial && held(player, vial)) {
         player.getInventory().deleteNumber(vial, 1);
+        // The Wiki: the bank's copies go as each vial is given to the one who will bring it.
+        if (vial === rimmington.vial) removeBanked(player, vial);
         const given = givenVials(player);
         given.set(rimmington.role, vial);
         saveGivenVials(player, given);
@@ -997,6 +1149,32 @@ module.exports = function registerBiohazardQuest(api) {
   }
 
   /**
+   * Whether the quest may still act for the player: not dead, and not on their way out by a spell or a tablet, which
+   * leaves them standing where they were for a few ticks.
+   */
+  const present = (player) => player.isRegistered() && player.getHitpoints() > 0 && !died(player) && !player.isTeleportingReturn();
+
+  function withKing(player, king) {
+    const here = player.getLocation(), there = king?.getLocation();
+    return king?.isRegistered() === true && there.getZ() === here.getZ() && here.getDistance(there) <= LAST_WORDS_DISTANCE;
+  }
+
+  /** "Do you need anything else adventurer?" opens as the quest scroll is closed (a8eb6d76 t2035-2037, 3dbbd0ed t1955-1957). */
+  function askLastWords({ player }) {
+    if (!lastWords.has(player)) return;
+    player.getPacketSender().afterInterfaceRemoval(() => {
+      if (!lastWords.has(player)) return;
+      const { npc, npcId } = lastWords.get(player);
+      const lost = !present(player) || !withKing(player, npc);
+      if (!lost && (player.getInterfaceId() > 0 || chatOpen(player))) return;
+      lastWords.delete(player);
+      if (lost) return;
+      startTranscript(api, player, npcId, PAGE, KING_VARIANT,
+        (steps) => steps.slice(steps.findIndex((step) => step.id === COMPLETE_ACTION_ID) + 1), npc);
+    });
+  }
+
+  /**
    * Message steps the scenes act on; true when the step was one of them. The box each shows
    * is chosen afterwards (messageBox).
    */
@@ -1009,6 +1187,10 @@ module.exports = function registerBiohazardQuest(api) {
       return true;
     }
     if (LADDER_CLIMBS.has(stepId)) {
+      if (!talkMaySetOff(event)) {
+        endLadderScene(player);
+        return true;
+      }
       climbRopeLadder(player, LADDER_CLIMBS.get(stepId));
       return true;
     }
@@ -1019,7 +1201,7 @@ module.exports = function registerBiohazardQuest(api) {
     switch (stepId) {
       case "K9XBDO": // the feed lands on the watchtower
         if (stage !== STAGE_SPOKEN_TO_JERICO || !held(player, BIRD_FEED_ITEM_ID)) return stop();
-        player.getInventory().deleteNumber(BIRD_FEED_ITEM_ID, 1);
+        takeAll(player, BIRD_FEED_ITEM_ID, true); // "will delete additional copies" (Wiki, Bird feed)
         quest.setStage(player, STAGE_USED_BIRD_FEED);
         return true;
       case "NoNFvc": // the pigeons fly
@@ -1033,6 +1215,9 @@ module.exports = function registerBiohazardQuest(api) {
         if (stage !== STAGE_CLIMBED_LADDER || !held(player, ROTTEN_APPLE_ITEM_ID)) return stop();
         player.getInventory().deleteNumber(ROTTEN_APPLE_ITEM_ID, 1);
         quest.setStage(player, STAGE_POISONED_STEW);
+        return true;
+      case "KKqqBk": // the cage gate opens: live says this too, as the box is continued (3dbbd0ed t825, a8eb6d76 t976)
+        event.after = () => player.sendMessage(GATE_LOCKED_MESSAGE);
         return true;
       case "sjfA7d": // Nurse Sarah's cupboard
         if (freeSlots(player) < 1) return stop();
@@ -1049,11 +1234,14 @@ module.exports = function registerBiohazardQuest(api) {
         if (stage === STAGE_FOUND_DISTILLATOR && !held(player, DISTILLATOR_ITEM_ID)) return stop();
         const takes = stage === STAGE_FOUND_DISTILLATOR;
         if (takes) player.getInventory().deleteNumber(DISTILLATOR_ITEM_ID, 1);
-        if (!giveMissingItems(player, [PLAGUE_SAMPLE_ITEM_ID, ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID], ELENA_CAPACITY_MESSAGE)) {
+        if (!giveMissingItems(player, ELENA_LOAN, ELENA_CAPACITY_MESSAGE)) {
           if (takes) player.getInventory().adds(DISTILLATOR_ITEM_ID, 1);
           return stop();
         }
-        if (takes) quest.setStage(player, STAGE_GIVEN_DISTILLATOR);
+        if (takes) {
+          takeAll(player, DISTILLATOR_ITEM_ID, true); // "from the player's bank and inventory" (Wiki, Distillator)
+          quest.setStage(player, STAGE_GIVEN_DISTILLATOR);
+        }
         return true;
       }
       default:
@@ -1062,9 +1250,10 @@ module.exports = function registerBiohazardQuest(api) {
   }
 
   /**
-   * Both quest cupboards: "You open the cupboard.", the reach and its sound a tick later, the
-   * open loc the tick after (ticks 74-76, 385-387); closing is message, reach and sound at
-   * once and the shut loc a tick later (ticks 88-89, 411-412).
+   * Both quest cupboards: "You open the cupboard.", then, once the arrive delay is over, the reach and its sound, and
+   * the open loc a tick later: at once for a player already standing there (3dbbd0ed t412-413, a8eb6d76 t559-560), a
+   * tick after the message for one who has just walked up (3dbbd0ed t689-691; ticks 74-76, 385-387). Closing is
+   * message, reach and sound at once and the shut loc a tick later (ticks 88-89, 411-412).
    */
   function openCupboard(event) {
     const { player, objectId, object } = event;
@@ -1073,12 +1262,13 @@ module.exports = function registerBiohazardQuest(api) {
     if (openId == null) return false;
     event.handled = true;
     player.sendMessage("You open the cupboard.");
-    later(player, 1, () => {
+    afterArrival(api.core, player, () => {
+      if (!present(player)) return;
       animate(player, OPEN_CUPBOARD_ANIMATION);
       sendSound(player, CUPBOARD_OPEN_SOUND);
-    });
-    later(player, 2, () => {
-      if (api.core.MapObjects.get(objectId, object.getLocation())) replaceObject(object, openId);
+      later(player, 1, () => {
+        if (api.core.MapObjects.get(objectId, object.getLocation())) replaceObject(object, openId);
+      });
     });
     return true;
   }
@@ -1127,6 +1317,16 @@ module.exports = function registerBiohazardQuest(api) {
     event.handled = true;
     if (quest.getStage(player) !== STAGE_SPOKEN_TO_JERICO || !held(player, BIRD_FEED_ITEM_ID)) return true;
     startTranscript(api, player, JERICO_NPC_ID, "Biohazard", "getting-started-throwing-bird-feed");
+    return true;
+  }
+
+  /** The feed's own Throw (Wiki, Bird feed): the watchtower's throw beside it, the player's refusal anywhere else. */
+  function throwFeed(event) {
+    const { player, itemId } = event;
+    if (itemId !== BIRD_FEED_ITEM_ID) return false;
+    if (nearWatchtower(player) && quest.getStage(player) !== STAGE_SPOKEN_TO_JERICO) return false;
+    event.handled = true;
+    startTranscript(api, player, JERICO_NPC_ID, PAGE, "getting-started-throwing-bird-feed");
     return true;
   }
 
@@ -1265,7 +1465,7 @@ module.exports = function registerBiohazardQuest(api) {
     }
     if (!held(player, MOURNER_KEY_ITEM_ID)) {
       event.handled = true;
-      player.sendMessage("The gate is locked. You need a key.");
+      player.sendMessage(GATE_LOCKED_MESSAGE);
       return true;
     }
     // The cage is east of the gate line (x 2551); leaving it opens silently (tick 580).
@@ -1292,28 +1492,28 @@ module.exports = function registerBiohazardQuest(api) {
   /**
    * Guidor's door: before the chemist, the player's own refusal; after it Julie asks for a
    * priest (ticks 1064-1071, which set biohazard_met_julie); in both priest gown pieces it
-   * opens without a word (tick 1077).
+   * opens without a word (tick 1077), walks the player through and is shut two ticks later (3dbbd0ed t1451-1453).
+   * Ours: nobody is asked for a gown on the way out.
    */
   function openBedroomDoor(event) {
     if (event.objectId !== BEDROOM_DOOR_CLOSED_ID) return false;
     const { player, object } = event;
     event.handled = true;
     const stage = quest.getStage(player);
+    if (player.getLocation().getX() > object.getLocation().getX()) {
+      api.emitCustomEvent("door:open", { player, object, handled: false });
+      return true;
+    }
     if (stage < STAGE_SPOKEN_TO_CHEMIST) {
       startTranscript(api, player, JULIE_NPC_ID, "Biohazard", "visiting-south-east-varrock-entering-guidor-s-room-before-talking-to-the-chemist");
       return true;
     }
     if (!wearingPriestGown(player)) {
-      if (stage < STAGE_FOUND_SECRET) {
-        startTranscript(api, player, JULIE_NPC_ID, "Biohazard", "visiting-south-east-varrock-entering-guidor-s-room-after-talking-to-the-chemist");
-      } else {
-        startTranscript(api, player, JULIE_NPC_ID, "Julie", "opening-bedroom-door-without-priest-gown-equipped");
-      }
+      // After the quest too, and that also sets biohazard_met_julie (rsprox.net 3220 t180-188); her own page has the same words.
+      startTranscript(api, player, JULIE_NPC_ID, "Biohazard", "visiting-south-east-varrock-entering-guidor-s-room-after-talking-to-the-chemist");
       return true;
     }
-    // Open leaf swings one quarter turn from the closed wall face; copying the
-    // closed face leaves the doorway clipped on its west->east approach.
-    replaceObject(object, BEDROOM_DOOR_OPEN_ID, (object.getFace() + 1) & 3);
+    api.emitCustomEvent("door:open", { player, object, handled: false });
     return true;
   }
 
@@ -1386,14 +1586,36 @@ module.exports = function registerBiohazardQuest(api) {
 
   function handleNpcDeath(event) {
     const { killer, npcId, npc } = event ?? {};
-    if (!killer || npcId !== SICKEST_MOURNER_NPC_ID) return;
+    if (killer && npcId === SICKEST_MOURNER_NPC_ID) giveCageKey(killer, npc);
+  }
+
+  /**
+   * Wiki, Biohazard: "Rings of recoil work against the mourner, after talking to him he will attack you and the key will
+   * still drop." A ring's or Vengeance's damage gives nobody the kill, and such a death has no death event, so the
+   * key goes to the player he was fighting, when a kill of their own would have given it.
+   */
+  function noteUncreditedKill({ npc }) {
+    if (!SICKEST_MOURNER_IDS.has(npc?.getId?.())) return;
+    const combat = npc.getCombat();
+    const target = combat.getKiller(false) ? null : combat.getTarget();
+    if (target?.isPlayer?.()) uncreditedKills.set(npc, target);
+    else uncreditedKills.delete(npc);
+  }
+
+  function mournerFalls({ npc }) {
+    const player = uncreditedKills.get(npc);
+    if (!player) return;
+    uncreditedKills.delete(npc);
+    later(player, Math.max(1, npc.getCurrentDefinition().getDeathTicks()), () => giveCageKey(player, npc));
+  }
+
+  function giveCageKey(killer, npc) {
     const stage = quest.getStage(killer);
-    if (stage < STAGE_POISONED_STEW || stage >= STAGE_COMPLETE) return;
+    if (stage < STAGE_POISONED_STEW || stage >= STAGE_COMPLETE || died(killer)) return;
     if (freeSlots(killer) > 0) {
       killer.getInventory().adds(MOURNER_KEY_ITEM_ID, 1);
     } else {
-      const at = npc?.getLocation?.() ?? killer.getLocation();
-      api.getItemOnGroundManager().registerLocation(killer, new api.core.Item(MOURNER_KEY_ITEM_ID, 1), at.clone(), killer.getPrivateArea?.() ?? null);
+      dropFor(killer, new api.core.Item(MOURNER_KEY_ITEM_ID, 1), npc?.getLocation?.() ?? killer.getLocation());
     }
     startTranscript(api, killer, SICKEST_MOURNER_NPC_ID, "Biohazard", "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-when-the-sickest-mourner-dies");
   }
@@ -1425,6 +1647,7 @@ module.exports = function registerBiohazardQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     player.getPacketSender().sendVarbit(VARBIT_FREE_CLOTHES, Number(player.getAttribute(FREE_GOWN_ATTRIBUTE)) === 1 ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_MET_OMART, Number(player.getAttribute(MET_OMART_ATTRIBUTE)) === 1 ? 1 : 0);
     player.getPacketSender().sendVarbit(VARBIT_MET_JULIE, Number(player.getAttribute(MET_JULIE_ATTRIBUTE)) === 1 ? 1 : 0);
   }
 
@@ -1471,27 +1694,40 @@ module.exports = function registerBiohazardQuest(api) {
     questPoints: 3,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 1250, label: "Thieving" }],
     otherRewards: [
-      "Access to the Combat Training Camp",
-      "Free passage through West Ardougne's gate",
+      "Full West Ardougne Access",
+      "Combat Training Camp Access",
     ],
+    scrollItemId: DISTILLATOR_ITEM_ID,
+    scrollItemZoom: SCROLL_DISTILLATOR_ZOOM,
+    scrollItemPosition: SCROLL_DISTILLATOR_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
 
   api.persistAttribute(FREE_GOWN_ATTRIBUTE, 0);
   api.persistAttribute(MET_JULIE_ATTRIBUTE, 0);
+  api.persistAttribute(MET_OMART_ATTRIBUTE, 0);
+  api.persistAttribute(ELENA_TOLD_ATTRIBUTE, 0);
   api.persistAttribute(GIVEN_VIALS_ATTRIBUTE, "");
   api.persistAttribute(CHANCY_REFUND_ATTRIBUTE, "");
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startOnLine);
+  api.onCustomEvent("npc-dialogue:line", moveStageOnLine);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-drops:roll", keepKeyForQuest);
+  api.onCustomEvent("interface:closed", askLastWords);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleBiohazardDoorToggle);
+  api.onNpcInteraction("Mourner", { "Talk-to": talkToSickestMourner });
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcBeforeDeath(noteUncreditedKill);
+  api.onNpcDeathAnimation(mournerFalls);
+  ignoreInputWhenDue(api);
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Search: searchCupboard, Close: shutCupboard });
   api.onObjectInteraction("Watchtower", { Investigate: investigateWatchtower });
   api.onObjectInteraction("Cauldron", { Inspect: inspectCauldron });
@@ -1502,6 +1738,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.onObjectInteraction("Bedroom door", { Open: openBedroomDoor });
   api.onObjectInteraction("Trapdoor", { Open: openHqTrapdoor });
   api.onItemOnObject(handleItemOnObject);
+  api.onItemAction("Bird feed", { Throw: throwFeed });
   api.onItemAction("Pigeon cage", { Open: openPigeonCage });
   api.onCanUnequip(refuseUnequip);
   api.onCanEquip(refuseEquipOver);

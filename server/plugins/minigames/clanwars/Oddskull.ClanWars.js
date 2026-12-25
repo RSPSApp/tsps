@@ -1,29 +1,25 @@
-/** Oddskull's single match-owned objective. See docs/clan-wars.md for sourced facts and TSPS policies. */
+/** Oddskull's one skull and who holds it. See docs/clan-wars.md for the sourced facts and the TSPS choices. */
 const { randomUUID } = require("crypto");
 const C = require("./Common.ClanWars");
 const Rules = require("./Rules.ClanWars");
 const NPC_GAMEVAL = "clanwars_oddskull";
 const ITEM_GAMEVAL = "clanwars_oddskull_skull";
 const NPC_NAME = "<col=ff9040>Oddskull</col>";
-const HOME = Object.freeze([3293, 4959, 0]);
 const TOKEN = "clan-wars:oddskull-token";
 const AWARD_TICKS = 4;
 const RETURN_TICKS = 100;
 const actors = new WeakMap(); // Retired identities remain recognised when an old walk/death callback arrives.
 
 function applies(game) { return Rules.skullTarget(game.rules) > 0; }
-function key(at) { return `${at.getX()},${at.getY()}`; }
+const { key } = C;
 function issued(item) { return typeof item?.getMetaValue?.(TOKEN) === "string"; }
 function token(item, state) { return issued(item) && item.getMetaValue(TOKEN) === state.token; }
-function fighter(game, player) {
-  return player?.isPlayer?.() === true && player.isRegistered() && player.getHitpoints() > 0
-    && !player.isDyingReturn() && !player.isUntargetable() && C.matches.get(player) === game
-    && game.fighters.has(player) && !game.jailed.has(player) && !game.viewers.has(player)
-    && player.getArea() === game.area && game.members.get(player) === game.fighters.get(player)
-    && C.channel(player)?.key === game.channelKeys[game.members.get(player)];
-}
+function fighter(game, player) { return C.fighting(game, player) && C.team(player, game.channelKeys[game.members.get(player)]) != null; }
+/** The skull rises on the arena's middle. */
+function home(game) { return game.area.at(game.layout.middle); }
+/** Where the skull can lie: any open tile of the arena's ground, behind doors too. */
 function playingTile(game, at) {
-  return at?.getZ() === 0 && game.area.contains(at) && game.oddskull?.playable.has(key(at));
+  return at?.getZ() === game.layout.middle[2] && game.area.contains(at) && !C.core.RegionManager.blocked(at, game.area);
 }
 function wielded(game, player) {
   const state = game.oddskull, equipment = player.getEquipment();
@@ -112,21 +108,22 @@ function left(game, npc) {
   C.api.removeNpc(npc);
   if (game.phase !== "over") fail(game, "Owned Oddskull actor left unexpectedly");
 }
-function playable(game) {
-  // Bounded source-template flood after barrier removal, not a nearest-tile fallback.
-  const start = game.area.at(game.layout.landings[0]);
-  const queue = [start], seen = new Set([key(start)]);
+/** Refuses an arena whose middle fighters can't reach, by foot from the landings or, on Ethereal, by its symbols. */
+function qualify(game) {
+  const { layout, area } = game;
+  const queue = [...layout.landings, ...(layout.symbols ?? []).map((symbol) => symbol.landing)].map((tile) => area.at(tile));
+  const seen = new Set(queue.map(key));
   for (let i = 0; i < queue.length; i++) {
     const at = queue[i];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = at.transform(dx, dy), k = key(next);
-      if (!game.area.contains(next) || seen.has(k) || C.core.RegionManager.blocked(next, game.area)) continue;
-      if (C.core.RegionManager.canMovestart(at, next, 1, 1, game.area)) { seen.add(k); queue.push(next); }
+      if (!area.contains(next) || seen.has(k) || C.core.RegionManager.blocked(next, area)) continue;
+      if (C.core.RegionManager.canMovestart(at, next, 1, 1, area)) { seen.add(k); queue.push(next); }
     }
   }
-  if (!seen.has(key(game.area.at(HOME))) || !seen.has(key(game.area.at(game.layout.landings[1])))
-    || game.layout.jails.some(tile => seen.has(key(game.area.at(tile))))) throw new Error("Oddskull middle/landing/jail geometry not qualified");
-  return seen;
+  if (!seen.has(key(home(game))) || layout.jails.some((tile) => seen.has(key(area.at(tile))))) {
+    throw new Error("Oddskull middle/landing/jail geometry not qualified");
+  }
 }
 function prepare(game) {
   if (!applies(game)) return true;
@@ -137,9 +134,10 @@ function prepare(game) {
     if (npcId == null || itemId == null || npc.getName() !== NPC_NAME || npc.getActions()[0] !== "Take"
       || npc.isAttackable() || item.getEquipmentType().getSlot() !== C.core.Equipment.WEAPON_SLOT
       || !item.isDoubleHanded() || item.isTradeable()) throw new Error("Oddskull definitions not ready");
+    qualify(game);
     game.oddskull = { kind: "ground", token: `u-${randomUUID()}`, npcId, itemId,
-      npc: null, holder: null, nextAward: null, returnAt: null, lastAt: null, playable: playable(game) };
-    return spawn(game, game.area.at(HOME), false);
+      npc: null, holder: null, nextAward: null, returnAt: null, lastAt: null };
+    return spawn(game, home(game), false);
   } catch (error) { return fail(game, error); }
 }
 function release(game, player) {
@@ -151,7 +149,7 @@ function release(game, player) {
   state.nextAward = null;
   strip(player);
   if (game.phase !== "combat") return;
-  spawn(game, playingTile(game, at) ? at : game.area.at(HOME), true);
+  spawn(game, playingTile(game, at) ? at : home(game), true);
 }
 function reconcile(game) {
   const state = game.oddskull;
@@ -163,14 +161,14 @@ function reconcile(game) {
       if (C.core.World.getNpcs().get(npc.getIndex()) !== npc) return fail(game, "Oddskull world identity lost");
       registered(game, npc);
     } else if (!C.core.World.getAddNPCQueue().includes(npc)) return fail(game, "Oddskull queued registration refused");
-    if (state.returnAt != null && C.now() >= state.returnAt) return spawn(game, game.area.at(HOME), false);
+    if (state.returnAt != null && C.now() >= state.returnAt) return spawn(game, home(game), false);
     return true;
   }
   const holder = state.holder;
   if (!holder || !wielded(game, holder)) return fail(game, "Oddskull held ownership lost");
   if (!fighter(game, holder)) { release(game, holder); return game.phase === "combat"; }
-  if (!playingTile(game, holder.getLocation())) return fail(game, "Oddskull carrier outside playing component");
-  state.lastAt = holder.getLocation().clone();
+  // Lost on a tile it can't lie on, it falls where it last could.
+  if (playingTile(game, holder.getLocation())) state.lastAt = holder.getLocation().clone();
   // Detect cloned issued tokens; never score an ambiguous objective or reconstruct inventories.
   let count = 0;
   for (const player of game.members.keys()) for (const container of [player.getInventory(), player.getEquipment()]) {
@@ -250,9 +248,9 @@ function useItem(event) {
     && !(event.action === "action" && event.option?.toLowerCase() === "drop")) event.allow = false;
 }
 function snapshot({ save }) {
-  for (const [get, set] of [["getInventory", "setInventory"], ["getEquipment", "setEquipment"]]) {
-    const items = save[get]();
-    if (items) save[set](items.map(item => issued(item) ? new C.core.Item(-1, 0) : item));
+  // In place: setting another inventory would also replace what the player's open windows hold (PlayerSave).
+  for (const items of [save.getInventory(), save.getEquipment()]) {
+    items?.forEach((item, slot) => { if (issued(item)) items[slot] = new C.core.Item(-1, 0); });
   }
 }
 function recover({ player }) { strip(player); }

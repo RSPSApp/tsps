@@ -34,7 +34,7 @@ function prayerOn(player, name) {
 }
 
 function protectedFrom(player, style) {
-  return Boolean(PRAYER_FOR[style]) && prayerOn(player, PRAYER_FOR[style]);
+  return Boolean(PRAYER_FOR[style] && prayerOn(player, PRAYER_FOR[style]));
 }
 
 /**
@@ -46,8 +46,7 @@ function strike(npc, player, style, maxHit, delay, { throughPrayer = 0 } = {}) {
   const hit = new PendingHit(npc, player, styleMethod(style), { delay, rollAccuracy: true });
   CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
   if (protectedFrom(player, style)) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * throughPrayer));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(throughPrayer);
   }
   player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle() + Math.max(0, delay));
   return hit;
@@ -57,7 +56,7 @@ function strike(npc, player, style, maxHit, delay, { throughPrayer = 0 } = {}) {
 function damage(player, amount) {
   const { HitDamage, HitMask } = Common.core;
   const value = Math.max(0, Math.floor(amount));
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   return value;
 }
 

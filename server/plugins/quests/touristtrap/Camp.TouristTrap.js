@@ -5,6 +5,7 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { createGuards } = require("./Guards.TouristTrap");
 const { createCell } = require("./Cell.TouristTrap");
 const { createPrisonMine } = require("./PrisonMine.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 const { CAMP, MINE } = require("./Places.TouristTrap");
 
 /**
@@ -23,7 +24,7 @@ const TABLE_ID = 18902;
 const SIAD_DESK = "3290,3033,1";
 const NOTHING_FOUND = "...but you find nothing of interest.";
 
-function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isSiadDistracted, enteredCamp }) {
+function createCamp(api, { ana, startTranscript, wearingSlaveClothes, isComplete, isSiadDistracted, enteredCamp }) {
   const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const { METAL_KEY, CELL_DOOR_KEY, WROUGHT_IRON_KEY } = api.core.ItemIdentifiers;
   const CELL_KEY_FOUND = { itemId: CELL_DOOR_KEY, text: "You find a cell door key." };
@@ -37,16 +38,16 @@ function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isS
   ]);
 
   const guards = createGuards(api, { isComplete, wearingSlaveClothes });
-  const cell = createCell(api);
+  const cell = createCell(api, { stopsAtWindow: ana.stopsAtWindow });
   const prisonMine = createPrisonMine(api, { startTranscript, guards });
   const read = (player, variant, npcId = ANY_GUARD_ID, select) => startTranscript(api, player, npcId, PAGE, variant, select);
 
-  /** In: the metal key and the guards' search. Out: no key, but not dressed as a slave. */
+  /** In: the metal key and the guards' search. Out: no key, but not with Ana and not dressed as a slave. */
   function guardGate(event) {
     if (event.handled || !CAMP_GATE_IDS.has(event.objectId)) return;
     const { player } = event;
     if (player.getLocation().getX() > CAMP_GATE_X) {
-      if (guards.stopsAtGate(player)) event.handled = true;
+      if (ana.stopsAtGate(player) || guards.stopsAtGate(player)) event.handled = true;
       return;
     }
     if (!hasKey(api, player, METAL_KEY)) {
@@ -145,8 +146,8 @@ function createCamp(api, { startTranscript, wearingSlaveClothes, isComplete, isS
     api.onObjectInteraction("Rock", { Climb: cell.climbRock });
     api.onObjectInteraction("Cliff", { "Climb-up": cell.climbCliff, "Climb-down": cell.dropOutside });
     api.onNpcDialogueCondition(prisonMine.answerCondition);
-    api.onCustomEvent("npc-dialogue:line", prisonMine.letOut);
-    api.onCustomEvent("npc-dialogue:action", jailedByTalk);
+    onTalk(api, "line", prisonMine.letOut);
+    onTalk(api, "action", jailedByTalk);
   }
 
   return { attach, guards };

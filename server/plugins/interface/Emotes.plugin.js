@@ -12,6 +12,8 @@ const LOCKS = require("./data/emotes.json").locks;
  */
 const UNLOCKED_ATTRIBUTE = "emotes:unlocked";
 const UNLOCKABLE_VARBITS = new Set(Object.values(LOCKS).map((lock) => lock.varbit).filter(Boolean));
+/** Varbits every account has (the Premier Shield, once a Diango code), sent at login and never saved. */
+const GRANTED_VARBITS = Object.values(LOCKS).filter((lock) => lock.granted).map((lock) => lock.varbit);
 
 const EMOTES = [
     { sequence: 855, loop: 189 },
@@ -107,7 +109,7 @@ const SKILLCAPE_ROWS = [
     [[13221, 13222, 14204, 14205], 4751],
     [[13280, 13342, 13329, 21186, 13331, 13333, 13335, 13337, 20760, 21284,
         21285, 24133, 21776, 24232, 21780, 24233, 21784, 24234, 21898, 24135,
-        24134, 24855, 27363, 27365, 28902, 28906], 7121, 1286, 8],
+        24134, 24855, 27363, 27365, 28902, 28906, 34625], 7121, 1286, 8],
 ];
 
 const SKILLCAPE_EMOTES = new Map();
@@ -136,7 +138,8 @@ function isUnlocked(player, lock) {
 
 /**
  * `emotes:unlock` { player, varbit: "emote_glassbox" } saves and sends one emote varbit.
- * Sets `unlocked` when it wasn't unlocked before, so the caller can say so.
+ * Sets `unlocked` when it wasn't unlocked before, so the caller can say so; `announce: true`
+ * sends live's holiday event line for it (rsprox_transcripts/241/900136.txt t219).
  */
 function unlockEmote(request) {
     const { player, varbit } = request;
@@ -144,13 +147,17 @@ function unlockEmote(request) {
     const id = api.core.CacheDefinitions.getVarbitId(varbit);
     const saved = unlockedVarbits(player);
     if (id == null || saved.includes(varbit)) return;
+    if (request.announce) {
+        const { name } = Object.values(LOCKS).find((lock) => lock.varbit === varbit);
+        player.sendMessage(`You've unlocked an emote: <col=ef1020>${name}</col>`);
+    }
     player.setAttribute(UNLOCKED_ATTRIBUTE, [...saved, varbit]);
     player.getPacketSender().sendVarbit(id, 1);
     request.unlocked = true;
 }
 
 function restoreUnlocks({ player }) {
-    for (const varbit of unlockedVarbits(player)) {
+    for (const varbit of [...GRANTED_VARBITS, ...unlockedVarbits(player)]) {
         const id = api.core.CacheDefinitions.getVarbitId(varbit);
         if (id != null) player.getPacketSender().sendVarbit(id, 1);
     }
@@ -216,6 +223,13 @@ function resolveEmote(player, slot, action, api) {
     };
 }
 
+/** `player:emote-in-combat` { player, slot, allow }: a plugin whose fight has a place for an emote allows it. */
+function allowedInCombat(player, slot) {
+    const request = { player, slot, allow: false };
+    api.emitCustomEvent("player:emote-in-combat", request);
+    return request.allow === true;
+}
+
 function performEmote({ player, slot, action }) {
     const { Animation, Graphic, Equipment } = api.core;
     const CombatFactory = api.getCombatFactory();
@@ -229,7 +243,7 @@ function performEmote({ player, slot, action }) {
         return true;
     }
 
-    if (player.busy() || CombatFactory.inCombat(player)
+    if (player.busy() || (CombatFactory.inCombat(player) && !allowedInCombat(player, slot))
         || (EMOTES[slot].skillcape && player.getMovementQueue().isMovementBlocked())) {
         player.sendMessage("You cannot do this right now.");
         return true;

@@ -41,7 +41,8 @@ thresholds and tutorial pages ([`ContentPatches`](src/main/kotlin/gateway/cache/
 It reads them from tsps's `/api/league-content` when a client starts loading the cache, so a tsps
 restart into another league needs no gateway restart; overrides that match the cache (Demonic
 Pacts) change nothing. It also serves the definitions a seasonal event installs from an older
-cache (the Christmas Dinner's Blue Moon Inn scenery and guests), read from tsps's
+cache (the Christmas Dinner's Blue Moon Inn scenery and guests) and the files a newer cache added
+(the 2026 Christmas event's people and items), read from tsps's
 `/api/definition-archives` the same way ([`ArchivedDefinitions`](src/main/kotlin/gateway/cache/ArchivedDefinitions.kt),
 [server/docs/definition-archives.md](../server/docs/definition-archives.md)). The startup log and
 each change print a `JS5:` line with what was patched.
@@ -86,6 +87,11 @@ serves the jav_config and world list RSProx needs on its own port.
      needn't be an address of this machine, so the two are separate.
 
    Both `WEBSOCKET_PORT` (HTTP) and `GATEWAY_PORT` (game) must be reachable.
+
+   The gateway connects to the server on its own machine. If you forward that connection to a server
+   elsewhere, so that it arrives from another address, set `TRUSTED_PROXY_ADDRESSES` in the server's
+   `.env` to that address. Otherwise the server ignores the player addresses the gateway sends, and
+   IP bans and the limit on wrong passwords treat all its players as one address.
 3. In RSProx, pick the target and RuneLite as the client, and launch it. Log in with a tsps
    account; unknown names are created, as in the browser. After Existing User the client shows
    "The move is almost here" about Jagex Accounts; click Login (or press Enter) for the

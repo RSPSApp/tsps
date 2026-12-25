@@ -18,7 +18,7 @@ const EquipmentEffects = require("../plugins/combat/EquipmentEffects.plugin");
 
 function makeApi(extra = {}) {
   const api = {
-    core: { Equipment, ItemIdentifiers, Skill, CacheDefinitions },
+    core: { Equipment, ItemIdentifiers, Skill, CacheDefinitions, Bank: {} },
     emitCustomEvent() {},
     registerRangedAttackAccuracyModifier() {},
     registerRangedHitModifier() {},

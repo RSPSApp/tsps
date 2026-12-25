@@ -44,6 +44,7 @@ function mobile(kind, name, hitpoints = 10) {
     isScriptedMovement: () => false,
     setFollowing() {},
     interactionCleared() {},
+    setLastInteractedNpc(npc) { self.lastInteractedNpc = npc; },
     sendMessage: (message) => messages.push(message),
     getMovementQueue: () => ({ reset() {} }),
     setMobileInteraction() {},
@@ -196,5 +197,6 @@ test("clicking the next NPC keeps it as the target", () => {
 
   you.getCombat().attack(next);
   assert.equal(you.getCombat().getTarget(), next);
+  assert.equal(you.lastInteractedNpc, next, "the attack tags the new NPC, not the corpse");
   assert.equal(permission(you, next), CanAttackResponse.CAN_ATTACK);
 });

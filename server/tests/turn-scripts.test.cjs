@@ -1,13 +1,13 @@
 // Run after `yarn build`: node --test tests/turn-scripts.test.cjs
 //
-// Tick scripts deployed as routines run inside the bot's turn (plugins/player-sdk/ScriptRuntime.PlayerSdk.js):
+// Tick scripts deployed as routines run inside the bot's turn (plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk.js):
 // the routine's Brain action calls tick() itself, synchronously, with the script view of the bot's SDK (its clicks queue for
 // the bot's turn: tests/player-sdk-click-timing.test.cjs).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { startTurnScript, scriptAction } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
-const { defineBotScript } = require("../plugins/player-sdk/Script.PlayerSdk");
+const { startTurnScript, scriptAction } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
+const { defineBotScript } = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let n = 0;

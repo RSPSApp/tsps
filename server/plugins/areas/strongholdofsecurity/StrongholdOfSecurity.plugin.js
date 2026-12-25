@@ -3,6 +3,7 @@
  * plugins/areas/data/stronghold-of-security.json. See docs/stronghold-of-security.md.
  */
 const ArriveDelay = require("../../objects/ArriveDelay");
+const CountCheck = require("./CountCheck.StrongholdOfSecurity");
 const Data = require("./Data.StrongholdOfSecurity");
 const Doors = require("./Doors.StrongholdOfSecurity");
 const Explorer = require("./Explorer.StrongholdOfSecurity");
@@ -20,6 +21,7 @@ module.exports = {
     Notes.bind(api);
     Travel.bind(api);
     Sceptre.attach(api);
+    CountCheck.attach(api);
     api.persistAttribute(Data.CLAIMED_ATTRIBUTE);
     api.onPlayerLogin(Data.restore);
     api.onObjectInteraction("Entrance", { "Climb-down": Travel.enter });

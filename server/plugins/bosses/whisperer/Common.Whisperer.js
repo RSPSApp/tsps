@@ -30,6 +30,8 @@ function awakenedStats(awakened) {
   const own = api.core.NpcDefinition.forId(data.npcs.boss).getStats();
   return [...awakened.stats, ...own.slice(awakened.stats.length)];
 }
+/** Her standing and her melee form: Desert Treasure II's fight has its own pair of NPCs. */
+const formsOf = session => session.quest ? data.questFight.npcs : data.npcs;
 const location = ([x, y, z = 0]) => new api.core.Location(x, y, z);
 const random = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
 function protectedFrom(player, style) {
@@ -185,4 +187,4 @@ module.exports = { data, init, get api() {
     return api;
   }, get core() {
     return api.core;
-  }, later, awakenedStats, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, models, messageBox, objectBox, travel, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };
+  }, later, awakenedStats, formsOf, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, models, messageBox, objectBox, travel, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };

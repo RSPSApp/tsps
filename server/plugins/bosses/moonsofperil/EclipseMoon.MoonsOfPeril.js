@@ -23,6 +23,7 @@
  *   for minor damage and many blinding stacks (capture: about 9 and +9).
  * - 49: the shield sinks, and goes at 51.
  */
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Common = require("./Common.MoonsOfPeril");
 const Cycle = require("./Cycle.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
@@ -233,6 +234,7 @@ function hitClone(npc, hit) {
   if (!npc?.__moonClone || !fight) return false;
   const attacker = hit.getAttacker?.()?.getAsPlayer?.();
   const { CombatType } = Common.core;
+  if (attacker === fight.player && !fight.killed && !fight.ended) CombatAchievements.attacked(fight, hit, { clone: true });
   const damage = attacker === fight.player && hit.getCombatType?.() === CombatType.MELEE
     ? Curses.onPlayerHit(fight, hit)
     : 0;

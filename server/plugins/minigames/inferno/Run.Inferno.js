@@ -264,6 +264,11 @@ function give(player, itemId, amount) {
     inventory.adds(itemId, amount);
     return;
   }
+  // Leaving the world, there is nobody to pick it up: what doesn't fit waits for the next login.
+  if (player.isLeavingWorld?.() || player.hasLeftWorld?.()) {
+    player.keepForNextLogin([new core.Item(itemId, amount)]);
+    return;
+  }
   core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(), null);
 }
 
@@ -276,6 +281,9 @@ function tokkulFor(player, amount) {
 
 function createArea() {
   InfernoArea ??= class extends core.PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "Inferno";
+
     constructor() {
       super([new core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0)]);
     }
@@ -1236,15 +1244,20 @@ function defeatedLine(event) {
   if (sessionOf(event.player)) event.message = DEFEATED_MESSAGE;
 }
 
+/**
+ * TzKal-Zuk is down, so the run is won: from the tick his killing hit lands, not only from the tick after it, when the
+ * death block is shown. His own body is read too, for a player who dies or loses their connection on that same tick.
+ */
+function runWon(session) {
+  return session.exitAt !== -1 || session.zukDown === true || (session.zuk?.zuk?.getHitpoints() ?? 1) <= 0;
+}
+
 function runDeath(event) {
   const session = sessionOf(event.player);
   if (!session) return;
   event.handled = true;
-  // Falling after TzKal-Zuk is already down still counts as the win - on the tick his killing hit
-  // lands as on the tick after it, when the death block is shown. His own body is read too, for a
-  // player who dies on that same tick.
-  const zukDown = session.zukDown === true || (session.zuk?.zuk?.getHitpoints() ?? 1) <= 0;
-  if (zukDown || session.exitAt !== -1) finishRun(event.player, FINAL_WAVE, true);
+  // Falling after TzKal-Zuk is already down still counts as the win.
+  if (runWon(session)) finishRun(event.player, FINAL_WAVE, true);
   else finishRun(event.player, session.wave - 1, false);
 }
 
@@ -1296,7 +1309,7 @@ function supportsCollapse(event) {
 function holdLogout(event) {
   const session = sessionOf(event.player);
   if (!session) return;
-  if (session.exitAt !== -1 || session.paused || session.nextWaveAt !== -1) return;
+  if (runWon(session) || session.paused || session.nextWaveAt !== -1) return;
   if (session.logoutRequested) return;
   session.logoutRequested = true;
   event.player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 1);
@@ -1312,7 +1325,7 @@ function holdLogout(event) {
 function runLogout({ player }) {
   const session = sessionOf(player);
   if (!session) return;
-  if (session.exitAt !== -1) {
+  if (runWon(session)) {
     finishRun(player, FINAL_WAVE, true);
     return;
   }

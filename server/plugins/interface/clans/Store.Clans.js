@@ -56,6 +56,10 @@ function all() {
   return load().values();
 }
 
+function byKey(key) {
+  return load().get(key);
+}
+
 function byName(name) {
   const wanted = name.toLowerCase();
   for (const clan of all()) if (clan.name.toLowerCase() === wanted) return clan;
@@ -78,4 +82,4 @@ function answerNameTaken(request) {
   request.taken = request.taken === true || !!byName(String(request.name ?? ""));
 }
 
-module.exports = { all, create, remove, byName, byMember, save, reset, answerNameTaken };
+module.exports = { all, create, remove, byKey, byName, byMember, save, reset, answerNameTaken };

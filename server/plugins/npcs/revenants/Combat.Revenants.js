@@ -152,7 +152,7 @@ function createRevenantCombat(core) {
     hit(npc, target, delay) {
       const pending = new PendingHit(npc, target, this, delay);
       if (target.isPlayer()) {
-        pending.setTotalDamage(Bracelet.reduceRevenantDamage(target.getAsPlayer(), pending.getTotalDamage()));
+        pending.changeRolls((rolled) => Bracelet.reduceRevenantDamage(target.getAsPlayer(), rolled));
       }
       return pending;
     }

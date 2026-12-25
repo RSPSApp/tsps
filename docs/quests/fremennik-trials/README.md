@@ -23,13 +23,23 @@ The capture facts are in [docs/fremennik-trials.md](../../fremennik-trials.md).
 
 - **open** Inga (3946) could not be reached from the street in the run ("I can't reach that!");
   her after-quest talk plays through the runner.
-- **open** Not implemented: the post-quest enchanted lyre teleport and charges at Fossegrimen's altar;
-  the quest rating interface (983) and last-completed-quest varbits (all quests); Miscellania's
+- **fixed** The enchanted lyre's teleports, and its charges at Fossegrimen's altar, after the quest.
+- **open** Not implemented: the permanent lyre enchantment; the last-completed-quest varbits (all quests); Miscellania's
   first-visit varbits; Brundt's Charos rename.
 - **fixed** After the quest, Rellekka's NPCs spoke to the player as an outerlander; Olaf sold the
   Music cape from an invented menu; the running journal was ours; the reward's level-ups came under
   the scroll; Mord and Maria refused with the pre-Trials line; Lalli's fleece could be lost to a full
   inventory. Fixed on this branch, with osrsreboxed-db#155 for the missing lines.
+
+## Journal
+
+The Merchant's section names what the last person asked wants. A live recording (rev 241) opens it from the chieftain's map to
+Askeladden's money and on the way back; those lines, and the Warrior's "I need to fight Koschei to the death in unarmed combat",
+are used as recorded. No recording opens the shopkeeper's tax reduction and the reveller's cocktail: those are Quest Helper's texts
+(TheFremennikTrials.java). Quest Helper has no line for the Sailor and Olaf, so theirs is left empty. Ours: the Navigator's line.
+
+Quest Helper's own text for the hunter has no highlight on "hunter", which live has. The recording wins, so after Sigli the helper
+only moves on from his dialogue, not from the journal, as on live.
 
 ## Runs
 

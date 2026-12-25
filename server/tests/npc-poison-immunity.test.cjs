@@ -122,8 +122,10 @@ test('a status-only NPC is loaded even without combat or animation records',t=>{
   const id=12203, name=CacheDefinitions.getNpc(id).name;
   const loader=new NpcDefinitionLoader();
   t.mock.method(loader,'read',()=>({}));
+  // Every optional file but the status export is empty; the combat XP bonus file still needs its schema.
   t.mock.method(loader,'readOptional',(_directory,file)=>file==='npc-status-immunities.json'
-    ? {schema_version:1,npcs:{[id]:{name,immune_poison:true,immune_venom:true}}}:{});
+    ? {schema_version:1,npcs:{[id]:{name,immune_poison:true,immune_venom:true}}}
+    : file==='npc-combat-xp-bonuses.json' ? {schema_version:1,npcs:{}} : {});
   loader.load();
   assert.equal(NpcDefinition.forId(id).isPoisonImmune(),true);
   assert.equal(NpcDefinition.forId(id).isVenomImmune(),true);

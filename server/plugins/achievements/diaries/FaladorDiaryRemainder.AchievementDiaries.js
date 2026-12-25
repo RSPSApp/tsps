@@ -84,6 +84,7 @@ function onAgilityObstacle({ player, objectId, method, location }) {
   award(player, TASK.grapple);
 }
 
+/** Wiki, Falador Diary hard task 8: the lobby's wall safes; "Wall safes in the maze do not count". */
 function onWallSafe({ player }) {
   if (player) award(player, TASK.wallSafe);
 }
@@ -103,7 +104,6 @@ function bind(registry) {
   api.onCustomEvent("farming:roots", onRoots);
   api.onCustomEvent("agility:obstacle", onAgilityObstacle);
   api.onCustomEvent("rogues-den:lobby-safe-cracked", onWallSafe);
-  api.onCustomEvent("rogues-den:maze-safe-cracked", onWallSafe);
   api.onCustomEvent("shop:purchase", onShopPurchase);
 }
 

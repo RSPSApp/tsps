@@ -145,9 +145,11 @@ module.exports = function registerAtFirstLightQuest(api) {
     L7f8Yj: FOXS_REPORT_ITEM_ID, LUIK9t: FOXS_REPORT_ITEM_ID,
     qTFJ7n: FOXS_REPORT_ITEM_ID,
     akPfwh: MAKESHIFT_POULTICE_ITEM_ID,
+    // The wound mouse given to Kiko without catspeak (local 1002820 tick 852, recording 1108 tick 18071).
+    LNk3X1: WOUND_TOY_MOUSE_ITEM_ID,
   };
   /** Text-only message boxes (g3koUf: the bed checked again, capture tick 871). */
-  const STATEMENTS = new Set(["MdlNBh", "LNk3X1", "fZnlnI", "AFxMNH", "oSl9ut", "g3koUf"]);
+  const STATEMENTS = new Set(["MdlNBh", "fZnlnI", "AFxMNH", "oSl9ut", "g3koUf"]);
 
   const VERITY_LEAD_LINE = "If anyone did, it would've been Wolf. She's always getting Fox into some kind of trouble.";
   const WOLF_MOUSE_LINE = "He's very easy to distract. We have a little fake mouse we use sometimes.";
@@ -580,7 +582,10 @@ module.exports = function registerAtFirstLightQuest(api) {
     player.performAnimation(new Animation(PET_ANIMATION));
     const stage = stageOf(player);
     if (stage >= STAGE_MOUSE && stage < STAGE_COMPLETE) {
-      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-petting-kiko");
+      // The page puts only the pet message under SdFoGP and Kiko's line after it: a player who
+      // can't understand cats gets the message alone (recording 1108 tick 18075), one who can his line.
+      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-petting-kiko",
+        understandsCats(player) ? undefined : (steps) => steps.filter((step) => step.id === "SdFoGP"));
       return;
     }
     startTranscript(api, player, KIKO_NPC_ID, "Guild Hunter Kiko",
@@ -680,8 +685,14 @@ module.exports = function registerAtFirstLightQuest(api) {
       return;
     }
     // A distracted Kiko lets the player straight at the bed, as captured.
-    startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", sub(player, "catDistract") === 1
-      ? (steps) => steps.flatMap((step) => (step.id === "xAmw_A" ? step.steps.filter((inner) => inner.type === "message") : [])) : undefined);
+    if (sub(player, "catDistract") === 1) {
+      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed",
+        (steps) => steps.flatMap((step) => (step.id === "xAmw_A" ? step.steps.filter((inner) => inner.type === "message") : [])));
+      return;
+    }
+    // Holding the wound mouse without catspeak, the mouse goes as it does on Kiko: the box, not his line.
+    startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", understandsCats(player) ? undefined
+      : (steps) => steps.map((step) => (step.id === "xAmw_A" ? { ...step, steps: step.steps.flatMap((inner) => (isKikoLine(inner) ? mouseWithoutCatspeak() : [inner])) } : step)));
   }
 
   /** The pile: worked on while Atza chats (two ticks before her first line), as captured. */
@@ -740,7 +751,11 @@ module.exports = function registerAtFirstLightQuest(api) {
         player.sendMessage("You have already repaired this bed.");
         return;
       }
-      startTranscript(api, player, KIKO_NPC_ID, PAGE, "finishing-up-repairing-kiko-s-bed");
+      // Without catspeak the repair ends on its message box: recording 1108 (Leagues VI) continues it at 18601 and the chat
+      // closes at 18602. The transcript's unconditional Kiko line is a catspeak player's view, as its unconditional
+      // "A mouse? Fantastic!" is (the normal-world local 1002820 shows the item box instead, tick 852).
+      startTranscript(api, player, KIKO_NPC_ID, PAGE, "finishing-up-repairing-kiko-s-bed", understandsCats(player) ? undefined
+        : (steps) => steps.map((step) => (step.id === "QfBega" ? { ...step, steps: step.steps.filter((inner) => !isKikoLine(inner)) } : step)));
       return;
     }
     if (itemId === WOUND_TOY_MOUSE_ITEM_ID && stageOf(player) === STAGE_MOUSE) {
@@ -749,12 +764,37 @@ module.exports = function registerAtFirstLightQuest(api) {
     }
   }
 
-  /** The wound mouse given to Kiko, as captured: the player's line and Kiko's delight. */
+  /**
+   * The wound mouse given to Kiko, as captured: the player's line, then Kiko's delight with catspeak
+   * (local 1002308 ticks 364-366) or the item box without it (local 1002820 ticks 849-852).
+   */
   function distractKiko(player) {
+    const understands = understandsCats(player);
     take(player, WOUND_TOY_MOUSE_ITEM_ID);
     setSub(player, "catDistract", 1);
+    if (!understands) {
+      startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-using-a-wound-toy-mouse-on-kiko-or-the-cat-bed", withoutJump);
+      return;
+    }
     const steps = locate(variantSteps("a-missing-fox-checking-the-cat-bed"), "xAmw_A")?.steps ?? [];
     startTranscript(api, player, KIKO_NPC_ID, PAGE, "a-missing-fox-checking-the-cat-bed", () => steps.filter((step) => step.type !== "message"));
+  }
+
+  /**
+   * The mouse variant ends on a jump back to the bed check; live leaves the bed to its own click after the mouse on Kiko
+   * (local 1002820 tick 861). Ours: the mouse used on the bed does the same, as the catspeak path does (no recording).
+   */
+  function withoutJump(steps) {
+    return steps.filter((step) => step.type !== "jump");
+  }
+
+  /** "Kiko happily starts playing with the toy mouse.", the line a player without catspeak sees for "A mouse? Fantastic!". */
+  function mouseWithoutCatspeak() {
+    return variantSteps("a-missing-fox-using-a-wound-toy-mouse-on-kiko-or-the-cat-bed").filter((step) => step.id === "LNk3X1");
+  }
+
+  function isKikoLine(step) {
+    return step?.type === "line" && step.speaker === KIKO_NPC_NAME;
   }
 
   function variantSteps(variant) {

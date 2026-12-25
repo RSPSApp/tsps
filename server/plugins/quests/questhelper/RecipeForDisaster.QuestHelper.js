@@ -9,8 +9,8 @@ const HUNDRED_PORTAL_MULTI = 12354;
 const PREFIX = 'recipe-for-disaster:';
 const OWNED_ATTRIBUTES = Object.freeze([
   'quest.points', 'quest.recipe_for_disaster.stage', ...['rescues', 'pirate-state', 'pirate-hides-given',
-    'goblin-state', 'dwarf-state', 'guide-state', 'evil-dave-state',
-    'evil-dave-stew', 'skrach-state', 'awowogei-state', 'amik-state',
+    'goblin-state', 'dwarf-state', 'guide-state', 'guide-stage', 'evil-dave-state',
+    'evil-dave-stew', 'skrach-state', 'skrach-stage', 'skrach-progress', 'awowogei-state', 'amik-state',
     'culinaromancer-wave', 'culinaromancer-defeated', 'feast-pending'].map(name => PREFIX + name),
 ]);
 const VARIANTS = Object.freeze([
@@ -72,15 +72,16 @@ function createRfdRenderer({core, getQuests}) {
   const I = identifiers('ItemIdentifiers');
   const N = identifiers('NpcIdentifiers');
   const O = identifiers('ObjectIdentifiers');
+  // The guests frozen at the table are objects; the seated people are only the feast's.
   const rescueRows = [
-    ['DWARF', 1, 'the Mountain Dwarf', [N.MOUNTAIN_DWARF], I.DWARVEN_ROCK_CAKE_2, 1862, 5345],
-    ['WARTFACE_AND_BENTNOZE', 2, 'the goblin generals', [N.GENERAL_WARTFACE_5, N.GENERAL_BENTNOZE_5], I.SLOP_OF_COMPROMISE, 1862, 5351],
-    ['PIRATE_PETE', 4, 'Pirate Pete', [N.PIRATE_PETE_3], I.COOKED_FISHCAKE, 1862, 5347],
-    ['LUMBRIDGE_GUIDE', 8, 'the Lumbridge Guide', [N.LUMBRIDGE_GUIDE, N.LUMBRIDGE_GUIDE_4], I.CAKE_OF_GUIDANCE, 1865, 5349],
-    ['EVIL_DAVE', 16, 'Evil Dave', [N.EVIL_DAVE_3], I.SPICY_STEW, 1865, 5347],
-    ['SKRACH_UGLOGWEE', 32, 'Skrach Uglogwee', [N.SKRACH_UGLOGWEE], I.COOKED_JUBBLY, 1863, 5352],
-    ['SIR_AMIK_VARZE', 64, 'Sir Amik Varze', [N.SIR_AMIK_VARZE_3, N.SIR_AMIK_VARZE_4], I.BRULEE_SUPREME, 1865, 5345],
-    ['MONKEY_AMBASSADOR', 128, 'King Awowogei', [N.AWOWOGEI], I.STUFFED_SNAKE, 1865, 5343],
+    ['DWARF', 1, 'the Mountain Dwarf', [O.DWARF_2], I.DWARVEN_ROCK_CAKE_2, 1862, 5345],
+    ['WARTFACE_AND_BENTNOZE', 2, 'the goblin generals', [O.GENERAL_WARTFACE_2, O.GENERAL_BENTNOZE_2], I.SLOP_OF_COMPROMISE, 1862, 5351],
+    ['PIRATE_PETE', 4, 'Pirate Pete', [O.PIRATE_PETE_2], I.COOKED_FISHCAKE, 1862, 5347],
+    ['LUMBRIDGE_GUIDE', 8, 'the Lumbridge Guide', [O.LUMBRIDGE_GUIDE_2], I.CAKE_OF_GUIDANCE, 1865, 5349],
+    ['EVIL_DAVE', 16, 'Evil Dave', [O.EVIL_DAVE_2], I.SPICY_STEW, 1865, 5347],
+    ['SKRACH_UGLOGWEE', 32, 'Skrach Uglogwee', [O.SKRACH_UGLOGWEE_2], I.COOKED_JUBBLY, 1863, 5352],
+    ['SIR_AMIK_VARZE', 64, 'Sir Amik Varze', [O.SIR_AMIK_VARZE_2], I.BRULEE_SUPREME, 1865, 5345],
+    ['MONKEY_AMBASSADOR', 128, 'King Awowogei', [O.AWOWOGEI_3], I.STUFFED_SNAKE, 1865, 5343],
   ];
   const cookedRanges = () => [O.COOKING_RANGE, O.RANGE, O.COOKING_RANGE_2, O.RANGE_2, O.RANGE_3];
 
@@ -119,8 +120,9 @@ function createRfdRenderer({core, getQuests}) {
       const item = id => ({kind: 'item', id});
       const tile = (tx, ty, z = 0) => ({kind: 'tile', x: tx, y: ty, plane: z});
       const cook = () => npc([N.COOK, N.COOK_2, N.COOK_3, N.COOK_4, N.COOK_5, N.COOK_6, N.COOK_7, N.COOK_8], 3209, 3215);
-      const council = (ids, tx, ty) => at(1855, 1870, 5338, 5358)
-        ? npc(ids, tx, ty) : object([12349, 12350], 3213, 3221);
+      const council = (ids, tx, ty, kind = npc) => at(1855, 1870, 5338, 5358)
+        ? kind(ids, tx, ty) : object([12349, 12350], 3213, 3221);
+      const guest = (ids, tx, ty) => council(ids, tx, ty, object);
       // 4847: the frozen-room Aris, a multinpc showing 11890 (Recipe for Disaster's FROZEN_ARIS).
       const aris = () => council([4847, N.ARIS_2, N.ARIS_3], 1866, 5351);
       const requirements = [];
@@ -196,7 +198,7 @@ function createRfdRenderer({core, getQuests}) {
           case 64:
             points(107);
             ['family_crest', 'heroes_quest', 'lost_city', 'merlins_crystal', 'shield_of_arrav', 'dragon_slayer_i', 'shilo_village', 'jungle_potion', 'druidic_ritual', 'underground_pass', 'biohazard', 'plague_city', 'waterfall_quest'].forEach(needsQuest);
-            need("Legends' Quest: Kharazi access (stage 5)", (quests.find(q => q.key === 'legends_quest')?.getStage(player) ?? 0) >= 5); break;
+            need("Legends' Quest: started (Kharazi access)", quests.find(q => q.key === 'legends_quest')?.isStarted(player) === true); break;
           case 128: skill('Cooking', 70); skill('Agility', 48); needsQuest('monkey_madness_i'); break;
         }
         if (failedRequirements()) return step('rescue-requirements', `Meet the listed requirements before asking Aris about freeing ${rescue[2]}.`, [aris()]);
@@ -204,17 +206,20 @@ function createRfdRenderer({core, getQuests}) {
           if (rescue[1] === 128) speech();
           if ((flags | rescue[1]) === 255) need('One empty inventory slot for the final rescue', inv.getFreeSlots() >= 1);
           return step('rescue-' + part.toLowerCase(), `Use the prepared item on ${rescue[2]} in the frozen dining room. ${rescue[1] === 16 ? 'Use the same spice mixture Dave accepted; if you changed it, test that mixture with him first.' : ''}`.trim(),
-            [item(rescue[4]), council(rescue[3], rescue[5], rescue[6])]);
+            [item(rescue[4]), guest(rescue[3], rescue[5], rescue[6])]);
         }
       }
 
       if (part === 'DWARF') {
         const state = number('dwarf-state');
-        const rohak = () => npc([N.OLD_DWARF, N.ROHAK, N.ROHAK_2, 4810, 6254, 6255]);
+        const rohak = () => npc([N.OLD_DWARF, N.ROHAK, N.ROHAK_2, 4810, 6254, 6255], 2865, 9876);
         if (has(I.DWARVEN_ROCK_CAKE)) {
           const gloves = need('Ice gloves worn', equipped(core.Equipment.HANDS_SLOT, [I.ICE_GLOVES]), [I.ICE_GLOVES]);
-          return step('dwarf-cool', gloves ? 'Use the hot rock cake on the Mountain Dwarf while wearing ice gloves. This cools it; use the cooled cake on him again to free him.' : 'Wear ice gloves and use the hot rock cake on the Mountain Dwarf, or kill an icefiend while carrying it.', [item(I.DWARVEN_ROCK_CAKE), item(I.ICE_GLOVES), council(N.MOUNTAIN_DWARF,1862,5345), npc([N.ICEFIEND,N.ICEFIEND_2,N.ICEFIEND_3])]);
+          return step('dwarf-cool', gloves ? 'Use the hot rock cake on the Mountain Dwarf while wearing ice gloves. This cools it; use the cooled cake on him again to free him.' : 'Wear ice gloves and use the hot rock cake on the Mountain Dwarf, or kill an icefiend while carrying it.', [item(I.DWARVEN_ROCK_CAKE), item(I.ICE_GLOVES), guest(O.DWARF_2,1862,5345), npc([N.ICEFIEND,N.ICEFIEND_2,N.ICEFIEND_3])]);
         }
+        // He puts it on his table, not in the player's hands.
+        const cake = (request.snapshot?.groundItems || []).find(i => i.id === I.DWARVEN_ROCK_CAKE && i.quantity > 0 && i.plane === plane);
+        if (cake) return step('dwarf-take', `Wear ice gloves and take the hot rock cake from ${cake.x === 2867 && cake.y === 9875 ? 'the table' : 'the ground'}.`, [{kind: 'item', id: cake.id, x: cake.x, y: cake.y, plane: cake.plane}]);
         if (state & 0x800) {
           [['Bowl of water', I.BOWL_OF_WATER], ['Egg', I.EGG], ['Pot of flour', I.POT_OF_FLOUR], ['Bucket of milk', I.BUCKET_OF_MILK]].forEach(([name,id]) => ingredient(name,id));
           return step('dwarf-cake', 'Bring Rohak another bowl of water, egg, flour and milk to replace the lost hot rock cake. Then cool the cake with ice gloves or an icefiend.', [rohak()]);
@@ -229,7 +234,7 @@ function createRfdRenderer({core, getQuests}) {
           ingredient('Asgoldian ales still needed', I.ASGOLDIAN_ALE, Math.max(0, 4 - (state & 7)));
           return step('dwarf-ale', `Give Rohak ${Math.max(0, 4 - (state & 7))} more asgoldian ale(s). Make each by using a coin on an Asgarnian ale.`, [rohak(), item(I.ASGARNIAN_ALE), item(I.COINS)]);
         }
-        return step('dwarf-rohak', 'Ask Aris about the Mountain Dwarf, then talk to Rohak below White Wolf Mountain. Ask a Falador bartender how dwarves and ale work, pay for the information, and prepare four asgoldian ales.', [rohak(), npc([N.EMILY, N.KAYLEE, N.TINA, N.TINA_2]), aris()]);
+        return step('dwarf-rohak', 'Ask Aris about the Mountain Dwarf, then talk to Rohak below White Wolf Mountain. Ask a Falador bartender how dwarves and ale work, pay for the information, and prepare four asgoldian ales.', [npc([N.EMILY, N.KAYLEE, N.TINA, N.TINA_2], 2957, 3371), rohak(), aris()]);
       }
 
       if (part === 'WARTFACE_AND_BENTNOZE') {
@@ -303,8 +308,10 @@ function createRfdRenderer({core, getQuests}) {
         }
         if (has(I.RAW_GUIDE_CAKE)) return step('guide-bake','Cook the raw Cake of Guidance on the range in the Lumbridge Castle kitchen.',[item(I.RAW_GUIDE_CAKE),object([O.COOKING_RANGE])]);
         const ingredients = [[I.EGG,I.ENCHANTED_EGG,'egg'],[I.BUCKET_OF_MILK,I.ENCHANTED_MILK,'milk'],[I.POT_OF_FLOUR,I.ENCHANTED_FLOUR,'flour']];
-        number('guide-state'); // Saved enchantment history is not proof of possession.
+        const enchanted = number('guide-state'); // Saved enchantment history is not proof of possession.
         if (ingredients.every(([,id])=>has(id)) && has(I.CAKE_TIN)) return step('guide-mix','Use an enchanted ingredient on a cake tin to make the raw Cake of Guidance.',ingredients.map(([,id])=>item(id)).concat(item(I.CAKE_TIN)));
+        // Traiborn offers his quiz only once Aris has been asked; a save with an enchantment is past that.
+        if (!enchanted && number('guide-stage') < 1) return step('guide-aris','Inspect the frozen Lumbridge Guide in the dining room at Lumbridge Castle, and agree with Aris to make him a cake.',[guest(rescue[3],rescue[5],rescue[6])],['Yes, I\'m sure I can make a cake.']);
         for(const[plain,enchanted,name]of ingredients)need('Enchanted '+name,has(enchanted),[enchanted]);
         ingredient('Cake tin',I.CAKE_TIN);
         return step('guide-enchant','Bring an egg, a bucket of milk and a pot of flour to Wizard Traiborn upstairs in the Wizards\' Tower. Speak to him and pass his quiz for each one; he keeps them until all three are enchanted. He replaces lost enchanted ingredients. Carry a cake tin to combine them.',[npc([N.WIZARD_TRAIBORN,N.WIZARD_TRAIBORN_2]),...ingredients.filter(([,id])=>!has(id)).map(([id])=>item(id))]);
@@ -312,7 +319,7 @@ function createRfdRenderer({core, getQuests}) {
 
       if (part === 'EVIL_DAVE') {
         const state=number('evil-dave-state');
-        const dave=()=>npc([N.EVIL_DAVE,N.EVIL_DAVE_2,N.EVIL_DAVE_3]);
+        const dave=()=>npc([N.EVIL_DAVE_4,N.EVIL_DAVE_5,N.EVIL_DAVE,N.EVIL_DAVE_2,N.EVIL_DAVE_3]);
         if(!(state&1))return step('dave-talk','Talk to Evil Dave in the Edgeville basement and ask what he ate at the secret council meeting.',[dave()],['What did you eat at the secret council meeting?']);
         if(!(state&2))return step('dave-doris','Talk to Doris upstairs after learning what Dave ate. Then bring a non-overgrown cat to catch hell-rats for spices.',[npc([N.DORIS])]);
         const doses=attr('evil-dave-stew')?.doses;
@@ -325,6 +332,8 @@ function createRfdRenderer({core, getQuests}) {
       if (part === 'SKRACH_UGLOGWEE') {
         const state=number('skrach-state');
         const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470,6259]);
+        // Rantz speaks of it only once Aris has been asked.
+        if(!state&&!number('skrach-stage')&&number('skrach-progress')<10)return step('skrach-aris','Inspect the frozen Skrach Uglogwee in the dining room at Lumbridge Castle, and agree with Aris to help him.',[guest(rescue[3],rescue[5],rescue[6])],["Yes, I'm sure I can get some Jubbly Chompy.",'Oh Ok then, I guess I\'ll talk to Rantz.']);
         if(!(state&1))return step('skrach-rantz','Talk to Rantz in the Feldip Hills about helping Skrach and continue until he explains the boat and jubbly hunt.',[rantz()]);
         if(has(I.SKEWERED_CHOMPY))return step('skrach-cook-chompy','Cook the skewered chompy on a fire on the Karamja beach to signal the ogre boat. Keep the cooked chompy for the return trip.',[item(I.SKEWERED_CHOMPY),object([O.FIRE,O.FIRE_2,O.FIRE_3])]);
         if(!(state&2))return step('skrach-tree','Use an axe on the tree Rantz kicked over at 2653,2963 to trim its roots.',[object(12549,2653,2963)]);
@@ -392,7 +401,7 @@ function createRfdRenderer({core, getQuests}) {
       }
 
       if (part === 'FINALE') {
-        if(flags!==255)return step('final-rescues','Free all eight council members before facing the Culinaromancer. Ask Aris about the remaining rescues.',[aris(),...rescueRows.filter(r=>!(flags&r[1])).map(r=>council(r[3],r[5],r[6]))]);
+        if(flags!==255)return step('final-rescues','Free all eight council members before facing the Culinaromancer. Ask Aris about the remaining rescues.',[aris(),...rescueRows.filter(r=>!(flags&r[1])).map(r=>guest(r[3],r[5],r[6]))]);
         points(175);needsQuest('desert_treasure_i');needsQuest('horror_from_the_deep');
         if(failedRequirements())return step('final-requirements','Meet the listed requirements, then talk to Aris at the Lumbridge council about the Culinaromancer.',[aris()]);
         // RFD-Finish: the dining room's portal (12354) leads into a copy of the Culinaromancer's room; culinaromancer-wave is

@@ -42,6 +42,36 @@ Fairytale II correctly remains unstarted through the pre-acceptance stage10 and
 starts at its existing acceptance hook20. See [phase evidence](./quests/native-quest-state-a.md)
 and the three native-quest-state regression suites for the preserved checkpoints.
 
+### The quests in progress, newest first
+
+The list has the quests in progress first, under "In Progress", in the order they last moved (client scripts 2633 and 2245,
+mode 14). That holds for every choice of "Quest list sorting", unless the list's settings keep them among the others. The
+order comes from ten varbits, 16741, 16742, 16746 to 16749 and 16753 to 16756. Each holds a quest's `id` in the cache's quest
+table, newest first, and 0 when empty. Live keeps two lists of four beside it that no client script reads: the quests started
+last (16760 to 16763) and finished last (16767, 16768, 16772 and 16773).
+`server/plugins/quests/Recent.QuestRuntime.js` keeps all three with the account and sends them at login and when they change.
+
+From rsprox.com recordings, revisions 242 and 243:
+
+- A quest started goes to the front of the ten and of the started four, and the rest move down a place:
+  [c8df92f4 t438](https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=430&to=445#t438), The Ascent of Arceuus.
+- A quest finished leaves the ten, the rest close the gap, and it goes to the front of the finished four. It stays among the
+  started: [521d9861 t1875](https://rsprox.com/recordings/521d9861c8cf4d6b88f819b244ae9ee6/?from=1870&to=1880#t1875), the same
+  quest. In [82ff82a5 t1957](https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=1950&to=1965#t1957) Rag and
+  Bone Man I ends and II starts on one tick. A quest that wasn't at the front leaves the same way:
+  [41b45f22 t1928](https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1920&to=1935#t1928), Heroes' Quest,
+  from second place.
+- Each change of stage takes the quest off and puts it at the front again:
+  [580bbfa5 t16620](https://rsprox.com/recordings/580bbfa57c3c4f9ab8a3d97b3b2c87d4/?from=16610&to=16630#t16620), Client of
+  Kourend. The server sends the result only.
+- **Inferred:** progress in an older quest brings it to the front. In every recording of progress read, the quest was there
+  already.
+
+Not covered: Recipe for Disaster is one quest here, where live lists its parts. Barbarian Training and The Enchanted Key keep
+the progress a player makes outside the quest runtime, so playing them puts them in no list (Deadman's start and `::quest`
+do, for Barbarian Training). An account from before this starts with empty lists. Where a quest's own page still says that
+varps 6230 to 6238 are not sent, it is from before this.
+
 ### Content and verification limits
 
 The stock list also displays 13 miniquests without registered gameplay journals.
@@ -86,6 +116,9 @@ stats. The only text the server sends is the start sentence, which it gets from:
   for every quest that has both;
 - otherwise, the quest's own not-started journal line, `I can start this quest by ...`.
 
+A quest a world mode keeps shut (`quest:closed`, the Sailing quests in the leagues) gets " It can't be started on this
+world." after the start sentence; that wording is ours.
+
 "Show on Map" (content_inner slot 1) opens the world map and runs `script3331
 [worldmap:map_noclick, startcoord, mapelement]` from the quest's row.
 
@@ -97,3 +130,36 @@ is black, so live OSRS colours each line itself: navy `<col=000080>` text, with 
 in `<col=800000>` and then back to `<col=000080>`. Finished steps are `<str>`, and the
 completion line is `<col=ff0000>QUEST COMPLETE!`. The runtime adds the navy to each line, so
 quest journals write plain text with `<col=800000>...</col>` highlights.
+
+## What a row click closes
+
+The journal takes the place of an open chat, scroll, book or bank, and a row does nothing while a scene
+holds its chat box: [dialogue-click-close.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/dialogue-click-close.md#quest-list-rows).
+
+## A journal that asks which part to read
+
+Recipe for Disaster's own row shows the council's eight portraits while any guest is still frozen
+(rsprox captures RFD-Start ticks 1022-1056 and 1186-1216 (all eight guests), RFD-MountainDwarf ticks
+296-310, RFD-LumbridgeGuide ticks 141-148; revision 243.1). On the click, live sends:
+
+1. `latest_quest_journal`, `qj_lines` 0 and `busy` (varbit 12393) 1;
+2. the title "Recipe for Disaster", `quest_journal_reset` and the journal (119) on the floater;
+3. script `recipe_for_disaster_subquests` (3757), no arguments. It draws the portraits in the text
+   layer, names from enum 1540, coloured from the subquests' varps;
+4. `if_setevents questjournal:textlayer` slots 0-7, PAUSEBUTTON.
+
+A portrait resumes `questjournal:textlayer` with its slot (0 Mountain Dwarf, 1 Wartface & Bentnoze,
+2 Pirate Pete, 3 Lumbridge Guide, 4 Evil Dave, 5 Skrach Uglogwee, 6 Sir Amik Varze, 7 King Awowogei).
+`busy` goes back to 0 and that guest's journal opens, titled "Recipe for Disaster - <name>".
+`latest_quest_journal` stays on the parent's row.
+
+A quest asks for this with `journalSelector(player, quest, { row })`, which returns
+`{ script, rows }`: the script and the quest table display name each slot opens, or null for the
+ordinary journal. The portraits are mounted as an overlay, as live does, so walking or talking leaves
+them open. That follows from the mount type: no recording has a walk or an NPC click with them up.
+
+**Differs from live:** closing the portraits without picking leaves `busy` at 1 on live (RFD-Start: closed
+at tick 1026, still 1 when reopened at tick 1032). No recording shows what ends it without a pick, and
+the client's buff timers read it, so tsps clears it when the journal is closed or replaced. Anything
+that shares the close button (119:8, as `::staff` does) must close it with `closeInterface(119)`, which
+reports the close.

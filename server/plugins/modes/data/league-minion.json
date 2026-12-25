@@ -48,6 +48,8 @@
   "check": { "left": "Your minion has {minutes} minutes left.", "lastMinute": "Your minion has less than a minute left.", "none": "You do not have a minion summoned." },
   "_hitDelayTicks": "Ours: the projectile lands 60 client cycles (2 ticks) after the attack; a melee hit a tick on.",
   "_zamorak": "The Wiki's 'possible accepted items' (Minion_(Demonic_Pacts_League)#Zamorak items by region), each the id its Wiki page gives for the item itself (not its broken, locked, uncharged or (u) forms: the Wiki does not know whether variants count). One used on the whistle, unnoted, not given before and with room under the five, is taken.",
+  "echoItems": ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing", "Drygore blowpipe (empty)", "Lithic sceptre (uncharged)"],
+  "echoRefusal": "Master won't take kindly to me having that...",
   "zamorakItems": {
     "Zamorak staff": 2417,
     "Zamorak cape": 2414,

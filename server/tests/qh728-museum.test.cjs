@@ -253,6 +253,7 @@ function makeApi(quests = new Set()) {
     },
     onAnyNpcInteraction(actions) { anyNpc = actions; },
     onInterfaceActionButton() {},
+    onItemDropPolicy() {},
     onNpcDialogueVariant() {},
     onPlayerLogin(handler) { login.push(handler); },
     registerArea(area) { areas.push(area); },
@@ -1352,7 +1353,7 @@ test("native inventory item-use clearPendingAction stops the next Museum cleanin
   const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
-  player.getCombat = () => ({ clearInteraction() {} });
+  player.getCombat = () => ({ clearInteraction() {}, setCastSpell() {} });
   player.getFollowing = () => null;
   player.clearPendingAction = Player.prototype.clearPendingAction;
   player.interactionCleared = Player.prototype.interactionCleared;

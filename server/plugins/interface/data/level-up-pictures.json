@@ -1,5 +1,5 @@
 {
- "_source": "The item(s) the unlock box after a level-up shows beside its text, per skill and level, as obj gamevals: one item opens objectbox (193), two open objectbox_double (11). Sailing: as live shows them (rsprox captures); levels 15, 17, 20, 26, 33, 35, 40, 53 and 78 have no capture and use the cache's skill guide icon (dbtable skill_features) for each picture the Transcript:Sailing tbox shows (pic, then pic2). A level not listed shows its unlocks without a picture.",
+ "_source": "The item(s) the unlock box after a level-up shows beside its text, per skill and level, as obj gamevals: one item opens objectbox (193), two open objectbox_double (11). Sailing: as live shows them (rsprox captures); levels 15, 17, 20, 26, 33, 35, 40, 53 and 78 have no capture and use the cache's skill guide icon (dbtable skill_features) for each picture the Transcript:Sailing tbox shows (pic, then pic2), as do 76 and 79, since the hemp trawling net went from 79 to 76 on 7 January 2026. A level not listed shows its unlocks without a picture.",
  "Sailing": {
   "5": ["sailing_skillguide_ports_lands_end", "sailing_skillguide_ports_hosidius"],
   "7": ["sailing_skillguide_cargo_crate"],
@@ -60,9 +60,9 @@
   "73": ["sailing_mercenary_shipwreck_salvage", "sailing_skillguide_crystal_extractor"],
   "74": ["sailing_skillguide_mooring_point", "sailing_skillguide_salvaging_hook_rune"],
   "75": ["sailing_skillguide_ports_piscatoris", "sailing_skillguide_teleportation_focus_greater"],
-  "76": ["sailing_skillguide_ports_lunar_isle"],
+  "76": ["sailing_skillguide_hemp_trawling_net", "sailing_skillguide_ports_lunar_isle"],
   "78": ["sailing_skillguide_boat_eternal_brazier", "sailing_skillguide_camphor_hull"],
-  "79": ["sailing_skillguide_mooring_point", "sailing_skillguide_hemp_trawling_net"],
+  "79": ["sailing_skillguide_gale_catcher", "sailing_skillguide_mooring_point"],
   "80": ["sailing_fremennik_shipwreck_salvage", "sailing_skillguide_crew_bosun_zarah"],
   "81": ["sailing_skillguide_mooring_point", "sailing_skillguide_ironwood_hull"],
   "82": ["sailing_skillguide_chum_spreader"],

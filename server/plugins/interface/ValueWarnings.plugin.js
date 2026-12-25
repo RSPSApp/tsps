@@ -19,6 +19,8 @@
  *   hear "magic:alchemy-warning" { player, item, itemId, spellId, high, text, box }
  *   hear "npc-drops:roll" { player, npc, drops }
  *   hear "drops:received" { player, source, drops }: loot from anything but a kill (a key chest)
+ *   hear "drops:notices" { player, drops, unnoticed(drop) }: a boss that times its own drops' lines (its
+ *     "npc-drops:roll" has `ownNotices`); `unnoticed` is called for each drop that gets neither line
  */
 const Value = require("./ValueWarning");
 
@@ -105,26 +107,32 @@ function lootLine(core, drop, threshold, untradeables) {
   return Value.reaches(value, threshold) ? `<col=${LOOT_COLOUR}>Valuable drop: ${counted} (${value.toLocaleString("en-GB")} coins)</col>` : null;
 }
 
-function notify(player, drops) {
-  if (varbit(player, LOOT_ON) === 0) return;
+function notify(player, drops, unnoticed) {
+  const on = varbit(player, LOOT_ON) !== 0;
+  if (!on && !unnoticed) return;
   const threshold = varbit(player, LOOT_VALUE);
   const untradeables = varbit(player, LOOT_UNTRADEABLES) === 1;
   for (const drop of drops ?? []) {
-    const line = lootLine(pluginApi.core, drop, threshold, untradeables);
+    const line = on ? lootLine(pluginApi.core, drop, threshold, untradeables) : null;
     if (line) player.sendMessage(line);
+    else unnoticed?.(drop);
   }
 }
 
 /** An NPC's drop, read once the roll's other handlers have edited it (as the collection log does). */
 function lootNotifications(request) {
   const { player, npc } = request ?? {};
-  if (!player || !npc) return;
+  if (!player || !npc || request.ownNotices === true) return;
   queueMicrotask(() => notify(player, request.drops));
 }
 
 /** Loot already given to the player, from anything but a kill. */
 function receivedNotifications(request) {
   if (request?.player) notify(request.player, request.drops);
+}
+
+function bossNotices(request) {
+  if (request?.player) notify(request.player, request.drops, request.unnoticed);
 }
 
 module.exports = {
@@ -137,6 +145,7 @@ module.exports = {
     api.onCustomEvent("magic:alchemy-warning", alchemyWarning);
     api.onCustomEvent("npc-drops:roll", lootNotifications);
     api.onCustomEvent("drops:received", receivedNotifications);
+    api.onCustomEvent("drops:notices", bossNotices);
   },
   _test: { settingClicked, dropWarning, alchemyWarning, lootLine, lootNotifications, receivedNotifications, PROMPTS, setApi: (api) => { pluginApi = api; } },
 };

@@ -148,15 +148,16 @@ test("challenge NPCs speak their own transcript where it has the words", () => {
   assert.equal(f.box().getText(), "Baraek has given you another clue scroll!");
 });
 
-test("an NPC with no transcript lines hands over its challenge scroll at once", () => {
+test("an NPC with no transcript of its own asks in the tier's shared words", () => {
   const f = fixture();
-  const otto = steps().find(step => step.challenge && C.getNpc(step.npcIds[0])?.name === "Otto Godblessed");
-  f.place(otto);
+  const horphis = steps().find(step => step.challenge && C.getNpc(step.npcIds[0])?.name === "Horphis");
+  f.place(horphis);
   played.length = 0;
-  f.talk(otto.npcIds[0]);
-  assert.deepEqual(played, []);
-  assert.equal(f.items[1].getId(), otto.challenge.itemId, "no dialogue is left holding the hand-over");
-  assert.equal(f.box().getText(), "Otto Godblessed has given you a challenge scroll!");
+  f.talk(horphis.npcIds[0]);
+  assert.deepEqual(played, [{ npc: "I have a question for you." }]);
+  f.finish();
+  assert.equal(f.items[1].getId(), horphis.challenge.itemId);
+  assert.equal(f.box().getText(), "Horphis has given you a challenge scroll!");
 });
 
 test("plain anagram, cipher and cryptic NPCs complete after their dialogue", () => {

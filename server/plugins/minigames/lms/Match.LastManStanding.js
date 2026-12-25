@@ -257,7 +257,7 @@ class Game {
   enter(player, tile) {
     gameOfPlayer.set(player, this);
     this.kills.set(player, 0);
-    Stash.save(player);
+    Stash.saveForGame(player);
     Loadouts.equip(player, this.build);
     player.getCombat?.().reset?.();
     // Prayers left on from the lobby are checked as if switched on now (Wiki: Smite, Redemption, Retribution and the
@@ -421,12 +421,16 @@ class Game {
     clearCombat(player);
     player.getMovementQueue().setBlockMovement(false);
     Common.core.PrayerHandler.deactivatePrayers(player);
-    Stash.restore(player);
+    // Still in the arena: what doesn't fit goes to the lobby they are sent to, or waits for the next login.
+    const lobby = lobbyTile();
+    Stash.restore(player, how === "logout" ? { later: true } : { at: lobby });
     // Back to their own unlocks, whatever they had earned before the game.
     Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
     if (how !== "logout") {
       if (player.getArea() === this.area) this.area.leave(player, false);
-      player.moveTo(lobbyTile());
+      player.moveTo(lobby);
+      // The skull, safe and multi-combat icons are the Wilderness plugin's again; a login mounts them itself.
+      Common.api.emitCustomEvent("pvp-icons:remount", { player });
     }
     // Captured: a death plays its song and jingle, and the lobby's song follows a tick later.
     if (how === "dead") {
@@ -454,6 +458,7 @@ function clearCombat(player) {
   const { TimerKey } = Common.core;
   const combat = player.getCombat();
   combat.reset();
+  combat.setUnderAttack(null); // The game's fight is over: they can wait for the next one at once (rsprox 241/900122).
   combat.getHitQueue().clear();
   player.setPoisonDamage(0);
   player.setVenomed(false);
@@ -514,10 +519,16 @@ function gameOf(player) {
 
 // ---------------------------------------------------------------- hooks
 
-/** Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby. */
+/**
+ * Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby.
+ * Every death starts here, and only one that begins in a game is the game's.
+ */
 function dyingStarts(event) {
   const game = gameOf(event.player);
-  if (!game) return;
+  if (!game) {
+    dying.delete(event.player);
+    return;
+  }
   dying.set(event.player, game);
   event.announce = false;
 }
@@ -534,8 +545,9 @@ function died(event) {
   game.died(player, killer);
 }
 
+/** A preview (the Items Kept on Death screen) goes by the game alone. */
 function keepItems(event) {
-  if (gameOf(event.player) || dying.has(event.player)) event.shouldDrop = false;
+  if (gameOf(event.player) || !event.preview && dying.has(event.player)) event.shouldDrop = false;
 }
 
 function noExperience(event) {

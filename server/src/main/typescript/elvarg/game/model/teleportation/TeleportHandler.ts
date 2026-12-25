@@ -41,6 +41,11 @@ class TeleportTask extends Task {
     }
 
     execute(): void {
+        // The dead stay where they fell, as on a lever or an obelisk's pad: the death goes by that tile.
+        if (this.player.isFinishingDeath?.()) {
+            this.stop();
+            return;
+        }
         if (!this.released && this.interruptibleLock !== undefined &&
             this.player.getMovementQueue().getBlockMovementGeneration() !== this.interruptibleLock) {
             this.stop();
@@ -100,6 +105,11 @@ class TeleportTask extends Task {
     private release(): void {
         if (this.released) return;
         this.released = true;
+        if (this.player.isFinishingDeath?.()) {
+            this.clearBusy();
+            if (this.interruptibleLock === undefined) this.player.setTeleporting(false); // The death holds the player now, until the respawn.
+            return;
+        }
         const queue = this.player.getMovementQueue();
         if (this.interruptibleLock !== undefined && queue.getBlockMovementGeneration() !== this.interruptibleLock) {
             this.clearBusy();

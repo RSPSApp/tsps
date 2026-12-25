@@ -238,14 +238,15 @@ test("Lunar teleport arrival identifies only the caster after a successful landi
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const original = { check: TeleportHandler.checkReqs, teleport: TeleportHandler.teleport,
     nearby: LunarSpells.forNearbyPlayers, emit: PluginManager.emitCustomEvent };
-  const arrivals = [], events = [], player = caster([]), passenger = caster([]);
+  const arrivals = [], events = [], offers = [], player = caster([]), passenger = caster([]);
+  Object.assign(passenger, { busy: () => false });
   const spells = [LunarSpells.TELEPORTS.get("catherby teleport"), LunarSpells.GROUP_TELEPORTS.get("tele group catherby")];
   const pay = spells.map(spell => spell.pay);
   const castable = spells.map(spell => spell.castable);
   try {
     TeleportHandler.checkReqs = () => true;
     TeleportHandler.teleport = (target, destination, type, warning, arrived) => arrivals.push({ target, arrived });
-    PluginManager.emitCustomEvent = (name, event) => { if (name !== "teleport:confirm") events.push({ channel: name, ...event }); };
+    PluginManager.emitCustomEvent = (name, event) => { if (name === "teleport:offer") offers.push(event); else if (!["teleport:confirm", "magic:single-way-restricted", "player:can-answer"].includes(name)) events.push({ channel: name, ...event }); };
     LunarSpells.forNearbyPlayers = (source, radius, visit) => visit(passenger);
     for (const spell of spells) { spell.pay = () => true; spell.castable = () => true; }
     spells[0].castTeleport(player);
@@ -256,6 +257,9 @@ test("Lunar teleport arrival identifies only the caster after a successful landi
     events.length = 0;
     LunarSpells.castGroupTeleport(player, spells[1]);
     assert.deepEqual(events, []);
+    assert.deepEqual(arrivals.map(({ target }) => target), [player], "only the caster goes at once");
+    assert.deepEqual(offers.map(({ caster, target, place }) => [caster, target, place]), [[player, passenger, "Catherby"]]);
+    offers[0].accept();
     assert.equal(arrivals.length, 2);
     assert.equal(arrivals[1].target, passenger);
     assert.equal(arrivals[1].arrived, undefined, "group passengers did not cast a spell");

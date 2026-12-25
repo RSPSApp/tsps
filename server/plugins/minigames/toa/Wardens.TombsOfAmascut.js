@@ -53,7 +53,7 @@
  *   by invocation. Graphics 90 + 6 x tiles from (3936, 5157), or 60 + at 4 and under; hits with
  *   the graphic.
  * - Skulls: 14 4107-4129: projectiles +2, siphons +6, 2227 from the Warden every 2; it stays
- *   attackable for 0 (4109). Fail 101 18608, 553 11166: shockwave from (3936, 5161). Last siphon
+ *   attackable for 0. Fail 101 18608, 553 11166: shockwave from (3936, 5161). Last siphon
  *   +1 removed, +2 stagger, +3 damage, next slam +11; fail +9.
  * - Phantoms: spawn 2 after the 2nd/3rd skulls, attack every 8, 5 from the enrage. Insanity (1753
  *   1750, 553 10924): Zebak 7 then 4, Ba-Ba 6 then 3. Rock 2251 only under Insanity; Zebak's
@@ -1192,9 +1192,15 @@ class WardensRoom extends WardenRoomBase {
       if (!this.movingCanAttack) return;
       for (const player of this.challengePlayers().filter((member) => players.includes(member))) {
         Shared.sound(player, kind.sound);
-        if (Shared.isProtected(player, kind.style)) continue;
+        const damage = Shared.random(this.maxHit(Math.floor(MAX_HIT[this.movingKey] / 2)), this.maxHit(MAX_HIT[this.movingKey]));
+        // Prayed against, nothing lands - but for Quiet Prayers' share: 227/01844 takes 4, 4 and 3 four ticks after the
+        // line (3934, 3969, 4033), where those hit in full take 32 to 53.
+        if (Shared.isProtected(player, kind.style)) {
+          Shared.damage(player, damage * this.throughPrayer());
+          continue;
+        }
         this.avoidable(player, "the Warden's attack");
-        Shared.damage(player, Shared.random(this.maxHit(Math.floor(MAX_HIT[this.movingKey] / 2)), this.maxHit(MAX_HIT[this.movingKey])));
+        Shared.damage(player, damage);
       }
     });
   }
@@ -1367,13 +1373,14 @@ class WardensRoom extends WardenRoomBase {
     });
   }
 
+  /** A hit in the wrong style, or on the kneeling Warden, does nothing from its roll. */
+  movingImmune(combatType) {
+    return this.down || combatType !== this.wantedStyle();
+  }
+
   /** Only the Warden's current form's style breaks its shield; the kneeling Warden takes no direct hits. */
   filterMovingHit(hit) {
-    if (this.down) {
-      zeroHit(hit);
-      return;
-    }
-    if (hit.getCombatType?.() !== this.wantedStyle()) {
+    if (this.down || hit.getBlockedDamage() !== undefined) {
       zeroHit(hit);
       return;
     }
@@ -1638,7 +1645,6 @@ class WardensRoom extends WardenRoomBase {
   toFinalPhase() {
     const raid = this.raid;
     const players = this.roomPlayers();
-    const inside = new Set(this.challengePlayers());
     const handover = {
       startCycle: this.startCycle,
       wardenId: this.elidinisStart ? ids().TUMEKENS_WARDEN_7 : ids().ELIDINIS_WARDEN_7,
@@ -1649,7 +1655,9 @@ class WardensRoom extends WardenRoomBase {
     const final = raid.buildRoom("WARDENS_P3");
     for (const player of players) {
       raid.member(player).roomKey = final.key;
-      const destination = inside.has(player) ? tileOf(FINAL_ARRIVAL) : Shared.spread(final.def.spawn, final.def.spread);
+      // Only the dead wait on the ledge above the arena: nothing leads down from it.
+      const standing = player.getHitpoints() > 0 && !raid.member(player).ghost;
+      const destination = standing ? tileOf(FINAL_ARRIVAL) : Shared.spread(final.def.spawn, final.def.spread);
       Shared.fadeMove(player, () => {
         player.getMovementQueue().reset();
         player.moveTo(destination);
@@ -1728,6 +1736,12 @@ class WardensFinalRoom extends WardenRoomBase {
     this.amascut = this.spawnFixed(AMASCUT, AMASCUT_SPOT, { scale: false, points: 0, face: FACE_NORTH });
     this.amascut?.setUntargetable(true);
     this.openBossHud(warden);
+  }
+
+  /** Whoever comes late from the Nexus joins the fight too, as they can in the first room: the ledge has no way down. */
+  onPlayerArrive(player) {
+    super.onPlayerArrive(player);
+    if (this.isStarted() && player.getHitpoints() > 0 && !this.raid.member(player).ghost && !this.inChallenge(player)) player.moveTo(tileOf(FINAL_ARRIVAL));
   }
 
   /** The room is over the moment the Warden hits 0: the timer's stopped already (Wiki, rec 14 4507). */
@@ -1881,7 +1895,7 @@ class WardensFinalRoom extends WardenRoomBase {
 
   // -------------------------------------------------------------- skulls
 
-  /** All three protection prayers while the skulls are out: hits land for nothing. */
+  /** A hit rolled while the skulls are out shows the block splat; one already on its way then lands in full (finalImmune). */
   filterWardenHit(hit) {
     const { CombatType } = Shared.core();
     const attacker = hit.getAttacker?.();
@@ -1889,7 +1903,7 @@ class WardensFinalRoom extends WardenRoomBase {
       this.raid.failTask(TASK.FEET, "You hit with an attack style other than melee.", attacker);
     }
     if (this.warden.getDefenceLevel() < DEFENCE.FINAL_FLOOR) this.warden.setDefenceLevel(DEFENCE.FINAL_FLOOR);
-    if (this.skullAttack) zeroHit(hit);
+    if (hit.getBlockedDamage?.() !== undefined) zeroHit(hit);
   }
 
   checkThresholds() {
@@ -2019,10 +2033,9 @@ class WardensFinalRoom extends WardenRoomBase {
     this.despawn(siphon);
   }
 
-  /** Siphons only break to melee, one point a hit (Wiki); every other style does nothing. */
+  /** Siphons only break to melee and burns, one point a hit (siphonTakes); everything else does nothing. */
   filterSiphonHit(hit) {
-    const { CombatType } = Shared.core();
-    if (hit.getCombatType?.() !== CombatType.MELEE) {
+    if (hit.getBlockedDamage?.() !== undefined || !siphonTakes(hit)) {
       zeroHit(hit);
       return;
     }
@@ -2309,7 +2322,7 @@ class WardensFinalRoom extends WardenRoomBase {
             if (!standingOn(player, location)) continue;
             this.avoidable(player, "Kephri's Phantom");
             const damage = Shared.random(Math.floor(top * 0.75), Math.floor(top));
-            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * 0.75) : damage);
+            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * this.throughPrayer(0.75)) : damage);
           }
         }
       });
@@ -2467,6 +2480,55 @@ function talkToWardensOsmumten({ player, npc }) {
   return true;
 }
 
+function wardenImmune(event) {
+  const room = wardensRoom(event.npc);
+  if (room && event.npc === room.moving && room.movingImmune(event.combatType)) event.immune = true;
+}
+
+/**
+ * onNpcImmune in the last fight: the Warden prays against all three styles while the skulls are out, and a siphon
+ * "is immune to ranged and magic damage" (Wiki). A shot already on its way as they go out lands in full: 227/101
+ * swings 13069 and 13122 pay for 13 and 29 and land them 2 ticks after the skulls, and 18 more recordings up to
+ * 243/930108 (9 and 7) show damage there. Only 223/14 has a 0.
+ */
+function finalImmune(event) {
+  const room = finalRoom(event.npc);
+  if (!room) return;
+  if (event.npc === room.warden) event.immune ||= room.skullAttack && !penetratesSkulls(event);
+  else if (event.npc.__toaSiphon) event.immune ||= !siphonTakes(event.hit) || (event.hit.isStatusDamage?.() === true && event.npc.__toaSiphon.spent);
+}
+
+/**
+ * "combat:npc-prayer-penetration": a league's prayer penetration lets its share of an attack made during the skulls
+ * through. Leagues V: 101 at 13151, 13152 and 15958, 1753 at 2194, 1852 at 20565, 20567, 25295 and 25297 land 13 to 36, with
+ * XP for what lands. The share is the Wiki's 60%, which the Judge of Yama's prayers show to the hitpoint.
+ */
+function penetratesSkulls({ npc, hit, combatType, attacker }) {
+  if (!attacker?.isPlayer?.() || hit.isStatusDamage?.()) return false;
+  const request = { attacker, target: npc, hit, combatType, share: 0 };
+  Shared.api().emitCustomEvent("combat:npc-prayer-penetration", request);
+  return request.share > 0;
+}
+
+/**
+ * Melee, and a burn: "the Eclipse atlatl's set effect is able to damage and kill them" (Wiki). Burns are Ranged status
+ * damage; that any other burn does it too is ours.
+ */
+function siphonTakes(hit) {
+  const { CombatType } = Shared.core();
+  const type = hit.getCombatType?.();
+  return type === CombatType.MELEE || (type === CombatType.RANGED && hit.isStatusDamage?.() === true);
+}
+
+/**
+ * "magic:thrall-attack": a thrall makes no attack on the Warden while the skulls are out, nor on a siphon (243/930108:
+ * none in its four skull phases, one every 4 ticks around them).
+ */
+function finalThrall(event) {
+  const room = event.target?.isNpc?.() && finalRoom(event.target);
+  if (room && (event.target.__toaSiphon || (event.target === room.warden && room.skullAttack))) event.cancelled = true;
+}
+
 function filterWardenDamage(event) {
   const npc = event.npc;
   const first = wardensRoom(npc);
@@ -2551,10 +2613,13 @@ function struckSiphon(event) {
   Shared.skipAttackDelay(player, target);
 }
 
-/** Walk to the edge of the floor nearest the crystal rather than to its unreachable tile. */
+/**
+ * Walk to the edge of the floor nearest the crystal rather than to its unreachable tile. Any raider who sees it
+ * may: the first of the party to use it ends the room, and the rest still need it to follow.
+ */
 function routeToCrystal(event) {
   if (event.objectId !== Shared.core().ObjectIdentifiers.TELEPORT_CRYSTAL_3) return;
-  if (!(roomOfPlayer(event.player) instanceof WardensFinalRoom)) return;
+  if (!Raid.raidOf(event.player)) return;
   const x = Math.min(CRYSTAL_EDGE.maxX, Math.max(CRYSTAL_EDGE.minX, event.player.getLocation().getX()));
   event.destination = { x, y: CRYSTAL_EDGE.y, z: Z };
 }
@@ -2571,6 +2636,12 @@ module.exports = function registerWardens(api) {
   Raid.registerRoom("WARDENS_P1", WardensRoom);
   Raid.registerRoom("WARDENS_P3", WardensFinalRoom);
   api.onNpcInteraction("Osmumten", { Begin: beginWardens, "Talk-to": talkToWardensOsmumten });
+  const N = Shared.core().NpcIdentifiers;
+  api.onNpcImmune([N.ELIDINIS_WARDEN_3, N.ELIDINIS_WARDEN_4, N.ELIDINIS_WARDEN_5,
+    N.TUMEKENS_WARDEN_3, N.TUMEKENS_WARDEN_4, N.TUMEKENS_WARDEN_5], wardenImmune);
+  api.onNpcImmune([N.ELIDINIS_WARDEN_7, N.ELIDINIS_WARDEN_8, N.TUMEKENS_WARDEN_7, N.TUMEKENS_WARDEN_8,
+    N.COL_00FFFF_ENERGY_SIPHON_COL], finalImmune);
+  api.onCustomEvent("magic:thrall-attack", finalThrall);
   api.onNpcHitModify(filterWardenDamage);
   api.onCombatHitRoll(wardenHitRolls);
   api.onNpcBeforeDeath(wardenDowned);

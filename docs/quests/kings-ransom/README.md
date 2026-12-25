@@ -1,59 +1,98 @@
 ---
 quest: King's Ransom
 key: kings_ransom
-status: untested
-tested:
-tester:
-model:
-commit:
-cache:
-start:
-travel:
+status: passed-with-issues
+tested: 2026-12-24
+tester: agent
+model: claude-opus-5-6
+commit: 963c8bbd91
+cache: osrs-243
+start: fresh
+travel: travel_to
 ---
 
 # King's Ransom
 
-No native playthrough recorded; natural completion pending.
+Rebuilt from a whole-quest recording (revision 243, `local 1003265`, ticks 143 to 3990). What it lacks comes from the
+OSRS Wiki: the [quest page](https://oldschool.runescape.wiki/w/King%27s_Ransom), its
+[transcript](https://oldschool.runescape.wiki/w/Transcript:King%27s_Ransom) and the pages of its items. Anything with
+neither source is marked **Ours** below and in the code. The training ground it unlocks is
+[knight-waves.md](../../knight-waves.md).
+
+## State
+
+`kr_quest` (varbit 3888, varp 1049), with the tick of each change in the recording:
+
+| Value | From | Value | From |
+|---|---|---|---|
+| 5 | Gossip's errand (t174) | 50 | Merlin's "What do we do now?" (t2100) |
+| 10 | the guard heard out (t237) | 55, 60 | the knights lift Merlin out of the vent (t2182, t2185) |
+| 15 | his talk after the third piece of evidence (t925) | 65 | the cell's lock picked (t2552) |
+| 20 | Gossip's topics open (t946) | 70 | the eighth box (t3300) |
+| 25 | Gossip on Anna heard out (t971) | 75 | Wizard Cromperty heard out (t3388) |
+| 30 | Anna's offer taken (t1190) | 80 | King Arthur freed (t3663) |
+| 35 | not guilty (t1796) | 85 | he has his disguise (t3710) |
+| 40 | Anna's directions heard out (t1921) | 90 | complete (t3819) |
+| 45 | knocked out by Morgan (t2019) | | |
+
+The save keeps 85 for a finished quest and sends 90; the disguised King is stage 80 with a saved flag, sent as 85.
+The evidence shown (3890-3892), the broken window (3889), the emptied pockets (3917-3922) and Cromperty's scroll (3893)
+are saved too, and live clears them on completion (the window goes to 2). The trial's varbits are not saved.
+
+## What the recording settled
+
+- **Mansion.** Both front doors are locked for the whole quest. The window breaks with `kr_human_smashing_glass` and is
+  climbed under a fade. The helmet is in the upstairs bookcase, the address form upstairs and the scrap of paper
+  downstairs. After Murder Mystery the study's dagger and pot stay for the guards (t381, t386).
+- **Trial.** The courtroom is the player's own copy, argued from 1821,4271. Three witnesses are on each page of
+  the menu. A good answer has the jury nod, a bad one has it shake its heads (`kr_court_good`,
+  `kr_court_bad`); three good ones and the thread acquit her. The camera cuts, the gavel and the jingle are the recording's.
+- **Capture.** Pulling the statue's arm opens the way down to the Sinclairs, and Morgan's staff ends it in the cell at
+  1905,4278. While she hunts the player she sends them back from the statue, Camelot's gate and the keep's front door.
+- **Escape.** Six knights empty their pockets. A guard's hair clip comes through the bars with Telekinetic Grab. The lock is
+  interface 588: four tumblers of six heights (0-5). Each guess fills a row of its chart with a pick per tumbler: green for
+  the right height, blue for a height that is another tumbler's, red for neither (t2509, t2543).
+- **Keep.** Stairs, ladder, Mordred, and nine boxes (interface 390): 1, 4 and 7 are empty, 3 and 6 hold junk, 8 is the
+  Grail, and 2, 5 and 9 throw the player to 2589,3231 for five damage and a quarter of one skill's current level (73 to 55,
+  58 to 44, 59 to 45, 46 to 35).
+- **King.** The fortress wall opens inwards only for full black armour. The scene costs the scroll, the Grail and one piece of granite.
+
+## Not in the recording
+
+- From the Wiki: the wall's refusals, "Why would you want to go back to jail?" on the keep's ladder, a ring of stone
+  in place of the granite, trimmed and elite black armour, Kay's pockets, and a scroll in the bank not being doubled.
+- **Ours:** the gardener in court only answers for the thread; "The tumbler can't go any
+  higher."; the messages for a second hair clip and a full pack; the lock's
+  chart redrawn when it is opened again, and started over after ten guesses; the journal at values 0, 30, 45, 50, 80 and 85.
+- **Open:** a guilty verdict. Neither source has one, so three bad answers change nothing but the jury.
 
 ## Findings
 
-- **fixed (source and test level, not played in game)** The grail riddle's box selection. The table
-  used to play the riddle lines and a "Box 1..9" chatbox prompt; it now opens the cache's interface 390
-  (`kr_jewellery_boxes`). CS2 171 draws "Show riddle" / "Hide riddle" and the riddle text; components 9-17
-  are the nine boxes (their x positions rise from 23 to 433, so component 8 + n is the nth from the left);
-  only the eighth (component 16) has a click script (CS2 67), which is the Wiki's "second last box counting
-  from left to right". A wrong box still plays the trap line and teleports to the cave north of Ardougne
-  Monastery. Test: `server/tests/kings-ransom-grail-boxes.test.cjs`. No rsprox capture of the interface
-  was found (searches for the interface's text returned nothing on 2026-11-11), so that the server runs
-  script 171 when Show riddle is clicked, and which side the client starts on, are inference.
-- **fixed (issue #6003)** The Camelot castle grounds gate (`kr_camelot_metalgateclosedl/r` 26081/26082
-  at 2757-2758,3482) is a pass-through gate, from capture242/911979 ticks
-  16536-16541, 17415-17419 and 17539-17543. Open puts inviswall
-  38848 (rotation 1) on both gate tiles and the nameless open leaves on the tiles north (26083 rotation 0 at
-  2757,3483, 26084 rotation 2 at 2758,3483) with sound 69 (`grate_open`), the player steps across that
-  tick, and the closed leaves are back two ticks later, from either side. It used to open like a plain
-  double gate and stay open on those nameless leaves, which a client shows no menu for ("Close null" with
-  debug ids on). Morgan's hold still sends a held player back to the cell first (`door:toggle`). Test:
-  `server/tests/camelot-gate.test.cjs`.
-  The timing follow-up opts only Camelot Open into a generic pre-movement object-operation phase:
-  after reaching the gate, its opening and one ordinary walking step now share the next world cycle,
-  without reprocessing movement or adding a delayed opening. The route remains subject to actual
-  busy/death/placement state, teleport identity, target and private-area validity. Item/spell routes,
-  explicit destination/approach overrides and other gates retain their existing timing. Queued native
-  input through real World turns verifies both directions, restoration, energy, cancellation and
-  temporary clipping ownership; this does not claim that other pass-through gates match every capture.
-  The gate also retains the Wiki recovery after a trapped grail box: Camelot and Sinclair gate
-  dispatch return the player to the cell through the grail/recovery stages. Arthur must receive his
-  disguise before Camelot entry becomes ordinary again; completed quests remain ordinary. Real
-  queued World tests cover stage65/70 recovery, inventory retention and the return/completion
-  boundaries. Native Search on the actual Keep table at (1694,4259,2), then a wrong box and
-  Camelot Open, also verifies recovery with controlled travel between locations. The successful
-  trap transcript owns its single 5-damage impact and cave teleport; the fallback runs only when
-  that transcript is unavailable. Real HitQueue checks cover 99→94, 6→1 and 5→0 hitpoints on both
-  paths. These checks are not a full quest playthrough.
-- **open** The lock-picking interface 588 is still not driven: the cell door plays the success message
-  directly. Its feedback widgets have no cache script and no capture was found.
+- **fixed** Camelot's gate (26081/26082 at 2757-2758,3482) passes the player through and closes behind them, from
+  capture242/911979 (ticks 16536-16541, 17415-17419, 17539-17543): inviswall 38848 on both tiles, the open leaves on the
+  tiles north, sound 69, and the closed leaves two ticks later. It alone opens before the walking step
+  (`operateBeforeMovement`). Test: `server/tests/camelot-gate.test.cjs`.
+- **fixed** The jail's ladder (25663) climbs to the keep's ground floor, not the empty plane above the jail. Test:
+  `server/tests/loc-teleports.test.cjs`.
+- **fixed** The cell door used to open for a carried lockpick, and its puzzle was skipped. The recording shows the lock,
+  and the door fades to the keep at 1696,4263.
+- **fixed** [#8835](https://github.com/RSPSApp/tsps/issues/8835): the study window, and the trial's staging, camera and testimony.
+- **fixed** The first run below found: no picks in the lock's chart, the first witness of a trial unseen, no start message, the
+  riddle open before it was asked for, the mansion's gate (26130) letting a hunted player in, the fortress guards without
+  their news, Kay's thanks one stage late, and Louisa's and Donovan's questions split over several menus.
+- **open** The gardener has no name and occupation to give in court; no source has his testimony.
 
 ## Runs
 
-No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q064); PRs: [#1136](https://github.com/RSPSApp/tsps/pull/1136).
+Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) (q064).
+
+### 2026-12-24 · agent · claude-opus-5-6
+
+- **Start:** fresh account by the mansion, its skills and five finished quests from setup; nothing set after Gossip.
+- **Route:** mansion, Gossip and Anna, the trial (left once and started over), the statue, the cell, the vent, the lock, the keep,
+  Cromperty, the fortress, Camelot.
+- **Result:** every stage in order to 90. One quest point, 33,000 Defence and 5,000 Magic XP and the lamp, once; the same
+  after a relog. Relogs at 10, 45, 65 and 75 and in the middle of the lock kept their place.
+- **Afterwards:** the lock's chart, the first witness, the boxes, the mansion's gate and the knights' entrances were looked at again
+  on the fixed code. The lock itself was solved in the run from its varbits, before the chart was there.
+- **Not checked:** the ring of stone, trimmed and elite armour, dying to Mordred, junk with a full pack, the gate at 75 and 80.

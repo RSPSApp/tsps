@@ -15,6 +15,9 @@
  * - The exit door (viking_seers_door2) with the key: the key and the other house items go, the
  *   trial passes and Peer says so.
  */
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+const { died } = require("../../world/Landing");
+
 module.exports = function attachFremennikTrialsSeer(api, ctx) {
   const { Location, GameObject, ObjectManager, ObjectIdentifiers: O, NpcIdentifiers, Animation, Bank, CacheDefinitions } = api.core;
   const { T, FLAG, NPC, I, held, give, take, swapInSlot, trialState, setTrialState, flag, setFlag } = ctx;
@@ -296,11 +299,13 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
 
   /**
    * The bank spell: inventory and worn items go to the bank (1002236 t9888, 1001646 t2926),
-   * locked slots too (Wiki: The Fremennik Trials).
+   * locked slots too (Wiki: The Fremennik Trials). An Ultimate Ironman has no bank: they keep them.
    */
   function bankSpell(event) {
     if (!isPeer(event.npcId)) return;
     const { player } = event;
+    // It only puts things in, as a deposit box does: no Bank PIN is asked.
+    if (api.emitCanBank(player, "deposit-box") === false) return;
     Bank.depositItems(player, player.getInventory(), true, undefined, { emptyAll: true });
     Bank.depositItems(player, player.getEquipment(), true, undefined, { emptyAll: true });
   }
@@ -576,14 +581,14 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   function climbUp(player) {
     const location = at(player);
     player.performAnimation(new Animation(SEQ_LADDER));
-    ctx.later(player, 1, () => player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
+    ctx.later(player, 1, () => died(player) || player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
   }
 
   /** Down through an open trapdoor: no animation (1001646 t3206 -> t3207). */
   function climbDown(player) {
     const location = at(player);
     ctx.later(player, 1, () => {
-      if (at(player).getZ() !== PUZZLE_FLOOR) return;
+      if (at(player).getZ() !== PUZZLE_FLOOR || died(player)) return;
       player.moveTo(new Location(location.getX(), location.getY(), 0));
     });
   }
@@ -1067,6 +1072,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   api.onItemAction("Sealed vase", { "Remove-lid": removeLid });
   api.onInterfaceActionClick(clickSeerLock);
   api.onZoneExit(HOUSE, leftHouse);
+  shutRemoteSupplies(api, inHouse); // the house is entered with nothing
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

@@ -57,7 +57,7 @@ test('Echo KBD is the normal dragon in a private lair, configured once, cleaning
   }
   const makeCombat=()=>({reset(){this.resetCount=(this.resetCount??0)+1;},getHitQueue(){return {clear:()=>{this.cleared=true;}};}});
   const api=new Proxy({
-    core:{PrivateArea,Boundary:class{},Location:class{constructor(...args){this.args=args;}},CombatMethod:class{},CombatType:{MAGIC:1,MELEE:2},NpcIdentifiers:{KING_BLACK_DRAGON:239,KING_BLACK_DRAGON_2:2642,KING_BLACK_DRAGON_3:6502},Projectile:{centreOf:n=>n},
+    core:{PrivateArea,Task:class{stop(){}},TaskManager:{submit(){}},Boundary:class{},Location:class{constructor(...args){this.args=args;}},CombatMethod:class{},CombatType:{MAGIC:1,MELEE:2},NpcIdentifiers:{KING_BLACK_DRAGON:239,KING_BLACK_DRAGON_2:2642,KING_BLACK_DRAGON_3:6502},Projectile:{centreOf:n=>n},
       // The spider room's lever, up (the real map's is checked in kbd-lair-arrival.test.cjs).
       MapObjects:{get:(id)=>id===1816?{id:1816}:null}},
     getPrayerHandler:()=>({}),getCombatFactory:()=>({}),
@@ -85,6 +85,10 @@ test('Echo KBD is the normal dragon in a private lair, configured once, cleaning
   assert.equal(events.filter(e=>e==='echo-boss:configure').length,2);
   hooks.death({npc:spawned[0]});hooks.death({npc:spawned[0]});
   assert.equal(events.filter(e=>e==='echo-boss:completed').length,1);
+  hooks.death({npc:{__kbdEchoSession:spawned[1].__kbdEchoSession}});
+  assert.equal(events.filter(e=>e==='echo-boss:completed').length,1,'an Echo black dragon of the brood dying does not complete the fight');
+  hooks.death({npc:spawned[1]});
+  assert.equal(events.filter(e=>e==='echo-boss:completed').length,2,'the King Black Dragon itself does');
   hooks.logout({player:a});hooks.logout({player:a});
   assert.equal(a.getCombat().cleared,true);
   assert.equal(spawned[0].getCombat().cleared,true);

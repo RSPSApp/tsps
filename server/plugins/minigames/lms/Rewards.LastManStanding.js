@@ -7,7 +7,10 @@
  * - the confirm button's sub is the slot; set rewards ask "How many sets of 50 would you like?
  *   (0 - 13)", and a purchase takes the points (varp 261 13 -> 12), adds the items, plays sound
  *   2304 and reopens the shop.
- * Wiki: tradeable rewards need a win. Inferred: a single reward is bought one at a time.
+ * Wiki: tradeable rewards need a win, or Pete Kayer's final challenge complete, which the shop's own
+ * client scripts read from varbit pvptut_boss_expert_complete. Pete's vouchers used on Justine are
+ * worth a point each. Inferred: a single reward is bought one at a time. Ours, as no recording has
+ * it: a use hands over the whole stack of vouchers, with the recorded line for points earned.
  */
 const Common = require("./Common.LastManStanding");
 
@@ -16,10 +19,17 @@ const OP1 = 1 << 1;
 /** The most of one item a stack holds. */
 const MAX_STACK = 2147483647;
 const JUSTINE_HEAD = "br_reward_shopkeeper";
+const JUSTINE = "Justine";
 const COLLECTION_LOG_CATEGORY = "Last Man Standing";
 
 function wins(player) {
   return Common.number(player, Common.ATTRIBUTES.wins);
+}
+
+/** Whether she sells the tradeable rewards: the client's own test (br_reward_shop_init and the rest). */
+function tradeablesUnlocked(player) {
+  return wins(player) > 0
+    || player.getPacketSender().getVarbit(Common.varbitId(Common.data.shop.finalChallengeVarbit)) === 1;
 }
 
 function stockOf() {
@@ -42,12 +52,12 @@ function open(player) {
   sender.sendInterfaceFlagsRange(Common.component("br_reward_shop:confirm"), 0, stockOf().length - 1, OP1);
 }
 
-/** Justine's Trade: the recorded shop, after her line for a player with no win. */
+/** Justine's Trade: the recorded shop, after her line for a player who can't buy the tradeable rewards yet. */
 function canShop(event) {
   if (event.shopId !== SHOP_ID || !event.player) return;
   event.allow = false;
   const player = event.player;
-  if (wins(player) > 0) {
+  if (tradeablesUnlocked(player)) {
     open(player);
     return;
   }
@@ -99,7 +109,7 @@ function confirm({ player, slot }) {
   if (!entry) return true;
   const [name, price, set] = entry;
   const id = Common.objId(name);
-  if (wins(player) <= 0 && Common.core.ItemDefinition.forId(id)?.isTradeable() === true) {
+  if (!tradeablesUnlocked(player) && Common.core.ItemDefinition.forId(id)?.isTradeable() === true) {
     player.sendMessage(Common.message("tradeableNeedsWin"));
     return true;
   }
@@ -120,9 +130,29 @@ function confirm({ player, slot }) {
   return true;
 }
 
+/** Pete's vouchers used on Justine: the stack for as many points, as far as the points varp can count. */
+function exchangeVouchers(event) {
+  const { player, item } = event;
+  if (event.itemId !== Common.objId(Common.data.shop.voucher) || event.definition?.getName?.() !== JUSTINE) return;
+  event.handled = true;
+  const inventory = player.getInventory();
+  if (inventory.getItems()[event.slot] !== item) return;
+  if (item.isPresetItem() || item.isUntradeable() || item.isUnbankable()) {
+    player.sendMessage("Preset items cannot be used for this.");
+    return;
+  }
+  const count = Math.min(item.getAmount(), MAX_STACK - Common.points(player));
+  if (count < 1) return;
+  inventory.deleteAtSlot(event.slot, count);
+  const total = Common.add(player, Common.POINTS_ATTRIBUTE, count);
+  Common.varp(player, Common.data.shop.pointsVarp, total);
+  player.sendMessage(Common.message("earned", { points: count, s: count === 1 ? "" : "s", total }));
+}
+
 function attachRewards(api) {
   api.onCanShop(canShop);
+  api.onItemOnNpc(exchangeVouchers);
   api.onInterfaceActionButton(Common.component("br_reward_shop:confirm"), whileOpen(confirm));
 }
 
-module.exports = { attachRewards, open, confirm, buy, canShop, SHOP_ID };
+module.exports = { attachRewards, open, confirm, buy, canShop, exchangeVouchers, SHOP_ID };

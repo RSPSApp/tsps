@@ -1,8 +1,8 @@
 /**
  * Gemstone Crab (npc 14779) - a timed world boss in the Tlati Rainforest.
  *
- * It rises at one of three mines and stays about ten minutes; its hitpoints are that time, so
- * hits show but never lower it (OSRS Wiki: the bar is a timer, not damage). Then it burrows,
+ * It rises at one of three mines and stays about ten minutes; its bar is that time, so hits show
+ * but never lower it (OSRS Wiki: the bar is a timer, not damage). Then it burrows, out of everyone's reach,
  * leaving a shell (npc 14780) that the 16 players who dealt it the most damage may mine once
  * each for three uncut gems, and rises at another mine. Each mine's cave leads to the crab.
  * It hits for at most 1 (crush, every 7 ticks), switching between players in reach; the
@@ -27,6 +27,7 @@ const { TaskManager } = require("../../src/main/typescript/elvarg/game/task/Task
 const { World } = require("../../src/main/typescript/elvarg/game/World");
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { findBestPickaxe } = require("../skills/Mining.plugin");
+const { died } = require("../world/Landing");
 
 const CRAB = 14779;
 const SHELL = 14780;
@@ -34,18 +35,37 @@ const CAVE = 57631;
 
 /**
  * The three mines: the crab's south-west tile, the mine's cave, where crawling to it lands, and
- * the area whose players see the crab's HUD. Captured: every crab tile but none is a guess
- * (mines 1 and 2 match OpenRune's), and the landings at mines 1 and 3 (OpenRune's were a tile
- * off). Mine 2's landing and every area are OpenRune's.
+ * the area whose players see the crab's HUD. Captured: every crab tile and all three crawl
+ * landings (Mine 2's `(1352, 3122)` verified in rev 243 `e6a7fb89742846ab9310683e0a033f3b@1392`
+ * and rev 241 `598f5cc8f41148bda65c723b8fa1995b@2116`, one tile east of OpenRune's `1351, 3122`).
+ * The HUD area rectangles remain OpenRune's.
  */
 const SPOTS = [
   { crab: [1271, 3171], cave: [1278, 3167], exit: [1277, 3168], area: { minX: 1258, maxX: 1284, minY: 3158, maxY: 3184 } },
-  { crab: [1351, 3110], cave: [1350, 3123], exit: [1351, 3122], area: { minX: 1338, maxX: 1364, minY: 3096, maxY: 3124 } },
+  { crab: [1351, 3110], cave: [1350, 3123], exit: [1352, 3122], area: { minX: 1338, maxX: 1364, minY: 3096, maxY: 3124 } },
   { crab: [1238, 3041], cave: [1245, 3035], exit: [1246, 3038], area: { minX: 1224, maxX: 1250, minY: 3029, maxY: 3055 } },
 ];
 
-/** Its lifetime in ticks: about ten minutes (Wiki); captured 1073 and 1086, OpenRune 918-967. */
-const LIFETIME_TICKS = [918, 1086];
+/**
+ * Its lifetime in ticks: about ten minutes (Wiki); captured `hpbar_hud_basehp` values span
+ * 902 (rev 243 `243/921619@8247`, burrow `@9149`), 903 (rev 242 `bb9afae5127f40459476c57b3b2572cf@2135`),
+ * 913 (rev 243 `e6a7fb89...@1419`), 1028 (rev 241 `598f5cc8...@3105`), 1073, 1086,
+ * 1098 (rev 243 `e6a7fb89...@9349`, burrow `@10447`), 1099 (rev 243 `243/923185@13904`),
+ * and 1100 (rev 241 `241/900135@3329`).
+ */
+const LIFETIME_TICKS = [902, 1100];
+/**
+ * Nothing lowers its hitpoints: ruby bolts always count 300 (60 damage, 66 with a Zaryte crossbow), and "no experience is
+ * lost from overkill damage" (Wiki). A 37 landed with 4 ticks left and an 18 paid its full 63 Strength XP with 3 (rsprox.com
+ * rev 243 d11b068d9a934c94a4bed969462eb4f9@2402-2404).
+ */
+const HITPOINTS = 300;
+/**
+ * The time left its bar and HUD show: every tick down to 9, then 5 for four ticks and 0 for the last four, in every burrow read
+ * of revisions 242 and 243 (rsprox.com 0140ef66bb58423ea93b44a7535be2a7@2697-2708, bb9afae5127f40459476c57b3b2572cf@1108-1118
+ * and eight more). Hits land and pay as before throughout. Revision 241 burrowed as it reached 0.
+ */
+const shownTime = (left) => (left > 8 ? left : left > 4 ? 5 : 0);
 /**
  * After it burrows (as captured): 2 ticks to the announcement and the shell's blocking loc,
  * 4 to the shell and who may mine it, 8 to the HUD fading, and 29 to the next crab rising
@@ -62,7 +82,7 @@ const ATTACK_TICKS = 7;
 const MAX_HIT = 1;
 const HOLD_ATTACKS = [3, 6];
 const SIZE = 5;
-/** Headbar 20 is 120 wide; the crab's bar is its time left. */
+/** Headbar 20 is 120 wide; the crab's bar is its time left (healthShown). */
 const HEALTH_BAR = { id: 20, width: 120 };
 
 const ANIM = { spawn: 12481, burrow: 12482, attack: 12483, shellDisintegrate: 12484 };
@@ -79,6 +99,9 @@ const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const SCRIPT_FADE = 948;
 const VARBIT_MINIMAP_STATE = 6719;
+/** Cache varp `total_gemstone_crab_kills`, incremented at burrow + 4 ticks for eligible miners. */
+const VARP_TOTAL_KILLS = 4825;
+const KILLS_ATTRIBUTE = "gemstone-crab:kills";
 
 /** Uncut gems: 3 rolls, uncut dragonstone 1/500, else by weight out of 32 (Wiki). */
 const GEMS = [[1625, 9], [1627, 9], [1629, 6], [1623, 3], [1621, 2], [1619, 2], [1617, 1]];
@@ -134,6 +157,12 @@ function pickSpot(not) {
   return choices[Math.min(choices.length - 1, Math.floor(Math.random() * choices.length))];
 }
 
+/** Its bar with `left` ticks to go: 1 + floor(time x 119 / lifetime) of 120, as in every recorded bar, and 0 for none. */
+function healthShown(left) {
+  const time = shownTime(left);
+  return { current: time > 0 ? 1 + Math.floor((time * (HEALTH_BAR.width - 1)) / state.lifetime) : 0, max: HEALTH_BAR.width, bar: HEALTH_BAR };
+}
+
 function spawnCrab() {
   state.spot = state.nextSpot >= 0 ? state.nextSpot : pickSpot(state.spot);
   state.nextSpot = -1;
@@ -147,9 +176,9 @@ function spawnCrab() {
   // Its own attacks below; core combat neither moves it nor attacks with it.
   npc.setScriptedMovement(true);
   npc.setHitpointsLocked(true);
-  npc.setMaxHitpoints(state.lifetime);
-  npc.setHitpoints(state.lifetime);
-  npc.setHealthBar(HEALTH_BAR);
+  npc.setMaxHitpoints(HITPOINTS);
+  npc.setHitpoints(HITPOINTS);
+  npc.setDisplayedHealth(healthShown(state.lifetime));
   npc.performAnimation(new Animation(ANIM.spawn));
   npc.performGraphic(new Graphic(GRAPHIC.burrowOrRise));
   state.crab = npc;
@@ -157,13 +186,65 @@ function spawnCrab() {
 }
 
 function startBurrow() {
-  state.burrow = { at: state.tick, spot: state.spot, location: state.crab.getLocation().clone(), top: topDealers() };
+  state.burrow = { at: state.tick, spot: state.spot, location: state.crab.getLocation().clone(), top: topDealers(), loggedOut: new Set() };
   state.nextSpot = pickSpot(state.spot);
-  // Its bar empties, but an NPC set to 0 hitpoints dies (NPC.setHitpoints), so it keeps 1.
-  state.crab.setHitpoints(1);
+  // From this tick on no hit lands, not even one already in the air: an arrow that had paid its experience
+  // at t2707 showed no hitsplat (rsprox.com rev 243 0140ef66bb58423ea93b44a7535be2a7@2707-2712, and every
+  // burrow read there and in d11b068d9a934c94a4bed969462eb4f9). The hold is for a special's later splats,
+  // which untargetable doesn't stop; they go with the crab before it ends.
+  state.crab.setUntargetable(true);
+  state.crab.getCombat().getHitQueue().holdIncomingFor(BURROW.nextCrab);
   state.crab.performAnimation(new Animation(ANIM.burrow));
   state.crab.performGraphic(new Graphic(GRAPHIC.burrowOrRise));
   for (const player of inArea[state.spot]) updateHud(player);
+}
+
+/**
+ * Players under the burrowing crab are moved beside it: "all players standing underneath will be shoved out
+ * when the Crab burrows" (Wiki, Mechanics, with the message). Not on the burrow's own tick: one who was running
+ * under it then ran on (rsprox.com rev 242 b92586b8b3b74a819fc14849ddac0acd@6188-6194). So they go as the blocking
+ * loc comes down, which would wall them in. No recording shows one moved: the tile (the nearest open one round
+ * its 5x5) and the plain move are ours.
+ */
+function forceOut(burrow) {
+  for (const player of inArea[burrow.spot]) {
+    if (moveFromUnder(player, burrow.location)) player.sendMessage("The burrowing crab forces you out of its way.");
+  }
+}
+
+/** Moves a player who is under the crab (or its shell) at `corner` beside it. Whether they were. */
+function moveFromUnder(player, corner) {
+  const at = player.getLocation();
+  const dx = at.getX() - corner.getX();
+  const dy = at.getY() - corner.getY();
+  if (at.getZ() !== corner.getZ() || dx < 0 || dy < 0 || dx >= SIZE || dy >= SIZE) return false;
+  const tile = tileBeside(corner, dx, dy);
+  if (tile) player.moveTo(tile);
+  return tile != null;
+}
+
+/** Someone who logged out under the crab and is back as it burrows, or while its shell lies there, would be walled in (ours). */
+function leaveShellOnLogin({ player }) {
+  if (state.burrow) moveFromUnder(player, state.burrow.location);
+  if (state.shell) moveFromUnder(player, state.shell.blocker.getLocation());
+}
+
+/** The open tile round the crab's 5x5 nearest to the one `dx`, `dy` from its south-west corner. */
+function tileBeside(corner, dx, dy) {
+  let best = null;
+  let shortest = Infinity;
+  for (let x = -1; x <= SIZE; x++) {
+    for (let y = -1; y <= SIZE; y++) {
+      if (x >= 0 && x < SIZE && y >= 0 && y < SIZE) continue;
+      const distance = (x - dx) ** 2 + (y - dy) ** 2;
+      if (distance >= shortest) continue;
+      const tile = corner.transform(x, y);
+      if (pluginApi.core.RegionManager.blocked(tile, null)) continue;
+      best = tile;
+      shortest = distance;
+    }
+  }
+  return best;
 }
 
 function topDealers() {
@@ -183,9 +264,10 @@ function announceBurrow(burrow) {
   else if (names.length === 2) tell(`The top two crab crushers were ${names[0]} & ${names[1]}!`);
   else if (names.length === 3) tell(`The top three crab crushers were ${names[0]}, ${names[1]}, & ${names[2]}!`);
   if (state.shell) removeShell();
+  forceOut(burrow);
   const blocker = new GameObject(SHELL_BLOCKER, burrow.location.clone(), 10, 0, null);
   ObjectManager.register(blocker, true);
-  state.shell = { npc: null, blocker, eligible: new Set(burrow.top), claimed: new Set(), expiresAt: 0, crumbling: false, nextSpotAt: 0 };
+  state.shell = { npc: null, blocker, eligible: new Set(burrow.top.filter((name) => !burrow.loggedOut.has(name))), claimed: new Set(), expiresAt: 0, crumbling: false, nextSpotAt: 0 };
 }
 
 /** The crab goes and its shell is left where it was; the top dealers may mine it. */
@@ -200,8 +282,29 @@ function leaveShell(burrow) {
   shell.expiresAt = state.tick + SHELL_TICKS;
   shell.nextSpotAt = state.tick + SHELL_SPOT_FIRST;
   for (const name of shell.eligible) {
-    World.getPlayerByName(name)?.sendMessage("<col=005f00>You gained enough understanding of the crab to mine from its remains.");
+    const eligiblePlayer = World.getPlayerByName(name);
+    if (!eligiblePlayer) continue;
+    eligiblePlayer.sendMessage("<col=005f00>You gained enough understanding of the crab to mine from its remains.");
+    incrementKills(eligiblePlayer);
   }
+}
+
+/** "Players will lose the ability to mine the shell if they log out at any time while or after the crab burrows" (Wiki). */
+function forgetOnLogout({ player }) {
+  const name = player.getUsername();
+  state.burrow?.loggedOut.add(name);
+  state.shell?.eligible.delete(name);
+}
+
+function incrementKills(player) {
+  const next = (Number(player.getAttribute?.(KILLS_ATTRIBUTE)) || 0) + 1;
+  player.setAttribute?.(KILLS_ATTRIBUTE, next);
+  player.getPacketSender?.().sendConfig?.(VARP_TOTAL_KILLS, next);
+}
+
+function syncKillsOnLogin({ player }) {
+  const kills = Number(player?.getAttribute?.(KILLS_ATTRIBUTE)) || 0;
+  if (kills > 0) player.getPacketSender?.().sendConfig?.(VARP_TOTAL_KILLS, kills);
 }
 
 function removeShell() {
@@ -252,7 +355,7 @@ function tick() {
     startBurrow();
     return;
   }
-  state.crab.setHitpoints(left);
+  state.crab.setDisplayedHealth(healthShown(left));
   for (const player of inArea[state.spot]) updateHud(player);
   if (state.tick >= state.attack.nextAt) attack();
 }
@@ -295,7 +398,7 @@ function attack() {
   state.crab.performAnimation(new Animation(ANIM.attack));
   for (const player of attackable().filter((player) => onSameSide(player, target))) {
     const damage = random(0, MAX_HIT);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   }
 }
 
@@ -324,9 +427,9 @@ function recordDamage({ player, target, hit }) {
 
 // --- The HUD: the crab's time left, for players at its mine.
 
-/** The crab's time left against its lifetime: an NPC set to 0 hitpoints dies, so a burrow shows 0. */
+/** The crab's time left against its lifetime. */
 function hudValues(player) {
-  return { player, npcId: CRAB, current: state.burrow ? 0 : Math.max(0, state.crab.getHitpoints()), maximum: state.lifetime };
+  return { player, npcId: CRAB, current: state.burrow ? 0 : shownTime(state.endsAt - state.tick), maximum: state.lifetime };
 }
 
 function showHud(player) {
@@ -451,6 +554,7 @@ function crawl({ player, objectId, location }) {
   fade(player, true);
   later(player, 1, () => player.getPacketSender().sendVarbit(VARBIT_MINIMAP_STATE, 2));
   later(player, 2, () => {
+    if (died(player)) return;
     const [x, y] = destination.exit;
     player.moveTo(new Location(x, y, 0));
     player.setPositionToFace(new Location(x, y + 1, 0));
@@ -467,6 +571,54 @@ function start() {
     constructor() { super(1); }
     execute() { tick(); }
   })());
+}
+
+/**
+ * Ru Merald, who stands at each mine and says where the crab is (Transcript:Ru Merald), by his talk and by his
+ * "Directions". Row: the mine he stands at; column: the crab's. The transcript's six directions are those six ways.
+ */
+const RU_MERALD_PAGE = "Ru Merald";
+const RU_MERALD_DIRECTIONS = "subsequent-dialogue-directions-option";
+const WAYS = [
+  [null, "south east", "south"],
+  ["north west", null, "south west"],
+  ["north", "north east", null],
+];
+const HERE = "here";
+const LOST = "lost";
+/**
+ * Step id -> the answer it is for. "Directions" has two lines for a crab between mines: it "has just been downed" (apAGdr)
+ * and it "is moving" (9Mxijo, with its heading). Ours: only the first is used, as no source has the moment of the switch.
+ */
+const RU_MERALD_ANSWERS = new Map([
+  ["EsFQs4", [HERE]], ["wTKqhu", [LOST, ...WAYS.flat()]], ["apAGdr", [LOST]],
+  ["kl3pnG", ["north"]], ["SuL5v6", ["north east"]], ["2pIcqK", ["north west"]],
+  ["RaAmSZ", ["south"]], ["RFPo49", ["south east"]], ["KEl5FG", ["south west"]],
+  ["Rn9-J2", [HERE]], ["-fQE1p", WAYS.flat()], ["rFF9vt", [LOST]], ["9Mxijo", []],
+]);
+
+/** Where the crab is from the mine nearest this player: "here", a direction, or "lost" while it burrows. */
+function wayToCrab(player) {
+  if (!crabActive()) return LOST;
+  const at = player.getLocation();
+  const distance = ({ crab: [x, y] }) => Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y));
+  const mine = SPOTS.reduce((best, spot, index) => (distance(spot) < distance(SPOTS[best]) ? index : best), 0);
+  return WAYS[mine][state.spot] ?? HERE;
+}
+
+function ruMeraldCondition({ player, stepId, playing }) {
+  if (!player || playing?.page !== RU_MERALD_PAGE) return null;
+  return RU_MERALD_ANSWERS.get(stepId)?.includes(wayToCrab(player)) ?? null;
+}
+
+function ruMeraldLine(event) {
+  if (event.playing?.page === RU_MERALD_PAGE) event.text = event.text.replace("[direction]", wayToCrab(event.player));
+}
+
+function askDirections({ player, npc, npcId }) {
+  const request = { player, npc, npcId, variant: { page: RU_MERALD_PAGE, variant: RU_MERALD_DIRECTIONS }, exact: true };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled === true;
 }
 
 /** ::gemstonecrab - the crab burrows now. */
@@ -488,13 +640,20 @@ module.exports = {
   _test: { state, tick, attack, inReach, rollGem, spawnCrab, startBurrow, topDealers, recordDamage, locate, pickSpot, SPOTS },
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
+    api.persistAttribute(KILLS_ATTRIBUTE, 0);
     pluginApi = api;
     ItemOnGroundManager = api.getItemOnGroundManager();
     api.onServerStartup(start);
+    api.onPlayerLogin?.(syncKillsOnLogin);
+    api.onPlayerLogin?.(leaveShellOnLogin);
+    api.onPlayerLogout(forgetOnLogout);
     api.onPlayerDealtDamage(recordDamage);
     api.onNpcInteraction(mineShell);
     api.onObjectInteraction("Cave", { "Crawl-through": crawl });
     api.onCustomEvent("gemstone-crab:location", locate);
+    api.onNpcInteraction("Ru Merald", { Directions: askDirections });
+    api.onNpcDialogueCondition(ruMeraldCondition);
+    api.onCustomEvent("npc-dialogue:line", ruMeraldLine);
     for (const { zone, enter, exit } of AREA_HOOKS) {
       api.onZoneEnter(zone, enter);
       api.onZoneExit(zone, exit);

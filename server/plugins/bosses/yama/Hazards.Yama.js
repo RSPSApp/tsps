@@ -13,6 +13,7 @@
 const Common = require("./Common.Yama");
 const Hits = require("./Hits.Yama");
 const Glyphs = require("./Glyphs.Yama");
+const CombatAchievements = require("./CombatAchievements.Yama");
 
 const CYCLES_PER_STEP = 15;
 const STREAK_CYCLES = [15, 30];
@@ -136,7 +137,7 @@ function shadowBurn(fight) {
     return;
   }
   const { message, lockTicks } = Common.data.hazards.wave;
-  Hits.damage(player, Hits.randomInt(...Common.rules(fight).wave.damage));
+  Hits.damage(player, Hits.randomInt(...Common.rules(fight).wave.damage), { source: "shadow" });
   player.sendMessage(message);
   lockedUntil.set(player, Common.core.World.getProcessCycle() + lockTicks);
   for (const prayer of PROTECTION) {
@@ -208,7 +209,7 @@ function processStreaks(fight) {
       if (Glyphs.immune(fight, "fire", FADING)) {
         Glyphs.blocked(fight, "fire", FADING);
       } else {
-        Hits.damage(player, Hits.randomInt(...damage));
+        Hits.damage(player, Hits.randomInt(...damage), { source: "fire" });
         Hits.root(player, bindTicks);
         player.sendMessage(message);
         player.performAnimation(new Common.core.Animation(hitAnim));
@@ -281,8 +282,9 @@ function crash(fight, axis, previous) {
   fight.at(spec.shadowTicks, () => {
     for (const { dx, dy, delay } of cells) Hits.tileGraphic(player, session.tile([cx + dx, cy + dy, 0]), spec.shadow, { delay });
     const [px, py] = session.worldTile(player.getLocation());
+    CombatAchievements.crashed(fight, [cx, cy], [px, py]);
     if (!cells.some(({ dx, dy }) => cx + dx === px && cy + dy === py)) return;
-    fight.at(1, () => Hits.damage(player, Hits.randomInt(spec.minHit, spec.maxHit)));
+    fight.at(1, () => Hits.damage(player, Hits.randomInt(spec.minHit, spec.maxHit), { source: "shadow" }));
   });
   return direction;
 }

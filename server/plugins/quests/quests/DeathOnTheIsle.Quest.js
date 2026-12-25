@@ -4,6 +4,9 @@
  * The butler holds both containers with their slots/metadata; private accusation/stage actors
  * and the nonlethal fight recover their earned checkpoints on login.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerDeathOnTheIsleQuest(api) {
   const {
     Equipment,
@@ -20,9 +23,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     Skill,
   } = api.core;
   const { refreshQuestList, registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
   const { createQuestScenes } = require('../QuestScenes');
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
-  const Scenes = createQuestScenes(api);
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
   ObstacleRunner.init(api);
   const GEAR_ATTRIBUTE = 'death-on-the-isle:held-gear';
   const VILLA_GEAR_ATTRIBUTE = 'death-on-the-isle:villa-gear';
@@ -149,6 +153,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   // ==========================================================================
 
   const STAGE_VARBIT = 11210; // doti
+  // holding_inventory_location: 5 while the Head Butler holds the player's things (1106 t6102-7067, 1695 t6039-7019).
+  const VARBIT_HOLDING_INVENTORY = 14283;
+  const HELD_BY_BUTLER = 5;
   const VARBIT_FINAL_FIGHT = 11258; // doti_final_fight, varp 4402 bits 25-27
   const VARBIT_MET_XOCOTLA = 11211;
   const VARBIT_MET_COZYAC = 11212;
@@ -552,6 +559,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   }
 
   function ownGear(player) { return !!player.getAttribute(GEAR_ATTRIBUTE); }
+  function sendHeld(player) { player.getPacketSender().sendVarbit(VARBIT_HOLDING_INVENTORY, ownGear(player) ? HELD_BY_BUTLER : 0); }
 
   /** Save both containers, including slots and item metadata, before swapping the held gear. */
   function swapGear(player, outgoing, incoming, defaults) {
@@ -564,6 +572,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     equipment.setItems(saved.equipment.map(([id, amount, meta]) => new Item(id, amount, meta)));
     player.setAttribute(incoming, null);
     inventory.refreshItems(); equipment.refreshItems();
+    sendHeld(player);
     return true;
   }
 
@@ -621,6 +630,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     for (const [name, varbit] of Object.entries(FLAG_BITS)) {
       if (varbit) sender.sendVarbit(varbit, hasFlag(player, name) ? 1 : 0);
     }
+    // Other content holds a player's things on the same varbit: at login each sends only its own hold.
+    if (ownGear(player)) sendHeld(player);
     sender.sendVarbit(VARBIT_MASK_ASSIGNMENT, maskAssignment(player));
     sender.sendVarbit(VARBIT_FINAL_FIGHT, Number(player.getAttribute(FINAL_FIGHT_ATTRIBUTE)) || 0);
     if (quest.isComplete(player)) {
@@ -974,9 +985,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function talkAdala(event) {
     const { player, npcId } = event;
+    if (stageOf(player) < STAGE_STARTED) {
+      return startTranscript(api, player, npcId, "Adala", "standard-dialogue-before-starting-death-on-the-isle");
+    }
     const variant = selectAdalaVariant(player);
     if (!variant) return false;
-    if (variant === "the-investigation-talking-to-adala-or-patzi") setFlag(player, "investigated.patzi");
     return playVariant(player, npcId, variant);
   }
 
@@ -1310,6 +1323,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     at("No, no. I think you're doing more than enough right now, thank you.", 14, 14, () => { setFlag(player, 'initial'); advance(15); });
     at('Alright, one glass of wine coming right up.', 15, 15, () => { if (allMet(player)) advance(16); });
     at('Stradius...', 20, 20, () => advance(21));
+    // Set for the pair as Patzi answers "Are you blaming Livius for his own murder?" (rsprox 1695 t6437; the talk opens at t6429).
+    at("Of course not! I'm just ruing a missed chance to try that wine...", STAGE_INTERROGATED, STAGE_ACCUSATIONS - 1, () => setFlag(player, 'investigated.patzi'));
     at('What if they hired someone to do it for them?', 22, 22, () => { if (allClues(player)) advance(24); });
     at('Hutza!', 24, 24, () => advance(26));
     if (text.startsWith('Alright, [player name], just let us know when you want everyone gathered')) at(text, 26, 26, () => advance(27));
@@ -1434,6 +1449,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function enterVilla(player) {
     if (stageOf(player) < 12) return;
     if (!ownGear(player)) {
+      // The Head Butler takes everything: closing a window (Guide prices) puts what it holds back in the inventory.
+      if (player.getInterfaceId?.() > 0) player.getPacketSender().sendInterfaceRemoval();
       const blank = container => container.getItems().map(() => [-1, 0, null]);
       const equipment = blank(player.getEquipment());
       equipment[Equipment.BODY_SLOT] = [UNIFORM_TOP_VILLA, 1, null];
@@ -1442,7 +1459,17 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       equipment[Equipment.WEAPON_SLOT] = [VILLA_TRAY, 1, null];
       swapGear(player, GEAR_ATTRIBUTE, VILLA_GEAR_ATTRIBUTE, { inventory: blank(player.getInventory()), equipment });
     }
-    fadeMove(player, () => { if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
+    fadeMove(player, () => { if (died(player)) return; if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
+  }
+
+  /** The villa and its theatre, and the cellars below both. */
+  const VILLA_BOUNDS = [[1395, 2915, 1485, 2975], [1420, 9300, 1485, 9345]];
+
+  /** In the villa while the Head Butler holds the player's things: the Grand Exchange and the like stay shut. */
+  function heldInVilla(player) {
+    if (!ownGear(player)) return false;
+    const location = player.getLocation(), x = location.getX(), y = location.getY();
+    return VILLA_BOUNDS.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
   }
 
   /** Everything the villa issues: it all stays behind when the held gear comes back (1106 tick 6955). */
@@ -1487,6 +1514,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function leaveVilla(player) {
     if (!ownGear(player)) return;
     fadeMove(player, () => {
+      if (died(player)) return;
       Scenes.end(player, false);
       swapGear(player, VILLA_GEAR_ATTRIBUTE, GEAR_ATTRIBUTE);
       player.moveTo(HEAD_BUTLER_TILE);
@@ -1524,6 +1552,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   /** Adala turns on the player where she stands (1106 tick 6638): her masked self steps aside for the fighter. */
   function startAdalaFight(player) {
+    openAccusation(player); // always in a scene of its own
     setFlag(player, "fight.active");
     setFlag(player, "fight.won", false);
     setFlag(player, "fight.lost", false);
@@ -1551,6 +1580,19 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.getCombat().reset();
     if (stageOf(player) < 32) quest.setStage(player, 32);
     playVariant(player, ADALA_NOMASK, "the-accusation-fighting-adala");
+  }
+
+  /** The fight broken off: neither won nor lost, and Adala can be accused again. */
+  function abandonFight(player) {
+    if (!hasFlag(player, "fight.active")) return;
+    setFlag(player, "fight.active", false);
+    removeTracked(player, "adala-boss");
+    setFightOutcome(player, 0);
+  }
+
+  /** The fight ends with its scene, however the player leaves it. */
+  function sceneEnded(player, scene) {
+    if (scene.name === 'doti-accusation') abandonFight(player);
   }
 
   function preventAdalaDeath(event) {
@@ -1581,6 +1623,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     event.preventDeath = true;
     player.setHitpoints(10);
     finishFight(player, FIGHT_LOST);
+  }
+
+  /** The Items Kept on Death screen: the fight is a safe area. */
+  function deathNotice(notice) {
+    if (hasFlag(notice.player, "fight.active")) notice.safe = true;
   }
 
   function handleAction(event) {
@@ -1733,7 +1780,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       case "YgkOvV":
         // 1106 tick 6296 (1695 tick 6272): the case file comes in a fade that moves only the guards.
         fadeStep(event, () => {
-          if (!hasItem(player, CASE_FILE)) addItem(player, CASE_FILE);
+          // Given once: with no room it lies by the player.
+          if (!hasItem(player, CASE_FILE)) player.getInventory().forceAdd(player, new api.core.Item(CASE_FILE, 1));
           if (stageOf(player) < STAGE_CELLAR_DONE) quest.setStage(player, STAGE_CELLAR_DONE);
         });
         return;
@@ -1909,7 +1957,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(WINDOW_SEQ));
     player.getPacketSender().sendSound(WINDOW_SOUND, 1, 0);
-    Scenes.later(player, 1, () => { player.moveTo(destination); then(); });
+    Scenes.later(player, 1, () => { if (died(player)) return; player.moveTo(destination); then(); });
   }
 
   function handleWardrobe(event) {
@@ -1939,7 +1987,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     // (55379's transform table), so entering the cellar is the "in the cellar"
     // checkpoint (Quest Helper's getWineStep sits on 18 too).
     if (stage < STAGE_WINE_INVESTIGATED) quest.setStage(player, STAGE_WINE_INVESTIGATED);
-    fadeMove(player, () => player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => died(player) || player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The cellar stairs keep the player below until the wine and the crash are dealt with (Wiki transcript). */
@@ -1955,7 +2003,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-climb-the-stairs-after-investigating-the-wine");
       return;
     }
-    fadeMove(player, () => player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => died(player) || player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The villa's upper floors are off limits until the guards take everyone up (Wiki transcript). */
@@ -2044,7 +2092,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    fadeMove(player, () => player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => !died(player) && player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The clicked loc's tile: event.location for real clicks, the object's location in tests. */
@@ -2170,7 +2218,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return handleCellarStairs(event);
       case CELLAR_STAIR_EXIT_BACKSTAGE:
         event.handled = true;
-        fadeMove(player, () => player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
+        fadeMove(player, () => died(player) || player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
         return;
       case VILLA_STAIRCASE_UP:
         return handleVillaStaircase(event);
@@ -2233,12 +2281,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       const mapped = { 4: 6, 10: 12, 12: 14, 14: 15, 21: 22, 32: 33, 33: 34, 34: 36, 38: 40 }[stageOf(player)];
       if (mapped != null) quest.setStage(player, mapped);
     }
-    if (hasFlag(player, "fight.active")) {
-      // An interrupted fight resumes from its earned checkpoint, without a free victory.
-      setFlag(player, "fight.active", false);
-      removeTracked(player, "adala-boss");
-      setFightOutcome(player, 0);
-    }
+    // An interrupted fight resumes from its earned checkpoint, without a free victory.
+    abandonFight(player);
     syncVarbits(player);
     if (stageOf(player) >= 28 && stageOf(player) <= 33 && player.getLocation().getZ() === 2) openAccusation(player);
     if (stageOf(player) >= 42 && stageOf(player) < 49 && player.getLocation().getY() < 3000) openStage(player);
@@ -2451,6 +2495,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onNpcDialogueCondition(answerCondition);
+  shutRemoteSupplies(api, heldInVilla);
   api.onCustomEvent("npc-dialogue:menu", costumerMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
@@ -2464,6 +2509,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   // Outranks weapon resolvers (twin weapons, macuahuitl), which load earlier from plugins/combat and plugins/items.
   api.registerCombatMethodResolver({ resolve: resolveStageCombat, overridesWeapon: true });
   api.onPlayerBeforeDeath(handlePlayerBeforeDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

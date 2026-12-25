@@ -27,6 +27,7 @@ function register(plugin, pluginCore = core) {
   }]);
   plugin.register({
     core: pluginCore,
+    persistAttribute() {},
     registerCombatMethodResolver: (resolver) => hooks.resolvers.push(resolver),
     registerCombatSpecial: (special) => hooks.specials.push(special),
     onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),
@@ -240,6 +241,34 @@ test("Eye of Ayak: 3 ticks, 6 tiles, floor(Magic / 3) - 6, and it steps aside fo
   assert.equal(eye.resolvers[0].resolve(p), null, "Soul Rend's own method attacks");
 });
 
+test("the Eye of Ayak's spell refuses a player before a charge is spent (Wiki)", () => {
+  const staff = staffItem(I.EYE_OF_AYAK, EyeOfAyak._test.CHARGES_KEY, 2);
+  const p = player({ weapon: staff });
+  const method = eye.resolvers[0].resolve(p);
+  assert.equal(method.canAttack(p, player()), false);
+  assert.equal(p.state.messages.at(-1), "You can't use the Eye of Ayak against other players.");
+  assert.equal(p.state.reset, true, "the attack is dropped");
+  assert.equal(EyeOfAyak._test.staff.chargesOf(staff), 2);
+  assert.equal(method.canAttack(p, NPC), true, "an NPC is still a target");
+});
+
+test("Soul Rend refuses a player too, and keeps the energy and the charge (Wiki)", () => {
+  let special = null;
+  require("../plugins/combat/specials/EyeOfAyak.SpecialAttack")({
+    core, registerCombatSpecial: (definition) => { special = definition; },
+    emitCustomEvent: (name, request) => { if (name === "powered-staff:spell") EyeOfAyak._test.staff.answerSpell(request); },
+  });
+  const staff = staffItem(I.EYE_OF_AYAK, EyeOfAyak._test.CHARGES_KEY, 2);
+  const p = player({ weapon: staff });
+  p.state.special = "eye_of_ayak";
+  assert.equal(special.combatMethod.canAttack(p, player()), false);
+  assert.equal(p.state.messages.at(-1), "You can't use the Eye of Ayak against other players.");
+  assert.equal(p.state.reset, true, "the attack is dropped");
+  assert.equal(p.state.special, "eye_of_ayak", "it stays armed");
+  assert.equal(EyeOfAyak._test.staff.chargesOf(staff), 2);
+  assert.equal(special.combatMethod.canAttack(p, NPC), true, "an NPC is still a target");
+});
+
 test("Eye of Ayak charges with demon tears or runes, never both (rsprox 3080)", () => {
   const { MATERIAL_KEY } = EyeOfAyak._test;
   const staff = new Item(I.EYE_OF_AYAK_UNCHARGED_, 1);
@@ -416,10 +445,11 @@ test("custom shops do not sell the revenant weapons that dismantle into ether", 
   }
 });
 
-test("a Wilderness PvP death drops a sceptre's deposit and charges to the killer, protected or not", () => {
+test("a Wilderness PvP death drops a sceptre's deposit and charges to the killer, protected or not", (t) => {
   const { CHARGES_KEY, DEPOSIT_META } = Accursed._test;
   const dropped = [];
-  const stubbed = register(Accursed, { ...core, ItemOnGroundManager: { registerLocation: (owner, item) => dropped.push(item) } });
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item) => dropped.push(item));
+  const stubbed = register(Accursed, { ...core });
   try {
     for (const kept of [true, false]) {
       dropped.length = 0;
@@ -598,4 +628,52 @@ test("Accursed and Thammaron's sceptres: Uncharge asks first and plays the destr
   assert.equal(charged.getId(), I.THAMMARONS_SCEPTRE_U_);
   assert.equal(p.amounts.get(I.SKULL_OF_VETION), 1);
   assert.deepEqual(p.state.messages, []);
+});
+
+// Live shows a powered staff's hit ceil(end / 30) ticks after the cast (public rsprox captures: the seas
+// trident 471-476 and 4288, the Eye of Ayak 3080 and the Tombs of Amascut runs, Soul Rend 3080). The engine
+// shows a hit on an NPC a tick after its delay (CombatFactory.hitProcessingDelay), so the staff takes it off.
+async function realCaster(weapon) {
+  const path = require("node:path");
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+  const { Skill } = require("../dist/game/model/Skill");
+  const caster = new Player(null, new Location(3200, 3200, 0));
+  caster.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+  caster.getSkillManager().setMaxLevel(Skill.MAGIC, 99).setCurrentLevel(Skill.MAGIC, 99, false);
+  caster.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] = weapon;
+  CombatSpecial.assign(caster);
+  return caster;
+}
+const shownOn = (hit) => hit.getDelay() + core.CombatFactory.hitProcessingDelay(hit);
+const npcsAt = (tiles) => tiles.map((d) => core.NPC.create(3106, new Location(3200 + d, 3200, 0)));
+
+test("trident hits on an NPC show when live's do: 2, 3, 3, 3, 4, 4, 4 ticks for 1 to 7 tiles (rsprox 471-476, 4288)", async () => {
+  for (const id of [I.TRIDENT_OF_THE_SEAS, I.TRIDENT_OF_THE_SWAMP]) {
+    const caster = await realCaster(staffItem(id, Trident._test.TRIDENT_CHARGE_META_KEY, 100));
+    const method = trident.resolvers[0].resolve(caster);
+    assert.deepEqual(npcsAt([1, 2, 3, 4, 5, 6, 7]).map((npc) => shownOn(method.hits(caster, npc)[0])), [2, 3, 3, 3, 4, 4, 4], String(id));
+  }
+});
+
+test("the Eye of Ayak's hits on an NPC show when live's do: 2, 2, 3, 3, 3, 3, 3, 3 ticks for 1 to 8 tiles, Soul Rend 5 (rsprox 3080, Tombs of Amascut)", async () => {
+  const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
+  let soulRend;
+  require("../plugins/combat/specials/EyeOfAyak.SpecialAttack")({
+    core,
+    registerCombatSpecial: (definition) => { soulRend = definition; CombatSpecial.register(definition); },
+    emitCustomEvent: (name, payload) => (eye.events.get(name) ?? []).forEach((handler) => handler(payload)),
+  });
+  const caster = await realCaster(staffItem(I.EYE_OF_AYAK, EyeOfAyak._test.CHARGES_KEY, 100));
+  const method = eye.resolvers[0].resolve(caster);
+  assert.deepEqual(npcsAt([1, 2, 3, 4, 5, 6, 7, 8]).map((npc) => shownOn(method.hits(caster, npc)[0])), [2, 2, 3, 3, 3, 3, 3, 3]);
+  assert.equal(shownOn(soulRend.combatMethod.hits(caster, npcsAt([3])[0])[0]), 5);
+});
+
+test("hitDelayFor takes the NPC's tick off, and nothing against a player (PID decides there)", () => {
+  const { hitDelayFor } = require("../plugins/items/PoweredStaff");
+  assert.equal(hitDelayFor(core, core.NPC.create(3106, new Location(3201, 3200, 0)), 3), 2);
+  assert.equal(hitDelayFor(core, player(), 3), 3);
 });

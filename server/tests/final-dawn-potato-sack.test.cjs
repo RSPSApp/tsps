@@ -64,12 +64,16 @@ test("with room it empties into an empty sack and three potatoes", (t) => {
 test("a safehouse sack at another count still stops the ground sack respawning", (t) => {
   const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
   const registered = [];
-  t.mock.method(ItemOnGroundManager, "registerLocation", (_p, item) => { registered.push(item.getId()); });
+  t.mock.method(ItemOnGroundManager, "registerLocation", (_p, item) => {
+    registered.push(item.getId());
+    return { isPendingRemoval: () => true };
+  });
   t.mock.method(ItemOnGroundManager, "getGroundItem", () => null);
   for (const [held, expectRespawn] of [["sack_potato_2", false], ["sack_potato_10", false], [null, true]]) {
     const f = farmer(t, 0);
     f.p.getInventory().deleteNumber(SACK, 1);
     if (held) f.p.getInventory().add(new core.Item(core.CacheDefinitions.getObjId(held), 1), false);
+    f.p.setLocation(new core.Location(1650, 3095, 0)); // in the house: the loot is put down nowhere else
     registered.length = 0;
     PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
     assert.equal(registered.includes(SACK), expectRespawn, `holding ${held ?? "no sack"}`);

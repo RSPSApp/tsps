@@ -303,8 +303,13 @@ module.exports = function registerRecruitmentDriveQuest(api) {
       { skillId: Skill.AGILITY.getIndex(), amount: 1000.5, label: "Agility" },
     ],
     rewardItemId: ItemIdentifiers.INITIATE_SALLET,
-    rewardItemLabel: "An initiate sallet",
-    otherRewards: ["Access to initiate armour from Sir Tiffy Cashien"],
+    // The scroll and its jingle as live sends them.
+    rewardText: ["1 Quest Point", "1,000 Prayer XP", "1,000 Herblore XP", "1,000 Agility XP", "3,000 coins",
+      "Falador Respawn Point", "An Initiate Sallet"],
+    scrollTitle: "You have passed the Recruitment Drive!",
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 154,
     buildJournal,
     onReward: grantReward,
   });

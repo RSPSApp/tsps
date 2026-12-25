@@ -1879,7 +1879,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
   /**
    * The guards in Jensen's house: walking past the front of one, or onto their tile in the doorway, sends the player back
    * to the cell. Nobody is seen beside or behind them, as the Wiki has the player sneak "around the back": both
-   * recorded players (rsprox 923220, 923503) clicked the doorway at 1757,3775, one tile off guard two's back, on the way in, and
+   * recorded players (rsprox.com 7fa7beef, b73fd3aa) clicked the doorway at 1757,3775, one tile off guard two's back, on the way in, and
    * ours went the same way. Ours was caught on guard one's own tile; how far a guard sees ahead is a guess.
    */
   const GUARD_VIEWS = [["guard-one", TILES.guardOne, [-1, 0]], ["guard-two", TILES.guardTwo, [0, -1]]];
@@ -1947,13 +1947,16 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     ]);
   }
 
-  /** "I think I might have worked it out!" is the recorded answer; the other goes on with the Wiki's version of the talk. */
+  /**
+   * Both answers are recorded. The newest recording (2026-12-25) offers "There are a few..."; two older ones (rsprox.com
+   * 7fa7beef and b73fd3aa) offer "I've found a few...", which is also what the player says in the one that chose it.
+   */
   function shayzienReport(player) {
     const done = [
       ["E", () => { asked(player, "hudson:reported"); setStage(player, Math.max(stageOf(player), STAGE_WORKED_OUT)); }],
       ["P", "Hmm..."],
     ];
-    const reply = (first, lines) => [first, () => play(player, [["P", first], ...spoken(player, HUDSON_NPC_ID, lines), ...done])];
+    const reply = (option, lines, said = option) => [option, () => play(player, [["P", said], ...spoken(player, HUDSON_NPC_ID, lines), ...done])];
     play(player, [
       ["P", LEARNT_EVERYTHING],
       ["N", HUDSON_NPC_ID, "And?"],
@@ -1969,7 +1972,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
           ["N", "If you wish to prove your innocence, the onus is on you. So once again, if you believe you've worked things out, go to where you think the killer is and see if you're right."],
         ]),
         reply("There are a few potential things of note, but nothing obvious.", [
-          ["N", "Well, you'd best start piecing it all together. We need to work out where the killer is. If we can't, then I needn't remind you that you're still the prime suspect."],
+          ["N", "Well, you'd best start piecing it all together. We need to work out where the killer is."],
           ["P", "And what about you? Are you not going to help with the piecing everything together?"],
           ["N", "I am attempting to do so right now."],
           ["P", "And? Surely you must have some thoughts by now?"],
@@ -1983,7 +1986,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
           ["N", "That would be against procedure."],
           ["P", "Then what is it you're not telling me?"],
           ["N", "At this point, all manner of things. Once again, you are currently the prime suspect. I don't wish to share any more with you than I need to. If you wish to prove your innocence, the onus is on you."],
-        ]),
+        ], "I've found a few potential things of note, but nothing obvious."),
       ]],
     ]);
   }

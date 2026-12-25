@@ -868,7 +868,7 @@ test('Port Piscarilius: the cell, the plank, the guards, Jensen\'s house and the
     settle(player);
     assert.equal(player.blocked, false);
   }
-  // The recorded way in (923220 t1494 to t1499), past both guards' backs to the ladder, and the tiles round the ladder.
+  // The recorded way in (rsprox.com 7fa7beef t1494 to t1499), past both guards' backs to the ladder, and the tiles round the ladder.
   for (const [x, y] of [[1759, 3776], [1758, 3775], [1757, 3775], [1756, 3776], [1756, 3780], [1753, 3781], [1755, 3782], [1754, 3781], [1754, 3783]]) {
     player.location = new api.core.Location(x, y, 0);
     areaTick('JensenHouseArea', player);
@@ -974,11 +974,19 @@ test('Shayzien: the war tent scene, Hudson, Kyle, Edwards\' body, the shelves an
   assert.equal(player.messages.at(-1), UNCOVERED);
   assert.equal(player.getPacketSender().getVarbit(16907), 1);
   assert.equal(quest.getStage(player), 38, 'the stage waits for Hudson');
-  for (const answer of ['I think I might have worked it out!', 'There are a few potential things of note, but nothing obvious.']) {
+  const reports = [
+    ['I think I might have worked it out!', 'I think I might have worked it out!', "Well, don't stand here talking about it then. If you think you know where the killer is, go there and see if you're right."],
+    ['There are a few potential things of note, but nothing obvious.', "I've found a few potential things of note, but nothing obvious.", "Well, you'd best start piecing it all together. We need to work out where the killer is."],
+  ];
+  for (const [answer, said, reply] of reports) {
     quest.setStage(player, 38);
     player.setAttribute('writings-on-the-wall:asked', {});
     talk(player, 'Sergeant Hudson', HUDSON);
-    ask(player, "I reckon I've learnt everything I can.", answer);
+    ask(player, "I reckon I've learnt everything I can.");
+    assert.deepEqual(options(player), reports.map(([option]) => option));
+    choose(player, answer);
+    assert.deepEqual(lines(player).slice(0, 2), [said, reply]);
+    read(player);
     assert.equal(quest.getStage(player), 40, answer);
   }
   talk(player, 'Sergeant Hudson', HUDSON);

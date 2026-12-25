@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Birds and the Wasps",
+  "note": "2026-12-25, branch fix/the-birds-and-the-wasps-rsprox-parity: a message box of the wasp swarms writes its line in the chat once, not twice (rsprox.com 40b873ba t2851, t2856). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/birdsandthewasps/Wasps.BirdsAndTheWasps.js",
+    "server/tests/birds-and-the-wasps-parity.test.cjs"
+  ]
+}

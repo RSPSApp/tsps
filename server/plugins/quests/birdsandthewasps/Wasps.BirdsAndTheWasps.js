@@ -46,8 +46,8 @@ function createWasps(api, common) {
   const formFor = (npc, player) => (typeof npc.getContentId === "function" ? npc.getContentId(player) : npc.getId());
 
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(ChatType.GAME, text);
+  /** The box writes its own line in the chat, once (rsprox.com 40b873ba t2851, t2856). */
   function box(player, text, itemId = null) {
-    player.getPacketSender().sendTypedMessage(ChatType.MESBOX, text);
     const chain = new DialogueChainBuilder();
     chain.add(itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text));
     player.getDialogueManager().startDialogues(chain);

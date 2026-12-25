@@ -7,6 +7,7 @@
 // the test names are the captures'; the gaps asserted are live's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const KEY = "tai_bwo_wannai_trio";
@@ -34,6 +35,7 @@ let I;
 let S;
 before(async () => {
   h.key = KEY;
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // its save is shared with the files run beside this
   await h.setup([[2782, 3089], [2773, 3170], [2912, 3118], [2841, 3044], [2766, 2971], [2520, 4568], [2919, 3065]]);
   I = h.core.ItemIdentifiers;
   S = h.core.Skill;
@@ -670,9 +672,9 @@ test("the pastes: poisonous Karambwan paste poisons a spear, raw paste doesn't; 
 const FIRE = 26185; // the capture's fire (local 1001562 tick 6980)
 function onFire(f, itemId) {
   const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+  const location = new h.core.Location(2790, 3048, 0);
   return h.PM.emitItemOnObject({
-    player: f.player, objectId: FIRE, itemId, slot, location: new h.core.Location(2790, 3048, 0), handled: false,
-    object: { getDefinition: () => h.core.ObjectDefinition.forId(FIRE), getId: () => FIRE },
+    player: f.player, objectId: FIRE, itemId, slot, location, handled: false, object: new h.core.GameObject(FIRE, location, 10, 0, null),
   });
 }
 

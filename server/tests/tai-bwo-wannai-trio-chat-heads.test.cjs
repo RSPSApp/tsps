@@ -4,6 +4,7 @@
 // Every recorded line must be heard; a line no recording has is left alone.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 h.key = "tai_bwo_wannai_trio";
 
@@ -17,7 +18,10 @@ const AT = {
 const K = (name, value) => ({ [`quest.tai_bwo_wannai_trio.${name}`]: value });
 const [KARAMBWANJI, VESSEL_BAITED, MANUAL, RUM, SANDWICH, BONES, POTION, SPEAR, CORPSE] = [3150, 3159, 3161, 3164, 3168, 3130, 3032, 3171, 3166];
 
-before(() => h.setup([[2782, 3089], [2773, 3170], [2912, 3118], [2841, 3044], [2766, 2971], [2520, 4568]]));
+before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // its save is shared with the files run beside this
+  await h.setup([[2782, 3089], [2773, 3170], [2912, 3118], [2841, 3044], [2766, 2971], [2520, 4568]]);
+});
 after(() => h.teardown());
 
 /** One talk of `row`: every spoken line as [head, player or npc, words]. */
@@ -575,6 +579,7 @@ test("only the quest's own page: another page of the same NPC, and a line no rec
     const event = {
       player: f.player, npcId, text, step: who === "player" ? { player: text } : { type: "line", speaker: NAMES[npcId], text },
       pages: [NAMES[npcId], ...listed].map((name) => ({ page: name, variants: [] })), playing: { page, variant: "any" },
+      startedOn: { x: AT[TIMFRAKU][0], y: AT[TIMFRAKU][1], z: AT[TIMFRAKU][2] },
     };
     h.PM.createApi("TrioHeadsTest").emitCustomEvent("npc-dialogue:line", event);
     return event.expression;

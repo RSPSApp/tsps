@@ -4,6 +4,7 @@
 // each tick runs as World.process does.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const Graves = require("../plugins/world/gravestones/Storage.Gravestones");
 h.key = "tai_bwo_wannai_trio";
@@ -19,6 +20,7 @@ const [SPIKE, PARRY, CLAW, FLINCH] = [428, 430, 1199, 1200];
 let S;
 
 before(async () => {
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // its save is shared with the files run beside this
   await h.setup([[2782, 3089], [2773, 3170], [2912, 3118], [2841, 3044], [2766, 2971], [2520, 4568], [2919, 3065]]);
   S = h.core.Skill;
 });

@@ -5,6 +5,7 @@
 // spot as its control; then every line and every option of every talk of the five, found by walking through them.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 h.key = "tai_bwo_wannai_trio";
 

@@ -708,6 +708,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Retribution` | Retribution | combat | yes | The Retribution prayer: when its user dies, nearby enemies take damage up to a quarter of their Prayer level, with its graphic and sound. |
 | `SkullPrevention` | SkullPrevention | combat | yes | The PK Skull Prevention setting, which refuses attacks that would skull the player. |
 | `SpecialAttacks` | SpecialAttacks | combat | yes | Weapon special attacks, one handler per weapon from the dragon dagger to the Osmumten's fang, each with its own combat method and drain. |
+| `SpellExemptNpcs` | SpellExemptNpcs | combat | yes | Exempts the Wiki's lists of monsters from Death Charge's special attack energy and from the healing of Blood spells. (members only) |
 | `SpellTeleports` | SpellTeleports | combat | yes | Teleport tablets and spell teleports, including house tablets and redirected scrolls, from the teleport-tablets data file. |
 | `StandardBindings` | Standard Bindings | combat | yes | Standard-spellbook Bind, Snare and Entangle rules, including Swampbark armour. |
 | `StandardCurses` | Standard Curses | combat | yes | Standard-spellbook Confuse, Weaken and Curse, Vulnerability, Enfeeble and Stun stat drains. |
@@ -822,6 +823,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BraceletOfClay` | BraceletOfClay | items | yes | Bracelet of clay: softens mined clay and gives two soft clay per success at the soft clay rocks, crumbling after 28 uses. (members only) |
 | `BrimstoneRing` | BrimstoneRing | items | yes | Brimstone ring: combine the Hydra's eye, fang and heart, with a confirmation and a Proceed or Cancel prompt. (members only) |
 | `BrokenItems` | BrokenItems | items | yes | Untradeable items that break on a PvP death, and Perdu, who repairs, locks and unlocks them. |
+| `BroodooShields` | BroodooShields | items | yes | Gives charged Broodoo shields their 10% chance, when you are damaged, to drain the attacker's Attack, Strength or Defence. (members only) |
 | `BryophytasStaff` | BryophytasStaff | items | yes | Bryophyta's staff: charged with up to 1,000 nature runes, Check, bank Configure-Charges, and worn it pays spells' nature runes with a 1/15 chance to save one. |
 | `BucketOfSap` | BucketOfSap | items | yes | A knife on an evergreen, pointy, snowy, Tirannwn or Prifddinas tree fills a held bucket with sap. (members only) |
 | `BurningClaws` | BurningClaws | items | yes | Burning claws: use one Burning claw on another to combine them after 4 ticks, with the captured animation, sound and item box. (members only) |

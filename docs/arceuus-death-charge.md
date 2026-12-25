@@ -47,10 +47,20 @@ and kill graphics become the cache's `death_charge_upgrade_cast_spotanim` (3288)
 `death_charge_end_upgrade_spotanim` (3289). The `active` varbit stays at 1 until the second kill or
 the fade. Yama's Dossier counts a read rite as owned, so it gives chasm teleport scrolls instead.
 
+## Monsters that never set it off
+
+The Wiki's Death Charge page lists monsters whose death "will not trigger the effect". `NPCDeathTask` asks
+`death-charge:kill` before the charge is used, and these are refused: Amoxliatl's ice blocks, Ba-Ba's boulders,
+Vasa Nistirio's glowing crystal and the Great Olm's hands (`SpellExemptNpcs.plugin.js`, by
+`plugins/combat/data/spell-exempt-npcs.json`), and every sea creature (Sailing). Ours: such a kill leaves the
+charge active for the next one.
+
+The rest of the page's list isn't in that file, because in their fights here they never pay out: the Nightmare's
+totems don't die, and the Moons of Peril, Zebak's jugs, the Wardens' obelisk and Energy Siphons and the Abyssal
+Sire's respiratory systems end without that question being asked.
+
 ## Not covered
 
-- The Wiki's list of creatures that never trigger it (Moons of Peril, Nightmare totems, ...), the
-  16-tile rule's PvP and last-hitter cases.
 - No recording casts the upgraded spell. Its cast and restore messages are the plain spell's, and
   `arceuus_death_charge_active` is 2 bits wide but is only ever sent as 0 or 1 here (Ours). The
   red-skull graphics are named by the cache, not recorded.

@@ -398,6 +398,38 @@ const clickOn = (uid, slot, buttonNum = 1) => ({ type: "widget_action", widgetId
 const dragOf = (sourceWidgetId, sourceSlot, targetWidgetId, targetSlot) =>
   ({ type: "widget_drag", sourceWidgetId, sourceSlot, sourceItemId: -1, targetWidgetId, targetSlot, targetItemId: -1 });
 
+test("only a click or a drag that changes something is saved, and only for its own tab", async (t) => {
+  const part = (tab, name) => component(tab, name);
+  const [bag, menu, hat] = ["inventory", "menu", "slot0"].map((name) => part(EXPERT, name));
+  const shark = value(EXPERT, "br_shark");
+  const spellbooks = [...D().getEnumValues(data.loadouts.spellbooks)];
+  const picked = spellbooks.find(([, book]) => Number(book) === data.loadouts.startingSpellbook)[0] + 1;
+  const nothing = {
+    "opening it": () => {},
+    "Examine": (f) => press(f, bag, 0, EXAMINE),
+    "a thing added to a full inventory": (f) => press(f, menu, shark),
+    "the same on Combo Eating's tab": (f) => press(f, part(COMBO, "menu"), value(COMBO, "br_shark")),
+    "a slot dragged onto itself": (f) => dragOnto(f, bag, 0, bag, 0),
+    "a shark dragged onto the head": (f) => dragOnto(f, bag, EXPERT.starts.inventory.indexOf("br_shark"), hat, 1),
+    "a shark dragged from the list onto the head": (f) => dragOnto(f, menu, shark, hat, 1),
+    "a thing dragged from the list onto a full inventory": (f) => dragOnto(f, menu, shark, bag, 0),
+    "the spellbook it has": (f) => press(f, part(EXPERT, "spellbook_menu"), picked),
+    "an empty slot of the equipment": (f) => press(f, part(COMBO, "slot0"), 1),
+  };
+  assert.deepEqual(COMBO.starts.worn, {}, "control");
+  for (const [what, act] of Object.entries(nothing)) {
+    const f = opened(t);
+    const before = [EXPERT, INTERMEDIATE, COMBO].map((tab) => drawn(f, tab));
+    await act(f);
+    assert.equal(saved(f) ?? null, null, what);
+    assert.deepEqual([EXPERT, INTERMEDIATE, COMBO].map((tab) => drawn(f, tab)), before, what);
+  }
+  const f = opened(t);
+  await press(f, hat, 1);
+  assert.deepEqual(Object.keys(saved(f)), [EXPERT.name]);
+  assert.equal(saved(f)[EXPERT.name].worn[wornSlots.hat], 0);
+});
+
 test("the same click twice in a tick is two clicks, and a second one on what is gone is none", async (t) => {
   const f = opened(t);
   const [bag, menu] = [component(EXPERT, "inventory"), component(EXPERT, "menu")];

@@ -286,7 +286,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   // taken from 2556,2197 (rsprox P1, opobj3_v2 at that tile).
   const QUEST_FLOOR_DESPAWN_TICKS = 6000; // one hour, re-created on login or zone entry
   const HAT_TILE = new Location(2556, 2198, 0); // wiki map pin, south-west tip
-  const JOURNAL_TILE = new Location(2568, 8660, 0); // table beside the basement chest
+  const JOURNAL_TILE = new Location(2569, 8660, 0); // table beside the basement chest; its other half (2568) can't be reached
   const WARNING_NOTE_TILE = new Location(2575, 8657, 0); // floor by the stairs
   const BASEMENT_TILE = new Location(2575, 8657, 0); // landing of the cathedral stairs
   const CREVICE_X = 2573;
@@ -1595,6 +1595,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_GOLEM_POWERED && !quest.isComplete(player)) return;
     event.handled = true;
+    ensureBasementItems(player);
     player.moveTo(BASEMENT_TILE);
   }
 
@@ -1637,6 +1638,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     ensureHat(player);
+    ensureBasementItems(player);
     ensureCavernScene(player);
     syncShortcutVarbit(player);
     startCavernApproachWatch(player);

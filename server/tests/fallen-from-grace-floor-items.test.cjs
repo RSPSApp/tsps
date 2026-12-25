@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const HAT = [2556, 2198, 0], BESIDE_HAT = [2556, 2197, 0], NOTEBOOK = 5, HAT_FOUND = 6;
-const JOURNAL = [2568, 8660, 0], NOTE = [2575, 8657, 0], CAVERN = [2573, 8640, 0], BASEMENT = [2574, 8657, 0], GOLEM_POWERED = 15;
+const JOURNAL = [2569, 8660, 0], NOTE = [2575, 8657, 0], CAVERN = [2573, 8640, 0], BASEMENT = [2574, 8657, 0], GOLEM_POWERED = 15;
 let core, I;
 before(async () => {
   h.key = "fallen_from_grace";
@@ -72,4 +72,19 @@ test("the journal and the warning note in the basement likewise", async (t) => {
     h.ticks(f, 4);
     assert.equal(f.player.getInventory().getAmount(I.WARNING_NOTE_2), 1);
   }
+});
+
+test("the journal can be read, and both lie there for a player who logs in there or comes down the cathedral's stairs", async (t) => {
+  const both = (f) => [seen(f, I.WORN_JOURNAL, JOURNAL).length, seen(f, I.WARNING_NOTE_2, NOTE).length];
+  const f = visitor(t, GOLEM_POWERED, BASEMENT);
+  assert.deepEqual(both(f), [1, 1], "logged in there");
+  await h.dispatch(f, { type: "ground_item_action", itemId: I.WORN_JOURNAL, x: JOURNAL[0], y: JOURNAL[1], optionIndex: 3 });
+  h.ticks(f, 15);
+  assert.match(f.messages.at(-1).text, /^Elessia's worn journal/);
+  assert.deepEqual([both(f), f.player.getInventory().getAmount(I.WORN_JOURNAL)], [[1, 1], 0]);
+
+  const down = h.actor(t, { stage: 16, at: [2540, 2214, 0] });
+  t.after(() => { for (const stack of core.ItemOnGroundManager.ownedBy(down.player.getUsername())) core.ItemOnGroundManager.deregister(stack); });
+  h.PM.emitCustomEvent("ladders:climb", { player: down.player, objectId: core.ObjectIdentifiers.STAIRCASE_272, handled: false });
+  assert.deepEqual([both(down), down.player.getLocation().getY()], [[1, 1], BASEMENT[1]], "came down the stairs");
 });

@@ -87,6 +87,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
     pour: "I don't see what the point in pouring that on the slab would be...",
     warmer: "Erm... It's now slightly warmer. I don't think that helped much.",
     nothingHappens: "Nothing interesting happens.",
+    full: "You don't have enough inventory space.", // ours: no recording fills the pack here
   };
   const SOUND = { CHEST: 52, BURNER: 2595, SPADE: 1742, POUR: 2613, STONE_DOOR: 86, VIAL_EMPTY: 2610 };
   const ANIM = { OPEN_CHEST: 536, VIAL: 363, POUR_ON_SPADE: 2259, LAUGH: 861, READ: 1350 };
@@ -160,6 +161,13 @@ module.exports = function createCheeversRoom(api, course, ids) {
     player.getInventory().add(new api.core.Item(item, amount), true);
   }
 
+  /** Whether `count` more items fit; without room nothing is found, taken or used up, and the player is told. */
+  function hasRoom(player, count = 1) {
+    if (player.getInventory().getFreeSlots() >= count) return true;
+    player.sendMessage(TEXT.full);
+    return false;
+  }
+
   function search(player, objectId, opening) {
     const room = state(player);
     if (!room) return false;
@@ -168,6 +176,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
     course.later(player, 2, () => {
       if (state(player) !== room) return;
       if (find && !room.found.has(objectId)) {
+        if (!hasRoom(player)) return;
         room.found.add(objectId);
         give(player, find.item);
         player.sendMessage(find.text);
@@ -229,6 +238,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
       if (state(event.player) !== room) return;
       // Found once she gives them up: a player taken away before then finds them on the next search.
       const first = !room.foundShears;
+      if (first && !hasRoom(event.player)) return;
       room.foundShears = true;
       if (first) give(event.player, ITEM.SHEARS);
       event.player.sendMessage(first ? TEXT.shears : TEXT.nothing);
@@ -259,6 +269,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
       return true;
     }
     const take = (vials) => () => {
+      if (!hasRoom(player, vials.length)) return;
       for (const vial of vials) {
         if (varbit(player, vial.varbit) !== 0) continue;
         setVarbit(player, vial.varbit, 1);
@@ -282,7 +293,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
     const taken = varbit(player, VARBIT.SPARE_WATER);
     const left = 3 - taken;
     const take = (count) => () => {
-      if (varbit(player, VARBIT.SPARE_WATER) !== taken) return;
+      if (varbit(player, VARBIT.SPARE_WATER) !== taken || !hasRoom(player, count)) return;
       setVarbit(player, VARBIT.SPARE_WATER, taken + count);
       give(player, ITEM.WATER, count);
     };
@@ -326,9 +337,12 @@ module.exports = function createCheeversRoom(api, course, ids) {
     if (!state(player) || event.objectId !== LOC.BURNER) return;
     event.handled = true;
     if (itemId === ITEM.SPADE) {
+      if (!hasRoom(player)) return;
       player.sendMessage("You burn the wooden handle away from the spade...");
       course.later(player, 1, () => {
         if (!state(player) || player.getInventory().getItems()[itemSlot]?.getId?.() !== ITEM.SPADE) return;
+        // A search begun before it may have filled the pack since.
+        if (!hasRoom(player)) return;
         replace(player, itemSlot, ITEM.SPADE_NO_HANDLE);
         give(player, ITEM.ASHES);
         player.sendMessage("...and are left with a metal spade with no handle.");
@@ -471,11 +485,12 @@ module.exports = function createCheeversRoom(api, course, ids) {
     }
     // The capture prises it with the chisel (2251) and the knife (2708); the wire is the Wiki's.
     if ([ITEM.KNIFE, ITEM.CHISEL, ITEM.WIRE].some((tool) => pair(tool, ITEM.MOULD_COMPLETE))) {
+      event.handled = true;
+      if (!hasRoom(player)) return;
       replace(player, slotOf(player, ITEM.MOULD_COMPLETE), ITEM.KEY);
       give(player, ITEM.KEY_MOULD);
       course.passRoom(player, ROOM);
       player.sendMessage("You prise the duplicate key out of the tin.");
-      event.handled = true;
       return;
     }
     if (pair(ITEM.MAGNET, ITEM.WIRE)) {

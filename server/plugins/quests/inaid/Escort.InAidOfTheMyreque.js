@@ -669,13 +669,11 @@ module.exports = function attachEscort(context) {
     const id = event.definition?.id ?? ObjectDefinition.forPlayer(event.objectId, player)?.id ?? event.objectId;
     if (id !== O.TRAPDOOR_52) return false;
     if (get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1) return false;
-    // Live: at the trapdoor t4284, seq 827 two ticks on (t4286), the library the tick after (t4287).
+    // f46dc501 t7974-7976: the click, seq 827 on the next tick, the library on the one after.
+    common.anim(player, LIBRARY.climbAnimation);
     common.atSpot(player, 1, () => {
-      common.anim(player, LIBRARY.climbAnimation);
-      common.atSpot(player, 1, () => {
-        if (stage(player) >= STAGE.LIBRARY_KEY) state.advance(player, STAGE.LIBRARY_OPEN);
-        player.moveTo(new Location(...LIBRARY.tile));
-      });
+      if (stage(player) >= STAGE.LIBRARY_KEY) state.advance(player, STAGE.LIBRARY_OPEN);
+      player.moveTo(new Location(...LIBRARY.tile));
     });
     return true;
   }

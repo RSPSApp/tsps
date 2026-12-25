@@ -652,9 +652,7 @@ test("keyhole: Inspect is a mesbox; the key sets 1982 with its mesbox, stage and
   const perform = f.player.performAnimation.bind(f.player);
   f.player.performAnimation = (animation) => { anims.push(animation.getId()); return perform(animation); };
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true, "the client sends the multiloc base id");
-  assert.deepEqual(anims, [], "at the trapdoor (t4284), no animation yet");
-  tick(f);
-  assert.deepEqual(anims, [827], "seq 827 (t4286)");
+  assert.deepEqual(anims, [827], "seq 827 at once (f46dc501 t7975, 2bfb1300 t8613)");
   assert.equal(stage(f), 350);
   tick(f);
   assert.equal(stage(f), 360, "360 and the library the tick after (t4287)");
@@ -681,7 +679,6 @@ test("a teleport between the trapdoor's animation and the climb cancels the clim
   f.player.setLocation(new core.Location(3440, 9899, 0));
   f.player.getPacketSender().sendVarbit(VB.TRAPDOOR, 1); // the client's view of 1982
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true);
-  tick(f); // the animation
   f.player.moveTo(new core.Location(3222, 3218, 0));
   tick(f);
   assert.equal(stage(f), 350, "no 360");
@@ -693,7 +690,6 @@ test("a teleport onto the same tile during the climb cancels it too", async (t) 
   f.player.setLocation(new core.Location(3440, 9899, 0));
   f.player.getPacketSender().sendVarbit(VB.TRAPDOOR, 1);
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true);
-  tick(f); // the animation
   f.player.moveTo(new core.Location(3440, 9899, 0));
   tick(f);
   assert.equal(stage(f), 350, "no 360");
@@ -705,7 +701,6 @@ test("dying between the trapdoor's animation and the climb cancels the climb", a
   f.player.setLocation(new core.Location(3440, 9899, 0));
   f.player.getPacketSender().sendVarbit(VB.TRAPDOOR, 1);
   assert.equal(objectClick(f, 12762, [3441, 9899, 0], "Climb-down"), true);
-  tick(f); // the animation
   f.player.setHitpoints(0);
   tick(f);
   assert.equal(stage(f), 350, "no 360");

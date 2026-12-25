@@ -312,6 +312,39 @@ test("a menu asked of a player who was moved away is not opened", (t) => {
   assert.equal(f.player.getInterfaceId(), 220, "a window opened since stays");
 });
 
+test("the curator's part payment for a medallion: no rubies from a player who has left the talk", async (t) => {
+  const { PAID_ATTRIBUTE, PAY_OPTION } = require("../plugins/world/museum/Medallion.Museum")._test;
+  const offered = async () => {
+    const f = h.actor(t, { at: MUSEUM.tile, stage: S.PORTAL, done: ["the_dig_site"], attributes: { [LETTER]: 3, "museum:state": { dig: { shown: [11195] } } } });
+    f.player.getInventory().add(new h.core.Item(I.RUBY, 10), false);
+    await h.talk(f, person(...MUSEUM.npc));
+    await h.continueLine(f);
+    await h.choose(f, "How do I get a medallion?");
+    for (let i = 0; i < 6 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+    assert.equal(h.shown(f).title, "Pay some rubies now? (No refunds!)");
+    return { f, yes: clicksOn(f)[h.shown(f).text.split("|").indexOf(PAY_OPTION)] };
+  };
+  const paid = (f) => Number(f.player.getAttribute(PAID_ATTRIBUTE)) || 0;
+  for (const [label, leave, ticks] of [...LEAVES, COPY]) {
+    const { f, yes } = await offered();
+    await leave(f);
+    h.ticks(f, ticks);
+    const rubies = count(f, I.RUBY); // a death may leave the pack behind
+    await f.connection.dispatch([yes]);
+    h.ticks(f, 2);
+    assert.deepEqual([count(f, I.RUBY), paid(f)], [rubies, 0], label);
+    if (label === "death") continue; // Death has a word with a player who has lost their pack
+    assert.equal(rubies, 10, label);
+    nothingUp(f, label);
+  }
+  // Still there, he takes them as ever.
+  const { f, yes } = await offered();
+  await f.connection.dispatch([yes]);
+  h.ticks(f, 2);
+  assert.deepEqual([count(f, I.RUBY), paid(f)], [0, 10]);
+  assert.match(h.shown(f).text, /You have 240 to go/);
+});
+
 // --- The two timed steps -------------------------------------------------------------------------
 
 const BOOKCASE = { type: "object_option", id: 6292, x: 3366, y: 3332, clickType: 1 };

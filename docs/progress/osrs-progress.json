@@ -28131,66 +28131,416 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:347",
               "text:The Fremennik Trials"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "58694da4e0bfbc70d7b7b6ec9d2728404c112aeb",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/fremennik-trials/README.md",
+              "docs/fremennik-trials.md"
+            ],
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Fremennik Trials core flows, refusal/failure states, and logout/recovery edge cases."
+                "Leave each trial's scene midway: teleport, die and log out during the Bard's performance, Manni's contest, a maze climb and the Koschei fight.",
+                "Take the pet rock, the golden fleece, Sigli's talisman and Askeladden's note with a full pack.",
+                "Cut the swaying tree's branch under 40 Woodcutting and carve it under 40 Crafting.",
+                "Climb down to Koschei with a looting bag, a clue scroll, a shop pack and a rune pouch with runes in it.",
+                "Click the longhall pipe without a lit object, and with an unlit one.",
+                "Watch several performances on the longhall stage from start to end, for the hecklers' lines.",
+                "Open the quest journal with only the Navigator's trial running.",
+                "Ask Lalli for another fleece after the Bard's vote and before the quest is complete."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b1a6e22da5004b6d9b3c2a097f753da9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 508",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 347: 1 with the start message (t533), one more for each vote: the Bard (t1875), Manni (t2463), Sigli (t3085), Sigmund (t4615), Thorvald (t5638), Swensen (t5843), Peer (t6322), then 10 at Brundt (t6374)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b1a6e22da5004b6d9b3c2a097f753da9/?from=533&to=6374"
+                  },
+                  {
+                    "id": "rsprox.com:6cbc34148cb44d7a987e99ce44e5965a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 347: 5 at login, 6 with the Warrior's pass (t2023), 7 with the Navigator's (t2221), 8 with the Seer's (t2692), 10 at Brundt (t2742)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6cbc34148cb44d7a987e99ce44e5965a/?from=0&to=2742"
+                  },
+                  {
+                    "id": "rsprox.com:d6aa7129339e41a3ba6b368223e6e24d",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 442",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 347: 3 as the Bard's last line is continued (t5752), 4 as Manni's is (t5868)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d6aa7129339e41a3ba6b368223e6e24d/?from=5680&to=5870"
+                  },
+                  {
+                    "id": "rsprox.com:0a959fc5d7d14ef0ba7722f670ff6c0a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-14",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 347: 2 (t740), 3 (t846), 4 (t965), 5 (t1929), 6 (t3096), 7 (t4687), 8 (t5341), 10 at Brundt (t5389)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0a959fc5d7d14ef0ba7722f670ff6c0a/?from=0&to=5389"
+                  },
+                  {
+                    "id": "rsprox.com:04622a96c7e5439f9577155633a1a7e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 631",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 347: 2 (t468), 3 (t571), 4 (t684), 5 (t1779), 6 (t2999), 7 (t5059), 8 (t5684), 10 at Brundt (t5736)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/04622a96c7e5439f9577155633a1a7e5/?from=0&to=5736"
+                  },
+                  {
+                    "id": "rsprox.com:1ceb8397a7764dd297a20e72773f506b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 538",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 347: 1 with the start message (t426), 2 (t1708), 3 (t2303), 4 (t3259), 5 (t4827)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1ceb8397a7764dd297a20e72773f506b/?from=426&to=4827"
+                  },
+                  {
+                    "id": "rsprox.com:8178bcaa8c4b4d9f9894032732487ada",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-31",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 347: 4 (t414), 5 (t1526), 6 (t2692), 7 (t2866), 8 (t3434), 10 at Brundt (t3509)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=0&to=3509"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The levels for the lyre (40 Woodcutting, 40 Crafting, 25 Fletching, boosts counted) are the Wiki's; no public recording shows a refusal, and the words of the carving's refusal are ours.",
+                  "Which vote comes with which trial's own hidden state (varps other than 347) is ours.",
+                  "The busy varbit 12393 is sent in Koschei's changes and in the kneeling pass, as recorded. Live also sets it in every talk, in the contest, on the longhall's stage and at Peer's door and lock; there ours only holds the clicks or sends nothing."
+                ],
+                "notes": "The start, the seven votes and the completion set varp 347 as recorded. The quest has no quest requirement (Wiki)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b1a6e22da5004b6d9b3c2a097f753da9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 508",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of a whole run: Brundt, Olaf, Lalli, Askeladden, Manni, the poison salesman, the council workman, Sigli, the Merchant's chain, Thorvald, Swensen and Peer, each line with its chat head. Lalli gives the first talk with three vegetables already in the soup (t730-1066, t1280)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b1a6e22da5004b6d9b3c2a097f753da9/?from=467&to=6500"
+                  },
+                  {
+                    "id": "rsprox.com:6cbc34148cb44d7a987e99ce44e5965a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Thorvald after the pass, Swensen, Peer's riddle and vote, and Brundt's naming."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6cbc34148cb44d7a987e99ce44e5965a/?from=0&to=2790"
+                  },
+                  {
+                    "id": "rsprox.com:d6aa7129339e41a3ba6b368223e6e24d",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 442",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A whole run's talks with their chat heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d6aa7129339e41a3ba6b368223e6e24d/?from=3093&to=10320"
+                  },
+                  {
+                    "id": "rsprox.com:0a959fc5d7d14ef0ba7722f670ff6c0a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-14",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from Sigli's return to the completion."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0a959fc5d7d14ef0ba7722f670ff6c0a/?from=0&to=5700"
+                  },
+                  {
+                    "id": "rsprox.com:04622a96c7e5439f9577155633a1a7e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 631",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from Sigli's return to the completion."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/04622a96c7e5439f9577155633a1a7e5/?from=0&to=6000"
+                  },
+                  {
+                    "id": "rsprox.com:1ceb8397a7764dd297a20e72773f506b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 538",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start to Sigmund's vote; Manni hears \"Hello there!\" with head 567 (t1751), Sigmund with 588 (t4824)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1ceb8397a7764dd297a20e72773f506b/?from=366&to=4924"
+                  },
+                  {
+                    "id": "rsprox.com:8178bcaa8c4b4d9f9894032732487ada",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-31",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from Sigli's return to the completion; Koschei's fourth form to a player without prayer (t2584)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=0&to=3658"
+                  },
+                  {
+                    "id": "rsprox.com:c79d4cad7c344dcbb4bc5c6080ced07d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 501",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Olaf's walkthrough, with \"the blessing of Fossegrimen\" (t11700)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c79d4cad7c344dcbb4bc5c6080ced07d/?from=11200&to=13535"
+                  },
+                  {
+                    "id": "rsprox.com:b4d3a50111464505ba70e40c677fe646",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-14",
+                    "worldActivity": "normal world 610",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Olaf's walkthrough in revision 242's words, \"the blessing of the Fossegrimen\" (t4949)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b4d3a50111464505ba70e40c677fe646/?from=4440&to=6317"
+                  },
+                  {
+                    "id": "rsprox.com:eb72382c73de48b39bf292f1d31f92a6",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-19",
+                    "worldActivity": "normal world 359",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start, and Olaf's, Lalli's and Askeladden's first talks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/eb72382c73de48b39bf292f1d31f92a6/?from=8743&to=9202"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Branches no public recording shows follow the Wiki's transcript, with the default chat head, among them Thorvald's raw sardine line and Manni catching the switched keg.",
+                  "Lalli's transcript entries for entering the cave and for a bowl used on the stew after the quest are not wired."
+                ],
+                "notes": "Every quest line of these recordings is the one this server sends, with its recorded head, but for revision 242's article before Fossegrimen. Vegetables in the soup no longer count as Lalli's plan heard."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b1a6e22da5004b6d9b3c2a097f753da9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 508",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "All seven trials. The contest holds the player from Manni's first line to the end of the talk (t2426-2463). The pipe's Put-inside: seq 827, a tick later \"in the pipe\" (t2383-2386). The Draugen's 19 swings each with sound 2566 (t2915-2987). Heckles by Ospak and Fridgeir (t1859). The step off each portal's landing (t5787-5819)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b1a6e22da5004b6d9b3c2a097f753da9/?from=533&to=6322"
+                  },
+                  {
+                    "id": "rsprox.com:6cbc34148cb44d7a987e99ce44e5965a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Koschei: 54 ticks after the entry, his four forms, 231 swings each with sound 2562 (t1599-2023), the pass and the balcony. The maze's seven portals, with the player's own step off each landing a tick later (t2163-2197), and Peer's house."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6cbc34148cb44d7a987e99ce44e5965a/?from=1540&to=2692"
+                  },
+                  {
+                    "id": "rsprox.com:d6aa7129339e41a3ba6b368223e6e24d",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 442",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lit object used on the pipe (t5697), the performance with Fridgeir's two heckles (t5745-5748), the switch and the win (t5811-5868). The maze's portals with the step off each landing (t6720-6762)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d6aa7129339e41a3ba6b368223e6e24d/?from=5680&to=6762"
+                  },
+                  {
+                    "id": "rsprox.com:0a959fc5d7d14ef0ba7722f670ff6c0a",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-14",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lit object used on the pipe (t774); the performance with Fridgeir's two heckles (t828-831)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0a959fc5d7d14ef0ba7722f670ff6c0a/?from=768&to=850"
+                  },
+                  {
+                    "id": "rsprox.com:1ceb8397a7764dd297a20e72773f506b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 538",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The performance with Torbrund's two heckles (t1693-1696); the pipe's Put-inside (t2235-2238)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1ceb8397a7764dd297a20e72773f506b/?from=1675&to=2242"
+                  },
+                  {
+                    "id": "rsprox.com:04622a96c7e5439f9577155633a1a7e5",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 631",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lit object used on the pipe (t503); a performance without heckles."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/04622a96c7e5439f9577155633a1a7e5/?from=497&to=575"
+                  },
+                  {
+                    "id": "rsprox.com:8178bcaa8c4b4d9f9894032732487ada",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-31",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The wrong portals 4157 and the dead ends they lead to, with the player's step into the room a tick after each landing (t2792-2805), and the rope out."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=2769&to=2866"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Leaving a talk, a scene or a timed step midway (teleport, death, logout, a moved player), another chat that opens in or over one, an item gone from the pack during the talk that takes it, and every hand-out with a full pack are ours: no public recording found. So are the level-up pop-ups of the blow that ends one of Koschei's forms or the fight (no public recording): they stay up, he changes behind them without his line and fights on, and the kneeling waits until every one is continued. A pass cut short keeps the vote, leaves at least 1 Hitpoint and heals nothing (no public recording). Which hand-outs count one on the ground follows the Wiki: the pet rock and the chain's items do, the golden fleece and Sigli's talisman do not.",
+                  "The hecklers' chance and start tick are fitted to eight performances, and every line is taken as equally likely; two transcript lines are halves of pairs whose other half is unknown, so they are not said.",
+                  "What the battleground refuses follows the Wiki, with item name patterns standing in for its classes. Spoils of war can be opened in the arena.",
+                  "The keg on the longhall's table comes back two ticks after it is taken; on live on the same tick.",
+                  "The pipe's Put-inside without a lit object does nothing: no public recording found.",
+                  "Lalli gives no fleece between the Bard's vote and the end of the quest (Wiki); which talk is played then is ours: no public recording found.",
+                  "Not sent: the logs-chopped varp 4525, and scripts 4871, 5931, 7193 and 7194."
+                ],
+                "notes": "The Bard's, the Revellers', the Hunter's, the Warrior's, the Navigator's and the Seer's trials and the Merchant's chain play as recorded, with their ticks, animations and sounds."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b1a6e22da5004b6d9b3c2a097f753da9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 508",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The running journal's pages, the completion scroll with jingle 153, the message (t6374) and the level-ups after Brundt's naming line (t6382)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b1a6e22da5004b6d9b3c2a097f753da9/?from=533&to=6382"
+                  },
+                  {
+                    "id": "rsprox.com:6cbc34148cb44d7a987e99ce44e5965a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion scroll and message (t2742), the level-ups (t2748)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6cbc34148cb44d7a987e99ce44e5965a/?from=2692&to=2790"
+                  },
+                  {
+                    "id": "rsprox.com:8178bcaa8c4b4d9f9894032732487ada",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-31",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The running journal between the votes and the finished one (t3517), the completion (t3509)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=0&to=3517"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording opens the journal on the Navigator's running line, the shopkeeper's tax reduction or the reveller's cocktail; the first is ours and the others are Quest Helper's.",
+                  "Live's script 4871 at the start and the completion is not sent."
+                ],
+                "notes": "3 quest points, 2,812.4 XP in each of the ten skills, the Fremennik name and the scroll are as recorded."
               }
             ]
           }

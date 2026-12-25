@@ -156,8 +156,12 @@ Ours, as no recording leaves a scene: every hand-in, hand-out and pause can be w
 a teleport, a death or a logout at any step.
 
 - A box takes its item only if the player still has it; otherwise the talk ends there with nothing changed.
-- What a hand-in is exchanged for comes at once if the talk is closed before its box: Tinsay's manual for the vessel, the
-  skin and bones for the monkey. The empty vessel Tiadeche gives back never leaves the pack.
+- What a hand-in is exchanged for comes with its own box only: Tinsay's manual for the vessel, the skin and bones for the
+  monkey. The talk over before that, however it ends, the vessel or the monkey comes back; a logout or a server stop still
+  gives the manual or the skin, as before. The empty vessel Tiadeche gives back never leaves the pack.
+- Each pause and each hunt belongs to the talk it came from. With that talk closed, or another chatbox in its place (a
+  dialogue, a message or item box on its own, a menu), nothing more of it plays: no line, message, animation or sound, and the other chatbox is left alone. A hunt is then off, still to
+  be watched, and the player is back where they set off.
 - A line, box, menu or pause still open when the player has been moved away (`moveTo`, a teleport), has died or is on the way
   out with a teleport is over: continued, chosen or waited out it moves no stage, takes and gives nothing, trains nothing,
   opens nothing and starts no hunt. One guard, `Talk.TaiBwoWannaiTrio.js`, holds every talk of the five: the quest's units hear

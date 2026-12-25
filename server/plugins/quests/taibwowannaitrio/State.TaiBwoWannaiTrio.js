@@ -187,37 +187,53 @@ module.exports = function createState(api) {
   }
   /**
    * A hand-in exchanged for something a pause later: `give()` as its box comes (`settle()`, false when it is too late;
-   * `open()` until then), or as soon as the talk is closed before that. A player moved, teleporting or dead gets `back()`, what was handed in.
+   * `open()` until then). The talk over before that, however (closed, walked away from, another dialogue in its place, its
+   * player moved, teleporting or dead), `back()` returns what was handed in. A logout or a server stop still gives, as before.
    */
   t.exchange = (event, give, back) => {
     const { player } = event;
     const going = t.talks.going(event);
     const lost = t.talks.lost(event);
     const entry = owe(player, () => (lost() ? back() : give()));
+    /** Whether it is still to come; over by now, the hand-in is given back here. */
+    const open = () => {
+      if (entry.done) return false;
+      if (going()) return true;
+      entry.give = back;
+      settle(player, entry);
+      return false;
+    };
     const watch = () => t.worldLater(1, () => {
-      if (entry.done) return;
-      if (going()) watch();
-      else settle(player, entry);
+      if (open()) watch();
     });
     watch();
     return {
-      open: () => !entry.done,
+      open,
       settle() {
-        if (entry.done || !going()) return false;
+        if (!open()) return false;
         settle(player, entry);
         return true;
       },
     };
   };
-  /** Holds the talk for `ticks` (an action's `event.wait`). Closed meanwhile, or its player gone, it is over. */
-  t.hold = (event, ticks) => (resume) => {
+  /** For a pause's `onPause`: runs `step` that many ticks into it, unless the pause is over by then. */
+  t.inPause = (event, ticks, step) => (waiting) => {
+    const { player } = event;
+    const going = t.talks.going(event);
+    t.later(player, ticks, () => {
+      if (going() && player.getDialogueManager().getCurrent() === waiting) step();
+    });
+  };
+  /** Holds the talk for `ticks` (an action's `event.wait`), with `started(waiting)` as it begins. Closed meanwhile, or its player gone, it is over. */
+  t.hold = (event, ticks, started) => (resume) => {
     const { player } = event;
     const held = player.getDialogueManager().getCurrent();
     const going = t.talks.going(event);
+    started?.(held);
     t.later(player, ticks, () => {
       if (player.getDialogueManager().getCurrent() !== held) return;
       if (going()) resume();
-      else t.talks.close(player);
+      else player.getDialogueManager().reset(); // its chatbox closed as the pause began: one that is up is not its own
     });
   };
   t.flushPending = (player) => {
@@ -230,7 +246,14 @@ module.exports = function createState(api) {
     pending.delete(player);
   };
   t.npcAnimation = (npc, id) => npc?.performAnimation?.(new api.core.Animation(id));
-  t.play = (player, npcId, variant, select, npc = null) => startTranscript(api, player, npcId, t.PAGE, variant, select, npc);
+  t.play = (player, npcId, variant, select, npc = null) => startTranscript(api, player, npcId, t.PAGE, variant, select, npc, { scoped: true });
+  /** Talk-to with one of the five: the quest's own playback of what `variant` picks, so that the talk has an owner too. */
+  t.talkTo = (variant, first) => (event) => {
+    if (first?.(event)) return true;
+    const { player, npc, npcId } = event;
+    const picked = variant({ player, npc, npcId });
+    return picked ? t.play(player, npcId, picked, undefined, npc) : false;
+  };
   t.Skill = Skill;
   t.dialogueRecord = () => loadTranscripts(api)?.[t.PAGE];
   /** The first step (depth first, through options and the page's shared branches) `match` accepts. */

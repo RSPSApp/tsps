@@ -21,12 +21,13 @@ const RUNES = [556, 557, 554, 563], TABLET = 8007;
 const SCROLL = 153, FILLER = 1925, RUN = 173;
 const K = (name) => `quest.tai_bwo_wannai_trio.${name}`;
 const attrs = (values) => Object.fromEntries(Object.entries(values).map(([name, value]) => [K(name), value]));
-let S, varrock;
+let S, varrock, atScrollClose = null;
 
 before(async () => {
   require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // its save is shared with the files run beside this
   await h.setup([[2782, 3089], [2773, 3170], [2912, 3118], [2841, 3044], [2766, 2971], [2919, 3065]]);
   S = h.core.Skill;
+  h.PM.createApi("TrioScrollClose").onCustomEvent("interface:closed", ({ player, interfaceId }) => { if (interfaceId === SCROLL) atScrollClose?.(player); });
   for (const [id, [x, y, z]] of Object.entries(AT)) partners.set(Number(id), h.spawn({ npcs: [] }, Number(id), [x + 1, y, z]));
   for (let child = 0; child < 400; child++) if (h.core.CacheDefinitions.getSpellName((218 << 16) | child, -1) === "Varrock Teleport") varrock = child;
 });
@@ -290,6 +291,136 @@ for (const [name, scene, back, box] of [
   }
 });
 
+const ELSE = "Something else altogether.";
+/** The ways another plugin opens a chatbox: a dialogue of its own, a message or an item box on its own, a menu. */
+const OTHERS = {
+  "a dialogue": (player) => player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, ELSE))),
+  "a lone message box": (player) => h.core.StatementDialogue.send(player, ELSE),
+  "a lone item box": (player) => h.core.ItemStatementDialogue.send(player, FILLER, ELSE),
+  "a menu": (player) => h.PM.createApi("TrioOtherMenu").sendMultiChatboxPrompt(player, ELSE, "One", () => {}, "Two", () => {}),
+};
+const GROUP = { "a dialogue": 229, "a lone message box": 229, "a lone item box": 193, "a menu": 219 };
+/** Opens `kind`; the check returned is whether it is still the one up, untouched since. */
+function openOther(f, kind) {
+  const sender = f.player.getPacketSender(), open = sender.sendChatboxInterface;
+  OTHERS[kind](f.player);
+  let since = 0;
+  sender.sendChatboxInterface = function (...args) { since++; return open.apply(this, args); };
+  return () => sender.getChatboxGroupId() === GROUP[kind] && since === 0;
+}
+/** Answers it, and it closes with nothing in its place. */
+async function closeOther(f, kind) {
+  await send(f, { type: "dialogue_continue", widgetId: { 229: (229 << 16) | 4, 193: 193 << 16, 219: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID }[GROUP[kind]], childIndex: kind === "a menu" ? 1 : -1 });
+  h.ticks(f, 5);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, `${kind} closes`);
+}
+/** The held steps: the scene, the line or box before the pause, its ticks, and what comes back to the pack. */
+for (const [name, scene, last, ticks, back] of [
+  ["Timfraku concentrates", { npc: TIMFRAKU, stage: 1 }, "Then it must be true.", 4],
+  ["Lubufu thinks", SCENES["the apprentice's vessel"], "My, you're keen aren't you?", 3],
+  ["Tiadeche tries the vessel", SCENES["Tiadeche's catch"], "As you say, Bwana.", 12],
+  ["Tiadeche tries the empty vessel", SCENES["Tiadeche's empty vessel"], "As you say, Bwana.", 12, VESSEL],
+  ["Tinsay mutters", { npc: TINSAY }, "Right ... what do you need?", 4],
+  ["Tinsay drinks", SCENES["the rum"], "You hand Tinsay the sliced bananas in Karamjan rum.", 4],
+  ["Tinsay thinks", SCENES["the rum"], "I'm thinking...", 4],
+  ["Tinsay eats the sandwich", SCENES["the sandwich"], "You hand Tinsay the seaweed in monkey skin sandwich.", 5],
+  ["Tinsay eats the bones", SCENES["the marinated bones, the last of the three"], "You hand Tinsay the burnt Jogre bones marinated in Karambwanji.", 9],
+  ["Tinsay studies the vessel", SCENES["the vessel studied"], "You hand over the Karambwan vessel to Tinsay.", 4, BAITED],
+  ["Tamayu drinks", SCENES["the potion"], "Thank you Bwana. Now I must prepare for my next hunt.", 4],
+  ["Tamayu skins the monkey", SCENES["the monkey"], "You hand over the monkey corpse to Tamayu.", 4, CORPSE],
+]) for (const kind of Object.keys(OTHERS)) test(`${name}: ${kind} opened there or on any tick of the pause, the talk closed first or not, nothing more of it happens and that stays`, async (t) => {
+  let paused = 0;
+  for (const close of [true, false]) for (let at = -1; at < ticks; at++) {
+    const over = [], f = begin({ after: (leave) => over.push(leave) }, scene), where = `${close ? "closed" : "replaced"}, tick ${at}`;
+    await start(f, scene);
+    for (let i = 0; i < 40 && h.shown(f)?.text !== last; i++) await step(f);
+    assert.equal(h.shown(f)?.text, last, name);
+    if (at >= 0) {
+      const group = f.player.getPacketSender().getChatboxGroupId();
+      await send(f, { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : 0), childIndex: -1 });
+      for (let i = 0; i < 2 && h.shown(f)?.text === last; i++) h.tick(f); // taken up by the next tick at the latest
+      h.ticks(f, at);
+      if (h.shown(f)) { over[0](); break; } // the pause is over
+      paused++;
+    }
+    const gestures = [], animate = f.partner.performAnimation;
+    f.partner.performAnimation = (animation) => gestures.push(animation.getId());
+    if (close) f.player.getPacketSender().sendInterfaceRemoval();
+    const stays = openOther(f, kind);
+    const keys = ["tiadeche", "tinsay", "tamayu", "lubufu", "agility", "spear", "karambwan"], all = () => [stage(f), ...keys.map((key) => state(f, key))];
+    const [was, sent, messages] = [all(), f.sent.length, f.messages.length];
+    h.ticks(f, 25);
+    f.partner.performAnimation = animate;
+    assert.ok(stays(), where);
+    assert.deepEqual(all(), was, where);
+    assert.deepEqual([gestures, f.sent.slice(sent), f.messages.slice(messages)], [[], [], []], where);
+    assert.deepEqual([MANUAL, SKIN, MONKEY_BONES].map((id) => owned(f, id)), [0, 0, 0], where);
+    if (back) assert.equal(owned(f, back), 1, where);
+    await closeOther(f, kind);
+    assert.deepEqual([h.shown(f), f.player.getDialogueManager().isActive(), all()], [null, false, was], `${where}: nor once that is closed`);
+    over[0]();
+  }
+  assert.ok(paused >= 2 * (ticks - 1), `${paused} ticks of the pause tried`);
+});
+
+for (const kind of Object.keys(OTHERS)) test(`${kind} opened as the scroll closes, or right after: it stays, and Timfraku's words do not come over it`, async (t) => {
+  for (const during of [true, false]) {
+    const f = await toScroll(t);
+    let stays = null;
+    atScrollClose = during ? (player) => { if (player === f.player) stays = openOther(f, kind); } : null;
+    await send(f, { type: "interface_close" });
+    h.tick(f); // the turn Escape is taken up on
+    atScrollClose = null;
+    if (!during) stays = openOther(f, kind);
+    const mark = f.said.length;
+    h.ticks(f, 25);
+    assert.ok(stays(), during ? "as it closes" : "right after");
+    assert.ok(!f.said.slice(mark).some(({ text }) => text === SONS));
+    await closeOther(f, kind);
+    assert.equal(h.shown(f), null);
+  }
+});
+
+for (const [name, scene, last] of [
+  ["I'm thinking...", SCENES["the rum"], "I'm thinking..."],
+  ["the sandwich", SCENES["the sandwich"], "You hand Tinsay the seaweed in monkey skin sandwich."],
+]) for (const kind of Object.keys(OTHERS)) test(`${name}: moved away in the pause, ${kind} opened there is not closed with it`, async (t) => {
+  const f = begin(t, scene);
+  await start(f, scene);
+  for (let i = 0; i < 40 && h.shown(f)?.text !== last; i++) await step(f);
+  await step(f);
+  assert.equal(h.shown(f), null, "paused");
+  f.player.moveTo(new h.core.Location(3222, 3218, 0));
+  const stays = openOther(f, kind);
+  h.ticks(f, 25);
+  assert.ok(stays());
+  await closeOther(f, kind);
+});
+
+test("a talk begun over another's box goes on: that one was up before it", async (t) => {
+  for (const kind of Object.keys(OTHERS)) {
+    const f = begin(t, SCENES["the rum"]);
+    OTHERS[kind](f.player);
+    const queue = [...SCENES["the rum"].picks];
+    // Not h.talk: it takes any chat up for the talk's.
+    await send(f, { type: "npc_option", index: f.partner.getIndex(), clickType: 1 });
+    for (let i = 0; i < 20 && h.shown(f)?.who !== "Tinsay"; i++) h.tick(f);
+    f.queue = queue;
+    await finish(f);
+    assert.equal(state(f, "tinsay"), 4, kind);
+  }
+});
+
+test("Talk-to starts a talk with an owner of its own, with each of the five", async (t) => {
+  for (const npc of [TIMFRAKU, LUBUFU, TIADECHE, TINSAY, TAMAYU]) {
+    const f = begin(t, { npc });
+    await start(f, {});
+    const owner = f.player.getDialogueManager().getOwner();
+    assert.ok(owner, String(npc));
+    assert.equal(f.player.getPacketSender().getChatboxOwner(), owner);
+  }
+});
+
 /** Timfraku's reward up to the open scroll. */
 async function toScroll(t) {
   const f = begin(t, SCENES["the reward"]);
@@ -407,7 +538,7 @@ for (const [when, values] of [
   }
 });
 
-test("Tinsay writes another manual for one lost, and only one: a second vessel used while he studies the first stays with the player", async (t) => {
+test("Tinsay writes another manual for one lost, and only one: a second vessel used while he studies the first brings that one back", async (t) => {
   for (let wait = 0; wait < 6; wait++) {
     const f = begin(t, { npc: TINSAY, items: [VESSEL, BAITED], attributes: { tinsay: 7, tiadeche: 5 } });
     await start(f, {}, VESSEL);
@@ -416,7 +547,7 @@ test("Tinsay writes another manual for one lost, and only one: a second vessel u
     h.ticks(f, wait);
     await start(f, {}, BAITED);
     await finish(f);
-    assert.deepEqual([owned(f, VESSEL), owned(f, BAITED), owned(f, MANUAL)], [0, 1, 1], `${wait} ticks on`);
+    assert.deepEqual([owned(f, VESSEL), owned(f, BAITED), owned(f, MANUAL)], wait < 3 ? [1, 0, 1] : [0, 1, 1], `${wait} ticks on`);
   }
 });
 
@@ -435,7 +566,7 @@ for (const ending of ["continued", "walked away from"]) test(`Tinsay: a second v
     if (ending === "walked away from") await move(f, -1, 0);
     await finish(f);
     h.ticks(f, 10);
-    assert.deepEqual([owned(f, VESSEL), owned(f, BAITED), owned(f, MANUAL), state(f, "tiadeche")], [0, 1, 1, 5], `${wait} ticks on`);
+    assert.deepEqual([owned(f, VESSEL), owned(f, BAITED), owned(f, MANUAL), state(f, "tiadeche")], ending === "continued" ? [1, 0, 1, 5] : [1, 1, 0, 4], `${wait} ticks on`);
   }
 });
 

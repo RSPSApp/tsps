@@ -266,6 +266,7 @@ module.exports = function attachLubufu(api, t) {
     t.npcAnimation(npc, THINK_EMOTE);
   });
 
+  api.onNpcInteraction("Lubufu", { "Talk-to": t.talkTo(variant) });
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
   t.onTalk("npc-dialogue:choice", choice);

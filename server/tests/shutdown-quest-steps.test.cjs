@@ -228,14 +228,12 @@ const STEPS = {
   "Tai Bwo Wannai Trio: the monkey skin and bones": {
     actor: () => ({ key: "tai_bwo_wannai_trio", stage: 3, at: [2845, 3041, 0], items: { [I.MONKEY_CORPSE]: 1 } }),
     start: (client) => {
-      const { state } = quest("tai_bwo_wannai_trio"), { player } = client, npcId = core.NpcIdentifiers.TAMAYU;
-      const variant = "talking-to-tamayu-talking-to-tamayu-after-his-triumph-against-the-shaikahan";
+      // His own talk, up to the box that takes the corpse: the skin is due a pause later.
+      const { state } = quest("tai_bwo_wannai_trio"), { player } = client;
+      player.setAttribute(state.KEY.TAMAYU, state.TAMAYU.DONE);
       state.lastUsedItem.set(player, I.MONKEY_CORPSE);
-      const [x, y, z] = where(player), talk = { startedOn: { x, y, z }, playing: { page: state.PAGE, variant }, pages: [{ page: state.PAGE, variants: [variant] }] };
-      for (const stepId of ["ytBoha", "cFhcr_"]) {
-        const step = state.findStep((entry) => entry?.id === stepId);
-        PM.emitCustomEvent("npc-dialogue:action", { player, npc: null, npcId, definition: core.NpcDefinition.forId(npcId), ...talk, step, text: step.text, stepId, kind: "message", handled: false });
-      }
+      assert.ok(state.play(player, core.NpcIdentifiers.TAMAYU, state.units.Tamayu.VARIANT.TRIUMPH, (steps) => steps.filter((step) => step.type === "condition")));
+      player.getDialogueManager().advance();
       assert.deepEqual([count(client.player, I.MONKEY_CORPSE), count(client.player, I.MONKEY_SKIN)], [0, 0]);
     },
     saved: (player) => assert.deepEqual([count(player, I.MONKEY_SKIN), count(player, I.MONKEY_BONES)], [1, 1]),

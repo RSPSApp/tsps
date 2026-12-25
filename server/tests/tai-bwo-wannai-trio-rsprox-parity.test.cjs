@@ -517,6 +517,40 @@ for (const win of [false, true]) test(`moved away on any tick of ${win ? "the wi
   }
 });
 
+/** Frees the NPC list's slots of the hunts so far, as World.process does each cycle: a few hundred hunts would fill it. */
+function freeNpcs() {
+  const { World } = h.core;
+  for (const npc of World.getRemoveNPCQueue().splice(0)) World.getNpcs().remove(npc);
+  World.getNpcs().releaseHeldSlots();
+}
+const ELSE = "Something else altogether.";
+const OTHERS = {
+  "a dialogue": [229, (player) => player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, ELSE)))],
+  "a lone message box": [229, (player) => h.core.StatementDialogue.send(player, ELSE)],
+  "a lone item box": [193, (player) => h.core.ItemStatementDialogue.send(player, SEAWEED, ELSE)],
+  "a menu": [219, (player) => h.PM.createApi("TrioOtherMenu").sendMultiChatboxPrompt(player, ELSE, "One", () => {}, "Two", () => {})],
+};
+for (const win of [false, true]) for (const [kind, [group, open]] of Object.entries(OTHERS)) test(`${kind} on any tick of ${win ? "the win" : "a watched hunt"}, the talk closed first or not: the hunt is off, that stays and closes on its answer`, async () => {
+  for (const close of [true, false]) for (let tick = 0; tick < (win ? 30 : 25); tick++) {
+    const over = [], f = await setOff({ after: (leave) => over.push(leave) }, { win }), before = state(f, "tamayu"), sender = f.player.getPacketSender(), where = `tick ${tick}, ${close ? "closed" : "not closed"}`;
+    pass(f, tick);
+    if (close) sender.sendInterfaceRemoval();
+    open(f.player);
+    const mark = marks(f);
+    pass(f, 25);
+    assert.deepEqual(heardSince(f, mark), [], where);
+    assert.equal(sender.getChatboxGroupId(), group, where);
+    assert.deepEqual([at(f), state(f, "tamayu"), f.player.getPrivateArea()], [BY_TAMAYU, before, null], where);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: group === 219 ? h.MultiChatboxPrompt.OPTIONS_WIDGET_ID : (group << 16) | (group === 229 ? 4 : 0), childIndex: group === 219 ? 1 : -1 }]);
+    pass(f, 3);
+    assert.equal(sender.getChatboxGroupId(), -1, `${where}: it closes`);
+    assert.equal(f.player.getDialogueManager().isActive(), false, where);
+    over[0]();
+    freeNpcs();
+  }
+});
+
 const WHIP = 4151;
 for (const win of [false, true]) test(`a real death on any tick of ${win ? "the win" : "a watched hunt"}: silence, the grave where the player set off, and nothing counted`, async (t) => {
   for (let tick = 0; tick < (win ? 30 : 25); tick++) {

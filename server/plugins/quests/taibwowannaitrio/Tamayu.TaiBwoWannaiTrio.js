@@ -240,8 +240,7 @@ module.exports = function attachTamayu(api, t) {
         t.give(player, ITEM.MONKEY_SKIN);
         t.give(player, ITEM.MONKEY_BONES);
       }, () => t.give(player, ITEM.MONKEY_CORPSE))); // its seaweed is back already
-      event.box = { items: [ITEM.MONKEY_CORPSE], pauseTicks: SKINNING_TICKS };
-      event.after = () => t.later(player, 1, () => t.npcAnimation(npc, SKINNING));
+      event.box = { items: [ITEM.MONKEY_CORPSE], pauseTicks: SKINNING_TICKS, onPause: t.inPause(event, 1, () => t.npcAnimation(npc, SKINNING)) };
       return;
     }
     if (SKIN_BOXES.has(stepId)) {
@@ -346,6 +345,7 @@ module.exports = function attachTamayu(api, t) {
     const cameraTicks = victory ? [2, 5, 8, 11] : [1, 5, 9, 13, 17, 21];
     cameraTicks.forEach((tick, index) => during(scene, tick, () => Scenes.camera(player, CAMERA[index], LOOK, RATES)));
     const ticks = victory ? WIN.ticks : WATCH_TICKS;
+    for (let tick = 1; tick <= ticks; tick++) during(scene, tick); // looked at on every tick, for another dialogue
     for (let tick = 1; tick <= ticks; tick += BLOW_TICKS) {
       during(scene, tick, () => blow(player, tamayu, beast, { his: Math.random() < HIS_BLOWS, heard: !victory || tick < WIN.at }));
     }
@@ -358,6 +358,19 @@ module.exports = function attachTamayu(api, t) {
       returnTiles.delete(player);
       onEnd?.();
     });
+  }
+
+  /** Whether something else has the chat: the hunt has none open but the held talk a watched one is in, and that still held. */
+  function interrupted(player) {
+    return player.getDialogueManager().getCurrent() !== heldTalks.get(player) || player.getPacketSender().getChatboxGroupId() >= 0;
+  }
+
+  /** The hunt is off, still to be watched, and the player back where they set off; what has the chat keeps it. */
+  function breakOff(player) {
+    const back = returnTiles.get(player);
+    returnTiles.delete(player);
+    Scenes.end(player); // lets go of the held talk too (huntEnded)
+    player.moveTo(back);
   }
 
   /** The win, a little east of the first pair: every blow is his, and the fourth is the beast's last. */
@@ -442,10 +455,13 @@ module.exports = function attachTamayu(api, t) {
   /** Neither dead nor moved away on the tick a scene step runs: the area only notices after it. */
   const stillWatching = (player) => !died(player) && inArena(player);
 
-  /** A step of the hunt, `tick` ticks in; none is played to a player who has died or been moved away. */
+  /** A step of the hunt, `tick` ticks in; none is played to a player who has died or been moved away, or over another dialogue. */
   function during(scene, tick, step) {
+    const { owner } = scene;
     Scenes.later(scene, tick, () => {
-      if (stillWatching(scene.owner)) step();
+      if (!stillWatching(owner)) return;
+      if (interrupted(owner)) breakOff(owner);
+      else step?.();
     });
   }
 
@@ -462,6 +478,7 @@ module.exports = function attachTamayu(api, t) {
 
   t.pauseAfter("Tamayu", READY, 4, ({ player, npc }) => t.npcAnimation(npc, DRINK), ({ player }) => POTIONS.has(used(player)));
 
+  api.onNpcInteraction("Tamayu", { "Talk-to": t.talkTo(variant) });
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
   t.onTalk("npc-dialogue:condition", chosen);

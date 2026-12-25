@@ -177,6 +177,8 @@ module.exports = function attachTimfraku(api, t) {
   function afterScroll(player, npc) {
     const stillThere = aboard(player);
     afterCompletionScroll(player, () => {
+      // Another dialogue, or a box or a menu on its own, may have come as the scroll closed: it keeps the chat.
+      if (player.getDialogueManager().isActive() || player.getPacketSender().getChatboxGroupId() >= 0) return;
       if (stillThere() && !t.leaving(player)) t.play(player, NPC.TIMFRAKU, VARIANT.REWARD, rewardTail, npc);
     });
   }
@@ -192,7 +194,7 @@ module.exports = function attachTimfraku(api, t) {
 
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onNpcInteraction("Timfraku", { "Talk-to": talk });
+  api.onNpcInteraction("Timfraku", { "Talk-to": t.talkTo(variant, talk) });
   t.onTalk("npc-dialogue:choice", choice);
   t.onTalk("npc-dialogue:line", line);
   t.onTalk("npc-dialogue:menu", menu);

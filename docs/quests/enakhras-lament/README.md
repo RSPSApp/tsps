@@ -25,6 +25,10 @@ both as they were, and fitting the limb again plays the scene. The door stays sh
 (2062, 2106, 2306); the sigil goes and its lock is set as its box is continued (923317, 2049-2053; 241/911550,
 3287-3362). 241/911550, 243/970588, 243/971060 and 243/971230 agree on the limb doors.
 
+The click on an unlocked limb or sigil door walks the player one tile through it, from either side and at walk speed
+whatever the run setting, and the door is shut again two ticks later (rsprox.com 545344de, 3627, 3707, 3785 and 3884;
+7471478c, 4501, 4592, 4688 and 4739).
+
 The rest is from two whole playthroughs on normal worlds, rev 243, with three more that agree where they were read
 (rsprox.com 83712eb7ebc848708a2dd6e982931bbd, 835c79e45b2b4b4780a9079678645039 and
 83b96692b86049ed8052092dd0697aa1): rsprox.com 545344dee44043a1aa9cb3153306871d (ticks

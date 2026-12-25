@@ -102,7 +102,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     [1, 0],
     [0, -1],
   ]);
-  const QUEST_DOOR_AUTO_CLOSE_TICKS = 500;
+  const DOOR_OPEN_TICKS = 2; // 545344de 3627-3629, 7471478c 4501-4503
 
   const LIMB_DOOR_CUTSCENE_ACTIONS = new Map([
     ["N9JRk_", "north"],
@@ -2213,7 +2213,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
    * Opens one quest door for this player alone: hides the shared closed map
    * leaf from them and registers the actionless open leaf as an owner-only
    * object (the same player-local layer RegionManager uses for collision).
-   * Bystanders keep the shared closed door and its clipping.
+   * Bystanders keep the shared closed door and its clipping. The click walks
+   * the player one step through it, and it is shut again two ticks later
+   * (545344de 3627, 3707, 3785 and 3884; 7471478c 4501, 4592, 4688 and 4739).
    */
   function openDoorForPlayer(player, object, closedId, { openId, sound = TEMPLE_DOOR_SOUND }) {
     if (!object) return;
@@ -2225,16 +2227,31 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
     const key = doorStateKey(closedId, baseLocation);
     if (states.has(key)) return;
+    if (!player.getMovementQueue().getMobility().canMove()) return;
     if (!ObjectManager.hideMapObjectFor(player, closedId, baseLocation.clone())) return;
     const pose = openLeafPose(object);
     const openObject = new GameObject(openId, pose.location, pose.type, pose.face, null).setOwner(player);
     ObjectManager.register(openObject, true);
     player.getPacketSender().sendSound(sound, 1, 0);
+    stepThroughDoor(player, baseLocation, pose.location);
     const state = { key, closedId, baseLocation, openObject };
     states.set(key, state);
-    TaskManager.submit(new CountdownTask(state, QUEST_DOOR_AUTO_CLOSE_TICKS, () => {
+    TaskManager.submit(new CountdownTask(state, DOOR_OPEN_TICKS, () => {
       closeDoorForPlayer(player, state, false);
     }));
+  }
+
+  /** One step at walk speed, whatever the run setting, between the door's tile and the one its open leaf stands on. */
+  function stepThroughDoor(player, doorTile, beyond) {
+    const at = player.getLocation();
+    const to = at.equals(doorTile) ? beyond : at.equals(beyond) ? doorTile : null;
+    if (!to) return; // the tiles beside every one of these doors are rock
+    const queue = player.getMovementQueue();
+    queue.reset();
+    player.setLocation(to.clone());
+    player.setWalkingDirection(Direction.fromDeltas(to.getX() - at.getX(), to.getY() - at.getY()));
+    queue.handleRegionChange();
+    player.setTemporaryMovementType(1);
   }
 
   function closeDoorForPlayer(player, state, logout = false) {

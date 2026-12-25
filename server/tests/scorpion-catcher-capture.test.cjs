@@ -246,6 +246,18 @@ test("a caught scorpion leaves the world on the message's tick and comes back [1
   }
 });
 
+test("the cage keeps its slot, and of two cages the one that was used changes [954 / 844: only its own slot is sent]", async (t) => {
+  const scorpion = PM.spawnNpc({ id: 5229, x: 2549, y: 3566, z: 0, wanderRadius: 0 }, "ScorpionCatcherCapture");
+  const f = actor(t, [2548, 3566, 0]);
+  quest("scorpion_catcher").setStage(f.p, 2);
+  const inventory = f.p.getInventory();
+  for (const slot of [3, 14]) inventory.setItem(slot, new core.Item(CAGE, 1));
+  await send(f, { type: "inventory_use_on", slot: 14, itemId: CAGE, target: { kind: "npc", id: scorpion.getIndex() } }, 3);
+  assert.equal(said(f, "You catch a scorpion!").length, 1);
+  assert.deepEqual([0, 3, 14].map((slot) => inventory.getItems()[slot].getId()), [-1, CAGE, 460]);
+  core.World.getAddNPCQueue().splice(0);
+});
+
 test("Abbot Langley stops the climb until the player joins the order [1210-1228 / 949-977]", async (t) => {
   const f = actor(t, [3057, 3484, 0]);
   f.p.getSkillManager().setMaxLevel(core.Skill.PRAYER, 31);

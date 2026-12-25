@@ -18,8 +18,9 @@
  *   goes to 2 as he names the crack in the wall (t897 / t361).
  * - Old wall 2117 is walked through: an invisible wall stands in for it and leaf 1631 beside it for two ticks, with
  *   sound 62 (t1129-1131 / t832-834).
- * - A caught scorpion leaves the world on the tick of the message (t954, t1135, t1236 / t844, t984, t1164). How long it
- *   stays away was not recorded; the NPC definition's respawn time is used.
+ * - A caught scorpion leaves the world on the tick of the message (t954, t1135, t1236 / t844, t984, t1164), and the cage
+ *   that holds it takes the used cage's slot. How long it stays away was not recorded; the NPC definition's respawn
+ *   time is used.
  *
  * Stages: 0 unstarted, 1 started, 2 first hint known, 3 optional second
  * Seer detail, 4 complete. After the first hint the three scorpions may be
@@ -481,8 +482,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     }
     const nextItemId = CAGE_ITEM_BY_MASK.get(currentMask | scorpionBit);
     if (nextItemId === undefined) return;
-    player.getInventory().deleteNumber(event.itemId, 1);
-    player.getInventory().adds(nextItemId, 1);
+    player.getInventory().setItem(event.slot, new Item(nextItemId, 1)).refreshItems();
     player.sendMessage("You catch a scorpion!");
     takeScorpion(event.target);
   }

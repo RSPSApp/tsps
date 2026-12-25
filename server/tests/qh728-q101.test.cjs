@@ -73,6 +73,13 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
       if (left) items.set(id, left); else items.delete(id);
       return true;
     },
+    // Counts only: a cage replaces the cage it was used from.
+    setItem: (cageId, item) => {
+      inventory.deleteNumber(cageId, 1);
+      inventory.adds(item.getId(), item.getAmount());
+      return inventory;
+    },
+    refreshItems: () => inventory,
     forceAdd: (_player, item) => inventory.adds(item.getId(), item.getAmount()),
     isFull: () => false,
     getFreeSlots: () => 28 - items.size,
@@ -108,7 +115,7 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
   const stage = () => quest.getStage(player);
   const wire = () => configs.get(VARP);
   const cage = (npcId, itemId) => {
-    const event = { player, npcId, itemId, handled: false };
+    const event = { player, npcId, itemId, slot: itemId, handled: false };
     for (const handler of hooks.itemOnNpc) handler(event);
     return event;
   };

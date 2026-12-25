@@ -328,7 +328,7 @@ function createBlastMethod() {
       const damage = shield && blastAccurate(player, target) ? Math.floor(Math.random() * (blastMaxHit(shield, target) + 1)) : 0;
       const dealt = Math.min(damage, Math.max(0, target.getHitpoints()));
       if (dealt > 0) {
-        player.getSkillManager().addExperience(Skill.DEFENCE, dealt * DEFENCE_XP_PER_DAMAGE);
+        core.CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, dealt * DEFENCE_XP_PER_DAMAGE);
       }
       const delay = Math.ceil(projectileEnd(player, target) / 30);
       return [new PendingHit(character, target, this, { delay, damage, rollAccuracy: false, experience: false, bypassProtectionPrayer: true })];

@@ -6,6 +6,7 @@
     "server/plugins/combat/specials/EldritchNightmareStaff.SpecialAttack.js",
     "server/plugins/combat/specials/SaradominSword.SpecialAttack.js",
     "server/plugins/combat/specials/Voidwaker.SpecialAttack.js",
+    "server/plugins/items/DragonfireShield.plugin.js",
     "server/plugins/skills/construction/CombatRoom.Construction.js",
     "server/tests/magic-special-experience.test.cjs"
   ]

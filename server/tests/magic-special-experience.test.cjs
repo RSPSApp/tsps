@@ -94,6 +94,15 @@ async function enter(t, { weapon = I.ELDRITCH_NIGHTMARE_STAFF, charges = null, w
       for (const rune of core.CombatSpells.getCombatSpellByName(name).itemsRequired(player)) player.getInventory().add(rune.clone(), false);
       return connection.dispatch([{ type: "spell_on_npc", targetIndex: c.npc.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
     },
+    /** The dragonfire shield's Activate, then Attack: a blast that hits, by a Defence level no dummy's Magic defence holds against. */
+    blast: async () => {
+      player.getSkillManager().setCurrentLevels(S.DEFENCE, 5000, false);
+      const shield = (387 << 16) | 20; // wornitems:slot5
+      await connection.dispatch([{ type: "widget_action", widgetId: shield, groupId: 387, childId: 20, buttonNum: 2, slot: -1, itemId: I.DRAGONFIRE_SHIELD }]);
+      ticks(1);
+      assert.equal(player.getPacketSender().getVarp(301), 2, "the blast is armed");
+      await c.attack(c.npc);
+    },
     /** The special orb, then Attack. */
     special: async () => {
       player.setSpecialPercentage(100);
@@ -193,11 +202,12 @@ test("the Voidwaker's special pays 2 Magic experience a damage in every style, i
 });
 
 // Wiki, Combat dummy, revision 14913427: "no experience will be granted for hitting it".
-for (const [name, { spell, ordinary, ...setup }, blows] of [
+for (const [name, { spell, ordinary, blast, ...setup }, blows] of [
   ["Invocate", {}, 1],
   ["Immolate", { weapon: "VOLATILE_NIGHTMARE_STAFF" }, 1],
   ["the Voidwaker's special", { weapon: "VOIDWAKER", distance: 1 }, 1],
   ["the Saradomin sword's special and its lightning", { weapon: "SARADOMIN_SWORD", distance: 1 }, 2],
+  ["the dragonfire shield's blast", { weapon: "VOIDWAKER", distance: 1, blast: true }, 1],
   ["a cast spell", { weapon: "STAFF_OF_FIRE", spell: "Wind Strike" }, 1],
   ["an ordinary blow", { weapon: "VOIDWAKER", distance: 1, ordinary: true }, 1],
 ]) {
@@ -205,15 +215,17 @@ for (const [name, { spell, ordinary, ...setup }, blows] of [
     for (const dummy of ["poh_combat_dummy_npc", "poh_combat_dummy_undeadslayer_npc"]) {
       for (let run = 0, hit = false; !hit; run++) {
         assert.ok(run < 60, `${dummy}: it never hit`);
-        const c = await facing(t, core.CacheDefinitions.getNpcId(dummy), { distance: 3, ...setup, weapon: setup.weapon && I[setup.weapon] });
+        const c = await facing(t, core.CacheDefinitions.getNpcId(dummy), { distance: 3, ...setup, weapon: setup.weapon && I[setup.weapon], worn: blast ? { SHIELD: I.DRAGONFIRE_SHIELD } : {} });
         if (spell) await c.cast(spell);
+        else if (blast) await c.blast();
         else if (ordinary) await c.attack(c.npc);
         else await c.special();
         for (let tick = 0; tick < 12 && !c.hits.length; tick++) ticks(1);
         c.player.getCombat().reset(); // one attack a login
         ticks(5);
         assert.equal(c.hits.length >= 1 && c.hits.length <= blows, true, `${dummy}: ${c.hits.length} hits; ${c.lines.join(" | ")}`);
-        if (!spell && !ordinary) assert.ok(c.player.getSpecialPercentage() < 100, `${dummy}: the special went off`);
+        if (!spell && !ordinary && !blast) assert.ok(c.player.getSpecialPercentage() < 100, `${dummy}: the special went off`);
+        if (blast) assert.equal(c.player.getPacketSender().getVarp(301), 0, `${dummy}: the blast went off`);
         assert.deepEqual(c.gained(), {}, dummy);
         hit = c.hits.length === blows && c.hits.every((each) => each.getTotalDamage() > 0);
       }

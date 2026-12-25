@@ -15,6 +15,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const Shared = require("../plugins/minigames/tob/Shared.TheatreOfBlood");
 const Stats = require("../plugins/minigames/tob/Stats.TheatreOfBlood");
 
 const BOARD = 32987, BOARD_AT = [3676, 3223], BESIDE = [3676, 3222];
@@ -27,6 +28,7 @@ before(async () => {
   core = PM.getCoreApi();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...BOARD_AT);
+  core.RegionManager.loadMapFiles(...LUMBRIDGE);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -61,7 +63,19 @@ function read(frame) {
 
 /** A real Player in the World beside the board, and every frame its client is sent. */
 function actor(t, at = BESIDE) {
-  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const listeners = [];
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", connected: true,
+    isOpen() { return this.connected; },
+    send() { return this.connected; },
+    disconnect() { this.close(); },
+    onData() {}, onError() {}, onClose(listener) { listeners.push(listener); },
+    close() {
+      if (!this.connected) return;
+      this.connected = false;
+      for (const listener of listeners) listener(1006, "");
+    },
+  };
   const session = new PlayerSession(channel);
   const p = new Player(session);
   p.setUsername("tobboard" + next++);
@@ -72,7 +86,7 @@ function actor(t, at = BESIDE) {
   const c = new ClientConnection(channel);
   c.player = p;
   session.setTurnPacketProcessor(() => c.processTurnPackets()); // clicks run in the player's own turn, as in the game
-  const f = { p, c, sent: [] };
+  const f = { p, c, channel, sent: [] };
   const sendClientPacket = session.sendClientPacket.bind(session);
   t.mock.method(session, "sendClientPacket", (frame) => {
     const seen = read(frame);
@@ -98,6 +112,7 @@ const send = (f, packet) => f.c.dispatch([packet]);
 const xy = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY()];
 const click = (f) => send(f, { type: "object_option", id: BOARD, x: BOARD_AT[0], y: BOARD_AT[1], clickType: 1 });
 const walk = (f, x, y) => send(f, { type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false });
+const opened = (f) => f.sent.filter(([kind, id]) => kind === "open" && id === SCOREBOARD).length;
 const cells = (f) => Object.fromEntries(f.sent.filter(([kind, group]) => kind === "text" && group === SCOREBOARD).map(([, , id, value]) => [id, value]));
 
 /** The recording's best times for the world, sizes 1-5 (components 49-50, 53-54, ...): ticks, and as the board writes them. */
@@ -191,6 +206,35 @@ test("the board is sent in the recorded order: script 2524, the board, its texts
     [42, 41, 44, 43, 46, 45, ...Array.from({ length: 20 }, (_, n) => 47 + n)].map((id) => ["text", id]));
 });
 
+/** Runs to the board from where 409's player clicked it; stops on the tick of the last step. */
+async function walkUp(f) {
+  f.p.setRunning(true);
+  await click(f);
+  let last = null;
+  for (let tick = 0; tick < 12; tick++) {
+    ticks(1);
+    if (String(xy(f)) === String(last)) assert.fail(`stopped at ${last} before the board`);
+    last = xy(f);
+    if (String(last) === String(BESIDE)) return tick;
+  }
+  return assert.fail(`never at the board, last at ${last}`);
+}
+const FROM = [3668, 3217];
+
+test("walked up to, the board opens two ticks after the last step; from beside it, on the next tick (409 t10753-10758)", async (t) => {
+  const f = actor(t, FROM);
+  assert.equal(await walkUp(f), 3, "four ticks of running, t10753-10756");
+  assert.equal(opened(f), 0);
+  ticks(1);
+  assert.equal(opened(f), 0, "t10757: turned to the board");
+  ticks(1);
+  assert.equal(opened(f), 1, "t10758");
+  const beside = actor(t);
+  await click(beside);
+  ticks(1);
+  assert.equal(opened(beside), 1, "nothing to wait for");
+});
+
 test("walking off closes the board on the tick of the step (409 t10790)", async (t) => {
   const f = actor(t);
   await click(f);
@@ -218,6 +262,149 @@ for (const [how, open, group] of WINDOWS) {
     ticks(4);
     assert.equal(f.p.getInterfaceId(), group);
     assert.deepEqual(f.sent.filter(([, id]) => id === SCOREBOARD), []);
+  });
+}
+
+const LUMBRIDGE = [3222, 3218];
+for (const [how, leave] of [
+  ["a teleport", (f) => f.p.moveTo(new core.Location(...LUMBRIDGE, 0))],
+  ["a same-tile moveTo", (f) => f.p.moveTo(f.p.getLocation().clone())],
+  ["a real death", (f) => { f.p.setHitpoints(0); f.p.appendDeath(); }],
+  ["a tile's move", (f) => f.p.moveTo(new core.Location(3675, 3222, 0))],
+  ["a forced move", (f) => f.p.setForceMovement(new core.ForceMovement(f.p.getLocation().clone(), new core.Location(0, -1), 0, 60, 0, 819))],
+  ["a logout", (f) => send(f, { type: "logout" })],
+]) {
+  test(`${how} in the wait: the board never opens`, async (t) => {
+    const f = actor(t, FROM);
+    await walkUp(f);
+    ticks(1);
+    assert.equal(opened(f), 0, "still waiting");
+    await leave(f);
+    ticks(6);
+    if (how === "a logout") assert.equal(f.p.isRegistered(), false);
+    assert.equal(opened(f), 0);
+  });
+}
+
+for (const [how, leave] of [
+  ["a socket disconnect", (f) => f.channel.close()],
+  ["requestLogout", (f) => f.p.requestLogout()],
+]) {
+  test(`${how} in the wait: the board never opens`, async (t) => {
+    const f = actor(t, FROM);
+    await walkUp(f);
+    ticks(1);
+    assert.equal(opened(f), 0);
+    f.p.getForcedLogoutTimer().start(0);
+    leave(f);
+    assert.ok(core.World.getRemovePlayerQueue().includes(f.p));
+    ticks(4);
+    assert.equal(f.p.isRegistered(), false);
+    assert.equal(opened(f), 0);
+    assert.deepEqual(cells(f), {});
+  });
+}
+
+for (const type of ["NORMAL", "TELE_TAB"]) {
+  test(`a ${type} teleport in the wait cancels the board before landing`, async (t) => {
+    const f = actor(t, FROM);
+    await walkUp(f);
+    ticks(1);
+    core.TeleportHandler.teleport(f.p, new core.Location(...LUMBRIDGE, 0), core.TeleportType[type], false);
+    assert.ok(f.p.isTeleportingReturn());
+    assert.deepEqual(xy(f), BESIDE);
+    ticks(6);
+    assert.deepEqual(xy(f), LUMBRIDGE);
+    assert.equal(opened(f), 0);
+  });
+}
+
+for (const [how, interrupt, start] of [
+  ["teleport", (p) => p.moveTo(new core.Location(...LUMBRIDGE, 0)), LUMBRIDGE],
+  ["bank", (p) => p.getBank(0).open(), BESIDE],
+]) {
+  test(`a walk on the resolving tick works after a ${how} interrupts the wait`, async (t) => {
+    const f = actor(t, FROM);
+    await walkUp(f);
+    // Interrupt after the Read queues its task but before world sync places a teleported player.
+    // A moveTo between ticks would block walking independently of the board (MovementQueue).
+    const turn = f.p.process.bind(f.p);
+    t.mock.method(f.p, "process", () => { turn(); interrupt(f.p); }, { times: 1 });
+    ticks(1);
+    assert.deepEqual(xy(f), start);
+    if (how === "bank") assert.equal(f.p.getInterfaceId(), 12);
+    await walk(f, start[0] - 2, start[1]);
+    ticks(1);
+    assert.equal(opened(f), 0);
+    assert.notDeepEqual(xy(f), start);
+  });
+}
+
+const MAIN_MODAL = (161 << 16) | 16;
+for (const [what, open, intact] of [
+  ...[0, 3].map((type) => [`type ${type} modal`, (p, s) => s.sendSubInterface(MAIN_MODAL, 94, type), (p, s) => s.isSubInterfaceOpen(94)]),
+  ["creation menu", (p, s) => s.sendCreationMenu(new core.CreationMenu("Make?", [core.ItemIdentifiers.LOGS], { execute() {} })),
+    (p, s) => p.getCreationMenu() && s.isSubInterfaceOpen(270)],
+  ["amount prompt", (p, s) => { p.setEnteredAmountAction({ execute() {} }); s.sendEnterAmountPrompt("Amount?"); }, (p) => p.getEnteredAmountAction()],
+  ["text prompt", (p, s) => { p.setEnteredSyntaxAction({ execute() {} }); s.sendEnterInputPrompt("Name?"); }, (p) => p.getEnteredSyntaxAction()],
+  ["statement", (p) => Shared.statement(p, "Hello."), (p, s) => s.getChatboxGroupId() === 229],
+  ["options", (p) => Shared.options(p, "Continue?", "Yes", () => {}, "No", () => {}), (p, s) => s.getChatboxGroupId() === 219],
+]) {
+  test(`${what} opened in the wait stays open without the board`, async (t) => {
+    const f = actor(t, FROM);
+    await walkUp(f);
+    ticks(1);
+    const sender = f.p.getPacketSender();
+    open(f.p, sender);
+    assert.ok(intact(f.p, sender));
+    ticks(3);
+    assert.equal(opened(f), 0);
+    assert.ok(intact(f.p, sender));
+  });
+}
+
+test("a second Read as the player arrives opens the board once", async (t) => {
+  const f = actor(t, FROM);
+  await walkUp(f);
+  await click(f);
+  ticks(5);
+  assert.equal(opened(f), 1);
+  assert.equal(f.p.getInterfaceId(), SCOREBOARD);
+});
+
+test("clicks in the wait: a walk is ignored, a second Read opens it once, and the next click works", async (t) => {
+  const f = actor(t, FROM);
+  await walkUp(f);
+  ticks(1);
+  await click(f);
+  await walk(f, 3672, 3222);
+  ticks(3);
+  assert.equal(opened(f), 1);
+  assert.equal(f.p.getInterfaceId(), SCOREBOARD, "still open");
+  assert.deepEqual(xy(f), BESIDE);
+  await walk(f, 3672, 3222);
+  ticks(2);
+  assert.equal(f.p.getInterfaceId(), -1);
+  assert.notDeepEqual(xy(f), BESIDE);
+});
+
+for (const [how, open, group] of WINDOWS) {
+  test(`${how} opened in the wait stays open, and Escape leaves nothing behind`, async (t) => {
+    const f = actor(t, FROM);
+    await walkUp(f);
+    ticks(1);
+    await open(f);
+    // Process the widget after Read has scheduled its wait, before the next world tick runs it.
+    if (open === equipmentStats) f.c.processTurnPackets();
+    assert.equal(f.p.getInterfaceId(), group);
+    ticks(3);
+    assert.equal(opened(f), 0);
+    assert.equal(f.p.getInterfaceId(), group);
+    await send(f, { type: "interface_close" });
+    ticks(1);
+    assert.equal(f.p.getInterfaceId(), -1);
+    assert.equal(f.p.getPacketSender().getVarbit(BUSY_VARBIT), 0);
+    assert.equal(f.p.getStatus(), core.PlayerStatus.NONE);
   });
 }
 

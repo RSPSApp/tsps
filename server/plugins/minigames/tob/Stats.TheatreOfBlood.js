@@ -23,6 +23,7 @@
  */
 
 const Shared = require("./Shared.TheatreOfBlood");
+const ArriveDelay = require("../../objects/ArriveDelay");
 
 const ATTR_STATS = "tob:stats";
 /** Kept as they were: older saves and the quests read them. */
@@ -276,6 +277,41 @@ function openScoreboard(event) {
   return true;
 }
 
+// World processes tasks before answering logout requests. Cancel just this pending Read at dispatch.
+const pendingReads = new WeakSet();
+
+function cancelReadOnLogout({ player, packet }) {
+  if (packet.type === "logout") pendingReads.delete(player);
+}
+
+function canOpenBoard(player) {
+  const { World } = Shared.core();
+  const sender = player.getPacketSender();
+  return player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+    && !World.getRemovePlayerQueue().includes(player)
+    && (player.getSession()?.getChannel() == null || World.isPlayerSessionConnected(player))
+    && !player.isTeleportingReturn() && player.getForceMovement() == null
+    && !(player.getInterfaceId() > 0) && !sender.hasModalInterface() && !sender.hasInputPrompt();
+}
+
+/** 231/409: last step t10756, board t10758. Only a successful delayed Read takes the tick's input. */
+function readScoreboard({ player }) {
+  if (!Shared.inVerSinhaza(player.getLocation())) return false;
+  const core = Shared.core();
+  if (ArriveDelay.isDelayed(core, player) || !canOpenBoard(player)) return true;
+  if (!player.getMovementQueue().didMovePreviousCycle()) return openScoreboard({ player });
+
+  const start = player.getLocation().clone(), serial = player.getTeleportSerial(), area = player.getPrivateArea();
+  pendingReads.add(player);
+  Shared.later(player, 1, () => {
+    if (!pendingReads.delete(player) || !canOpenBoard(player) || !player.getLocation().equals(start)
+      || player.getTeleportSerial() !== serial || player.getPrivateArea() !== area) return;
+    ArriveDelay.ignoreInputNow(core, player);
+    openScoreboard({ player });
+  });
+  return true;
+}
+
 function clickTab({ player, buttonId }) {
   player.getPacketSender().sendVarbit(TAB_VARBIT, (buttonId & 0xffff) - TAB_FIRST);
   sendScoreboard(player);
@@ -294,7 +330,9 @@ module.exports = function registerTheatreStats(api) {
   api.onCustomEvent("npc-dialogue:choice", shroudChoice);
   api.onCustomEvent("npc-dialogue:action", shroudHanded);
   for (let tier = 1; tier <= SHROUD_NAMES.length; tier++) api.onItemAction(`Sinhaza shroud tier ${tier}`, { Change: changeShroud });
-  Shared.onObject(api, SCOREBOARDS, openScoreboard);
+  api.onCustomEvent("player:input", cancelReadOnLogout);
+  ArriveDelay.ignoreInputWhenDue(api);
+  Shared.onObject(api, SCOREBOARDS, readScoreboard);
   for (let component = TAB_FIRST; component < TAB_FIRST + TAB_MODES.length; component++) {
     api.onInterfaceActionButton((SCOREBOARD << 16) | component, clickTab);
   }

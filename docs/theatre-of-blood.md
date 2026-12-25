@@ -292,7 +292,10 @@ The Normal tab, all 26 cells filled, is in [231/409](https://rsprox.net/download
 - **41–46:** attempts, completions and deaths, each Personal then Global.
 - **47–66:** four cells for each party size, one to five: Personal Overall, Personal Challenge, Global Overall, Global Challenge. A size without a time shows "-".
 - Counts have thousands separators ("16,974,465").
+- **Walked up to,** the board opens two ticks after the last step (10756, 10758), after a one-tick wait. Opening it at once from beside it is inferred.
 - Script 2524 `[-1, -1]` and the board come first, in the same tick. No `busy` and no tab varbit is sent. Walking off closes it on the tick of the step (10790).
+
+No public recording shows an interruption in that extra tick. TSPS cancels the read on death, logout, a teleport (even a move to the same tile), a forced move, a change of tile or private area, or if a window, chatbox, creation menu or input prompt is open when the wait ends. Only a successful delayed open ignores that tick's walk or second Read. A cancelled read leaves the next walk alone.
 
 The cache names the cells the same way (`data_a_p`, `data_solo_g_r`) and has one grid for the three tabs, so Entry and Hard use the same order. No public recording shows those tabs or a click on one.
 

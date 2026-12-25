@@ -41,8 +41,11 @@ const { ownsAnywhere } = require("../OwnedItems.Quests");
  *
  * Rewards: 3 Quest points, 1,000 Prayer XP, 1,000 Crafting XP, 750 coins and
  * the enchanted key (the scroll shows the key). The key is Erin's, so it is
- * only handed over when the player does not hold one; a lost key is bought back
+ * only handed over when the player has none anywhere; a lost key is bought back
  * from the silver merchant for 500 coins (the wiki's own post-quest conversation).
+ *
+ * The quest plays its own talks (makinghistory/Talk.MakingHistory.js), which end for
+ * a player taken out of them; their chat heads are makinghistory/ChatHeads.MakingHistory.js.
  *
  * Gaps: the requirements (Priest in Peril and The Restless Ghost) are checked
  * through public quest queries; post-quest treasures are attached in
@@ -50,8 +53,9 @@ const { ownsAnywhere } = require("../OwnedItems.Quests");
  * museum's displays and bookcase are makinghistory/Museum.MakingHistory (Wiki text,
  * no capture); the master-clue condition is
  * answered false; Dron's "North West side of town" wrong answer is a transcript
- * "unavailable" marker and closes silently; the hot/cold Feel messages and a key
- * lost before the journal are not in the capture (transcript and Quest Helper);
+ * "unavailable" marker, answered like the others; the hot/cold Feel messages before the
+ * chest are the transcript's (no public recording feels the key during the quest), and a key
+ * lost before the journal comes back as Quest Helper has it;
  * King Lathas is already in the throne room - the cache spawns
  * npc 9228 there and the client transforms it to 9005 - so the owner-only copy
  * is only spawned when that canonical NPC is missing; the Droalak/Melina
@@ -189,6 +193,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     "wGDach", "TtGPlq", "GYDiBb", "_3oMUw", "EnC65O", "4saBHF",
     "YYdPuz", "CHhMLH", "91qTKK", "xtI1KH", "y0an97", "4gV141", "ngmyqv",
     "rGSYzg", "vuLXYx", "wOkPwO", "VAT5oQ", "UwGEVj", "SlEl4Q",
+    "ptEiOS", // "North West side of town": the Wiki has no answer to it, but any wrong one ends the talk
   ]);
   const DIG_MESSAGE_STEP = "qDSqmk";
   const CHEST_OPENED_MESSAGE_STEP = "CpO-Pc";

@@ -922,3 +922,15 @@ for (const exit of ["continue", "unrelated close", "logout", "reset"]) {
     }
   });
 }
+
+// --- Dron's questions --------------------------------------------------------------------------------------------
+
+test("Dron: a wrong answer, North West side of town among them, gets an insult and ends the talk", async (t) => {
+  const insults = ["Don't waste my time!", "You know nothing!", "Leave me alone!", "Wrong, wrong, wrong!"].map((line) => `Dron: ${line}`);
+  for (const [at, wrong] of [[3, "A steel mace"], [10, "North West side of town"], [10, "North side of the town"], [13, "14"]]) {
+    const f = actor(t, { at: beside(DRON), attributes: { [WARR]: 1 } });
+    const said = await h.converse(f, () => h.talk(f, h.spawn(f, ...DRON)), [...QUIZ.slice(0, at === 3 ? 2 : at), wrong]);
+    assert.ok(insults.includes(said.at(-1)), `${wrong}: ${said.at(-1)}`);
+    assert.equal(f.player.getAttribute(WARR), 1);
+  }
+});

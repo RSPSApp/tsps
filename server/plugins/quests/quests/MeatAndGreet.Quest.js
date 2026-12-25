@@ -48,6 +48,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const ownedCount = require("../meatandgreet/Kebabs.MeatAndGreet");
   const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
+  const { WORDS: LIVE_WORDS, PLAYER_HEADS, LELIA_HEADS, HEADS } = require("../meatandgreet/Lines.MeatAndGreet");
 
   const PAGE = "Meat and Greet";
   const talks = require("../meatandgreet/Talk.MeatAndGreet")(api, PAGE);
@@ -454,7 +455,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         })),
         {
           text: "I think that's perfect!",
-          steps: [said, { ...summary, text: fillPortions(player, summary.text) }, {
+          steps: [said, { ...summary, text: fillPortions(player, summary.text), expression: HEADS.summary }, {
             ...happy,
             options: [happy.options[0], { ...happy.options[1], steps: [...happy.options[1].steps, { type: "action", id: "mag:recipe-menu" }] }],
           }],
@@ -473,7 +474,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
           text: `${WORDS[count][0].toUpperCase()}${WORDS[count].slice(1)}${count === current ? " (current)" : ""}.`,
           steps: [
             { type: "action", id: `mag:set:${name}:${count}` },
-            { player: `Let's try ${amount(count)} of ${name}.` },
+            { player: `Let's try ${amount(count)} of ${name}.`, expression: HEADS.portions },
             { type: "line", speaker: "Emelio", text: count === current ? "That's what we have already. Maybe we should change something else." : "Very well. Anything else?" },
             { type: "action", id: "mag:recipe-menu" },
           ],
@@ -535,11 +536,22 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
   }
 
+  /** The recorded head of a line that data/chathead-animations.json cannot tell from another's. */
+  function headOf({ npcId, step, text }) {
+    if (typeof step?.player !== "string") return undefined;
+    return npcId === LELIA_NPC_ID && LELIA_HEADS[text] ? LELIA_HEADS[text] : PLAYER_HEADS[text];
+  }
+
   /** Line events fire as a run of lines is queued, so state the capture changes as a line appears goes in `before`. */
   function handleLine(event) {
     const { player, npcId, text, step } = event;
     if (typeof text !== "string") return;
     const at = (expected, action) => { if (text === expected) event.before = action; };
+    if (event.playing?.page === PAGE) {
+      if (LIVE_WORDS[text]) event.text = LIVE_WORDS[text];
+      const head = headOf(event);
+      if (head !== undefined) event.expression = head;
+    }
     if (text.includes("[number] portion[s]")) event.text = fillPortions(player, text);
     if (CONNOISSEURS[npcId] && step?.speaker === CONNOISSEUR_SPEAKER) {
       event.speakerId = npcId;

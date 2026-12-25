@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Swan Song",
+  "note": "2026-12-25, Only the eldest Master Crafter sells the Crafting cape, so a player with 99 Crafting can ask the youngest one about the bone seeds. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/skillcapes/Sellers.SkillCapes.js",
+    "server/plugins/items/data/skillcapes.json",
+    "server/tests/skillcapes.test.cjs"
+  ]
+}

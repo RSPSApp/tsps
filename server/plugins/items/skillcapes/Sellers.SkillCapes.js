@@ -61,9 +61,14 @@ function ownsCape(player, cape) {
   return owns(player, [cape.cape, cape.trimmed, cape.worn, cape.trimmedWorn].filter((id) => id !== null));
 }
 
+/**
+ * The master this NPC is, or null. Where several NPCs share the name, `npcIds` says which of them sells: the
+ * eldest Master Crafter (Wiki: the other two have no cape), so the others' talk is left to the quests.
+ */
 function masterFor(event) {
   const name = event.definition?.getName?.() ?? Capes.core.CacheDefinitions.getNpc(event.npcId)?.name;
-  return MASTERS.get(name) ?? null;
+  const master = MASTERS.get(name) ?? null;
+  return master?.npcIds && event.npcId !== undefined && !master.npcIds.includes(event.npcId) ? null : master;
 }
 
 function sellerVariant(event) {

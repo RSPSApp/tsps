@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Path of Glouphrie",
-  "note": "2026-12-24, branch fix/poison-waste-sticky-tar: running over the tar of the Poison Waste Dungeon gives the red \"You accidentally step in some sticky tar!\" and switches run off, on the recorded tick (rsprox.net 1694, revision 226, normal world; rsprox.com 2325d95e5ef64b31aebeca3c6ba4ca78, revision 243, normal world). Its gas jets are still left out: one recorded hit, no damage on the Wiki. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/PoisonWasteDungeon.plugin.js",
-    "server/tests/poison-waste-tar.test.cjs"
-  ]
-}

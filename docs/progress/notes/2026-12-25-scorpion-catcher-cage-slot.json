@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Scorpion Catcher",
-  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: the cage with the scorpion in it takes the slot of the cage that was used, as the recordings send only that slot (rsprox 3f36c1561aa94790844c8031213e9995 t954, t1135, t1236; 5fbe0e5802594c26bc370ccee2875537 t844, t984, t1164). Before, it went to the first free slot, and with two cages held the first of them changed. Verified by server/tests/scorpion-catcher-capture.test.cjs; no client was opened."
-}

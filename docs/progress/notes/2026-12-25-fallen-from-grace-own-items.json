@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Fallen From Grace",
-  "note": "2026-12-25, branch fix/fallen-from-grace-own-items: Keenan's hat, the worn journal and the warning note stay their player's own for as long as they lie there, so every player on the quest finds them, also where another player's copy has lain for a while, or after logging in in the basement or coming down the cathedral's stairs. The journal lies on the half of its table that can be reached. Verified by server/tests/fallen-from-grace-floor-items.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/fallen-from-grace-floor-items.test.cjs"
-  ]
-}

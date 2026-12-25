@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Scorpion Catcher",
-  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: Thormac names the price the player pays (40,000 coins, or 30,000 or 20,000 with the hard or elite Kandarin Diary) in place of the transcript's \"[20,000 / 30,000 / 40,000]\" (Wiki: Thormac, change of 21 April 2016). No public recording shows the talk. Verified by server/tests/qh728-q101.test.cjs; no client was opened."
-}

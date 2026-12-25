@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Prayer",
-  "note": "2026-12-24, branch fix/zealots-robes-on-burying: each worn piece of the Zealot's robes gives a 1.25% chance that a bone buried by hand stays in the inventory, with its experience, as they already did at the altars, the Ectofuntus, the Libation bowl and for ensouled heads (OSRS Wiki, Zealot's robes: \"burying bones\"). Scattered ashes and the bonecrusher's bones are left out, as the Wiki says. The Wiki names no message for a saved bone, so none is sent. Verified by server/tests/prayer-bones.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/Prayer.plugin.js",
-    "server/tests/prayer-bones.test.cjs"
-  ]
-}

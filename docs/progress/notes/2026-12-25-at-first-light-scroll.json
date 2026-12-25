@@ -1,4 +1,0 @@
-{
-  "item": "Quests/At First Light",
-  "note": "2026-12-25, branch fix/at-first-light-rsprox-parity: the completion scroll shows the trimmed fur at zoom 400 and 78,128, its unlock over two lines, and plays jingle 152, as rsprox.com 8c29c7615c86406f91d07e457a63a1a6 tick 1691 and 2355d0975249412583370bd12a5c67a1 tick 2311 do. Verified by server/tests/at-first-light-capture.test.cjs. Task statuses unchanged."
-}

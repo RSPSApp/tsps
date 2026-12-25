@@ -1,8 +1,0 @@
-{
-  "item": "Quests/While Guthix Sleeps",
-  "note": "2026-12-25, Idria at McGrubor's Wood and the two suspects at Draynor are placed for the player as they enter the whole map square, from any side. Before, they were placed only when the player entered it close to them, so whoever walked in from Seers' Village or Lumbridge found nobody. Remaining: rsprox.net 1434, 1693 and 1757 show the two suspects as varbit NPCs 13629 (Shady stranger 13545) and 13632 (Suspicious outsider 13555) that walk about near (3100,3262) and (3104,3256), and Idria at the wood as 13626; here they are still NPCs of the player's own at (3096,3248), (3088,3251) and (2657,3504). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/wgs/Fellowship.WhileGuthixSleeps.js",
-    "server/tests/wgs-quest-npcs-by-square.test.cjs"
-  ]
-}

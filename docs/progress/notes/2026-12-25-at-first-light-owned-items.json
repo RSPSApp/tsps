@@ -1,4 +1,0 @@
-{
-  "item": "Quests/At First Light",
-  "note": "2026-12-25, branch fix/at-first-light-rsprox-parity: Fox's sample, Atza's trimmed fur and Fox's report are given again only when they are gone for good: not carried, banked, in a grave, at Death's Office or on the ground. Fox's first line on the sample is not repeated once it has been taken. Ours: no public recording loses one. Verified by server/tests/at-first-light-items.test.cjs. Task statuses unchanged."
-}

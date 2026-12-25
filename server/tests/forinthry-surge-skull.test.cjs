@@ -146,7 +146,7 @@ test("the worn amulet's Check tells the minutes left, rounded up (rsprox 3394 ti
   Avarice.grant(p);
   p.messages.length = 0;
   assert.deepEqual(await wornCheck(p), ["You have less than 30 mins of Forinthry surge left."]);
-  t.mock.timers.tick(4 * MINUTE + 1200); // as recorded: 25.98 minutes left
+  t.mock.timers.tick(30 * MINUTE - 1_509_500); // as recorded: 25 min 9.5 s left
   assert.deepEqual(await wornCheck(p), ["You have less than 26 mins of Forinthry surge left."]);
   t.mock.timers.tick(24 * MINUTE);
   assert.deepEqual(await wornCheck(p), ["You have less than 2 mins of Forinthry surge left."]);

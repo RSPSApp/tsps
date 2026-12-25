@@ -16,8 +16,15 @@ const WIKI_WORDS = "At least what ever it is";
 const RECORDED_WORDS = "At least whatever it is";
 const START_PROMPT = "Start the A Soul's Bane quest?";
 const STARTING_LINE = "Don't worry. I'll investigate.";
-/** The heads of two lines whose words other quests speak with another head (rsprox 00053d5d ticks 336 and 3376). */
-const PLAYER_HEADS = new Map([["Hi there.", HEAD.HAPPY], ["Thanks.", HEAD.NEUTRAL]]);
+/**
+ * The heads of the player's lines whose words other quests speak with another head: rsprox 00053d5d ticks 336 and 3376,
+ * and rsprox.net 3226 ticks 9406 and 9410 (after the quest).
+ */
+const PLAYER_HEADS = new Map([
+  ["Hi there.", HEAD.HAPPY],
+  ["Thanks.", HEAD.NEUTRAL],
+  ["Hello again. Can you tell me about this training area?", HEAD.NEUTRAL],
+]);
 
 /**
  * Player -> { api, owner, serial, playing, opens, end }: whose the boxes of their last talk are, their teleport serial as it began, what
@@ -147,7 +154,7 @@ function asRecorded(event) {
 /** Last of the line handlers: what they set to follow the line's continue waits for the check, and the next line for the continue. */
 function holdLine(event) {
   if (!ours(event)) return;
-  if (event.playing.page === PAGE) asRecorded(event);
+  asRecorded(event);
   const { player, after } = event;
   event.after = () => {
     if (!over(player)) after?.();

@@ -25,6 +25,10 @@ Two public recordings play the whole quest, both revision 243 on normal worlds, 
 - rsprox.com [00053d5d](https://rsprox.com/recordings/00053d5da5cb4fbdbfb6a77609269945/?from=336&to=535) (13 December 2026, world 503), ticks 336-3381;
 - rsprox.com [ef167fcf](https://rsprox.com/recordings/ef167fcf0e574c6e8a2779b2f3f738b0/?from=1652&to=1851) (20 December 2026, world 524), ticks 1652-4243.
 
+A third, rsprox.net [3226](https://rsprox.net/download/3226) (revision 232, 4 September 2025, normal world 367), shows the rift after
+the quest and nothing of the quest itself: Tolna's talk (ticks 9404-9411), two of the edges without a rope (8891, 9663), three climbs
+down and three up (9999-10006 and 10126-10128, the first), seven of the eight training beasts fought (10751-12956) and the sign (13639).
+
 Where they differ from the recording of the rebuild (`ASoulsBane.bin`) or the Wiki, the two public ones are followed. Not sent,
 though they show it: `busy` (varbit 12393) in every talk, menu and scene; scripts 5931, 917 and 4871; varp 456 at the completion.
 
@@ -90,6 +94,9 @@ again; a finished one leads on. A room's closing scene that was not watched to t
   00053d5d ticks 3215-3231 and ef167fcf ticks 4072-4088; the Wiki says 7) and the north one every 20. The south and north ones
   reach ten tiles and leave a player twelve tiles off alone (ef167fcf ticks 4015-4023); the south one shoots nobody until its
   first hit has landed, and then after 4 ticks. Their bites, which no public recording shows, keep the Wiki's speeds.
+- **checked** After the quest (rsprox.net 3226): Tolna's five lines and their heads, his two tiles' wander, the refusal at the other
+  edges, the climb down and up with its message, the sign's words, and the training beasts' animations, sounds and four-tick pace,
+  none of them shooting. Ours also sends a camera reset as the climb down ends; that recording has none.
 - **open** The burst of rage: the recordings end three of its six loose shots on one tile, with flight
   times that fit other tiles. The tiles are followed; the times are the engine's.
 - **open** The landing tile of the second hole's reaper (13892) is inferred: no recorded player found one there.

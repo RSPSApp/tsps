@@ -3,9 +3,10 @@
 // A Soul's Bane's scenes, talks and scroll as rsprox.com 00053d5da5cb4fbdbfb6a77609269945 (ticks 336-3379, world 503) and
 // ef167fcf0e574c6e8a2779b2f3f738b0 (ticks 1652-4241, world 524) have them, both revision 243 on normal worlds. The numbers below
 // are read from the recordings, which agree on them; each scene's ticks count from its first packet, and from each continue.
+// The rift after the quest is that of rsprox.net 3226 (revision 232, world 367).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, setup, LOC, RIFT, at, near, source, varbit, mounted, visitor, standing, climbDown, click, sent, tick, watch, watchTick, assertFree, each } = require("./helpers/souls-bane-scenes.cjs");
+const { h, setup, LOC, RIFT, at, near, inside, source, varbit, mounted, visitor, standing, climbDown, click, sent, tick, watch, watchTick, assertFree, each } = require("./helpers/souls-bane-scenes.cjs");
 
 before(setup);
 after(h.teardown);
@@ -230,6 +231,53 @@ async function talk(f, npc, pick) {
   }
 }
 
+const spokenBy = (f) => f.trace.flatMap(([, words], index) => words.startsWith("head ")
+  ? [[f.trace.slice(index).find(([, next]) => next.startsWith('"'))[1].slice(1, -1), Number(words.slice(5))]] : []);
+
+test("Tolna after the quest: his five lines and their heads", () => each(async (scope) => {
+  const f = visitor(scope, 13);
+  await talk(f, h.spawn(f, TOLNA, [3309, 3453, 0]));
+  assert.deepEqual(spokenBy(f), [ // rsprox.net 3226 (revision 232, world 367) ticks 9406-9410
+    ["you: Hello again. Can you tell me about this training area?", 588],
+    ["Of course, if you enter the rift next to me, you'll find a large dungeon filled with four kinds of beasts. You will recognise them from the gauntlet in which you helped me.", 591],
+    ["you: OK, I didn't have too many problems beating them before.", 589],
+    ["You might find it harder now! At least one is bound to cause you some sort of threat. Be careful! There isn't much in the way of items or treasure down there, it's purely for practicing your combat!", 591],
+    ["you: Thanks.", 588],
+  ]);
+}));
+
+test("the rift after the quest: its other edges, the climb down and up, and the sign", () => each(async (scope) => {
+  // rsprox.net 3226 (revision 232, world 367) ticks 8886-8891, 10001-10006, 10126-10128 and 13639.
+  const f = visitor(scope, 13);
+  const use = (id, x, y) => f.connection.dispatch([{ type: "object_option", id, x, y, clickType: 1 }]);
+  const said = (from) => f.messages.filter(({ tick: when }) => when >= from).map(({ text, type }) => [text, type]);
+  for (const [id, x, y] of [[13978, 3312, 3452], [13974, 3308, 3451]]) {
+    f.player.moveTo(new h.core.Location(x, y + 1, 0));
+    tick(f, 2);
+    const from = f.tick;
+    await use(id, x, y);
+    tick(f, 3);
+    assert.deepEqual(said(from), [["You need to climb down at the rope.", undefined]]);
+    assert.deepEqual(at(f), [x, y + 1]);
+  }
+  f.player.moveTo(new h.core.Location(...RIFT, 0));
+  tick(f, 2);
+  const from = f.tick + 1;
+  f.trace.length = 0;
+  await climbDown(f, 8);
+  const [climb] = sent(f, from);
+  assert.deepEqual(climb, { 0: ["you face 3310,3452", "camera at 3307,3444,450 100,100", "camera on 3310,3452,25 100,100"], 1: ["you play 3838"], 5: ["you play -1"] });
+  assert.deepEqual([at(f), inside(f)], [[3105, 5280], false]);
+  const up = f.tick;
+  await use(13999, 3105, 5279);
+  tick(f, 4);
+  assert.deepEqual([at(f), said(up)], [[3312, 3450], [["You've returned to the entrance.", undefined]]]);
+  await use(14001, 3311, 3450);
+  tick(f, 2);
+  assert.equal(f.trace.findLast(([, words]) => words.startsWith('"'))[1], "\"The sign has some rough text carved into it: 'Here lies the Dungeon of Tolna! Since the rescue of Tolna from this rift, the monsters"
+    + " below have improved their combat strengths - so beware! Just because you found the monsters easy to kill last time, doesn't mean they will be easy this time!'\"");
+}));
+
 /** Fills the rage bar by hits with the right weapon, as the engine reports them. */
 function enrage(f) {
   const unicorn = standing(f, 1061)[0];
@@ -298,13 +346,7 @@ test("the whole quest: every line has its recorded head, and no other line is sp
   await talk(f, h.spawn(f, TOLNA, [3309, 3453, 0]));
   tick(f, 2);
   assert.equal(h.stage(f), 13);
-  const spoken = {};
-  f.trace.forEach(([, words], index) => {
-    if (!words.startsWith("head ")) return;
-    const text = f.trace.slice(index).find(([, next]) => next.startsWith('"'))[1].slice(1, -1);
-    spoken[text] = Number(words.slice(5));
-  });
-  assert.deepEqual(spoken, HEADS);
+  assert.deepEqual(Object.fromEntries(spokenBy(f)), HEADS);
 
   // The scroll: rsprox 00053d5d tick 3379 and ef167fcf tick 4241.
   const scroll = (child) => (153 << 16) | child;

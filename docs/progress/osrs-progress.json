@@ -18356,7 +18356,7 @@
             "searchHints": [
               "text:Recruitment Drive"
             ],
-            "verifiedCommit": "2301782e54816996f9f57deb97f3e70d55710cee",
+            "verifiedCommit": "6cde1dbcdb03c55bef9909f2558ba78ce7134f23",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -18504,7 +18504,7 @@
                 ],
                 "uncovered": [
                   "69 of the transcript's 176 lines have their recorded head and breaks. The other 107 are in no public recording and keep the default head: 49 of Sir Tiffy's first talk (mostly under \"Testing...?\" and \"Organisation...?\"), 24 of Sir Ren's, 13 of Miss Cheevers' hints, 6 of Sir Spishyus' later talks and 1 on his bridge, 5 of Ms. Hynn's fingers and husband riddles, 4 of Sir Amik's, 3 of Lady Table's and 2 of Sir Leye's.",
-                  "A talk broken off by a death, a teleport or a move has no public recording; ours ends there."
+                  "A talk, Ms. Hynn's amount prompt or Sir Ren's lock broken off by a death, a teleport, a move or another box has no public recording; ours ends there."
                 ]
               },
               {

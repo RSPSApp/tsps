@@ -557,8 +557,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
   // leaves it shut.
   PASS_THROUGH_GATES = Object.freeze([
-    // Bernard Holland's back door (The Writing's on the Wall): walked through, shut behind.
-    // holdOpenOnRequest: see requestDoorOpen.
+    // Bernard Holland's front door (The Writing's on the Wall), as recorded live (rev 243), and his back door, which is
+    // taken to work the same: walked through, shut behind. holdOpenOnRequest: see requestDoorOpen.
+    Object.freeze({
+      closed: [[O.DOOR_864, 1785, 3520, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1785, 3520, 0, 1],
+        [O.DOOR_866, 1785, 3521, 0, 2],
+      ],
+      crossY: 3521,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+      holdOpenOnRequest: true,
+    }),
     Object.freeze({
       closed: [[50801, 1788, 3527, 0, 3]],
       opened: [
@@ -3702,7 +3714,8 @@ function requestDoorOpen(event) {
   const ownArea = event.object.getPrivateArea?.() ?? null;
   if (gate?.holdOpenOnRequest && ownArea) {
     // A scene staging the door in its own area: it walks its actors through, and the area takes the leaves with it.
-    swapLocs(gate.closed, gate.opened, ownArea);
+    // Without the leaf that fills the doorway while a player is carried through: it would block the actors' way.
+    swapLocs(gate.closed, gate.opened.filter(([id]) => id !== NAMELESS_DOOR_LEAF_IDS.INVISWALL), ownArea);
     core.Sounds.sendSound(event.player, new core.Sound(gate.openSoundId, 1, 0, 0));
     event.handled = true;
     return;

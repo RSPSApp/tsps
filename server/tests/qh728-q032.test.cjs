@@ -252,6 +252,7 @@ function setup() {
     sendConfig() { return sender; },
     sendJingle() { return sender; },
     getChatboxGroupId: () => -1,
+    isBusyModal: () => false,
     withChatboxOwner: (owner, show) => show(),
     sendSound(id) { synths.push(id); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });

@@ -84,7 +84,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const { createDarkRoom } = require("../enakhraslament/DarkRoom.EnakhrasLament");
   const { createBoneguards } = require("../enakhraslament/Boneguards.EnakhrasLament");
   const { createFallScene } = require("../enakhraslament/FallScene.EnakhrasLament");
-  const { died, aboard } = require("../../world/Landing.js");
+  const { died, taken, aboard, onTheWay } = require("../../world/Landing.js");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createTalkGuard, stays } = require("../enakhraslament/Talk.EnakhrasLament");
   const { chatUp } = require("../enakhraslament/SceneChat.EnakhrasLament");
@@ -625,6 +625,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const askedToSplit = new WeakSet();
   /** Who has a stone of the rubble coming to them this tick. */
   const takingRubble = new WeakSet();
+  /** Left busy by the rubble under a teleport, whose landing ends it. */
+  const busyUntilLanding = new WeakSet();
 
   // ==========================================================================
   // State helpers
@@ -1956,9 +1958,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (placed >= 3) {
         advanceTo(player, STAGE_WALL_BUILT);
         // 4255 and 5347: Enakhra cries out the tick after.
-        const stillThere = aboard(player);
+        const stillThere = aboard(player), notMoved = onTheWay(player);
         TaskManager.submit(new CountdownTask(player, 1, () => {
-          if (!player.isRegistered() || !stillThere() || chatUp(player)) return;
+          if (!player.isRegistered() || !stillThere() || !notMoved() || chatUp(player)) return;
           startTranscript(api, player, ENAKHRA_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-finishing-the-wall");
         }));
       }
@@ -2106,21 +2108,28 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     playFeedback(player, { animation: PICK_UP_ANIMATION });
     player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
     takingRubble.add(player);
-    const stillThere = aboard(player);
+    const stillThere = aboard(player), notMoved = onTheWay(player);
     TaskManager.submit(new CountdownTask(player, 1, () => {
       takingRubble.delete(player);
       if (!player.isRegistered()) return;
-      player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
-      if (!stillThere()) return;
+      // Busy belongs to a teleport cast, or a screen opened, since the click: each ends it itself, but for the teleports
+      // that never send it.
+      if (player.isTeleportingReturn()) busyUntilLanding.add(player);
+      else if (!player.getPacketSender().isBusyModal()) player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
+      if (taken(player) || !stillThere() || !notMoved()) return;
       if (chatUp(player)) { // another chat: the stone stays
         player.performAnimation(new Animation(-1));
         return;
       }
-      const taken = attrNumber(player, ATTR_RUBBLE_TAKEN) + 1;
-      if (taken > RUBBLE_STONES || !give(player, SANDSTONE_5KG, 1)) return;
-      setAttrNumber(player, ATTR_RUBBLE_TAKEN, taken);
-      if (taken === RUBBLE_STONES) player.sendMessage("You take the last block from the rubble."); // rsprox.net 3021, 3406
+      const stones = attrNumber(player, ATTR_RUBBLE_TAKEN) + 1;
+      if (stones > RUBBLE_STONES || !give(player, SANDSTONE_5KG, 1)) return;
+      setAttrNumber(player, ATTR_RUBBLE_TAKEN, stones);
+      if (stones === RUBBLE_STONES) player.sendMessage("You take the last block from the rubble."); // rsprox.net 3021, 3406
     }));
+  }
+
+  function rubbleTeleportLanded({ player }) {
+    if (busyUntilLanding.delete(player)) player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
   }
 
   function investigateBrazier(event) {
@@ -2499,6 +2508,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onItemOnItem(handleItemOnItem);
   api.onCustomEvent("interface:closed", splitQuestionClosed);
+  api.onCustomEvent("teleport:landed", rubbleTeleportLanded);
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnNpc(handleItemOnNpc);
   api.onSpellOnNpc(handleSpellOnNpc);

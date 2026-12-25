@@ -41,19 +41,16 @@ test('outside a scene each of those clicks does what it says', async (t) => {
   assert.equal(amount(other, I.LEATHER_BOOTS), 0, 'an item dropped');
 });
 
-/**
- * What comes a tick after its click -> [where, how it starts, what has come, all of it, nothing, what comes to one whose
- * teleport has begun: they stand there a few ticks more].
- */
+/** What comes a tick after its click -> [where, how it starts, what has come, all of it, nothing]. */
 const TIMED = {
   'a stone from the rubble': [{ stage: 18, at: [3108, 9294, 1] }, (f) => h.dispatch(f, { type: 'object_option', id: 11040, x: 3108, y: 9295, clickType: 1 }),
-    (f) => [amount(f, I.SANDSTONE_5KG_), Number(f.player.getAttribute(`${Q}rubble-taken`)) || 0], [1, 1], [0, 0], [1, 1]],
+    (f) => [amount(f, I.SANDSTONE_5KG_), Number(f.player.getAttribute(`${Q}rubble-taken`)) || 0], [1, 1], [0, 0]],
   "Enakhra's cry at the finished wall": [{ stage: 18, at: [3105, 9292, 1], items: () => [I.CHISEL], attributes: { [`${Q}bits`]: WALL_PLACED, [`${Q}wall-taken`]: 2 } },
-    (f) => useOn(f, 11027, [3105, 9291], I.CHISEL), (f) => [f.said.filter(({ who }) => who === 'Enakhra').length], [1], [0], [0]],
+    (f) => useOn(f, 11027, [3105, 9291], I.CHISEL), (f) => [f.said.filter(({ who }) => who === 'Enakhra').length], [1], [0]],
 };
-for (const [name, [scene, start, come, all, none, casting]] of Object.entries(TIMED)) {
+for (const [name, [scene, start, come, all, none]] of Object.entries(TIMED)) {
   test(`${name}: not for one who has left in the tick before it, and once for one who has not`, async (t) => {
-    const LEAVING = { ...TELEPORTS, 'moved away': null, death: die, logout };
+    const LEAVING = { ...TELEPORTS, 'moved away': null, 'moved away and back': null, death: die, logout };
     for (const [label, exit] of Object.entries({ 'no click': null, ...CLICKS, ...LEAVING })) {
       const f = await started(t, { ...scene, async start(actor) {
         equip(actor);
@@ -62,20 +59,47 @@ for (const [name, [scene, start, come, all, none, casting]] of Object.entries(TI
         await start(actor);
       } });
       const early = come(f);
-      if (label === 'moved away') f.player.moveTo(new h.core.Location(...LUMBRIDGE));
+      const at = where(f);
+      if (label.startsWith('moved away')) f.player.moveTo(new h.core.Location(...LUMBRIDGE));
+      if (label === 'moved away and back') f.player.moveTo(new h.core.Location(...at));
       if (exit === die || exit === logout) exit(f);
       else if (exit) await send(f, exit(f));
       if (label === 'logout') f.player.isRegistered = () => false;
-      h.ticks(f, 9);
+      let casting = 0;
+      for (let tick = 0; tick < 9; tick++) {
+        // One whose teleport has begun stands there a few ticks more, and stays busy until it lands.
+        if (f.player.isTeleportingReturn()) { casting++; assert.equal(sent(f, BUSY), 1, `${label}: busy ${tick} ticks into the teleport`); }
+        h.tick(f);
+      }
+      assert.equal(casting >= 2, label in TELEPORTS, `${label}: ${casting} ticks of a teleport`);
       assert.deepEqual(early, none, `${label}: it does not come with the click`);
-      if (label in TELEPORTS) assert.deepEqual(come(f), casting, label);
-      else if (label in LEAVING) assert.deepEqual(come(f), none, label);
+      if (label in LEAVING) assert.deepEqual(come(f), none, label);
       else assert.deepEqual(come(f), all, label);
       assert.equal(sent(f, BUSY) || 0, label === 'logout' ? sent(f, BUSY) || 0 : 0, `${label}: busy`);
       if (label === 'logout') delete f.player.isRegistered;
     }
   });
 }
+
+test('the rubble ends its own busy, and no other', async (t) => {
+  const { TeleportHandler, TeleportType, Location } = h.core;
+  const [scene, start] = TIMED['a stone from the rubble'];
+  const click = async () => { const f = await started(t, { ...scene, start }); assert.equal(sent(f, BUSY), 1); return f; };
+  const stones = (f) => amount(f, I.SANDSTONE_5KG_);
+  // A screen that is busy while it is open.
+  const reading = await click();
+  reading.player.getPacketSender().sendInterface(84).setBusyModal(true);
+  h.ticks(reading, 3);
+  assert.deepEqual([sent(reading, BUSY), stones(reading)], [1, 1], 'the screen is still open');
+  reading.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(sent(reading, BUSY), 0, 'and closed');
+  // A teleport that never sends busy leaves the rubble's on until it lands, and no longer.
+  const leaving = await click();
+  TeleportHandler.teleport(leaving.player, new Location(...VARROCK), TeleportType.LUNAR, false);
+  h.ticks(leaving, 9);
+  assert.ok(near(leaving, VARROCK));
+  assert.deepEqual([sent(leaving, BUSY), stones(leaving)], [0, 0]);
+});
 
 /** An item that is dropped, banked or destroyed while the words before its use are open: [stage, tile, item, opening click]. */
 const HAND_INS = {

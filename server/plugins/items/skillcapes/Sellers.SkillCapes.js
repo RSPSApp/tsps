@@ -63,7 +63,7 @@ function ownsCape(player, cape) {
 
 /**
  * The master this NPC is, or null. Where several NPCs share the name, `npcIds` says which of them sells: the
- * eldest Master Crafter (Wiki: the other two have no cape), so the others' talk is left to the quests.
+ * eldest Master Crafter (Wiki: the other two have no cape), so the others' talk is left to the quests and the guild.
  */
 function masterFor(event) {
   const name = event.definition?.getName?.() ?? Capes.core.CacheDefinitions.getNpc(event.npcId)?.name;

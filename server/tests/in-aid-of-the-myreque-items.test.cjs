@@ -97,6 +97,11 @@ for (const [name, id] of Object.entries(AGAIN)) {
   });
 }
 
+const fill = (player) => { while (player.getInventory().getFreeSlots() > 0) player.getInventory().add(new h.core.Item(I.LOGS, 1), false); };
+const onFloor = (f, id) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getItem().getId() === id);
+const said = (f) => f.messages.map((message) => message.text ?? message);
+const NO_SPACE = "You don't have enough inventory space.";
+
 /** A full pack at each hand-out: nothing is lost and the quest can go on once there is room. */
 const GIVES = {
   "Aurel's stock": [() => I.CRATE, STAGE.WALL_FIXED],
@@ -120,4 +125,18 @@ for (const [name, [id, stays]] of Object.entries(GIVES)) test(`${name}: a full p
   await h.talk(f, h.spawn(f, TALKS[name][1].npc, [here.getX() + 1, here.getY(), here.getZ()]));
   await play(f, TALKS[name]);
   assert.equal(held(f, id()), 1, `asked again with room: ${h.shown(f)?.text}`);
+});
+
+const COINS = 3000;
+test("a waiting Gadderhammer is never the one Aurel sells: a full pack with 3,000 coins keeps them", async (t) => {
+  const f = await open(t, TALKS["a waiting Gadderhammer"], (player) => {
+    player.getInventory().add(new h.core.Item(I.COINS, COINS), false);
+    fill(player);
+  });
+  for (let i = 0; i < 12 && h.shown(f); i++) {
+    assert.notEqual(h.shown(f).who, "menu", h.shown(f).text);
+    await h.continueLine(f);
+  }
+  assert.deepEqual([held(f, I.COINS), held(f, I.GADDERHAMMER), varbit(f, VARBIT.WARHAMMER_GIVEN)], [COINS, 0, 0]);
+  assert.ok(said(f).includes(NO_SPACE));
 });

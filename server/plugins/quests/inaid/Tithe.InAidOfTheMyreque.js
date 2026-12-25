@@ -63,6 +63,7 @@ const MUSIC_VAMPYRE_ASSAULT = 678; // "vanstrom" = Vampyre Assault, the store fi
 const CAMERA_RATES = Object.freeze({ rate: 100, rate2: 100 }); // t2211
 
 const HAMMER_PRICE = 3000; // the Aurel page's recovery price
+const NO_SPACE = "You don't have enough inventory space.";
 
 // The Castle Drakan scene (t2210): an instance of the castle, source chunk from the rebuild's zone.
 const CASTLE = Object.freeze({
@@ -640,6 +641,7 @@ module.exports = function attachTithe(context) {
     const { player } = event;
     if (!varbit(player, VARBIT.WARHAMMER_GIVEN)) {
       event.handled = true; // Ours: no box for a hammer still waiting with Aurel
+      player.sendMessage(NO_SPACE);
       return;
     }
     event.box = { items: [ITEM.GADDERHAMMER] }; // t2610
@@ -744,8 +746,10 @@ module.exports = function attachTithe(context) {
       common.play(player, npcId, V.CITIZENS, undefined, PAGE, npc);
       return true;
     }
-    if (!varbit(player, VARBIT.WARHAMMER_GIVEN) && giveHammer(player)) {
-      // Ours: the hammer that waited for a free slot, handed over with the capture's lines (t2605-t2610).
+    if (!varbit(player, VARBIT.WARHAMMER_GIVEN)) {
+      // Ours: the hammer that waited for a free slot, handed over with the capture's lines (t2605-t2610). Without one it
+      // waits on; it is never the one Aurel sells.
+      giveHammer(player);
       const steps = aftermathSteps();
       common.play(player, npcId, V.ALL_THREE, () => steps.slice(passesAwayIndex(steps) + 1), PAGE, npc);
       return true;

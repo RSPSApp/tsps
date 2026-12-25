@@ -221,6 +221,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const TOLD_LINE = "Now, I need to get things ready for the next slot. Why don't you go and tell Emelio about the good impression his kebabs made.";
   const DONE_LINE = "Right...";
   const CONNOISSEUR_SPEAKER = "[Lucas/Renata/Vincens]";
+  /** The multinpcs (mag_emelio, mag_lucas, mag_renata, mag_vincens) that live names as the head of each of their lines. */
+  const LIVE_HEAD_IDS = { [EMELIO_NPC_ID]: 14061, [NpcIdentifiers.LUCAS]: 14062, [NpcIdentifiers.RENATA]: 14063, [NpcIdentifiers.VINCENS]: 14064 };
   const SCENE_SPEAKERS = { "Colosseum Announcer": ANNOUNCER_NPC_ID, Minotaur: CUTSCENE_MINOTAUR_NPC_ID };
 
   let quest;
@@ -596,12 +598,12 @@ module.exports = function registerMeatAndGreetQuest(api) {
       if (LIVE_WORDS[text]) event.text = LIVE_WORDS[text];
       const head = headOf(event);
       if (head !== undefined) event.expression = head;
+      if (LIVE_HEAD_IDS[npcId] && step?.speaker) {
+        event.speakerId = LIVE_HEAD_IDS[npcId];
+        event.speakerName = CONNOISSEURS[npcId] ?? step.speaker;
+      }
     }
     if (text.includes("[number] portion[s]")) event.text = fillPortions(player, text);
-    if (CONNOISSEURS[npcId] && step?.speaker === CONNOISSEUR_SPEAKER) {
-      event.speakerId = npcId;
-      event.speakerName = CONNOISSEURS[npcId];
-    }
     if (SCENE_SPEAKERS[step?.speaker]) {
       event.speakerId = SCENE_SPEAKERS[step.speaker];
       event.speakerName = step.speaker;

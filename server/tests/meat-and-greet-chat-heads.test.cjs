@@ -181,8 +181,8 @@ async function hear(talk) {
 }
 /** The line up now, with the head it was sent with. */
 function shown(f) {
-  const { who, text } = h.shown(f), player = who === "PLAYER";
-  return { who: player ? "player" : who, text: clean(text), head: f.heads[player ? PLAYER_HEAD : NPC_HEAD] };
+  const { who, text, npcId } = h.shown(f), player = who === "PLAYER";
+  return { npcId, who: player ? "player" : who, text: clean(text), head: f.heads[player ? PLAYER_HEAD : NPC_HEAD] };
 }
 /** The advert's lines, from Lelia's menu to the fight. */
 async function advert() {
@@ -216,6 +216,17 @@ test("lines whose head depends on who hears them, and Emelio's portions", async 
     assert.ok(heard.length > 0, `${name}: ${text}`);
     for (const line of heard) assert.equal(line.head, head, `${name}: ${text}`);
   }
+});
+
+/** `if_setnpchead`: d53c688b24434f6e8f477502f0e8de91 has 14061 on Emelio's 38 lines, 13337, 13807, 13806 and 14064; c610ddfe5d614d4bb1d40b25b10f4007 has 14063. */
+const HEAD_IDS = {
+  "Emelio, first": 14061, "Emelio, started": 14061, "Emelio, the recipe": 14061, "Emelio, the end": 14061, "Lucas, a bad test kebab": 14062, "Renata, the test kebab": 14063,
+  "Vincens, the test kebab used on them": 14064, "the Spice Merchant, first": 13337, "Alba, first": 13807, "Lelia, first": 13806,
+};
+for (const [name, id] of Object.entries(HEAD_IDS)) test(`the NPC whose head live names on each line: ${name}`, async () => {
+  const heard = (await hear(TALKS[name])).filter(({ who }) => who !== "player");
+  assert.ok(heard.length > 0);
+  assert.deepEqual([...new Set(heard.map(({ npcId, who }) => `${npcId} ${who}`))], [`${id} ${name.startsWith("the ") ? "Spice Merchant" : name.split(",")[0]}`]);
 });
 
 test("a line no public recording shows keeps the default head", async () => {

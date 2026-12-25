@@ -665,14 +665,18 @@ test("keyhole: Inspect is a mesbox; the key sets 1982 with its mesbox, stage and
   assert.deepEqual(f.messages.filter((m) => m.text.includes("climb")), [], "no message");
 });
 
-test("Ivan eats when hurt: 2005 down by one with the Wiki's message; with none left he gives up (t3950)", async (t) => {
+test("Ivan eats when hurt: 2005 down by one with live's message; with none left he gives up (t3950)", async (t) => {
   const f = actor(t, { stage: 310, vars: { [VB.FOOD]: 1 } });
   await startRoute2(f);
   const [ivan] = ownedNpcs(f, 4441);
-  ivan.setHitpoints(1);
+  ivan.setHitpoints(30);
   ticks(f, 2);
+  assert.equal(vb(f, VB.FOOD), 1, "not at 30 (2bfb1300 t8333)");
+  ivan.setHitpoints(28);
+  ticks(f, 2);
+  assert.equal(ivan.getHitpoints(), 36, "28 and 8 (2bfb1300 t8349-8362)");
   assert.equal(vb(f, VB.FOOD), 0);
-  assert.ok(f.messages.some((m) => m.text === "Ivan : Urgh, just had too eat some food, I only have 0 left."), JSON.stringify(f.messages));
+  assert.ok(f.messages.some((m) => m.text === "Ivan : Urgh, just had to eat some food, I only have 0 left."), JSON.stringify(f.messages));
   ivan.setHitpoints(1);
   ticks(f, 2);
   assert.equal(ownedNpcs(f, 4441).length, 0, "no food: Ivan leaves");

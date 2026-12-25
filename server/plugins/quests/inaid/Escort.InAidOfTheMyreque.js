@@ -164,6 +164,8 @@ module.exports = function attachEscort(context) {
   const FOLLOWER_VARP = 447; // follower_npc = (4441 << 16) | index (t3483), -1 when it ends
   const MIST_FADE_TICKS = 9; // mist_disappear 1262 nine ticks after it appears (t3577 -> 3586), gone a tick later
   const MIST_FADE = 1262;
+  /** By his health bar he eats at 28 of his 40 hitpoints or less, not at 30, and gets 8 back (2bfb1300 t8325-8362); seq 829. */
+  const IVAN_EATS_AT = 28, IVAN_BITE = 8, IVAN_EATS = 829;
   /** His hardest recorded hit (f46dc501 t7309, 2bfb1300 t8304), what his 30 Strength gives. */
   const IVAN_MAX_HIT = 4;
   // A wandering juvinate went for Ivan once 3 tiles from him (second attempt: turned to him at
@@ -445,16 +447,14 @@ module.exports = function attachEscort(context) {
     if (ambush.done || ambushes.get(ambush.player) !== ambush) return;
     const { player, ivan } = ambush;
     if (!ivan?.isRegistered?.()) return;
-    const max = ivan.getMaxHitpoints?.() ?? 0;
-    // Ours: the capture shows no hitpoints; he eats below half (Wiki: "if his health gets too low").
-    if (max > 0 && ivan.getHitpoints() < max / 2) {
-      const food = get(player, VARBIT.IVAN_FOOD);
-      if (food <= 0) return ivanFlees(ambush);
+    const food = get(player, VARBIT.IVAN_FOOD);
+    // Ours: without food he holds out to half his hitpoints (Wiki: "becomes too low"; no public recording).
+    if (food <= 0 && ivan.getHitpoints() < ivan.getMaxHitpoints() / 2) return ivanFlees(ambush);
+    if (food > 0 && ivan.getHitpoints() <= IVAN_EATS_AT) {
       state.set(player, VARBIT.IVAN_FOOD, food - 1);
-      // Ours: a bite heals a quarter of his hitpoints (no source for the amount).
-      ivan.heal(Math.ceil(max / 4));
-      // Wiki wording ("too"); live sent "to" (t3950).
-      player.sendMessage(`Ivan : Urgh, just had too eat some food, I only have ${food - 1} left.`);
+      ivan.heal(IVAN_BITE);
+      common.anim(ivan, IVAN_EATS);
+      player.sendMessage(`Ivan : Urgh, just had to eat some food, I only have ${food - 1} left.`);
     }
     engageIvan(ambush);
     Scenes.later(ambush.scene, 1, () => watchIvan(ambush));

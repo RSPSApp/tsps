@@ -3,6 +3,7 @@
 // 'The Guns' counts his lifts aloud: rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 202-1300 (docs/quests/tower-of-life/README.md).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const TheGuns = require("../plugins/npcs/TheGuns.plugin.js");
 const { countLifts } = TheGuns._test;

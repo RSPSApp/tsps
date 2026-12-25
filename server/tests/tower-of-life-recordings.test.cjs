@@ -5,6 +5,7 @@
 // real transcripts: what is compared is what the client is sent.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { ChatTextLayout } = require("../dist/game/model/dialogues/ChatTextLayout");
 const RECORDED = require("./fixtures/tower-of-life-recorded-talks.json");

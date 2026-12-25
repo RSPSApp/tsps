@@ -5,6 +5,7 @@
 // the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const { h, setup, actor, tileOf, WAYS_OUT, CLICKS, done, assertFree, YARD, SETTLE, SCENES, effigy, climb, readTo, past } = require("./helpers/tower-of-life-interruptions.cjs");
 
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");

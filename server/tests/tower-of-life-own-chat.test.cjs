@@ -5,6 +5,7 @@
 // public recording shows it. Real packets, every plugin and the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const { h, setup, actor, tileOf, done, SCENES, climb, effigy, readTo, WAYS_OUT, YARD, SECOND_FLOOR, MACHINES_WORKING } = require("./helpers/tower-of-life-interruptions.cjs");
 
 const CUTSCENE_VARBIT = 542, MINIMAP_VARBIT = 6719, SCARE_VARBIT = 3359;

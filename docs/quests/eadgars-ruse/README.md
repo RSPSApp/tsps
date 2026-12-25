@@ -13,7 +13,7 @@ travel: travel_to
 
 # Eadgar's Ruse
 
-The whole quest was compared with four live runs, below; they agree with each other. The stages before 87 were not played in game (Runs).
+The whole quest was compared with four live runs, below; they agree with each other on every line, menu, chat head and stage. The stages before 87 were not played in game (Runs).
 
 ## Recordings
 
@@ -42,6 +42,11 @@ rsprox.net 738 and 739 (revision 233, September 2025, normal worlds) show the th
 - **fixed** "I'd better not mess around with Eadgar's stew!" belonged to the troll kitchen's Troll Stew (3824), so Eadgar's own fire (3775) dried thistles and cooked food. Now the line is his fire's, with the player's words first, and it leaves the item alone (Wiki: "Using any item on Eadgar's fire"; no public recording).
 - **fixed** Sanfew's menus. Only a player who has started Zogre Flesh Eaters is asked "Ask about Sanfew Serum." or "Ask general questions." first; for everyone else he goes straight on (ecddac52 t3752-3755, bf3b46f2 t10785-10789). His offer of work and "Actually, I don't need to speak to you." are one menu (ecddac52 t415, bf3b46f2 t7339, 0938ca90 t3242).
 - **fixed** A parrot, robe or storeroom key in the bank, on the ground, in a grave or at Death's Office counts as owned: no second one. With a full pack the parrot, the robe and the goutweed land under the player (Wiki), where they were lost and the quest went on. Ours: with a full pack the thistle stays where it grows.
+- **fixed** A player who lost the parrot after Eadgar had seen it could go no further: the hatch gives no second one and he had none. Now he gives it back, as the Wiki says, or asks for space first.
+- **fixed** Eadgar repeated his first talk to a player who had not yet seen the cook ("Not yet." "Well, you should do that then."), and had a passer-by's greeting for one who had not yet fetched the parrot ("Did you get that parrot back?" "Not yet." "Hurry up then."). These two talks and the lost parrot's are missing from the transcript dump; the words are the Wiki's own [dialogue data](https://chisel.weirdgloop.org/dialogue/npcs/Eadgar).
+- **fixed** Everything handed in at the first asking goes on to the potion in the same talk (ecddac52 t2533-2570, bf3b46f2 t9735-9784, 0938ca90 t5541-5582, a1475de8 t4120-4155), where a second talk was needed. He counts in words ("five chickens, ten bundles of grain"), and "I don't have anything." is said for nothing.
+- **fixed** "Anything else I can do for you?" leads to his usual three options (ecddac52 t1168-1172, t2573-2577), not to the scarecrow's questions, no menu or even Sanfew's. The scarecrow's questions stay with the talk about hiding the parrot (Wiki dialogue data).
+- **fixed** His greeting is one of four (Wiki: Transcript:Eadgar; three are recorded: ecddac52 t815, 0938ca90 t3725, a1475de8 t2164).
 - **fixed** The storeroom door (3810) could never be unlocked: Doors.plugin answered its Open before the quest's handler ran. The quest now guards it through `door:toggle`: "You need to find the right key to open this door." until stage 90 with the key, then "You unlock the door." (sound 1631), stage 100, and the player walks through: the door opens onto 3811 with an inviswall on the doorway, carries the opener across and shuts two ticks later (ecddac52 t3381-3383, 0938ca90 t6351). From inside it always lets the player out.
 - **fixed** The eight patrols (4148-4155) walk their LostCity loops, and each one spots a player on its own tile or one or two tiles ahead. In ecddac52 and bf3b46f2 all 11 catches are on its own tile or one or two ahead, and no guard misses a player it should see by that rule.
 - **fixed** Goutweed from the crate was a chat line. It is now an item box (193), as recorded.

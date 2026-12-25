@@ -9,7 +9,7 @@ require("./helpers/clean-hook-log.cjs");
 const { h, PLACES, setup, id, leaveWorld, player, open, watch, goOn, pack, count, dropped, fill, play, useOnItem, useOnLoc } = require("./helpers/eadgars-ruse.cjs");
 const { INTERRUPTIONS, each, send, clicks } = require("./helpers/enlightened-journey-interrupts.cjs");
 
-const PETE = "quest.eadgars_ruse.pete";
+const SUPPLIES = "quest.eadgars_ruse.supplies", PETE = "quest.eadgars_ruse.pete";
 const MESSAGE_BOX = 229, PLAYER_BOX = 217;
 const DRAWERS = [2852, 10049], AT_DRAWERS = [2852, 10050, 1], SPAM = 105;
 const BY_FIRE = [2890, 3676, 0];
@@ -205,6 +205,22 @@ test("a parrot in the bank, a grave, Death's Office or on the ground is still on
   }
 });
 
+test("a parrot lost after Eadgar has seen it is his to give back, once, and with room for it", async (t) => {
+  const f = await open(t, { stage: 50, npc: "EADGAR" });
+  const lines = await play(f);
+  assert.deepEqual(lines.slice(0, 4), [
+    "Eadgar: Oh, it's you. You didn't lose your parrot did you? One flew over here and I managed to capture it.",
+    "player: ...", "Eadgar: That's what I thought. Have it back.", "player: What should I do with this parrot?"]);
+  assert.match(lines.at(-1), /^menu: How are we going to make it look like a human\?/);
+  assert.deepEqual(pack(f), ["DRUNK_PARROT"]);
+
+  const full = player(t, { stage: 50, at: PLACES.EADGAR[0] });
+  fill(full);
+  await h.talk(full, h.spawn(full, h.core.NpcIdentifiers.EADGAR, PLACES.EADGAR[1]));
+  assert.equal((await play(full))[2], "Eadgar: That's what I thought. Clear some space and take it back.");
+  assert.equal(count(full, "DRUNK_PARROT") + dropped(full, "DRUNK_PARROT").length, 0);
+});
+
 test("Tegid gives no second robe to someone who has one banked, dropped or in a grave", async (t) => {
   for (const [where, put] of Object.entries(ELSEWHERE)) {
     const f = player(t, { stage: 60, at: PLACES.TEGID[0] });
@@ -239,6 +255,41 @@ test("with a full pack the parrot, the robe and the goutweed land under the play
   fill(crate);
   await h.clickObject(crate, 3822, [2857, 10074]);
   assert.deepEqual([count(crate, "GOUTWEED"), dropped(crate, "GOUTWEED").length], [0, 1]);
+});
+
+// ---- The hand-in's words
+
+test("Eadgar counts what he is given in words, and says what is missing", async (t) => {
+  const give = async (items, attributes = {}, stage = 70) => (await play(await open(t, { stage, npc: "EADGAR", items, attributes }))).slice(stage === 70 ? 1 : 2, stage === 70 ? 3 : 4);
+  assert.deepEqual(await give(["LOGS", "RAW_CHICKEN", "GRAIN"]), [
+    "player: I have the logs, one chicken, one bundle of grain and no dirty clothes.",
+    "Eadgar: You now need no logs, four chickens, nine bundles of grain and the dirty clothes."]);
+  assert.deepEqual(await give([]), ["player: I don't have anything.",
+    "Eadgar: You now need the logs, five chickens, ten bundles of grain and the dirty clothes."]);
+  // Logs given before are not counted again (1 | 5 chickens | 10 grain), and the last piece ends it.
+  assert.deepEqual(await give(["LOGS", "DIRTY_ROBE"], { [SUPPLIES]: 1 | (5 << 2) | (10 << 5) }), [
+    "player: I have no logs, no chickens, no grain and the dirty clothes.", "Eadgar: That's everything!"]);
+  assert.deepEqual(await give(["RAW_CHICKEN", "RAW_CHICKEN"], {}, 60), [
+    "player: I have no logs, two chickens, no grain and no dirty clothes.",
+    "Eadgar: You now need the logs, three chickens, ten bundles of grain and the dirty clothes."]);
+});
+
+test("after everything but the parrot's hiding place, his usual menu follows \"Anything else I can do for you?\"", async (t) => {
+  const USUAL = "menu: Why do you live so close to the trolls?|What do you have to offer?|No thanks, Eadgar.";
+  for (const [stage, items = []] of [[15], [25], [70], [80], [85], [87], [87, ["FAKE_MAN"]], [90], [100]]) {
+    const f = await open(t, { stage, npc: "EADGAR", items });
+    assert.equal((await play(f)).at(-1), USUAL, `stage ${stage}`);
+    assert.deepEqual((await play(f, ["No thanks, Eadgar."])).slice(1), ["player: No thanks, Eadgar.", "Eadgar: Your loss!"], `stage ${stage}`);
+  }
+  const zoo = await open(t, { stage: 30, npc: "EADGAR" });
+  assert.equal((await play(zoo, ["Where's the zoo?"])).at(-1), USUAL);
+});
+
+test("the two other talks the transcript lacks", async (t) => {
+  assert.deepEqual((await play(await open(t, { stage: 15, npc: "EADGAR" }))).slice(0, 4), ["Eadgar: Oh, it's you. Have you talked to the troll cook yet?",
+    "player: Not yet.", "Eadgar: Well, you should do that then.", "Eadgar: Anything else I can do for you?"]);
+  assert.deepEqual((await play(await open(t, { stage: 85, npc: "EADGAR" }))).slice(0, 4), ["Eadgar: Did you get that parrot back?",
+    "player: Not yet.", "Eadgar: Hurry up then.", "Eadgar: Anything else I can do for you?"]);
 });
 
 // ---- The drawers

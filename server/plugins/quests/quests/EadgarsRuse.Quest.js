@@ -19,7 +19,8 @@
  * hook is gated on this quest's stages.
  *
  * The recorded quest: rsprox.com ecddac52ebfe4430917c02d771fcb34f, bf3b46f2ea5a4bee9c8b8d35a2f84f63 (revision 243) and
- * 0938ca90e1c54e09abfbf0d21f3526e2 (241); docs/quests/eadgars-ruse/README.md has the rest.
+ * 0938ca90e1c54e09abfbf0d21f3526e2 (241); docs/quests/eadgars-ruse/README.md has the rest. The three talks the
+ * transcript lacks are the Wiki's dialogue data (https://chisel.weirdgloop.org/dialogue/npcs/Eadgar).
  * Also: https://github.com/LostCityRS/Content/tree/65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe/scripts/quests/quest_eadgar
  * The storeroom guards (patrols and the sleeping guard's knockout) are in
  * ../eadgarsruse/Storeroom.EadgarsRuse.js. Trollheim Teleport's quest lock is in SpellTeleports.
@@ -161,6 +162,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const RECEIVE_BURNT_MEAT_ACTION_ID = "fQ3BHD";
   /** "No. I lost it.": Eadgar hands over another. */
   const REPLACE_FAKE_MAN_ACTION_ID = "EraMq9";
+  /** The transcript's "missing" talk: Eadgar while he waits for what the player hasn't done yet. */
+  const MISSING_TALK_ACTION_ID = "K0qZqG";
   const CAUGHT_PARROT_ACTION_ID = "ZoqeJ3";
   /** Message steps that are message boxes: {{tbox}} on the Wiki, and recorded for the hatch and the rack. */
   const BOX_ACTION_IDS = new Set([
@@ -171,6 +174,16 @@ module.exports = function registerEadgarsRuseQuest(api) {
     "X2--j3", "1KAhT3", "iagKKh", // Sanfew's requirements
   ]);
 
+  const WAITING_VARIANT = "finding-eadgar-taking-to-eadgar-again-before-talking-to-burntmeat";
+  const SCARECROW_VARIANT = "preparing-the-fake-man-talking-to-eadgar-before-preparing-the-fake-man";
+  const SUPPLIES_VARIANT = "returning-to-eadgar-with-supplies-talking-to-eadgar-with-the-supplies";
+  const AFTER_QUEST_VARIANT = "post-quest-talking-to-eadgar-after-finishing-the-quest";
+  const ANYTHING_ELSE = "Anything else I can do for you?";
+  const HAVE_IT_BACK = "That's what I thought. Have it back.";
+  const NO_ROOM_FOR_PARROT = "That's what I thought. Clear some space and take it back.";
+  const GREETING_PREFIX = "Welcome to Mad Eadgar's!";
+  /** He picks one each time (Transcript:Eadgar; two of them recorded). */
+  const GREETINGS = ["Happiness in a bowl!", "You'll never want to leave!", "We don't serve trolls!", "Serving all day, every day!"];
   const SERUM_OPTION = "Ask about Sanfew Serum.";
   const GENERAL_OPTION = "Ask general questions.";
   const WORK_OPTION = "Have you any more work for me, to help reclaim the circle?";
@@ -187,6 +200,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   const MAX_CHICKENS = 5;
   const MAX_GRAIN = 10;
+  const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  const NOTHING_TO_GIVE = "I don't have anything.";
 
   let quest;
   const storeroom = require("../eadgarsruse/Storeroom.EadgarsRuse")(api);
@@ -291,24 +306,23 @@ module.exports = function registerEadgarsRuseQuest(api) {
   }
 
   function chickenWord(count) {
-    if (count <= 0) return "no chickens";
-    if (count === 1) return "one chicken";
-    return `${count} chickens`;
+    return `${NUMBER_WORDS[count]} chicken${count === 1 ? "" : "s"}`;
   }
 
   function grainWord(count) {
-    if (count <= 0) return "no grain";
-    if (count === 1) return "one bundle of grain";
-    return `${count} bundles of grain`;
+    if (count === 0) return "no grain";
+    return `${NUMBER_WORDS[count]} bundle${count === 1 ? "" : "s"} of grain`;
   }
 
-  /** "I have ..." line, computed before the items are consumed. */
+  /** "I have ..." line, computed before the items are consumed: what the player has of what Eadgar still needs. */
   function describeHeldSupplies(player) {
     const s = supplies(player);
     const logs = !s.logs && logAmount(player) > 0 ? "the logs" : "no logs";
     const chickens = chickenWord(Math.min(countItem(player, RAW_CHICKEN), MAX_CHICKENS - s.chickens));
     const grain = grainWord(Math.min(countItem(player, GRAIN), MAX_GRAIN - s.grain));
     const clothes = !s.clothes && held(player, DIRTY_ROBE) ? "the dirty clothes" : "no dirty clothes";
+    // The Wiki's dialogue data has these words for it, and never this line with four times "no".
+    if ([logs, chickens, grain, clothes].every((part) => part.startsWith("no "))) return NOTHING_TO_GIVE;
     return `I have ${logs}, ${chickens}, ${grain} and ${clothes}.`;
   }
 
@@ -322,14 +336,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
     return `You now need ${logs}, ${chickens}, ${grain} and ${clothes}.`;
   }
 
-  function suppliesReady(player) {
+  function suppliesGiven(player) {
     const s = supplies(player);
-    return (
-      (s.logs || logAmount(player) > 0) &&
-      (s.clothes || held(player, DIRTY_ROBE)) &&
-      s.chickens + countItem(player, RAW_CHICKEN) >= MAX_CHICKENS &&
-      s.grain + countItem(player, GRAIN) >= MAX_GRAIN
-    );
+    return s.logs && s.clothes && s.chickens >= MAX_CHICKENS && s.grain >= MAX_GRAIN;
   }
 
   function consumeSupplies(player) {
@@ -489,7 +498,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function selectEadgarVariant(player, stage) {
     if (stage < STAGE_STARTED) return null; // Troll Stronghold's Eadgar branch owns this
-    if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-eadgar-after-finishing-the-quest";
+    if (stage >= STAGE_COMPLETE) return AFTER_QUEST_VARIANT;
     if (stage >= STAGE_GOT_BURNT_MEAT) {
       return "getting-the-goutweed-talking-to-eadgar-after-getting-access-to-the-storeroom";
     }
@@ -499,20 +508,21 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (stage >= STAGE_GOT_PARROT_BACK) {
       return "returning-to-eadgar-with-supplies-talking-to-eadgar-after-taking-the-parrot-out-from-the-rack";
     }
-    if (stage >= STAGE_NEEDS_PARROT_BACK) return null; // gap: line not in transcript dump
+    if (stage >= STAGE_NEEDS_PARROT_BACK) return WAITING_VARIANT;
     if (stage >= STAGE_NEEDS_POTION) {
       return held(player, TROLL_POTION)
         ? "returning-to-eadgar-with-supplies-talking-to-eadgar-with-the-troll-potion"
         : "returning-to-eadgar-with-supplies-talking-to-eadgar-after-learning-to-make-troll-potion";
     }
     if (stage >= STAGE_NEEDS_ITEMS) {
-      return "returning-to-eadgar-with-supplies-talking-to-eadgar-with-the-supplies";
+      return SUPPLIES_VARIANT;
     }
     if (stage >= STAGE_PARROT_HIDDEN) {
       return "preparing-the-fake-man-talking-to-eadgar-after-putting-the-parrot-under-the-rack";
     }
     if (stage >= STAGE_PLAN_EXPLAINED) {
-      return "preparing-the-fake-man-talking-to-eadgar-before-preparing-the-fake-man";
+      // Lost once he has been shown it, it can be had from nobody else (Wiki: Drunk parrot).
+      return ownsAnywhere(api, player, DRUNK_PARROT) ? SCARECROW_VARIANT : WAITING_VARIANT;
     }
     if (stage >= STAGE_NEEDS_PARROT) {
       return held(player, DRUNK_PARROT)
@@ -520,6 +530,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
         : "finding-eadgar-taking-to-eadgar-again-before-getting-a-parrot";
     }
     if (stage >= STAGE_COOK_FIRST) return "finding-eadgar-taking-to-eadgar-after-talking-to-burntmeat";
+    if (stage >= STAGE_TOLD_ABOUT_COOK) return WAITING_VARIANT;
     return "finding-eadgar-taking-to-eadgar-before-talking-to-burntmeat";
   }
 
@@ -614,7 +625,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (value.includes("spoken to eadgar with the drunk parrot")) {
       return stage >= STAGE_PLAN_EXPLAINED;
     }
-    if (value.includes("not yet given all the supplies")) return !suppliesReady(player);
+    if (value.includes("not yet given all the supplies")) return !suppliesGiven(player);
     if (value.includes("lost the parrot")) return !held(player, DRUNK_PARROT);
     if (value.includes("still has the parrot")) return held(player, DRUNK_PARROT);
     if (value.includes("still has the fake man")) return held(player, FAKE_MAN);
@@ -656,6 +667,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     notice.options = [...notice.options.slice(0, at), ...guarded, ...notice.options.slice(at + 1)];
   }
 
+  const variantSteps = (name) => loadTranscripts(api)?.[PAGE]?.variants?.[name] ?? [];
   const optionOf = (step, text) => step?.options?.find((entry) => entry?.text === text);
 
   /** Transcript:Sanfew offers his serum "If Zogre Flesh Eaters has been partially completed:". */
@@ -681,6 +693,45 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (noNeed) notice.options = [...notice.options, { ...noNeed, steps: [...noNeed.steps, { type: "end" }] }];
   }
 
+  /** Eadgar's usual menu: why he lives there, his stew and "No thanks, Eadgar.". The talk ends with it. */
+  function usualMenu() {
+    const menu = variantSteps(AFTER_QUEST_VARIANT).find((step) => step.type === "choice");
+    return menu ? [menu, { type: "end" }] : [{ type: "end" }];
+  }
+
+  /** The talks the transcript lacks, by stage (https://chisel.weirdgloop.org/dialogue/npcs/Eadgar). */
+  function waitingTalk(stage) {
+    if (stage === STAGE_TOLD_ABOUT_COOK) {
+      return [
+        { npc: "Oh, it's you. Have you talked to the troll cook yet?" },
+        { player: "Not yet." },
+        { npc: "Well, you should do that then." },
+        { npc: ANYTHING_ELSE },
+      ];
+    }
+    if (stage === STAGE_PLAN_EXPLAINED) {
+      return [
+        { npc: "Oh, it's you. You didn't lose your parrot did you? One flew over here and I managed to capture it." },
+        { player: "..." },
+        { npc: HAVE_IT_BACK },
+        ...variantSteps(SCARECROW_VARIANT),
+      ];
+    }
+    return [
+      { npc: "Did you get that parrot back?" },
+      { player: "Not yet." },
+      { npc: "Hurry up then." },
+      { npc: ANYTHING_ELSE },
+    ];
+  }
+
+  /** What Eadgar says to a hand-in: what is still missing or, once nothing is, how to make the potion. */
+  function afterSupplies(player) {
+    if (!suppliesGiven(player)) return [{ npc: describeNeededSupplies(player) }, { npc: ANYTHING_ELSE }];
+    const steps = variantSteps(SUPPLIES_VARIANT);
+    return steps.slice(steps.findIndex((step) => step.text === "That's everything!"));
+  }
+
   // ---------------------------------------------------------------------------
   // Dialogue events
   // ---------------------------------------------------------------------------
@@ -700,16 +751,22 @@ module.exports = function registerEadgarsRuseQuest(api) {
       text = text.replace(/\{\{[^}]*\}\}/g, "");
       event.text = text;
     }
+    const stage = quest.getStage(player);
+    if (event.playing?.page === PAGE && text.startsWith(GREETING_PREFIX)) {
+      event.text = `${GREETING_PREFIX} ${GREETINGS[Math.floor(Math.random() * GREETINGS.length)]}`;
+      return;
+    }
+    if (event.playing?.page === PAGE && text === ANYTHING_ELSE) {
+      // Only his talk about hiding the parrot goes back to the scarecrow's questions.
+      if (stage !== STAGE_PLAN_EXPLAINED) event.steps = usualMenu();
+      return;
+    }
     if (text.startsWith("I have [no/the] logs")) {
       event.text = describeHeldSupplies(player);
       consumeSupplies(player);
+      event.steps = [...afterSupplies(player), { type: "end" }];
       return;
     }
-    if (text.startsWith("You now need [no/the] logs")) {
-      event.text = describeNeededSupplies(player);
-      return;
-    }
-    const stage = quest.getStage(player);
     if (text.startsWith("Goutweed is used as an ingredient in troll cooking")) {
       if (stage === STAGE_STARTED) quest.setStage(player, STAGE_TOLD_ABOUT_COOK);
       return;
@@ -722,14 +779,17 @@ module.exports = function registerEadgarsRuseQuest(api) {
       if (stage < STAGE_PLAN_EXPLAINED) quest.setStage(player, STAGE_PLAN_EXPLAINED);
       return;
     }
+    if (text === HAVE_IT_BACK) {
+      if (freeSlots(player) < 1) event.text = NO_ROOM_FOR_PARROT;
+      else if (!ownsAnywhere(api, player, DRUNK_PARROT)) hand(player, DRUNK_PARROT);
+      return;
+    }
     if (text.startsWith("I hid the parrot under the rack in the troll prison.")) {
       if (stage < STAGE_NEEDS_ITEMS) quest.setStage(player, STAGE_NEEDS_ITEMS);
       return;
     }
     if (text.startsWith("Okay, I'll be back with that soon.")) {
-      if (stage >= STAGE_NEEDS_ITEMS && stage < STAGE_NEEDS_POTION && suppliesReady(player)) {
-        quest.setStage(player, STAGE_NEEDS_POTION);
-      }
+      if (stage === STAGE_NEEDS_ITEMS && suppliesGiven(player)) quest.setStage(player, STAGE_NEEDS_POTION);
       return;
     }
     if (text.startsWith("I've got the troll truth potion.")) {
@@ -764,6 +824,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (BOX_ACTION_IDS.has(stepId)) event.box = { statement: true };
     if (stepId === CAUGHT_PARROT_ACTION_ID) {
       player.getPacketSender().sendSound(CATCH_PARROT_SOUND, 1, 0);
+      return;
+    }
+    if (stepId === MISSING_TALK_ACTION_ID) {
+      event.steps = waitingTalk(quest.getStage(player));
       return;
     }
     if (stepId === COMPLETE_ACTION_ID && npcId === SANFEW_NPC_ID) {

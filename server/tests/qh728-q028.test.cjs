@@ -283,16 +283,12 @@ test("Eadgar's Ruse runs stage 0 to the cache completion value through the regis
   p.items.set(I.DIRTY_ROBE, 1);
   h.talk(p, N.EADGAR);
   h.playThrough(p);
-  assert.equal(stage(), 70);
+  assert.equal(stage(), 80, 'everything handed in at once goes on to the truth potion in the same talk');
   assert.equal(p.items.get(I.LOGS), 0);
   assert.equal(p.items.get(I.RAW_CHICKEN), 0);
   assert.equal(p.items.get(I.GRAIN), 0);
   assert.equal(p.items.get(I.DIRTY_ROBE), 0);
   assert.equal(p.attrs.get('quest.eadgars_ruse.supplies'), 343, 'the packed supply state is persisted');
-
-  h.talk(p, N.EADGAR);
-  h.playThrough(p);
-  assert.equal(stage(), 80, 'the second supply visit teaches the truth potion');
 
   h.npcAction(p, N.THISTLE);
   assert.equal(p.items.get(I.TROLL_THISTLE), 1);

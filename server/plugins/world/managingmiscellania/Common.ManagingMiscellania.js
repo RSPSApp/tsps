@@ -187,7 +187,7 @@ function nextDaysFavour(favourNow, subtraction) {
 /**
  * Pays every day since the last one, up to 30 days after the last visit; or, with `rates.hour`
  * (the current hour, for subjects paid by the hour), every hour since the last, each a full pay
- * and a full day's work. Returns the new kingdom and favour; the input is not changed.
+ * and a full day's work. Returns the new kingdom and favour, and the favour after each day (`steps`); the input is not changed.
  *
  * The days still owed when the pay turns hourly are paid first, as ordinary days (ours: at the ordinary price and the
  * approval as it stood).
@@ -197,7 +197,8 @@ function nextDaysFavour(favourNow, subtraction) {
  */
 function payDays(kingdom, favourNow, day, rt, rates = {}) {
   const hourly = Number.isInteger(rates.hour);
-  if (hourly && !Number.isInteger(kingdom.lastHour)) ({ kingdom, favour: favourNow } = payDays(kingdom, favourNow, day, rt));
+  let steps = [];
+  if (hourly && !Number.isInteger(kingdom.lastHour)) ({ kingdom, favour: favourNow, steps } = payDays(kingdom, favourNow, day, rt));
   const next = { ...kingdom, workers: { ...kingdom.workers } };
   const cap = limits(rt);
   // The workers' pay, scaled ("miscellania:rules"): the same work for a share of the coins.
@@ -215,12 +216,12 @@ function payDays(kingdom, favourNow, day, rt, rates = {}) {
     next.coffer -= coins;
     const effectiveness = Math.floor((paid * 100) / 8333);
     next.points = Math.min(DATA.resourcePointCap, next.points + Math.floor((effectiveness * currentFavour) / 100));
-    if (!fixedFavour) currentFavour = nextDaysFavour(currentFavour, cap.favourSubtraction);
+    if (!fixedFavour) steps.push(currentFavour = nextDaysFavour(currentFavour, cap.favourSubtraction));
   }
   next.lastDay = Math.max(next.lastDay, day);
   if (hourly) next.lastHour = Math.max(next.lastHour ?? rates.hour, rates.hour);
   else delete next.lastHour; // days paid by the day leave no hours to pay
-  return { kingdom: next, favour: currentFavour };
+  return { kingdom: next, favour: currentFavour, steps };
 }
 
 /** floor(workers * inverseCost * points / 2048). */
@@ -335,7 +336,8 @@ function catchUp(player, day = today(), nowMs = Date.now()) {
     { payMultiplier: rule.payMultiplier, approval, hour: rule.periodMs === HOUR_MS ? Math.floor(nowMs / HOUR_MS) : null });
   if (visiting(player, rule)) result.kingdom.lastVisitDay = day;
   save(player, result.kingdom);
-  if (result.favour !== favour(player)) setFavour(player, result.favour);
+  // Live sends every owed day's approval by itself, all in one tick (rsprox 948: 8, 12, 17, 23, 30, 32).
+  for (const step of [...result.steps, result.favour]) if (step !== favour(player)) setFavour(player, step);
   return result.kingdom;
 }
 

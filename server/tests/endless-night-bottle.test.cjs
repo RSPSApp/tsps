@@ -102,7 +102,7 @@ function clock(t) {
   return time;
 }
 
-test("five days owed at the login are paid right after the 24 are taken, as in the recording: 32, 8, 32 in one tick", async (t) => {
+test("five days owed at the login are paid right after the 24 are taken, each day by itself, as in the recording: 32, 8, 12, 17, 23, 30, 32 in one tick", async (t) => {
   const time = clock(t);
   const save = await visitor(t);
   time.days = 5;
@@ -113,7 +113,7 @@ test("five days owed at the login are paid right after the 24 are taken, as in t
   const seen = [], sender = s.player.getPacketSender(), send = sender.sendVarbit.bind(sender);
   t.mock.method(sender, "sendVarbit", (...args) => { if (args[0] === APPROVAL) seen.push(args[1]); return send(...args); });
   await s.ticks(1);
-  assert.deepEqual([[...new Set(seen)], s.approval(), s.said(REMEMBERS)], [[8, 32], 32, true]);
+  assert.deepEqual([[...new Set(seen)], s.approval(), s.said(REMEMBERS)], [[8, 12, 17, 23, 30, 32], 32, true]);
 });
 
 test("a player who was on Miscellania that day has none owed: 8, and the recording's steps one login a day", async (t) => {

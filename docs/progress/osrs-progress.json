@@ -5956,7 +5956,7 @@
                     "visibility": "public",
                     "revision": 229,
                     "captureDate": "2025-02-26",
-                    "worldActivity": "normal world 367",
+                    "worldActivity": "normal world 351",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "An item a guest drops asks first, \"Are you sure you want to put that down in <owner>'s house? If you are expelled you will not be able to recover it.\" (t2696), then \"Put it down.\" or \"Don't put it down.\" (t2698)."

@@ -22,7 +22,7 @@ function createFremennikTrialsState(api) {
   const { startTranscript } = QuestRuntime;
   const { taken } = require("../../world/Landing");
   const { staying } = require("./Talk.FremennikTrials");
-  const { ownsAnywhere } = require("./Owned.FremennikTrials");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const PAGE = "The Fremennik Trials";
   const VARP = 347;
@@ -91,10 +91,10 @@ function createFremennikTrialsState(api) {
   let quest = null;
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-  /** Carried, worn or banked; a bank placeholder is not the item. */
-  const owns = (player, itemIds) => api.core.Bank.owns(player, itemIds);
+  /** Still the player's (carried, worn, banked, in a grave, at Death's Office or an item retrieval service), but not on the ground. */
+  const owns = (player, itemIds) => [].concat(itemIds).some((itemId) => ownsAnywhere(api, player, itemId, { ground: false }));
   /** That, or lying where the player dropped it. */
-  const ownsStill = (player, itemId) => ownsAnywhere(api.core, player, itemId);
+  const ownsStill = (player, itemId) => ownsAnywhere(api, player, itemId);
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
   /** A trial's one-off reward: what does not fit in the inventory goes on the floor (QuestRuntime giveReward). */

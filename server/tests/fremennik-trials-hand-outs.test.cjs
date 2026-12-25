@@ -12,6 +12,7 @@ before(async () => {
   await h.setup(REGIONS, { definitions: true });
   I = h.core.ItemIdentifiers;
   N = h.core.NpcIdentifiers;
+  h.PM.createApi("FremennikTrialsHandOutsTest").onCustomEvent("gravestones:state", (request) => Object.assign(request, stores.get(request.player)));
 });
 after(h.teardown);
 
@@ -80,6 +81,29 @@ for (const [name, make] of Object.entries(HAND_OUTS)) {
     });
   });
 }
+
+/** Player -> what lies in their grave and at Death's Office, for the plugins that ask. */
+const stores = new WeakMap();
+/** Where else one is still the player's. */
+const KEPT = {
+  "in their grave": (f, id) => f.stored.grave = { items: [{ id, amount: 1 }] },
+  "at Death's Office": (f, id) => f.stored.office = [{ id, amount: 1 }],
+  "kept by an item retrieval service": (f, id) => f.player.setAttribute("zulrah:retrieval", { items: [{ id, amount: 1 }], paid: false }),
+};
+test("nobody hands out a second one while the first is in a grave, at Death's Office or kept by an item retrieval service", async () => {
+  for (const [name, make] of Object.entries(HAND_OUTS)) for (const [where, keep] of Object.entries(KEPT)) await each(async (t) => {
+    const { item, setup, npc, picks = [], once, many } = make();
+    if (once || many) return;
+    const f = actor(t, setup);
+    f.stored = { grave: null, office: [] };
+    stores.set(f.player, f.stored);
+    keep(f, item);
+    const coins = amount(f, I.COINS);
+    await talkThrough(f, npc, picks);
+    assert.equal(everywhere(f, item), 0, `${name}, ${where}`);
+    assert.equal(amount(f, I.COINS), coins, `${name}, ${where}`);
+  });
+});
 
 test("a pet rock dropped after the full pack is not handed out twice, and one of another player's does not count", async () => {
   await each(async (t) => {

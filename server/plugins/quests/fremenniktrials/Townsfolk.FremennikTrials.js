@@ -14,7 +14,7 @@
  */
 const QuestRuntime = require("../QuestRuntime");
 const { createTalkGuard } = require("./Talk.FremennikTrials");
-const { ownsAnywhere } = require("./Owned.FremennikTrials");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 const QUEST_KEY = "fremennik_trials";
 const QUEST_PAGE = "The Fremennik Trials";
@@ -206,7 +206,7 @@ const freeSlots = (player) => inventory(player).getFreeSlots();
 const unnoted = (item) => item?.getDefinition?.()?.isNoted?.() !== true;
 const holdsNamed = (player, name) => inventory(player).getValidItems().some((item) =>
   unnoted(item) && String(item.getDefinition?.()?.getName?.() ?? "").toLowerCase() === name);
-const petRockKept = (player) => ownsAnywhere(core, player, core.ItemIdentifiers.PET_ROCK);
+const petRockKept = (player) => ownsAnywhere(api, player, core.ItemIdentifiers.PET_ROCK);
 
 /**
  * Askeladden on Waterbirth after the quest (Transcript:Askeladden): kegs of beer for 700 coins each, and

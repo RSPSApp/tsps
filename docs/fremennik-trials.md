@@ -191,9 +191,10 @@ Ours:
 - A full pack: the pet rock, the golden fleece, Sigli's new talisman and Askeladden's promissory note lie at the player's
   feet. Where the page's own talk asks for room (Sigli's first talisman, Askeladden's note and his rock after the quest),
   nothing is given or taken. The finds and disks of Peer's house stay where they are, and the herring stays raw.
-- What counts as still having one: the pet rock, the promissory note and the chain's items in the pack, the bank or on
-  the ground; the golden fleece and Sigli's talisman in the pack or the bank only, as the Wiki (Golden fleece, Hunters'
-  talisman) has players drop theirs to be given more. Askeladden's rocks after the quest are "as many as you like".
+- What counts as still having one (`OwnedItems.Quests.js`): the pet rock, the promissory note and the chain's items in the
+  pack, the bank, a grave, Death's Office, an item retrieval service or on the ground; the golden fleece and Sigli's
+  talisman the same but for the ground, as the Wiki (Golden fleece, Hunters' talisman) has players drop theirs to be
+  given more. Askeladden's rocks after the quest are "as many as you like".
 - Lalli gives no fleece between Olaf's vote and the end of the quest (Wiki); after it, one costs 1,000 coins.
 - Olaf mid-trial: the long walkthrough the first time (1002236 t3545), the short reminder ("What do I have to do to earn
   your vote ... again?", data `...-talking-to-him-again-afterwards`) once it has been heard (1002313 t642). What switches
@@ -258,7 +259,7 @@ Old saves: `quest.fremennik_trials.merchant` (old M_* steps) converts once, on l
 heard). A converted started save also gets trial state 1. The old key is left untouched.
 
 Wiki: a lost chain item means starting again at Askeladden. With every request heard and no chain
-item held, banked or on the ground, Askeladden sells the note again for another 5,000 gp.
+item left anywhere (see "What counts as still having one"), Askeladden sells the note again for another 5,000 gp.
 
 Ours:
 - An NPC asked before its turn, once Sigli's bowstring phase is past, plays its own talk (no

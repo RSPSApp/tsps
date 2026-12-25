@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: The dose poured on the Queen holds the player for six ticks with busy, and comes from the potion that was used. rsprox.com bd5a527f t9070-9076 (revision 243, normal world). Verified by server/tests/fairytale-ii-pour.test.cjs. Task statuses unchanged."
+}

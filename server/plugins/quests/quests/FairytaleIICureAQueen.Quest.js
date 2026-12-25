@@ -1033,15 +1033,16 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     }
   }
 
-  function consumeEssenceDose(player, itemId) {
+  /** The dose goes from the potion that was used, which stays in its slot. */
+  function consumeEssenceDose(player, slot, itemId) {
     const index = ESSENCE_DOSE_ITEM_IDS.indexOf(itemId);
-    player.getInventory().deleteNumber(itemId, 1);
-    player.getInventory().adds(index < ESSENCE_DOSE_ITEM_IDS.length - 1 ? ESSENCE_DOSE_ITEM_IDS[index + 1] : VIAL_ITEM_ID, 1);
+    const left = index < ESSENCE_DOSE_ITEM_IDS.length - 1 ? ESSENCE_DOSE_ITEM_IDS[index + 1] : VIAL_ITEM_ID;
+    player.getInventory().setItem(slot, new Item(left, 1)).refreshItems();
   }
 
   /** A dose on the sleeping Queen (2415): 75, the pour, her waking; four ticks later 80 (2419). */
   function handlePotionOnQueen(event) {
-    const { player, itemId, objectId, object } = event;
+    const { player, itemId, itemSlot, objectId, object } = event;
     if (objectId !== QUEEN_BED_OBJECT_ID) return;
     if (ESSENCE_DOSE_ITEM_IDS.indexOf(itemId) === -1) return;
     event.handled = true;
@@ -1055,8 +1056,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       player.sendMessage("I should learn how Fairy Nuff wants the potion prepared first.");
       return;
     }
-    if (stage >= STAGE_POTION_USED || Scenes.isPouring(player)) return;
-    consumeEssenceDose(player, itemId);
+    if (stage >= STAGE_POTION_USED || Scenes.isHeld(player)) return;
+    consumeEssenceDose(player, itemSlot, itemId);
     advance(player, STAGE_POTION_USED);
     Scenes.pourPotion(player, object, () => wakeQueen(player));
   }
@@ -1195,7 +1196,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     }
     // 75 lasts only the pour's four ticks; a save left there (cut short, or from before the
     // capture alignment, where 75 played the awakening) has used its dose, so the Queen is awake.
-    if (quest.getStage(player) === STAGE_POTION_USED && !Scenes.isPouring(player)) wakeQueen(player);
+    if (quest.getStage(player) === STAGE_POTION_USED && !Scenes.isHeld(player)) wakeQueen(player);
   }
 
   function handleLogin({ player }) {

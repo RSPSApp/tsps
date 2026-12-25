@@ -304,50 +304,30 @@ module.exports = function createFairytaleIIScenes(api, talks) {
   const POUR_SEQ = () => seq("human_fairy2_kneel_and_pour", 4316);
   const QUEEN_WAKE_SEQ = () => seq("fairy2_queenwake", 4317);
   const AWAKENS_JINGLE = 205; // "fairyqueen awakens" (2415)
-  /** The Queen stands up four ticks after the potion (2415 -> 2419). */
+  /** The Queen stands up four ticks after the potion (2415 -> 2419; bd5a527f t9070 -> t9074); the player is free two later (t9076). */
   const WAKE_TICKS = 4;
-  const pours = new Map();
+  const POUR_TICKS = 6;
 
-  /** Runs `steps` ([tick, fn] after the start) on one task keyed to `state`. */
-  function schedule(state, steps, onDone) {
-    let tick = 0;
-    const last = Math.max(...steps.map(([at]) => at));
-    TaskManager.submit(new (class extends Task {
-      execute() {
-        tick++;
-        for (const [at, fn] of steps) if (at === tick) fn();
-        if (tick >= last) {
-          this.stop();
-          onDone?.();
-        }
-      }
-    })(1, state));
-  }
-
-  /** The player kneels and pours; the sleeping Queen's loc plays her waking (2415), then `onAwake`. */
+  /**
+   * The player kneels and pours; the sleeping Queen's loc plays her waking (2415), then `onAwake`. One cut short (logout,
+   * death, a teleport) still wakes the Queen: the dose is already spent. Ours: no public recording leaves it.
+   */
   function pourPotion(player, bed, onAwake) {
-    if (pours.has(player)) return;
-    const state = { onAwake };
-    pours.set(player, state);
+    if (held.has(player)) return;
+    const scene = hold(player, () => onAwake(player));
     player.performAnimation(new Animation(POUR_SEQ()));
     if (bed) {
       player.setPositionToFace(bed.getLocation());
       player.getPacketSender().sendObjectAnimation(bed, new Animation(QUEEN_WAKE_SEQ()));
     }
     player.getPacketSender().sendJingle(AWAKENS_JINGLE);
-    schedule(state, [[WAKE_TICKS, () => {
-      pours.delete(player);
-      onAwake(player);
-    }]]);
-  }
-
-  /** A pour cut short (logout, death) still wakes the Queen: the dose is already spent. */
-  function endPour(player) {
-    const state = pours.get(player);
-    if (!state) return;
-    pours.delete(player);
-    TaskManager.cancelTasks(state);
-    state.onAwake(player);
+    timeline(player, scene, [
+      [WAKE_TICKS, () => {
+        scene.onCut = null;
+        onAwake(player);
+      }],
+      [POUR_TICKS, () => letGo(player, scene)],
+    ]);
   }
 
   // ==========================================================================
@@ -487,14 +467,13 @@ module.exports = function createFairytaleIIScenes(api, talks) {
   /** Logout or death: every scene ends and the player's flowers go. */
   function endAll(player, logout = false) {
     cut(player, logout);
-    endPour(player);
     leaveField(player);
   }
 
   return {
     walkIn, startRoomPan, isHeld: (player) => held.has(player),
     reach, stealJingle, knockOut,
-    nuffEnchant, pourPotion, isPouring: (player) => pours.has(player),
+    nuffEnchant, pourPotion,
     enterField, leaveField, pickFlower, bloomOf, hasField: (player) => fields.has(player),
     endAll,
     constants: { GROW_TICKS, FIRST_SPROUT_TICKS, WITHER_TICKS, WAKE_TICKS, PAN_END, WAKE_TILES },

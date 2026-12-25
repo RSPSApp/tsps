@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/Charter ships",
+  "note": "2026-12-25, branch fix/paid-rides-interrupted: a charter ship's passenger who logs out, loses the connection or is saved by a server stop on the way is on the deck they paid for when they come back, and a Keldagrim minecart's rider saved by a server stop is where the ride ends, as after a logout. A stop that is called off leaves both there, free to play on. Ours, as on the ferries: no recording of one who left mid-voyage was found, and the Wiki pages don't say. Verified by server/tests/paid-rides-interrupted.test.cjs and in game with a real stop and restart. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/CharterShips.plugin.js",
+    "server/plugins/world/keldagrimminecarts/Ride.KeldagrimMinecarts.js",
+    "server/tests/paid-rides-interrupted.test.cjs"
+  ]
+}

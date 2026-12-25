@@ -16,7 +16,7 @@
  *   steps off beside it.
  * Riding, the player is held still, sits in a cart (the riding stance) and the client shows no
  * weapon, shield or boots (the worn items are untouched). One ride at a time. Logging out mid-ride finishes it (the save is at the
- * destination); a death ends it where the player is, with nothing more taken.
+ * destination), and so does a server stop; a death ends it where the player is, with nothing more taken.
  * Any ride needs The Giant Dwarf started (the Wiki).
  * The station's carts are not in the map: they are placed here.
  */
@@ -37,7 +37,7 @@ const TRAPDOOR_WAIT_TICKS = 10;
 const TRAPDOOR_REACH = 2;
 
 /** Players mid-ride -> their ride. */
-const rides = new WeakMap();
+const rides = new Map();
 /** Players asked by the trapdoor's conductor -> the tile they were asked on; they ride once the talk closes. */
 const trapdoorAsked = new WeakMap();
 /** A rider's tile after the last glide, taken up as the next one starts (or the ride lands). */
@@ -113,6 +113,10 @@ function glide(player, [, onto, [fromX, fromY, startCycle, toX, toY, endCycle, a
   glidingTo.set(player, onto);
 }
 
+function dying(player) {
+  return player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0;
+}
+
 /** The last glide over: on its tile. */
 function settle(player) {
   const onto = glidingTo.get(player);
@@ -135,7 +139,7 @@ function unglide(player) {
 
 /**
  * Plays `steps` (tick -> actions) on the player's ticks from now, the player held still. `land`
- * puts a rider who logs out where the ride ends; `cleanup` runs however it ends.
+ * puts a rider who logs out, or whom a server stop saves, where the ride ends; `cleanup` runs however it ends.
  */
 function run(player, steps, { last, land, cleanup }) {
   const { Task, TaskManager } = Common.core;
@@ -156,7 +160,9 @@ function run(player, steps, { last, land, cleanup }) {
   };
   ride.fastForward = () => {
     if (ride.done) return;
+    if (dying(player)) return ride.abort();
     land();
+    Common.closeFade(player);
     finish();
   };
   ride.abort = () => {
@@ -175,7 +181,7 @@ function run(player, steps, { last, land, cleanup }) {
         ride.fastForward();
         return this.stop();
       }
-      if (player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0) {
+      if (dying(player)) {
         ride.abort();
         return this.stop();
       }
@@ -264,7 +270,8 @@ function depart(player, track, entry = null) {
     land: () => { if (!entry || ride.tick < track.landTick) land(); },
     cleanup: () => {
       cartBack();
-      if (entry && ride.tick >= track.closeTick) entry.arrived();
+      // Not for one who left or died on the way; a rider landed by a server stop hears it in case the stop is called off.
+      if (entry && !dying(player) && player.isLoggingOut?.() !== true && player.isRegistered?.() !== false) entry.arrived();
     },
   });
   return true;
@@ -386,8 +393,14 @@ function logout({ player }) {
   rides.get(player)?.fastForward();
 }
 
+/** A server stop saves the riders without a logout: they finish the ride first, free to play on if it is called off. */
+function finishEveryRide() {
+  for (const ride of [...rides.values()]) ride.fastForward();
+}
+
 function attach(api) {
   api.onServerStartup(placeCarts);
+  api.onServerShutdown(finishEveryRide);
   api.onObjectInteraction("Train cart", { Ride: rideCart });
   api.onObjectInteraction("Trapdoor", { Inspect: inspectTrapdoor, Travel: travelTrapdoor });
   api.onCustomEvent("npc-dialogue:choice", onChoice);

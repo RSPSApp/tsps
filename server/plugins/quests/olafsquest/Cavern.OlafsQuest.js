@@ -550,6 +550,17 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     return true;
   }
 
+  /** The nine Fremennik skeletons, 4491-4499. */
+  const isSkeleton = (npcId) => npcId >= NpcIdentifiers.SKELETON_FREMENNIK && npcId <= NpcIdentifiers.SKELETON_FREMENNIK_9;
+  /** What the drop export has for their key: another quest item of that name, 275. */
+  const EXPORTED_KEY_ID = ItemIdentifiers.KEY;
+
+  /** They leave one key, the quest's own (OA t2474, OB t11199, OE t8294): `dropKey`. */
+  function withoutExportedKey({ npcId, drops }) {
+    if (!isSkeleton(npcId)) return;
+    for (let index = drops.length - 1; index >= 0; index--) if (drops[index].itemId === EXPORTED_KEY_ID) drops.splice(index, 1);
+  }
+
   /** The key only its finder can see, gone after five minutes (OB t11740). */
   function dropKey(player, npc) {
     if (quest().getStage(player) < stages.IN_CAVE) return;
@@ -763,11 +774,9 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   api.onGroundItemPickup(takeWreckage);
   api.onCustomEvent("magic:can-telekinetic-grab", refuseWreckageTelegrab);
   api.onNpcDeathAnimation(ulfricFalls);
+  api.onCustomEvent("npc-drops:roll", withoutExportedKey);
   api.onNpcDeath(({ npc, npcId, killer }) => {
-    // The nine Fremennik skeletons, 4491-4499.
-    if (npcId >= NpcIdentifiers.SKELETON_FREMENNIK && npcId <= NpcIdentifiers.SKELETON_FREMENNIK_9 && killer?.isPlayer?.() === true) {
-      dropKey(killer, npc);
-    }
+    if (isSkeleton(npcId) && killer?.isPlayer?.() === true) dropKey(killer, npc);
   });
 
   return { ULFRIC_ID, itemOnObject, syncVarbits, reset, logout: removeUlfric };

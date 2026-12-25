@@ -9,6 +9,7 @@ require("./helpers/clean-hook-log.cjs");
 const World = require("./helpers/boss-world.cjs");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
+const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
 
 const I = { KEY: 11039, BARREL: 11045, ROPE: 954, MAP: 11034, NOTE: 11036, SPADE: 952, SCIMITAR: 4587, DEFENDER: 12954, GODSWORD: 11802, BREAD: 2309 };
 const V = { FALLS: 3549, ULFRIC: 3539, BUSY: 12393 };
@@ -665,4 +666,20 @@ test("the puzzles mark the player busy from their box to their end", async (t) =
   await walk(left, 2724, 10168);
   tick(left, 2);
   assert.equal(left.log.findLast(([, what]) => what === `varbit ${V.BUSY}`)[2], 0, "a box walked away from lets go too");
+});
+
+// OA t2474, OB t11199, OE t8294: one key, the quest's own.
+test("a skeleton killed for real leaves the quest's key and not the export's, and neither before the cavern", async (t) => {
+  const keys = (p) => core.ItemOnGroundManager.ownedBy(p.getUsername()).map((item) => item.getItem().getId()).filter((id) => id === 275 || (id >= 11039 && id <= 11043));
+  for (const id of [4491, 4495, 4498]) for (const [stage, held, wanted] of [[70, [], 1], [80, [], 1], [70, [I.KEY], 0], [60, [], 0]]) {
+    const p = caver(t, [2740, 10155, 0], { stage, items: held });
+    const skeleton = PM.spawnNpc({ id, x: 2741, y: 10155, z: 0, wanderRadius: 0 });
+    tick(p, 2);
+    skeleton.getCombat().addDamage(p, 40);
+    skeleton.setHitpoints(0);
+    core.TaskManager.submit(new NPCDeathTask(skeleton));
+    tick(p, 8);
+    const left = keys(p);
+    assert.deepEqual([left.length, left.includes(275)], [wanted, false], `${id} at stage ${stage}: ${left}`);
+  }
 });

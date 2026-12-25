@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Olaf's Quest",
+  "note": "2026-12-25, branch fix/olafs-quest-rsprox-parity: the Brine Rat Cavern's skeletons leave one key, the quest's. The drop export's item 275, another quest item called Key, is taken out of their drops. Existing task statuses unchanged."
+}

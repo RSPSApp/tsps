@@ -16,10 +16,15 @@ const [GOLEM, ELISSA, CURATOR] = [6277, 5138, 5214];
 const FAR = [3222, 3222, 0];
 
 let I;
+/** The tile each player's last talk began on, as its events carry it. */
+const lastTalk = new WeakMap();
 before(async () => {
   h.key = KEY;
   await h.setup([[3490, 3090], [2720, 4900], [3257, 3450], [3370, 3430], [3360, 3335], [3222, 3222]]);
   I = h.core.ItemIdentifiers;
+  h.PM.createApi("TheGolemTalks").onCustomEvent("npc-dialogue:line", ({ player, startedOn }) => lastTalk.set(player, startedOn));
+  // Now, while the world has room: what the players of hundreds of talks bring in fills it.
+  for (const { npc } of [UZER, DIGSITE, MUSEUM]) person(...npc);
 });
 after(() => h.teardown());
 
@@ -56,6 +61,12 @@ const LEAVES = [
   ["death", (f) => { f.player.setHitpoints(0); f.player.appendDeath(); }, 8],
   ["logging out", (f) => { h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }); f.player.setRegistered(false); }, 1],
 ];
+/** The same tile in a copy of the map: no step, no teleport. */
+const COPY = ["being put in a copy of the map", (f) => {
+  const [x, y, z] = at(f), area = new h.core.PrivateArea([new h.core.Boundary(x - 9, x + 9, y - 9, y + 9, z)]);
+  area.enter(f.player);
+  assert.equal(f.player.getPrivateArea(), area);
+}, 0];
 /** What only shuts the box. */
 const CLOSES = [
   ["a one-tile walk", (f) => walk(f, 1), 2],
@@ -64,6 +75,20 @@ const CLOSES = [
   ["the run orb", (f) => send(f, { type: "varp_transmit", varpId: 173, value: f.player.isRunningReturn() ? 0 : 1 }), 1],
   ["an emote", (f) => send(f, { type: "widget_action", widgetId: (216 << 16) | 2, groupId: 216, childId: 2, buttonNum: 1, slot: 2 }), 1],
 ];
+/** What another feature may put over the quest's chat, or open where the quest is about to: [name, chatbox, open]. */
+const OTHER = "Something else.";
+const OTHERS = [
+  ["a dialogue of its own", 229, (f) => {
+    packets(f).sendInterfaceRemoval();
+    f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, OTHER)));
+  }],
+  ["a lone message box", 229, (f) => new h.core.StatementDialogue(0, OTHER).send(f.player)],
+  ["a lone NPC's line", 231, (f) => new h.core.NpcDialogue(0, ELISSA, OTHER).send(f.player)],
+  ["a lone player's line", 217, (f) => new h.core.PlayerDialogue(0, OTHER).send(f.player)],
+  ["a lone item box", 193, (f) => new h.core.ItemStatementDialogue(0, I.BUCKET, OTHER).send(f.player)],
+  ["a lone menu", 219, (f) => h.PM.createApi("TheGolemExits").sendMultiChatboxPrompt(f.player, OTHER, "One", () => {}, "Two", () => {})],
+];
+const BY_PACKET = new Set(["a teleport tablet", "a one-tile walk"]);
 const SIDE_TAB = { type: "widget_action", widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 };
 
 /** The clicks still possible on what the player sees: Continue, or each option of a menu. */
@@ -173,7 +198,20 @@ for (const talk of TALKS) {
       boxes++;
       const clicks = clicksOn(first.f), seen = h.shown(first.f).text;
       gone(first.f);
-      for (const [label, leave, ticks] of [...LEAVES, ...CLOSES]) for (const click of clicks) {
+      for (const late of [0, 1]) for (const [label, group, open] of OTHERS) {
+        const where = `${talk[0]}, "${seen}", ${label} over it, continued ${late} ticks on`;
+        const { f } = await openTalk(t, talk, step);
+        const before = progress(f);
+        open(f);
+        h.ticks(f, late);
+        assert.equal(packets(f).getChatboxGroupId(), group, where);
+        await f.connection.dispatch([clicksOn(f)[0]]);
+        h.ticks(f, 3);
+        assert.deepEqual(progress(f), before, where);
+        nothingUp(f, where);
+        gone(f);
+      }
+      for (const [label, leave, ticks] of [...LEAVES, COPY, ...CLOSES]) for (const click of clicks) {
         const where = `${talk[0]}, "${seen}", ${label}`;
         const { f } = await openTalk(t, talk, step);
         const before = progress(f);
@@ -192,6 +230,37 @@ for (const talk of TALKS) {
     t.diagnostic(`${boxes} boxes and menus`);
   });
 }
+
+test("another feature's own box over a talk stays, whatever ends the talk under it", async (t) => {
+  for (const name of ["the start", "the program", "Elissa's letter", "the curator and the demon"]) {
+    const talk = TALKS.find(([entry]) => entry === name);
+    for (const step of [0, 2]) for (const [label, group, open] of OTHERS.slice(1, 5)) {
+      const where = `${name}, step ${step}, ${label}`;
+      const { f } = await openTalk(t, talk, step);
+      const before = progress(f), other = {}, sender = packets(f);
+      const theirs = () => assert.deepEqual([sender.getChatboxGroupId(), sender.getChatboxOwner() === other], [group, true], where);
+      sender.withChatboxOwner(other, () => open(f));
+      theirs();
+      await f.connection.dispatch([clicksOn(f)[0]]);
+      h.ticks(f, 2);
+      theirs();
+      assert.deepEqual(progress(f), before, where);
+      assert.equal(h.shown(f), null, `${where}: the talk is over`);
+    }
+    // A menu of the talk's that comes for a player who has gone closes nothing of theirs either.
+    const { f } = await openTalk(t, talk, 0);
+    const sender = packets(f), other = {};
+    await h.continueLine(f);
+    const startedOn = lastTalk.get(f.player);
+    f.player.moveTo(new h.core.Location(...FAR));
+    sender.withChatboxOwner(other, () => new h.core.StatementDialogue(0, OTHER).send(f.player));
+    const menu = { player: f.player, npcId: talk[1].npc[0], playing: { page: "The Golem", variant: "x" }, startedOn, options: [{ text: "One" }] };
+    h.PM.emitCustomEvent("npc-dialogue:menu", menu);
+    assert.equal(menu.handled, true, name);
+    assert.deepEqual([sender.getChatboxGroupId(), sender.getChatboxOwner() === other], [229, true], `${name}: stale menu`);
+    assert.equal(h.shown(f), null, `${name}: the talk is over`);
+  }
+});
 
 test("a side tab leaves each talk up, and it goes on", async (t) => {
   for (const talk of TALKS) {
@@ -237,7 +306,9 @@ test("a menu asked of a player who was moved away is not opened", (t) => {
   };
   assert.equal(ask(), false);
   f.player.moveTo(new h.core.Location(...FAR));
+  packets(f).sendInterface(220);
   assert.equal(ask(), true);
+  assert.equal(f.player.getInterfaceId(), 220, "a window opened since stays");
 });
 
 // --- The two timed steps -------------------------------------------------------------------------
@@ -252,15 +323,17 @@ function timedActor(t, tile, stage, attributes, items = []) {
 }
 
 test("the bookcase: gone between the search and the find, no notes; back again, one copy", async (t) => {
-  for (const [label, leave] of [...LEAVES, CLOSES[0]]) {
+  for (const late of [0, 1]) for (const [label, leave] of [...LEAVES, COPY, CLOSES[0]]) {
+    if (late && BY_PACKET.has(label)) continue; // a packet of that tick comes after the find
     const f = timedActor(t, [3366, 3333, 0], S.PORTAL, { [LETTER]: 2 });
     await h.dispatch(f, BOOKCASE);
+    h.ticks(f, late);
     await leave(f);
-    h.ticks(f, 8);
-    // A teleport's cast outlasts the search: the player still stands there when the notes turn up.
-    assert.equal(count(f, I.VARMENS_NOTES), label.startsWith("a teleport") ? 1 : 0, label);
-    nothingUp(f, label);
+    // On every tick: a teleport's cast outlasts the search, and no box may open under it.
+    for (let i = 0; i < 8; i++) { h.tick(f); nothingUp(f, `${label}, tick ${late} + ${i}`); }
+    assert.equal(count(f, I.VARMENS_NOTES), 0, label);
     if (label === "logging out") continue;
+    f.player.getPrivateArea()?.leave(f.player, false);
     if (label === "death") h.ticks(f, 10);
     f.player.moveTo(new h.core.Location(3366, 3333, 0));
     h.ticks(f, 2);
@@ -282,14 +355,40 @@ test("the bookcase: Escape, the run orb or a side tab don't end the search", asy
   }
 });
 
+test("the bookcase and the case: whatever opens before the find stays, and nothing is found over it", async (t) => {
+  for (const [name, tile, packet, itemId, found] of [["the bookcase", [3366, 3333, 0], BOOKCASE, () => I.VARMENS_NOTES, 0], ["the case", [3257, 3452, 1], CASE, () => I.STATUETTE, 1]]) {
+    for (const late of [0, 1]) for (const [label, group, open] of OTHERS) {
+      const where = `${name}, ${label}, tick ${late}`;
+      const f = timedActor(t, tile, S.STATUETTE, { [LETTER]: 3 }, [I.DISPLAY_CABINET_KEY]);
+      await h.dispatch(f, packet);
+      h.ticks(f, late);
+      open(f);
+      h.ticks(f, 25);
+      assert.equal(count(f, itemId()), found, where);
+      assert.equal(packets(f).getChatboxGroupId(), group, where);
+      const texts = f.calls.filter((call) => call.name === "sendString").map((call) => call.args[0]);
+      assert.ok(!texts.some((text) => /You find Varmen|You open the cabinet/.test(text)), where);
+      // Closed again before the find, it has still been in the way; the next search finds them.
+      await f.connection.dispatch([clicksOn(f)[0]]);
+      h.ticks(f, 2);
+      nothingUp(f, where);
+      if (found) continue;
+      await h.dispatch(f, packet);
+      h.ticks(f, 3);
+      assert.equal(count(f, itemId()), 1, `${where}: again`);
+    }
+  }
+});
+
 test("the case: gone after the statuette is out, its box doesn't follow; one statuette", async (t) => {
-  for (const [label, leave] of [...LEAVES, CLOSES[0]]) {
+  for (const late of [0, 1]) for (const [label, leave] of [...LEAVES, COPY, CLOSES[0]]) {
+    if (late && BY_PACKET.has(label)) continue; // a packet of that tick comes after the find
     const f = timedActor(t, [3257, 3452, 1], S.STATUETTE, { [LETTER]: 3 }, [I.DISPLAY_CABINET_KEY]);
     await h.dispatch(f, CASE);
+    h.ticks(f, late);
     assert.equal(f.player.getAttribute(RETRIEVED), true);
     await leave(f);
-    h.ticks(f, 8);
-    nothingUp(f, label);
+    for (let i = 0; i < 8; i++) { h.tick(f); nothingUp(f, `${label}, tick ${late} + ${i}`); }
     if (label !== "death") assert.equal(count(f, I.STATUETTE), 1, label);
   }
 });

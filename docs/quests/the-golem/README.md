@@ -142,11 +142,13 @@ stage 5 and the completed quest are ours: no capture opens the journal there.
 ## Leaving half-way
 
 Ours (no public recording). A talk, a menu or a box with something behind it counts only for a living player on the
-tile it opened on. Moved away, dead or gone, they get nothing from the line, option or box still on their screen: no
-stage, item, reward, next line or menu. The bookcase's find and the statuette's box, two ticks after the click, don't
-follow a player who has left; the statuette is theirs already. `server/tests/the-golem-exits.test.cjs` leaves every
+tile it opened on, in the same copy of the map and with no teleport begun since. Moved away, dead or gone, they get
+nothing from the line, option or box still on their screen: no stage, item, reward, next line or menu. Another feature's
+box over a line or a box of the quest's takes its own Continue: the talk is over, and nothing else is closed. The
+bookcase's find and the statuette's box, two ticks after the click, come only to a player who is still there, begins no
+teleport and has had nothing else open since; what is open stays. The statuette is theirs already. `server/tests/the-golem-exits.test.cjs` leaves every
 talk of the quest's page at each line and menu by a move, a teleport spell and tablet, death, a logout, a walk, Escape,
-the run orb and an emote.
+the run orb, an emote, a copy of the map and six kinds of box over it.
 
 ## Recorded differences
 

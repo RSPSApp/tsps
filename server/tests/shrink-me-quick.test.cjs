@@ -238,7 +238,7 @@ function actor(t, at, items = [POTION], { save, dropsShown = true, stage = STAGE
   actors.add(f);
   t.after(() => actors.delete(f));
   ticks(2); // the windows of the login
-  f.heard();
+  f.arrived = f.heard(); // its chat
   screen.drain();
   return f;
 }
@@ -748,6 +748,7 @@ test("the room with the mouse hole gives its line a tick after each step in, onc
 
 test("logging in in the room gives its line once", async (t) => {
   const f = actor(t, [2903, 3467, 0], []), g = actor(t, BESIDE_HOLE, [], { save: f.save() });
+  assert.deepEqual(g.arrived.filter((line) => line === AURA), [AURA]);
   assert.deepEqual(g.screen.drain(), []);
   g.ticks(10);
   assert.deepEqual(g.heard(), []);

@@ -306,7 +306,7 @@ function setup({ combatLevel = 35 } = {}) {
     return event;
   };
   const onNpc = (itemId, npcId, target = spawned.find(npc => npc.id === npcId)) => {
-    const event = { player, itemId, npcId, target, handled: false };
+    const event = { player, itemId, slot: itemId, npcId, target, handled: false };
     for (const handler of itemOnNpc) handler(event);
     return event;
   };

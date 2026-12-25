@@ -1005,7 +1005,7 @@ module.exports = function registerWitchsHouseQuest(api) {
       player.sendMessage(WRONG_MAGNET);
       return;
     }
-    player.getInventory().deleteNumber(MAGNET_ITEM_ID, 1);
+    player.getInventory().deleteAtSlot(event.slot, 1); // the one used: a dropped magnet can be had twice
     api.removeNpc(tracked);
     mouseByPlayer.delete(player);
     quest.setStage(player, STAGE_UNLOCKED_BACK_DOOR);

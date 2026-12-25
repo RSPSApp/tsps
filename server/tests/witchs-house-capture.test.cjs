@@ -416,6 +416,15 @@ test("cheese on the hole: the mouse, the box and the sounds a tick after the rea
   assert.match(box(f), /^You attach the magnet to the mouse's harness\./);
 });
 
+test("of two magnets the one used on the mouse goes", async (t) => {
+  const f = actor(t, { at: [2903, 3467, 0], stage: 2, items: [MAGNET, CHEESE, MAGNET] });
+  await useOnLoc(f, CHEESE, HOLE);
+  until(f, () => own(f).length, "the mouse");
+  await useOn(f, MAGNET, own(f)[0], 2);
+  until(f, () => stage(f) === 3, "the door unlocked");
+  assert.deepEqual(f.player.getInventory().getItems().slice(0, 3).map((item) => (item?.getAmount() > 0 ? item.getId() : null)), [MAGNET, null, null]);
+});
+
 test("dropped cheese brings the mouse too; a player on its tile steps west and the box waits (4df t575-577)", async (t) => {
   const f = actor(t, { at: ON_HOLE, stage: 2, items: [CHEESE] });
   await drop(f, CHEESE);

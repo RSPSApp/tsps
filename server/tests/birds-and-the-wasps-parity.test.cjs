@@ -127,3 +127,30 @@ test("a throw that misses gives no sting, no XP and no sound (t2845, t2964)", as
   assert.ok(!sounds(f).some((id) => id === SOUND.ENRAGE || SOUND.FLY.includes(id)), "no swarm sound");
   assert.equal(h.shown(f), null);
 });
+
+test("a catch is 1.5 Hunter XP, so the whole points shown go 1, 2, 1, 2 from one Catch to the next (t2847-2866, t2948-2982)", async (t) => {
+  const f = catcher(t);
+  const shown = [];
+  let whole = Math.floor(xp(f, Skill.HUNTER));
+  rolls(t, () => 0.4); // caught, not enraged
+  for (let i = 0; i < 6; i++) {
+    // Two Catches of three throws each.
+    if (i % 3 === 0) await click(f, f.swarm);
+    else h.tick(f);
+    const now = Math.floor(xp(f, Skill.HUNTER));
+    shown.push(now - whole);
+    whole = now;
+    if (i % 3 === 2) f.player.setMobileInteraction(null);
+  }
+  assert.deepEqual(shown, [1, 2, 1, 2, 1, 2]);
+  assert.equal(count(f, ITEM.STING), 6);
+  const killers = catcher(t, { stage: 55, id: NPC.KILLER_SWARM, form: VAR.KILLER_1, hunter: 12 });
+  const had = xp(killers, Skill.HUNTER);
+  for (let i = 0; i < 2; i++) {
+    // One throw each.
+    await click(killers, killers.swarm);
+    killers.player.setMobileInteraction(null);
+  }
+  assert.equal(count(killers, ITEM.KILLER_STING), 2);
+  assert.equal(xp(killers, Skill.HUNTER) - had, 5, "2.5 each");
+});

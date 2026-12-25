@@ -6,10 +6,10 @@
  *
  * As the user's capture TheBirdsAndTheWasps (local 1002658, rev 243) has it (909-989, 1021, 2082-2084):
  * - Catch walks to the swarm and follows it; every tick the player is next to it they throw the net (seq 6606), and a
- *   throw that catches (CATCH_LOW) gets one sting, Hunter XP alternating 1 and 2 (killer wasps 2 and 3, Wiki); the
- *   second throw after the swarm stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934,
- *   939 ... 2065; Wiki "catch it twice when the swarm stops moving"); a swarm already still when Catch starts never
- *   doubles (2086-2088). The first catch plays swarm_appear (818), a doubled one after a moving one swarm_attack (819).
+ *   throw that catches (CATCH_LOW) gets one sting and 1.5 Hunter XP (killer wasps 2.5, Wiki); the second throw after the
+ *   swarm stops is doubled (two stings, both XP drops), once a stop (11 of 57 still throws: 934, 939 ... 2065; Wiki
+ *   "catch it twice when the swarm stops moving"); a swarm already still when Catch starts never doubles
+ *   (2086-2088). The first catch plays swarm_appear (818), a doubled one after a moving one swarm_attack (819).
  * - After a while the swarm is enraged: its varbit goes to 2, swarm_buzz_2 (12856), the game's mesbox line and a
  *   message box "The wasps become enraged with you!", and catching stops (observed after 1 to 37 catches). The
  *   enraging throw still catches one sting, and can be the first throw of a Catch (1035, 1045).
@@ -45,10 +45,10 @@ function createWasps(api, common) {
   /** The world tick of each player's last net throw. */
   const thrown = new WeakMap();
 
-  /** The swarms: spawn id -> [its state varbit, its catchable form, its furious form, sting, XP pair, level]. */
+  /** The swarms: spawn id -> [its state varbit, its catchable form, its furious form, sting, XP, level]. */
   const SWARMS = new Map([
-    ...NPC.WASP_SPAWNS.map((id, i) => [id, { varbit: VARBITS.WASP[i], calm: NPC.WASP, furious: NPC.WASP_FURIOUS, sting: ITEM.STING, xp: [1, 2], level: 1 }]),
-    ...NPC.KILLER_SPAWNS.map((id, i) => [id, { varbit: VARBITS.KILLER[i], calm: NPC.KILLER, furious: NPC.KILLER_FURIOUS, sting: ITEM.KILLER_STING, xp: [2, 3], level: 12 }]),
+    ...NPC.WASP_SPAWNS.map((id, i) => [id, { varbit: VARBITS.WASP[i], calm: NPC.WASP, furious: NPC.WASP_FURIOUS, sting: ITEM.STING, xp: 1.5, level: 1 }]),
+    ...NPC.KILLER_SPAWNS.map((id, i) => [id, { varbit: VARBITS.KILLER[i], calm: NPC.KILLER, furious: NPC.KILLER_FURIOUS, sting: ITEM.KILLER_STING, xp: 2.5, level: 12 }]),
   ]);
   const swarmOf = (npc) => SWARMS.get(npc?.getId?.());
   const formFor = (npc, player) => (typeof npc.getContentId === "function" ? npc.getContentId(player) : npc.getId());
@@ -103,9 +103,9 @@ function createWasps(api, common) {
 
   function catchOnce(player, session) {
     const { swarm } = session;
-    const xp = swarm.xp[session.count++ % 2];
+    session.count++;
     player.getInventory().adds(swarm.sting, 1);
-    player.getSkillManager().addExperiences(Skill.HUNTER, xp);
+    player.getSkillManager().addExperiences(Skill.HUNTER, swarm.xp);
   }
 
   function tick(player, session) {

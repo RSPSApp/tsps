@@ -53,6 +53,10 @@
  * The Soul Wars Nomad's imbued masks and helmets (`sw_black_mask*`, `sw_slayer_helm_i*`) are lost the same way and
  * refund their Zeal Tokens (`soul-wars:refund-imbue`; Wiki, Black mask (i): reimbursed the "Zeal Tokens"). The Emir's
  * Arena ones keep today's handling: its imbue is not modelled, so there is nothing to refund.
+ *
+ * Preset copies (untradeable, unbankable; Presets.PvpMode) never become plain items here: one isn't used for a
+ * helmet, a recolour or a scroll imbue, a marked helmet isn't taken apart, and a marked mask's Uncharge gives no
+ * scroll. A Nightmare Zone imbue was paid for in points, so those still come back.
  */
 const CRAFTING_LEVEL = 55;
 const MELEE_NUMERATOR = 7;
@@ -99,6 +103,8 @@ const CHARGED_MASK_NAMES = Array.from({ length: 10 }, (_, i) => `Black mask (${i
 const IMBUED_MASK_NAMES = ["Black mask (i)", ...CHARGED_MASK_NAMES.map((name) => `${name} (i)`)];
 const LEARN_FIRST = "You must first learn how to do this from a Slayer Master.";
 const HELM_LOCKED = "You have not unlocked the ability to combine these items.";
+/** Ours, as the other item plugins say it. */
+const PRESET_TEXT = "Preset items cannot be used for this.";
 
 /** Each form's helmet and black mask gamevals: plain, then the NMZ, Soul Wars and Emir's Arena imbued copies. */
 const FORMS = [
@@ -283,8 +289,24 @@ function isImbueScroll(itemId) {
   return IMBUE_SCROLLS.has(Number(itemId));
 }
 
+/** Preset (and other untradeable or unbankable) copies keep their restrictions; what they are made into would not. */
+function restricted(item) {
+  return item?.isPresetItem?.() === true || item?.isUntradeable?.() === true || item?.isUnbankable?.() === true;
+}
+
+/** The first carried item whose id passes, a plain copy before a restricted one; null without any. */
+function findCopy(inventory, matches) {
+  const copies = inventory.getItems().filter((item) => item && matches(item.getId()));
+  return copies.find((item) => !restricted(item)) ?? copies[0] ?? null;
+}
+
+/** Uses up this very item, not the first of its id: that could be a restricted copy, and the plain one kept. */
+function useUp(inventory, item) {
+  inventory.deleteAtSlot(inventory.getItems().indexOf(item), 1);
+}
+
 function findMask(inventory) {
-  return inventory.getItems().find((item) => item && maskId(item.getId()) != null) ?? null;
+  return findCopy(inventory, (id) => maskId(id) != null);
 }
 
 /** Scroll of imbuing on a black mask or Slayer helmet (Wiki: "Imbuing first"). */
@@ -298,10 +320,16 @@ function imbue(event) {
   const helm = helmetTable().byId.get(targetId);
   const recoloured = helm?.recolour && helm.form.helm === "slayer_helm" ? objId(helm.recolour.item("slayer_helm_i")) : null;
   const result = IMBUED_ITEMS.get(targetId) ?? recoloured;
-  if (result == null) return;
+  const scroll = scrollOnUsed ? usedItem : usedWithItem;
+  if (result == null || !player.getInventory().getItems().includes(scroll)) return;
   event.handled = true;
+  // A preset scroll's imbue would come back as a plain scroll, and a plain scroll never from a preset item.
+  if (restricted(usedItem) || restricted(usedWithItem)) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
   const targetItem = scrollOnUsed ? usedWithItem : usedItem;
-  player.getInventory().deleteNumber(scrollOnUsed ? Number(usedItemId) : Number(usedWithItemId), 1);
+  useUp(player.getInventory(), scroll);
   targetItem.setId(result);
   player.getInventory().refreshItems();
   pluginApi.emitCustomEvent("equipment:changed", { player });
@@ -356,8 +384,14 @@ function assemble(event) {
   const selectedMask = maskOnUsed ? usedItem : maskOnWith ? usedWithItem : null;
   const selectedSlot = maskOnUsed ? usedItemSlot : usedWithItemSlot;
   const mask = selectedMask ?? findMask(inventory);
-  if (!mask || parts.some((part) => !inventory.contains(part))) return;
+  const components = parts.map((part) => findCopy(inventory, (id) => id === part));
+  const scroll = scrollOnUsed ? usedItem : usedWithItem;
+  if (!mask || components.includes(null) || (usingScroll && !inventory.getItems().includes(scroll))) return;
   event.handled = true;
+  if ([mask, ...components].some(restricted) || (usingScroll && restricted(scroll))) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
   if (!helmUnlocked(player)) {
     player.sendMessage(HELM_LOCKED);
     return;
@@ -371,9 +405,9 @@ function assemble(event) {
     : usingScroll ? ItemIdentifiers.SLAYER_HELMET_I_ : imbuedHelmFor(mask.getId());
   const nmzImbued = usingScroll ? null : nmzMark(mask);
   if (selectedMask) inventory.deleteAtSlot(selectedSlot, 1);
-  else inventory.deleteNumber(mask.getId(), 1);
-  for (const part of parts) inventory.deleteNumber(part, 1);
-  if (usingScroll) inventory.deleteNumber(scrollOnUsed ? Number(usedItemId) : Number(usedWithItemId), 1);
+  else useUp(inventory, mask);
+  for (const component of components) useUp(inventory, component);
+  if (usingScroll) useUp(inventory, scroll);
   if (nmzImbued) inventory.add(new pluginApi.core.Item(result, 1, nmzImbued), false);
   else inventory.adds(result, 1);
   inventory.refreshItems();
@@ -396,6 +430,11 @@ function recolour(event) {
   const result = objId(colour.item(helm.form.helm));
   if (result == null) return;
   event.handled = true;
+  // Disassemble gives the head back plain, and gives none back from a preset helmet.
+  if (restricted(usedItem) || restricted(usedWithItem)) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
   if (!varbitSet(player, colour.unlock)) {
     learnFirst(player);
     return;
@@ -417,9 +456,10 @@ function learnFirst(player) {
 function combineRecolour(player, helmItem, helmSlot, base, colour, result) {
   const inventory = player.getInventory();
   const helm = helmetTable().byId.get(Number(helmItem.getId()));
+  const head = findCopy(inventory, (id) => id === colour.headId);
   if (inventory.getItems()[helmSlot] !== helmItem || helm?.base !== base || helm.recolour ||
-    !inventory.contains(colour.headId)) return;
-  inventory.deleteNumber(colour.headId, 1);
+    !head || restricted(head)) return;
+  useUp(inventory, head);
   helmItem.setId(result);
   inventory.refreshItems();
   pluginApi.emitCustomEvent("equipment:changed", { player });
@@ -489,6 +529,10 @@ function disassemble(event) {
   const inventory = player.getInventory();
   const slot = inventory.getItems().indexOf(item);
   if (slot < 0) return true;
+  if (restricted(item)) {
+    player.sendMessage(PRESET_TEXT);
+    return true;
+  }
   const goggles = gogglesRequired(player);
   // Ours: no message is recorded for a full inventory.
   if (inventory.getFreeSlots() < PARTS.length + (goggles ? 1 : 0) + (head != null ? 1 : 0)) {
@@ -552,6 +596,11 @@ function unimbue({ player, item }) {
   const inventory = player.getInventory();
   const slot = inventory.getItems().indexOf(item);
   if (slot < 0) return false;
+  // The Nightmare Zone's points were paid for the preset copy too; a scroll would be a plain one for nothing.
+  if (restricted(item) && item.getMetaValue(IMBUED_BY_NMZ_META) !== true) {
+    player.sendMessage(PRESET_TEXT);
+    return true;
+  }
   pluginApi.sendMultiChatboxPrompt(player, UNCHARGE_TITLE,
     "Yes.", () => removeImbue(player, item, slot),
     "No.", () => {});

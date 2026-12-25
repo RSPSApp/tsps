@@ -787,6 +787,12 @@ Konar's lines are the Wiki's.
 
 - **Below a master's requirements:** the master's line.
 - **Slayer helmet:** the full-inventory line for Disassemble.
+- **Preset copies** (untradeable, unbankable): "Preset items cannot be used for this." for a preset mask, part,
+  scroll of imbuing, recolour's head or helmet used on another item, for Disassemble on a preset helmet and for
+  Uncharge on a preset black mask (i), so none of them becomes a plain item. A preset black mask's imbue paid for
+  in Nightmare Zone points is still refunded; a preset helmet's stays spent, as it can't be taken apart. A clicked
+  preset scroll, head or helmet is always refused. For a clicked preset part or mask the plain copy may be used
+  instead, if there is one; otherwise it is refused too.
 - **Drains:** where the Wiki only says "greatly reduced", unprotected drains take 10% of the level
   per hit.
 - **Gem:** its Activate gives the same answer as Check (live opens the master's chat, recording

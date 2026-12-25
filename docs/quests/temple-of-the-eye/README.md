@@ -22,6 +22,13 @@ looks were checked against the recordings, not against a live client side by sid
 
 Newest first.
 
+- **fixed** With a full inventory the Rift tutorial lost items ([#10361](https://github.com/RSPSApp/tsps/issues/10361)).
+  The workbench used up a fragment without room for its essence; it now stops with the minigame bench's box, "Your
+  inventory is too full to hold any more essence.", and sound 2277 (rsprox.net 566, t761 and t1006, and 1840, t455 and
+  t546; both rev 227, Leagues V). The last fragment needs no free slot (566, t1259-1261). An altar gave the runes and lost
+  the stone; ours, as no recording was found: without room for all it gives it now refuses, with nothing spent. With
+  Rune-picking on, its runes go into a rune pouch that holds them (Wiki: Rune pouch). A death ends the work at the bench
+  and at the rock (ours).
 - **fixed** Escape or a world click during the vision left the player in its copy, locked, tinted
   and with the side tabs closed; every cutscene now keeps them while its chat is up
   ([#7107](https://github.com/RSPSApp/tsps/pull/7107) review).

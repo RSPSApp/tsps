@@ -298,6 +298,11 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
   const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
+  // The portal in the courtyard, which only a finished player is shown (varbit 15464 at 178), and the lobby tile beside
+  // the portal there. No recording has a click on it: the Wiki calls it "the portal back to Gielinor" and the landing is
+  // Shortest Path's (teleportation_portals.tsv); the swirl is the way in's.
+  const COURTYARD_PORTAL = Object.freeze({ id: 61223, x: 2526, y: 7837, z: 0 });
+  const CASTLE_LOBBY_PORTAL_ARRIVAL = Object.freeze({ x: 3162, y: 7711, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
   const SLEPE_PLINTH_VARBITS = [15496, 15492, 15491, 15493, 15495, 15494];
   // A shelf names its books in this order, and `phrase` is how a sentence names one (rsprox 4288 lines 38365-39743:
@@ -5951,6 +5956,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return true;
   }
 
+  /** After the quest, the portal outside the Vampyrium castle leads back to Castle Drakan's lobby. */
+  function leaveVampyrium(event) {
+    const { player, location } = event;
+    if (event.objectId !== COURTYARD_PORTAL.id || location?.x !== COURTYARD_PORTAL.x || location.y !== COURTYARD_PORTAL.y ||
+      location.z !== COURTYARD_PORTAL.z || String(event.option ?? "").toLowerCase() !== "enter" || !quest.isComplete(player)) return false;
+    event.handled = true;
+    enterPortal(player, CASTLE_LOBBY_PORTAL_ARRIVAL, undefined, null);
+    return true;
+  }
+
   function tryCastleReturnPortal(event) {
     const player = event?.player;
     const id = event?.definition?.id ?? event?.objectId;
@@ -9141,6 +9156,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCustomEvent("player:bootstrap-complete", syncTheatreActorsAfterBootstrap);
   api.onObjectInteraction(prayAtCastleShrine);
   api.onObjectInteraction(enterVampyriumPortal);
+  api.onObjectInteraction(leaveVampyrium);
   api.onObjectInteraction(tryCastleReturnPortal);
   api.onObjectInteraction(handleFinalPortal);
   api.onObjectInteraction(handleFinalCastleReturnPortal);

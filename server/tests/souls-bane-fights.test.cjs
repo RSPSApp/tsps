@@ -106,6 +106,54 @@ test("the angry beasts roam as far as recorded, and no farther", async (t) => {
   assert.deepEqual([1060, 1061, 1062, 1065].map((id) => radius(alive(p, id)[0])), [11, 4, 8, 3]);
 });
 
+test("the confusion beasts roam as far as recorded, and no farther", async (t) => {
+  const p = await inRoom(t, 6);
+  assert.deepEqual(alive(p, 1067, 1068, 1069, 1070, 1071).map(radius), [3, 3, 3, 3, 3]);
+});
+
+test("each round of beasts stands in new places, two of them on the corners between the first two", async (t) => {
+  const p = await inRoom(t, 6);
+  const rounds = [];
+  for (let round = 0; round < 5; round++) {
+    const beasts = p.beasts.slice(-5);
+    const [real, first, second, third, fourth] = beasts.map((npc) => npc.born.tile);
+    assert.deepEqual(beasts.map((npc) => npc.born.id), [1067, 1068, 1069, 1070, 1071]);
+    assert.deepEqual(third, [real[0], first[1]]);
+    assert.deepEqual(fourth, [first[0], real[1]]);
+    for (const [x, y] of [real, first, second]) assert.ok(x >= 3049 && x <= 3066 && y >= 5189 && y <= 5204, `${x},${y}`);
+    for (const npc of beasts) {
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        assert.equal(core.RegionManager.blocked(new core.Location(npc.born.tile[0] + dx, npc.born.tile[1] + dy, 0), null), false, `${npc.born.tile} is blocked`);
+      }
+    }
+    rounds.push(JSON.stringify([real, first, second]));
+    beasts[0].setHitpoints(0);
+    const from = now();
+    W.tick(1);
+    if (round < 4) assert.equal(p.beasts.at(-1).born.tick - from, 1, "the next round comes at once");
+    assert.equal(varbit(p, 2014 + round), 1);
+    assert.equal(alive(p, 1068, 1069, 1070, 1071).length, round < 4 ? 4 : 0);
+  }
+  assert.ok(new Set(rounds).size > 1);
+  assert.equal(quest.getStage(p), 7);
+});
+
+test("no beast stands on another in any round", async (t) => {
+  for (let visit = 0; visit < 8; visit++) {
+    const p = await inRoom(t, 6);
+    for (let round = 0; round < 5; round++) {
+      const beasts = p.beasts.slice(-5), tiles = beasts.map((npc) => npc.born.tile);
+      tiles.forEach(([x, y], index) => {
+        for (const [ox, oy] of tiles.slice(index + 1)) assert.ok(Math.abs(x - ox) >= 2 || Math.abs(y - oy) >= 2, JSON.stringify(tiles));
+      });
+      beasts[0].setHitpoints(0);
+      W.tick(1);
+    }
+    p.moveTo(new core.Location(3309, 3452, 0));
+    W.tick(2);
+  }
+});
+
 test("an illusion goes the tick after its eighth hit", async (t) => {
   const p = await inRoom(t, 6);
   const [illusion] = alive(p, 1068);

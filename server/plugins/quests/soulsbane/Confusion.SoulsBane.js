@@ -1,17 +1,18 @@
 /**
- * The room of confusion. Five beasts at a time, only the first of them real: the player's hits on the others do
+ * The room of confusion. Five beasts at a time in new places each round, only the first of them real: the player's hits on the others do
  * nothing (though they still pay experience) and an illusion goes after eight. Each real beast takes the illusions
  * and one of the confusing doors with it; the fifth leaves the last door open. The other doors lead nowhere.
  */
 const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
 
-const ROUNDS = [
-  [[3059, 5190], [3053, 5201], [3062, 5195], [3061, 5201], [3053, 5192]],
-  [[3053, 5196], [3058, 5190], [3057, 5189], [3053, 5190], [3058, 5196]],
-  [[3062, 5189], [3051, 5196], [3063, 5203], [3062, 5196], [3051, 5189]],
-  [[3051, 5200], [3058, 5196], [3064, 5196], [3051, 5196], [3058, 5200]],
-  [[3049, 5195], [3063, 5190], [3059, 5194], [3049, 5190], [3063, 5195]],
-];
+const ROUNDS = 5;
+/** How far a beast roams from its place: 1,100 steps of the recordings' beasts, none farther. */
+const WANDER = 3;
+/** The box they appear in: the outermost places of the recordings' eleven rounds. */
+const PLACES = { x: [3049, 3066], y: [5189, 5204] };
+/** How often three places are drawn before a recorded round is taken instead (rsprox 00053d5d tick 2054). */
+const DRAWS = 50;
+const RECORDED_ROUND = [[3055, 5201], [3062, 5203], [3058, 5194]];
 const DOUBT_HITS = 3;
 const ILLUSION_HITS = 8;
 /** base loc -> its place and the open door it shows. */
@@ -30,22 +31,41 @@ const ANIM = { OPEN: 3071, SCARED: 3837 };
 const BACK = [3057, 5199, 0];
 
 function createConfusionRoom(api, ctx) {
+  const { Location, Misc, RegionManager } = api.core;
   const { S } = ctx;
 
   function prepare(run) {
     const { player } = run;
     const done = ctx.stage(player) >= STAGE.CONFUSION_DONE;
-    run.beasts = done ? ROUNDS.length : 0;
-    for (let door = 0; door < ROUNDS.length; door++) S.setVarbit(player, VARBIT.CONFUSION_DOOR + door, done ? 1 : 0);
+    run.beasts = done ? ROUNDS : 0;
+    for (let door = 0; door < ROUNDS; door++) S.setVarbit(player, VARBIT.CONFUSION_DOOR + door, done ? 1 : 0);
     S.setVarbit(player, VARBIT.CONFUSION_FINAL_DOOR, done ? 1 : 0);
     if (!done) spawnRound(run);
   }
 
+  const within = ([low, high]) => low + Misc.getRandom(high - low);
+  /** Whether a beast, two tiles wide, fits there. */
+  const fits = ([x, y]) => [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].every(([tx, ty]) => !RegionManager.blocked(new Location(tx, ty, 0), null));
+  /** No beast stands on another, not even with a corner: none does in the recordings' eleven rounds. */
+  const apart = (round) => round.every(([x, y], index) => round.slice(index + 1).every(([ox, oy]) => Math.abs(x - ox) >= 2 || Math.abs(y - oy) >= 2));
+
+  /**
+   * The five places of a round, the real beast's first. The real one, the first illusion and the second are drawn at random;
+   * the last two take the other corners of the first pair's rectangle, as in all eleven rounds of rsprox 00053d5d and ef167fcf.
+   */
+  function places() {
+    for (let draw = 0; draw <= DRAWS; draw++) {
+      const [real, first, second] = draw < DRAWS ? [0, 1, 2].map(() => [within(PLACES.x), within(PLACES.y)]) : RECORDED_ROUND;
+      const round = [real, first, second, [real[0], first[1]], [first[0], real[1]]];
+      if (draw === DRAWS || (apart(round) && round.every(fits))) return round;
+    }
+  }
+
   function spawnRound(run) {
     S.clearMonsters(run);
-    ROUNDS[run.beasts].forEach((tile, index) => {
+    places().forEach((tile, index) => {
       if (index > 0) S.setVarbit(run.player, VARBIT.CONFUSION_HITS + index - 1, 0);
-      S.monster(run, NPC.CONFUSION[index], tile, { kind: "confusion", illusion: index, hits: 0 });
+      S.monster(run, NPC.CONFUSION[index], tile, { kind: "confusion", illusion: index, hits: 0 }, { wanderRadius: WANDER });
     });
   }
 
@@ -120,7 +140,7 @@ function createConfusionRoom(api, ctx) {
     S.setVarbit(player, VARBIT.CONFUSION_DOOR + run.beasts, 1);
     run.beasts += 1;
     player.sendMessage("Those other monsters were just hallucinations!");
-    if (run.beasts < ROUNDS.length) {
+    if (run.beasts < ROUNDS) {
       spawnRound(run);
       return;
     }
@@ -207,4 +227,4 @@ function createConfusionRoom(api, ctx) {
 module.exports = createConfusionRoom;
 module.exports.DOORS = DOORS;
 module.exports.LAST_DOOR = LAST_DOOR;
-module.exports.ROUNDS = ROUNDS;
+module.exports.PLACES = PLACES;

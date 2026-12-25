@@ -312,6 +312,21 @@ test("every everyday option the page leaves empty is handed back to its NPC's ow
   }
 });
 
+test("Horvik's option for too few pigeon cages says how many the player has", () => {
+  const variant = Object.keys(record.variants).find((name) => /without-enough-pigeon-cages/.test(name));
+  const shown = (cages) => {
+    const p = player(osf.STAGE.MEDICINE);
+    if (cages) p.getInventory().adds(core.ItemIdentifiers.PIGEON_CAGE, cages);
+    const { options } = record.variants[variant].find((step) => step.type === "choice");
+    const notice = { player: p, npcId: osf.NPC.HORVIK, options };
+    for (const handler of handlers["npc-dialogue:menu"]) handler(notice);
+    const option = notice.options.find(({ text }) => /pigeon cage/.test(text));
+    return [option.text, option.steps[0].player];
+  };
+  assert.deepEqual(shown(1), ["I only have a single pigeon cage.", "I only have a single pigeon cage."]);
+  assert.deepEqual(shown(3), ["I only have 3 pigeon cages.", "I only have 3 pigeon cages."]);
+});
+
 test("Captain Shanks's empty boat-trip option at 10 and 15 is handed back to his own talk", () => {
   const p = player(osf.STAGE.SHANKS);
   const started = [];

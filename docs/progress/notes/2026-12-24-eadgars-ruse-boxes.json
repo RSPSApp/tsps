@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: the hatch, the rack, the laundry basket and Sanfew's requirements answer in message boxes, the parrot is caught with its sound, the storeroom key comes a tick after the search (rsprox.com ecddac52ebfe4430917c02d771fcb34f t1286, t2961, t3350-3351), and Eadgar's own fire, not the troll kitchen's stew, is what the player leaves alone (Wiki). Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+}

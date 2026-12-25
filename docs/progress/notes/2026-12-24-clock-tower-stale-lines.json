@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: a player moved away from Brother Kojo while one of his talks is up gets no further line or menu, whichever line is continued or option picked, and \"Yes.\" picked then does not begin the start; before, the rest of the talk opened wherever the player was. This is our own rule (no public recording). Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

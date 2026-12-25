@@ -15,7 +15,10 @@ const CLOSING = ["Can I see that corpse?", "I humbly request to be given the rem
 
 const GROUND = () => require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 
-before(() => h.setup([[2784, 10078], [2752, 10112], [2752, 10048], [2816, 10112]], { definitions: true }));
+before(async () => {
+  await h.setup([[2784, 10078], [2752, 10112], [2752, 10048], [2816, 10112]], { definitions: true });
+  new (require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader").GroundItemSpawnDefinitionLoader)().load();
+});
 after(() => h.teardown());
 
 function visitor(t, options = {}) {
@@ -215,6 +218,9 @@ const take = (f) => f.connection.dispatch([{ type: "ground_item_action", itemId:
 const corpseThere = (f) => { const { ItemOnGroundManager } = GROUND();
   return ItemOnGroundManager.getGroundItem(f.player.getUsername(), CORPSE, new h.core.Location(...CORPSE_TILE, 0), null) != null; };
 
+/** A tick with the floor's own pass, where a taken stack leaves and its return is set. */
+const turn = (f) => { h.tick(f); GROUND().ItemOnGroundManager.process(); };
+
 for (const [name, at, words] of [["before", 30, "I did not give you permission to touch that, mortal!"], ["after", 40, "Stay away from there!"]]) {
   test(`the corpse ${name} the talk`, async (t) => {
     const f = visitor(t, { stage: at });
@@ -229,14 +235,36 @@ for (const [name, at, words] of [["before", 30, "I did not give you permission t
   });
 }
 
+test("the corpse is still there after a long talk and a long fight", async (t) => {
+  const f = visitor(t, { stage: 50, attributes: { "mountain-daughter:kendal-dead": true } });
+  f.player.moveTo(new h.core.Location(...LUMBRIDGE)); h.tick(f);
+  f.player.moveTo(new h.core.Location(...CORPSE_TILE, 0)); h.tick(f);
+  for (let i = 0; i < 320; i++) GROUND().ItemOnGroundManager.process(); // past an ordinary stack's 300 ticks
+  assert.ok(corpseThere(f));
+  await take(f); for (let i = 0; i < 5 && corpseThere(f); i++) turn(f);
+  assert.equal(f.player.getInventory().getAmount(CORPSE), 1);
+});
+
+for (const [when, stage, attributes] of [["before the cairn", 60, {}], ["after the quest", 70, {}]]) {
+  test(`a player who has buried Asleif takes no second corpse, ${when}`, async (t) => {
+    const f = visitor(t, { stage, attributes: { "mountain-daughter:kendal-dead": true, "mountain-daughter:buried": true, ...attributes } });
+    f.player.moveTo(new h.core.Location(...CORPSE_TILE, 0)); h.tick(f);
+    for (let i = 0; i < 8 && !corpseThere(f); i++) turn(f);
+    await take(f); for (let i = 0; i < 5; i++) turn(f);
+    assert.equal(f.player.getInventory().getAmount(CORPSE), 0);
+    assert.ok(corpseThere(f), "left for the others");
+  });
+}
+
 test("the corpse lies there again after it is taken, and a lost one can be fetched again", async (t) => {
   const f = visitor(t, { stage: 50, attributes: { "mountain-daughter:kendal-dead": true } });
   f.player.moveTo(new h.core.Location(...LUMBRIDGE)); h.tick(f);
   f.player.moveTo(new h.core.Location(...CORPSE_TILE, 0)); h.tick(f);
-  const fetch = async () => { await take(f); for (let i = 0; i < 5 && corpseThere(f); i++) h.tick(f); };
+  for (let i = 0; i < 8 && !corpseThere(f); i++) turn(f); // one for everybody: the test before may have it still
+  const fetch = async () => { await take(f); for (let i = 0; i < 5 && corpseThere(f); i++) turn(f); };
   await fetch();
   assert.equal(f.player.getInventory().getAmount(CORPSE), 1);
-  h.ticks(f, 8);
+  for (let i = 0; i < 8; i++) turn(f);
   assert.ok(corpseThere(f), "seven ticks later");
   await take(f); h.ticks(f, 3);
   assert.equal(texts(f).at(-1), "This must be someone else's corpse, you already have Asleif's corpse.");

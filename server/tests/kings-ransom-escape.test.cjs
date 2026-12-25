@@ -39,6 +39,7 @@ test("Morgan sends the player back from the statue", async (t) => {
   await until(f, () => npcsOf(f, 3528).length === 1, 5);
   await until(f, () => tile(f)[0] === CELL[0]);
   assert.deepEqual([tile(f), h.stage(f), npcsOf(f, 3528).length], [CELL, 60, 0]);
+  assert.equal(f.player.heldPose, null, "the teleport's last frame ends in the cell");
 });
 
 test("Merlin's plan moves the stage on its own line and offers the three goals", async (t) => {

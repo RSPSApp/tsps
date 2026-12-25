@@ -343,7 +343,8 @@ export class BuilderCache {
                 table[field] = table[field].filter((row: any) => !(changes.removeSections ?? []).includes(row.section));
             }
             // An item that comes with a row's own (`bonus_drops`) is a row of its own here, at the same chance.
-            const entries = [...table.entries, ...table.tertiary, ...(table.tertiary_groups ?? []).flatMap((group: any) => group.entries ?? [])]
+            const southWestTile = (table.south_west_tile?.entries ?? []).map((row: any) => ({ ...row, notes: ['Only for a player on its south-west tile as it dies'] }));
+            const entries = [...table.entries, ...southWestTile, ...table.tertiary, ...(table.tertiary_groups ?? []).flatMap((group: any) => group.entries ?? [])]
                 .flatMap((row: any) => [row, ...(row.bonus_drops ?? []).map((bonus: any) => ({ ...row, noted: false, ...bonus, comesWith: row.name }))]);
             const rows = entries.slice(0, 80).map((row: any) => ({
                 itemId: Number.isInteger(row.item_id) ? row.item_id : -1,

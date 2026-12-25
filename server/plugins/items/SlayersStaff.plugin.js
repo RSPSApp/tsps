@@ -82,6 +82,18 @@ function dartMaximum(request) {
     : DART_BASE_MAX_HIT + Math.floor(magic / DART_MAGIC_DIVISOR);
 }
 
+/**
+ * "magic:projectile-look": from the enchanted staff the dart is white, on a Slayer task or not, "splashed spells still
+ * retain their green colour" (Wiki, Magic Dart). The graphics are the cache's slayer_magicdart_enchanted_travel and
+ * _impact; the impact's height is the one it's recorded at on players (rsprox.com 44ae5f02f52449c3a5e1a7cd99c2910b, tick 1938).
+ */
+function dartLook(look) {
+  if (!isDart(look.spell) || !look.accurate || !look.attacker?.isPlayer?.()) return;
+  if (!isEnchanted(weaponOf(look.attacker.getAsPlayer()))) return;
+  look.projectileId = core.CacheDefinitions.getSpotanimId("slayer_magicdart_enchanted_travel");
+  look.impact = core.Graphic.atHeight(core.CacheDefinitions.getSpotanimId("slayer_magicdart_enchanted_impact"), core.GraphicHeight.SPELL_IMPACT);
+}
+
 /** Each hit on the assigned monster spends a charge; a spent staff reverts to a Slayer's staff. */
 function spendCharge({ attacker, target, spell }) {
   if (!isDart(spell) || !attacker?.isPlayer?.()) return;
@@ -158,6 +170,7 @@ module.exports = {
     core = pluginApi.core;
     api.onSpellDisabled(refuseDart);
     api.onCustomEvent("combat:magic-base-max-hit", dartMaximum);
+    api.onCustomEvent("magic:projectile-look", dartLook);
     api.onCustomEvent("magic:hit-effects-applied", spendCharge);
     api.onItemOnItem("Slayer's enchantment", "Slayer's staff", enchant, { noted: false });
     api.onItemAction("Slayer's staff (e)", { Check: checkCharges, Revert: revertStaff });

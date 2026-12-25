@@ -75,6 +75,7 @@ function questEnd(fight) {
   Common.later(end.outTicks, () => {
     if (!live()) return;
     session.end();
+    player.performAnimation(Animation.DEFAULT_RESET_ANIMATION); // rsprox 1695 t4933
     Common.api.emitCustomEvent('amoxliatl:quest-defeated', { player });
   });
 }

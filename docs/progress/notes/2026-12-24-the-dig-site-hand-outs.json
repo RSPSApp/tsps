@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: nothing changes hands without its item, or a second time. With a full pack the quest does not start, and no lost letter, trowel or invitation, nor Doug's key, is given or shown in a box; one that lies on the ground, in the bank, in the player's grave or at Death's Office is not lost; a talk ends where the item it hands over is gone; and the death of the player ends the talk, so a Continue on that tick does nothing. The three exams are still passed with a full pack, and the trowel and the certificates lie on the ground at the player's feet; so does the second gold bar at the end. Before, a full pack started the quest (varp 131 and varbit 2551) without the letter being given, a letter, trowel, invitation or key in the bank or on the ground could be had again, and an item dropped during a talk still counted. No public recording shows any of these; the rules and the words \"You don't have enough inventory space for the letter.\" and \"Your letter is still where you left it.\" are ours. The talisman alone can be dropped and dug up again, as the Wiki's page Ancient talisman has it. Verified by server/tests/dig-site-leaves.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/State.DigSite.js",
+    "server/plugins/quests/digsite/Exams.DigSite.js",
+    "server/plugins/quests/digsite/Shafts.DigSite.js",
+    "server/plugins/quests/digsite/Finds.DigSite.js"
+  ]
+}

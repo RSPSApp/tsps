@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: ten lines of Auguste's talks after the quest (the balloon offer, the origami balloon, the lost cap and jacket) have their recorded chat heads (rsprox.net submission 3225, revision 232, ticks 17775-17868). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/plugins/quests/data/enlightened-journey-chatheads.json",
+    "server/tests/enlightened-journey-chat-heads.test.cjs"
+  ]
+}

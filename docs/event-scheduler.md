@@ -2,13 +2,15 @@
 
 The reusable scheduler is the foundation of the Holiday & seasonal events tracker section.
 It does not implement an annual activity. Each activity's window is configured in
-`plugins/world/data/events.json`, and the six holiday events grant their once-per-account
+`plugins/world/data/events.json`, and the seven holiday events grant their once-per-account
 rewards through the shared helper below: Christmas Din-Dins (`christmas-2025`), A Change of
 Claus (`christmas-2026`, plus `christmas-2026-tradeables` for accounts that finish it with under
 24 hours of play), Easter 2026
 (`easter-2026`), the 25th Anniversary (`anniversary-2026`), Halloween 2025
 (`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables) and All Trick,
-No Treats (`halloween-2026`, plus `halloween-2026-tradeables` in the same way).
+No Treats (`halloween-2026`, plus `halloween-2026-tradeables` in the same way), and Pumpkin by
+Numbers (`halloween-2024`, plus `halloween-2024-tradeables`), which ships with `"enabled": false`: the
+calendar never opens it, and `::forceevent halloween-2024 on` still does.
 
 Each event keeps its own saved progress as the first gate, and its own capacity precheck so
 its refusal messages are unchanged. The helper then re-plans and commits the grant and
@@ -43,9 +45,12 @@ reason, and activates no content. Dates are not extrapolated into future years.
   independently idempotent and tested through their own failure/cleanup paths.
 - `seasonal/Change.SeasonalEvents.js` holds what every scene shares:
   - The scheduler runs each transition through `keepPlayersFree`: a player whom new scenery closes in is moved to the
-    nearest tile they could have walked to before it. Someone who logs in on such a tile is moved the same way:
-    `seasonal/data/closed-in-tiles.json` lists the tiles, and the test below prints the new list when an event changes it.
-    Only the ground floor is looked at.
+    nearest tile they could have walked to before it. Someone who logs in on such a tile, or is put back on it from
+    elsewhere, is moved the same way: `seasonal/data/closed-in-tiles.json` lists the tiles, and the test below prints the
+    new list when an event changes it. Only the ground floor is looked at.
+  - The end of a random event asks for that tile first (`events:free-tile`), so that a reward without room in the
+    inventory lands beside the scenery with the player. On about half of the listed tiles the scenery stands on the tile
+    itself; from there a random event sends the player to Lumbridge, as from any blocked tile.
   - `change` opens or closes a scene, and tries again every 10 ticks while it can't be done yet. Each reason is logged once.
   - `layOut`, `replay` and `takeAway` place a scene's rows, put them back after `onRegionLoaded`, and take them away. Nothing
     a player put down holds a scene up: a fire on one of its tiles burns out for it (`firemaking:burn-out`), and a cannon, a
@@ -57,9 +62,11 @@ reason, and activates no content. Dates are not extrapolated into future years.
   it has its entry. `tests/event-scene-taken-tiles.test.cjs` does so with a player's fire, cannon and trap on a tile.
 - `events:status` uses a request `{ key, active: false }`; the scheduler writes its answer to
   `active`. Unknown keys and a stopped scheduler are inactive. No internal Set/Map escapes.
+- `events:free-tile` uses a request `{ location, tile: null }`, for whoever puts a player back where they were: when a seasonal
+  event has closed that tile in meanwhile, the scheduler writes the tile to use instead to `tile`.
 - `events:grant-reward` is the shared once-per-account reward helper. Content sends
   `{ player, eventKey, completion?, rewards: [{ itemId, amount }], take?: [{ itemId, amount }],
-  unlock?: [cache obj names] }`. `take` lists items the event consumes in the same commit
+  unlock?: [cache obj names], announce? }`. `take` lists items the event consumes in the same commit
   (the serving platter, the runaway egg): they leave the planning copy first, so their slots
   are free for the rewards, and an item that is not held refuses with `missing-items`.
   `completion` defaults to `eventKey`; give each annual run its own key (e.g. `christmas-2025`)
@@ -72,6 +79,9 @@ reason, and activates no content. Dates are not extrapolated into future years.
   and `add` rules before changing anything, so a grant is all or nothing and a refusal never
   records the completion. `unlock` names (cache symbols such as `win05_hat1`) are passed to
   `holiday-rewards:unlock` for Diango's retrieval; an unknown name refuses the whole grant.
+  `announce(unlocked)`, when given, runs once the items are in the inventory and before
+  `events:completion-recorded`: chat lines sent there come before the music track that event
+  unlocks, as on live. `unlocked` is the `unlock` names that were still locked.
   The helper does not check that the player is still online: a delayed caller must.
   Item ids come from the content plugin, never from the scheduler, and the content plugin
   chooses the player-facing message for each `reason`.

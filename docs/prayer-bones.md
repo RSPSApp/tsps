@@ -27,6 +27,13 @@ Bots and the agent MCP see this file through the player SDK's skill catalogue
 altar offerings ([bone-altars.md](bone-altars.md)) and the Ectofuntus bonemeal chain
 ([ectofuntus.md](ectofuntus.md)). A bone or bonemeal added here appears there unchanged.
 
+Each worn piece of the Zealot's robes gives a 1.25% chance, 5% for all four, that a bone buried by hand stays in the
+inventory. It still gives its experience and restore. The [Wiki](https://oldschool.runescape.wiki/w/Zealot%27s_robes)
+counts "burying bones" among what they affect, and leaves out demonic ashes and the bonecrusher's bones. It names no
+message for a saved bone, so none is sent, as at the altars ([bone-altars.md](bone-altars.md)). The list of bones it links
+to also has the bull and giant bones, which can only be buried on the ground, and the five Hopespear's Will bones, which are
+buried from the inventory in Yu'biusk. No source shows the robes saving one of those, and here they don't.
+
 Burying inside the level-38 Wilderness Chaos Temple church asks first
 ([bone-altars.md](bone-altars.md)). A confirmed bury, and a bury anywhere else, sends
 "You dig a hole in the ground..." and "You bury the bones." for every bone, never the
@@ -175,10 +182,7 @@ in use; the rsprox.net index only lists it in a bank):
 
 ## Not built
 
-- Configure-Charges on a banked bonecrusher necklace (the bonecrusher has it).
 - Bones placed in the inventory by Hunter creatures (the Wiki says the bonecrusher takes them).
-- The Zealot's robes' chance to save bones and bonemeal (only the Chaos Temple altar has it;
-  docs/bone-altars.md).
 - The message for burying superior dragon bones below 70 Prayer is ours: "You need a Prayer level
   of 70 to bury these bones."
 
@@ -200,8 +204,8 @@ Checked against [Bonecrusher](https://oldschool.runescape.wiki/w/Bonecrusher),
   withdraw or charge the item immediately. Withdrawal adds charges using banked ecto-tokens,
   bounded by available supplies and the cap; zero disables the setting. Tokens add 25 charges
   each, so a target between token boundaries rounds up to the next token. Pending prompts
-  reject moved items and closed banks. Prompt wording and token-boundary rounding have no
-  capture comparison; the Wiki establishes automatic top-up and the conversion rate.
+  reject moved items and closed banks. The bonecrusher necklace has the option too, and both use live's
+  shared prompt and shortfall line ([bank-configure-charges.md](bank-configure-charges.md)).
 - The shared bone-award function no longer rounds rewards up to whole XP. SkillManager has
   retained tenths since the fractional-XP change, while this plugin still used its older whole-XP
   assumption. This corrects crushing and ordinary burial through the same award path, without

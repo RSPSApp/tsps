@@ -70,7 +70,7 @@ const ITEM = {
   SICKLE_B: core.ItemIdentifiers.SILVER_SICKLE_B_,
   EMERALD: core.ItemIdentifiers.EMERALD,
   CHISEL: core.ItemIdentifiers.CHISEL,
-  CHAIN: core.ItemIdentifiers.CHAIN,
+  CHAIN: core.ItemIdentifiers.CHAIN_2,
   AIR_RUNE: core.ItemIdentifiers.AIR_RUNE,
   COSMIC_RUNE: core.ItemIdentifiers.COSMIC_RUNE,
   AIR_STAFF: core.ItemIdentifiers.STAFF_OF_AIR,
@@ -241,6 +241,7 @@ function harness() {
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(handler => handler(event)),
     spawnNpc: spawn,
     removeNpc: npc => { if (npc) npc.removed = true; },
+    sendMultiChatboxPrompt: (_player, _title, _yes, accept) => accept(),
   }, { get: (target, key) => target[key] ?? noop });
   require('../plugins/quests/quests/TasteOfHope.Quest')(api);
   // PluginManager registers Quests.plugin.js before skills/EnchantJewellery.plugin.js.
@@ -562,7 +563,7 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
   h.emit('ladders:climb', ladder);
   assert.equal(ladder.handled, true);
   assert.equal(h.quest.getStage(p), 75, 'Serafina stairs set the arrival stage');
-  assert.deepEqual(p.moves.at(-1), [3593, 9670, 0]);
+  assert.deepEqual(p.moves.at(-1), [3593, 9674, 0]); // RSProx 395 tick 21742: north of the stairs, not in the walled strip behind them
 
   const lastWire = () => p.log.filter(row => row[0] === 'sendVarbit' && row[1] === 6396).at(-1)?.[2];
   assert.equal(h.variant(NPC.SAFALAAN, near(3594, 9674)), 'the-myth-of-serafina-talking-to-safalaan');
@@ -651,6 +652,7 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
 
   search(OBJ.SICKLE);
   search(OBJ.CHAIN);
+  assert.equal(p.items.get(ITEM.CHAIN), 1, 'the crate gives the current chain');
   p.items.set(ITEM.EMERALD, 1);
   p.items.set(ITEM.CHISEL, 1);
   // The emerald sickle is Crafting's (tests/gem-sickles-crafting.test.cjs); the quest says when it can be made.
@@ -870,7 +872,7 @@ test('internal stages map onto the native myq4 wire, including the Serafina sub-
   h.player = p;
   const expected = [
     [0, 0], [1, 15], [5, 20], [10, 30], [20, 40], [26, 45], [30, 55], [35, 65],
-    [45, 75], [91, 90], [95, 95], [100, 100], [110, 110], [115, 115], [120, 120],
+    [45, 75], [91, 90], [95, 95], [100, 100], [110, 110], [115, 120], [120, 120],
     [125, 125], [130, 130], [135, 135], [145, 140], [150, 140], [155, 145],
     [160, 150], [165, 160], [166, 165],
   ];

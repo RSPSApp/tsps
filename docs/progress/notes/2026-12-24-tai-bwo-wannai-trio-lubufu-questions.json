@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: after the bait, Lubufu's apprentice offer comes at \"What do you use to catch Karambwan?\" once any two answers have been heard to the end, not only on the third time of asking that one (that it must be this question is inferred: in all six recordings the offer follows it); each question ends with its answer, what he does with his Karambwan is answered in live's later words, and \"Talk about Karambwan...\" is only on the menu once his own line has named it (rsprox.com 8c29c761 t16976, t17120-17172, a21ec6db t3450, t3588-3642, 2d599546 t1537, t1680-1739, ec55f06b t985-1058). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

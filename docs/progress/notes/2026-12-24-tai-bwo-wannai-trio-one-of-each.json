@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: Tinsay writes no second Crafting manual for a player who has one (pack, bank, grave or ground) and takes no vessel for one once Tiadeche has his; Lubufu replaces no Karambwan vessel the player still has in the pack, the bank or a grave. One just dropped is replaced, as recorded (rsprox.com fbeb42e0 t5949-5982, ec55f06b t1144-1152, 8c29c761 t17270-17279). The refusals are ours. Verified by server/tests/tai-bwo-wannai-trio-interrupted.test.cjs. Task statuses unchanged."
+}

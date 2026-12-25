@@ -3,7 +3,7 @@
 // The `queries` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Combat
 
-const { combatSpellObject, weaponInterfaceName } = require("../../data/Data.PlayerSdk");
+const { combatSpellObject, teleportSpellObject, weaponInterfaceName } = require("../../data/Data.PlayerSdk");
 const { MULTI_ICON_VARBIT, SLOT_UPGRADE_VARBITS, STRENGTH_BONUS_INDEX, UNLOCK_VARBITS, areaManager, clientPlayer, locationOf } = require("../../runtime/Queries.PlayerSdk").shared;
 const { clientEquipment, track } = require("../../runtime/Sdk.PlayerSdk").shared;
 
@@ -141,11 +141,11 @@ class QueriesQueriesCombat {
   }
 
   /**
-   * Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic
+   * Whether the player can cast a combat or teleport spell (by name) now: the spellbook it is in, the Magic
    * level, and the runes and equipment the spell takes (a staff's runes count).
    */
   canCast(handle, spellName) {
-    const spell = combatSpellObject(spellName);
+    const spell = combatSpellObject(spellName) ?? teleportSpellObject(spellName);
     if (!spell) return false;
     const book = this.core.MagicSpellbook[String(this.spellbook(handle)).toUpperCase()];
     const container = (list) => ({

@@ -114,7 +114,7 @@ const cachedDigests=state=>Object.fromEntries([...(state.cache??new Map())].map(
 const validEvents=events=>Array.isArray(events)&&events.length<=MAX_EVENTS&&events.every(event=>record(event)&&typeof event.type==='string'&&event.type.length<=128);
 
 class QuestHelperRuntime {
- constructor({getQuests,bridge,send,nativeResult,projectState,varbitDefinition,eligibility,contract,fillRequests,wrapChat}){this.wrapChat=wrapChat;this.getQuests=getQuests;this.bridge=bridge;this.send=send;this.nativeResult=nativeResult;this.projectState=projectState;this.varbitDefinition=varbitDefinition;this.eligibility=eligibility;this.contract=contract;this.fillRequests=fillRequests;this.players=new Map();this.agents=new Map();this.catalogData=null;}
+ constructor({getQuests,bridge,send,nativeResult,projectState,varbitDefinition,eligibility,contract,fillRequests,wrapChat,worldTile}){this.wrapChat=wrapChat;this.worldTile=worldTile;this.getQuests=getQuests;this.bridge=bridge;this.send=send;this.nativeResult=nativeResult;this.projectState=projectState;this.varbitDefinition=varbitDefinition;this.eligibility=eligibility;this.contract=contract;this.fillRequests=fillRequests;this.players=new Map();this.agents=new Map();this.catalogData=null;}
  progress(player){const eligibility=this.eligibility?.(player);return this.getQuests().map(q=>({questKey:q.key,status:status(q,player),stage:q.getStage(player),...(eligibility?{eligibility:eligibility.get(q.key)}:{})}));}
  quests(){return this.getQuests().map(q=>({key:q.key,name:q.name}));}
  describe(player,questKey){const quest=this.getQuests().find(q=>q.key===questKey);if(!quest)return null;const wire=this.wire(player,quest),complete=quest.isComplete(player);return {questKey:quest.key,name:quest.name,status:status(quest,player),stage:quest.getStage(player),complete,wire,contract:this.contract?.(quest.name,wire,complete)??null};}
@@ -271,7 +271,9 @@ class QuestHelperRuntime {
    snapshot.varbitDefinitions[id]={varp:baseVar,lsb:startBit,msb:endBit};
   }
   snapshot.inventory=items(player.getInventory());snapshot.equipment=items(player.getEquipment());
-  const location=player.getLocation();snapshot.localPlayer={...raw.localPlayer,name:player.getUsername(),x:location.getX(),y:location.getY(),plane:location.getZ()};snapshot.plane=location.getZ();
+  // Aboard a boat, where that boat is: a guide's places are the main world's, as RuneLite's Quest Helper turns a deck's tile into.
+  const location=player.getLocation(),shown=this.worldTile?.(player)??location;
+  snapshot.localPlayer={...raw.localPlayer,name:player.getUsername(),x:shown.getX(),y:shown.getY(),plane:shown.getZ()};snapshot.plane=location.getZ();
   const delivered=Number(player.getAttribute('cooks-assistant:delivered-ingredients'))||0;
   snapshot.dialogueHistory=questKey==='cooks_assistant'?["Here's a bucket of milk.","Here's a fresh egg.","Here's a pot of flour."].filter((_,bit)=>(delivered&(1<<bit))!==0):[];
   // The quest journal is built client-side, so a headless snapshot has none of its text. Guides

@@ -24,7 +24,8 @@ test('the conditional-quantity import preserves upstream table identities and NP
     // hill-giant and icefiend tables and drops six stale NPC ids: 1150 tables, 3237 NPCs.
     // osrsreboxed-db d28e85e741 (Fractured Archive) adds Bork, The Smorks and Xarth and six NPC ids: 1153, 3243.
     // The Catacombs' magic axes have their own table, and the bloodthirsty nechryarch one for each location: 1155.
-    assert.equal(Object.keys(dump.tables).length, 1155);
+    // Each of the two cave goblin guards has one for each version, by the weapon it drops: 1157.
+    assert.equal(Object.keys(dump.tables).length, 1157);
     // RSPSApp/osrsreboxed-db#228 (imported by #8770) refreshes the Zombie page, which now lists the
     // unused level 24 zombie 53 as its own version: one more NPC, 3244, on the level 24 table.
     assert.equal(Object.keys(dump.npcs).length, 3244);
@@ -107,7 +108,9 @@ test('God Wars generals preserve exact source fractions in one exclusive pool', 
             .map(bonus => [entry.item_id, bonus.item_id])).sort((a,b) => a[0]-b[0]), expectedPairs, id);
     }
     assert.deepEqual(Object.entries(dump.tables).filter(([id]) => !GWD_REMAINDERS[id])
-        .flatMap(([id, table]) => table.entries.filter(entry => entry.weight_basis && !['conditional_group', 'conditional_pool'].includes(entry.weight_basis)).map(() => id)), []);
+        .flatMap(([id, table]) => table.entries.filter(entry => entry.weight_basis && !['conditional_group', 'conditional_pool'].includes(entry.weight_basis))
+            .map(entry => [id, entry.weight_basis, entry.item_id, entry.weight, entry.published_rarity])),
+        [['giant_sea_snake', 'remainder', 995, 59, '41/128']], "besides the generals' coins, only the giant's 44 coins, in the slots its page leaves empty");
     const conditionalTables = Object.entries(dump.tables)
         .filter(([, table]) => table.entries.some(entry => entry.weight_basis === 'conditional_group'))
         .map(([id]) => id).sort();

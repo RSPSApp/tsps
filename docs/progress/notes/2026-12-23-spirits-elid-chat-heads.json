@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/spirits-of-the-elid-rsprox-parity: the 125 spoken lines that eight public recordings on normal worlds show play live's chat-head animations (rsprox.com 3bcd4d93, 090b2699, 3b14d17c, 79a10e32 and 6c40d2b0, revision 243; rsprox.net 3023, 3199 and 332, revisions 230 to 232), also on the speakers' own pages; the page's other lines keep the default. Verified by server/tests/spirits-elid-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-chat-heads.test.cjs", "server/plugins/quests/data/spirits-of-the-elid-chatheads.json"]
+}

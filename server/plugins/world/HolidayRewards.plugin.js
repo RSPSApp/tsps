@@ -5,14 +5,12 @@ const REWARDS_ENUM = 708, RETRIEVAL_SCRIPT = 450, SLOT_LIMIT = 8 * 32;
 const UNLOCKED_ATTRIBUTE = "holiday-rewards:unlocked";
 const TITLE = "Diango's Holiday Item Retrieval";
 const NO_SPACE = "You don't have enough inventory space to take that.";
-const UNLOCK_MESSAGE = "You've unlocked a holiday item: ", RECEIVED_MESSAGE = "You've received a holiday item: ";
-/** How live ends the unlock line for an item that waits at Diango (rsprox.net 2375 and 3915; Gilbert.HolidayRewards.js). */
-const COLLECT = " - collect it from Diango.";
 /** His answer to Holiday-items with nothing to give back (recording 911348, see BananaHat.HolidayRewards.js). */
 const HAS_EVERYTHING = "It looks as if you already have everything!";
 const sessions = new WeakMap();
 const HouseRetrieval = require("../skills/construction/Retrieval.Construction");
 const HouseState = require("../skills/construction/StorageState.Construction");
+const { UNLOCKED, RECEIVED, COLLECT, announceItem } = require("./holidayrewards/Messages.HolidayRewards");
 const registerThessalia = require("./holidayrewards/Thessalia.HolidayRewards");
 const registerGilbert = require("./holidayrewards/Gilbert.HolidayRewards");
 const registerBananaHat = require("./holidayrewards/BananaHat.HolidayRewards");
@@ -67,11 +65,14 @@ function saved(player) {
   return Array.isArray(value) ? value.filter(name=>typeof name === "string") : [];
 }
 function unlocked(player) { return [...new Set([...saved(player),...UNLOCKED_BY_DEFAULT])]; }
+/** `request.added` answers which of its items were still locked. */
 function unlock(api, request) {
   if (!request?.player || !Array.isArray(request.items)) return;
   const d=data(api);
   if (!request.items.every(name=>typeof name === "string" && d.byName.has(name))) {request.accepted=false;return;}
+  const before=unlocked(request.player);
   request.player.setAttribute(UNLOCKED_ATTRIBUTE,[...new Set([...saved(request.player),...request.items])]);
+  request.added=request.items.filter(name=>!before.includes(name));
   request.accepted=true;
 }
 // Rev 232 recording 3200: wearing or playing with a holiday item you hold but never
@@ -101,17 +102,13 @@ function used(api, {player, itemId}) {
   const d=data(api), name=d.names.get(entry);
   register(api,player,name,true);
 }
-/** `end` is COLLECT for an item Diango now holds. */
-function announceItem(api, player, start, id, end="") {
-  player.sendMessage(`${start}<col=ef1020>${api.core.CacheDefinitions.getItem(id).name}</col>${end}`);
-}
-/** Adds one item to what Diango gives back. `announce` sends live's line for it, the first time only. */
+/** Adds one item to what Diango gives back. `announce` sends live's line for it, the first time only; `end` is COLLECT once he holds it. */
 function register(api, player, name, announce=false, end="") {
   const id=data(api).byName.get(name);
   if (id==null) throw new Error(`${name} is not in Diango's holiday catalogue`);
   if (unlocked(player).includes(name)) return;
   player.setAttribute(UNLOCKED_ATTRIBUTE,[...saved(player),name]);
-  if (announce) announceItem(api,player,UNLOCK_MESSAGE,id,end);
+  if (announce) announceItem(api,player,UNLOCKED,id,end);
 }
 function equipped(api, event) {
   if (event?.equipped === true) used(api, event);
@@ -212,7 +209,7 @@ function give(api,player,names,announce=false) {
     if (!lost(api,player,id)) continue;
     const result=reclaim(api,player,id,()=>give(api,player,names,announce));
     if (result!=="given") return result;
-    if (announce) announceItem(api,player,RECEIVED_MESSAGE,id);
+    if (announce) announceItem(api,player,RECEIVED,id);
   }
   return "given";
 }
@@ -245,7 +242,7 @@ function redeem(api,player,npc,text) {
   // nothing more is given; with no room the unlock stays for Holiday-items.
   if (!owns(api,player,d.families.get(id))) {
     if (player.getInventory().getAddableAmount(new api.core.Item(id,1))===1) player.getInventory().adds(id,1);
-    else announceItem(api,player,UNLOCK_MESSAGE,id);
+    else announceItem(api,player,UNLOCKED,id);
   }
   api.emitCustomEvent("npc-dialogue:start",{player,npc,npcId:npc?.getId?.() ?? api.core.NpcIdentifiers.DIANGO,variant:code.variant,exact:true});
 }

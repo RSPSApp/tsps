@@ -1,0 +1,4 @@
+{
+  "item": "Pets/Follower system",
+  "note": "2026-12-25, branch fix/784-leftover-messages: putting a pet down and picking it up no longer send \"You drop your pet..\" and \"You pick up your pet..\" (https://github.com/RSPSApp/tsps/issues/784). Live sends no line in 95 recorded pick-ups of a follower or about 80 drops (rsprox 265, 2783, 2785 and others). A drop no longer plays the bend-down animation (live clears it), and a full inventory gives live's \"You don't have enough inventory space to pick up your follower.\" (3153). Tests: server/tests/pet-interaction-details.test.cjs."
+}

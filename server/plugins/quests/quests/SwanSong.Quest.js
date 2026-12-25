@@ -1144,7 +1144,7 @@ module.exports = function registerSwanSongQuest(api) {
   function nativeStage(stage, player) {
     if (stage >= STAGE_COMPLETE) return 200;
     switch (stage) {
-      case STAGE_BATTLE: return 50; // beat the trolls
+      case STAGE_BATTLE: return flag(player, TROLLS_LEFT_ATTRIBUTE) > 0 ? 50 : 55; // beat the trolls, then go in to Herman
       case STAGE_JOBS: return 70; // Franklin's and Arnold's jobs
       case STAGE_MALIGNIUS: return flag(player, BONES_GIVEN_ATTRIBUTE) >= 7 ? 120 : 110; // the crafter once he has his bones
       case STAGE_CRAFTER: return 130; // bring the airtight pot
@@ -1157,8 +1157,8 @@ module.exports = function registerSwanSongQuest(api) {
 
   function startColonyBattle(player) {
     if (quest.getStage(player) !== STAGE_COLONY) return;
+    setFlag(player, TROLLS_LEFT_ATTRIBUTE, BATTLE_TILES.length); // the stage's varbit is read from it
     quest.setStage(player, STAGE_BATTLE);
-    setFlag(player, TROLLS_LEFT_ATTRIBUTE, BATTLE_TILES.length);
     spawnBattleTrolls(player, BATTLE_TILES.length);
   }
 
@@ -1222,6 +1222,7 @@ module.exports = function registerSwanSongQuest(api) {
       if (left === 0) {
         for (const npc of spawns) api.removeNpc(npc);
         BATTLE_TROLLS.delete(killer);
+        killer.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(STAGE_BATTLE, killer));
       }
       return;
     }

@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Darkness & light sources",
-  "note": "2026-12-23, branch fix/small-item-options-3: Extinguish on the lit bug lantern puts it out (Wiki, Bug lantern, revision 15276009). It did nothing before, so a lit one, which can't be traded, stayed lit. Verified by server/tests/small-item-options.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/LightSources.plugin.js",
-    "server/tests/small-item-options.test.cjs"
-  ]
-}

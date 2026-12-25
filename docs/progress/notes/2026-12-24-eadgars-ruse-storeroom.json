@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: the goutweed storeroom's guards throw, knock out and wake up at the recorded ticks, a patrolling guard one tick faster than the sleeping one; the sleeping guard wakes on the tick the item box closes, and snores; a teleport or a death ends a guard's rock instead of being followed by the wake-up by the door (rsprox.com ecddac52ebfe4430917c02d771fcb34f t3444-3670, bf3b46f2ea5a4bee9c8b8d35a2f84f63 t10554-10683). Verified by server/tests/eadgars-ruse-storeroom.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/eadgarsruse/Storeroom.EadgarsRuse.js",
+    "server/tests/eadgars-ruse-storeroom.test.cjs"
+  ]
+}

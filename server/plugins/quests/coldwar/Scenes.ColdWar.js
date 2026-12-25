@@ -339,6 +339,10 @@ module.exports = function createColdWarScenes(api, ids) {
       player.performGraphic(Graphic.atHeight(GFX.STUNNED, 124));
       player.getPacketSender().sendSoundEffect(SYNTH.STUNNED, 1, 0);
       Scenes.fade(player, false);
+    });
+    // rsprox 1768 (revision 227), ticks 13108-13123: stunned on 13120, up and free on 13123.
+    Scenes.later(player, 15, () => {
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       Scenes.controls(player, false);
       groggy.add(player);
     });

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/spirits-of-the-elid-rsprox-parity: the shrine's cupboard gives the torn robes one box at a time and only the missing pieces, a piece with no room for it lying at the player's feet for 200 ticks and never showing to others, mending them plays as recorded, and the key and the mayor's shoes are one floor item each instead of a second copy placed per player (rsprox.com 3bcd4d93, 090b2699, 3b14d17c, 79a10e32 and 6c40d2b0, revision 243). Our own choice, with no public recording: Ghaslor's ballad falls at the player's feet with no room, theirs alone for 200 ticks, carried over from the cupboard's robes (6c40d2b0), and is not given to a player who has one in the bag, the bank or on the ground; the genie trades only for a sole. Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs", "server/plugins/world/data/loc-swaps.json"]
+}

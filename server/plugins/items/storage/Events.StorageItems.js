@@ -18,41 +18,34 @@ const BANK_OP = 9;
 const BANK_FILL_VARP = 264;
 
 function bankRefreshed({ player }) {
-  sendFillOps(player);
+  sendFillOps(player, false);
 }
 
-/** "bank:deposit-box-refreshed": the deposit box's items take the same labels, for the families whose op works there. */
+/** "bank:deposit-box-refreshed": the deposit box's items take the same labels. */
 function depositBoxRefreshed({ player }) {
-  sendFillOps(player, (family) => family.depositBox);
+  sendFillOps(player, true);
 }
 
-function sendFillOps(player, works = () => true) {
+function sendFillOps(player, depositBox) {
   let bits = 0;
   player.getInventory().getItems().forEach((item, slot) => {
     const family = Storage.familyOf(item);
-    if (family?.bankFills && works(family) && family.bankFills(player)) bits |= 1 << slot;
+    if (family?.bankFills?.(player, depositBox)) bits |= 1 << slot;
   });
   const sender = player.getPacketSender();
   if (sender.getVarp(BANK_FILL_VARP) !== bits) sender.sendConfig(BANK_FILL_VARP, bits);
 }
 
+/** The op on a container in the bank's inventory panel or the deposit box (`depositBox`). */
 function bankOp(event) {
   if (event.op !== BANK_OP) return;
   const family = Storage.familyOf(event.item);
   if (!family?.bankEmpty) return;
-  family.bankEmpty(event.player);
   event.handled = true;
-}
-
-/** "bank:deposit-box-op" { player, item, slot, handled, deposited }: the same op on an item in the deposit box. */
-function depositBoxOp(event) {
-  const family = Storage.familyOf(event.item);
-  if (!family?.depositBox || Storage.membersOnly(event.item.getId())) return;
-  event.handled = true;
-  if (pluginApi.emitCanBank(event.player, "deposit-box") === false) return;
   const before = Storage.total(event.player, family);
-  family.bankEmpty(event.player);
-  event.deposited = Storage.total(event.player, family) < before;
+  // The Forestry kit empties into the inventory, so nothing was banked.
+  const intoInventory = family.bankEmpty(event.player, event.depositBox === true) === false;
+  if (!intoInventory && Storage.total(event.player, family) < before) event.deposited = true;
 }
 
 function emptyContainers({ player }) {
@@ -176,7 +169,6 @@ module.exports = (api) => {
   api.onCustomEvent(Storage.BANK_EMPTY_EVENT, Storage.answerBankEmpty);
   api.onCustomEvent(Storage.OWNED_EVENT, Storage.answerOwned);
   api.onCustomEvent(Storage.core.Bank.INVENTORY_OP_EVENT, bankOp);
-  api.onCustomEvent("bank:deposit-box-op", depositBoxOp);
   api.onCustomEvent("bank:deposit-box-refreshed", depositBoxRefreshed);
   api.onCustomEvent("bank:empty-containers", emptyContainers);
   api.onCustomEvent(Storage.core.Bank.REFRESHED_EVENT, bankRefreshed);

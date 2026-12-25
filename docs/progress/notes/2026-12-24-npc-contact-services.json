@@ -1,0 +1,16 @@
+{
+  "item": "Combat, prayers & spellbooks/Lunar spellbook",
+  "note": "2026-12-24, branch feat/npc-contact-services: every contact of NPC Contact answers. Honest Jimmy, Bert, Lanthus, Advisor Ghrim, the Dark Mage, Murphy, Cyrisus, Captain Ginea, Random, the barbarian guard and Amy gave only \"You contact <name>.\" before; each now has the talk and service of the Wiki's Transcript:Astral_Contact (the Dark Mage's menu as rsprox 1840 and 1850 show it), and the Slayer masters say the Wiki's line when they are in view. The spell's right-click options cs2 2615 names, the last contact and Amy's last tier, skip the list, and the last contact is kept over a logout. Verified by server/tests/npc-contact-talks.test.cjs and server/tests/npc-contact.test.cjs. What is ours is listed in docs/npc-contact.md. Remaining: the caster doesn't turn to a contact in view, and the `busy` varbit isn't sent. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/NpcContact.plugin.js",
+    "server/plugins/interface/npccontact/Contacts.NpcContact.js",
+    "server/plugins/interface/npccontact/Random.NpcContact.js",
+    "server/plugins/interface/npccontact/Cyrisus.NpcContact.js",
+    "server/plugins/skills/runecrafting/DarkMage.Runecrafting.js",
+    "server/plugins/minigames/castlewars/Lanthus.CastleWars.js",
+    "server/plugins/minigames/troublebrewing/Contact.TroubleBrewing.js",
+    "server/tests/npc-contact-talks.test.cjs",
+    "server/tests/npc-contact.test.cjs",
+    "docs/npc-contact.md"
+  ]
+}

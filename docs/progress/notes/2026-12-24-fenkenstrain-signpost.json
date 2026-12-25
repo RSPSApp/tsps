@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: Yes to the Canifis signpost puts the quest on the list and opens the note on one tick, and no longer skips Dr Fenkenstrain's interview: varbits 203 and 13715 go to 1, varp 399 stays 0, and he then asks \"Yes.|No.\" without \"What job?\". The question reads \"Start the Creature of Fenkenstrain quest?\". Saves already past the interview keep their stage; the journal between the two is our own wording (no public recording). From rsprox.com recordings 062f9a696a544b7aaf2d622c1e1929ff (ticks 6572-6741), 6358fd9ecf394b8d9339fe19af6e3a97 (ticks 9470-9479) and 4a4ce68a55b8468fa6927b09363e2835 (ticks 10075-10086), revision 243, normal worlds. Verified by server/tests/creature-of-fenkenstrain-signpost.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-signpost.test.cjs"
+  ]
+}

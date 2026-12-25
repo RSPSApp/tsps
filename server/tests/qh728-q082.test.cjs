@@ -100,6 +100,7 @@ function makePlayer() {
     }),
     getSkillManager: () => ({
       addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
+      addExperience: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 20,
       getCurrentLevel: () => prayer,
       getMaxLevel: () => 50,
@@ -108,6 +109,8 @@ function makePlayer() {
     }),
     getPacketSender: () => sender,
     getCombat: () => ({
+      getTarget: () => null,
+      getAttacker: () => null,
       getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits) }),
     }),
     getLocation: () => location,
@@ -214,6 +217,8 @@ function harness({ nativeActors = false, player = makePlayer() } = {}) {
     onGroundItemPickup: (handler) => groundPickups.push(handler),
     onPlayerLogin: (handler) => logins.push(handler),
     onPlayerLogout: (handler) => logouts.push(handler),
+    // The death's animation comes first, then the death itself (NPCDeathTask).
+    onNpcDeathAnimation: (handler) => deaths.unshift(handler),
     onNpcDeath: (handler) => deaths.push(handler),
     onCustomEvent(key, handler) {
       const handlers = custom.get(key) ?? [];
@@ -703,7 +708,7 @@ test('a filled druid pouch spends a charge to reveal an attacking ghast instead 
     // No food either: the pouch still protects, spending the next charge on a fresh reveal.
     death(h, h.spawned.at(-1));
     player.inventory.deleteNumber(I.SHRIMPS, 1);
-    h.clock.tick = 100;
+    h.clock.tick = 110;
     h.area.process(player);
     assert.equal(player.inventory.getAmount(FILLED_POUCH), 1, 'the pouch spends a charge with no food to rot');
     assert.equal(player.damage.length, 0, 'no food does not mean damage while the pouch is charged');
@@ -712,7 +717,7 @@ test('a filled druid pouch spends a charge to reveal an attacking ghast instead 
     // The last charge goes the same way and leaves the empty pouch behind.
     death(h, h.spawned.at(-1));
     player.inventory.adds(I.SHRIMPS, 1);
-    h.clock.tick = 140;
+    h.clock.tick = 160;
     h.area.process(player);
     assert.equal(player.inventory.getAmount(FILLED_POUCH), 0);
     assert.equal(player.inventory.getAmount(EMPTY_POUCH), 1, 'the spent pouch becomes the empty pouch');
@@ -721,7 +726,7 @@ test('a filled druid pouch spends a charge to reveal an attacking ghast instead 
 
     // An empty pouch is no protection: the food rots again.
     death(h, h.spawned.at(-1));
-    h.clock.tick = 180;
+    h.clock.tick = 210;
     h.area.process(player);
     assert.equal(player.inventory.getAmount(I.SHRIMPS), 0, 'without a charged pouch the food rots');
     assert.equal(player.inventory.getAmount(I.ROTTEN_FOOD), 1);

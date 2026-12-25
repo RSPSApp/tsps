@@ -293,6 +293,39 @@ test('in the copy the first gate takes three bottles of mist, opens for its owne
 });
 
 
+test('the first balcony\'s cutscene leaves the first gate standing for the player, shut and ready for the mist', async (t) => {
+  // The view shows the gate broken open (50148 in its place); afterwards the gate itself has to be drawn again.
+  const [x, y] = GATE_1_TILE, GATE = core.ObjectIdentifiers.GATE_290, BROKEN = 50148;
+  const f = actor(t, 14, BIT.ENTERED | BIT.UNLOCKED, [SCENES.balcony1.stand[0], SCENES.balcony1.stand[1], 0]), { p } = f;
+  const area = enterCopy(f), sender = p.getPacketSender();
+  const tile = area.sourceTile(x, y, 0), drawn = [];
+  for (const [name, shown] of [['sendObject', true], ['sendObjectRemoval', false]]) {
+    const send = sender[name].bind(sender);
+    t.mock.method(sender, name, (object, ...rest) => {
+      if (object.getLocation().equals(tile) && object.getType() === 0) drawn.push(shown ? object.getId() : -1);
+      return send(object, ...rest);
+    });
+  }
+  const rail = new core.GameObject(core.ObjectIdentifiers.BALCONY, area.sourceTile(3564, 4570, 0), 10, 2, area);
+  assert.equal(click(p, rail), true);
+  for (let i = 0; i < 300 && !(Number(p.getAttribute(BITS)) & BIT.BALCONY_1 && i > 20 && !p.getDialogueManager().isActive()); i++) {
+    if (p.getDialogueManager().isActive()) {
+      const group = sender.getChatboxGroupId();
+      await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : group === 229 ? 4 : 0), childIndex: -1 }]);
+    }
+    f.tick(1);
+  }
+  f.tick(6);
+  assert.equal(p.getAttribute(STAGE), 18, 'the cutscene has played');
+  assert.ok(drawn.includes(BROKEN), 'the view showed the broken gate');
+  assert.equal(drawn.at(-1), GATE, 'the last thing the player was sent there is the gate');
+  const gate = area.getTemplateObjects(tile).find(object => object.getId() === GATE);
+  assert.ok(gate, 'and it stands there');
+  p.getInventory().adds(core.ItemIdentifiers.BOTTLE_OF_MIST, 3);
+  assert.equal(click(p, gate), true);
+  assert.equal(p.getAttribute(STAGE), 20, 'it takes the mist');
+});
+
 // Remaining gameplay regressions after the captured-scene rewrite.
 let nextPlayer = 9100;
 function character(t, stage, at = [3282, 3501, 0]) {

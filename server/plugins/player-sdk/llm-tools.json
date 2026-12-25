@@ -30,8 +30,8 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_buildFurniture": {
-    "signature": "sdk.client.actions.buildFurniture(space, slot, { timeoutTicks = 20 } = {})",
-    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there.",
+    "signature": "sdk.client.actions.buildFurniture(space, slot, { option = \"Build\", timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there. `option` \"Upgrade\" on a standing piece makes the next one from it (a furniture row's `at.upgrades`).",
     "section": "Skilling"
   },
   "actions_buildRoom": {
@@ -155,8 +155,8 @@
     "section": "Banks and shops"
   },
   "actions_dismissBlockingUI": {
-    "signature": "sdk.client.actions.dismissBlockingUI()",
-    "description": "Close whatever stands in the way: dialogues are clicked through, modals closed.",
+    "signature": "sdk.client.actions.dismissBlockingUI({ timeoutTicks = 10 } = {})",
+    "description": "Close whatever stands in the way: dialogues are clicked through, modals closed, a tick each, for at most `timeoutTicks`.",
     "section": "Getting about"
   },
   "actions_dropItem": {
@@ -236,7 +236,7 @@
   },
   "actions_openBank": {
     "signature": "sdk.client.actions.openBank({ timeoutTicks = 30, depositBox = false, tries = 3 } = {})",
-    "description": "Open the nearest bank, walking to it, as a player picks what offers it: any loc in view with a *Bank* option (a booth, a bank chest) or a bank chest's *Use* (Ferox Enclave, Castle Wars), or any NPC with a *Bank* option, whatever its name (a banker, Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers \"I can't reach that!\". With `depositBox`, a bank deposit box is the last one tried (`kind: \"deposit_box\"`: depositItem and depositAll work there, nothing can be withdrawn).",
+    "description": "Open the nearest bank, walking to it, as a player picks what offers it: any loc in view with a *Bank* option (a booth, a bank chest) or a bank chest's *Use* (Ferox Enclave, Castle Wars), or any NPC with a *Bank* option, whatever its name (a banker, Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers \"I can't reach that!\" or has nobody working at it. With `depositBox`, a bank deposit box is the last one tried (`kind: \"deposit_box\"`: depositItem and depositAll work there, nothing can be withdrawn).",
     "section": "Banks and shops"
   },
   "actions_openDepositBox": {
@@ -501,7 +501,7 @@
   },
   "queries_canCast": {
     "signature": "sdk.client.queries.canCast(handle, spellName)",
-    "description": "Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
+    "description": "Whether the player can cast a combat or teleport spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
     "section": "queries"
   },
   "queries_canPray": {

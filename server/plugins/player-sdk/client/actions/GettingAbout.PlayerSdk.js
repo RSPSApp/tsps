@@ -64,9 +64,9 @@ class ActionsActionsGettingAbout {
     return still && this._hasOption(still, "Open") ? fail("still_closed", `${door.name} did not open`, { door }) : ok(`Opened ${door.name}`, { door });
   }
 
-  /** Close whatever stands in the way: dialogues are clicked through, modals closed. */
-  async dismissBlockingUI() {
-    for (let i = 0; i < 10; i++) {
+  /** Close whatever stands in the way: dialogues are clicked through, modals closed, a tick each, for at most `timeoutTicks`. */
+  async dismissBlockingUI({ timeoutTicks = 10 } = {}) {
+    for (let i = 0; i < timeoutTicks; i++) {
       const dialog = this.sdk.client.read.getDialog();
       if (dialog && dialog.kind !== "options") {
         this.sdk.client.write.continueDialog();

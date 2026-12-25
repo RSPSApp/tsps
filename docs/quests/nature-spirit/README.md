@@ -153,13 +153,34 @@ altar's middle star is always 106.
   item yet." with the pouch; three items, the first three in the pack, go in, one charge a
   fungus and two a stem: "You add five harvested items to your druid pouch."; with fewer, "You
   need at least three blossomed items to add something to the druid pouch.".
+- **Swamp decay**: coming into the map zone by the southern bridge (3424-3431, 3328-3335), which the way to the island and
+  back crosses, starts the two minutes again, from inside the swamp too: the strike is 201 ticks on (rsprox.net 1635 26-227, 1638
+  2108-2309, 4388-4589; f2d78b67 11236-11437, e4757109 1832-2033). The north gate does so too, 200 ticks on (bf485a95 1923, 246a7568
+  4476, 1638 1014-1214). A strike due during a talk or the jump comes the tick it ends
+  (b63de824 3309-3317, bf485a95 1773-1801, e4757109 972-1041, 1616-1650, 7be30aa0 7432-7510, f2d78b67 10579-10637, 11188-11207,
+  1638 2909-2913), and the next two minutes count from there. The grotto is under the camp's aura too (246a7568 4962, e4757109 1650),
+  but not the finished one on plane 1: there a strike due is "The swamp decay effect is now over." and the timer ends (1638: the quest
+  complete, the aura at the camp at 3313, on 3442,9734,1 from 3432, the line at 3513, and none on the island until 4236).
+  With the blessed sickle the timer runs on and each strike is "The blessed sickle prevents the swamp from decaying you." and the shield 255 (1400;
+  d3035462 200, 400, e4757109 2033, f2d78b67 11437).
 - **Ghasts** (233, 285, 499, 1257, 1310): a miss is "An attacking Ghast just misses you." (spam), the
   player's block, the ghast's 1093, "OOooooohhh" and sound 433; a rot is "You feel something
   attacking your backpack, and smell a terrible stench.", "Oouuaarrr!" and sounds 433 and 1494,
-  a pie leaving its dish in its slot and the rotten food in a free one. On the island the camp's
-  aura turns it away ("The aura of Fillimans camp protects you from the swamp.", 255). With a
+  a pie leaving its dish in its slot and the rotten food in a free one.
+  With no food, "A supernatural force draws energy from you." (spam), the block, 1093, "OOooooohhh" and 433, and a tick later the
+  wound, 1 to 3, with one of the sounds 518-521 (rsprox.net 1635 1731, 1783, 1638 1226, 1278). A ghast attacks from 1 or 2 tiles off the
+  tile the player was on a tick ago (ignoring teleports), in all 103 recorded attacks. The next comes 26 ticks after a miss, 52 after a rot or a wound
+  (once 27, b63de824 3631, once 42, 872da677 870), 20 after a pouch reveal (1635 1099-1179, 1267-1367) and usually 50 after a revealed ghast's
+  death (eight of thirteen: d3035462 136, 292, e4757109 1937, 7be30aa0 8386, 59a6ff70 1893, f2d78b67 11380, 1635 1217, 1638 4422; 30 to 34 in five of thirteen, unexplained). None comes during a fight. One that drifts over to the
+  island attacks there too (f2d78b67 10406, 10462); "The aura of Fillimans camp protects you from the swamp." is the swamp's
+  decay turned away, with no ghast near (bf485a95 1801, e4757109 1041). With a
   filled pouch, "The druid pouch makes the Ghast visible.", the player's block, 269 on the ghast,
-  a star at the ghast and sound 432; the level 30 ghast two ticks later.
+  a star at the ghast and sound 432; the level 30 ghast two ticks later. A ghast whose attack
+  the pouch answers strikes too (1093; d3035462 27, 186, 342, rsprox.net 1635 1055-1347); one the player uses the pouch on stands
+  still (b63de824 3683, 3734, 3768). With the first, 1635 shows the player's block and d3035462 the player's animation cleared. The last charge adds "You
+  have nothing left in your druid pouch!" (b63de824 3768, d3035462 342). As it starts to fall (1089, sound 434): the burst 265,
+  30 Prayer experience for its owner, within 3 tiles of it (Wiki), and during the quest the count and its line (b63de824 3721,
+  3757, 3801, d3035462 136, 292, 438).
 - **Altar of nature** (1494, 1516): "You recharge your prayer points at the altar of nature." up
   to two above the level, then "You have already boosted your prayer points.".
 
@@ -175,10 +196,13 @@ nothing picked (80). The not-started line is as before.
 
 ## Not covered
 
-- "The blessed sickle prevents the swamp from decaying you." (1400) and "The swamp decay effect is
-  now over." (1635): their trigger is not clear from one capture.
 - The ghast stays the same NPC and changes type in place (1259); ours spawns an owner-only form.
-- Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234), 456, the quest rating.
+- A revealed ghast nobody fights turns invisible again on live: after 50 to 70 ticks in seven of eight reverts in rsprox.net 1635 (1121-1171, 1141-1191, 1161-1231, 1289-1339, 1309-1369, 1329-1399, 1349-1399) and once after 25 ticks (1269-1294); ours stays until it is killed.
+- Two ghasts once attack on one tick, a miss and a rot (872da677 1536); here one player sees one attempt at a time.
+- Only an entrance starts the decay's timer on live: rsprox.net 1638 stands on the island from 3572 to 4236 and walks in from Fairy Ring BKR from 789 to 1004 without a strike until crossing the north gate at 1014. Here any step into the swamp without a timer starts one, as before.
+- A decay strike waits for as long as a chat stays open. The longest recorded wait is 121 ticks (872da677 1085-1206); no recording shows a limit.
+- The Wiki (Druid pouch) takes pears first, then stems, then fungi; here the pouch takes the first three in the pack. No public recording found fills it from more than three of mixed kinds.
+- Live also sends state nothing here reads: the varbit `busy` (12393), the recent quests (varps 6230-6234) and 456.
 
 ## Runs
 

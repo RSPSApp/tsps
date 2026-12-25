@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: the rat cage's second lever moves without a sound, as rsprox.com b51d62177e164943872e1cfd8d67b955 ticks 21669-21679 record it; before, it played the first lever's. Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

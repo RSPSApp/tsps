@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: another chat (a dialogue, message box, menu or item box) opened during the Fire Warrior's door, Lucien's defeat or the Guardian's words over the staff ends the scene and stays on screen; the scene used to go on, close it and knock the player back, complete the quest or start the fight. A chat opened on the way to the staff's table stays, and the Guardian says nothing until the next click. The fitted lever's last box no longer closes another. Ours: no public recording. Verified by server/tests/temple-of-ikov-interrupts.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "docs/quests/temple-of-ikov/README.md"
+  ]
+}

@@ -32,7 +32,7 @@ below are 1002311's unless another recording is named.
 
 - **Miniquest state:** enchantedkey (13717) is 1 from Making History's end, and 2 with the last treasure's dig (t2111). makinghistory_locstatus (1391) gains each site's bit with its dig (0 -> 2047, t769-2111).
 - **Completion (t2111-2115):** the dig sends "You found some treasure.", 1391 = 2047 and 13717 = 2, then the objectbox with the key (6754, zoom 400): "You find some items, but the key dissolves in your hand." On its continue, miniquests_completed_count goes 5 -> 6. No scroll, jingle or chat line.
-  - Not implemented: last_quest_id and the last_completed_quest* varbits (16741, 16767-16773), which live also moves then. No quest in tsps sends them.
+  - Not implemented: last_quest_id and the last_completed_quest* varbits (16741, 16767-16773), which live also moves then. Quests send them ([newest first](../../quest-journal.md#the-quests-in-progress-newest-first)), but this one keeps its progress outside the quest runtime.
 - **Journal (119), list child 98, latest_quest_journal 41:**
   - Five struck-out story lines (t343, t481).
   - Then a struck-out "I found some treasure <place>." for each site found, in locstatus bit order, not the order found (1702 t3112 with nine; t2140 with all eleven).

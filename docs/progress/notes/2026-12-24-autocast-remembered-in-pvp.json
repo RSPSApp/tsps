@@ -1,0 +1,8 @@
+{
+  "note": "2026-12-24, branch fix/autocast-remembered-in-pvp: in the Wilderness and other PvP areas a weapon switch keeps the autocast spell, unless the player attacked another player within the last 20 ticks (game update of 25 March 2026). Before, any switch there ended it. docs/attack-options.md has the sources and what is ours; its open item about one spell for each weapon group is closed, since live keeps one spell for the player (update of 21 February 2019). Verified by server/tests/autocast-in-pvp-areas.test.cjs and server/tests/attack-options-memory.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/net/packet/impl/EquipPacketListener.ts",
+    "server/tests/autocast-in-pvp-areas.test.cjs"
+  ],
+  "item": "Combat, prayers & spellbooks/Magic combat"
+}

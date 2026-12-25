@@ -23,6 +23,7 @@ before(async () => {
     onServerStartup: (start) => start(),
     onItemOnItem: (fn) => { onItemOnItem = fn; },
     onCustomEvent() {},
+    onPlayerDeathItemDrop() {},
     onItemAction: (name, actions) => uncharges.set(name, actions.Uncharge),
     sendMultiChatboxPrompt: (player, title, yes, onYes) => { prompt = { title, yes, onYes }; },
   });

@@ -6,6 +6,8 @@
  *
  * - `gravestones:makes-grave` { player, playerKill } -> makesGrave: whether this death makes
  *   a grave (handled by Death.Gravestones); default false if the plugin is disabled.
+ * - `gravestones:pvm-stays` { player, item, wildernessLevel } -> stays: asked of other plugins, an untradeable that a
+ *   death to no player leaves with its owner (Death.Gravestones).
  * - `gravestones:state` { player } -> grave ({ items, fee, officeFee } or null), office
  *   (120 slots of { id, amount, fee } or null), coffer, style, metDeath, inTutorial, ironman.
  * - `world-map:markers` { player } -> grave: the { x, y, z } the world map marks (the grave's own
@@ -63,6 +65,13 @@ function state(query) {
   query.metDeath = Storage.metDeath(player);
   query.inTutorial = Storage.inTutorial(player);
   query.ironman = Common.ironmanMode(player);
+}
+
+/** The Items Kept on Death screen's message while a grave stands (rsprox 2508, 2510). */
+const GRAVE_NOTICE = "Some of your items are being held in a gravestone. If you die again before collecting them, in a place where gravestones are used, your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
+
+function deathNotice(notice) {
+  if (Storage.grave(notice.player)) notice.grave = GRAVE_NOTICE;
 }
 
 function worldMapMarkers(markers) {
@@ -171,6 +180,7 @@ function attach(api) {
   api.onCustomEvent("gravestones:fee", feeFor);
   api.onCustomEvent("gravestones:state", state);
   api.onCustomEvent("world-map:markers", worldMapMarkers);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCustomEvent("gravestones:expire", expire);
   api.onCustomEvent("gravestones:forfeit", forfeit);
   api.onCustomEvent("gravestones:discard", discard);

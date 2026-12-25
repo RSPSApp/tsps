@@ -2379,6 +2379,8 @@ module.exports = function registerDesertTreasureIQuest(api) {
       return;
     }
     if (objectId === SMOKEY_WELL_ID) {
+      // Its second option, Smoke, is the overlay's toggle (world/SmokeOverlay.plugin.js).
+      if (event.clickType === 2) return;
       event.handled = true;
       climbSmokeyWell(event);
       return;

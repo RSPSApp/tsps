@@ -27,8 +27,9 @@
  *   pouch slot already holding it, else the inventory, else the floor (Common.giveRune). These
  *   runes do not chain into the rune pacts above.
  * - talent_percentage_magic_damage (registerMagicDamageBonusModifier): +N% magic damage, x3 with
- *   Tumeken's shadow wielded (its passive; x4 in the Tombs is not modelled); and (Wiki, 23 April 2026)
- *   each such node +10% accuracy in all styles, which General.LeaguePacts.js sums with the rest.
+ *   Tumeken's shadow's own spell (its passive, so not against a player; x4 in the Tombs is not modelled);
+ *   and (Wiki, 23 April 2026) each such node +10% accuracy in all styles, which General.LeaguePacts.js
+ *   sums with the rest.
  * - talent_water_spell_damage_high_hp (`combat:magic-max-hit`): water spells' max hit +20% x HP/max HP.
  * - talent_air_spell_damage_active_prayers (same): air spells' max hit +N% per active prayer.
  * - talent_earth_scale_defence_stat (same): earth spells' max hit +1 per N current Defence levels.
@@ -212,15 +213,21 @@ function heal(player, amount) {
 
 // ------------------------------------------------------------------ damage and accuracy
 
-/** talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive. */
-function magicDamageBonus(entity, permille) {
+/**
+ * talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive, which is for the
+ * staff's own spell only and multiplies nothing against a player (docs/tumekens-shadow.md).
+ */
+function magicDamageBonus(entity, permille, spell) {
   if (!isPlayer(entity)) return permille;
   const percent = Common.effect(entity, "talent_percentage_magic_damage");
   if (!percent) return permille;
+  const I = core.ItemIdentifiers;
   const weaponId = weaponOf(entity)?.getId?.();
-  const shadow = weaponId === core.ItemIdentifiers.TUMEKENS_SHADOW
-    || weaponId === core.ItemIdentifiers.CORRUPTED_TUMEKENS_SHADOW ? SHADOW_DAMAGE_MULTIPLIER : 1;
-  return permille + percent * 10 * shadow;
+  const charged = weaponId === I.TUMEKENS_SHADOW || weaponId === I.CORRUPTED_TUMEKENS_SHADOW;
+  // Its own spell from the uncharged staff is the cast that spent the last charge.
+  const shadow = spell ? (charged || weaponId === I.TUMEKENS_SHADOW_UNCHARGED_) && castsPoweredStaff(entity, spell) : charged;
+  const multiplier = shadow && !core.hitTargetOf(entity)?.isPlayer?.() ? SHADOW_DAMAGE_MULTIPLIER : 1;
+  return permille + percent * 10 * multiplier;
 }
 
 

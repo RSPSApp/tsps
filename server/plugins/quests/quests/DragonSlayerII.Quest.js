@@ -279,6 +279,7 @@ module.exports = function registerDragonSlayerII(api) {
   // Enter (32169) as native DS2 main progress varbit 6104 advances 15→20→25.
   const CRANDOR_BLOCKAGE_RIGHT = O.DRAGON_SLAYER_MINE_TUNNEL_RIGHT ?? 29873;
   const CRANDOR_BLOCKAGE_LEFT = O.DRAGON_SLAYER_MINE_TUNNEL_LEFT ?? 29896;
+  const MURAL_ROOM_EXIT = 32198; // Cave Entrance, Enter
   const CRANDOR_BLOCKAGE_ACTIONS = new Set([
     CRANDOR_BLOCKAGE_RIGHT, CRANDOR_BLOCKAGE_LEFT,
     32165, 32166, 32167, 32168, 32169, 32170,
@@ -900,17 +901,19 @@ module.exports = function registerDragonSlayerII(api) {
     if (!source) return false;
     let found = Number(p.getAttribute(ATTR_MAP_FOUND)) || 0;
     const handed = Number(p.getAttribute(ATTR_MAP_HANDED_IN)) || 0;
-    let amount = 0;
+    let amount = 0, full = false;
     for (let index = source.first; index < source.first + source.count; index++) {
       const bit = 1 << index;
       if (handed & bit) continue;
       if (!(found & bit) || !has(p, MAP_PIECES[index])) {
-        if (!give(p, MAP_PIECES[index])) break;
+        if (!give(p, MAP_PIECES[index])) { full = true; break; }
         found |= bit;
         amount++;
       }
     }
     p.setAttribute(ATTR_MAP_FOUND, found);
+    // A full pack has said so; the pieces left behind are not collected.
+    if (full && !amount) return true;
     p.sendMessage(amount ? `You search the ${source.label} and find ${amount} map piece${amount === 1 ? "" : "s"}.`
       : `You have already collected all the map pieces from the ${source.label}.`);
     return true;
@@ -2884,6 +2887,17 @@ module.exports = function registerDragonSlayerII(api) {
       && definition?.getInteractions?.()?.[clickType - 1] === "Enter") {
       return enterDeepLithkrenVault(p);
     }
+    // The mural room's own way out, and back in through the tunnel once it is open. UNVERIFIED (no recording): the tiles beside each.
+    if (objectId === MURAL_ROOM_EXIT && location.x === 2866 && location.y === 9672) {
+      leaveArea(p);
+      p.moveTo(new Location(2860, 9647, 0));
+      return true;
+    }
+    if (s >= S.MURAL && CRANDOR_BLOCKAGE_ACTIONS.has(visibleObjectId)
+      && [2859, 2860].includes(location.x) && location.y === 9648 && location.z === 0) {
+      p.moveTo(new Location(2867, 9674, 0));
+      return true;
+    }
     if (s === S.TUNNEL && CRANDOR_BLOCKAGE_ACTIONS.has(visibleObjectId)
       && [2859, 2860].includes(location.x) && location.y === 9648 && location.z === 0) {
       const progress = Number(p.getAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS)) || 15;
@@ -2907,7 +2921,7 @@ module.exports = function registerDragonSlayerII(api) {
         p.setAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS, 17);
         advance(p, S.MURAL);
         p.getPacketSender?.().sendVarbit?.(6104, 17);
-        p.moveTo(new Location(2867, 9673, 0));
+        p.moveTo(new Location(2867, 9674, 0));
         p.sendMessage("You enter the passage beyond the blockage.");
         return true;
       }

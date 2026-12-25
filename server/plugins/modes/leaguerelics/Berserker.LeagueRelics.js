@@ -23,7 +23,8 @@ function scaleByMissingHitpoints(event) {
 
 function maxHitOnFullNpc(roll) {
   if (!roll.target?.isNpc?.() || !active(roll.attacker)) return;
-  if (roll.target.getHitpoints() < roll.target.getMaxHitpoints()) return;
+  // Not one whose hitpoints nothing lowers (the Gemstone Crab), or every hit on it would be the highest (ours).
+  if (roll.target.isHitpointsLocked?.() || roll.target.getHitpoints() < roll.target.getMaxHitpoints()) return;
   roll.forceAccurate = true;
   roll.forceMaxHit = true;
 }

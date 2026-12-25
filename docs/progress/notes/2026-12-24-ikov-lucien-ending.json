@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: giving Lucien the staff ends the quest on varp 26 value 90 and leaves him at his house (varbit 10753 stays 1); it ended on 80 and hid him (rsprox.com 7746f46d tick 3037, 20d69018 tick 1819). There he has the Wiki's talk for a player who sided with him and replaces a lost Pendant of Lucien, until While Guthix Sleeps is complete (no public recording). Verified by server/tests/temple-of-ikov-recordings.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js"
+  ]
+}

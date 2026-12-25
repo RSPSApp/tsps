@@ -64,6 +64,8 @@ special and hitting back all meet it. The answer is the same on every kind of wo
 
 Anywhere else: "You can't use the Sanguinesti staff against other players.", with the staff's name.
 
+Tumeken's shadow multiplies nothing on a player, in any of these places ([tumekens-shadow.md](tumekens-shadow.md#against-players)).
+
 From the Wiki:
 - [Powered staff, revision 15414781](https://oldschool.runescape.wiki/w/Powered_staff?oldid=15414781): the built-in spells
   can't be cast on players in the Wilderness, except with the two sceptres, and "the only way" to use the others on a player is

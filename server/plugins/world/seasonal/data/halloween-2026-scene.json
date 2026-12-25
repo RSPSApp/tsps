@@ -50,14 +50,14 @@
     }
   },
   "rewards": {
+    "holiday": "Halloween",
     "title": "All trick, no treats",
     "scroll": ["Vampyre costume top", "Vampyre costume legs", "Vampyre monocle", "Vampyre costume cape"],
     "farewell": "The Old School team wishes you a Happy Halloween!",
     "titleColour": "245924",
-    "model": { "symbol": "hw26_candy_onion", "zoom": 400 },
-    "typeModel": { "symbol": "hw19_pumpkin_lantern", "zoom": 600 },
+    "model": { "symbol": "hw26_candy_onion", "amount": 400 },
+    "typeModel": { "symbol": "hw19_pumpkin_lantern", "amount": 600 },
     "jingle": 152,
-    "unlocked": "All current and previous Halloween event rewards have been unlocked at Diango in Draynor village.",
     "items": ["hw26_reward_top", "hw26_reward_legs", "hw26_reward_head", "hw26_reward_cape"],
     "tradeables": ["cert_pumpkin", "cert_halloweenmask_red", "cert_halloweenmask_green", "cert_halloweenmask_blue"],
     "tradeableAmount": 2,

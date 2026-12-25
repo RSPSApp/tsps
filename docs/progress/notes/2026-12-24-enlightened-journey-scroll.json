@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: The completion scroll shows the bomber cap at the recorded size (400) and plays the recorded jingle (152, quest_complete_1) instead of the default one. Verified by server/tests/enlightened-journey-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

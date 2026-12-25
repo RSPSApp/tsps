@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: opening an Exam Centre cupboard says so on arrival, and a player who walked up swings it with its sound a tick later (the arrival delay); one who stood there does all three at once, as before. It stands open the tick after the swing. The chemical chest's key follows the same rule. A second click during the swing does nothing. Recordings f363cd11 ticks 2523-2525, 2533-2535 and 3741-3743 (walked) and 996209c9 ticks 3935-3937 and 5656-5657 (stood there), revision 243, normal worlds. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Finds.DigSite.js"
+  ]
+}

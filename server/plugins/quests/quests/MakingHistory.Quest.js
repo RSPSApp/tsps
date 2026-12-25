@@ -492,11 +492,13 @@ module.exports = function registerMakingHistoryQuest(api) {
   // Variant selection
   // ==========================================================================
 
-  /** Slug Menace owns Jorral while its pages are being translated. */
+  const SLUG_MENACE_TRANSLATION = 4;
+
+  /** The Slug Menace has Jorral while he has its door transcription to translate (its stage 4). */
   function otherQuestNeedsJorral(player) {
     const request = { player, key: "the_slug_menace", stage: null };
     api.emitCustomEvent("quest:get-stage", request);
-    return request.stage === 5 || request.stage === 6;
+    return request.stage === SLUG_MENACE_TRANSLATION;
   }
 
   function jorralVariant(player, stage) {

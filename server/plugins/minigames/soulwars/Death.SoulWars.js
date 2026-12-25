@@ -110,8 +110,9 @@ function died(event) {
   });
 }
 
+/** A preview (the Items Kept on Death screen) goes by the game alone. */
 function keepItems(event) {
-  if (Match.gameOf(event.player) || dying.has(event.player)) event.shouldDrop = false;
+  if (Match.gameOf(event.player) || !event.preview && dying.has(event.player)) event.shouldDrop = false;
 }
 
 /** Barriers: base ones let their team through, sanctuary ones the living out. */

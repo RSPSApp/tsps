@@ -119,5 +119,6 @@ who lacks it. A second search says that there is nothing, or no more; Dishop Den
 A death deletes the monkey, carried or worn, and the crate then gives another ("always deleted upon player death", Wiki, oldid=15419191;
 [never kept on death](items-kept-on-death.md#never-kept-on-death-wiki-items-kept-on-death-items-that-are-never-kept)).
 
-Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz), the Pandemonium's crate (the lines before its medallion are not on the
-Wiki) and the monkey's own Release, Transform and Lap-count options.
+The Pandemonium's crate is the [Medallion of the Deep](medallion-of-the-deep.md)'s.
+
+Not done: the Goblin Cave's crates (the animals that jump out and their 1 in 1,000 topaz) and the monkey's own Release, Transform and Lap-count options.

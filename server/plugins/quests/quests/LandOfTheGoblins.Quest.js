@@ -92,6 +92,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   } = api.core;
   const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const { pickBlackMushroom } = require("../BlackMushrooms.Quests");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "Land of the Goblins";
@@ -138,6 +139,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const GOBLIN_TRANSFORM_GRAPHICS = [2036, 2037, 2038, 2039, 2040, 2041];
   const GOBLIN_TRANSFORM_ANIMATION = 9286;
   const GOBLIN_TRANSFORM_DELAY = 22;
+  const GOBLIN_TRANSFORM_TICKS = 6; // rsprox 1694 t951-957, 1702 t4529-4535
   const GOBLIN_TRANSFORM_SOUNDS = [[2266, 0], [2401, 0], [5323, 80]]; // [sound, delay]
   const BERRY_PICK_ANIMATION = 2282; // picking_low
   const BERRY_PICK_TICKS = 2;
@@ -207,6 +209,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Helper-facing dialogue knowledge, persisted with the other quest bits.
   const BIT_KNOWS_WHITEFISH = 1 << 14;
   const BIT_MACHINE_EXPLAINED = 1 << 15;
+  // Zanik is out of the cell and High Priest Bighead has not been asked about her yet.
+  const BIT_ASK_ABOUT_ZANIK = 1 << 16;
 
   // NPCs (cache names in NpcIdentifiers.ts).
   const GRUBFOOT_NPC_ID = NpcIdentifiers.GRUBFOOT_8; // 11255, mine entrance / lab
@@ -243,6 +247,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // 4784). Types 1, 3, 5 and 6 are inferred from the order of the ids and their names.
   const HUMAN_AGAIN_GRAPHICS = [2042, 2043, 2044, 2045, 2046, 2047];
   const HUMAN_AGAIN_ANIMATION = 9285;
+  const HUMAN_AGAIN_TICKS = 3; // rsprox 1694 t1923-1926, 1702 t4552-4555
   const HUMAN_AGAIN_SOUND = 5323;
   const HUMAN_AGAIN_SOUND_DELAY = 6;
   const GIVING_UP_ANIMATION = 9312; // lotg_high_priest_giving_up
@@ -654,7 +659,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   }
 
   /**
-   * Grinds the dye into a held vial in place (setId keeps its meta: a preset vial gives a preset dye).
+   * Grinds the dye into a held vial: both go and the dye takes the first free slot (rsprox.com
+   * 2f3fc822b4a345fd88cc7589a334cd2e tick 16953: mushroom 3 and vial 11 become dye 3; four runs). It is the vial's own
+   * copy, so a preset vial gives a preset dye.
    * The clicked vial and mushroom are the ones used; one not clicked (the pestle on the mushroom) is the first held.
    */
   function grindDye(player, clicked = {}) {
@@ -668,21 +675,23 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const items = inventory.getItems();
     const slotOf = (itemId, slot) => (Number.isInteger(slot) && items[slot]?.getId() === itemId
       ? slot : items.findIndex((item) => item?.getId() === itemId));
-    const vial = items[slotOf(VIAL_ITEM_ID, clicked.vialSlot)];
+    const vialSlot = slotOf(VIAL_ITEM_ID, clicked.vialSlot);
+    const vial = items[vialSlot];
     const mushroomSlot = slotOf(BLACK_MUSHROOM_ITEM_ID, clicked.mushroomSlot);
     if (!vial || mushroomSlot < 0) return;
     if (restricted(items[mushroomSlot])) {
       player.sendMessage(PRESET_TEXT);
       return;
     }
-    inventory.deleteAtSlot(mushroomSlot, 1);
-    vial.setId(BLACK_DYE_ITEM_ID);
-    inventory.refreshItems();
-    // The Golem's transcript (Wiki); its revision 242 capture (tick 1309) and local recording
-    // 1001607 read "You crush the mushroom and create some black dye.", in the same item box.
+    const dye = vial.clone();
+    dye.setId(BLACK_DYE_ITEM_ID);
+    inventory.deleteAtSlot(mushroomSlot, 1, false);
+    inventory.deleteAtSlot(vialSlot, 1, false);
+    inventory.add(dye);
+    // The box's words in all four runs; the Wiki has "You crush the mushroom and pour the juice into a vial."
     const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new ItemStatementDialogue(0, BLACK_DYE_ITEM_ID, "You crush the mushroom and pour the juice into a vial.")));
+      .add(new ItemStatementDialogue(0, BLACK_DYE_ITEM_ID, "You crush the mushroom and create some black dye.")));
   }
 
   /** Wiki (The Golem transcript): the pestle on the mushroom with no vial spills it. */
@@ -1256,11 +1265,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         }
         return "the-temple-of-tribes-talking-to-high-priest-bighead-again";
       }
-      if (stage === STAGE_FREED) {
-        setStage(player, STAGE_BIGHEAD);
+      if (stage === STAGE_BIGHEAD) {
+        if (!hasBit(player, BIT_ASK_ABOUT_ZANIK)) return "the-temple-of-tribes-talking-to-high-priest-bighead-2";
+        clearBit(player, BIT_ASK_ABOUT_ZANIK);
         return "the-temple-of-tribes-talking-to-high-priest-bighead";
       }
-      if (stage === STAGE_BIGHEAD) return "the-temple-of-tribes-talking-to-high-priest-bighead-2";
       if (stage === STAGE_TEST) {
         setStage(player, STAGE_CRYPT_KNOWN);
         return "the-temple-of-tribes-talking-to-high-priest-bighead-after-answering-questions";
@@ -1287,6 +1296,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return stage === STAGE_REFUSED || stage === STAGE_MAGE
         ? { page: PAGE, variant: "imposter-among-goblins-talking-to-the-makeover-mage" }
         : null;
+    }
+    // The keys send the player to her: her dyes, and the white one there is no such thing as.
+    if (AGGIE_NPC_IDS.has(npcId)) {
+      return questActive(player) && stage >= STAGE_KEYS ? { page: PAGE, variant: "keys-to-the-crypt-talking-to-aggie" } : null;
     }
     const priestTribe = PRIEST_TRIBE_BY_ID.get(npcId);
     if (priestTribe !== undefined) {
@@ -1359,13 +1372,19 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_GOBLIN_FORM, 1).sendVarbit(VARBIT_GOBLIN_TYPE, type);
   }
 
+  /** Both hold their last frame for 20 ticks more; live ends them once the change is done. */
+  function transform(player, animation, ticks) {
+    player.performAnimation?.(animation);
+    Scenes.later(player, ticks, () => player.cancelOwnedAnimation?.(animation));
+  }
+
   function setGoblinForm(player, on) {
     if (on) {
       setBit(player, BIT_GOBLIN_FORM);
       applyGoblinAppearance(player);
       const { Animation, Graphic } = api.core;
       player.performGraphic(Graphic.delayed(GOBLIN_TRANSFORM_GRAPHICS[goblinType(player) - 1], GOBLIN_TRANSFORM_DELAY));
-      player.performAnimation?.(new Animation(GOBLIN_TRANSFORM_ANIMATION, GOBLIN_TRANSFORM_DELAY));
+      transform(player, new Animation(GOBLIN_TRANSFORM_ANIMATION, GOBLIN_TRANSFORM_DELAY), GOBLIN_TRANSFORM_TICKS);
       for (const [sound, delay] of GOBLIN_TRANSFORM_SOUNDS) player.getPacketSender().sendSound(sound, 1, delay);
     } else {
       clearBit(player, BIT_GOBLIN_FORM);
@@ -1682,7 +1701,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (ZANIK_ESCAPES_ACTION_IDS.has(stepId)) {
       event.handled = true;
       setBit(player, BIT_ZANIK_FREED);
-      setStage(player, STAGE_FREED);
+      zanikGone(player);
       return;
     }
     if (stepId === BIGHEAD_TEST_DONE_ACTION_ID) {
@@ -2034,7 +2053,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       if (!hasBit(player, BIT_GOBLIN_FORM)) return;
       const { Animation, Graphic } = api.core;
       player.performGraphic(new Graphic(HUMAN_AGAIN_GRAPHICS[goblinType(player) - 1]));
-      player.performAnimation(new Animation(HUMAN_AGAIN_ANIMATION));
+      transform(player, new Animation(HUMAN_AGAIN_ANIMATION), HUMAN_AGAIN_TICKS);
       player.getPacketSender().sendSound(HUMAN_AGAIN_SOUND, 1, HUMAN_AGAIN_SOUND_DELAY);
       setGoblinForm(player, false);
     });
@@ -2340,15 +2359,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     startTranscript(api, player, ZANIK_YUBIUSK_NPC_ID, PAGE, "through-the-fungus-ring-a-strange-box");
   }
 
-  /** Recorded pick (rsprox 226/01694, 235/03333, 241/911592): pick anim, sound 2581, then an item box. */
-  function pickMushroomBox(player) {
-    const { Animation, CacheDefinitions, DialogueChainBuilder, ItemStatementDialogue } = api.core;
-    player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_pickuptable")));
-    player.getPacketSender().sendSound(2581, 1, 0);
-    player.getDialogueManager().startDialogues(
-      new DialogueChainBuilder().add(new ItemStatementDialogue(0, BLACK_MUSHROOM_ITEM_ID, "You pick a mushroom.")));
-  }
-
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (objectId === BLACK_MUSHROOMS_OBJECT_ID) {
@@ -2356,8 +2366,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       // Goblin Cave while this quest is active, leaving every other placement alone.
       if (!questActive(player) || !tileInZone(event.location, BLACK_MUSHROOM_ZONE)) return;
       event.handled = true;
-      player.getInventory().adds(BLACK_MUSHROOM_ITEM_ID, 1);
-      pickMushroomBox(player);
+      pickBlackMushroom(api, player);
       return;
     }
     if (!QUEST_OBJECT_IDS.has(objectId)) return;
@@ -2694,8 +2703,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.setAttribute(MIGRATION_ATTRIBUTE, MIGRATION_VERSION);
   }
 
+  // 28 from the tick she vanishes, before the priest is spoken to (rsprox 1694 ticks 1059 and 1074).
+  function zanikGone(player) {
+    setBit(player, BIT_ASK_ABOUT_ZANIK);
+    setStage(player, STAGE_BIGHEAD);
+  }
+
   function handleLogin({ player }) {
     migrateSave(player);
+    // Saves from when she left the stage at 26 until the priest was asked.
+    if (quest.getStage(player) === STAGE_FREED) zanikGone(player);
     refreshQuestList(player);
     if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_STARTED) {
       player.getPacketSender().sendVarbit(VARBIT_GOBLIN_FORM, hasBit(player, BIT_GOBLIN_FORM) ? 1 : 0);

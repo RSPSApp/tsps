@@ -155,6 +155,7 @@ class TestProjectile {
 class TestAnimation {
   constructor(id) { this.id = id; }
 }
+TestAnimation.DEFAULT_RESET_ANIMATION = new TestAnimation(65535);
 
 const PRAYERS_DISABLED = "<col=ff3045>Amoxliatl disables your prayers and launches an icicle attack!</col>";
 
@@ -558,7 +559,7 @@ test("the quest's guardian banishes at 0 HP instead of dying", (t) => {
     [0, "boss anim 11531"], [0, "says Zema ami miki!"], [0, `${ChatType.NPC_SAY} Amoxliatl|Zema ami miki!`],
     [3, "player anim 4018"], [3, "player spot 2754"], [3, "boss anim 11532"],
     [4, "sound 7928"], [4, "hud hidden"],
-    [6, "chamber ends"], ["amoxliatl:quest-defeated", true],
+    [6, "chamber ends"], [6, "player anim 65535"], ["amoxliatl:quest-defeated", true],
   ]);
   assert.equal(session.banished, true);
 });

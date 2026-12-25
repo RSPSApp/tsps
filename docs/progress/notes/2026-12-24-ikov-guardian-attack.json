@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: The Guardian of Armadyl that stops a player taking the Staff of Armadyl turns on them the tick after \"That is not thine to take!\", as two public recordings show; it waited two ticks. Verified by server/tests/temple-of-ikov-recordings.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "docs/quests/temple-of-ikov/README.md"
+  ]
+}

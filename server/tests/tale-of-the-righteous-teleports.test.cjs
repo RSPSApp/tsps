@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/tale-of-the-righteous-teleports.test.cjs
 //
-// Archeio's teleport to the archive and Pagida's to the prison, as public rsprox.com recordings on normal worlds show
-// them (44d8e050b28d435994838b4c3f8d6dbf ticks 588-595 and 668-675; docs/quests/tale-of-the-righteous/README.md has
-// the others). Real packets, every plugin, the real transcripts; what the player's client is sent.
+// Archeio's teleport to the archive, Istoria's back to the library and Pagida's to the prison, as public rsprox.com
+// recordings on normal worlds show them (44d8e050b28d435994838b4c3f8d6dbf ticks 588-595 and 668-675, Istoria's
+// 9405d6837b8244138374f753124a1f84 ticks 4893-4901; docs/quests/tale-of-the-righteous/README.md has the others). Real packets, every plugin, the real transcripts; what the player's client is sent.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -12,9 +12,12 @@ const TELEPORT_SOUND = 200, CAST_SOUND = 199, SOUND_RANGE = 10;
 const BUSY_VARBIT = 12393;
 const ARCHEIO = [1624, 3808, 0], PAGIDA = [1554, 10221, 0];
 const ARCHIVE = [1552, 10221, 0], PRISON = [1588, 10199, 0];
+const ISTORIA = [1554, 10222, 0], LIBRARY = [1625, 3807, 0];
+const ISTORIA_MAP_ID = 11151; // the id she stands on the map with; she shows as 11112 or 11113
+const LEAVE_OFFER = "I can teleport you back to the Grand Library. Would you like to leave now?";
 const PRISON_TALK = ["I have a question about King Shayzien VII.", "Yes please."];
 const PREPARE = "Very well, prepare yourself.";
-const ARCHEIO_TELEPORT_CLICK = 3;
+const ARCHEIO_TELEPORT_CLICK = 3, ISTORIA_TELEPORT_CLICK = 3;
 
 before(async () => {
   h.key = "tale_of_the_righteous";
@@ -22,8 +25,8 @@ before(async () => {
 });
 after(h.teardown);
 
-function meet(t, npcId, [x, y, z], stage) {
-  const f = h.actor(t, { stage, at: [x, y - 1, z], done: ["client_of_kourend"] });
+function meet(t, npcId, [x, y, z], stage, done = ["client_of_kourend"]) {
+  const f = h.actor(t, { stage, at: [x, y - 1, z], done });
   f.sent = [];
   const sender = f.player.getPacketSender();
   for (const name of ["sendSound", "sendAreaSound", "sendVarbit"]) {
@@ -36,7 +39,7 @@ function meet(t, npcId, [x, y, z], stage) {
     if (value) f.graphics.push({ tick: f.tick, id: value.getId(), height: Number(value.getHeight?.() ?? 0) });
     return graphic(value);
   };
-  return { f, npc: h.spawn(f, h.core.NpcIdentifiers[npcId], [x, y, z]) };
+  return { f, npc: h.spawn(f, h.core.NpcIdentifiers[npcId] ?? npcId, [x, y, z]) };
 }
 const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
 const casts = (f) => f.animations.filter(({ id }) => id === CAST_ANIMATION).map(({ tick }) => tick);
@@ -96,6 +99,43 @@ test("Archeio's Teleport option is the same cast", async (t) => {
   await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: ARCHEIO_TELEPORT_CLICK }]);
   for (let i = 0; i < 6 && !casts(f).length; i++) h.tick(f);
   assertCast(f, f.tick, from, ARCHIVE);
+});
+
+test("Istoria's Teleport option casts the player back to the library, before the quest and during it", async (t) => {
+  for (const [id, stage] of [["ISTORIA", 0], ["ISTORIA", 4], ["ISTORIA_2", 0], [ISTORIA_MAP_ID, 0]]) {
+    const { f, npc } = meet(t, id, ISTORIA, stage);
+    settle(f);
+    const from = at(f);
+    await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: ISTORIA_TELEPORT_CLICK }]);
+    for (let i = 0; i < 6 && !casts(f).length; i++) h.tick(f);
+    assertCast(f, f.tick, from, LIBRARY);
+  }
+});
+
+test("Istoria casts as her offer to leave is accepted, and not as it is refused", async (t) => {
+  for (const stage of [0, 4]) {
+    const { f, npc } = meet(t, "ISTORIA", ISTORIA, stage);
+    await follow(f, npc, ["How do I get out of here?"], LEAVE_OFFER);
+    await h.continueLine(f);
+    const from = at(f);
+    await h.choose(f, "Yes please.");
+    assertCast(f, f.tick, from, LIBRARY);
+  }
+  const { f, npc } = meet(t, "ISTORIA", ISTORIA, 0);
+  await follow(f, npc, ["How do I get out of here?"], LEAVE_OFFER);
+  await h.continueLine(f);
+  await h.choose(f, "No thanks.");
+  while (h.shown(f)) await h.continueLine(f);
+  h.ticks(f, CAST_TICKS + 1);
+  assert.deepEqual([casts(f).length, at(f)], [0, [ISTORIA[0], ISTORIA[1] - 1, 0]]);
+});
+
+test("walking away from Istoria's offer casts nothing", async (t) => {
+  const { f, npc } = meet(t, "ISTORIA", ISTORIA, 0);
+  await follow(f, npc, ["How do I get out of here?"], LEAVE_OFFER);
+  await step(f, ISTORIA[0], ISTORIA[1] - 3);
+  h.ticks(f, CAST_TICKS + 1);
+  assert.equal(casts(f).length, 0);
 });
 
 test("Pagida casts as her last line is continued, and the player lands at the east end of the prison", async (t) => {

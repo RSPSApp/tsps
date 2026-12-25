@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Waterfall Quest",
-  "note": "2026-12-23, branch fix/waterfall-quest-rsprox-parity: The message shown after a fade in Waterfall Quest waits for Continue and leaves the player free to walk, as in public rsprox.com recording 885e3d5b (rev 243). It closed itself after three ticks and held the player. Verified by server/tests/waterfall-quest-rsprox-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WaterfallQuest.Quest.js",
-    "server/tests/waterfall-quest-rsprox-parity.test.cjs"
-  ]
-}

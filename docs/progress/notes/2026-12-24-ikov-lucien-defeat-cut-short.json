@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: Lucien's defeat cut short (the player's tasks cancelled) closes his line and lets him be beaten again; it left him unbeatable until the next login. Ours: no public recording. Verified by server/tests/temple-of-ikov-interrupts.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "docs/quests/temple-of-ikov/README.md"
+  ]
+}

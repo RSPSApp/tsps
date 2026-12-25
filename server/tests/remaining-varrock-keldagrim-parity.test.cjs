@@ -48,7 +48,11 @@ function harness(name) {
         submit(task) { task.setRunning(true); tasks.push(task); },
         cancelTasks(key) { tasks.filter(task => task.key === key).forEach(task => task.stop()); },
       },
-      ObjectManager: { register: object => objects.push(object), deregister: object => { const i = objects.indexOf(object); if (i >= 0) objects.splice(i, 1); } },
+      ObjectManager: {
+        register: object => objects.push(object), deregister: object => { const i = objects.indexOf(object); if (i >= 0) objects.splice(i, 1); },
+        // The loc it gives way to is the map's own, which this list doesn't hold.
+        replaceInPlace: outgoing => { const i = objects.indexOf(outgoing); if (i >= 0) objects.splice(i, 1); },
+      },
       MapObjects: { ...core.MapObjects, get: () => null },
     },
     persistAttribute: noop,

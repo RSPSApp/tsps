@@ -136,6 +136,7 @@ function castOther(core, event) {
 }
 
 module.exports = {
+  DEFINITIONS,
   name: 'LunarCures',
   description: 'The Lunar spells Cure Me, Cure Other and Cure Group, which remove poison and weaken venom.',
   members: true,

@@ -317,3 +317,15 @@ test("the fighters come up a tile or two from the player (R1 t32757, t33022; R2 
     h.core.World.getNpcs().remove(fighter);
   }
 });
+
+test("the end: jingle 152 (R1 t33468; R2 t1752; R3 t3756)", async (t) => {
+  const f = actor(t, { stage: 27, items: [[COINS, 100]] });
+  await h.talk(f, h.spawn(f, MORRISANE, [TOWN[0] + 1, TOWN[1], 0]));
+  await reach(f, "Now that we both agree on that");
+  while (h.shown(f)?.who !== "menu") await h.continueLine(f);
+  await h.choose(f, "No, I'm really too busy.");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 28);
+  assert.equal(f.sent.find(({ name }) => name === "sendJingle")?.args[0], 152);
+});

@@ -104,7 +104,7 @@ module.exports = function createIds(core) {
     CAMEL_SPIT: 1817,
     CAMEL_GROAN: 327,
   });
-  const JINGLE = Object.freeze({ CHARM: 176 });
+  const JINGLE = Object.freeze({ CHARM: 176, COMPLETE: 152 });
 
   const INTERFACE = Object.freeze({
     SAFE: 330, // the_feud_safe: 1 the safe's model, 2 the dial, 3-11 the digits, 12 the reset

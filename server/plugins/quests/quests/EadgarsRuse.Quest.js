@@ -1274,10 +1274,11 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (storeroom.isBeingCaught(player)) return;
     hand(player, GOUTWEED);
     const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    const owner = Object.freeze({});
     player.getDialogueManager().startDialogues(
-      new DialogueChainBuilder().add(new ItemStatementDialogue(0, GOUTWEED, "You've found some goutweed!"))
+      new DialogueChainBuilder().add(new ItemStatementDialogue(0, GOUTWEED, "You've found some goutweed!")), owner
     );
-    storeroom.afterGoutweed(player);
+    storeroom.afterGoutweed(player, owner);
   }
 
   function handleObjectInteraction(event) {

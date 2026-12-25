@@ -14,7 +14,7 @@
  *   Every loop corner matches the guards' positions in the live recording below.
  * - Ids and timing: rsprox.com recordings ecddac52ebfe4430917c02d771fcb34f (E) and
  *   bf3b46f2ea5a4bee9c8b8d35a2f84f63 (B), revision 243. Taking goutweed opens item box 193 (E t3444). As it
- *   closes, by a click (E t3448) or a walk (B t10679), the sleeping guard says "Hm?" with animation 284 and
+ *   closes, by a click (E t3448) or a dose of stamina potion (B t10679), the sleeping guard says "Hm?" with animation 284 and
  *   sound 1499; the knockout comes 2 ticks later, the wake-up 2 after that and the fade closes 1 after that.
  *   A patrolling guard says "!" with animation 1259 and its knockout comes 1 tick later (E t3548-3552,
  *   t3593-3597, t3609-3613; B t10554-10558 and seven more). Its rock flies 5 cycles longer a tile.
@@ -59,8 +59,11 @@ const THROW = Object.freeze({
   progress: 11,
   sound: 1499,
 });
-/** What each kind of guard says and does, and the ticks from its throw to the knockout. */
-const PATROLLING = Object.freeze({ says: "!", animation: 1259, knockout: 1 });
+/**
+ * What each kind of guard says and does, and the ticks from its throw to the knockout. A patrolling guard closes what the
+ * player has open (LostCity [ai_timer,_troll_sguard]: if_close); the sleeping one wakes only once nothing is.
+ */
+const PATROLLING = Object.freeze({ says: "!", animation: 1259, knockout: 1, closes: true });
 const SLEEPING = Object.freeze({ says: "Hm?", animation: 284, knockout: 2 });
 const KNOCKOUT = Object.freeze({ animation: 1258, sound: 851, blockDelay: 20 });
 const WAKE = Object.freeze({ graphic: 291, height: 124, sound: 187 });
@@ -72,6 +75,9 @@ const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
 /** The item box "You've found some goutweed!" (objectbox). */
 const ITEM_BOX = 193;
+const ITEM_BOX_TEXT = (ITEM_BOX << 16) | 2;
+/** Where the chat's boxes and menus are mounted. */
+const CHATBOX_UID = (162 << 16) | 568;
 
 const sign = (value) => (value > 0 ? 1 : value < 0 ? -1 : 0);
 
@@ -101,8 +107,8 @@ module.exports = function attachStoreroom(api) {
   const core = api.core;
   /** player -> pending knockout; one at a time. */
   const pending = new Map();
-  /** Players with the crate's item box open. */
-  const boxes = new WeakSet();
+  /** Player -> the crate's item box they have open: its owner and its words. */
+  const boxes = new WeakMap();
   /** The sleeping guard -> the cycle of its next snore. */
   const snores = new WeakMap();
   /** npc -> { tiles, index } for each patrolling guard. */
@@ -179,8 +185,10 @@ module.exports = function attachStoreroom(api) {
     if (pending.has(player) || taken(player)) return;
     const entry = { faded: false };
     pending.set(player, entry);
-    player.getPacketSender().sendInterfaceRemoval?.();
-    player.getDialogueManager?.().reset?.();
+    if (guard.closes) {
+      player.getPacketSender().sendInterfaceRemoval?.();
+      player.getDialogueManager?.().reset?.();
+    }
     throwRock(npc, player, guard);
     /** Runs the next step, unless this attack is over or the player has got away from it. */
     const next = (ticks, step) => later(ticks, () => {
@@ -206,15 +214,43 @@ module.exports = function attachStoreroom(api) {
     return null;
   }
 
-  /** Goutweed was taken: the sleeping guard (if on its tile) notices as the item box closes, however it does. */
-  function afterGoutweed(player) {
-    boxes.add(player);
+  /** The words of the item box last shown: each one that opens writes its own. */
+  const boxText = (player) => player.getFrameUpdater?.()?.interfaceTextMap.get(ITEM_BOX_TEXT)?.currentState;
+
+  /** Goutweed was taken: the sleeping guard (if on its tile) notices as `owner`'s item box closes, however it does. */
+  function afterGoutweed(player, owner) {
+    boxes.set(player, { owner, text: boxText(player) });
   }
 
+  /** Whether the crate's box is still the one up: another item box in its place closes nothing, so it is asked for every tick. */
+  function watchBox(player) {
+    const box = boxes.get(player);
+    if (box && player.getPacketSender().getChatboxOwner() !== box.owner) boxes.delete(player);
+  }
+
+  /** Whether anything but the crate's box is up in the chat. */
+  function otherChat(player, owner) {
+    const dialogues = player.getDialogueManager();
+    return player.getPacketSender().getChatboxGroupId() >= 0 || (dialogues.isActive() && dialogues.getOwner() !== owner);
+  }
+
+  /**
+   * A production menu is mounted over the box with the box's owner still noted, so it is told by where it goes. An interface
+   * beside the box (Price Checker, Equipment Stats) leaves it the one up; the chat's own boxes send no such event.
+   */
+  function interfaceOpened({ player, targetUid }) {
+    if (targetUid === CHATBOX_UID) boxes.delete(player);
+  }
+
+  /** Any other chat in the box's place, opened over it or as it closed, is left alone and nobody wakes (ours). */
   function boxClosed({ player, interfaceId }) {
-    if (interfaceId !== ITEM_BOX || !boxes.delete(player)) return;
+    const box = interfaceId === ITEM_BOX ? boxes.get(player) : undefined;
+    if (!box) return;
+    boxes.delete(player);
+    // Another item box came over it in this tick, or another chat closes it now.
+    if (box.text !== boxText(player) || otherChat(player, box.owner)) return;
     player.getPacketSender().afterInterfaceRemoval(() => {
-      if (!online(player) || !inStoreroom(player.getLocation())) return;
+      if (!online(player) || !inStoreroom(player.getLocation()) || otherChat(player, box.owner)) return;
       const guard = findSleepingGuard();
       if (guard) attack(guard, player, SLEEPING);
     });
@@ -302,19 +338,27 @@ module.exports = function attachStoreroom(api) {
       }
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
+      watchBox(player);
       if (pending.has(player)) return;
       const npc = spotted(player);
       if (npc) attack(npc, player, PATROLLING);
     }
 
     postLeave(mobile) {
-      if (mobile.isPlayer()) letGo(mobile.getAsPlayer());
+      if (!mobile.isPlayer()) return;
+      boxes.delete(mobile.getAsPlayer());
+      letGo(mobile.getAsPlayer());
     }
   }
 
   api.registerArea(new GoutweedStoreroom());
+  api.onCustomEvent("interface:opened", interfaceOpened);
   api.onCustomEvent("interface:closed", boxClosed);
-  api.onPlayerLogout(({ player }) => player && pending.delete(player));
+  api.onPlayerLogout(({ player }) => {
+    if (!player) return;
+    boxes.delete(player);
+    pending.delete(player);
+  });
 
   return { afterGoutweed, isBeingCaught: (player) => pending.has(player) };
 };

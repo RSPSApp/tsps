@@ -3337,7 +3337,7 @@ module.exports = function registerDesertTreasureII(api) {
         this.stop();
         rides.delete(p);
         holdRider(p, false);
-        uncoverScreen(p);
+        uncoverScreen(p, stillRiding());
       }
     })();
     rides.set(p, ride);
@@ -5084,6 +5084,7 @@ module.exports = function registerDesertTreasureII(api) {
   // overlay_atmosphere, faded in with script 7057 over its back and front layers, the text on
   // component 12 and its eight shadows (4-11), faded out with 7059 eight ticks later and closed.
   const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
+  const FADE_OVERLAY_GROUP = 174; // QuestScenes' fade
   const TEXT_OVERLAY_GROUP = 837, TEXT_OVERLAY_COMPONENTS = [12, 4, 5, 6, 7, 8, 9, 10, 11];
   const TEXT_OVERLAY_FADE_IN = 7057, TEXT_OVERLAY_FADE_OUT = 7059;
   const titleUid = (component) => (TEXT_OVERLAY_GROUP << 16) | component;
@@ -5101,12 +5102,24 @@ module.exports = function registerDesertTreasureII(api) {
   function wipeTitle(p) {
     TEXT_OVERLAY_COMPONENTS.forEach(component => titleScript(p, TEXT_OVERLAY_FADE_OUT, 0, 255, 50, titleUid(component)));
   }
-  /** Lifts the black of a ride, whichever layer it is on; nothing else that took the overlay meanwhile is touched. */
-  function uncoverScreen(p) {
-    const mount = p.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
-    if (mount?.groupId !== TEXT_OVERLAY_GROUP) return scarLive.reopen(p);
+  /**
+   * Lifts the black of a ride, whichever layer it is on; nothing else that took the overlay meanwhile is touched. The title's own
+   * layer fades after the landing only: for a player who has left the ride it closes at once, text, cover (13) and all.
+   */
+  function uncoverScreen(p, landed) {
+    const sender = p.getPacketSender(), mount = sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
+    if (mount?.groupId === FADE_OVERLAY_GROUP) return closeOverlay(p, 3, scarLive.fade(p, false));
+    if (mount?.groupId !== TEXT_OVERLAY_GROUP) return;
+    if (!landed) return void sender.closeSubInterfaceMount(mount);
     titleScript(p, TEXT_OVERLAY_FADE_IN, 0, 0, 0, 255, 50, titleUid(1));
-    nextTicks(p, 2, () => p.getPacketSender().closeSubInterfaceMount?.(mount));
+    closeOverlay(p, 2, mount);
+  }
+  /** With a key of its own, as the ride: a TaskManager.cancelTasks(player) must not leave the layer there. */
+  function closeOverlay(p, ticks, mount) {
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(ticks, {}); }
+      execute() { this.stop(); if (p.isRegistered()) p.getPacketSender().closeSubInterfaceMount(mount); }
+    })());
   }
   function showChapterTitle(p, text) {
     coverScreen(p);

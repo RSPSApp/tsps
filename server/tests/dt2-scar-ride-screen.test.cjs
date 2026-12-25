@@ -35,14 +35,26 @@ async function ride(t, kind, midway = {}, { meet, before, ...setup } = {}) {
   t.after(() => PluginManager.removeNpc(npc));
   await s.ticks(2);
   const other = await meet?.(t, s);
-  const sender = s.player.getPacketSender(), sent = { title: [], lifted: [] };
+  const sender = s.player.getPacketSender(), titles = [];
   let now = 0;
-  const sendString = sender.sendString.bind(sender), sendClientScript = sender.sendClientScript.bind(sender), mount = sender.mountSubInterface.bind(sender);
-  t.mock.method(sender, "sendString", (text, ...rest) => { if (text === "The Scar") sent.title.push(now); return sendString(text, ...rest); });
-  // The black fades away: script 7057 on the title's layer (component 1 is the whole screen's), 948 on the plain one.
-  t.mock.method(sender, "sendClientScript", (id, ...args) => { if (id === 7057 && args[3] === 255 && args[5] === ((TITLE << 16) | 1)) sent.lifted.push(now); return sendClientScript(id, ...args); });
-  t.mock.method(sender, "mountSubInterface", (...args) => { if (args[1] === BLACK && args[3]?.postScripts?.[0]?.args[3] === 255) sent.lifted.push(now); return mount(...args); });
   const overlay = () => sender.getSubInterfaceAt(OVERLAY)?.groupId;
+  // What the client draws. The title's interface has a black layer behind its text (1) and one before it (13), both there as it
+  // opens; script 7057 shows (0) or clears (255) one, 7059 wipes the text. The plain black fades by 948 as it opens.
+  const drawn = { behind: true, before: true, text: false, plain: true };
+  const layer = { [(TITLE << 16) | 1]: "behind", [(TITLE << 16) | 13]: "before" };
+  const sendString = sender.sendString.bind(sender), sendClientScript = sender.sendClientScript.bind(sender), mount = sender.mountSubInterface.bind(sender);
+  t.mock.method(sender, "sendString", (text, ...rest) => { if (text === "The Scar") { titles.push(now); drawn.text = true; } return sendString(text, ...rest); });
+  t.mock.method(sender, "sendClientScript", (id, ...args) => {
+    if (id === 7057 && layer[args[5]]) drawn[layer[args[5]]] = args[3] === 0;
+    if (id === 7059) drawn.text = false;
+    return sendClientScript(id, ...args);
+  });
+  t.mock.method(sender, "mountSubInterface", (...args) => {
+    if (args[1] === TITLE) Object.assign(drawn, { behind: true, before: true, text: false });
+    if (args[1] === BLACK) drawn.plain = args[3].postScripts[0].args[3] === 0;
+    return mount(...args);
+  });
+  const black = () => (overlay() === TITLE ? drawn.behind || drawn.before : overlay() === BLACK && drawn.plain);
   const said = [];
   const answer = () => {
     const dialog = read.getDialog();
@@ -59,9 +71,11 @@ async function ride(t, kind, midway = {}, { meet, before, ...setup } = {}) {
   }
   assert.equal(said.at(-1), LAST_WORD[kind]);
   said.length = 0;
-  const seen = { screen: [], minimap: [], inScar: [], held: [], at: [] };
+  const seen = { screen: [], black: [], title: [], minimap: [], inScar: [], held: [], at: [] };
   const look = () => {
     seen.screen.push(overlay());
+    seen.black.push(black());
+    seen.title.push(overlay() === TITLE && drawn.text && !drawn.before);
     seen.minimap.push(read.getVarbit(MINIMAP));
     seen.inScar.push(s.player.getPrivateArea() !== null);
     seen.held.push(!s.player.getMovementQueue().getMobility().canMove());
@@ -76,13 +90,14 @@ async function ride(t, kind, midway = {}, { meet, before, ...setup } = {}) {
     look();
     answer();
   }
-  return Object.assign(r, { landed: seen.inScar.indexOf(true), titles: [...new Set(sent.title)], lifted: sent.lifted });
+  return Object.assign(r, { landed: seen.inScar.indexOf(true), titles: [...new Set(titles)] });
 }
 
 /** The black, the hidden minimap and the hold all end on `tick`, each once. */
 function givenBack(r, tick, what) {
-  assert.deepEqual(r.lifted, [tick], `${what}: the black lifts once, on tick ${tick}`);
-  assert.equal(r.screen.at(-1), undefined, `${what}: the screen is open`);
+  assert.deepEqual(runs(r.black), [[0, true], [tick, false]], `${what}: the black lifts once, on tick ${tick}`);
+  assert.equal(r.title.indexOf(true, tick), -1, `${what}: no title stays`);
+  assert.equal(r.screen.at(-1), undefined, `${what}: nothing is left over the screen`);
   for (const [name, values, on] of [["minimap", r.minimap, 2], ["held", r.held, true]]) {
     const off = on === true ? false : 0;
     assert.deepEqual(runs(values), tick === 1 ? [[0, off]] : [[0, off], [1, on], [tick, off]], `${what}: ${name}`);
@@ -105,7 +120,7 @@ test("the first ride stays black from the fade to two ticks after the landing, w
   const r = await ride(t, "first");
   assert.equal(r.landed, 16);
   assert.deepEqual(runs(r.screen), [[0, BLACK], [3, TITLE], [20, undefined]]);
-  assert.deepEqual(r.titles, [5]);
+  assert.deepEqual([r.titles, runs(r.title)], [[5], [[0, false], [5, true], [13, false]]]);
   givenBack(r, 18, "the first ride");
   await walks(r);
 });
@@ -132,6 +147,21 @@ for (const kind of ["first", "again"]) {
     }
   });
 }
+
+test("a ride whose player's tasks are cancelled on any tick of it goes on, ends as ever and leaves nothing over the screen", async (t) => {
+  const cancel = ({ core, player }) => core.TaskManager.cancelTasks(player);
+  for (const kind of ["first", "again"]) {
+    for (let tick = 1; tick < LANDING[kind] + 5; tick++) {
+      const what = `${kind}, cancelled before tick ${tick}`, r = await ride(t, kind, { [tick]: cancel });
+      assert.deepEqual([r.landed, r.titles], [LANDING[kind], kind === "first" ? [5] : []], what);
+      givenBack(r, LANDING[kind] + 2, what);
+    }
+    for (let tick = 1; tick < LANDING[kind] + 2; tick++) {
+      const what = `${kind}, taken elsewhere on tick ${tick} and cancelled after it`;
+      givenBack(await ride(t, kind, { [tick]: elsewhere, [tick + 1]: cancel }), tick, what);
+    }
+  }
+});
 
 test("nothing the player clicks on the ride starts another, moves them or closes it", async (t) => {
   const click = (action) => (r) => action(r.sdk.client.write, r);
@@ -210,11 +240,12 @@ test("a player who dies on the ride is let go at once, and walks after the respa
   for (const tick of [2, 9, 17]) {
     const r = await ride(t, "first", { [tick]: ({ player, core }) => player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(200, core.HitMask.RED)]) });
     assert.equal(r.landed, tick > 16 ? 16 : -1, "the rift takes nobody who has died");
-    assert.equal(r.lifted.length, 1);
-    assert.ok(r.lifted[0] - tick <= 2, `the black lifts on tick ${r.lifted[0]}, dead on ${tick}`);
+    const lifted = r.black.indexOf(false);
+    assert.deepEqual([runs(r.black).length, r.title.indexOf(true, lifted)], [2, -1]);
+    assert.ok(lifted - tick <= 2, `the black lifts on tick ${lifted}, dead on ${tick}`);
     assert.equal(r.screen.at(-1), undefined);
     assert.equal(r.minimap.at(-1), 0);
-    assert.deepEqual(r.minimap.slice(r.lifted[0]).filter(Boolean), [], "the minimap stays");
+    assert.deepEqual(r.minimap.slice(lifted).filter(Boolean), [], "the minimap stays");
     await r.ticks(10);
     assert.ok(r.player.getHitpoints() > 0 && r.player.getLocation().getY() < 4000, "they are at their respawn");
     await walks(r);

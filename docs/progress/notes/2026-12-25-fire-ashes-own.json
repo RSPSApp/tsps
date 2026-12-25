@@ -1,6 +1,6 @@
 {
   "item": "Skills/Firemaking",
-  "note": "2026-12-25, branch fix/firemaking-ashes: a fire that burns out leaves its player ashes also where another player's ashes lie; the player's own on the tile are still not doubled. Verified by server/tests/ground-log-owners.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-25, branch fix/firemaking-ashes: a fire that burns out leaves its player ashes also where another player's ashes lie; the player's own on the tile are still not doubled. They lie in the area the fire burnt in, and a closed instance leaves none. Verified by server/tests/ground-log-owners.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/ground-log-owners.test.cjs"
   ]

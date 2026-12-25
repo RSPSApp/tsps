@@ -209,3 +209,42 @@ test("a fire leaves its player ashes to take, also where another player's lie", 
     assert.deepEqual([f.player.getInventory().getAmount(I.ASHES), ashes(owner, f)], [1, [theirs]], mode ?? "ordinary");
   }
 });
+
+test("a fire's ashes lie where it burnt, wherever its player has gone since", async (t) => {
+  const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+  const { Boundary } = require("../dist/game/model/Boundary");
+  t.after(clearFires);
+  const room = () => {
+    const area = new PrivateArea([new Boundary(TILE[0] - 5, TILE[0] + 5, TILE[1] - 5, TILE[1] + 5, TILE[2])]);
+    t.after(() => area.destroy());
+    return area;
+  };
+  const kindle = async (f) => {
+    f.player.getInventory().adds(I.WILLOW_LOGS, 1);
+    await h.dispatch(f, { type: "inventory_use_on", itemId: I.TINDERBOX, slot: slot(f, I.TINDERBOX), target: { kind: "inventory", slot: slot(f, I.WILLOW_LOGS) } });
+    h.ticks(f, 8);
+    const fire = core.World.getObjects().find((object) => object.getId() === core.ObjectIdentifiers.FIRE_23 && object.getPrivateArea() === f.player.getPrivateArea());
+    assert.ok(fire, said(f).join(" | "));
+    return fire;
+  };
+  const burnOut = (fire) => h.PM.emitCustomEvent("firemaking:burn-out", { object: fire });
+
+  const outside = player(t);
+  const inTheWorld = await kindle(outside);
+  room().enter(outside.player);
+  burnOut(inTheWorld);
+  assert.deepEqual(ashes(outside).map((stack) => stack.getPrivateArea()), [null], "lit in the world, its player in an instance");
+
+  for (const closed of [false, true]) {
+    const f = player(t);
+    const area = room();
+    if (!closed) area.enter(player(t).player); // Somebody who stays keeps it open.
+    area.enter(f.player);
+    const fire = await kindle(f);
+    assert.equal(fire.getPrivateArea(), area);
+    area.leave(f.player, false);
+    assert.equal(area.isDestroyed(), closed);
+    burnOut(fire);
+    assert.deepEqual(ashes(f).map((stack) => stack.getPrivateArea()), closed ? [] : [area], closed ? "none from a closed instance" : "in the instance it burnt in");
+  }
+});

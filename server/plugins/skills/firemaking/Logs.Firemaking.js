@@ -169,20 +169,16 @@ function grantFiremakingLogXp(player, log, bow = false) {
   pluginApi.emitCustomEvent("firemaking:success", { player, skill: Skill.FIREMAKING, itemId: log.itemId, bow: bow === true });
 }
 
-function dropAshes(player, location) {
-  if (
-    !player ||
-    typeof player.getUsername !== "function" ||
-    typeof player.getPrivateArea !== "function"
-  ) {
+function dropAshes(player, location, area) {
+  // An area that has closed took its fires with it.
+  if (typeof player?.getUsername !== "function" || area?.isDestroyed()) {
     return;
   }
   // Only the player's own ashes count: another player's on the tile are not theirs, and an Ironman may not take them.
-  const area = player.getPrivateArea();
   const lying = ItemOnGroundManager.ownedBy(player.getUsername()).some((stack) => stack.getItem().getId() === ItemIds.ASHES
     && stack.getPosition().equals(location) && stack.getPrivateArea() === area);
   if (!lying) {
-    ItemOnGroundManager.registerLocation(player, new Item(ItemIds.ASHES, 1), location);
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIds.ASHES, 1), location, area);
   }
 }
 
@@ -355,7 +351,8 @@ function burnOut(object, state) {
   state.expired = true;
   ObjectManager.deregister(object, true);
   if (state.baseObject) ObjectManager.register(state.baseObject, true);
-  dropAshes(state.ownerPlayer, state.location);
+  // Where the fire burnt, wherever its player has gone since.
+  dropAshes(state.ownerPlayer, state.location, state.privateArea);
 }
 
 /** "firemaking:burn-out" { object }: a fire whose tile is needed burns down at once, with its ashes. */

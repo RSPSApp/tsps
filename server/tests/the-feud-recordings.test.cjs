@@ -65,6 +65,15 @@ async function reach(f, text) {
   assert.fail(`"${text}" never came up: ${JSON.stringify(f.said.slice(-3))}`);
 }
 
+test("the third beer: the quest moves on with the player's answer, not the line before it (R1 t30178, t30182)", async (t) => {
+  const f = actor(t, { stage: 1, set: { drink: 2 }, items: [[BEER]] });
+  await useOnNpc(f, BEER, h.spawn(f, DRUNK, [TOWN[0] + 1, TOWN[1], 0]));
+  await reach(f, "Anyway, is there any chance of another beer?");
+  assert.equal(h.stage(f), 1);
+  await h.continueLine(f);
+  assert.deepEqual([h.shown(f).text, h.stage(f)], ["What do you think?", 2]);
+});
+
 test("headpiece on beard: the disguise in the beard's place, and no words (R1 t29927)", async (t) => {
   for (const [used, on] of [[HEADPIECE, BEARD], [BEARD, HEADPIECE]]) {
     const f = actor(t, { items: [[BEER], [BEARD], [HEADPIECE], [BEER]] });

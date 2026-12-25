@@ -151,7 +151,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (stageOf(player) !== STAGE.STARTED) return play(event, variant("when-using-a-beer-on-drunken-ali", "Drunken Ali"));
     const drunk = Math.min(state.get(player, "drink"), BEERS.length - 1);
     const steps = variant(BEERS[drunk]);
-    const last = drunk === 2 ? "Anyway, is there any chance" : "I'd tell you more";
+    const last = drunk === 2 ? "What do you think?" : "I'd tell you more"; // t30182 of rsprox.com 32902c15 for the third
     return play(event, ahead(steps, last, run((who) => {
       if (state.get(who, "drink") === drunk) state.set(who, "drink", drunk + 1);
       if (drunk === 2) state.advance(who, STAGE.STARTED, STAGE.GANGS_KNOWN);

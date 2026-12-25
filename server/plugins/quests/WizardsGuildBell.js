@@ -25,6 +25,9 @@ const ARRIVAL_TICKS = 2;
 /** The Zavistic who answered each player's ring, until he walks off: one per player, whichever quest rang. */
 const visitors = new Map();
 
+/** A forced move has the player: their serial changes only as they land, ticks later. */
+const forced = (player) => player.getForceMovement?.() != null;
+
 function createWizardsGuildBell(api) {
   const { Animation, CountdownTask, Direction, NpcIdentifiers, Task, TaskManager } = api.core;
 
@@ -97,15 +100,15 @@ function createWizardsGuildBell(api) {
 
   /**
    * Rings `bell` for `player`: the swing now, and a tick later Zavistic arrives and `talk(zavistic)` opens the
-   * conversation. Ours: he doesn't come for a player who has died, teleported or been moved since, or who has another
-   * chat up by then, and one who walks on is stopped.
+   * conversation. Ours: he doesn't come for a player who has died, teleported or been moved since, whom a forced move
+   * has, or who has another chat up by then, and one who walks on is stopped.
    */
   function ring(player, bell, talk) {
     swing(player, bell);
     player.getMovementQueue?.()?.reset?.();
     const onWay = onTheWay(player);
     TaskManager.submit(new CountdownTask(player, ARRIVAL_TICKS, () => {
-      if (player.isRegistered?.() === false || !onWay() || taken(player) || !idle(player)) return;
+      if (player.isRegistered?.() === false || !onWay() || taken(player) || forced(player) || !idle(player)) return;
       player.getMovementQueue?.()?.reset?.();
       talk(arrive(player));
     }));

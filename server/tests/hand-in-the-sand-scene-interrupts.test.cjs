@@ -74,6 +74,31 @@ for (const [name, chat] of Object.entries(CHATS)) test(`the bell: ${name} up whe
   assert.deepEqual(h.shown(f), up);
 });
 
+/** The Zavistic who came out for this player. */
+const visitors = (f) => [...h.core.World.getNpcs()].filter((npc) => npc?.getId() === h.core.NpcIdentifiers.ZAVISTIC_RARVE && npc.getOwner?.() === f.player);
+
+for (const [route, zogre] of [["this quest's", 0], ["Zogre Flesh Eaters'", 2]]) test(`the bell, ${route} ring: a forced move before Zavistic comes keeps him away, and he comes for the next ring`, async () => {
+  for (const ticks of [0, 1]) for (const delay of [1, 2, 4]) await each(async (t) => {
+    const f = await open(t, TALKS["the bell"], { begin: false }), what = `${ticks} ticks on, ${delay} long`;
+    if (zogre) h.quest("zogre_flesh_eaters").setStage(f.player, zogre);
+    const ring = () => f.connection.dispatch([{ type: "object_option", id: BELL, x: BELL_AT[0], y: BELL_AT[1], clickType: 1 }]);
+    await ring();
+    h.ticks(f, ticks);
+    const [x, y] = at(f);
+    shove(f, delay);
+    for (let i = 0; i < 12; i++) {
+      h.tick(f);
+      assert.deepEqual([visitors(f).length, f.said, h.shown(f)], [0, [], null], `${what}, ${i + 1} after`);
+    }
+    assert.deepEqual(at(f), [x, y - 1], what);
+    assert.equal(h.stage(f), 20, what);
+    await ring();
+    for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+    assert.equal(visitors(f).length, 1, what);
+    assert.ok(h.shown(f), what);
+  });
+});
+
 test("the bell: a player who walks on before he comes is stopped as he does, and talks", async (t) => {
   const f = await open(t, TALKS["the bell"], { begin: false });
   await f.connection.dispatch([{ type: "object_option", id: BELL, x: BELL_AT[0], y: BELL_AT[1], clickType: 1 }]);

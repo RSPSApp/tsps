@@ -26447,7 +26447,7 @@
             "searchHints": [
               "text:Elemental Workshop II"
             ],
-            "verifiedCommit": "dab52f7b28487c11d0f09c26a5ee863318c8945d",
+            "verifiedCommit": "adfadea852c68f9c15b41c293ca6beb2e880cf63",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -26457,8 +26457,10 @@
                 "Play the quest from the bookcase to the mind helmet, opening the journal at every step.",
                 "At the workbench hold two bars with only a shield, a helmet or the mind shield to make, and make several items in one go.",
                 "Make the crane claw with one bar only.",
-                "Use the press with a cold bar, the fan with cogs missing and the east valve before the pipe is mended, and search the crates with a full pack.",
-                "Log out, die or teleport on the machine floor and at the extractor hat, then come back.",
+                "Use the press with a cold bar, the fan with cogs missing and the east valve before the pipe is mended, pull the cart, crane and corkscrew levers while the cart is on its way, and search the crates with a full pack.",
+                "Teleport, die and log out while a machine runs and at the extractor hat, then come back.",
+                "Bank, drop and lose the book, the note, the key, a cog and the pipe in turn, then ask for each again.",
+                "Open the mind doors before the bar is primed, and start the quest with a boosted level that runs out while the menu is open.",
                 "After the quest make a mind shield and another mind helmet."
               ]
             },
@@ -26466,26 +26468,79 @@
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 2639 from 0 to 11, each at its step: 1 (t267), 2 (t272), 3 (t278), 4 (t348), 5 (t369), 6 (t676), 7 (t1308), 8 (t1331), 9 (t1341), 10 (t1356), 11 (t1401)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=263&to=1401"
+                  },
+                  {
+                    "id": "rsprox.com:f0b763e5aca74c989d1341cc686670be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same eleven values: 1 (t438), 2 (t444), 3 (t450), 4 (t525), 5 (t548), 6 (t849), 7 (t1558), 8 (t1585), 9 (t1596), 10 (t1616), 11 (t1672)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=432&to=1672"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player without Elemental Workshop I, 20 Magic or 30 Smithing: no public recording. The refusals' words are our own.",
+                  "Live rolls varbit 2664 at the start (5 in a1475de8 t267, 6 in f0b763e5 t438), which goes with where the crates' things are; not sent. The crates' places are rolled here from every arrangement, and two values are too few to tell live's."
+                ],
+                "notes": "As recorded: the start's menu, its message, the book and its box, and each stage at its step. Ours: the first quest and the levels are looked at again as Yes is chosen, and the mind doors move the quest on from stage 7 only."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start's menu and box (t263-t270), the book's line, bookmark and page (t272-t276), the key (t348), the hatch (t369), the schematics (t691-t699), the junction box's line with head animation 588 a tick after the third pipe (t783-t784), and the boxes of every machine (t747-t1283), the primed bar, the gun and the extractor (t1308-t1362). Varbit busy (12393) from each box, menu and window to its answer or close, through a chain (t264-t270, t272-t281, t692-t699, t769-t784, t836-t840, t1272-t1277)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=263&to=1362"
+                  },
+                  {
+                    "id": "rsprox.com:f0b763e5aca74c989d1341cc686670be",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 424",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same boxes and lines, head animation 588 included (t983-t984), and busy with them (t433-t453, t967-t984, t1517-t1532)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=432&to=1624"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A box whose player dies, teleports or is moved, or that another box, a window or a prompt replaces: no public recording. Ours: its answer gives nothing and what replaced it stays, the workbench's menu and the junction box included; a machine says nothing over what has opened while it ran.",
+                  "The refusals (no key, a full tank, the claw down, a broken press, wrong pipes) follow the Wiki; no public recording shows them.",
+                  "Varbit 10670, on with the player's own line (a1475de8 t784), is not sent with it."
+                ],
+                "notes": "As recorded: the words, in their boxes. \"The book has two parts; an introduction and an instruction section.\" has the recordings' semicolon (a1475de8 t272, f0b763e5 t444) where the Wiki has a colon."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -26506,6 +26561,8 @@
                     "worldActivity": "normal world 507",
                     "qualifiesForTargetMode": true,
                     "covered": [
+                      "The crane (t741-t745, t1068-t1119), cart (t1123-t1124, t1144-t1145, t1261-t1262, t1290-t1291), press (t1132-t1136), tank (t1158-t1250) and wind tunnel (t1272-t1279), tick by tick: varbits, animations, sounds with their loops, locs, and how long each holds the player; the press on a cart four tiles short (t1134).",
+                      "The arrive delay of the levers, gantry stairs and stairs 18597 and 18598, cogs put on from the tile west of their pin (t857-t858, t1027-t1028, t1047), the extractor (t1349-t1360).",
                       "The workbench: the menu for a shield or a claw (t717), the claw three ticks after the choice (t724, t727), and the mind helmet of a player who walked up, hammering a tick after the click (t1397, t1398) and done four ticks after it (t1401); the furnace, whose bar comes four ticks after the ore (t441-t445, t659-t663)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=436&to=1401"
@@ -26518,19 +26575,24 @@
                     "worldActivity": "normal world 424",
                     "qualifiesForTargetMode": true,
                     "covered": [
+                      "The same machines at the same ticks (t932-t1542), the fan on a cart three tiles short (t1507, t1517), the cogs (t1073-t1074, t1107-t1108, t1262-t1263), the extractor (t1609-t1620).",
                       "The menu \"How many would you like to smith?\" for two bars and the claw alone (t897), the claw three ticks after the choice (t905, t908), and the mind helmet of a player already there, four ticks after the click (t1668, t1672); the furnace (t632-t636, t835-t839)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f0b763e5aca74c989d1341cc686670be/?from=627&to=1672"
                   }
                 ],
                 "uncovered": [
-                  "Only the workbench and the furnace were compared with public recordings. The bookcase, the hatch, the machine floor with its crane, press, tank, wind tunnel and extractor hat, the junction box and the crates follow a contributor's recording that is not public. Both recordings cited here play them too, but they were not read for that.",
+                  "A machine or the extractor cut short by a death, a teleport, a forced move or a logout: no public recording. Ours: the player is let go, what the machine had reached stays and the rest doesn't happen.",
+                  "The pack, the run orb, an emote, a spell or Escape during a hold: no public recording. Ours: they do nothing.",
+                  "The crane, the corkscrew and the cart's own lever while the cart is on its way: no public recording. Ours: they wait for it.",
+                  "Lost things: no public recording. Ours: the book, note, key, cogs and pipe come again only to a player who owns none anywhere. An item used on something comes out of the slot it was used from or not at all.",
+                  "The line after a climb onto the machine floor waits on live until the client has loaded it, two to five ticks (a1475de8 t676-t679, t1380-t1382; f0b763e5 t849-t854, t1644-t1649), the player busy meanwhile; here it always comes one tick later.",
+                  "Live builds the floor anew for each trip between it and the extractor room (f0b763e5 t1572, t1644); here one copy lasts the visit.",
                   "The menu for two bars and only a shield, a helmet or the mind shield to make, and no menu for one bar and only the claw or the mind shield, are inferred from the number of bars.",
                   "Later items of a batch take the Wiki's four ticks each; no public recording found shows a batch.",
-                  "The lines for a full pack, the press with a cold bar, the east valve before the pipe is mended, the fan with cogs missing and a crate after the quest are our own.",
-                  "Live holds varbit busy (12393) while the workbench's menu is open (a1475de8 t717-t723, f0b763e5 t898-t904); not on main."
+                  "The lines for a full pack, the press with a cold bar, the east valve before the pipe is mended, the fan with cogs missing and a crate after the quest are our own."
                 ],
-                "notes": "Now as recorded (#9725): the workbench waits a tick for a player who has just walked up, an item made without the menu comes four ticks after the click and one from the menu three ticks after the choice, more than one bar opens the menu, and the lines for the claw (a1475de8 t727, f0b763e5 t908) and the mind helmet (a1475de8 t1401, f0b763e5 t1672) are live's. The furnace, shared with Elemental Workshop I, holds the player and gives the bar four ticks after the ore (#9694)."
+                "notes": "As recorded: each machine's ticks and its hold on the player, whose clicks are dropped until it lets go (a1475de8 t1072-t1074); the press and the fan go by jig_pos, not by where the cart is. The workbench waits a tick for a player who has just walked up, an item made without the menu comes four ticks after the click and one from the menu three ticks after the choice, and more than one bar opens the menu, busy until the choice (a1475de8 t717-t724, f0b763e5 t898-t905). The furnace, shared with Elemental Workshop I, holds the player and gives the bar four ticks after the ore (#9694)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -26551,7 +26613,7 @@
                     "worldActivity": "normal world 507",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The reward as the mind helmet is made: varbit 2639 from 10 to 11, the helmet at zoom 400 placed at 78,128, jingle 152, 1 quest point, 7,500 Crafting and 7,500 Smithing XP and \"Ability to make Mind Equipment\"."
+                      "The reward as the mind helmet is made: varbit 2639 from 10 to 11, the helmet at zoom 400 placed at 78,128, jingle 152, 1 quest point, 7,500 Crafting and 7,500 Smithing XP and \"Ability to make Mind Equipment\". The note and the crane schematic go with it; the lever schematic and the beaten book stay."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=1401&to=1404"
                   },
@@ -26570,7 +26632,7 @@
                 ],
                 "uncovered": [
                   "The journal's words follow a recording that is not public, at steps 3 and 7 only; no public recording of the opened journal was read for this audit.",
-                  "At the end live also sends script 4871 and the recent-quests varps and holds varbit busy (12393) while the scroll is open; not sent by this quest on main."
+                  "At the end live also sends script 4871 and holds varbit busy (12393) while the scroll is open; not sent by this quest."
                 ],
                 "notes": "Now as recorded (#9725): the scroll shows the mind helmet at zoom 400 and 78,128 on the tick it is made (a1475de8 t1401, f0b763e5 t1672). Its lines were as recorded already. Since 2026-12-24 jingle 152 plays with it, as on the same ticks."
               }

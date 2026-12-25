@@ -73,7 +73,7 @@ module.exports = function createTalks(api, { onEnd }) {
       const drop = { execute() { MultiChatboxPrompt.getPending(player); manager.reset(); } };
       manager.startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, drop)), owner);
     } else talk.cancel?.();
-    onEnd(talk.player);
+    (talk.onEnd ?? onEnd)(player);
   }
 
   /** What follows a box, or comes with a line, is checked as it comes. */
@@ -118,6 +118,12 @@ module.exports = function createTalks(api, { onEnd }) {
     if (talk && !talk.over && MODAL_TYPES.has(type)) end(talk);
   }
 
+  // A spell or tablet closes chat before it takes busy. Wait for the packet to finish.
+  function boxClosed({ player, interfaceId }) {
+    const talk = latest.get(player);
+    if (talk?.onEnd && !talk.over && interfaceId === talk.box) player.getPacketSender().afterInterfaceRemoval(() => end(talk));
+  }
+
   // Let the normal input handler answer the replacement box or prompt after retiring our chain.
   function answered(input) {
     const { player, packet } = input, talk = latest.get(player);
@@ -141,6 +147,22 @@ module.exports = function createTalks(api, { onEnd }) {
   }
 
   return {
+    /** A standalone item box shares the talk guard, with its own completion callback. */
+    showBox(player, dialogue, onEnd) {
+      const before = latest.get(player);
+      if (before) end(before);
+      const owner = Object.freeze({}), manager = player.getDialogueManager();
+      const talk = { player, owner, onEnd, serial: player.getTeleportSerial(), prompts: promptsOf(player), over: false };
+      talk.cancel = () => {
+        player.getPacketSender().closeChatboxFor(owner);
+        if (manager.getOwner() === owner) manager.reset();
+      };
+      const finish = new api.core.ActionDialogue(1, { execute: () => end(talk) });
+      manager.startDialogues(new api.core.DialogueChainBuilder().add(dialogue).add(finish), owner);
+      talk.box = player.getPacketSender().getChatboxGroupId();
+      latest.set(player, talk);
+      watch(talk);
+    },
     /** Plays a transcript with an owner of its own, by NpcDialogues' named playback. `variant`: { page, variant }. */
     play(player, npcId, variant, { select, npc = null, clicked } = {}) {
       if (leaving(player)) return false;
@@ -174,6 +196,7 @@ module.exports = function createTalks(api, { onEnd }) {
     holdAll() {
       for (const name of EVENTS) api.onCustomEvent(name, hold.bind(null, name));
       api.onCustomEvent("interface:opened", windowOpened);
+      api.onCustomEvent("interface:closed", boxClosed);
       api.onCustomEvent("player:input", answered);
     },
   };

@@ -784,3 +784,141 @@ test("Droalak and Melina are understood with Morytania legs 2 or better, as with
   }
   for (const legs of [null, "MORYTANIA_LEGS_1"]) assert.equal(await heard(DROALAK, legs), "Droalak: wooo wooo", String(legs));
 });
+
+// --- The quests in progress, newest first ----------------------------------------------------------------------
+
+const RECENT_VARBIT = 16741, LAST_STARTED_VARBIT = 16760, LAST_COMPLETED_VARBIT = 16767, MAKING_HISTORY_ID = 97, ENCHANTED_KEY_ID = 98, OTHER = 5;
+test("577cff7c ticks 1374, 1473, 1645, 98a0c03b, d189294a: each letter puts the quest first again, and its end The Enchanted Key", async (t) => {
+  for (const [name, first] of [["the letter", MAKING_HISTORY_ID], ["the King's reply", MAKING_HISTORY_ID], ["the finale", ENCHANTED_KEY_ID]]) {
+    const f = await reach(t, name), sender = f.player.getPacketSender();
+    f.player.setAttribute("quests:recent", [OTHER, MAKING_HISTORY_ID]);
+    const started = sender.getVarbit(LAST_STARTED_VARBIT);
+    await h.continueLine(f);
+    assert.equal(sender.getVarbit(RECENT_VARBIT), first, name);
+    assert.equal(sender.getVarbit(RECENT_VARBIT + 1), OTHER, name);
+    assert.equal(sender.getVarbit(LAST_STARTED_VARBIT), started, name);
+    if (first === ENCHANTED_KEY_ID) assert.equal(sender.getVarbit(LAST_COMPLETED_VARBIT), MAKING_HISTORY_ID);
+  }
+});
+
+async function dissolve(t) {
+  const { sites } = require("../plugins/quests/makinghistory/data/enchanted-key.json");
+  const last = sites.at(-1);
+  const f = actor(t, { at: [last.x, last.y, 0], stage: COMPLETE, items: ["SPADE", "ENCHANTED_KEY"],
+    attributes: { "enchanted-key:order": sites.map((s) => s.key), "enchanted-key:treasures-found": 10 } });
+  const sender = f.player.getPacketSender();
+  assert.equal(sender.getVarbit(RECENT_VARBIT), ENCHANTED_KEY_ID);
+  await dig(f);
+  assert.equal(chatbox(f), 193);
+  assert.equal(sender.getVarbit(12393), 1);
+  clear(f);
+  // The harness records only outer calls. A close can also send busy inside a packet sender call.
+  const send = sender.sendVarbit.bind(sender);
+  f.busy = [];
+  sender.sendVarbit = (id, value) => {
+    if (id === 12393) f.busy.push(value);
+    return send(id, value);
+  };
+  return f;
+}
+
+function finished(f, busy = 0) {
+  assert.equal(f.player.getDialogueManager().isActive(), false);
+  assert.ok(!f.player.getAttribute("quests:recent").includes(ENCHANTED_KEY_ID));
+  assert.equal(f.player.getAttribute("quests:last-completed")[0], ENCHANTED_KEY_ID);
+  assert.equal(f.player.getPacketSender().getVarbit(12393), busy);
+  if (busy) assert.ok(!f.busy.includes(0), "no transient busy clear");
+}
+
+const FLOATER = (161 << 16) | 18;
+const continueItem = (f) => f.connection.dispatch([{ type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 }], true);
+for (const [name, open, target, group, busy] of [
+  ["overlay", (f) => f.player.getPacketSender().sendSubInterface(FLOATER, 259, 1), FLOATER, 259],
+  ...[0, 1].map((tab) => [`bank tab ${tab}`, (f) => f.player.getBank(tab).open(), MAIN_MODAL, BANK, 1]),
+  ...[MAIN_MODAL, FLOATER].flatMap((uid) => [0, 3].map((type) =>
+    [`modal ${type} on ${uid & 65535}`, (f) => f.player.getPacketSender().sendSubInterface(uid, 259, type), uid, 259])),
+  ["busy modal", (f) => f.player.getPacketSender().setBusyModal(true).sendSubInterface(MAIN_MODAL, 259, 0), MAIN_MODAL, 259, 1],
+  ["creation menu", WINDOWS["a creation menu"][0], CHAT_MODAL, CREATION_MENU],
+]) {
+  test(`dissolve box: ${name} survives Continue`, async (t) => {
+    const f = await dissolve(t);
+    open(f);
+    if (group === CREATION_MENU) assert.equal(menuOpens.get(f.player), 1);
+    if (name !== "overlay") finished(f, busy);
+    await continueItem(f);
+    h.ticks(f, 2);
+    finished(f, busy);
+    assert.equal(mounted(f, target), group);
+    if (group === CREATION_MENU) assert.ok(f.player.getCreationMenu());
+    else assert.equal(chatbox(f), -1);
+    if (group === BANK) assert.equal(f.player.getInterfaceId(), BANK);
+    assert.ok(!f.calls.some((c) => c.name === "sendInterfaceRemoval"));
+  });
+}
+
+for (const amount of [true, false]) {
+  test(`dissolve box: same-tick ${amount ? "amount" : "name"} prompt`, async (t) => {
+    const f = await dissolve(t), answers = [], action = { execute: (...args) => answers.push(args.at(-1)) };
+    if (amount) {
+      f.player.setEnteredAmountAction(action);
+      f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      f.player.getPacketSender().sendEnterInputPrompt("What name?");
+    }
+    await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "abc" }], true);
+    assert.deepEqual(answers, [amount ? 5 : "abc"]);
+    assert.equal(chatbox(f), -1);
+    finished(f);
+  });
+}
+for (const group of [229, 231, 217, 193]) {
+  test(`dissolve box: a lone ${group} takes its own Continue`, async (t) => {
+    for (const when of ["now", "tick", "move"]) {
+      const f = await dissolve(t);
+      f.player.getPacketSender().sendSubInterface(FLOATER, 259, 1);
+      if (group === 229) otherBox(f);
+      if (group === 231) new h.core.NpcDialogue(0, 306, "Another NPC.").send(f.player);
+      if (group === 217) new h.core.PlayerDialogue(0, "Another line.").send(f.player);
+      if (group === 193) new h.core.ItemStatementDialogue(0, I.BUCKET, "A bucket.").send(f.player);
+      if (when === "move") WAYS_OUT["moved away"](f);
+      if (when === "tick") { h.tick(f); finished(f); }
+      assert.equal(chatbox(f), group);
+      await (group === 193 ? continueItem(f) : answerNow(f)());
+      finished(f);
+      assert.equal(chatbox(f), -1);
+      assert.equal(mounted(f, FLOATER), 259);
+      assert.ok(!f.calls.some((c) => c.name === "sendInterfaceRemoval"));
+    }
+  });
+}
+
+for (const way of ["moved away", "in a forced move", "casting a teleport", "breaking a teleport tablet"]) {
+  test(`dissolve box: ${way}`, async (t) => {
+    const f = await dissolve(t);
+    await WAYS_OUT[way](f);
+    h.tick(f);
+    assert.equal(chatbox(f), -1);
+    finished(f, way.includes("teleport") ? 1 : 0);
+  });
+}
+
+for (const exit of ["continue", "unrelated close", "logout", "reset"]) {
+  test(`the eleventh dig and its dissolve box: ${exit}`, async (t) => {
+    const f = await dissolve(t), sender = f.player.getPacketSender();
+    if (exit === "unrelated close") {
+      sender.sendSubInterface((161 << 16) | 18, 259, 1);
+      sender.closeInterface(259);
+      assert.deepEqual([chatbox(f), sender.getVarbit(12393), sender.getVarbit(RECENT_VARBIT)], [193, 1, ENCHANTED_KEY_ID]);
+    }
+    if (exit === "logout") WAYS_OUT["logged out"](f);
+    else await h.continueLine(f);
+    assert.ok(!f.player.getAttribute("quests:recent").includes(ENCHANTED_KEY_ID));
+    assert.equal(f.player.getAttribute("quests:last-completed")[0], ENCHANTED_KEY_ID);
+    if (exit === "reset") {
+      require("../plugins/quests/QuestCommand.plugin")._test.questCommand({ player: f.player, parts: ["quest", "the_enchanted_key", "reset"] });
+      assert.notEqual(sender.getVarbit(LAST_COMPLETED_VARBIT), ENCHANTED_KEY_ID);
+      assert.ok(!f.player.getAttribute("quests:last-completed").includes(ENCHANTED_KEY_ID));
+    }
+  });
+}

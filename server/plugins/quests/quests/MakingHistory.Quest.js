@@ -67,6 +67,7 @@ module.exports = function registerMakingHistoryQuest(api) {
   const { loadTranscripts, registerQuest, refreshQuestList } = require("../QuestRuntime");
   const createTalks = require("../makinghistory/Talk.MakingHistory");
   const setHead = require("../makinghistory/ChatHeads.MakingHistory");
+  const { markProgress } = require("../Recent.QuestRuntime");
 
   const PAGE = "Making History";
   const JORRAL_PAGE = "Jorral";
@@ -772,7 +773,10 @@ module.exports = function registerMakingHistoryQuest(api) {
       if (freeSlots(player) < 1) return;
       player.getInventory().adds(JORRAL_LETTER, 1);
     }
-    setBit(player, BIT_JORRAL_LETTER_SEEN);
+    if (!hasBit(player, BIT_JORRAL_LETTER_SEEN)) {
+      setBit(player, BIT_JORRAL_LETTER_SEEN);
+      markProgress(api, player, quest);
+    }
     ensureKingLathas(player);
     sendCanonicalProgress(player);
   }
@@ -1020,6 +1024,7 @@ module.exports = function registerMakingHistoryQuest(api) {
       removeKingLathas(player);
       setBit(player, BIT_KING_SEEN);
       sendCanonicalProgress(player);
+      markProgress(api, player, quest);
       return;
     }
     if (stepId === GIVE_KEY_PRICE_STEP) {
@@ -1547,6 +1552,6 @@ module.exports = function registerMakingHistoryQuest(api) {
   api.onItemOnNpc(handleItemOnNpc);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  require("../makinghistory/EnchantedKey.MakingHistory")(api, quest);
+  require("../makinghistory/EnchantedKey.MakingHistory")(api, quest, Talks);
   require("../makinghistory/Museum.MakingHistory")(api);
 };

@@ -1,6 +1,7 @@
 "use strict";
 
 const QuestRuntime = require("../QuestRuntime");
+const { markProgress } = require("../Recent.QuestRuntime");
 const { sites } = require("./data/enchanted-key.json");
 const ORDER_ATTRIBUTE = "enchanted-key:order";
 const FOUND_ATTRIBUTE = "enchanted-key:treasures-found";
@@ -41,6 +42,7 @@ const JOURNAL_DONE = ["<str>The key doesn't seem to do anything anymore.", "", "
 const LAST_DISTANCE = new WeakMap();
 /** busy: set while the last treasure's box is up (local 1002311 ticks 2111-2115). */
 const BUSY_VARBIT = 12393;
+const BANK = 12;
 /** Players whose last treasure's box is open. */
 const DISSOLVE_BOX = new WeakSet();
 let api;
@@ -48,6 +50,7 @@ let core;
 let quest;
 /** The Enchanted Key's own quest list entry (cache quest row 41, list id 98, endstate 2). */
 let miniquest;
+let talks;
 
 function found(player) {
   const value = player.getAttribute(FOUND_ATTRIBUTE) ?? 0;
@@ -180,28 +183,33 @@ function dig({ player }) {
     // local 1002311 tick 2111: enchantedkey reaches 2 with the dig and busy is set with the box; the
     // miniquest count moves on and busy clears when the box is continued (tick 2115). A box closed
     // any other way finishes the same.
-    const manager = player.getDialogueManager();
-    manager.startDialogues(new core.DialogueChainBuilder()
-      .add(new core.ItemStatementDialogue(0, core.ItemIdentifiers.ENCHANTED_KEY,
-        "You find some items, but the key dissolves in your<br>hand."))
-      .add(new core.ActionDialogue(1, { execute: () => {
-        finishDissolveBox(player);
-        manager.advance();
-      } }))
-      .add(new core.EndDialogue(2)));
+    talks.showBox(player, new core.ItemStatementDialogue(0, core.ItemIdentifiers.ENCHANTED_KEY,
+      "You find some items, but the key dissolves in your<br>hand."), finishDissolveBox);
     DISSOLVE_BOX.add(player);
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   }
 }
+function releaseBusy(player) {
+  const sender = player.getPacketSender();
+  if (player.isRegistered() && player.getInterfaceId() !== BANK && !sender.isBusyModal() && !player.isTeleportingReturn()) {
+    sender.sendVarbit(BUSY_VARBIT, 0);
+  }
+}
 function finishDissolveBox(player) {
   if (!DISSOLVE_BOX.delete(player)) return;
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  releaseBusy(player);
+  finishRow(player);
   QuestRuntime.refreshQuestList(player);
 }
-/** The box closed any other way than its continue (Escape, walking away, another interface). */
-function dissolveBoxClosed({ player }) { if (player) finishDissolveBox(player); }
-function resetComparison({ player }) { LAST_DISTANCE.delete(player); DISSOLVE_BOX.delete(player); }
-/** Making History finished (or reset): the miniquest's row starts (or goes back) at once, not at the next login. */
+/** Out of the quests in progress and first of those last completed, as a quest's own completion goes (Recent.QuestRuntime.js). */
+function finishRow(player) {
+  api.emitCustomEvent("quest:stage-changed", { player, key: miniquest.key, quest: miniquest, previous: 1, stage: 2 });
+}
+function resetComparison({ player }) {
+  LAST_DISTANCE.delete(player);
+  if (DISSOLVE_BOX.delete(player)) finishRow(player);
+}
+
 function parentStageChanged({ player, key, stage: parentStage }) {
   if (key !== quest.key || !player) return;
   // Making History reset (::quest reset, reset-all): the route goes with it, so the miniquest is
@@ -212,6 +220,8 @@ function parentStageChanged({ player, key, stage: parentStage }) {
     LAST_DISTANCE.delete(player);
     player.getPacketSender().sendVarbit(LOCSTATUS_VARBIT, 0);
   }
+  if (parentStage === 0) api.emitCustomEvent("quest:stage-changed", { player, key: miniquest.key, quest: miniquest, previous: 1, stage: 0 });
+  else if (quest.isComplete(player) && !complete(player)) markProgress(api, player, miniquest);
   player.getPacketSender().sendVarbit(STATUS_VARBIT, stage(player));
   sync({ player });
   QuestRuntime.refreshQuestList(player);
@@ -237,6 +247,7 @@ function completeRoute(player) {
     if (held > 0) container.deleted(KEY, held, false);
   }
   sync({ player });
+  finishRow(player);
   QuestRuntime.refreshQuestList(player);
   return true;
 }
@@ -252,11 +263,15 @@ function setStageForCommand(player, value) {
     if (!quest.isComplete(player) || !route(player)) return;
     player.setAttribute(FOUND_ATTRIBUTE, sites.length);
     sync({ player });
+    finishRow(player);
     QuestRuntime.refreshQuestList(player);
     return;
   }
+  const previous = stage(player);
+  if (DISSOLVE_BOX.delete(player)) releaseBusy(player);
   player.setAttribute(FOUND_ATTRIBUTE, 0);
   player.setAttribute(ORDER_ATTRIBUTE, []);
+  api.emitCustomEvent("quest:stage-changed", { player, key: miniquest.key, quest: miniquest, previous, stage: 0 });
   player.getPacketSender().sendVarbit(LOCSTATUS_VARBIT, 0).sendVarbit(STATUS_VARBIT, stage(player));
   QuestRuntime.refreshQuestList(player);
 }
@@ -284,7 +299,8 @@ function registerMiniquest() {
   miniquest.onReset = (player) => setStageForCommand(player, 0);
 }
 
-module.exports = function attach(pluginApi, makingHistory) {
+module.exports = function attach(pluginApi, makingHistory, guard) {
+  talks = guard;
   api = pluginApi;
   core = api.core;
   quest = makingHistory;
@@ -296,7 +312,6 @@ module.exports = function attach(pluginApi, makingHistory) {
   api.onCustomEvent("enchanted-key:is-complete", queryComplete);
   api.onCustomEvent("enchanted-key:sync", sync);
   api.onCustomEvent("quest:stage-changed", parentStageChanged);
-  api.onCustomEvent("interface:closed", dissolveBoxClosed);
   api.onPlayerLogin(resetComparison);
   api.onPlayerLogout(resetComparison);
 };

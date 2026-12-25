@@ -74,6 +74,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     afterCompletionScroll,
   } = require("../QuestRuntime");
   const createTalks = require("../depthsofdespair/Talk.DepthsOfDespair");
+  const HEADS = require("../depthsofdespair/Heads.DepthsOfDespair");
 
   const PAGE = "The Depths of Despair";
   const AKD_KEY = "a_kingdom_divided";
@@ -119,6 +120,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     NpcIdentifiers.LORD_KANDUR_HOSIDIUS_3, // 10971
     NpcIdentifiers.LORD_KANDUR_HOSIDIUS_4, // 11033 - house 11143 resolves here
   ]);
+  const LORD_MULTI_NPC_ID = 11143; // hosidiusquest_lord, which has no name of its own
   const ELENA_NPC_IDS = new Set([
     NpcIdentifiers.ELENA_HOSIDIUS, // 10982
     NpcIdentifiers.ELENA_HOSIDIUS_3, // 11034 - house 11144 resolves here
@@ -444,9 +446,19 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       event.text = text;
     }
     if (npcId === GALANA_NPC_ID) event.text = whereTheEnvoyIs(text);
+    if (event.playing?.page === PAGE) setRecordedHead(event);
     const step = event.playing?.page === PAGE && STEPS.find(([who, line]) => who === OWN_PAGES.get(npcId) && line.test(text));
     if (step) event.before = () => { if (talks.holds(event) && quest.getStage(player) === step[2]) step[3](player); };
     if (LORD_NPC_IDS.has(npcId) && LOST_PAGE_LINE.test(text)) event.before = () => { if (talks.holds(event)) giveLostPage(player); };
+  }
+
+  function setRecordedHead(event) {
+    const { step, npcId } = event;
+    const byPlayer = typeof step.player === "string";
+    const heads = HEADS[OWN_PAGES.get(npcId)]?.[byPlayer ? "player" : "npc"];
+    event.expression = heads?.[byPlayer ? step.player : step.npc ?? step.text] ?? event.expression;
+    // Live's head for the Lord is the multi-NPC that stands in his house (A tick 1571, B tick 276).
+    if (!byPlayer && LORD_NPC_IDS.has(npcId)) event.speakerId = LORD_MULTI_NPC_ID;
   }
 
   function giveLostPage(player) {

@@ -980,3 +980,147 @@ test("the family after the chest and after the quest: Artur home, thanks all rou
   kept.player.getBank(0).add(new h.core.Item(PAGE, 1), false);
   assert.ok(!(await talk(kept, talkTo(kept, LORD))).some(([line]) => line === GIVEN), "one in the bank is not lost");
 });
+
+// --- The chat boxes ------------------------------------------------------------------------------------------
+
+/**
+ * Every recorded chat box as live sends it, [the speaker, the head's animation, the text with its row breaks], by talk: the
+ * same in A and B, but for the shelf Galana names (A's here). "PlayerName" stands for the player's.
+ */
+const ME = "PLAYER";
+const HELLO = [ME, 567, "Hello."];
+const RECORDED_BOXES = [
+  ["the start, A t1568-1592", LORD, S.UNSTARTED, ["Anything I can help you with?", "Yes."], [], [
+    HELLO,
+    ["Lord Kandur Hosidius", 588, "Hello there."],
+    [ME, 554, "Anything I can help you with?"],
+    ["Lord Kandur Hosidius", 612, "Our family is in dire need of assistance. My eldest son,<br>Artur, has gone missing and we could desperately use<br>some help in finding him."],
+    ["Lord Kandur Hosidius", 611, "Would you be willing to assist us? You will be rewarded<br>if you bring him home safe."],
+    [ME, 588, "I can help. What do you need me to do?"],
+    ["Lord Kandur Hosidius", 590, "Thank you friend. I suggest you begin your search by<br>talking to my family and servants. One of them might<br>know where Artur has gone."],
+  ]],
+  ["Olivia, A t1608-1655", OLIVIA, S.STARTED, [], [], [
+    [ME, 556, "Hello, I'm helping Lord Hosidius find his missing son. I<br>was wondering if you had any idea where he might<br>have gone?"],
+    ["Chef Olivia", 610, "I'm sorry, but I don't know anything."],
+    [ME, 554, "Are you sure?"],
+    ["Chef Olivia", 610, "Well... I err..."],
+    [ME, 554, "Err?"],
+    ["Chef Olivia", 611, "Oh this is awful. Please don't tell Lord Hosidius. He'll<br>fire me if he finds out."],
+    [ME, 589, "Calm down, you have nothing to fear from me. I just<br>want to help find Artur. Do you know where he is?"],
+    ["Chef Olivia", 610, "Artur and I, we're..."],
+    [ME, 554, "You're in love aren't you?"],
+    ["Chef Olivia", 610, "Yes..."],
+    [ME, 588, "Well don't worry, your secret is safe with me."],
+    ["Chef Olivia", 612, "Thank you. Before he went missing, Artur told me he<br>was going to find the original copy of the Royal Accord<br>of Twill. That's where he will have gone."],
+    ["Chef Olivia", 612, "He's been spending a lot of time in the Arceuus Library<br>recently, researching the Accord. He mentioned a<br>librarian called Galana. Maybe she can help you."],
+    [ME, 588, "Thank you."],
+    ["Chef Olivia", 610, "Please bring Artur back."],
+  ]],
+  ["Galana, A t1790-1834", GALANA, S.OLIVIA, [], [], [
+    ["Galana", 554, "Do you need something?"],
+    [ME, 555, "I'm looking for information on the Royal Accord of<br>Twill."],
+    ["Galana", 590, "The Royal Accord of Twill was signed by the heads of<br>Kourend's five houses, known then as the Royal Lords.<br>This was over a thousand years ago."],
+    ["Galana", 589, "The Accord declared that they would take over rulership<br>of Great Kourend from the Council of Elders."],
+    ["Galana", 590, "For many years after the Accord was signed, the Royal<br>Lords took it in turns to rule the kingdom. Each of<br>them ruled for ten years in turn."],
+    ["Galana", 591, "Those practices have long since been abolished though<br>and Kourend is now ruled by the Kourend Council.<br>The original Accord has since been lost, but copies still<br>exist in this library."],
+    [ME, 554, "What if I wanted to find the original?"],
+    ["Galana", 590, "Many have tried and failed. You would likely have no<br>better luck. However, if it interests you, you might wish<br>to read The Envoy to Varlamore, by Deryk Paulson."],
+    ["Galana", 588, "It details how the original Accord was lost."],
+    [ME, 554, "Do you know where I can find the book?"],
+    ["Galana", 562, "Try the top floor, central area."],
+    [ME, 567, "Thank you."],
+  ]],
+  ["Artur, A t2276-2318", ARTUR, S.READ, [], [], [
+    ["Artur Hosidius", 588, "Hello. I wasn't expecting to see anyone else down here."],
+    [ME, 554, "Are you Artur Hosidius?"],
+    ["Artur Hosidius", 554, "That's me. Who are you?"],
+    [ME, 589, "I'm PlayerName. Your father sent me to find you. He's<br>worried about you."],
+    ["Artur Hosidius", 589, "He really shouldn't worry, I'm fine. I'll head home as<br>soon as I've finished here."],
+    [ME, 589, "Well could I help speed things along in some way? I<br>promised him I'd get you home."],
+    ["Artur Hosidius", 590, "Now that you mention it, I could use some help.<br>There's a chest in the next cave with something<br>important in it. It's got a big snake guarding it though."],
+    [ME, 555, "By something important do you mean the Royal Accord<br>of Twill?"],
+    ["Artur Hosidius", 554, "How did you know that?"],
+    [ME, 554, "How do you think I found you?"],
+    ["Artur Hosidius", 557, "Oh. Well as you already seem to know, yes I'm here<br>looking for the Royal Accord of Twill. I think it's in that<br>chest, but the snake is in the way. Could you kill it for<br>me?"],
+    [ME, 554, "Can't you do it yourself?"],
+    ["Artur Hosidius", 588, "I tried, but I'm not very good at fighting."],
+    [ME, 588, "Typical. Fine, I'll kill the snake. Just wait here."],
+  ]],
+  ["the hand-in, A t2526-2541", LORD, S.ACCORD, [], ["ROYAL_ACCORD_OF_TWILL"], [
+    HELLO,
+    ["Lord Kandur Hosidius", 568, "Hello there. Artur is safely back home again. I hear we<br>have you to thank for that."],
+    [ME, 588, "All in a days work."],
+    ["Lord Kandur Hosidius", 589, "He also said that you managed to recover the original<br>copy of the Royal Accord of Twill."],
+    [ME, 588, "I did. I assume you'll be wanting it."],
+    ["Lord Kandur Hosidius", 589, "Yes. I'll make sure it's well looked after. Now as for<br>that reward I promised."],
+  ]],
+];
+
+/** Every chat box sent from here on: [the speaker, the head's animation, the text as the client breaks it]. */
+function watchBoxes(t, f) {
+  const sender = f.player.getPacketSender(), boxes = [];
+  const send = { animation: sender.sendInterfaceAnimation.bind(sender), text: sender.sendString.bind(sender) };
+  let animation = null, name = null;
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, id) => {
+    if (uid === ((231 << 16) | 2) || uid === ((217 << 16) | 2)) animation = id;
+    return send.animation(uid, id);
+  });
+  t.mock.method(sender, "sendString", (text, uid) => {
+    const [group, child] = [uid >> 16, uid & 0xffff];
+    if ((group === 231 || group === 217) && child === 4) name = group === 217 ? ME : text;
+    // Live breaks every line itself; the client here breaks what comes unbroken, by the same widths.
+    if ((group === 231 || group === 217) && child === 6) boxes.push([name, animation, text.includes("<br>") ? text : h.core.ChatTextLayout.wrap(text).join("<br>")]);
+    return send.text(text, uid);
+  });
+  return boxes;
+}
+
+for (const [label, who, value, picks, items, expected] of RECORDED_BOXES) {
+  test(`the recorded chat boxes, heads and row breaks: ${label}`, async (t) => {
+    layOut(LAYOUT_A);
+    let f, npc;
+    if (who === ARTUR) {
+      f = await descend(t, { stage: value });
+      npc = chamberNpc(f, ARTUR);
+      const spot = npc.getLocation();
+      f.player.moveTo(new h.core.Location(spot.getX(), spot.getY() - 1, 0));
+      h.ticks(f, 2);
+    } else {
+      f = actor(t, { tile: beside(who), stage: value, items: items.map((name) => [I[name]]) });
+      npc = h.spawn(f, who, HOUSE[who]);
+    }
+    const boxes = watchBoxes(t, f);
+    await talk(f, () => h.talk(f, npc), picks);
+    // The row breaks of the line with the player's own name are that name's.
+    const plain = (rows) => rows.map(([speaker, head, text]) => (text.startsWith("I'm ") && speaker === ME
+      ? [speaker, head, text.replaceAll("<br>", " ").replace("PlayerName", f.player.getDisplayName())] : [speaker, head, text]));
+    assert.deepEqual(plain(boxes), plain(expected));
+    if (who === LORD) {
+      const heads = f.calls.filter((call) => call.name === "sendNpcHeadOnInterface").map((call) => call.args[0]);
+      assert.ok(heads.length > 0 && heads.every((id) => id === LORD), `heads ${heads}`);
+    }
+  });
+}
+
+test("each recorded line has its head in the quest's table, and the table no other line", () => {
+  const table = require("../plugins/quests/depthsofdespair/Heads.DepthsOfDespair");
+  const byTalk = { [LORD]: "Lord Kandur Hosidius", [OLIVIA]: "Chef Olivia", [GALANA]: "Galana", [ARTUR]: "Artur Hosidius" };
+  const recorded = {};
+  for (const [, who, , , , rows] of [...RECORDED_BOXES, [null, LORD, 0, [], [], [["Lord Kandur Hosidius", 554, "Is there anything else I can do for you?"]]]]) {
+    const talks = recorded[byTalk[who]] ??= { npc: {}, player: {} };
+    for (const [speaker, head, text] of rows) {
+      const words = text.replaceAll("<br>", " ").replace("PlayerName", "[player name]").replace("top floor, central area", "[top/middle/bottom] floor, [north/south] [eastern/western] bay");
+      talks[speaker === ME ? "player" : "npc"][words] = head;
+    }
+  }
+  assert.deepEqual(table, recorded);
+});
+
+test("A t2547, B t1276: the Lord's last question has its recorded head", async (t) => {
+  const f = actor(t, { tile: beside(LORD), stage: S.ACCORD, items: [[I.ROYAL_ACCORD_OF_TWILL]] });
+  await talk(f, talkTo(f, LORD));
+  const boxes = watchBoxes(t, f);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  assert.deepEqual(boxes, [["Lord Kandur Hosidius", 554, "Is there anything else I can do for you?"]]);
+});

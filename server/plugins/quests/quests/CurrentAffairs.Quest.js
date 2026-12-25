@@ -209,10 +209,11 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const ARHEIN_MAYOR_COUNT = "[# of replaced mayors + 27]";
   const COMPLETE_ACTION_ID = "Qgq1vn";
 
-  // The catch (3467): a tick after reaching the tank, the player's 827 with sound 2603 and 1 Fishing XP.
+  // The catch: the player's 827 with sound 2603 and 1 Fishing XP.
   const CATCH_ANIMATION = 827;
   const CATCH_SOUND = 2603;
   const CATCH_FISHING_XP = 1;
+  const CATCH_TICKS_AFTER_STEP = 2;
   const CONSULT_ANIMATION = 13081; // the player's, as they ask the mayor (3467)
 
   const CABINET_SOUND = 2582; // with the charcoal's box (rsprox a1f3b1ae t672)
@@ -984,15 +985,55 @@ module.exports = function registerCurrentAffairsQuest(api) {
 
   const canCatchMayor = (player) => held(player, TINY_NET_ITEM_ID) && held(player, MAYORAL_FISHBOWL_ITEM_ID) && !owns(player, MAYOR_ITEM_ID);
 
+  // WalkToTask answers one tick after the last step. Track interruptions from the original click,
+  // including clicks which leave no window behind (Escape, run orb, emote, side tab).
+  const catches = new WeakMap();
+  const MODAL_TYPES = new Set([0, 3]);
+
+  function catchInput({ player, packet }) {
+    if ((packet.type === "object_option" && packet.id === AQUARIUM_OBJECT_ID && packet.clickType === 1)
+      || (packet.type === "item_on_object" && packet.objectId === AQUARIUM_OBJECT_ID && packet.itemId === TINY_NET_ITEM_ID)) {
+      catches.set(player, { serial: player.getTeleportSerial(), opens: player.getPacketSender().getInterruptibleInterfaceOpens(), interrupted: false });
+    } else if (interruptsAction(packet)) interruptCatch(player);
+  }
+
+  function catchWindow({ player, type }) {
+    if (MODAL_TYPES.has(type)) interruptCatch(player);
+  }
+
+  function interruptCatch(player) {
+    const attempt = catches.get(player);
+    if (attempt) attempt.interrupted = true;
+  }
+
+  function covered(player) {
+    const sender = player.getPacketSender();
+    return player.getInterfaceId() > 0 || player.getCreationMenu() != null || sender.hasInputPrompt()
+      || sender.getChatboxGroupId() >= 0 || sender.getOpenSubInterfaces().some(({ type }) => MODAL_TYPES.has(type));
+  }
+
   function catchMayor(event) {
     const { player } = event;
     const stage = quest.getStage(player);
     // Not before Arhein has explained what the mayor is.
     if (stage < STAGE_MAYOR_NEEDED || quest.isComplete(player) || !canCatchMayor(player)) return;
     event.handled = true;
-    // 3467: the net goes in a tick after the player stops by the tank.
-    const { CountdownTask, TaskManager } = api.core;
-    TaskManager.submit(new CountdownTask(player, 1, () => landMayor(player)));
+    const attempt = catches.get(player);
+    const interrupted = () => gone(player) || covered(player) || catches.get(player) !== attempt
+      || (attempt && (attempt.interrupted || player.getTeleportSerial() !== attempt.serial
+        || player.getPacketSender().getInterruptibleInterfaceOpens() !== attempt.opens));
+    if (interrupted()) return;
+    // Beside the tank the net goes in as the click is answered (rsprox a1f3b1ae t1023, ec55f06b t4059), after a walk
+    // two ticks after its last step (3467 t4623-4625).
+    const { CountdownTask, TaskManager, World } = api.core;
+    const wait = player.getMovementQueue().getLastMoveCycle() + CATCH_TICKS_AFTER_STEP - World.getProcessCycle();
+    if (wait <= 0) return landMayor(player);
+    const from = player.getLocation().clone(), serial = player.getTeleportSerial();
+    const opens = player.getPacketSender().getInterruptibleInterfaceOpens();
+    TaskManager.submit(new CountdownTask(player, wait, () => {
+      const here = !gone(player) && player.getTeleportSerial() === serial && from.equals(player.getLocation());
+      if (here && !interrupted() && player.getPacketSender().getInterruptibleInterfaceOpens() === opens) landMayor(player);
+    }));
   }
 
   function landMayor(player) {
@@ -1379,6 +1420,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
   api.onItemOnObject("Tiny net", "Aquarium", handleTinyNetOnAquarium, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectRoute(routeAquariumClick);
+  api.onCustomEvent("player:input", catchInput);
+  api.onCustomEvent("interface:opened", catchWindow);
   api.onNpcInteraction("Councillor Catherine", { "Talk-to": talkTo });
   api.onNpcInteraction("Arhein", { "Talk-to": talkTo });
   api.onNpcInteraction("Harry", { "Talk-to": talkTo });

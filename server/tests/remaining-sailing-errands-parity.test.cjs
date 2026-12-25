@@ -140,7 +140,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
   const attrs = new Map(), inventory = new Map(), varbits = new Map(), messages = [];
   const skillLevels = { getMaxLevel: (skill) => levels[skill.name] ?? 99, getCurrentLevel: (skill) => levels[skill.name] ?? 99 };
   let location = new core.Location(2803, 3430, 0);
-  const movement = { blocked: false, reset() { return this; }, setBlockMovement(value) { this.blocked = value; return this; } };
+  const movement = { getLastMoveCycle: () => -1000, blocked: false, reset() { return this; }, setBlockMovement(value) { this.blocked = value; return this; } };
   const sailing = { boats: [], activeBoatSlot: undefined };
   const hits = [], packets = [];
   const equipped = new Map();
@@ -148,7 +148,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { varbits.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
-    getVarp: () => 0,
+    getVarp: () => 0, getOpenSubInterfaces: () => [], hasInputPrompt: () => false, getChatboxGroupId: () => -1,
     sendCameraMoveTo(...args) { packets.push(['moveTo', ...args]); return sender; },
     sendCameraLookAt(...args) { packets.push(['lookAt', ...args]); return sender; },
     sendCameraMoveArc(...args) { packets.push(['moveArc', ...args]); return sender; },
@@ -181,7 +181,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getBanks: () => [],
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSailing: () => sailing,
-    getMovementQueue: () => movement,
+    getMovementQueue: () => movement, getInterfaceId: () => -1, getCreationMenu: () => null,
     setUntargetable() {},
     performAnimation(animation) { player.animation = animation; },
     getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage(list) { hits.push(...list); } }) }),
@@ -476,8 +476,6 @@ test('Current Affairs boxes, the charcoal refusal, the catch and the consult fol
   h.inventory.set(I.TINY_NET, 1);
   h.inventory.set(I.MAYORAL_FISHBOWL, 1);
   h.hooks.genericObjects[0]({ player: h.player, objectId: h.core.ObjectIdentifiers.AQUARIUM, clickType: 1 });
-  assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY) ?? 0, 0, 'the net goes in a tick later');
-  h.tick();
   assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY), 1);
   assert.equal(h.inventory.get(I.MAYORAL_FISHBOWL), 0);
   assert.equal(h.player.animation.getId(), 827);

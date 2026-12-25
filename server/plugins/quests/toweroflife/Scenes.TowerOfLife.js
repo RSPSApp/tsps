@@ -88,7 +88,7 @@ function dropTalk(player, owner) {
 }
 
 /**
- * `ctx`: { setStage(player, stage), sendVarbit(player, id, value), startTranscript(player, npcId, variant),
+ * `ctx`: { setStage(player, stage), sendVarbit(player, id, value), sendCage(player), startTranscript(player, npcId, variant),
  * talkGoesWith(request) }: `talkGoesWith` keeps a line's talk going where the scene has taken its player.
  */
 function createScenes(api, ctx) {
@@ -428,6 +428,7 @@ function createScenes(api, ctx) {
     } else {
       if (Scenes.get(player)) ownMove(state, () => Scenes.end(player, false));
       ctx.sendVarbit(player, VARBIT_HOMONC_PRES, 0);
+      if (state.name === "creation") ctx.sendCage(player); // broken from "Run away!" on
       endPlaying(player);
     }
     Scenes.closeFade(player);

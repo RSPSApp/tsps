@@ -5,7 +5,7 @@
 // public recording shows it. Real packets, every plugin and the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, setup, actor, tileOf, done, SCENES, climb, effigy, readTo, YARD, SECOND_FLOOR, MACHINES_WORKING } = require("./helpers/tower-of-life-interruptions.cjs");
+const { h, setup, actor, tileOf, done, SCENES, climb, effigy, readTo, WAYS_OUT, YARD, SECOND_FLOOR, MACHINES_WORKING } = require("./helpers/tower-of-life-interruptions.cjs");
 
 const CUTSCENE_VARBIT = 542, MINIMAP_VARBIT = 6719, SCARE_VARBIT = 3359;
 const MENU = 219;
@@ -136,12 +136,38 @@ test("the hand-off: another chat over \"Wait! What about-\" keeps the alchemists
   }
 });
 
+test("a scene cut short leaves every varbit as it found it, the cage's too", async (t) => {
+  const CAGE_VARBIT = 3354;
+  // Vale Totems' spirits, which its ent visits roll anew at any time for a player who logs in.
+  const spirits = (id) => id >= 17600 && id < 17760;
+  const ways = { "its chat replaced": CHATS["a lone message box"].open, "a move": WAYS_OUT.move, "a teleport": WAYS_OUT.teleport, "a death": WAYS_OUT.death };
+  for (const [name, scene] of Object.entries(ALL_SCENES)) {
+    for (const [way, cut] of Object.entries(ways)) {
+      const label = `${name}, ${way}`;
+      const f = actor(t, scene.stage, { ...scene.options, attributes: MACHINES_WORKING });
+      h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+      assert.equal(f.view.varbits[CAGE_VARBIT], scene.stage < 11 ? 1 : 0, label);
+      h.ticks(f, 3); // the login's own
+      const found = { ...f.view.varbits };
+      await scene.start(f);
+      if (name === "the flight") assert.equal(f.view.varbits[CAGE_VARBIT], 0, `${label}: broken by then`);
+      cut(f);
+      h.ticks(f, AFTER);
+      assert.equal(h.stage(f), scene.stage, label);
+      const left = Object.entries(f.view.varbits).filter(([id, value]) => !spirits(id) && value !== (found[id] ?? 0));
+      assert.deepEqual(left, [], label);
+      done(f);
+    }
+  }
+});
+
 /** `from`: some steps from where the click's walk ends. */
 const WALKS = {
   "the top ladder": { stage: 10, from: [2646, 3217, 2], starts: (f) => f.player.isUntargetable(), click: (f) => climb(f) },
   "Effigy, for the scare": { stage: 16, from: [YARD[0] - 4, YARD[1], 0], npc: [EFFIGY, [YARD[0] + 1, YARD[1], 0]], starts: (f) => !f.view.tabs },
   "Effigy, for the hand-off": { stage: 8, from: [YARD[0] - 4, YARD[1], 0], npc: [EFFIGY, [YARD[0] + 1, YARD[1], 0]], options: { attributes: MACHINES_WORKING }, starts: (f) => h.shown(f)?.text.startsWith("I've fixed") },
-  "the Homunculus": { stage: 12, from: [2648, 3224, 3], npc: [CAGED, [2649, 3219, 3]], starts: (f) => h.shown(f) !== null },
+  // In the yard: round its cage there is no room to be on the way.
+  "the Homunculus": { stage: 12, from: [YARD[0] - 4, YARD[1], 0], npc: [CAGED, [YARD[0] + 1, YARD[1], 0]], starts: (f) => h.shown(f) !== null },
 };
 for (const [where, { stage, from, npc, options, starts, click }] of Object.entries(WALKS)) {
   test(`a chat opened on the way to ${where} stays, and nothing starts`, async (t) => {

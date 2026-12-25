@@ -422,10 +422,15 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   const machineProgress = (player, machine) => readInt(player, MACHINE_ATTRIBUTES[machine]);
 
+  /** tol_cage_state: the cage stands from its repair until the Homunculus is made. */
+  function sendCage(player) {
+    sendVarbit(player, VARBIT_CAGE_STATE, machineProgress(player, "cage") >= MACHINE_WORKING && stageOf(player) < STAGE.CREATED ? 1 : 0);
+  }
+
   function setMachineProgress(player, machine, value) {
     player.setAttribute(MACHINE_ATTRIBUTES[machine], value);
     sendVarbit(player, VARBIT_PROGRESS[machine], value);
-    if (machine === "cage") sendVarbit(player, VARBIT_CAGE_STATE, value >= MACHINE_WORKING && stageOf(player) < STAGE.CREATED ? 1 : 0);
+    if (machine === "cage") sendCage(player);
   }
 
   const allMachinesWorking = (player) => MACHINES.every((machine) => machineProgress(player, machine) >= MACHINE_WORKING);
@@ -1423,7 +1428,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       sendVarbit(player, VARBIT_PROGRESS[machine], machineProgress(player, machine));
       sendVarbit(player, VARBIT_EXAMINED[machine], hasFlag(player, FLAG_EXAMINED[machine]) ? 1 : 0);
     }
-    sendVarbit(player, VARBIT_CAGE_STATE, machineProgress(player, "cage") >= MACHINE_WORKING && stage < STAGE.CREATED ? 1 : 0);
+    sendCage(player);
     sendVarbit(player, VARBIT_MIND_ALIGN, mindAlign(player));
     sendVarbit(player, VARBIT_HOMONC_PRES, 0);
     sendVarbit(player, VARBIT_TRAPDOOR, hasFlag(player, FLAG_TRAPDOOR) ? 1 : 0);
@@ -1479,6 +1484,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const Scenes = createScenes(api, {
     setStage: (player, stage) => quest.setStage(player, stage),
     sendVarbit,
+    sendCage,
     talkGoesWith,
     startTranscript: (player, npcId, variant) => startTranscript(api, player, npcId, PAGE, variant, undefined, null, { scoped: true }),
   });

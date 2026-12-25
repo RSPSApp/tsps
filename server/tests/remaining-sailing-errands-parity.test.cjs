@@ -103,6 +103,15 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     onNpcDeath(fn) { hooks.deaths.push(fn); },
   }, { get(target, key) { return target[key] ?? (() => {}); } });
 
+  // Current Affairs plays its talks through NpcDialogues' own event: the steps it would play.
+  hooks.custom.set('npc-dialogue:start', [(request) => {
+    const { page, variant } = request.variant ?? {};
+    const steps = runtime.loadTranscripts({ core })?.[page]?.variants?.[variant];
+    if (!steps || !['Current Affairs', 'Arhein', 'Mayor of Catherby'].includes(page)) return;
+    transcripts.push({ npcId: request.npcId, page, variant });
+    playedDialogues.push(request.select ? request.select(steps) : steps);
+    request.handled = true;
+  }]);
   runtime.startTranscript = (apiArg, player, npcId, page, variant) => {
     transcripts.push({ npcId, page, variant });
     return true;
@@ -187,7 +196,8 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
           boxes.push(text.replace(/<br>/g, ' '));
         } else if (typeof entry.text === 'string') boxes.push(entry.text);
       }
-    }, reset() {}, isActive: () => false }),
+    }, reset() {}, isActive: () => false, getOwner: () => undefined }),
+    getTeleportSerial: () => 0,
   };
   const emit = (name, event = {}) => api.emitCustomEvent(name, { player, ...event });
   const action = (npcId, stepId, extra = {}) => { const event = { player, npcId, stepId, ...extra }; api.emitCustomEvent('npc-dialogue:action', event); return event; };
@@ -398,7 +408,8 @@ test('Current Affairs first talk to Arhein introduces him and sets arhein_met (r
 
   h.line(N.ARHEIN, steps[2].npc).before?.();
   assert.equal(h.varbits.get(18283), 1);
-  assert.equal(talk(), false, 'met: the page\'s "Hello again!" variant plays');
+  assert.equal(talk(), true);
+  assert.equal(h.playedDialogues.at(-1)[0].npc ?? h.playedDialogues.at(-1)[0].text, 'Hello again!', 'met: the page\'s own opening');
 });
 
 test("Current Affairs: after the quest Arhein plays his own page, without the quest's menus", () => {
@@ -431,7 +442,8 @@ test("Current Affairs: after the quest Arhein plays his own page, without the qu
 
   // Without the duck, Quest Helper's replacement branch from the quest page.
   h.inventory.set(I.CURRENT_DUCK, 0);
-  assert.equal(h.hooks.namedNpcs.get('Arhein')['Talk-to']({ player: h.player, npcId: N.ARHEIN }), false);
+  assert.equal(h.hooks.namedNpcs.get('Arhein')['Talk-to']({ player: h.player, npcId: N.ARHEIN }), true);
+  assert.equal(h.transcripts.at(-1).variant, 'going-with-the-flow-talking-to-arhein-without-the-duck');
 });
 
 test('Current Affairs boxes, the charcoal refusal, the catch and the consult follow rsprox 3467', () => {

@@ -74,11 +74,11 @@ module.exports = function registerCurrentAffairsQuest(api) {
     questClosed,
     registerQuest,
     refreshQuestList,
-    startDialogue,
-    startTranscript,
     loadTranscripts,
     getRegisteredQuests,
   } = require("../QuestRuntime");
+  const { gone } = require("../../world/ScopedTalks");
+  const talks = require("../currentaffairs/Talk.CurrentAffairs")(api);
 
   // NPCs (cache ids; NpcIdentifiers comments).
   const ARHEIN_NPC_ID = NpcIdentifiers.ARHEIN; // 3200
@@ -142,7 +142,12 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const AUDIT_BEGIN_LINE = "Very good. In that case, let us begin.";
   const FORM_HERE_LINE = "Yes, I have it here.";
 
-  // Variants started directly (npc-dialogue:start / startTranscript).
+  const MAYOR_PAGE = "Mayor of Catherby"; // the item's own page
+  const DESTROY_CONFIRM = 584;
+  const CONSULT_VARIANT = "consulting-the-mayor";
+  const FISH_FOOD_VARIANT = "using-fish-food-on-the-mayor";
+  // Variants played outside a Talk-to.
+  const START_VARIANT = "starting-off-talking-to-arhein";
   const CABINET_SEARCH_VARIANT = "red-tape-searching-the-cabinet";
   const FORM_FILL_VARIANT = "red-tape-filling-out-form-cr-4p";
   const CATCH_MAYOR_VARIANT = "long-live-the-mayor-catching-the-mayor";
@@ -188,6 +193,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const DUCK_REPLACED_ACTION_ID = "VTzqPC";
   const NEW_MAYOR_ACTION_ID = "gfnjCi";
   // Arhein's own page after the quest: "I'm sorry, but I've lost the mayor." and its new mayor.
+  const ARHEIN_PAGE = "Arhein";
   const ARHEIN_AFTER_QUEST_VARIANT = "subsequent-dialogue";
   const ARHEIN_DUCK_OPTION = "What's with the duck?";
   const ARHEIN_LOST_MAYOR_CONDITION_ID = "xUxvjw";
@@ -343,7 +349,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
         ? null
         : "going-with-the-flow-talking-to-arhein-without-the-duck";
     }
-    if (stage === 0) return "starting-off-talking-to-arhein";
+    if (stage === 0) return START_VARIANT;
     if (stage < STAGE_FORM_HANDED_IN) return "starting-off-talking-to-arhein-again";
     if (stage === STAGE_FORM_HANDED_IN) return "long-live-the-mayor-talking-to-arhein";
     if (stage < STAGE_MAYOR_CHAINED) {
@@ -395,7 +401,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     }
     if (stage < STAGE_FORM2_GIVEN) {
       if (!held(player, MAYOR_ITEM_ID)) return "long-live-the-mayor-talking-to-councillor-catherine-without-the-mayor";
-      return "long-live-the-mayor-talking-to-councillor-catherine-with-the-mayor";
+      return AUDIT_VARIANT;
     }
     if (stage === STAGE_FORM2_GIVEN) {
       if (held(player, FORM_7R4_5H_SIGNED_ITEM_ID)) {
@@ -522,7 +528,6 @@ module.exports = function registerCurrentAffairsQuest(api) {
     }
     const branch = (id) => steps.find((step) => step.type === "condition" && step.id === id)?.steps ?? [];
     auditDataCache = {
-      branches: record.branches,
       // Her greeting and the shown mayor, then the chained branch up to the first question's line.
       intro: [...variant.slice(0, variant.indexOf(chained)), ...steps.slice(0, firstChoice - 1)],
       questions,
@@ -553,27 +558,13 @@ module.exports = function registerCurrentAffairsQuest(api) {
     return steps;
   }
 
-  /** Plays raw transcript steps as one conversation with Catherine through the dialogue runtime. */
-  function playCatherineSteps(player, npc, steps) {
-    const { startDialogue: playDialogue } = require("../../npcs/NpcDialogues.plugin.js");
-    const definition = api.core.NpcDefinition.forId(CATHERINE_NPC_ID);
-    const event = { player, npcId: CATHERINE_NPC_ID, npc: npc ?? null, definition };
-    const context = {
-      player,
-      npc: npc ?? null,
-      npcId: CATHERINE_NPC_ID,
-      definition,
-      pages: [{ page: PAGE, variants: [AUDIT_VARIANT] }],
-    };
-    playDialogue(api, event, steps, auditData().branches, context);
-  }
-
   function startAudit(player, npc) {
     const data = auditData();
-    if (!data) return;
+    if (!data) return false;
     fillStates.delete(player);
     audits.set(player, { answers: [], asked: [] });
-    playCatherineSteps(player, npc, [...data.intro, ...auditQuestionSteps(data.questions.map((_, index) => index))]);
+    const steps = [...data.intro, ...auditQuestionSteps(data.questions.map((_, index) => index))];
+    return talks.play(player, CATHERINE_NPC_ID, PAGE, AUDIT_VARIANT, { npc, select: () => steps });
   }
 
   /** One audit answer: recorded, and its correct bit set at once, as 3467 does. */
@@ -616,14 +607,14 @@ module.exports = function registerCurrentAffairsQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== ARHEIN_NPC_ID || hook !== START_HOOK) return;
+  function handleStartHook({ player, npcId, hook, end }) {
+    if (end || npcId !== ARHEIN_NPC_ID || hook !== START_HOOK) return;
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
 
   function handleChoice(event) {
     const state = fillStates.get(event.player);
-    if (!state || event.npcId !== CATHERINE_NPC_ID) return;
+    if (event.end || !state || event.npcId !== CATHERINE_NPC_ID) return;
     const question = formQuestions()[state.index];
     if (!question) return;
     const optionIndex = question.options.indexOf(String(event.option));
@@ -817,37 +808,57 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (stage < STAGE_FORM_GIVEN || quest.isComplete(player)) return;
     if (formAnswers(player)) return;
     if (!held(player, CHARCOAL_ITEM_ID)) {
-      const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-        .add(new ItemStatementDialogue(0, FORM_CR_4P_ITEM_ID, "You'll need some charcoal to fill in the form with.")));
+      talks.showBox(player, new api.core.ItemStatementDialogue(0, FORM_CR_4P_ITEM_ID, "You'll need some charcoal to fill in the form with."));
       return;
     }
     fillStates.set(player, { index: 0, answers: [] });
-    startTranscript(api, player, CATHERINE_NPC_ID, PAGE, FORM_FILL_VARIANT);
+    talks.play(player, CATHERINE_NPC_ID, PAGE, FORM_FILL_VARIANT);
   }
 
-  /**
-   * Destroying the mayor or the fishbowl routes through the drop policy (the
-   * Destroy option is a drop option in core), and the shared DestroyItem
-   * confirmation re-runs the policy on Yes - which is where this sees it.
-   */
+  const RUN_TOGGLE_VARP = 173;
+  const ACTION_PACKETS = new Set([
+    "interface_close", "move", "movement_input", "pathfind", "interaction_stop", "emote", "logout", "teleport",
+    "widget_action", "widget_target", "widget_drag", "inventory_action", "inventory_move", "inventory_use_on",
+    "npc_option", "player_option", "object_option", "world_entity_option", "ground_item_action",
+    "item_on_object", "item_on_npc", "item_on_player", "item_on_ground",
+    "spell_on_object", "spell_on_npc", "spell_on_player", "spell_on_ground",
+  ]);
+  function interruptsAction(packet) {
+    if (packet.option === "Examine") return false;
+    return ACTION_PACKETS.has(packet.type) || (packet.type === "varp_transmit" && packet.varpId === RUN_TOGGLE_VARP);
+  }
+
+  const destroyResults = new WeakMap();
+  function destroyInput({ player, packet }) {
+    if (destroyResults.has(player) && interruptsAction(packet)) destroyResults.delete(player);
+  }
+
+  // DestroyItem closes its confirmation after the policy returns. Show the result once it has closed.
   function handleItemDropPolicy(event) {
     const { player, itemId } = event;
     if (itemId !== MAYOR_ITEM_ID && itemId !== MAYORAL_FISHBOWL_ITEM_ID) return;
+    if (event.interfaceId !== DESTROY_CONFIRM) return;
     event.handled = true;
     event.dropToGround = false;
     player.getInventory().deleteAtSlot(event.slot, event.item.getAmount());
-    if (itemId === MAYOR_ITEM_ID) {
-      startTranscript(api, player, ARHEIN_NPC_ID, PAGE, MAYOR_DESTROYED_VARIANT);
-    } else {
-      startTranscript(api, player, HARRY_NPC_ID, PAGE, FISHBOWL_DESTROYED_VARIANT);
-    }
+    const serial = player.getTeleportSerial(), sender = player.getPacketSender();
+    const opens = sender.getInterruptibleInterfaceOpens(), from = player.getLocation().clone();
+    destroyResults.set(player, event);
+    sender.afterInterfaceRemoval(() => {
+      if (destroyResults.get(player) !== event) return;
+      destroyResults.delete(player);
+      if (gone(player) || player.getTeleportSerial() !== serial || !from.equals(player.getLocation())
+        || sender.getInterruptibleInterfaceOpens() !== opens || sender.hasModalInterface()
+        || player.getInterfaceId() > 0 || player.getCreationMenu() || sender.hasInputPrompt()) return;
+      if (itemId === MAYOR_ITEM_ID) talks.play(player, ARHEIN_NPC_ID, PAGE, MAYOR_DESTROYED_VARIANT);
+      else talks.play(player, HARRY_NPC_ID, PAGE, FISHBOWL_DESTROYED_VARIANT);
+    });
   }
 
   function consultMayor(event) {
     event.handled = true;
     event.player.performAnimation(new api.core.Animation(CONSULT_ANIMATION));
-    startTranscript(api, event.player, MAYOR_NPC_ID, "Mayor of Catherby", "consulting-the-mayor");
+    talks.play(event.player, MAYOR_NPC_ID, MAYOR_PAGE, CONSULT_VARIANT);
   }
 
   function feedMayor(event) {
@@ -855,7 +866,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const { player } = event;
     if (!held(player, FISH_FOOD_ITEM_ID)) return;
     player.getInventory().deleteNumber(FISH_FOOD_ITEM_ID, 1);
-    startTranscript(api, player, MAYOR_NPC_ID, "Mayor of Catherby", "using-fish-food-on-the-mayor");
+    talks.play(player, MAYOR_NPC_ID, MAYOR_PAGE, FISH_FOOD_VARIANT);
   }
 
   function handleSignForm(event) {
@@ -871,14 +882,14 @@ module.exports = function registerCurrentAffairsQuest(api) {
       event.handled = true;
       player.getInventory().deleteNumber(FORM_7R4_5H_ITEM_ID, 1);
       player.getInventory().adds(FORM_7R4_5H_SIGNED_ITEM_ID, 1);
-      startTranscript(api, player, MAYOR_NPC_ID, PAGE, SIGN_FORM_VARIANT);
+      talks.play(player, MAYOR_NPC_ID, PAGE, SIGN_FORM_VARIANT);
       return;
     }
     if (other === FISH_FOOD_ITEM_ID) {
       if (!held(player, FISH_FOOD_ITEM_ID)) return false;
       event.handled = true;
       player.getInventory().deleteNumber(FISH_FOOD_ITEM_ID, 1);
-      startTranscript(api, player, MAYOR_NPC_ID, "Mayor of Catherby", "using-fish-food-on-the-mayor");
+      talks.play(player, MAYOR_NPC_ID, MAYOR_PAGE, FISH_FOOD_VARIANT);
       return;
     }
     return false;
@@ -894,7 +905,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (quest.getStage(player) < STAGE_FORM_GIVEN || quest.isComplete(player)) return;
     if (held(player, CHARCOAL_ITEM_ID)) return;
     player.getInventory().adds(CHARCOAL_ITEM_ID, 1);
-    startTranscript(api, player, CATHERINE_NPC_ID, PAGE, CABINET_SEARCH_VARIANT);
+    talks.play(player, CATHERINE_NPC_ID, PAGE, CABINET_SEARCH_VARIANT);
   }
 
   function catchMayor(event) {
@@ -917,7 +928,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     player.getInventory().adds(MAYOR_ITEM_ID, 1);
     player.getSkillManager().addExperiences(Skill.FISHING, CATCH_FISHING_XP);
     if (quest.getStage(player) < STAGE_MAYOR_CAUGHT) quest.setStage(player, STAGE_MAYOR_CAUGHT);
-    startTranscript(api, player, HARRY_NPC_ID, PAGE, CATCH_MAYOR_VARIANT);
+    talks.play(player, HARRY_NPC_ID, PAGE, CATCH_MAYOR_VARIANT);
   }
 
   function handleObjectInteraction(event) {
@@ -968,7 +979,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
 
   function duckReleased({ player, spot }) {
     if (spot !== CATHERBY_CURRENT || !inDuckStep(player)) return;
-    startTranscript(api, player, ARHEIN_NPC_ID, PAGE, DUCK_DEPLOY_VARIANT);
+    talks.play(player, ARHEIN_NPC_ID, PAGE, DUCK_DEPLOY_VARIANT);
   }
 
   function currentCharted({ player, spot }) {
@@ -981,49 +992,56 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const { player, spot } = event;
     if (spot !== CATHERBY_CURRENT || !inDuckStep(player)) return;
     event.handled = true;
-    startTranscript(api, player, ARHEIN_NPC_ID, PAGE, DUCK_COLLECT_VARIANT);
+    talks.play(player, ARHEIN_NPC_ID, PAGE, DUCK_COLLECT_VARIANT);
   }
 
   // ==========================================================================
-  // Catherine's audit (Talk-to is taken over once the mayor is chained)
+  // Talk-to: only for a player the quest has a talk for; the NPC's own page stands otherwise
   // ==========================================================================
 
-  function catherineTalkTo(event) {
-    const { player } = event;
-    if (event.npcId !== CATHERINE_NPC_ID) return false;
-    if (quest.isComplete(player)) return false;
-    catchUpStage(player);
-    if (quest.getStage(player) !== STAGE_MAYOR_CHAINED) return false;
-    if (!isMayorChained(player) || !held(player, MAYOR_ITEM_ID)) return false;
-    if (!auditData()) return false;
-    startAudit(player, event.npc);
+  function talkTo(event) {
+    const { player, npc, npcId } = event;
+    const variant = selectVariant(event);
+    if (!variant) return npcId === ARHEIN_NPC_ID && arheinAfterQuest(player, npc);
+    if (npcId === ARHEIN_NPC_ID && variant === START_VARIANT && !arheinMet(player)) return arheinIntroduction(player, npc);
+    // Catherine's audit takes over once the mayor she is shown has his chain.
+    if (variant === AUDIT_VARIANT && isMayorChained(player) && auditData()) return startAudit(player, npc);
+    const select = npcId === HARRY_NPC_ID ? harryOptions : npcId === ARHEIN_NPC_ID ? arheinOptions : undefined;
+    return talks.play(player, npcId, PAGE, variant, { npc, select });
+  }
+
+  // The repeat greeting references the first menu without repeating its answers.
+  function arheinOptions(steps) {
+    const shared = page().variants[START_VARIANT].find((step) => step.type === "choice").options;
+    return steps.map((step) => step.type !== "choice" ? step : {
+      ...step, options: step.options.map((option) => option.steps?.length ? option
+        : shared.find((entry) => entry.text === option.text) ?? option),
+    });
+  }
+
+  // Harry's page owns the shop, pet-fish conditions and diary actions. Keep the recorded quest labels.
+  function harryOptions(steps) {
+    const options = loadTranscripts(api).Harry.steps.find((step) => step.type === "choice").options;
+    const shop = options.find((option) => option.steps?.some((step) => step.action === "open_shop"));
+    return steps.map((step) => step.type !== "choice" ? step : {
+      ...step, options: [
+        { ...step.options[0], steps: shop.steps },
+        step.options[1],
+        ...options.filter((option) => option.condition),
+        { ...step.options[2], steps: [{ player: step.options[2].text }] },
+      ],
+    });
   }
 
   /**
-   * The first talk to Arhein (3467): "Hello there!", "Hello! Who are you?" and his
-   * introduction from his own page's initial dialogue (which sets arhein_met), then
-   * the quest page's menu in place of its "Hello again!".
+   * The first talk to Arhein (3467): "Hello there!", "Hello! Who are you?" and his introduction from his own page's
+   * initial dialogue (which sets arhein_met), then the quest page's menu in place of its "Hello again!".
    */
-  function arheinTalkTo(event) {
-    const { player } = event;
-    if (event.npcId !== ARHEIN_NPC_ID) return false;
-    if (quest.isComplete(player) && held(player, CURRENT_DUCK_ITEM_ID)) return arheinAfterQuest(event);
-    if (arheinMet(player)) return false;
-    if (quest.getStage(player) !== 0 || otherQuestOwnsArhein(player)) return false;
-    const intro = loadTranscripts(api)?.Arhein?.variants?.["initial-dialogue"];
-    const variant = page()?.variants?.["starting-off-talking-to-arhein"];
-    if (!Array.isArray(intro) || !Array.isArray(variant)) return false;
-    const { startDialogue: playDialogue } = require("../../npcs/NpcDialogues.plugin.js");
-    const definition = api.core.NpcDefinition.forId(ARHEIN_NPC_ID);
-    const context = {
-      player,
-      npc: event.npc ?? null,
-      npcId: ARHEIN_NPC_ID,
-      definition,
-      pages: [{ page: PAGE, variants: ["starting-off-talking-to-arhein"] }],
-    };
-    playDialogue(api, { player, npcId: ARHEIN_NPC_ID, npc: event.npc ?? null, definition },
-      [...intro, ...variant.slice(1)], page().branches, context);
+  function arheinIntroduction(player, npc) {
+    const intro = loadTranscripts(api)?.Arhein?.variants?.["initial-dialogue"] ?? [];
+    return talks.play(player, ARHEIN_NPC_ID, PAGE, START_VARIANT, {
+      npc, select: (steps) => (intro.length ? [...intro, ...steps.slice(1)] : steps),
+    });
   }
 
   /**
@@ -1031,28 +1049,14 @@ module.exports = function registerCurrentAffairsQuest(api) {
    * mayor" option. Its "What's with the duck?" only leads into the quest, which is over, so it goes;
    * the menu is then 3467's in-quest shape without the quest's option.
    */
-  function arheinAfterQuest(event) {
-    const { player } = event;
-    if (otherQuestOwnsArhein(player)) return false;
-    const arhein = loadTranscripts(api)?.Arhein;
-    const steps = arhein?.variants?.[ARHEIN_AFTER_QUEST_VARIANT];
-    if (!Array.isArray(steps)) return false;
-    const filtered = steps.map((step) => step?.type === "choice"
-      ? { ...step, options: step.options.filter((option) => option.text !== ARHEIN_DUCK_OPTION) }
-      : step);
-    const { startDialogue: playDialogue } = require("../../npcs/NpcDialogues.plugin.js");
-    const definition = api.core.NpcDefinition.forId(ARHEIN_NPC_ID);
-    const context = {
-      player,
-      npc: event.npc ?? null,
-      npcId: ARHEIN_NPC_ID,
-      definition,
-      pages: [{ page: "Arhein", variants: [ARHEIN_AFTER_QUEST_VARIANT] }],
-    };
-    playDialogue(api, { player, npcId: ARHEIN_NPC_ID, npc: event.npc ?? null, definition },
-      filtered, arhein.branches ?? {}, context);
-    return true;
+  function arheinAfterQuest(player, npc) {
+    if (!quest.isComplete(player) || otherQuestOwnsArhein(player)) return false;
+    return talks.play(player, ARHEIN_NPC_ID, ARHEIN_PAGE, ARHEIN_AFTER_QUEST_VARIANT, { npc, select: withoutDuckOption });
   }
+
+  const withoutDuckOption = (steps) => steps.map((step) => (step?.type === "choice"
+    ? { ...step, options: step.options.filter((option) => option.text !== ARHEIN_DUCK_OPTION) }
+    : step));
 
   function arheinMet(player) {
     return player.getAttribute(ARHEIN_MET_ATTRIBUTE) === true || quest.getStage(player) > 0;
@@ -1276,6 +1280,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     onReward: grantReward,
   });
 
+  talks.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
@@ -1285,13 +1290,15 @@ module.exports = function registerCurrentAffairsQuest(api) {
   api.onItemAction("Form cr-4p", { "Fill-in": fillForm });
   api.onItemAction("Mayor of Catherby", { Consult: consultMayor, Feed: feedMayor });
   api.onItemDropPolicy(handleItemDropPolicy);
+  api.onCustomEvent("player:input", destroyInput);
   api.onItemOnItem("Form 7r4-5h", "Mayor of Catherby", handleSignForm);
   api.onItemOnItem("Fish food", "Mayor of Catherby", handleSignForm);
   api.onItemOnObject("Tiny net", "Aquarium", handleTinyNetOnAquarium, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectRoute(routeAquariumClick);
-  api.onNpcInteraction("Councillor Catherine", { "Talk-to": catherineTalkTo });
-  api.onNpcInteraction("Arhein", { "Talk-to": arheinTalkTo });
+  api.onNpcInteraction("Councillor Catherine", { "Talk-to": talkTo });
+  api.onNpcInteraction("Arhein", { "Talk-to": talkTo });
+  api.onNpcInteraction("Harry", { "Talk-to": talkTo });
   api.onCustomEvent("charting:duck-released", duckReleased);
   api.onCustomEvent("charting:complete", currentCharted);
   api.onCustomEvent("charting:duck-collected", duckCollected);

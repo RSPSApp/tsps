@@ -682,6 +682,7 @@ const TREES = [
   },
   {
     name: "burnt tree",
+    members: true,
     objectNames: ["Burnt tree"],
     action: "Chop down",
     requiredLevel: 1,
@@ -1427,13 +1428,15 @@ function depleteTree(player, treeObject, tree) {
   return true;
 }
 
-// Skip held axes marked members-only on free worlds.
-function choppingAxeEligible(axe) {
-  // Before register (a fixture calling the helpers directly) there is no world to ask: every axe counts.
+/** Whether this world lets the item through: a free one leaves members' axes and logs alone. */
+function usableHere(itemId) {
+  // Before register (a fixture calling the helpers directly) there is no world to ask: everything counts.
   if (!pluginApi) return true;
   const { WorldDefinition, CacheDefinitions } = pluginApi.core;
-  return WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(axe.id)?.isMembers !== true;
+  return WorldDefinition.isMembersWorld() || !(itemId >= 0) || CacheDefinitions.getItem(itemId)?.isMembers !== true;
 }
+
+const choppingAxeEligible = (axe) => usableHere(axe.id);
 
 /** The current tree, including an unchanged loc lazily copied into a template scene. */
 function treeAt(id, location, privateArea, type, face) {
@@ -1458,6 +1461,11 @@ function treeAt(id, location, privateArea, type, face) {
 }
 
 function startWoodcutting(player, treeObject, tree, activeSessions) {
+  // Two magic trees stand on free land, by the Mage Training Arena; the Wiki calls them members' too. The words are ours.
+  if (!usableHere(tree.logId)) {
+    player.sendMessage("You need to be on a members' world to chop down this tree.");
+    return false;
+  }
   const request = { player, object: treeObject, allow: true };
   pluginApi.emitCustomEvent("woodcutting:validate-tree", request);
   if (!request.allow) return false;

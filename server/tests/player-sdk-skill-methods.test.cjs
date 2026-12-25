@@ -521,7 +521,7 @@ test("skillMethods: rooms (kind room: type id, level, cost in coins) and the saw
   assert.deepEqual(plank.inputs.map((i) => [i.name, i.count]), [["Logs", 1], ["Coins", 100]]);
   assert.ok(plank.at.npcs.includes("Sawmill operator"));
   assert.ok(rows.some((m) => m.name === "Oak plank" && m.at?.option === "Buy-plank"));
-  assert.deepEqual(["Plank", "Oak plank", "Teak plank", "Mahogany plank"].map((name) => rows.find((m) => m.name === name && m.at?.option === "Buy-plank")?.members), [false, true, true, true], "members by the item (review #9198)");
+  assert.deepEqual(["Plank", "Oak plank", "Teak plank", "Mahogany plank"].map((name) => rows.find((m) => m.name === name && m.at?.option === "Buy-plank")?.members), [true, true, true, true], "a free world's operators don't trade (Wiki, Sawmill operator)");
 });
 
 test("skillMethods: a food is cooked where the game cooks it: Camdozaal's fish at its preparation table, a spit roast on a fire", async (t) => {

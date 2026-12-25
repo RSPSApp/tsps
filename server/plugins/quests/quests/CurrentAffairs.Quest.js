@@ -78,8 +78,11 @@ module.exports = function registerCurrentAffairsQuest(api) {
     getRegisteredQuests,
   } = require("../QuestRuntime");
   const { gone } = require("../../world/ScopedTalks");
+  const PAGE = "Current Affairs";
+  const MAYOR_PAGE = "Mayor of Catherby"; // the item's own page
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const talks = require("../currentaffairs/Talk.CurrentAffairs")(api);
+  const setHead = require("../currentaffairs/Heads.CurrentAffairs")([PAGE, MAYOR_PAGE]);
 
   // NPCs (cache ids; NpcIdentifiers comments).
   const ARHEIN_NPC_ID = NpcIdentifiers.ARHEIN; // 3200
@@ -129,7 +132,6 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const STAGE_DUCK_GIVEN = 40;
   const STAGE_COMPLETE = 45; // capture 3467: 40 -> 45 on the Arhein completion action
 
-  const PAGE = "Current Affairs";
   const START_HOOK = "quest:current-affairs:start";
   const AUDIT_ANSWER_ACTION = "current-affairs:audit-answer";
   const AUDIT_FINISH_ACTION = "current-affairs:audit-finish";
@@ -146,7 +148,6 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const AUDIT_BEGIN_LINE = "Very good. In that case, let us begin.";
   const FORM_HERE_LINE = "Yes, I have it here.";
 
-  const MAYOR_PAGE = "Mayor of Catherby"; // the item's own page
   const DESTROY_CONFIRM = 584;
   const CONSULT_VARIANT = "consulting-the-mayor";
   const FISH_FOOD_VARIANT = "using-fish-food-on-the-mayor";
@@ -1366,6 +1367,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", setHead);
   api.onItemAction("Form cr-4p", { "Fill-in": fillForm });
   api.onItemAction("Mayor of Catherby", { Consult: consultMayor, Feed: feedMayor });
   api.onItemDropPolicy(handleItemDropPolicy);

@@ -36,11 +36,12 @@ const TALKS = {
   "Catherine, the audit": { npc: CATHERINE, at: OFFICE, stage: 25, items: [TINY_NET, MAYOR], attributes: CHAINED, picks: ANSWERS },
   "Catherine, form 7r4-5h lost": { npc: CATHERINE, at: OFFICE, stage: 30, items: [TINY_NET, MAYOR], attributes: CHAINED, picks: [] },
   "Catherine, the signed form": { npc: CATHERINE, at: OFFICE, stage: 30, items: [TINY_NET, MAYOR, SIGNED], attributes: CHAINED, picks: [] },
+  "Catherine, the by-law changed": { npc: CATHERINE, at: OFFICE, stage: 35, items: [TINY_NET, MAYOR], attributes: CHAINED, picks: [] },
   "Arhein, the duck": { npc: ARHEIN, at: DOCKS, stage: 35, items: [TINY_NET, MAYOR], attributes: CHAINED, picks: ["The by-law has been changed!"] },
   "Arhein, the duck lost": { npc: ARHEIN, at: DOCKS, stage: 40, items: [TINY_NET, MAYOR], attributes: CHAINED, picks: ["About that duck..."] },
   "Arhein, the end": { npc: ARHEIN, at: DOCKS, stage: 40, items: [TINY_NET, MAYOR, DUCK], attributes: CHARTED, picks: ["I've charted the currents!"] },
   "Arhein, the end without the mayor": { npc: ARHEIN, at: DOCKS, stage: 40, items: [TINY_NET, DUCK], attributes: CHARTED, picks: ["I've charted the currents!"] },
-  "Arhein, after the quest": { npc: ARHEIN, at: DOCKS, stage: 45, items: [DUCK], attributes: CHARTED, picks: ["I'm sorry, but I've lost the mayor."] },
+  "Arhein, after the quest": { otherPage: true, npc: ARHEIN, at: DOCKS, stage: 45, items: [DUCK], attributes: CHARTED, picks: ["I'm sorry, but I've lost the mayor."] },
 };
 
 const setup = () => h.setup([[2803, 3430], [2826, 3454], [2831, 3444], LUMBRIDGE], { definitions: true });

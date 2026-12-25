@@ -484,6 +484,16 @@ function walkStraight(npc, location) {
   movement.addSteps(location);
 }
 
+/**
+ * A boss its room walks and attacks for (Tekton, Vasa). Hitting it gives it no target: with one, the core
+ * combat clears its walk on every tick that target is in reach. It walks over whoever stands in its way
+ * (820: Tekton onto raiders' tiles at t2790, t2919, t3019, t3070 and t3097; 3285: Vasa at t15772 and t15781).
+ */
+function ownWalk(npc) {
+  npc?.setFlag("combat:no-retaliate");
+  npc?.setFlag(core().NPC.WALK_THROUGH_ENTITIES_FLAG);
+}
+
 const styleMethods = new Map();
 
 function styleMethod(style) {
@@ -613,6 +623,6 @@ module.exports = {
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
   LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
-  balanceWalk, crossFire, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
+  balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,
 };

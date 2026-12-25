@@ -68,6 +68,7 @@ const WAKE = { FIRE: 4, SWIRL: 5 };
 const PULSE = 4;
 const BOULDER_EVERY = 3;
 const CRYSTAL_TIMER = [66, 67];
+const LEAVE_TICKS = 2;
 const BOULDER_BASE = 18;
 /** From the teleport: 3389 still refused a prayer 15 ticks after 7409. */
 const PRAYER_BLOCK_TICKS = 13;
@@ -122,6 +123,7 @@ class VasaRoom extends Raid.Room {
     this.home = this.tile(CENTRE_TILES[variant].x, CENTRE_TILES[variant].y, SIZE.VASA);
     this.vasa = this.spawnNpc(NPC.ROCKS, this.home.clone());
     this.vasa?.setStatRestoreTicks(STAT_RESTORE_TICKS.VASA);
+    Shared.ownWalk(this.vasa);
     this.exits = EXIT_TILES[variant].map((spot, index) => {
       const object = new GameObject(OBJECT.EXIT, this.tile(spot.x, spot.y), 10, index, this.map);
       ObjectManager.register(object, true);
@@ -238,9 +240,10 @@ class VasaRoom extends Raid.Room {
     for (const player of raiders) (this.far.length < this.near.length ? this.far : this.near).push(player);
     const { CombatFactory, PrayerHandler } = Shared.core();
     const middle = this.centre();
-    for (const player of this.far) player.moveTo(this.tileAround(middle, FAR_RANGE[0], FAR_RANGE[1]));
+    const arena = this.arena(middle);
+    for (const player of this.far) player.moveTo(this.tileAround(arena, middle, FAR_RANGE[0], FAR_RANGE[1]));
     for (const player of this.near) {
-      player.moveTo(this.tileAround(middle, NEAR_RANGE, NEAR_RANGE));
+      player.moveTo(this.tileAround(arena, middle, NEAR_RANGE, NEAR_RANGE));
       CombatFactory.stun(player, 6, true);
       PrayerHandler.deactivatePrayers(player);
       this.raid.stateOf(player).noPrayerUntil = this.raid.ticks + PRAYER_BLOCK_TICKS;
@@ -276,14 +279,27 @@ class VasaRoom extends Raid.Room {
     }
   }
 
-  tileAround(middle, min, max) {
-    const { Location, RegionManager } = Shared.core();
-    for (let tries = 0; tries < 50; tries++) {
-      const tile = new Location(middle.getX() + Shared.random(-max, max), middle.getY() + Shared.random(-max, max), middle.getZ());
-      if (tile.getDistance(middle) < min || RegionManager.blocked(tile, this.map) || this.raid.roomAt(tile) !== this) continue;
-      return tile;
+  /** The room's tiles one can walk to from the middle; its map also has open tiles shut in by walls. */
+  arena(middle) {
+    const { RegionManager } = Shared.core();
+    const key = (tile) => `${tile.getX()},${tile.getY()}`;
+    const found = new Map([[key(middle), middle]]);
+    for (const tile of found.values()) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const next = tile.transform(dx, dy);
+        if (found.has(key(next)) || this.raid.roomAt(next) !== this) continue;
+        if (RegionManager.canMovestart(tile, next, 1, 1, this.map)) found.set(key(next), next);
+      }
     }
-    return middle;
+    return [...found.values()];
+  }
+
+  tileAround(arena, middle, min, max) {
+    const tiles = arena.filter((tile) => {
+      const away = tile.getDistance(middle);
+      return away >= min && away <= max;
+    });
+    return tiles.length ? Shared.randomOf(tiles) : middle;
   }
 
   /** A live crystal other than the last, or a new one lit when none is left. */
@@ -374,15 +390,20 @@ class VasaRoom extends Raid.Room {
     this.state = "returning";
     this.specialNext = special;
     this.waited = 0;
-    Shared.core().PathFinder.calculateWalkRoute(this.vasa, this.home.getX(), this.home.getY());
+    this.leaving = LEAVE_TICKS;
   }
 
+  /** Back to the centre, his first step 2 ticks after he left (820 four times, 3389). */
   returning() {
+    if (this.leaving > 0) {
+      if (--this.leaving === 0) Shared.core().PathFinder.calculateWalkRoute(this.vasa, this.home.getX(), this.home.getY());
+      return;
+    }
     if (this.vasa.getMovementQueue().isMovings()) {
       this.boulders();
       return;
     }
-    if (!this.vasa.getLocation().equals(this.home) && this.waited++ === 0) {
+    if (!this.vasa.getLocation().equals(this.home)) {
       Shared.walkStraight(this.vasa, this.home);
       return;
     }

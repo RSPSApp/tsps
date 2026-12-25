@@ -1,0 +1,10 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-25, branch fix/raid-bosses-reach-anvil-and-crystal (https://github.com/RSPSApp/tsps/issues/10380): Tekton gets back to his anvil and Vasa Nistirio to his crystals and the middle of the room while raiders keep hitting them. A hit gave them a combat target, and the combat cleared their walk on every tick that target was in reach, so a Tekton fought away from his anvil never got back to repair, and Vasa seldom got to a crystal. They walk over raiders in their way (rsprox 234/00820, 234/03285), Vasa leaves a crystal 2 ticks after its timer (234/00820, 235/03389), and Tekton follows a raider who keeps moving. Vasa's special picks only tiles one can walk to: one version of the room has a tile shut in by walls. \"Anvil No More\" has to be earned now. Details: docs/chambers-of-xeric.md; tests: server/tests/cox-bosses-walk.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/cox/Shared.ChambersOfXeric.js",
+    "server/plugins/minigames/cox/Tekton.ChambersOfXeric.js",
+    "server/plugins/minigames/cox/Vasa.ChambersOfXeric.js",
+    "server/tests/cox-bosses-walk.test.cjs"
+  ]
+}

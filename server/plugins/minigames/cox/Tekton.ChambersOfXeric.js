@@ -125,6 +125,7 @@ class TektonRoom extends Raid.Room {
     this.tekton?.setStatRestoreTicks(STAT_RESTORE_TICKS);
     // Wiki: "He is also immune to binding effects, should the spell somehow land on him."
     this.tekton?.setFlag?.("combat:unfreezable");
+    Shared.ownWalk(this.tekton);
     this.home = this.tekton?.getLocation().clone();
     this.safeTile = this.tile(SAFE_TILES[variant].x, SAFE_TILES[variant].y);
     this.sparkTiles = SPARK_TILES[variant].map((spot) => this.tile(spot.x, spot.y));
@@ -225,10 +226,14 @@ class TektonRoom extends Raid.Room {
     }
     this.tekton.setPositionToFace(this.target.getLocation());
     if (this.reachable().includes(this.target)) return this.plant();
-    if (!this.tekton.getMovementQueue().isMovings()) {
-      Shared.core().PathFinder.calculateEntityRoute(this.tekton, this.target);
-      if (!this.tekton.getMovementQueue().isMovings() && ++this.searching > 3) return this.retreat();
-    }
+    // He follows a raider who walks on (820 t2704-2707); three ticks without a step and he gives up.
+    const at = this.target.getLocation();
+    const walking = this.tekton.getMovementQueue().isMovings();
+    this.searching = walking ? 0 : this.searching + 1;
+    if (this.searching > 3) return this.retreat();
+    if (walking && at.equals(this.routedTo)) return undefined;
+    this.routedTo = at.clone();
+    Shared.core().PathFinder.calculateEntityRoute(this.tekton, this.target);
     return undefined;
   }
 
@@ -328,11 +333,11 @@ class TektonRoom extends Raid.Room {
     this.tekton.setNpcTransformationId(FORM.WALKING);
   }
 
+  /** Straight to his anvil, which he turns to the tick after he gets there (820 t2666-2680). */
   returnHome() {
-    if (this.wait > 0 && --this.wait === 0) Shared.core().PathFinder.calculateWalkRoute(this.tekton, this.home.getX(), this.home.getY());
-    if (this.wait > 0 || this.tekton.getMovementQueue().isMovings()) return;
+    if (this.wait > 0 && --this.wait > 0) return;
     if (!this.tekton.getLocation().equals(this.home)) {
-      Shared.walkStraight(this.tekton, this.home);
+      if (!this.tekton.getMovementQueue().isMovings()) Shared.walkStraight(this.tekton, this.home);
       return;
     }
     this.state = "anvil";

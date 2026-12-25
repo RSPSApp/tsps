@@ -78,6 +78,50 @@ test("the anvil and the feathers ask for the levels the Wiki gives, and take not
   assert.deepEqual([h.shown(g), has(g, "FEATHER"), has(g, "PROTOTYPE_DART_TIP"), h.stage(g)], [null, 10, 1, 14]);
 });
 
+const SECOND_BOX = "Following the plans is tricky, but you persevere.";
+/** The feathers used on the tip at Fletching 9 boosted to 10, up to the second box; every roll would succeed. */
+async function atSecondBox(t) {
+  const f = enter(t, { stage: 14, items: ["PROTOTYPE_DART_TIP"] });
+  f.player.getInventory().adds(h.core.ItemIdentifiers.FEATHER, 10);
+  train(f, "FLETCHING", 9);
+  f.player.getSkillManager().setCurrentLevels(h.core.Skill.FLETCHING, 10, false);
+  t.mock.method(Math, "random", () => 0);
+  await useOnItem(f, "FEATHER", "PROTOTYPE_DART_TIP");
+  await play(f, [], ({ text }) => text === SECOND_BOX);
+  assert.equal(h.shown(f)?.text, SECOND_BOX);
+  return f;
+}
+const dartState = (f) => [h.shown(f), has(f, "FEATHER"), has(f, "PROTOTYPE_DART_TIP"), has(f, "PROTOTYPE_DART"), h.stage(f)];
+const FLETCHING_REFUSAL = "You need a Fletching level of 10 to attach the feathers.", FEATHERS_FAIL = "You fail to attach the feathers to the dart tip.";
+
+test("a Fletching boost that runs out at the second box ends the dart with the refusal, and spends nothing", async (t) => {
+  const f = await atSecondBox(t);
+  const fletching = () => f.player.getSkillManager().getCurrentLevel(h.core.Skill.FLETCHING);
+  // The harness's tick leaves out the plugins' player process, where a boost decays: a point a minute, 100 ticks.
+  for (let i = 0; i <= 101 && fletching() > 9; i++) {
+    h.tick(f);
+    h.PM.emitPlayerProcess({ player: f.player });
+  }
+  assert.deepEqual([fletching(), h.shown(f)?.text], [9, SECOND_BOX]);
+  await play(f);
+  assert.deepEqual([said(f).includes(FLETCHING_REFUSAL), said(f).includes(FEATHERS_FAIL)], [true, false]);
+  assert.deepEqual(dartState(f), [null, 10, 1, 0, 14]);
+});
+
+test("a dart tip gone at the second box ends the dart, and spends no feathers", async (t) => {
+  const f = await atSecondBox(t);
+  f.player.getInventory().deleteNumber(h.core.ItemIdentifiers.PROTOTYPE_DART_TIP, 1);
+  await play(f);
+  assert.equal(said(f).includes(FEATHERS_FAIL), false);
+  assert.deepEqual(dartState(f), [null, 10, 0, 0, 14]);
+});
+
+test("the same boost still up at the second box makes the dart", async (t) => {
+  const f = await atSecondBox(t);
+  await play(f);
+  assert.deepEqual(dartState(f), [null, 0, 0, 1, 15]);
+});
+
 test("failed feathers spend the ten and keep the tip", async (t) => {
   const f = enter(t, { stage: 14, items: ["PROTOTYPE_DART_TIP"] });
   f.player.getInventory().adds(h.core.ItemIdentifiers.FEATHER, 20);

@@ -204,10 +204,12 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
     if (stepId === TRIES_FEATHERS_MESSAGE) event.box = { items: [Item.FEATHER] };
     else if (stepId === PERSEVERES_MESSAGE) event.box = { statement: true };
     else if (stepId === DART_MADE_MESSAGE) {
-      if (!canFletch(player) || !succeeds(DART_CHANCE, level(player, Skill.FLETCHING))) {
+      // The tip, the feathers and the level (a boost runs out) are asked for again; without them nothing is spent.
+      const ready = canFletch(player);
+      if (!ready || !succeeds(DART_CHANCE, level(player, Skill.FLETCHING))) {
         event.handled = true;
         event.end = true;
-        wasteFeathers(player);
+        if (ready) wasteFeathers(player);
         return;
       }
       event.box = { items: [Item.PROTOTYPE_DART] };
@@ -217,7 +219,6 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
 
   /** Not recorded. The Wiki's guide has "30-50+" feathers brought at low Fletching, so a failure spends the ten. */
   function wasteFeathers(player) {
-    if (!holds(player, Item.FEATHER, FEATHERS_REQUIRED)) return;
     take(player, Item.FEATHER, FEATHERS_REQUIRED);
     player.sendMessage("You fail to attach the feathers to the dart tip.");
   }
@@ -247,11 +248,15 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
       return;
     }
     if (!playing(event, HAND_IN_VARIANT)) return;
-    if (text === HELLO_LINE) event.steps = [{ type: "line", speaker: "Al Shabim", text: SEES_DART_LINE, speaker_ids: [AL_SHABIM_NPC_ID] }];
+    if (dartGone(player)) event.skip = true; // the next box ends the talk
+    else if (text === HELLO_LINE) event.steps = [{ type: "line", speaker: "Al Shabim", text: SEES_DART_LINE, speaker_ids: [AL_SHABIM_NPC_ID] }];
     else if (text === TAKES_PLANS_LINE) event.skip = !holds(player, Item.TECHNICAL_PLANS);
     else if (text === TAKES_KEY_LINE) event.after = () => handIn(player);
     else if (text === GIVES_PINEAPPLE_LINE) event.before = () => { if (!ownsPineapple(player)) giveReward(player, Item.TENTI_PINEAPPLE); };
   }
+
+  /** Dropped before Al Shabim took it. */
+  const dartGone = (player) => stageOf(player) < Stage.HAS_PINEAPPLE && !holds(player, Item.PROTOTYPE_DART);
 
   /** The dart and the key change hands as the player continues past the key; from here a lost pineapple is replaced. */
   function handIn(player) {
@@ -263,8 +268,10 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
 
   function followHandIn(event) {
     const { player, stepId } = event;
+    /** `act` as the box is continued, unless the dart was dropped while it was up. */
+    const withDart = (act) => () => { if (!dartGone(player)) act(); };
     // A dart dropped mid-talk ends it here, with nothing changed.
-    if (stageOf(player) < Stage.HAS_PINEAPPLE && !holds(player, Item.PROTOTYPE_DART)) {
+    if (dartGone(player)) {
       event.handled = true;
       event.end = true;
     } else if (stepId === SHOWS_DART_MESSAGE) event.box = { items: [Item.PROTOTYPE_DART] };
@@ -272,15 +279,15 @@ function createDart(api, { startTranscript, stageOf, advance, succeeds, giveItem
       event.handled = !holds(player, Item.TECHNICAL_PLANS);
       if (event.handled) return;
       event.box = { items: [Item.TECHNICAL_PLANS], pauseTicks: PLANS_TAKEN_TICKS };
-      event.after = () => take(player, Item.TECHNICAL_PLANS);
+      event.after = withDart(() => take(player, Item.TECHNICAL_PLANS));
     } else if (stepId === ADVISORS_MESSAGE) event.box = { statement: true };
     else if (stepId === SIX_DARTS_MESSAGE) {
       event.box = { items: [Item.BRONZE_DART] };
-      event.after = () => {
+      event.after = withDart(() => {
         if (player.getAttribute(DARTS_GIVEN_ATTRIBUTE)) return;
         giveReward(player, Item.BRONZE_DART, DARTS_GIVEN);
         player.setAttribute(DARTS_GIVEN_ATTRIBUTE, true);
-      };
+      });
     } else if (stepId === CONSTRUCTION_MESSAGE) {
       event.text = CONSTRUCTION_BOX;
       event.box = { items: [Item.PROTOTYPE_DART] };

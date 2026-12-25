@@ -175,6 +175,17 @@ test("the hand-in ends with nothing changed when the dart is dropped before it i
   assert.deepEqual([h.stage(f), has(f, "BEDABIN_KEY"), has(f, "TENTI_PINEAPPLE")], [15, 1, 0]);
 });
 
+for (const [box, plans] of [["You hand over the technical plans for the weapon.", 1], ["You receive six bronze throwing darts from Al Shabim.", 0]]) {
+  test(`the hand-in stops where the dart is dropped under a box, and that box does nothing: ${box}`, async (t) => {
+    const f = await toShabim(t);
+    await play(f, [], ({ text }) => text === box);
+    assert.equal(h.shown(f)?.text, box);
+    f.player.getInventory().deleteNumber(item("PROTOTYPE_DART"), 1);
+    assert.deepEqual((await play(f)).slice(1), [], "nothing more is said");
+    assert.deepEqual([f.player.getPacketSender().getChatboxGroupId(), h.stage(f), has(f, "TECHNICAL_PLANS"), has(f, "BRONZE_DART"), has(f, "BEDABIN_KEY"), has(f, "TENTI_PINEAPPLE")], [-1, 15, plans, 0, 1, 0]);
+  });
+}
+
 test("a player who agreed to the dart under an earlier build still has the tent's permission", async (t) => {
   const f = enter(t, { stage: 12 });
   f.player.setAttribute("the-tourist-trap:stage-version", 1);

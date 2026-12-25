@@ -521,7 +521,7 @@ test("a finished grid sends the recorded perk flags", () => {
   grid.slots.forEach((choices, slot) => {
     if (choices?.some((reward) => reward?.relic)) assert.equal(Grid.claim(player, slot, choices[0].name === "Power Miner" ? tool++ : choices.findIndex((reward) => reward.relic)), true, choices[0].name);
   });
-  assert.equal(varp(player, "event_rewards_temp_9"), 33546175, "rsprox 787, 820 and 197 others");
+  assert.equal(varp(player, "event_rewards_temp_9"), 33546175, "rsprox 787, 820 and 198 others");
   assert.equal(varp(player, "event_rewards_temp_10"), 0);
 });
 

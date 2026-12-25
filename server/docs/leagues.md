@@ -1288,16 +1288,19 @@ Animal Wrangler's Hunter and cooking ones) do not.
   (227/00067 to 00090, about 120 shop opens) show the cache's shop_main_init (script 1074) drawing a
   "Noted items" / "Toggle" button on `shopmain:note_button` (300:17) through script 2461, with the server's
   `if_setevents shopmain:note_button 1..10 [OP1]`. The script draws it only when its relic check (scripts
-  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; this
-  server's relics are its own catalog or Grid Master's perks, which that check cannot see, so the server
-  runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
+  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; a
+  league's relics are this server's own catalog, which that check cannot see (Grid Master's perks it can), so the
+  server runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
   (`shop:interface-drawn`: on opening and on every refresh, whose re-sent interface clears the client's
   events on it). Varbit `league_shop_noted_items_disabled` (17300),
   0 to start, is the state; a click flips it and says "You will now <col=ff3045>receive items in noted
   form</col> when buying from select shops." (on) or "You will <col=ff3045>no longer receive items in
   noted form</col> when buying from select shops." (off), then redraws the button with script 2460
   (227/00070 ticks 13406 and 13416), and the character keeps it. Which shops note
-  stays the relics' rule (coin shops; live says "select shops" and names none).
+  stays the relics' rule (coin shops; live says "select shops" and names none). Omnishops draw the same button
+  (`omnishop_main:note_button_layer`) where the client sees the relic itself, so on Grid Master; live enables
+  its op on opening (rsprox 821, 3276). No recording clicks it there or shows it change a purchase (the one bought,
+  aldarium, is always sold noted), so there it only flips the setting.
 - **Automatic alchemy and the spellbook tab:** only a clicked cast switches the side panel to the
   spellbook (`toplevel_sidebutton_switch` 6); Golden God's automatic recasts leave the open tab alone
   (Leagues V recordings 227/00075 and 00086: every switch within 3 ticks of a clicked cast, none in the

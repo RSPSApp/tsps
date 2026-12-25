@@ -318,6 +318,27 @@ test("the two other talks the transcript lacks", async (t) => {
     "player: Not yet.", "Eadgar: Hurry up then.", "Eadgar: Anything else I can do for you?"]);
 });
 
+// ---- The stew
+
+test("Eadgar's stew costs the logs and heals 20 once his line is closed; without logs there is none", async (t) => {
+  const PICKS = ["What do you have to offer?", "I'd like some mountain goat stew, please."];
+  for (const stage of [0, 10, 30, 87, 100, 110]) {
+    const f = await open(t, { stage, npc: "EADGAR", items: ["LOGS", "LOGS"] });
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.HITPOINTS, 60, false);
+    f.player.setHitpoints(15);
+    const picks = stage === 30 ? ["Okay, I'll be right back.", ...PICKS] : PICKS;
+    const lines = await play(f, picks);
+    f.player.getInventory().deleteNumber(id("FAKE_MAN"), 1); // stage 87's own
+    assert.equal(lines.at(-1), "Eadgar: Here you go! Enjoy!", `stage ${stage}`);
+    assert.deepEqual([pack(f), f.player.getHitpoints()], [["LOGS"], 35], `stage ${stage}`);
+    assert.deepEqual(said(f).slice(-3), ["You get a bowl of mountain goat stew.", "You eat the mountain goat stew.", "It heals some health."], `stage ${stage}`);
+    const none = await open(t, { stage, npc: "EADGAR" });
+    none.player.setHitpoints(5);
+    assert.equal((await play(none, picks)).at(-1), "Eadgar: You don't have any logs! I may be mad, but I'm not stupid!", `stage ${stage}`);
+    assert.equal(none.player.getHitpoints(), 5);
+  }
+});
+
 // ---- The drawers
 
 test("the key comes the tick after \"You search the drawers...\" (t3350-3351)", async (t) => {

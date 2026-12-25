@@ -173,6 +173,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   /** Tegid's robe, at the end of either way of asking. */
   const RECEIVE_ROBE_ACTION_IDS = ["rn5F_V", "KTbe3V"];
   const TAKE_PARROT_ACTION_ID = "mWPmDR";
+  const STEW_LOGS_ACTION_ID = "Ox8HBF";
+  const STEW_HEALS_ACTION_ID = "hlu8Ez";
   /** The transcript's "missing" talk: Eadgar while he waits for what the player hasn't done yet. */
   const MISSING_TALK_ACTION_ID = "K0qZqG";
   const CAUGHT_PARROT_ACTION_ID = "ZoqeJ3";
@@ -195,6 +197,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const GREETING_PREFIX = "Welcome to Mad Eadgar's!";
   /** He picks one each time (Transcript:Eadgar; two of them recorded). */
   const GREETINGS = ["Happiness in a bowl!", "You'll never want to leave!", "We don't serve trolls!", "Serving all day, every day!"];
+  const STEW_OPTION = "I'd like some mountain goat stew, please.";
+  const STEW_HEAL = 20; // Wiki: Eadgar
   const SERUM_OPTION = "Ask about Sanfew Serum.";
   const GENERAL_OPTION = "Ask general questions.";
   const WORK_OPTION = "Have you any more work for me, to help reclaim the circle?";
@@ -637,6 +641,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return stage >= STAGE_PLAN_EXPLAINED;
     }
     if (value.includes("not yet given all the supplies")) return !suppliesGiven(player);
+    if (value.includes("does not have any logs")) return !held(player, ItemIdentifiers.LOGS);
+    if (value.includes("has a set of logs")) return held(player, ItemIdentifiers.LOGS);
     if (value.includes("lost the parrot")) return !held(player, DRUNK_PARROT);
     if (value.includes("still has the parrot")) return held(player, DRUNK_PARROT);
     if (value.includes("still has the fake man")) return held(player, FAKE_MAN);
@@ -741,6 +747,21 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (!suppliesGiven(player)) return [{ npc: describeNeededSupplies(player) }, { npc: ANYTHING_ELSE }];
     const steps = variantSteps(SUPPLIES_VARIANT);
     return steps.slice(steps.findIndex((step) => step.text === "That's everything!"));
+  }
+
+  /** Transcript:Eadgar's lines after "I'd like some mountain goat stew, please.": the quest's own menus lack its price. */
+  function stewSteps() {
+    let found = null;
+    const walk = (steps) => {
+      for (const step of steps ?? []) {
+        for (const entry of step.options ?? []) {
+          if (entry.text === STEW_OPTION) found ??= entry.steps;
+          walk(entry.steps);
+        }
+      }
+    };
+    walk(loadTranscripts(api)?.[EADGAR_PAGE]?.steps);
+    return found ? [...found, { type: "end" }] : undefined;
   }
 
   // ---------------------------------------------------------------------------
@@ -906,6 +927,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
       hand(player, BURNT_MEAT);
       quest.setStage(player, STAGE_GOT_BURNT_MEAT);
     },
+    [STEW_LOGS_ACTION_ID]: (player) => {
+      player.getInventory().deleteNumber(ItemIdentifiers.LOGS, 1);
+    },
+    [STEW_HEALS_ACTION_ID]: (player) => {
+      player.heal(STEW_HEAL);
+    },
   };
   for (const id of RECEIVE_ROBE_ACTION_IDS) ACTIONS[id] = giveRobe;
 
@@ -928,8 +955,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function handleChoice(event) {
     if (!ours(event) || Talk.endsAt(event)) return;
-    const { player, npcId } = event;
-    const value = String(event.option ?? "").toLowerCase();
+    const { player, npcId, option } = event;
+    const value = String(option ?? "").toLowerCase();
+    if (npcId === EADGAR_NPC_ID) {
+      if (option === STEW_OPTION) event.steps = stewSteps();
+      return;
+    }
     if (npcId === PARROTY_PETE_NPC_ID) {
       if (value.includes("when did you add it")) setPeteBit(player, PETE_WHEN_BIT);
       if (value.includes("what do you feed them")) setPeteBit(player, PETE_FEED_BIT);

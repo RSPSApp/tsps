@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: Eadgar's mountain goat stew costs one set of logs and heals 20 Hitpoints (Wiki), from the quest's menus too. Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+}

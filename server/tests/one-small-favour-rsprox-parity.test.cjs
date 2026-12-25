@@ -788,6 +788,11 @@ test("live's own line breaks (7f3bb30e t4765, t5407, a21ec6db t6267, t6397, t707
   }
 });
 
+test("the dwarf gang's blows are heard (c5626bac t1385-t1423, 7f3bb30e t4973-t4994)", () => {
+  const { npcs } = require("../data/definitions/npc-combat-sounds.json");
+  for (const id of [1354, 1355, 1356]) assert.deepEqual(npcs[id].attack, [[2567, 0]], `dwarf ${id}`);
+});
+
 test("the sculpture's note is in blue on lines of its own (fc1f7ab9 t2800)", async (t) => {
   h.core.RegionManager.loadMapFiles(2621, 9835);
   const f = player(t, { stage: 95, at: [2620, 9835, 0], attributes: { [MULTI]: 1 << 18 } });

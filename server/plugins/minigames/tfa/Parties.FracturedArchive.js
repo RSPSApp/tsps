@@ -70,8 +70,13 @@ class Party {
     return Shared.cycle() - this.createdCycle;
   }
 
+  /** Whether the board would take the player's application now: the party still exists, is out of the raid and has room. */
+  takesApplicationOf(player) {
+    return parties.has(this.id) && this.rightsOf(player) === RIGHTS.CAN_APPLY && this.applicants.length < APPLICANT_ROWS;
+  }
+
   apply(player) {
-    if (this.rightsOf(player) !== RIGHTS.CAN_APPLY || this.applicants.length >= APPLICANT_ROWS) return false;
+    if (!this.takesApplicationOf(player)) return false;
     for (const other of parties.values()) other.withdraw(player);
     this.applicants.push(player);
     return true;

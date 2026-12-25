@@ -83,6 +83,10 @@ function leaveParty(player) {
 /** Leaving the lobby (or logging out there) leaves a party and withdraws an application. */
 function leaveLobby(player) {
   leaveParty(player);
+  withdrawApplication(player);
+}
+
+function withdrawApplication(player) {
   const applied = Parties.applicationOf(player);
   if (applied) {
     applied.withdraw(player);
@@ -220,7 +224,8 @@ function primaryAction(player, party) {
       Shared.options(player, "You are already in a party.",
         "Stay in my existing party.", () => openDetails(player, party),
         "Quit that one and apply to this one.", () => {
-          leaveParty(player);
+          // The other party may have gone in, filled up or ended meanwhile: then they keep the one they have.
+          if (party.takesApplicationOf(player)) leaveParty(player);
           apply(player, party);
         });
       return;
@@ -232,10 +237,12 @@ function primaryAction(player, party) {
 }
 
 function apply(player, party) {
-  if (party.raid || !Parties.byId(party.id)) return;
+  // Answered after something moved them out of the lobby, which is where the board takes applications.
+  if (!Shared.inLobby(player.getLocation())) return;
   if (!enlist(party, player)) {
     player.sendMessage("You can't apply to this party right now.");
-    openDetails(player, party);
+    if (Parties.byId(party.id)) openDetails(player, party);
+    else openList(player);
     return;
   }
   if (letsStraightIn(party, player)) {
@@ -415,6 +422,6 @@ module.exports = function registerGrouping(api) {
 };
 
 Object.assign(module.exports, {
-  ATTR, LIST_BUTTON, DETAILS_BUTTON, TAB, GROUPING_ACTIVITY, refreshOverlay, refreshParty, leaveParty, leaveLobby,
+  ATTR, LIST_BUTTON, DETAILS_BUTTON, TAB, GROUPING_ACTIVITY, refreshOverlay, refreshParty, leaveParty, leaveLobby, withdrawApplication,
   openList, openDetails, rowText, memberLine, clickList, clickDetails, resumeButton, announceActivity,
 });

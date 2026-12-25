@@ -105,6 +105,62 @@ test("applications end as the leader goes in, and the applicant is free for anot
   assert.deepEqual(names(own.raid.players), [applicant.name], "and go in with it");
 });
 
+/** Answers the chatbox menu with its option `number`, from 1. */
+async function choose(client, number) {
+  await client.connection.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: number }]);
+  world.ticks(1);
+}
+
+for (const [what, happens, refused] of [
+  ["nothing has changed", async () => {}, false],
+  ["it has gone in", (other) => goIn(other), true],
+  ["it has disbanded", (other) => press(other, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.PRIMARY), true],
+]) {
+  test(`"Quit that one and apply to this one.", and ${what} meanwhile: ${refused ? "they keep the party they have" : "they apply to it"}`, async (t) => {
+    const [leader, player, other] = await lobby(t, 3);
+    const party = await makeParty(leader);
+    await applyTo(party, player);
+    await accept(party, leader, player);
+    const wanted = await makeParty(other);
+    await applyTo(wanted, player);
+    await happens(other);
+    player.lines.length = 0;
+    await choose(player, 2);
+    assert.equal(Parties.partyOf(player.player)?.id, refused ? party.id : undefined);
+    assert.deepEqual(names(wanted.applicants), refused ? [] : [player.name]);
+    assert.deepEqual(player.lines, refused ? ["You can't apply to this party right now."] : []);
+  });
+}
+
+test("the question answered after a move out of the lobby applies to nothing", async (t) => {
+  const [leader, player, other] = await lobby(t, 3);
+  const party = await makeParty(leader);
+  await applyTo(party, player);
+  await accept(party, leader, player);
+  const wanted = await makeParty(other);
+  await applyTo(wanted, player);
+  player.player.moveTo(new world.core.Location(3222, 3218, 0));
+  world.ticks(3);
+  await choose(player, 2);
+  assert.deepEqual([names(party.members), names(wanted.applicants), !Parties.partyOf(player.player)], [[leader.name], [], true]);
+});
+
+for (const [when, ticksIn] of [["on the way in", 0], ["inside", 8]]) {
+  test(`an applicant who goes in with a party of their own and logs out ${when} isn't on the first party's list any more`, async (t) => {
+    const [leader, applicant] = await lobby(t, 2);
+    const party = await makeParty(leader);
+    await applyTo(party, applicant);
+    await makeParty(applicant);
+    assert.deepEqual(names(party.applicants), [applicant.name], "it waits while they are in the lobby");
+    await click(applicant, door, "Enter");
+    world.ticks(ticksIn);
+    await world.logout(applicant);
+    assert.deepEqual(names(party.applicants), []);
+    await press(leader, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.ACCEPT_FIRST);
+    assert.deepEqual(names(party.members), [leader.name], "nobody to accept");
+  });
+}
+
 test("a member of the party walks in after the leader, and is put back in after a logout", async (t) => {
   const { leader, member, party } = await partyWithApplicant(t);
   await goIn(member);

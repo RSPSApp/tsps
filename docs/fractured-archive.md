@@ -161,7 +161,7 @@ The client sends Refresh by itself every ~17 ticks.
 Captured details:
 - A new party opens on the applicants tab with a preferred size of 4.
 - Joining sets `tfa_mycontroller` (varp 5913) to an opaque number. It is -1 outside a party.
-- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party.
+- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party, and ends an application, also by going into the Archive with a party of one's own. A member asked to quit their party for another keeps it if the other can't take them by the time they answer. The board takes an application only from someone in the lobby.
 
 ## The raid
 

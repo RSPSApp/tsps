@@ -1046,6 +1046,24 @@ test('water used on the black cog from afar: walked to first, and answered as Ta
   assert.deepEqual([f.read()?.[2], f.at()], ['You pour water over the cog. It quickly cools down enough to take.', [2613, 9639, 0]]);
 });
 
+test('the clicked cog gone on the way to it: neither water nor Take turns to another on the tile', async (t) => {
+  const manager = core.ItemOnGroundManager;
+  for (const [label, use] of [['water', pour], ['Take', (f) => f.take(I().BLACK_COG, 2613, 9639)]]) {
+    const free = spawn(I().BLACK_COG, 2613, 9639);
+    const f = fixture(t, [2604, 9639, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    const own = manager.registerLocation(f.p, new core.Item(I().BLACK_COG, 1), new core.Location(2613, 9639, 0));
+    await use(f);
+    f.step(2);
+    assert.notDeepEqual(f.at(), [2613, 9639, 0], 'still on the way');
+    manager.deregister(own);
+    f.step(15);
+    assert.deepEqual([f.read(), f.amount(I().BUCKET_OF_WATER), f.amount(I().BLACK_COG)], [null, 1, 0], label);
+    assert.ok(core.World.getItems().includes(free), 'the spawn stays');
+  }
+});
+
 test('the black cog: smiths gloves (i) and a jug of water take the water branch (Black cog, Wiki); a cog another player took first is not handed out twice', async (t) => {
   for (const [label, setup, emptied] of [
     ['smiths gloves (i)', (f) => f.p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(I().SMITHS_GLOVES_I_, 1)), null],

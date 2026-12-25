@@ -617,13 +617,14 @@ module.exports = function registerClockTowerQuest(api) {
     event.handled = true;
     const manager = api.getItemOnGroundManager();
     const location = new Location(event.location.x, event.location.y, event.location.z);
+    const operation = manager.takeOperation(BLACK_COG_ITEM_ID);
     // The cog Take would pick up: the player's own or the spawn, never one they can't see.
-    const cog = () => manager.getOperableGroundItem(player, BLACK_COG_ITEM_ID, location, manager.takeOperation(BLACK_COG_ITEM_ID));
-    if (!cog()) return;
-    // Walked to and answered like Take.
+    const groundItem = manager.getOperableGroundItem(player, BLACK_COG_ITEM_ID, location, operation);
+    if (!groundItem) return;
+    // Walked to and answered like Take, for this cog alone: gone on the way, no other takes its place.
     player.getMovementQueue().walkToGroundItem(location, () => {
-      const groundItem = !player.busy() && cog();
-      if (groundItem) handleGroundItemPickup({ player, groundItemId: BLACK_COG_ITEM_ID, groundItem });
+      if (player.busy() || groundItem.isPendingRemoval() || !manager.canOperate(player, groundItem, operation)) return;
+      handleGroundItemPickup({ player, groundItemId: BLACK_COG_ITEM_ID, groundItem });
     });
   }
 

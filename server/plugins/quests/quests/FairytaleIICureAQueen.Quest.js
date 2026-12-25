@@ -9,8 +9,8 @@
  *
  * Stage (varbit 2326 "fairy2_queencure_quest" bits 0-6, varp 810), as the capture sets it:
  *    0 not started,
- *    5 Martin asked me to wait for his crops (2333 martinchat set),
- *   10 crops grown, Martin's offer stands,
+ *    5 Martin asked me to wait for his crops (31ae2e18 t8823, with 2333 martinchat),
+ *   10 his crops have had their time, 510 ticks later and by itself (t9333); his offer stands,
  *   20 I agreed (77; 1807 -> 2, 2332 Nuff hidden, 2327 certificate on her wall),
  *   30 the grotto's camera sweep ended (306, with 2339),
  *   40 the Godfather let me use the fairy rings (511, with 2328/2329),
@@ -37,7 +37,6 @@
  * XP, any skill over 30) and the fairy ring network.
  *
  * Gaps (also in the docs' Not covered list):
- * - Ours: the 5.5 minute Martin wait (the Wiki's quick guide "5 minutes"; not captured).
  * - Ours: what sets 2330 (the cosmic plane). The capture arrives on the plane and picks a star
  *   flower without it changing; this plugin sets it on the Cosmic Being's star flower answer.
  * - Ours: the pickpocket success chance (min 40 Thieving, not boostable).
@@ -164,8 +163,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const ROOM_PAN_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:nuff-room-pan";
 
   const START_HOOK = "quest:fairytale-ii-cure-a-queen:start";
-  const MARTIN_QUEST_OPTION = "Ask about the quest.";
-  const MARTIN_WAIT_MS = 5.5 * 60 * 1000;
+  /** Martin's last line of the first talk: his crops start growing as the player continues past it (31ae2e18 t8823). */
+  const MARTIN_WAIT_LINE = "Great! I'll see you soon then.";
+  /** 5 to 10, on its own, this many ticks later (t9333). The Wiki counts the time logged in. */
+  const MARTIN_WAIT_TICKS = 510;
+  const TICK_MS = 600;
 
   // Transcript step ids.
   const CERT_BEFORE_STUDY_CONDITION_IDS = new Set(["HOEOez", "IznESa", "eOKuqb", "eQw7c6"]);
@@ -251,6 +253,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const SIGN_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:sign-read";
   const MYSTERY_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:universal-mystery";
   const GORAK_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:gorak-killed";
+  /** Ticks left of Martin's wait, saved, so only the time logged in counts. Before, a save had the time of the talk instead. */
+  const MARTIN_WAIT_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:martin-wait-ticks";
   const MARTIN_TALK_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:martin-talk-at";
   /** Nuff's both-planes recap ended with "Yes, I'm on my way."; she then asks after the potion. */
   const RECAP_DONE_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:recap-done";
@@ -343,9 +347,35 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     return quest.getStage(player) >= STAGE_RECIPE;
   }
 
-  function martinWaited(player) {
+  /** Player -> the key of their running wait. */
+  const cropWaits = new WeakMap();
+
+  /** Martin's crops grow while the player is logged in; the quest goes to 10 by itself when they have. */
+  function growCrops(player) {
+    if (quest.getStage(player) !== STAGE_WAITING || cropWaits.has(player)) return;
+    const state = {};
+    cropWaits.set(player, state);
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, state, false); }
+      execute() {
+        const left = Number(player.getAttribute(MARTIN_WAIT_ATTRIBUTE)) - 1;
+        player.setAttribute(MARTIN_WAIT_ATTRIBUTE, Math.max(0, left));
+        if (left > 0 && quest.getStage(player) === STAGE_WAITING) return;
+        this.stop();
+        cropWaits.delete(player);
+        if (quest.getStage(player) === STAGE_WAITING) advance(player, STAGE_READY);
+      }
+    })());
+  }
+
+  /** A save from before the wait was counted in ticks: what is left of it by the clock. */
+  function migrateMartinWait(player) {
     const at = Number(player.getAttribute(MARTIN_TALK_ATTRIBUTE));
-    return Number.isFinite(at) && at > 0 && Date.now() - at >= MARTIN_WAIT_MS;
+    if (!(at > 0)) return;
+    player.setAttribute(MARTIN_TALK_ATTRIBUTE, 0);
+    if (quest.getStage(player) !== STAGE_WAITING) return;
+    const passed = Math.max(0, Math.floor((Date.now() - at) / TICK_MS));
+    player.setAttribute(MARTIN_WAIT_ATTRIBUTE, Math.max(1, MARTIN_WAIT_TICKS - passed));
   }
 
   function advance(player, value) {
@@ -427,7 +457,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       // 10 is the ready-to-accept copy: a refused start stays here so the
       // offer (and its quest:start hook) can be shown again (58-77).
       if (stage >= STAGE_READY) return MARTIN_READY_VARIANT;
-      if (stage >= STAGE_WAITING) return martinWaited(player) ? MARTIN_READY_VARIANT : MARTIN_WAIT_VARIANT;
+      if (stage >= STAGE_WAITING) return MARTIN_WAIT_VARIANT;
       return MARTIN_FIRST_VARIANT;
     }
     if (FAIRY_GODFATHER_NPC_IDS.has(npcId)) return godfatherVariant(player, stage);
@@ -514,7 +544,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     syncProgress(player);
   }
 
-  const onPage = (event, variant) => event.pages?.some(({ page, variants }) => page === PAGE && variants?.includes(variant));
+  const onPage = (event, variant) => event.playing?.page === PAGE && event.playing.variant === variant;
 
   /**
    * Line events come as the runtime lays out a run of lines, so a line's state change goes in
@@ -523,6 +553,16 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   function handleLine(event) {
     const { player, npcId } = event;
     const text = String(event.step?.text ?? event.step?.player ?? event.text ?? "");
+    if (npcId === MARTIN_NPC_ID) {
+      if (text !== MARTIN_WAIT_LINE || !onPage(event, MARTIN_FIRST_VARIANT)) return;
+      event.after = () => {
+        if (quest.getStage(player) !== 0) return;
+        player.setAttribute(MARTIN_WAIT_ATTRIBUTE, MARTIN_WAIT_TICKS);
+        advance(player, STAGE_WAITING);
+        growCrops(player);
+      };
+      return;
+    }
     if (FAIRY_GODFATHER_NPC_IDS.has(npcId)) {
       const stage = quest.getStage(player);
       if (stage < STAGE_INVESTIGATING || stage >= STAGE_PERMISSION) return;
@@ -564,17 +604,6 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function handleChoice(choice) {
     const { player, npcId, option } = choice;
-    if (npcId === MARTIN_NPC_ID && option === MARTIN_QUEST_OPTION) {
-      if (!ft1Complete(player)) return;
-      const stage = quest.getStage(player);
-      if (stage === 0) {
-        player.setAttribute(MARTIN_TALK_ATTRIBUTE, Date.now());
-        advance(player, STAGE_WAITING);
-      } else if (stage === STAGE_WAITING && martinWaited(player)) {
-        advance(player, STAGE_READY);
-      }
-      return;
-    }
     if (npcId === COSMIC_BEING_NPC_ID && option === "I'm looking for a Star Flower.") {
       // Ours: the cosmic plane's varbit (see the header).
       if (quest.getStage(player) >= STAGE_HANDED_OVER && !quest.isComplete(player)) setPlane(player, PLANE_COSMIC);
@@ -1116,9 +1145,9 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   function handleAdvanceTime(event) {
     const { player, ms } = event;
     if (!player || !Number.isFinite(ms) || ms <= 0) return;
-    const at = Number(player.getAttribute(MARTIN_TALK_ATTRIBUTE));
-    if (!Number.isFinite(at) || at <= 0) return;
-    player.setAttribute(MARTIN_TALK_ATTRIBUTE, Math.max(1, at - ms));
+    if (quest.getStage(player) !== STAGE_WAITING) return;
+    const left = Number(player.getAttribute(MARTIN_WAIT_ATTRIBUTE)) || 0;
+    player.setAttribute(MARTIN_WAIT_ATTRIBUTE, Math.max(1, left - Math.floor(ms / TICK_MS)));
     event.handledBy.push("FairytaleIICureAQueen");
   }
 
@@ -1142,6 +1171,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function handleLogin({ player }) {
     migrateLegacyCompletion(player);
+    migrateMartinWait(player);
+    growCrops(player);
     refreshQuestList(player);
     syncProgress(player);
     announcePending(player); // a logout on the lamp box
@@ -1150,6 +1181,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function handleBootstrap({ player }) {
     migrateLegacyCompletion(player);
+    migrateMartinWait(player);
+    growCrops(player);
     syncProgress(player);
   }
 
@@ -1157,6 +1190,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     Scenes.endAll(player, true);
     hideoutSequence.delete(player);
     waitForScroll.delete(player);
+    api.core.TaskManager.cancelTasks(cropWaits.get(player) ?? {});
+    cropWaits.delete(player);
   }
 
   function handlePlayerDeath({ player }) {
@@ -1191,7 +1226,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.persistAttribute(SIGN_ATTRIBUTE);
   api.persistAttribute(MYSTERY_ATTRIBUTE);
   api.persistAttribute(GORAK_ATTRIBUTE);
-  api.persistAttribute(MARTIN_TALK_ATTRIBUTE);
+  api.persistAttribute(MARTIN_WAIT_ATTRIBUTE, 0);
+  api.persistAttribute(MARTIN_TALK_ATTRIBUTE, 0);
   api.persistAttribute(RECAP_DONE_ATTRIBUTE, 0);
   api.persistAttribute(REWARD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(QUEEN_WOKE_ATTRIBUTE, 0);

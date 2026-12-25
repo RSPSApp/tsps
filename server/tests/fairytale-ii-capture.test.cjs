@@ -3,6 +3,7 @@
 // Fairytale II - Cure a Queen against the user's whole-quest rsprox capture FairyTale2 (revision 242.1;
 // docs/quests/fairytale-ii-cure-a-queen/README.md). Real Player, PlayerSession and ClientConnection,
 // the real plugins, cache and map: talks and clicks are packets, each tick runs as World.process does.
+// The public recordings have the same scenes tick by tick: fairytale-ii-talks, -scenes and -chat-heads.test.cjs.
 // Tick numbers are FairyTale2's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");

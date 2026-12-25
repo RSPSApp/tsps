@@ -100,14 +100,16 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     getLocation: () => location,
     setLocation: (x, y, z = 0) => { location = new core.Location(x, y, z); },
     moveTo: (next) => { moves.push([next.getX(), next.getY(), next.getZ()]); location = next; },
-    getDialogueManager: () => ({ isActive: () => false, reset() {}, startDialogues() {} }),
+    getDialogueManager: () => ({ isActive: () => false, getOwner: () => undefined, reset() {}, startDialogues() {} }),
     isRegistered: () => true,
     sendMessage: (text) => messages.push(text),
     getUsername: () => 'qh728-q101',
   };
 
+  const playing = Object.freeze({ page: 'Scorpion Catcher' }), startedOn = location;
   const emit = (name, payload = {}) => {
-    const event = { player, handled: false, ...payload };
+    // As NpcDialogues.plugin.js sends them: the talk's transcript and the tile it started on.
+    const event = { player, handled: false, ...(name.startsWith('npc-dialogue:') && { playing, startedOn }), ...payload };
     for (const handler of custom.get(name) ?? []) handler(event);
     return event;
   };
@@ -140,7 +142,7 @@ function harness({ prayer = 31, prayerCurrent = prayer, barcrawl = true } = {}) 
     // The Seer names the crack in the wall: the line varp 76 goes to 2 on.
     hint: () => {
       const text = "The scorpion seems to be going through some crack in the wall. It's gone into some sort of secret room.";
-      emit('npc-dialogue:line', { npcId: N.SEER, text, playing: { page: 'Scorpion Catcher' } }).before?.();
+      emit('npc-dialogue:line', { npcId: N.SEER, text, step: { npc: text } }).before?.();
     },
     choose: (npcId, option) => emit('npc-dialogue:choice', { npcId, option }),
     action: (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId }),
@@ -580,8 +582,8 @@ test("native Thormac charges the earned Kandarin enchantment fee", async t => {
         await send({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: choice });
       } else if (manager.getCurrent()) {
         const sender = player.getPacketSender(), group = sender.getChatboxGroupId();
-        assert.equal(manager.getOwner(), undefined, "ordinary Talk-to has no explicit playback owner");
-        assert.equal(sender.getChatboxOwner(), undefined); assert.ok(group >= 0);
+        assert.ok(manager.getOwner(), "Thormac's talk has an owner of its own");
+        assert.equal(sender.getChatboxOwner(), manager.getOwner()); assert.ok(group >= 0);
         const mount = sender.subInterfaceTargets.get(group);
         assert.ok(mount); assert.equal(sender.getSubInterfaceAt(mount.targetUid), mount);
         assert.match(manager.getCurrent().getText?.() ?? "", /scorpions|battlestaff|materials needed/);

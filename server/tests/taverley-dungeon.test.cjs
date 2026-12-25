@@ -21,7 +21,7 @@ before(async () => {
 function setup(order = 'doors-first') {
   const arrays = ['objectInteractionHooks', 'objectRouteHooks', 'npcDialogueVariantHooks',
     'npcDialogueConditionHooks', 'npcInteractionHooks', 'npcAnyInteractionHooks', 'npcDeathHooks',
-    'itemOnNpcHooks', 'itemOnObjectHooks', 'itemOnItemHooks', 'loginHooks'];
+    'itemOnNpcHooks', 'itemOnObjectHooks', 'itemOnItemHooks', 'loginHooks', 'interfaceActionClickHooks'];
   const saved = Object.fromEntries([...arrays, 'objectHooksByName', 'objectHooksById',
     'customEventHooks', 'nextObjectHookOrder'].map(key => [key, PluginManager[key]]));
   for (const key of arrays) PluginManager[key] = [];
@@ -41,14 +41,18 @@ function setup(order = 'doors-first') {
   player.setIndex(index);
   player.isRegistered = () => true;
   const messages = [], varbits = new Map();
-  let chatbox = -1;
+  let chatbox = -1, boxOwner, presenting;
   let sender;
   sender = new Proxy({
     getVarbit: id => varbits.get(id) ?? 0,
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
-    sendChatboxInterface(id) { chatbox = id; return sender; },
+    sendChatboxInterface(id) { chatbox = id; boxOwner = presenting; return sender; },
+    withChatboxOwner(owner, present) { const before = presenting; presenting = owner; try { return present(); } finally { presenting = before; } },
+    getChatboxGroupId: () => chatbox,
+    getChatboxOwner: () => boxOwner,
+    closeChatboxFor(owner) { if (chatbox < 0 || boxOwner !== owner) return false; sender.sendInterfaceRemoval(); return true; },
     isChatboxInterface: id => chatbox === id,
-    sendInterfaceRemoval() { chatbox = -1; player.getDialogueManager().reset(); return sender; },
+    sendInterfaceRemoval() { chatbox = -1; boxOwner = undefined; player.getDialogueManager().reset(); return sender; },
   }, { get: (target, key) => target[key] ?? (() => sender) });
   player.getPacketSender = () => sender;
   player.sendMessage = text => messages.push(text);
@@ -81,6 +85,9 @@ function setup(order = 'doors-first') {
         if (typeof task.key === 'string' && /2931,969[04]|2924,9803/.test(task.key)) { task.execute(); task.stop(); }
       }
       core.TaskManager.cancelTasks(player.getIndex());
+      // A talk's watch goes with its player, on the next tick.
+      player.isRegistered = () => false;
+      core.TaskManager.process();
       Object.assign(PluginManager, saved);
     },
   };
@@ -153,6 +160,26 @@ for (const order of ['doors-first', 'content-first']) {
     } finally { h.cleanup(); }
   });
 }
+
+test('a talk left open leaves no click hook and no task behind the test', () => {
+  const hooks = PluginManager.interfaceActionClickHooks, registered = hooks.length;
+  const h = setup(), before = new Set(core.TaskManager.activeTasks);
+  try {
+    h.place(2930, 9686);
+    talk(h, h.npc(core.NpcIdentifiers.VELRAK_THE_EXPLORER, 2930, 9685));
+    h.tick(1);
+    const started = () => [...core.TaskManager.activeTasks].filter(task => !before.has(task)).length;
+    assert.ok(started() > 0, 'the talk is watched');
+    h.player.getPacketSender().sendInterfaceRemoval();
+    h.tick(2);
+    assert.equal(started(), 0, 'until its box is closed');
+    talk(h, h.npc(core.NpcIdentifiers.VELRAK_THE_EXPLORER, 2930, 9685));
+    h.tick(1);
+  } finally { h.cleanup(); }
+  assert.deepEqual([...core.TaskManager.activeTasks].filter(task => !before.has(task)), []);
+  assert.equal(PluginManager.interfaceActionClickHooks, hooks);
+  assert.equal(hooks.length, registered);
+});
 
 test('Velrak recovery follows inventory/bank branches, cancellation and full-bag retry', () => {
   const h = setup();

@@ -739,7 +739,7 @@ test('deferred Thormac enchanting preserves a newer native main shop', async t =
       assert.ok(current instanceof core.NpcDialogue || current instanceof core.PlayerDialogue);
       assert.ok(group === 231 || group === 217); const mount = sender.subInterfaceTargets.get(group);
       assert.ok(mount); assert.equal(sender.getSubInterfaceAt(mount.targetUid), mount);
-      assert.equal(manager.getOwner(), undefined); return {current, group};
+      assert.ok(manager.getOwner()); assert.equal(sender.getChatboxOwner(), manager.getOwner()); return {current, group};
     };
     const resume = () => ({type:'dialogue_continue', widgetId:(line().group << 16) | 5, childIndex:-1});
     const shopMount = () => {

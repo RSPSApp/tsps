@@ -9,6 +9,7 @@
  */
 const { hasKey, ownsStoredKey } = require("../items/KeyAvailability");
 const { toldLately, noteRefusal } = require("../world/GuardRefusals");
+const { createTalks } = require("../world/ScopedTalks");
 const DOORS = [
   { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9690, 0], inside: [2931, 9689, 0], freeExit: true, unlocks: 'You unlock the door.' },
   { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9694, 0], inside: [2931, 9695, 0], freeExit: true, unlocks: 'You unlock the door.' },
@@ -136,6 +137,11 @@ function answerVelrak(api, event) {
   if (event.text === 'Without having a dusty key in the inventory:') return !held;
   if (event.text === 'With a dusty key in the inventory:') return held;
   return null;
+}
+
+/** His Talk-to, with an owner. */
+function talkToVelrak(core, talks, event) {
+  if (event.npcId === core.NpcIdentifiers.VELRAK_THE_EXPLORER) talks.play(event);
 }
 
 function wordVelrak(event) {
@@ -313,7 +319,12 @@ module.exports = {
     api.onNpcDialogueCondition(answerVelrak.bind(null, api));
     api.onCustomEvent('npc-dialogue:line', wordVelrak);
     api.onCustomEvent('npc-dialogue:menu', wordVelraksMenu);
-    api.onCustomEvent('npc-dialogue:action', giveDustyKey.bind(null, api));
+    // Velrak's talk ends for a player who dies, teleports or is moved away, or whose chat another box takes (ours: no
+    // public recording continues it).
+    const talks = createTalks(api, [VELRAK_PAGE]);
+    talks.listen('npc-dialogue:action', giveDustyKey.bind(null, api));
+    talks.holdAll();
+    api.onNpcInteraction(talkToVelrak.bind(null, api.core, talks));
   },
   _test: { awakeSuits, createBlackDragonArea },
 };

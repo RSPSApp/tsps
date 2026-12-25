@@ -20,6 +20,8 @@ On arrival the room's mushrooms, vats, salt and tools reach the client two ticks
 
 Kill time runs from waking to the kill count message (the 25 June 2025 timer) and is shown as `Fight duration: <col=ff0000>m:ss.cc</col>` with the personal best; the kill also plays spotanim85 on the loot tile and switches the music to Prison Break until the respawn. Counts, personal/world records and novice grave discounts persist. The drop roller receives the exact dead boss's perfect-kill context. Cold Feet tracks actual running, including preparation, and resets at lethal damage for the next attempt. Mirror Image compares actual player and Duke attack-launch cycles. Five-perfect-kill and speed achievements remain; any observed Slayer assignment excludes speed awards. The native scoreboard requires quest completion.
 
+The stairs beside the asylum's landing (49101) lead back out to the heavy door, [ours](loc-teleports.md#crossings-with-no-recording-of-their-own).
+
 ## Source evidence and version boundaries
 
 The current [strategies page](https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies), [Arder-musca poison](https://oldschool.runescape.wiki/w/Arder-musca_poison), [Musca powder](https://oldschool.runescape.wiki/w/Musca_powder), [Arder powder](https://oldschool.runescape.wiki/w/Arder_powder), [Salax salt](https://oldschool.runescape.wiki/w/Salax_salt) and [June2025 combat update](https://oldschool.runescape.wiki/w/Update%3ASummer_Sweep_Up%3A_Combat) supply current normal mechanics. [Cold Feet](https://oldschool.runescape.wiki/w/Cold_Feet) and [Mirror Image](https://oldschool.runescape.wiki/w/Mirror_Image) supply their restrictions. IDs and object footprints are checked against cache241.

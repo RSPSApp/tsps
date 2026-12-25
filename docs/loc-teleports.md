@@ -657,6 +657,17 @@ nowhere:
 - Only the way down has a gate (Gates above). What is down there is in
   [farming.md](farming.md#the-coral-nurseries).
 
+Three more, added on 2026-12-25, stand where every player who has done the quest comes through:
+
+- **Lithkren's dungeon, the southern copy:** Dragon Slayer II leaves the player in the copy 59 tiles south of the one the
+  recordings climb in (717, revision 231, and 1521, revision 224, both normal world 367; 572 and 1849, revision 227, Leagues
+  V). Its middle stairs (32113 at 3549,10410) and the stairs out to the island (32112 at 3549,10385) take the northern copy's
+  landings and ticks.
+- **Duke Sucellus' asylum:** the stairs 49101 lead out to the heavy door in Ghorrock Dungeon, to 2927,10353. No recording climbs
+  them. After Desert Treasure II that door leads straight to these stairs (rsprox 91, 1751 and 1827, revision 227, Leagues V;
+  3285, revision 234, a Grid Master world) and the prison in between stays shut
+  ([Wiki](https://oldschool.runescape.wiki/w/Ghorrock_Prison)). The tick and fade are the way in's (49100).
+
 ## Jatizso's wall towers
 
 Jatizso's five wall towers each have a ladder (`frisd_izso_ladder_bottom`, 21395, Climb-up) on

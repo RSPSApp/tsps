@@ -177,6 +177,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
   require("../onesmallfavour/Vane.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Gang.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Rewards.OneSmallFavour")(api, osf);
+  require("../onesmallfavour/Heads.OneSmallFavour")(api, osf);
   osf.talks.holdAll(); // last, after every unit's own listener
 
   function handleItemOnObject(event) {

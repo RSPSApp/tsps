@@ -165,6 +165,24 @@ test("Arhein introduces himself to a player he hasn't met, once (a21ec6db t7439-
 
 // ------------------------------------------------------------------ the airtight pot, the note and the scroll
 
+test("live's own line breaks (7f3bb30e t4765, t5407, a21ec6db t6267, t6397, t7073, t7504, t7919, t8171)", async () => {
+  const BREAKS = [
+    ["Bleemadge, the T.R.A.S.H. fitted", ["Hey there, did you get your T.R.A.S.H?"], "Hey there, did you get your T.R.A.S.H? <br>Arhein said that he'd send one of this associates up with it."],
+    ["the Apothecary, the airtight pot", [], "I am the Apothecary. I brew potions.<br>Do you need anything specific?"],
+    ["Horvik, first", ["Hi, I need to talk to you about chicken cages!"], "Ok then! Great... tell me a little more about these chicken cages...<br>Cough Cough Cough!"],
+    ["the Apothecary, first", ["Talk about One Small Favour."], "Wow that was surprisingly easy! <br>Fantastic, thanks very much."],
+    ["Sanfew, first", [], "Well, that's the life of an adventurer.<br>Is it a deal, or not?"],
+    ["Arhein, first", ["I need to talk T.R.A.S.H. to you."], "Yeah, I've heard that before!<br>Go on...tell me anyway."],
+    ["Cromperty, first", [], " Just one small favour? Pop along to Port Khazard and get some iron oxide, it's a component of the spell."],
+    ["Tindel, first", ["Wizard Cromperty sent me to get some iron oxide."], "Rust? What do you mean? <br>How much does it cost?"],
+  ];
+  for (const [talk, , text] of BREAKS) {
+    // Any path through the talk: the line is sent with the recorded break wherever it comes.
+    const sent = await everyLine(TALKS[talk]);
+    assert.ok(sent.has(text), `${talk}: ${text}\n${[...sent].filter((line) => line.slice(0, 12).trim() === text.slice(0, 12).trim()).join("\n")}`);
+  }
+});
+
 test("the scroll: the mahogany log at zoom 400, 78 across and 128 down, with jingle 154 (c5626bac t2837)", async () => {
   const f = await playTo(TALKS["Yanni, the finish"], ["Here's the red mahogany you asked for."], "Yanni offers you two unusual");
   const sender = f.player.getPacketSender(), sent = [];

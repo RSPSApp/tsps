@@ -74,6 +74,8 @@ add("Student", 9, GREEN);
 add("Terry Balando", 9, TERRY);
 add("Doug Deeping", 9, DOUG);
 add("Researcher", 9, RESEARCHER);
+add("Panning guide", 9, GUIDE);
+talks.push({ page: "Examiner", variant: "standard-dialogue-after-completing-the-dig-site-quest", stage: 9, npc: EXAMINER });
 for (const level of [1, 2, 3]) talks.push({ page: "Curator Haig Halen", variant: `showing-digsite-certificates-level-${level}-certificate`, stage: 5, npc: CURATOR });
 
 const played = new Map();

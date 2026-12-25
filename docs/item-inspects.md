@@ -46,7 +46,7 @@ recording of any was found, so the words are the Wiki's.
 | Item | Box | Source |
 |---|---|---|
 | Rune pouch note | the promise to pay in dark blue (`00007f`), beside a rune pouch | Wiki, Transcript:Rune pouch note |
-| Looting bag note | the same words for a looting bag | Wiki, Looting bag note (the line only). Ours: the box, the bag's picture and the colour, as the rune pouch note's |
+| Looting bag note | the same words for a looting bag | Wiki, Looting bag note, which has the line as a light purple chat message (`b19cd9`) and no transcript. Ours: the box, the bag's picture and the colour, as the rune pouch note's |
 | Trouver parchment | its line, beside the parchment | Wiki, Transcript:Trouver parchment |
 
 ## Not covered

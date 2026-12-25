@@ -6,7 +6,7 @@
     "colour": "00007f"
   },
   "Looting bag note": {
-    "_ours": "The page gives the line alone; the box, the bag's picture and the colour follow the rune pouch note's.",
+    "_ours": "The page has the line as a light purple chat message (b19cd9) and no transcript; the box, the bag's picture and the colour follow the rune pouch note's transcript, the same note for another item.",
     "text": "The Bank of RuneScape promises to pay the bearer, on demand, one Looting Bag, provided the bearer is eligible to receive one. Use this Note on a bank booth to exchange it.",
     "item": "LOOTING_BAG",
     "colour": "00007f"

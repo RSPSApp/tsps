@@ -109,8 +109,8 @@ test("Read opens the object box with the Wiki's words, picture and colour, and c
     assert.equal(sent.strings.length, 1, id);
     const lines = sent.strings[0][1].split("<br>");
     assert.ok(lines.length <= 4, `${id}: fits the box`);
-    // The client drops a colour at a line break, so each line has its own.
-    if (colour) for (const line of lines) assert.match(line, new RegExp(`^<col=${colour}>[^<]+</col>$`), id);
+    // The client drops a colour at a line break, so each line opens it again; only the last closes it.
+    if (colour) lines.forEach((line, i) => assert.match(line, new RegExp(`^<col=${colour}>[^<]+${i === lines.length - 1 ? "</col>" : ""}$`), id));
     assert.equal(lines.join(" ").replace(/<\/?col[^>]*>/g, ""), text, id);
     assert.equal(sent.messages.length, 1, id);
     assert.equal(player.getInventory().getItems()[3]?.getId(), itemId);

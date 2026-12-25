@@ -29,10 +29,10 @@ function read({ player, itemId }) {
 }
 
 function showBox(player, itemId, text, colour) {
-  // Each line carries the colour: the client goes back to the box's own at a line break.
-  const lines = core.ChatTextLayout.wrap(text).map(line => colour ? `<col=${colour}>${line}</col>` : line);
+  // The client drops a colour at a line break, so each line opens it again and the last closes it, as live's boxes do.
+  const lines = core.ChatTextLayout.wrap(text).map(line => colour ? `<col=${colour}>${line}` : line);
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
-    .add(new core.ItemStatementDialogue(0, itemId, lines.join("<br>"))));
+    .add(new core.ItemStatementDialogue(0, itemId, lines.join("<br>") + (colour ? "</col>" : ""))));
 }
 
 module.exports = {

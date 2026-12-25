@@ -195,16 +195,42 @@ for (const [talk, [setup, picks]] of Object.entries(TALKS)) {
   });
 }
 
-/** A carving menu answered without the tool any more. */
-for (const [talk, tool] of [['the granite carved', 'CHISEL'], ["the statue's left arm", 'CHISEL'], ['a block split in two', 'CHISEL']]) {
-  test(`${talk}: nothing once the chisel is gone`, async (t) => {
+/** What a talk, a menu or a scene uses up or works with, gone at any box of it: [talk, item, what of the save it must not change]. */
+const USED = [
+  ['the granite carved', 'CHISEL'], ['the granite carved', 'GRANITE_5KG_'], ['a block split in two', 'CHISEL'], ['a block split in two', 'SANDSTONE_10KG_'],
+  ...['left arm', 'right arm', 'left leg', 'right leg'].map((limb) => [`the statue's ${limb}`, 'CHISEL']),
+  ['stone for the base', 'SANDSTONE_10KG_'], ['stone for the body', 'SANDSTONE_10KG_'], ['the head approved, and the fall', 'STONE_HEAD'],
+  ['the head tried on the statue first', 'STONE_HEAD'], ['the north door', 'STONE_RIGHT_ARM'], ['the north-west door', 'STONE_LEFT_LEG'],
+  ['the south-west door', 'STONE_LEFT_ARM'], ['the south-east door', 'STONE_RIGHT_LEG'], ['a sigil in its door', 'Z_SIGIL'],
+  ['the pedestal', 'STONE_HEAD_5'], ['after the quest, a million coins', 'COINS'], ['after the quest, a million coins', 'CAMULET'],
+];
+for (const [talk, name] of USED) {
+  test(`${talk}: without the ${name.toLowerCase().replaceAll('_', ' ').trim()} at any box of it, nothing is made, given or moved on`, async (t) => {
     const [setup, picks] = TALKS[talk];
-    const { f, left } = await openTo(t, setup, picks, talk === 'the granite carved' ? 1 : 0);
-    f.player.getInventory().deleteNumber(I[tool], 1);
-    const was = [carried(f), saved(f)];
-    await h.choose(f, left[0]);
-    h.ticks(f, 3);
-    assert.deepEqual([carried(f), saved(f), f.animations], [...was, []]);
+    let depth = 0;
+    for (let over = false; !over; depth++) await each(async (own) => {
+      const reached = await openTo(own, setup, picks, depth);
+      if (!reached) { over = true; return; }
+      const { f, line, left } = reached, id = I[name], pack = f.player.getInventory();
+      if (!pack.getAmount(id)) { over = true; return; } // used up by this box
+      pack.deleteNumber(id, pack.getAmount(id));
+      // Being told about the head (bit 4) is no use of it, and a player without the Camulet is given one again.
+      const done = () => [h.stage(f), ...['bits', 'base-kg', 'body-kg', 'camulet-unlimited'].map((key) => Number(f.player.getAttribute(Q + key)) || 0)].map((value, i) => (i === 1 ? value & ~(1 << 4) : value));
+      const pay = () => carried(f).filter((item) => name !== 'CAMULET' || item !== `1 of ${id}`);
+      const was = pay(), before = done();
+      f.animations.length = 0;
+      for (let i = 0; i < 20; i++) {
+        const menu = h.shown(f);
+        if (menu?.who === 'menu' && !menu.text.split('|').includes(left[0])) break; // it is not offered any more
+        if (!await goOn(f, left)) break;
+      }
+      h.ticks(f, 45); // a scene that has begun plays to its end
+      const label = `at "${line.text}"`;
+      assert.deepEqual([pay(), done()], [was, before], label);
+      if (name === 'CHISEL') assert.deepEqual(f.animations, [], label);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${label}: held`);
+    });
+    assert.ok(depth > 1, 'no box of it was tried');
   });
 }
 

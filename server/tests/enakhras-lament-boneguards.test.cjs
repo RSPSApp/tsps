@@ -307,6 +307,29 @@ test('nor does one who dies as it is trimmed', async (t) => {
   assert.ok(!f.said.some(({ who }) => who === 'Enakhra'));
 });
 
+test('a boost that runs out by the real decay before the cast frees nobody and costs no rune', async (t) => {
+  const { Skill, CombatSpells, CacheDefinitions } = h.core;
+  t.mock.method(h.core.AccuracyFormulasDpsCalc, 'rollAccuracy', () => true); // the dice only
+  for (const [name, form, stage, at, level] of [['Crumble Undead', BONEGUARD, 16, NORTH_OF_GUARD, 39], ['Wind Bolt', FURNACE, 15, [3114, 9320, 1], 17], ['Fire Bolt', ICE, 15, [3100, 9308, 1], 35]]) {
+    for (const expired of [false, true]) {
+      const f = h.actor(t, { stage, at }), skills = f.player.getSkillManager();
+      skills.setMaxLevels(Skill.MAGIC, level - 1, false).setCurrentLevels(Skill.MAGIC, level, false);
+      for (const rune of CombatSpells.getCombatSpellByName(name).itemsRequired(f.player)) f.player.getInventory().add(rune.clone(), false);
+      const runes = () => f.player.getInventory().getItems().reduce((total, item) => total + (item?.getId() > 0 ? item.getAmount() : 0), 0);
+      const all = runes(), bits = Number(f.player.getAttribute(BITS)) || 0;
+      h.ticks(f, 2);
+      for (let i = 0; expired && i < 205; i++) { h.tick(f); h.PM.emitPlayerProcess({ player: f.player }); }
+      assert.equal(skills.getCurrentLevel(Skill.MAGIC), expired ? level - 1 : level, `${name}: the boost`);
+      const widget = CacheDefinitions.getSpellByName(name);
+      await f.connection.dispatch([{ type: 'spell_on_npc', targetIndex: temple.shownAs(f, form).getIndex(), spellWidget: widget.widgetId, spellChild: -1, spellItemId: widget.itemId }]);
+      f.connection.processTurnPackets();
+      h.ticks(f, 12);
+      const done = h.stage(f) !== stage || (Number(f.player.getAttribute(BITS)) || 0) !== bits;
+      assert.deepEqual([done, runes() < all], [!expired, !expired], `${name}, ${expired ? 'expired' : 'boosted'}`);
+    }
+  }
+});
+
 test('the spirit\'s five bones are its player\'s, seen by all after 100 ticks and gone after 200 (545344de 4107, 7471478c 5093)', async (t) => {
   const { f } = await cast(t, { spell: 'Crumble Undead', form: BONEGUARD, stage: 16, at: NORTH_OF_GUARD });
   const manager = h.core.ItemOnGroundManager, BIG_BONES = h.core.ItemIdentifiers.BIG_BONES;

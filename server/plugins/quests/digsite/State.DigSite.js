@@ -95,6 +95,12 @@ const shared = { api: null, core: null, quest: null };
 
 const stageOf = (player) => shared.quest.getStage(player);
 
+function questComplete(player, key) {
+  const request = { player, key, complete: false };
+  shared.api.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
 function syncVarbits(player) {
   const sender = player.getPacketSender();
   for (const [varbit, value] of VARBITS) sender.sendVarbit(varbit, value(player) ? 1 : 0);
@@ -159,9 +165,13 @@ function placeHere(player, npc = null) {
   return () => notMoved() && isThere(player, { npc: npc?.isRegistered() ? npc : null, from });
 }
 
-/** The talks that are the quest's, or its people's: the pages of the transcripts, and the certificates shown to the curator. */
-const TALK_PAGES = new Set([PAGE, "Digsite workman", "Student", "Terry Balando", "Doug Deeping", "Researcher"]);
-const isOurTalk = (playing) => TALK_PAGES.has(playing?.page)
+/**
+ * The talks that are the quest's, or its people's: the pages of the transcripts, the certificates shown to the curator, and of the
+ * Examiner's page the one after the quest (the others there are Treasure Trails').
+ */
+const TALK_PAGES = new Set([PAGE, "Digsite workman", "Student", "Terry Balando", "Doug Deeping", "Researcher", "Panning guide"]);
+const EXAMINER_AFTER = { page: "Examiner", variant: "standard-dialogue-after-completing-the-dig-site-quest" };
+const isOurTalk = (playing) => TALK_PAGES.has(playing?.page) || playing?.variant === EXAMINER_AFTER.variant
   || String(playing?.variant ?? "").startsWith("showing-digsite-certificates");
 
 /** Each talk's place, by the `playing` its events share. */
@@ -310,12 +320,12 @@ function init(api, quest) {
 }
 
 module.exports = {
-  STAGE, PAGE, NPC, shared,
+  STAGE, PAGE, NPC, EXAMINER_AFTER, shared,
   STAMPED_ATTRIBUTE, DELIVERED_ATTRIBUTE, VERSION_ATTRIBUTE, PANNING_PERMISSION_ATTRIBUTE,
   OPAL_ASKED_ATTRIBUTE, EXPERT_LETTER_ATTRIBUTE, WEST_ROPE_ATTRIBUTE, EAST_ROPE_ATTRIBUTE,
   BRICKS_SEARCHED_ATTRIBUTE, TABLET_TAKEN_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
   CLIMB_PAID_ATTRIBUTE, DIG_PAID_ATTRIBUTE, STATE_VERSION,
-  init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne, hasRoom, endTalk, endTalkOnDeath,
+  init, stageOf, questComplete, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne, hasRoom, endTalk, endTalkOnDeath,
   isStale, moveTalk, refuseStaleStep, refuseStaleMenu, holdLine,
   dialogue, playerSays, npcSays, itemBox, isWorking, isHeld, inChat, mayStart, leaveStep, unmoved, stays, work, payOnce, onArrival,
 };

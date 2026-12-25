@@ -6,6 +6,8 @@ const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const DOOR = 56528, DOOR_TILE = [1706, 9706];
+const PAINTING = 56522, PAINTING_FRONT = [1719, 9706], PAINTING_BACK = [1720, 9706];
+const CHEST = 56537, CHEST_TILE = [1723, 9709], ENFORCER = 14268, SCROLL = 30949;
 const GALNA = 14342, ATTALA = 14337, SERVIUS = 14310;
 const HOUSE = { [GALNA]: [1470, 9570, 1], [ATTALA]: [1466, 9571, 1], [SERVIUS]: [1468, 9568, 1] };
 
@@ -25,7 +27,7 @@ function login(t, stage, tile) {
 }
 const openDoor = async (f) => { await h.clickObject(f, DOOR, DOOR_TILE); h.ticks(f, 6); };
 
-for (const [stage, what] of [[6, "before the canvas"], [7, "before the chest"], [8, "after a death to the Enforcer"], [9, "with the scroll still to fetch"]]) {
+for (const [stage, what] of [[6, "before the canvas"], [7, "before the chest"], [9, "with the scroll still to fetch"]]) {
   test(`stage ${stage}, ${what}: the door leads in from the corridor and out again`, async (t) => {
     const f = login(t, stage, [1703, 9706, 0]);
     await openDoor(f);
@@ -35,6 +37,62 @@ for (const [stage, what] of [[6, "before the canvas"], [7, "before the chest"], 
     assert.deepEqual(at(f), [1706, 9706, 0], "out");
   });
 }
+
+/** Clicks the painting as a client does: only if the shape it shows has an option to click. */
+async function clickPainting(f, side) {
+  const shown = h.core.ObjectDefinition.forPlayer(PAINTING, f.player);
+  assert.equal(shown?.interactions?.[0], "Inspect", `the painting has an option at stage ${h.stage(f)}`);
+  await h.clickObject(f, PAINTING, side);
+  h.ticks(f, 6);
+}
+const hidden = (f) => at(f)[0] >= 1721 && at(f)[0] <= 1724;
+async function toHiddenRoom(f) {
+  await openDoor(f);
+  await clickPainting(f, PAINTING_FRONT);
+  assert.ok(hidden(f), `in the hidden room, not at ${at(f)}`);
+}
+async function searchChest(f) {
+  await h.clickObject(f, CHEST, CHEST_TILE);
+  h.ticks(f, 6);
+}
+
+test("a fight that was left is fought again: door, painting, chest, and the Enforcer is there", async (t) => {
+  const f = login(t, 8, [1703, 9706, 0]);
+  f.player.setAttribute("the-final-dawn:chest-lockpick-solved", true);
+  await toHiddenRoom(f);
+  await searchChest(f);
+  await h.converse(f, () => {}, []);
+  h.ticks(f, 6);
+  assert.equal(h.stage(f), 8);
+  assert.ok(own(f, ENFORCER)?.isRegistered(), "he is back");
+});
+
+test("while he stands the fight goes on: the door does not take it back", async (t) => {
+  const f = login(t, 7, [1703, 9706, 0]);
+  f.player.setAttribute("the-final-dawn:chest-lockpick-solved", true);
+  await toHiddenRoom(f);
+  await searchChest(f);
+  await h.converse(f, () => {}, []);
+  h.ticks(f, 6);
+  f.player.moveTo(new h.core.Location(1705, 9706, 0));
+  h.ticks(f, 1);
+  await openDoor(f);
+  assert.equal(h.stage(f), 8);
+  assert.ok(own(f, ENFORCER)?.isRegistered());
+});
+
+test("a scroll left behind for want of room is fetched from the chest, and the painting leads out again", async (t) => {
+  const f = login(t, 9, [1703, 9706, 0]);
+  await toHiddenRoom(f);
+  await searchChest(f);
+  assert.equal(f.player.getInventory().getAmount(SCROLL), 1);
+  await clickPainting(f, PAINTING_BACK);
+  assert.deepEqual(at(f), [1718, 9706, 0], "out");
+  await clickPainting(f, PAINTING_FRONT);
+  assert.ok(!hidden(f), "nothing is left to go in for");
+  await openDoor(f);
+  assert.deepEqual(at(f), [1706, 9706, 0]);
+});
 
 test("before the password was given the door leads nowhere", async (t) => {
   const f = login(t, 4, [1703, 9706, 0]);
@@ -64,3 +122,24 @@ for (const [id, name] of [[SERVIUS, "Servius"], [ATTALA, "Attala"], [GALNA, "Gal
     assert.equal(h.stage(f), 30);
   });
 }
+
+test("a player he killed gets back to a fight they can finish", async (t) => {
+  const f = login(t, 7, [1703, 9706, 0]);
+  f.player.setAttribute("the-final-dawn:chest-lockpick-solved", true);
+  await toHiddenRoom(f);
+  await searchChest(f);
+  await h.converse(f, () => {}, []);
+  h.ticks(f, 6);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 40 && (f.player.getHitpoints() <= 0 || f.player.isDyingFunction?.()); i++) h.tick(f);
+  assert.ok(f.player.getHitpoints() > 0, "back on their feet");
+  h.ticks(f, 5);
+  f.player.moveTo(new h.core.Location(1703, 9706, 0));
+  h.ticks(f, 2);
+  await openDoor(f);
+  assert.deepEqual(at(f), [1707, 9706, 0], "in the chamber");
+  assert.equal(h.stage(f), 8);
+  assert.ok(own(f, ENFORCER)?.isRegistered());
+  assert.ok(own(f, ENFORCER).getLocation().getX() < 1719, "he waits in the chamber, this side of the painting");
+});

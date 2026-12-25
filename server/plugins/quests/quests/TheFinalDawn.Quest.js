@@ -533,6 +533,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   const TEMPLE_CORRIDOR_TILE = { x: 1711, y: 9704, z: 0 };
   const TEMPLE_HIDDEN_ROOM_TILE = { x: 1723, y: 9708, z: 0 };
+  /** Before the painting in the chamber; its back, in the hidden room, is at 1720. */
+  const TEMPLE_PAINTING_TILE = { x: 1718, y: 9706, z: 0 };
   // Captures 3128 tick 649 and 1162 tick 8346: the fight starts with the player moved to the
   // chamber's middle and the Enforcer three tiles west of them.
   const TEMPLE_ENTRY_TILE = { x: 1706, y: 9706, z: 0 }; // the corridor's side; the door is on its east edge
@@ -2391,8 +2393,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
 
     if (TEMPLE_PAINTING_OBJECTS.has(objectId)) {
-      // The canvas opened the passage; walking through it again re-enters.
-      if (stage < STAGE_SCROLL || stage >= STAGE_ENFORCER) return;
+      const at = player.getLocation();
+      if (at.getX() > TEMPLE_PAINTING_TILE.x + 1 && at.getZ() === 0) {
+        event.handled = true;
+        player.moveTo(new Location(TEMPLE_PAINTING_TILE.x, TEMPLE_PAINTING_TILE.y, TEMPLE_PAINTING_TILE.z));
+        return;
+      }
+      // The canvas opened the passage; walking through it again re-enters, once he is dead only for a scroll left behind.
+      const scrollLeft = stage === STAGE_ENFORCER && !held(player, EMISSARY_SCROLL_ITEM);
+      if (stage < STAGE_SCROLL || (stage >= STAGE_ENFORCER && !scrollLeft)) return;
       event.handled = true;
       player.moveTo(new Location(TEMPLE_HIDDEN_ROOM_TILE.x, TEMPLE_HIDDEN_ROOM_TILE.y, TEMPLE_HIDDEN_ROOM_TILE.z));
       return;
@@ -2404,6 +2413,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (objectId === TEMPLE_ENTRY_OBJECT && stage >= STAGE_BACKROOM) {
         event.handled = true;
         const entering = player.getLocation().getX() <= TEMPLE_ENTRY_TILE.x;
+        if (entering) leaveLostFight(player);
         player.moveTo(new Location(TEMPLE_ENTRY_TILE.x + (entering ? 1 : 0), TEMPLE_ENTRY_TILE.y, TEMPLE_ENTRY_TILE.z));
         return;
       }
@@ -3006,6 +3016,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
     Scenes.controls(player, false);
   }
 
+  /**
+   * The fight was left (a death, a logout) and the Enforcer is gone: back to the stage before it. At the fight's own stage
+   * the painting has no option in the cache (56525), so nobody could get back to the chest that starts it again.
+   */
+  function leaveLostFight(player) {
+    if (quest.getStage(player) !== STAGE_FIGHT || tracked(player, "enforcer")?.isRegistered?.()) return;
+    syncTracked(player, "enforcer", null);
+    setStage(player, STAGE_SCROLL);
+  }
+
   function spawnEnforcer(player) {
     if (tracked(player, "enforcer")) return;
     player.moveTo(new Location(TEMPLE_FIGHT_TILE.x, TEMPLE_FIGHT_TILE.y, TEMPLE_FIGHT_TILE.z));
@@ -3496,6 +3516,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getPacketSender().sendVarbit(SERVIUS_DOWNSTAIRS_VARBIT, 1);
     }
     markSermonLogin(player);
+    leaveLostFight(player);
     // Saves from before the offer had its own stage: outside the basement at 25, the player had left the group.
     if (quest.getStage(player) === STAGE_QUEEN_CAM && !inInterrogationZone(player)) setStage(player, STAGE_TRAVEL);
     ensureQuestNpcs(player);

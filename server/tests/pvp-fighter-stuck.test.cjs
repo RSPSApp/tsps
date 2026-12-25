@@ -223,6 +223,19 @@ test("after the swing it goes back to its own weapon and the shield it put away"
   assert.deepEqual(writes, [["useItem", 0, "Wield"], ["useItem", 1, "Wield"]]);
 });
 
+test("its opponent gone after the swing, it goes back to its own weapon and shield on its own turns, idle or resting", () => {
+  for (const [food, result] of [[{ id: SHARK, amount: 1 }, "idle"], [null, "resting"]]) {
+    const { sdk, world, writes, state } = heavy({ shield: DEFENDER });
+    Object.assign(world, { weapon: RUNE_2H, shield: null, inventory: [{ id: WHIP, amount: 1 }, { id: DEFENDER, amount: 1 }, food], nearby: [], target: null });
+    Object.assign(state, { nextWanderAt: 1e9, restingSafe: true });
+    writes.length = 0;
+    assert.equal(Fighter.turn(sdk, state, options({ nowMs: 1_600 })), result);
+    assert.deepEqual(writes.filter(([name]) => name === "useItem"), [], "not before the swing");
+    assert.equal(Fighter.turn(sdk, state, options({ nowMs: 2_600 })), result);
+    assert.deepEqual(writes.filter(([name]) => name === "useItem"), [["useItem", 0, "Wield"], ["useItem", 1, "Wield"]], result);
+  }
+});
+
 test("a heavy weapon it drew never becomes its main weapon, also when its own has a special", () => {
   const { sdk, world, state } = heavy({ weapon: BOW }, { mainWeapon: BOW });
   world.weapon = RUNE_2H;

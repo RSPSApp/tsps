@@ -96,8 +96,9 @@ function judge(player, hit, waited = 0) {
   }
 
   // A script that moves or holds the wearer as it hurts them (a fall, a push): nobody can teleport until it lets go.
+  // Not after a 0: whatever moves or holds them may be their way out (an ectophial, a teleport), and it cost them nothing.
   if (player.isNeedsPlacement() || player.getForceMovement() != null || player.getMovementQueue().isMovementBlocked()) {
-    if (waited < MOVED_TICKS) {
+    if (waited < MOVED_TICKS && hit.getDamage() > 0) {
       pluginApi.getTaskManager().submit(new core.CountdownTask(player, 1, () => judge(player, hit, waited + 1)));
     }
     return;

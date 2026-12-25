@@ -352,8 +352,9 @@ test('a push that hurts does it once the wearer is let go; one held for longer i
   held(8);
   assert.ok(!it.isTeleportingReturn());
   notSaved();
-  held(2, 0); // a 0 waits as well
-  assert.ok(it.isTeleportingReturn());
+  held(2, 0); // a 0 doesn't wait
+  assert.ok(!it.isTeleportingReturn());
+  notSaved();
 });
 
 test('poison, venom, burns, bleeds and disease do not do it (no source says they do)', () => {

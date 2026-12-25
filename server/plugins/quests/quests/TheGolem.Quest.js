@@ -25,6 +25,7 @@
 module.exports = function registerTheGolemQuest(api) {
   const { Location, Skill, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, openBook, giveReward, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const PAGE = "The Golem";
   const VARP_THE_GOLEM = 437; // golem_quest
@@ -379,13 +380,6 @@ module.exports = function registerTheGolemQuest(api) {
 
   function spam(player, text) {
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
-  }
-
-  /** A copy on the floor that is still the player's own (dropped, or given with a full inventory). */
-  function onFloorHere(player, itemId) {
-    const username = player.getUsername();
-    return api.core.World.getItems().some((ground) => ground && !ground.isPendingRemoval?.()
-      && ground.getItem?.()?.getId?.() === itemId && ground.getOwner?.() === username);
   }
 
   /** Into the inventory, or onto the floor under the player with a full one (Wiki: "Drops to floor"). */
@@ -923,8 +917,9 @@ module.exports = function registerTheGolemQuest(api) {
 
   /** Ticks 676-679 (Open) and 758-761 (the key on the emptied case): the statuette, then its box. */
   function retrieveStatuette(player) {
-    // Wiki: a lost statuette is replaced from the case; once it is in its alcove there is none to lose (Ours).
-    if (held(player, STATUETTE_ITEM_ID) || onFloorHere(player, STATUETTE_ITEM_ID) || stageOf(player) >= STAGE_STATUETTE_REPLACED) {
+    // Wiki: a lost statuette is replaced from the case. Ours: one the player still owns anywhere isn't lost, nor is the
+    // one in its alcove.
+    if (ownsAnywhere(api, player, STATUETTE_ITEM_ID) || stageOf(player) >= STAGE_STATUETTE_REPLACED) {
       player.sendMessage("You have already taken the statuette.");
       return;
     }
@@ -947,10 +942,10 @@ module.exports = function registerTheGolemQuest(api) {
     retrieveStatuette(player);
   }
 
-  /** Tick 649 -> 651: the key, once the curator has told the player where the statuette is. */
+  /** Tick 649 -> 651: the key, once the curator has told the player where the statuette is. Wiki: only one copy of it can be had. */
   function pickCuratorPocket(event) {
     const { player } = event;
-    if (stageOf(player) !== STAGE_FIND_STATUETTE || ownsKey(player)) {
+    if (stageOf(player) !== STAGE_FIND_STATUETTE || ownsAnywhere(api, player, CABINET_KEY_ITEM_ID)) {
       // rsprox.com db46b082 tick 1063 (the key held) and 8904ca5819b044e3a71bbc038469772a tick 1079 (The Golem not
       // started), without a sound. The Wiki's "The curator doesn't seem to have anything of value." is in no recording.
       player.performAnimation(new Animation(SEQ_PICKPOCKET));
@@ -967,15 +962,6 @@ module.exports = function registerTheGolemQuest(api) {
     giveOrDrop(player, CABINET_KEY_ITEM_ID);
     // The box's words in all four runs (db46b082 tick 1060); the Wiki has "You steal a tiny key."
     itemBox(player, CABINET_KEY_ITEM_ID, "You pick the curator's pocket and steal a key.");
-  }
-
-  /** Wiki: only one copy of the key can be obtained. */
-  function ownsKey(player) {
-    const holds = (container) => container?.getItems?.().some((item) => item?.getId?.() === CABINET_KEY_ITEM_ID && item.getAmount() > 0);
-    if (holds(inventory(player)) || onFloorHere(player, CABINET_KEY_ITEM_ID)) return true;
-    const tabs = api.core.Bank?.TOTAL_BANK_TABS ?? 0;
-    for (let tab = 0; tab < tabs; tab++) if (holds(player.getBank?.(tab))) return true;
-    return false;
   }
 
   // --- The temple --------------------------------------------------------------------------------
@@ -1088,9 +1074,14 @@ module.exports = function registerTheGolemQuest(api) {
     }
   }
 
-  /** Recorded pick (rsprox 226/01694, 235/03333, 241/911592, 242 tick 1283): animation, sound, item box. */
-  function pickMushroomBox(player) {
+  /** Recorded pick (rsprox 226/01694, 235/03333, 241/911592, 242 tick 1283): animation, sound, item box. Wiki: "Pick a second for Shadow of the Storm". */
+  function pickMushroom(player) {
     const { CacheDefinitions } = api.core;
+    if (freeSlots(player) <= 0) { // Ours: no public recording with a full pack.
+      inventory(player).full();
+      return;
+    }
+    inventory(player).adds(MUSHROOM_ITEM_ID, 1);
     player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_pickuptable")));
     player.getPacketSender().sendSound(SOUND_PICK, 1, 0);
     itemBox(player, MUSHROOM_ITEM_ID, "You pick a mushroom.");
@@ -1105,7 +1096,7 @@ module.exports = function registerTheGolemQuest(api) {
     schedule(player, BOOKCASE_SEARCH_TICKS, () => {
       searching.delete(player);
       if (!stillOn(player, tile)) return; // Ours: gone before the find, nothing is found.
-      if (held(player, NOTES_ITEM_ID) || onFloorHere(player, NOTES_ITEM_ID)) {
+      if (ownsAnywhere(api, player, NOTES_ITEM_ID)) {
         player.sendMessage("You already have Varmen's expedition notes, so you find nothing of interest.");
         return;
       }
@@ -1123,8 +1114,7 @@ module.exports = function registerTheGolemQuest(api) {
     const { player, objectId } = event;
     if (objectId === MUSHROOM_OBJECT_ID) {
       event.handled = true;
-      if (!held(player, MUSHROOM_ITEM_ID)) inventory(player).adds(MUSHROOM_ITEM_ID, 1);
-      pickMushroomBox(player);
+      pickMushroom(player);
       return;
     }
     if (objectId === BOOKCASE_OBJECT_ID) {

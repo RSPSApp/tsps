@@ -117,6 +117,8 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   animation 881, synth sound 2581, and an item box with a ruby.
 - **First free slot**: the dye, the pen and the program don't keep the slot of what they were made from: what is used up
   goes, and they land in the first free one (`2f3fc822` 16953 and 17806, `27244c35` 7969).
+- **The black mushroom** (1283): animation 832, sound 2581 and an item box; every pick gives one (Wiki: "Pick a second for
+  Shadow of the Storm").
 - **Black dye and the pen** (1309, 1388): the mushroom crushed into a carried vial is an item box with the
   dye, "You crush the mushroom and create some black dye." The feather on the dye becomes the pen in an item box, and the dye is kept (1388, and local 1001607).
 - **The program** (1406): with the click (rsprox.com `db46b082` 1470, `f1a43838` 2281), the papyrus becomes the
@@ -166,7 +168,8 @@ The Wiki's wording is kept; the capture says:
 - Black dye's Empty option does nothing; no recording empties it.
 - The quest-history varbits (last_quest_*, last_started_*, last_completed_*) live sends are not sent by
   QuestRuntime for any quest.
-- Picking a black mushroom with one held shows the box and gives none (unchanged; not recorded).
+- Ours: the notes, the key and the statuette are handed out again only to a player who owns none in the pack, the bank, on
+  the ground, in a grave or at Death's Office; a full pack gets no mushroom and no box.
 
 ## Runs
 

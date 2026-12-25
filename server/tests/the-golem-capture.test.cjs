@@ -599,6 +599,78 @@ test("t1079-1081: the statuette on the golem: 'Nothing interesting happens.'", a
   assert.deepEqual(texts(f), ["Nothing interesting happens."]);
 });
 
+/** Where a lost item may still be the player's: each puts one there and returns how to take it away again. */
+const KEPT = [
+  ["in the bank", (f, id) => {
+    const bank = f.player.getBank(0);
+    bank.add(new h.core.Item(id, 1), false);
+    return () => bank.deleteNumber(id, 1);
+  }],
+  ["on the ground", (f, id) => {
+    const manager = h.core.ItemOnGroundManager;
+    const dropped = manager.registers(f.player, new h.core.Item(id, 1));
+    return () => manager.deregister(dropped ?? manager.ownedBy(f.player.getUsername()).find((entry) => entry.getItem().getId() === id));
+  }],
+  ["at Death's Office", (f, id) => {
+    const hook = (state) => { if (kept && state.player === f.player) state.office = [...(state.office ?? []), { id, amount: 1 }]; };
+    let kept = true;
+    h.PM.createApi("TheGolemKept").onCustomEvent("gravestones:state", hook);
+    return () => { kept = false; };
+  }],
+];
+
+test("the notes, the key and the statuette are handed out again only to a player who owns none anywhere", async (t) => {
+  for (const [where, put] of KEPT) {
+    const notes = actor(t, { stage: S.PORTAL, tile: [3366, 3333, 0], attributes: { [A.LETTER]: 2 } });
+    let take = put(notes, I.VARMENS_NOTES);
+    await click(notes, 6292, [3366, 3332]);
+    assert.equal(count(notes, I.VARMENS_NOTES), 0, `notes ${where}`);
+    assert.equal(texts(notes).at(-1), "You already have Varmen's expedition notes, so you find nothing of interest.");
+    assert.equal(h.shown(notes), null);
+    take();
+    await click(notes, 6292, [3366, 3332]);
+    assert.equal(count(notes, I.VARMENS_NOTES), 1, `notes no longer ${where}`);
+
+    const key = actor(t, { stage: S.STATUETTE, tile: [3257, 3446, 0], attributes: { [A.LETTER]: 3 } });
+    const curator = h.spawn(key, CURATOR, [3258, 3447, 0]);
+    take = put(key, I.DISPLAY_CABINET_KEY);
+    await h.talk(key, curator, 3);
+    assert.equal(count(key, I.DISPLAY_CABINET_KEY), 0, `key ${where}`);
+    assert.deepEqual(texts(key), [NOTHING_OF_NOTE]);
+    take();
+    await h.talk(key, curator, 3);
+    assert.equal(count(key, I.DISPLAY_CABINET_KEY), 1, `key no longer ${where}`);
+
+    const statuette = actor(t, { stage: S.STATUETTE, tile: [3257, 3452, 1], items: [[I.DISPLAY_CABINET_KEY, 1]], attributes: { [A.LETTER]: 3, [A.RETRIEVED]: true } });
+    take = put(statuette, I.STATUETTE);
+    await useOnObject(statuette, 24626, [3257, 3453], I.DISPLAY_CABINET_KEY);
+    assert.equal(count(statuette, I.STATUETTE), 0, `statuette ${where}`);
+    assert.deepEqual(texts(statuette), ["You have already taken the statuette."]);
+    take();
+    await useOnObject(statuette, 24626, [3257, 3453], I.DISPLAY_CABINET_KEY);
+    assert.equal(count(statuette, I.STATUETTE), 1, `statuette no longer ${where}`);
+  }
+});
+
+test("a full pack gets no mushroom and no box", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, tile: [3494, 3088, 0], items: [[I.LOBSTER, 28]] });
+  await click(f, 6311, [3495, 3088]);
+  assert.equal(count(f, I.BLACK_MUSHROOM), 0);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(f.animations, []);
+  assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).length, 0);
+});
+
+test("each pick gives a mushroom (Wiki: pick a second for Shadow of the Storm)", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, tile: [3494, 3088, 0] });
+  for (const held of [1, 2]) {
+    await click(f, 6311, [3495, 3088]);
+    assert.equal(count(f, I.BLACK_MUSHROOM), held);
+    assert.equal(h.shown(f)?.text, "You pick a mushroom.");
+    await h.continueLine(f);
+  }
+});
+
 // --- The temple ----------------------------------------------------------------------------------
 
 const ALCOVE = { A: [6303, [2718, 4899]], B: [6304, [2718, 4896]], C: [6305, [2725, 4899]], D: [6306, [2725, 4896]] };

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: Varmen's notes, the cabinet key and the statuette are handed out again only to a player who owns none anywhere: a banked one, one on the ground, in a grave or at Death's Office counts (before, a banked statuette or book did not). Every pick of the black mushrooms gives a mushroom, as the Wiki's tip to pick a second one for Shadow of the Storm needs (before, a second pick showed the box and gave none), and a full pack gets no box. The ownership rule and the full pack are our own (no public recording). Verified by server/tests/the-golem-capture.test.cjs. Task statuses unchanged."
+}

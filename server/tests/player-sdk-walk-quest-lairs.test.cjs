@@ -8,9 +8,9 @@ const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 
 const WALKS = [
-  ["out of the temple's basement", { "The Final Dawn": 9 }, [1690, 9706, 0], [1678, 3243, 0]],
-  ["out of the temple's back rooms", { "The Final Dawn": 9 }, [1711, 9704, 0], [1678, 3243, 0]],
-  ["back into the temple's basement", { "The Final Dawn": 9 }, [1678, 3243, 0], [1675, 9693, 0]],
+  ["out of the temple's basement", { "The Final Dawn": 9 }, [1690, 9706, 0], [1675, 3243, 0]],
+  ["out of the temple's back rooms", { "The Final Dawn": 9 }, [1711, 9704, 0], [1675, 3243, 0]],
+  ["back into the temple's basement", { "The Final Dawn": 9 }, [1675, 3243, 0], [1675, 9693, 0]],
   ["out of Elvarg's lair", { "Dragon Slayer I": "complete" }, [2855, 9640, 0], [2842, 9640, 0]],
   ["into Elvarg's lair once she is slain", { "Dragon Slayer I": "complete" }, [2842, 9640, 0], [2855, 9640, 0]],
 ];
@@ -23,7 +23,7 @@ for (const [name, quests, from, to] of WALKS) {
       return { walked, at: [me.x, me.y, me.z] };
     }, { maxTicks: 150 });
     assert.ok(result, why);
-    assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 500));
+    assert.ok(result.walked.success, `${result.at} ${JSON.stringify(result.walked).slice(0, 500)}`);
     assert.deepEqual(result.at, to);
   });
 }

@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const HAT = [2556, 2198, 0], BESIDE_HAT = [2556, 2197, 0], NOTEBOOK = 5, HAT_FOUND = 6;
-const JOURNAL = [2568, 8660, 0], NOTE = [2575, 8657, 0], BASEMENT = [2574, 8657, 0], GOLEM_POWERED = 15;
+const JOURNAL = [2568, 8660, 0], NOTE = [2575, 8657, 0], CAVERN = [2573, 8640, 0], BASEMENT = [2574, 8657, 0], GOLEM_POWERED = 15;
 let core, I;
 before(async () => {
   h.key = "fallen_from_grace";
@@ -27,6 +27,16 @@ function visitor(t, stage, at, mode) {
   t.after(() => { for (const stack of core.ItemOnGroundManager.ownedBy(f.player.getUsername())) core.ItemOnGroundManager.deregister(stack); });
   return f;
 }
+function move(f, at) {
+  f.player.setLocation(new core.Location(...at));
+  h.PM.updatePlayerZones(f.player);
+}
+/** Through the cavern, which lays out the basement's items, and on into the basement. */
+function descend(t, mode) {
+  const f = visitor(t, GOLEM_POWERED, CAVERN, mode);
+  move(f, BASEMENT);
+  return f;
+}
 function pass(ticks) {
   for (let i = 0; i < ticks; i++) {
     core.World.processCycle++;
@@ -44,21 +54,18 @@ test("everybody on the trail finds the hat, also where another player's has lain
     await h.dispatch(f, { type: "ground_item_action", itemId: I.LARGE_HAT, x: HAT[0], y: HAT[1], optionIndex: 3 });
     h.ticks(f, 4);
     assert.equal(h.stage(f), HAT_FOUND);
-    for (const at of [[2650, 2199, 0], BESIDE_HAT]) {
-      f.player.setLocation(new core.Location(...at));
-      h.PM.updatePlayerZones(f.player);
-    }
+    for (const at of [[2650, 2199, 0], BESIDE_HAT]) move(f, at);
     assert.equal(seen(f, I.LARGE_HAT, HAT).length, 1, "one hat, however often they come back");
   }
   assert.deepEqual(names(seen(first, I.LARGE_HAT, HAT)), [first.player.getUsername()], "the first player still sees theirs");
 });
 
 test("the journal and the warning note in the basement likewise", async (t) => {
-  const first = visitor(t, GOLEM_POWERED, BASEMENT);
+  const first = descend(t);
   assert.deepEqual([seen(first, I.WORN_JOURNAL, JOURNAL).length, seen(first, I.WARNING_NOTE_2, NOTE).length], [1, 1]);
   pass(101);
   for (const mode of [null, "ironman"]) {
-    const f = visitor(t, GOLEM_POWERED, BASEMENT, mode);
+    const f = descend(t, mode);
     assert.deepEqual([names(seen(f, I.WORN_JOURNAL, JOURNAL)), names(seen(f, I.WARNING_NOTE_2, NOTE))],
       [[f.player.getUsername()], [f.player.getUsername()]], mode ?? "ordinary");
     await h.dispatch(f, { type: "ground_item_action", itemId: I.WARNING_NOTE_2, x: NOTE[0], y: NOTE[1], option: "Take" });

@@ -104,3 +104,44 @@ test("a player taken away while Betty sets the vial down gets neither vial nor b
     assert.notEqual(f.player.getAttribute(T.COUNTER), true, `${name}, ${ticks} ticks on`);
   });
 });
+
+// --- When the stage and the items change ---
+
+test("60, the scroll and both rotas come as Bert's next line opens (t7881-7882)", async (t) => {
+  const { lines } = await had(t, TALKS["the scroll"]);
+  const asked = line(lines, "A scroll appeared?"), next = lines[lines.indexOf(asked) + 1];
+  assert.deepEqual([asked.stage, next.stage], [50, 60]);
+  assert.ok(asked.pack.includes(I.SANDYS_ROTA) && !asked.pack.includes(I.A_MAGIC_SCROLL));
+  assert.ok(next.pack.includes(I.A_MAGIC_SCROLL) && !next.pack.includes(I.SANDYS_ROTA) && !next.pack.includes(I.BERTS_ROTA));
+});
+
+test("80 and the sand come as Betty's last line closes, not with the sand's box (t8148-8149)", async (t) => {
+  const { f, lines } = await had(t, TALKS["the sand"]);
+  const box = line(lines, "You hand the sand"), last = line(lines, "Don't forget to dilute it");
+  assert.deepEqual([box.stage, box.serum, last.stage, last.serum], [70, 5, 70, 5]);
+  assert.ok(last.pack.includes(I.SAND));
+  assert.deepEqual([h.stage(f), f.player.getAttribute(T.SERUM), amount(f, I.SAND)], [80, 6, 0]);
+});
+
+test("130 and the orb come as the player asks why (t8560)", async (t) => {
+  const { lines } = await had(t, TALKS["the full orb"]);
+  const box = line(lines, "You hand the magical scrying orb"), well = line(lines, "Well, well"), next = lines[lines.indexOf(well) + 1];
+  assert.deepEqual([box.stage, well.stage, next.stage], [120, 120, 130]);
+  assert.ok(well.pack.includes(I.MAGICAL_ORB_A_) && !next.pack.includes(I.MAGICAL_ORB_A_));
+});
+for (const [talk, before, item, stage] of [["the scroll", "A scroll appeared?", () => I.SANDYS_ROTA, 50], ["the sand", "Don't forget to dilute it", () => I.SAND, 70], ["the full orb", "Well, well", () => I.MAGICAL_ORB_A_, 120]]) {
+  test(`${talk}: gone from the pack before the hand-over's line is continued, nothing is made of it`, async (t) => {
+    const f = await open(t, TALKS[talk]), picks = [...(TALKS[talk].picks ?? [])];
+    for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith(before); i++) {
+      if (!h.shown(f)) h.tick(f);
+      else if (h.shown(f).who === "menu") await h.choose(f, picks.shift());
+      else await h.continueLine(f);
+    }
+    f.player.getInventory().deleteNumber(item(), 1);
+    await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.equal(h.stage(f), stage);
+    assert.equal(h.shown(f), null);
+    assert.equal(amount(f, I.A_MAGIC_SCROLL), 0);
+  });
+}

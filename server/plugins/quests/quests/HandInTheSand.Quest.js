@@ -200,7 +200,6 @@ module.exports = function registerHandInTheSandQuest(api) {
   const PICKPOCKET_RUMMAGE_MESSAGE = "miiMuf";
   const DESK_ROTA_MESSAGE = "BqwMgQ";
   const BERT_ROTA_ACTION = "PCAoQQ";
-  const SCROLL_ACTION = "de44Zn";
   const SCROLL_EXCHANGE_MESSAGE = "FaLLxx";
   const BETTY_TELEPORT_ACTION = "AkVFLg";
   const BETTY_VIAL_MESSAGE = "sB80ti";
@@ -945,14 +944,6 @@ module.exports = function registerHandInTheSandQuest(api) {
       }
       return;
     }
-    if (stepId === SERUM_SAND_MESSAGE) {
-      if (held(player, SAND)) player.getInventory().deleteNumber(SAND, 1);
-      setSerum(player, SERUM_FINISHED);
-      if (quest.getStage(player) < STAGE_DISTRACT_SANDY) {
-        quest.setStage(player, STAGE_DISTRACT_SANDY);
-      }
-      return;
-    }
     if (stepId === NEW_SERUM_MESSAGE) {
       if (!held(player, TRUTH_SERUM)) player.getInventory().adds(TRUTH_SERUM, 1);
       return;
@@ -978,15 +969,6 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     if (stepId === ORB_FULL_MESSAGE) {
       if (quest.getStage(player) < STAGE_RETURN_ORB) quest.setStage(player, STAGE_RETURN_ORB);
-      return;
-    }
-    if (stepId === ORB_HANDED_MESSAGE) {
-      if (held(player, MAGICAL_ORB_ACTIVE)) {
-        player.getInventory().deleteNumber(MAGICAL_ORB_ACTIVE, 1);
-      }
-      if (quest.getStage(player) < STAGE_GATHER_RUNES) {
-        quest.setStage(player, STAGE_GATHER_RUNES);
-      }
       return;
     }
     if (stepId === CUTSCENE_FIRST_BOX) {
@@ -1083,15 +1065,6 @@ module.exports = function registerHandInTheSandQuest(api) {
       if (stepId === BERT_ROTA_ACTION) {
         if (!held(player, BERTS_ROTA)) player.getInventory().adds(BERTS_ROTA, 1);
         if (quest.getStage(player) < STAGE_VISIT_SANDY) quest.setStage(player, STAGE_VISIT_SANDY);
-        return;
-      }
-      if (stepId === SCROLL_ACTION) {
-        if (held(player, BERTS_ROTA)) player.getInventory().deleteNumber(BERTS_ROTA, 1);
-        if (held(player, SANDYS_ROTA)) player.getInventory().deleteNumber(SANDYS_ROTA, 1);
-        if (!held(player, MAGIC_SCROLL)) player.getInventory().adds(MAGIC_SCROLL, 1);
-        if (quest.getStage(player) < STAGE_DELIVER_SCROLL) {
-          quest.setStage(player, STAGE_DELIVER_SCROLL);
-        }
         return;
       }
     }
@@ -1220,10 +1193,45 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (Talk.ours(event)) Talk.holdContinue(event);
   }
 
+  /** The hand-overs live makes on a line's continue, by the line's words: each returns whether it was made. */
+  const HAND_OVERS = new Map([
+    // t7881-7882: 60, the scroll and both rotas gone as Bert's "O'course" line opens.
+    ["A scroll appeared? Can I take a look at it while you look at the rotas?", (player) => {
+      if (quest.getStage(player) !== STAGE_CONFRONT_BERT || !held(player, SANDYS_ROTA)) return false;
+      if (held(player, BERTS_ROTA)) player.getInventory().deleteNumber(BERTS_ROTA, 1);
+      player.getInventory().deleteNumber(SANDYS_ROTA, 1);
+      player.getInventory().adds(MAGIC_SCROLL, 1);
+      quest.setStage(player, STAGE_DELIVER_SCROLL);
+      return true;
+    }],
+    // t8148-8149: 1532 6, 80 and the sand gone as Betty's last line closes.
+    ["Don't forget to dilute it in something like tea or coffee.", (player) => {
+      if (quest.getStage(player) !== STAGE_MAKE_SERUM || serumLevel(player) !== SERUM_MADE || !held(player, SAND)) return false;
+      player.getInventory().deleteNumber(SAND, 1);
+      setSerum(player, SERUM_FINISHED);
+      quest.setStage(player, STAGE_DISTRACT_SANDY);
+      return true;
+    }],
+    // t8560: 130 and the orb gone as the player asks why.
+    ["Well, well...I think this Sandy needs a lesson, please bring me 5 earth runes and a bucket of sand.", (player) => {
+      if (quest.getStage(player) !== STAGE_RETURN_ORB || !held(player, MAGICAL_ORB_ACTIVE)) return false;
+      player.getInventory().deleteNumber(MAGICAL_ORB_ACTIVE, 1);
+      quest.setStage(player, STAGE_GATHER_RUNES);
+      return true;
+    }],
+  ]);
+
   /** Blanks, one-off hand-overs and timed effects that live in transcript speech lines. */
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     if (!player) return;
+    const handOver = event.playing?.page === PAGE ? HAND_OVERS.get(text) : undefined;
+    if (handOver) {
+      event.after = () => {
+        if (!handOver(player)) Talk.end(player);
+      };
+      return;
+    }
     if (npcId === BETTY_NPC_ID && text === "I have one here!") {
       // t8059-8060: the vial for the bottle on the continue of "I have one here!".
       if (quest.getStage(player) === STAGE_MAKE_SERUM && serumLevel(player) === SERUM_UNSTARTED) {

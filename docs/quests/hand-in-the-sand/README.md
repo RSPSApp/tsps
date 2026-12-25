@@ -76,10 +76,6 @@ The Wiki transcript states these lines; live words them differently.
 | Sandy has told you all he knows. The magical orb is full ... | ... The magical scrying orb is full ... |
 | The Wizard chants and your attention to the sandpit where Bert is found. | The Wizard chants and your attention is taken to the sandpit where Bert found the hand. |
 
-Smaller timing differences, left as the transcript orders them: Bert's scroll and 60 come after his "O'course..." line
-(live: before it); the sand's 80 comes with its box (live: one line later); the orb hand-in's 130 comes with its box
-(live: on the next line's continue).
-
 ## Ours (no source)
 
 - A pickpocket on Sandy succeeds half the time; so does a tall tale. The Wiki says only that the pickpocket "may take

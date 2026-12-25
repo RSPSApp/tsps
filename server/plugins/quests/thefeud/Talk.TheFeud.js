@@ -603,6 +603,13 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   // ---------------------------------------------------------------------------------------- Ali the Hag
 
   const HAG_PLAN = "planning-a-murder-talking-to-ali-the-hag";
+  const handSnake = () => replace(variant("planning-a-murder-talking-to-ali-the-hag-with-a-snake-basket-full"), { nEt0jL: (step) => [pick((who) => {
+    if (stageOf(who) !== STAGE.POISON || !has(who, ITEM.BASKET_FULL)) return [END];
+    take(who, ITEM.BASKET_FULL);
+    state.setStage(who, STAGE.SNAKE_GIVEN);
+    state.set(who, "hagList", 2);
+    return [statement(step.text)];
+  })] });
   function hag(event) {
     const { player } = event;
     const stage = stageOf(player);
@@ -610,19 +617,17 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (stage < STAGE.POISON) return play(event, intro);
     if (stage === STAGE.POISON) {
       if (state.get(player, "hagList") === 0) {
-        const plan = ahead(variant(HAG_PLAN), "Sheesh! You'd make", setField("hagList", 1));
+        const plan = [...ahead(variant(HAG_PLAN), "Sheesh! You'd make", setField("hagList", 1)), pick((who) => (!has(who, ITEM.BASKET_FULL) ? [] : [
+          playerSays("Well then, I'm one step ahead of you, I have a venomous snake right here."),
+          npcSays("You're not as useless as I thought. Hand it over!"),
+          ...from(handSnake(), "I have the snake."),
+        ]))]; // rsprox.com 32902c15, t32476
         // Not met before: the first half of her usual greeting comes first (t3608-3631).
         return play(event, state.get(player, "metWitch") ? plan
           : [...before(intro, "Now what do you want"), setField("metWitch", 1), ...from(plan, "Now what do you want")]);
       }
       if (!has(player, ITEM.BASKET_FULL)) return play(event, variant("planning-a-murder-talking-to-ali-the-hag-again"));
-      return play(event, replace(variant("planning-a-murder-talking-to-ali-the-hag-with-a-snake-basket-full"), { nEt0jL: (step) => [pick((who) => {
-        if (stageOf(who) !== STAGE.POISON || !has(who, ITEM.BASKET_FULL)) return [END];
-        take(who, ITEM.BASKET_FULL);
-        state.setStage(who, STAGE.SNAKE_GIVEN);
-        state.set(who, "hagList", 2);
-        return [statement(step.text)];
-      })] }));
+      return play(event, handSnake());
     }
     if (stage === STAGE.SNAKE_GIVEN) {
       if (!has(player, ITEM.DUNG)) return play(event, variant("planning-a-murder-talking-to-ali-the-hag-again-2"));

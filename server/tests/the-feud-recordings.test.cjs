@@ -269,3 +269,22 @@ test("a charmed one: the player steps onto its tile and scoops it up (R1 t32309-
   assert.deepEqual(tile(f.player), there);
   assert.deepEqual([slotOf(f, BASKET_FULL), pack(f).getAmount(BASKET)], [2, 0], "the full basket where the empty one was");
 });
+
+test("the hag, met with the snake already caught, takes it in the same talk (R1 t32367-32531)", async (t) => {
+  const f = actor(t, { stage: 17, items: [[BASKET_FULL]] });
+  await h.talk(f, h.spawn(f, HAG, [TOWN[0] + 1, TOWN[1], 0]));
+  await reach(f, "Sheesh! You'd make a terrible hag.");
+  const said = [];
+  for (let i = 0; i < 4; i++) { await h.continueLine(f); if (h.shown(f)?.text !== said.at(-1)) said.push(h.shown(f)?.text); }
+  assert.deepEqual(said.filter((text) => !text.startsWith("charmer")).slice(0, 3), ["Well then, I'm one step ahead of you, I have a venomous snake right here.",
+    "You're not as useless as I thought. Hand it over!", "I have the snake. What else do you need?"]);
+  await reach(f, "You hand the basket with the charmed snake over to the old hag.");
+  assert.deepEqual([h.stage(f), pack(f).getAmount(BASKET_FULL)], [18, 0]);
+
+  const without = actor(t, { stage: 17 });
+  await h.talk(without, h.spawn(without, HAG, [TOWN[0] + 1, TOWN[1], 0]));
+  await reach(without, "Sheesh! You'd make a terrible hag.");
+  for (let i = 0; i < 3; i++) if (h.shown(without)) await h.continueLine(without);
+  assert.equal(h.shown(without), null);
+  assert.equal(without.said.some(({ text }) => text.startsWith("Well then")), false);
+});

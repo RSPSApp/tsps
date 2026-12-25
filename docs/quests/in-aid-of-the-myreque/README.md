@@ -19,7 +19,7 @@ and its units in `server/plugins/quests/inaid/`.
 
 ## State
 
-- The stage is varbit 1990 `myreque_2_quest` with live's values: 20, 30, 40, 60, 70, 80, 90, 100,
+- The stage is varbit 1990 `myreque_2_quest` with live's values: 20, 30, 40, 50, 60, 70, 80, 90, 100,
   110, 140, 150, 160, 165, 170, 180, 190, 200, 205, 210, 220, 230, 240, 250, 260, 280, 290, 300,
   310, 315, 320, 330, 340, 350, 360, 370, 375, 380, 390, 400, 410, 420, 430 (complete). Each is set
   by the action listed in `State.InAidOfTheMyreque.js` (`STAGE`), as the capture shows it.
@@ -44,7 +44,7 @@ and its units in `server/plugins/quests/inaid/`.
   - Player: spotanim 31 `rotten_splash` (height 96), delayed to the endtime. Sounds 2708 `thrown` (delay 0) and 2285 `apple_splat` (delayed to the endtime).
   - Hitsplat 12, value 0, floor(endtime / 30) ticks later (t273, t282, t292).
   - If a chatbox is open it closes (`trigger_ondialogabort`, t280, t290).
-- Varbit 1969 goes +1 per throw, capped at 3 (no throws once it reaches 3). It falls by 1 at t491, t700 and t901, about 200 ticks apart starting from the last throw.
+- Varbit 1969 goes +1 per throw, capped at 3 (no throws once it reaches 3). It falls by 1 every 201 ticks from the last throw (f46dc501 t2733, 2934, 3135, 3336).
 
 ### Gate and Florin's talk
 - Gate at stage 20 (t295): only the mesbox "The gate has been locked. Clearly the townspeople don't want visitors." (step rIdIca).
@@ -74,7 +74,7 @@ and its units in `server/plugins/quests/inaid/`.
   - Open (t807): 1971 = 1, stage 80 -> 90, sound 91. No message.
   - Climb-down (t811): seq 827 and stage 90 -> 100.
   - t812: rebuild_region into a copy of 3488-3503 x 9616-9639 on plane 1. The player lands on 3491,9632,1 and 15 locs of 12812 are added (shape 10, plane 1).
-  - The tiles and rotations are in `RUBBLE_TILES`, in live's `loc_add` order.
+  - The heaps' tiles and rotations differ for each player ("Public recordings" below); `RUBBLE_TILES` has those seen.
 - After stage 110 the trapdoor's Climb-down lands at 3490,9631,0 a tick after seq 827 (seen at stage 430, t4929-4930).
 
 ### Cellar
@@ -200,11 +200,11 @@ and its units in `server/plugins/quests/inaid/`.
 - Failure (first try, no food): at 2000=2 (t3624) Ivan is removed (t3625) and says "I'm getting badly beaten up here..." with head 4440, chatang2 615. Stage stays 310. Exit path 12820 at (2859,4552) "Escape" -> (3429,3401) Mort Myre (t3632-3633).
 - After Ivan leaves (t3625-3629) nobody fights: the player's foe had just died (t3624), the two juvinates left walk about, and his line stays up until continued (t3629).
 - Engagement: all four juvinates wander. First attempt: the player attacked first (t3491); a juvinate went for Ivan unprovoked at t3503 and Ivan answered (t3504-3506). Second attempt: the player attacked at t3843; a juvinate turned to Ivan from 3 tiles away (t3890) and struck as it reached him (t3892-3893).
-- Success (second try, with food): 2000=3 (t4023): Ivan and the rest removed, 447 -> -1, mesbox "You manage to escape from the rest..." (closes by itself at t4025), map reopened at t4027 with seq 3562 on both icons, t4033 player to (3432,3484), t4034 Ivan 4441 at (3432,3485) facing south, his "Many thanks..." lines; 315 + 10367=1 on Continue past the player's "Not a problem..." (t4040); Ivan removed 4 ticks later (t4044). The player then uses the ordinary trapdoor 3432 themselves (t4044-4055): no teleport into the basement.
+- Success (second try, with food): 2000=3 (t4023): Ivan and the rest removed, 447 -> -1, mesbox "You manage to escape from the rest..." (gone at t4025; it has a continue), map reopened at t4027 with seq 3562 on both icons, t4033 player to (3432,3484), t4034 Ivan 4441 at (3432,3485) facing south, his "Many thanks..." lines; 315 + 10367=1 on Continue past the player's "Not a problem..." (t4040); Ivan removed 4 ticks later (t4044). The player then uses the ordinary trapdoor 3432 themselves (t4044-4055): no teleport into the basement.
 - Supplies (t3384-3411): armour piece removed and varbit set as Ivan's thanks shows: helm 1986, legs 1987, body 1988, and control mask 1989 (helm 1, legs 2, body 4: 1 -> 5 -> 7). Texts "Thanks for the helmet!...wear it", "...chainbody!...wear it", "...steel legs!...wear them". Sickle: objectbox 193 with sickle 2961 "You offer the sickle to Ivan.", player line, then on Continue 2003=1 and the sickle taken (t3411).
 - Food (t3780-3789): objectbox with the food "Would you like to offer Ivan all of this food type...", menu "Yes, I'll offer all...|Nope, I'll just given him one.", objectbox "You hand over some food to Ivan...", 2005=8 on its Continue, "...I could carry another 7 bits of food." (cap 15).
 - Drezel: world NPC 9805 (multinpc 9636 via varp 302) at (3441,9894). Live starts at "Well done for bringing Ivan to the temple, ..." (t4060): the transcript's first line is skipped. 320 on Continue past "Yes, it seems to be..." (t4068), 330 past "But you don't even know what he said about Ivandis." (t4089), 340 past "So you have no further information..." (t4182), 350 with the key 7632 added and objectbox "Drezel gives you a key." (t4264).
-- Keyhole 12765 Inspect: mesbox "You inspect the panel. It looks like there's some sort of keyhole in it." (t4269). Key on keyhole: 1982=1 and mesbox "You use the library key in the keyhole and you hear a click to the left of you."; stage stays 350, key kept.
+- Keyhole 12765 Inspect: mesbox "You inspect the panel. It looks like there's some sort of keyhole in it." (t4269). Key on keyhole: 1982=1 and mesbox "You use the library key in the keyhole and you hear a click to the left of you."; stage stays 350, key kept. With the key and the trapdoor still shut, Inspect goes on to "Insert the library key?" (Yes./No.), and Yes does what using the key does, with sound 2419 (f46dc501 t7954-7969).
 - Trapdoor multiloc 12762 (1982=1 -> 12763 "Trapdoor" Climb-down): seq 827 human_pickupfloor (t4286), next tick 360 and teleport (3360,9904), no message (t4287). The click carries the multiloc's own id (oploc1 12762 at (3441,9899), t4282); the player walked to (3440,9899).
 
 ## The library, the tomb and the Rod of Ivandis (360-430)
@@ -238,7 +238,7 @@ and its units in `server/plugins/quests/inaid/`.
   impressive. Good work." (567). On that continue (t4942): 1990 420 -> 430, varbit 1954 0 -> 1, rod removed (slot 7),
   objectbox with 7639 "You give the Rod of Ivandis to Veliaf.". Then "I... I don't believe it! You've really done it!"
   (571) and "Well <name>, you have certainly excelled yourself in this task. I believe you may soon be true Myreque
-  material." (572).
+  material." (573, f46dc501 t8396).
 - **Completion**, on the continue after that line (t4953): qp 120 -> 122, varbit 6347 +1, "Congratulations, you've
   completed a quest: In Aid of the Myreque", chat closes, midi silence 147, jingle 154, scroll 153 (title, model 7639,
   the five reward lines), quest_rating 983 in the chatbox, then +2,000 XP Attack/Defence/Strength/Crafting.
@@ -247,12 +247,67 @@ and its units in `server/plugins/quests/inaid/`.
   (t4982); "Yes." then the chat closes (t4987) with no Darkness of Hallowvale varbit change. A second talk (t4988) plays the
   "coming back" path: "Hello again. How's things?" / "Very good. I'd say our mission..." (condition Ao7Gq6).
 
+## Public recordings
+
+Ticks below are the recordings' own. f46dc501 = rsprox.com `f46dc50168b44648b4c41aea7090c7d0` (2026-12-15, world 531), 2bfb1300 =
+rsprox.com `2bfb1300bc084a558d0dd900ec2594a4` (2026-12-13, world 395), 529de720 = rsprox.com `529de7200df44573a27a65b970ee9643` (2026-12-11, world 350), 00f9e47a =
+rsprox.com `00f9e47ab3884a55b2c1fd82c66653b4` (2026-11-10, world 547, revision 242), e20a6aa5 = rsprox.com `e20a6aa58be74c75b22794ea12089252`
+(2026-12-12, world 501). The first two show the whole quest, 529de720 from the job to 300, 00f9e47a from the job to 400, e20a6aa5 from
+Drezel's thanks (315) to the scroll. Revision 243 where not given. 3060 = rsprox.net 3060 (2025-07-19, world 367, revision 231), the town
+and Aurel after the quest.
+
+- **Start**: 20 comes with "Exactly. Head down to Burgh de Rott..." and the message "You've started a new quest: In Aid of the Myreque"
+  (f46dc501 t2609, 2bfb1300 t4066, 529de720 t3290, 00f9e47a t1653).
+- **Let in**: the first way through the gate after the food sets 50 as it opens, with the mesbox "The townspeople allow you to enter,
+  curious as to what you put in the chest." (f46dc501 t2788, 2bfb1300 t4250).
+- **The town's words**: Florin's menu at the gate ends in "Okay, goodbye.", the townspeople's in "I'd best be off.". From 40 to 59 they open with
+  "Hey, we're all wondering what you put in that chest...", "It's really good of you to put something in that chest for us!" or Florin's
+  "Hey, what did you put in that chest? Is it something tasty..." and go straight to the menu (2bfb1300 t4261, f46dc501 t2809, 529de720 t3485). "What should I do now?" at the furnace stage goes back to the menu (f46dc501
+  t5031-5039). In the talk that promises Aurel his repairs, neither the offer nor "What should I do now?" comes back (f46dc501 t3739,
+  2bfb1300 t4891).
+- **Rubble**: the 15 heaps lie differently in each recording (f46dc501 t2881, 2bfb1300 t4348, 529de720 t3563,
+  00f9e47a t1892); `RUBBLE_TILES` has the 31 tiles seen.
+- **Rubbish** goes into the pack while there is room, the rest on the floor (f46dc501 t2973, 2bfb1300 t4393).
+- **Stock**: "I need 3 tinderboxes, 10 mackerel and 10 bronze axes." and 1976 = 1 with that line (f46dc501 t3852, 2bfb1300 t5498). The Wiki
+  has the choice drawn again when the talk is left before the crate.
+- **Furnace**: the player steps to 3527,3211 for the repair and 3526,3209 for the coal; the work starts four ticks after the Yes (f46dc501
+  t5076-5080, t5101-5105).
+- **Out of the store fight**: the player comes out where they stood in the copy (f46dc501, 2bfb1300).
+- **Songs**: Distant Land 501 in Burgh and in the inn's cellar while it is cleared (f46dc501 t2792-3603, 00f9e47a t1892-2230), Stagnant 241 from
+  a tick before Castle Drakan (f46dc501 t5129, 529de720 t5488, 00f9e47a t3894), Vampyre Assault 678 in the store fight (f46dc501 t5546), song 504 in
+  the swamp (t7217), Spooky 2 11 in the plane-0 cellar (t8367). The library and the tomb keep the song before them.
+- **After a change of map** (Castle Drakan, out of the store fight) live waits for the client to load it: the camera and the box come 1 to 5 ticks
+  later (f46dc501 t5130-5135 and t5688-5693, 2bfb1300 t6631-6635 and t7045-7047, 529de720 t5489-5491, 00f9e47a t3895-3897). Ours takes 1.
+- **Fighters** (cache revision 243; attack/strength/defence, hitpoints): Gadderanks 4484 20/20/70, 20; juvinates 4486 50/37/30, 60 and 4487
+  55/40/30, 65; Veliaf 989 60/60/60, 60; the escort's 4442 70/50/35, 110 and 4443 50/37/30, 60; Ivan 4441 30/30/40, 40. The juvinates and
+  Gadderanks strike every 4 ticks, Veliaf every 5 (2bfb1300 t6891-6916). Hardest recorded hits: Veliaf 8 (t6897), Ivan 4 (t8304).
+- **Map**: it opens on the tick Ivan's last line closes (f46dc501 t7202).
+- **Route 1** (f46dc501 t7208-7350): "You decide to take the route through Canifis.", 2001 stays 0, a copy of source chunks 353-355 x
+  572-574, the player at 2836,4578, Ivan at 2836,4577, juvinates 4442 at 2836,4582 and 2836,4581; both have to fall. Then "You manage to
+  slay the last of the vampyre juvinates and continue on your journey.".
+- **The way out**: the box waits for its continue (f46dc501 t7332-7335, 2bfb1300 t8415-8420). The map shows with it; the icons start at once
+  on route 2 (2bfb1300 t8420) and 3 ticks later on route 1 (f46dc501 t7336-7339); the player arrives 6 ticks after them. 315 and 10367
+  come as the thanks closes, also when a click closes it at its first line (f46dc501 t7350).
+- **Ivan's food**: by his health bar he eats at 28 of his 40 hitpoints or less, not at 30, and gets 8 back, with seq 829 (2bfb1300
+  t8325-8362, f46dc501 t7322-7326, 00f9e47a t5470-5471: hits of 3, 4 and 5 before it).
+- **Library trapdoor**: seq 827 as the player gets there, the library the tick after (f46dc501 t7975-7976, 2bfb1300 t8613-8614).
+- **Scroll**: the rod's model has zoom 400 and position 78,128 (f46dc501 t8400, 2bfb1300 t9911).
+- **The hammer Aurel sells** (3060 t3661-3669): "A good deal I'm sure!", then the objectbox "Aurel sells you Gadderanks' Warhammer." (zoom 400)
+  and "Thanks for your business!". With a full pack he sells it too: it lies under the player for 200 ticks, theirs alone.
+  Turned down he says "Very well." (t3312); live then goes back to the menu, ours ends the talk there.
+- **Held**: `busy` (varbit 12393) is 1 while a scene has the player and 0 as it lets go (f46dc501, 2bfb1300).
+- **Sounds of the fighters against each other** come from where they stand, range 10: Veliaf 2565, Ivan 2549 and the swamp's juvinates 879 as
+  they strike; Ivan 2571, the store's juvinates 884 and Gadderanks 513 as they are hit (2bfb1300 t6886-6935 and t8296-8414, f46dc501
+  t5608-5609 and t7285-7332). What Ivan hits sounds to the player alone (884). Against the player, juvinates 4442 and 4487 have 879 and 884,
+  in the shared table (`server/scripts/npc-recorded-sounds.json`).
+- **Chat heads**: `plugins/quests/data/in-aid-of-the-myreque-chatheads.json` has the animation of every line seen, by its words.
+
 ## Recorded differences (Wiki vs capture)
 
 ### Burgh
 
 - The Wiki lists the finds as "10 bronze, 5 iron, 3 steel, 2 black and 1 mithril" nails plus the rock, glass, scroll and plaster. The capture splits them over scoops 2, 5, 8 and 10. Implemented as captured.
-- The Wiki says the buckets are emptied by using them on the pile. The capture empties them through the pile's Search menu. Both are implemented: a bucket used on the pile empties every bucket, without the menu (Ours).
+- The Wiki says the buckets are emptied by using them on the pile. So they are, one at a time (f46dc501 t3628-3669); the pile's Search menu empties them all.
 - The Wiki says "The rubble will reappear upon leaving the cellar and returning if you only mine it and do not remove it." This matches deriving the cellar from 1972: only removed rubble stays gone.
 
 ### Store
@@ -268,12 +323,12 @@ and its units in `server/plugins/quests/inaid/`.
 
 - Veliaf's arrival: Wiki "After one of the vampyres turns into mist, Veliaf will enter"; capture: 5 ticks after Gadderanks is wounded (the player hit him first). Implemented as "5 ticks after the first foe counted in 1999", which matches both.
 - Wiki: with a full inventory the Gadderhammer "can be claimed from [Aurel] later". Capture only shows a free slot. Implemented: 2004 and the item only when a slot is free; Aurel's next talk hands it over (with the capture's line + box).
-- Wiki (Vampyre Juvinate): 4487 is grouped with the level-54, 85 hp Burgh juvinates; the cache gives 65 hp / lvl 54; the capture's hits on 4487 add up to roughly 60. Unresolved; combat defs below use the cache's hp.
+- Wiki (Vampyre Juvinate): 4487 is grouped with the level-54, 85 hp Burgh juvinates; the cache gives 65 hp and 55/40/30, and its health bar in f46dc501 (t5597-5608: 25, 21, 17, 12 of 30 after 10, 10, 9 and 10) is one of 65. Implemented the cache's.
 - Wiki: "You may leave the room at any time, which will cause the fight to reset." Not captured; implemented on the door's Escape/Quick-escape and on any leave of the copy.
 
 ### Escort
 
-- Ivan's eating message: Wiki "just had too eat", live "just had to eat" (t3950). Implemented the Wiki's.
+- Ivan's eating message: Wiki "just had too eat", live "just had to eat" in every recording. Implemented live's.
 - Ivan's flee: the Wiki permits either route without supplying him if he is protected. The capture's first attempt ended at the second juvinate death with no food (t3624-3625), but his hitpoints were not recorded; this is not a kill-count rule. Failure follows the health watcher (below half HP with no food) or his defeat, so a healthy Ivan can continue without supplies. The exact health threshold remains an implementation approximation below.
 - The legs' thanks: the transcript's template has "wear it"; live says "wear them" for the legs (t3399). Implemented live's (placeholder filling).
 
@@ -281,6 +336,17 @@ and its units in `server/plugins/quests/inaid/`.
 
 - None found in this range: the rope requirement (Wiki/transcript) agrees with the capture (the player had one).
 - Magic XP: the spell's 17.5 (Wiki); live's stat packet shows 18 (rounded display).
+
+## Held scenes and stale lines
+
+Live holds the player in the camera scenes, the fades and the timed work (varbit 12393 `busy`); `Held.InAidOfTheMyreque.js` holds them too
+and sends it. No public recording breaks one off, so all of this is ours: a death, a teleport, a forced move, a logout, another box, a window
+or a prompt ends the scene where it was or where it was going, never between, and frees the player. What a broken-off enchantment had set
+goes back to 400. Work without a box of its own goes on under a window. While one holds the player, a teleport spell or tablet does not start.
+
+Every talk, menu and box of the quest has an owner (`Talk.InAidOfTheMyreque.js`). It ends when the player is taken away (a teleport, a death, a
+forced move or any other move) or something takes its place: another box, the bank, a window, a creation menu or a prompt. It closes its own
+box alone, so what came stays open and works, and a line left behind does nothing when it is answered.
 
 ## Not covered and our own choices
 
@@ -292,8 +358,9 @@ and its units in `server/plugins/quests/inaid/`.
 - Ours: food is taken only at stage 30. The Wiki says to talk to Florin first, and the capture never tried food at 20. Food means any non-noted item with an "Eat" option.
 - Ours: the chest's Search sends o-ZQU1 as a game message (not captured).
 - Ours: the climb gives no Agility xp. The capture's update_stat deltas are 0 then 1, which may mean 0.5 xp a climb; it's unclear.
+- Ours: a pickaxe lost or a Mining boost that runs out during the work stops it at the next swing or step, with the no-pickaxe line.
 - Ours: the mine steps are a fixed 3 ticks whatever the pickaxe (only rune was captured).
-- Ours: re-entering a partly cleared cellar spawns the last (15 - 1972) tiles of the list at 12812. Mid-mined state isn't kept.
+- Ours: re-entering a partly cleared cellar strews the 15 - 1972 heaps left anew. Mid-mined state isn't kept (Wiki).
 - Ours: the trapdoor's Close (1971 = 0, no sound), "The trapdoor is buried under rubble." before the wall is broken, and the no-pickaxe / no-spade / no-bucket lines (from the old plugin).
 - Ours: a pot also scoops, with fGcoJY from the transcript.
 - Ours: the pile hands back the plaster or scroll only once 1972 has reached 5 or 10, and only when the player isn't carrying it. With nothing to give and no buckets, the Search does nothing.
@@ -308,16 +375,15 @@ and its units in `server/plugins/quests/inaid/`.
 
 ### Store
 
-- No walk-to before the furnace and fuel animations (live walked about 5 ticks to 3527,3211 / 3526,3209). The roof, walls and booth had no walk.
-- The mesbox re-sent with the fade-in at t2091 is approximated by `box.holdTicks: 3` on the recruiting mesbox.
+- The mesbox re-sent with the fade-in at t2091: the recruiting mesbox is shown without its continue for 3 ticks, then again with it.
 - `hpbar_hud:hp` 303:5 hide during the fade: not sent.
 - Inspecting the roof/wall before 140, the booth before 170, the bank wall before the booth, or the furnace before 200: the inspect mesbox alone, no menu (not captured).
 - Aurel's Trade from 110-169: his line q11mmS as an NPC chat (not captured). From 170 it falls through to the generic shop handling.
 - Partial crate Search text (eNm9WM blanks filled with the remaining counts; the food named as asked), "You need another N ... to fill this crate.", "You add a ... to the crate.", and "You've already filled the crate with ...": transcript wording, not captured.
 - A full bag when Aurel hands out the crate: "You don't have enough inventory space." and the stage stays at 160.
-- A lost crate: asking Aurel again at 165 (IWXcv-) gives a new crate when the player has none anywhere; what was packed stays packed (varbits 1991-1993).
+- A lost crate: asking Aurel again at 165 (IWXcv-) gives a new crate when the player has none anywhere (bank, grave, Death's Office and floor counted); with a full bag "You don't have enough inventory space.". What was packed stays packed (varbits 1991-1993).
 - Aurel's greetings: tg-CGu at 160, otUEZ9 at 165, _npW-_ at 140-159, 4l7-ER from 170. "I'd like to help fix up the town." is hidden from 160 (captured at 160 only).
-- Citizens handled 110-219 by name: Florin, Vasile, Razvan, Luminata, Elisabeta, Teodor, Gabriela, Cornelius, Luscion, Sergiu, Sorin, Ileana, Radu, Valeria, Grigore, Emilia, Simona, Calin, Nicoleta, Mihail. The variant is chosen by stage: after-inn below 140, store citizens 140-169, bank citizens 170-199, furnace citizens 200-219.
+- Citizens handled 110-219, by the ids of Burgh de Rott's own (4444-4471 and 4478; Victor and Helena also live elsewhere): Florin, Vasile, Razvan, Luminata, Elisabeta, Teodor, Gabriela, Cornelius, Luscion, Sergiu, Sorin, Ileana, Radu, Valeria, Grigore, Emilia, Simona, Calin, Nicoleta, Mihail. The variant is chosen by stage: after-inn below 140, store citizens 140-169, bank citizens 170-199, furnace citizens 200-219.
 - Inspecting the fuelled furnace (1980=2) falls through to Tithe.
 - The working booth's Bank opens `player.getBank(tab).open()` directly (see below). Collect is not handled.
 
@@ -330,25 +396,23 @@ and its units in `server/plugins/quests/inaid/`.
 - Ours: exit/logout tile of the fight copy (3514,3237), outside the store door. Castle scene cut short by a logout still sets 230, 1981=1 and 15488=1.
 - Ours: Gadderanks' level_change 0 and the headbar removal at t2415 are not sent (no core API).
 - Ours: the Inspect option on the fuelled furnace (1980=2) plays the transcript's lighting variant; not captured.
-- Ours: lost-hammer purchase keeps the old plugin's full-bag check ("You don't have enough inventory space.").
+- Ours: while the free hammer waits with Aurel he never sells one: a full bag gets his lines and "You don't have enough inventory space.".
 - Not covered: citizens' talks from 280 on (left to the default/other units); the "Vampyre Assault" unlock message relies on the area music unlock (`rules.musicTrack`).
-- Chathead animations are not set by this unit (they belong in `plugins/quests/data/chathead-animations.json`).
 
 ### Escort
 
+- Pets (Wiki, no public recording): from 300 Ivan answers a player with a pet following "Hmmm, it seems that you have a follower..." and no map opens; no pet can be put down in the swamp. Ours: a pet in the pack is not refused, though the transcript names it too.
 - Ours: a won ambush cut short by a logout before Ivan's arrival is saved outside Paterdomus (3432,3484) and counts as Ivan delivered (315), his thanks unplayed.
-- Route 1 (Canifis) is not captured: Ours: its message follows route 2's ("You decide to take route 1."), 2001=2, the same swamp copy with two level 75 juvinates 4442 (Wiki: two level 75), escape at 2 deaths, seqs 3559/3560.
-- Ivan's hitpoints/heal: the capture shows none. Ours: eats below half his max HP, each bite heals a quarter of max; at 0 HP he leaves like the no-food case. (Ivan 4441 currently gets the engine's default 40 HP.)
+- Ours: without food Ivan gives up below half of his 40 hitpoints, or at 0 (with food: see the recorded differences below).
 - Which juvinates engage: all four wander and none starts on the player (live: the player struck first, t3491 and t3843). Wiki: the others "wander around for a while, and then eventually engage Ivan", and the next goes for him once one falls. Ours: from 20 ticks after the arrival (live t3483 -> t3503; juvinates passed within range from t3485 without attacking), a free juvinate within 3 tiles of Ivan goes for him, one at a time (live, second attempt: one turned to him from 3 tiles at t3890 and struck at t3892-3893; first attempt t3503).
 - Ours: when Ivan flees, the juvinates and the player's attack on one stop (both sides' swings in flight and the juvinates' queued retaliations dropped), so his line is not closed by a hit; the juvinates can still be fought.
 - Teleports out of the copy are allowed (rule null); logout/death inside comes back at the exit path tile (3429,3401).
 - Stages 20-279 Veliaf: the job offer's "If speaking again" lines (not captured). Radigad/Polmafi/Ivan at 280-289: their job-offer lines (not captured).
-- Drezel at 320-349 talked again: same variant from its second line (not captured). Drezel 350-429 without the key: the Drezel page's lost-key lines (P91CrU) alone. With the key: the "afterwards" variant.
+- Drezel at 320-349 talked again: same variant from its second line (not captured). Drezel 350-429 without the key: the Drezel page's lost-key lines (P91CrU) alone, not from 430 on. A full pack leaves the key on the floor for 200 ticks, the player's alone. With the key: the "afterwards" variant.
 - Drezel's "didn't exhaust other options" (zTSrDo) is answered false (live had used all three first).
 - Food offered when Ivan is full: Ours: only his "totally stocked up" line. Sickle offered twice: the lines play, nothing taken.
 - "Other armour" = an item whose equipment slot is head/body/shield/legs; "other food" = an item with a cache "Eat" option.
-- The pet-follower refusal (_MNE1A) stays the entry's (answered false).
-- Map travel is dropped if the player closes the map during the 6-tick animation.
+- Map travel is dropped if the player closes the map during the 6-tick animation, or logs out; a map opened again waits for its own Travel.
 
 ### Rod
 
@@ -357,15 +421,16 @@ and its units in `server/plugins/quests/inaid/`.
   don't believe it!" and completes there. At login the client sees 420 until then.
 - The scroll opens one tick after the continue (QuestRuntime defers it at least a tick); live: same tick (t4953). XP is
   granted before the chat line/jingle in ours, after the scroll in live (same tick).
-- No `busy` (12393) varbit, no hp bar hide (303:5) or fade_overlay:message "" around the crawl.
+- No hp bar hide (303:5) or fade_overlay:message "" around the crawl.
 - Stage 420 without the rod: the after-making-a-silvthrill-rod talk (as before the alignment; no source).
 - Unenchanted rod in the well, no-rope refusal, rod/coffin Inspect: not captured; the transcript's words go to chat
   (not a box).
-- Veliaf 9489 below stage 315 and Radigad/Polmafi outside 315-429: not handled here (no source).
+- Veliaf 9489 below stage 315 and from 430 on (the later quests' talks), and Radigad/Polmafi outside 315-429: not handled here (no source).
 - The tomb's way out was not captured (the player teleported); not handled.
 - The library ladder 12764 up (t4389-4394: human_reachforladder 828, then (3440,9899,0) the next tick) is left to the
   generic Ladders plugin; not verified.
 - Second Enter during the crawl is ignored (Ours).
+- Darkness of Hallowvale's start follows the scroll only when the player closes it, not when they walk off, teleport or die ([quest completion](../../quest-completion.md)).
 
 ## Live capture: the library books
 

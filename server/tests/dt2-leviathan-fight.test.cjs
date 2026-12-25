@@ -241,12 +241,13 @@ test("every roar drops a rock on the player's tile that stays, and the rocks tha
   for (const [n, roar] of [8387, 8412, 8437, 8460].entries()) {
     v.stand(v.at(spots[n]));
     while (v.now() < roar - 8366) v.tick();
-    v.stand(v.at([2072, 6380]));
+    if (n < 3) v.stand(v.at([2072, 6380]));
     while (v.now() < roar - 8366 + 6) v.tick();
     assert.ok(!v.rubble().some((tile) => `${tile}` === `${spots[n]}`), `not yet, after roar ${n + 1}`);
     v.tick();
     assert.ok(v.rubble().some((tile) => `${tile}` === `${spots[n]}`), `roar ${n + 1}: seven ticks later`);
   }
+  assert.deepEqual(v.source(v.player), spots[3], "the quest's leaves the player there: its recording never shows one land on them");
   // The next roar: stand under a rock that shatters (graphics 2475 and 2476) as it lands.
   while (!seen.seqs.some(([at, seq]) => seq === ROAR && at > 8460 - 8366)) v.tick();
   const roared = v.now();

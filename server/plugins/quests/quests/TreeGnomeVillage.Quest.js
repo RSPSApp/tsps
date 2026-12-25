@@ -1137,13 +1137,15 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     clearWarlord(player);
   }
 
-  /** "You spot the orbs of protection among his remains": they land on his tile, for his challenger. */
+  /** "You spot the orbs of protection among his remains": they land on his tile, for his challenger alone, for 200 ticks
+   * (rsprox.com, rev 242, bdc5aca34f664dc28e6c6d86b05183b4@2068). */
   function dropOrbs(player, location) {
     // Bolren may already hold them, from a ceremony that was cut off: no second set.
     if (orbsHandedOver(player)) return false;
     const groundItems = api.getItemOnGroundManager();
     if (groundItems.getGroundItem(player.getUsername(), ORBS_OF_PROTECTION_ITEM_ID, location, player.getPrivateArea())) return false;
-    groundItems.registerLocation(player, new api.core.Item(ORBS_OF_PROTECTION_ITEM_ID, 1), location.clone());
+    groundItems.registerLocation(player, new api.core.Item(ORBS_OF_PROTECTION_ITEM_ID, 1), location.clone(), player.getPrivateArea(),
+      { goesGlobal: false, despawnDelay: 200 });
     return true;
   }
 

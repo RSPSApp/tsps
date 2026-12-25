@@ -967,7 +967,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   /**
    * Captured ground loot inside the Janus house; the purse appears upstairs. It lies where the player can take it:
-   * once Vibia is let in that is the house's own copy, so nothing is put down before that is open.
+   * once Vibia is let in that is the house's own copy, so nothing is put down before that is open. It is the player's
+   * alone and stays (rsprox 232/3128 t980: 65534 ticks); the street's house has an ordinary knife as well (t941).
    */
   function ensureSafehouseLoot(player) {
     const stage = quest.getStage(player);
@@ -992,7 +993,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
         (held(player, COIN_PURSE_ITEM) || held(player, EMPTY_COIN_PURSE_ITEM) || held(player, SANDY_COIN_PURSE_ITEM))) continue;
       const tile = new Location(entry.x, entry.y, entry.z);
       if (manager.getGroundItem?.(player.getUsername(), entry.itemId, tile, area)) continue;
-      placed.push(manager.registerLocation(player, new Item(entry.itemId, 1), tile));
+      const options = { goesGlobal: false, despawnDelay: 65534 };
+      placed.push(Scenes.prop(manager.registerLocation(player, new Item(entry.itemId, 1), tile, area, options)));
     }
   }
 

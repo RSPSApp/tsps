@@ -49264,64 +49264,345 @@
             "searchHints": [
               "text:Family Crest"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "ac8409cb3add1a6abe6a4738b60844b9d6305d77",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Family Crest core flows, refusal/failure states, and logout/recovery edge cases."
+                "Empty Chronozon's health bar short of the four Blasts, then after he regenerates cast only the Blasts that were missing, to show whether the earlier ones still count.",
+                "Kill Chronozon a second time, before and after the hand-in, without any Blast.",
+                "Drop Caleb's, Avan's and Johnathon's pieces and the gauntlets in turn, ask for each again, and ask with a full pack.",
+                "Ask Johnathon all three questions, and talk to the sons and Dimintheis between steps and after the quest, with an imbue from each son.",
+                "Continue a talk after being moved out of it, and use a poison cure other than a superantipoison on Johnathon.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8a4df274574543a0b9fa6f97b2b6d1b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 148 from 0 to 11, each change on the tick it has here: 1 (t636), 2 (t768), 3 (t795), 4 (t826), 5 (t945), 6 (t1063), 7 (t1283), 8 (t2058), 9 (t2249), 10 (t2261), 11 (t2952)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=609&to=2952"
+                  },
+                  {
+                    "id": "rsprox.com:4e067f435fb347878b852d8f71da2924",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same eleven values (t2438 to t4419)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4e067f435fb347878b852d8f71da2924/?from=2409&to=4419"
+                  },
+                  {
+                    "id": "rsprox.com:969d56336a174496917a0bb9b8be8295",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same eleven values (start t7598, end t10525)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/969d56336a174496917a0bb9b8be8295/?from=7535&to=10525"
+                  },
+                  {
+                    "id": "rsprox.com:e65065e204e94b4ebb8c765ed57c53c3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first ten values (t988 to t2652)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e65065e204e94b4ebb8c765ed57c53c3/?from=944&to=2652"
+                  },
+                  {
+                    "id": "rsprox.com:e36febb574e8438a8111da3dd6aede6c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The first ten values (t3212 to t4759)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e36febb574e8438a8111da3dd6aede6c/?from=3172&to=4759"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "A player below 40 Mining, Smithing or Crafting or 59 Magic, and the warning before the prompt: no public recording. They follow the Wiki.",
+                  "Not sent: varbit 12393 (busy) while a talk is open."
+                ],
+                "notes": "As recorded: the quest starts on \"Yes.\", with its message before \"Ok, I will help you.\". The recent, last started and last completed quest varps come from the shared quest runtime."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8a4df274574543a0b9fa6f97b2b6d1b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the shortest route, its boxes and items, and the animation of each head."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=609&to=2947"
+                  },
+                  {
+                    "id": "rsprox.com:4e067f435fb347878b852d8f71da2924",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4e067f435fb347878b852d8f71da2924/?from=2409&to=4414"
+                  },
+                  {
+                    "id": "rsprox.com:969d56336a174496917a0bb9b8be8295",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads, with \"Hi, I am a bold adventurer.\" at the start."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/969d56336a174496917a0bb9b8be8295/?from=7535&to=10520"
+                  },
+                  {
+                    "id": "rsprox.com:e65065e204e94b4ebb8c765ed57c53c3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start, with \"Hi, I am a bold adventurer.\", to Johnathon's cure; the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e65065e204e94b4ebb8c765ed57c53c3/?from=944&to=2700"
+                  },
+                  {
+                    "id": "rsprox.com:e36febb574e8438a8111da3dd6aede6c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The talks from the start, with \"Hi, I am a bold adventurer.\", to Johnathon's cure; the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e36febb574e8438a8111da3dd6aede6c/?from=3172&to=4783"
+                  },
+                  {
+                    "id": "rsprox.com:5ed5d2d9319d4fe9959912c6fad0d86d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hand-in; the same heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ed5d2d9319d4fe9959912c6fad0d86d/?from=6416&to=6453"
+                  },
+                  {
+                    "id": "rsprox.com:7c04cf0c7d8e4b24a63c542e1485c9ae",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 514",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest, the player asking Dimintheis for another quest, and the heads of those seven lines."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7c04cf0c7d8e4b24a63c542e1485c9ae/?from=3714&to=3747"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Johnathon's three questions, the talks between steps, Boot's other answers, the lost pieces, Dimintheis's \"Other\" and lost gauntlets, and the sons' imbues: no public recording found by their words or their speakers. They follow the Wiki's transcript and keep the default chat animation.",
+                  "What live does with a talk whose player has been moved, teleports, dies or logs out: no public recording."
+                ],
+                "notes": "As recorded: 92 lines carry the chat animation the recordings send, which agree on every one. The quest plays its own talks, each with an owner. Our choice (no public recording): a player who is moved away, in a forced move, teleporting, dead or logged out gets nothing from continuing a talk, and another box in a talk's place, over its last box too, ends it and stays, as does a window opened over it: the bank or another main modal, a creation menu, or a prompt."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8a4df274574543a0b9fa6f97b2b6d1b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The levers after a walk up (t1401-t1403) and from their own tile (t1480-t1482, t1508-t1510), a second click on a lever already pulled (t1483, t1511), the doors (t1425-t1575), the 'perfect' ore, bars and jewellery (t1671-t1939), the cure (t2261), Chronozon weakening on each Blast that hits, regenerating short of the four (t2787), and his fall (t2828-t2835)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=1396&to=2836"
+                  },
+                  {
+                    "id": "rsprox.com:4e067f435fb347878b852d8f71da2924",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The levers after a walk up (t3140-t3142) and from their own tile (t3220-t3222, t3248-t3250), the cure (t3966), the four Blasts and Chronozon's fall (t4295-t4302), and the crest made (t4301-t4302)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4e067f435fb347878b852d8f71da2924/?from=3139&to=4302"
+                  },
+                  {
+                    "id": "rsprox.com:969d56336a174496917a0bb9b8be8295",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Chronozon's attack (t10314, t10318), the Blasts, his fall (t10368-t10375), and the crest made (t10454)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/969d56336a174496917a0bb9b8be8295/?from=10306&to=10454"
+                  },
+                  {
+                    "id": "rsprox.com:e65065e204e94b4ebb8c765ed57c53c3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Chronozon's attack and each of the four Blasts, before the player dies."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e65065e204e94b4ebb8c765ed57c53c3/?from=3424&to=3446"
+                  },
+                  {
+                    "id": "rsprox.com:e36febb574e8438a8111da3dd6aede6c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Chronozon's attack, Blasts that splash and say nothing (t5432, t5437), the player's death there (t5468), and Caleb's and Avan's pieces taken back at Death's Office (t5533-t5536)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e36febb574e8438a8111da3dd6aede6c/?from=5411&to=5536"
+                  },
+                  {
+                    "id": "rsprox.com:5ed5d2d9319d4fe9959912c6fad0d86d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A Blast that splashes and says nothing (t6194), Chronozon regenerating without the one that splashed (t6253), then the four Blasts, a kill by bolt spells and his fall (t6325-t6332)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ed5d2d9319d4fe9959912c6fad0d86d/?from=6178&to=6412"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Whether Blasts cast before Chronozon regenerates still count after it: in 8a4df274 and 5ed5d2d9 the player casts all four again. Here they count until he falls or leaves the world.",
+                  "The Wiki's Chronozon page (Trivia) has a player who has defeated him once need no Blasts to kill him again. No public recording kills him twice, and here each life of his needs all four: not built.",
+                  "The Wiki's note that his weakness wears off if he is not killed for too long gives no time, and no public recording shows it: not built.",
+                  "A lost piece given again and a poison cure other than a superantipoison: from the Wiki, no public recording.",
+                  "When Avan's real piece comes, and an item given with a full pack lying at the player's feet: our choices."
+                ],
+                "notes": "As recorded: Johnathon's piece lies on Chronozon's tile on the tick he starts to die, the killer's for 200 ticks, and he goes and leaves his ashes six ticks later. A lever turns on the second tick after the click for a player on its tile, and two ticks after the last step for one who walks up; one who dies, is moved, or begins a teleport or a forced move first leaves it as it was (our choice). From the Wiki: Avan gives a lost piece again once Johnathon's has been had, and Johnathon takes any poison cure."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:8a4df274574543a0b9fa6f97b2b6d1b9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 535",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crest handed over, the scroll's words, the gauntlets on it at zoom 400 at 73,128, jingle 152, the quest point and the gauntlets in the pack."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=2921&to=2952"
+                  },
+                  {
+                    "id": "rsprox.com:4e067f435fb347878b852d8f71da2924",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4e067f435fb347878b852d8f71da2924/?from=4388&to=4419"
+                  },
+                  {
+                    "id": "rsprox.com:969d56336a174496917a0bb9b8be8295",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 358",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/969d56336a174496917a0bb9b8be8295/?from=10459&to=10525"
+                  },
+                  {
+                    "id": "rsprox.com:5ed5d2d9319d4fe9959912c6fad0d86d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-24",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5ed5d2d9319d4fe9959912c6fad0d86d/?from=6416&to=6453"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal at every stage: in no public recording read; its words are ours.",
+                  "The sons' imbues and Dimintheis's returned gauntlets: no public recording on rsprox.com. They follow the recordings docs/quests/family-crest/README.md names and the Wiki.",
+                  "Not sent on the last tick: script 4871, and varp 456 and script 5931 to a player who has no disease (8a4df274 t2952)."
+                ],
+                "notes": "As recorded: completion comes as Dimintheis's last line is continued, with 2,000 Mining, Smithing and Crafting experience, 1 quest point and the steel gauntlets."
               }
             ]
           }

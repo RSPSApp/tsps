@@ -85,6 +85,7 @@ test("the journal can be read, and both lie there for a player who logs in there
 
   const down = h.actor(t, { stage: 16, at: [2540, 2214, 0] });
   t.after(() => { for (const stack of core.ItemOnGroundManager.ownedBy(down.player.getUsername())) core.ItemOnGroundManager.deregister(stack); });
-  h.PM.emitCustomEvent("ladders:climb", { player: down.player, objectId: core.ObjectIdentifiers.STAIRCASE_272, handled: false });
+  const stairs = [...core.MapObjects.mapObjects.values()].flat().find((object) => object.getId() === core.ObjectIdentifiers.STAIRCASE_272).getLocation();
+  await h.clickObject(down, core.ObjectIdentifiers.STAIRCASE_272, [stairs.getX(), stairs.getY()]);
   assert.deepEqual([both(down), down.player.getLocation().getY()], [[1, 1], BASEMENT[1]], "came down the stairs");
 });

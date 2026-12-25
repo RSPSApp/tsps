@@ -345,7 +345,7 @@ function barWidth(id) {
       const { IndexType } = require("../../../../src/main/typescript/elvarg/game/cache/codec/rs/cache/IndexType");
       const { ConfigType } = require("../../../../src/main/typescript/elvarg/game/cache/codec/rs/cache/ConfigType");
       const { CachePipeline } = require("../../../../src/main/typescript/elvarg/game/cache/CachePipeline");
-      healthBarArchive = CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore()).getArchive(ConfigType.DAT2.healthBar);
+      healthBarArchive = CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore()).getArchive(ConfigType.OSRS.healthBar);
     }
     const data = healthBarArchive?.getFile(id)?.data;
     if (data) width = decodeBarWidth(Buffer.from(data.buffer ?? data, data.byteOffset ?? 0, data.byteLength ?? data.length)) ?? width;

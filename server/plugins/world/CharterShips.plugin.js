@@ -65,6 +65,7 @@ const SKIP_CONFIRMATION_ATTRIBUTE = "charter-ships:skip-confirmation";
 const SKIP_CONFIRMATION_SETTING = 294;
 
 const CABIN_FEVER = "cabin_fever";
+const TRADING_POST_NAME = "Trader Stan's Trading Post";
 const TRADING_POST_SHOP_ID = 1354; // shops.json "Trader Stan's Trading Post"
 /** Per-port Trading Post shops are registered under plugin-owned ids above the core shops.json range. */
 const PORT_SHOP_BASE_ID = 900000;
@@ -644,6 +645,36 @@ function openTradingPost(event) {
   return core.ShopManager.open(event.player, tradingPostShopId(event.player, event));
 }
 
+/**
+ * Talk-to's "Yes, let's see what you're trading." ends in an open_shop for the Trading Post.
+ * Answer it here so the dialogue route opens the same per-port shop as Trade instead of the
+ * shared core shop 1354 NpcDialogues would choose. The transcript closes its chatbox after this
+ * handler, so the shop opens a tick later and only if nothing newer has taken the player.
+ */
+function openTradingPostFromDialogue(event) {
+  if (event.handled || event.action !== "open_shop" || event.target !== TRADING_POST_NAME) return;
+  event.handled = true;
+  event.end = true;
+  const { player } = event;
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() {
+      super(1, player.getIndex());
+    }
+
+    execute() {
+      this.stop();
+      if (!player.isRegistered?.() || player.getInterfaceId() !== -1 || player.getDialogueManager?.().isActive?.()) return;
+      core.ShopManager.open(player, tradingPostShopId(player, event), true);
+    }
+  })());
+}
+
+/** NpcDialogues action steps: the charter map and the Trading Post shop. */
+function onDialogueAction(event) {
+  transcriptOpensMap(event);
+  openTradingPostFromDialogue(event);
+}
+
 function restore({ player }) {
   if (!player) return;
   setVarbit(player, PREVIOUS_DESTINATION_VARBIT, Number(player.getAttribute(PREVIOUS_DESTINATION_ATTRIBUTE) ?? 0));
@@ -661,7 +692,7 @@ module.exports = {
   members: true,
   _test: {
     destinations, portAt, portOf, available, fareBetween, fareFor, choose, sail, offerFare, openMap,
-    charter, charterToLast, chooseOnMap, mapClosed, transcriptOpensMap, answerTranscriptCondition, confirmationSettingClicked,
+    charter, charterToLast, chooseOnMap, mapClosed, transcriptOpensMap, answerTranscriptCondition, confirmationSettingClicked, openTradingPostFromDialogue,
     traders, tradingPostShopId,
     reset: () => { rows = null; fareData = null; },
     PREVIOUS_DESTINATION_ATTRIBUTE, SKIP_CONFIRMATION_ATTRIBUTE,
@@ -677,7 +708,7 @@ module.exports = {
     api.onNpcInteraction(charterToLast);
     api.onInterfaceActionClick(chooseOnMap);
     api.onCustomEvent("interface:closed", mapClosed);
-    api.onCustomEvent("npc-dialogue:action", transcriptOpensMap);
+    api.onCustomEvent("npc-dialogue:action", onDialogueAction);
     api.onNpcDialogueCondition(answerTranscriptCondition);
   },
 };

@@ -78,6 +78,10 @@ test("his menu keeps the option to get back on the boat, and his talk leaves the
 
 test("getting back on the boat names the boat's world and opens the world switcher on yes", async (t) => {
   const f = await meet(t, h.quest().completionValue);
+  const tabs = [];
+  const sender = f.player.getPacketSender();
+  const sendTab = sender.sendTab.bind(sender);
+  t.mock.method(sender, "sendTab", (tab) => { tabs.push(tab); return sendTab(tab); });
   // The world the boat was on, as the guest hop remembers it (rsprox 229/00699 tick 209).
   f.player.getSailing().guestHop = { world: 7, owner: "friend", boat: 3000, landed: true };
   for (let i = 0; i < 6 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
@@ -89,18 +93,50 @@ test("getting back on the boat names the boat's world and opens the world switch
   assert.equal(h.shown(f).title, "Would you like to open the world switcher?");
   await h.choose(f, "Yes.");
   h.ticks(f, 3);
+  assert.deepEqual(tabs, [10], "the logout tab is switched to");
   assert.ok(f.calls.some((call) => call.name === "sendSubInterface"
     && call.args[0] === ((161 << 16) | 86) && call.args[1] === 69), JSON.stringify(f.calls.filter((c) => c.name === "sendSubInterface")));
   assert.equal(h.shown(f), null, "the conversation has closed");
   // No ends without opening it.
   const other = await meet(t, h.quest().completionValue);
+  const otherTabs = [];
+  const otherSender = other.player.getPacketSender();
+  const otherSendTab = otherSender.sendTab.bind(otherSender);
+  t.mock.method(otherSender, "sendTab", (tab) => { otherTabs.push(tab); return otherSendTab(tab); });
   for (let i = 0; i < 6 && h.shown(other)?.who !== "menu"; i++) await h.continueLine(other);
   await h.choose(other, "I want to get back on the boat.");
   for (let i = 0; i < 8 && h.shown(other)?.who !== "menu"; i++) await h.continueLine(other);
   assert.ok(other.messages.some((m) => m.text.includes("please switch to world <col=ff0000>1</col>.")), JSON.stringify(other.messages));
   await h.choose(other, "No.");
   h.ticks(other, 3);
+  assert.deepEqual(otherTabs, [], "No. leaves the tab alone");
   assert.equal(other.calls.some((call) => call.name === "sendSubInterface" && call.args[1] === 69), false);
+});
+
+test("a guest hop survives PlayerSave, and old or malformed saves drop it cleanly", (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { normalizeSailingState } = require("../dist/game/content/sailing/SailingState");
+  const source = h.actor(t, { stage: h.quest().completionValue, at: [2018, 2666, 0], done: [] });
+  const target = h.actor(t, { stage: h.quest().completionValue, at: [2018, 2666, 0], done: [] });
+  source.player.getSailing().guestHop = { world: 7, owner: "friend", boat: 3000, landed: true };
+  const saved = PlayerSave.fromPlayer(source.player);
+  assert.deepEqual(saved.sailing.guestHop, { world: 7, owner: "friend", boat: 3000, landed: true });
+  // Through JSON as the database stores it, then into another player on login.
+  const raw = JSON.parse(JSON.stringify(saved));
+  assert.deepEqual(raw.sailing.guestHop, { world: 7, owner: "friend", boat: 3000, landed: true });
+  saved.applyToPlayer(target.player);
+  assert.deepEqual(target.player.getSailing().guestHop, { world: 7, owner: "friend", boat: 3000, landed: true });
+  // An old save without the field loads with no hop.
+  assert.equal(normalizeSailingState({ boats: [] }).guestHop, undefined);
+  // Malformed hops are dropped; landed is optional and only true when saved true.
+  for (const bad of [
+    null, "hop", {}, { world: 0, owner: "friend", boat: 3000 }, { world: 1.5, owner: "friend", boat: 3000 },
+    { world: 1, owner: "", boat: 3000 }, { world: 1, owner: "friend", boat: -1 }, { world: 1, owner: "friend", boat: "3000" },
+  ]) {
+    assert.equal(normalizeSailingState({ guestHop: bad }).guestHop, undefined, JSON.stringify(bad));
+  }
+  assert.deepEqual(normalizeSailingState({ guestHop: { world: 1, owner: "friend", boat: 3000, landed: "yes" } }).guestHop,
+    { world: 1, owner: "friend", boat: 3000 });
 });
 
 test("a guest hopping worlds off another player's boat lands on Limbo, and hopping back returns to its deck", (t) => {

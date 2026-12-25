@@ -2,8 +2,9 @@
 //
 // Trader Stan's Trading Post has a separate stock at each port (Wiki: Charter ship, changes of
 // 8 September 2016). Real Player, PlayerSession and ClientConnection, every plugin, the cache map
-// and shop definitions: Trade is clicked with an npc_option packet on a real Trader NPC at two
-// ports, and the stock bought at one leaves the other's whole.
+// and shop definitions: Trade is clicked with an npc_option packet and Talk-to is played through
+// the real NpcDialogues transcript on real Trader NPCs at two ports; the stock bought at one
+// leaves the other's whole, and both routes at a port share the same shop.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -62,7 +63,7 @@ function traderActor(t, { playerAt, npcAt, npcId }) {
   });
   let turns = 0;
   const turn = () => {
-    assert.ok(++turns <= 20, "bounded turn budget");
+    assert.ok(++turns <= 120, "bounded turn budget");
     player.resetUpdating();
     core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
     core.TaskManager.process();
@@ -81,8 +82,39 @@ function traderActor(t, { playerAt, npcAt, npcId }) {
     for (let i = 0; i < 6 && !core.ShopManager.getOpenShop(player); i++) turn();
     assert.ok(core.ShopManager.getOpenShop(player), "Trade opens Trader Stan's Trading Post");
   };
+  const talkToShop = async () => {
+    const definition = npc.getCurrentDefinition(player);
+    const slot = definition.getActions().indexOf("Talk-to");
+    assert.ok(slot >= 0, "the trader has a Talk-to option");
+    await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: slot + 1 }]);
+    const picks = ["Yes, who are you?", "Yes, let's see what you're trading."];
+    for (let i = 0; i < 80 && !core.ShopManager.getOpenShop(player); i++) {
+      const pending = core.MultiChatboxPrompt.getPending(player);
+      if (pending) {
+        const label = picks.shift();
+        assert.ok(label, `unexpected dialogue menu: ${JSON.stringify(pending.options)}`);
+        const index = pending.options.indexOf(label);
+        assert.ok(index >= 0, `"${label}" in ${JSON.stringify(pending.options)}`);
+        await connection.dispatch([{
+          type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1,
+        }]);
+        turn();
+      } else if (player.getDialogueManager().getCurrent?.()) {
+        const group = player.getPacketSender().getChatboxGroupId?.() ?? 231;
+        const child = group === 229 ? 4 : group === 231 || group === 217 ? 5 : 0;
+        await connection.dispatch([{
+          type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: -1,
+        }]);
+        turn();
+      } else {
+        turn();
+      }
+    }
+    assert.deepEqual(picks, [], "both dialogue menu choices were reached");
+    assert.ok(core.ShopManager.getOpenShop(player), "Talk-to's Trading Post choice opens the shop");
+  };
   const close = () => { core.ShopManager.close(player); turn(); };
-  return { player, npc, openShop, close };
+  return { player, npc, openShop, talkToShop, close };
 }
 
 const amount = (player) => core.ShopManager.getOpenShop(player).stock.find((entry) => entry.itemId === ITEM)?.amount ?? 0;
@@ -139,4 +171,38 @@ test("every charter port maps to its own Trading Post shop", () => {
     ids.add(id);
   }
   assert.equal(ids.size, CharterShips._test.destinations().filter((row) => row.zone).length, "all ports are distinct");
+});
+
+test("Talk-to's Trading Post choice opens the port's own shop and shares its stock with Trade", async (t) => {
+  const opened = [];
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (name === "shop:opened") opened.push(event.shopId);
+    return emit(name, event);
+  });
+  const sarim = traderActor(t, { playerAt: [3038, 3192, 0], npcAt: [3039, 3192, 0], npcId: 1328 });
+  const catherby = traderActor(t, { playerAt: [2798, 3415, 0], npcAt: [2797, 3415, 0], npcId: 1331 });
+
+  await sarim.talkToShop();
+  assert.equal(core.ShopManager.getOpenShop(sarim.player).name, "Trader Stan's Trading Post");
+  assert.equal(amount(sarim.player), 5, "Port Sarim starts with the base stock");
+  const slot = core.ShopManager.getOpenShop(sarim.player).stock.findIndex((entry) => entry.itemId === ITEM);
+  assert.equal(core.ShopManager.handleWidgetAction(sarim.player, {
+    groupId: core.ShopManager.MAIN_INTERFACE_ID, childId: 16, buttonNum: 0, option: "Buy 1", slot: slot + 1, itemId: ITEM,
+  }), true);
+  assert.equal(amount(sarim.player), 4, "one bought through Talk-to");
+  sarim.close();
+
+  await sarim.openShop();
+  assert.equal(amount(sarim.player), 4, "Trade opens the same port shop Talk-to used");
+  sarim.close();
+
+  await catherby.talkToShop();
+  assert.equal(amount(catherby.player), 5, "Catherby's dialogue shop still has its own five");
+  catherby.close();
+
+  assert.equal(opened.length, 3);
+  assert.ok(opened.every((id) => id !== TRADING_POST), "every route avoids the shared core shop 1354");
+  assert.equal(opened[0], opened[1], "Talk-to and Trade share one per-port shop");
+  assert.notEqual(opened[0], opened[2], "Catherby has its own per-port shop");
 });

@@ -1968,7 +1968,7 @@
       }
     },
     "Quests/Horror from the Deep": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Horror_from_the_Deep",
         "revid": 15437798,
@@ -1976,13 +1976,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Horror from the Deep",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "1512",
-        "newestQualifyingDate": "2024-09-02",
-        "newestQualifyingRevision": 224,
-        "newestQualifyingWorldActivity": "1500 skill total"
+        "query": "varp:351 OR varbit:34 OR varbit:39 OR npc:979 OR npc:983 OR npc:4424 OR npc:4425 OR text:Horror from the Deep",
+        "totalHits": 8,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "4255",
+        "newestQualifyingDate": "2026-06-24",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Icthlarin's Little Helper": {

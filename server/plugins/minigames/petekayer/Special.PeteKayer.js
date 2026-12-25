@@ -9,6 +9,7 @@
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
+const Guard = require("./Guard.PeteKayer");
 const Practice = require("./Practice.PeteKayer");
 const Talk = require("./Talk.PeteKayer");
 const { withDoses } = require("../../items/ItemCopies");
@@ -25,7 +26,6 @@ const SWITCH = 2;
 const FASTER = 3;
 /** The stage the scoreboard shows a score and a best for: any above the third. */
 const PRACTICE = 4;
-const FULL_ENERGY = 100;
 const SOUTH = 6;
 const CARRIED = 93;
 const WEAPON_SLOT = 3;
@@ -34,7 +34,6 @@ const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1,
 const objId = (name) => Common.core.CacheDefinitions.getObjId(name);
 const npcId = (name) => Common.core.CacheDefinitions.getNpcId(name);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
-const weaponOf = (player) => player.getEquipment().getItems()[WEAPON_SLOT]?.getId() ?? -1;
 /** Practice goes on with the third stage's opponent. */
 const stageOf = (session) => special.stages[Math.min(session.stage, FASTER) - 1];
 
@@ -73,11 +72,11 @@ function handKit(session) {
 function startStage(session, stage) {
   const { player } = session;
   setStage(session, stage);
-  Object.assign(session, { opened: null, blow: null, shown: null, shownFor: 0, briefed: false });
+  Object.assign(session, { opened: null, blow: null, briefed: false });
   player.getCombat().reset();
   Session.refill(player);
   handKit(session);
-  session.prayed = threat(player);
+  Guard.start(session);
   session.talkTo = stage === PRACTICE ? offerLeave : askPete;
   session.foes = stageOf(session).foes.map(([name, tile]) => {
     const npc = Session.opponent(session, name, tile);
@@ -116,38 +115,14 @@ function train(session) {
 
 function process(session) {
   Session.recover(session);
-  fillEnergy(session.player);
-  watch(session);
+  Guard.fillEnergy(session.player);
+  Guard.watch(session, stageOf(session).reaction);
   if (!Talk.listening(session) && !session.briefed) {
     session.briefed = true;
     if (stageOf(session).hint) session.pete.forceChat(stageOf(session).hint);
   }
   for (const foe of [...session.foes]) live(session, foe);
   if (session.foes.length === 0) startStage(session, session.stage + 1);
-}
-
-function fillEnergy(player) {
-  if (player.getSpecialPercentage() >= FULL_ENERGY) return;
-  player.setSpecialPercentage(FULL_ENERGY);
-  Common.core.CombatSpecial.updateBar(player);
-}
-
-/** The style a weapon is feared for: its special's own damage where that is another, as the Voidwaker's magic is. */
-function threat(player) {
-  const { CombatFactory, CombatSpecial, CombatType } = Common.core;
-  const own = CombatSpecial.getForWeaponId(weaponOf(player))?.getTraits()?.damageType;
-  return own ? CombatType[own.toUpperCase()] : CombatFactory.getMethod(player).type();
-}
-
-/**
- * What the opponents have seen by now. This runs before the tick's clicks, so with a `reaction` of 1 a weapon is only
- * unseen in the very tick it is drawn, and with 2 also in the next.
- */
-function watch(session) {
-  const style = threat(session.player);
-  session.shownFor = style === session.shown ? session.shownFor + 1 : 1;
-  session.shown = style;
-  if (session.shownFor >= stageOf(session).reaction) session.prayed = style;
 }
 
 function live(session, foe) {
@@ -177,12 +152,7 @@ function boast(session, npc) {
 
 /** In practice he prays only while it is on, and only if he hasn't been asked to stop. */
 function pray(session, foe) {
-  const { PrayerHandler } = Common.core;
-  const against = session.stage !== PRACTICE || (session.practising && session.prays) ? session.prayed : null;
-  if (foe.prayer === against) return;
-  foe.prayer = against;
-  PrayerHandler.deactivatePrayers(foe.npc);
-  if (against !== null) PrayerHandler.activatePrayerPrayerId(foe.npc, PrayerHandler.getProtectingPrayer(against));
+  Guard.pray(foe, session.stage !== PRACTICE || (session.practising && session.prays) ? session.prayed : null);
 }
 
 function roam(session, npc) {
@@ -200,14 +170,7 @@ function roam(session, npc) {
 
 /** Every hit of the blow that beat him has landed: he falls, whatever they came to. */
 function fall(session, foe) {
-  const { npc } = foe;
-  const { Animation, PrayerHandler } = Common.core;
-  const combat = session.player.getCombat();
-  if (npc.getHitpoints() > 0) npc.setHitpoints(0);
-  PrayerHandler.deactivatePrayers(npc);
-  npc.performAnimation(new Animation(npc.getDefinition().getDeathAnim()));
-  npc.forceChat(session.stage === COMBO ? overhead.beaten : pickOne(overhead.farewells));
-  if (combat.getTarget() === npc) combat.clearInteraction();
+  Session.fell(session, foe.npc, session.stage === COMBO ? overhead.beaten : pickOne(overhead.farewells));
   foe.down = special.downTicks;
   if (session.stage === SWITCH) Practice.setScore(session, SCORE, session.score + 1);
 }
@@ -229,12 +192,12 @@ function judge(session, foe) {
   const { player, stage } = session;
   const isSpecial = player.isSpecialActivated();
   if (stage !== COMBO) {
-    const wins = isSpecial && foe.prayer !== threat(player);
+    const wins = isSpecial && foe.prayer !== Guard.threat(player);
     return { isSpecial, wins, sure: wins && stage !== PRACTICE };
   }
   const [opener, finisher] = special.combo.map(objId);
-  const opens = isSpecial && weaponOf(player) === opener;
-  const wins = isSpecial && weaponOf(player) === finisher && session.opened !== null;
+  const opens = isSpecial && Guard.weaponOf(player) === opener;
+  const wins = isSpecial && Guard.weaponOf(player) === finisher && session.opened !== null;
   return { isSpecial, opens, wins, sure: opens || wins };
 }
 
@@ -330,4 +293,4 @@ function attachSpecial(api) {
   });
 }
 
-module.exports = { NAME, attachSpecial, begin, _test: { PRACTICE, armoury, threat } };
+module.exports = { NAME, attachSpecial, begin, _test: { PRACTICE, armoury, threat: Guard.threat } };

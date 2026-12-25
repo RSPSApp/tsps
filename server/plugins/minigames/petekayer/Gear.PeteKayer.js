@@ -35,7 +35,7 @@ function gearSession(player) {
 function begin(session) {
   const { CacheDefinitions } = Common.core;
   Session.giveKit(session);
-  Session.ancientMagicks(session.player);
+  Session.useSpellbook(session.player, "ANCIENT");
   session.pete = Session.spawn(session, CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete);
   session.partner = Session.opponent(session, gear.partner[gear.stages[0].look], data.arena.opponent);
   Object.assign(session, { process, talkTo: explainAgain, look: null, practice: false });

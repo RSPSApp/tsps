@@ -224,10 +224,21 @@ function noMonstersDeath(event) {
   if (opponents.has(event.npc)) event.preventDeath = true;
 }
 
-function ancientMagicks(player) {
-  const { ANCIENT } = Common.core.MagicSpellbook;
-  player.setSpellbook(ANCIENT);
-  player.getPacketSender().sendTabInterface(6, ANCIENT.getInterfaceId());
+/** Takes an opponent's last hitpoints, whatever the blow came to: he drops with a word. */
+function fell(session, npc, text) {
+  const { Animation, PrayerHandler } = Common.core;
+  const combat = session.player.getCombat();
+  if (npc.getHitpoints() > 0) npc.setHitpoints(0);
+  PrayerHandler.deactivatePrayers(npc);
+  npc.performAnimation(new Animation(npc.getDefinition().getDeathAnim()));
+  npc.forceChat(text);
+  if (combat.getTarget() === npc) combat.clearInteraction();
+}
+
+function useSpellbook(player, name) {
+  const book = Common.core.MagicSpellbook[name];
+  player.setSpellbook(book);
+  player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
 }
 
 function despawn(session, npc) {
@@ -236,14 +247,23 @@ function despawn(session, npc) {
   Common.core.World.getRemoveNPCQueue().push(npc);
 }
 
-/** An opponent's hit of up to `maxHit`, less what a protection prayer against its style takes off. True when one was on. */
-function hit(player, { maxHit, style }) {
-  const { HitDamage, HitMask, PrayerHandler } = Common.core;
-  const safe = PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
-  const rolled = Math.floor(Math.random() * (maxHit + 1));
-  const damage = safe ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
+function protectedFrom(player, style) {
+  const { PrayerHandler } = Common.core;
+  return PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
+}
+
+/** An opponent's hit, less what a protection prayer against its style takes off. Answers with what is left. */
+function deal(player, rolled, style) {
+  const { HitDamage, HitMask } = Common.core;
+  const damage = protectedFrom(player, style) ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
   player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
-  return safe;
+  return damage;
+}
+
+/** One of up to `maxHit`. True when a protection prayer was on. */
+function hit(player, { maxHit, style }) {
+  deal(player, Math.floor(Math.random() * (maxHit + 1)), style);
+  return protectedFrom(player, style);
 }
 
 /** Hitpoints and prayer points back to full. */
@@ -264,6 +284,44 @@ function mend(npc) {
 /** Whether someone at a tile of the arena can take that step. */
 function free({ area }, at, dx, dy) {
   return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
+}
+
+const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+/**
+ * The first step of the shortest way to a tile he reaches the player from: the tile he steps on, or null when there is
+ * no way. It goes round walls, and round the tiles `isTaken` names: the engine's own routes lead through whoever stands
+ * there, and a step that somebody blocks stays ahead of all later ones.
+ */
+function stepTowards(session, npc, isTaken) {
+  const to = session.player.getLocation();
+  const start = npc.getLocation().clone();
+  const seen = new Set([start.toString()]);
+  const open = [{ at: start, first: null }];
+  for (const { at, first } of open) {
+    if (first && inReach(session, at, to)) {
+      npc.getMovementQueue().walkStep(...first);
+      return start.transform(...first);
+    }
+    for (const [dx, dy] of STEPS) {
+      const next = at.transform(dx, dy);
+      if (seen.has(next.toString()) || !free(session, at, dx, dy) || isTaken(next)) continue;
+      seen.add(next.toString());
+      open.push({ at: next, first: first ?? [dx, dy] });
+    }
+  }
+  return null;
+}
+
+/** One step from `to`, with no wall between. */
+function nextTo(session, at, to) {
+  const [dx, dy] = [to.getX() - at.getX(), to.getY() - at.getY()];
+  return Math.max(Math.abs(dx), Math.abs(dy)) === 1 && free(session, at, dx, dy);
+}
+
+/** Whether a blow reaches hand to hand: next to `to`, and not off a corner. The engine's own attacks have the same rule. */
+function inReach(session, at, to) {
+  return nextTo(session, at, to) && (at.getX() === to.getX() || at.getY() === to.getY());
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -445,4 +503,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, swapKit, ancientMagicks, hit, refill, recover, mend, free, beside, sessionOf, stashed: stash.stashed };
+  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };

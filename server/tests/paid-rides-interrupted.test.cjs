@@ -18,6 +18,7 @@ const { GameEngine } = require("../dist/game/GameEngine");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
@@ -316,6 +317,86 @@ for (const name of ["a charter ship", "the cart to Ice Mountain", "the cart from
   });
 }
 
+/** Riders killed on each tick of the ride, all still dying: each with the tile they fell on. */
+async function dyingOnEveryTick(trip, carried = []) {
+  const passengers = [];
+  for (let i = 0; i < trip.last; i++) passengers.push(await passenger(trip));
+  for (const { player } of passengers) for (const id of carried) player.getInventory().adds(id, 1);
+  // Those who ride longest set off first, so all fall on the same tick.
+  for (const [i, client] of passengers.entries()) {
+    if (i > 0) await ticks(1);
+    trip.set(client);
+    client.connection.processTurnPackets();
+    for (let step = 0; step < 3 && !underWay(client); step++) await ticks(1); // a walk to the cart
+    assert.equal(underWay(client), true, `rider ${i} has set off`);
+  }
+  for (const { player } of passengers) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(99, HitMask.RED)]);
+  for (let i = 0; i < 2 && passengers.some(({ player }) => !player.isDyingReturn()); i++) await ticks(1);
+  await ticks(2);
+  for (const client of passengers) {
+    assert.equal(client.player.isDyingReturn(), true);
+    client.fell = where(client.player);
+  }
+  return passengers;
+}
+
+const hasAWayOff = ([x, y, z]) => {
+  core.RegionManager.loadMapFiles(x, y, true);
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => core.RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null));
+};
+
+for (const name of ["the cart to the Grand Exchange", "the cart to White Wolf Mountain", "the cart from Ice Mountain", "the cart below the Grand Exchange"]) {
+  test(`${name}: a rider dying on the rails as the server stops comes back beside them`, async () => {
+    const trip = TRIPS[name];
+    const riders = await dyingOnEveryTick(trip);
+    const rails = new Set(RAILS.tracks.flatMap((t) => [t.front, ...t.steps.map((step) => step[1])])
+      .concat([RAILS.arrival.land], RAILS.arrival.steps.map((step) => step[1])).map((at) => [...at, 0].join()));
+    const beside = trip.end.join() === [...RAILS.arrival.off, 0].join() ? trip.end : trip.start;
+    const onRails = riders.map(({ fell }) => rails.has(fell.join()));
+    assert.ok(onRails.filter(Boolean).length >= 5, "most fell on the rails");
+    const back = await stopAndLogIn(riders);
+    for (const [i, { player }] of back.entries()) {
+      assert.deepEqual(where(player), onRails[i] ? beside : riders[i].fell, `rider ${i}, fallen at ${riders[i].fell}`);
+      assert.equal(hasAWayOff(where(player)), true, `rider ${i} can walk off`);
+      assert.equal(player.getHitpoints() > 0, true);
+      assert.deepEqual(purse(player, trip), paid(trip), "the ticket is gone");
+    }
+  });
+}
+
+test("a stop that is called off leaves a rider's death as it is: the place, the items and the respawn", async (t) => {
+  const outcome = async (calledOff) => {
+    const rider = (await dyingOnEveryTick(TRIPS["the cart to the Grand Exchange"], [1277, 1291, 1321, 1337, 1173]))
+      .find(({ fell }) => !hasAWayOff(fell));
+    assert.ok(rider, "somebody fell on a tile with no way off");
+    const { player } = rider;
+    PM.emitCustomEvent("gravestones:met-death", { player }); // a first death goes to a Death's Office of their own
+    const deaths = [];
+    const emit = PM.emitCustomEvent;
+    const heard = t.mock.method(PM, "emitCustomEvent", function (name, event) {
+      if (event?.player === player && ["player:death-bones", "player:died", "player:respawned"].includes(name)) deaths.push([name, where(player).join()]);
+      return emit.call(this, name, event);
+    });
+    if (calledOff) await stopCalledOff(t);
+    assert.deepEqual(where(player), rider.fell);
+    await ticks(DEATH_TICKS + 2);
+    heard.mock.restore();
+    const grave = player.getAttribute("gravestones:grave");
+    // Dying again elsewhere, a save has them where they are.
+    player.moveTo(new core.Location(3222, 3218, 0));
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(99, HitMask.RED)]);
+    for (let i = 0; i < 2 && !player.isDyingReturn(); i++) await ticks(1);
+    const position = PlayerSave.fromPlayer(player).getPosition();
+    for (const other of [...World.getPlayers()]) if (other) await leave(other);
+    return { deaths, fell: rider.fell, diedAt: [grave.deathCoord.x, grave.deathCoord.y, grave.deathCoord.z], lost: grave.items.map(({ id }) => id).sort(), items: player.getInventory().getValidItems().map((item) => [item.getId(), item.getAmount()]), saved: [position.getX(), position.getY()] };
+  };
+  const undisturbed = await outcome(false);
+  assert.deepEqual(undisturbed.deaths.map(([name]) => name), ["player:death-bones", "player:died", "player:respawned"]);
+  assert.deepEqual(undisturbed.diedAt, undisturbed.fell, "the grave is for that tile");
+  assert.deepEqual(undisturbed.saved, [3222, 3218]);
+  assert.deepEqual(await outcome(true), undisturbed);
+});
+
 test("a second Yes, on the same tick or after a stop that is called off, neither pays nor sails again", async (t) => {
   const trip = TRIPS["a charter ship"];
   const client = await passenger(trip);
@@ -329,7 +410,20 @@ test("a second Yes, on the same tick or after a stop that is called off, neither
   assert.deepEqual([where(client.player), ...purse(client.player, trip)], [trip.end, ...paid(trip)]);
 });
 
-test("a passenger whom something else moved on the way is not carried by the stop", async (t) => {
+test("a rider whom something else moved on the way is still the cart's: a stop has them at the end of the ride", async (t) => {
+  const trip = TRIPS["the cart to Ice Mountain"];
+  const client = await passenger(trip);
+  trip.set(client);
+  client.connection.processTurnPackets();
+  await ticks(2);
+  client.player.moveTo(new core.Location(3222, 3218, 0));
+  await stopCalledOff(t);
+  await ticks(trip.last);
+  assert.deepEqual([where(client.player), ...purse(client.player, trip)], [trip.end, ...paid(trip)]);
+  assert.equal(underWay(client), false);
+});
+
+test("a ship's passenger whom something else moved on the way is not carried by the stop", async (t) => {
   const trip = TRIPS["a charter ship"];
   const client = await passenger(trip);
   answer(client);

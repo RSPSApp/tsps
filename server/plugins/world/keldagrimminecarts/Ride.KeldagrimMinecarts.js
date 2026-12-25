@@ -16,7 +16,8 @@
  *   steps off beside it.
  * Riding, the player is held still, sits in a cart (the riding stance) and the client shows no
  * weapon, shield or boots (the worn items are untouched). One ride at a time. Logging out mid-ride finishes it (the save is at the
- * destination), and so does a server stop; a death ends it where the player is, with nothing more taken.
+ * destination), and so does a server stop; a death ends it where the player is, with nothing more taken. A save made
+ * before the respawn (a server stop's) has a rider who fell on the rails beside them, since some of their tiles have no way off.
  * Any ride needs The Giant Dwarf started (the Wiki).
  * The station's carts are not in the map: they are placed here.
  */
@@ -42,6 +43,8 @@ const rides = new Map();
 const trapdoorAsked = new WeakMap();
 /** A rider's tile after the last glide, taken up as the next one starts (or the ride lands). */
 const glidingTo = new WeakMap();
+/** Players on the station's rails, riding or fallen there -> the tile beside them: where they boarded, or step off. */
+const onRails = new WeakMap();
 let placedCarts = [];
 
 function riding(player) {
@@ -134,6 +137,7 @@ function place(player, at) {
 
 function unglide(player) {
   glidingTo.delete(player);
+  onRails.delete(player);
   player.setForceMovement(null);
 }
 
@@ -212,6 +216,7 @@ function arrive(player, ticket = null) {
     Common.fade(player, true);
   });
   addStep(steps, arrival.landTick, () => {
+    onRails.set(player, tile(arrival.off));
     player.moveTo(tile(arrival.land));
   });
   addStep(steps, arrival.blankTick, () => hideWorn(player, true));
@@ -250,6 +255,7 @@ function depart(player, track, entry = null) {
     player.getPacketSender().sendObject?.(front);
   };
   addStep(steps, 0, () => {
+    onRails.set(player, player.getLocation().clone());
     player.moveTo(tile(track.front));
     hideWorn(player, true);
     player.getPacketSender().sendObjectRemoval?.(front);
@@ -398,9 +404,21 @@ function finishEveryRide() {
   for (const ride of [...rides.values()]) ride.fastForward();
 }
 
+/** "persistence:snapshot": only the save, so a death goes on where the rider fell if the stop is called off. */
+function savedBesideRails({ player, save }) {
+  if (onRails.has(player) && dying(player)) save.setPosition(onRails.get(player).clone());
+}
+
+function deathOver({ player }) {
+  onRails.delete(player);
+}
+
 function attach(api) {
   api.onServerStartup(placeCarts);
   api.onServerShutdown(finishEveryRide);
+  api.onCustomEvent("persistence:snapshot", savedBesideRails);
+  api.onCustomEvent("player:respawned", deathOver);
+  api.onCustomEvent("player:death-failed", deathOver);
   api.onObjectInteraction("Train cart", { Ride: rideCart });
   api.onObjectInteraction("Trapdoor", { Inspect: inspectTrapdoor, Travel: travelTrapdoor });
   api.onCustomEvent("npc-dialogue:choice", onChoice);

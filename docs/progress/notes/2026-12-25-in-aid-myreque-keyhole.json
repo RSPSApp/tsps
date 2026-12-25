@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: Inspect on the keyhole with the library key goes on from its box to \"Insert the library key?\" (Yes./No.); Yes unlocks the trapdoor as the key used on it does, with sound 2419 (rsprox.com f46dc501 t7954-7969). It stopped at the first box, without the sound."
+}

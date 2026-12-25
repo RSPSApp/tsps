@@ -165,7 +165,7 @@ module.exports = function attachEscort(context) {
   const RETALIATION_WINDOW = 2; // ticks: a retaliation queued by a landed hit runs on the next one
   const SOUTH = 6; // Direction id
 
-  const LIBRARY = Object.freeze({ tile: [3360, 9904, 0], climbAnimation: 827 }); // t4286-4287
+  const LIBRARY = Object.freeze({ tile: [3360, 9904, 0], climbAnimation: 827, unlockSound: 2419 }); // t4286-4287; f46dc501 t7965
   const FLEE_EXPRESSION = 615; // chatang2 (t3625)
   const JUVINATE_EXPRESSION = 567; // chathap1 (t3484)
 
@@ -628,11 +628,22 @@ module.exports = function attachEscort(context) {
     return common.play(player, npcId, V.DREZEL, (steps) => steps.slice(1), PAGE, npc);
   }
 
+  const canOpenKeyhole = (player) => stage(player) >= STAGE.LIBRARY_KEY && held(player, ITEM.KEY)
+    && get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1;
+
+  /** Its box, then "Insert the library key?" for a player with the key and the trapdoor still shut (f46dc501 t7955-7965). */
   function inspectKeyhole(event) {
     const { player } = event;
     if ((event.objectId ?? event.object?.getId?.()) !== O.KEYHOLE) return false;
-    common.mesbox(player, "You inspect the panel. It looks like there's some sort of keyhole in it.");
+    common.mesbox(player, "You inspect the panel. It looks like there's some sort of keyhole in it.", !canOpenKeyhole(player) ? null
+      : (p) => common.confirm(p, "Insert the library key?", (q) => { if (canOpenKeyhole(q)) turnLibraryKey(q); }));
     return true;
+  }
+
+  function turnLibraryKey(player) {
+    if (get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1) state.set(player, VARBIT.TEMPLE_TRAPDOOR, 1);
+    common.sound(player, LIBRARY.unlockSound);
+    common.mesbox(player, "You use the library key in the keyhole and you hear a click to the left of you.");
   }
 
   /** Key on the keyhole (t4269): 1982 = 1 opens the multiloc 12762; the stage and the key stay. */
@@ -641,8 +652,7 @@ module.exports = function attachEscort(context) {
     if (event.objectId !== O.KEYHOLE || event.itemId !== ITEM.KEY) return false;
     if (stage(player) < STAGE.LIBRARY_KEY) return false;
     event.handled = true;
-    if (get(player, VARBIT.TEMPLE_TRAPDOOR) !== 1) state.set(player, VARBIT.TEMPLE_TRAPDOOR, 1);
-    common.mesbox(player, "You use the library key in the keyhole and you hear a click to the left of you.");
+    turnLibraryKey(player);
     return true;
   }
 

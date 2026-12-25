@@ -54,3 +54,28 @@ test("bucket: a bucket used on the pile empties alone, in its slot (t3628-3669)"
   assert.equal(held(f, I.BUCKET_OF_RUBBLE_3), 1, "the other one keeps its rubble");
   assert.ok(said(f).includes("You empty the bucket of rubble."), said(f).join("|"));
 });
+
+test("keyhole: its box asks to insert the key; Yes unlocks the trapdoor with its click (t7954-7969)", async (t) => {
+  const f = actor(t, { stage: 350, at: [3442, 9898, 0], items: [I.TEMPLE_LIBRARY_KEY] });
+  await h.clickObject(f, 12765, [3443, 9898]);
+  assert.equal(h.shown(f).text, "You inspect the panel. It looks like there's some sort of keyhole in it.");
+  await h.continueLine(f);
+  assert.deepEqual([h.shown(f).title, h.shown(f).text], ["Insert the library key?", "Yes.|No."]);
+  await h.choose(f, "Yes.");
+  assert.equal(varbit(f, VARBIT.TEMPLE_TRAPDOOR), 1);
+  assert.equal(h.shown(f).text, "You use the library key in the keyhole and you hear a click to the left of you.");
+  assert.ok(sounds(f).includes(2419));
+  assert.equal(held(f, I.TEMPLE_LIBRARY_KEY), 1);
+
+  const without = actor(t, { stage: 350, at: [3442, 9898, 0] });
+  await h.clickObject(without, 12765, [3443, 9898]);
+  await h.continueLine(without);
+  assert.equal(h.shown(without), null, "nothing to insert");
+});
+
+async function mapFor(t) {
+  const f = actor(t, { stage: 310, at: [3512, 9842, 0], vars: TITHE_OVER });
+  await talk(f, 9630);
+  while (!/lead the way/.test(h.shown(f)?.text ?? "")) await h.continueLine(f);
+  return f;
+}

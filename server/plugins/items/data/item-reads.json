@@ -1,0 +1,17 @@
+{
+  "_source": "Read on items whose only answer is an item box, as the OSRS Wiki's transcripts give it (no recording was found; docs/item-inspects.md): Transcript:Rune pouch note, Transcript:Trouver parchment, and the line on the Looting bag note page. `item` is the picture beside the text where it isn't the item itself, `colour` the text's.",
+  "Rune pouch note": {
+    "text": "The Bank of RuneScape promises to pay the bearer, on demand, one Rune Pouch, provided the bearer is eligible to receive one. Use this Note on a bank booth to exchange it.",
+    "item": "RUNE_POUCH",
+    "colour": "00007f"
+  },
+  "Looting bag note": {
+    "_ours": "The page gives the line alone; the box, the bag's picture and the colour follow the rune pouch note's.",
+    "text": "The Bank of RuneScape promises to pay the bearer, on demand, one Looting Bag, provided the bearer is eligible to receive one. Use this Note on a bank booth to exchange it.",
+    "item": "LOOTING_BAG",
+    "colour": "00007f"
+  },
+  "Trouver parchment": {
+    "text": "This is a powerful scroll. Perdu, the dwarf, can use it to help lock certain items to their owners, so that the items aren't destroyed on death in deep Wilderness."
+  }
+}

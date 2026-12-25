@@ -89,3 +89,27 @@ test("Inspect changes nothing in the inventory", () => {
   assert.equal(player.getInventory().getItems()[3]?.getId(), obj("stormy_key"));
   assert.equal(player.getInventory().getAmount(obj("stormy_key")), 1);
 });
+
+// Read (#783): the Wiki's transcripts, the picture and the colour they give.
+const NOTE = (item) => `<col=00007f>The Bank of RuneScape promises to pay the bearer, on demand, one ${item}, provided the bearer is eligible to receive one. Use this Note on a bank booth to exchange it.</col>`;
+const READS = {
+  24587: { picture: 12791, text: NOTE("Rune Pouch") },
+  24585: { picture: 11941, text: NOTE("Looting Bag") },
+  24187: { picture: 24187, text: "This is a powerful scroll. Perdu, the dwarf, can use it to help lock certain items to their owners, so that the items aren't destroyed on death in deep Wilderness." },
+};
+
+test("Read opens the object box with the Wiki's words, picture and colour, and changes nothing", () => {
+  for (const [id, { picture, text }] of Object.entries(READS)) {
+    const itemId = Number(id), { player, sent } = fixture();
+    assert.ok(core.CacheDefinitions.getItem(itemId).inventoryActions.includes("Read"), `${id}: the cache offers Read`);
+    player.getInventory().setItem(3, new core.Item(itemId, 1));
+    actions.get(core.ItemDefinition.forId(itemId).getName()).Read({ player, itemId, slot: 3 });
+    assert.deepEqual(sent.chatbox, [193], id);
+    assert.deepEqual(sent.items, [[(193 << 16) | 1, picture, 400]], id);
+    assert.equal(sent.strings.length, 1, id);
+    assert.equal(sent.strings[0][1].replace(/<br>/g, " "), text, id);
+    assert.ok(sent.strings[0][1].split("<br>").length <= 4, `${id}: fits the box`);
+    assert.equal(sent.messages.length, 1, id);
+    assert.equal(player.getInventory().getItems()[3]?.getId(), itemId);
+  }
+});

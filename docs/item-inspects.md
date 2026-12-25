@@ -38,7 +38,21 @@ Nothing changes in the inventory.
 Vorkath's head has one recording. Whether its line changes once a head has been used on Ava's
 assembler or a Ranging cape is not recorded. Ours: the same line in every state.
 
+## Read
+
+`server/plugins/items/data/item-reads.json` holds the items whose Read answers the same way. No
+recording of any was found, so the words are the Wiki's.
+
+| Item | Box | Source |
+|---|---|---|
+| Rune pouch note | the promise to pay in dark blue (`00007f`), beside a rune pouch | Wiki, Transcript:Rune pouch note |
+| Looting bag note | the same words for a looting bag | Wiki, Looting bag note (the line only). Ours: the box, the bag's picture and the colour, as the rune pouch note's |
+| Trouver parchment | its line, beside the parchment | Wiki, Transcript:Trouver parchment |
+
 ## Not covered
+
+- Exchanging a looting bag note at a bank (the rune pouch note's exchange is `BankBooths.plugin.js`).
+- Read on the Armageddon cape fabric and weapon scroll: the Wiki's transcripts are marked as outdated.
 
 Other items whose cache options include Inspect with no handler (echo pearl, narwhal horn, ray
 barbs, reef snake gland and more) have no Inspect recording yet, so they are left

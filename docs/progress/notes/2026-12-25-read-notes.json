@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Inventory & equipment",
+  "note": "2026-12-25, branch fix/783-read-notes: Read on the rune pouch note, looting bag note and Trouver parchment shows the Wiki's text in an item box (https://github.com/RSPSApp/tsps/issues/783). Remaining: exchanging the looting bag note at a bank, and Read on the Armageddon cape fabric and weapon scroll, whose Wiki transcripts are marked outdated. Details: docs/item-inspects.md; tests: server/tests/item-inspects.test.cjs."
+}

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Scorpion Catcher",
+  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: Velrak says his recorded words with his recorded chat heads: \"...in this cell!\", the option \"Do I get a reward?\", and the heads of his three lines and the player's question (rsprox 5fbe0e5802594c26bc370ccee2875537 t660-691). \"Do I get a reward?\" and what follows it, \"No, it's too dangerous for me too.\" and the talk with the key in hand were not recorded. Verified by server/tests/taverley-key-doors.test.cjs; no client was opened."
+}

@@ -32,11 +32,19 @@ function actor(t, at) {
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername("taverley" + p.getIndex()); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
   p.setLocation(new core.Location(...at)); p.needsPlacement = false;
-  const f = { p, c: new ClientConnection(channel), log: [], tick: 0 };
+  const f = { p, c: new ClientConnection(channel), log: [], tick: 0, heads: {}, words: {}, item: [] };
   f.c.player = p;
   const send = p.sendMessage.bind(p), sender = p.getPacketSender(), sound = sender.sendSoundEffect.bind(sender);
   p.sendMessage = (text, ...rest) => { f.log.push([f.tick, text]); return send(text, ...rest); };
   sender.sendSoundEffect = (id, ...rest) => { f.log.push([f.tick, id]); return sound(id, ...rest); };
+  for (const [name, record] of [
+    ["sendInterfaceAnimation", (uid, animation) => { f.heads[uid] = animation; }],
+    ["sendString", (text, uid) => { f.words[uid] = text; }],
+    ["sendItemOnInterfaces", (_uid, item, zoom) => { f.item = [item, zoom]; }],
+  ]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { record(...args); return original(...args); };
+  }
   t.after(() => { core.TaskManager.cancelTasks(p); core.TaskManager.cancelTasks(p.getIndex()); p.getDialogueManager().reset(); p.setRegistered(false); });
   return f;
 }
@@ -49,6 +57,30 @@ function tick(f) {
   const queue = f.p.getMovementQueue();
   queue.beginCycle(); queue.processEntityPursuit(); if (queue.hasPendingWork()) queue.process();
   core.TaskManager.processWalkTo(f.p.getIndex());
+}
+const [NPC_HEAD, PLAYER_HEAD] = [(231 << 16) | 2, (217 << 16) | 2];
+/** What the chatbox shows: who with which head and words (as the client breaks them), a menu's options, or an item box's item, zoom and words. */
+function box(f) {
+  const group = f.p.getPacketSender().getChatboxGroupId();
+  if (group === 219) return core.MultiChatboxPrompt.getPending(f.p).options;
+  if (group === 193) return [group, ...f.item, f.words[(193 << 16) | 2]];
+  return [group, f.heads[group === 217 ? PLAYER_HEAD : NPC_HEAD], core.ChatTextLayout.wrap(f.words[(group << 16) | 6]).join("<br>")];
+}
+async function answer(f, option = null) {
+  const group = f.p.getPacketSender().getChatboxGroupId();
+  const childIndex = option === null ? (group === 193 ? 0 : -1) : box(f).indexOf(option) + 1;
+  const widgetId = option !== null ? core.MultiChatboxPrompt.OPTIONS_WIDGET_ID : (group << 16) | (group === 193 ? 0 : 5);
+  await f.c.dispatch([{ type: "dialogue_continue", widgetId, childIndex }]);
+  tick(f);
+}
+function velrak(t) {
+  const npc = PM.spawnNpc({ id: 4925, x: 2932, y: 9689, z: 0, wanderRadius: 0 }, "TaverleyKeyDoors");
+  t.after(() => PM.removeNpc(npc));
+  return npc;
+}
+async function talkTo(f, npc) {
+  await f.c.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 4 && f.p.getPacketSender().getChatboxGroupId() < 0; i++) tick(f);
 }
 const where = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY()];
 const loc = (id, [x, y]) => core.MapObjects.get(id, new core.Location(x, y, 0), null);
@@ -207,4 +239,38 @@ test("a league's key-door deed is told once a key opens a door, and not on the w
   await pass(f, VELRAKS_CELL, open(CELL_DOOR, VELRAKS_CELL.at), "The door locks shut behind you.", VELRAKS_CELL.out);
   await pass(f, VELRAKS_CELL, open(CELL_DOOR, VELRAKS_CELL.at), VELRAKS_CELL.unlocks, VELRAKS_CELL.in);
   assert.deepEqual(told, ["JAIL_KEY", "JAIL_KEY"]);
+});
+
+test("Velrak's words, chat heads and item box, and the key comes with the box [660-691]", async (t) => {
+  const f = actor(t, [2931, 9689, 0]);
+  await talkTo(f, velrak(t));
+  assert.deepEqual(box(f), [231, 568, "Thank you for rescuing me! It isn't very comfy in this<br>cell!"]);
+  await answer(f);
+  assert.deepEqual(box(f), ["So... do you know anywhere good to explore?", "Do I get a reward?"]);
+  await answer(f, "So... do you know anywhere good to explore?");
+  assert.deepEqual(box(f), [217, 554, "So... do you know anywhere good to explore?"]);
+  await answer(f);
+  assert.deepEqual(box(f), [231, 612, "Well, this dungeon was quite good to explore ...until I<br>got captured, anyway. I was given a key to an inner<br>part of this dungeon by a mysterious cloaked stranger!"]);
+  await answer(f);
+  assert.deepEqual(box(f), [231, 612, "It's rather tough for me to get that far into the<br>dungeon however... I just keep getting captured! Would<br>you like to give it a go?"]);
+  await answer(f);
+  assert.deepEqual(box(f), ["Yes please!", "No, it's too dangerous for me too."]);
+  await answer(f, "Yes please!");
+  assert.deepEqual(box(f), [217, 567, "Yes please!"]);
+  assert.equal(f.p.getInventory().getAmount(DUSTY_KEY), 0);
+  await answer(f);
+  assert.deepEqual(box(f), [193, DUSTY_KEY, 400, "Velrak reaches somewhere mysterious and passes you a key."]);
+  assert.equal(f.p.getInventory().getAmount(DUSTY_KEY), 1);
+  await answer(f);
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), -1);
+});
+
+test("Velrak's other option goes on to its transcript lines", async (t) => {
+  const f = actor(t, [2931, 9689, 0]);
+  await talkTo(f, velrak(t));
+  await answer(f);
+  await answer(f, "Do I get a reward?");
+  assert.match(box(f)[2], /^Do I get a reward\? For freeing you and all/);
+  await answer(f);
+  assert.match(box(f)[2], /^Well\.\.\. not really\.\.\./);
 });

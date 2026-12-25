@@ -49,6 +49,11 @@ const SUIT_STEP_OUT_TICKS = 3;
 /** Tile key -> the awake suit NPC; its loc is gone until the NPC dies or stands down. */
 const awakeSuits = new Map();
 const VELRAK_PAGE = 'Velrak the explorer';
+/** The transcript's words -> live's (5fbe0e58 t660, t664). His chat heads are in quests/data/chathead-animations.json. */
+const VELRAK_LINES = new Map([
+  ["Thank you for rescuing me! It isn't very comfy in this cell.", "Thank you for rescuing me! It isn't very comfy in this cell!"],
+]);
+const VELRAK_OPTIONS = new Map([['Do I get a reward for freeing you?', 'Do I get a reward?']]);
 const DUSTY_KEY_RECEIPT = 'sM-0Hv';
 
 function at(location, [x, y, z]) {
@@ -131,6 +136,15 @@ function answerVelrak(api, event) {
   if (event.text === 'Without having a dusty key in the inventory:') return !held;
   if (event.text === 'With a dusty key in the inventory:') return held;
   return null;
+}
+
+function wordVelrak(event) {
+  if (event.playing?.page === VELRAK_PAGE) event.text = VELRAK_LINES.get(event.text) ?? event.text;
+}
+
+function wordVelraksMenu(event) {
+  if (event.playing?.page !== VELRAK_PAGE) return;
+  event.options = event.options.map(option => ({ ...option, text: VELRAK_OPTIONS.get(option.text) ?? option.text }));
 }
 
 function giveDustyKey(api, event) {
@@ -297,6 +311,8 @@ module.exports = {
     api.onItemOnObject(useKey.bind(null, api), { noted: false });
     api.onObjectRoute(routeKey.bind(null, api));
     api.onNpcDialogueCondition(answerVelrak.bind(null, api));
+    api.onCustomEvent('npc-dialogue:line', wordVelrak);
+    api.onCustomEvent('npc-dialogue:menu', wordVelraksMenu);
     api.onCustomEvent('npc-dialogue:action', giveDustyKey.bind(null, api));
   },
   _test: { awakeSuits, createBlackDragonArea },

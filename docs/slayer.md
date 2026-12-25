@@ -260,7 +260,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). A Wilderness boss's
   lair is told of its other drops, not of a key: rsprox 829 tick 2901 (Artio) and 3376 tick 2796 (Venenatis) tell its
   owner alone. Where the loot comes later than the death (the Maggot King's, Araxxor's and the Royal Titans' corpses, a
-  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told.
+  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told. Only the Maggot
+  King's lies elsewhere, in the player's arena ([maggot-king.md](maggot-king.md)).
 - **Slayer's enchantment ([Wiki](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment), from Mod Ash):** a kill that
   counts for a Krystilia task may also drop one, on a roll of its own beside Larran's key: 1 in 320 - floor(0.8 x
   hitpoints), hitpoints counted to 300 (so 1 in 80 at best), and 1 in 30 from a boss (NPC param 1361, which marks the ten

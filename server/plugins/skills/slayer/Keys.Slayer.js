@@ -26,7 +26,7 @@
  *
  * A kill credited before its loot (`lootLater`: the Alchemical Hydra) has its drop rolled with the credit and added as
  * its death event comes. A kill whose loot is not rolled on its death (the Maggot King's, a sea creature's) leaves the
- * drop where it died, on "slayer:task-kill".
+ * drop where it died, on "slayer:task-kill", or where its boss's "npc-drops:location" says (the Maggot King's arena).
  */
 const Data = require("./Data.Slayer");
 const Superiors = require("./Superiors.Slayer");

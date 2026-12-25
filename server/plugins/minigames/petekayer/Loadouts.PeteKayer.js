@@ -74,7 +74,8 @@ function packed(tab, { worn, inventory, spellbook }) {
 function unpacked(tab, saved) {
   if (!isObject(saved?.worn) || !Array.isArray(saved.inventory) || saved.inventory.length !== INVENTORY_SIZE) return null;
   const places = placesIn(tab);
-  const place = (id) => (id > 0 ? places.get(id) ?? 0 : 0);
+  // Only looked up, never compared: a damaged save can hold a value that throws when it is made a number.
+  const place = (id) => places.get(id) ?? 0;
   const worn = Object.values(wornSlots).map((slot) => [slot, place(saved.worn[slot])]);
   const spellbooks = [...cache().getEnumValues(loadouts.spellbooks).values()].map(Number);
   return {

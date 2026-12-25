@@ -871,8 +871,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   /** Using the repaired sails on a Cothon crewmember opens the hand-over. */
   function handleSailsOnCrewmember(event) {
     if (event.itemId !== SAILS_ITEM_ID || !isCrew(event.npcId) || !within(event.player, COTHON)) return;
-    event.handled = true;
     if (quest.getStage(event.player) >= STAGE_RETURN_SAILS) return;
+    event.handled = true;
     startTranscript(api, event.player, event.npcId, PAGE, V_FORTIS_WITH_SAILS);
   }
 

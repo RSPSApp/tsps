@@ -76,6 +76,8 @@ function join(t, progress, [x, y], run = true) {
   player.getSession().setTurnPacketProcessor(() => connection.processTurnPackets(), () => connection.hasTurnInput(), () => connection.lastQueuedWorldClick());
   const sender = player.getPacketSender(), scripts = [], sendMessage = sender.sendMessage.bind(sender), sendScript = sender.sendInterfaceScript.bind(sender);
   t.mock.method(sender, "sendMessage", message => { messages.push(String(message)); return sendMessage(message); });
+  const sendTypedMessage = sender.sendTypedMessage.bind(sender);
+  t.mock.method(sender, "sendTypedMessage", (type, message, from) => { if (type === core.ChatType.ENGINE) messages.push(`engine: ${message}`); return sendTypedMessage(type, message, from); });
   t.mock.method(sender, "sendInterfaceScript", (script, args, ...rest) => { scripts.push([script, args]); return sendScript(script, args, ...rest); });
   t.after(() => logOut({ player }));
   PM.emitCustomEvent(Progress.CHANGED, { player });
@@ -609,5 +611,5 @@ test("an onion is not for the dog", async t => {
   };
   assert.deepEqual(await use(id("onion")), ["I don't think people would be very happy if I did that."]);
   assert.equal(f.player.getInventory().getAmount(id("onion")), 1);
-  assert.deepEqual(await use(LOGS), []);
+  assert.deepEqual(await use(LOGS), ["engine: Nothing interesting happens."]);
 });

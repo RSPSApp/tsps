@@ -51,7 +51,7 @@ function player(contents) {
   let amountAction = null;
   p.setEnteredAmountAction = (action) => { amountAction = action; };
   p.enterAmount = (amount) => amountAction.execute(amount);
-  contents.forEach(([id, amount], slot) => p.getInventory().setItem(slot, new core.Item(id, amount)));
+  contents.forEach(([id, amount, meta], slot) => p.getInventory().setItem(slot, new core.Item(id, amount, meta)));
   return { p, boxes, held: (id) => p.getInventory().getAmount(id) };
 }
 
@@ -114,6 +114,10 @@ test("Transcript:Wesley: anything else, or without 50 coins, gets his line and n
   assert.equal(menu, null);
   assert.deepEqual(lines(), ["using-something-on-him-that-he-does-not-crush", "using-something-on-him-without-enough-coins"]);
   assert.equal(poor.held(obj("unicorn_horn")), 1);
+  const preset = player([[obj("unicorn_horn"), 1, { [core.Item.PRESET_META]: true }], [995, 100]]);
+  use(preset.p, obj("unicorn_horn"));
+  assert.equal(menu, null);
+  assert.equal(lines()[2], "using-something-on-him-that-he-does-not-crush", "a preset's copy");
 });
 
 test("Transcript:Wesley: lava scales play his warning; its crush box is the crush, 3 shards a scale", () => {

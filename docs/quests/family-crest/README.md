@@ -141,8 +141,8 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
 
 ## Findings
 
-- **open** An item used on Dimintheis (crest parts, 2161-2164) says nothing; live says "Nothing interesting
-  happens.". Server-wide: an unhandled item on any NPC is silent.
+- **fixed** (2026-12-25) An item used on Dimintheis (crest parts, 2161-2164) said nothing; it says "Nothing
+  interesting happens.", as live does, on any NPC that has no use for the item.
 - **fixed** 'perfect' gold smelting listed every bar and had its own messages; the 'perfect' jewellery was a chat
   menu with a message, not crafting_gold (found in the playthrough).
 
@@ -162,7 +162,7 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
   (Johnathon), the Edgeville Dungeon (Chronozon with the four Blasts, `::infhp` declared), Dimintheis. Then Family Pest.
 - **Result:** varp 148 0 -> 11 at the recorded moments; 1 quest point, 2,000 Mining, Smithing and Crafting XP and steel
   gauntlets, once; the scroll's lines as live; relog twice; post-quest talks as recorded. Differences found: the
-  'perfect' gold furnace steps (fixed) and the silent item-on-NPC (open).
+  'perfect' gold furnace steps (fixed) and the silent item-on-NPC (fixed).
 - **Not checked:** the sons' chatheads on screen (asserted in tests).
 
 ### 2026-11-26 · agent · claude-opus-5-5

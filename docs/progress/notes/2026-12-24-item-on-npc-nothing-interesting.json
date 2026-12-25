@@ -1,0 +1,10 @@
+{
+  "item": "Client & interfaces/Chat interface & filters",
+  "note": "2026-12-25, branch fix/item-use-nothing-interesting: an item used on an NPC, on another player or on an item on the floor that nothing takes now says \"Nothing interesting happens.\", as it already did on an object and on another item. It goes out on the engine channel (type 4), as in these recordings. NPC: rsprox.net 1637 tick 4405 (revision 226, an ordinary world). Player: rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 tick 806 (revision 241, normal world 305). Floor: rsprox.com 2a829bf8edd8456d8be2fd037d3ea0a7 ticks 10492-10493 (revision 242, normal world 368): the player walks onto the item's tile first. Nine NPCs were recorded with the game's type (0) instead and answer on it, from NothingInteresting.plugin.js: a beaver, Watson, Falo the Bard, Kragen, Marisi, Duke Sucellus, Apprentice Felix, a ghast and Weave (the last four only on Leagues worlds). Core now does that walk for every item used on one on the floor and gives the handlers the stack that was clicked (`groundItem`), so the potion on Sithik's tea no longer works from a distance; logs, dynamite and Clock Tower's black cog had walks of their own, which are gone. Five uses that did something without telling core say so now, so the line doesn't follow them; seventeen that claimed a use and then did nothing (Pentyn, My Arm, the crew with the sails and others) now leave it to the line, and Tindel Marchant, short of his 100 coins, and Wesley, given a preset's item, answer in their own words. Not covered: an item used on another player's pet gives no step and no line. Verified by server/tests/item-use-nothing-interesting.test.cjs. Statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/net/packet/impl/UseItemPacketListener.ts",
+    "server/src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager.ts",
+    "server/plugins/npcs/NothingInteresting.plugin.js",
+    "server/tests/item-use-nothing-interesting.test.cjs"
+  ]
+}

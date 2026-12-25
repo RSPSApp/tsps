@@ -247,6 +247,12 @@ export class ItemOnGroundManager {
             && groundItem.isOperationEnabled(player, operation);
     }
 
+    /** The stack an inventory item is used on: any the player sees, whatever options it has. */
+    public static getVisibleGroundItem(player: Player, itemId: number, position: Location): ItemOnGround | null {
+        return this.ownFirst(player, World.getItems().filter((item) => item.getItem().getId() === itemId
+            && Location.isSameTile(item.getPosition(), position) && this.canSee(player, item)));
+    }
+
     public static pickup(player: Player, groundItem: ItemOnGround): void {
         if (!World.getItems().includes(groundItem) || groundItem.isPendingRemoval() || groundItem.getPrivateArea() !== player.getPrivateArea()) {
             return;

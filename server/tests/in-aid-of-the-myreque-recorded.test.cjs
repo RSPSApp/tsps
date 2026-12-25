@@ -156,3 +156,26 @@ test("map: the route map opens on the tick Ivan's last line closes (t7202)", asy
   assert.equal(f.player.getInterfaceId(), 53, "with the continue, not a tick later");
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
 });
+
+/** Every tile with a heap in the five recordings of the cellar (x: the y of its heaps). */
+const RUBBLE_SEEN = new Set(Object.entries({
+  3494: [9624, 9625, 9626, 9627, 9628], 3495: [9622, 9623, 9624, 9625, 9626], 3496: [9622, 9623, 9624, 9625],
+  3497: [9622, 9623, 9624, 9625, 9626, 9627], 3498: [9623, 9624, 9625, 9626, 9627, 9628], 3499: [9623, 9625, 9626, 9627, 9628],
+}).flatMap(([x, ys]) => ys.map((y) => `${x},${y}`)));
+test("rubble: 15 heaps on the recorded tiles, strewn anew at each entry (t2881, 2bfb1300 t4348)", async (t) => {
+  const layouts = new Set(), all = new Set(), [AT_X, AT_Y] = [3491, 9632]; // where the player lands (t2881)
+  for (let i = 0; i < 6; i++) {
+    const f = actor(t, { stage: 90, at: [3490, 3231, 0] });
+    await send(f, { type: "object_option", id: 12743, x: 3490, y: 3232, clickType: 1 });
+    await until(f, () => f.player.getPrivateArea()?.getObjects?.().some((loc) => loc.getId() === 12812), "the cellar");
+    const heaps = f.player.getPrivateArea().getObjects().filter((loc) => loc.getId() === 12812);
+    assert.equal(heaps.length, 15);
+    // Each copy lies elsewhere: read the tiles from the player's landing.
+    const [x, y] = at(f), tiles = heaps.map((loc) => [loc.getLocation().getX() - x + AT_X, loc.getLocation().getY() - y + AT_Y]);
+    assert.equal(new Set(tiles.map(String)).size, 15, "one to a tile");
+    for (const tile of tiles) all.add(String(tile));
+    layouts.add(tiles.map(String).sort().join(" "));
+  }
+  assert.ok(layouts.size > 1, "always one layout");
+  for (const tile of all) assert.ok(RUBBLE_SEEN.has(tile), `no recording has a heap at ${tile}`);
+});

@@ -140,11 +140,15 @@ module.exports = function attachBurgh(context) {
    * The landing tile is the plane-0 one, as no trapdoor recording comes from a player past the quest.
    */
   const BREWERY_CELLAR = Object.freeze({ x: 3490, y: 9631, z: 2 });
-  /** The 15 rubble locs (12812, shape 10, plane 1) live added at t812, with their rotations. */
+  /** Live strews the 15 rubble locs (12812, shape 10, plane 1) anew for each player: the tiles seen in five recordings, any way round. */
+  const RUBBLE_COUNT = 15;
   const RUBBLE_TILES = Object.freeze([
-    [3495, 9624, 2], [3494, 9628, 1], [3494, 9626, 2], [3494, 9624, 0], [3494, 9625, 2], [3494, 9627, 3],
-    [3497, 9626, 3], [3497, 9624, 1], [3496, 9624, 1], [3498, 9626, 0], [3497, 9627, 3], [3498, 9625, 3],
-    [3498, 9627, 2], [3498, 9628, 0], [3498, 9623, 1],
+    [3494, 9624], [3494, 9625], [3494, 9626], [3494, 9627], [3494, 9628],
+    [3495, 9622], [3495, 9623], [3495, 9624], [3495, 9625], [3495, 9626],
+    [3496, 9622], [3496, 9623], [3496, 9624], [3496, 9625],
+    [3497, 9622], [3497, 9623], [3497, 9624], [3497, 9625], [3497, 9626], [3497, 9627],
+    [3498, 9623], [3498, 9624], [3498, 9625], [3498, 9626], [3498, 9627], [3498, 9628],
+    [3499, 9623], [3499, 9625], [3499, 9626], [3499, 9627], [3499, 9628],
   ]);
   const RUBBISH_AT = new Set([2, 8]); // t856, t975
   const PLASTER_AT = 5; // t921
@@ -748,14 +752,16 @@ module.exports = function attachBurgh(context) {
     return () => actions.get(player) === token && here();
   }
 
-  /** The cellar's rubble: what is left is derived from 1972 (Ours: the first removed are the first listed). */
+  /** The cellar's rubble: how much is left comes from 1972 (Ours: strewn anew at each entry). */
   function enterCellar(player) {
     const scene = Scenes.open(player, "in-aid-of-the-myreque-cellar", CELLAR.bounds,
       { canTeleport: () => null, npcAggression: () => null, multi: true },
       { instance: { sourceChunk: CELLAR.sourceChunk, size: CELLAR.size }, at: CELLAR.at, exit: CELLAR.exit });
     scene.rubble = [];
-    const removed = Math.min(RUBBLE_TILES.length, state.get(player, VARBIT.INN_RUBBLE));
-    for (const [x, y, face] of RUBBLE_TILES.slice(removed)) {
+    const free = [...RUBBLE_TILES];
+    for (let left = RUBBLE_COUNT - state.get(player, VARBIT.INN_RUBBLE); left > 0; left--) {
+      const [[x, y]] = free.splice(Math.floor(Math.random() * free.length), 1);
+      const face = Math.floor(Math.random() * 4);
       const entry = { x, y, face, step: 0, object: null };
       entry.object = Scenes.loc(scene, { id: RUBBLE_STEPS[0], x, y, z: 1, type: 10, face });
       scene.rubble.push(entry);
@@ -853,7 +859,7 @@ module.exports = function attachBurgh(context) {
         common.replaceInSlot(q, bucket, FILLS[FILLS.indexOf(bucket) + 1]);
         setRubbleStep(scene, entry, RUBBLE_STEPS.length);
         scene.rubble.splice(scene.rubble.indexOf(entry), 1);
-        const count = Math.min(RUBBLE_TILES.length, state.get(q, VARBIT.INN_RUBBLE) + 1);
+        const count = Math.min(RUBBLE_COUNT, state.get(q, VARBIT.INN_RUBBLE) + 1);
         state.set(q, VARBIT.INN_RUBBLE, count);
         scooped(q, count);
       });
@@ -891,7 +897,7 @@ module.exports = function attachBurgh(context) {
       common.itemBox(player, itemId, text);
       return;
     }
-    if (count >= RUBBLE_TILES.length) cellarCleared(player);
+    if (count >= RUBBLE_COUNT) cellarCleared(player);
   }
 
   /** The last load (t1105-1119): 110, two mesboxes, the second held 7 ticks while the camera finds the plaque. */

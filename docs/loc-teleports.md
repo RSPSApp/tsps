@@ -163,7 +163,8 @@ Locs live OSRS turned some players away from need their requirement before they 
 - worn items (any one set);
 - an item used on the loc once before, which stays (a rope tied to a crevice);
 - a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it);
-- a completed quest (`quest`) or a started quest (`questStarted`).
+- a completed quest (`quest`) or a started quest (`questStarted`);
+- no pet: none `following`, or none in the `pack` (`noPet`; the Pets plugin's `pets:current` and `pets:definitions` answer it).
 
 **Refusal kinds:**
 - a game message;
@@ -174,7 +175,10 @@ Locs live OSRS turned some players away from need their requirement before they 
 | --- | --- | --- |
 | Chaos Temple ladder (2939, 3518) | Total level 500 | "You need a skill total of 500 and a set of Zamorak robes equipped to go upstairs." |
 | | Zamorak monk robes or Zamorak robe top and legs, worn | The Monk of Zamorak: "You better dress appropriately, if you want to go up there!" |
-| Mos Le'Harmless underwater stairs (3788, 9254) | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | "You cannot go diving without your diving helmet and diving apparatus!" |
+| Mos Le'Harmless: Harmony Island's underwater stairs (3788, 9254) | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | "You cannot go diving without your diving helmet and diving apparatus!" |
+| | No pet following | Not captured, the Wiki's [Pet](https://oldschool.runescape.wiki/w/Pet?oldid=15436726) page: "You cannot go diving with that follower." |
+| | No pet in the pack | The same page: "You cannot go diving with that follower in your bag." |
+| The stairs at the tunnel's other end (3827, 9254) | The same three. Ours for this end: the ladder from the library leads here without the gear | The same lines |
 | The Great Conch's steps down to the Coral Nurseries (3272, 2463) | Troubled Tortugans started ([Wiki](https://oldschool.runescape.wiki/w/Coral_Nurseries)) | Not captured, ours: "You need to have started Troubled Tortugans to climb down these steps." |
 | | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | Not captured here: the Mos Le'Harmless stairs' line |
 | The Elid crevice (all three tiles) | A rope used on it once | A message box: "That looks too steep to safely climb down with just your bare hands." |

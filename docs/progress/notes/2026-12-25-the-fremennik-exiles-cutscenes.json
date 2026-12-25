@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Fremennik Exiles",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: the exile report (stage 15-35) and the prison entry/aftermath are staged as captured (rsprox 227/01768 ticks 1585-1635, 4139-4251): fades, cutscene_status/minimap/side tabs, Agnar running in with Brundt 9265 and five onlookers, cameras (2659, 3665, 600)->(2659, 3670, 100) and the prison camera (2466, 10385, 800)->(2452, 10391, 400), with the bound Jormungand 9289 in the entry cast. Logout or an interrupted talk releases camera and controls and leaves the same quest state as before. The prison stone-bind locs over the Jormungand are not restaged, and the capture's shinier camera easing scripts are approximated with the standard camera packets.",
+  "implementedIn": ["server/tests/fremennik-exiles-cutscenes.test.cjs"]
+}

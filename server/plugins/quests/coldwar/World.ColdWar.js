@@ -41,12 +41,24 @@ const WEISS_BOAT = [2843, 3967];
 const ICEBERG = { minX: 2600, maxX: 2700, minY: 3960, maxY: 4100 };
 const OUTPOST = { minX: 2600, maxX: 2700, minY: 10360, maxY: 10440 };
 const COURSE = { minX: 2620, maxX: 2680, minY: 4030, maxY: 4090 };
+// RSProx 1858 t15633/15649: one tick after the teleport into the course, the camera sits at
+// (2655,4052,500) looking at (2644,4042,300) (move 1/90, look 90/90) and resets 16 ticks on.
+const COURSE_CAM_MOVE = [2655, 4052, 500];
+const COURSE_CAM_LOOK = [2644, 4042, 300];
+const COURSE_CAM_MOVE_RATES = { rate: 1, rate2: 90 };
+const COURSE_CAM_LOOK_RATES = { rate: 90, rate2: 90 };
 
 module.exports = function createWorld(api, ids, state, suit, scenes, talk, course) {
   const { Animation, Graphic, Location } = api.core;
   const { NPC, ITEM, LOC, SEQ, GFX, IF } = ids;
   const { Scenes } = scenes;
 
+  const courseShots = new Set();
+  api.onPlayerLogout(({ player }) => {
+    if (!courseShots.delete(player)) return;
+    Scenes.cancel(player);
+    player.getPacketSender().sendCameraReset();
+  });
   const stage = (player) => state.getStage(player);
   const has = (player, id, amount = 1) => player.getInventory().getAmount(id) >= amount;
   const tile = ([x, y, z = 0]) => new Location(x, y, z);
@@ -183,7 +195,18 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
   function courseDoor(event) {
     const { player } = event;
     if (stage(player) < STAGE.PHYSICAL) return false;
-    fadeTo(player, () => player.moveTo(tile(COURSE_START)), "You enter the agility course.");
+    fadeTo(player, () => {
+      player.moveTo(tile(COURSE_START));
+      courseShots.add(player);
+      Scenes.later(player, 1, () => {
+        if (!courseShots.has(player) || died(player)) return;
+        Scenes.camera(player, COURSE_CAM_MOVE, COURSE_CAM_LOOK, COURSE_CAM_MOVE_RATES, COURSE_CAM_LOOK_RATES);
+      });
+      Scenes.later(player, 17, () => {
+        if (!courseShots.delete(player)) return;
+        player.getPacketSender().sendCameraReset();
+      });
+    }, "You enter the agility course.");
     return true;
   }
 

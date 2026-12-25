@@ -64,10 +64,17 @@ test("the machine shows its three discs and starts on one disc and two of their 
   assert.equal(varp(f, 3995), -1, "one disc is in one place");
   await put(f, RED_CIRCLE, 848, 20);
   await put(f, YELLOW_PENTAGON, 848, 21);
-  const cameras = [], sender = f.player.getPacketSender(), move = sender.sendCameraMoveTo.bind(sender);
+  const cameras = [], looks = [], resets = [], sender = f.player.getPacketSender();
+  const move = sender.sendCameraMoveTo.bind(sender), look = sender.sendCameraLookAt.bind(sender), reset = sender.sendCameraReset.bind(sender);
   sender.sendCameraMoveTo = (...args) => { cameras.push(args.slice(0, 3)); return move(...args); };
+  sender.sendCameraLookAt = (...args) => { looks.push(args.slice(0, 3)); return look(...args); };
+  sender.sendCameraReset = (...args) => { resets.push(args); return reset(...args); };
   await click(f, 848, 26);
-  assert.deepEqual(cameras[0], [2390, 9819, 370], "Dumpling's reveal");
+  // RSProx 1694 t3309: the return establishing shot at the village, reset 20 ticks on.
+  assert.deepEqual(cameras[0], [2534, 3172, 200], "Dumpling's reveal");
+  assert.deepEqual(looks[0], [2534, 3168, 100]);
+  h.ticks(f, 20);
+  assert.equal(resets.length, 1, "camera released");
   assert.equal(h.quest().getStage(f.player), 18);
   assert.deepEqual([VIOLET_TRIANGLE, RED_CIRCLE, YELLOW_PENTAGON].map((id) => amount(f, id)), [0, 0, 0]);
   assert.equal(f.player.getPacketSender().getVarbit(15288), 20, "live's stage for the creature found out");

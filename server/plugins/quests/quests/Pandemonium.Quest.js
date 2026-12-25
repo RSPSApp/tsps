@@ -118,6 +118,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const SHIPWRIGHT_ICON_ITEM_ID = 32916; // shipwright_icon_dummy
   const PORT_TASK_ICON_ITEM_ID = 32913; // port_task_board_icon_dummy
   const DOCK_ICON_ITEM_ID = 32914;
+  const LEDGER_ICON_ITEM_ID = 32915; // ledger_table_icon_dummy
 
   const SALVAGING_HOOK_BASE_OBJECT_ID = api.core.CacheDefinitions.getLocId("sailing_intro_salvaging_hook");
   // The native client sends the placed parent; a visible-child click resolves to the same hook.
@@ -1728,6 +1729,11 @@ module.exports = function registerPandemoniumQuest(api) {
       camera: [[3063, 2985, 640], [3058, 2986, 280]] },
     mBygf3: { item: SAILING_LOG_ITEM_ID, arrow: { x: 3046, y: 2997, height: 110, position: 6 },
       camera: [[3042, 2991, 720], [3046, 2998, 120]] },
+    // The Port Sarim port master's ledger-table box (rsprox 3448 ticks 1438-1440): fov clamp 3, every menu
+    // hidden, the arrow on the table at (3028, 3194), all restored as the box is continued from. Hide-loc-ops has
+    // no packet here yet (as Secrets of the North notes), so it is called optionally and never throws the box away.
+    GXKRAn: { item: LEDGER_ICON_ITEM_ID, arrow: { x: 3028, y: 3194, height: 70, position: 2 },
+      camera: [[3033, 3192, 380], [3028, 3194, 80]], fov: 3 },
   };
 
   function showMessageBox(event) {
@@ -1739,6 +1745,7 @@ module.exports = function registerPandemoniumQuest(api) {
     if (box.camera) {
       const [[mx, my, mh], [lx, ly, lh]] = box.camera;
       shotView(player, true);
+      if (box.fov) { sender.sendVarbit(FOV_CLAMP_VARBIT, box.fov); sender.sendHideLocOps?.(true); }
       sender.sendCameraMoveTo(mx, my, mh, { rate: 232, rate2: 100, heightRelative: false })
         .sendCameraLookAt(lx, ly, lh, { rate: 232, rate2: 100, heightRelative: false });
     }
@@ -1752,6 +1759,7 @@ module.exports = function registerPandemoniumQuest(api) {
         if (box.arrow) clearArrow(player);
         if (!box.camera) return;
         shotView(player, false);
+        if (box.fov) sender.sendHideLocOps?.(false);
         sender.sendCameraReset();
       };
       event.after = () => {

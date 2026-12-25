@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Eyes of Glouphrie",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: Sing-crystal at the singing bowl plays the captured shot (rsprox 310 t1773-1779): seq 4558, sound 8, camera (2384,9812,400) -> (2388,9813,50) at 232/232 drifting to (2386,9810,400) at 1/1, then six ticks on the saw's object box (\"With the help of the crystal bowl, you sing a beautiful song and shape the crystals.\") with cam_reset. A logout mid-shot resets the camera; a death or teleport away from the bowl closes the shot without the box. Crystal saw charges (varbit 2514) remain untracked.",
+  "implementedIn": ["server/tests/eyes-of-glouphrie-singing-bowl.test.cjs"]
+}

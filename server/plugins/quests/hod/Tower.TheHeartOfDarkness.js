@@ -174,7 +174,22 @@ module.exports = function tower(shared) {
         scene.bandages = new Map();
         for (const tile of [[1645, 3218], [1645, 3219], [1645, 3224]]) Scenes.loc(scene, { id: MEDICAL_BOX, x: tile[0], y: tile[1], z: plane });
       }
-      Scenes.controls(player, false);
+      // Entering the fourth trial (RSProx 1140 ticks 6764-6767, 1695 tick 3848): the duel's speakers stand
+      // where the capture puts them, and the camera holds on them for Janus's lines.
+      if (value === S.TRAITOR) {
+        scene.fourthTrial = true;
+        player.moveTo(new Location(1639, 3222, plane));
+        scene.janus?.moveTo(new Location(1640, 3225, plane));
+        if (scene.janus) Scenes.face(scene.janus, [1640, 3224]);
+        scene.itzla?.setNpcTransformationId(ITZLA_READY);
+        scene.itzla?.moveTo(new Location(1642, 3222, plane));
+        scene.itzla?.setEnabledOps(0);
+        if (scene.itzla) Scenes.face(scene.itzla, [1640, 3222]);
+      }
+      if (value === S.TRAITOR) {
+        Scenes.controls(player, true, true);
+        Scenes.camera(player, [1640, 3215, 500], [1640, 3224, 20]);
+      } else Scenes.controls(player, false);
       Scenes.fade(player, false);
       Scenes.later(scene, 2, () => { Scenes.closeFade(player); if (variant) play(player, next, variant, transform); });
     });
@@ -597,10 +612,27 @@ module.exports = function tower(shared) {
     const scene = active(player);
     if (!scene || scene.duel) return;
     advance(player, S.TRIAL_4);
-    Scenes.removeActor(scene, scene.itzla);
-    scene.duel = Scenes.actor(scene, ITZLA_OPPONENT, [1642, 3222, 2], [1640, 3222]);
-    scene.duel.__hodDuel = scene;
-    scene.duel.getCombat().attack(player);
+    const begin = () => {
+      Scenes.removeActor(scene, scene.itzla);
+      scene.duel = Scenes.actor(scene, ITZLA_OPPONENT, [1642, 3222, 2], [1640, 3222]);
+      scene.duel.__hodDuel = scene;
+      scene.duel.getCombat().attack(player);
+    };
+    // After the captured lines the screen fades, the camera and cutscene state come back, and Itzla is
+    // replaced by his fighting form behind the fade (RSProx 1140 ticks 6779-6781).
+    if (scene.fourthTrial) {
+      Scenes.fade(player, true);
+      Scenes.later(scene, 2, () => {
+        if (active(player) !== scene) return;
+        scene.janus?.moveTo(new Location(1640, 3227, 2));
+        begin();
+        Scenes.controls(player, false);
+        player.getPacketSender().sendCameraReset();
+        Scenes.fade(player, false);
+      });
+      return;
+    }
+    begin();
   }
 
   function protectSpecial({ target, attacker, combatType, damage }) {

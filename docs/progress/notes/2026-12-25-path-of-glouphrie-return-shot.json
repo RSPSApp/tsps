@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-25, branch fix/quest-capture-cutscenes: activating Yewnock's machine opens with the captured return establishing shot (rsprox 1694 t3308-3328): camera (2534,3172,200) -> (2534,3168,100) at 232/100, released 20 ticks on by the existing cutscene finish (also on logout). Live teleports the player from the storeroom copy to (2533,3169) and back for the reveal; TSPS has no such teleport and the player stays at the machine, so only the shot is added.",
+  "implementedIn": ["server/tests/yewnocks-machine-path-of-glouphrie.test.cjs"]
+}

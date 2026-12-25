@@ -47,9 +47,11 @@
  *  - Stage 110 is entered on the first Jormungand hit. The captured gaze warning drains
  *    Magic/Defence when the player is not facing away; the stone bind and Typhor's magic stay
  *    presentation-only (conditions C6zHQ6/DLVETM answered false).
- *  - Captured camera/fade/shake beats use QuestScenes: Rellekka invasion and the longhall
- *    celebration with Olaf (9274). The Island of Stone arrival has no shake; it fades out, lands two
- *    ticks later and fades back in two after that (227/01768.txt ticks 3700-3706).
+ *  - Captured camera/fade/shake beats use QuestScenes: Rellekka invasion, the longhall celebration
+ *    with Olaf (9274), the exile report restaging (ticks 1585-1635), the prison entry and the
+ *    Typhor aftermath (ticks 4139-4251). The Island of Stone arrival has no shake; it fades out,
+ *    lands two ticks later and fades back in two after that (227/01768.txt ticks 3700-3706).
+ *    The prison stone-bind locs (26209/2639 over the Jormungand) are not restaged.
  *  - The Item Retrieval Service (qY-jfP, the island deathbank) has no interface hook here; the
  *    Collect dialogue is replayed but nothing opens.
  *  - "being-exiled-bjorn-eldgrim" and "being-exiled-any-other-fremennik-in-rellekka" are not
@@ -492,6 +494,51 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const MARKET_ENTRY_PAUSE_TICKS = 4;
   /** Ticks live's opening cutscene runs (3461-3482) as a backstop for a dialogue that never ends. */
   const MARKET_INTRO_LIMIT_TICKS = 40;
+  // rsprox 227/01768 ticks 1585-1635: the report to Brundt fades out, restages the longhall in a copy
+  // (Agnar 9273 runs in from (2659, 3659) to (2659, 3666), Brundt 9265 and five onlookers stand around
+  // the player at (2658, 3670)), the camera holds on them, and the exile sentence ends it back at
+  // (2658, 3669) on the real map.
+  const EXILE_SCENE_NAME = "Fremennik Exiles exile report";
+  const EXILE_PLAYER_TILE = [2658, 3670, 0];
+  const EXILE_EXIT = [2658, 3669, 0];
+  const EXILE_LAND_TICKS = 2;
+  const EXILE_CAMERA_TICKS = 3;
+  const EXILE_FADE_IN_TICKS = 4;
+  const EXILE_FACE_TICKS = 7;
+  const EXILE_CAMERA_TWO_TICKS = 9;
+  const EXILE_RESUME_TICKS = 6;
+  const EXILE_AGNAR_HOLD_TICKS = 10;
+  const EXILE_END_DELAY_TICKS = 2;
+  const EXILE_BACKSTOP_TICKS = 600;
+  const EXILE_CAMERA = [[2659, 3665, 600], [2659, 3670, 100]];
+  const EXILE_CAMERA_TWO_MOVE = [2655, 3670, 600];
+  const EXILE_CAMERA_THREE = [[2659, 3675, 600], [2659, 3669, 100]];
+  const EXILE_ONLOOKERS = [
+    [NpcIdentifiers.THORA_THE_BARKEEP_2, 2662, 3673],
+    [NpcIdentifiers.TORBRUND_2, 2658, 3679],
+    [NpcIdentifiers.FRIDGEIR_2, 2659, 3678],
+    [NpcIdentifiers.OSPAK_2, 2660, 3680],
+    [NpcIdentifiers.STYRMIR_2, 2657, 3680],
+  ];
+  const EXILE_SCENE_PLAYERS = new WeakSet();
+  const EXILE_AGNAR_HELD = new WeakSet();
+  // rsprox 227/01768 ticks 4139-4145: entering the prison fades out, lands the player three ticks
+  // later under cutscene controls, opens on the cast from (2466, 10385, 800) looking at
+  // (2452, 10391, 400), then fades back in retargeted at (2452, 10380, 400) as the walk south starts.
+  const PRISON_ENTRY_FADE_TICKS = 3;
+  const PRISON_ENTRY_CONTROLS_TICKS = 2;
+  const PRISON_ENTRY_CAMERA_TICKS = 1;
+  const PRISON_ENTRY_CAMERA = [[2466, 10385, 800], [2452, 10391, 400]];
+  const PRISON_ENTRY_LOOK = [2452, 10380, 400];
+  const PRISON_ENTRY_MUSIC = 136; // Lair of the Basilisk (unlocked on entry, tick 4142)
+  const PRISON_ENTRY_BACKSTOP_TICKS = 300;
+  const PRISON_ENTRY_STAGED = new WeakSet();
+  // rsprox 227/01768 ticks 4196-4251: after Typhor the screen fades out again and reopens from
+  // (2454, 10390, 1200) looking at (2454, 10385, 200), retargeted at (2454, 10380, 200) before the
+  // Jormungand's lines; controls come back as the fight phase opens.
+  const TYPHOR_AFTERMATH_CAMERA = [[2454, 10390, 1200], [2454, 10385, 200]];
+  const TYPHOR_AFTERMATH_LOOK = [2454, 10380, 200];
+  const TYPHOR_AFTERMATH_STAGED = new WeakSet();
   // rsprox_transcripts/227/01768.txt tick 4142 (lines 80696-80709): the cave lands the player on (2455, 10393) facing
   // south and adds Brundt 9279 at (2453, 10393); ticks 4145-4152 both walk eight tiles south, to (2455, 10385) and
   // (2453, 10385), and Typhor's "Humans!" opens on tick 4153. Brundt keeps (2453, 10385) through the Typhor fight; the
@@ -870,6 +917,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     JORM_PHASE_STARTED.delete(player);
     TYPHOR_AFTERMATH.delete(player);
     TYPHOR_AFTERMATH_TIMED.delete(player);
+    EXILE_SCENE_PLAYERS.delete(player);
+    PRISON_ENTRY_STAGED.delete(player);
+    TYPHOR_AFTERMATH_STAGED.delete(player);
     // A logout during the prison walk would otherwise save the run setting switched off.
     if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
     const tracked = trackedNpcs.get(player);
@@ -879,7 +929,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       }
       trackedNpcs.delete(player);
     }
-    if (Scenes.get(player)?.name === MARKET_SCENE_NAME) Scenes.end(player, true);
+    if (Scenes.get(player)?.name === MARKET_SCENE_NAME || Scenes.get(player)?.name === EXILE_SCENE_NAME) Scenes.end(player, true);
     marketFights.delete(player);
   }
 
@@ -950,6 +1000,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     syncTracked(player, "vritra", { id: VRITRA, ...PRISON_VRITRA, z: 0, wanderRadius: 0 });
     // 9295 is the non-attackable Typhor; 9296 carries the Attack option.
     syncTracked(player, "typhor", { id: TYPHOR_2, ...PRISON_TYPHOR, z: 0, wanderRadius: 0 });
+    // The bound Jormungand (9289, no Attack option) stands over his generals until the aftermath
+    // rebuilds him as the attackable 9291 (tick 4142; ensureJormungand swaps him in).
+    syncTracked(player, "jormungand", { id: THE_JORMUNGAND, ...PRISON_JORMUNGAND, z: 0, wanderRadius: 0, face: 1 });
     ensurePrisonBrundt(player, PRISON_BRUNDT);
   }
 
@@ -1081,6 +1134,83 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     player.getPacketSender().sendCameraReset();
   }
 
+  /** A real client player (a stub player's packets cannot carry a scene). */
+  function realPlayer(player) {
+    return typeof player?.getSession === "function";
+  }
+
+  /**
+   * The exile report's cutscene (action 3GZ_6N): fade out, restage the longhall in a market copy with
+   * Brundt 9265, Agnar 9273 and the onlookers, hold the captured cameras while the talk plays, then
+   * fade out and land back on the real tile as the sentence ends (ticks 1585-1635).
+   */
+  function startExileCutscene(player, event) {
+    if (!realPlayer(player) || EXILE_SCENE_PLAYERS.has(player)) return false;
+    EXILE_SCENE_PLAYERS.add(player);
+    Scenes.fade(player, true);
+    event.wait = (resume) => {
+      Scenes.later(player, EXILE_LAND_TICKS, () => openExileScene(player));
+      Scenes.later(player, EXILE_CAMERA_TICKS, () => {
+        if (Scenes.get(player)?.name === EXILE_SCENE_NAME) Scenes.camera(player, EXILE_CAMERA[0], EXILE_CAMERA[1]);
+      });
+      Scenes.later(player, EXILE_FADE_IN_TICKS, () => Scenes.fade(player, false));
+      Scenes.later(player, EXILE_FACE_TICKS, () => faceExileCast(player));
+      Scenes.later(player, EXILE_CAMERA_TWO_TICKS, () => cameraExileThree(player));
+      Scenes.later(player, EXILE_RESUME_TICKS, resume);
+    };
+    return true;
+  }
+
+  function openExileScene(player) {
+    if (player.isDyingReturn?.() === true) return;
+    const scene = Scenes.open(player, EXILE_SCENE_NAME, MARKET_BOUNDS, {
+      multi: false,
+    }, { instance: { sourceChunk: MARKET_SOURCE_CHUNK, size: 13 }, at: EXILE_PLAYER_TILE, exit: EXILE_EXIT });
+    Scenes.controls(player, true, true);
+    Scenes.face(player, [2659, 3670]);
+    const brundt = Scenes.actor(scene, NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_7, [2659, 3670, 0], [2657, 3670]);
+    const agnar = Scenes.actor(scene, NpcIdentifiers.AGNAR_2, [2659, 3659, 0], [2659, 3674]);
+    for (const [id, x, y] of EXILE_ONLOOKERS) Scenes.actor(scene, id, [x, y, 0], [x, y - 1]);
+    scene.brundt = brundt;
+    scene.agnar = agnar;
+    Scenes.later(scene, 1, () => Scenes.walk(agnar, [2659, 3660, 0]));
+    Scenes.later(scene, 6, () => Scenes.walk(agnar, [2659, 3666, 0]));
+    Scenes.later(scene, EXILE_BACKSTOP_TICKS, () => endExileCutscene(player));
+  }
+
+  /** Tick 1592: the player and Brundt turn south as Agnar comes in; the camera slides west (move only). */
+  function faceExileCast(player) {
+    const scene = Scenes.get(player);
+    if (scene?.name !== EXILE_SCENE_NAME) return;
+    Scenes.face(player, [2658, 3669]);
+    if (scene.brundt?.isRegistered?.()) Scenes.face(scene.brundt, [2659, 3669]);
+    const move = Scenes.tileFor(player, [EXILE_CAMERA_TWO_MOVE[0], EXILE_CAMERA_TWO_MOVE[1], 0]);
+    player.getPacketSender().sendCameraMoveTo(move.getX(), move.getY(), EXILE_CAMERA_TWO_MOVE[2], { rate: 9, rate2: 0 });
+  }
+
+  /** Tick 1594: the camera swings north of Agnar as he reaches the player. */
+  function cameraExileThree(player) {
+    if (Scenes.get(player)?.name !== EXILE_SCENE_NAME) return;
+    Scenes.camera(player, EXILE_CAMERA_THREE[0], EXILE_CAMERA_THREE[1], { rate: 9, rate2: 0 });
+  }
+
+  /**
+   * Past "Leave at once...": fade out, drop the staged longhall at the exit tile (2658, 3669), then
+   * fade back in with the camera and controls restored (ticks 1632-1635).
+   */
+  function endExileCutscene(player) {
+    if (!Scenes.get(player) || !EXILE_SCENE_PLAYERS.delete(player)) return;
+    Scenes.fade(player, true);
+    Scenes.later(player, EXILE_END_DELAY_TICKS, () => {
+      if (Scenes.get(player)?.name !== EXILE_SCENE_NAME) return;
+      Scenes.place(player, EXILE_EXIT);
+      Scenes.end(player, false, { release: false });
+      Scenes.controls(player, false);
+      player.getPacketSender().sendCameraReset();
+      Scenes.fade(player, false);
+    });
+  }
+
   /** 30 points: stage 85, Brundt calls for the boat and the arrow points at it; the fight stays up until then. */
   function finishMarketFight(player) {
     const fight = marketFightOf(player);
@@ -1093,6 +1223,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function handleSceneEnd(player, scene, logout) {
+    if (scene?.name === EXILE_SCENE_NAME) {
+      EXILE_SCENE_PLAYERS.delete(player);
+      Scenes.closeFade(player);
+      return;
+    }
     if (scene?.name !== MARKET_SCENE_NAME) return;
     marketFights.delete(player);
     player.getPacketSender().clearHintArrow();
@@ -1572,6 +1707,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       case "3GZ_6N":
         if (BRUNDT_NPC_IDS.has(event.npcId) && stageOf(player) < STAGE_EXILED) {
           setStage(player, STAGE_EXILED);
+          // The staged longhall plays from here (ticks 1585-1635); a stub player keeps the plain talk.
+          startExileCutscene(player, event);
         }
         return;
       case "0vNIwJ":
@@ -2043,6 +2180,27 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
     if (BRUNDT_NPC_IDS.has(npcId) && text.startsWith("Leave at once. Do not attempt")) {
       if (stageOf(player) < STAGE_EXILED) setStage(player, STAGE_EXILED);
+      if (Scenes.get(player)?.name === EXILE_SCENE_NAME) event.after = () => endExileCutscene(player);
+      return;
+    }
+
+    // Agnar's first line arrives held, with no continue, while he runs in (ticks 1591-1601).
+    if (text === "Chieftain Brundt!" && Scenes.get(player)?.name === EXILE_SCENE_NAME && !EXILE_AGNAR_HELD.has(player)) {
+      EXILE_AGNAR_HELD.add(player);
+      event.holdTicks = EXILE_AGNAR_HOLD_TICKS;
+      return;
+    }
+
+    // The prison entry ends on Brundt's charge (tick 4157): controls and camera come back as the
+    // stage turns to 100 and Typhor becomes attackable.
+    if (text.startsWith("With me ") && text.includes("Let's kill these foul beasts!")) {
+      if (PRISON_ENTRY_STAGED.has(player)) event.after = () => releasePrisonEntry(player);
+      return;
+    }
+
+    // The aftermath ends on the Jormungand's challenge (tick 4245): the fight phase takes over.
+    if (text.startsWith("You will not defeat us this day!")) {
+      if (TYPHOR_AFTERMATH_STAGED.has(player)) event.after = () => releaseTyphorAftermath(player);
       return;
     }
 
@@ -2307,6 +2465,19 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   function enterPrison(player) {
     if (stageOf(player) < STAGE_PRISON) setStage(player, STAGE_PRISON);
     TYPHOR_AFTERMATH.delete(player);
+    // The staged entry (ticks 4139-4145): fade out on the click, cutscene controls two ticks on,
+    // landing on the third. A logout inside the fade leaves the player outside the cave at stage
+    // 100, and entering again restages it.
+    const staged = realPlayer(player) && !typhorDead(player) && !PRISON_ENTRY_STAGED.has(player);
+    if (staged) {
+      PRISON_ENTRY_STAGED.add(player);
+      Scenes.fade(player, true);
+      Scenes.later(player, PRISON_ENTRY_CONTROLS_TICKS, () => Scenes.controls(player, true, true));
+    }
+    Scenes.later(player, staged ? PRISON_ENTRY_FADE_TICKS : 0, () => landInPrison(player, staged));
+  }
+
+  function landInPrison(player, staged) {
     player.moveTo(PRISON_LANDING);
     player.setPositionToFace(PRISON_LANDING_FACING);
     let brundt = null;
@@ -2318,19 +2489,71 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     } else if (!jormungandDead(player)) {
       ensureJormungand(player);
     }
+    if (staged) {
+      player.getPacketSender().sendSong(PRISON_ENTRY_MUSIC);
+      Scenes.later(player, PRISON_ENTRY_CAMERA_TICKS, () => {
+        if (PRISON_ENTRY_STAGED.has(player)) Scenes.camera(player, PRISON_ENTRY_CAMERA[0], PRISON_ENTRY_CAMERA[1]);
+      });
+      Scenes.later(player, PRISON_ENTRY_WALK_TICKS, () => {
+        if (!PRISON_ENTRY_STAGED.has(player)) return;
+        Scenes.fade(player, false);
+        const sender = player.getPacketSender();
+        sender.sendCameraLookAt(PRISON_ENTRY_LOOK[0], PRISON_ENTRY_LOOK[1], PRISON_ENTRY_LOOK[2], { rate: 1, rate2: 0 });
+      });
+      Scenes.later(player, PRISON_ENTRY_BACKSTOP_TICKS, () => releasePrisonEntry(player));
+    }
     // The recorded walk is one tile a tick, so the player walks rather than runs, as the scene sets it.
     const wasRunning = player.isRunningReturn?.() === true;
     Scenes.later(player, PRISON_ENTRY_WALK_TICKS, () => {
       if (wasRunning) PRISON_WALK_RUN.add(player);
       player.setRunning?.(false);
       player.getMovementQueue().reset();
+      // The scene's own walk runs under the cutscene hold, as live's does (ticks 4145-4152).
+      if (staged) player.getMovementQueue().setBlockMovement(false);
       Scenes.walk(player, PRISON_WALK_TO);
       if (brundt?.isRegistered?.()) Scenes.walk(brundt, [PRISON_BRUNDT.getX(), PRISON_BRUNDT.getY(), 0]);
     });
     Scenes.later(player, PRISON_ENTRY_SCENE_TICKS, () => {
       if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
+      if (staged) player.getMovementQueue().setBlockMovement(true);
       playScene(player, BRUNDT_ISLAND_PRISON, "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison");
     });
+  }
+
+  /** The entry cutscene's end (tick 4163): camera and controls back, Typhor's Attack option with them. */
+  function releasePrisonEntry(player) {
+    if (!PRISON_ENTRY_STAGED.delete(player)) return;
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+  }
+
+  /**
+   * The aftermath rebuild (ticks 4196-4201): fade out as Typhor falls, reopen high over the cast,
+   * then retarget at the bound Jormungand. Released by the Jormungand's last line or his first hit.
+   */
+  function stageTyphorAftermath(player) {
+    if (!realPlayer(player) || TYPHOR_AFTERMATH_STAGED.has(player)) return;
+    TYPHOR_AFTERMATH_STAGED.add(player);
+    Scenes.fade(player, true);
+    Scenes.later(player, 2, () => {
+      if (!TYPHOR_AFTERMATH_STAGED.has(player)) return;
+      Scenes.controls(player, true, true);
+      Scenes.camera(player, TYPHOR_AFTERMATH_CAMERA[0], TYPHOR_AFTERMATH_CAMERA[1]);
+    });
+    Scenes.later(player, 3, () => { if (TYPHOR_AFTERMATH_STAGED.has(player)) Scenes.fade(player, false); });
+    Scenes.later(player, 14, () => {
+      if (!TYPHOR_AFTERMATH_STAGED.has(player)) return;
+      const sender = player.getPacketSender();
+      sender.sendCameraLookAt(TYPHOR_AFTERMATH_LOOK[0], TYPHOR_AFTERMATH_LOOK[1], TYPHOR_AFTERMATH_LOOK[2], { rate: 1, rate2: 0 });
+    });
+    Scenes.later(player, 400, () => releaseTyphorAftermath(player));
+  }
+
+  function releaseTyphorAftermath(player) {
+    if (!TYPHOR_AFTERMATH_STAGED.delete(player)) return;
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+    Scenes.closeFade(player);
   }
 
   // ==========================================================================
@@ -2658,6 +2881,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (stageOf(player) === STAGE_TYPHOR_DEAD) {
       // A fight begun before the cutscene finished: Vritra and Bakuna are gone by then (startTyphorAftermath).
       TYPHOR_AFTERMATH.delete(player);
+      releaseTyphorAftermath(player);
       setStage(player, STAGE_JORMUNGAND_PHASE);
     }
   }
@@ -2752,6 +2976,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       player.setAttribute(TYPHOR_DEAD_ATTRIBUTE, true);
       setStage(player, STAGE_TYPHOR_DEAD);
       ensureJormungand(player);
+      stageTyphorAftermath(player);
       playScene(player, THE_JORMUNGAND, "island-of-stone-the-jormungand");
       startTyphorAftermath(player); // no-op when his death animation already started it
       TYPHOR_AFTERMATH_TIMED.delete(player);

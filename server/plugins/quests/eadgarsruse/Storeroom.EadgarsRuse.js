@@ -28,8 +28,11 @@ const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 const { blockSoundIdsFor } = require("../../combat/BlockSounds.PlayerHitSounds");
 
 const PLANE = 0;
-/** Covers every loop tile and the two tiles a guard looks ahead. */
-const STOREROOM = Object.freeze({ minX: 2846, minY: 10070, maxX: 2868, maxY: 10096 });
+/** The storeroom's own tiles: the room of the crates, and the way in with its door's tile. The corridor outside is in neither. */
+const STOREROOM = Object.freeze([
+  Object.freeze({ minX: 2850, minY: 10074, maxX: 2864, maxY: 10092 }),
+  Object.freeze({ minX: 2863, minY: 10085, maxX: 2869, maxY: 10092 }),
+]);
 const WAKE_TILE = Object.freeze([2865, 10088]);
 const MAX_DAMAGE = 6;
 
@@ -82,11 +85,9 @@ const CHATBOX_UID = (162 << 16) | 568;
 const sign = (value) => (value > 0 ? 1 : value < 0 ? -1 : 0);
 
 function inStoreroom(location) {
-  return (
-    location.getZ() === PLANE &&
-    location.getX() >= STOREROOM.minX && location.getX() <= STOREROOM.maxX &&
-    location.getY() >= STOREROOM.minY && location.getY() <= STOREROOM.maxY
-  );
+  const x = location.getX(), y = location.getY();
+  return location.getZ() === PLANE &&
+    STOREROOM.some(({ minX, minY, maxX, maxY }) => x >= minX && x <= maxX && y >= minY && y <= maxY);
 }
 
 /**
@@ -327,7 +328,7 @@ module.exports = function attachStoreroom(api) {
 
   class GoutweedStoreroom extends core.Area {
     constructor() {
-      super([new core.Boundary(STOREROOM.minX, STOREROOM.maxX, STOREROOM.minY, STOREROOM.maxY, PLANE)]);
+      super(STOREROOM.map(({ minX, minY, maxX, maxY }) => new core.Boundary(minX, maxX, minY, maxY, PLANE)));
     }
 
     process(mobile) {

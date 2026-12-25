@@ -349,6 +349,40 @@ for (const [kind, { ticks, begin }] of Object.entries(KINDS)) {
   });
 }
 
+test("a caught player moved to the corridor outside the locked door stays there; one on the door's own tile is still woken", async () => {
+  for (const [name, { begin, ticks }] of Object.entries(KINDS)) for (let on = 0; on < ticks - 2; on++) {
+    for (const [tile, there] of [[[2868, 10080], true], [[2860, 10070], true], [[2869, 10084], true], [[2869, 10085], false]]) await each(async (t) => {
+      const f = await begin(t, {});
+      h.ticks(f, on);
+      f.player.moveTo(new h.core.Location(...tile, 0));
+      h.ticks(f, 8);
+      assert.deepEqual(at(f), there ? tile : DOOR, `${name}, ${on} ticks on, ${tile}`);
+      assert.equal(mounted(f, FADE), false);
+    });
+  }
+});
+
+test("the storeroom is every tile inside its walls and none of the corridor's", () => {
+  const { inStoreroom } = require("../plugins/quests/eadgarsruse/Storeroom.EadgarsRuse")._test;
+  const { RegionManager, Location } = h.core;
+  const within = ([x, y]) => x >= 2840 && x <= 2880 && y >= 10060 && y <= 10100;
+  /** Every tile that can be walked to from here with the doors shut. */
+  const reached = (from) => {
+    const seen = new Set([String(from)]), queue = [from];
+    for (const [x, y] of queue) for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
+      const next = [x + dx, y + dy];
+      if (seen.has(String(next)) || !within(next) || !RegionManager.canMove(x, y, ...next, 0, 1, 1, null)) continue;
+      seen.add(String(next));
+      queue.push(next);
+    }
+    return queue;
+  };
+  const inside = [...reached(DOOR), ...reached(BY_CRATE.slice(0, 2))], outside = reached([2869, 10084]);
+  assert.ok(inside.length > 150 && outside.length > 60, `${inside.length}, ${outside.length}`);
+  for (const [x, y] of inside) assert.ok(inStoreroom(new Location(x, y, 0)), `${x},${y}`);
+  for (const [x, y] of outside) assert.ok(!inStoreroom(new Location(x, y, 0)), `${x},${y}`);
+});
+
 test("two players are caught each by themselves", async (t) => {
   const one = spotted(t), other = player(t, { stage: 100, at: [2857, 10086, 0] });
   watch(other);

@@ -435,6 +435,16 @@ test("a character an amount refuses can be taken back in the middle of a word", 
     assert.deepEqual([line(), field()], ["1000", "1000"]);
 }));
 
+test("a letter changed into one the prompt refuses can be corrected in the middle of the word", () => phoneChat(({ keyboard, vars, compose, change, commit, field, line }) => {
+    vars.set(5, 2).set(216, 12);
+    keyboard.show("", 12);
+    compose("e");
+    compose("\u00e9"); // empties the prompt, which is still the same one
+    change("el");
+    commit();
+    assert.deepEqual([line(), field()], ["el", "el"]);
+}));
+
 test("a prompt that closes in the middle of a word leaves the unsent message alone", () => phoneChat(({ keyboard, vars, compose, change, commit, frame, field, line }) => {
     vars.set(335, "hello ").set(5, 2).set(216, 12);
     keyboard.show("", 12);

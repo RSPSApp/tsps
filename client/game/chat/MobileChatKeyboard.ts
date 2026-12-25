@@ -104,7 +104,7 @@ export class MobileChatKeyboard {
         if (!this.open || !input) return;
         const { prompt, text } = this.gameLine();
         // Another prompt in the place of the last one starts empty.
-        const switched = prompt !== this.seen.prompt || (prompt && !text && !!this.seen.text && !!this.line);
+        const switched = prompt !== this.seen.prompt || (prompt && !text && !!this.seen.text && this.line[0] === this.seen.text[0]);
         if (this.composing && !this.entered) {
             if (switched) {
                 // Only what the word gets from here on is for this line.

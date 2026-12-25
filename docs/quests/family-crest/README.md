@@ -63,6 +63,12 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
 - **Caleb after his piece** (385-392): "Hello again. I'm just putting the finishing touches to my masterful
   salad." and a menu "Uh.. what happened to the rest of the crest?" / "Good luck with that then." From stage
   4 he asks where Avan is until you have found him (394).
+- **A lost piece** (the Wiki; no public recording): Caleb gives his again from stage 4; Avan gives his again once the player has had
+  Johnathon's, as the line "In hindsight, it seems I was right. I will give you the real piece now..." is continued (that moment is
+  ours). Neither does while the piece, or the crest, is carried, banked, on the ground, in a grave or at Death's Office.
+  Dimintheis's gauntlets go by the same rule, though a death destroys them (Wiki, Items kept on death), so he has them back then.
+  On live the pieces are at Death's Office after a death (rsprox.com e36febb5 ticks 5468-5536). With a full pack the item lies at the player's feet (ours). Chronozon drops another
+  piece while one lies on the ground.
 - **Boot** keeps the quest's three-option menu at stages 6 and 7 (816: the gold answer again at 7); no recording talks
   to him later, so from 8 his own page plays. "Hello short
   person." ends the talk during the quest (797-798).

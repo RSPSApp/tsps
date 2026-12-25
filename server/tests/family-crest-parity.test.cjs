@@ -91,6 +91,8 @@ const STEPS = [
   ["the crest", "DIMINTHEIS", S.CURED, ["FAMILY_CREST"], "You hand the crest over"],
   ["the crest in pieces", "DIMINTHEIS", S.CURED, CREST_PARTS, "You hand the crest pieces over"],
   ["the reward", "DIMINTHEIS", S.CURED, ["FAMILY_CREST"], "They can also be granted extra powers"],
+  ["Avan's lost piece", "AVAN", S.CURED, ["CREST_PART_2", "CREST_PART_3"], "In hindsight, it seems I was right.", ["I have lost the fragment you gave me..."]],
+  ["Caleb's lost piece", "CALEB", S.AVAN_PIECE, ["CREST_PART"], "Caleb hands over his crest piece", ["I have lost the piece you gave me."]],
   ["the lost gauntlets", "DIMINTHEIS", S.COMPLETE, [], "Here you go.", ["Other", "Yes please."]],
   ["an imbue", "AVAN", S.COMPLETE, ["STEEL_GAUNTLETS"], "That sounds good, improve them for me.", ["That sounds good, improve them for me."], null, "That sounds good, improve them for me."],
 ];
@@ -572,4 +574,100 @@ test("8a4df274 t1438-1440: a door the levers keep shut answers the tick after th
     if (!f.player.getLocation().equals(from)) stepped = f.tick;
   }
   assert.deepEqual([texts(f), f.tick - stepped], [["This door is locked."], 1]);
+});
+
+// --- What the player has lost -----------------------------------------------------------------------------
+
+/** What the player's grave and Death's Office hold. */
+function put(f) {
+  const stored = { player: f.player, grave: null, office: [] };
+  h.PM.emitCustomEvent("gravestones:state", stored);
+  return stored;
+}
+/** A real death, among three whips that it keeps; the player comes back to where they were. */
+function die(f) {
+  const from = f.player.getLocation().clone();
+  for (let i = 0; i < 3; i++) give(f, I.ABYSSAL_WHIP);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.tick(f);
+  assert.equal(f.player.isDyingReturn(), true, "a real death");
+  for (let i = 0; i < 40 && (f.player.isDyingReturn() || f.player.busy()); i++) h.tick(f);
+  f.player.moveTo(from);
+  h.ticks(f, 3);
+}
+function bury(f, id) {
+  give(f, id);
+  die(f);
+  assert.ok(put(f).grave?.items.some((entry) => entry.id === id), "the grave has it");
+}
+/** Every place a thing can be without being lost, and how it gets there. */
+const KEPT = {
+  carried: (f, id) => f.player.getInventory().add(new h.core.Item(id, 1), false),
+  banked: (f, id) => f.player.getBank(0).add(new h.core.Item(id, 1), false),
+  "on the ground": (f, id) => h.core.ItemOnGroundManager.registers(f.player, new h.core.Item(id, 1)),
+  "in a gravestone": bury,
+  "at Death's Office": (f, id) => {
+    bury(f, id);
+    h.PM.emitCustomEvent("gravestones:expire", { player: f.player });
+    assert.ok(put(f).office.some((entry) => entry.id === id), "the office has it");
+  },
+};
+const AVANS_QUESTION = "Greetings again, adventurer. How are you doing on retrieving the crest pieces?";
+
+/** What the talk comes to first: its next line or menu after `line`. */
+async function answerTo(f, npc, line) {
+  await until(f, npc, line);
+  await h.continueLine(f);
+  return h.shown(f)?.text;
+}
+
+test("the Wiki (Crest part): Avan's lost piece comes back once Johnathon's is had, and only if it is lost", async (t) => {
+  const { f, npc } = await reach(t, STEPS.find(([name]) => name === "Avan's lost piece"));
+  assert.equal(count(f, I.CREST_PART), 0);
+  await h.continueLine(f);
+  assert.equal(count(f, I.CREST_PART), 1);
+  assert.equal(await answerTo(f, npc, AVANS_QUESTION), "I am still working on it.", "not twice");
+  for (const [where, keep] of Object.entries(KEPT)) {
+    const g = actor(t, { at: beside(NPC.AVAN), stage: S.CURED, items: [I.CREST_PART_2, I.CREST_PART_3] });
+    keep(g, I.CREST_PART);
+    assert.equal(await answerTo(g, h.spawn(g, ...NPC.AVAN), AVANS_QUESTION), "I am still working on it.", where);
+  }
+  const handed = actor(t, { at: beside(NPC.AVAN), stage: S.CURED });
+  handed.player.setAttribute("family-crest:crest-handed", true);
+  assert.equal(await answerTo(handed, h.spawn(handed, ...NPC.AVAN), AVANS_QUESTION), "I am still working on it.", "with Dimintheis, in the crest");
+  const early = actor(t, { at: beside(NPC.AVAN), stage: S.CURED, items: [I.CREST_PART_2] });
+  await h.talk(early, h.spawn(early, ...NPC.AVAN));
+  assert.equal(h.shown(early).text, "Where did you say I could find your brother Johnathon again?", "before Johnathon's piece");
+});
+
+test("Caleb's piece and Dimintheis's gauntlets are not lost while they lie somewhere; the gauntlets never go to a grave", async (t) => {
+  const has = "You must have them yourself somewhere.";
+  for (const [where, keep] of Object.entries(KEPT)) {
+    const f = actor(t, { at: beside(NPC.CALEB), stage: S.AVAN_PIECE });
+    keep(f, I.CREST_PART_2);
+    assert.equal(await answerTo(f, h.spawn(f, ...NPC.CALEB), "How are you doing getting the crest pieces?"), "I am still working on it.", where);
+    if (where.includes("grave") || where.includes("Office")) continue;
+    const g = actor(t, { at: beside(NPC.DIMINTHEIS), stage: S.COMPLETE });
+    keep(g, I.STEEL_GAUNTLETS);
+    assert.equal((await until(g, h.spawn(g, ...NPC.DIMINTHEIS), has, ["Other"])).who, "Dimintheis", where);
+  }
+  // The Wiki (Items kept on death): steel gauntlets are never kept and leave no trace, so after a death they are his to give back.
+  const dead = actor(t, { at: beside(NPC.DIMINTHEIS), stage: S.COMPLETE, items: [I.STEEL_GAUNTLETS] });
+  dead.player.setAttribute("family-crest:gauntlets", I.STEEL_GAUNTLETS);
+  die(dead);
+  assert.equal(put(dead).grave, null);
+  await until(dead, h.spawn(dead, ...NPC.DIMINTHEIS), "Here you go.", ["Other", "Yes please."]);
+  await h.continueLine(dead);
+  assert.equal(count(dead, I.STEEL_GAUNTLETS), 1);
+});
+
+test("a lost piece handed to a full pack lies at the player's feet, and is not lost again", async (t) => {
+  for (const [name, id] of [["Avan's lost piece", 779], ["Caleb's lost piece", 780], ["the lost gauntlets", 778]]) {
+    const { f, npc } = await reach(t, STEPS.find(([step]) => step === name));
+    while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().add(new h.core.Item(I.BRONZE_DAGGER, 1), false);
+    await h.continueLine(f);
+    assert.deepEqual([count(f, id), ground(f, id).length], [0, 1], name);
+    if (name === "Avan's lost piece") assert.equal(await answerTo(f, npc, AVANS_QUESTION), "I am still working on it.");
+  }
 });

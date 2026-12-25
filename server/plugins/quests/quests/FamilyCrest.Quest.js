@@ -30,7 +30,8 @@
  */
 module.exports = function registerFamilyCrestQuest(api) {
   const { Skill, CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, questNamed, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questNamed, questStartMessage, giveReward } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const PAGE = "Family Crest";
 
@@ -78,6 +79,7 @@ module.exports = function registerFamilyCrestQuest(api) {
   const AVAN_BOOT_LINE = /^Unfortunately he has apparently returned to his home, somewhere under Ice Mountain/;
   const BOOT_GOLD_LINE = /^High quality gold eh\?/;
   const JOHNATHON_POISON_LINE = /^The\.\.\. poison\.\.\. it is all\.\.\. too much/;
+  const AVAN_REAL_PIECE_LINE = /^In hindsight, it seems I was right\. I will give you the real piece now/;
   const DIMINTHEIS_LAST_LINE = /^They can also be granted extra powers/;
   const CALEB_FISH_EXCHANGE_MESSAGE_ID = "1xC7CR";
   const CALEB_PIECE_RETURN_MESSAGE_ID = "OvmzYQ";
@@ -151,9 +153,12 @@ module.exports = function registerFamilyCrestQuest(api) {
 
   const page = (p, variant) => ({ page: p, variant });
   const has = (player, itemId, quantity = 1) => player.getInventory().getAmount(itemId) >= quantity;
-  const owns = (player, itemId) => has(player, itemId)
-    || player.getEquipment().getAmount?.(itemId) > 0
-    || player.getBanks().some((bank) => (bank?.getAmount(itemId) ?? 0) > 0);
+  /**
+   * Whether the player has the piece nowhere: carried, banked, on the ground, in a grave or at Death's Office, by itself or in the
+   * crest, which may be in Dimintheis's hands already.
+   */
+  const lostPiece = (player, itemId, where) => player.getAttribute(CREST_HANDED_ATTRIBUTE) !== true
+    && !ownsAnywhere(api, player, itemId, where) && !ownsAnywhere(api, player, FAMILY_CREST, where);
 
   let quest;
 
@@ -251,6 +256,10 @@ module.exports = function registerFamilyCrestQuest(api) {
 
     if (son === "Avan") {
       if (has(player, FAMILY_CREST)) return page(PAGE, "avan-talking-to-avan-after-assembling-the-family-crest");
+      // The Wiki (Crest part, Trivia): Avan gives his piece again once the player has had Johnathon's.
+      if (stage >= STAGE_CURED_JOHNATHON && !lostPiece(player, JOHNATHON_CREST)) {
+        return page(PAGE, "avan-talking-to-avan-after-obtaining-all-crest-pieces");
+      }
       if (stage >= STAGE_AVAN_PIECE) return page(PAGE, "avan-talking-to-avan-after-getting-his-crest-piece");
       if (stage >= STAGE_SPOKEN_BOOT) {
         return page(PAGE, has(player, PERFECT_RING) && has(player, PERFECT_NECKLACE)
@@ -295,8 +304,8 @@ module.exports = function registerFamilyCrestQuest(api) {
     return picked ? talks.play(player, npcId, picked, undefined, npc) : false;
   }
 
-  /** The pairs the player still owns, carried, worn or banked. */
-  const ownedGauntlets = (player) => GAUNTLETS.filter((id) => owns(player, id));
+  /** The pairs the player still has, wherever they are. */
+  const ownedGauntlets = (player) => GAUNTLETS.filter((id) => ownsAnywhere(api, player, id));
 
   function answerCondition({ player, text, npcId }) {
     const value = String(text).toLowerCase();
@@ -327,13 +336,11 @@ module.exports = function registerFamilyCrestQuest(api) {
     if (value.includes("has all the fish")) return FISH.every((id) => has(player, id));
     // Live asks where Avan is until you have found him (tick 394, stage 4).
     if (value.includes("before finding avan")) return stage < STAGE_SPOKEN_AVAN;
-    // A piece in the bank is not lost: Caleb gives a second one only to a player who has none anywhere.
-    const lost = (id) => !owns(player, id) && !owns(player, FAMILY_CREST);
-    if (value.includes("player has the first piece")) return !lost(CALEB_CREST);
-    if (value.includes("player has lost the crest piece")) return lost(CALEB_CREST);
-    if (value.includes("player has all the crest pieces")) return CREST_PARTS.every((id) => has(player, id));
-    if (value.includes("player has lost avan's crest piece")) return lost(AVAN_CREST);
-    if (value.includes("player has lost the fragment")) return lost(JOHNATHON_CREST);
+    if (value.includes("player has the first piece")) return !lostPiece(player, CALEB_CREST);
+    if (value.includes("player has lost the crest piece")) return lostPiece(player, CALEB_CREST);
+    // Avan's page has these two as each other's opposite.
+    if (value.includes("player has all the crest pieces")) return !lostPiece(player, AVAN_CREST);
+    if (value.includes("player has lost avan's crest piece")) return lostPiece(player, AVAN_CREST);
     const handed = player.getAttribute(CREST_HANDED_ATTRIBUTE) === true;
     if (value.includes("crest isn't assembled")) return !handed && !has(player, FAMILY_CREST);
     if (value.includes("crest is assembled")) return handed || has(player, FAMILY_CREST);
@@ -408,6 +415,11 @@ module.exports = function registerFamilyCrestQuest(api) {
       after(event, () => { if (quest.getStage(player) === STAGE_SEEKING_AVAN) quest.setStage(player, STAGE_SPOKEN_GEM_TRADER); });
     } else if (AVAN_NPC_IDS.has(npcId) && AVAN_BOOT_LINE.test(text) && stage === STAGE_SPOKEN_GEM_TRADER) {
       after(event, () => { if (quest.getStage(player) === STAGE_SPOKEN_GEM_TRADER) quest.setStage(player, STAGE_SPOKEN_AVAN); });
+    } else if (AVAN_NPC_IDS.has(npcId) && AVAN_REAL_PIECE_LINE.test(text) && stage === STAGE_CURED_JOHNATHON) {
+      // Ours: the piece comes as the line is continued; the Wiki has no box for it.
+      after(event, () => {
+        if (quest.getStage(player) === STAGE_CURED_JOHNATHON && lostPiece(player, AVAN_CREST)) giveReward(player, AVAN_CREST);
+      });
     } else if (npcId === NpcIdentifiers.BOOT && BOOT_GOLD_LINE.test(text) && stage === STAGE_SPOKEN_AVAN) {
       before(event, () => { if (quest.getStage(player) === STAGE_SPOKEN_AVAN) quest.setStage(player, STAGE_SPOKEN_BOOT); });
     } else if (JOHNATHON_NPC_IDS.has(npcId) && JOHNATHON_POISON_LINE.test(text) && stage === STAGE_AVAN_PIECE) {
@@ -498,7 +510,7 @@ module.exports = function registerFamilyCrestQuest(api) {
 
   /** Whether Chronozon still owes the player Johnathon's piece. One left on the ground doesn't count: he drops another. */
   const needsJohnathonsPiece = (player) => quest.getStage(player) === STAGE_CURED_JOHNATHON
-    && !owns(player, JOHNATHON_CREST) && !owns(player, FAMILY_CREST);
+    && lostPiece(player, JOHNATHON_CREST, { ground: false });
 
   /**
    * Johnathon's piece lies there on the tick Chronozon starts to die, six ticks before his ashes, the killer's for good and
@@ -568,7 +580,7 @@ module.exports = function registerFamilyCrestQuest(api) {
       case CALEB_PIECE_RETURN_MESSAGE_ID:
         event.box = { items: [CALEB_CREST] };
         event.after = () => {
-          if (!owns(player, CALEB_CREST) && !owns(player, FAMILY_CREST)) player.getInventory().adds(CALEB_CREST, 1);
+          if (lostPiece(player, CALEB_CREST)) giveReward(player, CALEB_CREST);
         };
         return;
       case AVAN_JEWELLERY_MESSAGE_ID:
@@ -578,8 +590,8 @@ module.exports = function registerFamilyCrestQuest(api) {
           player.getInventory().deleteNumber(PERFECT_RING, 1);
           player.getInventory().deleteNumber(PERFECT_NECKLACE, 1);
           // Before the ids were put right Caleb gave 779; a save from then holds 779 as his piece, so Avan's is 780.
-          if (!owns(player, AVAN_CREST)) player.getInventory().adds(AVAN_CREST, 1);
-          else if (!owns(player, CALEB_CREST)) player.getInventory().adds(CALEB_CREST, 1);
+          if (!ownsAnywhere(api, player, AVAN_CREST)) player.getInventory().adds(AVAN_CREST, 1);
+          else if (!ownsAnywhere(api, player, CALEB_CREST)) player.getInventory().adds(CALEB_CREST, 1);
           quest.setStage(player, STAGE_AVAN_PIECE);
         };
         return;
@@ -642,7 +654,7 @@ module.exports = function registerFamilyCrestQuest(api) {
       if (talks.ended(event)) return;
       const lost = Number(player.getAttribute(GAUNTLETS_ATTRIBUTE)) || STEEL_GAUNTLETS;
       event.box = { items: [lost] };
-      if (ownedGauntlets(player).length === 0) player.getInventory().adds(lost, 1);
+      if (ownedGauntlets(player).length === 0) giveReward(player, lost);
       return;
     }
     const imbue = IMBUE_STEPS.get(stepId);

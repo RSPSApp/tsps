@@ -3,7 +3,7 @@
  * comments are its own. The words are the Wiki's transcript pages (Script.TheFeud.js), and what the recording never
  * chose follows the Wiki alone. "Ours" marks the few answers neither gives.
  */
-const { startTranscript, questStartMessage, giveReward } = require("../QuestRuntime");
+const { questStartMessage, giveReward } = require("../QuestRuntime");
 const { STAGE, GANG, URCHIN } = require("./State.TheFeud");
 const S = require("./Script.TheFeud");
 
@@ -98,7 +98,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     return [
       ...talk,
       npcSays("I have my reasons for not trading in Pollnivneach."),
-      playerSays("No, now hang on, this seems to me like one of the strangest quests I have ever been involved with. I can't believe that a businessman of your standing wouldn't know of a competitor, especially if that competitor was your own nephew!"),
+      // One line over two chatboxes, played as two: NpcDialogues turns a page without asking whether the talk is still on.
+      playerSays("No, now hang on, this seems to me like one of the strangest quests I have ever been involved with. I can't believe that a businessman of your standing wouldn't know of a competitor, especially if that competitor was"),
+      playerSays("your own nephew!"),
       playerSays("So why did you really send me to Pollnivneach? Was it out of concern for the townspeople? I doubt it, you'd sell your grandmother if you could get a good price for her. What was the real reason?"),
       npcSays("You wound me! Is it so hard to believe that this old man has a heart?"),
       playerSays("Surely you didn't do all this to sell me a fake beard and headpiece."),
@@ -753,7 +755,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   function rugMerchant(event) {
     const stage = stageOf(event.player);
     if (stage < STAGE.STARTED || stage > STAGE.CAMELS_WANTED) return false;
-    return startTranscript(api, event.player, event.npcId, S.PAGE, "asking-the-locals-talking-to-the-rug-merchant", undefined, event.npc ?? null);
+    return script.asWritten(event, "asking-the-locals-talking-to-the-rug-merchant");
   }
 
   return {

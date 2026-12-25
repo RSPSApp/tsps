@@ -4007,7 +4007,7 @@
             "searchHints": [
               "text:Mining"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "1969c9910eca609a9b8090cd4cdc48f8b52482fd",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -4057,14 +4057,30 @@
               {
                 "id": "connect-client-feedback",
                 "name": "Connect client feedback",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9979",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:74bcbb87b49448aa8f1a567ed7889d3c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 496",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Empty on a coal bag that keeps one piece (t505) says \"The coal bag still contains one piece of coal.\" (t506)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/74bcbb87b49448aa8f1a567ed7889d3c/?from=504&to=507"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "One coal bag line was compared. The wording for several pieces is the RuneLite Coal Bag plugin's, and the other Mining messages, sounds and animations were not compared with a recording here."
+                ]
               }
             ]
           }
@@ -22610,7 +22626,7 @@
             "searchHints": [
               "text:Cold War"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "1969c9910eca609a9b8090cd4cdc48f8b52482fd",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22636,14 +22652,31 @@
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9712",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:759e19c9f07b42fc8f25efd18449a23f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "On the iceberg \"That's crazy!\" (t3074) does not end the talk: Larry answers (t3077, t3085) and goes on to the plan to get closer to the penguins and infiltrate them (by t3093)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/759e19c9f07b42fc8f25efd18449a23f/?from=3065&to=3095"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only this branch of one talk was compared. The quest's other conversations were not.",
+                  "The quest stage change at the end of the talk is not in the ticks read."
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -56108,7 +56141,20 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1156",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-20",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: the room under Kruk's trapdoor is single-way: the multi-combat varbit 4605 is off on landing at 2509,9173 (t22491, t22627) and turns on a few tiles further in (t22519, t22632). It stays on through the first maniacal monkey cave, from 2316,9159 (t22644), until the player teleports away (t23609). Merged in #9970."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1156"
+                  }
+                ],
                 "uncovered": [],
                 "notes": "Wiki: Chapter II. Code: MonkeyMadnessII.Quest.js:1724-1751."
               },
@@ -59397,7 +59443,32 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "4143",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-05-17",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: healing totems (npc 12825) cast sequence 10828 seven ticks after they appear and every six ticks after that (13 totems, t293-747); projectile 2687 takes six ticks to land. Sol Heredit's totem keeps the same six ticks (t711-747), where ours follows the Wiki's seven. Merged in #7981."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4143"
+                  },
+                  {
+                    "id": "4127",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-05-14",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: Bees! (npc 12823): a swarm appears with sequence 10821 (t2764, t2940), steps every two ticks while it moves and stings with 10823. Reinforcements appear at 1823-1825,3120 (t439, t2825, t3001) and 1823,3092 (t865). Merged in #7981."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4127"
+                  }
+                ],
                 "uncovered": [
                   "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
                 ],
@@ -76199,7 +76270,32 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "806",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-19",
+                    "worldActivity": "Grid Master:Hueycoatl",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: Nex's pursuit: each of the 435 steps replayed in #7895 is in the recording, with a player on the step's target tile (t170-4604). docs/smart-pathing.md gives 434 of them as reproduced."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/806"
+                  },
+                  {
+                    "id": "807",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-20",
+                    "worldActivity": "Grid Master:Forestry",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: the same for all 437 replayed steps (t171-7562); docs/smart-pathing.md gives 430 as reproduced."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/807"
+                  }
+                ],
                 "uncovered": [
                   "Damage, max hits, accuracy, and RSPS-only/ours fallback details need qualifying normal-world verification."
                 ]
@@ -79958,7 +80054,32 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "799",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-19",
+                    "worldActivity": "Grid Master",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: Yama's pursuit: each of the 54 steps replayed in #7895 is in the recording, with a player on the step's target tile (t2104-5856). docs/smart-pathing.md gives 45 of them as reproduced."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/799"
+                  },
+                  {
+                    "id": "3285",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-16",
+                    "worldActivity": "Grid Master:Forestry",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: the same for all 25 replayed steps (t4161-7349); docs/smart-pathing.md gives 21 as reproduced."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3285"
+                  }
+                ],
                 "uncovered": [
                   "Duo aggro-switch lines and multiple contract modifiers (Shadow Crash phases 1-2, Oathplate/Harmony shadow pools, Shard/Glyphic/Divine/Familiar/Forfeit rules, custom pineapple-pizza contract) are not built yet."
                 ]
@@ -82524,7 +82645,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Raging_Echoes_League/Tasks",
           "implementedIn": [
-            "server/plugins/modes/LeagueTasks.plugin.js",
+            "server/plugins/modes/Tasks.LeagueMode.js",
             "server/plugins/modes/leaguetasks/Catalog.LeagueTasks.js",
             "server/plugins/modes/leaguetasks/Commands.LeagueTasks.js",
             "server/plugins/modes/leaguetasks/Common.LeagueTasks.js",
@@ -82650,7 +82771,7 @@
             "searchHints": [
               "text:Tasks"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "1969c9910eca609a9b8090cd4cdc48f8b52482fd",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -82688,14 +82809,32 @@
               {
                 "id": "implement-tasks-points-and-rewards",
                 "name": "Implement tasks, points and rewards",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "leagues",
-                "rsprox": [],
-                "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/6124",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "1098",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-15",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Eight easy tasks, each with its line and 10 points: Cry near a child (t14399), Bow near a quetzal (t14440), Salute next to a statue of Quoatlos (t15055) and Dance near a bard (t25555).",
+                      "Milk a Buffalo with sequence 11086 and sound 372 (t14571). Drink from a bird bath: the question t14893, sequence 10415 and sound 2401 t14895, the task t14897. Give Oli some Stew: used t15381, done t15383. Pet a Caique: sequences 12305 and 12306 t27020, the task t27022."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1098"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Eight easy tasks of Demonic Pacts were compared, each completed once. The other tasks were not, and many still have no trigger.",
+                  "How near is near enough is fitted to these completions; the recording does not show the limit."
+                ]
               },
               {
                 "id": "connect-league-interfaces",

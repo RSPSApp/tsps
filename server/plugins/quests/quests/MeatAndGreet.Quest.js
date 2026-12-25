@@ -46,6 +46,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const ownedCount = require("../meatandgreet/Kebabs.MeatAndGreet");
   const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
 
   const PAGE = "Meat and Greet";
@@ -223,6 +224,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
     return player.getInventory().getAmount(itemId);
   }
 
+  /** How many more of the kebabs Emelio is to hand over: none for one the player still has somewhere. */
+  function kebabsMissing(player) {
+    return Math.max(0, (stage(player) >= STAGE_LELIA_ATE ? 1 : 2) - ownedCount(api, player, LELIA_KEBAB_ITEM_ID));
+  }
+
   function freeSlots(player) {
     return player.getInventory().getFreeSlots();
   }
@@ -308,7 +314,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     if (current < STAGE_FIGHT) {
       // Quest Helper's getAnotherKebabFromEmelio leg applies once Lelia has eaten one:
       // the restock dialogue is the stage-10/14 "two test kebabs" variant.
-      return heldCount(player, LELIA_KEBAB_ITEM_ID) === 0
+      return kebabsMissing(player) > 0
         ? "making-the-ultimate-kebab-talking-to-emelio-after-receiving-the-two-test-kebabs"
         : "guerilla-marketing-talking-to-emilio-after-giving-leila-a-test-kebab";
     }
@@ -385,6 +391,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       const conditions = variantSteps("guerilla-marketing").filter((step) => step.type === "condition");
       return [steps[0], ...conditions.slice(0, -1), readyCheck(conditions.at(-1))];
     }
+    if (variant === "making-the-ultimate-kebab-talking-to-emelio-after-receiving-the-two-test-kebabs") return oneLost(steps);
     if (variant === "guerilla-marketing-talking-to-lelia-after-leaving-the-fortis-colosseum-but-before-killing-the-minotaur") {
       return [...steps.slice(0, -1), {
         type: "choice",
@@ -395,6 +402,16 @@ module.exports = function registerMeatAndGreetQuest(api) {
       }];
     }
     return steps;
+  }
+
+  /** The export has the kebab for a player who lost one inside the condition of a full pack, behind its end: it comes after it. */
+  function oneLost(steps) {
+    return steps.map((lost) => {
+      const full = lost.steps?.find((step) => step.id === "G_sGI4");
+      if (!full) return lost;
+      const end = full.steps.findIndex((step) => step.type === "end") + 1;
+      return { ...lost, steps: lost.steps.flatMap((step) => step === full ? [{ ...full, steps: full.steps.slice(0, end) }, ...full.steps.slice(end)] : [step]) };
+    });
   }
 
   /** Lelia's "ready?" menu, as captured: "I think so." beside "I need to prepare first." (split apart in the export). */
@@ -488,27 +505,31 @@ module.exports = function registerMeatAndGreetQuest(api) {
       case "PNqiJZ": case "pt89vQ":
         return freeSlots(player) > 0;
       case "xP8rLp":
-        return heldCount(player, TEST_KEBAB_ITEM_ID) === 0;
+        return ownedCount(api, player, TEST_KEBAB_ITEM_ID) === 0;
       case "yUPGB0":
-        return heldCount(player, TEST_KEBAB_ITEM_ID) > 0;
+        return ownedCount(api, player, TEST_KEBAB_ITEM_ID) > 0;
       case "3_tkee": case "iIEWvT":
         return freeSlots(player) < 2;
       case "r0O40y": case "pii5SL":
         return freeSlots(player) >= 2;
       case "V-2FC1":
-        return heldCount(player, LELIA_KEBAB_ITEM_ID) === 1;
+        return kebabsMissing(player) === 1;
       case "cL9ltx":
-        return heldCount(player, LELIA_KEBAB_ITEM_ID) === 0;
+        return kebabsMissing(player) === 2;
       case "iOngTK":
-        return heldCount(player, LELIA_KEBAB_ITEM_ID) >= 2;
+        return kebabsMissing(player) === 0;
       case "nfs5Ro":
         return CONNOISSEURS[npcId] ? !recipeCorrect(player) : null;
       case "qy1Uj2":
         return CONNOISSEURS[npcId] ? recipeCorrect(player) : null;
-      case "t1LsOv": case "TK2D06": case "Nf11kS":
+      case "t1LsOv": case "TK2D06":
         return heldCount(player, LELIA_KEBAB_ITEM_ID) === 0;
-      case "1Ji6Ve": case "6jK71j": case "6-kSjK":
+      case "1Ji6Ve": case "6jK71j":
         return heldCount(player, LELIA_KEBAB_ITEM_ID) > 0;
+      case "Nf11kS": // a lost one has the talk of its own (selectEmelio)
+        return false;
+      case "6-kSjK":
+        return true;
       default:
         return null;
     }
@@ -588,25 +609,30 @@ module.exports = function registerMeatAndGreetQuest(api) {
       return;
     }
     if (npcId === EMELIO_NPC_ID) {
+      // The pack is counted again as a box hands something over: it can fill up, or a lost kebab turn up, during the talk.
+      const handsOver = TEST_KEBAB_MESSAGES.has(stepId) || stepId === KEBABS_MESSAGE || RESTOCK_MESSAGES.has(stepId);
+      const handover = !handsOver ? 0 : TEST_KEBAB_MESSAGES.has(stepId) ? 1 - ownedCount(api, player, TEST_KEBAB_ITEM_ID) : kebabsMissing(player);
+      if (handsOver && (handover <= 0 || handover > freeSlots(player))) return talks.endAt(event);
       if (TEST_KEBAB_MESSAGES.has(stepId)) {
-        if (heldCount(player, TEST_KEBAB_ITEM_ID) === 0) player.getInventory().adds(TEST_KEBAB_ITEM_ID, 1);
+        player.getInventory().adds(TEST_KEBAB_ITEM_ID, handover);
         setSub(player, "testing", 1);
         player.setAttribute(FAILED_TEST_ATTRIBUTE, false);
       }
       if (TEST_KEBAB_STEP_IDS.has(stepId) || stepId === KEBABS_ACTION) event.handled = true;
       if (stepId === KEBABS_MESSAGE) {
-        player.getInventory().adds(LELIA_KEBAB_ITEM_ID, Math.max(0, 2 - heldCount(player, LELIA_KEBAB_ITEM_ID)));
+        player.getInventory().adds(LELIA_KEBAB_ITEM_ID, handover);
         advance(player, STAGE_KEBABS);
       }
-      if (RESTOCK_MESSAGES.has(stepId)) {
-        const target = stage(player) >= STAGE_LELIA_ATE ? 1 : 2;
-        player.getInventory().adds(LELIA_KEBAB_ITEM_ID, Math.max(0, target - heldCount(player, LELIA_KEBAB_ITEM_ID)));
-      }
+      if (RESTOCK_MESSAGES.has(stepId)) player.getInventory().adds(LELIA_KEBAB_ITEM_ID, handover);
       return;
     }
     if (CONNOISSEURS[npcId] && stepId === TASTE_STEP) {
+      // The one used on them, if it is still where it was; Talk-to takes any.
+      const slot = talks.noteOf(event)?.slot, pack = player.getInventory();
+      if (slot === undefined ? heldCount(player, TEST_KEBAB_ITEM_ID) === 0 : pack.getItems()[slot]?.getId() !== TEST_KEBAB_ITEM_ID) return talks.endAt(event);
       event.handled = true;
-      if (heldCount(player, TEST_KEBAB_ITEM_ID) > 0) player.getInventory().deleteNumber(TEST_KEBAB_ITEM_ID, 1);
+      if (slot === undefined) pack.deleteNumber(TEST_KEBAB_ITEM_ID, 1);
+      else pack.deleteAtSlot(slot, 1);
       eatKebab(player, event.npc);
       if (recipeCorrect(player)) {
         advance(player, STAGE_TESTED);
@@ -618,15 +644,15 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
     if (npcId === LELIA_NPC_ID) {
       if (stepId === LELIA_EATS_STEP && stage(player) === STAGE_KEBABS) {
-        // Without a kebab there is nothing to eat; the transcript's ready check then sends the
-        // player back to Emelio, whose restock dialogue covers the lost item.
-        if (heldCount(player, LELIA_KEBAB_ITEM_ID) === 0) return;
+        // Without a kebab there is nothing to eat: Emelio has more.
+        if (heldCount(player, LELIA_KEBAB_ITEM_ID) === 0) return talks.endAt(event);
         player.getInventory().deleteNumber(LELIA_KEBAB_ITEM_ID, 1);
         eatKebab(player, event.npc);
         advance(player, STAGE_LELIA_ATE);
       }
       if (stepId === ADVERT_STEP) {
         talks.endAt(event);
+        if (heldCount(player, LELIA_KEBAB_ITEM_ID) === 0) return; // gone since she asked
         // Returning to Lelia after she ate (stage 16) uses the short ready-check variant,
         // which has no "Yup..." line; agreeing there must still mark the advert ready.
         if (stage(player) === STAGE_LELIA_ATE) advance(player, STAGE_ADVERT);
@@ -648,10 +674,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   /** Using the test kebab on a connoisseur, as captured, plays the taste test like Talk-to does. */
   function handleItemOnNpc(event) {
-    const { player, itemId, npcId } = event;
+    const { player, itemId, npcId, slot } = event;
     if (itemId !== TEST_KEBAB_ITEM_ID || !CONNOISSEURS[npcId] || scenes.has(player) || stage(player) !== STAGE_RECIPE) return;
     event.handled = true;
-    talks.play(player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null);
+    talks.play(player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null, { slot });
   }
 
   function handleStartHook(event) {

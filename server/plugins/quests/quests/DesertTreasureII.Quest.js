@@ -2978,7 +2978,7 @@ module.exports = function registerDesertTreasureII(api) {
     ghorrock.fadeOut(p);
     nextTicks(p, 2, () => {
       p.getPacketSender().sendSong?.(DUKE.music.asylum);
-      showChapterTitle(p, "Duke Sucellus");
+      showChapterTitle(p, "Duke Sucellus", stillComing);
       nextTicks(p, 20, () => {
         area.enteringAsylum = false;
         // Teleported out or dead meanwhile: nothing more moves them, the gate plays the scene again, and the screen opens.
@@ -5121,11 +5121,29 @@ module.exports = function registerDesertTreasureII(api) {
       execute() { this.stop(); if (p.isRegistered()) p.getPacketSender().closeSubInterfaceMount(mount); }
     })());
   }
-  function showChapterTitle(p, text) {
+  /**
+   * A chapter's title on its black, for 13 ticks, the text for the first eight. It belongs to the scene the player is in: `here` says
+   * whether they still are (if not given: alive, and moved by nothing since the title opened). For a player who has left, the title
+   * closes at once; if they left before it opened, it doesn't, and the scene's own black clears. Only this title's layer is closed,
+   * never what took the overlay meanwhile.
+   */
+  function showChapterTitle(p, text, here = onTheWay(p)) {
+    if (!here()) return uncoverScreen(p, false);
     coverScreen(p);
     writeTitle(p, text);
-    nextTicks(p, 8, () => wipeTitle(p));
-    nextTicks(p, 13, () => p.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE));
+    const sender = p.getPacketSender(), mount = sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
+    let tick = 0;
+    // With a key of its own, as the ride: a TaskManager.cancelTasks(player) must not leave the black there.
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, {}); }
+      execute() {
+        if (p.isRegistered?.() === false || sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE) !== mount) return this.stop();
+        tick++;
+        if (tick < 13 && here()) return tick === 8 ? wipeTitle(p) : undefined;
+        this.stop();
+        sender.closeSubInterfaceMount?.(mount);
+      }
+    })());
   }
   function doubleItemStatement(p, firstItemId, secondItemId, text) {
     const { DialogueChainBuilder, DoubleItemStatementDialogue } = api.core;
@@ -6092,8 +6110,13 @@ module.exports = function registerDesertTreasureII(api) {
           return true;
         }
         // rsprox 1703:152877-153400: the reveal scene, then the lair at 2067,6370 with the boss lying there.
-        scarLive.leviathanReveal(p, () => enterLeviathanArea(p, { title: false, boss: false }),
-          () => showChapterTitle(p, "The Leviathan"), (area) => spawnRestingLeviathan(p, area));
+        let inLair = () => false;
+        const enterLair = () => {
+          const area = enterLeviathanArea(p, { title: false, boss: false });
+          inLair = onTheWay(p);
+          return area;
+        };
+        scarLive.leviathanReveal(p, enterLair, () => inLair() && showChapterTitle(p, "The Leviathan"), (area) => spawnRestingLeviathan(p, area));
         return true;
       }
       if (!p.getAttribute(SCAR_DEMONS_DEFEATED)) return p.sendMessage("The creatures fighting near the entrance still need to be dealt with.");
@@ -6283,7 +6306,7 @@ module.exports = function registerDesertTreasureII(api) {
       };
       nextTicks(p, first ? 3 : 2, () => {
         if (!first) return land();
-        showChapterTitle(p, "The Stranglewood");
+        showChapterTitle(p, "The Stranglewood", stillComing);
         nextTicks(p, 13, land);
       });
       return true;

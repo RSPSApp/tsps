@@ -113,10 +113,10 @@ module.exports = function registerLassar(api, ctx) {
     freeze(p, true);
     fade(p, true);
     minimap(p, true);
-    if (first) nextTicks(p, 3, () => showChapterTitle(p, "Lassar Undercity"));
     const onRope = aboard(p);
+    if (first) nextTicks(p, 3, () => showChapterTitle(p, "Lassar Undercity", onRope));
     nextTicks(p, timing.land, () => {
-      if (!onRope()) return first && fade(p, false);
+      if (!onRope()) return; // the title has opened the screen for them
       p.moveTo(new core.Location(ARRIVAL[0], ARRIVAL[1], 0));
       update(p, { entered: true, inShadow: false, sanity: 100 });
       if (first) fade(p, false);

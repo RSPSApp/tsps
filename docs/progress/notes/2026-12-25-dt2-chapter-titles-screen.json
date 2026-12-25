@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-25, branch fix/dt2-chapter-titles-screen: a chapter's title (The Stranglewood, Ghorrock Prison, Duke Sucellus, Lassar Undercity, The Whisperer, The Leviathan) and the black it stands on belong to the scene the player is in. For a player who teleports out, is moved elsewhere or dies under it, it closes on the next tick at the latest, and it no longer opens for one who has already left; before, it stayed over their screen for up to 13 ticks. It closes only its own layer: the first climb down to Lassar fades in on landing, and the black of the guard's ambush in Ghorrock Prison stays until its own end. A player who stays sees the titles on the same ticks as before. Checked by server/tests/dt2-chapter-title-screen.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js",
+    "server/plugins/quests/dt2/Lassar.DesertTreasureII.js",
+    "server/tests/dt2-chapter-title-screen.test.cjs"
+  ]
+}

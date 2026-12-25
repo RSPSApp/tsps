@@ -9,6 +9,8 @@
  *   the blisterwood tree's own line). The Wiki's fully grown Farming Guild redwood line is not done. The Draynor
  *   guard's tree answers for itself.
  * - A Clueless scroll read: "You attempt to make out the text, but it makes no sense whatsoever." (Wiki: Clueless scroll).
+ * - A swamp toad, Remove-legs: toad's legs in its slot, with the line in the filter (Wiki: Swamp toad (item) and its
+ *   26 July 2018 change). No recording of it was found, so there is no animation or sound.
  * - Purple sweets used on a ghast: nothing happens (rsprox 237/01149 tick 2130, "Nothing interesting happens.", the
  *   generic answer). The ghast-sweets league task is awarded when a ghast rots the sweets, by NatureSpirit.
  * Each emits "novelty:used" { player, use }.
@@ -126,9 +128,21 @@ function readCluelessScroll({ player }) {
   player.sendMessage("You attempt to make out the text, but it makes no sense whatsoever.");
 }
 
+const TOAD_LEGS_LINE = "You pull the legs off the toad. Poor toad. At least they'll grow back.";
+
+function removeToadLegs({ player, itemId, slot }) {
+  const inventory = player.getInventory();
+  const toad = inventory.getItems()[slot];
+  if (toad?.getId() !== itemId) return;
+  // The legs keep the toad's meta, as an emptied container does: a preset toad (PvP presets) gives preset legs.
+  const meta = toad.getMeta?.();
+  inventory.setItem(slot, new core.Item(core.ItemIdentifiers.TOADS_LEGS, 1, meta ? JSON.parse(JSON.stringify(meta)) : undefined)).refreshItems();
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, TOAD_LEGS_LINE);
+}
+
 module.exports = {
   name: "NoveltyUses",
-  description: "Consuming Saradomin's light, a gold ring in the Volcanic Forge and a herring on the Grand Tree.",
+  description: "Consuming Saradomin's light, a gold ring in the Volcanic Forge, a herring on the Grand Tree and pulling a swamp toad's legs off.",
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
@@ -139,6 +153,7 @@ module.exports = {
     for (const herring of ["Raw herring", "Herring"]) api.onItemOnObject(herring, "Tree Door", herringOnGrandTree, { noted: false });
     api.onItemOnObject(herringOnTree, { noted: false });
     api.onItemAction("Clueless scroll", { Read: readCluelessScroll });
+    api.onItemAction("Swamp toad", { "Remove-legs": removeToadLegs });
     api.onNpcDialogueCondition(pontsCondition);
   },
 };

@@ -469,8 +469,8 @@ test("t556-643: the curator's statuette option once the notes are read; stage 3 
   await h.continueLine(f);
   const menu = h.shown(f);
   assert.equal(menu.who, "menu");
-  assert.ok(menu.text.includes("I'm looking for a statuette recovered from the city of Uzer."), menu.text);
-  assert.ok(!menu.text.includes("Fossil Island"), "Talk about Fossil Island. is after Bone Voyage only");
+  assert.equal(menu.text, "I'm looking for a statuette recovered from the city of Uzer.|Have you any interesting news?|Do you know where I could find any treasure?|How do I get a medallion?",
+    "rsprox.com db46b082 tick 1033, and the other three runs");
   await h.choose(f, "I'm looking for a statuette recovered from the city of Uzer.");
   assert.equal(h.shown(f).text, "I'm looking for a statuette recovered from the city of Uzer.");
   assert.equal(stage(f), S.PORTAL, "not yet: the question is still open");
@@ -479,6 +479,18 @@ test("t556-643: the curator's statuette option once the notes are read; stage 3 
   assert.equal(stage(f), S.STATUETTE);
   const said = await play(f, null, ["Well, I, er, just want it."]);
   assert.equal(said.at(-1), "Curator Haig Halen: Well, you can't have it! This museum never lets go of its treasures.");
+});
+
+test("t558: after Bone Voyage the curator's statuette option is second, after Fossil Island, with the statuette lost too", async (t) => {
+  for (const [value, attributes] of [[S.PORTAL, {}], [S.STATUETTE, { [A.RETRIEVED]: true }]]) {
+    const f = actor(t, { stage: value, tile: [3257, 3446, 0], attributes: { [A.LETTER]: 3, ...attributes } });
+    const voyage = h.quest("bone_voyage");
+    voyage.setStage(f.player, voyage.completionValue);
+    await h.talk(f, h.spawn(f, CURATOR, [3258, 3447, 0]));
+    await h.continueLine(f);
+    assert.deepEqual(h.shown(f).text.split("|").slice(0, 3),
+      ["Talk about Fossil Island.", "I'm looking for a statuette recovered from the city of Uzer.", "Have you any interesting news?"]);
+  }
 });
 
 test("before the notes the curator keeps his own conversation (no statuette option)", async (t) => {
@@ -498,26 +510,31 @@ test("before the notes the curator keeps his own conversation (no statuette opti
   assert.equal(after.active, false);
 });
 
+const NOTHING_OF_NOTE = "You attempt to pick the curator's pocket, but he doesn't have anything of note.";
+
 test("t649-653: Pickpocket at stage 3 steals the key with the recorded animation and sound; only once", async (t) => {
   const f = actor(t, { stage: S.PORTAL, tile: [3257, 3446, 0], attributes: { [A.LETTER]: 3 } });
   const curator = h.spawn(f, CURATOR, [3258, 3447, 0]);
   await h.talk(f, curator, 3);
   h.ticks(f, 2);
-  assert.deepEqual(texts(f), ["The curator doesn't seem to have anything of value."]);
+  assert.deepEqual(texts(f), [NOTHING_OF_NOTE]);
+  assert.deepEqual(f.animations.map((a) => a.id), [881]);
+  assert.deepEqual(sounds(f), []);
   quest().setStage(f.player, S.STATUETTE);
   clear(f);
   await h.talk(f, curator, 3);
   assert.equal(count(f, I.DISPLAY_CABINET_KEY), 1);
   assert.deepEqual(f.animations.map((a) => a.id), [881]);
   assert.deepEqual(sounds(f), [[2581, 10]]);
-  // The Wiki's wording; the capture reads "You pick the curator's pocket and steal a key."
-  assert.deepEqual(h.shown(f), { who: "ItemStatementDialogue", text: "You steal a tiny key.", npcId: undefined });
+  assert.deepEqual(h.shown(f), { who: "ItemStatementDialogue", text: "You pick the curator's pocket and steal a key.", npcId: undefined });
   assert.deepEqual(boxItems(f), [I.DISPLAY_CABINET_KEY]);
   await h.continueLine(f);
   clear(f);
   await h.talk(f, curator, 3);
   h.ticks(f, 2);
   assert.equal(count(f, I.DISPLAY_CABINET_KEY), 1, "only one key");
+  assert.deepEqual(texts(f), [NOTHING_OF_NOTE]);
+  assert.deepEqual(f.animations.map((a) => a.id), [881]);
 });
 
 test("Pickpocket under 25 Thieving is refused and gives no key (Wiki requirement)", async (t) => {
@@ -922,7 +939,7 @@ test("a full inventory and a second click put no second notes or key on the floo
   const keysOnFloor = h.core.World.getItems().filter((g) => g?.getItem?.()?.getId?.() === I.DISPLAY_CABINET_KEY
     && g.getOwner() === key.player.getUsername());
   assert.equal(keysOnFloor.length, 1, "the first key is still on the floor, and no second");
-  assert.deepEqual(texts(key), ["The curator doesn't seem to have anything of value."], "no second key");
+  assert.deepEqual(texts(key), [NOTHING_OF_NOTE], "no second key");
 });
 
 test("once the statuette is in its alcove the key gives no other", async (t) => {

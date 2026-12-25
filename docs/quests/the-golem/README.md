@@ -98,7 +98,10 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   the statuette is placed (stage 4); Dig Site, Bone Voyage and Shield of Arrav ask `the-golem:curator-step`. "Talk about Fossil
   Island." leads to "I've got some questions regarding Fossil Island." and its own menu (561-576).
 - **Pickpocket** (649-651): animation 881, synth sound 2581 with delay 10, the key and an item box. No XP.
-  Before stage 3: "The curator doesn't seem to have anything of value." (Wiki).
+  With nothing to take (before stage 3, or the key owned) the same animation, no sound, and "You attempt to pick the
+  curator's pocket, but he doesn't have anything of note." (rsprox.com `db46b082` tick 1063 with the key held;
+  `8904ca58` tick 1079 with the quest not started). His menu has the statuette option first, or second after "Talk
+  about Fossil Island." (558; `db46b082` 1033).
 - **The case** 24626 (665-761): Study opens vm_timeline 534 with model 25576, then 25568 with the stolen line
   (670, 680). Open with the key gives the statuette and varbit 355 at once, and the item box two ticks later
   (676-679). The key on the emptied case gives another the same way (758-761). The statuette on the golem
@@ -143,21 +146,18 @@ the run orb and an emote.
 
 The Wiki's wording is kept; the capture says:
 
-- Pickpocketing the curator: "You pick the curator's pocket and steal a key." (651, and local 1001607). The
-  Wiki's "You steal a tiny key." is used.
 - Crushing the mushroom: "You crush the mushroom and create some black dye." (1309, and local 1001607). The
   Wiki's "You crush the mushroom and pour the juice into a vial." is used.
 - Three obvious slips in the Wiki transcript are corrected to the capture (as Rum Deal's start prompt was):
   the start prompt's "Yes."/"No." (Wiki "Yes"/"No", tick 26), Elissa's "I wrote"/"That" (Wiki "AI wrote",
   a lower-case "that", ticks 375-376), and "The golem's skull shuts automatically." (Wiki "golems", tick 1442).
-- The curator's menu lists the statuette option second (558). The Wiki's order, fourth, is kept.
 - Entering the throne room, live sends the music unlock before "You step into the portal." (1195); ours after
   (the region music system).
 
 ## Not covered
 
 - Ours (no source): the Crafting refusals for the repair and the program, the full-inventory refusal at the
-  throne, the curator's line once the key has been taken, the skull shutting a tick after the implement
+  throne, the skull shutting a tick after the implement
   when no program is carried (Wiki: it shuts; the delay is not recorded), Elissa's letter option hidden until
   the letter is read, the letter read before the start moving nothing, and the key giving no statuette once
   one is in its alcove.

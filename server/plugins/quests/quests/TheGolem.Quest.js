@@ -583,6 +583,16 @@ module.exports = function registerTheGolemQuest(api) {
   }
 
   const LETTER_OPTION = "I found a letter in the desert with your name on.";
+  const STATUETTE_OPTION = "I'm looking for a statuette recovered from the city of Uzer.";
+
+  /** The curator's statuette option leads his menu (all four runs, rsprox.com db46b082 tick 1033), after "Talk about Fossil Island." where he has that. */
+  function orderCuratorMenu(notice) {
+    const option = notice.options.find((entry) => entry.text === STATUETTE_OPTION);
+    if (!option) return;
+    const others = notice.options.filter((entry) => entry !== option);
+    others.splice(others.findIndex((entry) => FOSSIL_ISLAND_OPTION_IDS.has(entry.id)) + 1, 0, option);
+    notice.options = others;
+  }
 
   /** Ticks 1934 and 1940: after the quest Elissa's menu is "What do you do here?|What is this place?|Sorry, I need to go." */
   function handleMenu(notice) {
@@ -592,6 +602,7 @@ module.exports = function registerTheGolemQuest(api) {
       endTalk(notice.player);
       return;
     }
+    if (notice.npcId === CURATOR_NPC_ID) orderCuratorMenu(notice);
     if (notice.npcId !== ELISSA_NPC_ID) return;
     // Ours before the letter is read (no capture talks to her then); tick 1934 after the quest.
     if (!quest.isComplete(notice.player) && letterProgress(notice.player) >= LETTER_READ) return;
@@ -912,8 +923,10 @@ module.exports = function registerTheGolemQuest(api) {
   function pickCuratorPocket(event) {
     const { player } = event;
     if (stageOf(player) !== STAGE_FIND_STATUETTE || ownsKey(player)) {
-      // Ours past the statuette step: the Wiki's line for the step before it.
-      player.sendMessage("The curator doesn't seem to have anything of value.");
+      // rsprox.com db46b082 tick 1063 (the key held) and 8904ca5819b044e3a71bbc038469772a tick 1079 (The Golem not
+      // started), without a sound. The Wiki's "The curator doesn't seem to have anything of value." is in no recording.
+      player.performAnimation(new Animation(SEQ_PICKPOCKET));
+      player.sendMessage("You attempt to pick the curator's pocket, but he doesn't have anything of note.");
       return;
     }
     if (level(player, Skill.THIEVING) < THIEVING_LEVEL) {
@@ -924,9 +937,8 @@ module.exports = function registerTheGolemQuest(api) {
     player.performAnimation(new Animation(SEQ_PICKPOCKET));
     player.getPacketSender().sendSound(SOUND_PICK, 1, 10);
     giveOrDrop(player, CABINET_KEY_ITEM_ID);
-    // The capture's box reads "You pick the curator's pocket and steal a key." (tick 651, and local
-    // recording 1001607); the Wiki transcript's wording is kept.
-    itemBox(player, CABINET_KEY_ITEM_ID, "You steal a tiny key.");
+    // The box's words in all four runs (db46b082 tick 1060); the Wiki has "You steal a tiny key."
+    itemBox(player, CABINET_KEY_ITEM_ID, "You pick the curator's pocket and steal a key.");
   }
 
   /** Wiki: only one copy of the key can be obtained. */

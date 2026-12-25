@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: picking the curator's pocket reads \"You pick the curator's pocket and steal a key.\"; with nothing to take, the player tries with the same animation and is told \"You attempt to pick the curator's pocket, but he doesn't have anything of note.\"; and his statuette option leads the menu, after \"Talk about Fossil Island.\" where that is there. Before, the first two had the Wiki's words, the second no animation, and the option was fourth. Recorded in four whole runs on rsprox.com (db46b08213964334883a408cc92786b7 ticks 1033, 1060 and 1063) and, with the quest not started, in 8904ca5819b044e3a71bbc038469772a tick 1079. Verified by server/tests/the-golem-capture.test.cjs. Task statuses unchanged."
+}

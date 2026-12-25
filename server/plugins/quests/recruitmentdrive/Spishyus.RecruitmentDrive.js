@@ -9,6 +9,8 @@
 //     chicken_attack 355. rd_room1_initiated (670) is set with the first. Each item has a left
 //     varbit (680 fox, 682 chicken, 684 grain: 0 on the left pile, 1 not) and a right one (681,
 //     683, 685: 1 on the right pile); the multilocs 7275-7283 read them.
+//     The sound, the turn to the pile and 670 come on the tick the player gets there; the pile's varbit and
+//     the item a tick later (rsprox.com 832af650e6ca474db5aba69fa37c5778 ticks 5420-5421, 5545-5546).
 //   - Taking a worn item off puts it on the pile of the side the player stands on (wolf_attack2
 //     910, chicken_hit 357, put_down 2739). With all three on the right the room is passed:
 //     rd_room1_complete (659) and "Congratulations! You have solved this room's puzzle!".
@@ -43,7 +45,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   const byItem = new Map(CARGO.map((cargo) => [cargo.item, cargo]));
   const byLoc = new Map(CARGO.flatMap((cargo) => [[cargo.leftLoc, [cargo, "left"]], [cargo.rightLoc, [cargo, "right"]]]));
 
-  /** Player -> { where: { fox, chicken, grain }: "left" | "worn" | "right", crossing } for the room. */
+  /** Player -> { where: { fox, chicken, grain }: "left" | "worn" | "right", crossing, lifting } for the room. */
   const rooms = new WeakMap();
 
   function state(player) {
@@ -51,7 +53,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   }
 
   function enter(player) {
-    rooms.set(player, { where: { fox: "left", chicken: "left", grain: "left" }, crossing: false });
+    rooms.set(player, { where: { fox: "left", chicken: "left", grain: "left" }, crossing: false, lifting: null });
     const lines = course.lines(course.variant(V_ENTER));
     course.speak(player, lines.map((line, index) => {
       const entry = line.player ? { player: line.player } : { npc: NPC, text: line.text };
@@ -101,14 +103,31 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     const entry = byLoc.get(objectId);
     if (!room || !entry || room.crossing) return false;
     const [cargo, pile] = entry;
-    if (room.where[cargo.key] !== pile) return true;
+    if (room.lifting || room.where[cargo.key] !== pile) return true;
     const sender = player.getPacketSender();
     if (sender.getVarbit(INITIATED_VARBIT) === 0) sender.sendVarbit(INITIATED_VARBIT, 1);
-    room.where[cargo.key] = "worn";
-    sender.sendVarbit(pile === "left" ? cargo.left : cargo.right, pile === "left" ? 1 : 0);
-    wear(player, cargo);
     sender.sendSound(cargo.take, 255, 0);
+    // A walk on this tick leaves the cargo on its pile. Ours: no public recording walks off here.
+    const lifting = room.lifting = { from: player.getLocation().clone() };
+    course.later(player, 1, () => {
+      if (room.lifting !== lifting) return;
+      room.lifting = null;
+      if (state(player) === room && player.getLocation().equals(lifting.from)) lift(player, room, cargo, pile);
+    }, () => {
+      if (room.lifting === lifting) room.lifting = null;
+    });
     return true;
+  }
+
+  function onWalk({ player }) {
+    const room = state(player);
+    if (room) room.lifting = null;
+  }
+
+  function lift(player, room, cargo, pile) {
+    room.where[cargo.key] = "worn";
+    player.getPacketSender().sendVarbit(pile === "left" ? cargo.left : cargo.right, pile === "left" ? 1 : 0);
+    wear(player, cargo);
   }
 
   function putDown(event) {
@@ -143,7 +162,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     const { player } = event;
     const room = state(player);
     if (!room) return false;
-    if (room.crossing || course.isPassed(player, ROOM)) return true;
+    if (room.crossing || room.lifting || course.isPassed(player, ROOM)) return true;
     if (carriedGrams(player) > MAX_GRAMS) {
       course.say(player, course.lines(course.variant(V_HEAVY)).map((line) => ({ player: line.player ?? line.text })));
       return true;
@@ -189,6 +208,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   for (const name of ["Fox", "Chicken", "Grain"]) api.onObjectInteraction(name, { "Pick-up": pickUp });
   api.onObjectInteraction("Precarious bridge", { Cross: cross });
   api.onCanUnequip(putDown);
+  api.onWalkRoute(onWalk);
 
   return { CARGO, rooms };
 };

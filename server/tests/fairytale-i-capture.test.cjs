@@ -415,12 +415,10 @@ test("the grove at 70: the Gate Keeper, the box, the sidestep and synth 1107, th
   assert.equal(tanglefoot.getLocation().getX() - copyTile.getX(), 2375 - 2396, "where it first shows, relative to 2396,4379");
   // Only magic secateurs: anything else lands 0s, and a melee swing says so (1001455 ticks 3033, 3037).
   const hit = (weapon) => {
-    f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, weapon ? new h.core.Item(weapon, 1) : null);
-    const hits = [{ damage: 7, setDamage(value) { this.damage = value; } }];
-    const pending = { getAttacker: () => f.player, getHits: () => hits, updateTotalDamage() {}, getCombatType: () => h.core.CombatType.MELEE };
-    h.PM.emitNpcHitModify(tanglefoot, pending);
+    f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(weapon ?? -1, weapon ? 1 : 0));
+    const pending = new h.core.PendingHit(f.player, tanglefoot, h.core.CombatFactory.MELEE_COMBAT, { damage: 7, delay: 0, rollAccuracy: false });
     h.PM.emitCustomEvent("combat:hit-queued", { player: f.player, target: tanglefoot, hit: pending });
-    return hits[0].damage;
+    return pending.getTotalDamage();
   };
   const from = f.messages.length;
   assert.equal(hit(null), 0);

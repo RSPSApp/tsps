@@ -42,6 +42,14 @@ export abstract class CombatMethod {
         return true;
     }
 
+    /**
+     * The style whose experience the damage pays, or null for the hit's own. The Voidwaker's special is a melee blow
+     * in everything else, but pays Magic (Wiki).
+     */
+    public experienceType(): CombatType | null {
+        return null;
+    }
+
     public canAttack(character: Mobile, target: Mobile): boolean {
         return true;
     }

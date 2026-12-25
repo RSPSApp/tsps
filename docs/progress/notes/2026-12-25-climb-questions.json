@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-25, branch fix/climb-questions: the middle of a flight asks which way in live's recorded words, and a player-owned house's staircase too (docs/climbing.md has the recordings, and which of the 32 such locs have none). Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/one-way-climbs.test.cjs"
+  ]
+}

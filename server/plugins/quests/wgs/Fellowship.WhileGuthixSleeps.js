@@ -92,13 +92,14 @@ function startInterrogation(p,startedOn){
  function removeActors(p){for(const n of actors.get(p)||[])api.removeNpc(n);actors.delete(p);}
  function mapChange({player}){
   removeActors(player);sync(player);
-  const s=stage(player),l=player.getLocation(),spawns=[];
-  if((l.getX()>>6)===46&&(l.getY()>>6)===52&&s>=220&&s<=900){
+  // Told of a map square once, at its edge: the whole square counts, from whichever side it was entered.
+  const s=stage(player),l=player.getLocation(),spawns=[],inSquare=(x,y)=>(l.getX()>>6)===x&&(l.getY()>>6)===y;
+  if(inSquare(46,52)&&s>=220&&s<=900){
    spawns.push([IDRIA,2989,3343,0],[AKRISAE,2989,3342,0],[THAERISK,2990,3342,0],[SILIF,2990,3343,0]);
    if(s>=250)spawns.push([s>=620?13548:CAPTIVE,2987,3343,0]);
    if(s>=280&&s<320)spawns.push([DRUID,2963,3338,3]);
-  }else if(s===230&&l.getX()>=3070&&l.getX()<=3110&&l.getY()>=3220&&l.getY()<=3270)spawns.push([SPY,3096,3248,0],[OUTSIDER,3088,3251,0]);
-  else if(s===210&&l.getX()>=2630&&l.getX()<=2675&&l.getY()>=3475&&l.getY()<=3515)spawns.push([WOOD_IDRIA,2657,3504,0]);
+  }else if(s===230&&inSquare(48,50))spawns.push([SPY,3096,3248,0],[OUTSIDER,3088,3251,0]);
+  else if(s===210&&inSquare(41,54))spawns.push([WOOD_IDRIA,2657,3504,0]);
   if(spawns.length)actors.set(player,spawns.map(([id,x,y,z])=>api.spawnNpc({id,x,y,z,wanderRadius:0,owner:player,ownerOnly:true})));
  }
  class MercenaryBattle extends PrivateArea{

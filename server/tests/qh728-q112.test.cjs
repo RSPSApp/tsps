@@ -205,6 +205,7 @@ function harness() {
   const npcInteraction = new Map();
   const npcDeaths = [];
   const npcHitModify = [];
+  const npcImmune = new Map();
   const npcs = [];
   const spawn = definition => {
     const npc = {
@@ -235,6 +236,7 @@ function harness() {
     onObjectInteraction: handler => objectInteraction.push(handler),
     onNpcDeath: handler => npcDeaths.push(handler),
     onNpcHitModify: handler => npcHitModify.push(handler),
+    onNpcImmune: (ids, handler) => ids.forEach(id => npcImmune.set(id, handler)),
     onPlayerLogin: noop,
     onPlayerLogout: noop,
     onCustomEvent: (key, handler) => (events[key] ??= []).push(handler),
@@ -252,7 +254,7 @@ function harness() {
   require('../plugins/skills/EnchantJewellery.plugin.js').register(enchantApi);
   return {
     api, events, variants, conditions, itemOnObject, itemOnItem, spellOnItem, itemActions,
-    objectInteraction, npcInteraction, npcDeaths, npcHitModify, npcs,
+    objectInteraction, npcInteraction, npcDeaths, npcHitModify, npcImmune, npcs,
     quest: runtime.getRegisteredQuests().at(-1),
     emit(key, event) { (events[key] ?? []).forEach(handler => handler(event)); },
     castOnItem(player, itemId, spellName = 'Lvl-2 Enchant', slot = null) {
@@ -775,27 +777,25 @@ test('Ranis rejects the Rod of Ivandis and only accepts the Ivandis flail', () =
   const p = makePlayer();
   h.player = p;
   h.quest.setStage(p, 150);
-  const part = { damage: 10, setDamage(value) { this.damage = value; } };
-  const hit = {
-    parts: [part],
-    total: 10,
-    getAttacker: () => ({ isPlayer: () => true, getAsPlayer: () => p }),
-    getHits: () => hit.parts,
-    getTotalDamage: () => hit.total,
-    updateTotalDamage: () => { hit.total = hit.parts.reduce((sum, entry) => sum + entry.damage, 0); },
-  };
+  const attacker = { isPlayer: () => true, getAsPlayer: () => p };
   const npc = { getId: () => 8244, getHitpoints: () => 400, getMaxHitpoints: () => 400 };
+  // As a hit is rolled he is asked (a 0 that pays nothing when immune); what he says comes as it lands.
+  const strike = () => {
+    const part = { damage: 10, setDamage(value) { this.damage = value; } };
+    const hit = { getAttacker: () => attacker, getHits: () => [part], getTotalDamage: () => part.damage, updateTotalDamage() {} };
+    const event = { npc, hit, attacker, combatType: 'melee', immune: false };
+    h.npcImmune.get(8244)(event);
+    if (event.immune) part.damage = 0;
+    h.npcHitModify.forEach(handler => handler({ npc, hit }));
+    return part.damage;
+  };
 
   p.setWeapon(ITEM.ROD);
-  h.npcHitModify.forEach(handler => handler({ npc, hit }));
-  assert.equal(part.damage, 0, 'rod damage is zeroed against Ranis');
+  assert.equal(strike(), 0, 'the rod does nothing to Ranis');
   assert.ok(p.messages.some(text => text.includes('only be harmed by the Ivandis flail')));
 
-  part.damage = 10;
-  hit.total = 10;
   p.setWeapon(ITEM.FLAIL);
-  h.npcHitModify.forEach(handler => handler({ npc, hit }));
-  assert.equal(part.damage, 10, 'flail damage passes');
+  assert.equal(strike(), 10, 'flail damage passes');
   assert.equal(p.attrs.get('quest.taste_of_hope.ranis.hp'), 390);
 });
 

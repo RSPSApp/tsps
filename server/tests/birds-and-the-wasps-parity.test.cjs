@@ -10,6 +10,8 @@ const NPC = { BEA: 3216, SWARM: 16475, KILLER_SWARM: 16478 };
 const ITEM = { HAT: 34777, STING: 34779, KILLER_STING: 34781, NET: 10010, REPELLENT: 28 };
 const VAR = { WASP_1: 16841, KILLER_1: 16844 };
 const SOUND = { FLY: [818, 819], ENRAGE: 12856, SPRAY: 1277 };
+/** The model on the completion scroll (153:5). */
+const SCROLL_ITEM = (153 << 16) | 5;
 const NET_THROW = 6606, MESBOX = 115;
 let core, Skill;
 
@@ -255,4 +257,21 @@ test("a scene holds the area sounds at the player's own volume (t2702, t2738)", 
     const sent = (id) => f.calls.slice(from).filter((call) => call.name === "sendConfig" && call.args[0] === id).map((call) => call.args[1]);
     assert.deepEqual([sent(AREA_SOUND.OVERRIDE), sent(AREA_SOUND.OVERRIDDEN)], [[volume, 0], [1, 0]]);
   }
+});
+
+// --- The end --------------------------------------------------------------------------------------------
+
+test("the completion scroll shows the insect net at zoom 400 on 78,128 (t3665)", async (t) => {
+  const f = actor(t, 50, { at: [BEA_AT[0] + 1, BEA_AT[1], 0] });
+  const bea = h.spawn(f, NPC.BEA, BEA_AT), placed = [];
+  const sender = f.player.getPacketSender(), place = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (...args) => { placed.push(args); return place(...args); };
+  await h.talk(f, bea);
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "Happy to be a part of it!");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 55);
+  const item = f.calls.findLast((call) => call.name === "sendItemOnInterfaces" && call.args[0] === SCROLL_ITEM);
+  assert.deepEqual(item?.args, [SCROLL_ITEM, ITEM.NET, 400]);
+  assert.deepEqual(placed, [[SCROLL_ITEM, 78, 128]]);
 });

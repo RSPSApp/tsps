@@ -58,6 +58,9 @@ module.exports = function registerTheBirdsAndTheWaspsQuest(api) {
     ],
     otherRewards: ["Ability to hunt wasps and", "honey buzzards", "Ability to fletch wasp darts"],
     scrollItemId: ITEM.NET,
+    // The net's size and place on the scroll (rsprox.com 40b873ba t3665).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     journalAsSent: true,
     buildJournal: (player) => journal.build(player),
     onReward: grantReward,

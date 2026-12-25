@@ -224,6 +224,23 @@ const WINDOWS = {
   "an amount prompt": [(p) => { p.setEnteredAmountAction({ execute() {} }); p.getPacketSender().sendEnterAmountPrompt("How many?"); }, waiting.amount],
   "a name prompt": [(p) => { p.setEnteredSyntaxAction({ execute() {} }); p.getPacketSender().sendEnterInputPrompt("Who?"); }, waiting.name],
 };
+// Answer before the next task tick can see the prompt. The replacement's own action must still run.
+async function answerPrompt(f, kind) {
+  const p = f.player, answers = [], action = { execute: (value) => answers.push(value) };
+  if (kind === "amount") {
+    p.setEnteredAmountAction(action);
+    p.getPacketSender().sendEnterAmountPrompt("How many?");
+    await f.connection.dispatch([{ type: "dialogue_amount", amount: 5 }]);
+  } else {
+    p.setEnteredSyntaxAction(action);
+    p.getPacketSender().sendEnterInputPrompt("Who?");
+    await f.connection.dispatch([{ type: "dialogue_input", value: "test" }]);
+  }
+  f.connection.processTurnPackets();
+  assert.deepEqual(answers, [kind === "amount" ? 5 : "test"]);
+  assert.equal(waiting[kind](p), false);
+}
+
 const OTHERS = {}; // whose the lone boxes are
 const lone = (group, send) => [(p) => p.getPacketSender().withChatboxOwner(OTHERS, () => send(p)),
   (p) => p.getPacketSender().getChatboxGroupId() === group && p.getPacketSender().getChatboxOwner() === OTHERS];
@@ -245,4 +262,4 @@ const progress = (f) => ({
   floor: h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).length,
 });
 
-module.exports = { h, PAGE, onPage, NOT_OURS, HERE, AWAY, N, I, TALKS, partners, setup, begin, answer, playTo, shove, WINDOWS, LONE_BOXES, OVER, items, progress };
+module.exports = { h, PAGE, onPage, NOT_OURS, HERE, AWAY, N, I, TALKS, partners, setup, begin, answer, playTo, shove, answerPrompt, WINDOWS, LONE_BOXES, OVER, items, progress };

@@ -11,8 +11,8 @@
  * so those options go the same way.
  */
 module.exports = function attachDialogue(api, osf) {
-  const { STAGE, NPC, ITEM, PAGE, state, has, add, take, amount } = osf;
-  const { startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { STAGE, NPC, ITEM, PAGE, state, has, owns, ownedCount, add, take, amount, talks } = osf;
+  const { questStartMessage } = require("../QuestRuntime");
 
   const A = "the-various-favours-are-asked-";
   const B = "heading-back-to-complete-the-favours-";
@@ -267,10 +267,15 @@ module.exports = function attachDialogue(api, osf) {
     return null;
   }
 
+  /** Players whose Talk-to is being looked at -> whether this quest's page is what it plays: the first plugin to name a section wins. */
+  const choosing = new WeakMap();
+
   function selectVariant(event) {
     const { player } = event;
     if (!player || passing.has(player)) return null;
-    return variantFor(player, idOf(event), state.getStage(player));
+    const variant = variantFor(player, idOf(event), state.getStage(player));
+    if (variant && choosing.has(player)) choosing.set(player, true);
+    return variant;
   }
 
   // ==========================================================================
@@ -474,7 +479,6 @@ module.exports = function attachDialogue(api, osf) {
   function handOver(event) {
     const { player, npc, option } = event;
     const npcId = event.npcId;
-    event.end = true;
     passing.add(player);
     try {
       const request = {
@@ -486,8 +490,9 @@ module.exports = function attachDialogue(api, osf) {
           return DECLINES.has(option) ? [] : steps;
         },
       };
+      talks.endAt(event);
+      event.end = true;
       api.emitCustomEvent("npc-dialogue:start", request);
-      if (!request.handled) player.getPacketSender().sendInterfaceRemoval();
     } finally {
       passing.delete(player);
     }
@@ -537,13 +542,13 @@ module.exports = function attachDialogue(api, osf) {
       return;
     }
     if (npcId === NPC.TINDEL && option === "Okay, here's 100 coins for another mattress..." && !has(player, ITEM.COINS, 100)) {
-      event.end = true;
+      talks.endAt(event);
       player.sendMessage(NOT_ENOUGH_COINS);
       return;
     }
     if (npcId === NPC.FARSIGHT && option === "Ok, I'll pay for them!") {
       if (!take(player, ITEM.COINS, 1000)) {
-        event.end = true;
+        talks.endAt(event);
         player.sendMessage(NOT_ENOUGH_COINS);
         return;
       }
@@ -856,8 +861,8 @@ module.exports = function attachDialogue(api, osf) {
     const { player } = event;
     if (state.getStage(player) !== STAGE.NOT_STARTED) return;
     if (!meetsRequirements(player)) {
+      talks.endAt(event);
       event.end = true;
-      player.getPacketSender().sendInterfaceRemoval();
       player.sendMessage(REQUIREMENTS_MESSAGE);
       return;
     }
@@ -873,29 +878,49 @@ module.exports = function attachDialogue(api, osf) {
     if (passing.has(player)) return false;
     const variant = variantFor(player, [...NPC.RANTZ][0], state.getStage(player));
     if (!variant) return false;
-    startTranscript(api, player, event.definition?.getId?.() ?? event.npcId, PAGE, variant, null, event.npc ?? null);
+    talks.play(player, idOf(event), variant, event.npc ?? null);
     return true;
   }
+
+  /**
+   * A Talk-to that plays the quest's page is started with an owner, so that its boxes are told from anyone else's and it can be
+   * ended for good (Talk.OneSmallFavour.js). One that would play another page is left as it is: nothing of it has started.
+   */
+  function ownTalk(event) {
+    const { player, npc, npcId, clickType, definition } = event;
+    if (event.handled || !player || definition?.getActions?.()?.[clickType - 1] !== "Talk-to" || !PARTNERS.has(definition.getName())) return;
+    if (passing.has(player) || !variantFor(player, idOf(event), state.getStage(player))) return;
+    choosing.set(player, false);
+    const request = { player, npc, npcId, handled: false, select: (steps) => (choosing.get(player) ? steps : []) };
+    if (talks.start(request)) event.handled = true;
+    choosing.delete(player);
+  }
+  const PARTNERS = new Set(["Yanni Salika", "Jungle forester", "Captain Shanks", "Brian", "Aggie", "Johanhus Ulsbrecht", "Fred the Farmer", "Seth Groats",
+    "Horvik", "Apothecary", "Tassie Slipcast", "Hammerspike Stoutbeard", "Dwarf gang member", "Sanfew", "Captain Bleemadge", "Arhein",
+    "Phantuwti Fanstuwi Farsight", "Tindel Marchant", "Wizard Cromperty", "Gnormadium Avlafrim"]);
 
   /** The blunt axe used on Bob (t767): his one line sends the player to Brian. The axe stays. */
   function axeOnBob(event) {
     const npcId = event.npcId ?? event.target?.getId?.();
     if (npcId !== NPC.BOB || event.itemId !== ITEM.BLUNT_AXE) return;
     event.handled = true;
-    startTranscript(api, event.player, npcId, PAGE, `${A}asking-brian-to-sharpen-the-axe-using-the-blunt-axe-on-bob-optional`, null, event.target ?? null);
+    talks.play(event.player, npcId, `${A}asking-brian-to-sharpen-the-axe-using-the-blunt-axe-on-bob-optional`, event.target ?? null);
   }
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:menu", adjustMenu);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:hook", handleHook);
+  // Through the talks' guard: silent for a player who has been moved away from the talk (Quest.js, osf.talks).
+  osf.talks.listen("npc-dialogue:menu", adjustMenu);
+  osf.talks.listen("npc-dialogue:choice", handleChoice);
+  osf.talks.listen("npc-dialogue:line", handleLine);
+  osf.talks.listen("npc-dialogue:action", handleAction);
+  osf.talks.listen("npc-dialogue:hook", handleHook);
   api.onNpcInteraction("Rantz", { "Talk-to": talkRantz });
   // At 280 with a lamp dropped or lost, Yanni gives it back (Rewards.returnLamps); otherwise his own talk.
   api.onNpcInteraction("Yanni Salika", { "Talk-to": (event) => !passing.has(event.player) && osf.returnLamps(event.player) });
   api.onItemOnNpc(axeOnBob);
+  // Once every plugin is in, so that one with an answer of its own to these NPCs comes first, whatever it is.
+  api.onServerStartup?.(() => api.onNpcInteraction(ownTalk));
 
   Object.assign(osf, { variantFor, pendingPart, handOver, swapCages, MESSAGES, CHOICE_STAGES, LINE_STAGES, LINE_GIFTS, LINE_ANIMATIONS });
 };

@@ -16,6 +16,7 @@
 module.exports = function registerOneSmallFavourQuest(api) {
   const { registerQuest, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { createHolds, createTalks, closeOwn } = require("../onesmallfavour/Talk.OneSmallFavour");
   const State = require("../onesmallfavour/State.OneSmallFavour");
   const { buildJournal } = require("../onesmallfavour/Journal.OneSmallFavour");
   const createIds = require("../onesmallfavour/Ids.OneSmallFavour");
@@ -50,22 +51,31 @@ module.exports = function registerOneSmallFavourQuest(api) {
     return true;
   }
 
-  /** Boxes shown outside a conversation, one after another: `{ text, items?, then? }`, `then` once it is continued. */
-  function boxes(player, list, index = 0) {
-    const entry = list[index];
+  /**
+   * Boxes shown outside a conversation, one after another: `{ text, items?, then? }`, `then` once it is continued. A player
+   * moved away while one is open, or with something else over it, gets no more of them (Talk.OneSmallFavour.js).
+   */
+  function boxes(player, list) {
+    const owner = {}, dialogues = player.getDialogueManager();
+    const hold = osf.holds.begin(player, { owner, ended: () => closeOwn(player, owner), live: () => dialogues.getOwner() === owner });
+    showBox(hold, list, 0);
+  }
+
+  function showBox(hold, list, index) {
+    const { player, owner } = hold, entry = list[index];
     if (!entry) {
-      player.getDialogueManager().reset?.();
-      player.getPacketSender().sendInterfaceRemoval();
-      return;
+      osf.holds.finish(hold);
+      return closeOwn(player, owner);
     }
     const [first, second] = entry.items ?? [];
     const shown = first === undefined ? new StatementDialogue(0, entry.text)
       : second === undefined ? new ItemStatementDialogue(0, first, entry.text)
         : new DoubleItemStatementDialogue(0, first, second, entry.text);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(shown).add(new ActionDialogue(1, { execute: () => {
+      if (osf.holds.lost(hold)) return osf.holds.end(hold);
       entry.then?.();
-      boxes(player, list, index + 1);
-    } })));
+      showBox(hold, list, index + 1);
+    } })), owner);
   }
 
   /** A player line the player cannot continue (the first cast's shocked lines, t5451-5452), said overhead as well. */
@@ -155,12 +165,19 @@ module.exports = function registerOneSmallFavourQuest(api) {
     get quest() { return quest; },
   };
 
+  /**
+   * Every talk, box, scene and tick's work of the quest ends for a player moved away from it, dead or teleporting, and when
+   * something else comes up in its place: what is still open goes on to nothing.
+   */
+  osf.holds = createHolds(api);
+  osf.talks = createTalks(api, PAGE, osf.holds);
   require("../onesmallfavour/Dialogue.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Lights.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Petra.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Vane.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Gang.OneSmallFavour")(api, osf);
   require("../onesmallfavour/Rewards.OneSmallFavour")(api, osf);
+  osf.talks.holdAll(); // last, after every unit's own listener
 
   function handleItemOnObject(event) {
     if (event.handled) return;

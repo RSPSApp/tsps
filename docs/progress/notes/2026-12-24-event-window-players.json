@@ -1,0 +1,12 @@
+{
+  "item": "Holiday & seasonal events/Halloween events",
+  "note": "2026-12-24, branch fix/leftover-event-endings: when the 2026 Halloween event ends while the Chemist's riddle is asked, the number box closes and an answer given later counts for nothing, also once the event runs again; a name box opened over it stays. The end of the 2025 Christmas event no longer closes the Blue Moon Inn bartender's usual conversation after his first menu. A player who is away with a random event while a seasonal event opens comes back beside its scenery, not into a tile it has closed in, and a reward without room in the inventory lands there with them. (Where the scenery stands on the tile itself, the random event sends them to Lumbridge, as before.) Verified by server/tests/event-window-players.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/seasonal/Dialogue.AllTrickNoTreats.js",
+    "server/plugins/world/seasonal/Dialogue.ChristmasDinner.js",
+    "server/plugins/world/seasonal/Change.SeasonalEvents.js",
+    "server/plugins/world/EventScheduler.plugin.js",
+    "server/plugins/npcs/random-events/Teleports.RandomEvents.js",
+    "server/tests/event-window-players.test.cjs"
+  ]
+}

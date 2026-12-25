@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/ring-of-life-hits.test.cjs
 // Which hits set off the ring of life and the Defence cape, and when it is used up: real players, monsters, items and
 // fights with every plugin loaded. Rules: the Wiki's Ring of life, Passive effect and Sulphur Nagua pages, and
-// rsprox 224/01503 (t531-534, t1232-1235) and 234/00832 (t22-25).
+// rsprox 224/01503 (normal world, t531-534 and t1232-1235) and 234/00832 (Grid Master world, t22-25).
 const assert = require('node:assert/strict');
 const { after, before, beforeEach, test } = require('node:test');
 const World = require('./helpers/boss-world.cjs');

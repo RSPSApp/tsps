@@ -8,9 +8,10 @@
  *
  * Which hits: any that lands ("combat:hit-landed"), whatever gave it (an attack, a boss's scripted hit,
  * a trap), judged on the Hitpoints it left. The Wiki counts a hit for 0 on a wearer already that low
- * (Passive effect) and self-inflicted damage (Ring of life: a rock cake, a locator orb; rsprox 224/01503
- * t531, 234/00832 t22). The rest of a multi-hit attack no longer lands (Wiki: Sulphur Nagua). Poison,
- * venom, burns, bleeds and disease (`isStatusDamage`) don't set it off: no source says they do.
+ * (Passive effect) and self-inflicted damage (Ring of life: a rock cake, a locator orb; rsprox 224/01503, a
+ * normal world, t531; 234/00832, a Grid Master world, t22). The rest of a multi-hit attack no longer lands
+ * (Wiki: Sulphur Nagua). Poison, venom, burns, bleeds and disease (`isStatusDamage`) don't set it off: no source
+ * says they do.
  *
  * The ring goes, and the line comes, as the wearer lands, three ticks after the hit (01503 t534, 00832 t25).
  * Someone the hit's script also moves (a fall, a push) is judged once they come to rest (ours).

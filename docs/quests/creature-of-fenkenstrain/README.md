@@ -52,10 +52,11 @@ What they changed here:
 - **After the quest** varp 400 is clear, and still the star's memorial opens (370 t2130-2135, t2597-2602), and the shed
   without a key (369 t2619-2625, t3174-3177).
 - **The clock** sets varbit 195 `fenk_wound_clock` with the letter and its box, on one tick; with a full pack the letter falls
-  to the ground (369 t3623). Wound again with the letter: "You wind the old clock." (t3638).
+  to the ground (369 t3623), the player's alone and gone after 200 ticks. Wound again with the letter: "You wind the old clock." (t3638).
 - **The letter:** "You read the letter." and `letterscroll` (70), title "Rologarric, " in child 2 and its lines in 3 to 102: all
   101 texts, then script 2524, then the scroll (369 t3801).
-- **A full pack:** the cupboard's brush falls to the ground at every search, with its box (369 t2716, t2721); the canes
+- **A full pack:** the cupboard's brush falls to the ground at every search, with its box (369 t2716, t2721), the
+  player's alone and gone after 200 ticks; the canes
   answer in a message box (t2577).
 - **Shut:** the cupboard `human_closehighcupboard` (541) and sound 57, the loc a tick later (369 t2724-2725); the mausoleum's
   chest `human_closechest` (535) and 51, and Open again 536 and 52 (370 t3934-3939).
@@ -104,7 +105,8 @@ Ticks are the capture's.
   `scrape`) and the player is in the cave 3 ticks later (3577,9927). The island's memorial opens without a
   star (1107-1112, to 3504,9969).
 - **The cave** (1013-1318): only the level 51 Experiment (1273, "It has a key hanging from its collar.")
-  drops the cavern key. The mausoleum's door, the shed's door and the tower's door are pass-through gates:
+  drops the cavern key, its killer's alone and gone after 200 ticks (f7b90a48 t1183, 90c11a14 t1029, 062f9a69 t7200, 6358fd9e
+  t10163, 4a4ce68a t10737). The mausoleum's door, the shed's door and the tower's door are pass-through gates:
   inviswall on the doorway, the open leaf across, the player steps through and the door is back two ticks
   later, with the door's sound and `locked` (2402) on every opening. The mausoleum's door takes a key each
   time (1081, 1254); the chest by the island's ladder gives one (1117).
@@ -138,7 +140,7 @@ Ticks are the capture's.
 From the Wiki, or ours, as the code says at each place:
 
 - Wiki: no mould from the chimney after the quest, the signpost's note after the quest ("AAARRGGGHHHHH!!!!!"), the "secret compartment is empty" lines, the brush's refusals, "The door is
-  locked." (the shed), the shed key on the ground for a full pack, the inscriptions of the graves by the fairy ring and in the east graveyard, the
+  locked." (the shed), the shed key on the ground for a full pack (no public recording shows how long it lies: the ordinary drop's 300 ticks), the inscriptions of the graves by the fairy ring and in the east graveyard, the
   pickpocket's 25 Thieving, the ring recovered by pickpocketing (activated once Garden of Tranquillity has
   activated it, and none while it is in the Edgeville well), the brush's 20 Crafting (boostable), and rope,
   bowstring, sinew or wool not holding the canes.

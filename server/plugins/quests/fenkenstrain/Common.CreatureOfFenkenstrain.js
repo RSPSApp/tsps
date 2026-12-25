@@ -13,9 +13,13 @@ const GARDENER_PAGE = "Gardener Ghost";
 const ROLOGARTH_PAGE = "Lord Rologarth";
 const OUR_PAGES = new Set([PAGE, GARDENER_PAGE, ROLOGARTH_PAGE]);
 
+/** How long, and for whom, the castle's quest items and the Experiment's key lie on the ground (rsprox.net 369 ticks 2716, 2721, 3623; f7b90a48 tick 1183). */
+const OWN_DROP = Object.freeze({ goesGlobal: false, despawnDelay: 200 });
+
 module.exports = function createCommon(api, state) {
+  const { giveReward } = require("../QuestRuntime");
   const {
-    ItemIdentifiers: I, CacheDefinitions, Equipment, TaskManager, Task,
+    ItemIdentifiers: I, CacheDefinitions, Equipment, TaskManager, Task, Item, ItemOnGroundManager,
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, ActionDialogue,
   } = api.core;
 
@@ -126,6 +130,12 @@ module.exports = function createCommon(api, state) {
     if (player.getInventory().getFreeSlots() > 0) return true;
     player.sendMessage("You don't have enough inventory space.");
     return false;
+  }
+
+  /** Into the pack, or for a full one under the player as {@link OWN_DROP}. */
+  function giveOrDrop(player, itemId) {
+    if (player.getInventory().getFreeSlots() > 0) giveReward(player, itemId, 1);
+    else ItemOnGroundManager.registerLocation(player, new Item(itemId, 1), player.getLocation().clone(), undefined, OWN_DROP);
   }
 
   function held(player, itemId, amount = 1) {
@@ -379,7 +389,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, GARDENER_PAGE, ROLOGARTH_PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND,
-    room, held, heldAny, keeps, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, ourTalk, guardTalks, box, holdFor, busy, inChat, at, questComplete,
+    OWN_DROP, room, giveOrDrop, held, heldAny, keeps, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, ourTalk, guardTalks, box, holdFor, busy, inChat, at, questComplete,
   };
 };
 

@@ -245,6 +245,12 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       && !state.get(request.player, FIELD.UNLOCKED_CAVERN) && !common.keeps(request.player, ITEM.CAVERN_KEY);
   }
 
+  /** Where it falls it is the killer's alone, for 200 ticks (all five rsprox.com runs, f7b90a48 tick 1183). */
+  function cavernKeyLies({ npcId, drops }) {
+    if (npcId !== NPC.KEY_EXPERIMENT) return;
+    for (const drop of drops) if (drop.itemId === ITEM.CAVERN_KEY) drop.ground = common.OWN_DROP;
+  }
+
   const SPARE_MESSAGE = "You don't have the heart to kill the poor creature again.";
 
   /** Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and Cavern key); one kept elsewhere counts too (ours). */
@@ -400,6 +406,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   api.onObjectInteraction("Memorial", { Push: pushMemorial, Search: searchMemorial });
   api.onItemOnObject(starOnMemorial, { noted: false });
   api.onCustomEvent("npc-drops:quest-item", cavernKeyDrop);
+  api.onCustomEvent("npc-drops:roll", cavernKeyLies);
   api.onNpcAttackOption(spareExperiment);
   api.onCanAttack(spareExperimentFromAnyAttack);
   api.onObjectInteraction("Entrance", { Open: mausoleumDoor });

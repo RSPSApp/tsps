@@ -2,9 +2,9 @@
 //
 // What the castle hands to a full pack, against rsprox.net 369 (revision 231, a normal world): the clock's letter (tick
 // 3623, with varbit 195) and the cupboard's brush (2716, 2721) fall to the ground with their item box, and the canes answer
-// with a message box (2577). The boxes and varbits are read from the packets.
+// with a message box (2577). Letter and brush are the player's alone and gone after 200 ticks. The boxes and varbits are read from the packets.
 const { before, after, test } = require("node:test");
-const { h, assert, STAGE, setup, enter, varbitsSent, play, spadeDig, useOnLoc, clickLoc, amount, boxesSent, fill, said, itemId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
+const { h, assert, STAGE, setup, enter, varbitsSent, play, spadeDig, useOnLoc, clickLoc, amount, boxesSent, assertOwnDrop, fill, said, itemId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
 
 const WOUND_CLOCK = 195, CLOCK = [3540, 3545], BY_CLOCK = [3540, 3544, 1], CUPBOARD = [3546, 3563], BY_CUPBOARD = [3547, 3564, 0], CANES = [3551, 3564], BY_CANES = [3551, 3563, 0];
 const OPEN = 1, SEARCH_OPEN = 2, OBJECT_BOX = 193, MESSAGE_BOX = 229, NO_ROOM = "You don't have enough inventory space.";
@@ -13,8 +13,9 @@ const LETTER_WORDS = "As you wind the old clock a letter falls out. Judging by t
 before(setup);
 after(h.teardown);
 
-const ground = (f, item, [x, y, z]) => [...h.core.World.getItems()].filter((stack) => stack.getItem().getId() === itemId(item)
-  && stack.getOwner() === f.player.getUsername() && stack.getPosition().equals(new h.core.Location(x, y, z))).length;
+const stacks = (f, item, [x, y, z]) => [...h.core.World.getItems()].filter((stack) => stack.getItem().getId() === itemId(item)
+  && stack.getOwner() === f.player.getUsername() && stack.getPosition().equals(new h.core.Location(x, y, z)));
+const ground = (f, item, tile) => stacks(f, item, tile).length;
 function at(t, place, options = {}) {
   const f = enter(t, { stage: STAGE.COMPLETE, ...options });
   f.player.moveTo(new h.core.Location(...place));
@@ -48,6 +49,7 @@ test("the clock with a full pack: the letter on the ground under the player, and
   assert.deepEqual(varbitsSent(f, WOUND_CLOCK).map(([, value]) => value), [1]);
   await play(f);
   assert.equal(ground(f, "LETTER", BY_CLOCK), 1, "one");
+  assertOwnDrop(f, stacks(f, "LETTER", BY_CLOCK)[0]);
   assert.equal(said(f).includes(NO_ROOM), false);
 });
 
@@ -63,6 +65,7 @@ test("the cupboard with a full pack: a brush on the ground at every search, each
     assert.equal(boxesSent(f).length, searched);
     assert.equal(ground(f, "GARDEN_BRUSH", BY_CUPBOARD), searched);
   }
+  for (const stack of stacks(f, "GARDEN_BRUSH", BY_CUPBOARD)) assertOwnDrop(f, stack);
   assert.equal(said(f).includes(NO_ROOM), false);
 });
 

@@ -7,7 +7,6 @@ module.exports = function registerGardener(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
   const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, holdFor, at } = common;
   const { Skill, Animation, GameObject, Location, MapObjects, ObjectManager, CountdownTask, Task, TaskManager } = api.core;
-  const { giveReward } = require("../QuestRuntime");
 
   /** His grave in the Haunted Woods, where the head is (the dig tile is beside it, 3608,3490). */
   const GRAVE = [3608, 3491];
@@ -225,7 +224,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
       player.sendMessage("You search the cupboard but find nothing.");
       return true;
     }
-    giveReward(player, ITEM.BRUSHES[0], 1); // on the ground for a full pack, one at every search (rsprox.net 369 ticks 2716, 2721)
+    common.giveOrDrop(player, ITEM.BRUSHES[0]); // on the ground for a full pack, one at every search (rsprox.net 369 ticks 2716, 2721)
     box(player, "You find a garden brush in the cupboard.", ITEM.BRUSHES[0]);
     return true;
   }

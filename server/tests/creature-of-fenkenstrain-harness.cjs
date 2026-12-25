@@ -98,6 +98,20 @@ const boxesSent = (f, from = 0) => f.packets.filter(({ tick }) => tick >= from)
   .flatMap(({ packet }) => BOXES.filter((group) => packet.equals(Buffer.from(encodeWidgetOpenSub(CHAT_MODAL, group, 0)))));
 /** Drops an item from the pack as the client does. */
 const drop = (f, item) => send(f, { type: "inventory_action", slot: slotOf(f, item), itemId: itemId(item), widgetId: 149 << 16, option: "Drop", optionIndex: 5 });
+const OWN_DROP_TICKS = 200, REVEAL_TICKS = 100;
+/** A stack on the ground as live's quest drops lie there: its owner's alone for 200 ticks, then gone (369 2716-2915, 3623). */
+function assertOwnDrop(f, stack) {
+  assert.deepEqual([stack.getOwner(), stack.getgoesGlobal(), stack.getDespawnDelay()], [f.player.getUsername(), false, OWN_DROP_TICKS]);
+  const state = stack.getState();
+  for (let age = stack.getTick() + 1; age < OWN_DROP_TICKS; age++) {
+    stack.process();
+    if (age === REVEAL_TICKS || age === OWN_DROP_TICKS - 1) {
+      assert.deepEqual([stack.getState(), stack.getOwner(), stack.isPendingRemoval()], [state, f.player.getUsername(), false], `still theirs at ${age}`);
+    }
+  }
+  stack.process();
+  assert.equal(stack.isPendingRemoval(), true, "gone at 200");
+}
 /** Fills the pack, and leaves `free` slots. */
 const fill = (f, free = 0) => { while (f.player.getInventory().getFreeSlots() > free) f.player.getInventory().add(new h.core.Item(itemId("VIAL"), 1), false); };
 /** The game messages in the chat, without those a box copies there (their type is the box's). */
@@ -123,4 +137,4 @@ const animationSent = (f, id, from = 0) => {
   return f.packets.filter(({ tick, packet }) => tick >= from && packet[0] === PLAYER_SYNC && has(packet)).map(({ tick }) => tick);
 };
 
-module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnItem, useOnLoc, clickLoc, amount, boxesSent, animationSent, OTHER_CHATS, drop, fill, said, itemId, npcId, locId, seqId };
+module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnItem, useOnLoc, clickLoc, amount, boxesSent, animationSent, OTHER_CHATS, assertOwnDrop, drop, fill, said, itemId, npcId, locId, seqId };

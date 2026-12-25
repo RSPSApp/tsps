@@ -343,7 +343,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (text.startsWith("This book") || text.startsWith("The book is appallingly dull")) return itemBox(ITEM.JOURNAL);
     if (text.startsWith("As you wind the old clock")) {
       // The letter comes as its box opens, on the ground for a full pack (rsprox.net 369 tick 3623).
-      giveReward(player, ITEM.LETTER, 1);
+      common.giveOrDrop(player, ITEM.LETTER);
       return itemBox(ITEM.LETTER);
     }
     if (text.startsWith("The signpost has a note pinned onto it")) {

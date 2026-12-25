@@ -4,7 +4,7 @@
 // (revision 243, a normal world) ticks 1541-1545 for the shed's, which comes as its box opens. A full pack, a key kept in the
 // bank, on the ground, in a grave or at Death's Office and asking again are our choice; no public recording shows them.
 const { before, after, test } = require("node:test");
-const { h, assert, STAGE, PLACES, setup, enter, beside, play, send, clickLoc, amount, boxesSent, drop, fill, said, itemId, npcId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
+const { h, assert, STAGE, PLACES, setup, enter, beside, play, send, clickLoc, amount, boxesSent, assertOwnDrop, drop, fill, said, itemId, npcId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
 
 const FENKENSTRAIN = "fenk_fenkenstrain", GARDENER = "fenk_gardener_multi_2", LAST_LINE = /^Destroy it!!!/, HANDED = "The headless gardener hands you a rusty key.";
 const ASK = "Do you know where the key to the shed is?", SPOKEN = 1 << 9, UNLOCKED_TOWER = 1 << 20, UNLOCKED_SHED = 1 << 22;
@@ -185,4 +185,14 @@ test("a full pack, asked twice: one shed key on the ground, not two", async (t) 
   assert.deepEqual(await ask(), [193]);
   assert.deepEqual(await ask(), []);
   assert.deepEqual([amount(f, "SHED_KEY"), ground(f, "SHED_KEY")], [0, 1]);
+});
+
+test("the Experiment's cavern key lies there for its killer alone, 200 ticks (f7b9 1183, 90c1 1029, 062f 7200, 6358 10163, 4a4c 10737)", async (t) => {
+  const f = enter(t, { stage: STAGE.PARTS });
+  back(f, BY_CHEST);
+  h.PM.emitNpcDeath({ npc: beside(f, EXPERIMENT), npcId: EXPERIMENT, killer: f.player });
+  h.ticks(f, 2);
+  const keys = [...h.core.World.getItems()].filter((stack) => stack.getItem().getId() === itemId("CAVERN_KEY") && stack.getOwner() === f.player.getUsername());
+  assert.equal(keys.length, 1);
+  assertOwnDrop(f, keys[0]);
 });

@@ -93,3 +93,12 @@ test("headpiece on beard: the disguise in the beard's place, and no words (R1 t2
     assert.deepEqual(f.messages.slice(messages), []);
   }
 });
+
+test("the pockets: 3 coins from the first, 5 from the next (R1 t30716, t30849; R2 t45; R4 t3036; R5 t1230)", async (t) => {
+  for (const [stage, coins] of [[6, 3], [8, 5]]) {
+    const f = actor(t, { stage });
+    await click(f, h.spawn(f, VILLAGER, [TOWN[0] + 1, TOWN[1], 0]), 3);
+    assert.ok(until(f, () => h.stage(f) === stage + 1, 8));
+    assert.equal(pack(f).getAmount(COINS), coins);
+  }
+});

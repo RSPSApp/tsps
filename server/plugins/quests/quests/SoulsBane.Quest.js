@@ -25,7 +25,6 @@ const buildJournal = require("../soulsbane/Journal.SoulsBane");
 const Talk = require("../soulsbane/Talk.SoulsBane");
 
 const { STAGE, VARBIT, NPC, PAGE } = Common;
-const START_HOOK = "quest:a-soul-s-bane:start";
 const OWED_CUTSCENE_ATTRIBUTE = "souls-bane:cutscene-owed";
 /** Longer than any of the quest's deaths takes, walking to a stop included. */
 const UNCREDITED_DEATH_TICKS = 12;
@@ -61,7 +60,7 @@ const LAUNA_VARIANTS = new Map([
 
 module.exports = function registerSoulsBaneQuest(api) {
   const { BonusManager, ChatType, Flag, ItemIdentifiers, Location, Skill, WeaponInterfaceManager } = api.core;
-  const { giveReward, refreshQuestList, registerQuest } = require("../QuestRuntime");
+  const { giveReward, questStartMessage, refreshQuestList, registerQuest } = require("../QuestRuntime");
 
   const ctx = { stage, setStage, oweCutscene, owesCutscene, roomLeft, weaponChanged, spam };
   const S = ctx.S = createSoulsBaneScenes(api, ctx);
@@ -153,11 +152,12 @@ module.exports = function registerSoulsBaneQuest(api) {
       ? "finding-tolna-talking-to-brana-after-defeating-tolna-s-body" : "finding-tolna-talking-to-brana");
   }
 
+  /** The message with the line, as in rsprox 00053d5d tick 395 and ef167fcf tick 1714. */
   function startQuest(event) {
-    const { player, npcId, hook } = event;
-    if (hook !== START_HOOK || (npcId !== NPC.LAUNA && npcId !== NPC.LAUNA_YOUNG)) return;
-    if (Talk.mispicked(player)) event.end = true;
-    else setStage(player, STAGE.STARTED);
+    const { player } = event;
+    if (!Talk.starts(event) || stage(player) >= STAGE.STARTED) return;
+    setStage(player, STAGE.STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
   }
 
   function dialogueAction(event) {
@@ -312,10 +312,10 @@ module.exports = function registerSoulsBaneQuest(api) {
   registerSoulsBaneCombat(api);
   api.onInterfaceActionClick(Talk.onContinue);
   api.onCustomEvent("interface:opened", Talk.onWindow);
+  api.onCustomEvent("npc-dialogue:line", startQuest);
   api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
   api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
   api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
-  api.onCustomEvent("npc-dialogue:hook", startQuest);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onNpcInteraction("Launa", { "Talk-to": talkToLauna });
   api.onNpcInteraction("Brana", { "Talk-to": talkToBrana });

@@ -24,8 +24,8 @@ const below = (id) => async (f) => {
 
 /** Talk -> stage, who is spoken to, the menu's picks, and the stage it leads to when nothing breaks it off. */
 const TALKS = {
-  "Launa's tale, and the quest taken": [0, above(LAUNA), ["Yes"], 1],
-  "Launa's tale, and the quest refused": [0, above(LAUNA), ["No"], 0],
+  "Launa's tale, and the quest taken": [0, above(LAUNA), ["Yes."], 1],
+  "Launa's tale, and the quest refused": [0, above(LAUNA), ["No."], 0],
   ...Object.fromEntries([1, 4, 9, 11].map((stage) => [`Launa at stage ${stage}`, [stage, above(LAUNA), [], stage]])),
   "Brana by the heads": [10, below(BRANA), [], 10],
   "Brana after the heads": [11, below(BRANA), [], 11],
@@ -82,6 +82,8 @@ test("another box in the place of a line, or as it closes, stays, and nothing mo
   }
 });
 
+const startMessages = (f) => f.messages.filter(({ text }) => text.includes("You've started a new quest"));
+
 for (const [talk, setting] of Object.entries(TALKS)) {
   test(`${talk}: a continue on another box over any line or menu closes that box, and the talk is over`, async () => {
     for (const [other, open] of Object.entries(OTHER_BOXES)) for (let depth = 0, more = true; more; depth++) await each(async (t) => {
@@ -89,13 +91,13 @@ for (const [talk, setting] of Object.entries(TALKS)) {
       if (!reached) { more = false; return; }
       const { f, line } = reached, what = `${other} over "${line.text}"`;
       open(f);
-      const was = [saved(f), coins(f), inside(f)], from = f.said.length;
+      const was = [saved(f), coins(f), startMessages(f).length, inside(f)], from = f.said.length;
       const answer = { type: "dialogue_continue", ...OTHER_CONTINUES[other] };
       await send(f, answer);
       assert.deepEqual(box(f)[0], -1, `${what}: a box is up`);
       await send(f, answer);
       tick(f, 4);
-      assert.deepEqual([saved(f), coins(f), inside(f)], was, what);
+      assert.deepEqual([saved(f), coins(f), startMessages(f).length, inside(f)], was, what);
       assert.equal(h.shown(f), null, `${what}: ${h.shown(f)?.text}`);
       assert.deepEqual(f.said.slice(from).filter(({ text }) => text !== line.text && !text.includes(OTHER_TEXT)), [], what);
     });
@@ -144,6 +146,21 @@ for (const [talk, setting] of Object.entries(TALKS)) {
   });
 }
 
+test("carried on without a break, each talk leads where it should, and the quest starts with the player's promise", async () => {
+  for (const [talk, [stage, meet, picks, end]] of Object.entries(TALKS)) await each(async (t) => {
+    const f = await open(t, stage, meet), left = [...picks];
+    let promised = null;
+    do {
+      if (h.stage(f) !== stage) promised ??= h.shown(f)?.text ?? "after the last line";
+    } while (await goOn(f, left));
+    tick(f, 2);
+    assert.equal(h.stage(f), end, talk);
+    // rsprox 00053d5d tick 395 and ef167fcf tick 1714: the stage with this line, three after the answer.
+    if (end === 1 && stage === 0) assert.equal(promised, "Don't worry. I'll investigate.");
+    assert.equal(startMessages(f).length, end === 1 && stage === 0 ? 1 : 0, talk);
+  });
+});
+
 /** The client's answer to what the talk had on screen. */
 const answerTo = (f, line, group, pick) => (line.who === "menu"
   ? { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: line.text.split("|").indexOf(pick) + 1 }
@@ -170,7 +187,7 @@ for (const [talk, setting] of Object.entries(TALKS)) {
         if (!reached) { more = false; return; }
         const { f, line, pick } = reached, group = groupOf(f), what = `${name}${left ? " after a move" : ""}, ${waited} ticks on, at "${line.text}"`;
         if (left) AWAY["a move"](f);
-        const was = [saved(f), coins(f), at(f)], said = f.said.length;
+        const was = [saved(f), coins(f), startMessages(f).length, at(f)], said = f.said.length;
         open(f);
         tick(f, waited);
         await send(f, answerTo(f, line, group, pick));
@@ -181,7 +198,7 @@ for (const [talk, setting] of Object.entries(TALKS)) {
         if (!wiped(name, line, waited)) assert.ok(stays(f), `${what}: it went with a second answer`);
         closeMakeMenu(f, name);
         assert.deepEqual(chatGone(f), [-1, false], what);
-        assert.deepEqual([saved(f), coins(f), at(f)], was, what);
+        assert.deepEqual([saved(f), coins(f), startMessages(f).length, at(f)], was, what);
         assert.deepEqual(f.said.slice(said).filter(({ text }) => text !== line.text), [], what);
       });
     }

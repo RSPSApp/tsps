@@ -74,6 +74,14 @@ test("the third beer: the quest moves on with the player's answer, not the line 
   assert.deepEqual([h.shown(f).text, h.stage(f)], ["What do you think?", 2]);
 });
 
+test("the camel idea: \"good will\" after the thug (R1 t30380), \"goodwill\" after the bandit (R5 t944; R8 t937)", async (t) => {
+  for (const [npc, heard, words] of [[THUG, 1, "good will"], [BANDIT, 2, "goodwill"]]) {
+    const f = actor(t, { stage: 2, set: { talkGangs: heard } });
+    await h.talk(f, h.spawn(f, npc, [TOWN[0] + 1, TOWN[1], 0]));
+    assert.match((await reach(f, "Maybe if I got both gangs a camel")).text, new RegExp(`the mutual ${words} to find`));
+  }
+});
+
 test("headpiece on beard: the disguise in the beard's place, and no words (R1 t29927)", async (t) => {
   for (const [used, on] of [[HEADPIECE, BEARD], [BEARD, HEADPIECE]]) {
     const f = actor(t, { items: [[BEER], [BEARD], [HEADPIECE], [BEER]] });

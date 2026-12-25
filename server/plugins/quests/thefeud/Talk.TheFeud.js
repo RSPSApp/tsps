@@ -400,7 +400,8 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
         if ((heard | gang) !== GANG.BOTH) return [];
         state.setStage(player, STAGE.CAMELS_WANTED);
       } // heard again he has the same idea (t1202)
-      return [playerSays("Maybe if I got both gangs a camel, I could use the mutual goodwill to find out what happened to Ali's nephew.")];
+      // After the bandit it is "goodwill" (rsprox.com 92150fad, t944; 9f684417, t937), after the thug "good will" (rsprox.com 32902c15, t30380).
+      return [playerSays(`Maybe if I got both gangs a camel, I could use the mutual ${gang === GANG.BANDITS ? "goodwill" : "good will"} to find out what happened to Ali's nephew.`)];
     })]);
   }
 

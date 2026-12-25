@@ -11,8 +11,9 @@
  * two passageways back. They are not derivable from the map (the museum is a separate map area, not
  * a floor of the party room), which is why the generic climb resolver finds nothing. The staircases
  * are walked, not climbed: no animation, the move a tick after the click, as Ladders walks every
- * staircase. Both directions are handled here, so the museum keeps working when the optional
- * Ladders plugin is turned off.
+ * staircase. Both directions are handled here, so the way in and out keeps working when the optional
+ * Ladders plugin is turned off. The staircases' plain Climb, which comes from Ladders, asks which way, in the words live's
+ * other stairs use (rsprox.com 9ec5d04b@221, rev 242, normal world, and 12 more menus; none is at these two).
  */
 const WEST_STAIRS = 24248;
 const EAST_STAIRS = 24249;
@@ -34,6 +35,18 @@ function climbDown({ player, object, objectId }) {
   const landing = landingFor(objectId);
   if (!landing || object?.getLocation?.()?.getZ?.() !== 0) return false;
   return travel(player, new core.Location(landing.x, landing.y, landing.z));
+}
+
+/** "ladders:climb", their plain Climb: up to the bar as Ladders goes, or down to the museum, if the player hasn't moved. */
+function askWay(api, request) {
+  const { player, object, objectId, clickType } = request;
+  if (request.handled || clickType !== 1 || !landingFor(objectId) || object?.getLocation?.()?.getZ?.() !== 0) return;
+  request.handled = true;
+  const start = player.getLocation().clone();
+  const unmoved = (climb) => () => { if (player.getLocation().equals(start)) climb(); };
+  api.sendMultiChatboxPrompt(player, "Climb up or down the stairs?",
+    "Climb up the stairs.", unmoved(() => api.emitCustomEvent("ladders:climbUp", { player, object, objectId })),
+    "Climb down the stairs.", unmoved(() => climbDown({ player, object, objectId })));
 }
 
 /** Leave on the museum's old passageway: back up beside the staircase that brought the player down. */
@@ -78,6 +91,7 @@ function travel(player, destination) {
 
 function attach(pluginApi) {
   core = pluginApi.core;
+  pluginApi.onCustomEvent("ladders:climb", askWay.bind(null, pluginApi));
   pluginApi.onObjectInteraction("Staircase", { "Climb-down": climbDown });
   pluginApi.onObjectInteraction("Old passageway", { Leave: leaveMuseum });
 }

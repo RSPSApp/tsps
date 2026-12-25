@@ -136,18 +136,24 @@ module.exports = function attachEscort(context) {
   const uid = (child) => (MAP.GROUP << 16) | child;
   /** Per route: the 2001 value, the two legs' icon animations (seq 3559-3562) and the juvinates. */
   const ROUTES = Object.freeze({
-    1: { routeTaken: 2, legs: [3559, 3560], juvinate: NPC.JUVINATE_ROUTE_1, count: 2, escapeAt: 2 }, // Ours: 2001 value and kills (Wiki: two level 75)
-    2: { routeTaken: 1, legs: [3561, 3562], juvinate: NPC.JUVINATE_ROUTE_2, count: 4, escapeAt: 3 }, // capture t3483, 4023
+    1: { // f46dc501 t7208-7350: 2001 stays 0, both juvinates to kill
+      routeTaken: 0, legs: [3559, 3560], juvinate: NPC.JUVINATE_ROUTE_1, count: 2, escapeAt: 2,
+      message: "You decide to take the route through Canifis.",
+      won: "You manage to slay the last of the vampyre juvinates and continue on your journey.",
+      sourceChunk: [353, 572], bounds: [[2824, 2847, 4576, 4599, 0]], at: [2836, 4578, 0], ivan: [2836, 4577, 0],
+      juvinates: [[2836, 4582, 0], [2836, 4581, 0]],
+    },
+    2: { // capture t3483, 4023
+      routeTaken: 1, legs: [3561, 3562], juvinate: NPC.JUVINATE_ROUTE_2, count: 4, escapeAt: 3,
+      message: "You decide to take route 2.", won: null,
+      sourceChunk: [356, 569], bounds: [[2848, 2871, 4552, 4575, 0]], at: [2859, 4554, 0], ivan: [2860, 4553, 0],
+      juvinates: [[2860, 4557, 0]],
+    },
   });
 
-  // The ambush copy (capture t3483: rebuild_region of source chunks 356-358 x 569-571, plane 0).
+  // The ambush copies are three chunks square, plane 0; each route has its own part of the swamp (ROUTES).
   const AMBUSH = Object.freeze({
-    sourceChunk: [356, 569],
     size: 3,
-    bounds: [[2848, 2871, 4552, 4575, 0]],
-    at: [2859, 4554, 0],
-    ivan: [2860, 4553, 0],
-    juvinates: [2860, 4557, 0],
     exitPath: [3429, 3401, 0], // burgh_swamp_exit_path 12820 -> Mort Myre (t3633)
     arrival: [3432, 3484, 0], // t4033
     arrivalIvan: [3432, 3485, 0], // t4034, facing south
@@ -354,8 +360,7 @@ module.exports = function attachEscort(context) {
     const number = buttonId === uid(MAP.TRAVEL_1) ? 1 : 2;
     const route = ROUTES[number];
     travelling.set(player, number);
-    // Route 1's message follows route 2's (t3477); the capture only took route 2.
-    player.sendMessage(`You decide to take route ${number}.`);
+    player.sendMessage(route.message);
     animateIcons(player, route.legs[0]);
     common.atSpot(player, 6, () => {
       travelling.delete(player);
@@ -378,14 +383,14 @@ module.exports = function attachEscort(context) {
   function startAmbush(player, number) {
     const route = ROUTES[number];
     state.set(player, VARBIT.ROUTE_TAKEN, route.routeTaken);
-    const scene = Scenes.open(player, "in-aid-of-the-myreque-ambush", AMBUSH.bounds, {
+    const scene = Scenes.open(player, "in-aid-of-the-myreque-ambush", route.bounds, {
       multi: false, // multiway_indicator 0 (t3490): "I'm already under attack."
       canTeleport: () => null,
       musicTrack: AMBUSH_MUSIC,
-    }, { instance: { sourceChunk: AMBUSH.sourceChunk, size: AMBUSH.size }, at: AMBUSH.at, exit: AMBUSH.exitPath });
+    }, { instance: { sourceChunk: route.sourceChunk, size: AMBUSH.size }, at: route.at, exit: AMBUSH.exitPath });
     const ambush = { player, scene, route, number, juvinates: [], ivan: null, done: false, fled: false, arrived: api.core.World.getProcessCycle() };
     ambushes.set(player, ambush);
-    ambush.ivan = Scenes.actor(scene, NPC.IVAN_AMBUSH, AMBUSH.ivan, null, { direction: SOUTH });
+    ambush.ivan = Scenes.actor(scene, NPC.IVAN_AMBUSH, route.ivan, null, { direction: SOUTH });
     if (ambush.ivan) {
       actorAmbush.set(ambush.ivan, ambush);
       ambush.ivan.setMultiCombat?.(true);
@@ -393,7 +398,7 @@ module.exports = function attachEscort(context) {
     }
     for (let i = 0; i < route.count; i++) {
       // All of them wander (both live attempts: the first spawn moved, t3842).
-      const juvinate = Scenes.actor(scene, route.juvinate, AMBUSH.juvinates, null, { direction: SOUTH, wanderRadius: 6 });
+      const juvinate = Scenes.actor(scene, route.juvinate, route.juvinates[i % route.juvinates.length], null, { direction: SOUTH, wanderRadius: 6 });
       if (!juvinate) continue;
       juvinate.setMultiCombat?.(true);
       actorAmbush.set(juvinate, ambush);
@@ -532,7 +537,7 @@ module.exports = function attachEscort(context) {
       if (inside && !taken(player)) player.moveTo(new Location(...AMBUSH.arrival));
     });
     if (!hold) return delivered(player);
-    Held.follow(hold, () => common.mesbox(player, escapedText(), () => Held.clear(hold)));
+    Held.follow(hold, () => common.mesbox(player, ambush.route.won ?? escapedText(), () => Held.clear(hold)));
     // The box closes by itself two ticks on (t4025); the map shows the second leg (t4027).
     Held.step(hold, 2, () => Held.clear(hold));
     Held.step(hold, 4, () => {

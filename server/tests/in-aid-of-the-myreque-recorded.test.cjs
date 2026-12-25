@@ -79,3 +79,20 @@ async function mapFor(t) {
   while (!/lead the way/.test(h.shown(f)?.text ?? "")) await h.continueLine(f);
   return f;
 }
+
+test("route 1: through Canifis, on its own ground, with two level 75 juvinates (t7208-7350)", async (t) => {
+  const f = await mapFor(t);
+  await h.continueLine(f);
+  h.tick(f);
+  await send(f, widget(53, 23));
+  await send(f, widget(53, 38));
+  h.tick(f);
+  assert.ok(said(f).includes("You decide to take the route through Canifis."), said(f).join("|"));
+  await until(f, () => own(f, 4442).length === 2, "the ambush");
+  assert.equal(varbit(f, VARBIT.ROUTE_TAKEN), 0);
+  const [ivan] = own(f, 4441), here = f.player.getLocation();
+  assert.deepEqual([ivan.getLocation().getX() - here.getX(), ivan.getLocation().getY() - here.getY()], [0, -1]);
+  h.ticks(f, 3);
+  for (const juvinate of own(f, 4442)) { juvinate.setHitpoints(0); juvinate.appendDeath(); }
+  await until(f, () => h.shown(f)?.text === "You manage to slay the last of the vampyre juvinates and continue on your journey.", "won");
+});

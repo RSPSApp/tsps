@@ -1264,13 +1264,15 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   /**
    * What plays upstairs: Magic Magic Magic until the climb to the creation, Creature Cruelty from it, and the yard's own
-   * once the Homunculus's mind is in order (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2486, 2620), after the
-   * quest too (Wiki: Work Work Work). Before the way in nobody gets upstairs.
+   * once the player is down on the first floor with the Homunculus's mind in order; the two floors above keep Creature
+   * Cruelty till then (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2612, 2620;
+   * 0aa6caa37b274465b89edc1f63b2a2e1 ticks 6086-7249, 7261-7675, 7682). The yard's own after the quest too (Wiki: Work Work
+   * Work). Before the way in nobody gets upstairs.
    */
   function towerTrack(player) {
     const stage = stageOf(player);
     if (stage < STAGE.ENTERED) return null;
-    if (stage >= STAGE.MIND_FIXED) return TRACK.WORK_WORK_WORK;
+    if (stage > STAGE.MIND_FIXED || (stage === STAGE.MIND_FIXED && player.getLocation().getZ() <= 1)) return TRACK.WORK_WORK_WORK;
     return stage >= STAGE.CREATED || Scenes.isPlaying(player) ? TRACK.CREATURE_CRUELTY : TRACK.MAGIC_MAGIC_MAGIC;
   }
 

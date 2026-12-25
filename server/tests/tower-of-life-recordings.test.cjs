@@ -8,6 +8,7 @@ const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { ChatTextLayout } = require("../dist/game/model/dialogues/ChatTextLayout");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const RECORDED = require("./fixtures/tower-of-life-recorded-talks.json");
 
 const NPC = { EFFIGY: 6154, BONAFIDO: 3587, BLACK_EYE: 3596, NO_FINGERS: 3597, GUNS: 3599 };
@@ -335,9 +336,123 @@ test("upstairs plays Magic Magic Magic, Creature Cruelty from the climb and the 
   await readTo(f, "They've run away. I must go confront those alchemists downstairs.");
   await h.continueLine(f);
   assert.deepEqual(valuesOf(sent, "song"), [CREATURE_CRUELTY]);
-  assert.deepEqual([heardAt(11, SECOND), heardAt(12, FIRST), heardAt(14, TOP), heardAt(16, FIRST)], [234, 234, 234, 237]);
+  assert.deepEqual([heardAt(11, SECOND), heardAt(12, FIRST), heardAt(14, TOP)], [234, 234, 234]);
   // After the quest: Wiki, Work Work Work.
   assert.deepEqual([heardAt(18, SECOND), heardAt(18, FIRST)], [237, 237]);
+});
+
+const WORK_WORK_WORK = 237, MUTANT_MEDLEY = 236;
+const STAIRS_UP = 21871, STAIRS_DOWN = 21872, LADDER_DOWN = 17975;
+/** The tower's stairs and ladders by the floors they join: the object and its tile. */
+const FLIGHTS = {
+  "0>1": [STAIRS_UP, [2644, 3219]], "1>2": [STAIRS_UP, [2652, 3219]], "2>3": [TOP_LADDER, TOP_LADDER_TILE],
+  "3>2": [LADDER_DOWN, TOP_LADDER_TILE], "2>1": [STAIRS_DOWN, [2652, 3219]], "1>0": [STAIRS_DOWN, [2644, 3219]],
+};
+const placeOf = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
+const songOf = (f) => f.player.getSession().lastMusicTrack;
+
+/** The server's order: a player's area is settled after the climb and before the music goes out (Player.process); the harness settles it first. */
+function settleAreaBeforeMusic(f) {
+  const session = f.player.getSession(), flush = session.flushClient.bind(session);
+  session.flushClient = (tick) => {
+    AreaManager.process(f.player);
+    return flush(tick);
+  };
+}
+
+/** Takes the flight from the player's floor to floor `to`, by its real click, and waits until they are there. */
+async function takeFlight(f, to) {
+  const [id, [x, y]] = FLIGHTS[`${placeOf(f)[2]}>${to}`];
+  await h.dispatch(f, { type: "object_option", id, x, y, clickType: 1 });
+  for (let i = 0; i < 25 && placeOf(f)[2] !== to; i++) h.tick(f);
+  assert.equal(placeOf(f)[2], to, `on floor ${to}`);
+}
+
+// Each floor as the player arrives on it, in the order both recordings have them: tol_prog, the floor, the song, and the
+// ticks in f82409b7009a44c5a18eb9b3e21e8fa2 and 0aa6caa37b274465b89edc1f63b2a2e1. Where a recording has more visits of the same kind, the first is named.
+const VISITS = [
+  [8, 1, MAGIC_MAGIC_MAGIC, 979, 6086], [8, 0, WORK_WORK_WORK, 1081, 6180], [8, 1, MAGIC_MAGIC_MAGIC, 1302, 6394],
+  [8, 2, MAGIC_MAGIC_MAGIC, 1313, 6409], [8, 1, MAGIC_MAGIC_MAGIC, 1733, 6838], [8, 0, WORK_WORK_WORK, 1749, 6853],
+  [8, 1, MAGIC_MAGIC_MAGIC, 1880, 6986], [8, 2, MAGIC_MAGIC_MAGIC, 1891, 7003], [8, 3, MAGIC_MAGIC_MAGIC, 1903, 7016],
+  [8, 2, MAGIC_MAGIC_MAGIC, 2040, 7150], [8, 1, MAGIC_MAGIC_MAGIC, 2047, 7157], [8, 0, WORK_WORK_WORK, 2058, 7168],
+  [10, 1, MAGIC_MAGIC_MAGIC, 2133, 7237], [10, 2, MAGIC_MAGIC_MAGIC, 2148, 7249],
+  // here the climb, the creation and the flight: the next test
+  [11, 1, CREATURE_CRUELTY, 2369, 7452], [11, 0, WORK_WORK_WORK, 2380, 7468],
+  [12, 1, CREATURE_CRUELTY, 2478, 7559], [12, 2, CREATURE_CRUELTY, 2486, 7575], [12, 3, CREATURE_CRUELTY, 2497, 7586],
+];
+
+test("every floor's song on every way up and down before the descent, as both recordings have them (979-2497)", async (t) => {
+  const f = builder(t, 8, { at: [2646, 3220, 0], attributes: MACHINES_WORKING });
+  settleAreaBeforeMusic(f);
+  h.ticks(f, 2);
+  assert.equal(songOf(f), WORK_WORK_WORK);
+  const sent = watchScene(f);
+  for (const [stage, floor, song, first, second] of VISITS) {
+    const where = `tol_prog ${stage}, floor ${floor} (${first}; ${second})`;
+    if (h.stage(f) !== stage) {
+      h.quest().setStage(f.player, stage);
+      h.ticks(f, 2);
+    }
+    const before = songOf(f);
+    sent.length = 0;
+    await takeFlight(f, floor);
+    h.ticks(f, 2);
+    assert.equal(songOf(f), song, where);
+    assert.deepEqual(valuesOf(sent, "song"), before === song ? [] : [song], `${where}: no other song on the way`);
+  }
+});
+
+test("the climb starts Creature Cruelty on the click's tick, and it plays on through the creation and the flight (2159-2355)", async (t) => {
+  const f = builder(t, 10, { at: [2646, 3221, 2] });
+  h.ticks(f, 2);
+  assert.equal(songOf(f), MAGIC_MAGIC_MAGIC);
+  const sent = watchScene(f);
+  await h.dispatch(f, { type: "object_option", id: TOP_LADDER, x: TOP_LADDER_TILE[0], y: TOP_LADDER_TILE[1], clickType: 1 });
+  for (let i = 0; i < 5 && !sent.length; i++) h.tick(f);
+  const start = sent.find(({ what }) => what === "fade")?.tick;
+  assert.deepEqual(sent.filter(({ what }) => what === "song"), [{ tick: start, what: "song", value: CREATURE_CRUELTY }], "with the fade out");
+  await readTo(f, "They've run away. I must go confront those alchemists downstairs.");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.deepEqual([placeOf(f), h.stage(f), songOf(f)], [[2648, 3221, 2], 11, CREATURE_CRUELTY]);
+  assert.deepEqual(valuesOf(sent, "song"), [CREATURE_CRUELTY], "nothing else started");
+});
+
+test("the way down from the mended mind: Creature Cruelty on floors 3 and 2, the yard's own from floor 1 (2597, 2612, 2620; 0aa6caa3 7662, 7675, 7682)", async (t) => {
+  const f = builder(t, 12, { at: [2649, 3220, 3] });
+  settleAreaBeforeMusic(f);
+  h.ticks(f, 2);
+  const sent = watchScene(f);
+  await h.talk(f, h.spawn(f, CAGED, [2649, 3219, 3]));
+  const answers = [...MAGIC_ANSWERS];
+  for (let i = 0; i < 200 && !h.shown(f)?.text?.startsWith("Easy. You run down"); i++) {
+    const box = h.shown(f);
+    if (!box) h.tick(f);
+    else if (box.who === "menu") await h.choose(f, answers.shift());
+    else await h.continueLine(f);
+  }
+  assert.equal(h.stage(f), 16, "the mind is in order (2597)");
+  h.ticks(f, 3);
+  assert.equal(songOf(f), CREATURE_CRUELTY, "floor 3, the line still up");
+  for (let i = 0; i < 20 && h.shown(f); i++) await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(songOf(f), CREATURE_CRUELTY, "floor 3, the talk over");
+  await takeFlight(f, 2);
+  h.ticks(f, 3);
+  assert.equal(songOf(f), CREATURE_CRUELTY, "floor 2 (2612)");
+  assert.deepEqual(valuesOf(sent, "song"), [], "no song started above floor 1");
+  await takeFlight(f, 1);
+  assert.equal(songOf(f), WORK_WORK_WORK, "floor 1, on arrival (2620)");
+  await takeFlight(f, 0);
+  h.ticks(f, 2);
+  assert.equal(songOf(f), WORK_WORK_WORK, "the ground floor (2634)");
+  assert.deepEqual(valuesOf(sent, "song"), [WORK_WORK_WORK], "one change on the whole way");
+});
+
+test("under the tower plays Mutant Medley (2750; 0aa6caa3 7799)", (t) => {
+  const f = builder(t, 17, { at: [3038, 4376, 0] });
+  h.ticks(f, 2);
+  assert.equal(songOf(f), MUTANT_MEDLEY);
 });
 
 test("the completion's jingle and scroll model (2791)", async (t) => {

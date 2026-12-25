@@ -580,3 +580,11 @@ test("the commas of a pasted amount take no room", () => phoneChat(({ keyboard, 
     edit("100,000,000");
     assert.equal(line(), "100000000");
 }));
+
+test("a search box can be edited after 80 letters in a field opened for the chat", () => phoneChat(({ keyboard, vars, type, edit, field, line }) => {
+    vars.set(11, 1);
+    keyboard.show();
+    type("a".repeat(90));
+    edit(field().slice(0, -20));
+    assert.equal(line().length, 60);
+}));

@@ -114,10 +114,12 @@ export class MobileChatKeyboard {
                 this.seen.text = undefined;
             }
         }
-        // Numbers and spaces that picked options are in no line, and may not use up its room. (A search
-        // box has a limit and a line of its own, which isn't read here.)
-        const full = input.maxLength === CHAT_MAX_LENGTH && input.value.length >= CHAT_MAX_LENGTH && text !== this.line;
-        if (switched || full || this.seen.text === undefined ||
+        // Numbers and spaces that picked options, and letters a search box took, aren't in the chat line and
+        // may not use up its room. (A clan chat line takes one letter less.)
+        if (input.maxLength === CHAT_MAX_LENGTH && input.value.length >= CHAT_MAX_LENGTH && text.length < CHAT_MAX_LENGTH - 1) {
+            input.removeAttribute("maxlength");
+        }
+        if (switched || this.seen.text === undefined ||
             (text !== this.seen.text && (this.entered || text !== this.line))) {
             if (this.composing) this.seen.text = undefined;
             else this.edit();

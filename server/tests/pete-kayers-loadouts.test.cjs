@@ -464,17 +464,33 @@ test("a saved spellbook that is none, or a slot that holds no item id, costs not
   await press(first, component(EXPERT, "inventory"), 3);
   const { expert } = saved(first);
   assert.equal(expert.spellbook, LUNAR);
-  for (const spellbook of [undefined, null, 3, -1, 0.5, "2", {}]) {
+  // Comparing this with a number throws, since neither of the two is a function.
+  const noText = { toString: 1, valueOf: 1 };
+  for (const spellbook of [undefined, null, 3, -1, 0.5, "2", {}, noText, [noText]]) {
     const f = loggedInWith(t, { expert: { ...expert, spellbook } });
     Loadouts.open(f.p);
-    assert.equal(varbit(f, "pvptut_loadout_a_spellbook"), ANCIENT, String(spellbook));
+    assert.equal(varbit(f, "pvptut_loadout_a_spellbook"), ANCIENT, JSON.stringify(spellbook));
     assert.deepEqual(drawn(f, EXPERT), drawn(first, EXPERT));
   }
-  const slots = [null, "23533", -5, 0.5, 1e9, {}, [], true];
-  const f = loggedInWith(t, { expert: { ...expert, inventory: [...slots, ...expert.inventory.slice(slots.length)], worn: { ...expert.worn, 0: "x", 99: 4 } } });
-  Loadouts.open(f.p);
-  assert.deepEqual(all(f, EXPERT), [...slots.map(() => -1), ...all(first, EXPERT).slice(slots.length)]);
-  assert.deepEqual([varbit(f, "pvptut_loadout_a_worn_hat"), varbit(f, "pvptut_loadout_a_spellbook")], [0, LUNAR]);
+  const slots = [null, "23533", -5, -1, 0.5, 1e9, {}, [], true, noText, [noText], { 0: 23533 }];
+  const start = COMBO.starts.inventory.map(id);
+  const combo = { worn: {}, inventory: start, spellbook: ANCIENT };
+  const damagedIn = ({ inventory, ...rest }) => ({ ...rest, inventory: [...slots, ...inventory.slice(slots.length)] });
+  for (const hat of slots) {
+    const f = loggedInWith(t, { expert: { ...damagedIn(expert), worn: { ...expert.worn, [wornSlots.hat]: hat, 99: noText } }, combo: damagedIn(combo) });
+    Menu.open(f.p);
+    await press(f, D().getComponentId(Menu.LOADOUT_BUTTON), 0);
+    assert.equal(isOpen(f), true, JSON.stringify(hat));
+    assert.deepEqual(all(f, EXPERT), [...slots.map(() => -1), ...all(first, EXPERT).slice(slots.length)]);
+    assert.deepEqual([varbit(f, "pvptut_loadout_a_worn_hat"), varbit(f, "pvptut_loadout_a_spellbook")], [0, LUNAR]);
+    Menu.open(f.p);
+    await press(f, D().getComponentId(Menu.START_BUTTON), Common.menuRows().indexOf(Combo.NAME));
+    const session = Session.sessionOf(f.p);
+    for (let i = 0; i < 3; i++) core.TaskManager.process();
+    assert.ok(session.tick > 0, "the challenge runs");
+    assert.deepEqual(f.inv.getItems().slice(0, 27).map((item) => item.getId()), [...slots.map(() => -1), ...start.slice(slots.length, 27)]);
+    Session.end(f.p);
+  }
 });
 
 test("a load-out is saved by item, so it is the same one when the cache has its list in another order", async (t) => {

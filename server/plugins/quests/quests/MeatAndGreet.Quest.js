@@ -139,8 +139,13 @@ module.exports = function registerMeatAndGreetQuest(api) {
   const CRAWL_ANIMATION = 11580;
   // ponytail: one capture call at ~66% health; add a second when a longer fight shows one.
   const PACK_CALL_FRACTION = 2 / 3;
+  const CRAWL_SOUND = 2454;
+  const CRAWL_SOUND_LOOPS = 3;
+  const CRAWL_SOUND_DELAY = 4;
   // The alpha's call sounds 1736 (lycanthropy) in both captures; its sequence there is just its attack.
   const HOWL_SOUND = 1736;
+  const BARK_SOUND = 652; // barklike: the alpha's growl and each pack wolf's shot
+  const GROWL_RANGE = 15;
 
   // The Colosseum advert and fight, in a private copy of the arena.
   const ARENA_BOUNDS = [1806, 1842, 3088, 3128, 0];
@@ -763,7 +768,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const mount = player.getPacketSender().mountSubInterface(FADE_UID, 174, 1, {
       postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
     });
-    if (!out) TaskManager.submit(new CountdownTask(player, 3, () => player.getPacketSender().closeSubInterfaceMount(mount)));
+    if (!out) TaskManager.submit(new CountdownTask(player, 2, () => player.getPacketSender().closeSubInterfaceMount(mount)));
   }
 
   /** The advert hides NPC and ground-item ops until the fight starts, as captured (its HideLocOps has no packet here yet). */
@@ -832,7 +837,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
     restoreSideTabs(player);
   }
 
-  function endScene(player, logout) {
+  /** `held`: the player is still on the way out behind a fade, which gives the controls back itself. */
+  function endScene(player, logout, held = false) {
     const scene = scenes.get(player);
     if (!scene) return;
     scenes.delete(player);
@@ -843,19 +849,37 @@ module.exports = function registerMeatAndGreetQuest(api) {
     scene.area = null;
     if (!logout) showTabs(player, scene);
     if (area && player.getArea() === area) area.leave(player, logout);
-    controls(player, false);
+    if (!held) controls(player, false);
     hideOps(player, false);
     player.getPacketSender().sendCameraReset();
     if (logout) player.moveTo(new Location(...(scene.name === "den" ? DEN_EXIT_TILE : LOBBY_TILE)));
   }
 
-  /** Crawling in or out: the crawl, a fade, the move two ticks on and the fade back. */
+  function minimapOff(player) {
+    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 2);
+  }
+
+  /** Crawling in or out: the crawl and its sound, a fade, the move two ticks on and the fade back two after that. */
   function crawl(player, arrive) {
-    controls(player, true);
+    player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(CRAWL_ANIMATION));
+    player.getPacketSender().sendSound(CRAWL_SOUND, CRAWL_SOUND_LOOPS, CRAWL_SOUND_DELAY);
     fade(player, true);
-    later(player, 2, () => !died(player) && arrive());
-    later(player, 3, () => { fade(player, false); controls(player, false); });
+    later(player, 1, () => minimapOff(player));
+    later(player, 2, () => {
+      if (died(player)) return;
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      arrive();
+    });
+    later(player, 4, () => { fade(player, false); controls(player, false); });
+  }
+
+  /** The alpha's growl, heard from the middle of it (d53c688b24434f6e8f477502f0e8de91@1584, 8b105f45c5924287a09411ccef9d1f0d@6815). */
+  function growl(player, alpha) {
+    if (!alpha) return;
+    alpha.forceChat("Grrr!");
+    const at = alpha.getLocation();
+    player.getPacketSender().sendAreaSound(BARK_SOUND, at.getX() + 1, at.getY() + 1, at.getZ(), 1, 0, GROWL_RANGE);
   }
 
   function enterDen(event) {
@@ -870,7 +894,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       // No opFlags, as live: both Exit and Quick-exit are offered during the fight.
       scene.exit = sceneLoc(scene, DEN_EXIT_LOC);
       // Both fighters open the fight themselves (rsprox 1695, ticks 8200 and 8608).
-      later(scene, 2, () => scene.alpha?.forceChat("Grrr!"));
+      later(scene, 2, () => growl(player, scene.alpha));
       later(scene, 3, () => scene.alpha?.getCombat().attack(player));
     });
     return true;
@@ -890,7 +914,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       // close the one an earlier Exit left open.
       if (MultiChatboxPrompt?.getPending?.(player)?.title === LEAVE_PROMPT) player.getPacketSender().sendInterfaceRemoval();
       crawl(player, () => {
-        endScene(player, false);
+        endScene(player, false, true);
         player.moveTo(new Location(...DEN_EXIT_TILE));
         face(player, [DEN_EXIT_TILE[0] + 1, DEN_EXIT_TILE[1]]);
       });
@@ -1052,7 +1076,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       controls(player, true);
     });
     later(scene, 3, () => {
-      endScene(player, false);
+      endScene(player, false, true);
       player.moveTo(new Location(...LOBBY_TILE));
       face(player, [LOBBY_TILE[0], LOBBY_TILE[1] + 1]);
       controls(player, true);

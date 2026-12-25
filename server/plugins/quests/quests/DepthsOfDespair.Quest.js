@@ -151,6 +151,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     ItemIdentifiers.KHAREDSTS_MEMOIRS_2, // 21761
   ]);
   const MEMOIRS_ITEM_ID = ItemIdentifiers.KHAREDSTS_MEMOIRS; // 21760
+  const COMPLETION_JINGLE_ID = 152;
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
 
   const CAVE_ENTRANCE_OBJECT_ID = ObjectIdentifiers.CAVE_58; // 31690
@@ -759,8 +760,12 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.AGILITY.getIndex(), amount: 1500, label: "Agility" }],
     rewardItemId: LANCALLIUMS_PAGE_ITEM_ID,
-    rewardItemLabel: "Lunch by the Lancalliums",
-    otherRewards: ["4,000 Coins", "Hosidius graceful outfit recolour", "Nightmare Zone Sand Snake"],
+    // The scroll as live sends it (A tick 2544, B tick 1274): "quest complete 1", the Accord and four lines.
+    completionJingleId: COMPLETION_JINGLE_ID,
+    scrollItemId: ROYAL_ACCORD_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: ["1 Quest Point", "4,000 Coins", "1,500 Agility XP", "A Memoir Page"],
     buildJournal,
     onReward: grantReward,
     varbitValue: wireValue,

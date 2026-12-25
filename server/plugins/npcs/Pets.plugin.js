@@ -2056,7 +2056,6 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     } else {
       player.getInventory().deleteNumber(pet.itemId, 1);
       Sounds.sendSound(player, Sound.DROP_ITEM);
-      if (!pet.puppy) player.sendMessage("You drop your pet..");
       player.performAnimation(pet.puppy ? new Animation(-1) : INTERACTION_ANIM);
       player.setPositionToFace(npc.getLocation());
     }
@@ -2130,7 +2129,7 @@ function pickup(player, npc, { auto = false } = {}) {
     removeNpcQueueSize: World.getRemoveNPCQueue().length,
   });
 
-  if (!pet.puppy) player.sendMessage("You pick up your pet..");
+  // No chat line, here or on the drop: none in 161 recorded Pick-ups (rsprox.net index), nor in 9 drops (rsprox 265, 270, 271, 2562, 2606, 2783, 2785).
   if (pet.puppy) player.getPacketSender().sendSoundEffect(2582, 1, 20);
   else Sounds.sendSound(player, PET_PICKUP_SOUND);
   // The physical item now represents the pet; snapshots must not also restore a follower.

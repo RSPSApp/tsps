@@ -87,3 +87,9 @@ for (const key of ['LIL_ZIK', 'GIANT_SQUIRREL', 'PET_KRAKEN']) test(`native Prob
   assert.equal(f.messages.filter(m => m.startsWith('You reclaim your ')).length, 1);
   assert.ok(f.messages.includes(`You reclaim your ${core.ItemDefinition.forId(id).getName()}.`), JSON.stringify(f.messages));
 });
+test('putting a pet down and picking it up say nothing in the chat (#784)', async t => {
+  const f = actor(t), n = await summon(f);
+  await pickup(f, n);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.LIL_ZIK), 1);
+  assert.deepEqual(f.messages.filter(m => /your pet/i.test(m)), []);
+});

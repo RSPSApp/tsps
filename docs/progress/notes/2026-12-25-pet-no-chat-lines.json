@@ -1,0 +1,4 @@
+{
+  "item": "Pets/Follower system",
+  "note": "2026-12-25, branch fix/784-leftover-messages: putting a pet down and picking it up no longer send \"You drop your pet..\" and \"You pick up your pet..\" (https://github.com/RSPSApp/tsps/issues/784). Live sends no line in any of 161 recorded Pick-ups or 9 recorded drops (rsprox 265, 270, 271, 2562, 2606, 2783, 2785). Tests: server/tests/pet-interaction-details.test.cjs."
+}

@@ -22,11 +22,16 @@
  * - "[man/woman]" is the Wiki's; the recorded player was a man.
  * - Rag and Bone Man III isn't implemented, so everyone gets the recorded refusal of a player without its requirements.
  * - Fortunato before quest I and after it keeps the Wiki's transcript.
+ * - A talk ends for a player taken out of it or with a window opened over it, and quest II's offer after the scroll then doesn't come (Hold.RagAndBoneMan).
  */
 const { ATTRIBUTE, VARBIT } = require("./Common.RagAndBoneMan");
+const { PAGE, finish, goesOn, serialOf, start, startPage, stillHere } = require("./Hold.RagAndBoneMan");
 
 const SACK_HEAD = 1266; // talking_sack
 const WINE_SHOP = 1383; // shops.json "Wine Shop."
+const FORTUNATO_PAGE = "Fortunato";
+/** Stalls.Thieving's recent thefts: his answer to a wine thief is that plugin's, which comes after this one. */
+const THEFTS = "thieving:stall-thefts";
 const START_SECOND = "Start the Rag and Bone Man II quest?";
 const SKILL_WARNING = "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it.";
 const POLISH = "ust grab a pot, add some vinegar, stick the bones in, then boil them on a fire or range. I get my vinegar from a Wine Merchant in Draynor called Fortunato.";
@@ -51,13 +56,15 @@ const fortunato = (text, expression, after) => ({ type: "line", speaker: "Fortun
 const me = (text, expression = 588) => ({ player: text, expression });
 const menu = (options, prompt = "Select an option") => ({ type: "choice", prompt, options });
 const option = (text, ...steps) => ({ text, steps });
+/** Fortunato's shop, which ends the talk. */
+const OPEN_SHOP = { type: "action", text: "", opensShop: true };
 /** Marks the steps this quest made: other quests put steps with a `run` of their own in the same dialogue events. */
 const OWN_STEP = "ragandboneman";
 const run = (action) => ({ type: "action", text: "", run: action, owner: OWN_STEP });
 const box = (text, ...items) => ({ type: "message", text, box: items.length ? { items } : { statement: true } });
 
 function createTalk(api, common) {
-  const { CountdownTask, ItemIdentifiers, NpcDefinition, NpcIdentifiers, ShopManager, Skill, TaskManager } = api.core;
+  const { CountdownTask, ItemIdentifiers, NpcIdentifiers, ShopManager, Skill, TaskManager } = api.core;
   const { questStartMessage } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { first, second, flag, setFlag } = common;
@@ -65,14 +72,14 @@ function createTalk(api, common) {
   const ODD_OLD_MEN = new Set([NpcIdentifiers.ODD_OLD_MAN, ODD_OLD_MAN]);
   const HELM = ItemIdentifiers.RAM_SKULL_HELM;
   const BONESACK = ItemIdentifiers.BONESACK;
-  /** Players who just finished quest I by handing in the last bone: closing the scroll goes on to quest II. */
-  const offering = new WeakSet();
+  /**
+   * Players who just finished quest I by handing in the last bone, with their teleports so far: closing the scroll goes on
+   * to quest II, unless something has moved them since or a window is open.
+   */
+  const offering = new WeakMap();
 
   function play(player, npc, npcId, steps) {
-    const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
-    const definition = NpcDefinition.forId(npcId);
-    const context = { player, npc, npcId, definition, pages: [] };
-    startDialogue(api, { player, npc, npcId, definition }, steps, {}, context);
+    start(api, { player, npc, npcId }, steps);
     return true;
   }
 
@@ -166,7 +173,7 @@ function createTalk(api, common) {
     man("I think that's the last of them! The museum will be thrilled to know I've completed the collection.", 568),
     me("Well, I'm just glad I could help. I can't wait to see the displays once they are finished.", 589),
     man("Oh, yes, the displays! Yes, I'm sure they'll be great. Many thanks for your help!", 568, (player) => {
-      if (first.active(player) && first.owed(player).length === 0 && first.quest.complete(player)) offering.add(player);
+      if (first.active(player) && first.owed(player).length === 0 && first.quest.complete(player)) offering.set(player, serialOf(player));
     }),
   ];
   const finishSecond = () => [
@@ -250,9 +257,13 @@ function createTalk(api, common) {
     player.sendMessage(questStartMessage(player, second.quest.name));
   }
 
-  /** Only quest II's own menu asks this; a warned player gets the box first, once a talk. */
-  function warnBeforeSecond(event) {
-    if (!ODD_OLD_MEN.has(event.npcId) || event.prompt !== START_SECOND) return;
+  /** Only quest II's own menu warns, with a box first, once a talk; that box's continue comes back here. */
+  function dialogueMenu(event) {
+    if (!goesOn(event)) {
+      event.handled = true;
+      return;
+    }
+    if (event.playing?.page !== PAGE || event.prompt !== START_SECOND) return;
     const skills = event.player.getSkillManager();
     if (skills.getMaxLevel(Skill.SLAYER) < 40 || skills.getMaxLevel(Skill.DEFENCE) < 20) event.warning = SKILL_WARNING;
   }
@@ -346,12 +357,16 @@ function createTalk(api, common) {
   }
 
   function talkToOddOldMan({ player, npc }) {
-    if (boneVoyageHasHim(player)) return false;
+    if (boneVoyageHasHim(player)) return startPage(api, { player, npc, npcId: ODD_OLD_MAN });
     return play(player, npc, ODD_OLD_MAN, oddOldManSteps(player));
   }
 
   /** Bone Voyage's menu ends in "Talk about something else.", which its transcript leaves empty. */
   function dialogueChoice(event) {
+    if (!goesOn(event)) {
+      event.end = true;
+      return;
+    }
     if (!ODD_OLD_MEN.has(event.npcId) || event.option !== "Talk about something else.") return;
     event.end = true;
     play(event.player, event.npc, ODD_OLD_MAN, oddOldManSteps(event.player));
@@ -369,23 +384,27 @@ function createTalk(api, common) {
 
   function scrollClosed({ player, key }) {
     if (key !== first.quest?.key || !offering.has(player)) return;
+    const serial = offering.get(player);
     offering.delete(player);
+    if (!stillHere(player, serial) || player.hasBlockingInterface() || player.getPacketSender().hasInputPrompt()) return;
     if (second.stage(player) === 0) play(player, null, ODD_OLD_MAN, AFTER_FIRST_SCROLL);
   }
 
-  function openWineShop(player) {
-    // The conversation closes its interface right after this step.
+  function openWineShop(event) {
+    if (!finish(event)) return;
+    const { player } = event, serial = serialOf(player);
     TaskManager.submit(new CountdownTask(player, 1, () => {
-      if (player.isRegistered()) ShopManager.open(player, WINE_SHOP, true);
+      const up = player.getPacketSender().getChatboxGroupId() >= 0;
+      if (player.isRegistered() && !up && stillHere(player, serial)) ShopManager.open(player, WINE_SHOP, true);
     }));
   }
 
   function talkToFortunato({ player, npc, npcId }) {
-    if (!first.active(player)) return false;
+    if (!first.active(player)) return player.getAttribute(THEFTS)?.wine ? false : startPage(api, { player, npc, npcId });
     return play(player, npc, npcId, flag(player, ATTRIBUTE.WINE) ? [
       fortunato("Ah! Good afternoon to you. I take it you have come for a vinegar refill?", 568),
       menu([
-        option("Yes please.", me("Yes please."), run(openWineShop)),
+        option("Yes please.", me("Yes please."), OPEN_SHOP),
         option("Not today.", me("Not today."), fortunato("Well, just remember I have some in stock for you when you want it.", 589)),
       ]),
     ] : [
@@ -407,7 +426,13 @@ function createTalk(api, common) {
 
   function dialogueLine(event) {
     const { step, player } = event;
-    if (typeof step?.after === "function") event.after = () => step.after(player);
+    const page = goesOn(event) ? event.playing?.page : null; // the talk's first line also names it
+    if (page === PAGE || page === FORTUNATO_PAGE) {
+      const after = page === PAGE ? step?.after : event.after;
+      event.after = () => {
+        if (goesOn(event)) after?.(player);
+      };
+    }
     if (step?.speaker === "Sack" && ODD_OLD_MEN.has(event.npcId)) event.speakerId = SACK_HEAD;
   }
 
@@ -415,20 +440,22 @@ function createTalk(api, common) {
   const WIKI_SHOP_STEPS = new Set(["QsclKe", "CeVOhV"]);
   function dialogueAction(event) {
     const { step, player } = event;
-    if (event.npcId === NpcIdentifiers.FORTUNATO && WIKI_SHOP_STEPS.has(event.stepId)) {
+    if (step?.opensShop || (event.npcId === NpcIdentifiers.FORTUNATO && WIKI_SHOP_STEPS.has(event.stepId))) {
       event.handled = true;
-      event.end = true;
-      openWineShop(player);
+      openWineShop(event);
     } else if (event.kind === "message") {
+      if (event.playing?.page !== PAGE) return;
       if (step?.box) event.box = step.box;
+      event.after = () => void goesOn(event);
     } else if (step?.owner === OWN_STEP && typeof step.run === "function") {
       event.handled = true;
+      if (!goesOn(event)) return;
       const steps = step.run(player);
       if (Array.isArray(steps)) event.steps = steps;
     }
   }
 
-  return { dialogueAction, dialogueChoice, dialogueLine, fortunatoVariant, itemOnNpc, scrollClosed, talkToFortunato, talkToOddOldMan, warnBeforeSecond };
+  return { dialogueAction, dialogueChoice, dialogueLine, dialogueMenu, fortunatoVariant, itemOnNpc, scrollClosed, talkToFortunato, talkToOddOldMan };
 }
 
 module.exports = { createTalk };

@@ -166,12 +166,7 @@ module.exports = function attachTithe(context) {
     return step?.steps?.[0]?.text ?? "";
   }
 
-  function hasHammer(player) {
-    const id = ITEM.GADDERHAMMER;
-    if (player.getInventory().getAmount(id) > 0) return true;
-    if (player.getEquipment?.()?.getAmount?.(id) > 0) return true;
-    return (player.getBanks?.() ?? []).some((bank) => bank?.getAmount?.(id) > 0);
-  }
+  const hasHammer = (player) => common.owns(player, ITEM.GADDERHAMMER);
 
   function questComplete(player, key) {
     const request = { player, key, complete: null };

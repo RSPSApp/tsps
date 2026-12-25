@@ -15,6 +15,7 @@ function createCommon(api, state) {
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
     PlayerDialogue, ActionDialogue, TaskManager, CountdownTask, Animation, Graphic,
   } = api.core;
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const Talk = createTalkGuard(api, new Set([PAGE, "Aurel"]));
 
@@ -98,6 +99,9 @@ function createCommon(api, state) {
   /** The same for work at one spot: the player must still be on the tile they started from. */
   const atSpot = (player, ticks, fn, lost = null) => later(player, ticks, fn, lost, onSpot(player));
 
+  /** Whether a quest item is still the player's anywhere, so a lost one is never given twice. */
+  const owns = (player, itemId) => ownsAnywhere(api, player, itemId);
+
   const anim = (mobile, id) => mobile.performAnimation(new Animation(id));
   // Graphic(id, delay, height) reads heights 0-2 as a Priority, so a ground-level one passes no height.
   const gfx = (mobile, id, height = 0, delay = 0) =>
@@ -114,7 +118,7 @@ function createCommon(api, state) {
   const cameraReset = (player) => player.getPacketSender().sendCameraReset();
 
   return {
-    PAGE, play, held, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, Talk,
+    PAGE, play, held, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, owns, Talk,
     anim, gfx, sound, message, camera, cameraReset, state,
   };
 }

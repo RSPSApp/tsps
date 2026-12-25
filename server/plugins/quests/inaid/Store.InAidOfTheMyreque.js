@@ -498,7 +498,7 @@ module.exports = function attachStore(context) {
    */
   function onChosen({ player, stepId }) {
     if (stepId !== "IWXcv-" || !player || stage(player) !== STAGE.CRATE_GIVEN) return;
-    if (api.core.Bank.owns(player, CRATE) || common.freeSlots(player) < 1) return;
+    if (common.owns(player, CRATE) || common.freeSlots(player) < 1) return;
     player.getInventory().add(new Item(CRATE, 1));
   }
 

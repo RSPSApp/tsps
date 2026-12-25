@@ -451,7 +451,7 @@ function askForKey(f) {
   until(f.p, "Drezel gives you a key.");
 }
 
-test("a full bag does not lose Drezel's key: it lands under the player, and he replaces a key that is not held", (t) => {
+test("a full bag does not lose Drezel's key: it lands under the player, and he replaces it once it is nowhere", (t) => {
   const f = actor(t, STAGE.IVAN_DELIVERED, MAUSOLEUM);
   fill(f.p, 28);
   askForKey(f);
@@ -461,8 +461,13 @@ test("a full bag does not lose Drezel's key: it lands under the player, and he r
     && item.getPosition().getX() === MAUSOLEUM[0] && item.getPosition().getY() === MAUSOLEUM[1] && item.getOwner?.() === f.p.getUsername());
   assert.equal(floor.length, 1, "the key is on the floor, not lost");
   f.p.getDialogueManager().reset();
-  // Not held, so Drezel's lost-key lines hand another (the escort test covers the same at 350).
+  // While it lies there it is not lost, so Drezel hands out no second one.
   f.p.getInventory().deleteNumber(I.BRONZE_DAGGER, 1);
+  talk(f.p, drezel(f));
+  assert.notEqual(text(f.p), "I've lost my library key.", "on the floor");
+  f.p.getDialogueManager().reset();
+  // Once it is gone, his lost-key lines hand another (the escort test covers the same at 350).
+  core.ItemOnGroundManager.deregister(floor[0]);
   talk(f.p, drezel(f));
   assert.equal(text(f.p), "I've lost my library key.");
   until(f.p, "Thanks for that!");

@@ -5,6 +5,8 @@
 const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
 
 const SPAWNS = [[3077, 5203], [3088, 5201], [3076, 5197], [3085, 5199], [3096, 5199]];
+/** How far they roam from their places: the farthest of the recordings. */
+const WANDER = 14;
 const PHASES = NPC.HOPELESS.length;
 /** soulbane_hope_monmes counts the player's hits round and round; every start of a round says so. */
 const HITS_PER_MESSAGE = 8;
@@ -14,7 +16,7 @@ const WHITE = 0xffffff;
 const JINGLE = { INTRO: 183, SILENCE: 266 };
 const SOUND = { FLASH: 2425 };
 const AFTER_KILL = [
-  "Is there any end to killing these monsters?", "This is hard work!", "I've almost killed them all now!", "Maybe if I kill one more?",
+  "Is there any end to killing these monsters?", "This is hard work!", "I've almost killed them all now.", "Maybe if I kill one more?",
 ];
 
 function createHopeRoom(api, ctx) {
@@ -26,7 +28,9 @@ function createHopeRoom(api, ctx) {
     S.setVarbit(run.player, VARBIT.HOPE_KILLS, 0);
     S.setVarbit(run.player, VARBIT.HOPE_HITS, 0);
     S.setVarbit(run.player, VARBIT.HOPE_BRIDGE, 0);
-    for (const tile of SPAWNS) S.monster(run, NPC.HOPELESS[0], tile, { kind: "hopeless", phase: 1 }, { face: [tile[0], tile[1] - 5] });
+    for (const tile of SPAWNS) {
+      S.monster(run, NPC.HOPELESS[0], tile, { kind: "hopeless", phase: 1 }, { face: [tile[0], tile[1] - 5], wanderRadius: WANDER });
+    }
   }
 
   function resume(player) {
@@ -73,7 +77,10 @@ function createHopeRoom(api, ctx) {
     if (run.hits === 1) ctx.spam(run.player, "These monsters seem to draw my very lifeforce away!");
   }
 
-  /** At no hitpoints in its first two forms it comes back as the next, a tick later, poison and all forgotten. */
+  /**
+   * At no hitpoints in its first two forms it comes back as the next, a tick later, poison and all forgotten. The fight is
+   * over with it: the player's click is spent, and it walks off until it is hit again (rsprox 00053d5d ticks 2735-2742).
+   */
   function dying(run, meta, event) {
     if (meta.phase >= PHASES) return;
     event.preventDeath = true;
@@ -86,6 +93,9 @@ function createHopeRoom(api, ctx) {
       meta.phase += 1;
       meta.changing = false;
       npc.getCombat().getHitQueue().clear();
+      npc.getCombat().reset();
+      run.player.getCombat().clearAttackerIf(npc);
+      if (run.player.getCombat().getTarget() === npc) run.player.getCombat().reset();
       npc.setPoisonDamage?.(0);
       npc.setNpcTransformationId(next);
       npc.setHitpoints(npc.getCurrentDefinition().getHitpoints());

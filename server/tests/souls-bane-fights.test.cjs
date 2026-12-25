@@ -111,6 +111,11 @@ test("the confusion beasts roam as far as recorded, and no farther", async (t) =
   assert.deepEqual(alive(p, 1067, 1068, 1069, 1070, 1071).map(radius), [3, 3, 3, 3, 3]);
 });
 
+test("the hopeless creatures roam as far as recorded, and no farther", async (t) => {
+  const p = await inRoom(t, 8);
+  assert.deepEqual(alive(p, 1072).map(radius), [14, 14, 14, 14, 14]);
+});
+
 test("each round of beasts stands in new places, two of them on the corners between the first two", async (t) => {
   const p = await inRoom(t, 6);
   const rounds = [];
@@ -169,6 +174,29 @@ test("an illusion goes the tick after its eighth hit", async (t) => {
   W.tick(1);
   assert.ok(p.messages.includes("That monster wasn't even real!")); // rsprox ef167fcf ticks 2761-2762
   assert.equal(illusion.getHitpoints(), 0);
+});
+
+test("a hopeless creature shoots first whatever the player's level; risen again it leaves them alone until it is hit", async (t) => {
+  const p = await inRoom(t, 8);
+  assert.ok(p.getSkillManager().getCombatLevel() > 81, "over twice its level");
+  const [creature, ...others] = alive(p, 1072);
+  others.forEach((other) => { move(p, other, [3096, 5199]); });
+  move(p, creature, [3084, 5208]);
+  put(p, [3081, 5208]); // rsprox ef167fcf tick 3664
+  assert.ok(W.until(() => shots(634).length > 0, 12), "unprovoked");
+  p.getCombat().attack(creature);
+  creature.setHitpoints(0);
+  const from = now();
+  W.tick(1);
+  assert.equal(creature.getCurrentDefinition().getId(), 1073);
+  assert.equal(creature.getHitpoints(), 25);
+  assert.equal(p.getCombat().getTarget(), null, "the click is spent"); // rsprox 00053d5d ticks 2735-2742
+  assert.equal(creature.getCombat().getTarget(), null);
+  W.tick(20);
+  assert.equal(shots(634).filter(([tick]) => tick > from).length, 0);
+  W.castNext(p, "FIRE_BLAST");
+  p.getCombat().attack(creature);
+  assert.ok(W.until(() => shots(634).some(([tick]) => tick > from) || log.some(([tick, kind, , id]) => kind === "anim" && id === 3823 && tick > from), 30), "it fights back");
 });
 
 test("a reaper strikes the tick after it appears", async (t) => {

@@ -78,11 +78,14 @@ function createSoulsBaneScenes(api, ctx) {
   /**
    * None while a cut scene or a dark hole has the player. Tolna's heads attack on sight, whatever the player's level
    * or how long they have been down here: the recording's east head shoots as the chamber fades in, before the
-   * player clicks one (issue 8179).
+   * player clicks one (issue 8179). So does a hopeless creature in its first form (rsprox 00053d5d tick 2781 and ef167fcf
+   * tick 3664, players over twice its level); risen again it leaves the player alone until it is hit.
    */
   function aggression(run, npc) {
     if (busy(run)) return false;
-    return metaOf(npc)?.kind === "tolna" ? true : null;
+    const meta = metaOf(npc);
+    if (meta?.kind === "tolna") return true;
+    return meta?.kind === "hopeless" ? meta.phase === 1 : null;
   }
 
   function standsInside(run) {

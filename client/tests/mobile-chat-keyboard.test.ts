@@ -446,6 +446,19 @@ test("a prompt that closes in the middle of a word leaves the unsent message alo
     assert.deepEqual([line(), field()], ["hello ", "hello "]);
 }));
 
+test("a prompt that takes another's place in the middle of a word gets only what is typed there", () => phoneChat(({ keyboard, vars, compose, change, commit, frame, field, line }) => {
+    vars.set(5, 7).set(216, 10);
+    keyboard.show("", 10);
+    compose("15");
+    vars.set(359, "");
+    frame();
+    change("152"); // the keyboard goes on with its word
+    frame();
+    change("1520");
+    commit();
+    assert.deepEqual([line(), field()], ["20", "20"]);
+}));
+
 test("a word that is never finished doesn't stop the field from following the game's line", () => phoneChat(({ keyboard, vars, sent, compose, enter, frame, field, line }) => {
     const cleared = (what: string) => {
         vars.set(335, "");

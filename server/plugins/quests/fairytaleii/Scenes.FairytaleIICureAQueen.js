@@ -343,21 +343,26 @@ module.exports = function createFairytaleIIScenes(api, talks) {
   const SYNTH_DIE = 2873; // area, range 10
   /** A shoot blooms 58 ticks after it sprouts (2012 -> 2070, 2020 -> 2078, 2038 -> 2096). */
   const GROW_TICKS = 58;
+  /** The first shoot sprouts this long after landing: bd5a527f t8597 -> t8643 and FairyTale2's; e4097f31's took 80. */
+  const FIRST_SPROUT_TICKS = 46;
   /**
-   * The first shoot sprouts this long after arriving. The capture's sprouted 46 ticks in (1966 ->
-   * 2012) and bloomed at 104 (62 s); the Wiki says they "start to bloom within a minute of arriving",
-   * so the first bloom is at 100 ticks (42 + 58).
+   * Then one comes up on any tick, about one tick in six: e4097f31 has 16 in 105 ticks (t5557-5661) and bd5a527f 16 in 93
+   * (t8643-8735), with up to 26 ticks between two and as little as none. Ours: at most sixteen up at once; e4097f31 left
+   * with fourteen in view.
    */
-  const FIRST_SPROUT_TICKS = 42;
-  /** Ours: a new shoot every four ticks (the capture's average: 18 in view over 77 ticks), at most eight. */
-  const SPROUT_EVERY = 4;
-  const MAX_FLOWERS = 8;
+  const SPROUT_CHANCE = 1 / 6;
+  const MAX_FLOWERS = 16;
+  /** Every tile one came up on in those two recordings: the middle of the plane and its south, wherever the player stands. */
+  const SPROUT_TILES = [
+    [2071, 4839], [2066, 4844], [2072, 4825], [2067, 4839], [2070, 4841], [2066, 4838], [2065, 4842], [2065, 4839],
+    [2070, 4839], [2065, 4844], [2068, 4837], [2072, 4838], [2069, 4838], [2067, 4843], [2062, 4843], [2072, 4836],
+    [2070, 4838], [2070, 4840], [2073, 4843], [2069, 4839], [2071, 4823], [2069, 4819], [2068, 4815], [2072, 4823],
+    [2073, 4837], [2072, 4820],
+  ];
   /** Ours: a bloom nobody picks withers this long after blooming (the capture's lasted 20+ ticks unpicked). */
   const BLOOM_TICKS = 100;
   /** A withering or picked bloom leaves six ticks later (2076 -> 2082). */
   const WITHER_TICKS = 6;
-  /** Ours: shoots sprout on a free tile within this many tiles of the player. */
-  const SPROUT_RADIUS = 6;
   const fields = new Map();
 
   /** Starts (or keeps) the player's field; `inField(tile)` bounds where shoots may sprout. */
@@ -379,7 +384,7 @@ module.exports = function createFairytaleIIScenes(api, talks) {
     }
     state.tick++;
     for (const flower of [...state.flowers]) ageFlower(player, state, flower);
-    if (state.tick < FIRST_SPROUT_TICKS || (state.tick - FIRST_SPROUT_TICKS) % SPROUT_EVERY !== 0) return;
+    if (state.tick < FIRST_SPROUT_TICKS || (state.tick > FIRST_SPROUT_TICKS && Math.random() >= SPROUT_CHANCE)) return;
     if (state.flowers.size >= MAX_FLOWERS) return;
     const tile = freeTile(player, state);
     if (tile) sprout(player, state, tile);
@@ -387,16 +392,10 @@ module.exports = function createFairytaleIIScenes(api, talks) {
 
   function freeTile(player, state) {
     const at = player.getLocation();
-    const taken = new Set([...state.flowers].map((flower) => `${flower.tile.x},${flower.tile.y}`));
-    for (let tries = 0; tries < 12; tries++) {
-      const x = at.getX() + Math.floor(Math.random() * (2 * SPROUT_RADIUS + 1)) - SPROUT_RADIUS;
-      const y = at.getY() + Math.floor(Math.random() * (2 * SPROUT_RADIUS + 1)) - SPROUT_RADIUS;
-      const tile = new Location(x, y, at.getZ());
-      if (taken.has(`${x},${y}`) || (x === at.getX() && y === at.getY()) || !state.inField(tile)) continue;
-      if (api.core.RegionManager?.blocked?.(tile, player.getPrivateArea?.() ?? null)) continue;
-      return { x, y, z: at.getZ() };
-    }
-    return null;
+    const taken = new Set([`${at.getX()},${at.getY()}`, ...[...state.flowers].map((flower) => `${flower.tile.x},${flower.tile.y}`)]);
+    const free = SPROUT_TILES.filter(([x, y]) => !taken.has(`${x},${y}`));
+    const [x, y] = free[Math.floor(Math.random() * free.length)] ?? [];
+    return x === undefined ? null : { x, y, z: at.getZ() };
   }
 
   /** A shoot: the grow animation and its area sound (2012). */

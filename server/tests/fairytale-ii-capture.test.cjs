@@ -544,7 +544,7 @@ test("walking off the lamp box still shows the jingle, 'Congratulations' and the
   assert.equal(congratulations(g), 1, "at the next login");
 });
 
-test("the star flowers: a shoot 42 ticks after arriving, its bloom 58 later, Pick takes the flower as it withers (1966-2082)", async (t) => {
+test("the star flowers: a shoot 46 ticks after arriving, its bloom 58 later, Pick takes the flower as it withers (1966-2082)", async (t) => {
   const f = actor(t, { stage: 70, at: STAR_PLANE, items: [9025] });
   f.player.getSkillManager().setMaxLevels(h.core.Skill.FARMING, 49);
   f.player.getSkillManager().setCurrentLevel(h.core.Skill.FARMING, 49, false);
@@ -557,10 +557,10 @@ test("the star flowers: a shoot 42 ticks after arriving, its bloom 58 later, Pic
   };
   t.after(() => { h.PM.spawnNpc = spawn; });
   const arrived = f.tick;
-  h.ticks(f, 43);
+  h.ticks(f, 47);
   const first = spawned[0];
   assert.ok(first, "a shoot sprouted");
-  assert.equal(first.tick - arrived, 42);
+  assert.equal(first.tick - arrived, 46);
   assert.equal(first.npc.getId(), 1856);
   h.ticks(f, 58);
   assert.equal(first.npc.getNpcTransformationId(), 1857, "bloomed");

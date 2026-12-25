@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Agility",
+  "note": "2026-12-25, branch coverage/wiki-18-king-worm-molch-island-scene-20261225: Gnome Stronghold and Barbarian Outpost courses now roll marks of grace at lap end (Wiki: Mark of Grace, 8 May 2024 change; spellings of the older list), with the rooftop 2/6 chance. Gnome Stronghold's tile is 2486,3421,2: the Wiki map pin 2486,3422 is inside the canopy and blocked in the cache map, so the walkable tile beside it before the branch down is used. Barbarian Outpost's tile is 2532,3547,1, the balancing ledge's landing tile after it (the Wiki gives the drop point without a coordinate). Verified by server/tests/agility.test.cjs. Existing task statuses unchanged."
+}

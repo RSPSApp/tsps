@@ -29,6 +29,14 @@ module.exports = {
     diary: "western",
     task: "complete-a-lap-of-the-gnome-agility-course",
   },
+  // Marks since 8 May 2024 (Wiki: Mark of Grace). The Wiki's pin is 2486,3422 before the branch
+  // down (Template:Mark of grace spawns), which this cache blocks inside the tree canopy; the
+  // walkable tile beside it before the branch (2486,3421,2) is used. The rooftop 2/6 chance gives
+  // the Wiki's 10-12 marks an hour at about 106 laps an hour.
+  marks: {
+    level: 1,
+    tiles: [[2486, 3421, 2]],
+  },
   obstacles: [
     {
       object: ObjectIds.LOG_BALANCE_21,

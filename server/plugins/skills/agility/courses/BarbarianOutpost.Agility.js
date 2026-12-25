@@ -31,6 +31,14 @@ module.exports = {
     diary: "kandarin",
     task: "complete-a-lap-of-the-barbarian-agility-course",
   },
+  // Marks since 8 May 2024 (Wiki: Mark of Grace). The Wiki's drop point is "After the Balancing
+  // Ledge" with no coordinate (its map pin is the placeholder 3200,3200); the ledge's landing
+  // tile 2532,3547,1 is used. The rooftop 2/6 chance gives the Wiki's 13.5-15 marks an hour at
+  // about 112 laps an hour.
+  marks: {
+    level: 35,
+    tiles: [[2532, 3547, 1]],
+  },
   obstacles: [
     {
       object: ObjectIds.ROPESWING_5,

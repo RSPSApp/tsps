@@ -232,9 +232,11 @@ course's `marks` block:
   which with the cooldown gives the Wiki's 5-6 marks an hour at 95 laps an hour; the Shayzien
   courses and Werewolf use the rooftop 2/6 (Werewolf's one tile, 3540,9888, is the Wiki's). The
   Shayzien marks spawn only before the courses split (Wiki), so both use the same guessed tiles.
-  The Gnome Stronghold and Barbarian Outpost courses give marks too (since 8 May 2024), but have
-  no `marks` block: their tiles and chances aren't known. Prifddinas and the Wilderness course give
-  none.
+  The Gnome Stronghold and Barbarian Outpost courses give marks since 8 May 2024 and use the same
+  2/6; Gnome Stronghold's tile is the walkable tile before the branch down (the Wiki's 2486,3422,2
+  pin is inside the canopy and blocked in this cache, so 2486,3421,2 is used), and Barbarian
+  Outpost's is the balancing ledge's landing tile after it (2532,3547,1; the Wiki gives no map
+  pin). Prifddinas and the Wilderness course give none.
 
 ## Shayzien Agility Course (basic and advanced)
 

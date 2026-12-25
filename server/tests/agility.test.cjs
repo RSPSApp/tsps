@@ -2625,6 +2625,20 @@ function markCount(key, level, rolls, options = {}) {
   return lapWithMarkRolls(key, createPlayer(3200, 3200, 0, level ?? course.marks.level, options), rolls, options).marks.length;
 }
 
+test("Gnome Stronghold and Barbarian Outpost spawn marks since 8 May 2024 (Wiki: Mark of Grace)", () => {
+  const gnome = COURSES.find((course) => course.key === "gnome");
+  const barbarian = COURSES.find((course) => course.key === "barbarian");
+  assert.deepEqual(gnome.marks, { level: 1, tiles: [[2486, 3421, 2]] });
+  assert.deepEqual(barbarian.marks, { level: 35, tiles: [[2532, 3547, 1]] });
+  for (const course of [gnome, barbarian]) {
+    const { marks, beforeLast } = lapWithMarkRolls(course.key, createPlayer(3200, 3200, 0, course.marks.level), [0]);
+    assert.equal(beforeLast, 0, `${course.key}: nothing spawns while the lap is under way`);
+    assert.equal(marks.length, 1, `${course.key}: one mark at the lap's end`);
+    assert.deepEqual([marks[0].position.getX(), marks[0].position.getY(), marks[0].position.getZ()], course.marks.tiles[0]);
+    assert.deepEqual(marks[0].options, { goesGlobal: false, despawnDelay: 1000 });
+  }
+});
+
 test("a mark of grace is rolled when a lap is completed, and lasts 10 minutes for its player only (Wiki: Mark of Grace)", () => {
   const draynor = COURSES.find((course) => course.key === "draynor");
   const { marks, beforeLast } = lapWithMarkRolls("draynor", createPlayer(3103, 3279, 0, 10), [0]);

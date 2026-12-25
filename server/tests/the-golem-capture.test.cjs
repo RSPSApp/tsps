@@ -971,6 +971,19 @@ test("a talk or a window up when the skull's time comes holds it open until that
   assert.equal(tickOf(f, SKULL[1]) - tickOf(f, SKULL[0]), 11);
 });
 
+test("a window that floats, the quest journal, holds the skull open too", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+  await useOnNpc(f, h.spawn(f, GOLEM, GOLEM_TILE), I.STRANGE_IMPLEMENT);
+  h.QuestRuntime.openJournal(f.player, quest());
+  assert.equal(f.player.getInterfaceId(), -1, "no main interface");
+  h.ticks(f, 20);
+  assert.equal(varbit(f, V.HEAD), 1);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(varbit(f, V.HEAD), 0);
+  assert.deepEqual(texts(f), SKULL);
+});
+
 test("the skull shuts after a death too, and a logout ends its clock", async (t) => {
   const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
   await useOnNpc(f, h.spawn(f, GOLEM, GOLEM_TILE), I.STRANGE_IMPLEMENT);

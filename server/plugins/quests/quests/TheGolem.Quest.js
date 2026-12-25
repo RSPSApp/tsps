@@ -776,7 +776,8 @@ module.exports = function registerTheGolemQuest(api) {
 
   function shutSkullOnceFree(player, cycle) {
     if (!headOpen(player) || skullShuts.get(player) !== cycle) return; // shut already, or opened again since
-    if (player.getInterfaceId() > 0 || player.getPacketSender().getChatboxGroupId() >= 0) {
+    // The quest journal floats over the game and is no main interface, but a window all the same.
+    if (player.getInterfaceId() > 0 || player.getPacketSender().hasModalInterface()) {
       schedule(player, 1, () => shutSkullOnceFree(player, cycle));
       return;
     }

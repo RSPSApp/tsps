@@ -124,7 +124,8 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   program in an item box reading "You write on the papyrus:<br>YOUR TASK IS DONE". The pen is kept.
 - **The implement** (1429-1430): "You insert the key and the golem's skull hinges open." (game message). The skull
   shuts by itself 11 ticks later, "The golem's skull shuts automatically.", the program carried or not (rsprox.com
-  `db46b082` ticks 1527-1538), or once a talk, box or window that is up by then has closed (1544-1566). The program on the
+  `db46b082` ticks 1527-1538), or once a talk, box or window that is up by then has closed (1544-1566), the
+  quest journal's floating one among them. The program on the
   shut skull: "You can't see a way to put the instructions in the golem's skull." (1538).
 - **Completion** (1434-1442): the program plays synth sound 1849 and three lines. Continuing the last takes the
   program and completes: 1 quest point, 1,000 Crafting and 1,000 Thieving XP, jingle 152 ("quest complete 1"), the

@@ -46,6 +46,8 @@ const DOOR_NAMES = new Set([
   "Tower door",
   // Observatory Quest's kitchen gate (keepgate_closed/_left): a pass-through gate below.
   "Kitchen gate",
+  // The vault in Zemouregal's Base (50517/50518, the only locs of the name with Open): a pass-through gate below.
+  "Metal doors",
 ]);
 
 // Always name locs by their core.ObjectIdentifiers property (O.DOOR_358), never a raw id: the
@@ -590,6 +592,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       faceTowardDoorOnCross: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The metal doors of the vault in Zemouregal's Base (mah3_base_door 50517 and its mirror 50518): the user's revision 243
+    // The Curse of Arrav recording, ticks 11095-11097. CurseOfArrav.Quest decides who may pass (door:toggle).
+    Object.freeze({
+      closed: [[O.METAL_DOORS, 3612, 4582, 0, 2], [O.METAL_DOORS_2, 3612, 4583, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3612, 4582, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3612, 4583, 0, 2],
+        [O.METAL_DOORS_3, 3613, 4582, 0, 3],
+        [O.METAL_DOORS_4, 3613, 4583, 0, 1],
+      ],
+      crossX: 3613,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 9847, // coa_vault_door_open_02
+      delayedSound: [9850, 50], // coa_vault_door_close_02
     }),
     // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
     // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).

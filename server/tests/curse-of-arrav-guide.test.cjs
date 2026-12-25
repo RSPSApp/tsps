@@ -134,26 +134,30 @@ test("the fort: Elias, the tunnel, Arrav, the tapestry, and out again on foot", 
   await h.converse(out, () => h.talk(out, elias));
   for (let i = 0; i < 4 && h.stage(out) < 42; i++) await h.converse(out, () => h.ticks(out, 3));
   assert.deepEqual([varbit(out, COA), h.stage(out)], [42, 42], "Elias departs for the base");
-  assert.ok(npcAt(12610, 3341, 3516), "and waits there");
+  assert.deepEqual([npcAt(14124, 3341, 3516) != null, varbit(out, 9658)], [true, 6], "and waits there");
 });
 
 test("the heist: from Elias at the base to the pedestal", async (t) => {
   const f = actor(t, 42, [3341, 3515, 0], [30311, JAR_FULL]);
-  const elias = [...h.core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player);
+  const elias = npcAt(14124, 3341, 3516);
   await h.converse(f, () => h.talk(f, elias), ["Ready when you are."]);
   assert.equal(varbit(f, COA), 44, "into the base, to the inner door");
   stand(f, 3575, 4604);
   await click(f, 50152, [3576, 4604]);
-  assert.deepEqual([varbit(f, COA), h.stage(f)], [48, 46], "past the inner door");
+  assert.deepEqual([varbit(f, COA), h.stage(f)], [46, 46], "past the inner door, to the sewer");
   stand(f, 3604, 4603);
   await click(f, GATE, [3605, 4603]);
+  f.player.getEquipment().setItem(h.core.Equipment.FEET_SLOT, new h.core.Item(7159, 1)); // insulated boots
   await click(f, 50523, [3609, 4598]);
-  assert.deepEqual(where(f), [3607, 4579, 0], "by the storage room's gate and the vault's doors");
+  stand(f, 3740, 4573);
+  await click(f, 50525, [3741, 4573]);
+  assert.deepEqual([where(f), varbit(f, COA)], [[3607, 4579, 0], 48], "by the storage room's gate and the vault's doors");
+  t.mock.method(Math, "random", () => 0); // the chest's lock gives
   await click(f, GATE, [3609, 4572]);
   await click(f, 50530, [3609, 4565]);
   assert.equal(has(f, 30316), 1, "the code key");
   await click(f, GATE, [3609, 4572]);
-  assert.deepEqual([where(f), varbit(f, COA)], [[3609, 4572, 0], 48]);
+  assert.deepEqual([where(f), varbit(f, COA)], [[3609, 4572, 0], 50]);
 
   // MetalDoorSolver.java: the key is read first, from the message box (229), then the doors are clicked.
   const read = async () => {
@@ -169,18 +173,28 @@ test("the heist: from Elias at the base to the pedestal", async (t) => {
   assert.equal(await read(), code, "the same code every time");
 
   await click(f, 50517, [3612, 4582]);
-  assert.deepEqual([where(f)[0], varbit(f, COA), h.stage(f)], [3613, 52, 48], "the grapple");
+  const { COMPONENT, GROUP, doorCode } = require("../plugins/quests/coa/VaultPanel.CurseOfArrav")._test;
+  const press = (component) => f.connection.dispatch([{ type: "widget_action", widgetId: (GROUP << 16) | component, groupId: GROUP, childId: component, slot: -1, buttonNum: 1 }]);
+  let dial = 0;
+  for (const digit of doorCode(/ ([A-I]{4})\./.exec(code)[1])) {
+    for (; dial !== digit; dial = (dial + 1) % 10) await press(COMPONENT.UP);
+    await press(COMPONENT.ENTER);
+  }
+  h.ticks(f, 2);
+  assert.deepEqual([varbit(f, COA), h.stage(f)], [52, 48], "the doors are open");
+  await click(f, 50517, [3612, 4582]);
+  assert.equal(where(f)[0], 3613, "the grapple");
+  f.player.getEquipment().setItem(h.core.Equipment.AMMUNITION_SLOT, new h.core.Item(9419, 1));
+  f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(9185, 1));
   await click(f, 50542, [3615, 4582]);
-  assert.deepEqual([where(f)[0], varbit(f, COA)], [3627, 52], "the pedestal");
-  const other = actor(t, 46, [3611, 4582, 0]);
-  await click(other, 50517, [3612, 4582]);
-  assert.equal(where(other)[0], 3613, "the doors are there for the next player too");
+  h.ticks(f, 6);
+  assert.deepEqual([where(f)[0], varbit(f, COA)], [3621, 52], "the pedestal");
 });
 
 test("each saved stage logs in on the guide's next step", async (t) => {
   const f = actor(t, 0, [3505, 3036, 0]);
   for (const [stage, coa] of [[0, 0], [2, 4], [4, 6], [6, 6], [8, 10], [10, 12], [12, 14], [14, 14], [16, 18], [18, 20], [20, 30], [30, 32], [32, 34],
-    [34, 36], [38, 38], [42, 42], [44, 44], [46, 48], [48, 52], [50, 52], [52, 54], [56, 58], [58, 60]]) {
+    [34, 36], [38, 38], [42, 42], [44, 44], [46, 46], [47, 50], [48, 52], [50, 52], [52, 54], [56, 58], [58, 60]]) {
     h.quest().setStage(f.player, stage);
     f.player.getPacketSender().sendVarbit(COA, 1);
     h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });

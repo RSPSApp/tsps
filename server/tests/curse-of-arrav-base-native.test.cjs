@@ -132,20 +132,26 @@ test("on foot from the inner door to the storage room and out to the vault's cor
   assert.deepEqual(where(f), [3604, 4603, 0], "walked to the kitchen gate");
   await open(f, GATE, KITCHEN_GATE_AT);
   assert.deepEqual(where(f), [3606, 4603, 0], "in the kitchen");
+  // The sewer between the two pipes, the chest's lock and the vault's code are curse-of-arrav-base-rooms.test.cjs.
+  f.player.getEquipment().setItem(h.core.Equipment.FEET_SLOT, new h.core.Item(7159, 1)); // insulated boots
   await open(f, 50523, [3609, 4598]);
-  assert.deepEqual(where(f), [3607, 4579, 0], "through the pipe, out by the corridor's");
+  h.ticks(f, 4);
+  assert.deepEqual(where(f), [3741, 4592, 0], "through the pipe, in the sewer");
+  f.player.moveTo(tile([3740, 4573]));
+  await open(f, 50525, [3741, 4573]);
+  h.ticks(f, 4);
+  assert.deepEqual(where(f), [3607, 4579, 0], "out by the corridor's");
   await open(f, GATE, STORAGE_GATE_AT);
   assert.deepEqual(where(f), [3609, 4571, 0], "in the storage room");
+  t.mock.method(Math, "random", () => 0);
   await open(f, 50530, [3609, 4565]);
   assert.equal(has(f, 30316), 1, "the code key");
   await open(f, GATE, STORAGE_GATE_AT);
   assert.deepEqual(where(f), [3609, 4572, 0], "out of the storage room");
-  await open(f, 50526, [3606, 4579]);
-  assert.deepEqual(where(f), [3609, 4599, 0], "the corridor's pipe leads back to the kitchen");
   f.player.moveTo(tile([3610, 4581]));
   await open(f, 50517, [3612, 4582]);
-  assert.equal(h.stage(f), 48, "at the vault's metal doors");
-  assert.ok(loc(50517, [3612, 4582]) && loc(50518, [3612, 4583]), "which are still there for the next player");
+  assert.deepEqual([h.stage(f), f.player.getInterfaceId()], [47, 903], "at the panel of the vault's metal doors");
+  assert.ok(loc(50517, [3612, 4582]) && loc(50518, [3612, 4583]), "which stay shut");
 });
 
 test("taking the heart ends the quest at the oasis, not shut in the vault", async (t) => {
@@ -166,20 +172,17 @@ test("whoever leaves after the rescue finishes the quest with Elias at the oasis
     },
   };
   const mining = (f) => f.player.getSkillManager().getExperience(h.core.Skill.MINING);
-  const baseElias = (f) => [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player
-    && npc.getLocation().getX() === 3341 && npc.getLocation().getY() === 3516);
   for (const [how, go] of Object.entries(leave)) {
     const f = actor(t, 50, [3637, 4582, 0]);
     const xp = mining(f);
-    assert.equal(baseElias(f).length, 1, "he waits outside the base during the heist");
+    assert.equal(elias(f), 6, "he waits outside the base during the heist");
     await h.clickObject(f, 50538, [3638, 4582]);
     for (let i = 0; i < 40 && h.shown(f)?.text !== "That was a close one!"; i++) await h.continueLine(f);
     assert.equal(h.shown(f)?.text, "That was a close one!");
     await go(f);
     assert.equal(h.shown(f), null, `${how} closes the chat`);
     assert.deepEqual([h.stage(f), h.quest().isComplete(f.player), mining(f) - xp], [56, false, 0], how);
-    assert.equal(elias(f), 5, `${how}: Elias stands at the oasis`);
-    assert.equal(baseElias(f).length, 0, "and no longer outside the base");
+    assert.equal(elias(f), 5, `${how}: Elias stands at the oasis, and no longer outside the base`);
 
     const npc = [...h.core.World.getNpcs()].find((n) => n?.getId() === 14123);
     await h.talk(f, npc);
@@ -193,13 +196,20 @@ test("whoever leaves after the rescue finishes the quest with Elias at the oasis
 test("a finished player whose save is in the vault walks out", async (t) => {
   const f = actor(t, 58, [3637, 4582, 0]);
   await open(f, 50543, [3621, 4582]);
-  assert.deepEqual(where(f), [3613, 4582, 0], "back over the fire traps");
+  h.ticks(f, 12);
+  assert.deepEqual(where(f), [3615, 4583, 0], "back over the fire traps");
   await open(f, 50517, [3612, 4582]);
   await h.dispatch(f, { type: "move", worldX: 3609, worldY: 4582, modifierFlags: 0 });
   h.ticks(f, 6);
   assert.deepEqual(where(f), [3609, 4582, 0], "out through the metal doors");
+  f.player.getEquipment().setItem(h.core.Equipment.FEET_SLOT, new h.core.Item(7159, 1)); // insulated boots
   await open(f, 50526, [3606, 4579]);
-  assert.deepEqual(where(f), [3609, 4599, 0], "through the pipe to the kitchen");
+  h.ticks(f, 4);
+  assert.deepEqual(where(f), [3740, 4573, 0], "through the pipe to the sewer");
+  f.player.moveTo(tile([3741, 4591]));
+  await open(f, 50524, [3741, 4593]);
+  h.ticks(f, 4);
+  assert.deepEqual(where(f), [3609, 4599, 0], "and to the kitchen");
   await open(f, GATE, KITCHEN_GATE_AT);
   await open(f, INNER_DOOR, DOOR_AT);
   assert.deepEqual(where(f), [3576, 4604, 0], "and out by the inner door");

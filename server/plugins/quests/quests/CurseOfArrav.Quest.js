@@ -25,7 +25,8 @@
  *   32 spoke to Arrav         34 searched the flame tapestry
  *   38 gave the plans to Elias (heist briefing)  40 saw the base in them  42 Elias departs for the base
  *   44 met Elias outside the base (chose "Ready when you are.")
- *   46 opened the base's inner door with the Base key
+ *   46 opened the base's inner door with the Base key (and then crossed the sewer: SEWER_ATTRIBUTE)
+ *   47 took the code key from the storage room's chest
  *   48 opened the vault's metal doors
  *   50 grappled over the fire traps
  *   52 took Arrav's heart (cutscene)
@@ -43,14 +44,10 @@
  * - the mastaba's upper floor is the shared map (live: the player's own copy); ../coa/Mastaba.CurseOfArrav.js has its
  *   levers and doors, ../coa/Golem.CurseOfArrav.js the golem guard, ../coa/FloorPuzzle.CurseOfArrav.js the lower floor
  *   with its coloured tiles;
- * - the base trapdoor is registered (50689 is placed with no actions) and the
- *   sewer maze is compressed: the kitchen Pipe 50523 crosses straight to the
- *   corridor's Pipe 50526, by the storage room and the vault doors, and that one
- *   crosses straight back;
- * - the oasis Elias is the cache's multi-NPC 14123 on varbit 9658; the base's is still
- *   the player's own 12610, not the multi-NPC 14124;
- * - the Arrav fight and the vault-code interface are not fought/solved: the doors open
- *   without the code (the code key can be read), and the pedestal plays the full taking-the-heart + escape transcript in one go;
+ * - the base trapdoor is registered (50689 is placed with no actions);
+ * - the Eliases at the oasis and outside the base are the cache's multi-NPCs 14123 and 14124 on varbit 9658;
+ * - the sewer, the storage room's chest, the vault's code panel and its fire traps are in ../coa (Base, VaultPanel, Vault);
+ * - the Arrav fight is not fought: the pedestal plays the full taking-the-heart + escape transcript in one go;
  * - the junk-skeleton variants and the east/west mural ids are placed by the
  *   wiki's wording, which names no coordinates - QuestHelper only fixes the two
  *   key skeletons (50350, 50353) and the south mural (55790), which are used;
@@ -104,6 +101,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const STAGE_ELIAS_DEPARTS = 42;
   const STAGE_MET_AT_BASE = 44;
   const STAGE_INNER_DOOR_OPEN = 46;
+  const STAGE_CODE_KEY_FOUND = 47;
   const STAGE_METAL_DOORS_OPEN = 48;
   const STAGE_GRAPPLED = 50;
   const STAGE_HEART_TAKEN = 52;
@@ -113,6 +111,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const ELIAS_NPC_ID = NpcIdentifiers.ELIAS_WHITE; // 12610, indexed to the COA page
   // coa_elias_white_oasis: 12610 while varbit 9658 is 5, which DefenderOfVarrock.Quest keeps (eliasAfterQuest).
   const OASIS_ELIAS_NPC_ID = 14123;
+  const BASE_ELIAS_NPC_ID = 14124; // coa_elias_white_base: 12610 while it is 6
   const ARRAV_NPC_ID = NpcIdentifiers.ARRAV_3; // 14129 "Arrav", Talk-to
   const GOLEM_GUARD_NPC_ID = NpcIdentifiers.GOLEM_GUARD; // 14125, combat 141
   const ZEMOUREGAL_NPC_ID = NpcIdentifiers.ZEMOUREGAL; // 12614, chathead for the cutscene
@@ -128,6 +127,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const CANOPIC_JAR_FULL_ITEM_ID = ItemIdentifiers.CANOPIC_JAR_FULL_; // 30314
   const CODE_KEY_ITEM_ID = ItemIdentifiers.CODE_KEY; // 30316
   const DECODER_STRIPS_ITEM_ID = ItemIdentifiers.DECODER_STRIPS; // 30317
+  const MAHJARRAT_NOTES_ITEM_ID = ItemIdentifiers.MAHJARRAT_NOTES_K_Z_; // 30319, on the storage room's east table
 
   // The floor grid's lever is placed as the multiloc 55784 ("coa_mastaba_floor_puzzle_lever")
   // at 3735,4719 and 3863,4719; varbit 11483 picks 50205 (Pull) or 50206 (pulled, no ops).
@@ -165,8 +165,6 @@ module.exports = function registerCurseOfArravQuest(api) {
   const TUNNEL_EXIT_OBJECT_ID = ObjectIdentifiers.CAVE_108; // 50585 Exit (2755,10258)
   const TAPESTRY_OBJECT_ID = ObjectIdentifiers.TAPESTRY_3; // 50516 Search
   const BASE_WEST_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_704; // 50529 Open, securely locked
-  const KITCHEN_PIPE_OBJECT_ID = ObjectIdentifiers.PIPE_27; // 50523 Squeeze-through
-  const CORRIDOR_PIPE_OBJECT_ID = ObjectIdentifiers.PIPE_30; // 50526, the sewer's other end (3606,4579)
   const STORAGE_TABLE_IDS = new Set([
     ObjectIdentifiers.TABLE_405, // 50532
     ObjectIdentifiers.TABLE_406, // 50533, decoder strips
@@ -189,13 +187,15 @@ module.exports = function registerCurseOfArravQuest(api) {
   const BASE_TRAPDOOR_OPEN_REPLACEMENT_ID = ObjectIdentifiers.TRAPDOOR_100; // 50141 Open
 
   const BITS_ATTRIBUTE = "quest.curse_of_arrav.bits";
+  /** The sewer behind the base's kitchen has been crossed. */
+  const SEWER_ATTRIBUTE = "curse-of-arrav:sewer-crossed";
   /** The four letters on this player's code key, "" until it is first read. */
   const CODE_ATTRIBUTE = "curse-of-arrav:code";
   const CODE_LETTERS = "ABCDEFGHI"; // Quest Helper, MetalDoorSolver.java: "It reads ([A-I]{4})."
   const CODE_LENGTH = 4;
   const BIT_RECIPE_LEARNED = 1 << 3;
   const BIT_BASE_KEY_USED = 1 << 5;
-  const BIT_TABLE_NOTES = 1 << 6;
+  // 1 << 6 is set in older saves that searched the storage room's east table.
   const BIT_LEVER_NORTH_PULLED = 1 << 7;
   const BIT_LEVER_SOUTH_PULLED = 1 << 8;
   const BIT_FLOOR_PUZZLE_DISABLED = 1 << 9;
@@ -213,10 +213,6 @@ module.exports = function registerCurseOfArravQuest(api) {
   const FORT_ARRAV_TILE = { x: 2856, y: 3871 };
   const TAPESTRY_SOUND = 2582; // pick2
   const BASE_INTERIOR_LANDING = { x: 3560, y: 4552 };
-  const CORRIDOR_LANDING = { x: 3607, y: 4579 }; // in front of the corridor's pipe
-  const KITCHEN_LANDING = { x: 3609, y: 4599 };
-  const GRAPPLE_EAST_X = 3627;
-  const GRAPPLE_WEST_X = 3613;
 
   const LOWER_TOMB_ZONE = { minX: 3719, maxX: 3900, minY: 4674, maxY: 4732, levels: [0] };
   const MASTABA_ZONE = { minX: 3842, maxX: 3900, minY: 4547, maxY: 4603, levels: [0] };
@@ -312,10 +308,9 @@ module.exports = function registerCurseOfArravQuest(api) {
   const CUTSCENE_END_VARIANT = "heart-heist-escaping-and-finishing-up";
 
   let quest;
-  let tunnels;
-  let plan;
+  let tunnels, plan; // ../coa
+  let base, panel, vault; // ../coa, the heist's rooms
   let worldInstalled = false;
-  const baseEliasByPlayer = new Map();
 
   // ==========================================================================
   // Small helpers
@@ -421,32 +416,9 @@ module.exports = function registerCurseOfArravQuest(api) {
     // put the working locs on their tiles (LocTeleports handles the rest).
     replacePlacedObject(BASE_TRAPDOOR_CLOSED_OBJECT_ID, 3343, 3515, BASE_TRAPDOOR_OPEN_REPLACEMENT_ID, 10, 1);
     spawnIfMissing(OASIS_ELIAS_NPC_ID, OASIS_ELIAS_TILE);
+    spawnIfMissing(BASE_ELIAS_NPC_ID, BASE_ELIAS_TILE);
     spawnIfMissing(FORT_ARRAV_NPC_ID, FORT_ARRAV_TILE);
     FloorPuzzle.installScarabs();
-  }
-
-  /** The base Elias exists only for players on the heist (QuestHelper's stage 42+), until he brings them back. */
-  function syncBaseElias(player) {
-    const stage = quest.getStage(player);
-    const wanted = stage >= STAGE_ELIAS_DEPARTS && stage < STAGE_RESCUED;
-    const existing = baseEliasByPlayer.get(player);
-    if (wanted && !existing) {
-      const npc = api.spawnNpc({
-        id: ELIAS_NPC_ID,
-        x: BASE_ELIAS_TILE.x,
-        y: BASE_ELIAS_TILE.y,
-        z: 0,
-        wanderRadius: 0,
-        owner: player,
-        ownerOnly: true,
-      });
-      if (npc) baseEliasByPlayer.set(player, npc);
-      return;
-    }
-    if (!wanted && existing) {
-      api.removeNpc(existing);
-      baseEliasByPlayer.delete(player);
-    }
   }
 
   function sendLeverVarbits(player) {
@@ -821,7 +793,7 @@ module.exports = function registerCurseOfArravQuest(api) {
         }
         return;
       case ACTION_NOTES_FOUND:
-        setBit(player, BIT_TABLE_NOTES);
+        player.getInventory().adds(MAHJARRAT_NOTES_ITEM_ID, 1);
         return;
       case ACTION_STRIPS_FOUND:
         if (!held(player, DECODER_STRIPS_ITEM_ID)) player.getInventory().adds(DECODER_STRIPS_ITEM_ID, 1);
@@ -829,7 +801,8 @@ module.exports = function registerCurseOfArravQuest(api) {
       case ACTION_CODE_KEY_FOUND:
         if (held(player, CODE_KEY_ITEM_ID)) return;
         player.getInventory().adds(CODE_KEY_ITEM_ID, 1);
-        ensureStage(player, STAGE_INNER_DOOR_OPEN);
+        event.box = { items: [CODE_KEY_ITEM_ID] };
+        ensureStage(player, STAGE_CODE_KEY_FOUND);
         return;
       case ACTION_ELIAS_RESCUE:
         // Wiki (rev 15429622): "Elias will teleport you and himself back to the Uzer Oasis."
@@ -976,6 +949,7 @@ module.exports = function registerCurseOfArravQuest(api) {
       request.handled = true;
       startPageTranscript(request.player, "fort-invasion-attempting-to-open-the-south-or-west-doors-in-the-base");
     }
+    if (METAL_DOORS_OBJECT_IDS.has(request.objectId)) handleMetalDoors(request);
   }
 
   /** The base's inner door has been opened, or the key was used up by the kitchen gate in an older save. */
@@ -995,20 +969,11 @@ module.exports = function registerCurseOfArravQuest(api) {
       if (quest.getStage(player) < STAGE_MET_AT_BASE || !held(player, BASE_KEY_ITEM_ID)) return;
       player.getInventory().deleteNumber(BASE_KEY_ITEM_ID, 1);
       setBit(player, BIT_BASE_KEY_USED);
+      player.sendMessage("You use the key to unlock the door."); // the user's recording, tick 10884
+      player.getPacketSender().sendSoundEffect(2419, 1, 0, 255);
     }
     if (quest.getStage(player) >= STAGE_MET_AT_BASE) ensureStage(player, STAGE_INNER_DOOR_OPEN);
     request.opens = true;
-  }
-
-  /** The two ends of the sewer: the kitchen's pipe, and the corridor's back to the kitchen. */
-  function handleSewerPipe(event) {
-    const { player, objectId } = event;
-    event.handled = true;
-    // rsprox 3227 ticks 720-785: a finished account still goes through the kitchen's pipe, and
-    // comes out of the sewer on 3609,4599.
-    if (!questBegun(player)) return;
-    const landing = objectId === KITCHEN_PIPE_OBJECT_ID ? CORRIDOR_LANDING : KITCHEN_LANDING;
-    player.moveTo(new Location(landing.x, landing.y, 0));
   }
 
   function handleStorageTable(event) {
@@ -1021,7 +986,7 @@ module.exports = function registerCurseOfArravQuest(api) {
       startPageTranscript(player, "heart-heist-searching-the-west-table");
       return;
     }
-    if (hasBit(player, BIT_TABLE_NOTES)) return;
+    if (held(player, MAHJARRAT_NOTES_ITEM_ID)) return;
     startPageTranscript(player, "heart-heist-searching-the-east-table");
   }
 
@@ -1031,48 +996,41 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!questActive(player)) return;
     if (quest.getStage(player) < STAGE_MET_AT_BASE) return;
     if (held(player, CODE_KEY_ITEM_ID)) return;
-    // A full pack is the transcript's own "not enough room" branch (CONDITION_CHEST_FULL).
-    startPageTranscript(player, "heart-heist-searching-the-chest");
+    base.pickChest(player, event.object);
   }
 
-  /**
-   * Wiki transcript: "It reads [code]." In the message box, where Quest Helper (MetalDoorSolver.java) reads it.
-   * Our doors open without the code, but the guide goes on to them only once it has it.
-   */
-  function readCodeKey({ player }) {
+  function codeOf(player) {
     let code = player.getAttribute(CODE_ATTRIBUTE);
     if (!code) {
       code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join("");
       player.setAttribute(CODE_ATTRIBUTE, code);
     }
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, `It reads ${code}.`)));
+    return code;
+  }
+
+  /** A save from before stage 47 can have the key already. */
+  function noteCodeKey(player) {
+    if (held(player, CODE_KEY_ITEM_ID)) ensureStage(player, STAGE_CODE_KEY_FOUND);
+  }
+
+  /** Wiki transcript: "It reads [code]." In the message box, where Quest Helper (MetalDoorSolver.java) reads it. */
+  function readCodeKey({ player }) {
+    noteCodeKey(player);
+    player.getPacketSender().sendInterfaceRemoval(); // the vault's panel, as recorded at tick 11070
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, `It reads ${codeOf(player)}.`)));
   }
 
   /**
-   * The vault's doors put the player on their other side and stay shut: the next one needs them there to click.
-   * Like the grapple pipes, open to a finished player: a save from before the rescue can still be in the vault.
+   * The vault's doors (Doors.plugin's pass-through gate, asked here first): the panel until its code is in, then open
+   * for good, a finished player included. Whoever is already in the vault gets out.
    */
-  function handleMetalDoors(event) {
-    const { player } = event;
-    event.handled = true;
-    if (!questBegun(player)) return;
-    const tile = objectTile(event);
-    if (tile) {
-      // The leaves are the east walls of their tiles, so a player on the door's own tile is still outside.
-      const x = player.getLocation().getX() <= tile.x ? tile.x + 1 : tile.x;
-      player.moveTo(new Location(x, tile.y, player.getLocation().getZ()));
-    }
-    ensureStage(player, STAGE_METAL_DOORS_OPEN);
-  }
-
-  function handleGrapplePipe(event) {
-    const { player, objectId } = event;
-    event.handled = true;
-    if (!questBegun(player)) return;
-    const location = player.getLocation();
-    const x = objectId === ObjectIdentifiers.PIPE_31 ? GRAPPLE_EAST_X : GRAPPLE_WEST_X;
-    player.moveTo(new Location(x, location.getY(), location.getZ()));
-    ensureStage(player, STAGE_GRAPPLED);
+  function handleMetalDoors(request) {
+    const { player } = request;
+    const inside = player.getLocation().getX() > request.location.x;
+    if (inside || quest.getStage(player) >= STAGE_METAL_DOORS_OPEN) return;
+    request.handled = true;
+    noteCodeKey(player);
+    if (questBegun(player)) panel.open(player);
   }
 
   function handlePedestal(event) {
@@ -1117,7 +1075,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     const { player } = event;
     if (defenderActive(player)) return; // Defender owns the active-quest crossing
     event.handled = true;
-    player.moveTo(new Location(BASE_INTERIOR_LANDING.x, BASE_INTERIOR_LANDING.y, 0));
+    api.emitCustomEvent("ladders:climbDown", { player, destination: new Location(BASE_INTERIOR_LANDING.x, BASE_INTERIOR_LANDING.y, 0) });
   }
 
   function handleObjectInteraction(event) {
@@ -1144,11 +1102,16 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (objectId === SHELVES_OBJECT_ID) return handleShelves(event);
     if (MURAL_OBJECT_IDS.has(objectId)) return handleMural(event);
     if (objectId === TAPESTRY_OBJECT_ID) return handleTapestry(event);
-    if (objectId === KITCHEN_PIPE_OBJECT_ID || objectId === CORRIDOR_PIPE_OBJECT_ID) return handleSewerPipe(event);
+    if (base.handlePipe(event)) {
+      event.handled = true;
+      return;
+    }
     if (STORAGE_TABLE_IDS.has(objectId)) return handleStorageTable(event);
     if (objectId === STORAGE_CHEST_OBJECT_ID) return handleStorageChest(event);
-    if (METAL_DOORS_OBJECT_IDS.has(objectId)) return handleMetalDoors(event);
-    if (GRAPPLE_PIPE_OBJECT_IDS.has(objectId)) return handleGrapplePipe(event);
+    if (GRAPPLE_PIPE_OBJECT_IDS.has(objectId)) {
+      event.handled = true;
+      return vault.grapple(player, objectId);
+    }
     if (objectId === PEDESTAL_OBJECT_ID || objectId === HEART_PEDESTAL_OBJECT_ID) return handlePedestal(event);
     if (objectId === TUNNEL_ENTRANCE_OBJECT_ID) return handleTunnelCave(event);
     if (objectId === TUNNEL_EXIT_OBJECT_ID) return handleTunnelExit(event);
@@ -1209,22 +1172,15 @@ module.exports = function registerCurseOfArravQuest(api) {
     installWorld();
     refreshQuestList(player);
     sendLeverVarbits(player);
-    syncBaseElias(player);
     syncGolem(player);
   }
 
   function handleLogout({ player }) {
-    const npc = baseEliasByPlayer.get(player);
-    if (npc) {
-      api.removeNpc(npc);
-      baseEliasByPlayer.delete(player);
-    }
     Golem.remove(player);
   }
 
   function handleStageChanged(event) {
     if (event.key !== "curse_of_arrav" || !event.player) return;
-    syncBaseElias(event.player);
     syncGolem(event.player);
   }
 
@@ -1277,23 +1233,25 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(CODE_ATTRIBUTE, "");
+  api.persistAttribute(SEWER_ATTRIBUTE, false);
 
   // QH 06da90's 58 is the final reward dialogue; cache DB completes coa at 60.
   // Saved 58 already records that reward, not a dialogue still waiting to be played.
   // A durable stage records what was done; OSRS's value is what comes next. Quest Helper's 2 is still the start talk and its 4 the
   // way into the tomb, and the cache opens the Trollweiss cave at 20, has Arrav at the fort at 32 only and empties the pedestal at 53.
-  // A saved 20 has no rubble left to mine, so it is sent as 30, up the cellar stairs. From 48 on the guide has the code
-  // key and the vault's doors; 46 has only the way to them.
+  // A saved 20 has no rubble left to mine, so it is sent as 30, up the cellar stairs. 46 is live's own until the sewer
+  // is crossed (48); 50 has the code key and 52 the vault's doors open (the user's recording, ticks 10884-11092).
   const NEXT_PHASE = new Map([
     [STAGE_STARTED, 4], [STAGE_ENTERED_TOMB, 6], [STAGE_DOORS_OPEN, 10], [STAGE_GOLEM_DEAD, 12],
     [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_IN_TUNNELS, 30], [STAGE_TUNNELS_CLEARED, 30], [STAGE_AT_FORT, 32], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
-    [STAGE_INNER_DOOR_OPEN, 48], [STAGE_METAL_DOORS_OPEN, 52], [STAGE_GRAPPLED, 52], [STAGE_HEART_TAKEN, 54],
+    [STAGE_CODE_KEY_FOUND, 50], [STAGE_METAL_DOORS_OPEN, 52], [STAGE_GRAPPLED, 52], [STAGE_HEART_TAKEN, 54],
   ]);
   function nativeProgress(stage, player) {
     if (stage >= STAGE_COMPLETE) return 60;
     if (stage === STAGE_STARTED && player?.getAttribute(BRIEFING_ATTRIBUTE)) return 2;
     // Recorded 2026-12-25: 14 on the lower floor (t9188), 16 once the recipe mural is read (t9327), jar or no jar.
     if (stage === STAGE_LOWER_TOMB || stage === STAGE_JAR_TAKEN) return player && hasBit(player, BIT_RECIPE_LEARNED) ? 16 : 14;
+    if (stage === STAGE_INNER_DOOR_OPEN && player?.getAttribute?.(SEWER_ATTRIBUTE)) return 48;
     // Quest Helper's 56 is the talk by the pedestal; its step for Elias at the oasis is 58.
     return stage >= STAGE_RESCUED ? 58 : NEXT_PHASE.get(stage) ?? stage;
   }
@@ -1343,7 +1301,6 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   api.onServerStartup(installWorld);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
@@ -1367,4 +1324,26 @@ module.exports = function registerCurseOfArravQuest(api) {
   tunnels = require("../coa/Tunnels.CurseOfArrav")(api, progress);
   require("../coa/Fort.CurseOfArrav")(api, progress);
   plan = require("../coa/Plan.CurseOfArrav")(api, progress);
+
+  /** What the heist's own files (../coa) need of the quest. */
+  const heist = {
+    begun: questBegun,
+    code: codeOf,
+    sewerCrossed(player) {
+      if (player.getAttribute(SEWER_ATTRIBUTE)) return;
+      player.setAttribute(SEWER_ATTRIBUTE, true);
+      if (quest.getStage(player) === STAGE_INNER_DOOR_OPEN) player.getPacketSender().sendVarbit(VARBIT_COA, nativeProgress(STAGE_INNER_DOOR_OPEN, player));
+    },
+    // A full pack is the transcript's own "not enough room" branch (CONDITION_CHEST_FULL).
+    chestOpened: (player) => startPageTranscript(player, "heart-heist-searching-the-chest"),
+    /** The key goes as the doors unlatch (the user's recording, tick 11092). */
+    vaultUnlocked(player) {
+      if (held(player, CODE_KEY_ITEM_ID)) player.getInventory().deleteNumber(CODE_KEY_ITEM_ID, 1);
+      ensureStage(player, STAGE_METAL_DOORS_OPEN);
+    },
+    grappled: (player) => ensureStage(player, STAGE_GRAPPLED),
+  };
+  base = require("../coa/Base.CurseOfArrav")(api, heist);
+  panel = require("../coa/VaultPanel.CurseOfArrav")(api, heist);
+  vault = require("../coa/Vault.CurseOfArrav")(api, heist);
 };

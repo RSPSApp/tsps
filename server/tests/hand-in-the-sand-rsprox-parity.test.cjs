@@ -1,0 +1,67 @@
+// Run after `yarn build`: node --test tests/hand-in-the-sand-rsprox-parity.test.cjs
+//
+// The Hand in the Sand against six public rsprox.com recordings (2ac658b7..., 5ae3cd40..., e774821b..., 79bdc9cc...,
+// 16c1d6cf..., face14df...; ticks below are the first one's unless another is named) and the OSRS Wiki. Real players,
+// packets and map, every plugin.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const { INTERRUPTIONS, each, send } = require("./helpers/enlightened-journey-interrupts.cjs");
+const T = require("./helpers/hand-in-the-sand-talks.cjs");
+const { h, TALKS, REGIONS, AT_THE_BELL, BELL, BELL_AT, open } = T;
+
+let I;
+before(async () => {
+  h.key = "hand_in_the_sand";
+  await h.setup([...REGIONS, [3222, 3218]], { definitions: true });
+  I = h.core.ItemIdentifiers;
+});
+after(h.teardown);
+
+const amount = (f, id) => f.player.getInventory().getAmount(id);
+const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+const give = (f, id, count = 1) => f.player.getInventory().add(new h.core.Item(id, count), false);
+const bank = (f, id) => f.player.getBank(0).add(new h.core.Item(id, 1), false);
+const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+const used = (f, id, target) => send(f, { type: "inventory_use_on", slot: slotOf(f, id), itemId: id, target });
+const messages = (f) => f.messages.map(({ text }) => text);
+
+/** Plays the open talk to its end or to a menu with no pick left: each line with the state it opened in. */
+async function play(f, picks = []) {
+  const lines = [], left = [...picks];
+  for (let idle = 0, i = 0; i < 300 && idle < 16; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    lines.push({ ...line, tick: f.tick, stage: h.stage(f), serum: Number(f.player.getAttribute(T.SERUM)) || 0, pack: f.player.getInventory().getItems().map((item) => item?.getId()) });
+    if (line.who === "menu") {
+      if (!left.length) break;
+      await h.choose(f, left.shift());
+    } else await h.continueLine(f);
+  }
+  return lines;
+}
+/** Opens a talk and plays it with its own picks. */
+async function had(t, setup) {
+  const f = await open(t, setup);
+  return { f, lines: await play(f, setup.picks) };
+}
+const texts = (lines) => lines.map(({ text }) => text);
+const line = (lines, start) => lines.find(({ text }) => text.startsWith(start)) ?? assert.fail(`no "${start}" in ${JSON.stringify(texts(lines))}`);
+const said = (lines, start) => lines.some(({ text }) => text.startsWith(start));
+
+// --- The sandpit scene's way back (t8635; 16c1d6cf... t2023, 5ae3cd40... t2151, 79bdc9cc... t5628, e774821b... t8047) ---
+
+for (const [x, y] of [[2598, 3086], [2597, 3085], [2598, 3084]]) test(`the sandpit scene brings the player back to (${x},${y}), where they rang, and Zavistic to the bell`, async (t) => {
+  const f = await open(t, { stage: 130, bell: true, items: () => [I.BUCKET_OF_SAND] }, { begin: false });
+  give(f, I.EARTH_RUNE, 5);
+  f.player.setLocation(new h.core.Location(x, y, 0));
+  await h.clickObject(f, BELL, BELL_AT);
+  const zavistic = () => [...h.core.World.getNpcs()].find((npc) => npc?.isRegistered?.() && npc.getId() === h.core.NpcIdentifiers.ZAVISTIC_RARVE && npc.isOwnerOnly?.() && npc.getOwner?.() === f.player);
+  for (let i = 0; i < 80 && h.stage(f) === 130; i++) if (h.shown(f)) await h.continueLine(f); else h.tick(f);
+  assert.equal(h.stage(f), 140);
+  assert.deepEqual(at(f), [x, y]);
+  // Live's strolls about it meanwhile, so no tile of his own.
+  const stands = zavistic().getLocation();
+  assert.ok(Math.max(Math.abs(stands.getX() - BELL_AT[0]), Math.abs(stands.getY() - BELL_AT[1])) <= 4, `Zavistic at ${stands}`);
+});

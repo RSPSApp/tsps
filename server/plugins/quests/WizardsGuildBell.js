@@ -113,7 +113,7 @@ function createWizardsGuildBell(api) {
 
   /**
    * Zavistic standing at `[x, y, z]` for `player`, facing `face`: back beside the bell after a quest's cutscene took the
-   * player away (The Hand in the Sand, t8635: (2597,3086) facing south-west). One already there is moved.
+   * player away (The Hand in the Sand, t8635). One already there is moved.
    */
   function summon(player, [x, y, z = 0], face) {
     const current = visitors.get(player);

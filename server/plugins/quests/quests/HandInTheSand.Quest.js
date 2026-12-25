@@ -274,7 +274,8 @@ module.exports = function registerHandInTheSandQuest(api) {
    * The sandpit cutscene (t8593-8638): the screen fades from the "Watch and learn..." continue, the player stands in a
    * copy of the sandpit three ticks later with Bert and the camera on the pit, the first box at 12; seven ticks after
    * it is continued the sand swirls and Bert cries; the second box two ticks on; eight ticks after that continue it fades
-   * back to the bell, and three later the runes and bucket are spent and Zavistic speaks.
+   * back to the tile the player left (2598,3086; another recording's (2597,3085)), Zavistic where he stood, and
+   * three later the runes and bucket are spent and he speaks.
    */
   const SANDPIT = Object.freeze({ sourceChunk: [316, 386], size: 4 });
   const SANDPIT_BOUNDS = [[2528, 2559, 3088, 3119, 0]];
@@ -304,8 +305,6 @@ module.exports = function registerHandInTheSandQuest(api) {
   const SAND_MAGIC_ANIM = 3037; // handsand_sand_magic
   const BERT_CRYING_ANIM = 2702; // prisoner_ready_crying
   const CUTSCENE_JINGLE = 114; // "handsand cutscene"
-  const BELL_RETURN = [2598, 3086, 0];
-  const ZAVISTIC_AFTER_CUTSCENE = [2597, 3086, 0];
   const SCENE_EXIT_ATTRIBUTE = "hand-in-the-sand:scene-exit";
   const COMPLETION_JINGLE = 152; // "quest complete 1" (t9032)
 
@@ -1320,7 +1319,12 @@ module.exports = function registerHandInTheSandQuest(api) {
       event.end = true;
       return;
     }
-    const state = { scene: null, bert: null, talk: null, owner: null, onWay: onTheWay(player), leaving: false };
+    const tileOf = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY(), mobile.getLocation().getZ()];
+    const visitor = bell.visitorOf(player);
+    const state = {
+      scene: null, bert: null, talk: null, owner: null, onWay: onTheWay(player), leaving: false,
+      from: tileOf(player), zavistic: visitor ? tileOf(visitor) : null,
+    };
     cutscenes.set(player, state);
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
@@ -1333,7 +1337,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     state.owner = player.getDialogueManager().getOwner();
     Scenes.later(player, CUTSCENE.ENTER_TICKS, () => {
       if (cutscenes.get(player) !== state || !goesOn(player, state)) return;
-      state.scene = Scenes.open(player, "sandpit", SANDPIT_BOUNDS, {}, { instance: SANDPIT, at: CUTSCENE_AT, exit: BELL_RETURN });
+      state.scene = Scenes.open(player, "sandpit", SANDPIT_BOUNDS, {}, { instance: SANDPIT, at: CUTSCENE_AT, exit: state.from });
       state.onWay = onTheWay(player);
       Scenes.controls(player, true, true);
       player.getPacketSender().sendJingle(CUTSCENE_JINGLE, 0);
@@ -1397,7 +1401,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     // A forced move still on its way would land them in the copy, which is gone.
     if (inside && forced(player)) player.setForceMovement(null);
     Scenes.end(player, false);
-    if (inside) Scenes.place(player, BELL_RETURN);
+    if (inside) Scenes.place(player, state.from);
   }
 
   /** The scene's own lines and what it still had to do; another chat in their place is left alone. */
@@ -1412,7 +1416,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     Scenes.restoreTabs(player);
   }
 
-  /** From the second box's continue (t8625): the fade at 8633, back at the bell with Zavistic beside it at 8635. */
+  /** From the second box's continue (t8625): the fade at 8633, back at the tile they left with Zavistic there at 8635. */
   function leaveSandpit(player) {
     const state = cutscenes.get(player);
     if (!state?.scene || state.leaving || !ownContinue(player, state)) return;
@@ -1422,9 +1426,9 @@ module.exports = function registerHandInTheSandQuest(api) {
       if (cutscenes.get(player) !== state || !goesOn(player, state)) return;
       cutscenes.delete(player);
       Scenes.end(player, false);
-      Scenes.place(player, BELL_RETURN);
+      Scenes.place(player, state.from);
       Talk.carried(player, state.talk);
-      bell.summon(player, ZAVISTIC_AFTER_CUTSCENE, api.core.Direction.SOUTH_WEST.id);
+      if (state.zavistic) bell.summon(player, state.zavistic);
       Scenes.restoreTabs(player);
       Scenes.fade(player, false);
       state.onWay = onTheWay(player);

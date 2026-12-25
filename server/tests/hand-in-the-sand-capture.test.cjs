@@ -470,14 +470,15 @@ test("The Hand in the Sand plays as the revision 242 run, stage 0 to 160", async
   // The 120 ring's Zavistic has walked off by now, so this ring's own comes first: find the one after the cutscene.
   const after = continued(secondBox);
   const back = after + indexOf(rows.slice(after), ([kind, id]) => kind === "spawn" && id === 881);
-  assert.deepEqual(rows[back], ["spawn", 881, 2597, 3086], "Zavistic beside the bell again (t8635)");
+  // Live's strolls about it meanwhile, so no tile of his own.
+  assert.ok(Math.max(Math.abs(rows[back][2] - BELL.x), Math.abs(rows[back][3] - BELL.y)) <= 4, `Zavistic by the bell, at ${rows[back].slice(2)}`);
   assert.equal(rows.when[back] - rows.when[continued(secondBox)], 10, "back at the bell 10 ticks after the second box");
   assert.equal(rows.when[indexOf(rows, ([kind, id]) => kind === "jingle" && id === 114)] - rows.when[continued(learn)], 3,
     "the copy and its jingle 3 ticks into the scene (t8596)");
   assert.deepEqual(rows.filter(([kind, , text]) => kind === "say" && text === "My sand! My lovely sand!").map(([, id, , own]) => [id, own]),
     [[5382, true]], "the cutscene's own Bert cries it overhead; the world's Bert says nothing");
   assert.ok(lines(rows).includes("There, the sand pit will now magically refill. No more work for Bert!"));
-  assert.deepEqual(at(f), [2598, 3086, 0]);
+  assert.deepEqual(at(f), [2598, 3084, 0], "the player where they rang");
   assert.equal(amount(f, ITEM.EARTH_RUNE) + amount(f, ITEM.BUCKET_OF_SAND), 0);
 
   // t8785-8828: Mazion's head (150).
@@ -567,11 +568,11 @@ test("a logout in the sandpit cutscene saves the player at the bell, the step to
     tick(f);
   }
   assert.ok(f.log.some(([kind, id]) => kind === "jingle" && id === 114), "the cutscene began");
-  assert.deepEqual(f.p.getAttribute("hand-in-the-sand:scene-exit"), [2598, 3086, 0], "the bell is saved as the way out");
+  assert.deepEqual(f.p.getAttribute("hand-in-the-sand:scene-exit"), [2598, 3084, 0], "the tile by the bell is saved as the way out");
   // The core's logout: the player leaves the scene's area, then the plugins' logout hooks.
   f.p.getArea().leave(f.p, true);
   PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
-  assert.deepEqual(at(f), [2598, 3086, 0], "saved beside the bell");
+  assert.deepEqual(at(f), [2598, 3084, 0], "saved beside the bell");
   assert.equal(f.p.getAttribute("hand-in-the-sand:scene-exit") ?? null, null, "nothing left to recover");
   assert.equal(stage(f), 130);
   assert.equal(amount(f, ITEM.EARTH_RUNE), 5);

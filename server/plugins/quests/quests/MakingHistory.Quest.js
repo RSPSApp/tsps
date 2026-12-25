@@ -1105,16 +1105,23 @@ module.exports = function registerMakingHistoryQuest(api) {
     setTrader(player, TRADER_KEY);
   }
 
-  /** "Yes please." to his silver: the quest's page leaves it blank, his own page has the line and the shop. */
+  // rsprox.net 1702 t1725 opens the shop directly. The quest-time menu follows it (unrecorded).
+  const shopMenus = new WeakSet();
+  function noteShopMenu({ npcId, options, startedOn }) {
+    if (!startedOn || !SILVER_MERCHANT_NPC_IDS.has(npcId)) return;
+    if (options.some((o) => o.text === "Ask about the outpost.")) shopMenus.add(startedOn);
+    else shopMenus.delete(startedOn); // the 500gp replacement-key offer
+  }
+
   function shopSteps() {
     const menu = loadTranscripts(api)?.[SILVER_MERCHANT_PAGE]?.variants?.["after-making-history"]?.find((step) => step?.type === "choice");
-    return menu?.options?.find((option) => option?.text === SHOP_OPTION)?.steps ?? [];
+    return menu?.options?.find((option) => option?.text === SHOP_OPTION)?.steps?.filter((step) => step.action === "open_shop" || step.type === "end") ?? [];
   }
 
   function handleDialogueChoice(event) {
     const { player, npcId, option } = event;
     if (!SILVER_MERCHANT_NPC_IDS.has(npcId)) return;
-    if (option === SHOP_OPTION && event.playing?.page === PAGE) {
+    if (option === SHOP_OPTION && shopMenus.has(event.startedOn)) {
       event.steps = shopSteps();
       return;
     }
@@ -1549,6 +1556,7 @@ module.exports = function registerMakingHistoryQuest(api) {
   Talks.listen("npc-dialogue:line", handleDialogueLine);
   Talks.listen("npc-dialogue:line", fillTranscriptBlanks);
   Talks.listen("npc-dialogue:line", (event) => { if (Talks.ours(event)) setHead(event); });
+  Talks.listen("npc-dialogue:menu", noteShopMenu);
   Talks.listen("npc-dialogue:choice", handleDialogueChoice);
   Talks.holdAll();
   api.onNpcInteraction(handleNpcInteraction);

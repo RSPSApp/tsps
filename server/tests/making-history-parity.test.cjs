@@ -604,7 +604,8 @@ test("Erin's stall is open to a player on the quest", async (t) => {
   for (const attributes of [{}, { [TRADER]: 1 }, { [TRADER]: 3 }]) {
     const f = actor(t, { at: beside(ERIN), attributes, items: attributes[TRADER] === 3 ? ["JOURNAL_4"] : ["ENCHANTED_KEY"] });
     const said = await h.converse(f, () => h.talk(f, h.spawn(f, ...ERIN)), ["Yes please."]);
-    assert.ok(said.at(-1).includes("Yes please."));
+    assert.ok(!said.includes("PLAYER: Yes please."));
+    assert.deepEqual(f.player.getPacketSender().getOpenSubInterfaces().map((m) => m.groupId).filter((g) => [300, 301].includes(g)).sort(), [300, 301]);
     assert.equal(ShopManager.isOpen(f.player), true, "his shop opens");
   }
 });

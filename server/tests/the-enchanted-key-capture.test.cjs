@@ -429,12 +429,12 @@ test("after Making History the merchant's first menu still opens his silver stal
   const f = actor(t, { at: [2656, 3317, 0] });
   const merchant = h.spawn(f, MERCHANT, [2658, 3316, 0]);
   h.ticks(f, 2);
-  // Not captured past the menu (the capture took "Ask about the outpost."): the Wiki's answers.
+  // rsprox.net 1702 t1725: straight to the shop. "No thank you." is from the Wiki.
   assert.deepEqual(await h.converse(f, () => h.talk(f, merchant), ["Yes please."]), [
     "Silver merchant: Silver! Silver! Best prices for buying and selling in all Kandarin!",
     "MENU[Select an option]: Yes please.|Ask about the outpost.|No thank you.",
-    "PLAYER: Yes please.",
   ]);
+  assert.deepEqual(f.player.getPacketSender().getOpenSubInterfaces().map((m) => m.groupId).filter((g) => [300, 301].includes(g)).sort(), [300, 301]);
   assert.equal(h.core.ShopManager.getOpenShop(f.player)?.name, "Ardougne Silver Stall.");
   f.player.getPacketSender().sendInterfaceRemoval();
   h.tick(f);

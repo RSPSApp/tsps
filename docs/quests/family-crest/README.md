@@ -48,6 +48,9 @@ Every change comes as the player continues the line or box before the one it goe
 
 The family crest leaves as its box is continued (3027), before the last five lines.
 
+Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel gauntlets at zoom 400, position 73,128
+(rsprox.com 8a4df274 tick 2952, 4e067f43 tick 4419).
+
 ## Facts the plugin relies on
 
 - **Chatheads.** Dimintheis 4984, Boot 4985, the Gem trader 2874. The sons stand in the world as nameless

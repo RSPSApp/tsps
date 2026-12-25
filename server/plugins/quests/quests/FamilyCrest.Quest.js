@@ -49,6 +49,12 @@ module.exports = function registerFamilyCrestQuest(api) {
   const STAGE_COMPLETE = 11;
   const CREST_DROP_DESPAWN_TICKS = 200;
 
+  // The completion scroll as three recordings send it (8a4df274 t2952, 4e067f43 t4419): "quest complete 1", and the
+  // gauntlets' zoom and place on it.
+  const COMPLETION_JINGLE_ID = 152;
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [73, 128];
+
   const START_HOOK = "quest:family-crest:start";
   /** "Congratulations! Quest complete!" in the-crest-reassembled-talking-to-dimintheis: done by the last line's `after`. */
   const COMPLETE_ACTION_ID = "QH4WTh";
@@ -713,6 +719,9 @@ module.exports = function registerFamilyCrestQuest(api) {
     // The scroll's lines (tick 3033).
     rewardItemLabel: "Some Steel Gauntlets",
     otherRewards: ["Gauntlet Skill Imbues"],
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE_ID,
     buildJournal,
     onReward: grantCompletionXp,
   });

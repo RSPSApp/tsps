@@ -58,6 +58,7 @@ const SOUND_HUMAN_DEATH = 512; // t2415
 const SOUND_DOOR_OPEN = 62; // t2421
 const SOUND_DOOR_CLOSE = 60; // t2424
 const MUSIC_STAGNANT = 241; // Castle Drakan scene, t2209
+const MUSIC_BURGH = 501; // Distant Land
 const MUSIC_VAMPYRE_ASSAULT = 678; // "vanstrom" = Vampyre Assault, the store fight, t2351
 const CAMERA_RATES = Object.freeze({ rate: 100, rate2: 100 }); // t2211
 
@@ -220,6 +221,7 @@ module.exports = function attachTithe(context) {
       Held.fade(hold, true);
       Held.step(hold, 2, () => {
         Scenes.controls(player, true, true); // t2209: cutscene_status, minimap off
+        player.getPacketSender().sendSong?.(MUSIC_STAGNANT); // a tick before the castle (f46dc501 t5129, 00f9e47a t3894)
         Held.step(hold, 1, () => openCastleScene(player, hold));
       });
     });
@@ -292,7 +294,11 @@ module.exports = function attachTithe(context) {
         const inside = standsIn(scene.area, player);
         endScene(player, "castle-drakan");
         if (inside && !taken(player)) player.moveTo(tile(...CASTLE.exit));
-      } else if (lit && stage(player) === STAGE.FURNACE_LIT) Scenes.controls(player, false);
+      } else if (lit && stage(player) === STAGE.FURNACE_LIT) {
+        Scenes.controls(player, false);
+        const here = player.getLocation();
+        if (!taken(player) && here.getX() >> 6 === CASTLE.exit[0] >> 6 && here.getY() >> 6 === CASTLE.exit[1] >> 6) player.getPacketSender().sendSong?.(MUSIC_BURGH);
+      }
     }
     if (!lit) return;
     if (stage(player) === STAGE.FURNACE_LIT) startTithe(player);

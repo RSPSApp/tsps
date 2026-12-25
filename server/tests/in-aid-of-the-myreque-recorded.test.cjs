@@ -236,3 +236,30 @@ test("pet: Ivan does not leave while a pet follows, and none is with the player 
   assert.equal(h.shown(f), null);
   assert.notEqual(f.player.getInterfaceId(), 53);
 });
+
+test("music: Burgh's song in the inn's cellar, Spooky 2 only in the plane-0 one, Stagnant a tick before the castle (t2881, t8367, t5129)", async (t) => {
+  const listen = (f) => {
+    const sender = f.player.getPacketSender(), play = sender.sendSong.bind(sender);
+    f.songs = [];
+    sender.sendSong = (id, ...rest) => { f.songs.push([f.tick, id]); return play(id, ...rest); };
+  };
+  const cellar = actor(t, { stage: 90, at: [3490, 3231, 0], vars: { [VARBIT.INN_TRAPDOOR]: 1 } });
+  listen(cellar);
+  await send(cellar, { type: "object_option", id: 12743, x: 3490, y: 3232, clickType: 1 });
+  await until(cellar, () => cellar.player.getLocation().getX() > 6400, "down the trapdoor");
+  h.ticks(cellar, 10);
+  assert.deepEqual(cellar.songs.filter(([, id]) => id !== 501), [], "the copy");
+  assert.ok(!said(cellar).some((text) => /Spooky 2/.test(text)), said(cellar).join("|"));
+
+  const later = actor(t, { stage: 420, at: [3490, 3231, 0], vars: { [VARBIT.INN_TRAPDOOR]: 1 } });
+  listen(later);
+  await send(later, { type: "object_option", id: 12743, x: 3490, y: 3232, clickType: 1 });
+  await until(later, () => later.songs.some(([, id]) => id === 11), "Spooky 2");
+
+  const fire = actor(t, { stage: 210, at: [3526, 3209, 0], items: [I.TINDERBOX], vars: { [VARBIT.FURNACE]: 2 } });
+  listen(fire);
+  await useOn(fire, I.TINDERBOX, 12805, 3527, 3209);
+  await until(fire, () => fire.player.getLocation().getX() > 6400, "the castle");
+  const arrived = fire.tick;
+  assert.equal(fire.songs.find(([, id]) => id === 241)?.[0], arrived - 1);
+});

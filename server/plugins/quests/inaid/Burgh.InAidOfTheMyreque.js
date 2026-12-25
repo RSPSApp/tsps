@@ -142,6 +142,7 @@ module.exports = function attachBurgh(context) {
   const BREWERY_CELLAR = Object.freeze({ x: 3490, y: 9631, z: 2 });
   /** Live strews the 15 rubble locs (12812, shape 10, plane 1) anew for each player: the tiles seen in five recordings, any way round. */
   const RUBBLE_COUNT = 15;
+  const DISTANT_LAND = 501;
   const RUBBLE_TILES = Object.freeze([
     [3494, 9624], [3494, 9625], [3494, 9626], [3494, 9627], [3494, 9628],
     [3495, 9622], [3495, 9623], [3495, 9624], [3495, 9625], [3495, 9626],
@@ -755,7 +756,8 @@ module.exports = function attachBurgh(context) {
   /** The cellar's rubble: how much is left comes from 1972 (Ours: strewn anew at each entry). */
   function enterCellar(player) {
     const scene = Scenes.open(player, "in-aid-of-the-myreque-cellar", CELLAR.bounds,
-      { canTeleport: () => null, npcAggression: () => null, multi: true },
+      // Down here Burgh's own song goes on (f46dc501 t2881-3603); Spooky 2 is the plane-0 cellar's (t8367).
+      { canTeleport: () => null, npcAggression: () => null, multi: true, musicTrack: DISTANT_LAND },
       { instance: { sourceChunk: CELLAR.sourceChunk, size: CELLAR.size }, at: CELLAR.at, exit: CELLAR.exit });
     scene.rubble = [];
     const free = [...RUBBLE_TILES];

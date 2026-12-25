@@ -80,6 +80,7 @@ The Wiki transcript states these lines; live words them differently, and the que
 
 - A pickpocket on Sandy succeeds half the time; so does a tall tale. The Wiki says only that the pickpocket "may take
   multiple attempts" and that no distraction is guaranteed; the capture saw two misses in four pickpockets.
+- The Guard Captain's returned hand has no box: the Wiki names none, and no recording loses it.
 - A quest item is given again only when the player has none anywhere: not carried, worn, banked, in a grave or on the
   ground. At 50 Bert copies his rota again and the scroll waits for both rotas. With the bottled water, the juice, the dye
   and the lens all gone, Betty asks for a vial again; the serum's varbit doesn't go back during the quest. After it a lens takes 1532

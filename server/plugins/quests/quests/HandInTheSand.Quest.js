@@ -190,7 +190,6 @@ module.exports = function registerHandInTheSandQuest(api) {
   const HAND_WAVED_MESSAGE = "2uHFMU";
   const HAND_HANDED_OVER_MESSAGE = "r5kpiT";
   const BERT_LOST_HAND_ACTION = "VVhA4L";
-  const CAPTAIN_RECLAIM_ACTION = "ZSl2q4";
   const PICKPOCKET_RUMMAGE_MESSAGE = "miiMuf";
   const DESK_ROTA_MESSAGE = "BqwMgQ";
   const BERT_ROTA_ACTION = "PCAoQQ";
@@ -1109,10 +1108,6 @@ module.exports = function registerHandInTheSandQuest(api) {
         player.getInventory().adds(quest.getStage(player) >= STAGE_ASK_WIZARDS ? BEER_SOAKED_HAND : SANDY_HAND, 1);
         return;
       }
-      if (stepId === CAPTAIN_RECLAIM_ACTION) {
-        if (!owns(player, BEER_SOAKED_HAND)) player.getInventory().adds(BEER_SOAKED_HAND, 1);
-        return;
-      }
       if (stepId === BERT_ROTA_ACTION) {
         if (!owns(player, BERTS_ROTA)) player.getInventory().adds(BERTS_ROTA, 1);
         if (quest.getStage(player) < STAGE_VISIT_SANDY) quest.setStage(player, STAGE_VISIT_SANDY);
@@ -1256,6 +1251,13 @@ module.exports = function registerHandInTheSandQuest(api) {
 
   /** The hand-overs live makes on a line's continue, by the line's words: each returns whether it was made. */
   const HAND_OVERS = new Map([
+    // Wiki: the Captain gives a lost hand back. The transcript's step for it stands behind an "unavailable" marker that ends
+    // the talk, so it is given here and the talk ends; with a full pack his next line says why not.
+    ["E're, you left this 'and in me beer!", (player) => {
+      if (freeSlots(player) < 1) return true;
+      if (quest.getStage(player) === STAGE_ASK_WIZARDS && !owns(player, BEER_SOAKED_HAND)) player.getInventory().adds(BEER_SOAKED_HAND, 1);
+      return false;
+    }],
     // t7881-7882: 60, the scroll and both rotas gone as Bert's "O'course" line opens.
     ["A scroll appeared? Can I take a look at it while you look at the rotas?", (player) => {
       if (quest.getStage(player) !== STAGE_CONFRONT_BERT || !held(player, SANDYS_ROTA)) return false;

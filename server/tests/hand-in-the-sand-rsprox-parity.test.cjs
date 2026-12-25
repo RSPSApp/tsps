@@ -430,3 +430,35 @@ test("Betty's other matters are her own talk, at every step she offers them", as
     assert.equal(h.stage(f), TALKS[talk].stage);
   });
 });
+
+// --- The Captain's second hand (Wiki) ---
+
+test("the Guard Captain gives a lost hand back, not one that is in the bank, and says so to a full pack", async () => {
+  const captain = TALKS["the Captain's second hand"];
+  await each(async (t) => {
+    const { f, lines } = await had(t, captain);
+    assert.equal(amount(f, I.BEER_SOAKED_HAND), 1);
+    assert.ok(!messages(f).some((text) => text.includes("isn't available")));
+    assert.equal(lines.at(-1).text, "E're, you left this 'and in me beer!");
+    await h.talk(f, f.npc);
+    await play(f);
+    assert.equal(amount(f, I.BEER_SOAKED_HAND), 1);
+  });
+  await each(async (t) => {
+    const f = await open(t, captain, { begin: false });
+    bank(f, I.BEER_SOAKED_HAND);
+    await h.talk(f, f.npc);
+    await play(f);
+    assert.equal(amount(f, I.BEER_SOAKED_HAND), 0);
+  });
+  await each(async (t) => {
+    const f = await open(t, captain, { begin: false });
+    while (f.player.getInventory().getFreeSlots() > 0) give(f, I.SHARK);
+    await h.talk(f, f.npc);
+    assert.ok(said(await play(f), "No good if you don' have space"));
+    f.player.getInventory().deleteNumber(I.SHARK, 1); // the last slot
+    await h.talk(f, f.npc);
+    assert.ok(!said(await play(f), "No good if you don' have space"));
+    assert.equal(amount(f, I.BEER_SOAKED_HAND), 1);
+  });
+});

@@ -44,17 +44,23 @@ function struck(tile, mobile, reach = 1) {
   return at.getZ() === tile.z && gap(tile.x, at.getX()) <= reach && gap(tile.y, at.getY()) <= reach;
 }
 
+/** A hit of `damage`, `attacker`'s as far as it takes hitpoints. */
+function hurt(attacker, victim, damage) {
+  const { HitDamage, HitMask } = ctx.core;
+  victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker)
+    .onApplied((dealt) => victim.getCombat().addDamage(attacker, dealt))]);
+}
+
 /** The bolt lands on `tile`: the target if it is still there, and others content lets a splash hit. */
-function strike(attacker, target, tile, maximum, random = Math.random, struckBy = () => {}) {
-  const { CombatFactory, HitDamage, HitMask } = ctx.core;
+function strike(attacker, target, tile, maximum, random = Math.random, struckBy = () => {}, sameFight = () => true) {
+  const { CombatFactory } = ctx.core;
   const nearby = target.isNpc() ? attacker.getLocalNpcs() : attacker.getLocalPlayers();
   const victims = new Set([target, ...nearby].filter((mobile) => mobile && struck(tile, mobile) &&
-    (mobile === target ? mobile.getHitpoints() > 0 : CombatFactory.canAttackSecondaryTarget(attacker, target, mobile))));
+    (mobile === target ? sameFight() && mobile.getHitpoints() > 0 : CombatFactory.canAttackSecondaryTarget(attacker, target, mobile))));
   for (const victim of victims) {
     const damage = Math.floor(random() * (maximum + 1));
     struckBy(victim);
-    victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(attacker)]);
-    victim.getCombat().addDamage(attacker, Math.min(damage, victim.getHitpoints()));
+    hurt(attacker, victim, damage);
   }
 }
 
@@ -80,6 +86,7 @@ function callLightning(attacker, target, kind) {
   const maximum = Math.floor(DamageFormulas.calculateMaxMeleeHit(attacker, false) * share);
   target.performGraphic(graphic(lightning[kind].charge));
   sound(attacker, lightning[kind].sound.id, lightning[kind].sound.delay);
+  const sameFight = target.getCombat().sameFight();
   TaskManager.submit(new (class extends Task {
     constructor() { super(weapons.khopesh.delayTicks); }
     execute() {
@@ -89,7 +96,7 @@ function callLightning(attacker, target, kind) {
       World.sendLocalGraphics(CacheDefinitions.getSpotanimId(lightning.strike.graphic), new Location(tile.x, tile.y, tile.z));
       sound(attacker, lightning.strike.sound.id, lightning.strike.sound.delay);
       // The strike shows on every victim in the 3x3 (rsprox 91, lines 275423-275431), not only the target.
-      strike(attacker, target, tile, maximum, Math.random, (victim) => victim.performGraphic(graphic(lightning.strike.graphic)));
+      strike(attacker, target, tile, maximum, Math.random, (victim) => victim.performGraphic(graphic(lightning.strike.graphic)), sameFight);
     }
   })());
 }
@@ -154,7 +161,7 @@ function sendRays(player) {
 
 /** Sol Slam: the stacks pay for a hit on every NPC in reach, rolled up to the max hit plus 3% per prayer bonus. */
 function solSlam(player, random = Math.random) {
-  const { CombatFactory, CombatType, DamageFormulas, BonusManager, TaskManager, Task, HitDamage, HitMask } = ctx.core;
+  const { CombatFactory, CombatType, DamageFormulas, BonusManager, TaskManager, Task } = ctx.core;
   const spear = weapons.sunlightSpear;
   if (stacks(player) < spear.cost) return player.sendMessage(spear.needStacks);
   setStacks(player, stacks(player) - spear.cost);
@@ -168,18 +175,16 @@ function solSlam(player, random = Math.random) {
   const centre = { x: at.getX(), y: at.getY(), z: at.getZ() };
   // Every attackable NPC in reach, multi-combat or not (the slam is not a fight's splash).
   const target = player.getCombat().getTarget();
-  const victims = new Set([target, ...player.getLocalNpcs()].filter((npc) => npc?.isNpc?.() && npc.getHitpoints() > 0
-    && struck(centre, npc, spear.reach) && (npc === target || CombatFactory.canAttackSecondaryTarget(player, player, npc, undefined, true))));
+  const victims = new Map([target, ...player.getLocalNpcs()].filter((npc) => npc?.isNpc?.() && npc.getHitpoints() > 0
+    && struck(centre, npc, spear.reach) && (npc === target || CombatFactory.canAttackSecondaryTarget(player, player, npc, undefined, true)))
+    .map((npc) => [npc, npc.getCombat().sameFight()]));
   TaskManager.submit(new (class extends Task {
     constructor() { super(spear.delayTicks); }
     execute() {
       this.stop();
       sound(player, spear.sound.id, spear.sound.delay);
-      for (const victim of victims) {
-        if (victim.getHitpoints() <= 0) continue;
-        const damage = Math.floor(random() * (maximum + 1));
-        victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).setSource(player)]);
-        victim.getCombat().addDamage(player, Math.min(damage, victim.getHitpoints()));
+      for (const [victim, sameFight] of victims) {
+        if (sameFight() && victim.getHitpoints() > 0) hurt(player, victim, Math.floor(random() * (maximum + 1)));
       }
     }
   })());

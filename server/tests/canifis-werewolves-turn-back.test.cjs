@@ -9,9 +9,13 @@ const { dispatchClientMessages } = require("../dist/net/NetworkBuilder");
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
 const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
+const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const Cannon = require("../plugins/items/dwarfcannon/Firing.DwarfCannon");
 const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
+const GridWeapons = require("../plugins/modes/gridmaster/Weapons.GridMaster");
+const Guardian = require("../plugins/modes/leaguerelics/Guardian.LeagueRelics");
+const Minion = require("../plugins/modes/leaguerelics/Minion.LeagueRelics");
 
 const WEREWOLF_TICKS = 499;
 /** Two citizens, and where they are placed (data/definitions/npc-spawns.json): Alexis upstairs. */
@@ -34,6 +38,17 @@ function attack(s, npc, player = s.player) {
 function cast(s, name) {
   const spell = s.core.CacheDefinitions.getSpellByName(name);
   dispatchClientMessages(s.player, [{ type: "spell_on_npc", targetIndex: s.index, spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId }]);
+}
+/** The special attack of the weapon in hand. */
+function special(s, wolf) {
+  s.player.setSpecialPercentage(100);
+  CombatSpecial.activate(s.player);
+  attack(s, wolf);
+}
+/** From here on a character of this league; before, they were far away, in an area it never opens. */
+function join(player, league) {
+  player.setProfile("league");
+  player.setAttribute("league:type", league);
 }
 /** Attacks until the citizen changes. */
 async function change(s, npc, player = s.player) {
@@ -153,6 +168,7 @@ test("an Attack click handled on the tick it turns back comes to nothing: it is 
 test("a fight that is still going ends there: blows in between, another player's too, don't put it off", async (t) => {
   const { s, wolf } = await werewolf(t);
   const { other } = s;
+  PM.createApi("CanifisTurnBackTest").onCombatHitRoll((roll) => { if (roll.target === wolf) roll.forceAccurate = roll.forceMaxHit = true; });
   const wounds = [];
   const each = () => { wounds.push(100 - wolf.getHitpoints()); wolf.setHitpoints(100); };
   await s.step(200, each);
@@ -178,7 +194,7 @@ test("a fight that is still going ends there: blows in between, another player's
 
 test("a werewolf far from home, at 1 hitpoint, running from its attacker and with everything on it that a fight leaves, comes back without any", async (t) => {
   const { s, wolf } = await werewolf(t);
-  const { Skill, TimerKey, CombatFactory } = s.core;
+  const { Skill, TimerKey, CombatFactory, ArceuusSpells: { DARK_LURE_UNTIL } } = s.core;
   move(s, s.player, FAR_AWAY);
   await s.until(WEREWOLF_TICKS - 1);
   move(s, wolf, [HOME[0] + 12, HOME[1] + 3]);
@@ -186,6 +202,7 @@ test("a werewolf far from home, at 1 hitpoint, running from its attacker and wit
   wolf.setHitpoints(1);
   CombatFactory.poisonEntity(wolf, 30, 2);
   CombatFactory.freezeTicks(wolf, 30);
+  wolf.setAttribute(DARK_LURE_UNTIL, s.core.World.getProcessCycle() + 102);
   PM.emitCustomEvent("combat:burn", { attacker: s.player, target: wolf, damage: 10 });
   wolf.setCurrentLevels(Skill.DEFENCE, 1);
   wolf.setDefenceBonusOverrides([0, 0, 0, 0, 0]);
@@ -199,6 +216,7 @@ test("a werewolf far from home, at 1 hitpoint, running from its attacker and wit
     [false, false, false, false, null]);
   assert.equal(wolf.getCurrentLevel(Skill.DEFENCE), wolf.getMaxLevel(Skill.DEFENCE));
   assert.equal(wolf.defenceBonusOverrides, null);
+  assert.equal(wolf.getAttribute(DARK_LURE_UNTIL) ?? null, null);
   await staysCitizen(s, wolf, 60, "afterwards");
 });
 
@@ -245,6 +263,39 @@ const ON_ITS_WAY = {
     sent: (s) => s.shots === 1,
     after: (s) => assert.equal(s.shots, 1, "the thrall stops"),
   },
+  "a dragon spear's shove": {
+    setup: { skills: { hitpoints: 99, attack: 60 }, equipment: ["Dragon spear"] },
+    before: 2,
+    send: special,
+    sent: (s, wolf) => wolf.getTimers().has(s.core.TimerKey.STUN),
+  },
+  "a sunlight spear's Sol Slam": {
+    setup: { skills: { hitpoints: 99, attack: 99, strength: 99 }, equipment: ["Sunlight spear"] },
+    before: 1,
+    send: (s, wolf) => { GridWeapons.setStacks(s.player, 20); special(s, wolf); },
+    sent: (s) => GridWeapons.stacks(s.player) === 13,
+  },
+  "a league guardian's shot": {
+    ready: (s) => { join(s.player, 5); Guardian.summon(s.player); },
+    before: 1,
+    send: (s, wolf) => {
+      const guardian = Guardian.guardians.get(s.player);
+      guardian.style = "ranged";
+      Guardian.attack(s.player, guardian, wolf, () => 0.5);
+    },
+    sent: () => true,
+  },
+  "a league minion's shot": {
+    ready: (s, wolf) => {
+      join(s.player, 6);
+      Minion.summon(s.player);
+      Minion.minions.get(s.player).attackIn = 100;
+      wolf.setDefenceBonusOverrides([300, 300, 300, 300, -60]); // weakest to arrows
+    },
+    before: 5,
+    send: (s, wolf) => { attack(s, wolf); Minion.minions.get(s.player).attackIn = 4; },
+    sent: (s) => Minion.minions.get(s.player).attackIn > 1,
+  },
 };
 for (const [name, { setup, from = north(1), ready = () => {}, before, send, sent, after = () => {} }] of Object.entries(ON_ITS_WAY)) {
   test(`${name} on its way as it turns back lands on nobody`, async (t) => {
@@ -258,9 +309,10 @@ for (const [name, { setup, from = north(1), ready = () => {}, before, send, sent
     move(s, wolf, HOME);
     move(s, s.player, from);
     await s.step(1);
-    ready(s);
+    ready(s, wolf);
     await s.until(WEREWOLF_TICKS - before);
     wolf.setHitpoints(100);
+    t.mock.method(Math, "random", () => 0.5); // so that whatever is sent hits, for more than 0
     send(s, wolf);
     await s.until(WEREWOLF_TICKS - 1);
     assert.ok(sent ? sent(s, wolf) : wolf.getCombat().getHitQueue().hasPendingHitFrom(s.player), "on its way");
@@ -269,6 +321,7 @@ for (const [name, { setup, from = north(1), ready = () => {}, before, send, sent
     isCitizen(s, wolf, "499 ticks");
     await staysCitizen(s, wolf, 20, "afterwards");
     after(s);
+    assert.equal(wolf.getCombat().damageMapContains(s.player), false, "nor does it count towards a later kill");
     assert.deepEqual(deaths, []);
   });
 }
@@ -286,9 +339,7 @@ test("the Demonic Pacts League's fire pact keeps a burn of its own, which goes o
   wolf.getMovementCoordinator().setRadius(0); // stands still
   move(s, wolf, HOME);
   move(s, player, north(6));
-  // From here on a Demonic Pacts character; before, it was far away, in an area that league never opens.
-  player.setProfile("league");
-  player.setAttribute("league:type", 6);
+  join(player, 6);
   Pacts.save(player, Pacts.nodes.filter((node) => node.varbit === "talent_fire_spell_burn_bounce").map((node) => node.index));
   for (const before of [24, 18, 12, 6]) {
     await s.until(WEREWOLF_TICKS - before, () => wolf.setHitpoints(100));
@@ -302,24 +353,78 @@ test("the Demonic Pacts League's fire pact keeps a burn of its own, which goes o
   assert.equal(wolf.getCombat().damageMapContains(player), false);
 });
 
-test("damage that is no attack, five ticks later (a Blood Sacrifice), leaves the citizen alone, but not a new werewolf", async (t) => {
+/** Specials that do more to either side some ticks after their hit: when they are used, how long after the turn back
+ * that is due, and what. */
+const LATER = {
+  "an Ancient godsword's Blood Sacrifice": { weapon: "Ancient godsword", before: 5, due: 6, does: ["graphic 377", "heal", "damage"] },
+  "a Thunder khopesh's lightning": { weapon: 30388 /* its own id: others share the name */, before: 4, due: 2, does: ["graphic 3031", "damage", "credit"] },
+};
+for (const [name, { weapon, before, due, does }] of Object.entries(LATER)) {
+  for (const again of [false, true]) {
+    test(`${name} from before it turned back does nothing to either side${again ? ", nor to a new werewolf" : ""}; one from a new fight does it all`, async (t) => {
+      const { s, wolf } = await werewolf(t, { skills: { hitpoints: 99, attack: 99, strength: 99 }, equipment: [weapon] });
+      const { player, other } = s;
+      PM.createApi("CanifisTurnBackTest").onCombatHitRoll((roll) => { if (roll.attacker === player) roll.forceAccurate = roll.forceMaxHit = true; });
+      const done = [];
+      const note = (on, method, effect) => {
+        const real = on[method];
+        t.mock.method(on, method, function (...args) { done.push(effect(...args)); return real.apply(this, args); });
+      };
+      note(player, "heal", () => "heal");
+      note(wolf, "performGraphic", (graphic) => `graphic ${graphic.getId()}`);
+      note(wolf.getCombat().getHitQueue(), "addPendingDamage", ([hit]) => (hit.getSource() === player ? "damage" : "other"));
+      note(wolf.getCombat(), "addDamage", (from, damage) => (from === player && damage > 0 ? "credit" : "other"));
+      const did = () => does.filter((effect) => done.includes(effect));
+      const keepAlive = () => wolf.setHitpoints(100);
+
+      move(s, player, FAR_AWAY);
+      player.getCombat().reset();
+      await s.until(WEREWOLF_TICKS - 12);
+      wolf.getMovementCoordinator().setRadius(0); // stands still
+      move(s, wolf, HOME);
+      move(s, player, north(1));
+      move(s, other, beside(wolf));
+      await s.until(WEREWOLF_TICKS - before, keepAlive);
+      wolf.setHitpoints(100);
+      special(s, wolf);
+      await s.until(WEREWOLF_TICKS - 1, keepAlive);
+      assert.ok(player.getSpecialPercentage() < 100 && wolf.getCombat().damageMapContains(player), "the special has hit");
+      done.length = 0;
+      await s.step(1);
+      isCitizen(s, wolf, "499 ticks");
+      if (again) {
+        const back = s.core.World.getProcessCycle();
+        await change(s, wolf, other);
+        assert.ok(s.changed - back < due, "a new fight before it is due");
+        await s.step(12, keepAlive);
+      } else await staysCitizen(s, wolf, 12, "afterwards");
+      assert.deepEqual(did(), []);
+      assert.equal(wolf.getCombat().damageMapContains(player), false);
+
+      move(s, other, FAR_AWAY);
+      other.getCombat().reset();
+      wolf.getCombat().reset();
+      await s.step(20);
+      done.length = 0;
+      special(s, wolf);
+      await s.step(14, keepAlive);
+      assert.deepEqual(did(), does);
+    });
+  }
+}
+
+test("only the end of a fight drops what is still to come: a hit queue cleared in between, as for a boss's next phase, doesn't", async (t) => {
   const { s, wolf } = await werewolf(t);
-  const sacrifice = () => wolf.getCombat().getHitQueue().addPendingDamage([new HitDamage(25, HitMask.RED).setSource(s.player)]);
-  move(s, s.player, FAR_AWAY);
-  s.player.getCombat().reset();
-  await s.until(WEREWOLF_TICKS - 1);
-  move(s, s.player, north(3));
-  await s.until(WEREWOLF_TICKS + 5);
-  sacrifice();
-  await staysCitizen(s, wolf, 2, "afterwards");
-  assert.equal(wolf.getCombat().getHitQueue().getQueuedDamage(), 0, "it has come in");
-  move(s, s.player, beside(wolf));
-  await s.step(1);
-  await change(s, wolf);
-  wolf.setHitpoints(100);
-  sacrifice();
-  await s.step(1);
-  assert.ok(wolf.getHitpoints() <= 75, "hurt");
+  const combat = wolf.getCombat();
+  const first = combat.sameFight();
+  combat.reset();
+  combat.getHitQueue().clear();
+  assert.equal(first(), true);
+  await s.until(WEREWOLF_TICKS);
+  const second = combat.sameFight();
+  assert.deepEqual([first(), second()], [false, true]);
+  s.core.World.getNpcs().remove(wolf);
+  assert.equal(second(), false, "gone from the world");
 });
 
 test("damage done before it turned back earns nobody a later kill", async (t) => {

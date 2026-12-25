@@ -6,14 +6,10 @@
  * (rev 227, Leagues V: t514 to t1013). Hits in between don't restart it, and the werewolf lets go of its target.
  */
 const WEREWOLF_TICKS = 499;
-/** Ours: how long after that damage already on its way to the werewolf can arrive (a thrall's shot, a Blood Sacrifice). */
-const LATE_DAMAGE_TICKS = 10;
 /** The last NPC a player hit, which their thrall fights (ArceuusThralls). */
 const THRALL_TARGET_ATTRIBUTE = "arceuus:thrall-owner-hit";
 
 let core;
-/** The cycle each citizen turned back on, until a player attacks them again. */
-const turnedBack = new WeakMap();
 const forms = new Map();
 let transformAnimation;
 
@@ -36,7 +32,6 @@ function attacked({ attacker, target }) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.() || target.getHitpoints() <= 0) return;
   const wolf = forms.get(target.getId());
   if (wolf == null) return;
-  turnedBack.delete(target);
   const weapon = attacker.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId();
   if (weapon === core.ItemIdentifiers.WOLFBANE || weapon === core.ItemIdentifiers.WOLFBANE_2) return;
   const missingHealth = target.getMaxHitpoints() - target.getHitpoints();
@@ -59,7 +54,6 @@ function turnBack(npc) {
   forgetEffects(npc);
   npc.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
   npc.telejump(npc.getSpawnPosition().clone());
-  turnedBack.set(npc, core.World.getProcessCycle());
 }
 
 /** Ours: the fight is over for both sides, as after a death. Nothing on its way lands, and nobody's damage counts later. */
@@ -70,28 +64,20 @@ function endFight(npc) {
     player.getCombat().clearAttackerIf(npc);
     if (player.getAttribute(THRALL_TARGET_ATTRIBUTE)?.npc === npc) player.setAttribute(THRALL_TARGET_ATTRIBUTE, null);
   }
-  const combat = npc.getCombat();
-  combat.reset();
-  combat.setUnderAttack(null);
-  combat.clearDamageMap();
-  combat.getHitQueue().clear();
+  npc.getCombat().endFight();
 }
 
-/** Ours: poison, burns, a freeze or a drained stat stay with the werewolf. */
+/** Ours: poison, burns, a freeze, a Dark Lure or a drained stat stay with the werewolf. */
 function forgetEffects(npc) {
   npc.setPoisonDamage(0);
   npc.setVenomed(false);
   core.PluginManager.emitCustomEvent("combat:clear-burn", { target: npc });
   npc.getTimers().timers().clear();
+  npc.setAttribute(core.ArceuusSpells.DARK_LURE_UNTIL, null);
   const { ATTACK, STRENGTH, DEFENCE, RANGED, MAGIC } = core.Skill;
   for (const skill of [ATTACK, STRENGTH, DEFENCE, RANGED, MAGIC]) npc.setCurrentLevels(skill, npc.getMaxLevel(skill));
   npc.setDefenceBonusOverrides(null);
   core.CombatFactory.clearHitRollCache(npc);
-}
-
-/** Damage that enters the hit queue only on the tick it lands wasn't in it to be dropped; an attack makes a new fight (attacked). */
-function lateDamage({ target, hit }) {
-  if (core.World.getProcessCycle() - turnedBack.get(target) < LATE_DAMAGE_TICKS) hit.setDamage(0);
 }
 
 module.exports = {
@@ -102,6 +88,5 @@ module.exports = {
     core = api.core;
     api.onServerStartup(loadForms);
     api.onCombatHitPrepare(attacked);
-    api.onCustomEvent("combat:damage-apply", lateDamage);
   },
 };

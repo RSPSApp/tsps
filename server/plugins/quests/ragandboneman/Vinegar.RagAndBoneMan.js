@@ -10,16 +10,19 @@
  * - A raw bone on a pot of vinegar: every raw bone carried goes in, one a tick from the click, the used one first and
  *   the rest by slot, each with the first pot of vinegar, with synth 1741 (II t5467-t5476). On an empty pot: "You'll need
  *   to fill the pot with vinegar first." (I t885).
- * - A potted bone on a fire: human_firecooking and synth 2577 on arrival, the polished bone and then the
+ * - A potted bone on a fire: human_firecooking and synth 2577 two ticks after the last step up to it (rsprox.com 856ff56a
+ *   ticks 1171-1173, 6d7bb68c 18948-18950), at once when already there (2f5a2889 1543, 2b821256 1693), the polished bone and then the
  *   empty pot three ticks later, the next bone's animation a tick after that; the used one first, the
  *   rest by slot (II t5279-t5302). No Cooking experience.
  *
  * Ours: a range animates as it does for cooking (both recordings used fires); with no free slot the empty pot drops to
- * the floor; walking off, another action, a teleport or a forced move stops the batch. The potted bone's Empty option
- * isn't implemented.
+ * the floor; walking off, another action, a teleport, a forced move, or a window, box or prompt that opens stops the pouring,
+ * the adding and the polishing, one still waiting to begin too (every recording stands still to the end).
+ * The potted bone's Empty option isn't implemented.
  */
 const Cookers = require("../../skills/cooking/Cookers.Cooking");
-const { CHAT_MODAL, CREATION_MENU, serialOf, stillHere } = require("./Hold.RagAndBoneMan");
+const { afterArrival, isDelayed } = require("../../objects/ArriveDelay");
+const { CHAT_MODAL, CREATION_MENU, isWindow, serialOf, stillHere } = require("./Hold.RagAndBoneMan");
 
 const POUR_SOUND = 1737; // rag_pour_vinegar
 const ADD_SOUND = 1741; // rag_put_in_pot
@@ -34,26 +37,58 @@ function createVinegar(api, common) {
   const JUG_OF_VINEGAR = ItemIdentifiers.JUG_OF_VINEGAR;
   const POT_OF_VINEGAR = ItemIdentifiers.POT_OF_VINEGAR;
   const POT = ItemIdentifiers.POT;
-  const running = new WeakMap(); // player -> the batch being worked through
+  const running = new WeakMap(); // player -> { task, windows } of the batch being worked through, or about to be
 
   function stop({ player }) {
-    running.get(player)?.stop();
+    running.get(player)?.task.stop();
     running.delete(player);
   }
 
-  /** Runs `step` now and then every tick until it returns false. */
-  function batch(player, step) {
+  /** The windows, boxes and prompts opened so far, to tell whether another has: a lone box and a prompt open without an event. */
+  function openings(player) {
+    const sender = player.getPacketSender(), prompted = sender.hasInputPrompt();
+    let opens = sender.getInterruptibleInterfaceOpens();
+    return {
+      more: () => sender.getInterruptibleInterfaceOpens() !== opens || (!prompted && sender.hasInputPrompt()),
+      pass: () => void opens++,
+    };
+  }
+
+  /** "interface:opened": a window stops the batch, even one closed again before the next tick; a panel that is none doesn't. */
+  function windowOpened(event) {
+    const batch = running.get(event.player);
+    if (!batch) return;
+    if (isWindow(api, event)) stop(event);
+    else if (event.type === 0 || event.type === 3) batch.windows.pass();
+  }
+
+  /**
+   * Runs `step` as `begin` calls back (at once, or a tick on for an arrive delay) and then every tick until it returns
+   * false. The task has the player's key, so a walk, or a use or click on anything else, ends it, before it began too; so
+   * does a window, box or prompt.
+   */
+  function batch(player, step, begin = (go) => go()) {
     stop({ player });
-    const serial = serialOf(player);
-    if (!stillHere(player, serial) || step() === false) return;
+    const serial = serialOf(player), windows = openings(player);
+    let begun = false;
+    let waited = 0;
+    const go = () => {
+      if (!player.isRegistered() || !stillHere(player, serial) || windows.more() || step() === false) task.stop();
+    };
     const task = new (class extends Task {
-      constructor() { super(1); }
+      constructor() { super(1, player.getIndex()); }
       execute() {
-        if (!player.isRegistered() || !stillHere(player, serial) || step() === false) stop({ player });
+        if (begun) go();
+        else if (++waited > 1) this.stop(); // the arrive delay let the op go
       }
     })();
-    running.set(player, task);
+    running.set(player, { task, windows });
     TaskManager.submit(task);
+    begin(() => {
+      if (!task.isRunning()) return;
+      begun = true;
+      go();
+    });
   }
 
   /** Takes one of each of `from` and puts `to` in the first slot free after that. */
@@ -82,13 +117,6 @@ function createVinegar(api, common) {
       spam(player, "You pour some vinegar into the pot.", POUR_SOUND);
       return --left > 0;
     });
-  }
-
-  /** Whether a window, box or prompt has opened since: a lone box and a prompt open without an event. */
-  function openings(player) {
-    const sender = player.getPacketSender(), prompted = sender.hasInputPrompt();
-    const opens = sender.getInterruptibleInterfaceOpens();
-    return { more: () => sender.getInterruptibleInterfaceOpens() !== opens || (!prompted && sender.hasInputPrompt()) };
   }
 
   /** Its items are only offered while its own mount is up: whatever has come in its place leaves nothing to choose. */
@@ -167,6 +195,7 @@ function createVinegar(api, common) {
     const definition = event.definition ?? object?.getDefinition?.();
     if (!byPotted.has(itemId) || !definition || !Cookers.isCooker(definition)) return;
     event.handled = true;
+    if (isDelayed(api.core, player)) return;
     const cooker = {
       objectId: object.getId(), location: object.getLocation().clone(), privateArea: object.getPrivateArea(),
       objectType: object.getType(), objectFace: object.getFace(),
@@ -194,10 +223,10 @@ function createVinegar(api, common) {
       }
       bone = null;
       return player.getInventory().getItems().some((item) => item && byPotted.has(item.getId()));
-    });
+    }, (go) => afterArrival(api.core, player, go));
   }
 
-  return { itemOnItem, itemOnObject, stop };
+  return { itemOnItem, itemOnObject, stop, windowOpened };
 }
 
 module.exports = { createVinegar };

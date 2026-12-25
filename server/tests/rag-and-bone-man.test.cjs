@@ -658,8 +658,93 @@ test("quest II's bones keep the server's ordinary time for an untradeable drop",
   assert.deepEqual(groundItems(bystander, [I.WOLF_BONE]), []);
 });
 
+test('polishing waits a tick more after walking up, and starts at once when already there (856ff56a t1171-t1176, 6d7bb68c t18948-t18953; 2f5a2889 t1543)', async (t) => {
+  for (const [from, wait] of [[[FIRE_TILE[0] + 3, FIRE_TILE[1] - 1], 2], [[FIRE_TILE[0], FIRE_TILE[1] - 1], null]]) {
+    const a = actor(t, { [A.stageI]: 1 }, byName(['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR']));
+    a.p.moveTo(new core.Location(...from, 0));
+    a.tick(2);
+    a.take();
+    await a.use(0, 'fire');
+    let stepped = null, at = a.p.getLocation().clone();
+    const seen = [];
+    for (let tick = 1; tick <= 16; tick++) {
+      a.tick();
+      if (!a.p.getLocation().equals(at)) { stepped = tick; at = a.p.getLocation().clone(); }
+      for (const entry of a.take()) if (entry[0] === 'anim' || /polished/.test(entry[2])) seen.push([tick, entry[0]]);
+    }
+    const start = wait === null ? 1 : stepped + wait;
+    assert.equal(stepped === null, wait === null);
+    assert.deepEqual(seen, [[start, 'anim'], [start + 3, 'chat'], [start + 4, 'anim'], [start + 7, 'chat']]);
+  }
+});
+
 /** On a forced move of a few ticks, as an obstacle's or a scene's. */
 const forced = (a) => core.TaskManager.submit(new ForceMovementTask(a.p, 3, new ForceMovement(a.p.getLocation().clone(), new core.Location(0, -1, 0), 0, 90, 0, -1)));
+const FIRE_USE = (a, id) => a.now({ type: 'item_on_object', objectId: FIRE, x: FIRE_TILE[0], y: FIRE_TILE[1], itemId: id, slot: a.slots().indexOf(id), widgetId: INVENTORY });
+/** What ends the polishing, and what is left to show for it. */
+const ENDS = {
+  'another inventory action': (a) => a.p.clearPendingAction(),
+  'cooking on the same fire': (a) => FIRE_USE(a, I.RAW_SHRIMPS),
+  'lighting a log': (a) => a.now({ type: 'inventory_use_on', slot: a.slots().indexOf(I.TINDERBOX), itemId: I.TINDERBOX,
+    target: { kind: 'inventory', slot: a.slots().indexOf(I.LOGS), itemId: I.LOGS } }),
+  'a teleport being cast': (a) => a.p.setTeleporting(true),
+  'a move elsewhere': (a) => a.p.moveTo(new core.Location(3222, 3218, 0)),
+  'a forced move': forced,
+};
+for (const [end, act] of Object.entries(ENDS)) test(`polishing ends with ${end}, in the wait after walking up and between two bones`, async (t) => {
+  const items = ['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR', 'RAW_SHRIMPS', 'LOGS', 'TINDERBOX'];
+  const potted = (a) => byName(items.slice(0, 2)).map(a.count);
+  /** Whether a bone went on the fire since the last look; food on it sounds the same. */
+  const begins = (a) => a.take().some((entry) => entry[0] === 'sound' && entry[1] === 2577) && !end.startsWith('cooking');
+  const a = actor(t, { [A.stageI]: 1 }, byName(items));
+  a.p.moveTo(new core.Location(FIRE_TILE[0] + 3, FIRE_TILE[1] - 1, 0));
+  a.tick(2);
+  await a.use(0, 'fire');
+  const from = a.p.getLocation().clone();
+  for (let i = 0; i < 6 && a.p.getLocation().equals(from); i++) a.tick();
+  a.tick(); // the op has come; the arrive delay's tick is next
+  assert.ok(!a.take().some((entry) => entry[0] === 'sound'), 'not begun');
+  await act(a);
+  const slots = potted(a);
+  a.tick(12);
+  assert.equal(begins(a), false, 'nothing begins');
+  assert.deepEqual([slots, potted(a), a.count(polishedOf('GOBLIN_SKULL')), a.count(polishedOf('BEAR_RIBS'))], [[1, 1], [1, 1], 0, 0], 'in the wait');
+  const b = actor(t, { [A.stageI]: 1 }, byName(items));
+  b.p.moveTo(new core.Location(FIRE_TILE[0], FIRE_TILE[1] - 1, 0));
+  b.tick(2);
+  await b.use(0, 'fire');
+  for (let i = 0; i < 12 && b.count(polishedOf('GOBLIN_SKULL')) === 0; i++) b.tick();
+  b.take();
+  await act(b);
+  b.tick(12);
+  assert.equal(begins(b), false, 'no other begins');
+  assert.deepEqual([b.count(polishedOf('GOBLIN_SKULL')), ...potted(b)], [1, 0, 1], 'after the first');
+});
+
+test('a use of a bone on the fire in the tick of the arrive delay is ignored, and nothing is polished on a teleport', async (t) => {
+  const useNow = (a) => {
+    const object = core.MapObjects.getPrivateArea(a.p, FIRE, new core.Location(...FIRE_TILE, 0));
+    return PM.emitItemOnObject({ player: a.p, object, objectId: FIRE, itemId: I.GOBLIN_SKULL_IN_VINEGAR, item: a.p.getInventory().getItems()[0], itemSlot: 0, location: {}, handled: false });
+  };
+  const animations = (a) => a.take().filter((entry) => entry[0] === 'anim' && entry[1] === 897).length;
+  const a = actor(t, { [A.stageI]: 1 }, byName(['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR']));
+  a.p.moveTo(new core.Location(FIRE_TILE[0] + 3, FIRE_TILE[1] - 1, 0));
+  a.tick(2);
+  await a.use(0, 'fire');
+  let begun = 0;
+  for (let i = 0; i < 12 && !begun; i++) { a.tick(); begun = animations(a); }
+  assert.equal(begun, 1);
+  assert.equal(useNow(a), true);
+  assert.equal(animations(a), 0, 'the delay eats it');
+  const b = actor(t, { [A.stageI]: 1 }, byName(['GOBLIN_SKULL_IN_VINEGAR']));
+  b.p.moveTo(new core.Location(FIRE_TILE[0], FIRE_TILE[1] - 1, 0));
+  b.tick(2);
+  b.p.setTeleporting(true);
+  b.take();
+  useNow(b);
+  assert.equal(animations(b), 0);
+});
+
 const AWAY = [3222, 3218];
 const RUN_VARP = 173, SPELLBOOK = 218, VARROCK_TABLET = 8007;
 const whole = (a) => ({
@@ -1074,6 +1159,76 @@ test('the pour menu pours nothing once a window, a prompt or another menu 270 ha
       a.tick(3);
     }
     assert.deepEqual(pots(a), [2, 2, 0], `${kind} ${ticks}`);
+    leaveWorld(a);
+  }
+});
+
+const BY_FIRE = [FIRE_TILE[0], FIRE_TILE[1] - 1];
+/** Each thing done one after another: begun and with (all but the wait) one done, how many are done, how many it would come to. */
+const BATCHES = {
+  pouring: [['JUG_OF_VINEGAR', 'JUG_OF_VINEGAR', 'JUG_OF_VINEGAR', 'POT', 'POT', 'POT'], async (a) => {
+    await a.use(0, 3);
+    a.tick();
+    await a.now({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: 3 });
+  }, (a) => a.count(I.POT_OF_VINEGAR), 3],
+  'adding bones': [['GOBLIN_SKULL', 'BEAR_RIBS', 'RAM_SKULL', 'POT_OF_VINEGAR', 'POT_OF_VINEGAR', 'POT_OF_VINEGAR'], async (a) => {
+    await a.use(0, 3);
+    a.tick();
+  }, (a) => a.count(I.GOBLIN_SKULL_IN_VINEGAR) + a.count(I.BEAR_RIBS_IN_VINEGAR) + a.count(I.RAM_SKULL_IN_VINEGAR), 3],
+  'the wait to polish': [['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR'], async (a) => {
+    a.p.moveTo(new core.Location(FIRE_TILE[0] + 3, FIRE_TILE[1] - 1, 0));
+    a.tick(2);
+    await a.use(0, 'fire');
+    const from = a.p.getLocation().clone();
+    for (let i = 0; i < 6 && a.p.getLocation().equals(from); i++) a.tick();
+    a.tick();
+  }, (a) => a.count(I.GOBLIN_SKULL_2) + a.count(I.BEAR_RIBS_2), 2],
+  polishing: [['GOBLIN_SKULL_IN_VINEGAR', 'BEAR_RIBS_IN_VINEGAR'], async (a) => {
+    a.p.moveTo(new core.Location(...BY_FIRE, 0));
+    a.tick(2);
+    await a.use(0, 'fire');
+    for (let i = 0; i < 12 && a.count(I.GOBLIN_SKULL_2) === 0; i++) a.tick();
+  }, (a) => a.count(I.GOBLIN_SKULL_2) + a.count(I.BEAR_RIBS_2), 2],
+};
+const BOXES = {
+  'a lone box': [LONE[229], (a) => a.p.getPacketSender().getChatboxGroupId() === 229],
+  'another menu': [(a) => otherMenu(a, []), (a) => core.MultiChatboxPrompt.getPending(a.p)?.title === OTHER],
+  'a lone box closed again at once': [(a) => { LONE[229](a); a.p.getPacketSender().closeInterface(229); }, () => true],
+};
+for (const [batch, [items, begin, done, all]] of Object.entries(BATCHES)) {
+  test(`${batch} stops for a window, box or prompt, which stays; left alone it goes on`, async (t) => {
+    for (const [kind, [open, stays]] of Object.entries({ ...WINDOWS, ...BOXES })) {
+      const a = actor(t, { [A.stageI]: 1 }, byName(items));
+      a.tick();
+      await begin(a);
+      const before = done(a);
+      assert.equal(before, batch.startsWith('the wait') ? 0 : 1, `${kind}: begun`);
+      open(a);
+      a.tick(12);
+      assert.deepEqual([done(a), stays(a)], [before, true], kind);
+      leaveWorld(a);
+    }
+    const b = actor(t, { [A.stageI]: 1 }, byName(items));
+    b.tick();
+    await begin(b);
+    b.tick(12);
+    assert.equal(done(b), all);
+  });
+}
+
+for (const batch of ['pouring', 'adding bones']) test(`${batch} stops for a walk, another action, a teleport and a forced move`, async (t) => {
+  const [items, begin, done, all] = BATCHES[batch];
+  const ways = { 'a walk': WAYS['a far walk'], ...ENDS };
+  delete ways['cooking on the same fire'];
+  for (const [way, act] of Object.entries(ways)) {
+    const a = actor(t, { [A.stageI]: 1 }, byName([...items, 'LOGS', 'TINDERBOX']));
+    a.tick();
+    await begin(a);
+    assert.equal(done(a), 1, `${way}: begun`);
+    await act(a);
+    a.tick(12);
+    // A click is acted on in the player's own turn, after that tick's pot.
+    assert.ok(done(a) < all && done(a) <= (way === 'a walk' ? 2 : 1), `${way}: ${done(a)}`);
     leaveWorld(a);
   }
 });

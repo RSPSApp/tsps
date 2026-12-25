@@ -1,15 +1,15 @@
 /**
  * Inspect and Read on items whose only answer is a line beside an item: the object box (193), the
  * line also going to the chat. Inspect's lines are in data/item-inspects.json, from rsprox.net index
- * recordings; Read's are in data/item-reads.json, from the Wiki (docs/item-inspects.md). Neither
- * changes anything.
+ * recordings; Read's are in data/item-reads.json, from a recording and the Wiki (docs/item-inspects.md),
+ * one of them a chat line with no box. Neither changes anything.
  */
 const lines = require("./data/item-inspects.json");
 const reads = require("./data/item-reads.json");
 
 /** Item name -> its Inspect line. */
 const INSPECTS = new Map(Object.entries(lines).filter(([name]) => !name.startsWith("_")));
-/** Item name -> its Read line, with the item to show instead of itself and the text's colour. */
+/** Item name -> its Read line, with the item to show instead of itself, the text's colour, and whether it is only a chat line. */
 const READS = new Map(Object.entries(reads).filter(([name]) => !name.startsWith("_")));
 
 let core;
@@ -21,10 +21,14 @@ function inspect({ player, itemId }) {
   showBox(player, itemId, text);
 }
 
-/** A readable item's object box. */
+/** A readable item's object box, or chat line. */
 function read({ player, itemId }) {
   const entry = READS.get(core.ItemDefinition.forId(itemId).getName());
   if (!entry) return false;
+  if (entry.chat) {
+    player.sendMessage(`<col=${entry.colour}>${entry.text}</col>`);
+    return;
+  }
   showBox(player, entry.item ? core.ItemIdentifiers[entry.item] : itemId, entry.text, entry.colour);
 }
 
@@ -37,7 +41,7 @@ function showBox(player, itemId, text, colour) {
 
 module.exports = {
   name: "ItemInspects",
-  description: "Inspect on the sailing keys and shipbuilding parts (stormy, fetid and serrated keys, barrel stand, bottled storm, captured wind mote, Heart of Ithell, the three Barracuda Trial fabric rolls), the unscented vyre noble disguise, Vorkath's head, the inert sailors' amulet and the black tourmaline core shows the item's line in an object box, and so does Read on the rune pouch note, the looting bag note and the Trouver parchment.",
+  description: "Inspect on the sailing keys and shipbuilding parts (stormy, fetid and serrated keys, barrel stand, bottled storm, captured wind mote, Heart of Ithell, the three Barracuda Trial fabric rolls), the unscented vyre noble disguise, Vorkath's head, the inert sailors' amulet and the black tourmaline core shows the item's line in an object box, and so does Read on the rune pouch note and the Trouver parchment; the looting bag note's is a chat message.",
   members: true,
   _test: { INSPECTS, READS, inspect, read },
   register(api) {

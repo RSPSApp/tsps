@@ -40,14 +40,13 @@ assembler or a Ranging cape is not recorded. Ours: the same line in every state.
 
 ## Read
 
-`server/plugins/items/data/item-reads.json` holds the items whose Read answers the same way. No
-recording of any was found, so the words are the Wiki's.
+`server/plugins/items/data/item-reads.json` holds the items whose Read only shows their text.
 
-| Item | Box | Source |
+| Item | Answer | Source |
 |---|---|---|
-| Rune pouch note | the promise to pay in dark blue (`00007f`), beside a rune pouch | Wiki, Transcript:Rune pouch note |
-| Looting bag note | the same words for a looting bag | Wiki, Looting bag note, which has the line as a light purple chat message (`b19cd9`) and no transcript. Ours: the box, the bag's picture and the colour, as the rune pouch note's |
-| Trouver parchment | its line, beside the parchment | Wiki, Transcript:Trouver parchment |
+| Rune pouch note | an item box: the promise to pay in dark blue (`00007f`), beside a rune pouch | Wiki, Transcript:Rune pouch note (no recording) |
+| Looting bag note | a light purple chat message (`b19cd9`), the same words for a looting bag, and no box | Wiki, Looting bag note (no recording, and no transcript) |
+| Trouver parchment | an item box: its line, beside the parchment | rsprox 3177 (rev 232, an ordinary members' world) tick 139; the Wiki's transcript agrees |
 
 ## Not covered
 

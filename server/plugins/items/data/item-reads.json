@@ -1,15 +1,14 @@
 {
-  "_source": "Read on items whose only answer is an item box, as the OSRS Wiki's transcripts give it (no recording was found; docs/item-inspects.md): Transcript:Rune pouch note, Transcript:Trouver parchment, and the line on the Looting bag note page. `item` is the picture beside the text where it isn't the item itself, `colour` the text's.",
+  "_source": "Read on items whose only answer is their text. Trouver parchment: rsprox 3177 (rev 232, an ordinary members' world) tick 139, the same as its Wiki transcript. The notes have no recording, so theirs are the Wiki's: Transcript:Rune pouch note, an item box; Looting bag note, a coloured chat message. `item` is the picture beside the text where it isn't the item itself, `colour` the text's, `chat` a chat message instead of a box.",
   "Rune pouch note": {
     "text": "The Bank of RuneScape promises to pay the bearer, on demand, one Rune Pouch, provided the bearer is eligible to receive one. Use this Note on a bank booth to exchange it.",
     "item": "RUNE_POUCH",
     "colour": "00007f"
   },
   "Looting bag note": {
-    "_ours": "The page has the line as a light purple chat message (b19cd9) and no transcript; the box, the bag's picture and the colour follow the rune pouch note's transcript, the same note for another item.",
     "text": "The Bank of RuneScape promises to pay the bearer, on demand, one Looting Bag, provided the bearer is eligible to receive one. Use this Note on a bank booth to exchange it.",
-    "item": "LOOTING_BAG",
-    "colour": "00007f"
+    "chat": true,
+    "colour": "b19cd9"
   },
   "Trouver parchment": {
     "text": "This is a powerful scroll. Perdu, the dwarf, can use it to help lock certain items to their owners, so that the items aren't destroyed on death in deep Wilderness."

@@ -1108,6 +1108,8 @@ function sendQuestVarps({ player }) {
  *               buildJournal?(player, quest, { row }?), journalSelector?(player, quest, { row }), onReward?(player, quest),
  *               hideEmptyJournal? (open nothing while not started with no start text or journal lines),
  *               varpValue?(stage, player),
+ *               startedEarly?(player): whether a quest still on its first stage has been started (a note that starts it
+ *               before the talk that moves it on),
  *               readStage?(player), writeStage?(player, stage): both, for a quest whose progress is kept elsewhere
  *               (Barbarian Training's sections); no stage of its own is saved then }
  */
@@ -1154,7 +1156,7 @@ function registerQuest(api, def) {
       refreshQuestList(player);
     },
     isStarted(player) {
-      return quest.getStage(player) >= (def.startedValue ?? 1);
+      return quest.getStage(player) >= (def.startedValue ?? 1) || def.startedEarly?.(player) === true;
     },
     isComplete(player) {
       return quest.getStage(player) >= (def.completionValue ?? 2);

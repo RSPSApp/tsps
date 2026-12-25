@@ -1536,7 +1536,7 @@
       }
     },
     "Quests/Creature of Fenkenstrain": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Creature_of_Fenkenstrain",
         "revid": 15438383,
@@ -1544,9 +1544,9 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Creature of Fenkenstrain",
-        "totalHits": 1,
-        "qualifyingHits": 1,
+        "query": "varp:399 OR npc:2014 OR loc:5164 OR text:Creature of Fenkenstrain",
+        "totalHits": 8,
+        "qualifyingHits": 2,
         "newestQualifyingId": "370",
         "newestQualifyingDate": "2025-06-24",
         "newestQualifyingRevision": 231,

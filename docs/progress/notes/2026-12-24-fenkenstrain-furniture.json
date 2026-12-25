@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: the broom cupboard shuts with live's reach and sound and a tick later (it changed at once, in silence), the mausoleum's chest can be shut and opened, and Search on a memorial without the star ends in live's space. From rsprox.net recordings 369 (ticks 2711-2725) and 370 (ticks 1922, 3934-3939, 4313), revision 231, normal worlds. The chest is one more pair in Chests.plugin.js. Verified by server/tests/creature-of-fenkenstrain-furniture.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-furniture.test.cjs"
+  ]
+}

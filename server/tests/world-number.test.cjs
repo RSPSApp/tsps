@@ -25,6 +25,16 @@ const CLAN_HOME_WORLD_VARBIT = 12167; // clan_transmit_homeworld
 const CLAN_HOME_WORLD_SETTING = 6;
 const PRIVATE_ON = 0;
 const PRIVATE_OFF = 2;
+/** Longer than a click's turn and the wait to join a channel. */
+const TICKS = 5;
+
+/** A scenario player as the friends list knows one after a login, which `scenario` skips. */
+async function friendly(t, name) {
+  const s = await scenario(t, { name });
+  s.player.setLongUsername(s.core.Misc.stringToLongBigInt(name));
+  require("../plugins/interface/FriendsChatManager").FriendsChatManager.onLogin(s.player);
+  return s;
+}
 
 /** The friends and chat-channel members in the last snapshot this player was sent (encodeFriendsChatSnapshot). */
 function snapshotsOf(t, player) {
@@ -69,32 +79,32 @@ test("one number for this world: the server's, the browser client's and the gate
   assert.equal(numberIn("runelite-gateway/src/main/kotlin/gateway/down/Social.kt", /const val WORLD = (\d+)/), CLIENT_WORLD);
 });
 
-test("a friend here is on the client's own world; hidden or logged out, on none", async (t) => {
-  const anna = await scenario(t, { name: "worldanna" });
-  const bert = await scenario(t, { name: "worldbert" });
+test("a friend here is on the client's own world; hidden or not here, on none", async (t) => {
+  const anna = await friendly(t, "worldanna");
+  const bert = await friendly(t, "worldbert");
   const list = snapshotsOf(t, anna.player);
   anna.sdk.client.write.friendsChatAction({ action: "add_friend", name: "worldbert" });
   anna.sdk.client.write.friendsChatAction({ action: "add_friend", name: "nobodyhere" });
-  await anna.ticks(2);
+  await anna.ticks(TICKS);
   assert.deepEqual([friend(list(), "worldbert").world, friend(list(), "worldbert").online], [CLIENT_WORLD, true]);
   assert.deepEqual([friend(list(), "nobodyhere").world, friend(list(), "nobodyhere").online], [0, false]);
 
   bert.sdk.client.write.chatFilter(0, PRIVATE_OFF, 0);
-  await bert.ticks(2);
+  await bert.ticks(TICKS);
   assert.deepEqual([friend(list(), "worldbert").world, friend(list(), "worldbert").online], [0, false], "private chat Off hides them");
   bert.sdk.client.write.chatFilter(0, PRIVATE_ON, 0);
-  await bert.ticks(2);
+  await bert.ticks(TICKS);
   assert.equal(friend(list(), "worldbert").world, CLIENT_WORLD);
 });
 
 test("chat-channel members are on the client's own world", async (t) => {
-  const anna = await scenario(t, { name: "channelanna" });
-  const bert = await scenario(t, { name: "channelbert" });
+  const anna = await friendly(t, "channelanna");
+  const bert = await friendly(t, "channelbert");
   const list = snapshotsOf(t, bert.player);
   const { FriendsChatManager } = require("../plugins/interface/FriendsChatManager");
   FriendsChatManager.setOwnChannelName(anna.player, "Worlds");
   for (const s of [anna, bert]) s.sdk.client.write.friendsChatAction({ action: "join", name: "channelanna" });
-  await bert.ticks(4);
+  await bert.ticks(TICKS);
   assert.deepEqual(list().members.map((member) => member.world), [CLIENT_WORLD, CLIENT_WORLD]);
 });
 

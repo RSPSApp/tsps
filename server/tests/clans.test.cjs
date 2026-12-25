@@ -11,6 +11,7 @@ Server.installProductionPathResolver();
 const protocol = require('../dist/net/protocol/ClientProtocol');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { Task } = require('../dist/game/task/Task');
+const { GameConstants } = require('../dist/game/GameConstants');
 const { PlayerRights } = require('../dist/game/model/rights/PlayerRights');
 const { Dialogue } = require('../dist/game/model/dialogues/entries/Dialogue');
 const Clans = require('../plugins/interface/clans/Clans.plugin');
@@ -258,7 +259,7 @@ beforeEach(() => {
       ...protocol,
       Task,
       TaskManager,
-      GameConstants: { PLAYER_PERSISTENCE: { flush: async () => {} } },
+      GameConstants: { WORLD_NUMBER: GameConstants.WORLD_NUMBER, PLAYER_PERSISTENCE: { flush: async () => {} } },
       PlayerRights,
       ItemIdentifiers: require('../dist/util/ItemIdentifiers').ItemIdentifiers,
       Misc: require('../dist/util/Misc').Misc,
@@ -1349,7 +1350,7 @@ test('finding a clan fetches, brings the tab up, then loads it as the listened c
   assert.equal(self.tab, 7);
   runTicks(1);
   assert.equal(GuestStatus(self), 3);
-  assert.equal(self.varbits.get(12168), 1);
+  assert.equal(self.varbits.get(12168), 301, "its home world, by the number the client has for this one");
   assert.equal(sent(self, CLAN_SETTINGS_FULL).at(-1)[3], 255, 'clan type -1');
   assert.equal(CoreClans().guestClanOf(self), clan);
 });

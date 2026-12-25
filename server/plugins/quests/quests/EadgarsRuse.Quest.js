@@ -231,7 +231,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   /**
    * LostCity eadgar_troll_thistle.rs2: every pick moves the thistle to another of five grass
-   * patches (loc 3812 in m45_57). The recordings show it on four of them.
+   * patches (loc 3812 in m45_57). The recordings show it on all five (2902,3674: rsprox.net 738 t259).
    */
   const THISTLE_TILES = [
     [2883, 3670],

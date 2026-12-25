@@ -186,10 +186,12 @@ test("a dropped parrot flies away and a dropped thistle withers; the ground this
   for (const [name, words] of [["DRUNK_PARROT", "You release the parrot, and it flies away."], ["TROLL_THISTLE", WITHERS],
     ["DRIED_THISTLE", WITHERS], ["GROUND_THISTLE", null], ["TROLL_POTION", null]]) {
     const f = player(t, { stage: 80, at: BY_FIRE, items: ["LOGS", name] });
+    const seen = watch(f);
     await drop(f, name);
     assert.deepEqual(pack(f), ["LOGS"], name);
     assert.equal(dropped(f, name).length, words ? 0 : 1, name);
-    if (words) assert.ok(said(f).includes(words), name);
+    if (words) assert.ok(f.messages.some(({ text, type }) => text === words && type === undefined), `${name}: a game message`);
+    if (name === "TROLL_THISTLE") assert.equal(seen.of("sendSound").filter(({ args }) => args[0] === 2739).length + seen.of("sendSoundEffect").filter(({ args }) => args[0] === 2739).length, 1, "rsprox.net 738 t1457");
   }
 });
 

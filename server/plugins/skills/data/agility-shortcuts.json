@@ -1941,8 +1941,8 @@
       "fail": {"baseChance": 50, "neverFailLevel": 100, "fromLevel": 1, "xp": 0.7},
       "script": "rellekkaBrokenBridge",
       "params": {"westEnd":[2596,3608],"eastEnd":[2598,3608]},
-      "unverified": "the dive's success chance (one capture, a failure at level 73; the Wiki gives the XP and damage only)",
-      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398"
+      "unverified": "the jump's success chance (four captures: good at levels 60 and 59, bad at 73 and 65; the Wiki gives the XP and damage only)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398; rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14045-14052, 062f9a696a544b7aaf2d622c1e1929ff ticks 3386-3392, bddf481588aa420ea6249abd7f2f843b ticks 1218-1224"
     },
     {
       "name": "Rope bridge (Neitiznot)",

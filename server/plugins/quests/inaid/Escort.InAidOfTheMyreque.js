@@ -15,7 +15,7 @@
  *   scene actors (QuestScenes): Ivan 4441 and the juvinates. Its count is varbit 2000.
  */
 const { createQuestScenes, standsIn } = require("../QuestScenes");
-const { giveReward, loadTranscripts } = require("../QuestRuntime");
+const { giveReward, loadTranscripts, questStartMessage } = require("../QuestRuntime");
 const { taken } = require("../../world/Landing");
 const { staying, closeWindow } = require("./Talk.InAidOfTheMyreque");
 
@@ -703,7 +703,9 @@ module.exports = function attachEscort(context) {
     if (raw.startsWith("Exactly. Head down to Burgh de Rott")) {
       // 0 -> 20 as this line shows, with the start message (t46).
       if (now === 0) request.before = () => {
-        if (stage(player) === 0 && context.meetsRequirements(player)) state.advance(player, STAGE.STARTED);
+        if (stage(player) !== 0 || !context.meetsRequirements(player)) return;
+        state.advance(player, STAGE.STARTED);
+        player.sendMessage(questStartMessage(player, PAGE));
       };
       return;
     }

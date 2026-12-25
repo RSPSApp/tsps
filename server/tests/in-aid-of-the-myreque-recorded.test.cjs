@@ -35,6 +35,24 @@ async function toMenu(f) {
   return h.shown(f)?.text.split("|") ?? null;
 }
 
+test("start: the quest's message comes with Veliaf's line and 20 (t2609, 2bfb1300 t4066, 529de720 t3290, 00f9e47a t1653)", async (t) => {
+  const started = (f) => said(f).filter((text) => text.startsWith("You've started a new quest"));
+  const f = actor(t, { stage: 0, at: [3512, 9841, 0] });
+  await talk(f, 9620);
+  await toMenu(f);
+  await h.choose(f, "Yes.");
+  while (!h.shown(f).text.startsWith("Exactly. Head down to Burgh de Rott")) {
+    assert.deepEqual([h.stage(f), started(f)], [0, []]);
+    await h.continueLine(f);
+  }
+  assert.equal(h.stage(f), STAGE.STARTED);
+  assert.deepEqual(started(f).map((text) => text.replace(/<[^>]*>|@\w+@/g, "")), ["You've started a new quest: In Aid of the Myreque"]);
+  while (h.shown(f)) await h.continueLine(f);
+  await talk(f, 9620);
+  while (h.shown(f)) await h.continueLine(f);
+  assert.equal(started(f).length, 1, "once");
+});
+
 test("let-in: the first way through the gate after the food is 50 and the townspeople's box (t2788, 2bfb1300 t4250)", async (t) => {
   const f = actor(t, { stage: 40, at: [3484, 3244, 0] });
   await send(f, { type: "object_option", id: 12816, x: 3485, y: 3244, clickType: 1 });

@@ -265,7 +265,7 @@ for (const [name, scene] of Object.entries(SCENES)) {
       assert.deepEqual(progress(f), held, `${when}: nothing given, nothing taken back`);
       assert.deepEqual(f.said.slice(said).filter(({ text }) => text), [], `${when}: nobody speaks to them there`);
       assert.equal(actors(f).length, 0, `${when}: the actors go`);
-      assert.equal(f.player.getPrivateArea(), null, `${when}: out of the copy`);
+      assert.ok(f.player.getPrivateArea() === null, `${when}: out of the copy`);
       if (how === "a logout") {
         assert.ok(at(f)[0] < 6400 && at(f)[0] !== ELSEWHERE[0], `${when}: saved on the real map (${at(f)})`);
         continue;
@@ -324,6 +324,106 @@ for (const [name, scene] of Object.entries(SCENES)) {
     }
   });
 }
+
+/**
+ * Another feature's chat, opened straight over whatever is up: a dialogue, a message box or an item box sent on its own, and
+ * a menu. `group` is the box, `closes` the client's packet that closes it.
+ */
+const OTHER_LINE = "Something else entirely.", STATEMENT = 229, ITEM_BOX = 193, MENU = 219, LOGS = 1511;
+const resume = (widgetId, childIndex = -1) => ({ type: "dialogue_continue", widgetId, childIndex });
+const OTHERS = {
+  "another dialogue": { group: STATEMENT, chain: true, closes: () => resume((STATEMENT << 16) | 4),
+    open: (f) => f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, OTHER_LINE))) },
+  "a lone box": { group: STATEMENT, closes: () => resume((STATEMENT << 16) | 4), open: (f) => core.StatementDialogue.send(f.player, OTHER_LINE) },
+  "a lone item box": { group: ITEM_BOX, closes: () => resume(ITEM_BOX << 16, 0), open: (f) => core.ItemStatementDialogue.send(f.player, LOGS, OTHER_LINE) },
+  "a menu": { group: MENU, closes: () => resume(h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, 1),
+    open: (f) => h.MultiChatboxPrompt.showPrompt("TwilightsPromiseLeavingTest", f.player, OTHER_LINE, [OTHER_LINE, () => { f.answered = true; }, "No.", () => {}]) },
+};
+const OTHER_TICKS = 25;
+/** Opens it, over what is up or once that is closed, and returns every chatbox opened after it. */
+function takeChat(f, how, closed = false) {
+  if (closed) f.player.getPacketSender().sendInterfaceRemoval();
+  f.answered = false;
+  OTHERS[how].open(f);
+  assert.equal(box(f), OTHERS[how].group);
+  const sender = f.player.getPacketSender(), open = sender.sendChatboxInterface.bind(sender), sent = [];
+  sender.sendChatboxInterface = (group, ...rest) => { sent.push(group); return open(group, ...rest); };
+  return sent;
+}
+/** It is as it was opened, runs alone, and closes on the player's own answer. */
+async function closeOther(f, how, sent, when) {
+  const { group, chain = false, closes } = OTHERS[how], manager = f.player.getDialogueManager();
+  assert.deepEqual([sent, box(f)], [[], group], `${when}: its box stays, and no other comes`);
+  assert.equal(manager.isActive(), chain, `${when}: no other dialogue runs behind it`);
+  await send(f, closes());
+  f.connection.processTurnPackets();
+  assert.equal(manager.isActive(), false, `${when}: over`);
+  if (group === MENU) assert.equal(f.answered, true, `${when}: answered`);
+}
+
+/** Where the player stands on the real map, or would. */
+const realTile = (f) => {
+  const area = f.player.getPrivateArea(), tile = area ? area.toSource(f.player.getLocation()) : f.player.getLocation();
+  return [tile.getX(), tile.getY(), tile.getZ()];
+};
+
+const TAKES = [...Object.keys(OTHERS).map((how) => [how, false]), ["another dialogue", true]];
+for (const [name, scene] of Object.entries(SCENES)) for (const [how, closed] of TAKES) {
+  test(`${name}: ${how}${closed ? ", the scene's own box closed first," : ""} in the chatbox is left alone on any tick, and nothing of the scene happens`, async (t) => {
+    const fight = name.startsWith("Mezan's match") || name.startsWith("the attack");
+    let beats = 0;
+    for (; ; beats++) {
+      assert.ok(beats < 120, "the scene ends");
+      const f = await start(t, scene), when = `${how} after ${beats}`;
+      for (let i = 0; i < beats; i++) await onward(f);
+      if (beats > 2 && (scene.ends ?? landed)(f)) break;
+      const from = realTile(f), held = progress(f), said = f.said.length, inFight = fight && !!f.player.getPrivateArea();
+      const sent = takeChat(f, how, closed);
+      h.ticks(f, OTHER_TICKS);
+      assert.deepEqual(f.said.slice(said).filter(({ text }) => !text.startsWith(OTHER_LINE)), [], when);
+      // A fight hangs on no box. Its win is the fall's own; the way out of the match, already dark, goes on.
+      if (name !== "Mezan's match, beaten") assert.deepEqual(progress(f), held, `${when}: nothing given`);
+      else assert.ok(recruited(f, COLOSSEUM) === 2 || !inFight, when);
+      if (name !== "Mezan's match, beaten" || beats < 2) assert.deepEqual(realTile(f), from, `${when}: not taken anywhere`);
+      if (!inFight) assert.ok(f.player.getPrivateArea() === null, `${when}: the scene is over`);
+      assertFree(f, when);
+      // Once it is closed the player goes on, by themselves or from a fight that waited.
+      await closeOther(f, how, sent, when);
+      h.ticks(f, 12);
+      if (!f.player.getPrivateArea() && !blocked(f) && !h.shown(f)) await (scene.given(f) ? scene.resume(f) : scene.begin(f));
+      await finish(f, scene, when);
+    }
+    assert.ok(beats > 2);
+  });
+}
+
+test("a scene that has given way does not come back for a player who closes the other dialogue", async (t) => {
+  for (const name of ["the fountain", "the judgement", "the aftermath"]) {
+    const f = await start(t, SCENES[name]);
+    for (let i = 0; i < 60 && !(f.player.getPrivateArea() && i > 8); i++) await onward(f);
+    const held = progress(f), tile = realTile(f);
+    takeChat(f, "another dialogue", true);
+    h.ticks(f, 2);
+    await send(f, CLICKS.Escape());
+    h.ticks(f, OTHER_TICKS);
+    assert.deepEqual([progress(f), at(f), box(f)], [held, tile, -1], name);
+  }
+});
+
+test("a player moved a few tiles off, out of any scene, stays there, at their next login too", async (t) => {
+  const NEARBY = { "the fountain": [1753, 3066, 0], "Mezan's match, going in": [1805, 9517, 0], "Mezan's match, beaten": [1805, 9517, 0],
+    "the judgement": [1686, 3159, 0], "the attack, going in": [1449, 3176, 0], "the attack beaten, and the aftermath": [1449, 3176, 0], "the aftermath": [1449, 3176, 0] };
+  for (const [name, scene] of Object.entries(SCENES)) for (const beats of [0, 1, 3, 6, 9, 12, 16, 19]) {
+    const f = await start(t, scene), tile = NEARBY[name];
+    for (let i = 0; i < beats; i++) await onward(f);
+    f.player.moveTo(new core.Location(...tile));
+    h.ticks(f, AFTER_TICKS);
+    assert.deepEqual(at(f), tile, `${name} after ${beats}`);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    h.ticks(f, 5);
+    assert.deepEqual(at(f), tile, `${name} after ${beats}, at login`);
+  }
+});
 
 test("a scene's line closed by anything else comes again, and the scene plays on", async (t) => {
   for (const [name, stage] of [["the judgement", 34], ["the aftermath", 50]]) {
@@ -443,6 +543,64 @@ for (const [name, errand] of Object.entries(ERRANDS)) {
       if (beats < ticks - 1) assert.ok(h.shown(f)?.text, `${what} after ${beats}: and the talk goes on`);
       assertFree(f, what);
     }
+  });
+}
+
+for (const [name, { ticks, actor: from, begin, got }] of Object.entries(ERRANDS)) for (const [how, closed] of TAKES) {
+  test(`${name}: ${how}${closed ? ", its own box closed first," : ""} opened before it is done stops it and is left alone`, async (t) => {
+    for (let beats = 0; beats < ticks; beats++) {
+      const f = actor(t, from), when = `after ${beats}`;
+      await begin(f);
+      h.ticks(f, beats);
+      const held = progress(f), sent = takeChat(f, how, closed);
+      h.ticks(f, OTHER_TICKS);
+      assert.deepEqual(progress(f), held, when);
+      await closeOther(f, how, sent, when);
+      h.ticks(f, 2);
+      await begin(f);
+      h.ticks(f, ticks);
+      assert.equal(got(f), true, `${when}: done the second time`);
+    }
+  });
+}
+
+/** A click on what starts a scene or an errand, from a few tiles off: [stage, the player's tile, what else they need, the click, what it starts]. */
+const clickNpc = (id, tile, clickType = 1) => (f) => ({ type: "npc_option", index: (f.target ??= h.spawn(f, id, tile)).getIndex(), clickType });
+const ARRIVALS = {
+  "Itzla, for the battle": [44, [1448, 3173, 0], {}, clickNpc(13379, [1454, 3173, 0]), blocked],
+  "Metzli, for the battle": [44, [1445, 3194, 0], {}, clickNpc(13377, [1450, 3194, 0]), blocked],
+  "Itzla, for the aftermath": [46, [1448, 3173, 0], {}, clickNpc(13379, [1454, 3173, 0]), blocked],
+  "Renu": [36, [1702, 3140, 0], { items: [FEED] }, clickNpc(13355, [1696, 3141, 0]), (f) => h.shown(f)?.text?.startsWith("Hello, Renu.")],
+  "the feed on Renu": [36, [1702, 3140, 0], { items: [FEED] }, (f) => ({ type: "inventory_use_on", itemId: FEED, slot: f.player.getInventory().getSlotForItemId(FEED),
+    target: { kind: "npc", id: (f.target ??= h.spawn(f, 13355, [1696, 3141, 0])).getIndex() } }), (f) => h.shown(f)?.text?.startsWith("Hello, Renu.")],
+  "the citizen": [14, [1680, 3112, 0], { attributes: { [RECRUITS]: 1 } }, clickNpc(13399, [1680, 3106, 0], 3), (f) => f.player.getInventory().getAmount(AMULET) === 1],
+  "Velam's chest": [24, [1648, 3147, 2], {}, () => ({ type: "object_option", id: 50866, x: 1648, y: 3142, clickType: 1 }), (f) => h.stage(f) === 26],
+  "Velam's chest, nothing in it": [14, [1648, 3147, 2], {}, () => ({ type: "object_option", id: 50866, x: 1648, y: 3142, clickType: 1 }), (f) => f.messages.some(({ text }) => /nothing of interest/.test(text))],
+};
+for (const [name, [stage, tile, options, click, started]] of Object.entries(ARRIVALS)) for (const how of Object.keys(OTHERS)) {
+  test(`${name}: ${how} opened on the way there is left alone, and nothing starts until it is closed`, async (t) => {
+    const f = actor(t, { stage, at: tile, ...options });
+    if (stage === 36) h.PM.emitCustomEvent("quetzal:introduce", { player: f.player });
+    const packet = click(f);
+    f.messages.length = f.animations.length = f.calls.length = 0;
+    await send(f, packet);
+    h.tick(f);
+    assert.notDeepEqual(at(f), tile, "on the way");
+    const held = progress(f), sent = takeChat(f, how);
+    h.ticks(f, 15);
+    const there = at(f);
+    h.tick(f);
+    assert.deepEqual(at(f), there, "arrived");
+    assert.ok(Math.max(Math.abs(there[0] - tile[0]), Math.abs(there[1] - tile[1])) > 2, `${there}`);
+    assert.deepEqual([progress(f), f.player.getPrivateArea() === null, dark(f)], [held, true, false]);
+    assert.deepEqual([f.messages.map(({ text }) => text).filter((text) => text !== OTHER_LINE), f.animations, f.calls.filter(({ name: call }) => call === "sendSoundEffect")], [[], [], []]);
+    assertFree(f, name);
+    await closeOther(f, how, sent, name);
+    h.ticks(f, 2);
+    assert.equal(started(f) === true, false);
+    await send(f, click(f));
+    for (let i = 0; i < 8 && !started(f); i++) h.tick(f);
+    assert.ok(started(f), "a new click starts it");
   });
 }
 

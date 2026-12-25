@@ -124,8 +124,15 @@ name a recording by its first eight characters.
   menu of the quest's talks goes on for a player moved away from it: Itzla's offer of The Heart of Darkness could be
   taken from anywhere. Ours (no public recording).
 - **fixed** While a scene holds the player, Escape, the run orb, the side tabs and the world do nothing. Each closed the open
-  line, and in the judgement and the aftermath the player stayed there until a relog. A line closed by
-  anything else comes again. Ours (no public recording), as in the other quests' scenes (`holdSceneClicks`).
+  line, and in the judgement and the aftermath the player stayed there until a relog. A line closed with nothing in its
+  place comes again. Ours (no public recording), as in the other quests' scenes (`holdSceneClicks`).
+- **fixed** A scene knows its own box and lines. Another dialogue in their place ends it where the player stands, gives
+  nothing more and leaves that dialogue alone; they go on by speaking to the same person. It ends the wait before the match
+  and the battle too, and the pocket, the chest and Renu's feed. The way out of either fight waits for such a dialogue to be
+  closed (a level gained by the last blow); Mezan's win does not. A chat that opens as the player walks up to the Prince or Metzli
+  for the battle or the aftermath, to Renu, the citizen or a chest is left alone too: nothing starts until they click again.
+  Before, the scene went on behind it and wrote over it.
+  Ours (no public recording).
 - **open** In the battle live also plays the fight's area sounds for the pairs around the player.
 - **fixed** In the talks two knights share, each speaks with their own face (Arrun and Claudia at the bazaar, 7c529e18
   t742-802; Velam and Azali at the pub, t1069-1116), and Velam with his at the judgement (t1729-1743). Before, the pair

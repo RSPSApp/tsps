@@ -42,6 +42,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     ObjectManager,
     PrayerHandler,
     Skill,
+    StatementDialogue,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
@@ -430,11 +431,73 @@ module.exports = function registerTwilightPromiseQuest(api) {
   /** A death, or a teleport on its way, has the player: it takes them out of any scene, and that ends the scene. */
   const taken = (player) => died(player) || player.isTeleportingReturn?.() === true;
 
-  /** One of a scene's beats, played while its player is alive and still in it. */
+  /** One of a scene's beats, played while its player is alive, still in it and, in a cutscene, not in another dialogue. */
   function beat(scene, ticks, play) {
     Scenes.later(scene, ticks, () => {
-      if (!taken(scene.owner) && scene.area?.contains?.(scene.owner.getLocation()) !== false) play();
+      const player = scene.owner;
+      if (taken(player) || scene.area?.contains?.(player.getLocation()) === false) return;
+      if (isCutscene(scene) && foreignChat(player)) giveWay(player);
+      else play();
     });
+  }
+
+  /** The owner of the box or lines each player's scene has in the chatbox. */
+  const ownChat = new WeakMap();
+
+  /** Whether the player's chatbox shows anything but what their scene, or `mine`, put there. */
+  function foreignChat(player, mine = ownChat.get(player)) {
+    if (MultiChatboxPrompt.getPending?.(player)) return true;
+    const manager = player.getDialogueManager(), sender = player.getPacketSender();
+    const shown = sender.getChatboxGroupId?.() >= 0;
+    if (!manager.isActive()) return shown;
+    return !mine || manager.getOwner() !== mine || (shown && sender.getChatboxOwner() !== mine);
+  }
+
+  /** A box the player cannot continue; returns the owner it is known by. */
+  function heldBox(player, send) {
+    const owner = {};
+    const show = () => player.getPacketSender().withChatboxOwner(owner, send);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, { execute: show }, true)), owner);
+    return owner;
+  }
+
+  /** The scene's empty box. */
+  function holdBox(player) {
+    ownChat.set(player, heldBox(player, () => StatementDialogue.send(player, "", false)));
+  }
+
+  /**
+   * Ends the dialogue `owner` began, not what may show in its place: a box sent on its own over it leaves it running, and a
+   * held one takes that box's Continue for its own.
+   */
+  function dropOwnDialogue(player, owner) {
+    const manager = player.getDialogueManager();
+    if (owner && manager.getOwner() === owner) manager.reset();
+  }
+
+  /** Another dialogue has taken a scene's place in the chatbox: the scene goes with all it had planned, and the dialogue stays. */
+  function giveWay(player) {
+    const scene = Scenes.get(player);
+    dropOwnDialogue(player, ownChat.get(player));
+    ownChat.delete(player);
+    waiting.delete(player);
+    if (scene) {
+      scene.boxClosed = true;
+      Scenes.end(player, false);
+    }
+    syncSideVarbits(player);
+    letGo(player);
+  }
+
+  /**
+   * Whether another chat opened as the player walked up to a scene or an errand (a click closes one that was open before).
+   * Nothing starts behind it: they close it and click again.
+   */
+  const inAnotherChat = (player) => foreignChat(player, null);
+
+  /** What follows a fight waits for the player to close another dialogue (a level gained by the last blow), and leaves it alone. */
+  function whenChatIsFree(scene, ticks, play) {
+    beat(scene, ticks, () => (foreignChat(scene.owner, null) ? whenChatIsFree(scene, 1, play) : play()));
   }
 
   /** The screen and the controls back; a death or a teleport keeps its own hold on the player, and ends it itself. */
@@ -449,6 +512,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   /** The scenes that play by themselves; Mezan's match and the battle are the player's own, once the screen is back. */
   const CUTSCENES = new Set(["fountain", "verdict", "aftermath"]);
+  /** The battle is one from its last fade on. */
+  const isCutscene = (scene) => CUTSCENES.has(scene.name) || scene.handingOver === true;
   /** Players held in the dark before a scene loads or after it ends, each with the wait that holds them. */
   const waiting = new Map();
 
@@ -472,7 +537,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function whenDark(player, open) {
     const here = aboard(player);
     waitInDark(player, 2, () => {
-      if (here() && !taken(player)) open();
+      if (!taken(player) && foreignChat(player)) giveWay(player);
+      else if (here() && !taken(player)) open();
       else endWait(player);
     });
   }
@@ -501,6 +567,11 @@ module.exports = function registerTwilightPromiseQuest(api) {
         endWait(player);
         return;
       }
+      if (foreignChat(player)) {
+        giveWay(player);
+        return;
+      }
+      ownChat.delete(player);
       letGo(player);
       talk();
     });
@@ -518,16 +589,25 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (scene && !scene.area?.contains?.(target)) closeSceneBox(mobile, scene);
   }
 
-  /** A cutscene's lines from step `from` on, which it goes on from as the last is continued. */
+  /** A cutscene's lines from step `from` on, which it goes on from as the last is continued; `scoped` gives their chain an owner to know them by. */
   function speak(scene, npcId, variant, from) {
-    scene.lines = () => play(scene.owner, npcId, variant, after(from));
+    const player = scene.owner;
+    scene.lines = () => {
+      startTranscript(api, player, npcId, PAGE, variant, after(from), null, { scoped: true });
+      ownChat.set(player, player.getDialogueManager().getOwner());
+    };
     scene.lines();
   }
 
-  /** Lines closed under a cutscene (a window's own close button takes the chatbox with it) come again: it waits for them. */
-  function keepSpeaking(player) {
+  /**
+   * Each tick of a scene that holds the player: it gives way to another dialogue. Its own lines, closed with nothing in
+   * their place (a window's own close button takes the chatbox with it), come again, for it waits for them.
+   */
+  function watchChat(player) {
     const scene = Scenes.get(player);
-    if (scene?.lines && !scene.boxClosed && !taken(player) && !Scenes.chatOpen(player)) scene.lines();
+    if (taken(player) || scene?.boxClosed || !(waiting.has(player) || (scene && isCutscene(scene)))) return;
+    if (foreignChat(player)) giveWay(player);
+    else if (scene?.lines && !Scenes.chatOpen(player)) scene.lines();
   }
 
   /** Closes a cutscene's open box or line, once; a death or a teleport has closed it already. */
@@ -708,17 +788,13 @@ module.exports = function registerTwilightPromiseQuest(api) {
     startTranscript(api, player, npcId, PAGE, variant, transform, npc);
   }
 
-  /** An item box the player cannot continue (Renu eating); returns its entry. */
+  /** An item box the player cannot continue (Renu eating); returns its owner. */
   function heldItemBox(player, itemId, text) {
-    const box = new ActionDialogue(0, {
-      execute: () => player.getPacketSender()
-        .sendChatboxInterface(193)
-        .sendClientScript(2868, "")
-        .sendItemOnInterfaces((193 << 16) | 1, itemId, 400)
-        .sendString(text, (193 << 16) | 2),
-    }, true);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
-    return box;
+    return heldBox(player, () => player.getPacketSender()
+      .sendChatboxInterface(193)
+      .sendClientScript(2868, "")
+      .sendItemOnInterfaces((193 << 16) | 1, itemId, 400)
+      .sendString(text, (193 << 16) | 2));
   }
 
   // ==========================================================================
@@ -1055,10 +1131,13 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // The crest's errands: the bazaar, the Cothon and the Kualti Headquarters
   // ==========================================================================
 
-  /** Whether the player has stayed where they are now, for an errand that takes its ticks: alive, and neither gone nor going. */
-  function stillAt(player) {
+  /**
+   * Whether the player has stayed where they are now, for an errand that takes its ticks: alive, neither gone nor going, and
+   * in no dialogue but the errand's own (`mine`, its owner).
+   */
+  function stillAt(player, mine = null) {
     const here = aboard(player);
-    return () => here() && !taken(player) && !player.getMovementQueue?.().size?.();
+    return () => here() && !taken(player) && !foreignChat(player, mine) && !player.getMovementQueue?.().size?.();
   }
 
   /** The man in blue: two ticks of "You attempt..." then the amulet. */
@@ -1067,6 +1146,10 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const { player } = event;
     const bazaarState = recruit(player, BAZAAR);
     if ((bazaarState !== 1 && bazaarState !== 2) || held(player, AMULET_ITEM_ID)) return false;
+    if (inAnotherChat(player)) {
+      event.handled = true;
+      return true;
+    }
     if (inventoryFull(player)) {
       event.handled = true;
       player.sendMessage("You need an open inventory space to take the stolen amulet.");
@@ -1112,6 +1195,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (!CHEST_OBJECT_IDS.includes(id)) return false;
     event.handled = true;
     const { player } = event;
+    if (inAnotherChat(player)) return true;
     const current = stage(player);
     if (current !== STAGE_HQ && !(current >= STAGE_LETTER && current < STAGE_VERDICT_DONE) || id !== LETTER_CHEST_ID) {
       play(player, ENNIUS_NPC_ID, V.CHEST_WRONG);
@@ -1266,7 +1350,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     }
     const tile = npc.getLocation();
     if (Math.max(Math.abs(tile.getX() - FOUNTAIN_TILE[0]), Math.abs(tile.getY() - FOUNTAIN_TILE[1])) <= FOUNTAIN_REACH) {
-      beginFountain(player);
+      if (!foreignChat(player, null)) beginFountain(player);
       return;
     }
     if (entry.resting) return;
@@ -1336,7 +1420,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function beginFountain(player) {
     if (inScene(player) || taken(player)) return;
     stopFollowing(player, false);
-    Scenes.hold(player);
+    holdBox(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true, true);
     whenDark(player, () => {
@@ -1382,6 +1466,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function beginMezanFight(player) {
     if (inScene(player) || recruit(player, COLOSSEUM) !== 1) return;
     player.getPacketSender().sendInterfaceRemoval(); // his line goes with the fade (7c529e18 tick 1327)
+    ownChat.delete(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true);
     whenDark(player, () => {
@@ -1493,10 +1578,13 @@ module.exports = function registerTwilightPromiseQuest(api) {
     beat(scene, 2, () => {
       setRecruit(player, COLOSSEUM, 2);
       hideMezanHud(player);
+    });
+    whenChatIsFree(scene, 2, () => {
       Scenes.fade(player, true);
       Scenes.controls(player, true);
+      ownChat.delete(player);
+      beat(scene, 2, () => land(player, COLOSSEUM_LOBBY_TILE, () => play(player, MEZAN_NPC_ID, V.MEZAN_DEFEATED)));
     });
-    beat(scene, 4, () => land(player, COLOSSEUM_LOBBY_TILE, () => play(player, MEZAN_NPC_ID, V.MEZAN_DEFEATED)));
   }
 
   function leaveArena(event) {
@@ -1517,7 +1605,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function beginVerdict(player) {
     if (inScene(player)) return;
     advance(player, STAGE_VERDICT);
-    Scenes.hold(player);
+    holdBox(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true, true);
     whenDark(player, () => {
@@ -1545,7 +1633,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const scene = Scenes.get(player);
     if (!scene || taken(player)) return; // the lines are the scene's: without it they lead nowhere
     scene.lines = null;
-    Scenes.hold(player);
+    holdBox(player);
     if (stepId === STEP.VELAM_STEPS) {
       scene.ennius?.setPositionToFace(null);
       Scenes.walk(scene.ennius, [1679, 3158, 0]);
@@ -1600,12 +1688,14 @@ module.exports = function registerTwilightPromiseQuest(api) {
   /** The players feeding Renu, each with the held box of it and whether they are `still` there. */
   const feeding = new Map();
 
-  /** The feeding is over, done or not; its box goes with it if it is still the one up. */
+  /** The feeding is over, done or not; its box goes with it if it is still the one up, and no other does. */
   function stopFeeding(player) {
     const meal = feeding.get(player);
     if (!meal) return;
     feeding.delete(player);
-    if (!taken(player) && player.getDialogueManager().getCurrent() === meal.box) player.getPacketSender().sendInterfaceRemoval();
+    if (taken(player)) return;
+    player.getPacketSender().closeChatboxFor(meal.box);
+    dropOwnDialogue(player, meal.box);
   }
 
   /**
@@ -1617,7 +1707,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const text = "Renu eagerly takes the feed from you.";
     player.performAnimation(new Animation(RENU_FEED_PLAYER_ANIMATION));
     renu?.performAnimation?.(new Animation(RENU_FEED_ANIMATION));
-    const meal = { box: heldItemBox(player, FEED_ITEM_ID, text), still: stillAt(player) };
+    const box = heldItemBox(player, FEED_ITEM_ID, text);
+    const meal = { box, still: stillAt(player, box) };
     feeding.set(player, meal);
     Scenes.later(player, RENU_FEED_TICKS, () => {
       if (feeding.get(player) !== meal) return;
@@ -1648,7 +1739,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const { player } = event;
     if (event.npcId !== RENU_FEED_NPC_ID || stage(player) !== STAGE_FEED) return false;
     event.handled = true;
-    if (feeding.has(player)) return true; // she is eating
+    if (feeding.has(player) || inAnotherChat(player)) return true; // she is eating, or the player is talking
     if (!held(player, FEED_ITEM_ID)) {
       player.sendMessage("Renu looks at you hungrily.");
       return true;
@@ -1679,12 +1770,12 @@ module.exports = function registerTwilightPromiseQuest(api) {
       }
       if (current === STAGE_BATTLE) {
         event.handled = true;
-        beginBattle(player);
+        if (!inAnotherChat(player)) beginBattle(player);
         return true;
       }
       if (current === STAGE_AFTERMATH) {
         event.handled = true;
-        beginAftermath(player);
+        if (!inAnotherChat(player)) beginAftermath(player);
         return true;
       }
       if (current === STAGE_GUARD_LEFT) {
@@ -1703,7 +1794,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function talkToTeomatMetzli(event) {
     if (event.npcId !== METZLI_NPC_ID || !atTeomat(event.npc) || stage(event.player) !== STAGE_BATTLE) return false;
     event.handled = true;
-    beginBattle(event.player);
+    if (!inAnotherChat(event.player)) beginBattle(event.player);
     return true;
   }
 
@@ -1732,6 +1823,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function beginBattle(player) {
     if (inScene(player) || stage(player) !== STAGE_BATTLE) return;
     player.getPacketSender().sendInterfaceRemoval(); // his line goes with the fade (7c529e18 tick 2556)
+    ownChat.delete(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true);
     whenDark(player, () => {
@@ -1814,7 +1906,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (!scene || scene.name !== "battle" || event.preventDeath || !scene.cultists.includes(npc)) return;
     scene.kills++;
     player.sendMessage(`Enemies Defeated: ${scene.kills}/${BATTLE_CULTISTS.length}`);
-    if (scene.kills >= BATTLE_CULTISTS.length) beat(scene, 3, () => beginAftermath(player));
+    if (scene.kills >= BATTLE_CULTISTS.length) whenChatIsFree(scene, 3, () => beginAftermath(player));
   }
 
   /** Servius, gravely wounded: the guard's report, then he is carried away. */
@@ -1824,7 +1916,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (current) current.handingOver = true;
     advance(player, STAGE_AFTERMATH);
     syncSideVarbits(player, 2);
-    if (current?.name !== "battle") Scenes.hold(player);
+    if (current?.name === "battle") ownChat.delete(player);
+    else holdBox(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true, true);
     const open = () => {
@@ -1958,7 +2051,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function handleProcess({ player }) {
     if (followers.has(player)) tickFollower(player);
     if (feeding.get(player)?.still() === false) stopFeeding(player);
-    keepSpeaking(player);
+    watchChat(player);
   }
 
   api.persistAttribute(RECRUITS_ATTRIBUTE, 0);

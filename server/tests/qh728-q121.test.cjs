@@ -63,12 +63,13 @@ function makePlayer() {
   const tasks = [];
   let inventoryFull = false;
   let location = new core.Location(1687, 3141, 0);
-  let dialogue = null;
+  let dialogue = null, dialogueOwner;
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { configs.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
     getVarp(id) { return configs.get(id) ?? 0; },
+    getChatboxGroupId: () => -1,
   }, { get: (target, key) => target[key] ?? ((..._args) => sender) });
   const inventory = {
     getAmount: id => items.get(id) ?? 0,
@@ -98,8 +99,9 @@ function makePlayer() {
     getDialogueManager: () => ({
       isActive: () => Boolean(dialogue),
       getCurrent: () => dialogue,
-      startDialogues: chain => { dialogue = chain; },
-      reset: () => { dialogue = null; },
+      getOwner: () => dialogueOwner,
+      startDialogues: (chain, owner) => { dialogue = chain; dialogueOwner = owner; },
+      reset: () => { dialogue = null; dialogueOwner = undefined; },
     }),
     setInventoryFull(value) { inventoryFull = value; },
   };

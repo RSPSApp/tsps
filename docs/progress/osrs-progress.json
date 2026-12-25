@@ -32427,66 +32427,378 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
+              "varp:351",
+              "varbit:34",
+              "varbit:39",
+              "npc:979",
+              "npc:983",
+              "npc:4424",
+              "npc:4425",
               "text:Horror from the Deep"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "fdc497006d8b3259645f9a114db3b21322d9d888",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Horror from the Deep core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Larrissa at every step, outside and inside the lighthouse, and ask her about her cousin and the bridge.",
+                "Click the front door with the key in the pack and the bridge fixed, and again before the bridge is fixed.",
+                "Open the quest journal after the first dagannoth is dead.",
+                "Fight the mother beside her with Protect from Melee on.",
+                "Slip on the basalt rocks at 2514,3613, and going south.",
+                "Kill the mother with a full pack, and with a ring of recoil alone.",
+                "Search the bookcase, and drop and bank the casket before talking to Jossik.",
+                "Leave a fight and the arrival scenes by a teleport, a death and a logout."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 351: 1 as the player picks Yes (t13676), the bridge's halves (t14037, t14056), the key (t14175), stage 2 as Larrissa's last line is continued (t14422), tar, glass and light with stage 4 (t14447-14458), the six offerings and the inner door (t14498-14568), 5 as the dagannoth goes (t14743) and 10 as the mother does (t15096). Stage 3 is skipped by a player who does not talk to Larrissa inside."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=13676&to=15096"
+                  },
+                  {
+                    "id": "rsprox.com:1a591ab3cbb643cba9f693cd25873639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 348",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The front door unlocked with the key: its bit and stage 2 in one tick (t907)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a591ab3cbb643cba9f693cd25873639/?from=390&to=1763"
+                  },
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values as 5d4fad13."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=3166&to=4360"
+                  },
+                  {
+                    "id": "rsprox.com:bddf481588aa420ea6249abd7f2f843b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values as 5d4fad13."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bddf481588aa420ea6249abd7f2f843b/?from=956&to=2552"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The requirement (Alfred Grimhand's Barcrawl) is the Wiki's; no public recording shows a player refused.",
+                  "A click on the front door with the key in the pack uses it up like the key on the door: our choice, no public recording."
+                ],
+                "notes": "The stage is varbit 34, with the bridge, key, door, light and wall bits of varp 351 beside it (varbits 35-48), each set on the recorded tick. A talk with Larrissa inside sets stage 3.",
+                "audit": {
+                  "ref": "docs/quests/horror-from-the-deep/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk from Larrissa's first to the mother's arrival, with its chat heads, and the first line outside the wall."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=13605&to=15127"
+                  },
+                  {
+                    "id": "rsprox.com:1a591ab3cbb643cba9f693cd25873639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 348",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks, and the three lines of Jossik outside the wall (t1772-1776)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a591ab3cbb643cba9f693cd25873639/?from=321&to=1776"
+                  },
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=3076&to=4382"
+                  },
+                  {
+                    "id": "rsprox.com:bddf481588aa420ea6249abd7f2f843b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bddf481588aa420ea6249abd7f2f843b/?from=881&to=2614"
+                  },
+                  {
+                    "id": "rsprox.com:c3e724855b63454b9477ec92b5ecc275",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-23",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jossik's Rewards option before the casket is handed in, and the talk about it (t6311-6328)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/?from=6310&to=6328"
+                  },
+                  {
+                    "id": "90",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-11-29",
+                    "worldActivity": "Leagues V world",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Jossik's talk about a casket the player no longer has: the words, the second question and the menu with its fourth option. Three of its chat heads differ from ours (575, 569 and 569). A Leagues V world, so nothing here is counted as compared."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/90"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording found: Larrissa inside the lighthouse and after it, her answers about her cousin and the bridge, a refused start, Gunnjorn asked for another key, Jossik's first line after the quest and his talks without the casket. They follow the Wiki's transcript and keep the head they had.",
+                  "When Larrissa answers \"What? My cousin is the one who gave you my spare copy...\" is unknown to the Wiki too; she never says it here.",
+                  "Varbit 12393 (busy) is not sent through the talks, and client script 4871 not at the start.",
+                  "Our choice, no public recording: a line, menu or box answered after its player was moved away, died or logged out, or while a forced move has them or another feature's line, box, menu, prompt or window covers it, ends the talk with nothing done.",
+                  "Jossik's talk without the casket asks twice what it says, like his recorded talk with it (c3e72485 t6316-6326). The exported dialogue asks once there, a fault of the exporter; the quest gives that branch the other one's steps as the talk starts. Its words and heads were seen only on a Leagues world."
+                ],
+                "notes": "The talks follow the transcript, open on the recorded \"Hello there.\", and 54 lines have the head all recordings agree on (server/plugins/quests/data/horror-from-the-deep-chatheads.json). The bookcase's menu, Larrissa's shorter line with the wall half filled and the message box at the bridge are the Wiki's.",
+                "audit": {
+                  "ref": "docs/quests/horror-from-the-deep/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A good jump over the bridge (t14048-14052), the stairs and ladders (t14437-14583), the first dagannoth from 2506,4643 to its death (t14631-14743), the mother's rise (t14758-14768), her spines without a prayer (t14775-15094) and her colours (t14795-15065)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=14037&to=15096"
+                  },
+                  {
+                    "id": "rsprox.com:1a591ab3cbb643cba9f693cd25873639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 348",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The key on the door (t907), a slip on the basalt (t816-824), the dagannoth from 2509,4637 (t1514-1621) and the mother kept off by Protect from Missiles (t1651-1763)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a591ab3cbb643cba9f693cd25873639/?from=816&to=1763"
+                  },
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Two slips, the dagannoth from 2507,4646 (t4063-4185), the mother quiet two tiles off while the prayer is on and firing on the tick after it runs out (t4217-4316)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=3219&to=4360"
+                  },
+                  {
+                    "id": "rsprox.com:bddf481588aa420ea6249abd7f2f843b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A failed jump over the bridge (t1221-1224), the dagannoth from 2508,4636 (t2037-2143), the mother landing on 2516,4643 (t2157-2167), firing, then walking in and biting once the prayer is on (t2174-2307), and biting on beside the player after it has run out (t2308-2550)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bddf481588aa420ea6249abd7f2f843b/?from=1007&to=2552"
+                  },
+                  {
+                    "id": "4254",
+                    "visibility": "public",
+                    "revision": 239,
+                    "captureDate": "2026-06-24",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jossik walking about the lighthouse's upper floor (t1-15)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4254"
+                  },
+                  {
+                    "id": "4255",
+                    "visibility": "public",
+                    "revision": 239,
+                    "captureDate": "2026-06-24",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The front door after the quest (t54-60), the stairs up to 2505,3641 (t59-62), and Jossik walking about, then standing turned to the player while the prayerbooks are open (t62-95)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4255"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Our choices among recorded cases: which of four tiles the dagannoth rises on and which of two the mother lands on are even picks. Three recorded landings of hers were out of view.",
+                  "From the Wiki, not recorded: the mother's spines against Protect from Melee, the maximum hits (9, and 12 twice), and the first dagannoth leaving after ten minutes.",
+                  "In bddf4815 the mother steps over Jossik's tile to reach the player; in 062f9a69, from the same tile, she does not. Here she does not.",
+                  "The chance to fail the jump over the broken bridge is ours; the slip on 4556 and 4557 and a slip going south mirror the recorded one.",
+                  "While a boss arrives, a click on the world or in the pack is dropped; live keeps it until the scene ends (1a591ab3 t1644 and t1646, answered on t1647). Prayers, taking worn items off, the tabs' windows and the run orb answer at once and teleports of any kind are refused, as the shared scene hold is not used here.",
+                  "Varbit 12393 (busy) is not sent for the boxes, jumps and ladders.",
+                  "Not recorded, and ours: leaving a fight, a scene or a doorway half-way, and a player who dies as their boss does.",
+                  "Our choice, no public recording: a bookcase book the player still has anywhere is not given again."
+                ],
+                "notes": "Built with the recorded ticks: the planks, the jump and its failure, the key, the stairs' fixed landings, the ladders, the lamp, the wall, both arrivals with the camera, and both fights. The mother fires spines (two hits, every four ticks, projectile 294 for 46 + 5 cycles a tile) from up to ten tiles unless Protect from Missiles is on, and then walks in and bites; both bosses get a hitpoint back every 20 ticks.",
+                "audit": {
+                  "ref": "docs/quests/horror-from-the-deep/README.md",
+                  "date": "2026-12-24"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:5d4fad13f5f447e281cab63cdba12507",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 357",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll: \"You have survived the Horror from the Deep!\", the casket (3849) at zoom 400 on 78,128, jingle 152, 2 quest points, 4,662 XP in Strength, Ranged and Magic, \"A Damaged Book\"; the player outside the strange wall (t15096)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507/?from=15094&to=15127"
+                  },
+                  {
+                    "id": "rsprox.com:1a591ab3cbb643cba9f693cd25873639",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 348",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1763), and the talk after it."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/1a591ab3cbb643cba9f693cd25873639/?from=1761&to=1779"
+                  },
+                  {
+                    "id": "rsprox.com:062f9a696a544b7aaf2d622c1e1929ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t4360)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff/?from=4358&to=4382"
+                  },
+                  {
+                    "id": "rsprox.com:bddf481588aa420ea6249abd7f2f843b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t2552)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bddf481588aa420ea6249abd7f2f843b/?from=2550&to=2614"
+                  },
+                  {
+                    "id": "rsprox.com:c3e724855b63454b9477ec92b5ecc275",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-23",
+                    "worldActivity": "normal world 405",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The casket exchanged for Zamorak's damaged book (t6328)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/?from=6310&to=6331"
+                  },
+                  {
+                    "id": "4255",
+                    "visibility": "public",
+                    "revision": 239,
+                    "captureDate": "2026-06-24",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jossik's Rewards option after the quest opens the prayerbooks (t66)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4255"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's lines were checked against a private recording for stages 1 to 4; those for stage 5 and after the quest are ours. No public recording opens it.",
+                  "On the scroll's tick live also sends client script 4871, and to a player with no disease or bleeding varp 456's pulse and script 5931; these are not sent.",
+                  "No public recording shows a full pack at the end. The casket falls to the ground, can't be picked up (Wiki), and Jossik has it."
+                ],
+                "notes": "The end has the recorded lines, item, zoom, place and jingle, pays the Wiki's 4,662.5 XP in each skill and leaves the player at 2515,10001. The code all quests share sends the rest of the scroll's tick: the recent, started and finished quests, the run energy, the silence and the rating box. Jossik gives one damaged book for the casket; one in the bank has to be fetched (Wiki), and so, by our choice, has one in a grave, at Death's Office or with a retrieval service, also when it was put away during the talk.",
+                "audit": {
+                  "ref": "docs/quests/horror-from-the-deep/README.md",
+                  "date": "2026-12-24"
+                }
               }
             ]
           }

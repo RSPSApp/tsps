@@ -33,6 +33,21 @@ const DOWN_OPTIONS = ["Climb-down", "Climb down", "Climb Down", "Walk-down", "Wa
  */
 const TOP_FLOOR_OPTIONS = ["Top-floor", "Top-Floor"];
 const BOTTOM_FLOOR_OPTIONS = ["Bottom-floor", "Bottom-Floor"];
+/** What a plain "Climb" asks where both ways are open, as recorded (docs/climbing.md, "A plain Climb"): by kind of loc, then the locs with words of their own. */
+const STAIRS_QUESTION = { title: "Climb up or down the stairs?", up: "Climb up the stairs.", down: "Climb down the stairs." };
+const LADDER_QUESTION = { title: "Climb up or down the ladder?", up: "Climb Up.", down: "Climb Down." };
+/** Ours: no recording asks at a loc that is neither (a rope). */
+const OTHER_QUESTION = { title: "Which way would you like to climb?", up: "Climb up", down: "Climb down" };
+const SHORT_QUESTION = { title: "Select an option", up: "Climb up", down: "Climb down" };
+const OWN_QUESTIONS = new Map([
+  [4569, { title: "Select an option", up: "Climb up.", down: "Climb down." }], // horror_lighthouse_spiralstairs_middle
+  [11889, SHORT_QUESTION], // fai_darkwiztower_spiralstairs_middle
+  [12537, { title: "Which way do you want to go?", up: "Up", down: "Down" }], // fai_wiztower_spiralstairs_middle
+  [14736, SHORT_QUESTION], // wild6_spiralstairs_middle
+  [14747, SHORT_QUESTION], // wild_ladder_middle
+  [52631, { title: "Climb up or down the stairs?", up: "Climb up.", down: "Climb down." }], // fortis_wooden_spiralstairs_middle
+  [56233, { ...LADDER_QUESTION, top: "Climb all the way up." }], // grandtree_laddermiddle_bottom
+]);
 let pluginApi;
 let TaskManager;
 
@@ -200,27 +215,30 @@ function climbDown(event, toEnd = false) {
     sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 
+function climbQuestion(event) {
+  const own = OWN_QUESTIONS.get(event.objectId);
+  if (own) return own;
+  const name = interactObjectName(event) ?? "";
+  if (isStaircase(name)) return STAIRS_QUESTION;
+  return /ladder/i.test(name) ? LADDER_QUESTION : OTHER_QUESTION;
+}
+
 /**
  * Ambiguous "Climb" option (the mill's first-floor ladder offers it as the
  * left-click). Ask which way instead of guessing, then hand off to the normal
- * named handlers; the up/down options only fire if the player hasn't moved.
+ * named handlers; the options only fire if the player hasn't moved.
  */
 function promptClimb(event) {
   const { player } = event;
   const start = player.getLocation().clone();
   const sourceLocation = { x: start.getX(), y: start.getY(), z: start.getZ() };
-  return pluginApi.sendMultiChatboxPrompt(
-    player,
-    "Which way would you like to climb?",
-    "Climb up",
-    () => {
-      if (player.getLocation().equals(start)) climbUp({ ...event, destination: undefined, sourceLocation });
-    },
-    "Climb down",
-    () => {
-      if (player.getLocation().equals(start)) climbDown({ ...event, destination: undefined, sourceLocation });
-    }
-  );
+  const going = (climbWay, toEnd) => () => {
+    if (player.getLocation().equals(start)) climbWay({ ...event, destination: undefined, sourceLocation }, toEnd);
+  };
+  const { title, up, down, top } = climbQuestion(event);
+  const options = [up, going(climbUp), down, going(climbDown)];
+  if (top) options.push(top, going(climbUp, true));
+  return pluginApi.sendMultiChatboxPrompt(player, title, ...options);
 }
 
 /**

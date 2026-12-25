@@ -40,10 +40,8 @@
  *   searching the music stand);
  * - Grimgnash's lash-out drains 20% of current hitpoints (wiki) but is floored
  *   at 1 hitpoint so the chat cannot kill;
- * - drinking shrink-me-quick (live: rsprox.com fa746e61c0834004a78ca44d04ed3a17 ticks 11022-11053,
- *   revision 243, normal world 512) gives the box and the shout and puts the player in the mouse-hole
- *   map; live's fades, camera and shrinking animation are not built. The potion goes as the player
- *   shrinks, not at the click. The mouse-hole exits teleport back to the witch's house cellar;
+ * - drinking shrink-me-quick, the way into the mouse hole, is in Shrinking.GrimTales.js, which says what no
+ *   recording shows. The mouse-hole exits teleport back to the witch's house cellar;
  * - the tower door and the trapdoor are shown locked for the whole quest (the
  *   princess cut-scene is flavour); the crumbling wall's Thieving and the
  *   beard's Agility checks use current (boostable) levels;
@@ -202,10 +200,15 @@ module.exports = function registerGrimTalesQuest(api) {
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
-  /** In front of the mouse hole (24799 at 2275,5528), as live (the recording above, tick 11053); the tiles beside the hole are solid. */
+  /**
+   * In front of the mouse hole (24799 at 2275,5528), as live (rsprox.com fa746e61c0834004a78ca44d04ed3a17, revision 243, normal
+   * world 512, tick 11053); the tiles beside the hole are solid.
+   */
   const MOUSE_HOLE_ENTRY_TILE = { x: 2276, y: 5528, z: 0 };
   /** Where the potion used to put the player, inside the wall: someone who logged out there is still on it. */
   const OLD_MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
+  /** The mouse hole's map square, with its floors above. */
+  const MOUSE_HOLE = { minX: 2240, maxX: 2303, minY: 5504, maxY: 5567 };
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
 
   /** The room with the mouse hole in the witch's house, on the ground floor: its six tiles between its two doors. */
@@ -256,6 +259,12 @@ module.exports = function registerGrimTalesQuest(api) {
   const glod = require("./Glod.GrimTales")(api, {
     fights: (player) => quest.getStage(player) === STAGE_BEANSTALK_GROWN
       || (quest.getStage(player) === STAGE_GOBLIN_OBTAINED && !api.core.Bank.owns(player, GOLDEN_GOBLIN_ITEM_ID)),
+  });
+  const shrinking = require("./Shrinking.GrimTales")(api, {
+    potion: SHRINK_ME_QUICK_ITEM_ID,
+    vial: ItemIdentifiers.VIAL,
+    hole: [MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z],
+    inHole: (location) => within(location, MOUSE_HOLE),
   });
 
   // ---------------------------------------------------------------------------
@@ -430,14 +439,17 @@ module.exports = function registerGrimTalesQuest(api) {
     player.moveTo(destination);
   }
 
-  function nearArea(player, area) {
-    const position = player.getLocation();
+  function within(position, area) {
     return (
       position.getX() >= area.minX &&
       position.getX() <= area.maxX &&
       position.getY() >= area.minY &&
       position.getY() <= area.maxY
     );
+  }
+
+  function nearArea(player, area) {
+    return within(player.getLocation(), area);
   }
 
   // ---------------------------------------------------------------------------
@@ -819,12 +831,6 @@ module.exports = function registerGrimTalesQuest(api) {
         if (held(player, MIAZRQAS_PENDANT_ITEM_ID)) player.getInventory().deleteNumber(MIAZRQAS_PENDANT_ITEM_ID, 1);
         if (quest.getStage(player) === STAGE_PENDANT_FOUND) quest.setStage(player, STAGE_RUPERT_FREED);
         break;
-      case "cZ9sOi": // You drink the potion.
-        event.box = { statement: true };
-        break;
-      case "i7lDh5": // The player shrinks and enters the mouse hole.
-        shrink(player);
-        break;
       case "kDhVWf": // Congratulations! Quest complete!
         if (quest.getStage(player) === STAGE_STALK_CUT) quest.complete(player);
         break;
@@ -1037,23 +1043,8 @@ module.exports = function registerGrimTalesQuest(api) {
     const { player } = event;
     event.handled = true;
     const refusal = shrinkRefusal(player);
-    player.sendMessage(refusal ?? "You drink the Shrink-Me-Quick potion.");
-    if (!refusal) playVariant(player, MIAZRQA_NPC_ID, "looking-for-miazrqa-s-pendant-drinking-the-shrink-potion");
-  }
-
-  /** The end of the drink: the potion goes only now, so nobody who breaks off before it loses one. */
-  function shrink(player) {
-    const refusal = shrinkRefusal(player);
     if (refusal) player.sendMessage(refusal);
-    else if (useShrinkPotion(player)) enterMouseHole(player);
-  }
-
-  /** Drunk or poured out, the potion leaves its vial (the recording above, ticks 11022 and 12295). */
-  function useShrinkPotion(player) {
-    if (!held(player, SHRINK_ME_QUICK_ITEM_ID)) return false;
-    player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
-    player.getInventory().adds(ItemIdentifiers.VIAL, 1);
-    return true;
+    else shrinking.start(player, event.slot);
   }
 
   /** Wiki (Shrink-me-quick): 52 Herblore, boostable, 6 experience when made. */
@@ -1187,7 +1178,10 @@ module.exports = function registerGrimTalesQuest(api) {
     if (itemId !== SHRINK_ME_QUICK_ITEM_ID || shownObjectId(event) !== BEANSTALK_OBJECT_ID) return;
     if (quest.getStage(player) !== STAGE_GOBLIN_GIVEN) return;
     event.handled = true;
-    if (!useShrinkPotion(player)) return;
+    if (!held(player, SHRINK_ME_QUICK_ITEM_ID)) return;
+    player.getInventory().deleteNumber(SHRINK_ME_QUICK_ITEM_ID, 1);
+    // The recording in Shrinking.GrimTales.js, tick 12295.
+    player.getInventory().adds(ItemIdentifiers.VIAL, 1);
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-shrinking-the-beanstalk");
     quest.setStage(player, STAGE_STALK_SHRUNK);
   }
@@ -1450,6 +1444,7 @@ module.exports = function registerGrimTalesQuest(api) {
 
   function handleLogin({ player }) {
     installWorld();
+    shrinking.login(player);
     const { x, y, z } = OLD_MOUSE_HOLE_ENTRY_TILE;
     if (player.getLocation().equals(new Location(x, y, z))) enterMouseHole(player);
     glod.begin(player);
@@ -1458,7 +1453,9 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function handleLogout({ player }) {
-    if (player) glod.logout(player);
+    if (!player) return;
+    glod.logout(player);
+    shrinking.logout(player);
   }
 
   // ---------------------------------------------------------------------------

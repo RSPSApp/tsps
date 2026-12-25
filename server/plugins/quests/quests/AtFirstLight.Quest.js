@@ -34,6 +34,7 @@ module.exports = function registerAtFirstLightQuest(api) {
     Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage, giveReward } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const VARP_AT_FIRST_LIGHT = 4151;
   const STAGE_VARBIT = 9835;
@@ -181,6 +182,8 @@ module.exports = function registerAtFirstLightQuest(api) {
   const hasTool = (player, itemIds) => itemIds.some((itemId) => held(player, itemId)) ||
     [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT].some((slot) => itemIds.includes(player.getEquipment().get(slot)?.getId?.()));
   const inventoryFull = (player) => player.getInventory().isFull();
+  /** Lost for good: not carried, banked, in a grave or on the ground, so another may be handed out. */
+  const lost = (player, itemId) => !ownsAnywhere(api, player, itemId);
   const holdsMouse = (player) => held(player, TOY_MOUSE_ITEM_ID) || held(player, WOUND_TOY_MOUSE_ITEM_ID);
 
   function packed(player) {
@@ -351,7 +354,7 @@ module.exports = function registerAtFirstLightQuest(api) {
     if (stage >= STAGE_TRIMMED_FUR) return "fox-tracking-talking-to-fox";
     if (stage >= STAGE_SAMPLE_GIVEN) return "fox-tracking-talking-to-fox-after-giving-atza-the-material";
     if (stage >= STAGE_SAMPLE) {
-      return !held(player, FUR_SAMPLE_ITEM_ID) && !inventoryFull(player)
+      return sub(player, "sampleTaken") === 0 && lost(player, FUR_SAMPLE_ITEM_ID) && !inventoryFull(player)
         ? "fox-tracking-talking-to-fox-before-getting-the-fur-sample-with-inventory-space"
         : "fox-tracking-talking-to-fox-before-getting-the-fur-sample-with-inventory-space-talking-to-fox-again";
     }
@@ -407,21 +410,21 @@ module.exports = function registerAtFirstLightQuest(api) {
       case "U7Wq-I": // ... without both leaves
         return !(held(player, SMOOTH_LEAF_ITEM_ID) && held(player, STICKY_LEAF_ITEM_ID));
       case "W8dord": // still has the fur sample, or full and not yet received
-        return held(player, FUR_SAMPLE_ITEM_ID) || inventoryFull(player);
+        return !lost(player, FUR_SAMPLE_ITEM_ID) || (sub(player, "sampleTaken") === 0 && inventoryFull(player));
       case "XRTAlW": // lost the fur sample and has a full inventory
-        return !held(player, FUR_SAMPLE_ITEM_ID) && inventoryFull(player);
+        return lost(player, FUR_SAMPLE_ITEM_ID) && inventoryFull(player);
       case "obG97l": // lost the fur sample
-        return !held(player, FUR_SAMPLE_ITEM_ID);
-      case "SVFxAS": // Atza: lost the sample
+        return lost(player, FUR_SAMPLE_ITEM_ID);
+      case "SVFxAS": // Atza: lost the sample ("I don't seem to have it with me.")
         return stage >= STAGE_SAMPLE && !held(player, FUR_SAMPLE_ITEM_ID);
       case "t0t5aX": // lost the trimmed fur
-        return stage >= STAGE_TRIMMED_FUR && !held(player, TRIMMED_FUR_ITEM_ID) && sub(player, "bedRepair") === 0;
+        return stage >= STAGE_TRIMMED_FUR && lost(player, TRIMMED_FUR_ITEM_ID) && sub(player, "bedRepair") === 0;
       case "zL_kax": // still has the trimmed fur
-        return held(player, TRIMMED_FUR_ITEM_ID);
+        return !lost(player, TRIMMED_FUR_ITEM_ID);
       case "z0q-oA": // lost Fox's report
-        return stage >= STAGE_REPORT && sub(player, "report") === 0 && !held(player, FOXS_REPORT_ITEM_ID);
+        return stage >= STAGE_REPORT && sub(player, "report") === 0 && lost(player, FOXS_REPORT_ITEM_ID);
       case "PUZnFQ": // still has Fox's report
-        return held(player, FOXS_REPORT_ITEM_ID);
+        return !lost(player, FOXS_REPORT_ITEM_ID);
       case "cAMLzj": // does not have the items to repair the bed
         return !canRepairBed(player);
       case "QfBega": // has the items to repair the bed

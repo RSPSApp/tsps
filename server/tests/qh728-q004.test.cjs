@@ -41,6 +41,7 @@ function harness(name) {
     core: { ...core, World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcsInteraction: (names, actions) => names.forEach(n => attach(namedNpcs, n, actions)),
     onItemAction: (item, actions) => itemActions.set(item, actions),
     onNpcInteraction: (npc, actions) => attach(namedNpcs, npc, actions),
@@ -115,7 +116,7 @@ function player() {
     getEquipment: () => ({ get: slot => {
       const id = slot === core.Equipment.AMULET_SLOT ? p.amulet : equipment.get(slot);
       return id ? { getId: () => id } : null;
-    } }),
+    }, getAmount: () => 0 }),
     getPacketSender: () => packet, getDialogueManager: () => p.manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => 3,
       getCurrentLevel: () => 99, getMaxLevel: () => 99 }),
@@ -286,7 +287,7 @@ test('AFL recovery branches replace the lost mouse advice, sample, trimmed fur a
 
   h.quest.setStage(p, 7); p.attrs.set('at-first-light:vars', 1 << 12);
   talkName(h, p, 'Guild Hunter Fox', N.GUILD_HUNTER_FOX);
-  h.continueUntil(p, () => /fur sample/.test(p.text));
+  h.continueUntil(p, () => /gives you a fur sample/.test(p.text));
   assert.equal(p.items.get(I.FUR_SAMPLE), 1, 'Fox replaces the lost fur sample');
   assert.equal(p.varbits.get(9842), 1); h.finish(p);
 

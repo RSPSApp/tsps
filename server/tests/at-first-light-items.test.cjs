@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/at-first-light-items.test.cjs
 // At First Light's items at the box that takes or gives them, with the item gone or the pack full since the talk began.
-// Ours: no public recording shows either.
+// Ours: no public recording shows either, nor an item of the quest's lost.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
@@ -143,3 +143,36 @@ for (const [name, talk, box, spoil] of [
   assert.deepEqual([f.player.getInterfaceId(), h.shown(f), f.player.getDialogueManager().isActive()], [BANK, null, false]);
   assert.deepEqual(progress(f), was);
 });
+
+// ------------------------------------------------------------------ lost for good
+
+const at = (id) => new h.core.Item(id, 1);
+/** Where an item can still be the player's, besides the pack. */
+const ELSEWHERE = {
+  "in the bank": (f, id) => f.player.getBank(0).add(at(id), false),
+  "in the grave": (f, id) => f.player.setAttribute("gravestones:grave", { x: 3222, y: 3218, z: 0, items: [{ id, amount: 1 }] }),
+  "at Death's Office": (f, id) => f.player.setAttribute("gravestones:office", [null, { id, amount: 1 }]),
+  "on the ground": (f, id) => h.PM.createApi("AtFirstLightItems").getItemOnGroundManager().registerLocation(f.player, at(id), new h.core.Location(3222, 3218, 0)),
+};
+const REPLACED = {
+  "Fox's sample": [{ npc: FOX, stage: 7, vars: SAMPLED }, SAMPLE],
+  "Atza's fur": [{ npc: ATZA, stage: 9 }, FUR],
+  "Fox's report": [{ npc: FOX, stage: 10, items: [FUR] }, REPORT],
+};
+/** Plays the talk with every first answer, and gives how many of the item came of it. */
+async function replacements(t, talk, item, put) {
+  const f = await begin({ ...talk, start: async (g, npc) => { put?.(g, item); await h.talk(g, partners.get(npc)); } });
+  t.after(() => f.leave());
+  for (let i = 0, idle = 0; i < 80 && idle < 6; i++) {
+    idle = h.shown(f) ? 0 : idle + 1;
+    await answer(f, h.shown(f)?.text.split("|")[0]);
+  }
+  assert.ok(f.said.length > 0, "the talk opens");
+  return amount(f, item);
+}
+for (const [name, [talk, item]] of Object.entries(REPLACED)) {
+  test(`gone for good, it is replaced: ${name}`, async (t) => assert.equal(await replacements(t, talk, item), 1));
+  for (const [place, put] of Object.entries(ELSEWHERE)) {
+    test(`${place}, it is not given again: ${name}`, async (t) => assert.equal(await replacements(t, talk, item, put), 0));
+  }
+}

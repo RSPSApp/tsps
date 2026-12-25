@@ -229,6 +229,13 @@ module.exports = function registerWitchsHouseQuest(api) {
 
   const NOT_YET_HEAD = 610; // chatsad1
 
+  /**
+   * Lines the Wiki has as messages and live shows in a box: "The boy sobs.", "A mouse runs out of the hole.", the magnet
+   * attached, "You give the ball back." (bbe608fb t309, t438, t442, t968), and with them, by inference, the two in the
+   * Boy's talk no recording has.
+   */
+  const BOXED_LINES = new Set(["Osk-AC", "YwIPjJ", "atpdcG", "aC5-Kg", "m8cdWl", "NTiGh1"]);
+
   const START_HOOK = "quest:witch-s-house:start";
   const COMPLETE_ACTION_ID = "uyv8q6";
 
@@ -337,6 +344,10 @@ module.exports = function registerWitchsHouseQuest(api) {
     if (end || npcId !== BOY_NPC_ID || hook !== START_HOOK || quest.getStage(player) >= STAGE_STARTED) return;
     quest.setStage(player, STAGE_STARTED);
     player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  function handleMessage(event) {
+    if (event.npcId === BOY_NPC_ID && event.kind === "message" && BOXED_LINES.has(event.stepId)) event.box = { statement: true };
   }
 
   /** The speech's "Quest complete!" action takes the ball only; the keys and diary stay (tick 1253). */
@@ -1043,6 +1054,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:action", handleMessage);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("ladders:climb", claimBasementLadder);

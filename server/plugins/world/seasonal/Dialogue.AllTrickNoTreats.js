@@ -8,6 +8,7 @@ const Actors = require("./Actors.AllTrickNoTreats");
 const Costume = require("./Costume.AllTrickNoTreats");
 const Rewards = require("./Rewards.AllTrickNoTreats");
 const Cutscene = require("./Cutscene.AllTrickNoTreats");
+const Room = require("./Room.SeasonalEvents");
 const { sounds, seqs, riddle, sick, shoutsBeyondTheTranscript } = require("./data/halloween-2026-scene.json");
 const PAGE = "2026 Halloween event", DOG_PAGE = "Stray dog (pumpkin costume)";
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[PAGE];
@@ -150,15 +151,12 @@ function interact(api, event) {
 function talkToChildren(api, player, npc, name) {
   const state = Progress.read(player);
   // No line covers the late tradeables: they are handed over with the ordinary one, or the box for no room follows it.
-  const late = state.stage === STAGE.COMPLETE, room = !late || Rewards.missingSlots(api, player) === 0;
+  const late = state.stage === STAGE.COMPLETE, room = !late || !Rewards.shortage(api, player);
   if (late && room) Rewards.claimTradeables(api, player);
   return start(api, { player, npc, variant: childrenVariant(state), name, select: room ? undefined : steps => [...steps, stepIn(REWARD, NO_ROOM)] });
 }
-/** The transcript's box, whose colour tag was left as Wiki markup around "[x]". */
-function noRoom(missing) {
-  const text = stepIn(REWARD, NO_ROOM).text.replace(/\{\{colour\|#([0-9a-f]{6})\[x\]\}\}/, `<col=$1>${missing}</col>`);
-  return missing === 1 ? text.replace("slots", "slot") : text;
-}
+/** The transcript's line, whose colour tag was left as Wiki markup around "[x]". */
+function noRoomLine() { return stepIn(REWARD, NO_ROOM).text.replace(/\{\{colour\|#([0-9a-f]{6})(\[x\])\}\}/, "<col=$1>$2</col>"); }
 /** onItemOnNpc: a candy onion for an adult, or any onion for the dog. */
 function itemOnNpc(api, event) {
   const { player, target: npc } = event, part = Scene.active() ? Actors.part(npc) : null;
@@ -269,8 +267,7 @@ function action(api, event) {
       event.wait = () => { if (!Cutscene.start(player, windowScene(api, player))) clear({ player }); };
       return;
     case NO_ROOM:
-      event.text = noRoom(Rewards.missingSlots(api, player));
-      event.box = { statement: true };
+      Room.refuse(api, event, Rewards.shortage(api, player), "Halloween", noRoomLine());
       return;
     case NO_ROOM_FOR_ONIONS:
       event.box = { statement: true };

@@ -55530,60 +55530,289 @@
             "searchHints": [
               "text:Meat and Greet"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "2d590b4a77df00a0a6297c3e469414591f2d55f7",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Meat and Greet core flows, refusal/failure states, and logout/recovery edge cases."
+                "Interrupt a talk with a teleport, a step, the bank and a logout.",
+                "Fill the pack before each of Emelio's kebabs, and lose or bank one and ask him again.",
+                "Fail the taste test, and enter a wrong code at the spice box.",
+                "Die, teleport and log out in the wolf den and in the arena, leave the arena with the minotaur alive, and talk to Lelia twice after it.",
+                "Kill the alpha and the minotaur with recoil damage.",
+                "Open the journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 11182: 2 (t1133), 4 (t1221), 6 (t1738), 8 (t1987), 10 (t2098), 12 (t2138), 14 (t2146), 16 (t2267), 18 (t2343), 20 (t2398), 22 (t2489), 24 (t2517), 26 (t2645); 11183 to 4 (t1358), 11184 to 4 (t1738), 11189 (t2081)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=1133&to=2645"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same up to the meat: 11182 to 2 (t437), 4 (t511) and 6 (t987), 11183 to 4 (t650), 11184 to 4 (t987)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=437&to=987"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same from the recipe on: 11182 to 8 (t397), 10 (t494), 12 (t535), 14 (t540), 16 (t643), 18 (t712), 20 (t767), 22 (t1261), 24 (t1291), 26 (t1412)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=397&to=1412"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same thirteen steps of 11182, t7987-8789."
+                    ],
+                    "excerptRef": "docs/quests/meat-and-greet/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The requirement (Children of the Sun) follows the Wiki: no public recording of a refusal.",
+                  "Busy (varbit 12393) and client script 4871, which live sends with the talks and the start, are shared by all quests and not sent; varbit 10670 is sent with menus only, not with live's other chatboxes."
+                ],
+                "notes": "Each step comes with its recorded line or act (server/tests/p2p-varlamore-group-2-parity.test.cjs)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line of the quest's main way, with its words, chat head and item box."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=1116&to=2645"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines up to the meat."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=430&to=987"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines from the recipe on."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=357&to=1412"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, a few of them with older words."
+                    ],
+                    "excerptRef": "docs/quests/meat-and-greet/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording has a lost kebab, a full pack, a failed taste test, a wrong keypad code or Lelia's talks with the minotaur alive; these follow the Wiki.",
+                  "Ours, no public recording: a talk ends when its player is taken out of it or when another chatbox, a creation menu, an amount or text prompt or a bank opens over it; a kebab in the bank, a grave, at Death's Office or on the ground is not replaced.",
+                  "Lines no public recording shows keep the default chat head."
+                ],
+                "notes": "Heads and words: server/tests/meat-and-greet-chat-heads.test.cjs. Interrupted talks: meat-and-greet-talks.test.cjs. Items: meat-and-greet-items.test.cjs."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The crawl in and out (t1580-1584, t1634-1638), one call and one wolf (t1596-1624), the alpha's death (t1621), the advert and the whole minotaur fight (t2402-2488); the spice box on the tick of the continue before it (t1342); prayers off into the advert and back in the lobby (t2359, t2491)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=1580&to=2495"
+                  },
+                  {
+                    "id": "rsprox.com:8b105f45c5924287a09411ccef9d1f0d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 346",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Two calls 36 ticks apart (t6825, t6861), both wolves' ways, shots and flight (t6835-6894), the whole minotaur fight (t7783-7967)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8b105f45c5924287a09411ccef9d1f0d/?from=6809&to=7974"
+                  },
+                  {
+                    "id": "rsprox.com:c610ddfe5d614d4bb1d40b25b10f4007",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "An alpha kept off the player never calls (t4891-4969); the minotaur's last phase and death (t5914-6014), no shout at exactly 60 of its 240 hitpoints, one at 59 (t5876-5887)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c610ddfe5d614d4bb1d40b25b10f4007/?from=4889&to=6014"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A whole minotaur fight, its last phase t1120-1254; prayers off into the advert and back in the lobby (t728, t1263)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=767&to=1261"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both crawls, and an alpha kept off the player (t838-919)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=836&to=927"
+                  },
+                  {
+                    "id": "1695",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-30",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The den (t8190-8263), the advert (t8589-8604) and the minotaur (t8608-8705), no shout at exactly half its hitpoints (t8661-8671)."
+                    ],
+                    "excerptRef": "docs/quests/meat-and-greet/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The minotaur's swing after its magic is now and then shorter on live: 13 times in d53c688b, 464c82fd, c610ddfe and 1695, in all three phases, each with a hit of the player's on the cast tick or the next.",
+                  "Live's alpha stays on its row in the fight; ours may step off it.",
+                  "The multicombat indicator (varbit 4605) comes on two ticks after the arrival on live.",
+                  "No public recording leaves a scene but by its own way out: deaths, teleports and logouts are ours.",
+                  "The name of the music in play (component 3932) after the crawls (d53c688b t1584, t1638) is not sent, and HideLocOps in the advert has no packet here."
+                ],
+                "notes": "Den: server/tests/meat-and-greet-den.test.cjs. Minotaur: meat-and-greet-minotaur.test.cjs. Advert: meat-and-greet-advert.test.cjs. Ways out: meat-and-greet-scenes.test.cjs."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/meat-and-greet/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jingle 152 for 6,325 ms, the test kebab (29898) at zoom 400 on 78,127, 1 Quest Point, 8,000 Cooking experience and the shop's name on two lines (t2645)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=2640&to=2650"
+                  },
+                  {
+                    "id": "rsprox.com:464c82fd0640467b905888cfb0ad4607",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 313",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1412)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/464c82fd0640467b905888cfb0ad4607/?from=1407&to=1417"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording opens the journal.",
+                  "On the reward tick (d53c688b t2645), the server omits the change of varp 456 to -50 and back and the client scripts quest_highlight_setup (4871) and buff_bar_start (5931)."
+                ],
+                "notes": "Main supplies the scroll and jingle settings (#10536). server/tests/meat-and-greet-scroll.test.cjs checks them through Emelio's final conversation."
               }
             ]
           }

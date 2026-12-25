@@ -32,6 +32,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   const createScenes = require("../olafsquest/Scenes.OlafsQuest");
   const createCavern = require("../olafsquest/Cavern.OlafsQuest");
   const createChats = require("../olafsquest/Chat.OlafsQuest");
+  const { ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const { isFoodItem } = require("../../items/Food.plugin.js");
   const woodcutting = require("../../skills/Woodcutting.plugin.js");
 
@@ -758,6 +759,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   chats.attach();
   for (const name of ["Olaf Hradson", "Ingrid Hradson", "Volf Olafson"]) api.onNpcInteraction(name, { "Talk-to": talkTo });
+  ignoreInputWhenDue(api);
   api.onObjectInteraction("Windswept tree", { "Chop down": handleChop });
   api.onObjectInteraction("Cave", { Exit: handleCaveExit });
   api.onItemAction("Spade", { Dig: handleDig });

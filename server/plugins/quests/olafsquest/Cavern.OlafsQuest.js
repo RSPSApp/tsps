@@ -6,16 +6,22 @@
  *
  * Main recordings (https://rsprox.com/recordings/<id>):
  *   OA 5c233a3a07df4e2fa5e7d38ec2bddf4c, OB 262fc23ac5d74db8bb3016c683aefb16,
- *   OL 9834b296c050474f88565f5f718f2e42 and b2614bb21a4d4a9c917e44aaf5e3671b (the gate fall).
+ *   OL 9834b296c050474f88565f5f718f2e42, OE e8d95320d9fb458fa9a45d11a81be8ae and
+ *   OG b2614bb21a4d4a9c917e44aaf5e3671b (the gate fall).
  * "Ours" marks what none of them shows.
  */
 const PassThroughLoc = require("../../objects/PassThroughLoc");
+const { taken } = require("../../world/Landing");
 
 module.exports = function createCavern(api, { quest, scenes, chats, bits, stages }) {
   const {
+    BonusManager,
     CacheDefinitions,
     CountdownTask,
     Direction,
+    EquipPacketListener,
+    Equipment,
+    Flag,
     ForceMovement,
     GameObject,
     Item,
@@ -24,6 +30,8 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     MapObjects,
     NpcIdentifiers,
     ObjectIdentifiers,
+    PluginManager,
+    Skill,
     Task,
     TaskManager,
     TimedObjectReplacementTask,
@@ -32,6 +40,9 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
 
   const varbit = (player, id, value) => player.getPacketSender().sendVarbit(id, value | 0);
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+
+  /** Whether the item that was clicked is still in its slot: another of its kind is not taken for it. */
+  const inSlot = (player, { itemId, slot }) => player.getInventory().getItems()[slot]?.getId() === itemId;
 
   /** Runs `then` in `ticks`; dropped if the player logs out. */
   const later = (player, ticks, then) => TaskManager.submit(new CountdownTask(player, ticks, then));
@@ -216,12 +227,15 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   // ---------------------------------------------------------------------------------- walkway
 
   const WALKWAY_Y = 10168;
-  /** The two broken sections: barrel hotspot, tile, the bit that keeps it mended and its varbit. */
+  /** Its twelve tiles (OA t2645-2683 walks them all), the number the Wiki says are rolled for. */
+  const WALKWAY_FROM_X = 2720;
+  const WALKWAY_TO_X = 2731;
+  /** The two broken sections: barrel hotspot, the bit that keeps it mended and its varbit. */
   const SECTIONS = new Map([
-    [ObjectIdentifiers.WALKWAY, { x: 2722, bit: bits.WALKWAY_1, varbit: 3547, falls: true }], // 23213
-    [ObjectIdentifiers.WALKWAY_2, { x: 2724, bit: bits.WALKWAY_2, varbit: 3548, falls: false }], // 23214
+    [ObjectIdentifiers.WALKWAY, { bit: bits.WALKWAY_1, varbit: 3547 }], // 23213, at 2722
+    [ObjectIdentifiers.WALKWAY_2, { bit: bits.WALKWAY_2, varbit: 3548 }], // 23214, at 2724
   ]);
-  const SECTION_TILES = new Set([...SECTIONS.values()].map((section) => section.x));
+  const WALK_ONLY_SOURCE = "olafs-quest:walkway";
   const NO_RUNNING_TEXT = "You can't run on this walkway - it is far, far too slippery.";
   const BARREL_GROUND_ID = ItemIdentifiers.ROTTEN_BARREL; // 11044
   const BARREL_ID = ItemIdentifiers.ROTTEN_BARREL_2; // 11045
@@ -233,58 +247,141 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
 
   const FALLS_ATTRIBUTE = "quest.olafs_quest.falls";
   const FALLS_VARBIT = 3549;
-  /** Ours: the recordings show where players slip, but not the odds. */
-  const FALL_CHANCE = 0.5;
+  const MOST_FALLS = 127; // the varbit's seven bits
+  /** Mod Ash, 28 December 2020, on the Wiki's "Olaf's Quest": the chance in 100 to keep one's feet on a tile. */
+  const FOOTING_PER_LEVEL = 0.86;
+  const FOOTING_BASE = 32.47;
+  const FOOTING_PER_FALL = 2.4;
   const FALL_ANIMATION_ID = 6124;
   /** ForceMovement's own direction number; live sends the angle, 1024 (OB t11355, t11581). */
   const FACING_NORTH = 2;
   const SPLASH_SOUND = 1436;
   const WASHED_UP = { x: 2729, y: 3749 };
+  /** Stand, turn, walk, back, left, right and run while in the water (OB t11356, t11582, OE t8437, t8670, OG t21946). */
+  const SWIMMING = [773, 772, 772, 772, 772, 772, -1];
 
   const falls = (player) => Number(player.getAttribute(FALLS_ATTRIBUTE)) || 0;
 
-  /** Running stops on a broken section (OL t768 shows the first). */
-  function stopRunning({ player, location }) {
-    if (location.getY() !== WALKWAY_Y || !SECTION_TILES.has(location.getX()) || !player.isRunningReturn()) return;
-    player.setRunning(false);
-    player.getPacketSender().sendRunStatus();
-    player.sendMessage(NO_RUNNING_TEXT);
+  /** The water is blocked. Leave the body there, but put the grave and loose items on the dry west shore (ours). */
+  function shoreDrops(bones) {
+    const { location } = bones;
+    if (location.getZ() === 0 && location.getY() === WALKWAY_Y + 2
+      && location.getX() >= WALKWAY_FROM_X && location.getX() <= WALKWAY_TO_X) {
+      bones.location = new Location(WALKWAY_FROM_X, WALKWAY_Y - 1, 0);
+    }
   }
 
-  /** Off the walkway and out to sea, washing up north of Olaf's camp (OB t11354-11364, t11580-11590). */
+  function keepsFooting(player) {
+    const agility = player.getSkillManager().getCurrentLevel(Skill.AGILITY);
+    return Math.random() * 100 >= 100 - (agility * FOOTING_PER_LEVEL + FOOTING_BASE + falls(player) * FOOTING_PER_FALL);
+  }
+
+  const onWalkway = (location) => location.getY() === WALKWAY_Y && location.getZ() === 0
+    && location.getX() >= WALKWAY_FROM_X && location.getX() <= WALKWAY_TO_X;
+
+  /**
+   * The tick after each step onto the walkway, before the next: a runner is slowed to a walk (OL t767-768, OE t8840-8841,
+   * OG t21921-21922), and anyone may slip, wherever they were going (OB t11353-11354, t11579-11580, OE t8434-8435,
+   * t8667-8668, OG t21943-21944: on 2720, 2721, 2722 and 2725).
+   */
+  function stepOnWalkway({ player, previous, location }) {
+    if (!onWalkway(location)) {
+      if (onWalkway(previous)) player.setWalkOnly(WALK_ONLY_SOURCE, false);
+      return;
+    }
+    if (Math.abs(previous.getX() - location.getX()) > 2 || Math.abs(previous.getY() - location.getY()) > 2) return;
+    const place = chats.placeOf(player);
+    later(player, 1, () => {
+      if (chats.gone(player, place) || !player.getLocation().equals(location) || scenes.isPlaying(player)) return;
+      player.setWalkOnly(WALK_ONLY_SOURCE, true); // whatever the click itself chose
+      if (player.isRunningReturn()) {
+        player.setRunning(false);
+        player.getPacketSender().sendRunStatus();
+        player.sendMessage(NO_RUNNING_TEXT);
+      }
+      if (!keepsFooting(player)) fallOff(player);
+    });
+  }
+
+  /**
+   * The water washes what the player wields into the pack, first the weapon and then the shield (OE t8437, OG t21946);
+   * without room for it they keep it (OB t11356).
+   */
+  function emptyHands(player) {
+    const equipment = player.getEquipment();
+    const inventory = player.getInventory();
+    let moved = false;
+    for (const slot of [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT]) {
+      const item = equipment.getItems()[slot];
+      if (!equipment.isSlotOccupied(slot) || inventory.getAddableAmount(item) < item.getAmount()) continue;
+      if (PluginManager.emitCanUnequip(player, slot, item) === false) continue;
+      equipment.setItem(slot, new Item(-1, 0));
+      inventory.add(item, false);
+      moved = true;
+    }
+    if (!moved) return;
+    EquipPacketListener.resetWeapon(player, true);
+    BonusManager.update(player);
+    equipment.refreshItems();
+    inventory.refreshItems();
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
+  function setStance(player, stance) {
+    player.setRenderAnimations(stance);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
+  /**
+   * Off the walkway and out to sea, washing up north of Olaf's camp (OB t11354-11364, t11580-11590, OE t8435-8445,
+   * t8668-8678, OG t21944-21954). What the player had clicked on is out of reach by then, as all five were told.
+   */
   function fallOff(player) {
+    let clicked = TaskManager.hasWalkToTask(player.getIndex());
+    TaskManager.cancelWalkToTasks(player.getIndex());
     const wash = () => player.moveTo(new Location(WASHED_UP.x, WASHED_UP.y, 0));
-    player.setAttribute(FALLS_ATTRIBUTE, falls(player) + 1);
+    player.setAttribute(FALLS_ATTRIBUTE, Math.min(MOST_FALLS, falls(player) + 1));
     varbit(player, FALLS_VARBIT, falls(player));
-    let waterTile = null;
+    let waterTile = null, slide = null, swims = false;
     scenes.play(player, {
       1: () => {
+        clicked ||= scenes.clicked(player);
         player.sendMessage("You slip and fall off the slippery, rotten walkway!");
         const from = player.getLocation().clone();
         waterTile = new Location(from.getX(), from.getY() + 2, 0);
         player.moveTo(waterTile);
-        player.setForceMovement(new ForceMovement(from, new Location(0, 2), 0, 20, FACING_NORTH, FALL_ANIMATION_ID));
+        slide = new ForceMovement(from, new Location(0, 2), 0, 20, FACING_NORTH, FALL_ANIMATION_ID);
+        player.setForceMovement(slide);
       },
       2: () => {
         player.setForceMovement(null);
+        emptyHands(player);
+        swims = true;
+        setStance(player, SWIMMING);
         scenes.sound(player, SPLASH_SOUND);
         scenes.fade(player, true);
       },
       5: () => {
         waterTile = null;
+        swims = false;
+        setStance(player, null); // OB t11359, t11585, OE t8440, t8673, OG t21949
         wash();
       },
       7: () => scenes.fade(player, false),
       10: () => {
         player.sendMessage("You end up washed up on the coast a little north of Olaf Hradson's camp.");
+        if (clicked) player.sendMessage("I can't reach that!");
         scenes.closeFade(player);
       },
     }, {
-      cancel: () => {
-        player.setForceMovement(null);
+      busy: [1, 10], // OE t8436-8445
+      music: true, // the coast's song waits for the end of it (all five)
+      cancel: (logout) => {
+        if (slide && player.getForceMovement() === slide) player.setForceMovement(null);
+        if (swims) setStance(player, null);
         scenes.closeFade(player);
-        // Logging out mid-fall must not leave them in the water.
-        if (waterTile?.equals(player.getLocation())) wash();
+        // Logging out mid-fall must not leave them in the water. A death leaves the body there.
+        if (logout && waterTile?.equals(player.getLocation())) wash();
       },
     });
   }
@@ -299,35 +396,31 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     if (old < ROPES_NEEDED) player.getInventory().deleteNumber(ROPE_ID, ROPES_NEEDED - old);
   }
 
+  /** Whether the section can be mended now, saying why not. */
+  function canRepair(player, section) {
+    let refusal = null;
+    if (bits.has(player, section.bit)) refusal = "This section of the walkway is already repaired."; // ours
+    else if (heldRopes(player) < ROPES_NEEDED) refusal = "You need three ropes to secure the barrel in place."; // ours
+    if (refusal) player.sendMessage(refusal);
+    return !refusal;
+  }
+
   /** A barrel and three ropes on a broken section; nothing is said when it works (OB t11622, OL). */
-  function repairWalkway(player, objectId, barrelId) {
-    const section = SECTIONS.get(objectId);
-    if (quest().getStage(player) < stages.IN_CAVE || scenes.isPlaying(player)) return;
-    if (bits.has(player, section.bit)) {
-      player.sendMessage("This section of the walkway is already repaired."); // ours
-      return;
-    }
-    if (heldRopes(player) < ROPES_NEEDED) {
-      player.sendMessage("You need three ropes to secure the barrel in place."); // ours
-      return;
-    }
-    if (section.falls && player.getLocation().getX() < section.x && Math.random() < FALL_CHANCE) {
-      fallOff(player);
-      return;
-    }
+  function repairWalkway(player, section, barrel) {
+    if (!inSlot(player, barrel) || !canRepair(player, section)) return;
     scenes.play(player, {
       0: () => {
         scenes.animate(player, REPAIR_ANIMATION_ID);
         scenes.sound(player, REPAIR_SOUND);
       },
       1: () => {
-        if (!held(player, barrelId) || heldRopes(player) < ROPES_NEEDED) return;
-        player.getInventory().deleteNumber(barrelId, 1);
+        if (!inSlot(player, barrel) || heldRopes(player) < ROPES_NEEDED) return;
+        player.getInventory().deleteAtSlot(barrel.slot, 1);
         takeRopes(player);
         bits.set(player, section.bit);
         varbit(player, section.varbit, 1);
       },
-    });
+    }, { busy: [0, 3] }); // OE t8424-8427, t8844-8847
   }
 
   const PICKUPS = new Map([
@@ -358,7 +451,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
         player.getInventory().adds(pickup.itemId, 1);
         player.sendMessage(pickup.text);
       },
-    });
+    }, { busy: [1, PICKUP_TICKS] }); // OE t8397-8398
   }
 
   /** The Wiki's "Rope (Olaf's Quest)" page has the line for the rope; the barrel saying it too is ours. */
@@ -394,11 +487,6 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   function openGate(player, gate, usedKeyId = null) {
     if (bits.has(player, bits.GATE_OPEN)) {
       walkThrough(player, gate, GATE_OPEN_ID); // ours: no recording goes back through it
-      return;
-    }
-    // b2614bb2 t21944-21945: both sections repaired, then a slip on the gate tile.
-    if (player.getLocation().equals(gate.getLocation()) && Math.random() < FALL_CHANCE) {
-      fallOff(player);
       return;
     }
     const keyId = usedKeyId ?? heldKey(player);
@@ -564,7 +652,8 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
       if (gate) openGate(player, gate, itemId);
     } else if (SECTIONS.has(objectId) && (itemId === BARREL_ID || itemId === BARREL_GROUND_ID)) {
       event.handled = true;
-      repairWalkway(player, objectId, itemId);
+      const section = SECTIONS.get(objectId);
+      if (!scenes.isPlaying(player) && canRepair(player, section)) chats.arrive(player, () => repairWalkway(player, section, { itemId, slot: event.itemSlot }));
     }
   }
 
@@ -599,7 +688,8 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   api.onCustomEvent("interface:opened", coverPuzzle);
   api.onInterfaceActionButton(WALL_BUTTONS, wallButton);
   api.onInterfaceActionButton(GATE_BUTTONS, gateButton);
-  api.onPlayerLocationChange(stopRunning);
+  api.onPlayerLocationChange(stepOnWalkway);
+  api.onCustomEvent("player:death-bones", shoreDrops);
   api.onGroundItemPickup(takeWreckage);
   api.onCustomEvent("magic:can-telekinetic-grab", refuseWreckageTelegrab);
   api.onNpcDeath(({ npc, npcId, killer }) => {

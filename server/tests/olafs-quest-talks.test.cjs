@@ -14,7 +14,7 @@ const I = { LOGS: 11035, CRUDE: 11032, CRUDER: 11033, PLANKS: 11031, MAP: 11034,
 const DELIVERED = "quest.olafs_quest.bits";
 const FAR = [3222, 3218, 0];
 const PIT = [2723, 3729, 0];
-const WALL_BOX = /^This 'wall' has some disks/;
+const WALL_BOX = /^This 'wall' has some disks/, GATE_BOX = /^This gate has several locks/;
 let core;
 const speakers = {};
 const creationOpens = new WeakMap();
@@ -191,6 +191,7 @@ const STEPS = [
   }],
   ["the lost map", PIT, 60, [], async (p) => { await talk(p, OLAF); await read(p, "You lost the treasured map of Sven the Helmsman? How dare you!"); }],
   ["the wall's puzzle", [2707, 10147, 0], 70, [], async (p) => { await clickLoc(p, 23156, 2707, 10147); World.until(() => line(p), 5); assert.match(line(p), WALL_BOX); }],
+  ["the gate's locks", [2725, 10168, 0], 70, [I.KEY], async (p) => { await clickLoc(p, 23216, 2725, 10168); World.until(() => line(p), 5); assert.match(line(p), GATE_BOX); }],
 ];
 const state = (p) => JSON.stringify([stage(p), Number(p.getAttribute(DELIVERED)) || 0, p.getInventory().getItems().map((item) => item.getId()).filter((id) => id > 0), p.getInterfaceId()]);
 const forced = (p) => core.TaskManager.submit(new core.ForceMovementTask(p, 4, new core.ForceMovement(p.getLocation().clone(), new core.Location(0, 1), 0, 120, 0, -1)));
@@ -352,6 +353,7 @@ const puzzleCovers = {
 };
 const PUZZLES = [
   ["the wall", 253, [2707, 10147, 0], [], 23156, 2707, 10147, 8],
+  ["the gate", 252, [2725, 10168, 0], [I.KEY], 23216, 2725, 10168, 10],
 ];
 for (const [name, group, at, items, id, x, y, button] of PUZZLES) {
   const come = async (t) => {
@@ -431,6 +433,16 @@ test("ours: a puzzle left behind by a teleport turns nothing and takes no key", 
   await press(wall, 253, 9);
   World.tick(3);
   assert.equal(wall.getAttribute("olafs-quest:wall") ?? 531, 531);
+
+  const gate = visitor(t, [2725, 10168, 0], 70, [I.KEY]);
+  await clickLoc(gate, 23216, 2725, 10168);
+  World.until(() => line(gate), 5);
+  await resume(gate);
+  assert.equal(gate.getInterfaceId(), 252);
+  gate.moveTo(new core.Location(...FAR));
+  await press(gate, 252, 10);
+  World.tick(3);
+  assert.deepEqual([has(gate, I.KEY), gate.getLocation().getX(), gate.getInterfaceId()], [1, FAR[0], -1]);
 });
 
 // 8178bcaa8c4b4d9f9894032732487ada t3598: between the Trials and this quest.

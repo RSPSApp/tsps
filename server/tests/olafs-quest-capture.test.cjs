@@ -293,17 +293,20 @@ test("walkway: running stops onto (2722,10168); each section takes a barrel and 
 // https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11577&to=11592#t11580
 test("repeated falls at the first section: keeping the barrel and ropes, holding the player, then the coast [OB 11354-11364]", async (t) => {
   mockRandom(t, 0);
-  const f = actor(t, [2721, 10168, 0], 70);
+  const f = actor(t, [2720, 10168, 0], 70);
   for (const falls of [1, 2, 3]) {
     ticks(f, 5); // back from the coast: OB's second fall is ~200 ticks after the first
-    f.p.setLocation(new world.core.Location(2721, 10168, 0));
+    f.p.setLocation(new world.core.Location(2720, 10168, 0));
     f.p.needsPlacement = false; // the session clears it once the client is placed
     if (!has(f, I.BARREL)) give(f, I.BARREL);
     while (has(f, I.ROPE) < 3) give(f, I.ROPE);
     f.log.length = 0; f.sounds.length = 0; f.anims.length = 0;
     const c = f.tick;
-    const t0 = c + 1; // OB t11354, the tick the barrel would have gone down
+    const t0 = c + 2; // OB t11354, the tick after the step onto 2721
     await useOn(f, I.BARREL, 23213, 2722, 10168);
+    assert.deepEqual(xyz(f), [2721, 10168, 0]);
+    assert.equal(varbit(f, V.FALLS), falls - 1);
+    tick(f);
     assert.equal(varbit(f, V.FALLS), falls, `fall ${falls}: 3549 at T0`);
     assert.equal(varbit(f, V.WALK1), 0);
     tick(f);
@@ -329,6 +332,7 @@ test("repeated falls at the first section: keeping the barrel and ropes, holding
     assert.deepEqual(said(f, "You end up washed up on the coast a little north of Olaf Hradson's camp.").map(([at, kind]) => [at - t0, kind]), [[10, "game"]]);
     assert.ok(f.overlays.some(([at, kind, group]) => at === t0 + 10 && kind === "close" && group === 174), JSON.stringify(f.overlays));
     assert.deepEqual(xyz(f), [2729, 3749, 0], "the clicks during the fall did not move the player");
+    assert.deepEqual(said(f, "I can't reach that!").map(([at]) => at - t0), [10], "the barrel's section is out of reach (OB t11364, t11590)");
     assert.deepEqual([has(f, I.BARREL), has(f, I.ROPE)], [1, 3], "barrel and ropes kept");
   }
 });
@@ -357,9 +361,9 @@ test("a fall at the rusty gate after both repairs keeps the key and survives log
 test("the fall is safe on logout: a player who leaves mid-fall is left on the walkway or the coast, never in the water, and keeps the barrel and ropes", async (t) => {
   mockRandom(t, 0);
   for (const leaveAt of [1, 3, 6]) {
-    const f = actor(t, [2721, 10168, 0], 70);
+    const f = actor(t, [2720, 10168, 0], 70);
     give(f, I.BARREL); give(f, I.ROPE); give(f, I.ROPE); give(f, I.ROPE);
-    const t0 = f.tick + 1;
+    const t0 = f.tick + 2;
     await useOn(f, I.BARREL, 23213, 2722, 10168);
     while (f.tick < t0 + leaveAt) tick(f);
     PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
@@ -415,6 +419,7 @@ test("skeletons still drop keys after unlocking the gate and completing the ques
 test("rusty gate: the message box, then 252 with only the key slot's model; the right lock opens it, the wrong one does not [OA 2665-2676]", async (t) => {
   mockRandom(t, 0.999);
   const f = actor(t, [2725, 10168, 0], 70);
+  f.p.setRunning(false);
   give(f, I.KEY);
   let c = f.tick;
   await clickLoc(f, 23216, 2725, 10168);

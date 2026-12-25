@@ -145,3 +145,56 @@ for (const [talk, before, item, stage] of [["the scroll", "A scroll appeared?", 
     assert.equal(amount(f, I.A_MAGIC_SCROLL), 0);
   });
 }
+
+// --- The boxes' words (each in every recording that reaches it) ---
+
+const WORDS = {
+  "the sand": ["You hand the sand over and watch Betty sprinkle it in the serum, it fizzes."],
+  "the questions": ["Sandy has told you all he knows. The magical scrying orb is full and needs to be returned to the Wizard in Yanille."],
+};
+for (const [talk, words] of Object.entries(WORDS)) test(`${talk}: live's words`, async (t) => {
+  const { lines } = await had(t, TALKS[talk]);
+  for (const text of words) assert.ok(texts(lines).includes(text), JSON.stringify(texts(lines)));
+});
+
+test("Betty's menu: her other matters (t8045, t8121)", async (t) => {
+  const f = await open(t, TALKS["Betty's vial"]);
+  await play(f);
+  assert.deepEqual(h.shown(f).text.split("|"), ["Talk to Betty about the Hand in the Sand.", "Talk to Betty about other matters."]);
+});
+
+test("Sandy's pockets, the juice, the lens, the counter and the coffee: live's words", async (t) => {
+  const f = await open(t, { ...TALKS.Sandy, items: () => [I.BOTTLED_WATER, I.REDBERRIES, I.WHITE_BERRIES, I.LANTERN_LENS] }, { begin: false });
+  await h.talk(f, f.npc, 3);
+  assert.equal((await play(f))[0].text, "You rummage around in Sandy's pockets.....");
+  h.quest().setStage(f.player, 70);
+  await used(f, I.REDBERRIES, { kind: "inventory", slot: slotOf(f, I.BOTTLED_WATER) });
+  h.ticks(f, 3);
+  assert.equal(messages(f).filter((text) => text === "Now you just need to add white berries to make the pink dye.").length, 1);
+  assert.ok(!messages(f).some((text) => text.includes("add the white berries")));
+  await used(f, I.WHITE_BERRIES, { kind: "inventory", slot: slotOf(f, I.REDBERRY_JUICE) });
+  h.ticks(f, 3);
+  await used(f, I.PINK_DYE, { kind: "inventory", slot: slotOf(f, I.LANTERN_LENS) });
+  assert.equal((await play(f))[0].text, "You use your dye to make a rose-tinted lens.");
+
+  f.player.setAttribute(T.COUNTER, true);
+  f.player.getPacketSender().sendVarbit(1537, 1);
+  f.player.setLocation(new h.core.Location(3016, 3259, 0));
+  h.ticks(f, 2);
+  await used(f, I.ROSE_TINTED_LENS, { kind: "loc", id: T.COUNTER_LOC, x: T.COUNTER_AT[0], y: T.COUNTER_AT[1] });
+  assert.equal((await play(f))[0].text, "As you focus the light on the vial and Betty pours the potion in, the lens heats up and shatters. After a few seconds Betty hands you the vial of Truth Serum.");
+
+  h.quest().setStage(f.player, 90);
+  f.player.setAttribute(T.SERUM, 6);
+  f.player.setLocation(new h.core.Location(2789, 3175, 0));
+  h.ticks(f, 2);
+  await used(f, I.TRUTH_SERUM, { kind: "loc", id: T.MUG, x: T.MUG_AT[0], y: T.MUG_AT[1] });
+  assert.equal((await play(f))[0].text, "You pour the serum into Sandy's coffee, then a little while later watch him drink it.");
+});
+
+test("the sandpit scene's first box: live's words (t8605)", async (t) => {
+  const f = await open(t, { stage: 130, bell: true, items: () => [I.BUCKET_OF_SAND] }, { begin: false });
+  give(f, I.EARTH_RUNE, 5);
+  await h.clickObject(f, BELL, BELL_AT);
+  assert.ok(said(await play(f), "The Wizard chants and your attention is taken to the sandpit where Bert found the hand."));
+});

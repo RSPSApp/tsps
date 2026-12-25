@@ -264,6 +264,20 @@ module.exports = function registerHandInTheSandQuest(api) {
     ORB_HANDED_MESSAGE,
     CUTSCENE_FIRST_BOX, CUTSCENE_SECOND_BOX,
   ]);
+  /** The boxes and the message live words differently from the Wiki's transcript, as the recordings have them. */
+  const LIVE_WORDS = new Map([
+    [JUICE_MESSAGE, "Now you just need to add white berries to make the pink dye."],
+    [LENS_MADE_MESSAGE, "You use your dye to make a rose-tinted lens."],
+    [LENS_COUNTER_MESSAGE, "As you focus the light on the vial and Betty pours the potion in, the lens heats up and shatters. After a few seconds Betty hands you the vial of Truth Serum."],
+    [SERUM_SAND_MESSAGE, "You hand the sand over and watch Betty sprinkle it in the serum, it fizzes."],
+    [PICKPOCKET_RUMMAGE_MESSAGE, "You rummage around in Sandy's pockets....."],
+    [POUR_SERUM_MESSAGE, "You pour the serum into Sandy's coffee, then a little while later watch him drink it."],
+    [ORB_FULL_MESSAGE, "Sandy has told you all he knows. The magical scrying orb is full and needs to be returned to the Wizard in Yanille."],
+    [CUTSCENE_FIRST_BOX, "The Wizard chants and your attention is taken to the sandpit where Bert found the hand."],
+  ]);
+  /** Betty's second option: the Wiki's words -> live's (t8045, t8121). */
+  const BETTYS_SHOP_OPTION = "Talk to Betty about her shop.";
+  const BETTYS_OTHER_OPTION = "Talk to Betty about other matters.";
   /** Sounds a box plays as it opens. */
   const BOX_SOUNDS = new Map([
     [HAND_DELIVERED_MESSAGE, SOUND.DROP_HAND],
@@ -840,6 +854,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   /** The box a message step shows as, with the sound it opens with. */
   function presentBox(event) {
     const { player, stepId } = event;
+    const words = LIVE_WORDS.get(stepId);
+    if (words) event.text = words;
     const item = ITEM_BOXES.get(stepId);
     if (item !== undefined) event.box = { ...(event.box ?? {}), items: [item] };
     else if (STATEMENT_BOXES.has(stepId)) event.box = { ...(event.box ?? {}), statement: true };
@@ -914,6 +930,12 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     if (stepId === BETTY_VIAL_MESSAGE) {
       awaitVial(event);
+      return;
+    }
+    if (stepId === JUICE_MESSAGE) {
+      // A plain message goes out with the transcript's words unless it is sent here.
+      event.handled = true;
+      player.sendMessage(event.text);
       return;
     }
     if (stepId === PINK_DYE_SALE_MESSAGE) {
@@ -1161,6 +1183,10 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
     const texts = notice.options.map((option) => option?.text);
+    if (npcId === BETTY_NPC_ID && notice.playing?.page === PAGE && texts.includes(BETTYS_SHOP_OPTION)) {
+      notice.options = notice.options.map((option) => (option?.text === BETTYS_SHOP_OPTION ? { ...option, text: BETTYS_OTHER_OPTION } : option));
+      return;
+    }
     if (npcId === ZAVISTIC_NPC_ID && texts.includes(ZOGRE_OPTION) && !zogreStarted(player)) {
       const sandy = notice.options.find((option) => option?.text === SANDY_PROBLEM_OPTION);
       if (sandy) notice.select = sandy;

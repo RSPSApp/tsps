@@ -31,7 +31,7 @@ Code: `server/plugins/quests/quests/HandInTheSand.Quest.js`, its talks' guard in
 packets; `-capture` walks every step with the recording's timings).
 
 The words come from the Wiki transcript (osrsreboxed-db). Where its markup misses the live flow, osrsreboxed-db
-capture sources restructure it and keep the Wiki's wording: the start prompt, the bell conversation, the
+capture sources restructure it: the start prompt, the bell conversation, the
 player's own question before Sandy's second and third answers, and the runes-and-sand hand-in.
 
 ## Steps as captured
@@ -60,11 +60,11 @@ player's own question before Sandy's second and third answers, and the runes-and
 | 8785-8828 | Mazion | On the continue of "You're very strange...": 150, the wizard's head (6957), its item box. |
 | 9004-9037 | The head to Zavistic | Bell; greeting, "You show the wizard the head." (item box), his two lines. On the last continue: 1535 2, `handsand_coffee_multi` (1536) 0→1, 160, the completion message, the head taken, jingle 152 ("quest complete 1"), the scroll (model 6945) with "1 Quest Point", "9,000 Crafting XP", "1,000 Thieving XP", "Wizards' Guild Rune", "Store Access", "A secret reward from Bert". |
 
-## Recorded differences (the Wiki's words kept)
+## Recorded differences (live's words played)
 
-The Wiki transcript states these lines; live words them differently.
+The Wiki transcript states these lines; live words them differently, and the quest plays live's.
 
-| Wiki (played) | Live |
+| Wiki | Live (played) |
 | --- | --- |
 | Talk to Betty about her shop. | Talk to Betty about other matters. |
 | Now you just need to add the white berries to make the pink dye. | ... add white berries ... |

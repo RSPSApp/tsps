@@ -47155,61 +47155,366 @@
             "searchHints": [
               "text:Witch's House"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "8325b0790a86f0fda1fbbac83d28d4011c42ebb1",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "OSRS Wiki Transcript:Witch's House has a different game message (\"You don't find anything interesting.\") for the open cupboard searched with the magnet held; the recordings have \"You don't find anything else that you need.\" (rsprox.com 4dfe341f t539, b02447e6 t5676, bf3f07c4 t17367, cc7613ae t18129)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Witch's House core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to the Boy below combat level 10 and refuse him; try the locked back door with nothing done.",
+                "Leave the mouse alone after the cheese and time how long it stays; drop cheese on other tiles of its room.",
+                "Teleport, die and log out during a catch by the witch, and as the wolf's body lies in the shed.",
+                "Search the potted plant before the quest and with the key in the bank; use the electric gate with bare hands below full Hitpoints, and with gloves other than leather and Void knight gloves.",
+                "Try to take the shed's ball after a relog in the shed, with a ball in the bank, a grave or Death's Office, and after the quest.",
+                "Open the quest journal at every stage and after completion."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/witchs-house/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:bbe608fb79bc4b9f86aa8fd4676cd7f4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 226: 1 with \"Ok, I'll see what I can do.\" and the start's message (t327), 2 with the magnet (t397), 3 with the magnet on the mouse (t442), 5 with the diary read (t459), 6 as the wolf's body goes (t806), 7 with the reward (t975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bbe608fb79bc4b9f86aa8fd4676cd7f4/?from=327&to=975"
+                  },
+                  {
+                    "id": "rsprox.com:ef3ac9a6ee9245f6afdce40dcc6918ac",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 388",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 226: 1 (t298) to 7 (t927) on the same acts."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef3ac9a6ee9245f6afdce40dcc6918ac/?from=298&to=927"
+                  },
+                  {
+                    "id": "rsprox.com:b02447e64d874180a1f24c071b9dc04f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 226: 1 (t5567), then 3 to 6 without the diary (t5994)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b02447e64d874180a1f24c071b9dc04f/?from=5567&to=5994"
+                  },
+                  {
+                    "id": "rsprox.com:cc7613ae157e49439c48f565a249da63",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-20",
+                    "worldActivity": "normal world 439",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 226: 1 (t18019), then 3 to 6 without the diary (t18448)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cc7613ae157e49439c48f565a249da63/?from=18019&to=18448"
+                  },
+                  {
+                    "id": "rsprox.com:4dfe341f46a8418e9538f71cb8ec6564",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 226: 1 (t441), then 3 to 6 without the diary (t937)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=441&to=937"
+                  },
+                  {
+                    "id": "rsprox.com:b1bf9de76c2a4a679dc6cdd82a1ae867",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-19",
+                    "worldActivity": "normal world 394",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 226: 1 (t718) and 2 (t1010)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b1bf9de76c2a4a679dc6cdd82a1ae867/?from=718&to=1010"
+                  },
+                  {
+                    "id": "rsprox.com:bf3f07c44f3d4c619a55ff8593ae3984",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 601",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 226: 1 (t17258) and 3 (t17411)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bf3f07c44f3d4c619a55ff8593ae3984/?from=17258&to=17411"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The Boy's warning below combat level 10 follows the Wiki's transcript: no public recording.",
+                  "Busy (varbit 12393), which live sends with the talks and boxes, and client script 4871 at the start are shared by all quests and not sent."
+                ],
+                "notes": "Varp 226 takes every recorded value on the recorded act; reading the diary (5) is not needed to go on."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/witchs-house/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:bbe608fb79bc4b9f86aa8fd4676cd7f4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Boy's first and last talks with their chat heads, menu and message boxes, from \"Hello young man.\" (t306) and \"The boy sobs.\" (t309) to \"Thanks, mister!\" (t330), and the hand-in (t960-975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bbe608fb79bc4b9f86aa8fd4676cd7f4/?from=306&to=975"
+                  },
+                  {
+                    "id": "rsprox.com:ef3ac9a6ee9245f6afdce40dcc6918ac",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 388",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks and heads, from \"Hello young man.\" (t278) and \"The boy sobs.\" (t281)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef3ac9a6ee9245f6afdce40dcc6918ac/?from=278&to=927"
+                  },
+                  {
+                    "id": "rsprox.com:b02447e64d874180a1f24c071b9dc04f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Boy asked again before the ball is handed in: \"Have you got my ball back yet?\", \"Not yet.\", \"Well, it's in the shed in that garden.\", with their heads; the fountain's words before the diary (t5831)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b02447e64d874180a1f24c071b9dc04f/?from=6040&to=6046"
+                  },
+                  {
+                    "id": "rsprox.com:cc7613ae157e49439c48f565a249da63",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-20",
+                    "worldActivity": "normal world 439",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talk and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cc7613ae157e49439c48f565a249da63/?from=18598&to=18606"
+                  },
+                  {
+                    "id": "rsprox.com:4dfe341f46a8418e9538f71cb8ec6564",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talk and heads."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=1078&to=1084"
+                  },
+                  {
+                    "id": "3246",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest the Boy says \"Thank you for getting my ball back!\" with chat animation 567 (t347)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3246"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording shows a refused start or the warning below combat level 10; their heads are the default. The Boy's \"sniffs slightly\" and \"starts crying again\" are taken to be message boxes like \"The boy sobs.\".",
+                  "What ends a talk or a box whose player is moved, teleports, dies or gets another chatbox or a window over it is our choice: no public recording has one cut short."
+                ],
+                "notes": "A talk or box of the quest belongs to its player: once it is over it starts nothing, hands nothing in and leaves any other chatbox or window alone (server/plugins/quests/witchshouse/Talk.WitchsHouse.js)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/witchs-house/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:bbe608fb79bc4b9f86aa8fd4676cd7f4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The potted plant (t359), the cupboard (t396-397), cheese on the hole and the magnet on the mouse (t437-442), the fountain after the diary (t607), the four forms, their sounds and the changes between them (t656-806)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bbe608fb79bc4b9f86aa8fd4676cd7f4/?from=359&to=806"
+                  },
+                  {
+                    "id": "rsprox.com:ef3ac9a6ee9245f6afdce40dcc6918ac",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 388",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The potted plant (t330), cheese on the hole (t406-407), the fountain after the diary (t562) and the four forms."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef3ac9a6ee9245f6afdce40dcc6918ac/?from=330&to=755"
+                  },
+                  {
+                    "id": "rsprox.com:b02447e64d874180a1f24c071b9dc04f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-21",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The cupboard with the magnet held (t5676), cheese dropped by the hole (t5714-5716), the fountain before the diary (t5831), the forms and their sounds (t5898-5994) and a catch in the garden (t6028-6034)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b02447e64d874180a1f24c071b9dc04f/?from=5676&to=6034"
+                  },
+                  {
+                    "id": "rsprox.com:cc7613ae157e49439c48f565a249da63",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-20",
+                    "worldActivity": "normal world 439",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The cupboard with the magnet held (t18129), cheese dropped (t18170-18173), the fountain (t18295), the forms (t18360-18448), a second ball refused (t18558) and a catch whose player walks on (t18586-18592)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cc7613ae157e49439c48f565a249da63/?from=18129&to=18592"
+                  },
+                  {
+                    "id": "rsprox.com:4dfe341f46a8418e9538f71cb8ec6564",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The potted plant (t485), the cupboard (t534-539), cheese dropped (t575-577), the fountain (t746), two catches (t668-674, t1066-1072) and a second ball refused (t1037)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=485&to=1072"
+                  },
+                  {
+                    "id": "rsprox.com:bf3f07c44f3d4c619a55ff8593ae3984",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 601",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The magnet held (t17367) and cheese dropped by the hole (t17404-17407)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bf3f07c44f3d4c619a55ff8593ae3984/?from=17363&to=17411"
+                  },
+                  {
+                    "id": "3246",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the potted plant with the key held (t679, t682), the electric gate opened in Void knight gloves (t2312, t2497) and its shock without gloves (t2504-2505), the basement boxes (t1702-2209), the cupboard giving the magnet (t3067-3068) and searched open with it held (t3072), the shut cupboard opened with the magnet held (t3158-3159) and the garden's back door (t5480)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3246"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Cheese dropped in the mouse's room anywhere but on 2903,3466, and used from other tiles than 2903,3467, is inferred.",
+                  "The mouse leaves after a while (Wiki); no public recording has it, and ours stays until the magnet, another cheese or a logout.",
+                  "The diary comes back 21 or 22 ticks after it is taken and the ball 91 to 93 (bbe608fb, ef3ac9a6, b02447e6, cc7613ae, 4dfe341f); ground-items.json has 30 and 100.",
+                  "Of the gloves that open the electric gate only leather and Void knight gloves are recorded; the others, its shock by current Hitpoints, one ball a player, and the words for a ball after the quest or with no experiment there follow the Wiki. That one in the bank, a grave or Death's Office counts is our choice.",
+                  "However a catch ends (her teleport, the player's own teleport, a death, a forced move or a logout), the ball and the shed key are lost; a player who leaves while the wolf's body lies there has beaten it; one who leaves, dies or is in a forced move as a form is killed gets no next form: our choices, no public recording."
+                ],
+                "notes": "The sight of the witch gives the recorded answer for the 18 stretches checked with the player within three tiles of her and for the four catches (server/tests/witchs-house-capture.test.cjs)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/witchs-house/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:bbe608fb79bc4b9f86aa8fd4676cd7f4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The reward: jingle 154, the ball at zoom 400 on 78,128, 4 quest points and 6,325 Hitpoints experience."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bbe608fb79bc4b9f86aa8fd4676cd7f4/?from=960&to=975"
+                  },
+                  {
+                    "id": "rsprox.com:ef3ac9a6ee9245f6afdce40dcc6918ac",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 388",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same reward."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ef3ac9a6ee9245f6afdce40dcc6918ac/?from=912&to=927"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording opens the quest journal; its words follow the Wiki.",
+                  "On the reward's tick live also sends client script 4871 and varp 6239 (bbe608fb t975, ef3ac9a6 t927), which are not sent, and varp 456 to -50 and back with script 5931, which the shared completion sends only to a player who is diseased or bleeding. The recent-quests varps 6230 to 6238 are sent by shared code."
+                ],
+                "notes": "The hand-in takes the ball only."
               }
+            ],
+            "docs": [
+              "docs/quests/witchs-house/README.md"
             ]
           }
         },

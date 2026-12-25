@@ -155,6 +155,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   /** Live animations and sounds (gamevals in comments). */
   const PICKUP_FLOOR_ANIMATION = 827; // human_pickupfloor: plant pot (132), cheese on the hole (307)
   const OPEN_CUPBOARD_ANIMATION = 542; // human_openhighcupboard (222)
+  const REACH_DELAY = 5; // what the pot, the cheese and the open cupboard's reach carry
   const CUPBOARD_OPEN_SOUND = 58; // cupboard_open (222)
   const GATE_SHOCK_SOUND = 575; // killerwatt_ball_attack (204)
   /** The shock lands a tick after the message (204 -> 205): 13 at 69 Hitpoints here, 19 at 99 in rev 233. */
@@ -243,6 +244,8 @@ module.exports = function registerWitchsHouseQuest(api) {
   const FOUND_DOOR_KEY = "You find a key hidden under the flower pot.";
   const FOUND_MAGNET = "You find a magnet in the cupboard.";
   const FOUND_SHED_KEY = "You search for the secret compartment mentioned in the diary. Inside it you find a small key. You take the key.";
+  /** With the magnet found already, where the Wiki has other words (4dfe341f t539, b02447e6 t5676, bf3f07c4 t17367). */
+  const NOTHING_ELSE = "You don't find anything else that you need.";
   const HAVE_SHED_KEY = "You already have the key that was in the secret compartment in this fountain.";
   /** Game messages as each form dies (ticks 712, 775, 823, 886). */
   const FORM_MESSAGES = [
@@ -260,9 +263,33 @@ module.exports = function registerWitchsHouseQuest(api) {
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const wearingGloves = (player) =>
     player.getEquipment().get(api.core.Equipment.HANDS_SLOT)?.getId?.() === GLOVES_ITEM_ID;
+  /** In the pack, worn, the bank, a grave or Death's Office. One on the ground doesn't count: duplicates can be had (Wiki). */
+  const keeps = (player, itemId) => ownsAnywhere(api, player, itemId, { ground: false });
+  /** A death, a teleport or a forced move has the player. */
+  const leaving = (player) => taken(player) || player.getForceMovement?.() != null;
+
   function later(key, ticks, fn) {
     TaskManager.submit(new CountdownTask(key, ticks, fn));
   }
+
+  /**
+   * The same for a step of the player's own: only if they are still there, alive and not on their way out, and
+   * `stays()` still holds.
+   */
+  function soon(player, ticks, fn, stays = () => true) {
+    const here = onTheWay(player);
+    later(player, ticks, () => {
+      if (player.isRegistered?.() !== false && !leaving(player) && here() && stays()) fn();
+    });
+  }
+
+  /** For `soon`: a player who walks off before the step comes gets nothing of it. */
+  function standing(player) {
+    const from = player.getLocation().clone();
+    return () => from.equals(player.getLocation());
+  }
+
+  const reach = (player, animation, delay = 0) => player.performAnimation(new Animation(animation, delay));
 
   function objectBox(player, itemId, text) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
@@ -358,14 +385,22 @@ module.exports = function registerWitchsHouseQuest(api) {
     quest.complete(player);
   }
 
-  /** With a full bag the key lands on the player's own tile instead (tick 144). */
+  /**
+   * With a full bag the key lands on the player's own tile instead (tick 144). Wiki (Door key): nothing is found before
+   * the quest has started, or with the key kept elsewhere.
+   */
   function searchPottedPlant(event) {
     const { player } = event;
     if (held(player, DOOR_KEY_ITEM_ID)) {
+      reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
+      player.sendMessage("You already have the key, and there's nothing else interesting here."); // rsprox.net 3246 t682
+      return;
+    }
+    if (quest.getStage(player) < STAGE_STARTED || keeps(player, DOOR_KEY_ITEM_ID)) {
       startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-searching-the-plant-pot-for-the-key-searching-the-plant-pot-with-a-key-already");
       return;
     }
-    player.performAnimation(new Animation(PICKUP_FLOOR_ANIMATION));
+    reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
     if (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(DOOR_KEY_ITEM_ID, 1);
     else itemOnGroundManager?.registerLocation(player, new Item(DOOR_KEY_ITEM_ID, 1), player.getLocation().clone());
     objectBox(player, DOOR_KEY_ITEM_ID, FOUND_DOOR_KEY);
@@ -468,11 +503,15 @@ module.exports = function registerWitchsHouseQuest(api) {
   }
 
   /**
-   * The magnet comes from opening the cupboard (ticks 222-223): the reach animation and sound, the
+   * The magnet comes from opening the cupboard (ticks 222-223), unless the player has one: the reach animation and sound, the
    * open cupboard in its place, then the item box. A full bag must not advance the durable stage:
    * the magnet is only found once it is actually in the inventory, so the player can retry later.
    */
   function takeMagnet(player) {
+    if (keeps(player, MAGNET_ITEM_ID)) {
+      player.sendMessage(NOTHING_ELSE);
+      return false;
+    }
     if (player.getInventory().getFreeSlots() <= 0) {
       player.sendMessage(FULL_INVENTORY_MESSAGE);
       return false;
@@ -487,24 +526,21 @@ module.exports = function registerWitchsHouseQuest(api) {
     return true;
   }
 
-  /** The reach and sound first; the open cupboard and the magnet a tick later (ticks 222-223). */
+  /** The reach and sound first; a second reach, the open cupboard and what is found a tick later (bbe608fb t396-397, rsprox.net 3246 t3158-3159). */
   function openCupboard(event) {
     const { player, object } = event;
-    player.performAnimation(new Animation(OPEN_CUPBOARD_ANIMATION));
+    reach(player, OPEN_CUPBOARD_ANIMATION);
     Sounds.sendSound(player, new Sound(CUPBOARD_OPEN_SOUND, 1, 0, 0));
-    later(player, CUPBOARD_OPEN_DELAY, () => {
+    soon(player, CUPBOARD_OPEN_DELAY, () => {
+      reach(player, OPEN_CUPBOARD_ANIMATION, REACH_DELAY);
       openFurnitureLoc(object, CUPBOARD_OPEN_LOC_ID, CUPBOARD_SHUT_LOC_ID);
-      if (!held(player, MAGNET_ITEM_ID)) takeMagnet(player);
-    });
+      takeMagnet(player);
+    }, standing(player));
   }
 
   function searchOpenCupboard(event) {
-    const { player } = event;
-    if (held(player, MAGNET_ITEM_ID)) {
-      startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-searching-the-cupboard-for-the-magnet-searching-the-cupboard-again-with-a-magnet-already");
-      return;
-    }
-    takeMagnet(player);
+    reach(event.player, OPEN_CUPBOARD_ANIMATION, REACH_DELAY);
+    takeMagnet(event.player);
   }
 
   function handleCupboard(event) {

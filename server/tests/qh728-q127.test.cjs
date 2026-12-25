@@ -82,6 +82,7 @@ function setup({ combatLevel = 35 } = {}) {
   stubs.DialogueChainBuilder = class { add(entry) { this.entry = entry; return this; } };
   stubs.ItemStatementDialogue = class { constructor(_index, itemId, text) { this.itemId = itemId; this.text = text; } };
   stubs.Projectile = { createProjectile: () => ({ withAngle() { return this; }, withProgress() { return this; }, sendProjectile() {} }) };
+  stubs.Bank = { owns: (who, id) => who.getInventory().getAmount(id) > 0 };
   let ballSpawn = true;
   const worldItems = [{
     getItem: () => ({ getId: () => I.BALL }),
@@ -383,7 +384,7 @@ test('fresh stage 0 follows the mandatory route and completes on varp 226 = 7', 
   assert.deepEqual([lastBox().itemId, lastBox().text], [I.DOOR_KEY, 'You find a key hidden under the flower pot.']);
   h.object(O.POTTED_PLANT_3);
   assert.equal(h.itemAmounts.get(I.DOOR_KEY), 1);
-  assertTranscript('the-witch-s-house-searching-the-plant-pot-for-the-key-searching-the-plant-pot-with-a-key-already');
+  assert.equal(h.messages.at(-1), "You already have the key, and there's nothing else interesting here.");
 
   // With the key the door is left to Doors' pass-through gate (no teleport here).
   assert.equal(h.toggle(O.DOOR_102, DOOR_TILE).handled, false);
@@ -436,7 +437,7 @@ test('fresh stage 0 follows the mandatory route and completes on varp 226 = 7', 
   assert.deepEqual([lastBox().itemId, lastBox().text], [I.MAGNET, 'You find a magnet in the cupboard.']);
   h.object(O.CUPBOARD_25, { location: { x: 2898, y: 9873, z: 0 }, type: 10, option: 'Search' });
   assert.equal(h.itemAmounts.get(I.MAGNET), 1);
-  assertTranscript('the-witch-s-house-searching-the-cupboard-for-the-magnet-searching-the-cupboard-again-with-a-magnet-already');
+  assert.equal(h.messages.at(-1), "You don't find anything else that you need.");
 
   // Cheese on the mouse hole: the reach, then the mouse a tick later; the magnet unlocks the back door.
   h.give(I.CHEESE, 1);

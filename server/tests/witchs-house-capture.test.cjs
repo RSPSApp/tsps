@@ -151,3 +151,62 @@ test("the Boy's other two lines are message boxes as his sobs are", async (t) =>
     assert.deepEqual([box(f), stage(f)], [null, 0]);
   }
 });
+
+const LEFT = {
+  "moved away": (f) => f.player.moveTo(new core.Location(3222, 3218, 0)),
+  "in a teleport": (f) => core.TeleportHandler.teleport(f.player, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false),
+  "in a forced move": (f) => core.TaskManager.submit(new core.ForceMovementTask(f.player, 6, new core.ForceMovement(f.player.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0))),
+  "dead": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+};
+test("the flower pot: the reach, and nothing before the quest or with the key kept elsewhere", async (t) => {
+  const search = async (f) => { await clickLoc(f, POT); go(f, 2); };
+  const f = actor(t, { at: [2900, 3473, 0], stage: 1 });
+  await search(f);
+  assert.deepEqual([count(f, DOOR_KEY), box(f)], [1, "You find a key hidden under the flower pot."]);
+  assert.deepEqual(of(f, "performAnimation").map(([, ...a]) => a), [[827, 5]], "bbe t359");
+  await search(f);
+  assert.equal(texts(f).at(-1), "You already have the key, and there's nothing else interesting here.", "3246 t682");
+  assert.deepEqual([count(f, DOOR_KEY), of(f, "performAnimation").length], [1, 2]);
+
+  const early = actor(t, { at: [2900, 3473, 0] });
+  await search(early);
+  assert.deepEqual([count(early, DOOR_KEY), texts(early).at(-1)], [0, "You don't find anything interesting."]);
+  const banked = actor(t, { at: [2900, 3473, 0], stage: 1 });
+  banked.player.getBank(0).add(new core.Item(DOOR_KEY, 1), false);
+  await search(banked);
+  assert.deepEqual([count(banked, DOOR_KEY), texts(banked).at(-1)], [0, "You don't find anything interesting."]);
+});
+
+test("the cupboard: two reaches, and a game message with the magnet held (bbe t396-397, 4df t539)", async (t) => {
+  const f = actor(t, { at: BY_CUPBOARD, stage: 1 });
+  await shutCupboard(f);
+  await clickLoc(f, CUPBOARD);
+  until(f, () => count(f, MAGNET), "the magnet");
+  const [first, second] = of(f, "performAnimation");
+  assert.deepEqual([first.slice(1), second.slice(1), second[0] - first[0], f.tick - first[0]], [[542, 0], [542, 5], 1, 1]);
+  assert.deepEqual([stage(f), box(f)], [2, "You find a magnet in the cupboard."]);
+  await clickLoc(f, [OPEN_CUPBOARD, CUPBOARD[1], CUPBOARD[2]]);
+  go(f, 2);
+  assert.deepEqual(of(f, "performAnimation").slice(2).map(([, ...a]) => a), [[542, 5]]);
+  assert.deepEqual([box(f), texts(f).at(-1), count(f, MAGNET)], [null, "You don't find anything else that you need.", 1]);
+});
+
+/** Shuts it if somebody has it open. */
+async function shutCupboard(f) {
+  if (cupboardShut()) return;
+  await clickLoc(f, [OPEN_CUPBOARD, CUPBOARD[1], CUPBOARD[2]], 2);
+  until(f, cupboardShut, "the cupboard shut", 5);
+}
+const cupboardShut = () => Boolean(core.MapObjects.get(CUPBOARD[0], new core.Location(CUPBOARD[1], CUPBOARD[2], 0)));
+
+test("the closed cupboard with the magnet held opens and says so (3246 t3158-3159)", async (t) => {
+  const f = actor(t, { at: BY_CUPBOARD, stage: 2, items: [MAGNET] });
+  await shutCupboard(f);
+  const from = f.tick + 1;
+  await clickLoc(f, CUPBOARD);
+  go(f, 3);
+  const [first, second] = of(f, "performAnimation", from);
+  assert.deepEqual([first.slice(1), second.slice(1), second[0] - first[0]], [[542, 0], [542, 5], 1]);
+  assert.deepEqual(says(f, "You don't find anything else that you need."), [second[0]]);
+  assert.deepEqual([cupboardShut(), box(f), count(f, MAGNET)], [false, null, 1]);
+});

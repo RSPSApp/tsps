@@ -118,8 +118,8 @@ recording of this menu on rsprox.net or rsprox.com, so what live starts with isn
 
 The limits are the cache's (enums 5999 and 6000): 10 sharks, 3 Saradomin brews, 2 super restores and 2 karambwan for the
 fights, 9 of each food for Combo Eating, and one of anything else. The menu takes more than that, marks it and asks for it
-to be discarded; the challenge leaves it out. A load-out is saved with the player once a click or a drag
-has changed it.
+to be discarded; the challenge leaves it out. A load-out is saved with the player, by item id, once a click or
+a drag has changed it. A saved tab that isn't a whole load-out counts as one never changed.
 
 The Expert tab shows the spellbook in `pvptut_loadout_c_spellbook`, which by its name is Combo Eating's, so the server
 sends it there as well. Combo Eating's own tab always says Ancient Magicks, and its list does nothing. The client reads

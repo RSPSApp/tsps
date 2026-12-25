@@ -418,6 +418,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     [4, "You carefully chisel the granite block into the likeness of a camel."],
   ]);
   const BIG_BONES = ItemIdentifiers.BIG_BONES; // 532
+  const SPIRIT_BONES_TICKS = 200;
   const FREED_SPIRIT_BONES = 5; // Wiki: five big bones; capture 105537 drops five single stacks.
   const PIZZA_IDS = new Set([2289, 2293, 2297, 2301]);
   const CAKE_IDS = new Set([1891, 1897]);
@@ -2334,11 +2335,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // World state
   // ==========================================================================
 
-  /** Capture 105537: five single big bones at the boneguard's tile, the player's drop. */
+  /** Five single big bones at the boneguard's tile, the player's: seen by all after 100 ticks, gone after 200 (545344de 4107, 7471478c 5093). */
   function dropFreedSpiritBones(player) {
     const at = new Location(BONEGUARD1_TILE.x, BONEGUARD1_TILE.y, BONEGUARD1_TILE.z);
     for (let i = 0; i < FREED_SPIRIT_BONES; i++) {
-      api.getItemOnGroundManager().registerLocation(player, new Item(BIG_BONES, 1), at);
+      api.getItemOnGroundManager().registerLocation(player, new Item(BIG_BONES, 1), at, player.getPrivateArea(), { despawnDelay: SPIRIT_BONES_TICKS });
     }
   }
 

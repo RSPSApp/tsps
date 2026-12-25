@@ -159,7 +159,7 @@ function setup() {
   const api = new Proxy({
     core,
     getItemOnGroundManager: () => ({
-      registerLocation(owner, item, at) { groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at }); },
+      registerLocation(owner, item, at, area, options) { groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at, options }); },
       ownedBy: () => [],
     }),
     persistAttribute() {},
@@ -1139,6 +1139,7 @@ test('the boneguard only falls to Crumble Undead', () => {
   // Capture 105537: five single big bones at the boneguard's tile, the player's drop.
   assert.deepEqual(h.groundItems.map((d) => [d.id, d.amount, d.at.getX(), d.at.getY(), d.at.getZ()]),
     Array(5).fill([532, 1, 3104, 9307, 2]));
+  assert.ok(h.groundItems.every(({ options }) => options.despawnDelay === 200), 'rsprox.com 545344de, 4107');
 });
 
 test('the surface statue keeps its own varbit value when the fallen-statue varbit is sent too', () => {

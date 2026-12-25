@@ -56,7 +56,9 @@ at the pedestal once its head is fitted (3949; 4866), and on the top floor from 
 
 What a spell does to the furnace, the ice and the first boneguard comes with the cast; its graphic and sound wait for the
 projectile, a splash (545344de, 4096) included. The first boneguard dies the tick after (4102; 7471478c, 5088), its spirit
-speaks five ticks later (4107; 5093), and its bones are climbed over in six ticks (4124-4130; 5104-5110). The second one's
+speaks five ticks later (4107; 5093), and leaves five big bones that are the player's own for 100 ticks and gone after
+200. Its bones are climbed over in six ticks (4124-4130; 5104-5110): the player is on the tile beyond them (3104,9306 or
+9308) from the click on, and the client shows the glide. The second one's
 three blocked blows come with its lines and the third moves the quest on (4141-4147; 5173-5181). It turns into Akthanakos
 three ticks after its last words (4275-4278; 5369-5372) and he is talked to separately. Its blow at a player without the
 prayer is on no public recording read.

@@ -315,7 +315,7 @@ function createDoorScenes(api, { released = () => {} } = {}) {
       case "hit":
         return cast[args[0]]?.showHitsplat(HIT.damage, { mine: HIT.splat, others: HIT.splat }, { current: 0, max: HIT.damage });
       case "bones":
-        Scenes.prop(ItemOnGroundManager.registerLocation(player, new Item(BONES, 1), tile([args[0], args[1]]), scene.area, { goesGlobal: false }));
+        Scenes.prop(ItemOnGroundManager.registerLocation(player, new Item(BONES, 1), tile([args[0], args[1]]), scene.area));
         return;
       case "spell": {
         const [id, from, to, target] = args;

@@ -306,3 +306,23 @@ test('nor does one who dies as it is trimmed', async (t) => {
   h.ticks(f, 12);
   assert.ok(!f.said.some(({ who }) => who === 'Enakhra'));
 });
+
+test('the spirit\'s five bones are its player\'s, seen by all after 100 ticks and gone after 200 (545344de 4107, 7471478c 5093)', async (t) => {
+  const { f } = await cast(t, { spell: 'Crumble Undead', form: BONEGUARD, stage: 16, at: NORTH_OF_GUARD });
+  const manager = h.core.ItemOnGroundManager, BIG_BONES = h.core.ItemIdentifiers.BIG_BONES;
+  const mine = () => [...h.core.World.getItems()].filter((item) => item.getItem().getId() === BIG_BONES && item.getOwner() === f.player.getUsername() && !item.isPendingRemoval());
+  h.ticks(f, 5);
+  assert.equal(mine().length, 0, 'not before the spirit speaks');
+  h.tick(f);
+  assert.deepEqual(mine().map((item) => [item.getItem().getAmount(), item.getPosition().getX(), item.getPosition().getY(), item.getPosition().getZ()]), Array(5).fill([1, 3104, 9307, 2]));
+  const timing = mine().map((item) => manager.getTiming(item));
+  for (const { createdTick, privateUntilTick, expiresTick } of timing) assert.deepEqual([privateUntilTick - createdTick, expiresTick - createdTick], [100, 200]);
+  const [seenAt, goneAt] = [timing[0].privateUntilTick, timing[0].expiresTick], states = new Map();
+  for (let i = 0; i < 205; i++) {
+    manager.process();
+    states.set(h.core.World.getProcessCycle(), mine().map((item) => manager.getTiming(item).privateUntilTick === 0));
+    h.core.World.processCycle++;
+  }
+  assert.deepEqual([states.get(seenAt - 1), states.get(seenAt)], [Array(5).fill(false), Array(5).fill(true)]);
+  assert.deepEqual([states.get(goneAt - 1).length, states.get(goneAt).length], [5, 0]);
+});

@@ -608,12 +608,21 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     return true;
   }
 
+  function landingMessage(player, message) {
+    const floor = scene(player), at = player.getLocation().clone(), serial = player.getTeleportSerial();
+    later(player, 1, () => {
+      if (scene(player) === floor && !away(player) && player.getTeleportSerial() === serial && player.getLocation().equals(at)) {
+        player.sendMessage(message);
+      }
+    });
+  }
+
   /** Tick 213: stage 6 the first time, the instance; the line a tick later. */
   function climbDownHatch(player) {
     if (!climbOnce(player)) return;
     setStageAtLeast(player, STAGE.MACHINE_FLOOR);
     enterFloor(player);
-    later(player, 1, () => player.sendMessage(MESSAGE.climbDown));
+    landingMessage(player, MESSAGE.climbDown);
   }
 
   function climbUpToWorkshop(player) {
@@ -635,8 +644,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   function climbFromBasement(player) {
     if (!climbOnce(player)) return;
-    player.sendMessage(MESSAGE.climbUp);
     Scenes.place(player, BASEMENT_UP_LANDING);
+    // Once the client has the floor again, as at the hatch: two ticks in rsprox.com a1475de8 (t1380-1382), five in f0b763e5 (t1644-1649).
+    landingMessage(player, MESSAGE.climbUp);
   }
 
   /** The gantry stairs (ticks 511-517): the reach, and two ticks later over the stairs, a plane up or down. */

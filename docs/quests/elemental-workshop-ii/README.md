@@ -39,7 +39,7 @@ the other `elemental_quest_2_*` varbits on varps 896/897, saved as they are. Sav
 | Hatch (3413) Open, no key | messagebox "You're unable to open the locked hatch." (183) |
 | Hatch Open with the key | the key used up, hatch 1, stage 5, sound 75, objectbox "The key fits the lock in the hatch perfectly." (207) |
 | Hatch Climb-down | music Prime Time, stage 6 (first), rebuild_region (8x8 chunks from 1920,5120, planes 2-3), landing 1955,5155,2; "You climb down the stairs." a tick later (213-214). On entry the crane (`elem2_crane_track_up_broken`) and tank door (`elemental_waterdoor_closed_retracted_none`) are sent as locs and the cart (6285, multinpc on jig_state) stands at 1954,5147 |
-| Stairs 18598 / 18597 / 18599 | "You climb up the stairs." to 2720,9892,0 (235); "You climb down the stairs." to 1947,5159,0 (1346); up to 1950,5158,2 |
+| Stairs 18598 / 18597 / 18599 | "You climb up the stairs." to 2720,9892,0 (235); "You climb down the stairs." to 1947,5159,0 (1346); up to 1950,5158,2, the line after the landing (a1475de8 t1380-1382, f0b763e5 t1644-1649). There and at the hatch live waits until the client has loaded the floor: one tick in the capture, two to five in the public recordings; here always one |
 | Gantry stairs 18610/18611 | seq 828 (reach), two ticks later across the stairs a plane up or down (511-517, 592-598) |
 | Schematic crate (18711) | chatmenu "There are two schematics here..." Crane schematic/Lever schematic, objectbox "You take a copy of the schematic drawing." (221-224). Crane schematic Read: messagebox (229); lever schematic: interface 466 (1340) |
 | Crates 18612-18619 | game messages "You find a small cog." / "You find a medium-sized cog." / "You find a pipe." / "You find a big cog." / "It's empty." (604-633) |

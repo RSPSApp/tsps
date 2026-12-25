@@ -115,10 +115,12 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   out lands on 2721,4911,0 with the same spam message (1250).
 - **The throne** (1230): the hammer used with a chisel carried gives two each of ruby, emerald and sapphire,
   animation 881, synth sound 2581, and an item box with a ruby.
+- **First free slot**: the dye, the pen and the program don't keep the slot of what they were made from: what is used up
+  goes, and they land in the first free one (`2f3fc822` 16953 and 17806, `27244c35` 7969).
 - **Black dye and the pen** (1309, 1388): the mushroom crushed into a carried vial is an item box with the
-  dye. The feather on the dye becomes the pen in an item box, and the dye is kept (1388, and local 1001607).
-- **The program** (1405-1406): one tick after the pen on papyrus, the papyrus becomes the program in an item
-  box reading "You write on the papyrus:<br>YOUR TASK IS DONE". The pen is kept.
+  dye, "You crush the mushroom and create some black dye." The feather on the dye becomes the pen in an item box, and the dye is kept (1388, and local 1001607).
+- **The program** (1406): with the click (rsprox.com `db46b082` 1470, `f1a43838` 2281), the papyrus becomes the
+  program in an item box reading "You write on the papyrus:<br>YOUR TASK IS DONE". The pen is kept.
 - **The implement** (1429-1430): "You insert the key and the golem's skull hinges open." (game message).
 - **Completion** (1434-1442): the program plays synth sound 1849 and three lines. Continuing the last takes the
   program and completes: 1 quest point, 1,000 Crafting and 1,000 Thieving XP, the scroll with the statuette
@@ -146,8 +148,6 @@ the run orb and an emote.
 
 The Wiki's wording is kept; the capture says:
 
-- Crushing the mushroom: "You crush the mushroom and create some black dye." (1309, and local 1001607). The
-  Wiki's "You crush the mushroom and pour the juice into a vial." is used.
 - Three obvious slips in the Wiki transcript are corrected to the capture (as Rum Deal's start prompt was):
   the start prompt's "Yes."/"No." (Wiki "Yes"/"No", tick 26), Elissa's "I wrote"/"That" (Wiki "AI wrote",
   a lower-case "that", ticks 375-376), and "The golem's skull shuts automatically." (Wiki "golems", tick 1442).

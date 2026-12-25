@@ -820,28 +820,30 @@ module.exports = function registerTheGolemQuest(api) {
 
   // --- Making the program ------------------------------------------------------------------------
 
-  /** Converts the clicked copy in place, keeping its slot. */
-  function convert(player, fromId, toId) {
-    const items = inventory(player).getItems?.() ?? [];
-    const slot = items.findIndex((item) => item?.getId() === fromId);
-    if (slot >= 0 && typeof items[slot].setId === "function") {
-      items[slot].setId(toId);
-      inventory(player).refreshItems?.();
-      return;
-    }
-    inventory(player).deleteNumber(fromId, 1);
-    inventory(player).adds(toId, 1);
+  /**
+   * The clicked copy goes and becomes the new item in the first free slot (rsprox.com 27244c35 tick 7969: feather 25, pen 7;
+   * 2f3fc822 tick 17806: papyrus 10, program 6). It stays the same copy: a preset one gives a preset one.
+   */
+  function convert(player, fromId, toId, clickedSlot) {
+    const container = inventory(player);
+    const slot = container.getItems()[clickedSlot]?.getId() === fromId ? clickedSlot : container.getSlotForItemId(fromId);
+    if (slot < 0) return;
+    const made = container.getItems()[slot].clone();
+    made.setId(toId);
+    container.deleteAtSlot(slot, 1, false);
+    container.add(made);
   }
 
   function handleItemOnItem(event) {
     const { player } = event;
     const ids = [event.usedItemId, event.usedWithItemId];
     const pair = (a, b) => ids.includes(a) && ids.includes(b);
+    const slotOf = (itemId) => (event.usedItemId === itemId ? event.usedItemSlot : event.usedWithItemSlot);
     // The pestle on the mushroom (black dye) is Land of the Goblins' (it registers first), for everyone.
     if (pair(INK_ITEM_ID, FEATHER_ITEM_ID)) {
       event.handled = true;
       // Tick 1388: the feather becomes the pen; the dye is not used up.
-      convert(player, FEATHER_ITEM_ID, QUILL_ITEM_ID);
+      convert(player, FEATHER_ITEM_ID, QUILL_ITEM_ID, slotOf(FEATHER_ITEM_ID));
       itemBox(player, QUILL_ITEM_ID, "You dip the phoenix feather into the dye.");
       return;
     }
@@ -852,12 +854,12 @@ module.exports = function registerTheGolemQuest(api) {
     }
     if (pair(PAPYRUS_ITEM_ID, QUILL_ITEM_ID)) {
       event.handled = true;
-      writeProgram(player);
+      writeProgram(player, slotOf(PAPYRUS_ITEM_ID));
     }
   }
 
-  /** Tick 1405 -> 1406: one tick, the papyrus becomes the program; the pen is kept. */
-  function writeProgram(player) {
+  /** The papyrus becomes the program on the click's own tick (rsprox.com db46b082 1470, f1a43838 2281); the pen is kept. */
+  function writeProgram(player, papyrusSlot) {
     if (stageOf(player) < STAGE_DEMON_DEAD) {
       player.sendMessage("You don't know what to write.");
       return;
@@ -867,11 +869,8 @@ module.exports = function registerTheGolemQuest(api) {
       player.sendMessage(`You need a Crafting level of ${CRAFTING_LEVEL} to write the program.`);
       return;
     }
-    schedule(player, 1, () => {
-      if (!held(player, PAPYRUS_ITEM_ID) || !held(player, QUILL_ITEM_ID)) return;
-      convert(player, PAPYRUS_ITEM_ID, PROGRAM_ITEM_ID);
-      itemBox(player, PROGRAM_ITEM_ID, "You write on the papyrus:<br>YOUR TASK IS DONE");
-    });
+    convert(player, PAPYRUS_ITEM_ID, PROGRAM_ITEM_ID, papyrusSlot);
+    itemBox(player, PROGRAM_ITEM_ID, "You write on the papyrus:<br>YOUR TASK IS DONE");
   }
 
   // --- The museum --------------------------------------------------------------------------------

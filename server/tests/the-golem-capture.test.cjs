@@ -725,11 +725,10 @@ test("t1280-1406: the mushroom, the dye (kept by the pen) and the program", asyn
   await h.continueLine(f);
   f.player.getInventory().add(new h.core.Item(I.BLACK_MUSHROOM, 1), false);
   f.player.getInventory().add(new h.core.Item(I.VIAL, 1), false);
-  const vialSlot = slotOf(f, I.VIAL);
   clear(f);
   await useItems(f, I.BLACK_MUSHROOM, I.PESTLE_AND_MORTAR);
-  assert.equal(slotOf(f, I.BLACK_DYE), vialSlot, "the vial becomes the dye in its slot");
-  assert.equal(h.shown(f)?.text, "You crush the mushroom and pour the juice into a vial.");
+  assert.equal(count(f, I.BLACK_DYE), 1);
+  assert.equal(h.shown(f)?.text, "You crush the mushroom and create some black dye.");
   await h.continueLine(f);
   clear(f);
   await useItems(f, I.PHOENIX_FEATHER, I.PAPYRUS);
@@ -742,11 +741,39 @@ test("t1280-1406: the mushroom, the dye (kept by the pen) and the program", asyn
   await h.continueLine(f);
   clear(f);
   await useItems(f, I.PHOENIX_QUILL_PEN, I.PAPYRUS);
-  assert.equal(count(f, I.GOLEM_PROGRAM), 1, "one tick later");
+  assert.equal(count(f, I.GOLEM_PROGRAM), 1);
   assert.equal(count(f, I.PAPYRUS), 1);
   assert.equal(count(f, I.PHOENIX_QUILL_PEN), 1, "the pen is kept");
   assert.equal(h.shown(f)?.text, "You write on the papyrus: YOUR TASK IS DONE");
   assert.deepEqual(boxItems(f), [I.GOLEM_PROGRAM]);
+});
+
+test("the dye, the pen and the program are made on the click's tick and take the first free slot", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE });
+  const pack = f.player.getInventory();
+  const put = (slot, id) => pack.setItem(slot, new h.core.Item(id, 1));
+  const use = async (a, b) => {
+    await f.connection.dispatch([{ type: "inventory_use_on", slot: slotOf(f, a), itemId: a, target: { kind: "inventory", slot: slotOf(f, b), id: b } }]);
+    f.connection.processTurnPackets(); // no tick runs here: the result is there with the click
+  };
+  // rsprox.com 2f3fc822 tick 16953: mushroom 3, pestle 9, vial 11; the dye lands in 3.
+  [I.HAMMER, I.CHISEL, I.KNIFE].forEach((id, slot) => put(slot, id));
+  put(3, I.BLACK_MUSHROOM); put(9, I.PESTLE_AND_MORTAR); put(11, I.VIAL);
+  await use(I.BLACK_MUSHROOM, I.PESTLE_AND_MORTAR);
+  assert.deepEqual([slotOf(f, I.BLACK_DYE), slotOf(f, I.VIAL), slotOf(f, I.BLACK_MUSHROOM)], [3, -1, -1]);
+  // 27244c35 tick 7969: feather 25, the first free slot 7; the dye stays where it is.
+  [4, 5, 6].forEach((slot) => put(slot, I.TINDERBOX)); put(25, I.PHOENIX_FEATHER);
+  await use(I.BLACK_DYE, I.PHOENIX_FEATHER);
+  assert.deepEqual([slotOf(f, I.PHOENIX_QUILL_PEN), slotOf(f, I.PHOENIX_FEATHER), slotOf(f, I.BLACK_DYE)], [7, -1, 3]);
+  // 2f3fc822 tick 17806: papyrus 10, the program in the first free slot.
+  put(10, I.PAPYRUS);
+  await use(I.PHOENIX_QUILL_PEN, I.PAPYRUS);
+  assert.deepEqual([slotOf(f, I.GOLEM_PROGRAM), slotOf(f, I.PAPYRUS), slotOf(f, I.PHOENIX_QUILL_PEN)], [8, -1, 7]);
+  assert.equal(h.shown(f)?.text, "You write on the papyrus: YOUR TASK IS DONE");
+  // A full pack makes room for what it makes.
+  const g = actor(t, { stage: S.CONVINCE, items: [[I.PHOENIX_QUILL_PEN, 1], [I.PAPYRUS, 1], [I.LOBSTER, 26]] });
+  await useItems(g, I.PHOENIX_QUILL_PEN, I.PAPYRUS);
+  assert.deepEqual([count(g, I.GOLEM_PROGRAM), count(g, I.PAPYRUS), count(g, I.LOBSTER)], [1, 0, 26]);
 });
 
 test("the pen on papyrus before seeing the skeleton: 'You don't know what to write.' (Wiki)", async (t) => {

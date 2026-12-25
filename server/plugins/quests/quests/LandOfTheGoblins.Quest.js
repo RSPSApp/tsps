@@ -658,7 +658,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   }
 
   /**
-   * Grinds the dye into a held vial in place (setId keeps its meta: a preset vial gives a preset dye).
+   * Grinds the dye into a held vial: both go and the dye takes the first free slot (rsprox.com
+   * 2f3fc822b4a345fd88cc7589a334cd2e tick 16953: mushroom 3 and vial 11 become dye 3; four runs). It is the vial's own
+   * copy, so a preset vial gives a preset dye.
    * The clicked vial and mushroom are the ones used; one not clicked (the pestle on the mushroom) is the first held.
    */
   function grindDye(player, clicked = {}) {
@@ -672,21 +674,23 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const items = inventory.getItems();
     const slotOf = (itemId, slot) => (Number.isInteger(slot) && items[slot]?.getId() === itemId
       ? slot : items.findIndex((item) => item?.getId() === itemId));
-    const vial = items[slotOf(VIAL_ITEM_ID, clicked.vialSlot)];
+    const vialSlot = slotOf(VIAL_ITEM_ID, clicked.vialSlot);
+    const vial = items[vialSlot];
     const mushroomSlot = slotOf(BLACK_MUSHROOM_ITEM_ID, clicked.mushroomSlot);
     if (!vial || mushroomSlot < 0) return;
     if (restricted(items[mushroomSlot])) {
       player.sendMessage(PRESET_TEXT);
       return;
     }
-    inventory.deleteAtSlot(mushroomSlot, 1);
-    vial.setId(BLACK_DYE_ITEM_ID);
-    inventory.refreshItems();
-    // The Golem's transcript (Wiki); its revision 242 capture (tick 1309) and local recording
-    // 1001607 read "You crush the mushroom and create some black dye.", in the same item box.
+    const dye = vial.clone();
+    dye.setId(BLACK_DYE_ITEM_ID);
+    inventory.deleteAtSlot(mushroomSlot, 1, false);
+    inventory.deleteAtSlot(vialSlot, 1, false);
+    inventory.add(dye);
+    // The box's words in all four runs; the Wiki has "You crush the mushroom and pour the juice into a vial."
     const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new ItemStatementDialogue(0, BLACK_DYE_ITEM_ID, "You crush the mushroom and pour the juice into a vial.")));
+      .add(new ItemStatementDialogue(0, BLACK_DYE_ITEM_ID, "You crush the mushroom and create some black dye.")));
   }
 
   /** Wiki (The Golem transcript): the pestle on the mushroom with no vial spills it. */

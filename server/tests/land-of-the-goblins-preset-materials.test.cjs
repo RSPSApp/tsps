@@ -98,7 +98,8 @@ test("the clicked vial and mushroom are the ones used: a preset vial or mushroom
   f.inv.setItem(3, new core.Item(I.BLACK_MUSHROOM, 1));
   f.inv.setItem(5, new core.Item(I.VIAL, 1));
   itemOnItem(f, I.VIAL, I.BLACK_MUSHROOM, { used: 5, usedWith: 3 });
-  assert.equal(f.inv.getItems()[5].getId(), I.BLACK_DYE, "the clicked vial in slot 5");
+  assert.equal(f.inv.getItems()[5].getId(), -1, "the clicked vial in slot 5");
+  assert.equal(f.inv.getItems()[3].getId(), I.BLACK_DYE, "the dye in the first free slot (rsprox.com 2f3fc822 tick 16953)");
   assert.equal(f.inv.getItems()[1].getId(), I.VIAL);
   f.inv.setItem(3, new core.Item(I.BLACK_MUSHROOM, 1));
   itemOnItem(f, I.PESTLE_AND_MORTAR, I.BLACK_MUSHROOM, { used: 4, usedWith: 3 });

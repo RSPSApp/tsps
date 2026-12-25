@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch fix/pandemonium-rsprox-parity: the old cup reaches the inventory with the landing at the pub (stage 16), not with the box that shows it, so leaving the scene in between leaves no cup behind. Steve offers a lost cup only to a player who has none in the pack, the bank or on the ground, and only before Junior Jim has it, where he gave one every time (our own choice; no public recording). Existing task statuses unchanged."
+}

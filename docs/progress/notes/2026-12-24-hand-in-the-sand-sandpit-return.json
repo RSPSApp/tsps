@@ -1,0 +1,11 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: the sandpit scene brings the player back to the tile they rang from: (2598,3086) in 2ac658b7 (t8596, t8635), (2597,3085) in 16c1d6cf (t2023) and e774821b (t8011, t8047), (2598,3084) in 5ae3cd40 (t2151) and 79bdc9cc (t5592, t5628). Zavistic is back where he stood; live's has strolled a tile or two by then, which is not played. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/plugins/quests/WizardsGuildBell.js",
+    "server/tests/qh728-q054.test.cjs",
+    "server/tests/hand-in-the-sand-capture.test.cjs",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

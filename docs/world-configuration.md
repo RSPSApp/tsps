@@ -596,6 +596,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MythsGuild` | MythsGuild | areas | yes | The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges, its three guild portals and Primula's super antifire lesson. (members only) |
 | `MythsGuildBarrier` | MythsGuildBarrier | areas | yes | The Myths' Guild magical barriers (bridge and basement) and the Lithkren Vault barriers: open after Dragon Slayer II. (members only) |
 | `ParamayaInn` | ParamayaInn | areas | yes | Kaleb Paramaya's drinks and dormitory tickets, bought through his dialogue, and the tickets spent at the dormitory ladder. (members only) |
+| `PoisonWasteDungeon` | PoisonWasteDungeon | areas | yes | The Poison Waste Dungeon's sticky tar: running over it switches run off. (members only) |
 | `PortPhasmatysBarrier` | PortPhasmatysBarrier | areas | yes | Port Phasmatys energy barriers and Ghost guards: a 2 ecto-token toll before Ghosts Ahoy, free passage after. (members only) |
 | `PortPhasmatysGhosts` | PortPhasmatysGhosts | areas | yes | Port Phasmatys ghosts: understood only through ghostspeak; the ghost bankers' quick-bank (and collect) without it. (members only) |
 | `RangingGuild` | RangingGuild | areas | yes | Lets players through the Ranging Guild door only with 40 Ranged, the doorman turning others away. (members only) |
@@ -1205,7 +1206,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BankBooths` | BankBooths | objects | yes | Opens the bank from bank booths, bank chests and Banker NPCs, and handles the bank tab and settings buttons. |
 | `BankDepositBooth` | BankDepositBooth | objects | yes | Opens the bank deposit box from the Deposit option of a deposit box, Zul-Andra's chest and the Trahaearn mine's cart, and handles its deposit buttons and items used on it. |
 | `BeautifulScenery` | BeautifulScenery | objects | yes | Lets players admire the Auburn Valley's beautiful scenery (sitting down to it). (members only) |
-| `BerryBushes` | BerryBushes | objects | yes | Wild redberry and cadava bushes near Varrock: Pick-from takes a berry, and bushes regrow one berry at a time. The caerula bushes by the Twilight Temple never run out. |
+| `BerryBushes` | BerryBushes | objects | yes | Wild redberry and cadava bushes near Varrock: Pick-from takes a berry, and a bush is full again two minutes after its last pick. The caerula bushes by the Twilight Temple never run out. |
 | `BirdBath` | BirdBath | objects | yes | Lets players drink from Civitas illa Fortis' bird baths, with the transcript's four random outcomes. (members only) |
 | `Chests` | Chests | objects | yes | Generic household chests: Open and Shut play the captured animation and sound and swap the loc a tick later; searching an open one finds nothing. |
 | `DairyBuffalo` | DairyBuffalo | objects | yes | Lets players milk Varlamore's Dairy Buffalo into an empty bucket, as captured. (members only) |
@@ -1221,7 +1222,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `LockedDoors` | LockedDoors | objects | yes | Doors that never open (the Port Sarim jail cells, Neitiznot's houses, a Civitas illa Fortis door, Marim's bamboo doors and trapdoors, the occupied outhouses) answer Open with their locked line. |
 | `MessageScrolls` | MessageScrolls | objects | yes | Reading the Falador bank notice boards (from a few tiles away) and Varrock's Combat Scroll, which open the plain message scroll with their recorded lines. |
 | `Pickable` | Pickable | objects | yes | Picking wheat, potatoes, onions, cabbages, sweetcorn, flax and nettles from the fields, with respawn timers, nettle stings and rare crop seeds on members worlds. |
-| `PineapplePlant` | PineapplePlant | objects | yes | Lets players pick Karamja's wild pineapple plants, a stage at a time, as captured; picked plants grow back a stage at a time. Ape Atoll's hold one pineapple, back after five minutes. (members only) |
+| `PineapplePlant` | PineapplePlant | objects | yes | Lets players pick Karamja's wild pineapple plants, a stage at a time, as captured, and Ape Atoll's, which hold one pineapple. A plant is full again five minutes after its last pick. (members only) |
 | `PollBooths` | PollBooths | objects | yes | Using a poll booth opens the poll window on an empty Poll History, as this server has no polls. |
 | `RejuvenationPool` | RejuvenationPool | objects | yes | The player-owned house restoration, revitalisation, rejuvenation, fancy and ornate pools (and their frozen and fiery variants), which restore stats when drunk from. |
 | `RottenTomatoCrate` | RottenTomatoCrate | objects | yes | Opens Pelters' Veg Stall, the rotten tomato shop, from the crates by the pillories in Varrock, Seers' Village, Yanille and Hosidius. (members only) |

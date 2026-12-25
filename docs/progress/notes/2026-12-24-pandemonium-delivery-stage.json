@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch review/pandemonium-r3: stage 44 and Old Grog come on the tick Jim's crate is handed in, as live's do, where they came a tick later and a logout in between left the quest at 42 with no task. A save already left like that has the task again at its next login (our own choice). Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/porttasks/Ledger.PortTasks.js",
+    "server/tests/pandemonium-delivery.test.cjs"
+  ]
+}

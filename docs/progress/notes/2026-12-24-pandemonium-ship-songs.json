@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch fix/pandemonium-rsprox-parity: Will and Anne's ship plays its own songs: boarding starts Crest of a Wave and unlocks it, High Seas and Jolly R, and Sea Shanty 2 is in the rotation, where the sea's Set Sail and All Aboard played and unlocked. The song goes on in the salvage scene until the push. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/model/areas/Area.ts",
+    "server/src/main/typescript/elvarg/net/PlayerSession.ts"
+  ]
+}

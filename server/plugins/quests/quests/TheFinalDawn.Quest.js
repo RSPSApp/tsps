@@ -2888,9 +2888,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (!player || !source) return;
     const at = (x, y, z) => source.x === x && source.y === y && source.z === z;
     const stage = quest.getStage(player);
-    if (objectId === STREAMBOUND_ENTRY_OBJECT && stage === STAGE_NEYPOTZLI
-      && at(1458, 9650, 1) && request.destination?.x === 1481 && request.destination?.y === 9669
-      && request.destination?.z === 0) {
+    // Any way into the Streambound (map square 23, 151): two entrances, the Earthbound's cave and two tunnels.
+    if (stage === STAGE_NEYPOTZLI && request.destination?.x >> 6 === 23 && request.destination?.y >> 6 === 151) {
       setStage(player, STAGE_LOCATE);
       return;
     }

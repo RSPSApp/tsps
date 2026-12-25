@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: with this quest and While Guthix Sleeps both complete, pink dye on a lantern lens gives \"You have no need for a rose-tinted lens right now.\" and makes nothing (OSRS Wiki, Rose-tinted lens). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

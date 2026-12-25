@@ -174,6 +174,28 @@ test("no league master gives a task whose only reachable monsters are at sea", (
   assert.equal(offers(VANNAKA, "Ogres", []), true, "outside a league");
 });
 
+test("a league master gives Molanisks only with Misthalin, where the bell calls them off the walls", (t) => {
+  const [MISTHALIN, KARAMJA, ASGARNIA] = [1, 2, 3];
+  const vannaka = Data.masterForNpcName("Vannaka");
+  const player = fighter(t);
+  api.onCustomEvent("quest:is-complete", (request) => {
+    if (request.player === player && request.key === "death_to_the_dorgeshuun") request.complete = true;
+  });
+  let league = null;
+  api.onCustomEvent("league:profile", (query) => { if (query.player === player) query.league = league; });
+  const entry = vannaka.tasks.find((row) => row.task.id === taskId("Molanisks"));
+  const offered = (areas) => {
+    player.setAttribute("league:areas", areas);
+    return Tasks.eligible(player, vannaka, entry, new Set());
+  };
+  for (league of [2, 4, 5, 6]) {
+    assert.equal(offered([MISTHALIN]), league !== 6, `${league}: with Misthalin, which Demonic Pacts (6) never opens`);
+    assert.equal(offered([KARAMJA, ASGARNIA]), false, `${league}: without it`);
+  }
+  league = null;
+  assert.equal(offered([]), true, "outside a league");
+});
+
 test("the tasks keep the Slayer level they need", () => {
   assert.deepEqual(Object.keys(COUNTED).map((task) => Data.taskLevel(taskId(task))), [1, 1, 1, 1, 92]);
 });

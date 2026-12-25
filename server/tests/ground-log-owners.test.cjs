@@ -1,4 +1,4 @@
-// Lighting logs on the ground: which stack burns, and for whom. Real players, packets, plugins, cache and map.
+// Lighting logs on the ground: which stack burns, for whom, and whose ashes are left. Real players, packets, plugins, cache and map.
 // From server/: node --test tests/ground-log-owners.test.cjs
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -70,8 +70,9 @@ async function light(f, way) {
   h.ticks(f, 8);
   return xp(f) - from;
 }
+/** Burns them down: only taken away, their time would run on and end a later test's fire on the tile. */
 function clearFires() {
-  for (const fire of fires()) core.ObjectManager.deregister(fire, true);
+  for (const fire of fires()) h.PM.emitCustomEvent("firemaking:burn-out", { object: fire });
 }
 
 for (const way of Object.keys(WAYS)) {
@@ -171,4 +172,79 @@ test("the lighting ends when somebody takes the logs, though others lie there", 
   core.ItemOnGroundManager.deregister(taken);
   h.ticks(f, 8);
   assert.deepEqual([xp(f) - from, logs(), fires().length], [0, [left], 0]);
+});
+
+/** The ashes of these players. */
+const ashes = (...players) => core.World.getItems().filter((stack) => stack.getItem().getId() === I.ASHES && !stack.isPendingRemoval()
+  && players.some((f) => f.player.getUsername() === stack.getOwner()));
+/** Lights a log from the inventory on the tile and lets the fire burn out. */
+async function burn(f) {
+  f.player.setLocation(new core.Location(...TILE));
+  f.player.getInventory().adds(I.WILLOW_LOGS, 1);
+  await h.dispatch(f, { type: "inventory_use_on", itemId: I.TINDERBOX, slot: slot(f, I.TINDERBOX), target: { kind: "inventory", slot: slot(f, I.WILLOW_LOGS) } });
+  h.ticks(f, 8);
+  assert.equal(fires().length, 1, said(f).join(" | "));
+  clearFires();
+  assert.equal(fires().length, 0, "and burns out");
+}
+
+test("a fire leaves its player ashes to take, also where another player's lie", async (t) => {
+  t.after(clearFires);
+  const owner = player(t);
+  await burn(owner);
+  const [theirs] = ashes(owner);
+  assert.deepEqual(ashes(owner).map((stack) => stack.getOwner()), [owner.player.getUsername()]);
+  for (let i = 0; i < 101; i++) {
+    core.World.processCycle++;
+    core.ItemOnGroundManager.process();
+  }
+  for (const mode of ["ironman", null]) {
+    const f = player(t, mode);
+    assert.ok(core.ItemOnGroundManager.canSee(f.player, theirs), "everybody sees the first player's by now");
+    await burn(f);
+    await burn(f);
+    assert.deepEqual(ashes(owner, f).map((stack) => stack.getOwner()), [owner.player.getUsername(), f.player.getUsername()], "one of their own, however often they light a fire there");
+    await h.dispatch(f, { type: "ground_item_action", itemId: I.ASHES, x: TILE[0], y: TILE[1], option: "Take" });
+    h.ticks(f, 4);
+    assert.deepEqual([f.player.getInventory().getAmount(I.ASHES), ashes(owner, f)], [1, [theirs]], mode ?? "ordinary");
+  }
+});
+
+test("a fire's ashes lie where it burnt, wherever its player has gone since", async (t) => {
+  const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+  const { Boundary } = require("../dist/game/model/Boundary");
+  t.after(clearFires);
+  const room = () => {
+    const area = new PrivateArea([new Boundary(TILE[0] - 5, TILE[0] + 5, TILE[1] - 5, TILE[1] + 5, TILE[2])]);
+    t.after(() => area.destroy());
+    return area;
+  };
+  const kindle = async (f) => {
+    f.player.getInventory().adds(I.WILLOW_LOGS, 1);
+    await h.dispatch(f, { type: "inventory_use_on", itemId: I.TINDERBOX, slot: slot(f, I.TINDERBOX), target: { kind: "inventory", slot: slot(f, I.WILLOW_LOGS) } });
+    h.ticks(f, 8);
+    const fire = core.World.getObjects().find((object) => object.getId() === core.ObjectIdentifiers.FIRE_23 && object.getPrivateArea() === f.player.getPrivateArea());
+    assert.ok(fire, said(f).join(" | "));
+    return fire;
+  };
+  const burnOut = (fire) => h.PM.emitCustomEvent("firemaking:burn-out", { object: fire });
+
+  const outside = player(t);
+  const inTheWorld = await kindle(outside);
+  room().enter(outside.player);
+  burnOut(inTheWorld);
+  assert.deepEqual(ashes(outside).map((stack) => stack.getPrivateArea()), [null], "lit in the world, its player in an instance");
+
+  for (const closed of [false, true]) {
+    const f = player(t);
+    const area = room();
+    if (!closed) area.enter(player(t).player); // Somebody who stays keeps it open.
+    area.enter(f.player);
+    const fire = await kindle(f);
+    assert.equal(fire.getPrivateArea(), area);
+    area.leave(f.player, false);
+    assert.equal(area.isDestroyed(), closed);
+    burnOut(fire);
+    assert.deepEqual(ashes(f).map((stack) => stack.getPrivateArea()), closed ? [] : [area], closed ? "none from a closed instance" : "in the instance it burnt in");
+  }
 });

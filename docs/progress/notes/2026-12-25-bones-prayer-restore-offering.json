@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Prayer",
+  "note": "2026-12-25, branch fix/bones-prayer-restore-offering: bull (3), giant (5), long (2), curved, burnt jogre, monkey and Ape Atoll skeleton bones give back Prayer when buried in the Catacombs of Kourend or with a dragonbone necklace worn (Wiki, Dragonbone necklace and Long bone; the curved bones' 2 and the last three groups' 1 are ours, but for the plain and small ninja monkey bones), and four monkey bones give their own pages' experience buried, offered and as bonemeal. Sinister Offering takes the burnt, burnt jogre, monkey, Ape Atoll skeleton and Alan's bones, whose pages list it, and has the Wiki's line for long and curved bones. A yes to the question before burying bull or giant bones, or any bone in the Chaos Temple's church, counts only while the player stands, alive, where they were asked. Verified by server/tests/bones-restore-and-offering.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/bones.json",
+    "server/plugins/skills/Prayer.plugin.js",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/ArceuusOfferings.ts",
+    "server/tests/bones-restore-and-offering.test.cjs"
+  ]
+}

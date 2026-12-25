@@ -172,6 +172,11 @@
       "name": "Arceuus, the eastern of the two stairs side by side at 1717,3766 (cache names archeuus_stairs_lower_left and archeuus_stairs_upper_left): the search down from the top finds the other stair's foot, at the same distance",
       "up": { "id": 27854, "x": 1717, "y": 3766, "z": 0 },
       "down": { "id": 27856, "x": 1717, "y": 3768, "z": 1 }
+    },
+    {
+      "name": "Old School Museum, the staircase in the centre between its two levels, 64 tiles apart on the map (cache names osb10_spiral_stairs_b1 and _b2; Wiki, Old School Museum)",
+      "up": { "id": 47315, "x": 2975, "y": 9951, "z": 0 },
+      "down": { "id": 47314, "x": 3039, "y": 9951, "z": 0 }
     }
   ],
   "messages": {

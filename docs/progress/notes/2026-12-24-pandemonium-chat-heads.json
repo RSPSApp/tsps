@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch fix/pandemonium-rsprox-parity: the lines of the quest's talks that public recordings show have live's chat-head animation, where most had the default. A line with the player's name follows the rows it wraps to, as live's does. The lines no public recording shows keep the head they had. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/pandemonium-chatheads.json",
+    "server/tests/pandemonium-recordings.test.cjs"
+  ]
+}

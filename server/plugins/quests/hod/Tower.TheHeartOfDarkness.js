@@ -5,8 +5,19 @@ module.exports = function tower(shared) {
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const { crossingFor } = require('../../objects/WallDoor.Doors');
   const STATE_ATTRIBUTE = 'the-heart-of-darkness:tower';
-  const JANUS = 13766, ITZLA = 13770, ITZLA_FIGHTER = 13771, ITZLA_HURT = 13772, ITZLA_OPPONENT = 13784, ITZLA_DOWN = 13785;
+  const JANUS = 13766, ITZLA = 13770, ITZLA_FIGHTER = 13771, ITZLA_READY = 13772, ITZLA_OPPONENT = 13784, ITZLA_DOWN = 13785;
   const STRONG_BRAWLERS = [13775, 13776];
+  // The second trial's sixteen stand at their posts from the start and step out wave by wave, in this order; [id, x, y, facing]
+  // (RSProx 1140 ticks 6431 to 6656). Half of them go for the player, half for the prince.
+  const BRAWLERS = [
+    [[13773, 1641, 3227, [1641, 3226]], [13774, 1642, 3226, [1642, 3225]], [13774, 1640, 3227, [1640, 3226]], [13773, 1639, 3226, [1639, 3225]]],
+    [[13773, 1646, 3221, [1645, 3221]], [13775, 1645, 3220, [1644, 3220]], [13776, 1646, 3222, [1645, 3222]], [13774, 1645, 3223, [1644, 3223]]],
+    [[13777, 1642, 3217, [1642, 3218]], [13776, 1641, 3216, [1641, 3217]], [13773, 1640, 3216, [1640, 3217]], [13778, 1639, 3217, [1639, 3218]]],
+    [[13775, 1637, 3217, [1638, 3218]], [13778, 1636, 3218, [1637, 3219]], [13777, 1636, 3225, [1637, 3224]], [13776, 1637, 3226, [1638, 3225]]],
+  ];
+  const SHOUTS = ['Brawlers attack!', "Don't go so easy on them this time, brawlers!", 'Conjurers, aid your brawlers!', "Let's see if you can handle this!"];
+  const HIT = 11553, TAKE_KNEE = 11554, STAND = 11555;
+  const ATTACK_ONLY = 0b00010, TALK_ONLY = 0b00001, HEAL_ONLY = 0b00100;
   const ASCENDED = [13767, 13768, 13769], ACOLYTES = [13780, 13781, 13782, 13783];
   const NAMES = ['Tenoch', 'Silia', 'Adrius', 'Eleuia'];
   const KEY = 29877, BOOK = 29878, POEM = 29879, SCRAPS = [29880, 29881, 29882], NOTE = 29883, BANDAGE = 29884;
@@ -14,7 +25,9 @@ module.exports = function tower(shared) {
   const LETTER_INTERFACE = 809, DIRECTION_INTERFACE = 810, PAPER_INTERFACE = 808;
   const MAIN_MODAL = (161 << 16) | 16;
   const WORDS = [['Chua', 'Moki', 'Lini', 'Kualt'], ['Chaki', 'Koma', 'Ueai', 'Huka'], ['Iknil', 'Kemo', 'Ami', 'Ikam']];
-  const DIRECTIONS = ['Makt', 'Takam', 'Uitt', 'Silam'];
+  const DIRECTIONS = ['Makt', 'Takam', 'Uitt', 'Silam'], COMPASS = ['North', 'East', 'South', 'West'];
+  /** What the first trial keeps, all of it cleared as the second begins (RSProx 1695 tick 3442). */
+  const FIRST_TRIAL_DONE = { gate: 0, lettersOpen: 0, directionsOpen: 0, readPoem: 0, translated: 0 };
   const PREFIX = 'descending-into-the-tower-of-ascension-';
   const V = {
     FIRST: PREFIX + 'first-trial', KEY: PREFIX + 'first-trial-pickpocketing-a-cultist',
@@ -36,7 +49,6 @@ module.exports = function tower(shared) {
     FOURTH: PREFIX + 'fourth-trial', YIELDED: PREFIX + 'speaking-to-forebearer-janus-after-defeating-prince-itzla',
   };
   const pick = values => values[Math.floor(Math.random() * values.length)];
-  const shuffled = values => { const result = [...values]; for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; };
   const active = player => Scenes.get(player)?.name === 'tower' ? Scenes.get(player) : null;
   const locks = new WeakMap();
   /** Where every way out of the tower lands: the trial exit's tile in the lobby. */
@@ -45,7 +57,7 @@ module.exports = function tower(shared) {
   function state(player) {
     let value = player.getAttribute(STATE_ATTRIBUTE);
     if (!value || typeof value !== 'object') {
-      value = { letters: pick(['DAWN', 'RALO', 'RANI']), directions: shuffled([0, 1, 2, 3]), phrase: WORDS.map(pick), traitor: Math.floor(Math.random() * 4) };
+      value = { letters: pick(['DAWN', 'RALO', 'RANI']), directions: Array.from({ length: 4 }, () => Math.floor(Math.random() * 4)), phrase: WORDS.map(pick), traitor: Math.floor(Math.random() * 4) };
       player.setAttribute(STATE_ATTRIBUTE, value);
     }
     return value;
@@ -87,7 +99,7 @@ module.exports = function tower(shared) {
       if (current === S.TRAITOR) return V.FOURTH;
       if (current >= S.YIELDED) return V.YIELDED;
     }
-    if ([ITZLA, ITZLA_FIGHTER, ITZLA_HURT].includes(npcId)) {
+    if ([ITZLA, ITZLA_FIGHTER, ITZLA_READY].includes(npcId)) {
       if (current === S.TRIAL_1) return held(player, NOTE) ? V.NOTE : state(player).readPoem ? V.TRANSLATE : V.HINT;
       if (current === S.TRIAL_2) return V.SECOND_ITZLA;
       if (current === S.SURVIVED) return V.SECOND_ITZLA_DONE;
@@ -132,20 +144,33 @@ module.exports = function tower(shared) {
     Scenes.later(active(player) ?? player, 2, () => {
       Scenes.end(player, false);
       advance(player, value);
+      if (value === S.TRIAL_2) change(player, FIRST_TRIAL_DONE);
       const remove = value >= S.TRIAL_3 ? [BANDAGE] : value === S.TRIAL_2 ? [KEY, BOOK, POEM, NOTE, ...SCRAPS] : [];
       for (const id of remove) if (held(player, id)) player.getInventory().deleteNumber(id, player.getInventory().getAmount(id));
       const plane = value < S.TRIAL_2 ? 1 : 2;
       const scene = Scenes.open(player, 'tower', [[1632, 1649, 3214, 3229, plane]], {
         multi: true, npcAggression: () => false,
-        canAttack: (attacker, target) => target?.__questSceneOwner === player || attacker?.__questSceneOwner === player ? null : false,
+        canAttack: (attacker, target) => {
+          // A brawler at his post, before his turn or beaten, is no target.
+          if (target?.__hodPost && !Scenes.get(player)?.fighters?.has(target)) return false;
+          return target?.__questSceneOwner === player || attacker?.__questSceneOwner === player ? null : false;
+        },
       });
       player.moveTo(new Location(1637, 3221, plane));
       scene.janus = Scenes.actor(scene, JANUS, [1644, 3225, plane], [1642, 3223]);
-      scene.itzla = Scenes.actor(scene, value === S.TRIAL_2 ? ITZLA_FIGHTER : ITZLA, [1638, 3220, plane], [1637, 3221]);
+      scene.itzla = value === S.TRIAL_2 ? Scenes.actor(scene, ITZLA_FIGHTER, [1640, 3221, plane], [1641, 3222]) : Scenes.actor(scene, ITZLA, [1638, 3220, plane], [1637, 3221]);
       scene.wave = -1;
       if (value < S.TRIAL_2) for (const [index, id] of ASCENDED.entries()) Scenes.actor(scene, id, [1637 + index * 3, 3225, plane]);
       if (value === S.TRIAL_3) scene.acolytes = ACOLYTES.map((id, i) => Scenes.actor(scene, id, [1637 + i * 2, 3223, plane], [1640, 3221]));
       if (value === S.TRIAL_2) {
+        scene.itzla?.setNpcTransformationId(ITZLA_READY);
+        scene.itzla?.setEnabledOps(TALK_ONLY);
+        scene.brawlers = BRAWLERS.map(wave => wave.map(([id, x, y, facing]) => {
+          const npc = Scenes.actor(scene, id, [x, y, plane], facing);
+          if (!npc) return null;
+          npc.__hodPost = { at: [x, y, plane], facing };
+          return npc.setEnabledOps(0);
+        }));
         scene.bandages = new Map();
         for (const tile of [[1645, 3218], [1645, 3219], [1645, 3224]]) Scenes.loc(scene, { id: MEDICAL_BOX, x: tile[0], y: tile[1], z: plane });
       }
@@ -174,6 +199,32 @@ module.exports = function tower(shared) {
     return { type: 'choice', options: WORDS[index].map(word => ({ text: word + '.', steps: index < 2 ? [phraseMenu(player, index + 1, [...chosen, word])] : [{ type: 'action', id: 'hod-phrase', words: [...chosen, word] }] })) };
   }
 
+  /**
+   * The prince's translations. The transcript puts his answers under each word, but what follows one only under the first
+   * answer to "Silam."; so each word gets its own answer here and then the same menu. RSProx 1140 (tick 6314) and 1695
+   * (tick 3371): the menu has the poem's words, each once, and the first one asked, whichever it is, makes him recognise
+   * the language.
+   */
+  function translations(player, another = false) {
+    return steps => {
+      const data = state(player), menu = steps.find(step => step.type === 'choice');
+      const option = start => menu.options.find(({ text }) => text.startsWith(start));
+      const answers = word => option(word).steps.find(step => step.type === 'random').options.map(answer => answer.steps.filter(step => step.type === 'line'));
+      const recognises = answer => answer[0].text.startsWith('Ah, I recognise this language.');
+      const more = locate(menu.options.flatMap(({ steps: nested }) => nested), 'vIkUES').list.find(step => step.type === 'choice').options[0];
+      const next = { type: 'choice', options: [{ ...more, steps: [...more.steps, { type: 'action', id: 'hod-translate' }] }, option("Thanks! I'm done")] };
+      const answer = direction => data.translated
+        ? pick(answers(DIRECTIONS[direction]).filter(lines => !recognises(lines)))
+        : answers('Silam').find(recognises).map(line => ({ ...line, text: line.text.replace("'West'", `'${COMPASS[direction]}'`) }));
+      const words = { type: 'choice', options: [...new Set(data.directions)].map(direction => {
+        const text = DIRECTIONS[direction] + '.';
+        return { text, steps: [{ player: text }, ...answer(direction), next] };
+      }) };
+      if (another) return [words];
+      return [steps[0], data.translated ? { ...steps[1], text: "I'll give it a go." } : steps[1], words];
+    };
+  }
+
   function talk({ player, npcId, npc }) {
     if (!active(player)) return false;
     const variant = selectVariant({ player, npcId });
@@ -186,7 +237,7 @@ module.exports = function tower(shared) {
             ...(held(player, NOTE) || SCRAPS.some(id => held(player, id)) ? [{ player: 'I think so!' }, phraseMenu(player)] : [{ player: "Not quite yet, but I'll have it in no time." }, { type: 'line', speaker: 'Forebearer Janus', text: 'We shall see.' }])],
         }) }];
       }, npc);
-    } else play(player, npcId, variant, npcId === JANUS && stage(player) === S.PASSPHRASE ? afterFirst : null, npc);
+    } else play(player, npcId, variant, variant === V.TRANSLATE ? translations(player) : npcId === JANUS && stage(player) === S.PASSPHRASE ? afterFirst : null, npc);
     return true;
   }
 
@@ -267,11 +318,11 @@ module.exports = function tower(shared) {
     const data = state(player), sender = player.getPacketSender();
     if (SCRAPS.includes(itemId)) {
       if (SCRAPS.every(id => held(player, id))) { for (const id of SCRAPS) player.getInventory().deleteNumber(id, 1); player.getInventory().adds(NOTE, 1); box(player, 'You combine the scraps of paper together.', [NOTE]); }
-      else paper(player, '', [data.phrase[SCRAPS.indexOf(itemId)]]);
-    } else if (itemId === NOTE) paper(player, '', [data.phrase.join(' ')]);
+      else box(player, "The paper seems to be part of a larger note that has been ripped up. There are some letters on the paper, but without the other pieces, you can't work out what it's meant to say.", [itemId]);
+    } else if (itemId === NOTE) paper(player, '', [data.phrase.join(' - ')], 11);
     else if (itemId === POEM) {
       change(player, { readPoem: 1 });
-      paper(player, 'Twilight', data.directions.map((dir, i) => `<col=faf9f6>${DIRECTIONS[dir]}</col>, ${["the dawn whispers light's embrace.", "twilight's hues paint the sky's face.", 'echoes tales of ancient lore.', 'where dreams soar evermore.'][i]}`));
+      paper(player, '<col=faf9f6>Twilight</col>', data.directions.map((dir, i) => `<col=faf9f6>${DIRECTIONS[dir]}</col>, ${["the dawn whispers light's embrace.", "twilight's hues paint the sky's face.", 'echoes tales of ancient lore.', 'where dreams soar evermore.'][i]}`));
     } else {
       const word = data.letters;
       require('../QuestRuntime').openBook(player, 'The Recruit', [{
@@ -292,11 +343,12 @@ module.exports = function tower(shared) {
     return true;
   }
 
-  function paper(player, title, lines) {
+  /** The scroll, its lines two apart from `from` (RSProx 1140: a poem's from line 6, the completed note on line 7). */
+  function paper(player, title, lines, from = 10) {
     const sender = player.getPacketSender();
     for (let i = 5; i <= 18; i++) sender.sendString('', (PAPER_INTERFACE << 16) | i);
     sender.sendString(title, (PAPER_INTERFACE << 16) | 7);
-    lines.forEach((line, i) => sender.sendString(line, (PAPER_INTERFACE << 16) | (10 + i * 2)));
+    lines.forEach((line, i) => sender.sendString(line, (PAPER_INTERFACE << 16) | (from + i * 2)));
     player.setInterfaceId(PAPER_INTERFACE); sender.sendSubInterface(MAIN_MODAL, PAPER_INTERFACE, 0);
   }
 
@@ -312,6 +364,8 @@ module.exports = function tower(shared) {
       { type: 'line', speaker: 'Forebearer Janus', text: 'Survive.' },
       { type: 'line', speaker: 'Forebearer Janus', text: 'Speak to me when you are ready to start.' },
     ]));
+    // RSProx 1140: varbit 11171 is set as the first word put to the prince is continued.
+    if (DIRECTIONS.includes(text.replace(/\.$/, ''))) trigger(text, S.TRIAL_1, () => change(player, { translated: 1 }));
     trigger('Then let the trial commence.', S.TRIAL_2, () => startWaves(player));
     if (text.startsWith('Welcome to your third trial.')) {
       trigger(text, S.SURVIVED, () => transition(player, S.TRIAL_3, JANUS, V.THIRD, steps => steps.find(step => step.type === 'choice').options.find(option => option.text === 'Yes.').steps.slice(2)));
@@ -324,6 +378,11 @@ module.exports = function tower(shared) {
     const { player, stepId, step } = event;
     if (stepId === 'hod-tower-box') { event.handled = true; event.box = step?.items?.length ? { items: step.items } : { statement: true }; return; }
     if (!active(player)) return;
+    if (stepId === 'hod-translate') {
+      event.handled = true; event.end = true;
+      play(player, ITZLA, V.TRANSLATE, translations(player, true), active(player).itzla);
+      return;
+    }
     if (stepId === 'hod-phrase') {
       event.handled = true; event.end = true;
       if (!step?.words?.every((word, i) => word === state(player).phrase[i])) {
@@ -364,31 +423,48 @@ module.exports = function tower(shared) {
     if (index === 4) {
       advance(player, S.SURVIVED);
       scene.itzla?.getCombat().reset();
+      scene.itzla?.setNpcTransformationId(ITZLA_READY);
+      scene.itzla?.setEnabledOps(TALK_ONLY);
+      // Those on their knees stand up; whoever is still on his way back only walks there (RSProx 1695 ticks 3708 to 3713).
+      Scenes.later(scene, 3, () => { for (const npc of scene.brawlers?.flat() ?? []) if (npc?.__hodKneels) npc.performAnimation(new Animation(STAND)); });
       play(player, JANUS, V.SECOND_DONE);
       return;
     }
-    const ids = [[13773, 13774, 13773, 13774], [13774, 13776, 13773, 13775], [13777, 13776, 13773, 13778], [13775, 13778, 13777, 13776]][index];
-    const origins = [
-      [[1639,3226],[1640,3227],[1641,3227],[1642,3226]],
-      [[1645,3223],[1646,3222],[1646,3221],[1645,3220]],
-      [[1642,3217],[1641,3216],[1640,3216],[1639,3217]],
-      [[1637,3217],[1636,3218],[1636,3225],[1637,3226]],
-    ];
-    scene.janus.forceChat(['Brawlers attack!', "Don't go so easy on them this time, brawlers!", 'Conjurers, aid your brawlers!', 'Brawlers attack!'][index]);
-    scene.pending = ids.map((id, i) => ({ id, target: i % 2 === 0 ? player : scene.itzla, at: origins[index][i] }));
-    Scenes.later(scene, index === 0 ? 3 : 6, () => {
+    scene.janus.forceChat(SHOUTS[index]);
+    scene.pending = (scene.brawlers?.[index] ?? []).filter(Boolean).map((npc, i) => ({ npc, target: i % 2 === 0 ? player : scene.itzla }));
+    Scenes.later(scene, index === 0 ? 5 : 8, () => {
       if (active(player) !== scene) return;
+      if (index === 0) {
+        scene.itzla.setNpcTransformationId(ITZLA_FIGHTER);
+        scene.itzla.setEnabledOps(HEAL_ONLY);
+      }
       const count = index === 3 ? 4 : 2;
       for (let i = 0; i < count; i++) reinforce(scene);
     });
   }
 
+  /** A beaten brawler walks back to his post, and takes a knee there unless the trial is already won. */
+  function toPost(scene, npc, ticks = 12) {
+    const { at: [x, y], facing } = npc.__hodPost, { __hodTrial } = npc;
+    if (__hodTrial !== scene) return;
+    const tile = npc.getLocation();
+    if (ticks > 0 && (tile.getX() !== x || tile.getY() !== y)) {
+      if (!npc.getMovementQueue().isMovings()) Scenes.walk(npc, npc.__hodPost.at);
+      Scenes.later(scene, 1, () => toPost(scene, npc, ticks - 1));
+      return;
+    }
+    Scenes.face(npc, facing);
+    if (stage(scene.owner) !== S.TRIAL_2) return;
+    npc.__hodKneels = true;
+    npc.performAnimation(new Animation(TAKE_KNEE));
+  }
+
   function reinforce(scene) {
     const next = scene.pending.shift();
     if (!next) return;
-    const npc = Scenes.actor(scene, next.id, [...next.at, 2]);
-    if (!npc) return;
+    const { npc } = next;
     npc.__hodTrial = scene;
+    npc.setEnabledOps(ATTACK_ONLY);
     scene.fighters.add(npc);
     npc.getCombat().attack(next.target);
     if (next.target === scene.itzla) scene.itzla.getCombat().attack(npc);
@@ -431,7 +507,7 @@ module.exports = function tower(shared) {
     const npc = event.target ?? event.npc;
     const scene = active(player);
     if (!scene || scene.itzla !== npc || itemId !== BANDAGE || !held(player, BANDAGE)) return false;
-    player.getInventory().deleteNumber(BANDAGE, 1); npc.heal(18); npc.setNpcTransformationId(ITZLA_FIGHTER); return true;
+    player.getInventory().deleteNumber(BANDAGE, 1); npc.heal(18); return true;
   }
 
   function beforeDeath(event) {
@@ -443,8 +519,10 @@ module.exports = function tower(shared) {
     npc.getCombat().reset();
     if (npc.__hodTrial) {
       scene.fighters.delete(npc);
-      npc.performAnimation(new Animation(11558));
-      Scenes.later(scene, 2, () => Scenes.removeActor(scene, npc));
+      npc.setEnabledOps(0);
+      npc.performAnimation(new Animation(HIT));
+      for (const fighter of [scene.owner, scene.itzla]) if (fighter?.getCombat().getTarget() === npc) fighter.getCombat().reset();
+      Scenes.later(scene, 2, () => toPost(scene, npc));
       if (scene.pending.length) reinforce(scene);
       else if (!scene.fighters.size) wave(scene.owner, scene.wave + 1);
     } else if (npc.__hodCompanion) {

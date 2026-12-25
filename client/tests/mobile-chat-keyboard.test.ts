@@ -166,6 +166,9 @@ async function phoneChat(run: (phone: {
     change(value: string): void;
     /** Letters typed behind the field's text, as far as its maximum length lets the browser. */
     type(text: string): void;
+    /** The word a phone's keyboard is composing, letter by letter; `commit` ends it. */
+    compose(word: string): void;
+    commit(): void;
     enter(): void;
     frame(): void;
     field(): string;
@@ -201,6 +204,8 @@ async function phoneChat(run: (phone: {
                     if (edited() === 417) continue; // a search box keeps its text
                     if (line()) sent.push(line());
                     vars.set(edited(), "").set(5, 0);
+                } else if (edited() === 359 && vars.get(5) === 7 && !/\d/.test(String.fromCharCode(keyPressed))) {
+                    continue; // an amount takes digits only
                 } else if (isPrintableChar(keyPressed) && line().length < limit()) {
                     vars.set(edited(), line() + String.fromCharCode(keyPressed));
                 }
@@ -211,8 +216,23 @@ async function phoneChat(run: (phone: {
             input().value = value;
             input().dispatchEvent(new dom.window.Event("input"));
         };
+        const composition = (type: string) => input().dispatchEvent(new dom.window.CompositionEvent(type));
+        let composed: { before: string; field: string } | undefined;
         run({
             keyboard, vars, sent, line, frame, change,
+            compose: (word) => {
+                for (let i = 1; i <= word.length; i++) {
+                    // As in Chromium: a field changed in the middle of a word takes the whole word again.
+                    if (composed?.field !== input().value) {
+                        composed = { before: input().value, field: "" };
+                        composition("compositionstart");
+                    }
+                    change(composed!.before + word.slice(0, i));
+                    composed!.field = input().value;
+                    frame();
+                }
+            },
+            commit: () => { composed = undefined; composition("compositionend"); frame(); },
             edit: (value) => { change(value); frame(); },
             type: (text) => {
                 for (const char of text) {
@@ -355,4 +375,67 @@ test("the field follows a line the game changes without Enter", () => phoneChat(
     frame();
     edit("soun");
     assert.equal(line(), "soun");
+}));
+
+test("a word the phone's keyboard is composing is entered once", () => phoneChat(({ keyboard, vars, sent, type, change, compose, commit, enter, frame, field, line }) => {
+    // A comma the amount refuses, and digits composed after it.
+    vars.set(5, 7).set(216, 10);
+    keyboard.show("", 10);
+    type("1,");
+    compose("500");
+    commit();
+    assert.deepEqual([line(), field()], ["1500", "1500"]);
+
+    // The next word starts before the game has handled Enter; the amount's limit isn't the chat's.
+    enter();
+    compose("congratulations");
+    commit();
+    assert.deepEqual([sent, line(), field()], [["1500"], "congratulations", "congratulations"]);
+    enter();
+    compose("again");
+    commit();
+    assert.deepEqual([sent[1], line(), field()], ["congratulations", "again", "again"]);
+    enter();
+    frame();
+
+    // A whole message between two frames, and Enter in the middle of the next.
+    change("hi");
+    enter();
+    compose("yo");
+    enter();
+    frame();
+    assert.deepEqual([sent.slice(3), line(), field()], [["hi", "yo"], "", ""]);
+
+    // Enter leaves the word open, and the keyboard puts the next one in its place before the game sends it.
+    compose("bank");
+    enter();
+    compose("yew");
+    assert.deepEqual([sent.at(-1), line(), field()], ["bank", "yew", "yew"]);
+}));
+
+test("a word that is never finished doesn't stop the field from following the game's line", () => phoneChat(({ keyboard, vars, sent, compose, enter, frame, field, line }) => {
+    const cleared = (what: string) => {
+        vars.set(335, "");
+        frame();
+        assert.equal(field(), "", what);
+    };
+    keyboard.showFromGesture();
+    compose("hel");
+    enter();
+    frame();
+    assert.deepEqual([sent, field(), line()], [["hel"], "", ""], "Enter in the middle of a word");
+
+    compose("hel");
+    document.querySelector("input")!.blur();
+    cleared("the keyboard was closed");
+
+    keyboard.showFromGesture();
+    compose("hel");
+    keyboard.show("hel", 80);
+    cleared("a script opened it again");
+
+    compose("hel");
+    document.querySelector("input")!.remove();
+    keyboard.showFromGesture();
+    cleared("the field was replaced");
 }));

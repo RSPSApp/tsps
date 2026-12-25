@@ -32,8 +32,10 @@ export class MobileChatKeyboard {
     /** The field's text and the game's line when Enter was pressed, until the game has handled the key. */
     private entered = "";
     private enteredLine = "";
-    /** The game's line when it was last read. */
-    private seen = { prompt: false, text: "" };
+    /** The game's line when it was last read; no text while the field still has to start again from it. */
+    private seen: { prompt: boolean; text?: string } = { prompt: false };
+    /** The phone's keyboard is composing a word. Changing the field then could make it enter the word twice. */
+    private composing = false;
     /** True around the deliberate blur() in focusInput(true), so the blur handler does not reset. */
     private refocusing = false;
 
@@ -79,20 +81,22 @@ export class MobileChatKeyboard {
 
     private edit(text?: string, maxLength?: number): void {
         const input = this.ensureInput();
-        this.seen = this.gameLine();
-        input.value = text ?? this.seen.text;
+        const seen = this.seen = this.gameLine();
+        input.value = text ?? seen.text;
         const limit = maxLength ??
-            (this.seen.prompt ? this.deps.varManager.getVarcInt(OSM_LAST_KEYBOARD_LIMIT) : CHAT_MAX_LENGTH);
+            (seen.prompt ? this.deps.varManager.getVarcInt(OSM_LAST_KEYBOARD_LIMIT) : CHAT_MAX_LENGTH);
         if (limit > 0) input.maxLength = limit;
         else input.removeAttribute("maxlength");
         this.line = input.value;
         this.entered = this.enteredLine = "";
+        this.composing = false; // changing the field drops the word, without a compositionend
         this.open = true;
     }
 
     /**
      * Runs once the game has handled the keys. Where its line isn't what they should have left (Enter
-     * sent it, a prompt opened or closed, a letter was refused), the field starts again from that line.
+     * sent it, a prompt opened or closed, a letter was refused), the field starts again from that line,
+     * as soon as no word is being composed.
      */
     private followGameLine(): void {
         const input = this.input;
@@ -100,8 +104,11 @@ export class MobileChatKeyboard {
         const { prompt, text } = this.gameLine();
         const switched = prompt !== this.seen.prompt;
         if (switched || (text !== this.seen.text && (this.entered || text !== this.line))) {
-            this.edit();
-        } else if (this.entered) {
+            if (this.composing) this.seen.text = undefined;
+            else this.edit();
+            return;
+        }
+        if (this.entered) {
             // Enter left the line as it was, as in a search box.
             this.line = this.enteredLine + this.line;
             this.entered = this.enteredLine = "";
@@ -113,7 +120,10 @@ export class MobileChatKeyboard {
     /** Sends the keys that turn the game's line into the field's text, wherever it was edited. */
     private sendEdit(input: HTMLInputElement): void {
         // After Enter only new letters count: a correction would edit a message that is already sent.
-        if (!input.value.startsWith(this.entered)) return;
+        if (!input.value.startsWith(this.entered)) {
+            this.composing = false; // none of this word was sent, so the keyboard may enter it again
+            return;
+        }
         // Characters the line can't take, or has no room for, never got there: no Backspace for them.
         const taken = Array.from(input.value.slice(this.entered.length))
             .filter((char) => isPrintableChar(char.charCodeAt(0))).join("");
@@ -185,11 +195,17 @@ export class MobileChatKeyboard {
                 this.entered = input.value;
                 this.enteredLine += this.line;
                 this.line = "";
+                // Enter ends the word, and the sent text takes no room from what is typed next.
+                this.composing = false;
+                input.removeAttribute("maxlength");
             }
         });
+        input.addEventListener("compositionstart", () => { this.composing = true; });
+        input.addEventListener("compositionend", () => { this.composing = false; });
         // iOS's Done blurs the input without running hide(); reset the toggle's varc so the next
         // tap on a search field still counts as "will show" rather than "will close".
         input.addEventListener("blur", () => {
+            this.composing = false;
             if (!this.refocusing) this.deps.varManager.setVarcInt(OSM_CHAT_KEYBOARD, 0);
         });
         document.body.appendChild(input);

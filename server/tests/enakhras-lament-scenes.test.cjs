@@ -111,10 +111,10 @@ test('a logout on the way down wakes the player in the temple at their next logi
   }
 });
 
-test('an old save whose head is on the statue but whose player never fell wakes in the temple', (t) => {
+test('an old save whose head is on the statue but whose player never fell has the temple open, and stays put', (t) => {
   const f = h.actor(t, { stage: 9, at: STATUE, attributes: { ...PROMISED, [BITS]: HEAD_PLACED } });
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
-  assert.deepEqual([h.stage(f), where(f)], [10, ARRIVAL]);
+  assert.deepEqual([h.stage(f), where(f), f.player.getPacketSender().getVarbit(1599)], [10, STATUE, 1], 'its east entrance');
 });
 
 test('a player moved or killed on the way down stays there, free, with the temple open to them', async (t) => {

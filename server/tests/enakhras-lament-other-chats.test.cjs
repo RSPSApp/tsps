@@ -5,10 +5,11 @@
 const assert = require('node:assert/strict');
 require('./helpers/clean-hook-log.cjs');
 const { after, before, test } = require('node:test');
-const { h, where, each } = require('./helpers/enakhras-lament-exits.cjs');
+const { h, LUMBRIDGE, where, moveTo, each, logout } = require('./helpers/enakhras-lament-exits.cjs');
 const { Q, FREED, BUSY, WALL_PLACED, I, SCENES, setup, started, castCrumble, sent, held, amount, chat, items, useOn, assertFree } = require('./helpers/enakhras-lament-scenes.cjs');
 const temple = require('./enakhras-lament-temple.cjs');
 
+const HEAD_PLACED = 1 << 12, ARRIVAL = [3128, 9326, 0];
 const LOOPING = new Set([1252, 3094, 3103]);
 
 before(setup);
@@ -179,4 +180,27 @@ test('the completion waits behind a chat opened after the last scene, and comes 
     h.ticks(f, 2);
     assert.deepEqual([h.stage(f), f.player.getInterfaceId()], [20, 153], `${kind}: the scroll`);
   }
+});
+
+test('a login moves only one who still stands where they fell from', async (t) => {
+  const { at, attributes } = SCENES['the fall'];
+  for (const [label, tile] of [['where they fell from', null], ['the tile beside it', [at[0] + 1, at[1], at[2]]], ['Lumbridge', LUMBRIDGE]]) {
+    const f = await started(t, SCENES['the fall']);
+    const fell = where(f);
+    h.ticks(f, 5);
+    logout(f);
+    if (tile) moveTo(f, tile);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.deepEqual([h.stage(f), where(f)], [10, tile ?? ARRIVAL], `${label}: from ${fell}`);
+    h.ticks(f, 3);
+    assert.deepEqual(where(f), tile ?? ARRIVAL, label);
+    // And once: a later login leaves them alone.
+    moveTo(f, at);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    assert.deepEqual(where(f), at, label);
+  }
+  const old = h.actor(t, { stage: 9, at, attributes: { ...attributes, [`${Q}bits`]: HEAD_PLACED } });
+  h.PM.emitPlayerLogin({ player: old.player, username: old.player.getUsername() });
+  assert.deepEqual([h.stage(old), where(old)], [10, at], 'a save older than the scene: the temple is open, and they walk');
+  assert.equal(sent(old, 1599), 1, 'by its east entrance');
 });

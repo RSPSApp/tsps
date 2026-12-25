@@ -7,7 +7,7 @@
  * Only the last line carries "Click here to continue"; the player is held until it is continued.
  *
  * The head is gone from the first tick, so nothing leaves the quest without it: a logout, a death or a move ends the
- * scene with the player in the temple's stage, and a login puts them where the fall would have.
+ * scene with the player in the temple's stage, and a login on the tile they fell from puts them where the fall would have.
  * The player is let go on the tick they are moved, when another chat opens, and when the last line closes by any other
  * way than its continue.
  */
@@ -16,6 +16,8 @@ const { died } = require("../../world/Landing.js");
 const { createSceneChat } = require("./SceneChat.EnakhrasLament");
 
 const PAGE = "Enakhra's Lament";
+/** The tile the player falls from, for as long as the fall is not over. */
+const FROM_ATTRIBUTE = "quest.enakhras_lament.fall-from";
 const VARIANT = "starting-out-using-the-head-on-the-statue-after-confirming-it-with-lazim";
 const PUSH_ANIMATION = 810; // human_push
 const FALL_ANIMATION = 3094; // enakh_fall_hole
@@ -83,6 +85,7 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
       }
       case "land":
         state.fallen = true;
+        player.setAttribute(FROM_ATTRIBUTE, null);
         landed(player);
         player.moveTo(new Location(...arrival));
         return Scenes.fade(player, false);
@@ -103,6 +106,7 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
     Scenes.cancel(player);
     state.chat.close();
     if (!seen && state.animated && !died(player)) player.performAnimation(new Animation(-1));
+    player.setAttribute(FROM_ATTRIBUTE, null);
     if (!state.fallen) {
       landed(player);
       Scenes.closeFade(player);
@@ -128,6 +132,7 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
     const from = player.getLocation().clone();
     const state = { lazim, lines: lines(), from, chat: createSceneChat(player), animated: false, fallen: false, awake: false };
     playing.set(player, state);
+    player.setAttribute(FROM_ATTRIBUTE, [from.getX(), from.getY(), from.getZ()]);
     player.getPacketSender().sendInterfaceRemoval(); // Lazim's approval, whose continue this is
     hold(player, true);
     step(player, state, 0);
@@ -140,12 +145,18 @@ function createFallScene(api, { ground, landed, arrival, statue }) {
     Scenes.cancel(player);
   }
 
-  /** A save made between the head and the temple (this scene's, or an older one's closed chat). */
+  /**
+   * A save made between the head and the temple (this scene's, or an older one's closed chat). Only one still on the tile
+   * they fell from is moved: the others have the temple's stage, and its east entrance.
+   */
   function wakeUp(player) {
+    const from = player.getAttribute(FROM_ATTRIBUTE);
+    player.setAttribute(FROM_ATTRIBUTE, null);
     landed(player);
-    player.moveTo(new Location(...arrival));
+    if (Array.isArray(from) && player.getLocation().equals(new Location(...from))) player.moveTo(new Location(...arrival));
   }
 
+  api.persistAttribute(FROM_ATTRIBUTE, null, { boundToPlace: true });
   holdSceneClicks(api, (player) => playing.has(player), end);
   api.onCustomEvent("player:death-held", ({ player }) => end(player));
 

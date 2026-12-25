@@ -332,6 +332,34 @@ test("a lens made after the quest takes varbit 1532 from 6 back to 4, as on rspr
   });
 });
 
+test("the lens While Guthix Sleeps asks for is made the same way, whatever its stage there", async () => {
+  for (const guthix of [250, 260, 319]) for (const [stage, serum, left] of [[70, 3, 4], [70, 5, 5], [80, 6, 6], [150, 6, 6], [160, 6, 4]]) await each(async (t) => {
+    const f = await open(t, { stage, serum, npc: "BETTY", items: () => [I.PINK_DYE, I.LANTERN_LENS] }, { begin: false });
+    const sender = f.player.getPacketSender(), sounds = [], sendSound = sender.sendSound;
+    sender.sendVarbit(1532, serum);
+    h.quest("while_guthix_sleeps").setStage(f.player, guthix);
+    sender.sendSound = function (id, ...rest) { sounds.push(id); return sendSound.call(this, id, ...rest); };
+    await used(f, I.PINK_DYE, { kind: "inventory", slot: slotOf(f, I.LANTERN_LENS) });
+    assert.deepEqual(texts(await play(f)), ["You use your dye to make a rose-tinted lens."], `${guthix}, ${stage}`);
+    assert.deepEqual([f.player.getAttribute(T.SERUM), sender.getVarbit(1532)], [left, left], `${guthix}, ${stage}`);
+    assert.ok(sounds.includes(2392), `sounds: ${sounds}`);
+    assert.deepEqual([amount(f, I.ROSE_TINTED_LENS), amount(f, I.PINK_DYE), amount(f, I.LANTERN_LENS)], [1, 0, 0]);
+  });
+});
+
+test("the lens While Guthix Sleeps asks for is made without a word before this quest is that far, and moves nothing in it", async () => {
+  for (const guthix of [250, 260, 319]) for (const stage of [0, 10, 20, 30, 40, 50, 60]) await each(async (t) => {
+    const f = await open(t, { stage, npc: "BETTY", items: () => [I.PINK_DYE, I.LANTERN_LENS] }, { begin: false });
+    const what = `${guthix}, ${stage}`, wgs = h.quest("while_guthix_sleeps");
+    wgs.setStage(f.player, guthix);
+    await used(f, I.PINK_DYE, { kind: "inventory", slot: slotOf(f, I.LANTERN_LENS) });
+    assert.deepEqual(await play(f), [], what);
+    assert.deepEqual([amount(f, I.ROSE_TINTED_LENS), amount(f, I.PINK_DYE), amount(f, I.LANTERN_LENS)], [1, 0, 0], what);
+    assert.ok(!messages(f).includes("Nothing interesting happens."), what);
+    assert.deepEqual([h.stage(f), Number(f.player.getAttribute(T.SERUM)) || 0, f.player.getPacketSender().getVarbit(1532) || 0, wgs.getStage(f.player)], [stage, 0, 0, guthix], what);
+  });
+});
+
 // --- The reward scroll (t9032) ---
 
 test("the reward scroll shows the sandy hand at zoom 400, at (78,128)", async (t) => {

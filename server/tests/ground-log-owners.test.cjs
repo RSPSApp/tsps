@@ -173,7 +173,9 @@ test("the lighting ends when somebody takes the logs, though others lie there", 
   assert.deepEqual([xp(f) - from, logs(), fires().length], [0, [left], 0]);
 });
 
-const ashes = () => core.World.getItems().filter((stack) => stack.getItem().getId() === I.ASHES && !stack.isPendingRemoval());
+/** The ashes of these players; the fires that earlier tests took away leave theirs whenever their time is up. */
+const ashes = (...players) => core.World.getItems().filter((stack) => stack.getItem().getId() === I.ASHES && !stack.isPendingRemoval()
+  && players.some((f) => f.player.getUsername() === stack.getOwner()));
 /** Lights a log from the inventory on the tile and lets the fire burn out. */
 async function burn(f) {
   f.player.setLocation(new core.Location(...TILE));
@@ -189,8 +191,8 @@ test("a fire leaves its player ashes to take, also where another player's lie", 
   t.after(clearFires);
   const owner = player(t);
   await burn(owner);
-  const [theirs] = ashes();
-  assert.deepEqual(ashes().map((stack) => stack.getOwner()), [owner.player.getUsername()]);
+  const [theirs] = ashes(owner);
+  assert.deepEqual(ashes(owner).map((stack) => stack.getOwner()), [owner.player.getUsername()]);
   for (let i = 0; i < 101; i++) {
     core.World.processCycle++;
     core.ItemOnGroundManager.process();
@@ -200,9 +202,9 @@ test("a fire leaves its player ashes to take, also where another player's lie", 
     assert.ok(core.ItemOnGroundManager.canSee(f.player, theirs), "everybody sees the first player's by now");
     await burn(f);
     await burn(f);
-    assert.deepEqual(ashes().map((stack) => stack.getOwner()), [owner.player.getUsername(), f.player.getUsername()], "one of their own, however often they light a fire there");
+    assert.deepEqual(ashes(owner, f).map((stack) => stack.getOwner()), [owner.player.getUsername(), f.player.getUsername()], "one of their own, however often they light a fire there");
     await h.dispatch(f, { type: "ground_item_action", itemId: I.ASHES, x: TILE[0], y: TILE[1], option: "Take" });
     h.ticks(f, 4);
-    assert.deepEqual([f.player.getInventory().getAmount(I.ASHES), ashes()], [1, [theirs]], mode ?? "ordinary");
+    assert.deepEqual([f.player.getInventory().getAmount(I.ASHES), ashes(owner, f)], [1, [theirs]], mode ?? "ordinary");
   }
 });

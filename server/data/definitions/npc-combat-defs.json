@@ -42,6 +42,7 @@
     "87": {"name": "Ghost", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},
     "91": {"name": "Ghost", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},
     "92": {"name": "Ghost", "anims": {"attack": 5532, "block": 5533, "death": 5534, "spawn": 5530, "walk": 5531}},
+    "4987": {"name": "Chronozon", "deathTicks": 6, "$comment": "rsprox.com 8a4df274 ticks 2829-2835, 4e067f43 ticks 4296-4302: demon_death_greater, then his going and his ashes. Other demons with the sequence take 5."},
     "100": {"name": "Rock Crab", "anims": {"attack": 1312, "block": 1313, "death": 1314}, "sounds": {"death": 719}},
     "102": {"name": "Rock Crab", "anims": {"attack": 1312, "block": 1313, "death": 1314}, "sounds": {"death": 722}},
     "157": {"name": "Combat stone", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},

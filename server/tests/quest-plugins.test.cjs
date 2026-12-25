@@ -88,6 +88,7 @@ function mockApi() {
     playerBeforeDeath: [],
     npcBeforeDeath: [],
     npcDeath: [],
+    npcDeathAnimation: [],
     npcHitModify: [],
     combatHitRoll: [],
     canBankItem: [],
@@ -119,6 +120,7 @@ function mockApi() {
     onPlayerBeforeDeath: h => handlers.playerBeforeDeath.push(h),
     onNpcBeforeDeath: h => handlers.npcBeforeDeath.push(h),
     onNpcDeath: h => handlers.npcDeath.push(h),
+    onNpcDeathAnimation: h => handlers.npcDeathAnimation.push(h),
     onNpcHitModify: (h) => handlers.npcHitModify.push(h),
     onCombatHitRoll: h => handlers.combatHitRoll.push(h),
     onCanBankItem: h => handlers.canBankItem.push(h),
@@ -373,7 +375,9 @@ test('Family Crest brothers swap gauntlets for free or 25,000 coins, and Chronoz
   assert.equal(beforeDeath(), true, 'Chronozon heals when nobody has damage credit');
 
   const award = killer => {
-    for (const handler of handlers.npcDeath) handler({ killer, npcId: NpcIdentifiers.CHRONOZON });
+    creditedKiller = killer;
+    if (beforeDeath()) return;
+    for (const handler of handlers.npcDeathAnimation) handler({ npc, npcId: NpcIdentifiers.CHRONOZON, location: { x: 3089, y: 9934, z: 0 } });
   };
   award(other);
   assert.equal(items.get(Items.CREST_PART_3) ?? 0, 0, 'a new killer selected at death still needs all four blasts');

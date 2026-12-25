@@ -338,3 +338,113 @@ test("8a4df274 t2952, 4e067f43 t4419: jingle 152, and the gauntlets on the scrol
   assert.deepEqual(f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === model).map((c) => c.args), [[model, I.STEEL_GAUNTLETS, 400]]);
   assert.deepEqual(places.filter(([uid]) => uid === model), [[model, 73, 128]]);
 });
+
+// --- Chronozon -----------------------------------------------------------------------------------------
+
+const BLASTS = ["Wind Blast", "Water Blast", "Earth Blast", "Fire Blast"];
+
+/** World ticks with combat in them, in World.process's order: tasks, clicks, combat around the movement, hits. */
+function fight(f, npc, ticks) {
+  const { World, TaskManager } = h.core, combat = f.player.getCombat();
+  for (let i = 0; i < ticks; i++) {
+    f.tick++;
+    World.processCycle++;
+    TaskManager.process();
+    f.connection.processTurnPackets();
+    combat.preMovementProcess();
+    f.player.getMovementQueue().process();
+    combat.postMovementProcess();
+    if (npc.isRegistered()) npc.process();
+    HitQueue.processAll(World.processCycle);
+    f.player.getSession().flushClient(World.processCycle);
+    f.player.resetUpdating();
+  }
+}
+async function cast(f, npc, name) {
+  const spell = h.core.CombatSpells.getCombatSpellByName(name), widget = h.core.CacheDefinitions.getSpellByName(name);
+  for (const rune of spell.itemsRequired(f.player)) f.player.getInventory().add(rune.clone(), false);
+  await f.connection.dispatch([{ type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: widget.widgetId, spellChild: -1, spellItemId: widget.itemId }]);
+  f.connection.processTurnPackets();
+}
+/** Casts each Blast at him, every one hitting for real damage. */
+async function weaken(t, f, npc, names = BLASTS) {
+  const accurate = t.mock.method(h.core.PendingHit.prototype, "isAccurate", () => true);
+  const damage = t.mock.method(h.core.PendingHit.prototype, "getTotalDamage", () => 5);
+  for (const name of names) {
+    clear(f);
+    await cast(f, npc, name);
+    for (let i = 0; i < 12 && !texts(f).includes("Chronozon weakens..."); i++) fight(f, npc, 1);
+    assert.ok(texts(f).includes("Chronozon weakens..."), name);
+    fight(f, npc, 5);
+  }
+  accurate.mock.restore();
+  damage.mock.restore();
+  f.player.getCombat().reset();
+}
+/** His last hit points go to a hit through his real hit queue, as he stands still; the kill is the player's. */
+function finish(f, npc) {
+  npc.getMovementQueue().setBlockMovement(true).reset();
+  fight(f, npc, 4);
+  npc.setHitpoints(1);
+  npc.getCombat().getHitQueue().addPendingHit(new h.core.PendingHit(f.player, npc, h.core.CombatFactory.MELEE_COMBAT,
+    { delay: 0, damage: 5, rollAccuracy: false, experience: false, handleAfterHitEffects: false }), 0);
+  fight(f, npc, 1);
+}
+/** A player who has cured Johnathon, and Chronozon. */
+function lair(t, { stage = S.CURED, items = [], at = [3089, 9938, 0] } = {}) {
+  const f = actor(t, { at, stage, items, level: 99 });
+  f.player.setHitpoints(990);
+  const npc = h.spawn(f, ...NPC.CHRONOZON);
+  h.tick(f);
+  return { f, npc };
+}
+/** Taken out of the world (World.process empties the queue). */
+const gone = (npc) => h.core.World.getRemoveNPCQueue().includes(npc);
+const ground = (f, id) => h.core.World.getItems().filter((item) => item.getOwner() === f.player.getUsername() && item.getItem().getId() === id
+  && !item.isPendingRemoval());
+
+test("8a4df274 t2828-2835, 4e067f43 t4295-4302: Johnathon's piece the tick he starts to die, his ashes and his going six ticks later", async (t) => {
+  const { f, npc } = lair(t);
+  await weaken(t, f, npc);
+  finish(f, npc);
+  assert.deepEqual([ground(f, I.CREST_PART_3).length, npc.getAnimation()?.getId() === 68], [0, false], "the hit's own tick (t2828)");
+  clear(f);
+  fight(f, npc, 1);
+  assert.equal(npc.getAnimation()?.getId(), 68, "demon_death_greater (t2829)");
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendSoundEffect").map((c) => c.args[0]), [398], "black_demon_death with it");
+  const [piece, ...more] = ground(f, I.CREST_PART_3);
+  assert.ok(piece, "the piece with it");
+  assert.equal(more.length, 0);
+  assert.deepEqual([piece.getPosition().getX(), piece.getPosition().getY()], [npc.getLocation().getX(), npc.getLocation().getY()], "on his own tile");
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const timing = ItemOnGroundManager.getTiming(piece);
+  assert.deepEqual([timing.privateUntilTick, timing.expiresTick - timing.createdTick], [0, 200], "neverturnpublic, despawn=200");
+  fight(f, npc, 5);
+  assert.deepEqual([ground(f, I.VILE_ASHES).length, gone(npc)], [0, false], "five ticks on");
+  fight(f, npc, 1);
+  assert.deepEqual([ground(f, I.VILE_ASHES).length, ground(f, I.CREST_PART_3).length, gone(npc)], [1, 1, true], "six ticks on (t2835)");
+});
+
+test("the piece is owed only from Johnathon's cure to the crest: no piece at his fall otherwise", async (t) => {
+  for (const [why, options] of [["before the cure", { stage: S.JOHNATHON }], ["after the quest", { stage: S.COMPLETE }], ["carried", { items: [781] }], ["the crest made", { items: [782] }]]) {
+    const { f, npc } = lair(t, options);
+    await weaken(t, f, npc);
+    finish(f, npc);
+    fight(f, npc, 7);
+    assert.ok(gone(npc), why);
+    assert.deepEqual([ground(f, I.CREST_PART_3).length, ground(f, I.VILE_ASHES).length], [0, 1], why);
+  }
+});
+
+test("the Blasts count for the life of his they hit: a new Chronozon needs all four again", async (t) => {
+  const { f, npc } = lair(t);
+  await weaken(t, f, npc);
+  h.core.World.getNpcs().remove(npc);
+  const next = h.spawn(f, ...NPC.CHRONOZON);
+  h.tick(f);
+  finish(f, next);
+  clear(f);
+  fight(f, next, 1);
+  assert.equal(next.getHitpoints(), next.getMaxHitpoints(), "back to full");
+  assert.deepEqual(texts(f), ["Chronozon regenerates..."]);
+});

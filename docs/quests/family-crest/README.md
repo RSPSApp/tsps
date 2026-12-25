@@ -73,6 +73,10 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
   has to be hit for actual damage; every recorded cast did damage). Short of all four, the hit that empties his health bar is followed by
   "Chronozon regenerates..." the next tick and full health (2477 -> 2478). The Wiki: he dies once each of
   the four Blast spells has hit him.
+- **His fall**: `demon_death_greater` and `black_demon_death` (398) the tick after the last hit, Johnathon's piece on his tile
+  on that same tick, and six ticks later he goes and leaves his vile ashes (rsprox.com 8a4df274 ticks 2828-2835, 4e067f43
+  4295-4302, 969d5633 10368-10375). The piece is the killer's for good and lies for 200 ticks. **Ours:** the Blasts count for the
+  life of his they hit.
 - **The Witchaven Dungeon** (1210-1356): "This door is locked." from a door the levers keep shut; a lever pull
   is `macro_lever_switch_up`/`_down`, synth 2400, the lever's other loc and "The lever is now up."/"down.".
   An open door swaps to `inviswall` on the doorway and its leaf one tile on, turned a quarter
@@ -96,8 +100,6 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
 
 ## Recorded differences and Ours
 
-- Live drops Johnathon's piece the tick Chronozon starts dying (2897) and the vile ashes six ticks later
-  (2903); here both come from the drop table at the drop.
 - The lever and door clicks resolve on arrival; live answers one tick later (1215 -> 1217).
 - **Ours:** Caleb's "Good luck with that then." (never picked on live) is the player saying it and the talk
   ending.

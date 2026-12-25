@@ -93,7 +93,10 @@ module.exports = function registerFamilyCrestQuest(api) {
     [1177, "earth"],
     [1181, "fire"],
   ]);
-  const weakenedByPlayer = new WeakMap();
+  /** Chronozon -> the Blast elements each player has hit him with in this life of his. */
+  const weakened = new WeakMap();
+  /** Chronozon, dying -> whose kill it is, and once Johnathon's piece is down, whose piece it is. */
+  const slainBy = new WeakMap(), pieceLaidFor = new WeakMap();
 
   const GAUNTLET_CHANGE_COST = 25000;
   const STEEL_GAUNTLETS = ItemIdentifiers.STEEL_GAUNTLETS;
@@ -493,23 +496,36 @@ module.exports = function registerFamilyCrestQuest(api) {
     request.extraOreId = ItemIdentifiers.GOLD_ORE;
   }
 
+  /** Whether Chronozon still owes the player Johnathon's piece. One left on the ground doesn't count: he drops another. */
+  const needsJohnathonsPiece = (player) => quest.getStage(player) === STAGE_CURED_JOHNATHON
+    && !owns(player, JOHNATHON_CREST) && !owns(player, FAMILY_CREST);
+
   /**
-   * The canonical monster-drop table supplies Johnathon's piece, only when it is still needed. Live lays it down as the
-   * killer's for good, for 200 ticks (rsprox_transcripts/242/912170.txt tick 10369, 242/930066.txt tick 2897,
-   * 243/923999.txt tick 4296: obj_add_specific despawn=200, ownership=self, neverturnpublic=true).
+   * Johnathon's piece lies there on the tick Chronozon starts to die, six ticks before his ashes, the killer's for good and
+   * for 200 ticks (8a4df274 t2829, 4e067f43 t4296: obj_add_specific despawn=200, ownership=self, neverturnpublic=true on
+   * the tick of demon_death_greater; his ashes and his going at t2835, t4302).
    */
-  function filterChronozonDrops({ player, npcId, drops }) {
+  function layJohnathonsPiece({ npc, npcId, location }) {
+    if (npcId !== NpcIdentifiers.CHRONOZON) return;
+    const killer = slainBy.get(npc);
+    slainBy.delete(npc);
+    weakened.delete(npc);
+    if (!killer?.isRegistered?.() || !needsJohnathonsPiece(killer)) return;
+    const { Item, Location } = api.core;
+    api.getItemOnGroundManager().registerLocation(killer, new Item(JOHNATHON_CREST, 1), new Location(location.x, location.y, location.z),
+      npc.getPrivateArea(), { goesGlobal: false, despawnDelay: CREST_DROP_DESPAWN_TICKS, loot: true });
+    pieceLaidFor.set(npc, killer);
+  }
+
+  /** The drop table has the piece as well: it stays there only for a killer who needs it and has not had it at the fall. */
+  function filterChronozonDrops({ player, npc, npcId, drops }) {
     if (npcId !== NpcIdentifiers.CHRONOZON || !player) return;
-    const needed = quest.getStage(player) === STAGE_CURED_JOHNATHON && !owns(player, JOHNATHON_CREST) && !owns(player, FAMILY_CREST);
+    const needed = pieceLaidFor.get(npc) !== player && needsJohnathonsPiece(player);
     for (let index = drops.length - 1; index >= 0; index--) {
       if (drops[index].itemId !== JOHNATHON_CREST) continue;
       if (needed) drops[index].ground = { ...drops[index].ground, goesGlobal: false, despawnDelay: CREST_DROP_DESPAWN_TICKS };
       else drops.splice(index, 1);
     }
-  }
-
-  function handleNpcDeath({ killer, npcId }) {
-    if (killer && npcId === NpcIdentifiers.CHRONOZON) weakenedByPlayer.delete(killer);
   }
 
   /** The box a message step of these conversations is drawn as (live: messagebox, objectbox or objectbox_double). */
@@ -671,12 +687,9 @@ module.exports = function registerFamilyCrestQuest(api) {
     const player = attacker.getAsPlayer();
     const element = BLAST_SPELL_ELEMENTS.get(hit.getSpell?.()?.spellId?.());
     if (!element) return;
-    let weakened = weakenedByPlayer.get(player);
-    if (!weakened) {
-      weakened = new Set();
-      weakenedByPlayer.set(player, weakened);
-    }
-    weakened.add(element);
+    if (!weakened.has(npc)) weakened.set(npc, new WeakMap());
+    const byPlayer = weakened.get(npc);
+    byPlayer.set(player, (byPlayer.get(player) ?? new Set()).add(element));
   }
 
   /**
@@ -687,7 +700,10 @@ module.exports = function registerFamilyCrestQuest(api) {
     const { npc } = event;
     if (npc?.getId?.() !== NpcIdentifiers.CHRONOZON) return;
     const killer = npc.getCombat?.()?.getKiller?.(false);
-    if (killer && weakenedByPlayer.get(killer)?.size >= BLAST_SPELL_ELEMENTS.size) return;
+    if (killer && weakened.get(npc)?.get(killer)?.size >= BLAST_SPELL_ELEMENTS.size) {
+      slainBy.set(npc, killer);
+      return;
+    }
     event.preventDeath = true;
     npc.setHitpoints(npc.getDefinition().getHitpoints());
     npc.getCombat?.()?.reset?.();
@@ -752,7 +768,7 @@ module.exports = function registerFamilyCrestQuest(api) {
   api.onCustomEvent("combat:hit-queued", handleHitQueued);
   api.onNpcHitModify(handleNpcHitModify);
   api.onNpcBeforeDeath(keepChronozonUp);
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeathAnimation(layJohnathonsPiece);
   api.onCustomEvent("npc-drops:roll", filterChronozonDrops);
   api.onPlayerLogin(handleLogin);
   require("./WitchavenPuzzle.FamilyCrest").attach(api);

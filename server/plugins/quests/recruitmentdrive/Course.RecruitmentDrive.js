@@ -37,6 +37,12 @@ const TIFFY_TILE = [2997, 3373];
 const BESIDE_TIFFY = [2997, 3374];
 const GROUNDS = { minX: 2430, maxX: 2500, minY: 4925, maxY: 4990 };
 
+/**
+ * From the landing by Sir Tiffy to his words after a lost test. Recorded: 1 (rsprox.com 832af650e6ca474db5aba69fa37c5778), 2
+ * (413f63545a9a43f68cd884ee46c17681) and 3 (cd5654f32362481cac615a4c7fd8620f, ad0018857ebc4cc8ad7bc0c3120f697b); the capture had 5.
+ */
+const FAIL_SPEECH_TICKS = 2;
+
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
 const FADE_SCRIPT = 948;
@@ -455,7 +461,7 @@ module.exports = function createCourse(api, hooks) {
   function returnToTiffy(player, faded) {
     clearVarbits(player);
     putByTiffy(player);
-    tiffySpeaks(player, 5, () => {
+    tiffySpeaks(player, FAIL_SPEECH_TICKS, () => {
       if (faded) fade(player, false);
       settleAfter(player, () => {
         startTranscript(api, player, hooks.tiffyNpcId, PAGE, hooks.tiffyFailVariant, undefined, null, { scoped: true });

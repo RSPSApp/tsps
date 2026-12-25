@@ -194,6 +194,15 @@ function intoGrounds(f, order) {
   ticks(f, 2);
 }
 
+/** His words after a lost test: 1 to 3 ticks after the landing in the recordings (832a, 413f, cd56, ad00). */
+function untilTiffy(f) {
+  for (let i = 1; i <= 3; i++) {
+    tick(f);
+    if (shown(f)) return;
+  }
+  assert.fail("he says nothing within 3 ticks");
+}
+
 test("a run is five of the seven rooms, Sir Kuam's always among them", () => {
   for (let seed = 1; seed <= 200; seed++) {
     let x = seed;
@@ -287,7 +296,7 @@ test("Sir Ren: the lock spells the clue's word; a wrong word fails, held 3 ticks
   assert.deepEqual(at(f), FALADOR_RETURN.slice(0, 2));
   assert.equal(varbit(f, 666), 0);
   assert.equal(varbit(f, 667), 0);
-  ticks(f, 5);
+  untilTiffy(f);
   assert.equal(shown(f).text, "Oh, jolly bad luck, what? Not quite the brainbox you thought you were, eh?");
   assert.equal(drive().course.run(f.player), null);
 });
@@ -560,7 +569,7 @@ test("Sir Spishyus: the chicken left with the grain eats it nine ticks after the
   assert.equal(g.messages.at(-1).text, "Congratulations! You have solved this room's puzzle!");
 });
 
-test("the entrance portal quits: YES moves the player by Sir Tiffy the tick after, his failure lines 5 later (ticks 1779-1786)", async (t) => {
+test("the entrance portal quits: YES moves the player by Sir Tiffy the tick after, his failure lines after that (ticks 1779-1786)", async (t) => {
   const f = actor(t);
   intoGrounds(f, [ROOM.cheevers, ROOM.kuam, ROOM.table, ROOM.ren, ROOM.hynn]);
   await finishChat(f);
@@ -572,7 +581,7 @@ test("the entrance portal quits: YES moves the player by Sir Tiffy the tick afte
   tick(f);
   assert.deepEqual(at(f), FALADOR_RETURN.slice(0, 2));
   assert.equal(f.player.getInventory().getAmount(5605), 0, "the room's items are taken");
-  ticks(f, 5);
+  untilTiffy(f);
   assert.equal(shown(f).text, "Oh, jolly bad luck, what? Not quite the brainbox you thought you were, eh?");
   assert.ok(f.tick - chose <= 7);
 });

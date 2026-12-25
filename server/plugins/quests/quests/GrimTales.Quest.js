@@ -59,6 +59,7 @@
  */
 module.exports = function registerGrimTalesQuest(api) {
   const {
+    CountdownTask,
     Equipment,
     GameObject,
     ItemDefinition,
@@ -68,9 +69,11 @@ module.exports = function registerGrimTalesQuest(api) {
     ObjectIdentifiers,
     ObjectManager,
     Skill,
+    TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
+  const { taken } = require("../../world/Landing");
 
   const PAGE = "Grim Tales";
 
@@ -212,7 +215,8 @@ module.exports = function registerGrimTalesQuest(api) {
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
 
   /** The room with the mouse hole in the witch's house, on the ground floor: its six tiles between its two doors. */
-  const MOUSE_HOLE_ROOM = { minX: 2901, maxX: 2903, minY: 3466, maxY: 3467 };
+  const MOUSE_HOLE_ROOM = { minX: 2901, maxX: 2903, minY: 3466, maxY: 3467, levels: [0] };
+  const AURA_MESSAGE_ID = "L8_Hq5"; // "You sense a strange magical aura around you as you enter this room."
 
   // Piano: the wiki tune is E F E D C (right hand), then A E G A (left hand).
   const PIANO_TUNE = ["upper-e", "upper-f", "upper-e", "upper-d", "upper-c", "a", "e", "g", "a"];
@@ -1039,6 +1043,20 @@ module.exports = function registerGrimTalesQuest(api) {
     return request.cats.some((cat) => cat.npc) ? "Being mouse-sized with a cat around may not be such a good idea..." : null;
   }
 
+  /**
+   * The line of the room with the mouse hole, a tick after the step in, on each entry (rsprox.com fa746e61c0834004a78ca44d04ed3a17,
+   * revision 243, normal world 512, tick 11019, grim_quest 10) and after the quest too (rsprox.net 3246, revision 233, normal world
+   * 367, ticks 5480 and 5879, grim_quest 60). It doesn't come to someone still on Witch's House, who can't have started this quest
+   * (rsprox.com ef3ac9a6ee9245f6afdce40dcc6918ac, revision 243, normal world 388, in at ticks 402, 437 and 882). Ours: it starts
+   * with the quest, a login in the room counts as an entry, and the return from the potion's scene of someone who dies or teleports
+   * doesn't.
+   */
+  function enterMouseHoleRoom({ player }) {
+    if (quest.getStage(player) < STAGE_STARTED || taken(player)) return;
+    const message = pageMessage(AURA_MESSAGE_ID);
+    if (message) TaskManager.submit(new CountdownTask(player, 1, () => player.sendMessage(message)));
+  }
+
   function drinkShrinkPotion(event) {
     const { player } = event;
     event.handled = true;
@@ -1509,6 +1527,7 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(mixShrinkPotion);
   api.onItemAction("Shrink-me-quick", { Drink: drinkShrinkPotion });
+  api.onZoneEnter(MOUSE_HOLE_ROOM, enterMouseHoleRoom);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
 };

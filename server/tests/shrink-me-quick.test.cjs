@@ -18,6 +18,7 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
 const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 const { restoreSideTabs } = require("../plugins/quests/QuestScenes");
+const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
 
 const BESIDE_HOLE = [2903, 3466, 0];
 const IN_THE_HOLE = [2276, 5528, 0];
@@ -27,6 +28,10 @@ const BOX = "You drink the potion.";
 const VILE = "It smells absolutely vile. You don't want to drink it unless you're somewhere you can make use of it.";
 const CAT = "Being mouse-sized with a cat around may not be such a good idea...";
 const UNLOCKED = "You have unlocked a new music track: Mouse Trap";
+const AURA = "You sense a strange magical aura around you as you enter this room.";
+const WORN_OFF = "The potion appears to have worn off.";
+/** Of the quest: not started, just started, asked for the pendant, complete. */
+const STAGE = { NONE: 0, STARTED: 1, PENDANT: 4, COMPLETE: 14 };
 const INVENTORY_WIDGET = 149 << 16;
 /** The buttons of a pack item's five cache options (ItemActionPacketListener.resolveInventoryWidgetAction). */
 const PACK_BUTTONS = [2, 3, 4, 6, 7];
@@ -36,12 +41,14 @@ const plain = (text) => String([text].flat().join(" ")).replace(/<br>/g, " ").re
 
 // What the client is sent and keeps.
 const PACKET = {
-  VARP_SMALL: 40, VARP_LARGE: 41, VARBIT: 42, OPEN_SUB: 103, CLOSE_SUB: 104, CLOSE: 101, SET_TEXT: 105, RUN_SCRIPT: 110, CHAT: 120,
+  VARP_SMALL: 40, VARP_LARGE: 41, VARBIT: 42, OPEN_SUB: 103, CLOSE_SUB: 104, CLOSE: 101, SET_TEXT: 105, HIDE: 106, RUN_SCRIPT: 110, CHAT: 120,
   SOUND: 131, SONG: 133, CAMERA: 137, HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149,
 };
 const TOPLEVEL = 161 << 16;
 const FADE = TOPLEVEL | 1, FADE_SCRIPT = 948;
 const HIGHLIGHTING = { 5485: false, 5487: true };
+/** The health bar over the screen (hpbar_hud): its bar, and the container that script 2249 (cc_deleteall) empties. */
+const HEALTH_BAR = (303 << 16) | 5, HEALTH_CONTAINER = (303 << 16) | 1, EMPTY_SCRIPT = 2249;
 
 const codec = new JsonPlayerPersistence();
 let core, POTION, VIAL, PET_CAT, HERON;
@@ -138,11 +145,13 @@ function client() {
     [PACKET.CLOSE](p) {
       for (const [uid, group] of c.slots) if (group === p.readUInt16BE(0)) { c.slots.delete(uid); c.events.push(["close", group]); }
     },
+    [PACKET.HIDE](p) { if (p.readInt32BE(0) === HEALTH_BAR) c.events.push(["health bar", p[4] === 0]); },
     [PACKET.SET_TEXT](p) { c.text[`${p.readUInt16BE(0)}:${p.readUInt16BE(2)}`] = text(p, 4); },
     [PACKET.RUN_SCRIPT](p) {
       const script = p.readInt32BE(0);
       if (script in HIGHLIGHTING) c.highlighting = HIGHLIGHTING[script];
       if (script in HIGHLIGHTING || script === 6021) c.events.push(["script", script]);
+      if (script === EMPTY_SCRIPT && p.readInt32BE(6) === HEALTH_CONTAINER) c.events.push(["health bar emptied"]);
     },
     [PACKET.CHAT](p) { const line = text(p); c.chat.push([p[p.indexOf(0) + 1], line]); c.events.push(["chat", p[p.indexOf(0) + 1], line]); },
     [PACKET.SOUND]: (p) => { c.events.push(["sound", p.readUInt16BE(0)]); },
@@ -162,7 +171,7 @@ function client() {
 }
 
 /** `items`: ids by slot of the pack, 0 for an empty one. `save`: the save they log in with, as JSON. */
-function actor(t, at, items = [POTION], { save, dropsShown = true } = {}) {
+function actor(t, at, items = [POTION], { save, dropsShown = true, stage = STAGE.PENDANT } = {}) {
   const screen = client();
   let open = true, dropped;
   const channel = {
@@ -183,7 +192,10 @@ function actor(t, at, items = [POTION], { save, dropsShown = true } = {}) {
   p.getSession().setTurnPacketProcessor(() => connection.processTurnPackets(), () => connection.hasTurnInput(), () => connection.lastQueuedWorldClick());
   const pack = p.getInventory();
   if (save) codec.hydratePlayerSave(JSON.parse(save, codec.reviver.bind(codec))).applyToPlayer(p);
-  else items.forEach((id, slot) => { if (id) pack.setItem(slot, new core.Item(id, 1)); });
+  else {
+    items.forEach((id, slot) => { if (id) pack.setItem(slot, new core.Item(id, 1)); });
+    getRegisteredQuests().find(({ key }) => key === "grim_tales").setStage(p, stage);
+  }
   PM.emitPlayerLogin({ player: p, username: p.getUsername() });
   restoreSideTabs(p); // the login's own gameframe
   p.setAttribute(core.XPDROPS_ENABLED_ATTRIBUTE, dropsShown);
@@ -296,9 +308,10 @@ test("another pet waits outside the scene, called or not, and is with its owner 
 
 // ------------------------------------------------------------------ the scene
 
+const NO_BAR = [["health bar", false], ["health bar emptied"]];
 /** What the client is sent on each tick after the click. Tiles are from the player's own. */
 const RECORDED = {
-  0: [["chat", 0, DRINK], ["busy", 1], ["fade", 0, 255, 0, 0, 50]],
+  0: [["chat", 0, DRINK], ["busy", 1], ["fade", 0, 255, 0, 0, 50], ...NO_BAR],
   3: [
     ["fov_clamp", 1], ["cutscene_status", 1], ["npc options", false], ["item options", false], ["minimap_state", 2],
     ["gravestone_tli_hide", 1], ["option_areasounds_override", 25], ["areasounds_override", 1], ["draw_distance_max_override", 1],
@@ -307,15 +320,15 @@ const RECORDED = {
     ...[593, 320, 629, 149, 387, 541, 218, 116, 216].map((tab) => ["close", tab]),
   ],
   6: [["camera", -6, 0, 750, 30, 30], ["camera looks at", 0, 0, 100, 30, 30]],
-  9: [["fade", 0, 0, 0, 255, 50]],
+  9: [["fade", 0, 0, 0, 255, 50], ...NO_BAR],
   12: [["animation", 6529], ["sound", 3678]],
   16: [["says", "Nnnngh!"]],
   19: [["camera", -2, 1, 125, 4, 4], ["camera looks at", 0, 0, 50, 8, 4]],
-  29: [["fade", 0, 255, 0, 0, 50]],
+  29: [["fade", 0, 255, 0, 0, 50], ...NO_BAR],
   31: [
     ["fov_clamp", 0], ["cutscene_status", 0], ["npc options", true], ["item options", true], ["minimap_state", 0],
     ["gravestone_tli_hide", 0], ["option_areasounds_override", 0], ["areasounds_override", 0], ["draw_distance_max_override", 0],
-    ["camera back"], ["open", 122], ["script", 6021], ["script", 5487], ["close", 229], ["fade", 0, 0, 0, 255, 50],
+    ["camera back"], ["open", 122], ["script", 6021], ["script", 5487], ["close", 229], ["fade", 0, 0, 0, 255, 50], ...NO_BAR,
     ...[593, 320, 629, 149, 387, 541, 218, 116, 216].map((tab) => ["open", tab]),
   ],
   33: [["busy", 0], ["close", 174], ["chat", 0, UNLOCKED], ["song", 150]],
@@ -332,6 +345,12 @@ function seen(f) {
     .map((event) => (event[0] === "camera back" ? ["camera back"] : event));
 }
 
+/** A copy's size and its first and last chunk on the ground floor, each [x, y, plane, rotation] of what it copies. */
+const copied = (area) => [area.widthChunks, area.heightChunks, ...[0, 5].map((at) => {
+  const { sourceChunkX, sourceChunkY, sourcePlane, rotation } = area.getChunk(0, at, at);
+  return [sourceChunkX, sourceChunkY, sourcePlane, rotation];
+})];
+
 /** Plays the scene from the click and compares every tick; `each(tick)` runs before a tick and gives more packets for it. */
 async function plays(f, each = () => []) {
   const slot = f.slots(28).indexOf(POTION), others = f.pack().filter((_, index) => index !== f.pack().indexOf(POTION));
@@ -343,8 +362,9 @@ async function plays(f, each = () => []) {
     assert.equal(f.slots(28)[slot], VIAL, `tick ${tick}: the vial in the potion's slot`);
     assert.deepEqual(f.pack().filter((_, index) => index !== f.pack().indexOf(VIAL)), others, `tick ${tick}: the rest of the pack`);
     if (tick < 3) assert.deepEqual(f.where(), BESIDE_HOLE, `tick ${tick}`);
-    else if (tick < HOLE) assert.ok(f.p.getPrivateArea(), `tick ${tick}: in the copy`);
+    else if (tick < HOLE) assert.deepEqual(copied(f.p.getPrivateArea()), [6, 6, [361, 432, 0, 0], [366, 437, 0, 0]], `tick ${tick}: in the copy`);
     else assert.deepEqual([f.where(), f.p.getPrivateArea()], [IN_THE_HOLE, null], `tick ${tick}`);
+    assert.equal(f.p.isDelayed(), tick < FREE, `tick ${tick}: held`);
     const face = f.p.getPositionToFace(), [x, y] = f.where();
     if (tick >= 3) assert.deepEqual(face && [face.getX() - x, face.getY() - y], tick < 19 ? [-1, 0] : tick < HOLE ? [1, 0] : null, `tick ${tick}: faces`);
     if (tick >= 3 && tick < HOLE) assert.deepEqual([f.screen.text["229:3"], f.screen.text["229:4"]], [BOX, ""], `tick ${tick}: the box, without a continue`);
@@ -491,6 +511,7 @@ test("a save made on any tick, by a server that went down without a word, logs i
   const saves = [];
   await onEachTick(t, (f) => { saves.push(f.save()); });
   for (const [tick, save] of saves.entries()) {
+    assert.equal(JSON.parse(save).attributes["grim-tales:shrinking"] === true, tick < HOLE, `at ${tick}: marked until the hole`);
     const f = actor(t, BESIDE_HOLE, [], { save }), screen = f.screen.screen();
     assert.deepEqual([f.where(), f.slots(6)], [IN_THE_HOLE, used()], `at ${tick}`);
     if (tick % 8 === 0) await free(f, screen, `at ${tick}`);
@@ -552,12 +573,14 @@ test("teleports are refused on every tick; one that starts anyway takes the play
   const leaving = actor(t, BESIDE_HOLE);
   TeleportHandler.teleport(leaving.p, far(), TeleportType.NORMAL, false);
   await leaving.drink(10);
-  assert.deepEqual([leaving.where(), leaving.pack()], [LUMBRIDGE, [POTION]], "one under way at the click");
+  assert.deepEqual([leaving.where(), leaving.pack(), leaving.heard().includes(DRINK)], [LUMBRIDGE, [POTION], false], "one under way at the click");
   const refused = await onEachTick(t, (f, tick) => { assert.equal(TeleportHandler.checkReqs(f.p, far(), 20), tick === FREE, `at ${tick}`); });
   for (const f of refused.all) assert.deepEqual(f.where(), IN_THE_HOLE);
   const { all, screen } = await onEachTick(t, (f) => { TeleportHandler.teleport(f.p, far(), TeleportType.NORMAL, false); });
   for (const [tick, f] of all.entries()) {
     assert.deepEqual([f.where(), f.slots(6)], [LUMBRIDGE, tick >= HOLE ? used() : kept()], `at ${tick}`);
+    const heard = f.heard();
+    assert.deepEqual([heard.includes(AURA), heard.includes(WORN_OFF)], [false, tick >= HOLE], `at ${tick}: lines`);
     await free(f, screen, `at ${tick}`);
   }
 });
@@ -587,11 +610,26 @@ test("hits that come in meanwhile land once the player is free", async (t) => {
   assert.deepEqual([f.p.getHitpoints(), f.where()], [full - 8, IN_THE_HOLE]);
 });
 
+test("hits that came in land at once when the scene ends early", async (t) => {
+  for (const tick of [1, 15, 30]) {
+    const f = actor(t, BESIDE_HOLE), full = f.p.getHitpoints();
+    await f.drink();
+    f.p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(2, core.HitMask.RED)]);
+    f.ticks(tick);
+    assert.equal(f.p.getHitpoints(), full, `at ${tick}: held`);
+    f.p.moveTo(new core.Location(...LUMBRIDGE));
+    f.ticks(2);
+    assert.equal(f.p.getHitpoints(), full - 2, `at ${tick}`);
+  }
+});
+
 test("a death ends the scene at once and gives the potion back before the death takes the items, until the hole", async (t) => {
   const { all, screen } = await onEachTick(t, (f) => { f.p.setHitpoints(0); f.p.appendDeath(); });
   for (const [tick, f] of all.entries()) {
     assert.ok(!inTheHole(f) && !f.p.getPrivateArea(), `at ${tick}: respawned`);
     assert.deepEqual([...f.pack()].sort(), (tick >= HOLE ? used() : kept()).filter(Boolean).sort(), `at ${tick}`);
+    const heard = f.heard();
+    assert.deepEqual([heard.includes(AURA), heard.includes(WORN_OFF)], [false, false], `at ${tick}: lines`);
     await free(f, screen, `at ${tick}`);
   }
 });
@@ -609,6 +647,38 @@ test("a death's grave stands in the room, and the screen is clear while they die
     PM.emitCustomEvent("world-map:markers", markers);
     assert.deepEqual(markers.grave && [markers.grave.x, markers.grave.y, markers.grave.z], BESIDE_HOLE, `at ${tick}`);
   }
+});
+
+test("a server that stops in the tick of a death gives the potion back, and the death goes on", async (t) => {
+  for (const tick of [0, 1, 2, 15, 30]) {
+    const f = actor(t, BESIDE_HOLE), screen = f.screen.screen();
+    await f.drink(1 + tick);
+    f.p.setHitpoints(0);
+    f.p.appendDeath();
+    PM.emitServerShutdown({ timestamp: Date.now() });
+    f.p.getSession().flushPackets();
+    assert.deepEqual([f.pack(), inTheHole(f), f.p.getPrivateArea(), f.screen.screen()], [[POTION], false, null, screen], `at ${tick}`);
+    f.ticks(25);
+    assert.ok(!inTheHole(f) && f.p.getHitpoints() > 0, `at ${tick}: respawned`);
+    assert.deepEqual(f.pack(), [POTION], `at ${tick}: respawned`);
+    await free(f, screen, `at ${tick}`);
+  }
+});
+
+test("with every place for a copy taken the player still ends in the hole, and the camera is left alone", async (t) => {
+  const f = actor(t, BESIDE_HOLE, pack()), screen = f.screen.screen(), places = [];
+  const logged = t.mock.method(console, "error", () => {});
+  try {
+    assert.throws(() => { for (;;) places.push(new core.TemplatedInstanceArea(1, 1)); }, /No templated instance allocation/);
+    await f.drink(1 + FREE, 2);
+  } finally {
+    for (const place of places) place.destroy();
+  }
+  assert.equal(logged.mock.callCount(), 1, "the scene without a copy is logged once");
+  logged.mock.restore();
+  assert.deepEqual(f.screen.drain().filter(([what]) => what.startsWith("camera")), []);
+  assert.deepEqual([f.where(), f.slots(6), f.heard()], [IN_THE_HOLE, used(), [DRINK, UNLOCKED]]);
+  await free(f, screen, "in the hole");
 });
 
 test("cancelling the player's tasks on any tick changes nothing", async (t) => {
@@ -639,4 +709,75 @@ test("a stopping server ends it in the hole on any tick, and a stop that is call
   }
   ticks(5);
   for (const [tick, f] of all.entries()) await free(f, screen, `at ${tick}`);
+});
+
+// ------------------------------------------------------------------ the room's line, and the potion wearing off
+
+const inTheRoom = (f) => { const [x, y, z] = f.where(); return x >= 2901 && x <= 2903 && y >= 3466 && y <= 3467 && z === 0; };
+
+/** Sends each packet of `way` in a tick of its own (null: none). Returns the ticks after a step into the room, and those with its line. */
+async function entries(f, way) {
+  const due = [], came = [];
+  let inside = inTheRoom(f);
+  for (const [tick, packet] of way.entries()) {
+    if (typeof packet === "function") packet();
+    await f.send(packet && typeof packet === "object" ? packet : []);
+    if (inTheRoom(f) && !inside) due.push(tick + 1);
+    inside = inTheRoom(f);
+    const lines = f.screen.chat.splice(0).filter(([, line]) => line === AURA);
+    assert.ok(lines.every(([type]) => type === 0) && lines.length < 2, "one game message");
+    if (lines.length) came.push(tick);
+  }
+  return { due, came };
+}
+
+test("the room with the mouse hole gives its line a tick after each step in, once, from the quest's start on and after it", async (t) => {
+  const move = (worldX, worldY) => ({ type: "move", worldX, worldY, modifierFlags: 0, run: false });
+  const door = { type: "object_option", id: 24686, x: 2902, y: 3467, clickType: 1 };
+  const wait = (count) => Array(count).fill(null);
+  for (const stage of [STAGE.NONE, STAGE.STARTED, STAGE.PENDANT, STAGE.COMPLETE]) {
+    const f = actor(t, [2902, 3469, 0], [], { stage });
+    const { due, came } = await entries(f, [
+      door, ...wait(4), move(2903, 3466), ...wait(40), move(2902, 3469), ...wait(4), move(2901, 3466), ...wait(5),
+      ...[[2901, 3465, 0], [2901, 3466, 1], [2901, 3465, 0], [2901, 3466, 0]].flatMap((to) => [() => f.p.moveTo(new core.Location(...to)), ...wait(3)]),
+    ]);
+    assert.equal(due.length, 3, `stage ${stage}: in through the door twice and from the garden`);
+    assert.deepEqual(came, stage === STAGE.NONE ? [] : due, `stage ${stage}`);
+  }
+});
+
+test("logging in in the room gives its line once", async (t) => {
+  const f = actor(t, [2903, 3467, 0], []), g = actor(t, BESIDE_HOLE, [], { save: f.save() });
+  assert.deepEqual(g.screen.drain(), []);
+  g.ticks(10);
+  assert.deepEqual(g.heard(), []);
+});
+
+test("a teleport out of the hole says that the potion has worn off as the player lands, after the necklace's own line", async (t) => {
+  const NECKLACE = core.ItemIdentifiers.GAMES_NECKLACE_4_;
+  const rub = (f) => ({ ...f.click(NECKLACE, "Rub"), subOpId: 1 });
+  const f = actor(t, BESIDE_HOLE, [POTION, NECKLACE]);
+  await f.drink(1 + FREE);
+  f.screen.chat.splice(0);
+  await f.send(rub(f), 0);
+  for (let tick = 0; tick < 10 && inTheHole(f); tick++) {
+    assert.ok(!f.heard().includes(WORN_OFF), `not ${tick} ticks after the click`);
+    f.ticks();
+  }
+  assert.ok(f.p.getLocation().isWithinDistance(new core.Location(2897, 3551, 0), 3), "in Burthorpe");
+  const landing = f.screen.chat.splice(0); // and then the tracks that the new place unlocks
+  assert.deepEqual(landing.slice(0, 2), [[0, "Your games necklace has three uses left."], [0, WORN_OFF]]);
+  f.ticks(2);
+  await f.send(rub(f), 10);
+  assert.ok(!f.heard().includes(WORN_OFF), "a teleport from elsewhere");
+});
+
+test("the hole's own way out and a death in it give no line", async (t) => {
+  const f = actor(t, IN_THE_HOLE, []), g = actor(t, IN_THE_HOLE, []);
+  await f.send({ type: "object_option", id: 24799, x: 2275, y: 5528, clickType: 1 }, 5);
+  g.p.setHitpoints(0);
+  g.p.appendDeath();
+  g.ticks(20);
+  assert.deepEqual([f.where(), inTheHole(g)], [[2907, 9876, 0], false]);
+  for (const { heard } of [f, g]) assert.ok(!heard().includes(WORN_OFF));
 });

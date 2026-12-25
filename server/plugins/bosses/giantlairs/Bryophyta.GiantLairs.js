@@ -10,6 +10,7 @@
  *   hurt but never killed;
  * - the logs in her lair give a bronze axe to a player without one, and grow it back.
  */
+const { reachableTiles } = require("../Reachable.Bosses");
 const Common = require("./Common.GiantLairs");
 const Lair = require("./Lair.GiantLairs");
 const CombatAchievements = require("./CombatAchievements.GiantLairs");
@@ -56,19 +57,13 @@ function distanceFrom(npc, target) {
   return Math.max(dx, dy);
 }
 
-function freeTileNear(npc, session) {
-  const { Location, RegionManager } = core;
+/** The tiles around her a growthling can come up on: she takes no damage while one lives, so each must be in reach. */
+function tilesNear(npc, session) {
   const { radius } = DATA.growthlings;
   const centre = npc.getLocation();
   const { minX, maxX, minY, maxY } = LAIR.area;
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const x = centre.getX() + 1 + Math.floor(Math.random() * (radius * 2 + 1)) - radius;
-    const y = centre.getY() + 1 + Math.floor(Math.random() * (radius * 2 + 1)) - radius;
-    if (x < minX || x > maxX || y < minY || y > maxY) continue;
-    const tile = new Location(x, y, 0);
-    if (!RegionManager.blocked(tile, session.area)) return tile;
-  }
-  return null;
+  return reachableTiles(core, centre, (x, y) => x >= minX && x <= maxX && y >= minY && y <= maxY
+    && Math.max(Math.abs(x - centre.getX() - 1), Math.abs(y - centre.getY() - 1)) <= radius, session.area);
 }
 
 /** The Wiki: after she has lost ~25% of her hitpoints, each attack (or hit on her) may summon. */
@@ -85,9 +80,9 @@ function maybeSummon(npc, target, hitpoints = npc.getHitpoints()) {
   if (liveGrowthlings(session).length > 0 || now - growth.lastSummon < DATA.growthlings.cooldown) return;
   growth.lastSummon = now;
   const summoned = [];
+  const tiles = tilesNear(npc, session);
   for (let i = 0; i < DATA.growthlings.count; i++) {
-    const tile = freeTileNear(npc, session);
-    if (!tile) continue;
+    const tile = tiles[Math.floor(Math.random() * tiles.length)];
     const growthling = api.spawnNpc({ id: DATA.growthling, x: tile.getX(), y: tile.getY(), z: 0, wanderRadius: 0 });
     if (!growthling) continue;
     growthling.__skipDefaultRespawn = true;
@@ -266,4 +261,4 @@ function attach(pluginApi) {
 }
 
 module.exports = attach;
-Object.assign(module.exports, { defineBryophytaCombatMethod, modifyHit, removePruneDelay, takeAxe, canPrune, maybeSummon, liveGrowthlings });
+Object.assign(module.exports, { defineBryophytaCombatMethod, modifyHit, removePruneDelay, takeAxe, canPrune, maybeSummon, liveGrowthlings, tilesNear });

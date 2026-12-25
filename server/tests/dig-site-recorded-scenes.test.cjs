@@ -2,6 +2,7 @@
 // The Dig Site's scenes as its public recordings (docs/quests/the-dig-site/README.md) show them: what changes hands on
 // which Continue, the messages, animations and sounds. Real packets, plugins, cache and map; no client ran.
 const assert = require("node:assert/strict");
+require("./helpers/dig-site-suite.cjs");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 h.key = "the_dig_site";

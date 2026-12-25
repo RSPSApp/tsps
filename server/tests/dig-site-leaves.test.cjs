@@ -3,6 +3,7 @@
 // teleport, a logout, a step aside, Escape, the run orb, a second click, an item gone, a full pack. Real packets,
 // plugins, cache and map; the rules are ours where no recording shows the case.
 const assert = require("node:assert/strict");
+require("./helpers/dig-site-suite.cjs");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 h.key = "the_dig_site";

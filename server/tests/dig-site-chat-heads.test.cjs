@@ -3,6 +3,7 @@
 // driven with real packets, and each line the client is sent is checked against the recorded head. Every recorded line
 // must be heard; a line no recording has is left alone.
 const assert = require("node:assert/strict");
+require("./helpers/dig-site-suite.cjs");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 h.key = "the_dig_site";
@@ -330,10 +331,10 @@ test("the heads are this quest's page only: a student's own page keeps its own",
   t.mock.method(console, "error", (...args) => { errors.push(args.join(" ")); logged(...args); });
   // The same words on the two pages, sent for a real player with nothing of the talk left out.
   const f = h.actor(t, { done: [], at: CENTRE, stage: 9 }), npc = h.spawn(f, GREEN, [CENTRE[0] + 1, CENTRE[1], 0]);
-  const [[text, head]] = Object.entries(RECORDED.player);
+  const [[text, head]] = Object.entries(RECORDED.player), startedOn = f.player.getLocation().clone();
   const say = (page) => {
     const event = { player: f.player, npc, target: npc, npcId: GREEN, definition: h.core.NpcDefinition.forId(GREEN), playing: { page, variant: "standard-dialogue" },
-      pages: [page], step: { type: "dialogue", player: text }, text, speaker: "player" };
+      pages: [page], step: { type: "dialogue", player: text }, text, speaker: "player", startedOn };
     h.PM.createApi("DigSiteHeadsTest").emitCustomEvent("npc-dialogue:line", event);
     return event.expression;
   };

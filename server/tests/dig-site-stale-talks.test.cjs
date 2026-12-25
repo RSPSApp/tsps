@@ -2,6 +2,7 @@
 // The Dig Site's talks left behind: the player is moved away with a line, box or menu still on screen, or sets off on a
 // teleport, and then answers it. Every line of every talk of the quest and its people. Real packets, plugins, cache and map; the rule is ours.
 const assert = require("node:assert/strict");
+require("./helpers/dig-site-suite.cjs");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { startTranscript } = require("../plugins/quests/QuestRuntime");

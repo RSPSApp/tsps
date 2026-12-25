@@ -390,3 +390,56 @@ test("the hand-in: varp 76 to 6, varp 77 back to 0, and the scroll [1352 / 1278]
   assert.ok(texts.includes("1 Quest Point") && texts.includes("6,625 Strength XP"));
   assert.ok(!texts.some((text) => /battlesta/.test(text)), "no third reward line");
 });
+
+/** Every box of the recorded talks, as both recordings have it: who, chat head and words, or a menu's title and options. */
+const RECORDED_TALKS = {
+  "the start [718-753 / 232-275]": { npc: THORMAC, stage: 0, variant: "starting-off-with-the-requirements", at: [2702, 3405, 3], boxes: [
+    ["Thormac", 589, "Hello I am Thormac the sorcerer. I don't suppose you<br>could be of assistance to me?"],
+    ["Select an option", "What do you need assistance with?", "I'm a little busy."],
+    ["player", 554, "What do you need assistance with?"],
+    ["Thormac", 611, "I've lost my pet scorpions. They're lesser Kharid<br>scorpions, a very rare breed."],
+    ["Thormac", 611, "I left their cage door open, now I don't know where<br>they've gone."],
+    ["Thormac", 589, "There's three of them, and they're quick little beasties.<br>They're all over Gielinor."],
+    ["player", 554, "How would I go about catching them?"],
+    ["Thormac", 589, "Well I have a scorpion cage here which you can use to<br>catch them in."],
+    ["Thormac", 590, "If you go up to the village of Seers, to the North of<br>here, one of them will be able to tell you where the<br>scorpions are now."],
+    ["Start the Scorpion Catcher quest?", "Yes.", "No."],
+    ["player", 567, "Okay, I will do it then."],
+  ] },
+  "the Seer [858-907 / 320-370]": { npc: SEER, stage: 1, variant: "first-scorpion-help-from-a-seer", at: [2710, 3484, 0], boxes: [
+    ["Seer", 567, "Many greetings."],
+    ["Select an option", "I need to locate some scorpions.", "I seek knowledge and power!"],
+    ["player", 588, "I need to locate some scorpions."],
+    ["Seer", 568, "Well you have come to the right place. I am a master<br>of animal detection."],
+    ["Seer", 555, "Do you need to locate any particular scorpion?<br>Scorpions are a creature somewhat in abundance."],
+    ["player", 589, "I'm looking for some lesser Kharid scorpions. They<br>belong to Thormac the Sorcerer."],
+    ["Seer", 588, "Let me look into my looking glass."],
+    ["Seer", 577, "I can see a scorpion that you seek. It would appear to<br>be near some nasty spiders. I can see two coffins there<br>as well."],
+    ["Seer", 576, "The scorpion seems to be going through some crack in<br>the wall. It's gone into some sort of secret room."],
+    ["Seer", 589, "Well see if you can find that scorpion then, and I'll try<br>and get you some information on the others."],
+  ] },
+  "the hand-in [1343-1349 / 1266-1274]": { npc: THORMAC, stage: 2, variant: "finishing-up", at: [2702, 3405, 3], boxes: [
+    ["Thormac", 554, "How goes your quest?"],
+    ["player", 567, "I have retrieved all your scorpions."],
+    ["Thormac", 567, "Aha, my little scorpions home at last!"],
+  ] },
+};
+for (const [name, talk] of Object.entries(RECORDED_TALKS)) test(`${name}: every box, chat head and menu as recorded`, async (t) => {
+  const f = actor(t, talk.at);
+  quest("scorpion_catcher").setStage(f.p, talk.stage);
+  start(f, talk.npc, talk.variant);
+  const boxes = [];
+  for (let i = 0; i < 60; i++) {
+    const options = menu(f), sender = f.p.getPacketSender(), group = sender.getChatboxGroupId();
+    if (options) {
+      boxes.push([core.MultiChatboxPrompt.getPending(f.p).title, ...options]);
+      await answer(f, options[0]);
+    } else if (group === 231 || group === 217) {
+      const words = core.ChatTextLayout.wrap(f.scroll["text" + ((group << 16) | 6)]).join("<br>");
+      boxes.push(group === 217 ? ["player", f.heads[PLAYER_HEAD], words] : [f.scroll["text" + ((231 << 16) | 4)], f.heads[NPC_HEAD], words]);
+      await resume(f);
+    } else if (f.p.getDialogueManager().isActive()) tick(f);
+    else break;
+  }
+  assert.deepEqual(boxes, talk.boxes);
+});

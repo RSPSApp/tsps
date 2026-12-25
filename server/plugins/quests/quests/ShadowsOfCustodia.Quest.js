@@ -1035,6 +1035,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     }
   }
 
+  // Every death starts the same countdown, including one with no credited killer.
+  function creatureDying({ npc }) {
+    if (!creatureOwners.has(npc)) return;
+    api.core.TaskManager.submit(new api.core.CountdownTask(null, npc.getCurrentDefinition().getDeathTicks(), () => creatureGone(npc)));
+  }
+
   function clearAmbush(player) {
     const ambush = ambushes.get(player);
     if (!ambush) return;
@@ -1042,19 +1048,23 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     ambushes.delete(player);
   }
 
-  function handleNpcDeath(event) {
-    const player = creatureOwners.get(event.npc);
+  function creatureGone(npc) {
+    const player = creatureOwners.get(npc);
     if (!player) return;
-    creatureOwners.delete(event.npc);
+    creatureOwners.delete(npc);
     const ambush = ambushes.get(player);
     if (!ambush) return;
-    ambush.npcs.delete(event.npc);
+    ambush.npcs.delete(npc);
     if (ambush.npcs.size > 0) return;
     ambushes.delete(player);
-    Scenes.later(player, 2, () => {
-      setFlag(player, FLAG.CREATURES_SLAIN);
-      if (stageOf(player) === STAGE.BOYS_TALKED) advance(player, STAGE.CREATURES);
-    });
+    if (!settled(player) || !Scenes.get(player)) return;
+    // Kept at once: a logout in the two ticks before the stage must not bring the creatures back.
+    setFlag(player, FLAG.CREATURES_SLAIN);
+    Scenes.later(player, 2, () => syncCreaturesSlain(player));
+  }
+
+  function syncCreaturesSlain(player) {
+    if (stageOf(player) === STAGE.BOYS_TALKED && hasFlag(player, FLAG.CREATURES_SLAIN)) advance(player, STAGE.CREATURES);
   }
 
   // ==========================================================================
@@ -1073,6 +1083,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     migrateFlags(player);
     syncProgressVarbits(player);
     syncTasksDone(player);
+    syncCreaturesSlain(player);
     refreshQuestList(player);
   }
 
@@ -1200,10 +1211,9 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   api.onItemOnObject(handleItemOnObject);
   api.onItemAction("Wet fabric scrap", { Inspect: inspectScrap, Destroy: destroyScrap });
   api.onCustomEvent("ladders:climb", claimHouseLadder);
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeathAnimation(creatureDying);
   api.onCustomEvent("interface:opened", checkScene);
   api.onCustomEvent("player:input", checkScene);
-
   holdSceneClicks(api, holding, breakOff);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

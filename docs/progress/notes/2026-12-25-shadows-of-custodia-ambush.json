@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Shadows of Custodia",
+  "note": "2026-12-25, branch review/shadows-of-custodia-r2: the fight by Antos ends two ticks after the last creature dies if the player survives, where one nobody was credited with left it stuck, and a logout in the two ticks before the stage changes no longer brings the creatures back (our own choice; no public recording). Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/shadows-of-custodia-ambush.test.cjs"
+  ]
+}

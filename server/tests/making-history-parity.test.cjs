@@ -447,3 +447,19 @@ test("577cff7c, 98a0c03b, d189294a, d36f2685, 093cf5f9, 08cdf3ea: every recorded
   }
   assert.deepEqual([...left], [], "recorded lines no talk came to");
 });
+
+// --- The buried chest ---------------------------------------------------------------------------------------
+
+test("577cff7c tick 547, d189294a 27197, 093cf5f9 940, 08cdf3ea 4435: the journal takes the first free slot, then the chest goes", async (t) => {
+  const f = await reach(t, "the chest");
+  const chest = slotOf(f, I.CHEST), free = f.player.getInventory().getItems().findIndex((item) => !item || item.getId() <= 0);
+  assert.ok(free > chest);
+  await h.continueLine(f);
+  assert.deepEqual([count(f, I.CHEST), slotOf(f, I.JOURNAL_4)], [0, free]);
+  // With no slot free it takes the chest's.
+  const full = await reach(t, "the chest"), at = slotOf(full, I.CHEST);
+  give(full, I.SPADE, 26);
+  assert.equal(full.player.getInventory().getFreeSlots(), 0);
+  await h.continueLine(full);
+  assert.deepEqual([count(full, I.CHEST), slotOf(full, I.JOURNAL_4)], [0, at]);
+});

@@ -931,8 +931,12 @@ module.exports = function registerMakingHistoryQuest(api) {
       event.box = { statement: true };
       event.after = () => {
         if (!held(player, CHEST)) return;
-        player.getInventory().deleteNumber(CHEST, 1);
+        // The journal comes before the chest goes, so it takes the first free slot (577cff7c tick 547: chest 16, journal 17).
+        // Ours: with no slot free it takes the chest's.
+        const room = freeSlots(player) > 0;
+        if (!room) player.getInventory().deleteNumber(CHEST, 1);
         if (!held(player, JOURNAL)) player.getInventory().adds(JOURNAL, 1);
+        if (room) player.getInventory().deleteNumber(CHEST, 1);
         setTrader(player, TRADER_JOURNAL);
       };
       return;

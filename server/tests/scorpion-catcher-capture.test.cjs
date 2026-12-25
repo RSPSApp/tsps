@@ -3,6 +3,7 @@
 // 5fbe0e5802594c26bc370ccee2875537, "B"; ticks in the test names are A's / B's). Real engine: every plugin
 // loaded, a real Player, the world's own NPCs and locs, and native client messages.
 process.env.DISABLE_PLAYER_BOTS = "1";
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -107,6 +108,7 @@ test("Thormac hands the cage over before he asks, and Yes starts the quest [744-
   assert.equal(line(f), "Okay, I will do it then.");
   assert.equal(f.heads[PLAYER_HEAD], 567);
   assert.equal(varp(f, 76), 1);
+  assert.equal(f.log.filter(([, kind, text]) => kind === "game" && /^You've started a new quest: .*Scorpion Catcher/.test(text)).length, 1);
   assert.equal(f.p.getInventory().getAmount(CAGE), 1, "no second cage");
 });
 

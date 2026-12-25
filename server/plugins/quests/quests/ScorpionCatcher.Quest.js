@@ -39,7 +39,7 @@
  */
 module.exports = function registerScorpionCatcherQuest(api) {
   const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
-  const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
+  const { questStartMessage, registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const PassThroughLoc = require("../../objects/PassThroughLoc");
 
@@ -289,6 +289,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (quest.getStage(player) < STAGE_STARTED) {
       giveCage(player);
       quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE)); // with varp 76, before his reply shows (t751 / t272)
     }
   }
 

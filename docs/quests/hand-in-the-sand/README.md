@@ -13,11 +13,22 @@ travel:
 
 # The Hand in the Sand
 
-Aligned with a whole run of the quest in an rsprox capture (revision 242, local 1002235, stage 0 to 160,
-Zogre Flesh Eaters not started). Ticks below are that recording's. Code:
-`server/plugins/quests/quests/HandInTheSand.Quest.js`, the shared bell in
-`server/plugins/quests/WizardsGuildBell.js`; test: `server/tests/hand-in-the-sand-capture.test.cjs` (a real
-Player through every step, with the capture's timings).
+Aligned with six whole runs of the quest on normal worlds, public on rsprox.com (revisions 242 and 243, stage 0 to 160,
+Zogre Flesh Eaters not started). Ticks below are the first one's (local 1002235) unless another is named.
+
+| Recording | Ticks |
+| --- | --- |
+| 2ac658b79cca4c9da1e29898d79450c2 | 7273-9032 |
+| 5ae3cd40cd1f40a7bd3f26922771039e | 819-2504 |
+| 16c1d6cf2fa84959841941cf644cad53 | 618-2478 |
+| 79bdc9cc45784f14be0168f45b686b62 | 4348-5963 |
+| e774821bb21d452e887da2c39464725b | 6765-8420 |
+| face14dfa3d440b9bcc2c6d26e89c002 | 25041-26786 |
+
+Code: `server/plugins/quests/quests/HandInTheSand.Quest.js`, its talks' guard in
+`server/plugins/quests/handinthesand/Talk.HandInTheSand.js`, the shared bell in
+`server/plugins/quests/WizardsGuildBell.js`. Tests: `server/tests/hand-in-the-sand-*.test.cjs` (real Players and
+packets; `-capture` walks every step with the recording's timings).
 
 The words come from the Wiki transcript (osrsreboxed-db). Where its markup misses the live flow, osrsreboxed-db
 capture sources restructure it and keep the Wiki's wording: the start prompt, the bell conversation, the
@@ -78,6 +89,12 @@ Smaller timing differences, left as the transcript orders them: Bert's scroll an
   others see him is not recorded).
 - Bert's refusal when 17 Thieving or 49 Crafting is missing, on "Yes.": "You do not meet all of the requirements to start
   The Hand in the Sand quest." The capture met the requirements.
+- A talk, box or menu ends for a player who has died, teleported or been moved since it opened: its continue gives
+  nothing and moves nothing on. A forced move counts from its start, here and below. The bell's Zavistic doesn't come for one who has left or has another chat up by then.
+- A death, a teleport or a move ends the sandpit cutscene on that tick, with the runes and the bucket still there; so does
+  another chat over it, which stays up, also when it is continued in the tick it came. That holds until Zavistic's next line, three ticks after the return to the bell.
+- A death, a teleport or a move also ends Zavistic's teleport to Betty. The vial and the one teleport (varbit 1531) went on
+  the continue before it (t8033), so they stay spent.
 - A logout during the sandpit cutscene leaves the player beside the bell at 130, with the runes and bucket; ringing again
   plays it again.
 - With Zogre Flesh Eaters complete, the bell's Zavistic greets the player as he knows them and asks his menu, as the Wiki
@@ -85,11 +102,10 @@ Smaller timing differences, left as the transcript orders them: Bert's scroll an
 
 ## Not implemented
 
-- The Wizards' Guild rune store unlock. Bert's daily 84 buckets are ArdougneBertSandDiary.
 - Whether the shop door must be open for the lens (Wiki: "stand in the doorway while the door is open"). Ours: the use
   always walks to the doorway tile (3016,3259) and runs there; the capture has no closed-door attempt. Any item used on
   the counter at the lens step takes the same walk, since the route doesn't name the item.
-- Chathead expressions (the dump has none) and the `last_quest_id` varbits.
+- Chathead expressions (the dump has none).
 
 ## Runs
 

@@ -13,6 +13,8 @@
  * ringer gets their own Zavistic, visible to them alone (one recording, one player: whether others see him is
  * uncaptured).
  */
+const { onTheWay, taken } = require("../world/Landing");
+
 const BELL_RING_ANIM = 2103;
 const BELL_SOUND = { soundId: 1959, x: 2598, y: 3086, level: 0, radius: 5 };
 const ARRIVAL = { x: 2598, y: 3087, z: 0 };
@@ -95,13 +97,16 @@ function createWizardsGuildBell(api) {
 
   /**
    * Rings `bell` for `player`: the swing now, and a tick later Zavistic arrives and `talk(zavistic)` opens the
-   * conversation.
+   * conversation. Ours: he doesn't come for a player who has died, teleported or been moved since, or who has another
+   * chat up by then, and one who walks on is stopped.
    */
   function ring(player, bell, talk) {
     swing(player, bell);
     player.getMovementQueue?.()?.reset?.();
+    const onWay = onTheWay(player);
     TaskManager.submit(new CountdownTask(player, ARRIVAL_TICKS, () => {
-      if (player.isRegistered?.() === false) return;
+      if (player.isRegistered?.() === false || !onWay() || taken(player) || !idle(player)) return;
+      player.getMovementQueue?.()?.reset?.();
       talk(arrive(player));
     }));
   }

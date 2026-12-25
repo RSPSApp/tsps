@@ -30,7 +30,7 @@
  * Guild shop unlock is not reproduced. Whether the door must be open for the lens is
  * not checked (Ours: the lens is always used from the doorway tile).
  */
-const { died } = require("../../world/Landing");
+const { onTheWay, taken } = require("../../world/Landing");
 
 module.exports = function registerHandInTheSandQuest(api) {
   const { Animation, Graphic, Location, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -38,6 +38,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   const { talkMaySetOff } = require("../../world/LastClick");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { createWizardsGuildBell } = require("../WizardsGuildBell");
+  const { createTalkGuard, forced } = require("../handinthesand/Talk.HandInTheSand");
 
   const PAGE = "The Hand in the Sand";
 
@@ -336,12 +337,17 @@ module.exports = function registerHandInTheSandQuest(api) {
   /** This attempt's pickpocket and distraction rolls, answered by both of the page's outcome conditions. */
   const pickpocketRolls = new WeakMap();
   const distractionRolls = new WeakMap();
-  /** The sandpit scene each player is in, with its Bert. */
+  /** The sandpit scene each player is in: its copy, its Bert, the talk that plays it and that talk's chatbox owner. */
   const cutscenes = new Map();
-  /** Back at the bell, until Zavistic's next line: a click before it would keep the line from coming. */
-  const awaitingZavistic = new WeakSet();
+  /** The players Zavistic is sending to Betty, from his cast to their landing: whether each has begun to shrink. */
+  const casting = new WeakMap();
+  /** The scene of a player back at the bell, until Zavistic's next line: a click before it would keep the line from coming. */
+  const awaitingZavistic = new WeakMap();
+  const Talk = createTalkGuard({ pages: new Set([PAGE, "Betty"]), inScene: (player) => cutscenes.has(player) });
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
+
+  const hasSandpitItems = (player) => player.getInventory().getAmount(EARTH_RUNE) >= 5 && held(player, BUCKET_OF_SAND);
 
   function freeSlots(player) {
     const inventory = player.getInventory();
@@ -786,10 +792,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     if (value.includes("with the orb in hand")) return has(MAGICAL_ORB_ACTIVE);
     if (value.includes("doesn't have the required items")) {
-      return (
-        player.getInventory().getAmount(EARTH_RUNE) < 5 ||
-        !has(BUCKET_OF_SAND)
-      );
+      return !hasSandpitItems(player);
     }
     return null;
   }
@@ -821,7 +824,7 @@ module.exports = function registerHandInTheSandQuest(api) {
 
   function handleStartHook(hook) {
     const { player, npcId } = hook;
-    if (!BERT_NPC_IDS.has(npcId) || hook.hook !== START_HOOK) return;
+    if (!BERT_NPC_IDS.has(npcId) || hook.hook !== START_HOOK || Talk.endsAt(hook)) return;
     if (meetsRequirements(player)) return;
     // Ours: the capture met the requirements; no source words a refusal.
     player.sendMessage("You do not meet all of the requirements to start The Hand in the Sand quest.");
@@ -981,6 +984,8 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
     if (stepId === CUTSCENE_FIRST_BOX) {
+      const scene = cutscenes.get(player);
+      if (scene) scene.talk = event.startedOn;
       // t8605 the box, t8609 continued, t8616 the sand swirls (the overhead line's own before).
       event.box = { ...event.box, delayTicks: CUTSCENE.FIRST_BOX_TICKS, pauseTicks: CUTSCENE.SAND_AFTER_FIRST_BOX };
       event.after = () => bertToThePit(player);
@@ -1004,10 +1009,12 @@ module.exports = function registerHandInTheSandQuest(api) {
   function handleAction(event) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
+    if (Talk.ours(event) && Talk.endsAt(event)) return;
 
     // `message` steps fire twice: once as an action, once with kind "message".
     if (event.kind === "message") {
       handleMessage(event);
+      if (Talk.ours(event)) Talk.holdContinue(event);
       return;
     }
 
@@ -1048,13 +1055,19 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
 
     if (stepId === CUTSCENE_START_ACTION) {
-      enterSandpit(player);
+      enterSandpit(event);
       return;
     }
 
     // The sandpit enchantment spends the runes and the bucket once, here: the
     // sandpit-filling message before it must not take a second set.
     if (stepId === CUTSCENE_END_ACTION) {
+      awaitingZavistic.delete(player);
+      if (!hasSandpitItems(player)) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
       player.getInventory().deleteNumber(EARTH_RUNE, 5);
       player.getInventory().deleteNumber(BUCKET_OF_SAND, 1);
       if (quest.getStage(player) < STAGE_SEARCH_ENTRANA) {
@@ -1098,6 +1111,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (!player || !option) return;
+    if (Talk.ours(event) && Talk.endsAt(event)) return;
     const text = String(option);
     if (npcId === ZAVISTIC_NPC_ID && text === "I've lost my magical scrying orb!") {
       if (freeSlots(player) < 1) return;
@@ -1120,6 +1134,10 @@ module.exports = function registerHandInTheSandQuest(api) {
   function handleMenu(notice) {
     const { player, npcId } = notice;
     if (!player || !Array.isArray(notice.options)) return;
+    if (Talk.ours(notice) && Talk.lost(notice)) {
+      notice.handled = true;
+      return;
+    }
     const texts = notice.options.map((option) => option?.text);
     if (npcId === ZAVISTIC_NPC_ID && texts.includes(ZOGRE_OPTION) && !zogreStarted(player)) {
       const sandy = notice.options.find((option) => option?.text === SANDY_PROBLEM_OPTION);
@@ -1132,6 +1150,12 @@ module.exports = function registerHandInTheSandQuest(api) {
         return index === undefined || player.getAttribute(QUESTION_ATTRIBUTES[index]) !== false;
       });
     }
+  }
+
+  function handleLine(event) {
+    if (!event.player || Talk.skips(event)) return;
+    handleDialogueLine(event);
+    if (Talk.ours(event)) Talk.holdContinue(event);
   }
 
   /** Blanks, one-off hand-overs and timed effects that live in transcript speech lines. */
@@ -1205,23 +1229,53 @@ module.exports = function registerHandInTheSandQuest(api) {
     player.getPacketSender().sendInterfaceRemoval();
     player.getMovementQueue().reset().setBlockMovement(true);
     bell.visitorOf(player)?.performAnimation(new Animation(ZAVISTIC_CAST_ANIM));
+    const cast = { shrinking: false };
+    casting.set(player, cast);
+    watchCast(player, onTheWay(player));
     Scenes.later(player, TELEPORT_CAST_TICKS, () => {
+      if (casting.get(player) !== cast) return;
+      cast.shrinking = true;
       player.performAnimation(new Animation(TELEPORT_ANIM, TELEPORT_ANIM_DELAY));
       player.performGraphic(new Graphic(TELEPORT_GFX, TELEPORT_GFX_HEIGHT));
       sound(player, SOUND.TELEPORT);
     });
     Scenes.later(player, TELEPORT_LAND_TICKS, () => {
+      if (!casting.delete(player)) return;
       player.getMovementQueue().setBlockMovement(false);
-      if (died(player)) return;
       player.moveTo(new Location(...BETTYS_SHOP));
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     });
   }
 
+  /**
+   * Ours: a death, a teleport or any other move on the way keeps the player from Betty's. The vial and the one teleport went on
+   * the continue. A move frees them and brings them back to size; a death or a teleport holds and frees them itself.
+   */
+  function watchCast(player, onWay) {
+    const task = new api.core.Task(1, player, true);
+    task.execute = () => {
+      if (casting.has(player) && onWay() && !taken(player) && !forced(player)) return;
+      task.stop();
+      const cast = casting.get(player);
+      if (!casting.delete(player) || taken(player)) return;
+      player.getMovementQueue().setBlockMovement(false);
+      if (cast.shrinking) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    };
+    api.core.TaskManager.submit(task);
+  }
+
+  /** The continue of a scene's box: another chat that came up over the box in the same tick takes it, and the scene ends. */
+  function ownContinue(player, state) {
+    if (goesOn(player, state)) return true;
+    breakOff(player, state);
+    return false;
+  }
+
   /** t8610-8614: the cutscene's Bert walks to the pit's edge and turns to it. */
   function bertToThePit(player) {
     const state = cutscenes.get(player);
-    const bert = state?.bert;
+    if (!state || !ownContinue(player, state)) return;
+    const { bert } = state;
     if (!bert?.isRegistered?.()) return;
     Scenes.later(state.scene, CUTSCENE.BERT_WALK_AFTER_FIRST_BOX, () => {
       if (cutscenes.get(player) !== state || !bert.isRegistered?.()) return;
@@ -1232,17 +1286,41 @@ module.exports = function registerHandInTheSandQuest(api) {
     });
   }
 
+  /** The steps after the one with this id, wherever the page nests it. */
+  function stepsAfter(steps, id) {
+    const index = steps.findIndex((step) => step?.id === id);
+    if (index >= 0) return steps.slice(index + 1);
+    for (const step of steps) {
+      const found = Array.isArray(step?.steps) ? stepsAfter(step.steps, id) : null;
+      if (found) return found;
+    }
+    return null;
+  }
+
   /** t8593-8602: the fade, the copy of the sandpit with Bert and the camera, then the fade back in. */
-  function enterSandpit(player) {
+  function enterSandpit(event) {
+    const { player } = event;
     if (cutscenes.has(player)) return;
-    const state = { scene: null, bert: null };
+    if (!hasSandpitItems(player)) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
+    const state = { scene: null, bert: null, talk: null, owner: null, onWay: onTheWay(player), leaving: false };
     cutscenes.set(player, state);
     Scenes.controls(player, true, true);
     Scenes.hideTabs(player);
     Scenes.fade(player, true);
+    // Before the talk, so that on each tick it looks before the talk's next box can open over another chat.
+    watchSandpit(player, state);
+    // The rest of the talk plays under an owner of its own, so the scene can tell its lines from any other chat.
+    startTranscript(api, player, ZAVISTIC_NPC_ID, PAGE, event.playing.variant, (steps) => stepsAfter(steps, CUTSCENE_START_ACTION),
+      event.npc, { scoped: true });
+    state.owner = player.getDialogueManager().getOwner();
     Scenes.later(player, CUTSCENE.ENTER_TICKS, () => {
-      if (cutscenes.get(player) !== state) return;
+      if (cutscenes.get(player) !== state || !goesOn(player, state)) return;
       state.scene = Scenes.open(player, "sandpit", SANDPIT_BOUNDS, {}, { instance: SANDPIT, at: CUTSCENE_AT, exit: BELL_RETURN });
+      state.onWay = onTheWay(player);
       Scenes.controls(player, true, true);
       player.getPacketSender().sendJingle(CUTSCENE_JINGLE, 0);
       Scenes.later(state.scene, CUTSCENE.BERT_TICKS - CUTSCENE.ENTER_TICKS, () => {
@@ -1253,35 +1331,110 @@ module.exports = function registerHandInTheSandQuest(api) {
     });
   }
 
+  /** The scene's talk is still the player's chat: no other dialogue, box or menu has taken its place. */
+  function ownChat(player, state) {
+    const sender = player.getPacketSender();
+    return player.getDialogueManager().getOwner() === state.owner
+      && (sender.getChatboxGroupId() < 0 || sender.getChatboxOwner() === state.owner);
+  }
+
+  const goesOn = (player, state) => state.onWay() && !taken(player) && !forced(player) && ownChat(player, state);
+
+  /**
+   * Ours: a scene that has lost its player (a death, a teleport, any other move) or its chat ends within the tick, nothing spent;
+   * so do the three ticks back at the bell before Zavistic's next line, which spends the runes and the bucket.
+   */
+  function watchSandpit(player, state) {
+    const task = new api.core.Task(1, state, false);
+    task.execute = () => {
+      if (cutscenes.get(player) !== state && awaitingZavistic.get(player) !== state) task.stop();
+      else if (!goesOn(player, state)) {
+        task.stop();
+        breakOff(player, state);
+      }
+    };
+    api.core.TaskManager.submit(task);
+  }
+
+  /** One who dies in the copy stays in it until the respawn takes them out, which ends the scene (sceneEnded). */
+  function breakOff(player, state) {
+    dropTalk(player, state);
+    if (awaitingZavistic.get(player) === state) {
+      awaitingZavistic.delete(player);
+      Scenes.closeFade(player);
+      return;
+    }
+    if (state.scene && taken(player)) {
+      api.core.TaskManager.cancelTasks(state.scene);
+      return;
+    }
+    if (!state.scene) {
+      cutscenes.delete(player);
+      Scenes.controls(player, false);
+      // A death or a teleport has its own hold on them until it is done.
+      if (taken(player)) {
+        player.getMovementQueue().setBlockMovement(true);
+        player.setUntargetable(true);
+      }
+      release(player);
+      return;
+    }
+    const inside = state.onWay();
+    // A forced move still on its way would land them in the copy, which is gone.
+    if (inside && forced(player)) player.setForceMovement(null);
+    Scenes.end(player, false);
+    if (inside) Scenes.place(player, BELL_RETURN);
+  }
+
+  /** The scene's own lines and what it still had to do; another chat in their place is left alone. */
+  function dropTalk(player, state) {
+    Scenes.cancel(player);
+    player.getPacketSender().closeChatboxFor(state.owner);
+    if (player.getDialogueManager().getOwner() === state.owner) player.getDialogueManager().reset();
+  }
+
+  function release(player) {
+    Scenes.closeFade(player);
+    Scenes.restoreTabs(player);
+  }
+
   /** From the second box's continue (t8625): the fade at 8633, back at the bell with Zavistic beside it at 8635. */
   function leaveSandpit(player) {
     const state = cutscenes.get(player);
-    if (!state?.scene || state.leaving) return;
+    if (!state?.scene || state.leaving || !ownContinue(player, state)) return;
     state.leaving = true;
     Scenes.later(player, CUTSCENE.FADE_OUT_AFTER_SECOND_BOX, () => Scenes.fade(player, true));
     Scenes.later(player, CUTSCENE.RETURN_AFTER_SECOND_BOX, () => {
-      if (cutscenes.get(player) !== state) return;
+      if (cutscenes.get(player) !== state || !goesOn(player, state)) return;
+      cutscenes.delete(player);
       Scenes.end(player, false);
       Scenes.place(player, BELL_RETURN);
+      Talk.carried(player, state.talk);
       bell.summon(player, ZAVISTIC_AFTER_CUTSCENE, api.core.Direction.SOUTH_WEST.id);
       Scenes.restoreTabs(player);
       Scenes.fade(player, false);
-      awaitingZavistic.add(player);
-      Scenes.later(player, CUTSCENE.LINE_AFTER_SECOND_BOX - CUTSCENE.RETURN_AFTER_SECOND_BOX, () => awaitingZavistic.delete(player));
+      state.onWay = onTheWay(player);
+      awaitingZavistic.set(player, state);
     });
   }
 
+  /** The copy is gone before leaveSandpit's return: the player died, was moved, left the game or got another chat. */
   function sceneEnded(player, scene, logout) {
     const state = cutscenes.get(player);
     if (!state || (state.scene && state.scene !== scene)) return;
     cutscenes.delete(player);
     if (logout) Scenes.restoreTabs(player);
+    else {
+      dropTalk(player, state);
+      release(player);
+    }
   }
 
   function handleLogout({ player }) {
     const state = cutscenes.get(player);
     if (state && !state.scene) cutscenes.delete(player);
     awaitingZavistic.delete(player);
+    casting.delete(player);
   }
 
   // ==========================================================================
@@ -1538,7 +1691,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
-  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcInteraction("Sandy", { Pickpocket: pickpocketSandy });
   api.onItemOnNpc(handleItemOnNpc);
@@ -1548,8 +1701,9 @@ module.exports = function registerHandInTheSandQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
-  // The sandpit is left from its second box's continue.
-  holdSceneClicks(api, (player) => cutscenes.has(player) || awaitingZavistic.has(player));
+  // The sandpit is left from its second box's continue, and Zavistic's teleport lands by itself.
+  holdSceneClicks(api, (player) => cutscenes.has(player) || casting.has(player)
+    || (awaitingZavistic.has(player) && goesOn(player, awaitingZavistic.get(player))));
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncAuxiliaries);
 };

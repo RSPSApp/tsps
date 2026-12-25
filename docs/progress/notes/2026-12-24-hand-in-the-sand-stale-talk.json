@@ -1,0 +1,14 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: a talk, box or menu of the quest ends for a player who has died, teleported or been moved since it opened, or whom a forced move has, and gives nothing; the bell and the sandpit scene end on the same tick with nothing spent, up to Zavistic's next line back at the bell, and another chat opened over the scene ends it and stays, also when it is continued in the tick it came up; Zavistic's teleport ends too, with its vial and varbit 1531 already spent on the continue before it (2ac658b7 t8033). Ours: no public recording leaves one of these talks. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/plugins/quests/WizardsGuildBell.js",
+    "server/plugins/quests/handinthesand/Talk.HandInTheSand.js",
+    "server/tests/helpers/hand-in-the-sand-stale-lines.cjs",
+    "server/tests/hand-in-the-sand-stale-lines.test.cjs",
+    "server/tests/hand-in-the-sand-stale-lines-2.test.cjs",
+    "server/tests/hand-in-the-sand-scene-interrupts.test.cjs",
+    "server/tests/helpers/hand-in-the-sand-talks.cjs"
+  ]
+}

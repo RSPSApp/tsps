@@ -10,6 +10,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const ATMOSPHERE = (161 << 16) | 1;
+const BOSS_PLUGIN = require("../plugins/bosses/ThermonuclearSmokeDevil.plugin").name;
 let core;
 let Smoke;
 let AreaManager;
@@ -17,7 +18,6 @@ let Area;
 /** Custom event handlers by name, as the plugins under test registered them. */
 const events = new Map();
 const hooks = {};
-const startup = [];
 let api;
 
 before(async () => {
@@ -28,7 +28,6 @@ before(async () => {
   api = new Proxy({
     core,
     registerArea: (area) => AreaManager.areas.push(area),
-    onServerStartup: (handler) => startup.push(handler),
     onObjectInteraction: (name, actions) => (hooks[name] = actions),
     onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
     emitCustomEvent: (name, event) => (events.get(name) ?? []).forEach((handler) => handler(event)),
@@ -39,7 +38,7 @@ before(async () => {
   require("../plugins/bosses/thermonuclear/Common.ThermonuclearSmokeDevil").init(api);
   Area = require("../plugins/bosses/thermonuclear/Area.ThermonuclearSmokeDevil");
   Area.attach(api);
-  for (const handler of startup) handler();
+  api.emitCustomEvent("plugins:loaded", { names: new Set(["SmokeOverlay", BOSS_PLUGIN]) });
 });
 
 /** The Slayer plugin's side: its varbit state. The first test runs before it, on a world without Slayer. */
@@ -142,13 +141,24 @@ test("the smoke shows in either dungeon and goes as the player leaves; the boss 
   assert.equal(desert.overlay(), null, "up the well");
 });
 
-test("without the boss plugin the Smoke Devil Dungeon has the smoke from this plugin's own area", () => {
+test("without the boss plugin the Smoke Devil Dungeon has the smoke from this plugin's own area, ahead of a PvP world's map-wide one", () => {
   const all = AreaManager.areas;
-  AreaManager.areas = all.filter((area) => !(area.getName() === "Smoke Devil Dungeon" && area.isMulti()));
+  const dungeons = () => AreaManager.areas.filter((area) => area.getName() === "Smoke Devil Dungeon");
+  assert.equal(dungeons().length, 1, "with the boss plugin, only its area");
+  AreaManager.areas = all.filter((area) => !dungeons().includes(area));
   try {
+    api.emitCustomEvent("plugins:loaded", { names: new Set(["SmokeOverlay", "Wilderness"]) });
+    // A PvP world's map-wide Wilderness area, which its plugin registers at startup, after the plugins load.
+    class MapWide extends core.Area { getName() { return "Wilderness"; } }
+    AreaManager.areas.push(new MapWide([new core.Boundary(0, 16383, 0, 16383, 0)]));
     const someone = player(2404, 9415);
     someone.tick();
+    assert.equal(someone.getArea().getName(), "Smoke Devil Dungeon");
     assert.equal(someone.overlay(), Smoke.SMOKE_OVERLAY);
+    someone.moveTo(new core.Location(2411, 3061, 0));
+    someone.tick();
+    assert.equal(someone.getArea().getName(), "Wilderness");
+    assert.equal(someone.overlay(), null, "out of the cave");
   } finally {
     AreaManager.areas = all;
   }

@@ -19,14 +19,16 @@
  *
  * The Smoke Dungeon is an area of this plugin's. The Smoke Devil Dungeon already is one, with its task
  * rule (Area.ThermonuclearSmokeDevil.js), and an actor holds one area: that one passes its ticks and
- * exits on ("smoke-overlay:process", "smoke-overlay:leave" { player }). This plugin's own area for it is
- * registered at startup, behind it, and only serves a world without the boss plugin.
+ * exits on ("smoke-overlay:process", "smoke-overlay:leave" { player }). A world without the
+ * boss plugin gets this plugin's own area for it, registered as the plugins finish loading: the
+ * Wilderness's map-wide area on a PvP world comes later, at startup, and the first match wins.
  */
 const AtmosphereOverlay = require("./AtmosphereOverlay");
 const SMOKE_DEVIL_DATA = require("../bosses/data/thermonuclear-smoke-devil.json");
 
 const SMOKE_OVERLAY = 313;
 const FAMILY = [SMOKE_OVERLAY];
+const BOSS_PLUGIN = "ThermonuclearSmokeDevil";
 const SMOKE_DEVIL_TOGGLE = "slayer_smoke_toggle";
 const SMOKE_DUNGEON_HIDDEN = "smoke-overlay:smoke-dungeon-hidden";
 /** The cave's choice on a world without Slayer. */
@@ -126,6 +128,11 @@ function createSmokyArea(place) {
   return new SmokyArea(place.boxes.map((box) => new Boundary(box.minX, box.maxX, box.minY, box.maxY, 0)));
 }
 
+/** "plugins:loaded" { names }: the Smoke Devil Dungeon's own area, where the boss plugin doesn't bring one. */
+function registerSmokeDevilDungeon({ names }) {
+  if (!names.has(BOSS_PLUGIN)) pluginApi.registerArea(createSmokyArea(SMOKE_DEVIL_DUNGEON));
+}
+
 /** The "Smoke" option on the well or the cave entrance. */
 function ask(place, { player }) {
   const { DialogueChainBuilder, OptionDialogue } = core;
@@ -158,7 +165,7 @@ module.exports = {
     api.persistAttribute(SMOKE_DUNGEON_HIDDEN, false);
     api.persistAttribute(SMOKE_DEVIL_HIDDEN, false);
     api.registerArea(createSmokyArea(SMOKE_DUNGEON));
-    api.onServerStartup(() => api.registerArea(createSmokyArea(SMOKE_DEVIL_DUNGEON)));
+    api.onCustomEvent("plugins:loaded", registerSmokeDevilDungeon);
     api.onCustomEvent("smoke-overlay:process", ({ player }) => showSmoke(player, SMOKE_DEVIL_DUNGEON));
     api.onCustomEvent("smoke-overlay:leave", ({ player }) => clearSmoke(player));
     api.onObjectInteraction("Smokey well", { Smoke: (event) => ask(SMOKE_DUNGEON, event) });

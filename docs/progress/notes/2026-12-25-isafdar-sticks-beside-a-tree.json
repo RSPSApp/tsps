@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-25, Two of Isafdar's stick traps, at (2200,3169) and (2275,3163), have a tree against their east end. Crossing them eastwards no longer puts the player inside the tree, where no way led out, and they can be crossed back from their last tile. Task statuses unchanged. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/regicide/Isafdar.Regicide.js",
+    "server/tests/regicide-obstacles.test.cjs"
+  ]
+}

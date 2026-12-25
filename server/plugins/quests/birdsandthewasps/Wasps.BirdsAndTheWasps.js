@@ -23,6 +23,7 @@
  * or beekeeper's hat. Ours: the enrage chance (1 in 16 a catch, a mean near the capture's), what a sting costs a
  * player without a hat (nothing beyond the line), and the level refusal's wording.
  */
+
 const SWARM_APPEAR = 818;
 const SWARM_ATTACK = 819;
 /** Throws from one swarm sound to the next at the least (rsprox.com 40b873ba: 11 at t2866-2877, 10 at t2888 kept quiet). */
@@ -39,8 +40,8 @@ const ENRAGE_CHANCE = 16;
 const CATCH_LOW = 127;
 const CATCH_HIGH = 255;
 
-function createWasps(api, common) {
-  const { Animation, ChatType, ItemStatementDialogue, DialogueChainBuilder, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
+function createWasps(api, common, guard) {
+  const { Animation, ChatType, ItemStatementDialogue, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
   const { STAGE, NPC, ITEM, VARBITS, Skill } = common;
   const Hunter = require("../../skills/hunter/Context.Hunter");
   const sessions = new Map();
@@ -57,11 +58,8 @@ function createWasps(api, common) {
 
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(ChatType.GAME, text);
   /** The box writes its own line in the chat, once (rsprox.com 40b873ba t2851, t2856). */
-  function box(player, text, itemId = null) {
-    const chain = new DialogueChainBuilder();
-    chain.add(itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text));
-    player.getDialogueManager().startDialogues(chain);
-  }
+  const box = (player, text, itemId = null) => guard.showBox(player,
+    itemId === null ? new StatementDialogue(0, text) : new ItemStatementDialogue(0, itemId, text));
 
   const chebyshev = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
   const roomFor = (player, itemId) => player.getInventory().getFreeSlots() > 0 || player.getInventory().getAmount(itemId) > 0;
@@ -87,16 +85,19 @@ function createWasps(api, common) {
   function enrage(player, swarm) {
     common.setVar(player, swarm.varbit, 2);
     player.getPacketSender().sendSound(ENRAGE_SOUND, 1, 0);
-    box(player, "The wasps become enraged with you!");
+    const text = "The wasps become enraged with you!";
+    // A chat or a window the player has opened over the catching stays: the line alone, then.
+    if (guard.free(player)) box(player, text);
+    else player.getPacketSender().sendTypedMessage(ChatType.MESBOX, text);
   }
 
   /** The 50th sting, while Bea waits for them (989). */
   function noticeFifty(player) {
     if (common.stage(player) !== STAGE.WASPS || common.getVar(player, VARBITS.WASPS_CAUGHT) > 0) return false;
-    if (player.getInventory().getAmount(ITEM.STING) < 50) return false;
+    // A chat or a window already open stays: the next sting tells them.
+    if (player.getInventory().getAmount(ITEM.STING) < 50 || !guard.free(player)) return false;
     common.setVar(player, VARBITS.WASPS_CAUGHT, 1);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new PlayerDialogue(0, "Looks like I've caught enough. I'd best let Bea know.", 588)));
+    guard.showBox(player, new PlayerDialogue(0, "Looks like I've caught enough. I'd best let Bea know.", 588));
     return true;
   }
 
@@ -123,6 +124,9 @@ function createWasps(api, common) {
   function tick(player, session) {
     const { npc, swarm } = session;
     if (!npc.isRegistered?.() || !player.isRegistered?.() || formFor(npc, player) !== swarm.calm) return stop(player);
+    // Killed, teleporting or moved away: no net is thrown on the way, nor where they land.
+    if (!guard.free(player) || player.getTeleportSerial() !== session.serial
+      || player.getPacketSender().getInterruptibleInterfaceOpens() !== session.opens) return stop(player);
     // A walk click or another interaction drops the swarm, as for Catching.Hunter's retries.
     if (player.getInteractingMobile?.() !== npc) return stop(player);
     const here = npc.getLocation();
@@ -162,7 +166,8 @@ function createWasps(api, common) {
   function start(player, npc, swarm) {
     stop(player);
     if (!ready(player, swarm)) return;
-    const session = { npc, swarm, count: 0, sinceSound: 0, last: null, sawMove: false, still: 0, task: null };
+    const session = { npc, swarm, opens: player.getPacketSender().getInterruptibleInterfaceOpens(),
+      serial: player.getTeleportSerial(), count: 0, sinceSound: 0, last: null, sawMove: false, still: 0, task: null };
     // Not keyed to the player: the interaction that started it resets the player's keyed tasks once its handler
     // returns. tick() ends it when the player's interaction leaves the swarm.
     player.setMobileInteraction?.(npc);

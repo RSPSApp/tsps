@@ -41,10 +41,10 @@ const SCENES = {
   killers: { variant: "hunting-the-birds-returning-to-farmer-bea", first: null }, // from its first message box
 };
 
-function createScenes(api, common) {
+function createScenes(api, common, guard) {
   const { ActionDialogue, Animation, DialogueChainBuilder, Location, NpcDialogue, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
   const cache = api.core.CacheDefinitions;
-  const { loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts } = require("../QuestRuntime");
   const { PAGE, NPC, VARBITS } = common;
   const playing = new Map();
   const Scenes = createQuestScenes(api, { onEnd: ended, recoveryAttribute: EXIT_ATTRIBUTE });
@@ -99,7 +99,7 @@ function createScenes(api, common) {
       let from = state.at;
       while (from < state.steps.length && !isLine(state.steps[from])) from++;
       finish(player, state);
-      startTranscript(api, player, NPC.BEA, PAGE, state.variant, (raw) => raw.slice(from), state.npc);
+      guard.play(player, NPC.BEA, { npc: state.npc, page: PAGE, variant: state.variant, select: (raw) => raw.slice(from) });
       return;
     }
     const step = next(state, kind);
@@ -281,6 +281,7 @@ function createScenes(api, common) {
     const state = { name, variant, steps, at: start, data: DATA.scenes[name], cast: {}, scene: null, npc, segment: 0,
       over: false, done: false, key: player };
     playing.set(player, state);
+    guard.release(player);
     closeChat(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     run(player, state, 0);

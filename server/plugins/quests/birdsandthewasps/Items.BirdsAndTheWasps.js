@@ -30,9 +30,9 @@ const QUIET_MOVE_CHANCE = 1 / 3;
 const SOUND = { AGITATE: 12855, STING: 12856, HIT: 519, SHAKE: 12858, PICK: 2582 };
 const DART_ANIM = { wasp: 15176, killer: 15177 };
 
-function createItems(api, common) {
-  const { Animation, ChatType, DialogueChainBuilder, HitDamage, HitMask, ItemStatementDialogue, DoubleItemStatementDialogue, Task, TaskManager, Skill, ItemIdentifiers: I } = api.core;
-  const { startTranscript, loadTranscripts, giveReward } = require("../QuestRuntime");
+function createItems(api, common, guard) {
+  const { Animation, ChatType, HitDamage, HitMask, ItemStatementDialogue, DoubleItemStatementDialogue, StatementDialogue, Task, TaskManager, Skill, ItemIdentifiers: I } = api.core;
+  const { loadTranscripts, giveReward } = require("../QuestRuntime");
   const { PAGE, STAGE, ITEM, NPC, VARBITS, has } = common;
   const FEATHERS = new Set([I.FEATHER, I.YELLOW_FEATHER, I.ORANGE_FEATHER, I.RED_FEATHER, I.BLUE_FEATHER, I.STRIPY_FEATHER,
     I.GRYPHON_FEATHER, I.STYMPHIKE_FEATHER, ITEM.BROWN_FEATHER, ITEM.BLACK_FEATHER]);
@@ -52,10 +52,10 @@ function createItems(api, common) {
   const line = (player, text) => sender(player).sendTypedMessage(ChatType.GAME, text);
   const sting = (player) => player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
   function itemBox(player, itemId, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+    guard.showBox(player, new ItemStatementDialogue(0, itemId, text));
   }
   function doubleBox(player, first, second, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0, first, second, text)));
+    guard.showBox(player, new DoubleItemStatementDialogue(0, first, second, text));
   }
   const words = (variant) => loadTranscripts(api)?.[PAGE]?.variants?.[variant]?.find((step) => step.type === "message")?.text;
 
@@ -190,16 +190,14 @@ function createItems(api, common) {
         return true;
       }
       takeEverything(player);
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-        .add(new api.core.DoubleItemStatementDialogue(0, ITEM.NET, ITEM.HAT, FULL_SET)));
+      doubleBox(player, ITEM.NET, ITEM.HAT, FULL_SET);
       return true;
     }
     if (full) {
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new api.core.StatementDialogue(0, fullLine())));
+      guard.showBox(player, new StatementDialogue(0, fullLine()));
       return true;
     }
-    startTranscript(api, player, NPC.BEA, PAGE, "gearing-up-searching-the-crate");
-    return true;
+    return guard.play(player, NPC.BEA, { page: PAGE, variant: "gearing-up-searching-the-crate" });
   }
 
   // ---------------------------------------------------------------------------

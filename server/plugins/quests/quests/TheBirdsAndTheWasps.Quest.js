@@ -12,11 +12,12 @@
  * buzzards", "Ability to fletch wasp darts"; the scroll shows the insect net.
  *
  * The units, in birdsandthewasps/:
- * - Talk: the conversations and what they do; Scenes: Bea's three cutscenes.
+ * - Guard: whose chatbox is up, and when it is over; Talk: the conversations and what they do; Scenes: Bea's three cutscenes.
  * - Wasps: catching the swarms; Items: the bee box, the crate, darts and Bea's supplies; Journal: the journal.
  * The buzzards are bird-snare creatures in skills/hunter (Data.Hunter.js); this file counts the quest's catches.
  */
 const { createCommon, VARP, VARBIT, STAGE, KEY } = require("../birdsandthewasps/Common.BirdsAndTheWasps");
+const { createGuard } = require("../birdsandthewasps/Guard.BirdsAndTheWasps");
 const { createItems } = require("../birdsandthewasps/Items.BirdsAndTheWasps");
 const { createJournal } = require("../birdsandthewasps/Journal.BirdsAndTheWasps");
 const { createScenes } = require("../birdsandthewasps/Scenes.BirdsAndTheWasps");
@@ -25,14 +26,15 @@ const { createWasps } = require("../birdsandthewasps/Wasps.BirdsAndTheWasps");
 
 module.exports = function registerTheBirdsAndTheWaspsQuest(api) {
   const { refreshQuestList, registerQuest } = require("../QuestRuntime");
-  const { Skill, DialogueChainBuilder, PlayerDialogue } = api.core;
+  const { Skill, PlayerDialogue } = api.core;
 
   const common = createCommon(api);
-  const items = createItems(api, common);
+  const guard = createGuard(api);
+  const items = createItems(api, common, guard);
   const journal = createJournal(common);
-  const scenes = createScenes(api, common);
-  const wasps = createWasps(api, common);
-  const talk = createTalk(api, common, { scenes, items });
+  const scenes = createScenes(api, common, guard);
+  const wasps = createWasps(api, common, guard);
+  const talk = createTalk(api, common, { scenes, items, guard });
   const { ITEM, NPC, VARBITS } = common;
 
   /** The scroll's experience (1684); held back for a completion that pays none (QuestRuntime.complete). */
@@ -74,10 +76,10 @@ module.exports = function registerTheBirdsAndTheWaspsQuest(api) {
     const caught = Math.min(5, common.getVar(player, VARBITS.BIRDS_CAUGHT) + 1);
     common.setVar(player, VARBITS.BIRDS_CAUGHT, caught);
     if (caught < 5 || common.getVar(player, VARBITS.BIRDS_CAUGHT_NOTICE) > 0) return;
-    if (player.getInventory().getAmount(ITEM.BROWN_FEATHER) < 50) return;
+    // A chat or a window already open stays: the next bird tells them.
+    if (player.getInventory().getAmount(ITEM.BROWN_FEATHER) < 50 || !guard.free(player)) return;
     common.setVar(player, VARBITS.BIRDS_CAUGHT_NOTICE, 1);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new PlayerDialogue(0, "Looks like I've caught enough. I'd best let Bea know.", 588)));
+    guard.showBox(player, new PlayerDialogue(0, "Looks like I've caught enough. I'd best let Bea know.", 588));
   }
 
   function loggedIn({ player }) {
@@ -92,6 +94,7 @@ module.exports = function registerTheBirdsAndTheWaspsQuest(api) {
     scenes.loggedOut(event);
   }
 
+  guard.register(); // before the quest's own dialogue handlers
   api.onNpcDialogueVariant(talk.selectVariant);
   api.onNpcDialogueCondition(talk.answerCondition);
   api.onBeforeNpcInteraction(talk.npcInteraction);

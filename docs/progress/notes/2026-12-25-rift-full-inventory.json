@@ -1,0 +1,10 @@
+{
+  "item": "Minigames/Guardians of the Rift",
+  "note": "2026-12-25, branch fix/rift-full-inventory-leftovers: with a full inventory, the workbench now makes the last guardian fragment into essence, in the fragment's own slot, instead of stopping one short (rsprox.net 566, rev 227, Leagues V, t1259-1261). Combination and aether runes in a full inventory go into a rune pouch that holds the rune when Rune-picking is on (OSRS Wiki, Rune pouch), so the slot one essence leaves is there for the stone. Before, the craft was refused; Craft-rune already did this. Verified by server/tests/temple-of-the-eye-full-inventory.test.cjs (real Work-at clicks on the minigame's workbench) and server/tests/rift-combination-runes.test.cjs (real clicks on the Air Altar). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/guardiansoftherift/Workbench.GuardiansOfTheRift.js",
+    "server/plugins/skills/runecrafting/Combination.Runecrafting.js",
+    "server/tests/rift-combination-runes.test.cjs",
+    "server/tests/temple-of-the-eye-full-inventory.test.cjs"
+  ]
+}

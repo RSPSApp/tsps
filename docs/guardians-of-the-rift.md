@@ -215,8 +215,10 @@ Ticks from the rift opening:
 - **Workbench, Work-at:** each tick the `gotr_chisel_essence` animation, sound 2586, one fragment
   out and one essence in, and Crafting XP of level/10 (1 to 5, Wiki). It stops with "You have no
   more guardian fragments to combine." or a full inventory (mesbox "Your inventory is too full to
-  hold any more essence.", sound 2277). With no fragments: objectbox with the fragments, "You'll
-  need at least one guardian fragment to craft guardian essence."
+  hold any more essence.", sound 2277). The last fragment leaves its own slot to the essence, so it
+  needs no free one ([566](https://rsprox.net/download/566), rev 227, Leagues V, t1259-1261). With no
+  fragments: objectbox with the fragments, "You'll need at least one guardian fragment to craft guardian
+  essence."
 - **Rubble, Climb:** `death_human_climbing_down` (delay 10); a tick later a 4-tile exactmove
   over 90 cycles (3633 <-> 3637, y 9503, facing west) with sound 2454 x6 (delay 19), and sound
   2455 on landing. Wiki: 56 Agility, unboostable. The refusal ("You need an Agility level of 56
@@ -308,7 +310,7 @@ Ticks from the rift opening:
     crafted or spent ("Not enough space in your inventory."), as at the ordinary altars. One essence frees
     one slot, and they need two when neither is held.
   - With "Rune-picking behaviour" on, a rune pouch that holds the rune and has room for all of them takes
-    the runes (Wiki: Rune pouch), so in a full pack only the stones need a slot.
+    the runes (Wiki: Rune pouch), combination runes too, so in a full pack only the stones need a slot.
 - **Combination and aether runes (Wiki: Guardians of the Rift, Combination runes):** a rune, talisman or
   catalyst used on the altar crafts as it does outside ([runecrafting.md](runecrafting.md#combination-and-aether-runes)),
   with guardian essence before any other.

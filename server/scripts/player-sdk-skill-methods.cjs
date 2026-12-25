@@ -54,6 +54,7 @@
  * A sawmill plank row: `at.npcs` with `at.option` "Buy-plank", and `at.menu` the log picked from its make menu.
  * `duringQuest`: the quest that must be under way, started and not done. `skills`: levels of other skills it needs (`{ Firemaking: 20 }`).
  * `members`: a free world refuses it, for its skill, an item it takes or makes, or its place (FreeToPlay.plugin.js; the plugin's own data).
+ * The combat rows, which aren't built here, don't say it yet.
  * Where the source has no level or XP the field is null. `quests`:
  * the quests the row needs first, by name, only on a gated row: the skill's own (Herblore: Druidic Ritual, as the skill guide says) and the
  * recipe's (Herblore's Mixing.chooseRecipe: Sanfew serum needs Zogre Flesh Eaters, Extended super antifire Dragon Slayer II;
@@ -765,13 +766,13 @@ function build(core) {
       at: { house: true, room: { id: room.id, key: room.key }, outdoors: room.outdoors === true, basement: room.basement === true } });
   }
   // The sawmill (npcs/Sawmill.plugin, data/sawmill.json): an operator's Buy-plank opens a make menu of logs (`at.menu`, the log to
-  // pick); each plank costs its log and its fee in coins. No XP: it supplies the furniture rows.
+  // pick); each plank costs its log and its fee in coins. No XP: it supplies the furniture rows. Members' too, the
+  // plain plank included: on a free world the operators don't trade (Wiki, Sawmill operator).
   const sawmill = require("../plugins/npcs/data/sawmill.json");
   for (const plank of sawmill.planks ?? []) {
     const log = itemName(plank.log), made = itemName(plank.plank);
     if (!log || !made) continue;
-    // Every plank but the plain one is members' (the item's flag).
-    add({ skill: "construction", kind: "make", name: made, level: null, xp: 0, tools: [], outputs: [made], members: membersItem(plank.plank),
+    add({ skill: "construction", kind: "make", name: made, level: null, xp: 0, tools: [], outputs: [made],
       inputs: [{ name: log, count: 1 }, { name: itemName(core.ItemIdentifiers?.COINS ?? 995) ?? "Coins", count: plank.cost }],
       at: { npcs: sawmill.operators ?? ["Sawmill operator"], option: "Buy-plank", menu: log } });
   }

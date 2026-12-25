@@ -1,10 +1,14 @@
 {
   "item": "Account types & game modes/Free-to-play worlds",
-  "note": "2026-12-25, branch fix/skill-methods-members-rows: a free world's anvil refuses the products the cache and the Wiki call members' (claws, arrowtips, dart tips, knives, all nails but steel's), and its ranges bake no potato (Wiki, Baked potato). The player SDK's skill catalogue marks 1,319 more rows members': every Agility, Construction, Farming, Fletching, Herblore, Hunter, Sailing and Slayer row, the trees, rocks, fish, logs, food and smithing whose items are members', the burnt tree, gold veins and soft clay rocks for their place, and the enchantments a free world refuses. Verified by server/tests/player-sdk-free-world-rows.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-25, branch fix/skill-methods-members-rows: a free world's anvil refuses the products of its window that the cache and the Wiki call members' (arrowtips, knives, all nails but steel's, Shayzien armour among them) and its Smith makes no godsword piece or dragonfire shield there; the two magic trees by the Mage Training Arena are refused, and its ranges bake no potato (Wiki, Magic tree, Baked potato; the tree's words are ours). The player SDK's skill catalogue marks 1,320 more rows members': the Agility, Construction, Farming, Fletching, Herblore, Hunter, Sailing and Slayer rows, the trees, rocks, fish, logs, food and smithing whose items are members', the burnt tree, gold veins and soft clay rocks for their place, and the enchantments a free world refuses. Not built: the nine planks a sawmill operator saws on a free world during Dragon Slayer I (Wiki). Verified by server/tests/player-sdk-free-world-rows.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/modes/FreeToPlay.plugin.js",
-    "server/plugins/skills/smithing/Data.Smithing.js",
+    "server/plugins/skills/Woodcutting.plugin.js",
+    "server/plugins/skills/cooking/Cookers.Cooking.js",
     "server/plugins/skills/data/cooking.json",
+    "server/plugins/skills/smithing/Data.Smithing.js",
+    "server/plugins/skills/smithing/DragonShields.Smithing.js",
+    "server/plugins/skills/smithing/Godswords.Smithing.js",
     "server/scripts/player-sdk-skill-methods.cjs",
     "server/scripts/player-sdk-spells.cjs",
     "server/plugins/player-sdk/data/skill-methods.json",

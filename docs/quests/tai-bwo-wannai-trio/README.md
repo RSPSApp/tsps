@@ -245,6 +245,9 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 - Ours: whether Lubufu's counted answers and his bait offer survive a logout (saved here), that "What does Karambwan taste
   like?" counts and ends like the other three, and that "What do you do?" and "Do you have
   any children?" name the Karambwan to the player too.
+- Ours: a player saved on one of the two tiles a hunt puts them on (2520,4568 and 2537,4568) starts beside Tamayu at login; one
+  anywhere else in the arena was put there by something else and stays. So does one moved about the arena in the middle of a hunt,
+  which is off there and then.
 - Ours: that the jogre bones burn for any time between the shortest and the longest recorded, equally often.
 - Ours: the message for raw-paste bones that weren't burnt (the burnt bones' line is used), and for grinding a
   properly cooked Karambwan.

@@ -365,11 +365,16 @@ module.exports = function attachTamayu(api, t) {
     return player.getDialogueManager().getCurrent() !== heldTalks.get(player) || player.getPacketSender().getChatboxGroupId() >= 0;
   }
 
+  /** The hunt is off, and the player stays where something else has put them. */
+  function letGo(player) {
+    returnTiles.delete(player);
+    Scenes.end(player);
+  }
+
   /** The hunt is off, still to be watched, and the player back where they set off; what has the chat keeps it. */
   function breakOff(player) {
     const back = returnTiles.get(player);
-    returnTiles.delete(player);
-    Scenes.end(player); // lets go of the held talk too (huntEnded)
+    letGo(player); // of the held talk too (huntEnded)
     player.moveTo(back);
   }
 
@@ -427,10 +432,10 @@ module.exports = function attachTamayu(api, t) {
     if (npcId === NPC.SHAIKAHAN && killer?.isPlayer?.()) t.setState(killer, KEY.SHAIKAHAN_SLAIN, 1);
   }
 
-  function inArena(player) {
+  /** On one of the two tiles a hunt puts the player on; nobody walks on the arena. Anyone elsewhere in it was put there by something else. */
+  function stranded(player) {
     const at = player.getLocation();
-    return ARENA.some(([minX, maxX, minY, maxY, z]) => at.getZ() === z
-      && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
+    return at.equals(PLAYER_TILE) || at.equals(WIN.player);
   }
 
   /**
@@ -447,20 +452,21 @@ module.exports = function attachTamayu(api, t) {
     }
     const back = returnTiles.get(player);
     returnTiles.delete(player);
-    if (back && inArena(player)) player.setLocation(back);
+    if (back && stranded(player)) player.setLocation(back);
   }
 
   const watching = (player) => Boolean(Scenes.get(player));
 
-  /** Neither dead nor moved away on the tick a scene step runs: the area only notices after it. */
-  const stillWatching = (player) => !died(player) && inArena(player);
-
-  /** A step of the hunt, `tick` ticks in; none is played to a player who has died or been moved away, or over another dialogue. */
+  /**
+   * A step of the hunt, `tick` ticks in; none is played to a player who has died, or over another dialogue. One moved off the hunt's
+   * own tile, about the arena or out of it, is let go there and then: not moved again, and the hunt still to be watched.
+   */
   function during(scene, tick, step) {
     const { owner } = scene;
     Scenes.later(scene, tick, () => {
-      if (!stillWatching(owner)) return;
-      if (interrupted(owner)) breakOff(owner);
+      if (died(owner)) return;
+      if (!stranded(owner)) letGo(owner);
+      else if (interrupted(owner)) breakOff(owner);
       else step?.();
     });
   }
@@ -471,9 +477,9 @@ module.exports = function attachTamayu(api, t) {
     if (back) request.tile = { x: back.getX(), y: back.getY(), z: back.getZ() };
   }
 
-  /** Nothing leads out of the arena on foot: a player saved in it starts beside Tamayu. */
+  /** Nothing leads out of the arena on foot: a player saved where a hunt had them starts beside Tamayu. */
   function login({ player }) {
-    if (player && !Scenes.get(player) && inArena(player)) player.moveTo(AT_TAMAYU);
+    if (player && !Scenes.get(player) && stranded(player)) player.moveTo(AT_TAMAYU);
   }
 
   t.pauseAfter("Tamayu", READY, 4, ({ player, npc }) => t.npcAnimation(npc, DRINK), ({ player }) => POTIONS.has(used(player)));

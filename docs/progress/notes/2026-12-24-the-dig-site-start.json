@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the quest starts, with \"You've started a new quest: The Dig Site\", and the letter and its varbit (2551) come as the examiner names the curator; it started on \"Yes.\", two lines earlier, with no message and the varbit only at the first exam. The curator stamps the letter as \"There you go, good luck student...\" shows and the examiner takes it as the first exam begins, not at Talk-to. Recordings f363cd11, 28086fb8 and 1a50dbfa (revision 243, normal worlds) agree. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Exams.DigSite.js",
+    "server/plugins/quests/digsite/State.DigSite.js"
+  ]
+}

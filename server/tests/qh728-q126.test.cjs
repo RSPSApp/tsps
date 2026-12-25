@@ -62,6 +62,13 @@ function makePlayer() {
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
     sendMessage: text => messages.push(text),
+    getArea: () => null,
+    setArea: () => {},
+    isPlayer: () => true,
+    getIndex: () => 0,
+    getAsPlayer() { return this; },
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, addCheckpoint() {}, process() {} }),
+    setUntargetable: () => {},
     isRegistered: () => true,
   };
 }
@@ -212,6 +219,7 @@ test('the registered hand-in completes on varbit 9653 = 900 and does not repeat 
   assert.equal(h.quest.completionValue, 900);
 
   line(h, p, 'And the world will be safe once more.', K.AKRISAE);
+  for (let i = 0; i < 170; i++) core.TaskManager.process();
   assert.equal(h.quest.getStage(p), 900, 'the final line completes the quest');
   assert.equal(h.quest.isComplete(p), true);
   assert.ok(p.log.some(entry => entry[0] === 'sendVarbit' && entry[1] === 9653 && entry[2] === 900),
@@ -473,6 +481,7 @@ test('the eight dolmens open the temple door and advance to stage 800', () => {
     assert.equal(p.items.get(recipe[2]), 1, 'completing a statue yields its dolmen');
     useItemOnObject(t, p, recipe[2], 54083, 4076, 4437);
   }
+  for (let i = 0; i < 10; i++) core.TaskManager.process();
   assert.equal(state.placed, 255, 'all eight dolmens are on the stone table');
   assert.ok(t.stages.includes(800), 'the huge door opens and the quest reaches stage 800');
   assert.ok(p.log.some(entry => entry[0] === 'sendVarbit' && entry[1] === 10815 && entry[2] === 0), 'the door varbit is cleared');

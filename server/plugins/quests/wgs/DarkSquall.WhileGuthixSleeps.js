@@ -1,7 +1,66 @@
 /** Black Knight Catacombs: Wiki route, cache scenery, Silif's rescue and escort. */
 const {talkMaySetOff}=require('../../world/LastClick');
+const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
 module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
- const {Area,Boundary,Location,Item,ItemOnGroundManager,Skill,MagicSpellbook,CombatType}=api.core;
+ const {Area,Boundary,Location,Item,ItemOnGroundManager,Skill,MagicSpellbook,CombatType,Animation,World}=api.core;
+ const Scenes=createQuestScenes(api,{onEnd:(p,scene)=>{if(scene.name==='wgs-dark-squall-development')restoreDevelopment(p);}});
+ const sender=p=>p.getPacketSender();
+ const mendSounds=(p)=>{sender(p).sendSoundEffect(9128,1,83,255);sender(p).sendSoundEffect(9118,1,93,255);sender(p).sendSoundEffect(9136,1,293,255);sender(p).sendSoundEffect(2469,1,315,255);};
+ const development=new WeakMap();
+ function ownedActor(p,id){return [...World.getNpcs()].find(n=>n&&n.isRegistered()&&n.getOwner?.()===p&&n.getId()===id)||null;}
+ function restoreDevelopment(p){
+  const s=development.get(p);development.delete(p);if(!s)return;
+  if(s.akrisae){s.akrisae.setNpcTransformationId(AKRISAE);s.akrisae.moveTo(new Location(2989,3342,0));}
+  if(s.thaerisk){s.thaerisk.setNpcTransformationId(13511);s.thaerisk.moveTo(new Location(2990,3342,0));}
+ }
+/** The development taken over (rsprox 1698 ticks 3822-3910): fade out on "Hang on... did you hear that?", the workshop staging (Akrisae 13544, Thaerisk 13513), camera, fade in; the knock, Hazelmere's entrance and mind-meld, the whisper shots and the exit walks follow from the dialogue lines. */
+ function startDevelopment(p){
+  if(Scenes.get(p))return;Scenes.fade(p,true);Scenes.controls(p,true,true);
+  const scene=Scenes.open(p,'wgs-dark-squall-development',[[2984,2993,3338,3348,0]],{canTeleport:()=>false});
+  const state={scene,akrisae:ownedActor(p,AKRISAE),thaerisk:ownedActor(p,13511),hazelmere:null};
+  development.set(p,state);
+  Scenes.loc(scene,{id:54059,x:2985,y:3341,type:0,face:2},0);
+  Scenes.loc(scene,{id:54059,x:2991,y:3341,type:0,face:0},0);
+  Scenes.loc(scene,{id:53282,x:2988,y:3343,type:0,face:1},0);
+  Scenes.later(scene,2,()=>{
+   p.moveTo(new Location(2987,3343,0));Scenes.face(p,[2989,3343,0]);
+   if(state.akrisae){state.akrisae.setNpcTransformationId(13544);state.akrisae.moveTo(new Location(2989,3343,0));Scenes.face(state.akrisae,[2987,3343,0]);}
+   if(state.thaerisk){state.thaerisk.setNpcTransformationId(13513);state.thaerisk.moveTo(new Location(2990,3342,0));Scenes.face(state.thaerisk,[2988,3342,0]);}
+   Scenes.camera(p,[2987,3339,310],[2989,3344,210]);
+  });
+  Scenes.later(scene,3,()=>Scenes.fade(p,false));
+ }
+ function developmentLine(e){
+  const {player:p,text}=e,state=development.get(p);
+ if(text==='Hang on... did you hear that?'&&stage(p)>=340&&stage(p)<490){startDevelopment(p);return;}
+  if(!state)return;
+  if(text==='*knock knock knock*'){
+   sender(p).sendSoundEffect(1735,1,0,255);
+   sender(p).sendCameraLookAt(2982,3342,210,{cycles:90,easing:'ease_out_sine'});
+   sender(p).sendCameraMoveTo(2990,3340,310,{cycles:90,easing:'ease_out_sine',ignoreTerrain:true});
+   state.hazelmere=Scenes.actor(state.scene,13564,[2985,3341,0],[2987,3341,0]);
+   if(state.hazelmere)Scenes.walk(state.hazelmere,[2986,3342,0]);
+  }
+  else if(text==='Er... come in?')e.after=()=>{
+   p.performAnimation(new Animation(11407));
+   state.hazelmere?.performAnimation(new Animation(11406));mendSounds(p);
+  };
+  else if(text==='*whispers* Do you have any idea what they\'re doing?')Scenes.camera(p,[2987,3340,280],[2990,3343,180]);
+  else if(text==='Are you sure about this? Lucien is extremely dangerous!')Scenes.camera(p,[2990,3340,310],[2985,3343,210]);
+  else if(text==='Er... Sorry to interrupt, Blurite Rock, but would you mind explaining who this is?'){
+   sender(p).sendCameraLookAt(2990,3349,210,{cycles:90,easing:'ease_out_sine'});
+   sender(p).sendCameraMoveTo(2988,3337,390,{cycles:90,easing:'ease_out_sine',ignoreTerrain:true});
+  }
+  else if(text==='*sigh* Ipmesi human.')e.after=()=>{
+   state.thaerisk?.performAnimation(new Animation(11407));
+   state.hazelmere?.performAnimation(new Animation(11406));mendSounds(p);
+  };
+  else if(text==='Blah blah!')e.after=()=>{
+   if(state.thaerisk)Scenes.walk(state.thaerisk,[2993,3341,0]);
+   if(state.hazelmere)Scenes.walk(state.hazelmere,[2992,3341,0]);
+   Scenes.later(state.scene,8,()=>{Scenes.fade(p,true);Scenes.later(state.scene,2,()=>Scenes.end(p,false));});
+  };
+ }
  const TILE=53349,TRAPDOOR=53350,TILE_PARENT=54076;
  const BRIDGE_NORTH=53511,BRIDGE_SOUTH=53512,WALL_BOTTOM=53513,WALL_TOP=53514;
  const BASE_DOOR=53365,BASE_EXIT=53366,SHORTCUT_INNER=53478,SHORTCUT_OUTER=53479,CELL=53443;
@@ -61,7 +120,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   p.setAttribute(ICE_TELEPORT_ATTRIBUTE,1);p.getCombat().reset();p.moveTo(new Location(3006,3499,0));
  }
  function sync(p){if(!active(p))return;p.getPacketSender().sendVarbit(10803,val(p,ORB_ATTRIBUTE)?2:0).sendVarbit(10780,val(p,ARMOUR_GIVEN_ATTRIBUTE)?3:2);}
- function cleanup({player}){const c=captives.get(player);if(c)api.removeNpc(c);captives.delete(player);const n=followers.get(player);if(n)api.removeNpc(n);followers.delete(player);showSilif(player,null);}
+function cleanup({player}){if(Scenes.get(player)?.name==='wgs-dark-squall-development')Scenes.end(player,true);const c=captives.get(player);if(c)api.removeNpc(c);captives.delete(player);const n=followers.get(player);if(n)api.removeNpc(n);followers.delete(player);showSilif(player,null);}
  function follow(p){cleanup({player:p});const l=p.getLocation();const npc=api.spawnNpc({id:ARMOURED_SILIF,x:l.getX(),y:l.getY(),z:l.getZ(),wanderRadius:0,owner:p,ownerOnly:true});followers.set(p,npc);showSilif(p,npc);advance(p,560);}
  class CatacombsArea extends Area{
   constructor(){super([new Boundary(4096,4163,4660,4863,1),new Boundary(4096,4163,4660,4863,2)]);}
@@ -153,7 +212,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(ELITE.includes(itemId)&&ready(p)&&hasArmour(p)){e.handled=true;for(const item of ELITE)p.getInventory().deleteNumber(item,1);mark(p,ARMOUR_GIVEN_ATTRIBUTE,1);advance(p,550);sync(p);mapChange({player:p});play(p,JAIL_SILIF,'the-dark-squall-talking-to-silif-after-he-returns-to-his-cell');return;}
   e.handled=feed(p,itemId);
  }
- function line(e){if(active(e.player)&&e.text==='Very well. I\'m right behind you.'&&[JAIL_SILIF,ARMOURED_SILIF].includes(e.npcId))e.after=()=>follow(e.player);}
+function line(e){developmentLine(e);if(active(e.player)&&e.text==='Very well. I\'m right behind you.'&&[JAIL_SILIF,ARMOURED_SILIF].includes(e.npcId))e.after=()=>follow(e.player);}
  function action({player:p,stepId}){
   if(!active(p))return;
   if(stepId==='V0u4qK'&&!val(p,FOOD_ATTRIBUTE)){const item=p.getInventory().getItems().find(i=>i?.getId()>=0&&api.core.CacheDefinitions.getItem(i.getId())?.inventoryActions?.includes('Eat'));if(item)feed(p,item.getId());}
@@ -205,6 +264,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  api.onNpcHitModify(modifyHit);
  api.onNpcDialogueCondition(condition);
  api.onCustomEvent('npc-dialogue:line',line);
+holdSceneClicks(api,p=>!!Scenes.get(p));
  api.onCustomEvent('npc-dialogue:choice',iceTeleport);
  api.onCustomEvent('npc-dialogue:action',action);
  api.onPlayerLogin(login);

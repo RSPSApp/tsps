@@ -345,18 +345,50 @@ const hasAWayOff = ([x, y, z]) => {
   return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => core.RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null));
 };
 
+const onTheRails = (() => {
+  const rails = RAILS.tracks.flatMap((entry) => [entry.front, ...entry.steps.map((step) => step[1])])
+    .concat([RAILS.arrival.land], RAILS.arrival.steps.map((step) => step[1]));
+  const tiles = new Set(rails.map((at) => [...at, 0].join()));
+  return (at) => tiles.has(at.join());
+})();
+/** The tile beside the station's rails: where the rider boarded, or where the ride in lets off. */
+const besideRails = (trip) => (trip.end.join() === [...RAILS.arrival.off, 0].join() ? trip.end : trip.start);
+
+for (const [name, trip] of Object.entries(TRIPS).filter(([, { fare }]) => !fare)) {
+  test(`${name}: an autosave on any tick of the way has a rider on the rails beside them, and the ride goes on`, async () => {
+    const riders = await everyTick(trip);
+    const at = riders.map(({ player }) => where(player));
+    assert.ok(at.filter(onTheRails).length >= 5, "most are on the rails");
+    World.savePlayers("autosave");
+    await saves().flush();
+    const stored = riders.map(({ name: login }) => saves().load(login));
+    assert.deepEqual(riders.map(({ player }) => where(player)), at, "nobody is moved");
+    await ticks(trip.last);
+    for (const [i, { player }] of riders.entries()) {
+      assert.deepEqual([where(player), ...purse(player, trip)], [trip.end, ...paid(trip)], `rider ${i} arrives, paid once`);
+      assert.equal(underWay({ player }), false);
+      await leave(player);
+    }
+    // A crash after that autosave: they log in from it.
+    for (const [i, { name: login }] of riders.entries()) {
+      const { player } = connect(login, stored[i]);
+      player.needsPlacement = false;
+      await ticks(1);
+      assert.deepEqual(where(player), onTheRails(at[i]) ? besideRails(trip) : at[i], `rider ${i}, saved at ${at[i]}`);
+      assert.equal(hasAWayOff(where(player)), true, `rider ${i} can walk off`);
+    }
+  });
+}
+
 for (const name of ["the cart to the Grand Exchange", "the cart to White Wolf Mountain", "the cart from Ice Mountain", "the cart below the Grand Exchange"]) {
   test(`${name}: a rider dying on the rails as the server stops comes back beside them`, async () => {
     const trip = TRIPS[name];
     const riders = await dyingOnEveryTick(trip);
-    const rails = new Set(RAILS.tracks.flatMap((t) => [t.front, ...t.steps.map((step) => step[1])])
-      .concat([RAILS.arrival.land], RAILS.arrival.steps.map((step) => step[1])).map((at) => [...at, 0].join()));
-    const beside = trip.end.join() === [...RAILS.arrival.off, 0].join() ? trip.end : trip.start;
-    const onRails = riders.map(({ fell }) => rails.has(fell.join()));
+    const onRails = riders.map(({ fell }) => onTheRails(fell));
     assert.ok(onRails.filter(Boolean).length >= 5, "most fell on the rails");
     const back = await stopAndLogIn(riders);
     for (const [i, { player }] of back.entries()) {
-      assert.deepEqual(where(player), onRails[i] ? beside : riders[i].fell, `rider ${i}, fallen at ${riders[i].fell}`);
+      assert.deepEqual(where(player), onRails[i] ? besideRails(trip) : riders[i].fell, `rider ${i}, fallen at ${riders[i].fell}`);
       assert.equal(hasAWayOff(where(player)), true, `rider ${i} can walk off`);
       assert.equal(player.getHitpoints() > 0, true);
       assert.deepEqual(purse(player, trip), paid(trip), "the ticket is gone");

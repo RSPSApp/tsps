@@ -17,7 +17,7 @@
  * Riding, the player is held still, sits in a cart (the riding stance) and the client shows no
  * weapon, shield or boots (the worn items are untouched). One ride at a time. Logging out mid-ride finishes it (the save is at the
  * destination), and so does a server stop; a death ends it where the player is, with nothing more taken. A save made
- * before the respawn (a server stop's) has a rider who fell on the rails beside them, since some of their tiles have no way off.
+ * on the rails (an autosave's, or a server stop's as the rider dies) has the player beside them: some of their tiles have no way off.
  * Any ride needs The Giant Dwarf started (the Wiki).
  * The station's carts are not in the map: they are placed here.
  */
@@ -404,9 +404,9 @@ function finishEveryRide() {
   for (const ride of [...rides.values()]) ride.fastForward();
 }
 
-/** "persistence:snapshot": only the save, so a death goes on where the rider fell if the stop is called off. */
+/** "persistence:snapshot": only the save, so the ride goes on, and a death where the rider fell if the stop is called off. */
 function savedBesideRails({ player, save }) {
-  if (onRails.has(player) && dying(player)) save.setPosition(onRails.get(player).clone());
+  if (onRails.has(player)) save.setPosition(onRails.get(player).clone());
 }
 
 function deathOver({ player }) {

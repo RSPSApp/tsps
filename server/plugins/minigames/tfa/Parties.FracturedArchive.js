@@ -21,6 +21,7 @@ const APPLICANT_ROWS = 7;
 
 const parties = new Map();
 let nextId = 1;
+let nextPlace = 1;
 
 class Party {
   constructor(leader) {
@@ -29,6 +30,9 @@ class Party {
     this.controller = 0x2000000 + this.id;
     this.members = [leader];
     this.applicants = [];
+    /** By username, the number of their latest membership or application: see `placeOf`. */
+    this.places = new Map();
+    this.givePlace(leader);
     this.blocked = new Set();
     /** Captured: a new party's preferred size reads 4 before the leader sets one. */
     this.preferredSize = 4;
@@ -53,6 +57,15 @@ class Party {
     return this.members.includes(player);
   }
 
+  givePlace(player) {
+    this.places.set(player.getUsername(), nextPlace++);
+  }
+
+  /** A number for this very membership or application: another one if they leave or withdraw and come back. Null for others. */
+  placeOf(player) {
+    return this.has(player) || this.applicants.includes(player) ? this.places.get(player.getUsername()) : null;
+  }
+
   rightsOf(player) {
     if (this.isLeader(player)) return RIGHTS.LEADER;
     if (this.has(player)) return RIGHTS.MEMBER;
@@ -70,10 +83,16 @@ class Party {
     return Shared.cycle() - this.createdCycle;
   }
 
+  /** Whether the board would take the player's application now: the party still exists, is out of the raid and has room. */
+  takesApplicationOf(player) {
+    return parties.has(this.id) && this.rightsOf(player) === RIGHTS.CAN_APPLY && this.applicants.length < APPLICANT_ROWS;
+  }
+
   apply(player) {
-    if (this.rightsOf(player) !== RIGHTS.CAN_APPLY || this.applicants.length >= APPLICANT_ROWS) return false;
+    if (!this.takesApplicationOf(player)) return false;
     for (const other of parties.values()) other.withdraw(player);
     this.applicants.push(player);
+    this.givePlace(player);
     return true;
   }
 
@@ -85,6 +104,7 @@ class Party {
     if (!this.applicants.includes(applicant) || this.isFull() || partyOf(applicant)) return false;
     this.withdraw(applicant);
     this.members.push(applicant);
+    this.givePlace(applicant);
     return true;
   }
 

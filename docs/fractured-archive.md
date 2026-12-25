@@ -158,10 +158,19 @@ Mining:
 
 The client sends Refresh by itself every ~17 ticks.
 
+A click carries only the button's number. If somebody leaves while it is on its way, the rows below move up and the number stands for the next player. So the server remembers whom each row has shown, and what sub 6 has said, since the viewer opened the screen from the list (ours):
+- Kick, Accept, Reject and sub 6 act at once if the button has always stood for the same.
+- If it hasn't, the screen closes and a question names what the button does now, for example "Accept NAME into your party?" with Yes. / No. "Yes." acts on that player only. If they have left or withdrawn meanwhile, or the viewer no longer leads, nothing changes but the screen. That also holds if they have applied again: the answer is for the application that was asked about, and the new one waits. Quitting one's own party for the other one is part of that question, not a second one.
+- Clicks that were on their way to the screen as it closed are dropped, so after the answer every button starts afresh. So are clicks on the list that arrive when a party's screen has already opened, but for those that open a party.
+- Apply also asks if somebody else leads the party by now, as the screen isn't drawn again for someone who has yet to apply.
+- Straight from one party's screen to another's, every button asks.
+- A preferred size or number of completions that is typed after the lead has passed on changes nothing.
+- The arrows don't ask: they only change the order.
+
 Captured details:
 - A new party opens on the applicants tab with a preferred size of 4.
 - Joining sets `tfa_mycontroller` (varp 5913) to an opaque number. It is -1 outside a party.
-- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party.
+- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party, and ends an application, also by going into the Archive with a party of one's own. A member asked to quit their party for another keeps it if the other can't take them by the time they answer, or has another leader. The board takes an application only from someone in the lobby.
 
 ## The raid
 

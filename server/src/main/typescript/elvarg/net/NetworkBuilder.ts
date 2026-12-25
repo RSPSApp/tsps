@@ -962,7 +962,7 @@ export class ClientConnection {
   }
 
   private canDispatchMoveImmediately(player: Player, packet: ClientMessages[number]): boolean {
-    if (packet.type !== "move" || packet.modifierFlags > 1 || this.turnPackets.length > 0 || this.stalledInput != null ||
+    if (packet.type !== "move" || packet.modifierFlags > 1 || this.hasTurnInput() ||
         player.getCombat().isAnimationStalled() || player.getStatus() === PlayerStatus.TRADING ||
         player.isNeedsPlacement() || player.isTeleportingReturn() || player.getForceMovement() ||
         !player.getMovementQueue().getMobility().canMove()) return false;

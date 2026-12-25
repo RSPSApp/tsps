@@ -206,6 +206,7 @@ module.exports = function registerOneSmallFavourQuest(api) {
   function handleLogin({ player }) {
     state.migrate(player);
     state.sync(player);
+    osf.onLogin?.(player);
   }
 
   function handleLogout({ player }) {

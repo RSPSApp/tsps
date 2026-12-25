@@ -506,6 +506,173 @@ test("Phantuwti writes as the report's box shows and again as he hands it over (
   f.leave();
 });
 
+// ------------------------------------------------------------------ the vane
+
+/** Varp 417 as live has it from the lights on, and at the vane's end: every light, the camera, the vane mended and fixed. */
+const LIT = 33947646, VANE_DONE = 109051902;
+const MENDED = (1 << 17) | (1 << 19);
+const PARTS_FITTED = { pillar: 1 << 20, ornament: 1 << 22 };
+const clickVane = (f, clickType) => f.connection.dispatch([{ type: "object_option", id: VANE, x: VANE_AT[0], y: VANE_AT[1], clickType }]);
+const useOn = (f, id, objectId, [x, y]) => f.connection.dispatch([{ type: "item_on_object", itemId: id, slot: slotOf(f, id), widgetId: 149 << 16, objectId, x, y }]);
+
+test("the vane's three broken parts come with 180, as the third box is continued (c5626bac t565-t576)", async (t) => {
+  const f = player(t, { stage: 177, at: ON_ROOF });
+  await clickVane(f, 5);
+  for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+  for (const text of ["You find a broken ornament...", "broken directionals...", "and a broken rotating pillar."]) {
+    assert.deepEqual([h.shown(f).text, h.stage(f), count(f, BROKEN_ORNAMENT)], [text, 177, 0]);
+    if (text.startsWith("and")) break;
+    await h.continueLine(f);
+  }
+  await escape(f);
+  assert.deepEqual([h.stage(f), items(f)], [177, []], "left at the last box: nothing, and it can be searched again");
+  await clickVane(f, 5);
+  for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+  for (let i = 0; i < 3; i++) await h.continueLine(f);
+  assert.deepEqual([h.stage(f), items(f), h.shown(f)], [180, [`${BROKEN_DIRECTIONALS} x1`, `${BROKEN_ORNAMENT} x1`, `${BROKEN_PILLAR} x1`], null]);
+});
+
+for (const [name, broken, bar, fixed, bit, paid] of [["Weathervane Pillar", BROKEN_PILLAR, I.STEEL_BAR, PILLAR, 1 << 17, 333],
+  ["ornament", BROKEN_ORNAMENT, BRONZE_BAR, ORNAMENT, 0, 0], ["directionals", BROKEN_DIRECTIONALS, IRON_BAR, DIRECTIONALS, 1 << 19, 333]]) {
+  test(`the ${name} on an anvil: the hammering, the part a tick on, the box a tick after that (c5626bac t672-t697)`, async (t) => {
+    const f = player(t, { stage: 180, at: AT_ANVIL, items: [HAMMER, broken, bar] });
+    await useOn(f, broken, ANVIL, ANVIL_AT);
+    for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
+    const hammered = f.tick, xp = () => f.player.getSkillManager().getExperience(h.core.Skill.SMITHING), before = xp();
+    assert.deepEqual([f.animations.at(-1).id, count(f, broken), count(f, bar), multi(f)], [898, 1, 1, LIT]);
+    h.tick(f);
+    assert.deepEqual([count(f, broken), count(f, bar), count(f, fixed), multi(f), h.shown(f)], [0, 0, 1, LIT | bit, null]);
+    h.tick(f);
+    assert.deepEqual([f.tick - hammered, h.shown(f)?.text], [2, `You fix the ${name}.`]);
+    assert.equal(Math.floor(xp() - before), paid);
+    // A spare one mended again pays nothing.
+    await escape(f);
+    for (const id of [broken, bar]) f.player.getInventory().add(new h.core.Item(id, 1), false);
+    await useOn(f, broken, ANVIL, ANVIL_AT);
+    h.ticks(f, 5);
+    assert.deepEqual([count(f, fixed), Math.floor(xp() - before)], [2, paid]);
+  });
+}
+
+test("the mended part is in the slot of the one clicked, of two alike the later (c5626bac t673-t696, 7f3bb30e t4425-t4443)", async (t) => {
+  const f = player(t, { stage: 180, at: AT_ANVIL, items: [I.STEEL_BAR, HAMMER, 1511, BROKEN_PILLAR, 1511, BROKEN_PILLAR] });
+  const ids = () => f.player.getInventory().getItems().slice(0, 6).map((item) => item?.getId() ?? -1);
+  await f.connection.dispatch([{ type: "item_on_object", itemId: BROKEN_PILLAR, slot: 5, widgetId: 149 << 16, objectId: ANVIL, x: ANVIL_AT[0], y: ANVIL_AT[1] }]);
+  h.ticks(f, 6);
+  assert.deepEqual(ids(), [-1, HAMMER, 1511, BROKEN_PILLAR, 1511, PILLAR]);
+  // The part taken out of the clicked slot meanwhile: the other one is left alone, and the bar.
+  const g = player(t, { stage: 180, at: AT_ANVIL, items: [I.STEEL_BAR, HAMMER, 1511, BROKEN_PILLAR, 1511, BROKEN_PILLAR] });
+  await g.connection.dispatch([{ type: "item_on_object", itemId: BROKEN_PILLAR, slot: 5, widgetId: 149 << 16, objectId: ANVIL, x: ANVIL_AT[0], y: ANVIL_AT[1] }]);
+  for (let i = 0; i < 5 && !g.animations.length; i++) h.tick(g);
+  g.player.getInventory().setItem(5, new h.core.Item(-1, 0));
+  h.ticks(g, 5);
+  assert.deepEqual([count(g, BROKEN_PILLAR), count(g, PILLAR), count(g, I.STEEL_BAR), h.shown(g)], [1, 0, 1, null]);
+});
+
+test("two parts used in one tick: the first is done with its own box, and the second is still there to use", async (t) => {
+  const both = (f, [a, b], objectId, [x, y]) => f.connection.dispatch([a, b].map((id) => ({ type: "item_on_object", itemId: id, slot: slotOf(f, id), widgetId: 149 << 16, objectId, x, y })));
+  const f = player(t, { stage: 180, at: ON_ROOF, items: [PILLAR, DIRECTIONALS], attributes: { [MULTI]: LIT } });
+  await both(f, [PILLAR, DIRECTIONALS], VANE, VANE_AT);
+  h.ticks(f, 5);
+  const [first, second] = count(f, PILLAR) ? [DIRECTIONALS, PILLAR] : [PILLAR, DIRECTIONALS], NAME = { [PILLAR]: "Weathervane Pillar", [DIRECTIONALS]: "directionals" };
+  const fits = (id) => h.shown(f)?.text.toLowerCase().includes((id === PILLAR ? "pillar" : "directionals"));
+  assert.deepEqual([count(f, first), count(f, second)], [0, 1]);
+  assert.equal(fits(first), true, h.shown(f)?.text);
+  await h.continueLine(f);
+  await useOn(f, second, VANE, VANE_AT);
+  h.ticks(f, 5);
+  assert.deepEqual([count(f, second), fits(second)], [0, true]);
+
+  const g = player(t, { stage: 180, at: AT_ANVIL, items: [HAMMER, BROKEN_PILLAR, I.STEEL_BAR, BROKEN_DIRECTIONALS, IRON_BAR], attributes: { [MULTI]: LIT } });
+  await both(g, [BROKEN_PILLAR, BROKEN_DIRECTIONALS], ANVIL, ANVIL_AT);
+  h.ticks(g, 6);
+  const mended = count(g, PILLAR) ? PILLAR : DIRECTIONALS;
+  assert.equal(count(g, PILLAR) + count(g, DIRECTIONALS), 1);
+  assert.equal(count(g, I.STEEL_BAR) + count(g, IRON_BAR), 1, "one bar left");
+  assert.equal(h.shown(g)?.text, `You fix the ${NAME[mended]}.`);
+});
+
+test("the pillar's XP is paid with its varp bit set already, by a second topaz bought", async (t) => {
+  const f = player(t, { stage: 180, at: AT_ANVIL, items: [HAMMER, BROKEN_PILLAR, I.STEEL_BAR], attributes: { [MULTI]: LIT | (1 << 17) } });
+  const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.SMITHING), before = xp();
+  await useOn(f, BROKEN_PILLAR, ANVIL, ANVIL_AT);
+  h.ticks(f, 6);
+  assert.deepEqual([count(f, PILLAR), Math.floor(xp() - before)], [1, 333]);
+});
+
+test("a part or a bar gone, or the player moved, before the anvil's second tick mends nothing", async (t) => {
+  for (const spoil of [(f) => f.player.getInventory().deleteNumber(I.STEEL_BAR, 1), (f) => f.player.getInventory().deleteNumber(HAMMER, 1),
+    (f) => f.player.moveTo(new h.core.Location(...HERE))]) {
+    const f = player(t, { stage: 180, at: AT_ANVIL, items: [HAMMER, BROKEN_PILLAR, I.STEEL_BAR] });
+    await useOn(f, BROKEN_PILLAR, ANVIL, ANVIL_AT);
+    for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
+    spoil(f);
+    h.ticks(f, 4);
+    assert.deepEqual([count(f, BROKEN_PILLAR), count(f, PILLAR), multi(f), h.shown(f)], [1, 0, LIT, null]);
+  }
+});
+
+test("a boost that runs out during the hammering mends nothing and pays nothing, and the part can be mended again", async (t) => {
+  const smithing = h.core.Skill.SMITHING;
+  for (const [wait, mends] of [[0, false], [1, true]]) {
+    const f = player(t, { stage: 180, at: AT_ANVIL, items: [HAMMER, BROKEN_PILLAR, I.STEEL_BAR] }), skills = f.player.getSkillManager();
+    const boost = () => skills.setMaxLevels(smithing, 29).setCurrentLevel(smithing, 30, false);
+    boost();
+    const before = skills.getExperience(smithing);
+    await useOn(f, BROKEN_PILLAR, ANVIL, ANVIL_AT);
+    for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
+    h.ticks(f, wait);
+    f.player.setAttribute("potions:boost-cycle", 1); // the Potions plugin's own decay, a minute after the last
+    h.PM.emitPlayerProcess({ player: f.player });
+    assert.equal(skills.getCurrentLevel(smithing), 29);
+    h.ticks(f, 5);
+    const refused = f.messages.filter(({ text }) => text === "You need a Smithing level of 30 to repair the pillar.").length;
+    assert.deepEqual([count(f, PILLAR), count(f, BROKEN_PILLAR), count(f, I.STEEL_BAR), Math.floor(skills.getExperience(smithing) - before), multi(f), refused],
+      mends ? [1, 0, 0, 333, LIT | (1 << 17), 0] : [0, 1, 1, 0, LIT, 1], `${wait} ticks in`);
+    if (mends) continue;
+    assert.equal(h.shown(f), null);
+    boost();
+    await useOn(f, BROKEN_PILLAR, ANVIL, ANVIL_AT);
+    h.ticks(f, 6);
+    assert.deepEqual([count(f, PILLAR), count(f, I.STEEL_BAR)], [1, 0], "boosted again");
+  }
+});
+
+test("a forced move during the hammering mends nothing", async (t) => {
+  const f = player(t, { stage: 180, at: AT_ANVIL, items: [HAMMER, BROKEN_PILLAR, I.STEEL_BAR] });
+  await useOn(f, BROKEN_PILLAR, ANVIL, ANVIL_AT);
+  for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
+  shove(f);
+  h.ticks(f, 8);
+  assert.deepEqual([count(f, BROKEN_PILLAR), count(f, PILLAR), h.shown(f)], [1, 0, null]);
+});
+
+const lastPart = async (t) => {
+  const f = player(t, { stage: 180, at: ON_ROOF, items: [DIRECTIONALS], attributes: { [MULTI]: LIT | MENDED | PARTS_FITTED.pillar | PARTS_FITTED.ornament } });
+  await useOn(f, DIRECTIONALS, VANE, VANE_AT);
+  for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f).text, "You fix the directionals into the weather vane.");
+  assert.deepEqual([h.stage(f), multi(f), count(f, DIRECTIONALS)], [180, 41943038, 0]);
+  return f;
+};
+test("185 comes as the last part's own box is continued, and nothing is said in the chat after (c5626bac t772-t782)", async (t) => {
+  const f = await lastPart(t);
+  const said = f.messages.length;
+  await h.continueLine(f);
+  assert.deepEqual([h.stage(f), multi(f), h.shown(f).text], [185, VANE_DONE, "You fix the last part of the weather vane into place."]);
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.deepEqual([h.shown(f), f.messages.slice(said).filter(({ type }) => type !== BOX_LOG)], [null, []]);
+});
+test("the last part's box left by Escape, a logout or a move settles 185 all the same", async (t) => {
+  for (const leave of [escape, (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }),
+    async (f) => { f.player.moveTo(new h.core.Location(...HERE)); await h.continueLine(f); h.ticks(f, 6); }]) {
+    const f = await lastPart(t);
+    await leave(f);
+    assert.deepEqual([h.stage(f), multi(f)], [185, VANE_DONE]);
+  }
+});
+
 // ------------------------------------------------------------------ the airtight pot, the note and the scroll
 
 test("live's own line breaks (7f3bb30e t4765, t5407, a21ec6db t6267, t6397, t7073, t7504, t7919, t8171)", async () => {

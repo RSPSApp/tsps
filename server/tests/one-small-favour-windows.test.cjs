@@ -42,10 +42,25 @@ const ON = {
     assert.deepEqual([h.shown(f), f.player.getPacketSender().getChatboxGroupId()], [null, 229]);
     return f;
   }],
+  "a talk's last box, the vane given a whack": [async () => {
+    const f = worker({ stage: 176, at: ON_ROOF, items: [HAMMER] });
+    await useOn(f, HAMMER, 5811, [2702, 3476]);
+    return untilLine(f);
+  }],
   "a box outside a talk, a light's": [async () => {
     const f = worker({ stage: 120, at: AT_LIGHT, items: [1607], attributes: { [MULTI]: 0xff << 1 } });
     await useOn(f, 1607, 5823, [2545, 2969]);
     return untilLine(f);
+  }],
+  "the hammering at an anvil": [async () => {
+    const f = worker({ stage: 180, at: AT_ANVIL, items: [HAMMER, BROKEN_PILLAR, I.STEEL_BAR], attributes: { [MULTI]: LIT } });
+    await useOn(f, BROKEN_PILLAR, 2097, [2712, 3495]);
+    return untilMoving(f);
+  }],
+  "the hammering at the vane": [async () => {
+    const f = worker({ stage: 180, at: ON_ROOF, items: [HAMMER, PILLAR], attributes: { [MULTI]: LIT } });
+    await useOn(f, PILLAR, 5811, [2702, 3476]);
+    return untilMoving(f);
   }],
 };
 const at = (f) => { const tile = f.player.getLocation(); return [tile.getX(), tile.getY(), tile.getZ()]; };

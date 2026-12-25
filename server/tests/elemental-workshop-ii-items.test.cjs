@@ -188,6 +188,14 @@ test("a stout's boost to Smithing 30 that decays over the bench makes no mind he
   assert.deepEqual([holds(f, I.MIND_HELMET), e.stage(f)], [1, 11]);
 });
 
+test("the quest takes the note and the crane schematic as it completes, and leaves the lever schematic and the book (a1475de8 t1401, f0b763e5 t1672)", async (t) => {
+  const f = e.visitor(t, { stage: 10, at: [2717, 9888], items: [[I.HAMMER], [I.LEVER_SCHEMATIC], [I.CRANE_SCHEMATIC], [I.SCROLL_3], [I.BEATEN_BOOK], [I.PRIMED_MIND_BAR]] });
+  await e.use(f, I.PRIMED_MIND_BAR, 3402, 2717, 9887);
+  e.tick(f, 6);
+  assert.equal(e.stage(f), 11);
+  assert.deepEqual(["SCROLL_3", "CRANE_SCHEMATIC", "LEVER_SCHEMATIC", "BEATEN_BOOK", "MIND_HELMET"].map((name) => holds(f, I[name])), [0, 0, 1, 1, 1]);
+});
+
 /** The bench's menu for the claw, open for a player with two bars. */
 const bench = async (t) => {
   const f = e.visitor(t, { at: [2717, 9888], items: [[I.HAMMER], [I.CRANE_SCHEMATIC], [I.ELEMENTAL_METAL], [I.ELEMENTAL_METAL]] });

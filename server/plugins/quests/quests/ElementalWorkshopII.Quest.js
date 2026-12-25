@@ -1524,8 +1524,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       player.sendMessage(MESSAGE.mindHelmetMade);
       api.emitCustomEvent("diary:task", { player, diary: "kandarin", task: "create-a-mind-helmet" });
       if (!quest.isComplete(player)) {
-        // The note goes as the quest completes (tick 1454).
-        while (has(player, NOTE)) player.getInventory().deleteNumber(NOTE, 1);
+        // The note and the crane schematic go as the quest completes; the lever schematic and the book stay (rsprox.com a1475de8
+        // t1401, f0b763e5 t1672).
+        for (const itemId of [NOTE, CRANE_SCHEMATIC]) while (has(player, itemId)) player.getInventory().deleteNumber(itemId, 1);
         quest.complete(player);
       }
     }

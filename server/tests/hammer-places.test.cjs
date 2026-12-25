@@ -263,6 +263,8 @@ test("every warhammer and the elder maul bang the gong, wielded or in the pack, 
     [I.BRONZE_WARHAMMER, 7619], [I.IRON_WARHAMMER, 7620], [I.STEEL_WARHAMMER, 7621], [I.BLACK_WARHAMMER, 7622], [I.WHITE_WARHAMMER, 7623],
     [I.MITHRIL_WARHAMMER, 7624], [I.ADAMANT_WARHAMMER, 7625], [I.RUNE_WARHAMMER, 7626], [I.DRAGON_WARHAMMER, 7215],
     [26710, 9352], [28035, 10047], [I.ELDER_MAUL, 11129], [27100, 11130],
+    // Ours: the cache has no gong animation for Statius's warhammers, so they show the plain hammer's.
+    [I.STATIUSS_WARHAMMER, 7214], [27908, 7214],
   ];
   for (const [id, animation] of sequences) {
     const { name } = CacheDefinitions.getItem(id);
@@ -276,8 +278,11 @@ test("every warhammer and the elder maul bang the gong, wielded or in the pack, 
       assert.deepEqual(f.all(), had, `${name} stays`);
     }
   }
-  // Ours: Statius's warhammer is refused, as the cache has no gong animation for it.
-  for (const held of [{ pack: [I.RUNE_WARHAMMER + 1] }, { weapon: I.RUNE_SCIMITAR }, { weapon: I.STATIUSS_WARHAMMER }]) {
+  f.holds({ pack: [27910] });
+  ready();
+  await click();
+  assert.equal(done(), true, `Statius's warhammer (bh)(inactive), which can't be wielded: inside; said ${f.messages}`);
+  for (const held of [{ pack: [I.RUNE_WARHAMMER + 1] }, { weapon: I.RUNE_SCIMITAR }]) {
     f.holds(held);
     ready();
     await click();
@@ -286,7 +291,7 @@ test("every warhammer and the elder maul bang the gong, wielded or in the pack, 
   }
 });
 
-test("a storage unit goes up with the dragon warhammer or the elder maul, wielded or in the pack, each with its own animation", async (t) => {
+test("a storage unit goes up with the dragon warhammer, the elder maul or Statius's warhammer, wielded or in the pack, each with its own animation", async (t) => {
   const { f, ready, click, done } = await PLACES["a storage unit in the Chambers of Xeric"].open(t);
   const planks = [I.MALLIGNUM_ROOT_PLANK, I.MALLIGNUM_ROOT_PLANK];
   const builds = async (held, animation, how) => {
@@ -299,7 +304,7 @@ test("a storage unit goes up with the dragon warhammer or the elder maul, wielde
     assert.equal(f.p.getInventory().getAmount(I.MALLIGNUM_ROOT_PLANK), 0, `${how}: the planks are used`);
     assert.ok(f.p.getSkillManager().getExperience(core.Skill.CONSTRUCTION) > xp, `${how}: Construction experience`);
   };
-  for (const [id, animation] of [[I.DRAGON_WARHAMMER, 7049], [26710, 9351], [28035, 10046], [I.ELDER_MAUL, 11127], [27100, 11128]]) {
+  for (const [id, animation] of [[I.DRAGON_WARHAMMER, 7049], [26710, 9351], [28035, 10046], [I.ELDER_MAUL, 11127], [27100, 11128], [I.STATIUSS_WARHAMMER, 3676]]) {
     const { name } = CacheDefinitions.getItem(id);
     await builds({ weapon: id }, animation, `${name} wielded`);
     await builds({ pack: [id] }, animation, `${name} in the pack`);

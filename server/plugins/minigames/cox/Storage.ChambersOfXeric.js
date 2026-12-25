@@ -56,13 +56,14 @@ const MOUNT_UNIT = 30107;
 const PLANK = 21036;
 /** Wiki (Kindling): it can't be stored since December 2023. */
 const KINDLING = 20799;
-/** human_poh_build and human_poh_build_imcando_hammer: the cache has a build for every hammer the unit takes. */
+/** human_poh_build and human_poh_build_imcando_hammer: the cache has a build for every hammer the unit takes but Statius's. */
 const BUILD_ANIM = { HAMMER: 3676, IMCANDO_HAMMER: 8912 };
 /**
  * Besides any hammer (items/Hammers.js), with their builds: the dragon warhammer (human_poh_build_dwh, _dwh_ornament and
- * _dwh_bh_corrupted) and the elder maul (human_poh_build_elder_maul, _elder_maul_ornament).
+ * _dwh_bh_corrupted), the elder maul (human_poh_build_elder_maul, _elder_maul_ornament) and Statius's warhammer (Wiki, its
+ * Deadman page: "works in place of a regular hammer" here), which shows the plain hammer's build (ours).
  */
-const HEAVY_HAMMERS = new Map([[13576, 7049], [26710, 9351], [28035, 10046], [21003, 11127], [27100, 11128]]);
+const HEAVY_HAMMERS = new Map([[13576, 7049], [26710, 9351], [28035, 10046], [21003, 11127], [27100, 11128], [22622, BUILD_ANIM.HAMMER]]);
 const BUILD_MENU = { INTERFACE: 458, CONTENTS: 2, ENTRY_SCRIPT: 7988, LIST_SCRIPT: 1406 };
 
 /** The tiers: their object, menu icon, level, and personal / shared space. Tier 0 is the unbuilt unit. */

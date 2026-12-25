@@ -8,7 +8,7 @@
  * - Bandos: the big door. Strength and a hammer bang the gong (godwars_hammer_gong_hammer), the
  *   door opens at +3 and the player steps through. Wiki (God Wars Dungeon): warhammers, the elder
  *   maul and the Imcando hammer work too; the cache has a godwars_hammer_gong_* for each but
- *   Statius's warhammer, which doesn't work here.
+ *   Statius's warhammers (Deadman's, and Bounty Hunter's active and inactive), which show the plain hammer's (ours).
  * - Armadyl: the pillar. A crossbow with a mithril grapple fires at +1 (dorgesh_xbow_swing, the
  *   grapple spot and the pillar's swing), two exact-moves at +4 and +5 cross the gap.
  * - Saradomin: the two rocks. Tie-rope spends a rope and keeps the rope there for good (varbits

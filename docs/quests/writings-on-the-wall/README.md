@@ -122,7 +122,8 @@ The second answer in the report to Hudson at Edwards' house:
 
 - **The option.** "There are a few potential things of note, but nothing obvious." in the live playthrough (2026-12-25, tick 5379), "I've found a few..." in
   the two older recordings ([7fa7beef](https://rsprox.com/recordings/7fa7beef7011493b8ac33c8112cbc548/?from=2033&to=2103#t2033) tick 2033, [b73fd3aa](https://rsprox.com/recordings/b73fd3aa9f5b4b2ab651265d3e052e01/?from=1842&to=1878#t1842) tick 1842). The newest is used.
-- **The spoken line.** Only 7fa7beef chose it (tick 2040): "I've found a few potential things of note, but nothing obvious.", as on the Wiki.
+- **The spoken line.** Only 7fa7beef chose it (tick 2040): "I've found a few potential things of note, but nothing obvious." The Wiki goes on with
+  "that could lead us to the killer"; the recording is followed.
 - **Hudson's reply.** He stops at "We need to work out where the killer is." (7fa7beef, tick 2044). The Wiki goes on with "If we can't, then I needn't remind
   you that you're still the prime suspect."; the recording is followed.
 - The quest moves to 40 with this answer too (7fa7beef, tick 2103).

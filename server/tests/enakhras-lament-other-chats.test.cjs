@@ -204,3 +204,32 @@ test('a login moves only one who still stands where they fell from', async (t) =
   assert.deepEqual([h.stage(old), where(old)], [10, at], 'a save older than the scene: the temple is open, and they walk');
   assert.equal(sent(old, 1599), 1, 'by its east entrance');
 });
+
+test('Akthanakos can still be read to the end when he, or the boneguard he was, has left the world', async (t) => {
+  const TALKS = [
+    [{ stage: 19, at: [3105, 9296, 1], attributes: { [`${Q}bits`]: FREED, [`${Q}wall-taken`]: 3 } }, 3578],
+    [{ stage: 19, at: [3103, 9296, 1], attributes: { [`${Q}wall-taken`]: 3, [`${Q}boneguard-heard`]: 1 } }, 3577],
+    [{ stage: 11, at: [3127, 9324, 0] }, 3580, ['How do I get further into the temple?']],
+  ];
+  for (const [scene, form, picks = []] of TALKS) {
+    const read = async (leaves) => {
+      const f = h.actor(t, scene);
+      const npc = temple.shownAs(f, form);
+      await h.talk(f, npc);
+      const registered = npc.isRegistered;
+      if (leaves) npc.isRegistered = () => false;
+      const queue = [...picks];
+      try {
+        for (let i = 0; i < 14 && h.shown(f) && !held(f); i++) {
+          if (h.shown(f).who !== 'menu') await h.continueLine(f);
+          else if (queue.length) await h.choose(f, queue.shift());
+          else break;
+        }
+      } finally { npc.isRegistered = registered; }
+      return [f.said.map(({ text }) => text), held(f)];
+    };
+    const there = await read(false);
+    assert.ok(there[0].length > 1, `${form}: a talk`);
+    assert.deepEqual(await read(true), there, `${form}`);
+  }
+});

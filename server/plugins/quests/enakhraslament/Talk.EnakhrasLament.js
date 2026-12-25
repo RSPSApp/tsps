@@ -4,7 +4,7 @@
  * Ours: no public recording continues such a line.
  */
 const { died, onTheWay } = require("../../world/Landing");
-const { placeOf, stillThere } = require("../../world/LastClick");
+const { isThere } = require("../../world/LastClick");
 
 /** From the killing blow, or a teleport's cast, on: each moves and frees the player itself. */
 const taken = (player) => died(player) || player.getHitpoints() <= 0 || player.isTeleportingReturn();
@@ -13,6 +13,16 @@ const taken = (player) => died(player) || player.getHitpoints() <= 0 || player.i
 function stays(player) {
   const unmoved = onTheWay(player);
   return () => !taken(player) && unmoved();
+}
+
+/**
+ * On or next to the tile the talk began on, or beside its NPC, who may wander off meanwhile. He need not be in the world any
+ * more: a boneguard that has fallen or an Akthanakos who has left still has his last words read.
+ */
+function inReach({ player, npc, startedOn }) {
+  const at = player.getLocation();
+  return isThere(player, { npc }) || (at.getZ() === startedOn.getZ()
+    && Math.max(Math.abs(at.getX() - startedOn.getX()), Math.abs(at.getY() - startedOn.getY())) <= 1);
 }
 
 /** `pages`: the transcripts guarded. */
@@ -26,7 +36,7 @@ function createTalkGuard(pages) {
     if (!talks.has(talk)) talks.set(talk, stays(event.player));
     const stayed = talks.get(talk);
     if (stayed === null) return true;
-    if (stayed() && (!event.npc || stillThere(event.player, placeOf(event)))) return false;
+    if (stayed() && (!event.npc || inReach(event))) return false;
     talks.set(talk, null);
     return true;
   }

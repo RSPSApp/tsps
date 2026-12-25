@@ -98,6 +98,8 @@ function player() {
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => ({
       getAmount: count,
+      get: slot => items[slot] == null ? null : { getId: () => items[slot] },
+      deleteAtSlot: (slot, amount) => items.splice(slot, amount),
       getFreeSlots: () => 28 - items.length,
       getItems: () => items.map((id) => ({ getId: () => id, getAmount: () => 1 })),
       adds(id, amount) { while (amount-- > 0) items.push(id); },
@@ -244,7 +246,7 @@ test("Destroy plays the scrap's lines and then asks on the shared destroy prompt
   const h = harness(), p = player();
   h.quest.setStage(p, 9);
   p.give(I.WET_FABRIC_SCRAP);
-  assert.equal(h.itemActions['Wet fabric scrap'].Destroy({ player: p }), true);
+  assert.equal(h.itemActions['Wet fabric scrap'].Destroy({ player: p, slot: 0 }), true);
   const seen = h.drain(p);
   assert.equal(seen[0], 'Should I destroy this?');
   const asked = h.emitted.find(([name]) => name === 'destroy-item:confirm')?.[1];

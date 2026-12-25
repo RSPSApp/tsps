@@ -28,6 +28,8 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   const { talkMaySetOff } = require("../../world/LastClick");
   const { onTheWay } = require("../../world/Landing");
 
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const scrapSlots = new WeakMap();
   const CHATHEADS = require("../data/shadows-of-custodia-chatheads.json");
   const NAME_PLACEHOLDER = "[player name]";
 
@@ -466,7 +468,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       case "dfjxEe": return hasFlag(player, FLAG.SILLYMAN);
       case "VUkRy-": return stage < STAGE.FABRIC_FOUND; // parents: the fabric
       case "JAMzez": return stage >= STAGE.FABRIC_FOUND && held(player, WET_FABRIC_SCRAP_ITEM_ID);
-      case "3Zcn7L": return stage >= STAGE.FABRIC_FOUND && !held(player, WET_FABRIC_SCRAP_ITEM_ID);
+      case "3Zcn7L": return stage >= STAGE.FABRIC_FOUND && !ownsAnywhere(api, player, WET_FABRIC_SCRAP_ITEM_ID);
       // "You're back. How's it going?".
       case "SVrFyl": return wall && !tasksDone;
       case "YHJ4xt": return !wall && bows === 0;
@@ -569,6 +571,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       event.before = () => setFlag(player, FLAG.PREWALL_CHAT);
       if (reinforcing) {
         event.after = () => {
+          if (!canReinforce(player)) return Talk.cancel(player, player.getDialogueManager().getOwner());
           player.performAnimation(new Animation(ANIM_HAMMER));
           player.getPacketSender().sendSound(SOUND_HAMMER, 1, 0);
           keepBusy(player, HAMMER_TICKS);
@@ -578,6 +581,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       return;
     }
     if (text === "There we go!") {
+      // The logs or the hammer have gone since the first line.
+      if (!canReinforce(player)) {
+        event.skip = true;
+        return;
+      }
       event.before = () => finishWall(player);
       return;
     }
@@ -625,6 +633,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
         setFlag(player, FLAG.PLANK_FOUND);
         event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID], pauseTicks: CAST_TICKS };
         event.after = () => {
+          if (!holdsRod(player) || !roomForScrap(player)) return Talk.cancel(player, player.getDialogueManager().getOwner());
           player.sendMessage("You cast out your line...");
           player.performAnimation(new Animation(ANIM_CAST));
           keepBusy(player, CAST_TICKS);
@@ -637,14 +646,26 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
         hookFabric(player, event);
         return;
       case "aSvlad": // "You show them the scrap of fabric you found."
-        if (held(player, WET_FABRIC_SCRAP_ITEM_ID)) player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
+        if (!held(player, WET_FABRIC_SCRAP_ITEM_ID)) {
+          event.handled = true;
+          event.end = true;
+          return;
+        }
+        player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
         event.box = { items: [WET_FABRIC_SCRAP_ITEM_ID] };
         return;
-      case "Z1OThu": // "Regular destroy options are displayed."
+      case "Z1OThu": { // "Regular destroy options are displayed."
         event.handled = true;
         // A tick later: the ending conversation closes the chatbox the prompt opens in.
-        Scenes.later(player, 1, () => confirmDestroy(player));
+        const stillHere = Talk.here(player), sender = player.getPacketSender();
+        const opens = sender.getInterruptibleInterfaceOpens();
+        const slot = scrapSlots.get(player);
+        scrapSlots.delete(player);
+        Scenes.later(player, 1, () => {
+          if (stillHere() && !Talk.busy(player) && sender.getInterruptibleInterfaceOpens() === opens) confirmDestroy(player, slot);
+        });
         return;
+      }
       case "I09FpK": // "You take the two boys back to Auburnvale."
         if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
@@ -666,6 +687,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   function hookFabric(player, event) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    const stage = stageOf(player);
+    if (!holdsRod(player) || stage < STAGE.WALL_INSPECTED || stage >= STAGE.FABRIC_FOUND) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
     if (!held(player, WET_FABRIC_SCRAP_ITEM_ID)) {
       if (player.getInventory().getFreeSlots() < 1) {
         player.sendMessage("You need more inventory space.");
@@ -830,11 +857,16 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     }
   }
 
-  function castAtPlank(player) {
+  function roomForScrap(player) {
     if (!held(player, WET_FABRIC_SCRAP_ITEM_ID) && player.getInventory().getFreeSlots() < 1) {
       player.sendMessage("You need more inventory space.");
-      return;
+      return false;
     }
+    return true;
+  }
+
+  function castAtPlank(player) {
+    if (!roomForScrap(player)) return;
     say(player, "parents-anguish-finding-the-fabric-using-a-fishing-rod-on-the-plank");
   }
 
@@ -857,9 +889,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     else say(player, "helping-around-town-reinforcing-the-wall-without-enough-logs");
   }
 
+  const canReinforce = (player) => stageOf(player) >= STAGE.TASKS && !hasFlag(player, FLAG.WALL_REPAIR)
+    && held(player, MAPLE_LOGS_ITEM_ID, WALL_LOG_COST) && held(player, HAMMER_ITEM_ID);
+
   function finishWall(player) {
-    if (stageOf(player) < STAGE.TASKS || hasFlag(player, FLAG.WALL_REPAIR)) return;
-    if (!held(player, MAPLE_LOGS_ITEM_ID, WALL_LOG_COST) || !held(player, HAMMER_ITEM_ID)) return;
+    if (!canReinforce(player)) return;
     player.getInventory().deleteNumber(MAPLE_LOGS_ITEM_ID, WALL_LOG_COST);
     setFlag(player, FLAG.WALL_REPAIR);
     syncTasksDone(player);
@@ -888,22 +922,24 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     return true;
   }
 
-  function destroyScrap({ player }) {
-    say(player, "parents-anguish-finding-the-fabric-destroying-the-wet-fabric-scrap");
+  function destroyScrap({ player, slot }) {
+    if (say(player, "parents-anguish-finding-the-fabric-destroying-the-wet-fabric-scrap")) scrapSlots.set(player, slot);
     return true;
   }
 
-  function confirmDestroy(player) {
-    const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === WET_FABRIC_SCRAP_ITEM_ID);
-    if (slot < 0) return;
+  function confirmDestroy(player, slot) {
+    const inventory = player.getInventory();
+    const item = inventory.get(slot);
+    if (item?.getId() !== WET_FABRIC_SCRAP_ITEM_ID) return;
     api.emitCustomEvent("destroy-item:confirm", {
       player,
-      item: player.getInventory().getItems()[slot],
+      item,
       slot,
       question: "Are you sure you want to destroy this item?",
       note: "You will not be able to reobtain it.",
       confirm: () => {
-        player.getInventory().deleteNumber(WET_FABRIC_SCRAP_ITEM_ID, 1);
+        if (inventory.get(slot)?.getId() !== WET_FABRIC_SCRAP_ITEM_ID) return;
+        inventory.deleteAtSlot(slot, 1);
         player.getPacketSender().sendSound(SOUND_DESTROY, 100, 0);
         setFlag(player, FLAG.FABRIC_DESTROYED);
       },

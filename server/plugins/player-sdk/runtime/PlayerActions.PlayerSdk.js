@@ -138,8 +138,9 @@ const TRIPS_ASKED_FOR = new Map([
 // A gate that opens as its guard's lines are read, with nothing asked (50% Luke's on Braindeath Island).
 const GATES_TALKED_THROUGH = new Set([10172]);
 const TRIP_TALK_TICKS = 60;
-// Such a trip may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
+// Such a trip, and any on a ship, may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
 const TRIP_DECK_REACH = 8;
+const SHIPS = "ships";
 const LIT_BUG_LANTERN = 7053;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
@@ -785,6 +786,10 @@ class PlayerActions {
       const now = this.sdk.client.read.getPlayer();
       return now.z === arrive.z && chebyshev(now, arrive) <= reach;
     };
+    const onDeck = () => {
+      const now = this.sdk.client.read.getPlayer();
+      return transport.type === SHIPS && now.z > arrive.z && chebyshev(now, arrive) <= TRIP_DECK_REACH;
+    };
     const ride = Math.min(Math.max(1, deadline - this.sdk.client.read.tick()), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
     for (let click = 0; click < 2; click++) {
       const clicked = this.sdk.client.actions.clickTransport(transport);
@@ -792,7 +797,7 @@ class PlayerActions {
       // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
       // and a script that means to go answers it (answerWarning).
       const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
-      await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog() || asks(), ride);
+      await this._waitUntil(() => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks(), ride);
       if (asks()) {
         if (!this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
           await this.dismissBlockingUI();
@@ -802,6 +807,7 @@ class PlayerActions {
         await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
       }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
       const answers = TRIPS_ASKED_FOR.get(transport.menu);
       if (answers) {
         const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;

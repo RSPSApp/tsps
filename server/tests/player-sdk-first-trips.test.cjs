@@ -104,13 +104,16 @@ test("once Cabin Boy Herbert has Veos' ship, Great Kourend is sailed to and from
   }
 });
 
-test("walkTo sails to Port Piscarilius with Cabin Boy Herbert", async (t) => {
-  const bot = await scenario(t, { at: KOUREND.dock, quests: { "A Kingdom Divided": "complete" } });
-  place(bot, t, ...HERBERT.sarim);
-  place(bot, t, ...HERBERT.piscarilius);
-  PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
-  const { result, why } = await bot.run((sdk) => sdk.client.actions.walkTo(KOUREND.landing.x, KOUREND.landing.y, 3, { timeoutTicks: 200 }), { maxTicks: 260 });
-  assert.ok(result, why);
-  assert.equal(result.success, true, JSON.stringify(result).slice(0, 900));
-  assert.deepEqual(result.legs.filter((leg) => leg.transport)[0], { transport: "Port Piscarilius Cabin Boy Herbert" });
-});
+for (const [name, sail] of [["Veos", { varbits: { [KOUREND.name]: 1 }, dock: KOUREND.npc }], ["Cabin Boy Herbert", { quests: { "A Kingdom Divided": "complete" }, dock: HERBERT.sarim }]]) {
+  test(`walkTo sails to Port Piscarilius with ${name}: landing on the ship's deck is no failed leg, and the gangplank comes next`, async (t) => {
+    const ids = await scenario(t, { at: KOUREND.dock });
+    const varbits = Object.fromEntries(Object.entries(sail.varbits ?? {}).map(([key, value]) => [varbit(ids, key), value]));
+    const bot = await scenario(t, { at: KOUREND.dock, varbits, ...(sail.quests ? { quests: sail.quests } : {}) });
+    place(bot, t, ...sail.dock);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+    const { result, why } = await bot.run((sdk) => sdk.client.actions.walkTo(KOUREND.landing.x, KOUREND.landing.y, 3, { timeoutTicks: 200 }), { maxTicks: 260 });
+    assert.ok(result, why);
+    assert.equal(result.success, true, JSON.stringify(result).slice(0, 900));
+    assert.deepEqual(result.legs.filter((leg) => leg.transport).slice(0, 2), [{ transport: `Port Piscarilius ${name}` }, { transport: "Cross Gangplank" }]);
+  });
+}

@@ -162,6 +162,8 @@ module.exports = function attachEscort(context) {
   const FOLLOWER_VARP = 447; // follower_npc = (4441 << 16) | index (t3483), -1 when it ends
   const MIST_FADE_TICKS = 9; // mist_disappear 1262 nine ticks after it appears (t3577 -> 3586), gone a tick later
   const MIST_FADE = 1262;
+  /** His hardest recorded hit (f46dc501 t7309, 2bfb1300 t8304), what his 30 Strength gives. */
+  const IVAN_MAX_HIT = 4;
   // A wandering juvinate went for Ivan once 3 tiles from him (second attempt: turned to him at
   // t3890 from (2857,4556), Ivan at (2860,4555), struck as it reached him, t3892-3893).
   const IVAN_ENGAGE_RANGE = 3;
@@ -390,7 +392,7 @@ module.exports = function attachEscort(context) {
     }, { instance: { sourceChunk: route.sourceChunk, size: AMBUSH.size }, at: route.at, exit: AMBUSH.exitPath });
     const ambush = { player, scene, route, number, juvinates: [], ivan: null, done: false, fled: false, arrived: api.core.World.getProcessCycle() };
     ambushes.set(player, ambush);
-    ambush.ivan = Scenes.actor(scene, NPC.IVAN_AMBUSH, route.ivan, null, { direction: SOUTH });
+    ambush.ivan = common.fighter(Scenes.actor(scene, NPC.IVAN_AMBUSH, route.ivan, null, { direction: SOUTH }), { maxHit: IVAN_MAX_HIT });
     if (ambush.ivan) {
       actorAmbush.set(ambush.ivan, ambush);
       ambush.ivan.setMultiCombat?.(true);

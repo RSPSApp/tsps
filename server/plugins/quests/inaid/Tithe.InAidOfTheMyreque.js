@@ -147,6 +147,8 @@ module.exports = function attachTithe(context) {
   const actorFight = new WeakMap();
   /** His head as he says it again in the copy (f46dc501 t5553, 2bfb1300 t6787). */
   const REPRISE_HEAD = 589;
+  /** He strikes every five ticks (2bfb1300 t6891-6916); 8 is his hardest recorded hit (t6897). */
+  const VELIAF_FIGHTS = Object.freeze({ attackSpeed: 5, maxHit: 8 });
   /** player -> "challenge" | "reprise" while Gadderanks' challenge line plays. */
   const challengePhase = new WeakMap();
 
@@ -415,7 +417,7 @@ module.exports = function attachTithe(context) {
     } else {
       for (const [at, face] of [[FIGHT.juvinate1, FIGHT.juvinate1Face], [FIGHT.juvinate2, FIGHT.juvinate2Face]]) {
         const juvinate = addActor(fight, at === FIGHT.juvinate1 ? NPC.JUVINATE_FIGHT_1 : NPC.JUVINATE_FIGHT_2, at, face);
-        if (juvinate) fight.juvinates.push(juvinate);
+        if (juvinate) fight.juvinates.push(common.fighter(juvinate));
       }
     }
     addActor(fight, NPC.WISKIT_FIGHT, FIGHT.wiskit, FIGHT.wiskitFace);
@@ -501,7 +503,7 @@ module.exports = function attachTithe(context) {
     state.advance(player, STAGE.VELIAF_ARRIVED);
     const veliaf = addActor(fight, NPC.VELIAF_RESCUE, FIGHT.veliafSpawn, FIGHT.veliafFace);
     if (!veliaf) return;
-    fight.veliaf = veliaf;
+    fight.veliaf = common.fighter(veliaf, VELIAF_FIGHTS);
     veliaf.setScriptedMovement?.(true);
     veliaf.setHitpointsLocked?.(true); // Ours: he takes hits but never falls
     Scenes.later(scene, 1, () => { // t2421

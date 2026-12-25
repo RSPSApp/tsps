@@ -179,3 +179,21 @@ test("rubble: 15 heaps on the recorded tiles, strewn anew at each entry (t2881, 
   assert.ok(layouts.size > 1, "always one layout");
   for (const tile of all) assert.ok(RUBBLE_SEEN.has(tile), `no recording has a heap at ${tile}`);
 });
+
+test("fighters: the levels of the cache and the hits of the recordings (cache rev 243, 2bfb1300 t6891-6946)", async (t) => {
+  const f = actor(t, { stage: 230, at: [3514, 3240, 0], vars: { [VARBIT.BLOOD_TITHE]: 1, [VARBIT.GADDERANKS_CHAT]: 1, [VARBIT.JUVINATE_CHAT]: 1 } });
+  await talk(f, 4479);
+  for (let i = 0; i < 60 && !own(f, 4487).length; i++) { if (h.shown(f)) await h.continueLine(f); else h.tick(f); }
+  const levels = (npc) => [...npc.getCurrentDefinition().getStats().slice(0, 3), npc.getHitpoints(), npc.getMaxHitpoints()];
+  assert.deepEqual(levels(own(f, 4484)[0]), [20, 20, 70, 20, 20], "Gadderanks, level 35");
+  assert.deepEqual(levels(own(f, 4486)[0]), [50, 37, 30, 60, 60], "level 50");
+  assert.deepEqual(levels(own(f, 4487)[0]), [55, 40, 30, 65, 65], "level 54");
+  while (h.shown(f)) await h.continueLine(f);
+  h.ticks(f, 2);
+  const [first] = own(f, 4486);
+  first.setHitpoints(0);
+  first.appendDeath();
+  await until(f, () => own(f, 989).length, "Veliaf");
+  const definition = own(f, 989)[0].getCurrentDefinition();
+  assert.deepEqual([...definition.getStats().slice(0, 3), definition.getAttackSpeed(), definition.getMaxHit()], [60, 60, 60, 5, 8]);
+});

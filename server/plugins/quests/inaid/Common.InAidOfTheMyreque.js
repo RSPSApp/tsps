@@ -109,6 +109,21 @@ function createCommon(api, state) {
   const sound = (player, id, delay = 0) => player.getPacketSender().sendSound(id, 255, delay);
   const message = (player, text) => player.sendMessage(text);
 
+  /**
+   * One of the quest's fighters with the hitpoints and levels of its cache definition (the stats dump has 85 hitpoints and
+   * other levels for the store's 4487: its bar in f46dc501 t5597-5608 is one of 65), and what only recordings show of it.
+   */
+  function fighter(npc, { maxHit, attackSpeed } = {}) {
+    if (!npc) return npc;
+    const cached = api.core.CacheDefinitions.getNpc(npc.getId());
+    const stats = [...npc.getDefinition().getStats()];
+    [cached.attackLevel, cached.strengthLevel, cached.defenceLevel, cached.rangedLevel, cached.magicLevel]
+      .forEach((level, skill) => { if (level >= 0) stats[skill] = level; });
+    npc.setCombatOverride({ stats, maxHit, attackSpeed });
+    if (cached.hitpoints > 0) npc.setMaxHitpoints(cached.hitpoints).setHitpoints(cached.hitpoints);
+    return npc;
+  }
+
   /** Live's quest camera packets (cam_moveto_v3 / cam_lookat_v3 rates as captured). */
   function camera(player, [mx, my, mh], [lx, ly, lh], { rate = 100, rate2 = 100 } = {}) {
     const sender = player.getPacketSender();
@@ -119,7 +134,7 @@ function createCommon(api, state) {
 
   return {
     PAGE, play, held, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, owns, Talk,
-    anim, gfx, sound, message, camera, cameraReset, state,
+    anim, gfx, sound, message, camera, cameraReset, fighter, state,
   };
 }
 

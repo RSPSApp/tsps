@@ -70,6 +70,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
       if (quest.getStage(player) < STAGE_RETURN) quest.setStage(player, STAGE_RETURN);
     },
   });
+  const { talks } = course;
   const ids = {
     SIR_SPISHYUS: NpcIdentifiers.SIR_SPISHYUS, LADY_TABLE: NpcIdentifiers.LADY_TABLE,
     SIR_KUAM_FERENTSE: NpcIdentifiers.SIR_KUAM_FERENTSE, SIR_LEYE: NpcIdentifiers.SIR_LEYE,
@@ -161,7 +162,8 @@ module.exports = function registerRecruitmentDriveQuest(api) {
       };
       request.after = () => {
         leaving.delete(player);
-        course.travel(player);
+        talks.finish(request);
+        if (inventoryReady(player)) course.travel(player);
       };
     } else if (trip.includes(step?.text)) {
       request.skip = true;
@@ -186,7 +188,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
     event.handled = true;
     event.end = true;
     const stage = quest.getStage(player);
-    if (stage < STAGE_TESTING || quest.isComplete(player)) return;
+    if (stage !== STAGE_RETURN) return;
     // Tick 3600: the respawn message shows before the completion's own.
     player.sendMessage(respawnMessage());
     quest.complete(player);
@@ -198,8 +200,19 @@ module.exports = function registerRecruitmentDriveQuest(api) {
 
   /** The grounds' last room is passed: Sir Tiffy's finishing conversation (tick 3593). */
   function playFinish(player) {
-    if (quest.getStage(player) < STAGE_TESTING) return;
-    startTranscript(api, player, SIR_TIFFY_CASHIEN_NPC_ID, PAGE, V_TIFFY_FINISH);
+    if (quest.getStage(player) !== STAGE_RETURN) return;
+    startTranscript(api, player, SIR_TIFFY_CASHIEN_NPC_ID, PAGE, V_TIFFY_FINISH, undefined, null, { scoped: true });
+  }
+
+  /**
+   * The quest's talks with Sir Amik and Sir Tiffy get a chatbox owner of their own (Talk), as the talk that starts by itself after
+   * the last test does. Whose talk it is stays the variant selectors' choice.
+   */
+  function talkOwned({ player, npc, npcId }) {
+    if (!selectVariant({ player, npcId })) return false;
+    const request = { player, npc, npcId, handled: false };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
   }
 
   function handleLogin({ player }) {
@@ -299,12 +312,15 @@ module.exports = function registerRecruitmentDriveQuest(api) {
   course.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:condition", handleCondition);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:menu", handleMenu);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:condition", handleCondition);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:menu", handleMenu);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.holdAll();
+  api.onNpcInteraction("Sir Amik Varze", { "Talk-to": talkOwned });
+  api.onNpcInteraction("Sir Tiffy Cashien", { "Talk-to": talkOwned });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 

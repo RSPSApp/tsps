@@ -111,7 +111,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
     const room = { found: new Set(), chest: null, talks: 0, spade: null };
     rooms.set(player, room);
     laySpade(player, room);
-    course.say(player, course.lines(course.variant(V_ENTER)).map((line) => ({ npc: NPC, text: line.text })));
+    course.speak(player, course.lines(course.variant(V_ENTER)).map((line) => ({ npc: NPC, text: line.text })));
   }
 
   /**
@@ -128,7 +128,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
     const room = rooms.get(event.player);
     if (!room || !room.spade || event.groundItem !== room.spade) return;
     room.spade = null;
-    course.later(event.player, SPADE_RESPAWN_TICKS, () => {
+    course.laterInside(event.player, SPADE_RESPAWN_TICKS, () => {
       if (rooms.get(event.player) === room && !room.spade) laySpade(event.player, room);
     });
   }
@@ -147,7 +147,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
 
   function talk(event) {
     const room = state(event.player);
-    if (!room) return false;
+    if (!room) return course.refuse(event);
     const first = varbit(event.player, VARBIT.HINT) === 0;
     course.say(event.player, entriesOf(first ? V_ONCE : V_SECOND));
     if (first) setVarbit(event.player, VARBIT.HINT, 1);
@@ -205,7 +205,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
       room.chest = chestObject(LOC.CHEST_OPEN, player);
       api.core.ObjectManager.register(room.chest, true);
       const chest = room.chest;
-      course.later(player, CHEST_CLOSE_TICKS, () => {
+      course.laterInside(player, CHEST_CLOSE_TICKS, () => {
         if (rooms.get(player) === room && room.chest === chest) closeChest(player, room);
       });
     });
@@ -224,12 +224,12 @@ module.exports = function createCheeversRoom(api, course, ids) {
   function searchChest(event) {
     const room = state(event.player);
     if (!room || event.objectId !== LOC.CHEST_OPEN) return false;
-    room.found.add(LOC.CHEST_OPEN);
     event.player.sendMessage(TEXT.searchChest);
-    const first = !room.foundShears;
-    room.foundShears = true;
     course.later(event.player, 2, () => {
       if (state(event.player) !== room) return;
+      // Found once she gives them up: a player taken away before then finds them on the next search.
+      const first = !room.foundShears;
+      room.foundShears = true;
       if (first) give(event.player, ITEM.SHEARS);
       event.player.sendMessage(first ? TEXT.shears : TEXT.nothing);
     });
@@ -267,11 +267,11 @@ module.exports = function createCheeversRoom(api, course, ids) {
     };
     if (left.length === 1) {
       course.say(player, [{ statement: TEXT.oneVial }], () =>
-        api.sendMultiChatboxPrompt(player, "Take the vial?", "YES", take(left), "NO", () => {}));
+        course.ask(player, "Take the vial?", "YES", take(left), "NO", () => {}));
       return true;
     }
     course.say(player, [{ statement: TEXT.twoVials }], () =>
-      api.sendMultiChatboxPrompt(player, "Take the vials?",
+      course.ask(player, "Take the vials?",
         "Take the first vial.", take([left[0]]),
         "Take the second vial.", take([left[1]]),
         "Take both vials.", take(left)));
@@ -282,21 +282,22 @@ module.exports = function createCheeversRoom(api, course, ids) {
     const taken = varbit(player, VARBIT.SPARE_WATER);
     const left = 3 - taken;
     const take = (count) => () => {
+      if (varbit(player, VARBIT.SPARE_WATER) !== taken) return;
       setVarbit(player, VARBIT.SPARE_WATER, taken + count);
       give(player, ITEM.WATER, count);
     };
     if (left <= 0) {
       course.say(player, [{ statement: TEXT.emptyShelf }]);
     } else if (left === 3) {
-      course.say(player, [{ statement: TEXT.threeVials }], () => api.sendMultiChatboxPrompt(player, "Take the vials?",
+      course.say(player, [{ statement: TEXT.threeVials }], () => course.ask(player, "Take the vials?",
         "Take one vial", take(1), "Take two vials", take(2), "Take all three vials", take(3), "Don't take a vial.", () => {}));
     } else if (left === 2) {
-      course.say(player, [{ statement: TEXT.twoVials }], () => api.sendMultiChatboxPrompt(player, "Take the vials?",
+      course.say(player, [{ statement: TEXT.twoVials }], () => course.ask(player, "Take the vials?",
         "Take one vial", take(1), "Take both vials", take(2), "Don't take a vial.", () => {}));
     } else {
       // Ours: the last vial asks as the single-vial shelves do.
       course.say(player, [{ statement: TEXT.oneVial }], () =>
-        api.sendMultiChatboxPrompt(player, "Take the vial?", "YES", take(1), "NO", () => {}));
+        course.ask(player, "Take the vial?", "YES", take(1), "NO", () => {}));
     }
   }
 
@@ -518,6 +519,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
     replace(player, slot, ITEM.VIAL);
     player.sendMessage("You uncork the vial...");
     course.later(player, 1, () => {
+      if (!state(player)) return;
       player.sendMessage("You smell a strange gas as it escapes from inside the vial.");
       player.performAnimation(new api.core.Animation(ANIM.LAUGH));
       player.forceChat("hahahahahahaha!");
@@ -527,7 +529,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
 
   function readNotes(event) {
     const { player } = event;
-    course.closeChat(player);
+    course.talks.release(player);
     ids.openBook(player, NOTES.title, NOTES.pages);
     return true;
   }

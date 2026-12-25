@@ -56,12 +56,12 @@ module.exports = function createRenRoom(api, course, ids) {
     const word = Math.floor((ids.random ?? Math.random)() * WORDS.length);
     states.set(player, { word, letters: [0, 0, 0, 0] });
     player.getPacketSender().sendVarbit(ANSWER_VARBIT, VARBIT_BY_WORD[word]);
-    course.say(player, [{ npc: NPC, text: course.lines(course.variant(V_ENTER))[0].text }], () => clueMenu(player));
+    course.speak(player, [{ npc: NPC, text: course.lines(course.variant(V_ENTER))[0].text }], () => clueMenu(player));
   }
 
   function clear(player) {
     states.delete(player);
-    if (player.getInterfaceId?.() === LOCK) player.getPacketSender().sendInterfaceRemoval();
+    if (player.getInterfaceId?.() === LOCK) player.getPacketSender().closeInterface(LOCK);
   }
 
   function clueText(player, set) {
@@ -81,7 +81,7 @@ module.exports = function createRenRoom(api, course, ids) {
       return;
     }
     const second = asked >= 1;
-    api.sendMultiChatboxPrompt(player, "Select an option",
+    course.ask(player, "Select an option",
       "Can I have the clue for the door?", () => sayClue(player, asked),
       second ? "Can I have the final clue?" : "Can I have a different clue?", () => {
         player.getPacketSender().sendVarbit(CLUES_VARBIT, asked + 1);
@@ -92,7 +92,7 @@ module.exports = function createRenRoom(api, course, ids) {
 
   function talk(event) {
     const { player } = event;
-    if (!course.inRoom(player, ROOM) || !state(player)) return false;
+    if (!course.inRoom(player, ROOM) || !state(player)) return course.refuse(event);
     if (course.isPassed(player, ROOM)) {
       course.say(player, [{ npc: NPC, text: doorLine(RIGHT_ID) }]);
       return true;
@@ -117,10 +117,17 @@ module.exports = function createRenRoom(api, course, ids) {
     return true;
   }
 
+  /** The lock's state while its interface is open in the room. A click does nothing once it is closed, or the player is dying or being taken away. */
+  function openLock(player) {
+    const { talks } = course;
+    if (talks.gone(player) || talks.forced(player) || player.isTeleportingReturn?.() === true) return null;
+    return course.inRoom(player, ROOM) && player.getInterfaceId?.() === LOCK ? state(player) : null;
+  }
+
   function turn(event) {
     const { player, buttonId } = event;
-    const current = state(player);
-    if (!current || !course.inRoom(player, ROOM)) return false;
+    const current = openLock(player);
+    if (!current) return false;
     const child = buttonId & 0xffff;
     const dial = LEFT.includes(child) ? LEFT.indexOf(child) : RIGHT.indexOf(child);
     const step = LEFT.includes(child) ? 25 : 1;
@@ -132,10 +139,10 @@ module.exports = function createRenRoom(api, course, ids) {
 
   function enterCode(event) {
     const { player } = event;
-    const current = state(player);
-    if (!current || !course.inRoom(player, ROOM)) return false;
+    const current = openLock(player);
+    if (!current) return false;
     const entered = current.letters.map((letter) => String.fromCharCode(65 + letter)).join("");
-    player.getPacketSender().sendInterfaceRemoval();
+    player.getPacketSender().closeInterface(LOCK);
     if (entered === WORDS[current.word]) {
       const count = course.passRoom(player, ROOM);
       course.say(player, [{ npc: NPC, text: doorLine(RIGHT_ID) }], () => {

@@ -53,7 +53,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   function enter(player) {
     rooms.set(player, { where: { fox: "left", chicken: "left", grain: "left" }, crossing: false });
     const lines = course.lines(course.variant(V_ENTER));
-    course.say(player, lines.map((line, index) => {
+    course.speak(player, lines.map((line, index) => {
       const entry = line.player ? { player: line.player } : { npc: NPC, text: line.text };
       if (index === lines.length - 1) entry.onShow = () => player.getPacketSender().sendVarbit(INTRO_VARBIT, 1);
       return entry;
@@ -65,7 +65,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
   }
 
   function talk(event) {
-    if (!state(event.player)) return false;
+    if (!state(event.player)) return course.refuse(event);
     const entries = [...course.lines(course.variant(V_ONCE)), ...course.lines(course.variant(V_SECOND))]
       .map((line) => (line.player ? { player: line.player } : { npc: NPC, text: line.text }));
     course.say(event.player, entries);
@@ -156,7 +156,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     if (from === "left") for (let x = LEFT_END_X - 1; x >= RIGHT_END_X; x--) path.push([x, BRIDGE_Y]);
     else for (let x = RIGHT_END_X + 1; x <= LEFT_END_X; x++) path.push([x, BRIDGE_Y]);
     ids.ObstacleRunner.run({ player }, [{ walk: path }], { onFinish: () => { room.crossing = false; } });
-    course.later(player, CHECK_AFTER, () => check(player, room, from));
+    course.laterInside(player, CHECK_AFTER, () => check(player, room, from));
     return true;
   }
 
@@ -179,7 +179,7 @@ module.exports = function createSpishyusRoom(api, course, ids) {
     } else {
       return;
     }
-    course.later(player, 1, () => {
+    course.laterInside(player, 1, () => {
       if (state(player) === room) course.fail(player, [{ npc: NPC, text: course.failLine() }]);
     });
   }

@@ -44,7 +44,7 @@ module.exports = function createHynnRoom(api, course, ids) {
     const steps = course.variant(V_ENTER);
     const branch = course.findCondition(steps, riddle.id);
     const entries = [course.lines(steps)[0], ...course.lines(branch)].map((line) => ({ npc: NPC, text: line.text }));
-    course.say(player, entries, () => {
+    course.speak(player, entries, () => {
       if (!course.inRoom(player, ROOM) || course.isPassed(player, ROOM)) return;
       if (riddle.amount !== undefined) askAmount(player, riddle);
       else askChoice(player, riddle, branch.find((step) => step.type === "choice"));
@@ -52,10 +52,13 @@ module.exports = function createHynnRoom(api, course, ids) {
   }
 
   function askAmount(player, riddle) {
+    const serial = course.talks.mark(player);
     player.setEnteredAmountAction({
       acceptsZero: true,
       riddle: true,
-      execute: (amount) => answer(player, Number(amount) === riddle.amount),
+      execute: (amount) => {
+        if (!course.talks.lost(player, serial)) answer(player, Number(amount) === riddle.amount);
+      },
     });
     player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
   }
@@ -63,7 +66,7 @@ module.exports = function createHynnRoom(api, course, ids) {
   function askChoice(player, riddle, choice) {
     const pairs = [];
     for (const option of choice.options) pairs.push(option.text, () => answer(player, option.text === riddle.answer));
-    api.sendMultiChatboxPrompt(player, choice.prompt, ...pairs);
+    course.ask(player, choice.prompt, ...pairs);
   }
 
   function answer(player, right) {
@@ -77,7 +80,7 @@ module.exports = function createHynnRoom(api, course, ids) {
 
   function talk(event) {
     const { player } = event;
-    if (!course.inRoom(player, ROOM) || !riddles.has(player)) return false;
+    if (!course.inRoom(player, ROOM) || !riddles.has(player)) return course.refuse(event);
     if (course.isPassed(player, ROOM)) course.say(player, [{ npc: NPC, text: AFTER_PASS }]);
     else ask(player);
     return true;

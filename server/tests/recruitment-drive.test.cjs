@@ -3,10 +3,12 @@
 // Recruitment Drive against the user's whole-quest rsprox capture (revision 242.1,
 // docs/quests/recruitment-drive/README.md). Real Player, PlayerSession and ClientConnection, the
 // real plugins, cache and map: talks and clicks are packets, each tick runs as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
+require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -579,7 +581,7 @@ test("the fifth room's line closes into the finish: Falador 3 ticks later, Sir T
   state.done = new Set([ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley]);
   state.index = 4;
   state.order = [ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley, ROOM.hynn];
-  course.closeChat(f.player);
+  course.talks.release(f.player);
   course.sayPassed(f.player, core.NpcIdentifiers.MS_HYNN_TERPRETT, course.passRoom(f.player, ROOM.hynn));
   tick(f);
   assert.equal(shown(f).text, "Excellent work! You have passed all five of the required tests! Please accept my congratulations!");
@@ -626,14 +628,16 @@ test("leaving Sir Tiffy's welcome keeps the five passes: a talk finishes the que
   state.done = new Set([ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley]);
   state.order = [ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley, ROOM.hynn];
   state.index = 4;
-  course.closeChat(f.player);
+  course.talks.release(f.player);
   course.sayPassed(f.player, core.NpcIdentifiers.MS_HYNN_TERPRETT, course.passRoom(f.player, ROOM.hynn));
   tick(f);
   await continueLine(f);
   assert.equal(quest().getStage(f.player), 3, "saved as the fifth line closes");
   ticks(f, 7);
   assert.equal(shown(f).text, "I believe I've managed to pass the tests!");
-  course.closeChat(f.player); // walked away
+  await f.connection.dispatch([{ type: "move", worldX: 2995, worldY: 3375, modifierFlags: 0, run: false }]);
+  tick(f);
+  assert.equal(shown(f), null, "walked away");
   ticks(f, 2);
   const tiffy = spawn(f, core.NpcIdentifiers.SIR_TIFFY_CASHIEN, TIFFY_TILE);
   await talk(f, tiffy);

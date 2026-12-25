@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: Jossik's Rewards option, before the rusty casket is handed in, asks about it (rsprox.com c3e724855b63454b9477ec92b5ecc275 ticks 6310-6328, revision 241); it did nothing. From the Wiki: a casket in the bank has to be fetched first. A pack that fills up in the talk ends it without the book. Verified by server/tests/horror-from-the-deep-jossik.test.cjs. Task statuses unchanged."
+}

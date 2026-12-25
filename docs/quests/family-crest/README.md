@@ -98,7 +98,9 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
   the four Blast spells has hit him.
 - **His fall**: `demon_death_greater` and `black_demon_death` (398) the tick after the last hit, Johnathon's piece on his tile
   on that same tick, and six ticks later he goes and leaves his vile ashes (rsprox.com 8a4df274 ticks 2828-2835, 4e067f43
-  4295-4302, 969d5633 10368-10375, 5ed5d2d9 6325-6332). The piece is the killer's for good and lies for 200 ticks. **Ours:** the
+  4295-4302, 969d5633 10368-10375, 5ed5d2d9 6325-6332). The piece is the killer's for good and lies for 200 ticks. **Ours:** with
+  several players at him, the last hit settles whose it is (the one credited with the kill, who needs all four Blasts), and it
+  stays theirs if they die or leave before he falls; whoever has his ashes gets no second one. **Ours:** the
   Blasts count for the life of his they hit. The Wiki (Trivia) has a player who has defeated him once need none to kill him
   again; no public recording shows it, and here each life needs all four. Whether the Blasts from before he regenerates still
   count after it is in none either (both players cast all four again); here they do.

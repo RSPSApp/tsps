@@ -378,6 +378,7 @@ async function weaken(t, f, npc, names = BLASTS) {
     for (let i = 0; i < 12 && !texts(f).includes("Chronozon weakens..."); i++) fight(f, npc, 1);
     assert.ok(texts(f).includes("Chronozon weakens..."), name);
     fight(f, npc, 5);
+    npc.setHitpoints(npc.getMaxHitpoints()); // the player hits back between casts, which could finish him early
   }
   accurate.mock.restore();
   damage.mock.restore();
@@ -449,6 +450,74 @@ test("the Blasts count for the life of his they hit: a new Chronozon needs all f
   fight(f, next, 1);
   assert.equal(next.getHitpoints(), next.getMaxHitpoints(), "back to full");
   assert.deepEqual(texts(f), ["Chronozon regenerates..."]);
+});
+
+/** What can become of the player Johnathon's piece is owed to, once the last hit has landed. */
+const FATES = {
+  "stays": () => {},
+  "dies": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "teleports away": (f) => f.player.moveTo(new h.core.Location(...FAR)),
+  "logs out": (f) => h.core.World.removeNow(f.player),
+};
+/** Two players at one Chronozon, both owed the piece; `first`: which of them casts the Blasts. */
+async function twoAtChronozon(t, first, options) {
+  const { f, npc } = lair(t, options);
+  const g = actor(t, { at: [3090, 9938, 0], stage: S.CURED, level: 99 });
+  g.player.setHitpoints(990);
+  h.tick(g);
+  const [blaster, other] = first ? [f, g] : [g, f];
+  await weaken(t, blaster, npc);
+  return { blaster, other, npc };
+}
+/** Whose pieces lie in the world, of these two. */
+const pieces = (blaster, other) => ({ blaster: ground(blaster, I.CREST_PART_3).length, other: ground(other, I.CREST_PART_3).length });
+
+for (const first of [true, false]) for (const lastHit of ["blaster", "other"]) {
+  const who = `the ${first ? "first" : "second"} player casts the Blasts, ${lastHit === "blaster" ? "and lands the last hit" : "the other lands the last hit"}`;
+  for (const [fate, happen] of Object.entries(FATES)) for (const when of fate === "stays" ? ["throughout"] : ["before he starts to die", "as he dies"]) {
+    test(`two at Chronozon, one piece and it is the Blaster's: ${who}; the Blaster ${fate} ${when}`, async (t) => {
+      const { blaster, other, npc } = await twoAtChronozon(t, first);
+      npc.getCombat().addDamage(other.player, 1);
+      finish(lastHit === "blaster" ? blaster : other, npc);
+      assert.deepEqual(pieces(blaster, other), { blaster: 0, other: 0 }, "the last hit's own tick");
+      if (when === "before he starts to die") happen(blaster);
+      fight(other, npc, 1);
+      assert.equal(npc.getAnimation()?.getId(), 68, "he starts to die");
+      assert.deepEqual(pieces(blaster, other), { blaster: 1, other: 0 }, "as he starts to die");
+      if (when === "as he dies") happen(blaster);
+      fight(other, npc, 6);
+      assert.ok(gone(npc), "his loot has been dealt with");
+      assert.deepEqual(pieces(blaster, other), { blaster: 1, other: 0 }, "after his ashes");
+    });
+  }
+}
+
+test("two at Chronozon: damage that lands between the last hit and his fall moves his ashes, not the piece", async (t) => {
+  const { blaster, other, npc } = await twoAtChronozon(t, true);
+  finish(blaster, npc);
+  npc.getCombat().addDamage(other.player, 500);
+  fight(blaster, npc, 7);
+  assert.deepEqual([ground(blaster, I.VILE_ASHES).length, ground(other, I.VILE_ASHES).length], [0, 1], "the kill's loot is the other's");
+  assert.deepEqual(pieces(blaster, other), { blaster: 1, other: 0 });
+});
+
+test("two at Chronozon: a Blaster who is not owed the piece leaves none for the other", async (t) => {
+  const { blaster, other, npc } = await twoAtChronozon(t, true, { items: [781] });
+  npc.getCombat().addDamage(other.player, 1);
+  finish(blaster, npc);
+  h.core.World.removeNow(blaster.player);
+  fight(other, npc, 7);
+  assert.ok(gone(npc));
+  assert.deepEqual([ground(other, I.VILE_ASHES).length, pieces(blaster, other)], [1, { blaster: 0, other: 0 }]);
+});
+
+test("two at Chronozon: he regenerates for a killer who cast no Blasts, and nobody has a piece", async (t) => {
+  const { blaster, other, npc } = await twoAtChronozon(t, true);
+  npc.getCombat().addDamage(other.player, 500);
+  finish(blaster, npc);
+  fight(blaster, npc, 7);
+  assert.equal(gone(npc), false);
+  assert.deepEqual(pieces(blaster, other), { blaster: 0, other: 0 });
 });
 
 // --- The levers of the Witchaven Dungeon -----------------------------------------------------------------

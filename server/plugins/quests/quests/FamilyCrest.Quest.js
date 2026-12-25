@@ -97,8 +97,8 @@ module.exports = function registerFamilyCrestQuest(api) {
   ]);
   /** Chronozon -> the Blast elements each player has hit him with in this life of his. */
   const weakened = new WeakMap();
-  /** Chronozon, dying -> whose kill it is, and once Johnathon's piece is down, whose piece it is. */
-  const slainBy = new WeakMap(), pieceLaidFor = new WeakMap();
+  /** Chronozon, dying -> the player whose Blasts and kill it was, settled by the last hit: Johnathon's piece is theirs. */
+  const slainBy = new WeakMap();
 
   const GAUNTLET_CHANGE_COST = 25000;
   const STEEL_GAUNTLETS = ItemIdentifiers.STEEL_GAUNTLETS;
@@ -519,29 +519,24 @@ module.exports = function registerFamilyCrestQuest(api) {
   /**
    * Johnathon's piece lies there on the tick Chronozon starts to die, six ticks before his ashes, the killer's for good and
    * for 200 ticks (8a4df274 t2829, 4e067f43 t4296: obj_add_specific despawn=200, ownership=self, neverturnpublic=true on
-   * the tick of demon_death_greater; his ashes and his going at t2835, t4302).
+   * the tick of demon_death_greater; his ashes and his going at t2835, t4302). This alone gives it: whoever the last hit
+   * settled on has it there under their name, even if they died or left the world before he fell.
    */
   function layJohnathonsPiece({ npc, npcId, location }) {
     if (npcId !== NpcIdentifiers.CHRONOZON) return;
     const killer = slainBy.get(npc);
     slainBy.delete(npc);
     weakened.delete(npc);
-    if (!killer?.isRegistered?.() || !needsJohnathonsPiece(killer)) return;
+    if (!killer || !needsJohnathonsPiece(killer)) return;
     const { Item, Location } = api.core;
     api.getItemOnGroundManager().registerLocation(killer, new Item(JOHNATHON_CREST, 1), new Location(location.x, location.y, location.z),
       npc.getPrivateArea(), { goesGlobal: false, despawnDelay: CREST_DROP_DESPAWN_TICKS, loot: true });
-    pieceLaidFor.set(npc, killer);
   }
 
-  /** The drop table has the piece as well: it stays there only for a killer who needs it and has not had it at the fall. */
-  function filterChronozonDrops({ player, npc, npcId, drops }) {
-    if (npcId !== NpcIdentifiers.CHRONOZON || !player) return;
-    const needed = pieceLaidFor.get(npc) !== player && needsJohnathonsPiece(player);
-    for (let index = drops.length - 1; index >= 0; index--) {
-      if (drops[index].itemId !== JOHNATHON_CREST) continue;
-      if (needed) drops[index].ground = { ...drops[index].ground, goesGlobal: false, despawnDelay: CREST_DROP_DESPAWN_TICKS };
-      else drops.splice(index, 1);
-    }
+  /** The drop table has the piece as well, for whoever the loot goes to by then: never from there (layJohnathonsPiece). */
+  function filterChronozonDrops({ npcId, drops }) {
+    if (npcId !== NpcIdentifiers.CHRONOZON) return;
+    for (let index = drops.length - 1; index >= 0; index--) if (drops[index].itemId === JOHNATHON_CREST) drops.splice(index, 1);
   }
 
   /** The box a message step of these conversations is drawn as (live: messagebox, objectbox or objectbox_double). */

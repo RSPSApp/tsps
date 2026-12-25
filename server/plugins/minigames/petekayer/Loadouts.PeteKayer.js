@@ -34,6 +34,9 @@ const listOf = (tab) => cache().getEnumValues(tab.items);
 /** The item a load-out's value stands for, or -1; 0 is an empty slot. */
 const itemOf = (tab, value) => (value > 0 ? Number(listOf(tab).get(value) ?? -1) : -1);
 const limitOf = (tab, id) => Number(cache().getEnumValues(tab.limits).get(id) ?? USUAL_LIMIT);
+/** The list the other way round: item id to its place. No list has a thing twice. */
+const placesIn = (tab) => new Map([...listOf(tab)].map(([value, id]) => [Number(id), Number(value)]));
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const fits = (tab, value, slot) => cache().getItem(itemOf(tab, value))?.params?.get(WORN_SLOT_PARAM) === slot;
 
 /**
@@ -52,25 +55,42 @@ function withinLimits(tab, { worn, inventory, spellbook }) {
 
 /** What a tab holds until the player changes it. Wiki: the Expert, Intermediate and Combo eating kits (Equipment). */
 function original(tab) {
-  const places = new Map([...listOf(tab)].map(([value, id]) => [Number(id), Number(value)]));
+  const places = placesIn(tab);
   const place = (name) => places.get(cache().getObjId(name)) ?? 0;
   const worn = Object.entries(tab.starts.worn).map(([name, item]) => [wornSlots[name], place(item)]);
   return { worn: Object.fromEntries(worn), inventory: tab.starts.inventory.map(place), spellbook: loadouts.startingSpellbook };
 }
 
-/** A saved load-out, without what the cache's list no longer has or no longer lets be worn there: the client draws those slots empty. */
-function known(tab, { worn, inventory, spellbook }) {
+/** What is saved: item ids, since a place in the list is another thing once a later cache has it in another order. */
+function packed(tab, { worn, inventory, spellbook }) {
+  const id = (value) => Math.max(0, itemOf(tab, value));
+  return { worn: Object.fromEntries(Object.entries(worn).map(([slot, value]) => [slot, id(value)])), inventory: inventory.map(id), spellbook };
+}
+
+/**
+ * A saved load-out, or null for anything that isn't a whole one. A slot is empty if the cache's list no longer has its
+ * item, or no longer lets it be worn there.
+ */
+function unpacked(tab, saved) {
+  if (!isObject(saved?.worn) || !Array.isArray(saved.inventory) || saved.inventory.length !== INVENTORY_SIZE) return null;
+  const places = placesIn(tab);
+  const place = (id) => (id > 0 ? places.get(id) ?? 0 : 0);
+  const worn = Object.values(wornSlots).map((slot) => [slot, place(saved.worn[slot])]);
+  const spellbooks = [...cache().getEnumValues(loadouts.spellbooks).values()].map(Number);
   return {
-    worn: Object.fromEntries(Object.entries(worn).map(([slot, value]) => [slot, fits(tab, value, Number(slot)) ? value : 0])),
-    inventory: inventory.map((value) => (itemOf(tab, value) > 0 ? value : 0)),
-    spellbook,
+    worn: Object.fromEntries(worn.map(([slot, value]) => [slot, fits(tab, value, slot) ? value : 0])),
+    inventory: saved.inventory.map(place),
+    spellbook: spellbooks.includes(saved.spellbook) ? saved.spellbook : loadouts.startingSpellbook,
   };
 }
 
-function loadoutOf(player, tab) {
-  const saved = player.getAttribute(LOADOUTS_ATTRIBUTE)?.[tab.name];
-  return saved ? known(tab, saved) : original(tab);
+/** Every saved tab, by its name. */
+function savedTabs(player) {
+  const saved = player.getAttribute(LOADOUTS_ATTRIBUTE);
+  return isObject(saved) ? saved : {};
 }
+
+const loadoutOf = (player, tab) => unpacked(tab, savedTabs(player)[tab.name]) ?? original(tab);
 
 function send(player, tab, loadout) {
   const prefix = `pvptut_loadout_${tab.letter}`;
@@ -117,7 +137,7 @@ function change(player, tab, edit) {
   const before = contents(loadout);
   edit(loadout);
   if (contents(loadout) !== before) {
-    player.setAttribute(LOADOUTS_ATTRIBUTE, { ...player.getAttribute(LOADOUTS_ATTRIBUTE), [tab.name]: loadout });
+    player.setAttribute(LOADOUTS_ATTRIBUTE, { ...savedTabs(player), [tab.name]: packed(tab, loadout) });
   }
   send(player, tab, loadout);
 }

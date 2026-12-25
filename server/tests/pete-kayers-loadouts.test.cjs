@@ -339,8 +339,8 @@ test("a saved slot the list no longer has, or no longer lets be worn, is empty",
   await press(f, component(COMBO, "inventory"), 5);
   await press(f, component(EXPERT, "inventory"), 5);
   const saved = f.p.getAttribute(Loadouts._test.LOADOUTS_ATTRIBUTE);
-  saved.combo.inventory[0] = 77;
-  saved.expert.worn[wornSlots.hat] = value(EXPERT, "br_shark");
+  saved.combo.inventory[0] = id("coins");
+  saved.expert.worn[wornSlots.hat] = id("br_shark");
   await press(f, component(COMBO, "menu"), value(COMBO, "br_shark"));
   assert.equal(Number(carried(f, COMBO, 0)), id("br_shark"), "the first free slot, as the client has it");
   assert.equal(Loadouts.kit(f.p, "expert").worn.some(([slot]) => slot === wornSlots.hat), false);
@@ -397,6 +397,105 @@ const twice = async (f, packet) => {
 const clickOn = (uid, slot, buttonNum = 1) => ({ type: "widget_action", widgetId: uid, groupId: uid >> 16, childId: uid & 0xffff, buttonNum, slot, itemId: -1 });
 const dragOf = (sourceWidgetId, sourceSlot, targetWidgetId, targetSlot) =>
   ({ type: "widget_drag", sourceWidgetId, sourceSlot, sourceItemId: -1, targetWidgetId, targetSlot, targetItemId: -1 });
+
+/** A player beside Pete who logs in with these load-outs in the save. */
+function loggedInWith(t, loadouts) {
+  const save = PlayerSave.fromPlayer(actor(t).p);
+  save.attributes[Loadouts._test.LOADOUTS_ATTRIBUTE] = JSON.parse(JSON.stringify(loadouts));
+  const f = actor(t);
+  save.applyToPlayer(f.p);
+  return f;
+}
+
+test("a saved tab that isn't a whole load-out is as if never changed, and the other tabs are kept", async (t) => {
+  const first = opened(t, 2);
+  await press(first, component(COMBO, "inventory"), 3);
+  await press(first, component(INTERMEDIATE, "inventory"), 6);
+  const whole = saved(first);
+  const { worn: on, inventory, spellbook } = whole.combo;
+  const damaged = {
+    "no inventory": { worn: on, spellbook },
+    "nothing worn": { inventory, spellbook },
+    "an inventory that is no list": { worn: on, inventory: { ...inventory }, spellbook },
+    "an inventory of 27": { worn: on, inventory: inventory.slice(1), spellbook },
+    "an inventory of 29": { worn: on, inventory: [...inventory, 0], spellbook },
+    "worn is a list": { worn: [1, 2], inventory, spellbook },
+    "worn is null": { worn: null, inventory, spellbook },
+    "empty": {}, "a list": [], "a number": 7, "a text": "combo", "true": true, "null": null,
+  };
+  const start = COMBO.starts.inventory.map(id);
+  const row = Common.menuRows().indexOf(Combo.NAME);
+  for (const [what, combo] of Object.entries(damaged)) {
+    const f = loggedInWith(t, { ...whole, combo });
+    Menu.open(f.p);
+    await press(f, D().getComponentId(Menu.LOADOUT_BUTTON), 2);
+    assert.equal(isOpen(f), true, what);
+    assert.deepEqual(all(f, COMBO), start, what);
+    assert.equal(varbit(f, "pvptut_loadout_b_inv_06"), 0, `${what}: the Intermediate tab is kept`);
+
+    Menu.open(f.p);
+    await press(f, D().getComponentId(Menu.START_BUTTON), row);
+    const session = Session.sessionOf(f.p);
+    for (let i = 0; i < 3; i++) core.TaskManager.process();
+    assert.ok(session.tick > 0, `${what}: the challenge runs`);
+    assert.deepEqual(f.inv.getItems().slice(0, 27).map((item) => item.getId()), start.slice(0, 27), what);
+    Session.end(f.p);
+
+    Loadouts.open(f.p, 2);
+    await press(f, component(COMBO, "inventory"), 4);
+    const { combo: mended, intermediate } = saved(f);
+    assert.deepEqual(intermediate, whole.intermediate, what);
+    const g = loggedInWith(t, { combo: mended });
+    Loadouts.open(g.p, 2);
+    assert.deepEqual(all(g, COMBO), start.with(4, -1), `${what}: a change is saved whole`);
+  }
+  for (const nothing of ["text", 7, [], [1, 2], true]) {
+    const f = loggedInWith(t, nothing);
+    Loadouts.open(f.p, 2);
+    assert.deepEqual(all(f, COMBO), start);
+    await press(f, component(COMBO, "inventory"), 4);
+    assert.deepEqual(Object.keys(saved(f)), [COMBO.name]);
+  }
+});
+
+test("a saved spellbook that is none, or a slot that holds no item id, costs nothing but itself", async (t) => {
+  const first = opened(t);
+  await press(first, component(EXPERT, "spellbook_menu"), 3);
+  await press(first, component(EXPERT, "inventory"), 3);
+  const { expert } = saved(first);
+  assert.equal(expert.spellbook, LUNAR);
+  for (const spellbook of [undefined, null, 3, -1, 0.5, "2", {}]) {
+    const f = loggedInWith(t, { expert: { ...expert, spellbook } });
+    Loadouts.open(f.p);
+    assert.equal(varbit(f, "pvptut_loadout_a_spellbook"), ANCIENT, String(spellbook));
+    assert.deepEqual(drawn(f, EXPERT), drawn(first, EXPERT));
+  }
+  const slots = [null, "23533", -5, 0.5, 1e9, {}, [], true];
+  const f = loggedInWith(t, { expert: { ...expert, inventory: [...slots, ...expert.inventory.slice(slots.length)], worn: { ...expert.worn, 0: "x", 99: 4 } } });
+  Loadouts.open(f.p);
+  assert.deepEqual(all(f, EXPERT), [...slots.map(() => -1), ...all(first, EXPERT).slice(slots.length)]);
+  assert.deepEqual([varbit(f, "pvptut_loadout_a_worn_hat"), varbit(f, "pvptut_loadout_a_spellbook")], [0, LUNAR]);
+});
+
+test("a load-out is saved by item, so it is the same one when the cache has its list in another order", async (t) => {
+  const first = opened(t);
+  await dragOnto(first, component(EXPERT, "inventory"), 0, component(EXPERT, "inventory"), 9);
+  await press(first, component(EXPERT, "slot0"), 1);
+  await press(first, component(COMBO, "inventory"), 3);
+  const kits = (f) => [EXPERT, COMBO].map((tab) => Loadouts.kit(f.p, tab.name));
+  const before = kits(first);
+  assert.deepEqual(saved(first).combo.inventory, all(first, COMBO).map((item) => Math.max(0, item)));
+
+  const values = D().getEnumValues;
+  t.mock.method(D(), "getEnumValues", function (name) {
+    const entries = [...values.call(this, name)];
+    if (![EXPERT.items, COMBO.items].includes(name)) return new Map(entries);
+    const items = entries.slice(1).map(([, item]) => item).reverse();
+    return new Map([entries[0], ...items.map((item, i) => [i + 1, item])]);
+  });
+  assert.notEqual(value(COMBO, "br_shark"), [...values.call(D(), COMBO.items)].find(([, item]) => Number(item) === id("br_shark"))[0], "control");
+  assert.deepEqual(kits(loggedInWith(t, saved(first))), before);
+});
 
 test("only a click or a drag that changes something is saved, and only for its own tab", async (t) => {
   const part = (tab, name) => component(tab, name);

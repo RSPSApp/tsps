@@ -1,0 +1,4 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-25, branch fix/in-aid-of-the-myreque-rsprox-parity: A scoop's rubbish goes into the inventory in live's order (broken glass, 10 bronze nails, 5 iron, rock, 3 steel, 2 black, 1 mithril) and only what does not fit lands on the floor (rsprox.com f46dc501's second and eighth scoops with room; 2bfb1300 t4393 and t4515 with one and no free slot). The bronze, iron, black and mithril nails and the rock always fell on the floor."
+}

@@ -78,12 +78,11 @@ module.exports = function attachBurgh(context) {
   const POT = I.POT; // 1931
   const PLASTER = I.PLASTER_FRAGMENT; // 7628 burgh_plaster_inscription_ivandis
   const SCROLL = I.DUSTY_SCROLL; // 7629 burgh_efaritay_info_scroll
-  const STEEL_NAILS = I.STEEL_NAILS; // 1539 nails
   const BROKEN_GLASS = I.BROKEN_GLASS_2; // 1469 broken_glass
   const ROCK = I.ROCK; // 968
   const GARLIC = I.GARLIC; // 1550
-  /** The rubbish left on the floor (t856, t975: owner-only, 200 ticks), in live's order. */
-  const RUBBISH_FLOOR = [[I.BRONZE_NAILS, 10], [I.IRON_NAILS, 5], [ROCK, 1], [I.BLACK_NAILS, 2], [I.MITHRIL_NAILS, 1]];
+  /** The rubbish of a scoop, in live's order: into the pack while there is room, the rest on the floor (owner-only, 200 ticks). */
+  const RUBBISH = [[BROKEN_GLASS, 1], [I.BRONZE_NAILS, 10], [I.IRON_NAILS, 5], [ROCK, 1], [I.STEEL_NAILS, 3], [I.BLACK_NAILS, 2], [I.MITHRIL_NAILS, 1]];
   const RUBBISH_DESPAWN_TICKS = 200;
 
   // Sequences, spotanims and sounds (as captured)
@@ -877,9 +876,7 @@ module.exports = function attachBurgh(context) {
   /** What a scoop turns up (t856, t921, t975, t1013) and the last one (t1105). */
   function scooped(player, count) {
     if (RUBBISH_AT.has(count)) {
-      for (const [itemId, amount] of RUBBISH_FLOOR) dropOwnerOnly(player, itemId, amount);
-      addOrDrop(player, STEEL_NAILS, 3);
-      addOrDrop(player, BROKEN_GLASS, 1);
+      for (const [itemId, amount] of RUBBISH) addOrDrop(player, itemId, amount);
       common.doubleBox(player, [I.BRONZE_NAILS, ROCK], TEXT.rubbish());
       return;
     }

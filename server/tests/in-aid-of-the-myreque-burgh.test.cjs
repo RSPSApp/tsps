@@ -442,8 +442,7 @@ test("the finds: rubbish at scoop 2 (doublebox, nails and glass), the plaster at
   assert.equal(lastText(seen, DOUBLE), "Some rubbish falls out of the rubble as you pick it up. It's too big to fit in the bucket.");
   assert.equal(p.getInventory().getAmount(I.STEEL_NAILS), 3);
   assert.equal(p.getInventory().getAmount(1469), 1, "broken glass");
-  const floor = core.World.getItems().filter((item) => item.getItem().getId() === I.BRONZE_NAILS && item.getOwner?.() !== undefined);
-  assert.ok(floor.length >= 1, "bronze nails on the floor");
+  assert.equal(p.getInventory().getAmount(I.BRONZE_NAILS), 10, "into the pack too (f46dc501 t2973, 2bfb1300 t4393)");
   assert.equal(p.getInventory().getAmount(7624), 1, "the bucket's second load");
 });
 

@@ -666,6 +666,10 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   }
   reached(110);
   finish(p);
+  // The rubbish went into the pack; the player drops it, and the full buckets, to have room for the repairs.
+  for (const item of p.getInventory().getItems().slice()) {
+    if (/ nails$|^Broken glass$|^Rock$|^Bucket of rubble$/i.test(item?.getDefinition?.()?.getName?.() ?? "")) p.getInventory().deleteNumber(item.getId(), item.getAmount());
+  }
   click(p, 12779, "Climb-up", [3490, 9632, 1]);
   tick();
   assert.equal(p.getLocation().getZ(), 0, "back up in the inn");

@@ -1,9 +1,17 @@
 import type { InputManager } from "../InputManager";
 import type { VarManager } from "../../rs/config/vartype/VarManager";
 import { isMobileMode, isTouchDevice } from "../../common/utils/DeviceUtil";
-import { OSM_CHAT_KEYBOARD } from "../../runelite/api/gameval/VarClientID";
+import { isPrintableChar } from "../../rs/cs2/handlers/StringOps";
+import {
+    CHATINPUT,
+    MESLAYERINPUT,
+    MESLAYERMODE,
+    OSM_CHAT_KEYBOARD,
+    OSM_LAST_KEYBOARD_LIMIT,
+} from "../../runelite/api/gameval/VarClientID";
 
-const CHAT_INPUT_VARC = 335;
+/** The chat line's limit in its key script (74). */
+const CHAT_MAX_LENGTH = 80;
 const OSRS_KEY_ENTER = 84;
 const OSRS_KEY_BACKSPACE = 85;
 
@@ -19,7 +27,8 @@ export type MobileChatKeyboardDeps = {
 export class MobileChatKeyboard {
     private input?: HTMLInputElement;
     private open = false;
-    private lastValue = "";
+    /** The game's line as the keys sent so far leave it. */
+    private line = "";
     /** True around the deliberate blur() in focusInput(true), so the blur handler does not reset. */
     private refocusing = false;
 
@@ -34,15 +43,11 @@ export class MobileChatKeyboard {
         return this.deps.varManager.getVarcInt(OSM_CHAT_KEYBOARD) === 1;
     }
 
-    show(hint: string = "", keyboardType: number = 0): void {
+    /** A script says which line it opens the keyboard for: its text and maximum length. */
+    show(text?: string, maxLength?: number): void {
         if (!this.canShow()) return;
         this.initToggle();
-        const input = this.ensureInput();
-        input.placeholder = hint;
-        input.inputMode = (keyboardType | 0) === 1 ? "numeric" : "text";
-        input.value = this.deps.varManager.getVarcString(CHAT_INPUT_VARC) ?? "";
-        this.lastValue = input.value;
-        this.open = true;
+        this.edit(text, maxLength);
         this.focusInput(false);
     }
 
@@ -54,11 +59,35 @@ export class MobileChatKeyboard {
     showFromGesture(): void {
         if (!this.canShow()) return;
         this.initToggle();
-        const input = this.ensureInput();
-        input.value = this.deps.varManager.getVarcString(CHAT_INPUT_VARC) ?? "";
-        this.lastValue = input.value;
-        this.open = true;
+        this.edit();
         this.focusInput(true);
+    }
+
+    /** Starts from the line the typed keys go to: an open chatbox prompt's, else the chat line. */
+    private edit(text?: string, maxLength?: number): void {
+        const vars = this.deps.varManager;
+        const prompt = vars.getVarcInt(MESLAYERMODE) > 0;
+        const input = this.ensureInput();
+        input.value = text ?? vars.getVarcString(prompt ? MESLAYERINPUT : CHATINPUT) ?? "";
+        const limit = maxLength ?? (prompt ? vars.getVarcInt(OSM_LAST_KEYBOARD_LIMIT) : CHAT_MAX_LENGTH);
+        if (limit > 0) input.maxLength = limit;
+        else input.removeAttribute("maxlength");
+        this.line = input.value;
+        this.open = true;
+    }
+
+    /** Sends the keys that turn the game's line into the field's text, wherever it was edited. */
+    private sendEdit(input: HTMLInputElement): void {
+        // Characters the line can't take, or has no room for, never got there: no Backspace for them.
+        const taken = Array.from(input.value).filter((char) => isPrintableChar(char.charCodeAt(0))).join("");
+        const next = input.maxLength > 0 ? taken.slice(0, input.maxLength) : taken;
+        let same = 0;
+        while (same < next.length && next[same] === this.line[same]) same++;
+        for (let i = this.line.length; i > same; i--) {
+            this.deps.inputManager.enqueueOsrsKeyPress(OSRS_KEY_BACKSPACE, "Backspace");
+        }
+        for (let i = same; i < next.length; i++) this.deps.inputManager.enqueueTypedChar(next.charCodeAt(i));
+        this.line = next;
     }
 
     private canShow(): boolean {
@@ -110,17 +139,7 @@ export class MobileChatKeyboard {
         input.style.cssText =
             "position:fixed;top:0;left:0;width:16px;height:16px;font-size:16px;border:0;padding:0;margin:0;opacity:0;pointer-events:none";
         input.addEventListener("input", () => {
-            if (!this.open) return;
-            const next = input.value;
-            const prev = this.lastValue;
-            for (let i = prev.length; i > 0 && next.length < i; i--) {
-                this.deps.inputManager.enqueueOsrsKeyPress(OSRS_KEY_BACKSPACE, "Backspace");
-            }
-            const start = Math.min(prev.length, next.length);
-            for (let i = start; i < next.length; i++) {
-                this.deps.inputManager.enqueueTypedChar(next.charCodeAt(i));
-            }
-            this.lastValue = next;
+            if (this.open) this.sendEdit(input);
         });
         input.addEventListener("keydown", (event) => {
             if (event.key === "Enter") {

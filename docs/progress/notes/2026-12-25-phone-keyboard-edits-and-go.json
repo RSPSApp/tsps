@@ -1,0 +1,10 @@
+{
+  "item": "Client & interfaces/Mobile controls",
+  "note": "2026-12-25, branch fix/phone-keyboard-edits-and-go: the chat line and chatbox prompts follow every edit of the phone keyboard (autocorrect, a letter in the middle, a selection typed over), not only what is typed at the end, and Go in the login form's password field logs in (https://github.com/RSPSApp/tsps/issues/10370). Mobile_keyboardshow's arguments are the open line's text and maximum length (scripts 1838, 2251 and 2727), which the client had read as a hint and a keyboard type. Curly quotes and emoji are still left out, as the cache's key scripts do. Checked by the client tests and in Chromium and WebKit with phone profiles; not on a real phone.",
+  "implementedIn": [
+    "client/game/chat/MobileChatKeyboard.ts",
+    "client/render/render/handlers.ts",
+    "client/tests/mobile-chat-keyboard.test.ts",
+    "client/tests/mobile-login-blur.test.ts"
+  ]
+}

@@ -2670,8 +2670,8 @@ export class OsrsClient {
         this.initWidgetInputController();
         this.initWidgetTransmitProcessor();
         this.initNotificationDisplay();
-        this.cs2Vm.context.showMobileKeyboard = (hint, keyboardType) => {
-            this.mobileChatKeyboard.show(hint, keyboardType);
+        this.cs2Vm.context.showMobileKeyboard = (text, maxLength) => {
+            this.mobileChatKeyboard.show(text, maxLength);
         };
         this.cs2Vm.context.hideMobileKeyboard = () => this.mobileChatKeyboard.hide();
         // iOS permits keyboard focus in a user activation before the frame loop runs the script.
@@ -6288,6 +6288,7 @@ export class OsrsClient {
         }
         if (this.loginState.canAttemptLogin()) {
             this.loginState.loginWithToken = false;
+            this.loginState.virtualKeyboardVisible = false;
             this.updateGameState(GameState.CONNECTING);
             this.sendLoginRequest();
         } else {

@@ -24,6 +24,7 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
             },
             varManager: {
                 getVarcInt: (id: number) => {
+                    if (id === 5) return -1; // no chatbox prompt
                     assert.equal(id, 1226);
                     return chatKeyboardState;
                 },
@@ -56,7 +57,7 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
         let touchEvent = "";
         inputManager.onCanvasTouchTap = () => {
             assert.equal(touchEvent, "touchend", "iOS focus runs inside the activation event, before a frame");
-            keyboard.show("Chat", 1);
+            keyboard.show("seed", 2000);
         };
         const dispatchTouch = (type: string) => {
             touchEvent = type;
@@ -81,13 +82,12 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
         assert.equal(input.style.fontSize, "16px");
         assert.equal(input.style.padding, "0px");
         assert.equal(input.style.borderWidth, "0px");
-        assert.equal(input.placeholder, "Chat");
-        assert.equal(input.inputMode, "numeric");
+        assert.equal(input.maxLength, 2000);
         assert.equal(input.value, "seed");
         assert.equal(keyboard.isOpen, true);
         assert.equal(chatKeyboardState, 0, "the first tap initializes the script toggle before it runs");
         chatKeyboardState = 1;
-        keyboard.show("Chat", 1);
+        keyboard.show("seed", 2000);
         assert.equal(chatKeyboardState, 1, "the later script show preserves its open state");
 
         input.value += "a".repeat(1024);
@@ -116,7 +116,7 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
         assert.equal(document.activeElement, input, "older browsers still focus through the fallback");
         assert.equal(document.querySelectorAll("input").length, 1);
         assert.equal(input.value, "reply", "reopening resynchronizes the chat varc");
-        assert.equal(input.inputMode, "text");
+        assert.equal(input.maxLength, 80, "the chat line's own limit");
 
         let blurs = 0;
         const nativeBlur = dom.window.HTMLInputElement.prototype.blur;
@@ -155,3 +155,107 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
         dom.window.close();
     }
 });
+
+/** The phone keyboard on a stand-in for script 74, which adds a printable character up to the line's limit. */
+async function phoneChat(run: (phone: {
+    keyboard: import("../game/chat/MobileChatKeyboard").MobileChatKeyboard;
+    vars: Map<number, number | string>;
+    /** The text field as a browser leaves it after an edit. */
+    edit(value: string): void;
+    line(): string;
+}) => void): Promise<void> {
+    const dom = new JSDOM("", { url: "http://localhost/?mobile=1", pretendToBeVisual: true });
+    const originals = ["window", "document"].map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+    try {
+        const { MobileChatKeyboard } = await import("../game/chat/MobileChatKeyboard");
+        const { isPrintableChar } = await import("../rs/cs2/handlers/StringOps");
+        const vars = new Map<number, number | string>([[335, ""], [359, ""]]);
+        const edited = () => (Number(vars.get(5) ?? -1) > 0 ? 359 : 335);
+        const limit = () => (edited() === 359 ? Number(vars.get(216)) : 80);
+        const line = () => String(vars.get(edited()));
+        const keyboard = new MobileChatKeyboard({
+            inputManager: {
+                enqueueTypedChar: (char: number) => {
+                    if (isPrintableChar(char) && line().length < limit()) vars.set(edited(), line() + String.fromCharCode(char));
+                },
+                enqueueOsrsKeyPress: () => vars.set(edited(), line().slice(0, -1)), // Backspace
+            },
+            varManager: {
+                getVarcInt: (id: number) => vars.get(id) ?? -1,
+                setVarcInt: (id: number, value: number) => vars.set(id, value),
+                getVarcString: (id: number) => vars.get(id),
+            },
+        } as any);
+        const field = () => dom.window.document.querySelector("input")!;
+        run({
+            keyboard, vars, line,
+            edit: (value) => {
+                field().value = value;
+                field().dispatchEvent(new dom.window.Event("input"));
+            },
+        });
+    } finally {
+        ["window", "document"].forEach((name, index) => {
+            const original = originals[index];
+            if (original) Object.defineProperty(globalThis, name, original);
+            else delete (globalThis as Record<string, unknown>)[name];
+        });
+        dom.window.close();
+    }
+}
+
+test("the chat line follows an edit anywhere in the phone's text field", () => phoneChat(({ keyboard, edit, line }) => {
+    keyboard.show("", 80);
+    for (const [from, to, what] of [
+        ["sell 100 rune", "sell 10 rune", "a character deleted in the middle"],
+        ["helo world", "hello world", "a character typed in the middle"],
+        ["teh", "the", "autocorrect to a word as long"],
+        ["i wont ", "I won't ", "autocorrect to a longer word"],
+        ["definately ", "definite ", "autocorrect to a shorter word"],
+        ["bank ", "bank. ", "two spaces that become a full stop"],
+        ["buying yew logs", "s", "a selection typed over"],
+        ["abc", "", "everything cleared"],
+    ]) {
+        edit(from);
+        assert.equal(line(), from);
+        edit(to);
+        assert.equal(line(), to, what);
+    }
+}));
+
+test("characters the chat line can't take cost no others", () => phoneChat(({ keyboard, edit, line }) => {
+    keyboard.show("", 80);
+    edit("gz \u{1f600}");
+    assert.equal(line(), "gz ", "no emoji");
+    edit("gz ");
+    assert.equal(line(), "gz ", "deleting the emoji deletes nothing else");
+    edit("don\u2019t sell teh");
+    edit("don\u2019t sell the");
+    assert.equal(line(), "dont sell the", "an edit after a curly quote");
+
+    // Some phones let a word being composed run over the field's maximum length and cut it afterwards.
+    const full = "x".repeat(78);
+    edit(`${full} teh`);
+    assert.equal(line(), `${full} t`);
+    edit(`${full} t`);
+    assert.equal(line(), `${full} t`, "what never fitted isn't deleted");
+}));
+
+test("the phone keyboard starts from the line that is open", () => phoneChat(({ keyboard, vars, edit, line }) => {
+    vars.set(335, "half a message");
+    keyboard.showFromGesture();
+    edit("half a messages");
+    assert.equal(line(), "half a messages");
+
+    // Scripts 107 and 1838: a prompt opens, with its own text and limit, over the unsent message.
+    vars.set(5, 2).set(359, "").set(216, 12);
+    keyboard.show("", 12);
+    edit("zezmia");
+    edit("zezima");
+    assert.equal(line(), "zezima");
+    keyboard.showFromGesture();
+    edit("zezim");
+    assert.equal(line(), "zezim", "a tap on the open prompt goes on with its text");
+    assert.equal(vars.get(335), "half a messages");
+}));

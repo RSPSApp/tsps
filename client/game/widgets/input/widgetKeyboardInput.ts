@@ -72,6 +72,7 @@ export function processConstructionKeyboardInput(
                     const friendsChat = text.startsWith("/") && !text.startsWith("//");
                     sendChat(friendsChat ? text.slice(1) : text, friendsChat ? "friends_chat" : "public", friendsChat ? 2 : 0);
                     vars.setVarcString(335, "");
+                    vm.context?.hideMobileKeyboard?.(); // As script 73 does.
                 }
             } else if (!text && pickBuildMenuOption(deps, widgetManager, keyEvent)) {
                 // With a message already started, digits are part of it.

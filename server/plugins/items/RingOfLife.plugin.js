@@ -194,11 +194,12 @@ function saveFromDeath(player) {
   const escape = { player, allowed: false, refused: false, hardcoreGroupOnly: false };
   pluginApi?.emitCustomEvent("ring-of-life:can-escape", escape);
   if (escape.refused || (escape.hardcoreGroupOnly && !inHardcoreGroup(player))) return false;
-  // An open window doesn't stop it: an ordinary attack has closed it by now (CombatFactory.executeHit), a script's hit hasn't.
-  if (player.busy() && !player.getMovementQueue().isMovementBlocked()) player.getPacketSender().sendInterfaceRemoval(true);
-  const free = askQuietly(player, () => (escape.allowed === true
-    ? core.TeleportHandler.playerReqs(player, 30)
-    : core.TeleportHandler.checkReqs(player, destination, 30)));
+  const free = askQuietly(player, () => {
+    if (escape.allowed !== true && !core.TeleportHandler.destinationAllowed(player, destination, 30)) return false;
+    // An open window doesn't stop it: an ordinary attack has closed it by now (CombatFactory.executeHit), a script's hit hasn't.
+    if (player.busy() && !player.getMovementQueue().isMovementBlocked()) player.getPacketSender().sendInterfaceRemoval(true);
+    return core.TeleportHandler.playerReqs(player, 30);
+  });
   if (!free) {
     return false;
   }

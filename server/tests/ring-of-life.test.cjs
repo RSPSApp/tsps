@@ -23,7 +23,7 @@ RingOfLife.register({
     ItemIdentifiers: ItemIds,
     GameConstants: { DEFAULT_LOCATION: { getX: () => 3222, getY: () => 3218, getZ: () => 0 } },
     TeleportHandler: {
-      checkReqs: (player) => teleportsAllowed && player.held !== true,
+      destinationAllowed: () => teleportsAllowed,
       playerReqs: (player) => player.held !== true,
       teleport: (player, destination, type, warning, onArrival) => {
         teleports.push({ player, destination, type, warning, onArrival });
@@ -124,7 +124,7 @@ test("where teleports are refused the ring works only if content allows it (ring
     hit(allowed, 95);
     land();
     assert.deepEqual([teleports.length, allowed.deleted], [1, [[ItemIds.RING_OF_LIFE, 1]]]);
-    // Content allows the place, not a busy or held player (checkReqs' own checks still apply).
+    // Content allows the place, not a held player (playerReqs' own checks still apply).
     const held = createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE });
     Object.assign(held, { mayEscape: true, held: true });
     hit(held, 95);

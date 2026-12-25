@@ -223,6 +223,14 @@ test('an open window does not stop it, a hit of its own script has not closed on
     World.tick();
     saved();
   }
+
+  it = fresh(t); // where the place refuses the teleport, the window is left alone
+  const refused = it;
+  api.onCustomEvent('teleport:can-start', (request) => { if (request.player === refused) request.allow = false; });
+  it.getPacketSender().sendInterface(84);
+  queue(red(90));
+  notSaved();
+  assert.equal(it.getInterfaceId(), 84);
 });
 
 test('a hit for 0 does it for a wearer already that low (Wiki: Passive effect)', (t) => {

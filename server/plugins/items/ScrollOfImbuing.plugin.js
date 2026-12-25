@@ -18,6 +18,8 @@
  * refusal when there is no mark or the points would pass their cap; and a ring of suffering keeping its recoil
  * charges. The Wiki, Ring of suffering (i): "If a player uncharged the ring, the recoil rings stored will not be
  * refunded", which can mean that they stay in the ring or that they are lost.
+ *
+ * An imbued ring a PvP death takes loses its imbue too, and the victim gets the cost back (loseImbueOnPvpDeath).
  */
 const OWNED_ELSEWHERE = /^nzone_(black_mask|salve_amulet)/;
 const UNCHARGED_ELSEWHERE = /^(nzone_black_mask|pvpa_salve_amulet)/;
@@ -27,7 +29,7 @@ const CANT_REFUND = "You can't be refunded for that right now, so it stays imbue
 let api;
 /** base id -> scroll-imbued id. */
 let imbued = new Map();
-/** imbued id -> { base, giveBack }: what Uncharge makes of it, and how it gives back what the imbue cost. */
+/** imbued id -> { base, giveBack, ring }: what Uncharge makes of it, and how it gives back what the imbue cost. */
 let uncharged = new Map();
 
 function isScroll(id) {
@@ -102,6 +104,42 @@ function removeImbue(player, item, slot) {
   inventory.refreshItems();
 }
 
+/**
+ * What a ring lost to a PvP death goes back to, or null. A copy that isn't the player's to pay back stays as it is: a
+ * preset's, a restricted one, and a Nightmare Zone form without the mark, for which Uncharge gives nothing either.
+ */
+function plainRing(item) {
+  const form = uncharged.get(item?.getId());
+  if (!form?.ring || item.isPresetItem() || item.isUntradeable()) return null;
+  return form.giveBack === refundPoints && item.getMetaValue(NMZ_IMBUED_META) !== true ? null : form.base;
+}
+
+/**
+ * `onPlayerDeathItemDrop`. Wiki, Berserker ring (i), and the other rings' pages: "If not protected, dying to another
+ * player will cause the imbued ring to lose its imbued status, but the player will be reimbursed the Nightmare Zone
+ * points, Zeal Tokens or Scroll of imbuing to re-imbue it". The plain ring is tradeable, so it is the killer's; one with
+ * recoil charges is not ("While charged, the ring is untradeable") and goes where any untradeable does, with them.
+ */
+function loseImbueOnPvpDeath(event) {
+  const { player, killer, item, kept, shouldDropItems } = event;
+  if (kept || shouldDropItems === false || !api.core.PlayerDeathTask.isPvpDeath(player, killer)) return;
+  const base = plainRing(item);
+  if (base == null) return;
+  const id = item.getId();
+  const { giveBack } = uncharged.get(id);
+  api.emitCustomEvent("imbue:owed-after-death", { player, base, nmz: giveBack === GIVE_BACK.nzone_, zeal: giveBack === GIVE_BACK.sw_ ? id : null });
+  item.setMetaValue(NMZ_IMBUED_META, undefined);
+  item.setId(base);
+  // The death asked this of the imbued ring, before the hooks; a loot key goes by it.
+  event.dropEligible = item.isPlayerTradeable();
+}
+
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: the killer gets a ring whose plain form is tradeable. */
+function answerLostToPvpKiller(query) {
+  const base = Number(query?.wildernessLevel) > 0 ? plainRing(query.item) : null;
+  if (base != null && new api.core.Item(base, 1).isPlayerTradeable()) query.lost = true;
+}
+
 /** Forms another plugin uncharges share the names and fall through. */
 function uncharge({ player, item }) {
   if (!uncharged.has(item?.getId())) return false;
@@ -125,7 +163,7 @@ function initialize(pluginApi) {
       const name = gameval.replace(/^nzone_/, prefix);
       const form = CacheDefinitions.getObjId(name);
       if (!Number.isInteger(form)) continue;
-      if (!UNCHARGED_ELSEWHERE.test(name)) uncharged.set(form, { base: Number(base), giveBack });
+      if (!UNCHARGED_ELSEWHERE.test(name)) uncharged.set(form, { base: Number(base), giveBack, ring: !OWNED_ELSEWHERE.test(gameval) });
       if (prefix === "pvpa_" && !OWNED_ELSEWHERE.test(gameval)) imbued.set(Number(base), form);
     }
   }
@@ -136,12 +174,14 @@ function initialize(pluginApi) {
 
 module.exports = {
   name: "ScrollOfImbuing",
-  description: "Scroll of Imbuing on the Nightmare Zone's imbuable rings, and Uncharge on every imbued item, giving back its points, Zeal Tokens or scroll.",
+  description: "Scroll of Imbuing on the Nightmare Zone's imbuable rings, and Uncharge on every imbued item, giving back its points, Zeal Tokens or scroll. An imbued ring lost to another player falls as the plain ring, and its imbue is paid back.",
   members: true,
   register(pluginApi) {
     pluginApi.onServerStartup(initialize.bind(null, pluginApi));
     pluginApi.onItemOnItem(imbue, { noted: false });
     pluginApi.onCustomEvent("nightmare-zone:imbued", markNmzImbue);
+    pluginApi.onPlayerDeathItemDrop(loseImbueOnPvpDeath);
+    pluginApi.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
   _test: { imbued: () => imbued },
 };

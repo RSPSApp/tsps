@@ -25,6 +25,7 @@ module.exports = function createIds(core) {
     BANDIT_CHAMPION: N.BANDIT_CHAMPION, // 738
     VILLAGERS: new Set([N.VILLAGER, N.VILLAGER_2, N.VILLAGER_3, N.VILLAGER_4, N.VILLAGER_5, N.VILLAGER_6, N.VILLAGER_7,
       N.VILLAGER_8, N.VILLAGER_9]), // 3552-3560, three forms each of 6139-6141 on feud_npc_multi
+    VILLAGER_KINDS: Object.freeze([6139, 6140, 6141]), // feud_villager_multi_1 to 3
     SNAKES: new Set([N.SNAKE_5]), // 3544 feud_snake
   });
 

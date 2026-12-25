@@ -222,7 +222,7 @@ test("the whole quest, in the recording's order", async (t) => {
   f.click(urchin);
   await f.talkOn(["No thanks."]);
   said(f.log, "I think I need to try a different tactic. Sorry, kid!");
-  assert.equal(f.attr("closest-villager"), 2);
+  assert.equal(f.attr("closest-villager"), 1, "still the first of the three villagers");
 
   await f.talk(11888, "Yeah, I could do with a bit of advice.");
   assert.equal(f.carried(I.OAK_BLACKJACK), 1);

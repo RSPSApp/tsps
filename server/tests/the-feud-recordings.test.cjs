@@ -117,3 +117,14 @@ test("the arrow over the distracted villager stays 15 ticks, however soon the po
   h.ticks(f, 15);
   assert.equal(gone().tick - arrow.tick, 15);
 });
+
+test("the urchin's villager is kept by which of the three it is (R1 t30839: 1; R2 t36: 2)", async (t) => {
+  for (const [id, kind] of [[6139, 1], [6140, 2], [6141, 3]]) {
+    const f = actor(t, { stage: 7, at: FIELD });
+    h.spawn(f, id, [FIELD[0] + 2, FIELD[1], 0]);
+    await h.talk(f, h.spawn(f, URCHIN, [FIELD[0] + 1, FIELD[1], 0]));
+    await reach(f, "Okay, I see them. Here I go!");
+    assert.equal(Number(f.player.getAttribute(FIELDS.closestVillager.attribute)), kind);
+    for (const npc of f.npcs) h.core.World.getNpcs().remove(npc);
+  }
+});

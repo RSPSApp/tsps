@@ -53,6 +53,8 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
   const REACH = 3;
   const near = (player, npc) => player.getLocation().isWithinDistance(npc.getLocation(), REACH);
   const isUnconscious = (npc) => unconscious.has(npc);
+  /** feud_closest_villager: which of the three villagers it is (rsprox.com 32902c15, t30839: 1; 286705da, t36: 2). */
+  const kindOf = (npc) => Math.max(1, NPC.VILLAGER_KINDS.indexOf(npc.getId()) + 1);
 
   function nearestVillager(player, from, reach) {
     let nearest = null, best = reach + 1;
@@ -141,7 +143,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
       pick((player) => {
         const villager = nearestVillager(player, urchin.getLocation(), URCHIN_REACH);
         if (!villager) return [npcSays("Listen, you're crazy. I can't see anyone to distract."), END];
-        state.set(player, "closestVillager", 1);
+        state.set(player, "closestVillager", kindOf(villager));
         return [npcSays("Okay, I see them. Here I go!"), run((who) => {
           if (!state.advance(who, STAGE.POCKET_ONE, STAGE.DISTRACTED)) return;
           urchin.forceChat(URCHIN_LINES[0]);
@@ -162,7 +164,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
       S.wait((player, resume, talk) => {
         const villager = nearestVillager(player, urchin.getLocation(), URCHIN_REACH);
         if (!villager) return resume();
-        state.set(player, "closestVillager", 2);
+        state.set(player, "closestVillager", kindOf(villager));
         state.set(player, "urchinAgain", 0);
         const exchange = (at) => { urchin.forceChat(URCHIN_LINES[at]); villager.forceChat(VILLAGER_LINES[at]); };
         exchange(0);
@@ -173,7 +175,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
           resume();
         });
       }),
-      pick((player) => (state.get(player, "closestVillager") === 2
+      pick((player) => (!state.get(player, "urchinAgain") && state.get(player, "closestVillager")
         ? [playerSays("I think I need to try a different tactic. Sorry, kid!"), npcSays("Well do you need any information then?"), hooks.urchinAgain()]
         : [npcSays("There doesn't seem to be anyone around to rob at the moment. Perhaps we can try again later."), END])),
     ];

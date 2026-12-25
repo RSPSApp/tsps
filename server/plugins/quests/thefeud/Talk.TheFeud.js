@@ -744,7 +744,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (urchinState === URCHIN.UNPAID) return play(event, urchinWantsPay());
     if (urchinState === URCHIN.REFUSED) return play(event, urchinWantsDouble());
     if (stage >= STAGE.TOUGH_GUY_DEAD && stage < STAGE.COMPLETE) return play(event, variant("celebrating-your-victory-talking-to-a-street-urchin"));
-    if (state.get(player, "closestVillager") === 2) {
+    if (!state.get(player, "urchinAgain") && state.get(player, "closestVillager")) { // his second try has failed
       if (stage >= STAGE.COMPLETE) return play(event, variant("after-the-feud-after-failing-to-distract-again", "Street urchin"));
       return play(event, rejoin(variant("pickpocketing-part-three-talking-to-a-street-urchin-after-failing-the-distraction-again"), () => [urchinAgain()]));
     }

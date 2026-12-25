@@ -27,9 +27,10 @@ Holiday music unlocks with its holiday's event ([music.md](https://github.com/RS
 
 **Room for an event's rewards** (`Room.SeasonalEvents.js`). An event gives all of its items or none. A noted reward that
 stacks on what the player carries needs no free slot (the 2025 Christmas event asks for 12 in any case, as live did). With
-too few free slots the player reads the line of the event's transcript. A stack so full that it can't take two more is told
-by name instead: "You can't carry any more noted pumpkins. Put some away to receive your Halloween event rewards." That line
-is ours. The Wiki has none for it, and more free slots wouldn't help.
+too few free slots the player reads the line of the event's transcript, in a text box with the number in red. A stack so
+full that it can't take two more is told by name instead: "You can't carry any more noted pumpkins. Put some away to receive
+your Halloween event rewards." That line is ours. The Wiki has none for it, and more free slots wouldn't help. Fred, who
+hands over Halloween 2025's noted rewards on a later talk, says it in the chat, as the transcript has no such talk.
 
 **Known gaps.** Diango's Toy Store lacks the painted shortsword, kiteshield and shortbow that the Wiki lists
 (`shops.json` is generated, so this needs a new osrsreboxed-db export). These item options do nothing yet, because no

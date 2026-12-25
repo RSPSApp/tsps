@@ -259,7 +259,7 @@ function message(api, event) {
   if (!session || event.kind !== "message") return;
   const { player } = event, original = String(event.text ?? "");
   if ((session.variant === V.complete || session.variant === V.unclaimed) && original.startsWith("You need [1/2] more free inventory")) {
-    return Room.refuse(api, event, Rewards.shortage(api, player), "Easter", "You need [x] more free inventory slots to receive your Easter event rewards.");
+    return Room.refuse(api, event, Rewards.shortage(api, player), "Easter", "You need <col=ff0000>[x]</col> more free inventory slots to receive your Easter event rewards.");
   }
   const advance = ADVANCE[original];
   if (advance) {

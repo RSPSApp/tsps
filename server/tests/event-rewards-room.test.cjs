@@ -103,7 +103,7 @@ const HATS = [...["red", "yellow", "blue", "green", "purple", "white"].map(colou
 const spawn = (symbol, x, y) => PM.createApi("EventRewardsRoomTest").spawnNpc({ id: core.CacheDefinitions.getNpcId(symbol), x, y, z: 0, wanderRadius: 0 });
 const children = () => spawn("hw18_girl", 2964, 3210), fred = () => spawn("fred_the_farmer", 3190, 3274);
 const slots2026 = holiday => count => `You need ${red(count)} more free inventory ${count === 1 ? "slot" : "slots"} to receive your ${holiday} event rewards.`;
-const slots2025 = count => `You need ${count} free inventory ${count === 1 ? "slot" : "slots"} to receive your Halloween event rewards.`;
+const slots2025 = count => `You need ${red(count)} free inventory ${count === 1 ? "slot" : "slots"} to receive your Halloween event rewards.`;
 function halloween2026(stage) {
   const P = seasonal("Progress.AllTrickNoTreats");
   return { [P.PROGRESS_ATTRIBUTE]: { ...P.initial(), stage: P.STAGE[stage], smashed: 255, spooked: 31, sickened: 31 } };
@@ -131,9 +131,9 @@ const TALKS = [
   { name: "the 2026 Halloween event's later pumpkins and masks", key: "halloween-2026", holiday: "Halloween", progress: () => halloween2026("COMPLETE"), npc: children, at: [2963, 3210], stacks: PUMPKINS, rows: 4, words: slots2026("Halloween"), where: "box" },
   { name: "the 2026 Christmas event's end", key: "christmas-2026", holiday: "Christmas", progress: () => christmas2026("RETREAT"), npc: () => seasonal("Actors.ChangeOfClaus").get("start"), stacks: HATS, rows: 11, words: slots2026("Christmas"), where: "box" },
   { name: "the 2026 Christmas event's later hats and crackers", key: "christmas-2026", holiday: "Christmas", progress: () => christmas2026("COMPLETE"), npc: () => seasonal("Actors.ChangeOfClaus").get("start"), stacks: HATS, rows: 8, words: slots2026("Christmas"), where: "box" },
-  { name: "the 2026 Easter event's end", key: "easter-2026", holiday: "Easter", progress: easter2026, npc: bunny, also: ["easter26_runaway_egg"], stacks: [["cert_easter_egg", "noted Easter eggs"]], rows: 2, words: count => `You need ${count} more free inventory ${count === 1 ? "slot" : "slots"} to receive your Easter event rewards.`, where: "box" },
+  { name: "the 2026 Easter event's end", key: "easter-2026", holiday: "Easter", progress: easter2026, npc: bunny, also: ["easter26_runaway_egg"], stacks: [["cert_easter_egg", "noted Easter eggs"]], rows: 2, words: slots2026("Easter"), where: "box" },
   { name: "the birthday event's end", key: "anniversary-2026", holiday: "Birthday", progress: birthday2026, npc: () => seasonal("Actors.BirthdayAnniversary").parentFor({ core }, "realm"), at: [1856, 6211, 2], stacks: [["half_full_wine_jug_2", "noted half full wine jugs"]], rows: 5, words: slots2026("Birthday"), where: "box" },
-  { name: "the 2025 Halloween event's end", key: "halloween-2025", holiday: "Halloween", progress: () => halloween2025("JUDGED"), npc: fred, at: [3189, 3274], stacks: PUMPKINS, rows: 9, words: slots2025, where: "chat" },
+  { name: "the 2025 Halloween event's end", key: "halloween-2025", holiday: "Halloween", progress: () => halloween2025("JUDGED"), npc: fred, at: [3189, 3274], stacks: PUMPKINS, rows: 9, words: slots2025, where: "box" },
   { name: "the 2025 Halloween event's later pumpkins and masks", key: "halloween-2025", holiday: "Halloween", progress: () => halloween2025("COMPLETE"), npc: fred, at: [3189, 3274], stacks: PUMPKINS, rows: 4, words: slots2025, where: "chat" },
 ];
 
@@ -203,7 +203,7 @@ test("the 2025 Christmas event's dinner: a full stack is named instead of a tabl
   const Progress = seasonal("Progress.ChristmasDinner"), api = { core, emitCustomEvent: PM.emitCustomEvent.bind(PM) };
   const table = seasonal("Scene.ChristmasDinner").objects().find(row => row.symbol === "xmas25_table_4").object, at = table.getLocation();
   const HAT = "cert_santa_hat", SETS = "cert_set_partyhat", CRACKER = "cert_christmas_cracker", meal = ["trout", "cabbage", "parsnips", "stuffing"];
-  const slots = count => `You need ${count} more free inventory ${count === 1 ? "slot" : "slots"} to receive your Christmas event rewards.`;
+  const slots = slots2026("Christmas");
   for (const [name, played, carry, refusal] of [
     ["nothing", 90000, () => {}, null],
     ["a full stack", 90000, f => give(f, HAT, MAX), full("Christmas", "noted Santa hats")],
@@ -231,7 +231,7 @@ test("the 2025 Christmas event's dinner: a full stack is named instead of a tabl
     f.messages.length = 0;
     await send(f, { type: "object_option", id: table.getId(), x: at.getX(), y: at.getY(), clickType: 1 });
     const told = refusals(f, await listen(f, 40));
-    assert.deepEqual(told, refusal ? [["chat", refusal]] : [], `with ${name}`);
+    assert.deepEqual(told, refusal ? [["box", refusal]] : [], `with ${name}`);
     if (refusal) assert.deepEqual(held(f), before, `with ${name}, nothing is given`);
     else {
       assert.equal(Progress.read(f.player).phase, "complete", `with ${name}, dinner is served`);

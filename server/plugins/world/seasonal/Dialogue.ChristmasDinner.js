@@ -158,8 +158,7 @@ function action(api,event){
     const text=String(event.text??'');
     if(['V0Ww8s','fiWwXq'].includes(event.stepId)){
       const short={slots:Rewards.REQUIRED_FREE_SLOTS-event.player.getInventory().getFreeSlots(),stacks:Rewards.fullStacks(api,event.player)};
-      event.player.sendMessage(Room.refusal(api,short,'Christmas','You need [x] more free inventory slots to receive your Christmas event rewards.'));
-      event.handled=true;return;
+      return Room.refuse(api,event,short,'Christmas','You need <col=ff0000>[x]</col> more free inventory slots to receive your Christmas event rewards.');
     }
     if(text.startsWith('You grab ')&&session.variant.startsWith('serving-the-customers-searching-the-bar-'))result=transition(api,event.player,session,'takeDrink',session.drink);
     if(text.startsWith('You place ')){

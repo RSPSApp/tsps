@@ -72,15 +72,11 @@ function completionRows(api, player) {
   return rows(api, player, { cosmetics: true, tradeables: !state.tradeableClaimed && eligibleForTradeables(api, player) });
 }
 
-function canClaim(api, player) {
-  return Progress.read(player).stage === STAGE.JUDGED && !Room.shortage(api, player, completionRows(api, player));
-}
-
-/** The refusal when the rewards do not fit: the source's "[1-9] free inventory [slot/slots]", or the stack that is full. */
-function refuse(api, player, list = completionRows(api, player)) {
-  const short = Room.shortage(api, player, list);
-  if (short) player.sendMessage(Room.refusal(api, short, "Halloween", "You need [x] free inventory slots to receive your Halloween event rewards."));
-}
+/** What keeps the rewards due at the contest's end out of the inventory (Room.SeasonalEvents.js). */
+function shortage(api, player) { return Room.shortage(api, player, completionRows(api, player)); }
+function canClaim(api, player) { return Progress.read(player).stage === STAGE.JUDGED && !shortage(api, player); }
+/** The transcript's "You need [1-9] free inventory [slot/slots]...", with its red number. */
+const NO_ROOM = "You need <col=ff0000>[x]</col> free inventory slots to receive your Halloween event rewards.";
 
 function announce(api, player, list) {
   EventEnding.received(api, player, list.filter(row => row.cosmetic).map(row => row.id));
@@ -145,8 +141,10 @@ function claimTradeables(api, player) {
   const state = Progress.read(player);
   if (state.stage !== STAGE.COMPLETE || state.tradeableClaimed || !eligibleForTradeables(api, player)) return false;
   const list = rows(api, player, { cosmetics: false, tradeables: true });
-  if (Room.shortage(api, player, list)) {
-    refuse(api, player, list);
+  const short = Room.shortage(api, player, list);
+  if (short) {
+    // The transcript has no talk for this, so no box to put it in: the chat says it.
+    player.sendMessage(Room.refusal(api, short, "Halloween", NO_ROOM));
     return true;
   }
   const result = grant(api, player, TRADEABLES_COMPLETION, list);
@@ -181,4 +179,4 @@ function close(api, event) {
   player.getPacketSender().sendInterfaceRemoval();
 }
 
-module.exports = { TITLE, COMPLETION, TRADEABLES_COMPLETION, importClaim, eligibleForTradeables, unlockPrevious, canClaim, refuse, claim, claimTradeables, show, close };
+module.exports = { TITLE, COMPLETION, TRADEABLES_COMPLETION, importClaim, eligibleForTradeables, unlockPrevious, NO_ROOM, shortage, canClaim, claim, claimTradeables, show, close };

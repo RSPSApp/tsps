@@ -1,0 +1,12 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2026-12-24, branch fix/imcando-hammer-places: an Imcando hammer, main or off-hand, worn or in the pack, now repairs a mast or totem pole, a Pest Control barricade or gate, bangs the gong of Bandos' big door, smashes a Jewelled Crab and builds a storage unit in the Chambers of Xeric (Wiki, Imcando hammer: it works \"both while equipped and unequipped, in any way that a normal hammer can be used\"; the off-hand one \"functions identically\"). Before, the mast, the barricade and the gong took only a plain hammer from the pack, the crabs refused both kinds unless the main one was wielded, and the storage unit refused only a worn off-hand one. The gong also takes warhammers and the elder maul (Wiki, God Wars Dungeon). Animations 8912 (rsprox.com, revision 242, 50fb21eb09d34b6d9b3434a8d1e00634 tick 2909) and 8918 (revision 241, 09750be93252494da2f9a660229b5d61 tick 209) are recorded, both on ordinary worlds; the gong's 8949 and the warhammers' are the cache's own for that gong, unrecorded. Ours: a wielded warhammer shows before a hammer in the pack, and the crab keeps the plain swing. Verified by server/tests/hammer-places.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/godwars/Crossings.GodWars.js",
+    "server/plugins/minigames/PestControl.plugin.js",
+    "server/plugins/minigames/cox/Crabs.ChambersOfXeric.js",
+    "server/plugins/minigames/cox/Storage.ChambersOfXeric.js",
+    "server/plugins/minigames/tempoross/Tethers.Tempoross.js",
+    "server/tests/hammer-places.test.cjs"
+  ]
+}

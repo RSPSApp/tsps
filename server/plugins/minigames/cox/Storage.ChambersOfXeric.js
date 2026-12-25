@@ -41,6 +41,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { holdsHammer } = require("../../items/Hammers");
 
 const INVENTORY = { PRIVATE: 583, SHARED: 582, PLAYER: 93 };
 const COMPONENT = {
@@ -55,8 +56,8 @@ const MOUNT_UNIT = 30107;
 const PLANK = 21036;
 /** Wiki (Kindling): it can't be stored since December 2023. */
 const KINDLING = 20799;
-/** A hammer, Imcando hammer (and off-hand), dragon warhammer and elder maul, ornamented ones too. */
-const HAMMERS = [2347, 25644, 29775, 13576, 26710, 28035, 21003, 27100];
+/** Besides any hammer (items/Hammers.js): the dragon warhammer and elder maul, ornamented ones too. */
+const HEAVY_HAMMERS = [13576, 26710, 28035, 21003, 27100];
 const BUILD_ANIM = 3676;
 const BUILD_MENU = { INTERFACE: 458, CONTENTS: 2, ENTRY_SCRIPT: 7988, LIST_SCRIPT: 1406 };
 
@@ -526,7 +527,7 @@ function dismissWarning({ player }) {
 
 function hasHammer(player) {
   const weapon = player.getEquipment().getItems()[Shared.core().Equipment.WEAPON_SLOT]?.getId?.();
-  return HAMMERS.some((id) => player.getInventory().contains(id) || weapon === id);
+  return holdsHammer(Shared.core(), player) || HEAVY_HAMMERS.some((id) => player.getInventory().contains(id) || weapon === id);
 }
 
 function buildMenuRow(tier, built, planks) {

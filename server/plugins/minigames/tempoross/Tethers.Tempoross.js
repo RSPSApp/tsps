@@ -18,6 +18,7 @@
 const Shared = require("./Shared.Tempoross");
 const CombatAchievements = require("./CombatAchievements.Tempoross");
 const { coveOf } = require("./Cove.Tempoross");
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 
 const { DATA, ITEM, VARBIT, ANIM, GFX, SOUND, SCRIPT } = Shared;
 const F = DATA.fight;
@@ -187,13 +188,13 @@ function repairSite(event) {
     player.sendMessage("You're already repairing that.");
     return true;
   }
-  if (!player.getInventory().contains(ITEM.HAMMER)) {
+  if (!holdsHammer(Shared.core(), player)) {
     Shared.statement(player, `You need a hammer to repair the ${site.data.kind}.`);
     return true;
   }
   Shared.stopAction(player);
   player.setPositionToFace(object.getLocation());
-  Shared.animate(player, ANIM.REPAIR);
+  Shared.animate(player, holdsImcandoHammer(Shared.core(), player) ? ANIM.REPAIR_IMCANDO : ANIM.REPAIR);
   player.getPacketSender().sendSound(SOUND.REPAIR, 100, 0);
   Shared.startAction(player, "repair", (ticks) => {
     if (!site.broken) return false;

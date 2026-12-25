@@ -5,7 +5,8 @@
  * requirements:
  *
  * - Bandos: the big door. Strength and a hammer bang the gong (godwars_hammer_gong_hammer), the
- *   door opens at +3 and the player steps through.
+ *   door opens at +3 and the player steps through. Wiki (God Wars Dungeon): warhammers, the elder
+ *   maul and the Imcando hammer work too; the cache has a godwars_hammer_gong_* for each.
  * - Armadyl: the pillar. A crossbow with a mithril grapple fires at +1 (dorgesh_xbow_swing, the
  *   grapple spot and the pillar's swing), two exact-moves at +4 and +5 cross the gap.
  * - Saradomin: the two rocks. Tie-rope spends a rope and keeps the rope there for good (varbits
@@ -15,6 +16,7 @@
  */
 const agilityWaived = require("../../skills/AgilityWaiver");
 const Common = require("./Common.GodWars");
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 const MithGrapple = require("../../skills/agility/MithGrapple.Agility");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
@@ -26,6 +28,17 @@ function weaponName(player) {
   const { Equipment, ItemDefinition } = Common.core;
   const id = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() ?? -1;
   return id > 0 ? ItemDefinition.forId(id)?.getName?.()?.toLowerCase?.() ?? "" : "";
+}
+
+/** What banging the gong looks like with the player's hammer, a wielded warhammer before what the pack holds; null without one. */
+function gongAnimation(player) {
+  const { anims, warhammers } = Common.data.crossings.bandosDoor;
+  const wielded = warhammers[player.getEquipment().get(Common.core.Equipment.WEAPON_SLOT)?.getId?.()];
+  if (wielded) return wielded;
+  if (holdsImcandoHammer(Common.core, player)) return anims.imcandoHammer;
+  if (holdsHammer(Common.core, player)) return anims.hammer;
+  const carried = Object.keys(warhammers).find((id) => player.getInventory().contains(Number(id)));
+  return carried ? warhammers[carried] : null;
 }
 
 function bangGong({ player }) {
@@ -40,13 +53,14 @@ function bangGong({ player }) {
     player.sendMessage(`You need a Strength level of ${door.strength} to bang the gong.`);
     return true;
   }
-  if (!player.getInventory().contains(Common.core.ItemIdentifiers.HAMMER)) {
+  const anim = gongAnimation(player);
+  if (anim == null) {
     player.sendMessage("You need a hammer to bang the gong.");
     return true;
   }
   ObstacleRunner.run({ player }, [
     { faceDir: "west" },
-    { anim: door.anim, delay: 5 },
+    { anim, delay: 5 },
     { wait: 2 },
     { sound: door.sound },
     { walk: [door.west.slice(0, 2)] },

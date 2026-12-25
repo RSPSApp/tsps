@@ -115,6 +115,8 @@ const ANIM = {
   TETHER: 3705,
   UNTETHER: 832,
   REPAIR: 3676,
+  /** Cache `human_poh_build_imcando_hammer` (rsprox.com 50fb21eb09d34b6d9b3434a8d1e00634 tick 2909, a totem pole). */
+  REPAIR_IMCANDO: 8912,
   DOUSE: 2771,
   /** Cache `human_killerwatt_electricshock`: played on the targeted cannoneer at cast +4/+5 and on players within Chebyshev 1 of the crate at impact +0/+1 (31/31 rev 241-243 hits). */
   ELECTRIC_SHOCK: 3170,

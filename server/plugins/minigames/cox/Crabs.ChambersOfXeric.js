@@ -44,6 +44,7 @@
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
+const { holdsHammer } = require("../../items/Hammers");
 
 const CRAB = { WHITE: 7576, RED: 7577, GREEN: 7578, BLUE: 7579 };
 /** Lesser, superior and greater thralls: ghostly, skeletal, zombified. */
@@ -54,7 +55,6 @@ const THRALL_COLOUR = new Map([
 ]);
 const FOCUS = { WHITE: 7580, RED: 7581, GREEN: 7582, BLUE: 7583 };
 const OBJECT = { DARK: 29753, LIT: 29762 };
-const HAMMER = 2347;
 const COLOUR_TICKS = 12;
 /** rsprox captures: how long a smashed crab stays red. */
 const SMASH_COLOUR_TICKS = [7, 9];
@@ -318,7 +318,7 @@ class CrabsRoom extends Raid.Room {
   smash(player, crab) {
     const { Equipment } = Shared.core();
     const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
-    if (!isHammer(weapon) && !Shared.has(player, HAMMER)) {
+    if (!isHammer(weapon) && !holdsHammer(Shared.core(), player)) {
       player.sendMessage("You don't have a suitable weapon equipped for hammering the crab.");
       return;
     }

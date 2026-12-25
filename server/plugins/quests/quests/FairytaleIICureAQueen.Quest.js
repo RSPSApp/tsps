@@ -165,6 +165,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const GORAK_CLAW_POWDER_ITEM_ID = ItemIdentifiers.GORAK_CLAW_POWDER; // 9018
   const STAR_FLOWER_ITEM_ID = ItemIdentifiers.STAR_FLOWER; // 9017
   const MAGIC_ESSENCE_UNF_ITEM_ID = ItemIdentifiers.MAGIC_ESSENCE_UNF_; // 9019
+  const GORAK_CLAWS_TICKS = 200;
   const MAGIC_ESSENCE_XP = 130; // 2398
   const PICKPOCKET_XP = 47; // 1603; the Wiki's Fairy Godfather Thieving info
   const ESSENCE_DOSE_ITEM_IDS = [
@@ -1189,10 +1190,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     if (npcId !== GORAK_NPC_ID) return;
     if (!killer || killer.isNpc?.()) return;
     if (quest.getStage(killer) < STAGE_HANDED_OVER) return;
-    // The killer's own claws, never public (2206, "Untradeable drop: Gorak claws").
+    // The killer's own claws, never public and gone after 200 ticks (e4097f31 t5746; bd5a527f t8831).
     // Ordinary loot comes from the exported Gorak tables; Goraks suppresses their conditional claw row.
     const spot = npc?.getLocation?.() ?? (location ? new Location(location.x, location.y, location.z) : null);
-    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot);
+    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot, killer.getPrivateArea(),
+      { goesGlobal: false, despawnDelay: GORAK_CLAWS_TICKS });
     killer.setAttribute(GORAK_ATTRIBUTE, 1);
     syncProgress(killer);
   }

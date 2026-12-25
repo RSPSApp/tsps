@@ -111,9 +111,13 @@ function makePlayer() {
     performAnimation: noop,
     performGraphic: noop,
     getMovementQueue: () => movement,
-    // The fake task runs a callback at once, so the advert watch (which re-arms every tick while the quest is at the advert) would never end: it ends when the player has no hitpoints.
-    getHitpoints: () => 0,
+    getHitpoints: () => 99,
+    getBanks: () => [],
     getInterfaceId: () => interfaceId,
+    getWeapon: () => ({ getCategory: () => 0 }),
+    getPrivateArea: () => area,
+    getCombat: () => ({ reset: noop }),
+    getUpdateFlag: () => ({ flag: noop }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
     setUntargetable: noop,
     getArea: () => area,
@@ -166,15 +170,17 @@ function harness(player) {
     }
     getOpFlags() { return this.opFlags; }
   }
-  class FakeCountdownTask { constructor(key, ticks, callback) { this.callback = callback; } }
-  const TaskManager = { submit(task) { task.callback?.(); }, cancelTasks() {} };
+  const tasks = [];
+  const TaskManager = {
+    submit(task) { task.setRunning(true); tasks.push(task); },
+    cancelTasks(key) { for (const task of tasks) if (task.key === key) task.stop(); },
+  };
 
   const coreApi = Object.create(core);
   Object.defineProperties(coreApi, {
     Boundary: { value: FakeBoundary },
     PrivateArea: { value: FakePrivateArea },
     GameObject: { value: FakeGameObject },
-    CountdownTask: { value: FakeCountdownTask },
     TaskManager: { value: TaskManager },
   });
 
@@ -185,7 +191,8 @@ function harness(player) {
     onNpcDialogueCondition: (handler) => conditions.push(handler),
     onNpcInteraction: (name, actions) => interactions.set(name, actions),
     onObjectInteraction: (name, actions) => objects.set(name, actions),
-    onNpcDeath: (handler) => deaths.push(handler),
+    onNpcDeathAnimation: (handler) => deaths.push(handler),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onCombatHitResolved: noop,
     onPlayerLogin: (handler) => logins.push(handler),
     onPlayerLogout: (handler) => logouts.push(handler),
@@ -213,7 +220,7 @@ function harness(player) {
         setArea: (next) => spawnedByArea.set(npc, next),
         getCombat: () => ({ attack: noop, reset: noop }),
         getMovementQueue: () => ({ addSteps: noop }),
-        getHitpoints: () => 1,
+        getHitpoints: () => npc.hitpoints ?? 1,
         getMaxHitpoints: () => 1,
         forceChat: noop,
         setPositionToFace: noop,
@@ -280,7 +287,14 @@ function harness(player) {
       assert.ok(actions?.[option], `no ${option} handler for ${name}`);
       return actions[option]({ player, ...extra });
     },
-    death(npc) { for (const handler of deaths) handler({ player, npc }); },
+    /** The NPC is out of hitpoints and its death animation starts; what follows takes ticks. */
+    death(npc) { npc.hitpoints = 0; for (const handler of deaths) handler({ npc }); },
+    tick(count) {
+      while (count-- > 0) {
+        for (const task of [...tasks]) if (task.isRunning()) task.tick();
+        for (let i = tasks.length - 1; i >= 0; i--) if (!tasks[i].isRunning()) tasks.splice(i, 1);
+      }
+    },
     restore() { runtime.startTranscript = originalStartTranscript; },
   };
   return h;
@@ -380,11 +394,14 @@ test('full mandatory Quest Helper route dispatches stage 0 to 26', () => {
     h.line(ALBA, 'Okay, I\'ll head over there and deal with this wolf.');
     assert.equal(h.variant(ALBA), 'browsing-for-buffalo-meat-talking-to-alba-talking-to-alba-again');
     assert.equal(h.object('Wolf Den', 'Enter'), true);
+    h.tick(5);
     const alpha = h.spawned.find((npc) => npc.getId() === ALPHA);
     assert.ok(alpha, 'alpha spawned in the private den');
     h.death(alpha);
+    h.tick(1);
     assert.equal(h.variant(ALBA), 'browsing-for-buffalo-meat-talking-to-alba-after-killing-the-dire-wolf-alpha');
     assert.equal(h.object('Cave', 'Exit'), true);
+    h.tick(5);
     h.line(ALBA, 'Kuani! Thank you so much for the help, iknami. While you were gone, I was able to get Emelio\'s order finished. It\'s on the way to him now.');
     assert.equal(stage(), 6, 'both deliveries set stage 6');
 
@@ -426,7 +443,9 @@ test('full mandatory Quest Helper route dispatches stage 0 to 26', () => {
 
     // 18 -> 20: start the advert/fight.
     h.action(LELIA, '8544ms');
+    h.tick(12);
     h.line(LELIA, 'Oh boy...');
+    h.tick(6);
     assert.equal(stage(), 20);
     assert.equal(player.inventory.getAmount(LELIA_KEBAB), 0);
 
@@ -434,6 +453,7 @@ test('full mandatory Quest Helper route dispatches stage 0 to 26', () => {
     const minotaur = h.spawned.find((npc) => npc.getId() === MINOTAUR);
     assert.ok(minotaur, 'fighting minotaur spawned');
     h.death(minotaur);
+    h.tick(20);
     assert.equal(stage(), 22);
 
     // 22 must still talk to Lelia; Emelio does not hand in at 22.
@@ -508,7 +528,9 @@ test('recovery: lost kebabs restock, and returning to Lelia at 16 reaches the fi
     assert.equal(h.variant(LELIA), 'guerilla-marketing-talking-to-leila-after-being-told-to-market-the-kebab');
     h.action(LELIA, '8544ms');
     assert.equal(h.quest.getStage(player), 18);
+    h.tick(12);
     h.line(LELIA, 'Oh boy...');
+    h.tick(6);
     assert.equal(h.quest.getStage(player), 20);
     assert.equal(player.inventory.getAmount(LELIA_KEBAB), 0);
   } finally {

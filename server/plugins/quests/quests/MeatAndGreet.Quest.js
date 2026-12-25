@@ -20,7 +20,7 @@
  * Saves from the old 0-7 stage model are mapped onto the captured values once.
  * Rewards per the capture: 1 Quest point, 8,000 Cooking XP and access to Emelio's Kebab Shop.
  */
-const { died } = require("../../world/Landing");
+const { died, taken } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerMeatAndGreetQuest(api) {
@@ -51,7 +51,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const ownedCount = require("../meatandgreet/Kebabs.MeatAndGreet");
-  const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
+  const { hideSideTabs, restoreSideTabs, holdSceneClicks } = require("../QuestScenes");
   const { WORDS: LIVE_WORDS, PLAYER_HEADS, LELIA_HEADS, HEADS } = require("../meatandgreet/Lines.MeatAndGreet");
 
   const PAGE = "Meat and Greet";
@@ -227,6 +227,14 @@ module.exports = function registerMeatAndGreetQuest(api) {
   /** Player -> den or arena scene. */
   const scenes = new Map();
   const playerTasks = new WeakMap();
+  /** Players on the way into or out of a scene behind a fade: a second click starts nothing more. */
+  const moving = new WeakSet();
+  /** Player -> the movement hold a scene has put on them: one another feature has put on since is not ours to lift. */
+  const holds = new WeakMap();
+  /** Players a scene has made untargetable. */
+  const untargetable = new WeakSet();
+  /** Player -> the owner of the empty box a scene holds them with. */
+  const emptyBoxes = new WeakMap();
 
   // ==========================================================================
   // State
@@ -524,6 +532,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   function talkTo(event, npcId) {
     const { player } = event;
     if (event.npcId !== npcId || scenes.has(player)) return false;
+    if (moving.has(player)) return (event.handled = true);
     const choice = selectVariant({ npcId, player });
     if (typeof choice !== "string") return false;
     event.handled = true;
@@ -597,8 +606,6 @@ module.exports = function registerMeatAndGreetQuest(api) {
       event.speakerId = SCENE_SPEAKERS[step.speaker];
       event.speakerName = step.speaker;
     }
-    const advert = scenes.get(player);
-    if (advert?.cutscene) event.before = () => { advert.line = step; };
     const current = stage(player);
     if (npcId === EMELIO_NPC_ID) {
       if (current === STAGE_STARTED) at(START_LINE, () => {
@@ -713,7 +720,6 @@ module.exports = function registerMeatAndGreetQuest(api) {
         // An empty box for a tick, then the minotaur speaks (rsprox 1695, ticks 8596-8597).
         const scene = scenes.get(player);
         if (scene) event.wait = (resume) => {
-          scene.line = null;
           player.getPacketSender().withChatboxOwner(player.getDialogueManager().getOwner(), () => StatementDialogue.send(player, "", false));
           later(scene, 1, resume);
         };
@@ -724,7 +730,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   /** Using the test kebab on a connoisseur, as captured, plays the taste test like Talk-to does. */
   function handleItemOnNpc(event) {
     const { player, itemId, npcId, slot } = event;
-    if (itemId !== TEST_KEBAB_ITEM_ID || !CONNOISSEURS[npcId] || scenes.has(player) || stage(player) !== STAGE_RECIPE) return;
+    if (itemId !== TEST_KEBAB_ITEM_ID || !CONNOISSEURS[npcId] || scenes.has(player) || moving.has(player) || stage(player) !== STAGE_RECIPE) return;
     event.handled = true;
     talks.play(player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null, { slot });
   }
@@ -793,6 +799,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   /** A fade back in leaves the full-screen fade overlay mounted on 161:1 once the script has run (#2640). Take it down then, but only if it is still the interface mounted there: a ladder or transport that mounted something else in the meantime is not ours to close, and a later fade out is a new mount. */
   function fade(player, out) {
+    const scene = scenes.get(player);
+    if (scene) scene.dark = out;
     const mount = player.getPacketSender().mountSubInterface(FADE_UID, 174, 1, {
       postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
     });
@@ -804,17 +812,37 @@ module.exports = function registerMeatAndGreetQuest(api) {
     player.getPacketSender().sendHideNpcOps(hidden).sendHideObjOps(hidden);
   }
 
+  function stand(player) {
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.setBlockMovement(true);
+    holds.set(player, { generation: queue.getBlockMovementGeneration?.() });
+  }
+
+  function release(player) {
+    const queue = player.getMovementQueue(), held = holds.get(player);
+    holds.delete(player);
+    if (!held || held.generation !== queue.getBlockMovementGeneration?.()) return;
+    queue.reset();
+    queue.setBlockMovement(false);
+  }
+
   function controls(player, active, cutscene = false) {
-    player.getMovementQueue().reset().setBlockMovement(active);
-    player.setUntargetable(active && cutscene);
+    if (active) stand(player);
+    else release(player);
+    if (active && cutscene) untargetable.add(player);
+    if (active ? cutscene : untargetable.delete(player)) player.setUntargetable(active);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? 2 : 0);
     if (cutscene || !active) player.getPacketSender().sendVarbit(CUTSCENE_STATUS_VARBIT, active ? 1 : 0);
   }
 
+  /** The empty box that holds the player behind a fade, with an owner of its own. */
   function hold(player) {
+    const owner = Object.freeze({}), sender = player.getPacketSender();
+    emptyBoxes.set(player, owner);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "", false) }, true)
-    ));
+      new ActionDialogue(0, { execute: () => sender.withChatboxOwner(owner, () => StatementDialogue.send(player, "", false)) }, true)
+    ), owner);
   }
 
   function face(player, [x, y]) {
@@ -852,7 +880,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   function openScene(player, name, bounds) {
-    const scene = { name, owner: player, actors: [], locs: [], area: new MagScene(player, bounds) };
+    const scene = { name, owner: player, actors: [], locs: [], area: new MagScene(player, bounds), dark: true };
     scenes.set(player, scene);
     scene.area.enter(player);
     return scene;
@@ -865,10 +893,30 @@ module.exports = function registerMeatAndGreetQuest(api) {
     restoreSideTabs(player);
   }
 
+  /** A kill counts although the player leaves, or logs out, before it has played out. */
+  function settle(player, scene) {
+    if (scene.alpha?.getHitpoints() <= 0 && sub(player, "meat") === 2) setSub(player, "meat", 3);
+    if (scene.minotaur?.getHitpoints() <= 0 && stage(player) === STAGE_FIGHT) advance(player, STAGE_MINOTAUR_DEAD);
+  }
+
+  /** What was still to come of the way in or out ends with it. */
+  function stopMoving(player) {
+    moving.delete(player);
+    const key = playerTasks.get(player);
+    if (key) TaskManager.cancelTasks(key);
+  }
+
   /** `held`: the player is still on the way out behind a fade, which gives the controls back itself. */
   function endScene(player, logout, held = false) {
     const scene = scenes.get(player);
     if (!scene) return;
+    settle(player, scene);
+    if (!logout && !held && scene.dark) fade(player, false);
+    if (!held) stopMoving(player);
+    if (inAdvert(player)) {
+      player.getMovementQueue().clearHeldStep?.(); // of the walk-on
+      if (!logout) closeBox(player);
+    }
     scenes.delete(player);
     TaskManager.cancelTasks(scene);
     for (const npc of scene.actors.splice(0)) {
@@ -892,17 +940,43 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   /** Crawling in or out: the crawl and its sound, a fade, the move two ticks on and the fade back two after that. */
   function crawl(player, arrive) {
-    player.getMovementQueue().reset().setBlockMovement(true);
+    moving.add(player);
+    const staying = talks.staying(player);
+    stand(player);
     player.performAnimation(new Animation(CRAWL_ANIMATION));
     player.getPacketSender().sendSound(CRAWL_SOUND, CRAWL_SOUND_LOOPS, CRAWL_SOUND_DELAY);
     fade(player, true);
-    later(player, 1, () => minimapOff(player));
-    later(player, 2, () => {
-      if (died(player)) return;
+    // The move is the crawl's own; anything else that takes the player ends it there, with the picture back.
+    let still = staying;
+    const next = (ticks, then) => later(player, ticks, () => (still() ? then() : letGo(player)));
+    next(1, () => minimapOff(player));
+    next(2, () => {
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       arrive();
+      still = talks.staying(player);
     });
-    later(player, 4, () => { fade(player, false); controls(player, false); });
+    next(3, () => {});
+    next(4, () => { moving.delete(player); fade(player, false); controls(player, false); });
+  }
+
+  /** Behind a fade, but the player has died or been taken away: the picture comes back where they are, and nothing more follows. */
+  function letGo(player) {
+    stopMoving(player);
+    if (scenes.has(player)) scenes.get(player).leaving = false; // still in the den: its exit works again
+    fade(player, false);
+    controls(player, false);
+    closeBox(player);
+  }
+
+  /**
+   * The same in the arena, for one who is still on its tiles. A death or a teleport takes them out itself, and the scene ends with
+   * that; after anything else they would be left on a map with no way out, so they go back to the lobby.
+   */
+  function cutShort(player) {
+    if (taken(player)) return;
+    endScene(player, false);
+    player.setForceMovement(null);
+    player.moveTo(new Location(...LOBBY_TILE));
   }
 
   /** The alpha's growl, heard from the middle of it (d53c688b24434f6e8f477502f0e8de91@1584, 8b105f45c5924287a09411ccef9d1f0d@6815). */
@@ -917,6 +991,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const { player } = event;
     if (sub(player, "meat") !== 2 || scenes.has(player)) return false;
     event.handled = true;
+    if (moving.has(player)) return true;
     crawl(player, () => {
       const scene = openScene(player, "den", DEN_BOUNDS);
       player.moveTo(new Location(...DEN_ENTRY_TILE));
@@ -942,7 +1017,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     // One exit at a time: the click during the crawl does nothing.
     if (scene.leaving) return true;
     const leave = () => {
-      if (scenes.get(player) !== scene || scene.leaving) return;
+      if (scenes.get(player) !== scene || scene.leaving || talks.leaving(player)) return;
       scene.leaving = true;
       // An object click does not close the chatbox, so an exit that skips the question must
       // close the one an earlier Exit left open.
@@ -967,10 +1042,16 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   function beginAdvert(player) {
-    if (scenes.has(player)) return;
+    if (scenes.has(player) || moving.has(player)) return;
+    const staying = talks.staying(player);
+    moving.add(player);
     hold(player);
     fade(player, true);
+    stand(player);
+    later(player, 1, () => staying() || letGo(player));
     later(player, 2, () => {
+      if (!staying() || talks.foreign(player, emptyBoxes.get(player))) return letGo(player);
+      moving.delete(player);
       const scene = openScene(player, "arena", ARENA_BOUNDS);
       controls(player, true, true);
       hideOps(player, true);
@@ -981,74 +1062,87 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.cutscene = actor(player, scene, CUTSCENE_MINOTAUR_NPC_ID, CUTSCENE_MINOTAUR_TILE, [1824, 3105]);
       // The player walks in from behind the camera, a tile a tick from the tick it moves (rsprox 1695,
       // ticks 8589-8595). The controls stay held, so a click cannot turn them round.
+      const still = talks.staying(player);
+      // Until its first line is up, the empty box is what may not be lost.
+      const held = () => still() && !talks.foreign(player, emptyBoxes.get(player));
+      for (let step = 1; step < 4; step++) later(scene, step, () => held() || cutShort(player));
       for (let step = 1; step <= FIGHT_TILE[1] - ADVERT_TILE[1]; step++) {
         later(scene, step, () => {
-          if (player.getLocation().getY() < FIGHT_TILE[1]) player.getMovementQueue().stepWhileHeld(0, 1);
+          if (still() && player.getLocation().getY() < FIGHT_TILE[1]) player.getMovementQueue().stepWhileHeld(0, 1);
         });
       }
       later(scene, 1, () => player.getPacketSender().sendCameraMoveTo(1819, 3099, 600, CAMERA_RATES).sendCameraLookAt(1826, 3112, 300, CAMERA_RATES));
       later(scene, 2, () => fade(player, false));
       later(scene, 4, () => {
+        if (!held()) return cutShort(player);
         playAdvert(player);
         watchAdvert(player, scene);
       });
     });
   }
 
-  /** Closes the chatbox of the scene: the empty one that holds the player is nobody's, so no talk's end closes it. */
+  /** Closes the scene's own chatbox, a line of the advert or the empty one that holds the player, and no other. */
   function closeBox(player) {
-    player.getDialogueManager().reset();
-    const open = player.getPacketSender().getChatboxGroupId();
-    if (open >= 0) player.getPacketSender().closeInterface(open);
+    talks.drop(player);
+    const owner = emptyBoxes.get(player), dialogues = player.getDialogueManager();
+    emptyBoxes.delete(player);
+    if (!owner) return;
+    if (talks.mounted(player.getPacketSender())) player.getPacketSender().closeChatboxFor(owner);
+    if (dialogues.getOwner?.() === owner) dialogues.reset();
   }
 
-  /** The advert's lines, from the first or from the step `from`. */
-  function playAdvert(player, from = null) {
-    // The empty box that held the player on the way in is nobody's: a talk would take it for another's.
+  /** The advert's lines. */
+  function playAdvert(player) {
     closeBox(player);
     talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
       const found = locate(steps, ADVERT_STEP);
-      if (!found) return [];
-      const lines = found.list.slice(found.index + 1);
-      return lines.slice(Math.max(0, lines.indexOf(from)));
+      return found ? found.list.slice(found.index + 1) : [];
     });
   }
 
   /**
-   * The advert moves on only from the continue of its own lines, so a line lost to anything else
-   * (Escape, the run orb) opens again a tick or two later: the player would stay held in the arena.
-   * Ours: no recording tries it.
+   * The advert moves on only from the continue of its own lines, and the player's clicks leave those alone. Lost to anything else
+   * (another chatbox, a window, a forced move), it is over: the player would stay held in the arena. Lelia starts it again. Ours:
+   * no recording tries it.
    */
   function watchAdvert(player, scene) {
-    if (stage(player) !== STAGE_ADVERT || player.getHitpoints() <= 0) return;
-    if (scene.line && !player.getDialogueManager().isActive()) playAdvert(player, scene.line);
+    if (stage(player) !== STAGE_ADVERT || taken(player)) return;
+    if (!talks.on(player)) return cutShort(player);
     later(scene, 1, () => watchAdvert(player, scene));
   }
 
-  /** World clicks would close the line, and spam clicking would keep it closed. */
-  function ignoreAdvertClicks(event) {
-    const scene = scenes.get(event.player);
-    if (scene?.cutscene && !scene.minotaur) event.handled = true;
+  /** From the arrival in the arena to the fight: the next step hangs on the open line. */
+  function inAdvert(player) {
+    const scene = scenes.get(player);
+    return scene?.cutscene !== undefined && !scene.minotaur;
   }
 
   /** The minotaur turns: fade, the fighting minotaur and the way out; or straight back in. */
   function startFight(player, fromAdvert) {
+    if (moving.has(player)) return;
+    moving.add(player);
     if (fromAdvert) {
       advance(player, STAGE_FIGHT);
       if (heldCount(player, LELIA_KEBAB_ITEM_ID) > 0) player.getInventory().deleteNumber(LELIA_KEBAB_ITEM_ID, 1);
     }
+    closeBox(player);
     hold(player);
     fade(player, true);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    later(scenes.get(player) ?? player, 1, () => minimapOff(player));
-    later(scenes.get(player) ?? player, 2, () => {
+    stand(player);
+    const staying = talks.staying(player), key = scenes.get(player) ?? player;
+    const held = () => staying() && !talks.foreign(player, emptyBoxes.get(player));
+    const stop = () => (scenes.has(player) ? cutShort(player) : letGo(player));
+    later(key, 1, () => (held() ? minimapOff(player) : stop()));
+    later(key, 2, () => {
+      if (!held()) return stop();
+      moving.delete(player);
       let scene = scenes.get(player);
       if (scene) {
         for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
       } else {
         scene = openScene(player, "arena", ARENA_BOUNDS);
       }
-      player.getDialogueManager().reset();
+      closeBox(player);
       player.moveTo(new Location(...FIGHT_TILE, 0));
       face(player, [FIGHT_TILE[0], FIGHT_TILE[1] + 1]);
       scene.minotaur = actor(player, scene, MINOTAUR_NPC_ID, MINOTAUR_TILE, FIGHT_TILE);
@@ -1105,23 +1199,35 @@ module.exports = function registerMeatAndGreetQuest(api) {
   function minotaurDefeated(player) {
     const scene = scenes.get(player);
     if (!scene) return;
+    const staying = talks.staying(player);
     player.getPacketSender().sendCameraReset();
     later(scene, 1, () => {
       advance(player, STAGE_MINOTAUR_DEAD);
+      if (!staying()) return cutShort(player);
       fade(player, true);
-      player.getMovementQueue().reset().setBlockMovement(true);
+      stand(player);
     });
-    later(scene, 2, () => minimapOff(player));
+    later(scene, 2, () => (staying() ? minimapOff(player) : cutShort(player)));
     later(scene, 3, () => {
+      if (!staying()) return cutShort(player); // one who died has their respawn in the lobby, by this scene
       endScene(player, false, true);
       player.moveTo(new Location(...LOBBY_TILE));
       face(player, [LOBBY_TILE[0], LOBBY_TILE[1] + 1]);
-      later(player, 2, () => { fade(player, false); controls(player, false); });
-      later(player, 4, () => {
-        const lelia = stepToLelia(player);
-        talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur", null, lelia);
+      const back = talks.staying(player);
+      later(player, 1, () => back() || letGo(player));
+      later(player, 2, () => {
+        if (!back()) return letGo(player);
+        fade(player, false);
+        controls(player, false);
+        // Lelia says it when they come back to her, if they have walked off or opened something by then.
+        talks.later(player, 2, () => speakOfFight(player));
       });
     });
+  }
+
+  function speakOfFight(player) {
+    const lelia = stepToLelia(player);
+    talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur", null, lelia);
   }
 
   /** The player goes up to Lelia, a step away, as she speaks to them. */
@@ -1370,7 +1476,9 @@ module.exports = function registerMeatAndGreetQuest(api) {
   }
 
   function handleLogout({ player }) {
-    if (player) endScene(player, true);
+    if (!player) return;
+    stopMoving(player);
+    endScene(player, true);
   }
 
   // ==========================================================================
@@ -1518,7 +1626,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
   api.onNpcDeathAnimation(minotaurFalls);
   api.onCustomEvent("player:bootstrap-complete", syncVars);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
-  api.onCustomEvent("player:world-input", ignoreAdvertClicks);
+  holdSceneClicks(api, inAdvert);
   api.onPlayerDeath(respawnInLobby);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

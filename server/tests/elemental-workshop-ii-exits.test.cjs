@@ -76,6 +76,41 @@ for (const [exit, leave] of Object.entries(EXITS)) {
   });
 }
 
+/** Back down the hatch, onto a machine's tile, and one more go at it. */
+async function again(f, [, loc, at]) {
+  f.p.moveTo(new core.Location(2719, 9892, 0));
+  f.p.setNeedsPlacement(false);
+  e.tick(f, 3);
+  await e.click(f, 3413, 2719, 9890);
+  e.tick(f, 4);
+  e.stand(f, ...at);
+  return async () => { await f.connection.dispatch([{ type: "interface_close" }]); await e.click(f, ...loc); e.tick(f, 8); };
+}
+
+test("a machine cut short can be worked again to its end: the bar in the lava, on the rack and under the water", async (t) => {
+  const find = (words) => MACHINES.find(([name]) => name.startsWith(words));
+  // Each: the machine cut at +1, then how often it is worked again (there and back), and the bar as it should end up.
+  for (const [words, times, done] of [
+    ["the crane down into the lava", 2, { fire_pos: 3, fire_state: 3 }],
+    ["the rack in with the hot bar", 2, { water_door: 4, jig_state: 6 }],
+    ["the water in, over the hot bar", 2, { water_door: 6, valve_1: 1 }],
+    ["the crane up with the cold bar", 0, { fire_pos: 0, fire_state: 2, jig_state: 0 }],
+  ]) {
+    const machine = find(words), [, loc, at, bits] = machine;
+    const f = await e.below(t, { bits });
+    e.stand(f, ...at);
+    await e.click(f, ...loc);
+    e.tick(f, 2);
+    await EXITS.teleport(f);
+    e.tick(f, 6);
+    const work = await again(f, machine);
+    for (let i = 0; i < times; i++) await work();
+    // The rack goes out again between two turns in.
+    if (words.startsWith("the rack") && e.bit(f, "water_door") !== 4) { await work(); }
+    for (const [name, value] of Object.entries(done)) assert.equal(e.bit(f, name), value, `${words}: ${name}`);
+  }
+});
+
 test("a window, box, menu or prompt opened while a machine runs stays: the machine finishes and says nothing", async (t) => {
   const { PRESS, INLET, DRAIN, FAN } = e.LOCS;
   const COVERS = { ...Object.fromEntries(Object.entries(e.FOREIGN).map(([group, send]) => [group, [send, (f) => e.mounted(f) === Number(group)]])), ...e.WINDOWS };

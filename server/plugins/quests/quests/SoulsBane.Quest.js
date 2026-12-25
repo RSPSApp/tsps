@@ -26,8 +26,6 @@ const Talk = require("../soulsbane/Talk.SoulsBane");
 
 const { STAGE, VARBIT, NPC, PAGE } = Common;
 const OWED_CUTSCENE_ATTRIBUTE = "souls-bane:cutscene-owed";
-/** Longer than any of the quest's deaths takes, walking to a stop included. */
-const UNCREDITED_DEATH_TICKS = 12;
 const TRANSCRIPT_STEP = { RESCUE: "yRpBoz", COMPLETE: "xHblVY" };
 
 const LOC = {
@@ -228,6 +226,7 @@ module.exports = function registerSoulsBaneQuest(api) {
   function hitResolved({ attacker, target }) {
     const meta = S.metaOf(target);
     if (meta?.kind === "hopeless" && attacker === meta.run.player) hope.hitLanded(meta.run);
+    if (meta?.kind === "confusion") confusion.hitLanded(meta);
     if (meta?.kind === "tolna") tolna.hitLanded(meta.run, meta);
   }
 
@@ -237,15 +236,11 @@ module.exports = function registerSoulsBaneQuest(api) {
     ROOMS_BY_KIND[meta.kind].dying?.(meta.run, meta, event);
     if (event.preventDeath) return;
     meta.dead = true;
-    // The engine only reports a death it can credit: one poison finished long after the last hit counts here.
-    S.Scenes.later(meta.run.scene, UNCREDITED_DEATH_TICKS, () => npcDied({ npc: event.npc }));
-  }
-
-  function npcDied({ npc }) {
-    const meta = S.metaOf(npc);
-    if (!meta) return;
-    meta.run.monsters.delete(npc);
-    ROOMS_BY_KIND[meta.kind].killed(meta.run, meta);
+    // A kill counts the tick after its last hit, whoever dealt it (a late poison too), while the monster still falls.
+    S.Scenes.later(meta.run.scene, 1, () => {
+      if (!meta.run.monsters.delete(meta.npc)) return;
+      ROOMS_BY_KIND[meta.kind].killed(meta.run, meta);
+    });
   }
 
   function gainExperience(event) {
@@ -326,7 +321,6 @@ module.exports = function registerSoulsBaneQuest(api) {
   api.onNpcHitModify(hitLands);
   api.onCombatHitResolved(hitResolved);
   api.onNpcBeforeDeath(beforeDeath);
-  api.onNpcDeath(npcDied);
   api.onCanGainExperience(gainExperience);
   api.onPlayerDeathItemDrop(loseRackWeapon);
   api.onShouldKeepItemOnDeath(neverKeepRackWeapon);

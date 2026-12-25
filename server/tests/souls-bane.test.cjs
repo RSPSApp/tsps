@@ -134,13 +134,13 @@ async function use(f, objectId) {
 /** The creatures of the running room still standing. */
 const alive = (f, ...ids) => f.spawned.filter((npc) => ids.includes(npc.getId()) && !f.gone.has(npc) && npc.__questSceneOwner === f.p);
 
+/** The last hitpoint gone, as the engine has it; the kill counts a tick later. False when the creature comes back. */
 function kill(f, npc) {
-  const before = { npc, killer: f.p, preventDeath: false };
-  PM.emitNpcBeforeDeath(before);
-  if (before.preventDeath) return false;
-  f.gone.add(npc);
-  PM.emitNpcDeath({ npc, killer: f.p });
-  return true;
+  npc.setHitpoints(0);
+  const falls = npc.isDyingFunction() === true;
+  if (falls) f.gone.add(npc);
+  tick(f);
+  return falls;
 }
 
 test('the rift needs a rope, which stays attached', async (t) => {
@@ -310,6 +310,7 @@ test('illusions take no damage and vanish; five real beasts clear the last door'
     const splat = { getDamage: () => total, setDamage: (value) => { total = value; } };
     PM.emitNpcHitModify(illusion, { getHits: () => [splat], updateTotalDamage() {}, getTotalDamage: () => total });
     assert.equal(total, 0);
+    PM.emitCombatHitResolved({ attacker: f.p, target: illusion, hit: {} });
   }
   tick(f, 2);
   assert.ok(f.said.includes('Does this creature really exist?'));
@@ -351,7 +352,6 @@ test("Tolna's three heads must all fall before he is human", async (t) => {
   await enterRift(f);
   for (const [id, stage] of [[1076, 10], [1077, 10], [1075, 11]]) {
     kill(f, alive(f, id)[0]);
-    tick(f);
     assert.equal(stageOf(f), stage);
   }
 });

@@ -102,16 +102,19 @@ function createConfusionRoom(api, ctx) {
     }
     if (meta.hits < ILLUSION_HITS) return;
     meta.gone = true;
-    S.Scenes.later(run.scene, 1, () => {
-      if (!run.monsters.has(meta.npc)) return;
-      run.player.sendMessage("That monster wasn't even real!");
-      S.sound(run.player, SOUND.VANISH);
-      meta.npc.setHitpoints(0);
-    });
+  }
+
+  /** The eighth hit has landed: the illusion goes. */
+  function hitLanded(meta) {
+    if (meta.gone && meta.npc.getHitpoints() > 0) meta.npc.setHitpoints(0);
   }
 
   function killed(run, meta) {
     const { player } = run;
+    if (meta.gone) {
+      player.sendMessage("That monster wasn't even real!");
+      S.sound(player, SOUND.VANISH);
+    }
     if (meta.illusion || ctx.stage(player) !== STAGE.CONFUSION) return;
     S.setVarbit(player, VARBIT.CONFUSION_DOOR + run.beasts, 1);
     run.beasts += 1;
@@ -199,7 +202,7 @@ function createConfusionRoom(api, ctx) {
     prepare(run);
   }
 
-  return { intro, resume, hitLands, killed, enterDoor };
+  return { intro, resume, hitLands, hitLanded, killed, enterDoor };
 }
 
 module.exports = createConfusionRoom;

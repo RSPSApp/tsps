@@ -21868,61 +21868,245 @@
             "searchHints": [
               "text:At First Light"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "320fed211f40827ac04c3bf3d0d4ab20815fd6a9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising At First Light core flows, refusal/failure states, and logout/recovery edge cases."
+                "Interrupt a talk, the pick of a leaf and the pile with a teleport, a step and a logout.",
+                "Fill the pack before Wolf's mouse, Fox's sample, Atza's fur and Fox's report, and before picking a leaf.",
+                "Lose the sample, the fur and the report, or bank them, and ask Fox and Atza again.",
+                "Open the journal at stages 0, 6, 11 and 12.",
+                "Play it wearing a catspeak amulet, and use the unwound mouse on Kiko and check his bed without one.",
+                "Talk to Atza between the bed's repair and the end of the quest.",
+                "Ask Apatura below the required levels.",
+                "Catch an embertailed jerboa with a box trap during the quest."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/at-first-light/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:08124a72b00d4dfb89f2b8872cd5cdc7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 327",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 9835 on varp 4151: 1 (t653), 2 (t763), 3 (t824), 4 (t896), 5 (t1032), 6 (t1145), 7 (t1188), 8 (t1298), 9 (t1371), 10 (t1481), 11 (t1592), 12 (t1631)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08124a72b00d4dfb89f2b8872cd5cdc7/?from=653&to=1631"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same: 1 (t631), 2 (t745), 3 (t815), 4 (t898), 5 (t1039), 6 (t1160), 7 (t1215), 8 (t1333), 9 (t1405), 10 (t1525), 11 (t1644), 12 (t1691)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=631&to=1691"
+                  },
+                  {
+                    "id": "rsprox.com:2355d0975249412583370bd12a5c67a1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 479",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same: 1 (t963), 2 (t1131), 3 (t1244), 4 (t1370), 5 (t1546), 6 (t1666), 7 (t1735), 8 (t1869), 9 (t1965), 10 (t2112), 11 (t2250), 12 (t2311)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2355d0975249412583370bd12a5c67a1/?from=963&to=2311"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The requirements (46 Hunter, 30 Herblore, 27 Construction, Children of the Sun, Eagles' Peak) follow the Wiki: no public recording of a refusal.",
+                  "Busy (varbit 12393), varbit 10670 and client script 4871, which live sends with the talks and the start, are shared by all quests and not sent."
+                ],
+                "notes": "Each stage and sibling varbit comes with its recorded line or act (server/tests/at-first-light-capture.test.cjs)."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/at-first-light/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:08124a72b00d4dfb89f2b8872cd5cdc7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 327",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line of the quest's talks for a player without catspeak, with its chat head (13400 on Fox's 19) and item box, and no sound on Atza's line about her chores (t1311)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08124a72b00d4dfb89f2b8872cd5cdc7/?from=626&to=1631"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, heads and boxes, and no sound on Atza's line (t1346)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=599&to=1691"
+                  },
+                  {
+                    "id": "rsprox.com:2355d0975249412583370bd12a5c67a1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 479",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, heads and boxes, and no sound on Atza's line (t1887)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2355d0975249412583370bd12a5c67a1/?from=910&to=2311"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording has Kiko's catspeak lines, a full pack, a lost item, or the talks asked a second time; they follow the Wiki.",
+                  "Ours, no public recording: a talk ends when its player is taken out of it, when another chatbox or a bank is opened over it, or when its item or room is gone at the box; an item banked, in a grave, at Death's Office or on the ground is not replaced.",
+                  "Atza may say nothing between the bed's repair and the end of the quest."
+                ],
+                "notes": "Interrupted talks: server/tests/at-first-light-stale-lines.test.cjs and at-first-light-displaced.test.cjs. Items: server/tests/at-first-light-items.test.cjs."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/at-first-light/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:08124a72b00d4dfb89f2b8872cd5cdc7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 327",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A leaf's pick and its box two ticks on (t1045-1047), the poultice (t1097), Atza's door (t1273-1276) and the pile's three builds (t1341-1360)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08124a72b00d4dfb89f2b8872cd5cdc7/?from=1040&to=1371"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The mouse on Kiko (t846), his bed checked (t858) and repaired (t1644)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=834&to=1644"
+                  },
+                  {
+                    "id": "rsprox.com:2355d0975249412583370bd12a5c67a1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 479",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Atza's door (t1839-1841), the bed's repair (t2250) and the Guild's stairs down (t2191-2203) and up (t2263-2272)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2355d0975249412583370bd12a5c67a1/?from=1839&to=2272"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording catches the jerboa: every player starts with the tail. The box trap at 39 Hunter is the Hunter skill's and unchanged.",
+                  "A leaf picked with a full pack lands on the ground (Wiki); how long it stays and who sees it are not recorded.",
+                  "Ours, no public recording: the pick and the pile stop when the player leaves or opens something first, and the pile when the hammer is gone."
+                ],
+                "notes": "The stairs' fade is plugins/world/data/loc-teleports.json's."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/at-first-light/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:08124a72b00d4dfb89f2b8872cd5cdc7",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-29",
+                    "worldActivity": "normal world 327",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jingle 152, the trimmed fur at zoom 400 on 78,128 and the unlock on two lines (t1631)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08124a72b00d4dfb89f2b8872cd5cdc7/?from=1625&to=1635"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1691), and the reward lines, run energy to 100%, and the rating box."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=1688&to=1705"
+                  },
+                  {
+                    "id": "rsprox.com:2355d0975249412583370bd12a5c67a1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-23",
+                    "worldActivity": "normal world 479",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t2311), with 4,500 Hunter, 800 Construction and 500 Herblore experience."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2355d0975249412583370bd12a5c67a1/?from=2305&to=2320"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "No public recording opens the journal; its words come from an earlier capture, and stages 0, 6, 11 and 12 are ours.",
+                  "Varp 456 to -50 and back, and client script 4871, on the reward tick are shared by all quests and not compared."
+                ],
+                "notes": "server/tests/at-first-light-capture.test.cjs compares the scroll and jingle."
               }
+            ],
+            "docs": [
+              "docs/quests/at-first-light/README.md"
             ]
           }
         },

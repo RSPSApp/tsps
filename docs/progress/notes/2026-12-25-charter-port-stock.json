@@ -1,0 +1,5 @@
+{
+  "item": "World, NPCs & transport/Charter ships",
+  "note": "2026-12-25, branch coverage/wiki-18-king-worm-molch-island-scene-20261225: Trader Stan's Trading Post now keeps a separate stock at each port (Wiki: Charter ship, changes of 8 September 2016). Each port opens its own plugin-registered shop definition with the base shop's name, prices and stock, so buying out one port leaves the others stocked; a port's stock persists between opens. Verified by server/tests/charter-port-stock.test.cjs (real Trade clicks at Port Sarim and Catherby) and server/tests/charter-ships.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": ["server/tests/charter-port-stock.test.cjs"]
+}

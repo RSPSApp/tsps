@@ -66,6 +66,9 @@ const SKIP_CONFIRMATION_SETTING = 294;
 
 const CABIN_FEVER = "cabin_fever";
 const TRADING_POST_SHOP_ID = 1354; // shops.json "Trader Stan's Trading Post"
+/** Per-port Trading Post shops are registered under plugin-owned ids above the core shops.json range. */
+const PORT_SHOP_BASE_ID = 900000;
+const portTradingPosts = new Map(); // port slug -> its registered shop id
 const TRADERS = ["Trader Crewmember", "Trader crewmember", "Trader Stan"];
 const CHARTER_TO = "Charter-to ";
 const CURRENT_PORT_VARIANT = "right-click-charter-to-current-location";
@@ -613,9 +616,32 @@ function answerTranscriptCondition({ player, definition, text }) {
   return refusalCarried(player, text);
 }
 
+/**
+ * The Trading Post shop the trader is serving: each port has its own stock (Wiki: Charter ship,
+ * changes of 8 September 2016), and the engine keeps stock per shop id, so each port gets its own
+ * shop definition with the base shop's name, currency, prices and stock. The same port keeps its
+ * stock between opens; a player outside every port zone falls back to the base shop.
+ */
+function tradingPostShopId(player, event) {
+  const port = portAt(player.getLocation?.()) ?? portAt(event?.npc?.getLocation?.()) ?? portOf(player);
+  if (!port) return TRADING_POST_SHOP_ID;
+  const existing = portTradingPosts.get(port.slug);
+  if (existing != null && core.ShopManager.hasShop(existing)) return existing;
+  const base = core.ShopDefinition?.forId?.(TRADING_POST_SHOP_ID);
+  if (!base) return TRADING_POST_SHOP_ID;
+  const id = PORT_SHOP_BASE_ID + port.index;
+  core.ShopManager.registerShop(new core.ShopDefinition(
+    id, base.getName(), base.getCurrency(), base.getOriginalStock(),
+    base.getDefaultRestockTicks(), base.getDefaultDestockTicks(), base.getSoldItemDestockTicks(),
+    "charter-ships", { ...base.getSalesPolicy() },
+  ));
+  portTradingPosts.set(port.slug, id);
+  return id;
+}
+
 /** shops.json binds only some of the cache's crewmember variants; every one of them trades. */
-function openTradingPost({ player }) {
-  return core.ShopManager.open(player, TRADING_POST_SHOP_ID);
+function openTradingPost(event) {
+  return core.ShopManager.open(event.player, tradingPostShopId(event.player, event));
 }
 
 function restore({ player }) {
@@ -636,7 +662,7 @@ module.exports = {
   _test: {
     destinations, portAt, portOf, available, fareBetween, fareFor, choose, sail, offerFare, openMap,
     charter, charterToLast, chooseOnMap, mapClosed, transcriptOpensMap, answerTranscriptCondition, confirmationSettingClicked,
-    traders,
+    traders, tradingPostShopId,
     reset: () => { rows = null; fareData = null; },
     PREVIOUS_DESTINATION_ATTRIBUTE, SKIP_CONFIRMATION_ATTRIBUTE,
   },

@@ -28,6 +28,9 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   const { talkMaySetOff } = require("../../world/LastClick");
   const { onTheWay } = require("../../world/Landing");
 
+  const CHATHEADS = require("../data/shadows-of-custodia-chatheads.json");
+  const NAME_PLACEHOLDER = "[player name]";
+
   const PAGE = "Shadows of Custodia";
   const START_HOOK = "quest:shadows-of-custodia:start";
 
@@ -517,9 +520,31 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     }],
   ];
 
+  /**
+   * The recorded head animation of a line, for this page only: common words ("Thank you.") have other heads elsewhere. A
+   * line no public recording shows has none. Live has one animation per number of rows, which the player's name can change.
+   */
+  function recordedHead({ player, step, text }) {
+    const speaker = typeof step?.player === "string" ? "player" : speakerOf(step);
+    const words = step?.player ?? step?.text;
+    const head = CHATHEADS[speaker]?.[words];
+    if (head === undefined || !words.includes(NAME_PLACEHOLDER)) return head;
+    // The event's words still have the placeholder; the client is sent the name.
+    return head + api.core.ChatTextLayout.wrap(text.replaceAll(NAME_PLACEHOLDER, player.getDisplayName())).length - 1;
+  }
+
+  /** The Wiki tells some speakers from their namesakes ("Bartender (Auburn Pub)"); the chatbox has the name alone. */
+  function speakerOf(step) {
+    return typeof step?.speaker === "string" ? step.speaker.replace(/ \(.*\)$/, "") : undefined;
+  }
+
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     if (!player || !isQuestEvent(event)) return;
+    const head = recordedHead(event);
+    if (head !== undefined) event.expression = head;
+    const speaker = speakerOf(event.step);
+    if (speaker !== undefined) event.speakerName = speaker;
     const text = String(event.text ?? "");
     // The wall's two lines are the player's own, whoever the page is played with.
     if (text.startsWith("Now then... How do we reinforce you")) {

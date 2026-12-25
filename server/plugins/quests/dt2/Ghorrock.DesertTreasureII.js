@@ -80,9 +80,13 @@ module.exports = function createGhorrock(api) {
       { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, opacity, colour, 0, cycles] }] });
   }
   function fadeIn(player, colour = 0, cycles = 50, opacity = 255) {
-    player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
+    const sender = player.getPacketSender();
+    sender.sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
       { postScripts: [{ scriptId: FADE_SCRIPT, args: [colour, 0, 0, opacity, cycles] }] });
-    later(player, Math.max(1, Math.ceil(cycles / 30)), () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE));
+    const mount = sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
+    // Only this fade: Vardorvis' title takes the overlay on the tick this one is closed.
+    later(player, Math.max(1, Math.ceil(cycles / 30)), () => (mount
+      ? sender.closeSubInterfaceMount(mount) : player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE)));
   }
   /**
    * A scene the player left (a teleport, a death) stops short of its own fade in: the screen opens all the same, unless

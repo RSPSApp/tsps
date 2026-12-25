@@ -1,9 +1,11 @@
 {
   "item": "Quests/Desert Treasure II - The Fallen Empire",
-  "note": "2026-12-25, branch fix/dt2-chapter-titles-screen: a chapter's title (The Stranglewood, Ghorrock Prison, Duke Sucellus, Lassar Undercity, The Whisperer, The Leviathan) and the black it stands on belong to the scene the player is in. For a player who teleports out, is moved elsewhere or dies under it, it closes on the next tick at the latest, and it no longer opens for one who has already left; before, it stayed over their screen for up to 13 ticks. It closes only its own layer: the first climb down to Lassar fades in on landing, and the black of the guard's ambush in Ghorrock Prison stays until its own end. A player who stays sees the titles on the same ticks as before. Checked by server/tests/dt2-chapter-title-screen.test.cjs.",
+  "note": "2026-12-25, branch fix/dt2-chapter-titles-screen: the chapters' titles run on the ticks of rsprox 1703 (rev 226, an ordinary world), counted from the one they open on. A place (The Stranglewood, The Scar, Ghorrock Prison, Lassar Undercity): the name on black from 2 to 10, the landing on 13, the black lifts from 15 to 17; the way into Ghorrock Prison and the first climb down to Lassar had other ticks before. A boss (Vardorvis, The Leviathan, Duke Sucellus, The Whisperer): the name from 1 to 13 over a screen that stays open, until the scene's next fade; Vardorvis' was closed as it opened. Duke Sucellus' still stands on black, as his scene in the asylum isn't built. A title belongs to the scene the player is in: for a player who teleports out, is moved elsewhere or dies under it, it closes on the next tick at the latest, it doesn't open for one who has already left, and it closes only its own layer. The Leviathan's reveal ends the same way for a player who has left it, with their camera, minimap, side tabs and chat box given back. Checked by server/tests/dt2-chapter-title-screen.test.cjs.",
   "implementedIn": [
     "server/plugins/quests/quests/DesertTreasureII.Quest.js",
     "server/plugins/quests/dt2/Lassar.DesertTreasureII.js",
+    "server/plugins/quests/dt2/Ghorrock.DesertTreasureII.js",
+    "server/plugins/quests/dt2/Scar.DesertTreasureII.js",
     "server/tests/dt2-chapter-title-screen.test.cjs"
   ]
 }

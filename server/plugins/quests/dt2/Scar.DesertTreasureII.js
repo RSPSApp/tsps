@@ -6,7 +6,7 @@
  *
  * Passage names follow the quest file (`one` = the 2160 region, `two` = 1696, `three` = 1856).
  */
-const { died, landing, onTheWay } = require("../../world/Landing");
+const { died, landing, onTheWay, taken } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
@@ -208,6 +208,8 @@ const BOARDING = {
   /** After the last line: both walk west, the fade out (2), the camp (4). */
   exit: { perstenTo: [2058, 6436], playerTo: [2061, 6436], fade: 2, camp: 4 },
 };
+
+const STATEMENT_BOX = 229;
 
 /*
  * The second rowboat: the Leviathan's reveal, rsprox 1703:152877-153400. Live plays it in another
@@ -919,46 +921,60 @@ module.exports = function createScar(api, ctx) {
    * cam_moveto_cycles over 600 client cycles; the rate is inferred to cover the 16 tiles in that time).
    */
   function leviathanReveal(p, enterLair, title, revealed) {
-    const { ticks } = LEVIATHAN_REVEAL;
+    const { ticks, at: [bx, by], camera: { from, to, north, height } } = LEVIATHAN_REVEAL;
     p.getMovementQueue?.()?.reset?.();
     Scenes.fade(p, true);
     Scenes.hold(p);
-    const scene = {};
-    later(p, ticks.enter, () => {
-      scene.area = enterLair();
-      cinematic(p, true);
-      const toTile = (x, y) => scene.area.tile(x - 2056, y - 6336, 0);
-      scene.toTile = toTile;
-      scene.orb = spawnOwned(p, scene.area, LEVIATHAN_REVEAL.dormant, toTile(...LEVIATHAN_REVEAL.at), true);
-      scene.orb.setPositionToFace?.(toTile(LEVIATHAN_REVEAL.at[0] - 30, LEVIATHAN_REVEAL.at[1]));
-    });
-    const [bx, by] = LEVIATHAN_REVEAL.at;
-    const { from, to, north, height } = LEVIATHAN_REVEAL.camera;
-    later(p, ticks.camera, () => scene.toTile && camera(p, [bx + from, by + north, height], [bx + from + 1, by + north, height - 1], scene.toTile));
-    later(p, ticks.fadeIn, () => {
-      Scenes.fade(p, false);
-      if (!scene.toTile) return;
-      camera(p, [bx + to, by + north, height], [bx + to + 1, by + north, height - 1], scene.toTile, { rate: 4, rate2: 0 });
-    });
-    later(p, ticks.title, () => title());
-    later(p, ticks.rise, () => {
-      if (!scene.toTile) return;
-      scene.risen = spawnOwned(p, scene.area, LEVIATHAN_REVEAL.risen, scene.toTile(bx, by), true);
-      scene.risen.performAnimation?.(new Animation(LEVIATHAN_REVEAL.riseAnim));
-      sound(p, LEVIATHAN_REVEAL.riseSound);
-    });
-    later(p, ticks.dormantGone, () => despawn(scene.area, scene.orb));
-    later(p, ticks.fadeOut, () => Scenes.fade(p, true));
-    later(p, ticks.end, () => {
-      despawn(scene.area, scene.risen);
-      despawn(scene.area, scene.orb);
-      cinematic(p, false);
-      p.getDialogueManager?.()?.reset?.();
-      p.getPacketSender().sendCameraReset?.();
-      // The lair as live loads it after the reveal: the boss already lying there (1703:153662).
-      if (scene.area && !scene.area.isDestroyed?.()) revealed?.(scene.area);
-      Scenes.fade(p, false);
-    });
+    let stillThere = onTheWay(p), area = null, orb = null, risen = null;
+    const toTile = (x, y) => area.tile(x - 2056, y - 6336, 0);
+    const moments = {
+      [ticks.enter]: () => {
+        area = enterLair();
+        stillThere = onTheWay(p); // asked anew: the boat's own move is not the player leaving
+        cinematic(p, true);
+        orb = spawnOwned(p, area, LEVIATHAN_REVEAL.dormant, toTile(bx, by), true);
+        orb.setPositionToFace?.(toTile(bx - 30, by));
+      },
+      [ticks.camera]: () => camera(p, [bx + from, by + north, height], [bx + from + 1, by + north, height - 1], toTile),
+      [ticks.fadeIn]: () => {
+        Scenes.fade(p, false);
+        camera(p, [bx + to, by + north, height], [bx + to + 1, by + north, height - 1], toTile, { rate: 4, rate2: 0 });
+      },
+      [ticks.title]: () => title(),
+      [ticks.rise]: () => {
+        risen = spawnOwned(p, area, LEVIATHAN_REVEAL.risen, toTile(bx, by), true);
+        risen.performAnimation?.(new Animation(LEVIATHAN_REVEAL.riseAnim));
+        sound(p, LEVIATHAN_REVEAL.riseSound);
+      },
+      [ticks.dormantGone]: () => despawn(area, orb),
+      [ticks.fadeOut]: () => Scenes.fade(p, true),
+    };
+    let tick = 0;
+    // One task with a key of its own: a TaskManager.cancelTasks(player) elsewhere must not leave the player in the scene.
+    TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, {}); }
+      execute() {
+        if (p.isRegistered?.() === false) return this.stop();
+        tick++;
+        // Asked on every tick, so whoever teleports out or dies gets their own camera, tabs and screen back at once, not at the
+        // scene's end. The boat does not take a player whose teleport has begun.
+        const there = stillThere() && !(area === null && taken(p));
+        if (there && tick < ticks.end) return moments[tick]?.();
+        this.stop();
+        despawn(area, risen);
+        despawn(area, orb);
+        p.getDialogueManager?.()?.reset?.();
+        p.getPacketSender().closeInterface?.(STATEMENT_BOX); // the empty one `hold` opened (1703:8357, 162:565)
+        if (area) {
+          cinematic(p, false); // the death holds one who has died, in the same tick
+          p.getPacketSender().sendCameraReset?.();
+        }
+        // The lair as live loads it after the reveal: the boss already lying there (1703:153662).
+        if (there && !area.isDestroyed?.()) revealed?.(area);
+        if (there) Scenes.fade(p, false);
+        else if (tick <= ticks.fadeIn || tick > ticks.fadeOut) reopen(p); // the black is still there
+      }
+    })());
   }
 
   return {
@@ -970,7 +986,8 @@ module.exports = function createScar(api, ctx) {
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,
     openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, smokeTick, finishMemoryRoom,
-    fade: (p, out) => Scenes.fade(p, out),
+    /** `clear`: how far the screen opens, or was open (255: all of it). */
+    fade: (p, out, clear = 255) => Scenes.fade(p, out, 50, clear),
     controls: (p, held) => Scenes.controls(p, held),
   };
 };

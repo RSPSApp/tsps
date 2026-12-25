@@ -461,7 +461,7 @@ test("an odd key lost with the player's death is found again at the asylum's gat
     v.player.moveTo(new v.core.Location(2927, 10353, 0));
     v.ticks(1);
     v.operate(49513, new v.core.Location(2926, 10354, 0), "Enter");
-    v.ticks(8);
+    v.ticks(20);
     const area = v.progress("sucellus-area");
     assert.ok(area && !area.isDestroyed() && v.player.getPrivateArea() === area, "back in the prison");
     v.operate(49138, area.tile(167, 97, 0), "Open");

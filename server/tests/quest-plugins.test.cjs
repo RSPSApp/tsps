@@ -12216,9 +12216,11 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
   assert.equal(attrs.get('desert-treasure-ii:sucellus-captain-accepted'), true);
   assert.equal(attrs.has('desert-treasure-ii:sucellus-area'), false, 'accepting does not teleport the player');
   assert.equal(objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: 49513, definition: { id: 49091 }, location: new core.Location(2926, 10354, 0) }), true);
-  tick(3);
+  tick(15);
+  assert.equal(attrs.has('desert-treasure-ii:sucellus-area'), false, 'still under the title (rsprox 1703, 9009-9025)');
+  tick(1);
   const area = attrs.get('desert-treasure-ii:sucellus-area');
-  assert.ok(area instanceof TestArea, 'the fade puts the player in the prison three ticks later');
+  assert.ok(area instanceof TestArea, 'the player is in the prison 16 ticks after the fade');
   assert.deepEqual(at(), [2912, 6341, 2]);
   assert.equal(varbits.get(15127), 6, 'dt2_ghorrock 6 on entering');
 

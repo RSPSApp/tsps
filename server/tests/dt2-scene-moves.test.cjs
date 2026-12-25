@@ -89,7 +89,7 @@ const PRISON = { "sucellus-captain-accepted": true };
 /** Out of the prison again: the way back in is the captain's door. */
 const intoPrison = (v) => {
   v.input(() => v.clickObject(PRISON_DOOR, [2926, 10354], "Enter"));
-  v.until(() => v.player.getPrivateArea() !== null, 10, "the prison lets them in");
+  v.until(() => v.player.getPrivateArea() !== null, 18, "the prison lets them in");
   v.ticks(2);
   return v.player.getPrivateArea();
 };
@@ -101,7 +101,7 @@ for (const [who, leave] of Object.entries(WAYS_OUT)) {
     const v = await visit(t, [2927, 10353], PRISON);
     v.input(() => v.clickObject(PRISON_DOOR, [2926, 10354], "Enter"));
     leave(v);
-    v.ticks(12);
+    v.ticks(20);
     assert.ok(outside(v), "the scene does not move them in");
     v.neverInArea("they were never in the prison");
     v.screenOpen("after the door");

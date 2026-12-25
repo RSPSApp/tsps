@@ -77,7 +77,7 @@ for (const [who, leave] of Object.entries(WAYS_OUT)) {
     v.player.moveTo(new v.core.Location(2927, 10353, 0));
     v.ticks(2);
     v.input(() => v.clickObject(PRISON_DOOR, [2926, 10354], "Enter"));
-    v.until(() => v.player.getPrivateArea() !== null, 10, "the prison lets them back in");
+    v.until(() => v.player.getPrivateArea() !== null, 18, "the prison lets them back in");
     v.ticks(4);
     v.toGate();
     v.openGate();

@@ -58,7 +58,9 @@ module.exports = function registerWitchsHouseQuest(api) {
     World,
   } = api.core;
   const { settleAtShutdown } = require("../QuestShutdown");
-  const { registerQuest, startTranscript, refreshQuestList, openBook } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { onTheWay, taken } = require("../../world/Landing");
   const { refuseTelegrab } = require("../../items/NoTelegrab");
 
   const PAGE = "Witch's House";
@@ -323,14 +325,16 @@ module.exports = function registerWitchsHouseQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== BOY_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** The stage and the message come with "Ok, I'll see what I can do." (rsprox.com bbe608fb t327). */
+  function handleStartHook({ player, npcId, hook, end }) {
+    if (end || npcId !== BOY_NPC_ID || hook !== START_HOOK || quest.getStage(player) >= STAGE_STARTED) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
   }
 
   /** The speech's "Quest complete!" action takes the ball only; the keys and diary stay (tick 1253). */
-  function handleAction({ player, npcId, stepId }) {
-    if (npcId !== BOY_NPC_ID || stepId !== COMPLETE_ACTION_ID) return;
+  function handleAction({ player, npcId, stepId, end }) {
+    if (end || npcId !== BOY_NPC_ID || stepId !== COMPLETE_ACTION_ID) return;
     if (!held(player, BALL_ITEM_ID) || quest.isComplete(player)) return;
     player.getInventory().deleteNumber(BALL_ITEM_ID, 1);
     quest.complete(player);

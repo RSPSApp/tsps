@@ -11,7 +11,8 @@
  * read, 6 experiment defeated, 7 complete.
  *
  * Live reference: RSProx capture 20261108T030409 (rev 242), the whole quest with four catches;
- * tick numbers below are from it. The doors and the basement gate are Doors.plugin
+ * tick numbers below without a recording are from it. The public ones, named by their first eight characters, are listed in
+ * docs/quests/witchs-house/README.md. The doors and the basement gate are Doors.plugin
  * pass-through gates; this plugin only refuses them (door:toggle) and spawns the shapeshifter on
  * the way into the shed. Nora is never seen to change the stage: a catch only costs the ball and
  * the shed key, and the hand-in takes only the ball.
@@ -1219,6 +1220,10 @@ module.exports = function registerWitchsHouseQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 4,
     xpRewards: [{ skillId: Skill.HITPOINTS.getIndex(), amount: 6325, label: "Hitpoints" }],
+    completionJingleId: 154,
+    scrollItemId: BALL_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantReward,
   });

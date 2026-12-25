@@ -159,6 +159,19 @@ const LEFT = {
   "in a forced move": (f) => core.TaskManager.submit(new core.ForceMovementTask(f.player, 6, new core.ForceMovement(f.player.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0))),
   "dead": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
 };
+test("the hand-in: the ball's jingle and scroll (bbe t975)", async (t) => {
+  const f = actor(t, { at: BY_BOY, stage: 6, items: [BALL, DOOR_KEY] });
+  await talkToBoy(f);
+  await talkUntil(f, "Thank you so much!");
+  assert.deepEqual(heads(f), [589, 567]);
+  assert.equal(count(f, BALL), 1, "until the talk is over");
+  await goOn(f); go(f);
+  assert.deepEqual([stage(f), count(f, BALL), count(f, DOOR_KEY)], [7, 0, 1]);
+  assert.deepEqual(of(f, "sendJingle").map(([, id]) => id), [154]);
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[1] === BALL).map((c) => c.args[2]), [400]);
+  assert.deepEqual(of(f, "sendInterfacePosition").map(([, , x, y]) => [x, y]), [[78, 128]]);
+});
+
 test("the flower pot: the reach, and nothing before the quest or with the key kept elsewhere", async (t) => {
   const search = async (f) => { await clickLoc(f, POT); go(f, 2); };
   const f = actor(t, { at: [2900, 3473, 0], stage: 1 });

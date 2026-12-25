@@ -19,6 +19,9 @@ const CLICK_RADIUS = 10;
 const SHORT_HOP = 3;
 // The plants a player cuts a way through; each is a stump for some ticks after.
 const CUT_THROUGH = /^chop[- ]down (jungle (bush|tree)|dead tree)$/i;
+// A way taken by walking into it: nothing to click, only the next tile towards the far side, and whoever steps on it is taken through
+// (the Temple of Light's beam).
+const WALK_INTO = /^walk-into (.+)$/i;
 // How long a coarse "no way" (and the full search's answer after it) is given again for a player and goal.
 const NOWHERE_MS = 60 * 1000;
 // New areas the coarse search may build when planning runs in one go (queries.planTravel, travel_to): it holds the game tick, so past
@@ -385,9 +388,14 @@ function createTravel(core) {
 
   // Finds the loc or NPC a transport clicks, near the player, and the option to click.
   const resolveClick = (p, transport) => {
+    const from = asTile(transport.from);
+    const walkedInto = WALK_INTO.exec(transport.menu)?.[1];
+    if (walkedInto) {
+      const [x, y] = [from.x + Math.sign(transport.to[0] - from.x), from.y + Math.sign(transport.to[1] - from.y)];
+      return { kind: "tile", thing: { name: walkedInto, id: transport.id, x, y }, option: "Walk-into" };
+    }
     const { npcs, objects } = nearby(p, CLICK_RADIUS);
     const menu = transport.menu.toLowerCase();
-    const from = asTile(transport.from);
     const optionFor = (thing, fallback) => {
       const name = String(thing.name ?? "").toLowerCase();
       const options = thing.options ?? [];
@@ -441,8 +449,8 @@ function createTravel(core) {
     return { error: `${thing.name} (id ${thing.id}) has no option for "${transport.menu}"; options: ${(thing.options ?? []).join(", ") || "none"}` };
   };
 
-  const clickPacket = (p, { kind, thing, option }) => kind === "npc"
-    ? npcClick(p, thing, option)
+  const clickPacket = (p, { kind, thing, option }) => kind === "npc" ? npcClick(p, thing, option)
+    : kind === "tile" ? Messages.walk(thing.x, thing.y)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
   return { plan, planning, hopsFor, hopLegs, resolveClick, clickPacket, unmet, family, descent, opens, nearby, coarse };
@@ -465,7 +473,7 @@ module.exports = {
   // while it plans the next. HOPS(x, y, z, options) and HOP_LEGS(hop, options) are generators, as PLANNING is.
   HOPS: Symbol("planTravel.hops"),
   HOP_LEGS: Symbol("planTravel.hopLegs"),
-  createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS, CUT_THROUGH,
+  createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS, CUT_THROUGH, WALK_INTO,
   // For tests: plan over these transports (the same shape as transports.json) instead of the
   // imported table; null goes back to it.
   setTransports: (data) => { transportIndex = data ? indexTransports(data) : null; transportsVersion += 1; },

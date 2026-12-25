@@ -800,10 +800,11 @@ class PlayerActions {
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
     if (transport.menu === SLASH_WEB) return this._cutWeb(transport, arrive, deadline);
-    if (require("../client/navigation/Travel.PlayerSdk").CUT_THROUGH.test(transport.menu)) return this._cutThrough(transport, arrive, deadline);
-    // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
+    const { CUT_THROUGH, WALK_INTO } = require("../client/navigation/Travel.PlayerSdk");
+    if (CUT_THROUGH.test(transport.menu)) return this._cutThrough(transport, arrive, deadline);
+    // A short hop (a door, a wall, a way walked into) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
-    const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
+    const reach = WALK_INTO.test(transport.menu) || (from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH) ? 0 : TRANSPORT_ARRIVE_REACH;
     const landed = () => {
       const now = this.sdk.client.read.getPlayer();
       return now.z === arrive.z && chebyshev(now, arrive) <= reach;

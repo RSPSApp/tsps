@@ -1700,6 +1700,30 @@
       "menu": "Climb-over Wall",
       "id": 25161,
       "added": { "quests": "Dragon Slayer I", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1918, 4639, 0],
+      "to": [1915, 4639, 0],
+      "menu": "Walk-into Beam",
+      "id": 38848,
+      "added": { "varbits": "1103<60", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1918, 4640, 0],
+      "to": [1915, 4640, 0],
+      "menu": "Walk-into Beam",
+      "id": 38848,
+      "added": { "items": "6653=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1915, 4639, 0],
+      "to": [1918, 4639, 0],
+      "menu": "Walk-into Beam",
+      "id": 38848,
+      "added": { "ticks": 2 }
     }
   ]
 }

@@ -337,7 +337,9 @@ test("a scroll on a component makes the imbued helmet directly", () => {
   });
   const event = {
     player,
+    usedItem: player.items[6],
     usedItemId: ItemIdentifiers.SCROLL_OF_IMBUING,
+    usedWithItem: player.items[1],
     usedWithItemId: ItemIdentifiers.EARMUFFS,
     handled: false,
   };

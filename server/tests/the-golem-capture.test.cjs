@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+require("./helpers/keeps-shooting-stars.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 

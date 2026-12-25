@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+require("./helpers/keeps-shooting-stars.cjs");
 
 const KEY = "the_golem";
 const S = { UNSTARTED: 0, REPAIR: 1, PORTAL: 2, STATUETTE: 3, REPLACED: 4, OPEN: 5, SEEN: 6, CONVINCE: 7, COMPLETE: 10 };

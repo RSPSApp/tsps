@@ -27,6 +27,11 @@ share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, b
 - Ours: a talk, menu, message box or lock left behind (the player died, is teleporting, was moved, or closed it) does
   nothing when its line is continued or its option picked: nothing starts, passes, is handed out, traded, sold or banked
   (`Talk.FremennikTrials.js`). Every timed step looks again at the player, the tile and the items on the tick it lands.
+- Ours (no public recording): a held scene has its own chat (`Chat.FremennikTrials.js`). Another talk, message box, menu or
+  item box that opens during it ends it and stays as it is, with nothing of the scene advanced; a talk that comes by itself
+  (the bouncer, Peer, Swensen, Brundt's naming) does not open over a chat that is already up. Level-ups wait for a scene's end.
+- Ours: a talk that takes something over several boxes looks for it again at the box that takes it, and ends there without
+  the thanks when it is gone (the Merchant's links, Sigmund, Sigli, Lalli's sale, Askeladden on Waterbirth).
 
 ## Completion and the Fremennik name
 

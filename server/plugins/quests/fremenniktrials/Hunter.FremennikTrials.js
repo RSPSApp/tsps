@@ -27,6 +27,8 @@
  * decoy removed first; the Draugen leaves after DRAUGEN_LIFETIME if not killed. Wiki: a butterfly
  * despawns after ten minutes.
  */
+const { endTalk } = require("./Talk.FremennikTrials");
+
 module.exports = function attachFremennikTrialsHunter(api, ctx) {
   const { Location, Graphic, CountdownTask, TaskManager, RegionManager, NpcIdentifiers } = api.core;
   const { T, FLAG, NPC, I } = ctx;
@@ -161,16 +163,22 @@ module.exports = function attachFremennikTrialsHunter(api, ctx) {
     ctx.giveReward(player, TALISMAN, 1);
   }
 
-  /** On the continue of "Thanks!": the talisman goes and the vote counts, no message. */
+  const huntDone = (player) => ctx.flag(player, FLAG.DRAUGEN) && ctx.held(player, CHARGED_TALISMAN);
+
+  /**
+   * On the continue of "Thanks!": the talisman goes and the vote counts, no message. With the talisman gone from the
+   * pack during the talk, it ends at that line.
+   */
   function thanksLine(event) {
     const { player, npcId, step } = event;
-    if (!player || !SIGLI.has(npcId) || step?.player !== THANKS) return;
-    if (!huntActive(player) || !ctx.flag(player, FLAG.DRAUGEN) || !ctx.held(player, CHARGED_TALISMAN)) return;
+    if (!player || !SIGLI.has(npcId) || step?.player !== THANKS || !huntActive(player)) return;
+    event.before = () => { if (huntActive(player) && !huntDone(player)) endTalk(player); };
     event.after = () => completeHunt(player);
   }
 
   function completeHunt(player) {
-    if (!huntActive(player) || !ctx.held(player, CHARGED_TALISMAN)) return;
+    if (!huntActive(player)) return;
+    if (!huntDone(player)) return endTalk(player);
     ctx.take(player, CHARGED_TALISMAN, 1);
     ctx.completeTrial(player, T.HUNTER);
     clearHunt(player);

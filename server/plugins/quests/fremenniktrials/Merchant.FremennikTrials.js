@@ -32,6 +32,8 @@
  * wanted (5-6), as the Wiki's "finding the ... whereabouts" sections; later than that the NPC
  * gives its own talk. Item-on-NPC (no capture) plays that link's hand-over branch.
  */
+const { endTalk } = require("./Talk.FremennikTrials");
+
 module.exports = function attachFremennikTrialsMerchant(api, ctx) {
   const { NPC, T, I, SIGMUND, SAILOR_FAVOR: SF, SWENSEN_FAVOR: SW, STAGE_STARTED, STAGE_COMPLETE } = ctx;
   const N = api.core.NpcIdentifiers;
@@ -225,7 +227,7 @@ module.exports = function attachFremennikTrialsMerchant(api, ctx) {
     if (index >= 0 && phase(player, index).kind === "ask" && asked(player) === index) setAsked(player, index + 1);
   }
 
-  /** The take-then-add trade of link `index` (the output lands in the first free slot, as live). */
+  /** The take-then-add trade of link `index` (the output lands in the first free slot, as live); whether there was one. */
   function trade(player, index) {
     const link = LINKS[index];
     if (!ctx.held(player, link.in) || ctx.held(player, link.out)) return false;
@@ -242,7 +244,9 @@ module.exports = function attachFremennikTrialsMerchant(api, ctx) {
       if (text !== FLOWER_HANDOVER) return;
       // Live: the flower leaves and viking 5 -> 6 on the player's line, no message (t7941).
       event.before = () => {
-        if (ctx.trialState(player, T.MERCHANT) === 2 || !ctx.held(player, I.EXOTIC_FLOWER)) return;
+        if (ctx.trialState(player, T.MERCHANT) === 2) return;
+        // The flower left the pack during the talk: no hand-over, and no thanks for it.
+        if (!ctx.held(player, I.EXOTIC_FLOWER)) return endTalk(player);
         ctx.take(player, I.EXOTIC_FLOWER, 1);
         ctx.completeTrial(player, T.MERCHANT);
       };
@@ -252,7 +256,8 @@ module.exports = function attachFremennikTrialsMerchant(api, ctx) {
     const link = LINKS[index];
     if (!link?.line || !text.startsWith(link.line)) return;
     event.before = () => {
-      if (chainActive(player)) trade(player, index);
+      // The same: with nothing to trade the talk ends before the line that hands it over.
+      if (chainActive(player) && !trade(player, index)) endTalk(player);
     };
   }
 

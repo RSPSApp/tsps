@@ -226,16 +226,17 @@ const kegs = (player) => inventory(player).getAmount(core.ItemIdentifiers.KEG_OF
 const hasParts = (player, names = ALL_PARTS) => names.some((name) => holdsNamed(player, name));
 const everyGroup = (player) => PART_GROUPS.every((names) => hasParts(player, names));
 
-/** Only as many kegs as the coin stack can take: nothing is sold for coins that would not arrive. */
+/** Only as many kegs as the coin stack can take: nothing is sold for coins that would not arrive. Whether any was sold. */
 function sellKegs(player, count) {
   const room = Math.floor((MAX_COINS - inventory(player).getAmount(core.ItemIdentifiers.COINS)) / KEG_PRICE);
   const sold = Math.min(count, kegs(player), room);
-  if (sold <= 0) return;
+  if (sold <= 0) return false;
   inventory(player).deleteNumber(core.ItemIdentifiers.KEG_OF_BEER, sold);
   inventory(player).adds(core.ItemIdentifiers.COINS, sold * KEG_PRICE);
+  return true;
 }
 
-/** Each part named goes, and a lobster for each (to the floor if it should not fit). */
+/** Each part named goes, and a lobster for each (to the floor if it should not fit). Whether any was traded. */
 function tradeParts(player, names) {
   const inv = inventory(player);
   let traded = 0;
@@ -246,6 +247,23 @@ function tradeParts(player, names) {
   });
   inv.refreshItems();
   if (traded > 0) QuestRuntime.giveReward(player, core.ItemIdentifiers.LOBSTER, traded);
+  return traded > 0;
+}
+
+/** The talks (`playing`) whose fleece is paid for. */
+const paidTalks = new WeakSet();
+function payForFleece(player, playing) {
+  if (inventory(player).getAmount(core.ItemIdentifiers.COINS) < FLEECE_PRICE || !playing) return false;
+  inventory(player).deleteNumber(core.ItemIdentifiers.COINS, FLEECE_PRICE);
+  paidTalks.add(playing);
+  return true;
+}
+
+/** What does not fit goes on the floor: the coins are already paid. */
+function handOverFleece(player, playing) {
+  if (!playing || !paidTalks.delete(playing)) return false;
+  QuestRuntime.giveReward(player, core.ItemIdentifiers.GOLDEN_FLEECE, 1);
+  return true;
 }
 
 /** Condition text -> answer, for the pages above only. */
@@ -288,13 +306,15 @@ function answerCondition({ player, npcId, text }) {
   return item && ARMOUR_COMPONENTS.includes(item) ? holdsNamed(player, item) : null;
 }
 
-/** Hand-outs by step id: Askeladden's new pet rock, Lalli's fleece for 1,000 coins (Wiki: The Fremennik Trials). */
+/**
+ * Hand-outs by step id: Askeladden's new pet rock, Lalli's fleece for 1,000 coins (Wiki: The Fremennik Trials). One that
+ * answers false found nothing to take any more (the coins, kegs or parts left the pack during the talk): the talk ends there.
+ */
 const ACTIONS = new Map([
   ["JdNEob", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.PET_ROCK, 1)],
   ["8crW88", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.PET_ROCK, 1)],
-  ["-DoHQL", (player) => inventory(player).deleteNumber(core.ItemIdentifiers.COINS, FLEECE_PRICE)],
-  // What does not fit goes on the floor: the coins are already paid (QuestRuntime.giveReward).
-  ["7l2lk5", (player) => QuestRuntime.giveReward(player, core.ItemIdentifiers.GOLDEN_FLEECE, 1)],
+  ["-DoHQL", payForFleece],
+  ["7l2lk5", handOverFleece],
   ["w-VJub", (player) => sellKegs(player, kegs(player))],
   ["Y5BiSE", (player) => tradeParts(player, ALL_PARTS)],
   ["Lg0hW-", (player) => tradeParts(player, PART_GROUPS[0])],
@@ -310,13 +330,13 @@ function handleAction(event) {
   ensurePages();
   if (!FERRYMEN.has(event.playing?.page) && talk.endsAt(event)) return;
   if (event.kind === "message" && SELL_ONE_KEG.has(event.stepId) && event.player && questComplete(event.player)) {
-    sellKegs(event.player, 1);
+    if (!sellKegs(event.player, 1)) event.handled = event.end = true;
     return;
   }
   const act = ACTIONS.get(event.stepId);
   if (!act || !event.player || !pageById.has(event.npcId) || !questComplete(event.player)) return;
   event.handled = true;
-  act(event.player);
+  if (act(event.player, event.playing) === false) event.end = true;
 }
 
 /**

@@ -619,12 +619,8 @@ module.exports = function registerClockTowerQuest(api) {
     if (!hasBlackCogSpace(player)) return;
     const manager = api.getItemOnGroundManager();
     const location = new Location(event.location.x, event.location.y, event.location.z);
-    const groundItem = manager.getGroundItem(
-      player.getUsername(),
-      BLACK_COG_ITEM_ID,
-      location,
-      player.getPrivateArea?.() ?? null
-    );
+    // The cog Take would pick up: the player's own or the spawn, never one they can't see.
+    const groundItem = manager.getOperableGroundItem(player, BLACK_COG_ITEM_ID, location, manager.takeOperation(BLACK_COG_ITEM_ID));
     if (groundItem) openBlackCogBox(player, groundItem);
   }
 

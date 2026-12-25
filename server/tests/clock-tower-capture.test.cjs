@@ -985,6 +985,41 @@ test('the cage gate is the lever\'s: Open from outside stays shut, from inside i
   assert.ok(loc(locId('ctlevera'), 2591, 9661));
 });
 
+test('a bucket of water used on the black cog takes the cog its player sees, not another player\'s left on the same tile', async (t) => {
+  const manager = core.ItemOnGroundManager;
+  const onTile = () => core.World.getItems().filter((item) => item.getItem().getId() === I().BLACK_COG && !item.isPendingRemoval()
+    && item.getPosition().equals(new core.Location(2613, 9639, 0)));
+  for (const mode of [null, 'ironman']) {
+    for (const item of onTile()) manager.deregister(item);
+    const other = fixture(t, [2614, 9640, 0]);
+    const theirs = manager.registerLocation(other.p, new core.Item(I().BLACK_COG, 1), new core.Location(2613, 9639, 0), null, { public: true });
+    t.after(() => { if (onTile().includes(theirs)) manager.deregister(theirs); });
+    const f = fixture(t, [2613, 9640, 0]);
+    if (mode) PM.emitCustomEvent('ironman:set-mode', { player: f.p, mode });
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    const pour = () => f.send({ type: 'item_on_ground', itemId: I().BUCKET_OF_WATER, slot: f.slot(I().BUCKET_OF_WATER), widgetId: 149 << 16,
+      groundItemId: I().BLACK_COG, x: 2613, y: 9639 });
+    await pour();
+    f.step(2);
+    assert.deepEqual([f.read(), onTile()], [null, [theirs]], 'a cog the player can\'t see gets no box');
+
+    const free = spawnOver(theirs);
+    await pour();
+    f.step(2);
+    assert.deepEqual(f.read(), ['box', null, 'You pour water over the cog. It quickly cools down enough to take.']);
+    await f.cont();
+    f.step(2);
+    assert.deepEqual([f.amount(I().BLACK_COG), f.amount(I().BUCKET)], [1, 1]);
+    assert.deepEqual([onTile().includes(free), onTile().includes(theirs)], [false, true]);
+  }
+});
+/** The quest's own black cog, lying on the tile after `other`. */
+function spawnOver(other) {
+  const { ItemOnGround, State } = require('../dist/game/entity/impl/grounditem/ItemOnGround');
+  return core.ItemOnGroundManager.register(new ItemOnGround(State.SEEN_BY_EVERYONE, null, other.getPosition().clone(), new core.Item(I().BLACK_COG, 1), false, -1, null));
+}
+
 test('the black cog: smiths gloves (i) and a jug of water take the water branch (Black cog, Wiki); a cog another player took first is not handed out twice', async (t) => {
   for (const [label, setup, emptied] of [
     ['smiths gloves (i)', (f) => f.p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(I().SMITHS_GLOVES_I_, 1)), null],

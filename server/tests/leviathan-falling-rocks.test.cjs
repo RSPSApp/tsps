@@ -17,6 +17,14 @@ const SHATTERS = [2475, 2476], STAYS = [2477, 2478, 2479, 2480];
 const CROSS = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]];
 /** A rock's ticks in the air, by its graphic's delay (12,065 landings). */
 const FALL = { 20: 6, 50: 7, 80: 8 };
+/** How many shatter in each recorded fall of the awakened boss: rsprox 100, 1751, 788 and 3285. */
+const AWAKENED_COUNTS = [
+  14, 15, 20, 13, 19, 24, 15, 11,
+  18, 26, 26, 17, 21, 21, 16, 18, 14, 15, 32, 19,
+  12, 15, 16, 25, 13, 22, 19, 26, 31, 15, 28,
+  24, 21, 15, 28, 9, 15, 29,
+];
+const asRecorded = (shatter, which) => assert.ok(AWAKENED_COUNTS.includes(shatter), `${which}: ${shatter} that shatter`);
 /** Away from the pool, so nothing bites, and clear of each other's rocks and of the first roar's two beside the boss. */
 const SPOTS = [[2073, 6367], [2073, 6377], [2078, 6380], [2085, 6380], [2090, 6376]];
 
@@ -126,7 +134,7 @@ test("the ordinary boss drops rocks after every volley, and each is heard as it 
   assert.deepEqual(v.seen.heard.sort(), landings(v.seen.rocks));
 });
 
-test("the awakened boss drops its five rocks after every volley too, among as many that shatter, but none beside the player where one lies already", async (t) => {
+test("the awakened boss drops its five rocks after every volley too, among as many that shatter as recorded, but none beside the player where one lies already", async (t) => {
   const v = await fight(t, true);
   let roars = 0;
   for (const spot of SPOTS) {
@@ -134,9 +142,7 @@ test("the awakened boss drops its five rocks after every volley too, among as ma
     assert.deepEqual([...new Set(rocks.map(({ at }) => at))], [roar - (looped ? 1 : 0)], `volley ${++roars}: thrown together`);
     assert.deepEqual(tiles(rocks).filter((tile) => cross(spot).includes(tile)), cross(spot), `volley ${roars}`);
     assert.equal(stay.length, roars === 1 ? 7 : 5, "with the first volley's two beside the boss");
-    // As many as the ordinary boss's (rsprox 100, 788, 1751 and 3285: 35 of 38 falls have 11 to 30).
-    const shatter = rocks.length - stay.length;
-    assert.ok(shatter >= 11 && shatter <= 30, `volley ${roars}: ${shatter} that shatter`);
+    asRecorded(rocks.length - stay.length, `volley ${roars}`);
     v.stand(v.session.tile([2088, 6366]));
     hold(v);
     v.ticks(8);
@@ -164,7 +170,7 @@ for (const awakened of [false, true]) test(`no rock falls where one lies or is o
   assert.equal(roars(), before + 1, "it roars as it enrages");
   const thrown = v.seen.rocks.filter(({ at }) => at > from);
   assert.equal(thrown.filter(({ stays }) => stays).length, 0, "the player's tile, and the awakened boss's four beside it, have theirs coming");
-  assert.ok(thrown.length > 10, "the shattering ones find other tiles");
+  assert.ok(thrown.length >= (awakened ? 9 : 11), "the shattering ones find other tiles");
   hold(v);
   v.ticks(40);
   // rsprox 1751 (12819, 12827, 12837) and 3285 (17983, 17991, 18001): the awakened boss's second fall comes ten ticks after its first.
@@ -195,7 +201,7 @@ async function beforeFall(t, looped) {
   };
   return { v, step, enrage: () => v.boss.setHitpoints(v.boss.getMaxHitpoints() / 5) };
 }
-const oneSet = ({ shatter }) => assert.ok(shatter >= 11 && shatter <= 30, `${shatter} that shatter`);
+const oneSet = ({ shatter }) => asRecorded(shatter, "one set");
 
 test("the awakened boss enraging on the tick a volley ends drops one set of rocks", async (t) => {
   // rsprox 1751, tick 13093: the volley's last orb on 13092, then one rumble, 4 rocks that stay and 32 that shatter.
@@ -237,7 +243,7 @@ for (const awakened of [false, true]) test(`a shattering rock hurts who stood un
     // Between volleys the rocks are cleared, so the arena never fills up; every third one the player steps on late.
     v.session.fight.hazards.clearRubble();
     const rock = shattering(v, v.volley([2088, 6380]).rocks);
-    if (!rock) continue; // 11 to 30 rocks at one of three delays: some roars have no late one away from the bites
+    if (!rock) continue; // 9 to 32 rocks at one of three delays: some roars have no late one away from the bites
     const tile = rock.tile.split(",").map(Number);
     v.under(rock);
     if (!hits.length) v.session.fight.perfect = true; // the volleys' orbs hit too

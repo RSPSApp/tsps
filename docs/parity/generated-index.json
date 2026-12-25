@@ -1158,7 +1158,7 @@
       }
     },
     "Quests/Rag and Bone Man I": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_I",
         "revid": 15432885,
@@ -1166,13 +1166,13 @@
         "latestChangeDate": "2026-11-18"
       },
       "publicArchive": {
-        "query": "text:Rag and Bone Man I",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:Rag and Bone Man I OR varp:714 OR npc:1259 OR npc:1260",
+        "totalHits": 85,
+        "qualifyingHits": 58,
+        "newestQualifyingId": "4260",
+        "newestQualifyingDate": "2026-06-27",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Recruitment Drive": {

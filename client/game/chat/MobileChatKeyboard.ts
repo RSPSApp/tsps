@@ -157,10 +157,13 @@ export class MobileChatKeyboard {
         const input = this.input!;
         const line = this.line();
         if (input.value !== line.text) {
-            const behindCaret = this.typed.letters.slice(input.selectionEnd!);
+            // The caret stays in front of the text it was in front of, unless that was another line's.
+            // Counted from the end: a full line may have refused some of what was put in before it.
+            const behind = input.value.slice(input.selectionEnd!);
+            const isMine = this.typed.letters.slice(-behind.length).every((letter) => letter.line === line);
             input.value = line.text;
-            if (behindCaret.length && behindCaret.every((letter) => letter.line === line)) {
-                const caret = line.text.length - behindCaret.reduce((length, { text }) => length + text.length, 0);
+            if (isMine && line.text.endsWith(behind)) {
+                const caret = line.text.length - behind.length;
                 input.setSelectionRange(caret, caret);
             }
         }

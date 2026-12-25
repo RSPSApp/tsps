@@ -393,6 +393,20 @@ test("a character refused in the middle leaves the caret where it is", () => pho
     assert.deepEqual([line(), field()], ["don't", "don't"]);
 }));
 
+test("the caret stays behind what a full line took of a text put into its middle", () => phoneChat(({ keyboard, vars, edit, frame, field, line }) => {
+    vars.set(5, 2).set(216, 12);
+    keyboard.show("");
+    const input = document.querySelector("input")!;
+    for (const [name, expected, caret] of [["bobsmith12", "bobxysmith12", 5], ["bobsmith1234", "bobsmith1234", 3]] as const) {
+        edit(name);
+        input.value = `bobxyz${name.slice(3)}`;
+        input.setSelectionRange(6, 6);
+        input.dispatchEvent(new window.Event("input"));
+        frame();
+        assert.deepEqual([line(), field(), input.selectionStart], [expected, expected, caret]);
+    }
+}));
+
 test("the phone keyboard starts from the line that is open", () => phoneChat(({ keyboard, vars, edit, line }) => {
     vars.set(335, "half a message");
     keyboard.showFromGesture();
@@ -666,6 +680,20 @@ test("a word typed for another line isn't corrected in a custom interface's sear
     assert.deepEqual([line(), field()], ["ok", "ok"]);
 }));
 
+test("a word isn't corrected in a custom interface's search that has closed and opened again with the same text", () => phoneChat(({ keyboard, search, compose, word, commit, frame, field }) => {
+    keyboard.show();
+    search.text = "";
+    frame();
+    compose("ok");
+    for (const text of [undefined, "ok"]) {
+        search.text = text;
+        frame();
+    }
+    word("oh");
+    commit();
+    assert.deepEqual([search.text, field()], ["ok", "ok"]);
+}));
+
 test("a word that was sent, or whose line was emptied, isn't corrected in the next text", () => phoneChat(({ keyboard, vars, sent, compose, word, commit, enter, frame, field, line }) => {
     keyboard.show();
     compose("book");
@@ -705,6 +733,25 @@ test("a word that goes on in the chat after its prompt closed is one word", () =
     word("loot");
     commit();
     assert.deepEqual([line(), field()], ["t", "t"]);
+}));
+
+test("a letter put in front of a closed prompt's is for the chat only behind one of the chat's", () => phoneChat(({ keyboard, vars, word, commit, frame, field, line }) => {
+    keyboard.show();
+    vars.set(216, 12);
+    for (const [chat, prompt, corrected, expected] of [["o", "ok", "oak", "oa"], ["", "ok", "Ook", ""]]) {
+        vars.set(335, "").set(359, "");
+        frame();
+        if (chat) word(chat);
+        frame();
+        vars.set(5, 2);
+        word(prompt);
+        frame();
+        vars.set(5, 0);
+        frame();
+        word(corrected);
+        commit();
+        assert.deepEqual([line(), field()], [expected, expected]);
+    }
 }));
 
 test("a word changed while a prompt was open isn't corrected in the chat, which still has it as it was", () => phoneChat(({ keyboard, vars, compose, word, commit, frame, field, line }) => {
@@ -769,6 +816,19 @@ test("a search that opens with the unsent message's text is corrected as itself,
     word("hip");
     commit();
     assert.deepEqual([line(), field()], ["p", "p"]);
+}));
+
+test("a search isn't taken for the one before it because it opens with the text that one has", () => phoneChat(({ keyboard, vars, compose, word, commit, field, line }) => {
+    vars.set(335, "half a message").set(11, 1);
+    keyboard.show("");
+    compose("ok");
+    vars.set(11, 0).set(5, 2).set(216, 12);
+    keyboard.show("");
+    vars.set(5, 0).set(190, 1).set(363, "ok");
+    keyboard.show("ok");
+    word("oh");
+    commit();
+    assert.deepEqual([line(), field()], ["ok", "ok"]);
 }));
 
 test("a prompt that opens in the middle of a word gets only the rest of it", () => phoneChat(({ keyboard, vars, compose, word, commit, field, line }) => {

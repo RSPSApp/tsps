@@ -1523,7 +1523,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
-    // Capture HorrorFromTheDeep tick 2396: the scroll's title, the casket's model and these lines.
+    // The scroll's title, the casket's model with its zoom and place, these lines and the jingle ("quest complete 1"):
+    // rsprox.com 5d4fad13f5f447e281cab63cdba12507 tick 15096, and the other three recordings.
+    completionJingleId: 152,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     scrollTitle: "You have survived the Horror from the Deep!",
     xpRewards: [
       { skillId: Skill.STRENGTH.getIndex(), amount: 4662, label: "Strength" },

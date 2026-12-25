@@ -47,10 +47,11 @@ Tick T is the gryphon's attack.
   the Wiki's.
 - The ordinary gryphon's stun uses the Shellbane gryphon's message, sound and spotanim.
 
+The dire gryphon (14859), the superior, has the same special from 40 kg, and throws whoever misses the counter:
+[superior-slayer-monsters.md](superior-slayer-monsters.md#dire-gryphon).
+
 ## Not covered
 
-- The dire gryphon (14859): the same special from 40 kg with its own missed-counter line (Wiki). No
-  recording shows it.
 - The gryphon of Troubled Tortugans (15009) has no knockback: its recording shows none.
 - After a throw live's gryphon waits a tick or two before it follows; ours follows at once. Its next
   attack is on the recorded tick either way.

@@ -6,8 +6,8 @@
  *   5 creature loose, 6 creature convinced, 8 complete. Quest Helper keys on it, and the cache shows
  *   Fenkenstrain (2014 / in the tower 2015), the creature (2016), Rologarth (2017) and the lab table
  *   (5182) by it.
- * - varbit 13715 `creatureoffenkenstrain` (varp 3403 bits 2-5), the quest list's: 0, then 2-7 for
- *   stages 1-6, 9 complete.
+ * - varbit 13715 `creatureoffenkenstrain` (varp 3403 bits 2-5), the quest list's: 0, 1 once the signpost's note
+ *   has started the quest, then 2-7 for stages 1-6, 9 complete.
  * - varp 400, every bit of it the quest's: the parts and the needle and thread handed in, the star in
  *   the memorial, the gardener spoken to, the last grave dug, the three doors unlocked, the bridges and
  *   the gardener showing the way (varbit 185, which swaps the gardener 2013 for his guide 2012).
@@ -40,10 +40,12 @@ module.exports = function createState(api, getQuest) {
     THREADS: [191, 5, 7], // fenk_threads_given
     COFFIN: [192, 8, 8], // fenk_coffin: the star amulet sits in the memorial
     SPOKEN_TO_GARDENER: [193, 9, 9], // fenk_spoken_to_gardener: the amulet's box has been shown
+    WOUND_CLOCK: [195, 11, 11], // fenk_wound_clock: the letter has fallen out of the clock
     DIG_RESULT: [197, 17, 19], // fenk_digresult: the part grave last dug, 1 head .. 4 legs
     UNLOCKED_TOWER: [198, 20, 20], // fenk_unlocked_tower
     UNLOCKED_CAVERN: [199, 21, 21], // fenk_unlocked_cavern
     UNLOCKED_SHED: [200, 22, 22], // fenk_unlocked_shed
+    READ_SIGNPOST: [203, 23, 23], // fenk_read_signpost: the note in Canifis has been answered with Yes
     BRIDGE_NORTH: [4441, 24, 26], // fenk_built_bridge_north
     BRIDGE_SOUTH: [5023, 27, 29], // fenk_built_bridge_south
     GARDENER_DIRECTIONS: [185, 31, 31], // fenk_gardener_directions: the gardener is showing the way
@@ -70,9 +72,12 @@ module.exports = function createState(api, getQuest) {
     return value >= STAGE.COMPLETE ? 8 : value;
   }
 
+  /** The signpost's note starts the quest before the interview does: stage 0 with varbit 203 set (062f9a69 tick 6576). */
+  const readSignpost = (player) => get(player, FIELD.READ_SIGNPOST) === 1;
+
   /** Varbit 13715 (the quest list) for a saved stage. */
-  function questListValue(value) {
-    if (value <= 0) return 0;
+  function questListValue(value, player) {
+    if (value <= 0) return readSignpost(player) ? 1 : 0;
     return value >= STAGE.COMPLETE ? 9 : value + 1;
   }
 
@@ -124,5 +129,5 @@ module.exports = function createState(api, getQuest) {
     for (const key of Object.values(LEGACY)) player.setAttribute(key, 0);
   }
 
-  return { STAGE, FIELD, VARP_FENK_QUEST, VARP_FENK_STATE, stage, questVarp, stateValue: (player) => word(player) | 0, questListValue, get, set, clear, publish, migrate };
+  return { STAGE, FIELD, VARP_FENK_QUEST, VARP_FENK_STATE, stage, questVarp, stateValue: (player) => word(player) | 0, questListValue, readSignpost, get, set, clear, publish, migrate };
 };

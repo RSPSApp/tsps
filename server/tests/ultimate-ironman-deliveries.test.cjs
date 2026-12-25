@@ -47,6 +47,7 @@ function actor(t, mode) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setUsername(`deliver ${mode}`);
+  player.setRegistered(true);
   player.setAttribute("ironman:mode", mode === "none" ? null : mode);
   const messages = [];
   t.mock.method(player, "sendMessage", (text) => { messages.push(text); });

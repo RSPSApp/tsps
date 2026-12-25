@@ -9,8 +9,10 @@ const Supplies = require("./seasonal/Supplies.ChangeOfClaus");
 const Dialogue = require("./seasonal/Dialogue.ChangeOfClaus");
 const Items = require("./seasonal/Items.ChangeOfClaus");
 const Objects = require("./seasonal/Objects.ChangeOfClaus");
+const Pause = require("./seasonal/Pause.ChangeOfClaus");
 const Cutscene = require("./seasonal/Cutscene.ChangeOfClaus");
 const Rewards = require("./seasonal/Rewards.ChangeOfClaus");
+const EventEnding = require("./seasonal/EventEnding");
 const Sync = require("./seasonal/Sync.ChangeOfClaus");
 const { registerArchiveExamines } = require("./seasonal/ArchiveExamines");
 const { examines } = require("./seasonal/data/christmas-2026-scene.json");
@@ -26,6 +28,7 @@ function open(api) {
   close(api);
 }
 function close(api) {
+  Pause.cancelAll();
   Cutscene.cancelAll();
   Dialogue.cancelAll(api);
   Objects.cancelAll(api);
@@ -41,6 +44,7 @@ function calendar(api, event) {
 }
 function leave(event) {
   Dialogue.clear(event);
+  Pause.stop(event);
   Cutscene.stop(event, true);
 }
 
@@ -49,6 +53,7 @@ module.exports = {
   description: "The 2026 Christmas event, A Change of Claus: decorating Varrock with Anti-Santa, the children's presents and the minions' invasion, running only in its calendar window.",
   register(api) {
     api.persistAttribute(Progress.PROGRESS_ATTRIBUTE, Progress.initial());
+    Pause.init(api);
     Cutscene.init(api);
     Objects.init(api);
     api.onCustomEvent("events:active", calendar.bind(null, api));
@@ -71,7 +76,7 @@ module.exports = {
     api.onItemAction("Letter from santa", { Read: Items.readLetter.bind(null, api) });
     for (const colour of ["Red", "Yellow", "Blue"]) api.onItemAction(colour + " christmas present", { "Read-tag": Items.readTag.bind(null, api) });
     api.onCanBankItem(Items.refuseBank.bind(null, api));
-    api.onInterfaceActionClick(Rewards.close.bind(null, api));
+    api.onInterfaceActionClick(EventEnding.close.bind(null, api));
     api.onPlayerLogout(leave);
     api.onPlayerDisconnect(leave);
   },

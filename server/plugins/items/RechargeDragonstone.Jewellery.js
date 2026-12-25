@@ -102,4 +102,4 @@ function castRechargeDragonstone(api, event) {
   player.getSkillManager().addExperiences(core.Skill.MAGIC, EXPERIENCE);
 }
 
-module.exports = { castRechargeDragonstone, RECHARGEABLE };
+module.exports = { castRechargeDragonstone, RECHARGEABLE, SPELL_NAME, LEVEL, EXPERIENCE, RUNES };

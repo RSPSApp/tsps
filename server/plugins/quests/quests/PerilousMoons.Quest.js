@@ -1520,7 +1520,16 @@ module.exports = function registerPerilousMoonsQuest(api) {
           event.after = () => startRitual(player);
         }
         return;
-      case MESSAGE_CRATE_NO_SPACE:
+      case MESSAGE_CRATE_NO_SPACE: {
+        // The Wiki's line lists every number it can say, "[one/two/three/four/five] free space[s]", and a plain message step
+        // sends its own text: the line goes out from here. The number is all the free spaces the crates' contents take, the plain
+        // reading of "you need"; no recording has the line with some room left.
+        event.handled = true;
+        const needed = crateSpaceNeeded(player);
+        const spaces = `${["one", "two", "three", "four", "five"][needed - 1]} free ${needed === 1 ? "space" : "spaces"}`;
+        player.sendMessage(`You don't have enough room to take everything you need from the crates. You need ${spaces}.`);
+        return;
+      }
       case MESSAGE_CRATE_TAKE:
       case MESSAGE_CRATE_TAKE_2:
       case MESSAGE_CRATE_TAKE_3:

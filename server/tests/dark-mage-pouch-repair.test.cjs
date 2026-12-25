@@ -12,6 +12,7 @@ const { test, before, after } = require("node:test");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("dark-mage-pouch-repair");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -114,4 +115,28 @@ test("Talk-to, Can you repair my pouches? repairs them on the captured line (rsp
   assert.ok(h.lines.some((l) => /A simple transfiguration spell/.test(l)), JSON.stringify(h.lines.slice(-6)));
   assert.equal(h.inv.getAmount(MEDIUM_DECAYED), 0);
   assert.equal(h.inv.getAmount(MEDIUM), 1);
+});
+
+test("he repairs nothing and hands out no pouch once the two are parted", async (t) => {
+  const npcs = core.World.getNpcs();
+  t.after(() => { if (!mage.isRegistered()) npcs.add(mage); });
+  for (const option of ["Can you repair my pouches?", "Can I have a new essence pouch?"]) {
+    for (const part of [
+      null,
+      () => npcs.remove(mage),
+      (h) => { h.player.getHitpoints = () => 0; }, // on the very tick of the click: a turn later the chatbox is closed
+      (h) => h.player.moveTo(new core.Location(AT[0], AT[1] + 20, 0)),
+    ]) {
+      const h = harness(t);
+      h.inv.add(new core.Item(MEDIUM_DECAYED, 1), true);
+      await h.option("Talk-to");
+      await h.choose("I need your help with something.");
+      await h.choose(option);
+      part?.(h);
+      await h.readOn(4);
+      const got = option.includes("repair") ? h.inv.getAmount(MEDIUM) : h.inv.getAmount(core.ItemIdentifiers.SMALL_POUCH);
+      assert.equal(got, part ? 0 : 1, `${option} ${part}`);
+      if (!mage.isRegistered()) npcs.add(mage);
+    }
+  }
 });

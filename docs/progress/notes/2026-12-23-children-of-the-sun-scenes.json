@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-23, branch fix/children-of-the-sun-rsprox-parity: the eavesdrop's and the cell's camera shots change with the lines and hold until the scene ends; they used to go back to the player after 19 and 34 ticks, in the middle of the talk. The house's south wall is cut away with the shot inside. The player walks to its window a tile a tick; one with run off stopped a tile short. The cell's gate opens and closes with its sounds, the area's song comes back with the fade in, and the eavesdrop's song breaks off where live's does. Sources: the public recordings in docs/quests/children-of-the-sun/README.md. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/children-of-the-sun-scenes.test.cjs"]
+}

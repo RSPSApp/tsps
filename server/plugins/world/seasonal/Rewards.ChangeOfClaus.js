@@ -4,16 +4,15 @@
 // hat and Christmas cracker, which accounts under 24 hours of play time claim from Anti-Santa later. Finishing also
 // opens every earlier Christmas event's items at Diango, last year's included.
 const Progress = require("./Progress.ChangeOfClaus");
-const { UNLOCKS: PREVIOUS } = require("./Rewards.ChristmasDinner");
+const { UNLOCKS: PREVIOUS, COSMETICS: LAST_YEAR } = require("./Rewards.ChristmasDinner");
+const { UNLOCKED, COLLECT, announceItem } = require("../holidayrewards/Messages.HolidayRewards");
+const EventEnding = require("./EventEnding");
 const { rewards } = require("./data/christmas-2026-scene.json");
 const { STAGE } = Progress;
 const COMPLETION = Progress.BUNDLE;
 const TRADEABLES_COMPLETION = "christmas-2026-tradeables";
 const UNLOCKS = Object.freeze([...PREVIOUS, ...rewards.items]);
-// IF_SETCOLOUR takes packed RGB555: the scroll's dark red title.
-const TITLE_COLOUR = 16 << 10;
 const HOUR_SECONDS = 3600;
-const scrolls = new WeakSet();
 
 function playSeconds(api, player) {
   const request = { player };
@@ -49,8 +48,8 @@ function missingSlots(api, player, list) {
   }
   return missing;
 }
-function grant(api, player, completion, list, unlock = []) {
-  const request = { player, eventKey: Progress.BUNDLE, completion, unlock, rewards: list.map(row => ({ itemId: row.id, amount: row.amount })) };
+function grant(api, player, completion, list, { unlock = [], announce } = {}) {
+  const request = { player, eventKey: Progress.BUNDLE, completion, unlock, announce, rewards: list.map(row => ({ itemId: row.id, amount: row.amount })) };
   api.emitCustomEvent("events:grant-reward", request);
   return request;
 }
@@ -66,14 +65,22 @@ function importClaim(api, { player }) {
   if (state.stage === STAGE.COMPLETE) record(api, player, COMPLETION);
   if (state.tradeableClaimed) record(api, player, TRADEABLES_COMPLETION);
 }
-/** Finishes the event: every reward or none. Returns the rows given, or false. */
+/**
+ * Live's lines as the rewards are given: the ones received, then last year's that only now wait at Diango, in live's order.
+ * The music's own line and the event's follow.
+ */
+function announceRewards(api, player, unlocked) {
+  EventEnding.received(api, player, rewards.items.map(symbol => Progress.itemId(api, symbol)));
+  for (const symbol of [...LAST_YEAR].reverse()) if (unlocked.includes(symbol)) announceItem(api, player, UNLOCKED, Progress.itemId(api, symbol), COLLECT);
+}
+/** Finishes the event: every reward or none. */
 function claim(api, player) {
   if (!player.isRegistered() || player.getHitpoints() <= 0 || Progress.read(player).stage !== STAGE.RETREAT) return false;
   const list = due(api, player), tradeables = list.some(row => !row.cosmetic);
   if (missingSlots(api, player, list) > 0) return false;
   const settle = claimed => Progress.update(api, player, state =>
     state.stage === STAGE.RETREAT && (state.stage = STAGE.COMPLETE, state.tradeableClaimed = claimed, true));
-  const result = grant(api, player, COMPLETION, list, [...UNLOCKS]);
+  const result = grant(api, player, COMPLETION, list, { unlock: [...UNLOCKS], announce: announceRewards.bind(null, api, player) });
   if (!result.granted) {
     // Recorded as finished but the progress says otherwise (a rolled-back save): the rewards are already out.
     if (result.reason === "already-complete") settle(completed(api, player, TRADEABLES_COMPLETION));
@@ -81,10 +88,8 @@ function claim(api, player) {
   }
   settle(tradeables);
   if (tradeables) record(api, player, TRADEABLES_COMPLETION);
-  for (const row of list) if (row.cosmetic) {
-    player.sendMessage("You've received a holiday item: <col=e00a19>" + api.core.CacheDefinitions.getItem(row.id).name);
-  }
-  return list;
+  EventEnding.completed(player, rewards);
+  return true;
 }
 /** Whether a finished player still has the tradeable rewards to collect, now or once they have played enough. */
 function tradeablesOwed(player) {
@@ -101,29 +106,9 @@ function claimTradeables(api, player) {
   return result.granted === true;
 }
 
-function show(api, player) {
-  const cache = api.core.CacheDefinitions, sender = player.getPacketSender();
-  const component = name => cache.getComponentId("eventscroll:" + name);
-  sender.sendInterface(cache.getInterfaceId("eventscroll"));
-  sender.sendString(rewards.title, component("event_title"));
-  sender.sendInterfaceColour(component("event_title"), TITLE_COLOUR);
-  sender.sendString(rewards.scroll.map(name => "- " + name).join("<br>"), component("event_rewards"));
-  sender.sendString(rewards.farewell, component("event_farewell_text"));
-  sender.sendInterfaceModel(component("event_model"), Progress.itemId(api, rewards.model), 10);
-  sender.sendInterfaceModel(component("event_type_model"), Progress.itemId(api, rewards.typeModel), 10);
-  scrolls.add(player);
-}
-function close(api, event) {
-  const { player } = event, cache = api.core.CacheDefinitions;
-  if (!scrolls.has(player) || player.getInterfaceId() !== cache.getInterfaceId("eventscroll") ||
-    event.buttonId !== cache.getComponentId("eventscroll:close_button")) return;
-  event.handled = true;
-  if ((event.opId ?? event.action) !== 1) return;
-  scrolls.delete(player);
-  player.getPacketSender().sendInterfaceRemoval();
-}
+function show(api, player) { EventEnding.show(api, player, rewards); }
 
 module.exports = {
   COMPLETION, TRADEABLES_COMPLETION, UNLOCKS, due, missingSlots, eligibleForTradeables, hoursLeft, tradeablesOwed,
-  importClaim, claim, claimTradeables, show, close,
+  importClaim, claim, claimTradeables, show,
 };

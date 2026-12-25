@@ -168,6 +168,18 @@ test('grant-reward refuses outside the window or when stopped and records nothin
   stop();assert.equal(grant(p).reason,'inactive');
   assert.equal(p.getInventory().getFreeSlots(),28);assert.equal(completed(p),false);
 });
+test('announce runs once the items are in and before the completion is told, with what was still locked',(t)=>{
+  t.mock.method(Date,'now',()=>START+1);start();const p=rewardPlayer(),seen=[],hats=()=>p.getInventory().getAmount(core.ItemIdentifiers.SANTA_HAT);
+  api.onCustomEvent('holiday-rewards:unlock',q=>{if(q.player===p)Object.assign(q,{accepted:p.accepts!==false,added:q.items.slice(1)});});
+  api.onCustomEvent('events:completion-recorded',q=>{if(q.player===p)seen.push(['recorded',q.completion]);});
+  const announce=unlocked=>seen.push(['announce',unlocked,hats(),completed(p)]);
+  assert.equal(grant(p,{unlock:['a','b'],announce}).granted,true);
+  assert.deepEqual(seen,[['announce',['b'],1,true],['recorded','fixture-2026']]);
+  assert.equal(grant(p,{unlock:['a','b'],announce}).granted,false);
+  assert.equal(grant(p,{completion:'fixture-2027',announce}).granted,true);
+  assert.deepEqual(seen.slice(2),[['announce',[],2,true],['recorded','fixture-2027']],'a refused grant announces nothing; one without unlocks has none');
+  p.accepts=false;assert.equal(grant(p,{completion:'fixture-2028',unlock:['a'],announce}).reason,'unlock-refused');assert.equal(seen.length,4);
+});
 test('a full inventory or capped stack keeps the completion and grants nothing',(t)=>{
   t.mock.method(Date,'now',()=>START+1);start();const p=rewardPlayer(),inv=p.getInventory();
   for(let i=0;i<27;i++)inv.setItem(i,new core.Item(core.ItemIdentifiers.LOGS,1));

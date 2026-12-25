@@ -519,10 +519,16 @@ function gameOf(player) {
 
 // ---------------------------------------------------------------- hooks
 
-/** Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby. */
+/**
+ * Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby.
+ * Every death starts here, and only one that begins in a game is the game's.
+ */
 function dyingStarts(event) {
   const game = gameOf(event.player);
-  if (!game) return;
+  if (!game) {
+    dying.delete(event.player);
+    return;
+  }
   dying.set(event.player, game);
   event.announce = false;
 }
@@ -539,8 +545,9 @@ function died(event) {
   game.died(player, killer);
 }
 
+/** A preview (the Items Kept on Death screen) goes by the game alone. */
 function keepItems(event) {
-  if (gameOf(event.player) || dying.has(event.player)) event.shouldDrop = false;
+  if (gameOf(event.player) || !event.preview && dying.has(event.player)) event.shouldDrop = false;
 }
 
 function noExperience(event) {

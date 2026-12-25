@@ -1441,7 +1441,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     else fallen.add(player);
     scenes.travel(player, MOULD_ROOM_LANDING, { arrived: () => {
       if (safe) {
-        player.performAnimation(new Animation(CATLIKE_LANDING_ANIMATION));
+        // It repeats for over a minute by itself; live ends it two ticks in (rsprox.com
+        // 317dacf489ae4a2db13f59e894d3a491, ticks 2160 to 2162).
+        const landing = new Animation(CATLIKE_LANDING_ANIMATION);
+        player.performAnimation(landing);
+        TaskManager.submit(new CountdownTask(player, 2, () => player.cancelOwnedAnimation(landing)));
         return;
       }
       const damage = Math.floor(player.getHitpoints() * share);
@@ -2125,10 +2129,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   /** Kruk's word gets an envoy past the Elder Guard from then on (Wiki, Elder Guard). */
   function mayEnterThroneRoom(player) {
-    // After Monkey Madness II anybody may (Wiki); before it, a monkey with Kruk's word.
+    // After Monkey Madness II anybody may (Wiki); before it, a monkey with Kruk's word. A finished Monkey Madness I
+    // stands for that word: one completed for the player (a league pack, ::quest) never had the talks that set it.
     if (questComplete(player, "monkey_madness_ii")) return true;
     return Boolean(common.form(player)) && wearingSpeakAmulet(player)
-      && (flag(player, KRUK_PERMISSION_ATTRIBUTE) || flag(player, AWOWOGEI_MET_ATTRIBUTE));
+      && (flag(player, KRUK_PERMISSION_ATTRIBUTE) || flag(player, AWOWOGEI_MET_ATTRIBUTE) || questComplete(player, "monkey_madness_i"));
   }
 
   function inThroneRoom(player) {

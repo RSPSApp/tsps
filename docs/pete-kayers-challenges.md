@@ -43,7 +43,7 @@ another player Start is refused with "You can't do that while you're under attac
 arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
 December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
 ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook,
-autocast spell, attack styles, energy, timers, poison and unused Vengeance are held by
+attack styles, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its

@@ -90,12 +90,16 @@ test("shared helpers: edges, tiles, durations, ids", () => {
   assert.ok(Shared.isTitanNpc(12596) && Shared.isTitanNpc(14152) && !Shared.isTitanNpc(2085));
 });
 
-test("blast safe tile: anywhere in the area, or the row farthest from a lone survivor", () => {
+test("blast safe tile: one of the middle three rows, or the row farthest from a lone survivor", () => {
   const both = { branda: fakeTitan(12596), eldric: fakeTitan(14147) };
-  for (let i = 0; i < 50; i++) {
+  const rows = new Set();
+  for (let i = 0; i < 200; i++) {
     const tile = Specials.blastSafeTile(both);
-    assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9564 && tile.y <= 9570);
+    assert.ok(tile.x >= 2909 && tile.x <= 2913);
+    rows.add(tile.y);
   }
+  // 43 of 43 recorded (rsprox 3402 and others); the Wiki has it 2 tiles from one titan or 3 from both.
+  assert.deepEqual([...rows].sort(), [9566, 9567, 9568]);
   const brandaDown = { branda: fakeTitan(12596, 0), eldric: fakeTitan(14147) };
   brandaDown.branda.isRegistered = () => false;
   assert.equal(Specials.blastSafeTile(brandaDown).y, 9570);
@@ -121,7 +125,7 @@ test("blast safe tile: never on a live wall tile, any tile if all covered", () =
     }
   }
   const tile = Specials.blastSafeTile({ branda: fakeTitan(12596), eldric: fakeTitan(14147), rows: covered });
-  assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9564 && tile.y <= 9570);
+  assert.ok(tile.x >= 2909 && tile.x <= 2913 && tile.y >= 9566 && tile.y <= 9568);
 });
 
 test("blast safe tile: steers clear of rows still forming", () => {
@@ -460,9 +464,11 @@ test("join is open only while both titans are fresh", () => {
   assert.equal(joinable({ branda: null, eldric: null }), true);
   assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: fakeTitan(14147, 450) }), true);
   assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: fakeTitan(14147, 449) }), false);
-  const teleported = fakeTitan(12596, 500);
-  teleported.setAttribute(Shared.TELEPORTED_ATTRIBUTE, true);
-  assert.equal(joinable({ branda: teleported, eldric: fakeTitan(14147, 600) }), false);
+  assert.equal(joinable({ branda: fakeTitan(12596, 500), eldric: fakeTitan(14147, 600), teleported: true }), false);
+  // Eldric appears 2 ticks after Branda: a join in between is let in.
+  const entering = Object.assign(fakeTitan(14147, 600), { isRegistered: () => false });
+  assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: entering }), true);
+  assert.equal(joinable({ branda: fakeTitan(12596, 600), eldric: entering, eldricDown: true }), false);
 });
 
 test("a correct spell clears its row tile and the ones either side", () => {

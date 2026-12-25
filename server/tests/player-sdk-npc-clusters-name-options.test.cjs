@@ -22,6 +22,9 @@ test("npcClusters(\"nameOptions\"): only the NPCs of that name that offer the op
     studentNames: sdk.data.server.npcClusters("names", ["student"], here),
     studentPickpocket: sdk.data.server.npcClusters("nameOptions", ["student:pickpocket"], here),
     studentTalk: sdk.data.server.npcClusters("nameOptions", ["student:talk-to"], here),
+    guardById: sdk.data.server.npcClusters("ids", ["3010"], here),
+    studentsByIds: sdk.data.server.npcClusters("ids", ["3634", "3632"], here),
+    noneById: sdk.data.server.npcClusters("ids", ["999999"], here),
     keys: sdk.data.server.npcClusterKeys("nameOptions"),
   }), { maxTicks: 10 });
   const tiles = (clusters) => clusters.map((c) => [c.x, c.y]);
@@ -31,6 +34,9 @@ test("npcClusters(\"nameOptions\"): only the NPCs of that name that offer the op
   assert.deepEqual(tiles(result.guardPickpocket), [[3210, 3382]]);
   assert.deepEqual([tiles(result.studentPickpocket), result.studentNames.length, result.studentTalk.length], [[[3348, 3424]], 2, 2]);
   assert.ok(result.keys.includes("guard:pickpocket") && result.keys.includes("guard:attack"), "keys are name:option");
+  // By id: Varrock's Guard and not the nearer one of the same name; several ids together.
+  assert.deepEqual(tiles(result.guardById), [[3210, 3382]]);
+  assert.deepEqual([result.studentsByIds.length, result.noneById], [2, []]);
   // The cache's own options: Lumbridge's Guard type offers no Pickpocket.
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
   assert.ok(!(CacheDefinitions.getNpc(6709).actions ?? []).includes("Pickpocket"));

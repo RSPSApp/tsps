@@ -196,6 +196,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `league:fragments-changed` | LeagueMode (Fragments) | `{ player }` after Equip, Unequip or Unequip all changes the fragment slots |
 | `cox:completed`, `mess:served`, `pets:morph-unlocked`, `magic:thrall-summoned` | Chambers of Xeric, The Mess, Pets (metamorphic/sanguine dust), Arceuus thralls | `{ player, challenge, solo, ticks, inTime }` per raider of a finished raid; `{ player, dish }` per serving; `{ player, itemId }` (the dust used); `{ player, npcId }` per thrall resurrected. Shattered Relics' tasks read them |
 | `woodcutting:nest-chance`, `woodcutting:nest-drop` | Woodcutting | `{ player, multiplier }`: a bird nest `multiplier` times as likely; `{ player, itemId, handled }` before a nest falls (handled: a listener took it) |
+| `woodcutting:roll-nest` | Woodcutting | `{ player, chance, position }`: rolls a bird nest for a tree another plugin cuts (Animal Magnetism's undead trees), at that chance and on that tile; the two events above apply |
 | `woodcutting:clue-nest` | Woodcutting (clue nests) | `{ player }` after a clue nest, or a scroll box and its empty nest, falls |
 | `farming:open-seed-vault` | Farming (the guild's seed vault) | `{ player, opened }`: the vault's menu from anywhere, behind the Bank PIN as at the guild |
 | `miscellania:rules` | Managing Miscellania | `{ player, ruler, royalTrouble, payMultiplier, outputMultiplier, approval, visiting }`: who rules the kingdom (the quests), what the workers' pay costs, how much they gather (clues as rolled), an approval held fixed, whether a catch-up away from the islands counts as a visit |
@@ -1154,7 +1155,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
   trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and
   the Chaos Druid Tower trap, Rogues' Den lobby safes, Fossil Island underwater searches, the Tombs of Amascut lobby
-  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Hallowed Sepulchre coffins, the Chambers of
+  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Dorgesh-Kaan's wire machine, Hallowed Sepulchre coffins, the Chambers of
   Xeric thieving chests, house robbery searches, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
   safes or rolls inside quests); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
@@ -2794,7 +2795,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
     is no use of it).
   - Crafting runes: a combination rune (Mist, Dust, Mud, Smoke, Steam, Lava), and 200 / 2500 essence
     whatever the rune. That is the new `rc-essence` kind, counting `runecrafting:success`'s `rolls` (a
-    combination craft its `runeAmount`, the essence it bound).
+    combination craft its `bound`, the essence that became runes). `exceptRunes` names runes the task does not
+    take: Demonic Pacts' 2500 says "Aether runes do not work". Its "Craft 100 Aether runes" is a `produce`, and its
+    combination rune can be an aether or a sunfire rune (Wiki).
   - The churn's butter: `produce`.
   - A piece of Crystal armour: CrystalSinging's new `crystal-singing:sung` { itemId, amount }. It is not
     `skills:produced`, which production relics would double.

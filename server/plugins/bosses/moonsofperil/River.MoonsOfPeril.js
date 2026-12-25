@@ -297,6 +297,8 @@ function catchFish(player, spot) {
   const { chance } = require("./Camps.MoonsOfPeril");
   inventory.add(new Item(itemId("RAW_BREAM"), 1), true);
   player.getSkillManager().addExperience(Skill.FISHING, s.xp, true);
+  // `river-fishing:caught` { player, spot }: a bream landed (a Varlamore token).
+  Common.api.emitCustomEvent("river-fishing:caught", { player, spot });
   if (inventory.getFreeSlots() < 1 || Math.random() >= chance(level, s.level, s.extra)) return;
   inventory.add(new Item(itemId("RAW_BREAM"), 1), true);
   const [low, high] = s.extraXp;

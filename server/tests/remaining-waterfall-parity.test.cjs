@@ -181,8 +181,10 @@ const itemOnObject = (p, objectId, itemId, x, y, z = 0) => ({
 const say = (q, p, npcId, text) => {
   const request = { player: p, npcId, text };
   q.emit('npc-dialogue:line', request);
+  request.before?.();
   request.after?.();
 };
+const GIVES_PEBBLE = "Oh that. Yes, have it. It's just some old elven junk I believe.";
 
 function startToPebble(q, p) {
   q.emit('npc-dialogue:hook', { player: p, npcId: NPC.almera, hook: 'quest:waterfall-quest:start' });
@@ -194,6 +196,7 @@ function startToPebble(q, p) {
   q.call('onObjectInteraction', objectEvent(p, ID.golrieCrate, 2548, 9565));
   q.call('onObjectInteraction', objectEvent(p, ID.golrieGate, 2515, 9575));
   q.emit('npc-dialogue:action', { player: p, npcId: NPC.golrie, stepId: '2-d8NO', kind: 'message', handled: false });
+  say(q, p, NPC.golrie, GIVES_PEBBLE);
   q.emit('npc-dialogue:action', { player: p, npcId: NPC.golrie, stepId: '2HNViG', kind: 'message', handled: false });
 }
 
@@ -243,6 +246,7 @@ test('start, raft, Hudon, bookcase, Golrie key and pebble use only normal intera
   assert.equal(p.attributes.get('waterfall-quest:golrie-gate'), 1, 'key unlocks the shared physical door');
 
   q.emit('npc-dialogue:action', { player: p, npcId: NPC.golrie, stepId: '2-d8NO', kind: 'message', handled: false });
+  say(q, p, NPC.golrie, GIVES_PEBBLE);
   assert.equal(p.count(ID.pebble), 1);
   assert.equal(q.quest.getStage(p), STAGE.book, 'the pebble itself does not advance the varp');
   assert.equal(p.attributes.get('waterfall-quest:got-pebble'), 1);
@@ -696,15 +700,12 @@ test('the journal names the pebble once it is held and the scroll matches the ca
   assert.equal(q.quest.scrollTitle, 'You have completed the Waterfall Quest!');
 });
 
-test('closing the downstream message without Continue releases the movement lock', () => {
+test('the downstream message leaves the player free to move', () => {
   const q = register(), p = player({ holdDialogue: true });
   q.call('onObjectInteraction', objectEvent(p, 10283, 2511, 3476));
   q.tick(8);
   assert.ok(p.getLocation().equals(new core.Location(2527, 3413, 0)));
-  assert.equal(p.isMovementBlocked(), true, 'the arrival message still holds the player');
-  p.getDialogueManager().reset();
-  q.tick(1);
-  assert.equal(p.isMovementBlocked(), false, 'dismissing the message unlocks movement');
+  assert.equal(p.isMovementBlocked(), false, 'the arrival message does not hold the player');
 });
 
 test('the key still gates the Baxtorian door when Doors handles it first', () => {
@@ -734,7 +735,8 @@ test('the raised-room door returns to the lower passage instead of swinging', ()
   };
   q.emit('door:toggle', exit);
   assert.equal(exit.handled, true, 'the raised door is not left for Doors to swing');
-  assert.ok(p.getLocation().equals(new core.Location(2566, 9900, 0)), 'Open returns to the lower passage');
+  q.tick(4);
+  assert.ok(p.getLocation().equals(new core.Location(2566, 9901, 0)), 'Open returns to the lower passage');
 
   p.give(ID.baxKey, 1);
   q.quest.setStage(p, STAGE.dungeon);
@@ -743,7 +745,7 @@ test('the raised-room door returns to the lower passage instead of swinging', ()
   };
   q.emit('door:toggle', lower);
   assert.equal(lower.handled, false, 'the lower door still swings');
-  assert.ok(p.getLocation().equals(new core.Location(2566, 9900, 0)), 'the lower door does not teleport');
+  assert.ok(p.getLocation().equals(new core.Location(2566, 9901, 0)), 'the lower door does not teleport');
 
   p.moveTo(new core.Location(2604, 9901, 0));
   const other = {
@@ -751,7 +753,8 @@ test('the raised-room door returns to the lower passage instead of swinging', ()
   };
   q.emit('door:toggle', other);
   assert.equal(other.handled, true, 'the other raised door is not left for Doors to swing');
-  assert.ok(p.getLocation().equals(new core.Location(2566, 9900, 0)));
+  q.tick(4);
+  assert.ok(p.getLocation().equals(new core.Location(2566, 9901, 0)));
 });
 
 test('the inside waterfall door returns to the ledge', () => {
@@ -1139,25 +1142,24 @@ test('statue travel completes through the real 229 messagebox resume handler', (
     player: p, objectId: ID.statue, itemId: ID.amulet, itemSlot: 0, handled: false,
   })[0];
   assert.equal(handled, true);
-  assert.equal(p.isMovementBlocked(), true, 'travel holds movement until the messagebox continue');
+  assert.equal(p.isMovementBlocked(), true, 'travel holds movement until the player lands');
   q.tick(3);
   assert.equal(q.quest.getStage(p), STAGE.amuletPlaced);
   assert.ok(manager.getCurrent() instanceof core.StatementDialogue, 'the follow-up messagebox is managed');
-  assert.equal(p.isMovementBlocked(), true);
+  assert.equal(p.isMovementBlocked(), false);
   assert.equal(manager.handleResume(153 << 16, -1), false, 'interface 153 is not the messagebox control');
-  assert.equal(p.isMovementBlocked(), true);
   const { decodeClientPacket } = require('../dist/net/protocol/ClientProtocol');
   const { ClientPacketId } = require('../dist/net/protocol/NativeClientPackets');
   // Native RESUME_PAUSEBUTTON: opcode 62, childIndex shortAddLE (-1), widgetId int (229 << 16).
   const packet = decodeClientPacket(Buffer.from([ClientPacketId.RESUME_PAUSEBUTTON, 0xff, 0x7f, 0x00, 0xe5, 0x00, 0x00]));
   assert.deepEqual(packet, { type: 'dialogue_continue', childIndex: 0xffff, widgetId: 229 << 16 });
   assert.equal(manager.handleResume(packet.widgetId, packet.childIndex), true, 'real RESUME_PAUSEBUTTON handler on group 229');
-  assert.equal(p.isMovementBlocked(), false, 'normal continue unlocks movement');
+  assert.equal(manager.isActive(), false, 'continue closes the messagebox');
   assert.equal(q.quest.getStage(p), STAGE.amuletPlaced, 'no automatic stage change');
   assert.equal(p.count(ID.amulet), 0, 'the amulet was consumed once');
 });
 
-test('raft travel locks movement until continue and a logout clears the lock', () => {
+test('raft travel locks movement and a logout clears the lock', () => {
   const q = register(), p = player();
   q.quest.setStage(p, STAGE.started);
   q.call('onObjectInteraction', objectEvent(p, ID.raft, 2509, 3493));
@@ -1169,6 +1171,7 @@ test('raft travel locks movement until continue and a logout clears the lock', (
 test('Hudon can still be talked to from the new raft landing at stage 1', () => {
   const q = register(), p = player();
   q.quest.setStage(p, STAGE.started);
+  p.moveTo(new core.Location(2512, 3481, 0));
   const route = { player: p, npcId: NPC.hudon, npcIndex: 1, range: 1 };
   q.call('onNpcRoute', route);
   assert.equal(route.range, 4, 'the landing talks to Hudon without a path to his tile');
@@ -1326,12 +1329,12 @@ test("key 293 opens Golrie's real cell door for ordinary walking, without telepo
   assert.ok(object);
   q.call('onItemOnObject', { ...itemOnObject(p, ID.golrieGate, ID.golrieKey, 2515, 9575), object });
   assert.equal(p.getLocation().getY(), 9576, 'ordinary queue steps cross the doorway');
-  assert.ok(MapObjects.get(1991, new core.Location(2515, 9576, 0), null), 'panel has swung aside');
+  assert.ok(MapObjects.get(1548, new core.Location(2515, 9576, 0), null), 'panel has swung aside');
   assert.ok(MapObjects.get(38848, new core.Location(2515, 9575, 0), null), 'other players remain blocked');
   assert.equal(route().success, false);
   q.tick(2);
   assert.equal(MapObjects.get(1991, new core.Location(2515, 9575, 0), null)?.getFace(), 1);
-  assert.equal(MapObjects.get(1991, new core.Location(2515, 9576, 0), null), null);
+  assert.equal(MapObjects.get(1548, new core.Location(2515, 9576, 0), null), null);
   assert.equal(p.hasFlag('movement:ignore-clipping'), false);
   assert.equal(p.count(ID.golrieKey), 1);
 });

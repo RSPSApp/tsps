@@ -91,6 +91,11 @@ Community-reported completion accepted for scheduling (skip full manual replay).
   - During the fly-past the player hops to plane 2 on the same tile and back the next tick (ticks 3270-3271),
     which takes Ned and Jenkins out of view and back. The crash lands the player at 2849,3238 (tick 3339),
     where they stay until released.
+  - "Clouds surround the ship." opens on the tick of the player's continue, without a continue line, and stays up
+    until Jenkins speaks five ticks later. It used to be closed on the tick it opened. Five public rsprox.com
+    recordings (revision 243, normal worlds) show it: 654dcbf7620f4d91ac9750ce95749130 (ticks 11602-11607),
+    31ae2e183e8f41c5b7bbb6367b949c67 (12751-12756), 16c1d6cf2fa84959841941cf644cad53 (5324-5329),
+    7746f46d78154600ae6a04453de1c1a0 (557-562) and ad3d17b3bc2a41959eb0c3ca0f646ab4 (20055-20060).
   - In the intro the player waits out of shot. Elvarg faces west, seven footsteps sound and she walks five
     tiles. The entrance lands on 2833,9658.
 - **Elvarg** (ticks 3445-3627):

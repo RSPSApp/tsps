@@ -91,6 +91,22 @@ class ActorBlocksTest {
     }
 
     @Test
+    fun `appearance customisation retextures are read and leave the stream aligned`() {
+        // Cape wearpos 1 is bit 1<<(12-1); retexture flag 0x2, two replacements 0->66 and 1->88.
+        val slot = { v: Int -> if (v == 0) listOf(0) else listOf(v shr 8, v and 0xFF) }
+        val slots = (0 until 12).flatMap { slot(0) }
+        val flags = 1 shl 11
+        val custom = listOf(0x2, 2, 0, 0, 66, 1, 0, 88)
+        val bytes = (listOf(0, 0xFF, 0xFF) + slots + slots + List(5) { 0 } + List(14) { 0 } +
+            listOf('A'.code, 0, 3, 0, 32, 0, flags shr 8, flags and 0xFF) + custom +
+            listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0))
+            .map { it.toByte() }.toByteArray()
+        val block = ActorBlocks.appearance(BlockReader(bytes))
+        assertEquals("A", block.name)
+        assertEquals(mapOf(0 to 66, 1 to 88), block.retextures[1])
+    }
+
+    @Test
     fun `the movement flag keeps a temporary walk apart from a placement`() {
         // tsps encodePlayerSync: mask 0x2000 (extended, so 0x80 then 0x20), then byteS(type).
         // 1 is a step forced to walk (Darkness of Hallowvale's washing line, issue 6639): before,

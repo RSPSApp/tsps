@@ -10,20 +10,27 @@
  * Karamja").
  *
  * The last pineapple leaves `pineapple_plant_no_pineapples` (1413), placed bare on these tiles in
- * recordings 75, 549, 1104, 1710 and 1851 (1851 tick 17595: all five Karamja plants bare). The cache
- * gives it Pick too, but no recording shows the answer, so it does nothing here (Ours). In 1710 a bare plant at 2760,3157 went straight back to the full one (1413 at tick 6301,
+ * recordings 75, 549, 1104, 1710 and 1851 (1851 tick 17595: all five Karamja plants bare). Picking it
+ * says "There are no pineapples left on this plant." (Wiki, Pineapple Plant (wild), oldid=15201800). In 1710 a bare plant at 2760,3157 went straight back to the full one (1413 at tick 6301,
  * 1408 at 6334).
  *
- * Ours (nothing times the regrowth): a bare plant is full again REGROW_TICKS after its last pick; a
+ * Ape Atoll's six plants (mm_pineapple_plant_one 4827) hold a single pineapple, which is back five
+ * minutes after the pick (the same Wiki page). Ours: picked like Karamja's, and bare as those are.
+ *
+ * Ours for Karamja's (no recording times the regrowth): a bare plant is full again REGROW_TICKS after its last pick; a
  * part-picked one grows back a stage every REGROW_TICKS; a full pack gets Pickable's "Your
  * inventory is too full to hold any more.".
  */
 const STAGES = [1408, 1409, 1410, 1411, 1412];
 const BARE = 1413;
+/** Ape Atoll's: one pineapple, then bare. */
+const SINGLE = 4827;
 const PICK_TICKS = 1;
 const PICK_SOUND = 2581;
 const REGROW_TICKS = 100;
+const SINGLE_REGROW_TICKS = 500;
 const PICKED = "You pick a pineapple.";
+const NONE_LEFT = "There are no pineapples left on this plant.";
 const FULL = "Your inventory is too full to hold any more.";
 
 let api = null;
@@ -47,7 +54,8 @@ function place(entry, stage) {
 /** One stage back every REGROW_TICKS until full, then the cache's own plant again. */
 function regrow(tile, entry) {
   const { core } = api;
-  entry.task = new core.CountdownTask(entry, REGROW_TICKS, () => {
+  const ticks = entry.base.getId() === SINGLE ? SINGLE_REGROW_TICKS : REGROW_TICKS;
+  entry.task = new core.CountdownTask(entry, ticks, () => {
     // A bare plant comes back full (1710); a part-picked one a stage at a time (1102).
     const back = entry.stage >= STAGES.length ? 0 : entry.stage - 1;
     if (back <= 0) {
@@ -64,7 +72,12 @@ function regrow(tile, entry) {
 
 function pick({ player, object }) {
   const { core } = api;
-  const stage = STAGES.indexOf(object?.getId?.());
+  const id = object?.getId?.();
+  if (id === BARE) {
+    player.sendMessage(NONE_LEFT);
+    return true;
+  }
+  const stage = id === SINGLE ? STAGES.length - 1 : STAGES.indexOf(id);
   if (stage < 0) return false;
   if (player.getInventory().getFreeSlots() <= 0) {
     player.sendMessage(FULL);
@@ -84,7 +97,8 @@ function pick({ player, object }) {
     player.getPacketSender().sendSoundEffect(PICK_SOUND, 1, 0);
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, PICKED);
     player.getInventory().adds(core.ItemIdentifiers.PINEAPPLE, 1);
-    api.emitCustomEvent("world:picked", { player, itemId: core.ItemIdentifiers.PINEAPPLE, plant: "Pineapple Plant" });
+    // Not Ape Atoll's: the leagues' task that listens is "Pick a Pineapple on Karamja".
+    if (id !== SINGLE) api.emitCustomEvent("world:picked", { player, itemId: core.ItemIdentifiers.PINEAPPLE, plant: "Pineapple Plant" });
     if (!plants.has(tile)) plants.set(tile, entry);
     else if (entry.task) entry.task.stop();
     place(entry, stage + 1);
@@ -95,7 +109,7 @@ function pick({ player, object }) {
 
 module.exports = {
   name: "PineapplePlant",
-  description: "Lets players pick Karamja's wild pineapple plants, a stage at a time, as captured; picked plants grow back a stage at a time.",
+  description: "Lets players pick Karamja's wild pineapple plants, a stage at a time, as captured; picked plants grow back a stage at a time. Ape Atoll's hold one pineapple, back after five minutes.",
   members: true,
   _test: { pick, plants, STAGES, PICKED, FULL, REGROW_TICKS },
   register(pluginApi) {

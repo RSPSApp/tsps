@@ -4,7 +4,8 @@ import { ItemIds } from "../../../../util/IdEnums";
 import { PluginManager } from "../../../../plugins/PluginManager";
 
 /**
- * Sinister Offering's bones and their burying experience (Wiki: Sinister Offering's table, 300% a bone). Long and curved
+ * Sinister Offering's bones and their burying experience (Wiki: Sinister Offering's table, 300% a bone). The table leaves
+ * out the bleached bones and the pasty and marinated jogre bones, but their own pages list the spell. Long and curved
  * bones were removed in 2023; wyvern bones are the bones (6812), not their note.
  */
 export const BONE_XP = new Map<number, number>([
@@ -15,6 +16,9 @@ export const BONE_XP = new Map<number, number>([
     [ItemIds.FAYRG_BONES, 84], [ItemIds.LAVA_DRAGON_BONES, 85], [ItemIds.RAURG_BONES, 96],
     [ItemIds.FROST_DRAGON_BONES, 100], [ItemIds.HYDRA_BONES, 110], [ItemIds.DAGANNOTH_BONES, 125],
     [ItemIds.OURG_BONES, 140], [ItemIds.SUPERIOR_DRAGON_BONES, 150],
+    [ItemIds.BLEACHED_BONES, 4.5], [ItemIds.PASTY_JOGRE_BONES, 17], [ItemIds.PASTY_JOGRE_BONES_2, 16],
+    [ItemIds.PASTY_JOGRE_BONES_3, 16], [ItemIds.PASTY_JOGRE_BONES_4, 16], [ItemIds.MARINATED_J_BONES, 18],
+    [ItemIds.MARINATED_J_BONES_2, 17],
 ]);
 
 /** Wiki (Sinister Offering): two prayer points for these, one for every other set. */
@@ -26,7 +30,7 @@ const TWO_POINT_BONES = new Set<number>([
  * Demonic Offering's ashes and their scattering experience (Wiki: Demonic Offering's table, 300% an ash). Eldritch ashes
  * are Akkha's remains from the Tombs of Amascut, not on the table.
  */
-const ASH_XP = new Map<number, number>([
+export const ASH_XP = new Map<number, number>([
     [ItemIds.FIENDISH_ASHES, 10], [ItemIds.VILE_ASHES, 25], [ItemIds.MALICIOUS_ASHES, 65],
     [ItemIds.ABYSSAL_ASHES, 85], [ItemIds.INFERNAL_ASHES, 110],
 ]);

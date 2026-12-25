@@ -38,6 +38,8 @@
  * (68 of 83). No public recording: how fast idle repair decays and the altar's repair
  * thresholds. Those are the TUNABLE constants below.
  */
+const { holdsHammer } = require("../../items/Hammers");
+
 module.exports = function registerShadesOfMorttonQuest(api) {
   const {
     Skill,
@@ -877,7 +879,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function hammerBoost(player) {
     if (held(player, ItemIdentifiers.FLAMTAER_HAMMER)) return FLAMTAER_HAMMER_BOOST;
-    if (held(player, ItemIdentifiers.HAMMER) || held(player, ItemIdentifiers.IMCANDO_HAMMER)) return 0;
+    if (holdsHammer(api.core, player)) return 0;
     return null;
   }
 
@@ -1423,9 +1425,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       { skillId: Skill.CRAFTING.getIndex(), amount: 2000, label: "Crafting" },
       { skillId: Skill.HERBLORE.getIndex(), amount: 2000, label: "Herblore" },
     ],
-    // The scroll and jingle: local 1003264 t1218.
+    // The scroll and jingle: local 1003264 t1218; also rsprox.com ea271680 t407 and 9e40ac5d t149, which have the key's place.
     scrollItemId: ItemIdentifiers.SILVER_KEY_PURPLE,
     scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     completionJingleId: 154,
     buildJournal,
     onReward: grantReward,

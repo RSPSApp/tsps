@@ -47,7 +47,10 @@ const Knights = require("../plugins/npcs/BasiliskKnights.plugin");
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  Knights.register({ core, registerNpcCombatMethodProvider: (ids, ctor, options) => providers.push({ ids, ctor, options }) });
+  Knights.register({
+    core, onCustomEvent() {}, onCanAttack() {},
+    registerNpcCombatMethodProvider: (ids, ctor, options) => providers.push({ ids, ctor, options }),
+  });
 });
 
 const random = Math.random;
@@ -86,8 +89,8 @@ const knightAt = (target, options = {}) => mobile(2453, 10384, 3, { target, ...o
 const besidePlayer = () => mobile(2456, 10385, 1, { player: true });
 
 test("the knight gets its own combat method, one per attack", () => {
-  assert.equal(providers.length, 1);
-  assert.deepEqual(providers[0].ids, [9293]);
+  // The Sentinel's, the second, is superior-slayer-monsters.test.cjs's.
+  assert.deepEqual(providers.map(({ ids }) => ids), [[9293], [9258, 12566]]);
   assert.equal(providers[0].options.singleton, false);
 });
 

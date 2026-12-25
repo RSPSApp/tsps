@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Forsaken Tower",
-  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: Lady Lovakengj's 'Oh. The human is still here.' goes on as her talk after the quest, its menu first, as rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 (ticks 1963 to 1966) and cbed7c4d713e4d48982bcdebf46c57e0 (ticks 2204 to 2208) have it (revision 243, normal worlds); the talk ended there. Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
-}

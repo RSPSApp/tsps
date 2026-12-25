@@ -1,0 +1,15 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the saved stage is live's varp 197 from the metal key to the distracted guard (rsprox.com recording c4d5249a (rev 243)), with live's 3, 6, 7 and 13 that no saved stage had, and older saves are moved to it on login. Verified by server/tests/tourist-trap-saves.test.cjs, server/tests/tourist-trap-native-stages.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Stages.TouristTrap.js",
+    "server/tests/qh728-q115.test.cjs",
+    "server/tests/tourist-trap-camp.test.cjs",
+    "server/tests/tourist-trap-dart.test.cjs",
+    "server/tests/tourist-trap-harness.cjs",
+    "server/tests/tourist-trap-mine-door.test.cjs",
+    "server/tests/tourist-trap-native-stages.test.cjs",
+    "server/tests/tourist-trap-saves.test.cjs"
+  ]
+}

@@ -128,9 +128,15 @@ function harness(name) {
   };
   const h = { api, hooks, events, tasks, areas, combatResolvers, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
-    line(p, npcId, text) { const event = { player: p, npcId, text, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:action', event); return event; },
-    talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant); },
+    line(p, npcId, text, step = { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } }; h.emit('npc-dialogue:line', event); return event; },
+    action(p, npcId, stepId) {
+      // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
+      if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)), {});
+      const event = { player: p, startedOn: p.getLocation().clone(), npcId, step: { id: stepId }, stepId, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } };
+      h.emit('npc-dialogue:action', event);
+      return event;
+    },
+    talk(p, npcId) { const choice = (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant, undefined, null, { scoped: name === 'ChildrenOfTheSun' }); },
     tick(count) { while (count-- > 0) {
       if (h.simulateNpcProcess) core.World.processCycle = (core.World.getProcessCycle() + 1) & 0x7fffffff;
       [...tasks].forEach(task => task.tick());
@@ -161,6 +167,8 @@ function player() {
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1,
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
+    // The chatbox a chain opens is its own, as PacketSender keeps it.
+    getChatboxOwner: () => p.manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (p.manager.getOwner() === owner) p.manager.reset(); },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
@@ -1523,6 +1531,19 @@ test('DOTI reports every cellar clue without an incorrect missing-evidence warni
   assert.ok(!p.log.some(row => row[0] === 'text' && row[2].includes('Are you sure')));
 });
 
+test('DOTI asking either of Patzi and Adala about the murder counts for the pair', () => {
+  for (const [name, npcId] of [['Patzi', N.PATZI], ['Patzi in the villa', N.PATZI_2], ['Adala', N.ADALA]]) {
+    const { h, p, npc } = doti(); h.quest.setStage(p, 21);
+    assert.ok(!p.varbits.get(11234));
+    npc(npcId);
+    h.continueUntil(p, () => p.text === 'Are you blaming Livius for his own murder?');
+    assert.ok(!p.varbits.get(11234), name + ': a talk left before the answer does not count');
+    p.manager.advance();
+    assert.match(p.text, /^Of course not!/);
+    assert.equal(p.varbits.get(11234), 1, name + ' (doti_investigated_patzi, 1695 t6437, with the answer)');
+  }
+});
+
 test('DOTI holds and returns the original inventory and equipment with metadata, across login and repeat visits', () => {
   const { h, p } = doti();
   const container = size => {
@@ -1541,10 +1562,14 @@ test('DOTI holds and returns the original inventory and equipment with metadata,
   h.quest.setStage(p, 12); h.action(p, 13833, '9kVMFj'); h.tick(4);
   assert.equal(h.quest.getStage(p), 14); assert.equal(inventory.getAmount(995), 0);
   assert.ok(p.attrs.get('death-on-the-isle:held-gear'));
+  assert.equal(p.varbits.get(14283), 5, 'holding_inventory_location while the butler holds it (1106 t6102, 1695 t6039)');
   assert.equal(equipment.getItems()[core.Equipment.WEAPON_SLOT].getId(), I.BUTLERS_TRAY_3, 'villa entry equips the captured party tray');
   inventory.adds(29922, 1);
+  p.varbits.delete(14283);
   h.hooks.onPlayerLogout.forEach(fn => fn({ player: p })); h.hooks.onPlayerLogin.forEach(fn => fn({ player: p }));
+  assert.equal(p.varbits.get(14283), 5, 'sent again at login');
   h.action(p, 13833, 'GMJFxO'); h.tick(4);
+  assert.equal(p.varbits.get(14283), 0, 'and 0 once it is handed back (1106 t7067, 1695 t7019)');
   assert.equal(inventory.getItems()[8].getAmount(), 12345);
   assert.deepEqual(equipment.getItems()[3].meta, { charges: 6789 });
   h.action(p, 13833, '9kVMFj'); h.tick(4); assert.equal(inventory.getAmount(29922), 1);
@@ -1897,7 +1922,10 @@ test('COTS delegation walks into the square and stops in the captured formation'
   h.action(p, N.ALINA_2, 'wltzqo');
   assert.equal(h.npcs.length, before, 'the delegation appears behind the fade, not before it');
   h.tick(2); // 1637: the fade at 7759, the delegation at 7761
-  const spawned = h.npcs.slice(before);
+  const arrived = h.npcs.slice(before);
+  // rsprox.com fd0123f7 t137: King Roald's party of four waits at x 3217.
+  const spawned = arrived.filter(npc => npc.x !== 3217);
+  assert.equal(arrived.length - spawned.length, 4, 'the king, Aeonisig Raispher and two guards wait for it');
   assert.equal(spawned.length, 10, 'the delegation is ten NPCs, not just a camera move');
   const byId = new Map(spawned.map(npc => [npc.getId(), npc]));
   const origins = [
@@ -1948,17 +1976,17 @@ test('COTS guards use the captured posts, facings and wander paths', () => {
   const { h, p } = childrenOfTheSun();
   h.quest.setStage(p, 10);
   p.moveTo(new core.Location(3211, 3437, 0));
-  h.line(p, N.SERGEANT_TOBYN, 'Right, we can work with that. Now get to it.');
+  h.line(p, N.SERGEANT_TOBYN, "Alright, I'll get to it.", { player: "Alright, I'll get to it." }).before();
   const guards = h.npcs.filter(npc => [N.GUARD_187, N.GUARD_190, N.GUARD_193, N.GUARD_196,
     N.GUARD_199, N.GUARD_202, N.GUARD_205, N.GUARD_208, N.GUARD_211, N.GUARD_214].includes(npc.getId()));
   assert.equal(guards.length, 10);
   const posts = new Map(guards.map(npc => [npc.getId(), npc]));
   const leaning = posts.get(N.GUARD_196); // 12677, the guard on Lowe's north wall
   assert.deepEqual([leaning.getLocation().getX(), leaning.getLocation().getY()], [3237, 3427]);
-  assert.equal(leaning.face, 6, 'leaning guard faces south, away from the wall');
+  assert.equal(leaning.face, 1, 'leaning guard faces north (rsprox.com fd0123f7 t530)');
   assert.equal(leaning.wanderRadius, 0, 'the leaning guard stays put');
   const patrol = posts.get(N.GUARD_199);
-  assert.ok(patrol.wanderRadius >= 3, 'real guards have a path to walk');
+  assert.equal(patrol.wanderRadius, 2, 'a real guard walks the tiles round his post');
   assert.equal(posts.get(N.GUARD_187).face, 4, 'bandit outside the tent faces east');
   assert.equal(posts.get(N.GUARD_190).face, 7, 'bandit by the news stand faces south-east');
 });

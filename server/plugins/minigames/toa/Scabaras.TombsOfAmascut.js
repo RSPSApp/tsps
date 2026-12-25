@@ -531,7 +531,9 @@ class ScabarasPuzzleRoom extends Raid.Room {
 
   readTablet(player) {
     if (!this.canUse(player, PUZZLE.SUM, "You can't seem to make out the writing. Weird.")) return;
-    player.sendMessage(`The number <col=ff3045>${this.sumGoal}</col> has been hastily chipped into the stone.`);
+    // Live's colour form (`@mes_hl_red@31</col>`, rev 243): the Tombs of Amascut RuneLite plugin reads the target number
+    // from this tag, so an old-style `<col=ff3045>` id leaves its addition-puzzle helper without a goal.
+    player.sendMessage(`The number ${Shared.highlight("red", this.sumGoal)}</col> has been hastily chipped into the stone.`);
     Shared.sound(player, SOUND.TABLET);
   }
 

@@ -84,7 +84,7 @@ function exitArchive({ player }) {
 /** Items stay with the dead until the party wipes (then they go as a death takes them). */
 function keepItemsOnDeath(event) {
   if (raidIn(event.player)) event.shouldDrop = false;
-  else warnOutside(event.player, "items");
+  else if (!event.preview) warnOutside(event.player, "items");
 }
 
 /** Wiki (The Fractured Archive, Death mechanics): "always a dangerous death" for Hardcore Ironmen. */
@@ -182,6 +182,12 @@ function returnAfterLogout({ player }) {
   if (Shared.inArchive(player.getLocation())) player.moveTo(Shared.loc(Shared.TILE.LEAVE));
 }
 
+/** "player:bootstrap-complete" and "gameframe:ready" (Play on the welcome screen): a login's game window is up. */
+function showRaidAfterLogin({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid?.member(player).roomKey) raid.showAfterLogin(player);
+}
+
 /**
  * A logout that no area of the raid sees, as the player still stands in the lobby: a member in the fade into the Archive,
  * or a spectator on the way in. Any other logout has left the raid by now.
@@ -238,6 +244,8 @@ module.exports = function registerRaid(api) {
   api.onPlayerDeath(dieInArchive);
   api.onInterfaceActionClick(spectateClick);
   api.onPlayerLogin(returnAfterLogout);
+  api.onCustomEvent("player:bootstrap-complete", showRaidAfterLogin);
+  api.onCustomEvent("gameframe:ready", showRaidAfterLogin);
   api.onPlayerLogout(leaveOnLogout);
   api.onNpcHitModify(roomModifiesHit);
   api.onNpcBeforeDeath(roomHoldsOn);

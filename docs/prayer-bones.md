@@ -7,8 +7,8 @@
 | Field | Meaning | Source |
 | --- | --- | --- |
 | `xp` | burying experience | each bone's OSRS Wiki page |
-| `restore` | Prayer points given back in the Catacombs of Kourend or with a dragonbone necklace | Wiki, Dragonbone necklace (Catacombs page: bones 1, big bones 2, dragon bones 4) |
-| `bonemeal` | the pot the Ectofuntus grinder fills | Wiki, Bonemeal |
+| `restore` | Prayer points given back in the Catacombs of Kourend or with a dragonbone necklace | Wiki, Dragonbone necklace; Catacombs of Kourend ("bones of any type": bones 1, big bones 2, dragon bones 4). Neither gives a number for the bleached, pasty and marinated bones: 1, as ordinary bones, is ours, and so is the necklace giving it, since both read this field. Burnt jogre bones, long and curved bones and most monkey bones have no number either and are still 0 |
+| `bonemeal` | the pot the Ectofuntus grinder fills; left out for the pasty and marinated jogre bones: the Bonemeal page lists none, though the Pasty jogre bones page shows an Ectofuntus row. The marinated ones get the line of their own page on the Loader | Wiki, Bonemeal |
 | `crush: false` | the bonecrusher leaves it (tertiary drops: long and curved bones) | Wiki, Bonecrusher |
 | `level` | Prayer needed to bury or worship with it (superior dragon bones, 70) | Wiki |
 | `blessed`, `shards` | what the exposed altar at Ralos' Rise blesses it into, and the blessed bone shards a chisel breaks that into ([ralos-rise.md](ralos-rise.md)) | Wiki, Blessed bone shards |
@@ -18,13 +18,21 @@ bonecrusher rewards pass fractional XP to SkillManager, which stores tenths and 
 to the client. Bones give 4.5 XP when buried; hard-diary crushing gives 2.2 XP per bone, and big
 bones give 7.5 XP. Elite-diary crushing gives the full burial reward.
 
-The core's `ArceuusOfferings.BONE_XP` (Sinister Offering, Construction altars) is separate and
-unchanged.
+The core's `ArceuusOfferings.BONE_XP` (Sinister Offering) is a separate list, for the spell's own table on
+the Wiki and the bleached, pasty and marinated bones, whose pages list the spell. The altars at home read
+this file.
 
 Bots and the agent MCP see this file through the player SDK's skill catalogue
 (`sdk.data.server.skillMethods({ skill: "prayer" })`): a Bury row per bone, and from the same rows the Chaos
 altar offerings ([bone-altars.md](bone-altars.md)) and the Ectofuntus bonemeal chain
 ([ectofuntus.md](ectofuntus.md)). A bone or bonemeal added here appears there unchanged.
+
+Each worn piece of the Zealot's robes gives a 1.25% chance, 5% for all four, that a bone buried by hand stays in the
+inventory. It still gives its experience and restore. The [Wiki](https://oldschool.runescape.wiki/w/Zealot%27s_robes)
+counts "burying bones" among what they affect, and leaves out demonic ashes and the bonecrusher's bones. It names no
+message for a saved bone, so none is sent, as at the altars ([bone-altars.md](bone-altars.md)). The list of bones it links
+to also has the bull and giant bones, which can only be buried on the ground, and the five Hopespear's Will bones, which are
+buried from the inventory in Yu'biusk. No source shows the robes saving one of those, and here they don't.
 
 Burying inside the level-38 Wilderness Chaos Temple church asks first
 ([bone-altars.md](bone-altars.md)). A confirmed bury, and a bury anywhere else, sends
@@ -174,10 +182,7 @@ in use; the rsprox.net index only lists it in a bank):
 
 ## Not built
 
-- Configure-Charges on a banked bonecrusher necklace (the bonecrusher has it).
 - Bones placed in the inventory by Hunter creatures (the Wiki says the bonecrusher takes them).
-- The Zealot's robes' chance to save bones and bonemeal (only the Chaos Temple altar has it;
-  docs/bone-altars.md).
 - The message for burying superior dragon bones below 70 Prayer is ours: "You need a Prayer level
   of 70 to bury these bones."
 
@@ -199,8 +204,8 @@ Checked against [Bonecrusher](https://oldschool.runescape.wiki/w/Bonecrusher),
   withdraw or charge the item immediately. Withdrawal adds charges using banked ecto-tokens,
   bounded by available supplies and the cap; zero disables the setting. Tokens add 25 charges
   each, so a target between token boundaries rounds up to the next token. Pending prompts
-  reject moved items and closed banks. Prompt wording and token-boundary rounding have no
-  capture comparison; the Wiki establishes automatic top-up and the conversion rate.
+  reject moved items and closed banks. The bonecrusher necklace has the option too, and both use live's
+  shared prompt and shortfall line ([bank-configure-charges.md](bank-configure-charges.md)).
 - The shared bone-award function no longer rounds rewards up to whole XP. SkillManager has
   retained tenths since the fractional-XP change, while this plugin still used its older whole-XP
   assumption. This corrects crushing and ordinary burial through the same award path, without

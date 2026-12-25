@@ -11,6 +11,8 @@ const { END, npcSays, playerSays, run, pick } = S;
 
 const THIEVING_XP = 8;
 const POCKET_LEVEL = 30;
+/** The Wiki's Rocky page: the pet's base chance a pocket. */
+const PET_BASE = 257211;
 const PICK_TICKS = 3; // the click at t1894, the pocket at t1897
 const CAUGHT_SAYS = 2; // t1927
 const CAUGHT_THREATENS = 4; // t1929
@@ -98,6 +100,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     // 3, 5 and 5 coins in the recording, always 5 on the Wiki.
     player.getInventory().adds(ids.ITEM.COINS, 5);
     if (!out) player.getSkillManager().addExperiences(core.Skill.THIEVING, THIEVING_XP);
+    api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: PET_BASE, handled: false });
     if (out) return void state.advance(player, STAGE.KNOCKED_OUT, STAGE.POCKET_THREE);
     if (state.advance(player, STAGE.DISTRACTED, STAGE.POCKET_TWO)) player.getPacketSender().clearHintArrow();
     else state.advance(player, STAGE.POCKET_JOB, STAGE.POCKET_ONE);

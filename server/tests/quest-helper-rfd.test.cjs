@@ -56,6 +56,27 @@ test('renderer only reads its whitelist and is restart-safe; hidden Dave recipe 
  assert.ok(a.reads.every(k=>OWNED_ATTRIBUTES.includes(k)),a.reads.join(','));assert.ok(!a.reads.includes('recipe-for-disaster:evil-dave-recipe'));
  assert.throws(()=>createRfdRenderer({core:{...core,ItemIdentifiers:{}},getQuests:()=>[]}),/identifier/i);
 });
+test('the Evil Dave steps highlight the Dave who stands in the Edgeville basement',()=>{
+ const spawn=require('../data/definitions/npc-spawns.json').find(row=>row.name==='Evil Dave'&&row.y===9890);
+ for(const [state,inventory] of [[0,{}],[3,{}],[3,{SPICY_STEW:1}]]){
+  const {id,targets}=step({attrs:{'evil-dave-state':state},inventory},'EVIL_DAVE');
+  assert.ok(targets.some(target=>target.kind==='npc'&&(target.ids??[target.id]).includes(spawn.id)),id);
+ }
+});
+test('the Lumbridge Guide and Skrach parts begin with Aris, who has to be asked before Traiborn and Rantz help',()=>{
+ for(const[part,before,after,started]of[
+  ['LUMBRIDGE_GUIDE','guide-aris','guide-enchant',[{'guide-stage':1},{'guide-state':1}]],
+  ['SKRACH_UGLOGWEE','skrach-aris','skrach-rantz',[{'skrach-progress':10},{'skrach-stage':10}]],
+ ]){
+  const first=step({location:[1861,5341,0]},part);assert.equal(first.id,before);
+  if(part==='SKRACH_UGLOGWEE')assert.deepEqual(first.dialogueChoices.map(choice=>choice.text),[
+   "Yes, I'm sure I can get some Jubbly Chompy.",
+   "Oh Ok then, I guess I'll talk to Rantz.",
+  ]);
+  assert.ok(first.targets.some(target=>target.kind==='object'&&target.x>=1855&&target.x<=1870),part);
+  for(const attrs of started)assert.equal(step({attrs},part).id,after,JSON.stringify(attrs));
+ }
+});
 test('opening ingredients and dirty blast use actual item-on-item progression',()=>{
  assert.match(step({stage:1,inventory:{FRUIT_BLAST:1,ASHES:1}},'START').id,/dirty-blast/);
  assert.match(step({stage:1,inventory:{DIRTY_BLAST:1,EYE_OF_NEWT:1,GREENMANS_ALE:1,ROTTEN_TOMATO:1}},'START').id,/handover/);
@@ -102,7 +123,7 @@ test('Dave uses actual talk/recipe-known/taste-approved flags and consumed accep
  assert.match(step({attrs:{'evil-dave-state':7},inventory:{SPICY_STEW:1}},'EVIL_DAVE').id,/rescue/);
 });
 test('Skrach covers all persisted boat bits and inventory-driven hunting/cooking',()=>{
- for(const[bits,id]of[[0,'skrach-rantz'],[1,'skrach-tree'],[3,'skrach-hollow'],[7,'skrach-chompy'],[23,'skrach-return'],[31,'skrach-bellows']])assert.equal(step({attrs:{'skrach-state':bits}},'SKRACH_UGLOGWEE').id,id);
+ for(const[bits,id]of[[1,'skrach-tree'],[3,'skrach-hollow'],[7,'skrach-chompy'],[23,'skrach-return'],[31,'skrach-bellows']])assert.equal(step({attrs:{'skrach-state':bits}},'SKRACH_UGLOGWEE').id,id);
  for(const[item,id]of[['SKEWERED_CHOMPY','skrach-cook-chompy'],['BALLOON_TOAD','skrach-drop'],['BLOATED_TOAD','skrach-balloon'],['RAW_JUBBLY','skrach-cook-jubbly']])assert.equal(step({attrs:{'skrach-state':31},inventory:{[item]:1}},'SKRACH_UGLOGWEE').id,id);
  // #6281: the jubbly cooks on the map's one spit-roast, the multiloc 6895 at 2630,2990.
  const roast=step({attrs:{'skrach-state':31},inventory:{RAW_JUBBLY:1}},'SKRACH_UGLOGWEE').targets.find(t=>t.kind==='object');
@@ -210,7 +231,7 @@ test('factory resolves quest handles at evaluation after plugin registration com
  available=[{key:'recipe_for_disaster',getStage:()=>5,isComplete:()=>true}];assert.equal(render(f.request,f.player).status,'complete');
 });
 test('hidden stale quiz widgets cannot override the live ingredient task',()=>{
- assert.equal(step({snapshot:{widgets:[{id:1,hidden:true,text:'How many types of rune were there?'}]}},'LUMBRIDGE_GUIDE').id,'guide-enchant');
+ assert.equal(step({attrs:{'guide-stage':1},snapshot:{widgets:[{id:1,hidden:true,text:'How many types of rune were there?'}]}},'LUMBRIDGE_GUIDE').id,'guide-enchant');
 });
 
 

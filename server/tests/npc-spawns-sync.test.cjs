@@ -226,6 +226,29 @@ test("the actual CLI leaves out the Wiki's surface pin for ghostly Azzanadra (np
   assert.match(output, /to add: 0/);
 });
 
+test("the actual CLI leaves out the Wiki's fishing spot pins, which mark tiles and not spots (npc-spawn-sync.json)", t => {
+  const fs = require('node:fs'), os = require('node:os'), cp = require('node:child_process');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-spawn-fishing-'));
+  assert.equal(path.dirname(temp), path.resolve(os.tmpdir()));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  // Drumstick Isle's Cage/Harpoon tiles, as the Wiki's LocLine has them: live has two spots of type 15086 there.
+  const wiki = { loclines: [{ page_name: 'Fishing spot (cage, harpoon)', plane: 0, mapid: 0,
+    coordinates: ['x:2131,y:3542', 'x:2139,y:3536', 'x:2140,y:3536', 'x:2135,y:3537', 'x:2130,y:3546'] }],
+    monsters: [], npcs: [{ page_name: 'Fishing spot (cage, harpoon)', npc_id: ['1510', '15086'] }], npcMaps: {}, locLineText: {} };
+  const source = '[\n  {"level":0,"name":"Fishing spot","x":2900,"y":3100,"id":1510}\n]\n';
+  const file = path.join(temp, 'spawns.json'), wikiFile = path.join(temp, 'wiki.json');
+  fs.writeFileSync(file, source); fs.writeFileSync(wikiFile, JSON.stringify(wiki));
+  const output = cp.execFileSync(process.execPath, [require.resolve('ts-node/dist/bin.js'),
+    'scripts/sync-npc-spawns.ts', '--spawns', file, '--wiki', wikiFile,
+    '--box', '2112,3520,2175,3583,0', '--write'], {
+    cwd: path.resolve(__dirname, '..'), encoding: 'utf8',
+    env: { ...process.env, TS_NODE_COMPILER_OPTIONS: '{"target":"es2020"}' },
+  });
+  assert.equal(fs.readFileSync(file, 'utf8'), source, 'nothing added');
+  assert.match(output, /to add: 0/);
+  assert.match(output, /5 left out \[Fishing spots\]/);
+});
+
 test("reads the Wiki's coordinate forms", () => {
   assert.deepEqual(parsePoint('x:2580,y:8589'), { x: 2580, y: 8589 });
   assert.deepEqual(parsePoint('2615,8625'), { x: 2615, y: 8625 });
@@ -328,7 +351,8 @@ test('Wyrmscraig spawns come from the Wiki, with ids in the cache and their drop
 test('Varlamore spawns come from the Wiki, without the NPCs plugins spawn themselves', () => {
   const spawns = require('../data/definitions/npc-spawns.json');
   const varlamore = spawns.filter((spawn) => spawn.source === 'wiki' && inBoxes(spawn, [parseBox('1024,2752,1919,3455')]));
-  assert.ok(varlamore.length >= 2300, `${varlamore.length} Varlamore spawns`);
+  // 2,391 were added; rows a recording has corrected since carry its number instead.
+  assert.ok(varlamore.length >= 2250, `${varlamore.length} Varlamore spawns`);
   for (const name of ['Citizen', 'Guard', 'Knight of Varlamore', 'Capybara']) assert.ok(varlamore.some((spawn) => spawn.name === name), name);
   // The Gemstone Crab plugin spawns its crab; the Colosseum run spawns Sol Heredit.
   assert.deepEqual(varlamore.filter((spawn) => ['Gemstone Crab', 'Sol Heredit'].includes(spawn.name)), []);

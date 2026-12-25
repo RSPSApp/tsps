@@ -108,7 +108,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Monk's Friend](monks-friend/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [Monkey Madness I](monkey-madness-i/README.md) | 🔁 needs recheck | 2026-12-17 | agent | claude-opus-5-5 | 5 |
 | [Monkey Madness II](monkey-madness-ii/README.md) | untested |  |  |  |  |
-| Mountain Daughter | untested |  |  |  |  |
+| [Mountain Daughter](mountain-daughter/README.md) | untested |  |  |  | 4 |
 | [Mourning's End Part I](mournings-end-part-i/README.md) | untested |  |  |  |  |
 | Mourning's End Part II | untested |  |  |  |  |
 | [Mudfoot's Big Adventure](mudfoots-big-adventure/README.md) | untested |  |  |  |  |

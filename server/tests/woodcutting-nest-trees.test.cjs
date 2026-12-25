@@ -41,7 +41,7 @@ function chopper(t, { nests = true } = {}) {
   const wins = nests ? /rollLog|maybeDropBirdNest|rollBirdNestId/ : /rollLog/;
   t.mock.method(Math, 'random', () => wins.test(new Error().stack) ? 0 : 0.999);
   const dropped = [];
-  t.mock.method(core.ItemOnGroundManager, 'registers', (_player, item) => { dropped.push(item.getId()); });
+  t.mock.method(core.ItemOnGroundManager, 'registerLocation', (_player, item) => { dropped.push(item.getId()); });
   const sent = { messages: [], spam: [], scripts: [], xp: 0 };
   const sender = p.getPacketSender();
   const message = sender.sendMessage.bind(sender), typed = sender.sendTypedMessage.bind(sender), script = sender.sendClientScript.bind(sender);

@@ -10,6 +10,8 @@
  * into 100 of them. The messages are this server's own: no capture or Wiki line gives them.
  */
 
+const BankCharges = require("./BankCharges");
+
 const CHARGES_META_KEY = "pendant-of-ates:charges";
 const STATUES_ATTRIBUTE = "pendant-of-ates:statues";
 const MAX_CHARGES = 1000;
@@ -221,10 +223,16 @@ function dismantle({ player, item, slot }) {
   player.sendMessage(`You dismantle the pendant and get ${plural(DISMANTLE_TEARS, "frozen tear")}.`);
 }
 
+const BANK_CHARGES = {
+  group: 4364, attribute: "bank-charges:pendant-of-ates", max: MAX_CHARGES, materials: [["FROZEN_TEAR", 1]],
+  read: charges, write: (item, count, player) => setCharges(player, item, count),
+};
+
 function attach(pluginApi) {
   init(pluginApi);
   pluginApi.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   pluginApi.persistAttribute(STATUES_ATTRIBUTE, 0);
+  BankCharges.register(pluginApi, BANK_CHARGES);
   pluginApi.onPlayerLogin(sendStatues);
   pluginApi.onCustomEvent("death-on-the-isle:statue-activated", ({ player }) => countStatues(player));
   pluginApi.onObjectInteraction("Statue", { Activate: activateStatue });

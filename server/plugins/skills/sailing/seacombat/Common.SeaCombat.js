@@ -53,8 +53,15 @@ for (const creature of DATA.creatures) {
   creatures.set(creature.npc, creature);
   corpses.set(creature.dead, creature);
 }
-const ballsByItem = new Map(DATA.cannonballs.map((ball) => [ball.item, ball]));
-const ballsByType = new Map(DATA.cannonballs.map((ball) => [ball.type, ball]));
+/** Every cannonball with its `tier`, the type of the plain one: a chainshot or incendiary one is fired like the one it's made `of`. */
+const cannonballs = DATA.cannonballs.map((ball) => {
+  const { accuracy, strength, type: tier } = DATA.cannonballs.find((plain) => plain.type === (ball.of ?? ball.type));
+  return { ...ball, accuracy, strength, tier };
+});
+const ballsByItem = new Map(cannonballs.map((ball) => [ball.item, ball]));
+const ballsByType = new Map(cannonballs.map((ball) => [ball.type, ball]));
+/** The order a cannon picks from: the highest tier first (Wiki), a plain cannonball before the others of its tier (ours). */
+const ballsByTier = [...cannonballs].sort((a, b) => b.tier - a.tier || a.type - b.type);
 
 let core;
 let pluginApi;
@@ -211,6 +218,7 @@ module.exports = {
   corpseOf,
   ballByItem,
   ballByType,
+  ballsByTier,
   cannonsByLoc,
   cannonAt,
   ownBoat,

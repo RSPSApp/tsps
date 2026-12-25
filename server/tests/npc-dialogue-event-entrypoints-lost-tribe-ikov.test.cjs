@@ -739,6 +739,15 @@ async function touristTerminal(f, text) {
   assert.equal(current.getNpcId(), core.NpcIdentifiers.MINE_CART_DRIVER);
   assert.equal(f.player.getPacketSender().isChatboxInterface(231), true);
 }
+/** The driver has agreed: stage 25 stays until the ride is over, and Search opens the climb on (the ride is in tourist-trap-ana). */
+function touristMayRide(f) {
+  assert.equal(f.stage(), 25);
+  assert.equal(f.player.getAttribute('the-tourist-trap:driver-agreed'), true);
+  const { beforeSearch } = f.search();
+  assert.ok(f.player.getDialogueManager().getCurrent() || MultiChatboxPrompt.getPending(f.player), 'Search offers the ride');
+  assert.equal(f.stage(), 25);
+  assert.ok(f.player.getLocation().equals(beforeSearch));
+}
 const RIOT_LINE = "Oh, right... Okay, you'd better jump in the cart then! Quickly!";
 const BRIBE_LINE = 'Okay, get in the back of the cart then!';
 
@@ -760,12 +769,8 @@ test('Tourist Trap driver: the full riot dialogue permits the actual cart search
   await touristTerminal(f, RIOT_LINE);
   assert.equal(f.stage(), 25, 'the accepting line has not yet been continued');
   await nextLine(f);
-  assert.equal(f.stage(), 26);
   assert.equal(f.coins(), 127);
-  f.search();
-  assert.equal(f.stage(), 27);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()], [3304, 3112, 0]);
-  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ANA_IN_A_BARREL), 1);
+  touristMayRide(f);
 });
 
 test('Tourist Trap driver: a 100-coin agreement is charged once and permits escape', async t => {
@@ -776,19 +781,13 @@ test('Tourist Trap driver: a 100-coin agreement is charged once and permits esca
   await touristTerminal(f, BRIBE_LINE);
   assert.equal(f.coins(), 200, 'payment is held until the accepting line is continued');
   await nextLine(f);
-  assert.equal(f.stage(), 26);
   assert.equal(f.coins(), 100, 'the driver takes exactly 100');
   f.player.closeInterruptibleInterfaces();
-  await touristJokes(f);
-  await touristChoose(f, "There's ten gold in it for you if you leave now - no questions asked.");
-  await touristChoose(f, 'A hundred it is!');
-  await touristTerminal(f, BRIBE_LINE);
+  assert.equal(f.talk(), true);
+  await touristTerminal(f, "Hurry up, get in the cart or I'll go without you!");
   await nextLine(f);
-  assert.equal(f.coins(), 100, 'a second accepting conversation cannot debit again');
-  f.search();
-  assert.equal(f.stage(), 27);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()], [3304, 3112, 0]);
-  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ANA_IN_A_BARREL), 1);
+  assert.equal(f.coins(), 100, 'a second talk cannot debit again');
+  touristMayRide(f);
 });
 
 test('Tourist Trap driver: insufficient coins cannot unlock or debit the cart', async t => {
@@ -861,10 +860,8 @@ test('Tourist Trap driver: exactly 100 coins reaches the bribe acceptance branch
   await touristTerminal(f, BRIBE_LINE);
   assert.equal(f.coins(), 100);
   await nextLine(f);
-  assert.equal(f.stage(), 26);
   assert.equal(f.coins(), 0);
-  f.search();
-  assert.equal(f.stage(), 27);
+  touristMayRide(f);
 });
 
 // Temple of Ikov issue4834 original10: retained Wiki transcript distinguishes

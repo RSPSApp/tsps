@@ -286,6 +286,14 @@ function combatSpellObject(name) {
   return tables.byName.get(name) ?? null;
 }
 
+/** The game's teleport spell of that name ("Varrock Teleport"; the standard and Ancient spellbooks), in the shape of a combat spell's costs. */
+function teleportSpellObject(name) {
+  const key = String(name ?? "").trim().toLowerCase();
+  const found = require("../runtime/Queries.PlayerSdk").coreApi().SpellTeleports?.getTeleportDestinations().find((spell) => spell.name === key);
+  if (!found) return null;
+  return { getSpellbook: () => found.spellbook, levelRequired: () => found.level, itemsRequired: () => found.runes, equipmentRequired: () => [] };
+}
+
 /** A game combat spell object's name (the SDK's use). */
 function combatSpellNameOf(spell) {
   gameData();
@@ -310,7 +318,7 @@ function gameData() {
 }
 
 module.exports = {
-  gameData, STYLES, combatSpellObject, combatSpellNameOf,
+  gameData, STYLES, combatSpellObject, teleportSpellObject, combatSpellNameOf,
   /** Every combat spell's name, as combatSpellObject knows them. */
   combatSpellNames: () => { gameData(); return [...tables.byName.keys()]; }, weaponInterfaceName, spellbookName, specialRecord, styleName,
 };

@@ -915,9 +915,6 @@ module.exports = function registerPorcineOfInterestQuest(api) {
         if (quest.getStage(player) >= STAGE_BOUNTY_COLLECTED && !quest.isComplete(player)) {
           event.end = true; // Her chatbox closes and the scroll opens on this tick; the offer follows the scroll.
           afterScroll.add(player);
-          // Refilled on the scroll's tick in all five recordings (f63dde9689ae49f994b8686b3d13c38a t7423).
-          player.setRunEnergy(100);
-          player.getPacketSender().sendRunEnergy();
           quest.complete(player);
         }
         return;

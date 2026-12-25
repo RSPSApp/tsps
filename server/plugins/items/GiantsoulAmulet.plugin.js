@@ -11,6 +11,8 @@
  * amulet's, which it doesn't give.
  */
 
+const BankCharges = require("./BankCharges");
+
 const MAX_CHARGES = 16000;
 const CHARGES_META_KEY = "giantsoul-amulet:charges";
 const WILDERNESS_LEVEL = 20;
@@ -191,6 +193,11 @@ function describeTeleports({ list }) {
     key: destination.label, name: destination.label, tile: [...destination.tile] });
 }
 
+const BANK_CHARGES = {
+  group: 4363, attribute: "bank-charges:giantsoul-amulet", max: MAX_CHARGES, materials: [["BIG_BONES", 1], ["LAW_RUNE", 1]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
+};
+
 module.exports = {
   name: "GiantsoulAmulet",
   description: "Charges the giantsoul amulet with big bones and law runes and teleports to Bryophyta's, Obor's or the Royal Titans' lairs, one charge each.",
@@ -201,6 +208,7 @@ module.exports = {
     api.onItemAction(itemAction);
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     api.onItemOnItem(chargeWithItems);
+    BankCharges.register(api, BANK_CHARGES);
   },
   CHARGES_META_KEY,
   MAX_CHARGES,

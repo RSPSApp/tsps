@@ -199,16 +199,17 @@ class ActionsActionsSkilling {
   /**
    * In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc
    * {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there.
+   * `option` "Upgrade" on a standing piece makes the next one from it (a furniture row's `at.upgrades`).
    */
-  async buildFurniture(space, slot, { timeoutTicks = 20 } = {}) {
+  async buildFurniture(space, slot, { option = "Build", timeoutTicks = 20 } = {}) {
     const group = this.sdk.data.cache.interface("poh_furniture_creation");
-    const spot = this._loc(space, "Build");
-    if (!spot || group == null) return fail("no_space", `No ${space} to build on nearby`);
+    const spot = this._loc(space, option);
+    if (!spot || group == null) return fail("no_space", `No ${space?.name ?? space} to ${option === "Build" ? "build on" : option.toLowerCase()} nearby`);
     // Spaces share tiles (a chair space on a rug space): the piece is a loc the tile did not have before.
     const at = (loc) => loc.x === spot.x && loc.y === spot.y && loc.z === spot.z;
     const had = new Set(this.sdk.client.read.getNearbyLocs().filter(at).map((loc) => loc.id));
     const since = this._chatSerial();
-    this.sdk.client.write.interactLoc(spot.x, spot.y, spot.id, "Build");
+    this.sdk.client.write.interactLoc(spot.x, spot.y, spot.id, option);
     let opened;
     try {
       opened = await this.sdk.client.actions.waitForCondition((sdk) => sdk.client.read.isInterfaceOpen(group) || (this._cantReach(since) ? CANT_REACH : null), timeoutTicks);

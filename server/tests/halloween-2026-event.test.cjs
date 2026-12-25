@@ -858,7 +858,7 @@ test("the end of the event says and shows what live does", async t => {
     : core.CacheDefinitions.getComponentId("eventscroll:event_model") === uid ? "model" : "typeModel";
   t.mock.method(sender, "sendJingle", jingle => { sent.jingle = jingle; return sender; });
   t.mock.method(sender, "sendInterfaceColour", (uid, colour) => { sent[part(uid)] = colour; return sender; });
-  t.mock.method(sender, "sendItemOnInterfaces", (uid, item, zoom) => { sent[part(uid)] = [item, zoom]; return sender; });
+  t.mock.method(sender, "sendItemOnInterfaces", (uid, item, amount) => { sent[part(uid)] = [item, amount]; return sender; });
   await talk(f);
   const red = text => `<col=ef1020>${text}</col>`;
   assert.deepEqual(f.messages.filter(message => !message.startsWith("You have unlocked a new music track")), [

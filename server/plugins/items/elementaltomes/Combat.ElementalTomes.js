@@ -56,7 +56,8 @@ function hitBounds(request) {
   if (!request.attacker?.isPlayer?.()) return;
   const state = snapshot(request);
   if (!matching(request.attacker,request.spell,state)) return;
-  const beforeTome = request.maxHit;
+  // Sunfire runes take their minimum from the maximum before the tome as well (SunfireRunes.plugin.js), whichever runs first.
+  const beforeTome = request.beforeTome = request.maxHit;
   if (state.searing) request.minHit = Math.max(request.minHit,Math.floor(beforeTome/10));
   const pvp = request.target?.isPlayer?.() === true;
   const percent = pvp && state.element === 'fire' ? 50 : pvp && state.element === 'water' ? 20 : 10;

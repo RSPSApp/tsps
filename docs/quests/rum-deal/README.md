@@ -108,7 +108,8 @@ meaning isn't known.
   lines (1629-1633).
 - **The squid spot** (635): one catch a click: "You dunk the bowl in the water...", seq 2813 and sound 2600
   (delay 20) at once, the catch 4 ticks later, no Fishing XP (1800-1854). After the stage: "You have no
-  need to do that any more." (recording 3034).
+  need to do that any more." (recording 3034). The three spots move between seven tiles (recordings 1440 and
+  3034; [fishing.md](../../fishing.md), "Spot movement").
 - **The barrel**: each creature with seq 832 and sound 1765; Count: "There are some Sluglings in this
   barrel." with one, then "There are N loads of Sluglings and M Karamthulhu in this barrel."
   (1966-2002); empty, "This barrel is empty and smells nasty." (recording 3031). The lever: its message
@@ -157,6 +158,8 @@ meaning isn't known.
 ## Ours
 
 - The Karamthulhu is a third of the catches (the capture: one in six).
+- A squid spot that moves during the four ticks of a catch brings nothing, and the player faces the tile it left, as
+  at any other fishing spot. No recording has it. How long the spots wait to move is ours too (fishing.md).
 - Every rake swing takes a stage (the capture misses one; the odds aren't known).
 - The farming ticks are on a five-minute grid from the epoch, with no per-account offset.
 - Partly raked patches inspect as "needs weeding"; the grown patch is the Wiki's line without "(Crop)".

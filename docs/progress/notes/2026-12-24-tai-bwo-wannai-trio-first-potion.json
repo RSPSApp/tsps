@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: a first agility potion handed to Tamayu after the spear has the same one line as before it; \"Tamayu, I have brought you more agility potion.\" is left for a further one (rsprox.com 8c29c761 t17905-17911). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

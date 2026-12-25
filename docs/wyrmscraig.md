@@ -1,8 +1,9 @@
 # Wyrmscraig
 
-Three plugins cover Wyrmscraig's content:
+Four plugins cover Wyrmscraig's content:
 - **`Wyrmscraig`** (`server/plugins/areas/Wyrmscraig.plugin.js`, units in `wyrmscraig/`, data in `wyrmscraig.json`): open access to Fallen From Grace's finished state, and the cave under Ardeaglais.
 - **Agility's shortcuts** (`server/plugins/skills/agility/shortcuts/Wyrmscraig.Agility.js`): the basalt stepping stones and the rocks up to the cathedral.
+- **Hunter's goats** (`server/plugins/skills/hunter/Goats.Hunter.js`): the goat pit in the south and Geoff; see "Goat hunting" in the README beside it.
 - **`MadAngel`** (`server/plugins/bosses/MadAngel.plugin.js`, units in `madangel/`, data in `mad-angel.json`): the cathedral's doors and broken pew, a cathedral instance per player, the fight and the kill.
 
 ## Sources

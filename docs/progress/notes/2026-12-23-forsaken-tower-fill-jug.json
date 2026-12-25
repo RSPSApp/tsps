@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Forsaken Tower",
-  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: the coolant dispenser's Fill-jug asks which jug to fill and fills the one picked, as rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 (ticks 713 to 718) and cbed7c4d713e4d48982bcdebf46c57e0 (ticks 861 to 867) have it (revision 243, normal worlds); it offered the 5-gallon jug only. With one jug carried it asks the recorded question of a jug used on the dispenser (ours). Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
-}

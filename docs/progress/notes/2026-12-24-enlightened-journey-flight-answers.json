@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: after the quest, answering Auguste's \"Do you want to use the balloon?\" on Entrana with \"Yes.\" opens the balloon map and with \"No.\" ends the talk (rsprox.net submission 3225 ticks 17768 and 17779); before, both answers played the quest's own offer. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

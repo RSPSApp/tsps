@@ -12,6 +12,7 @@
 
 const Shared = require("./Shared.FracturedArchive");
 const Grouping = require("./Grouping.FracturedArchive");
+const Parties = require("./Parties.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 
 const GENERAL_MONTOYA = "General Montoya";
@@ -42,11 +43,24 @@ function enterLobby(player) {
   Grouping.refreshOverlay(player);
 }
 
-/** Out of the lobby, other than into the Archive: out of the party and any application. */
+/** "gameframe:ready": Play on the welcome screen sent the game window again, without the lobby's overlay. */
+function showAfterPlay({ player }) {
+  if (Shared.inLobby(player.getLocation())) enterLobby(player);
+}
+
+/** Out of the lobby: any application ends, and other than into the Archive they leave their party too. */
 function leaveLobby(player, logout) {
-  if (Raid.raidOf(player)) return;
+  if (Raid.raidOf(player)) {
+    Grouping.withdrawApplication(player);
+    return;
+  }
   if (!logout) player.getPacketSender().closeSubInterface(Shared.id("component", "OVERLAY_HUD"));
   Grouping.leaveLobby(player);
+}
+
+/** A logout in the tick that puts them in the lobby comes before the lobby has them. A raid keeps the place of its own. */
+function leaveOnLogout({ player }) {
+  if (!Parties.partyOf(player)?.raid) Grouping.leaveLobby(player);
 }
 
 /** "[his/her]" in Montoya's lines, by the player's appearance. */
@@ -59,6 +73,8 @@ function fillPronoun(request) {
 module.exports = function registerLobby(api) {
   Shared.bind(api);
   api.registerArea(createLobbyArea(api));
+  api.onPlayerLogout(leaveOnLogout);
+  api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onCustomEvent("npc-dialogue:line", fillPronoun);
 };
 

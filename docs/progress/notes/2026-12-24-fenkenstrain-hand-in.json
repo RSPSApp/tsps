@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: a talk closed after the last body part was taken and before Dr Fenkenstrain said he had them all left the quest stuck: he no longer had that talk. He has it until it is finished. Our finding (no public recording). Verified by server/tests/creature-of-fenkenstrain-interruptions.test.cjs, which cuts every talk, box and hand-out of the quest short at each of its lines. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-interruptions.test.cjs"
+  ]
+}

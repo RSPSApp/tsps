@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tears of Guthix",
+  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: the completion plays jingle 152 and its scroll shows the stone bowl at zoom 400, placed at 78,128, as five recordings have it (rsprox.com 100229f78e154250b51397f255f5b133 t563, 97d9f5be173a4026a085bbd28ea1b14d t679, 38b2f7d246ef488aa4ae2ad3e9bb6ade t4378, e03768d8c98049e08c10b6a57633a017 t13398, effb000732a746e581cd5cf6c8002369 t20598). Before, jingle 238 played and the bowl was drawn at zoom 1. Task statuses unchanged."
+}

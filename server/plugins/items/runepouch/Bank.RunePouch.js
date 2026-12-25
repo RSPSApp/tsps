@@ -78,25 +78,29 @@ function bankSlot(player, slot, amount, quiet = false) {
   return moved;
 }
 
-/** Every slot into the bank: the pouch's own op9 in the bank, and "Bank all" in the view. */
+/** Every slot into the bank: the pouch's own op9 in the bank and the deposit box, and "Bank all" in the view. Whether any rune went. */
 function bankAll(player) {
   if (Pouch.isEmpty(player)) {
     player.sendMessage(Pouch.MESSAGE.EMPTY);
-    return;
+    return false;
   }
-  let unbanked = false;
+  let unbanked = false, moved = 0;
   Pouch.slots(player).forEach((entry, slot) => {
-    if (entry && bankSlot(player, slot, entry.amount, unbanked) < entry.amount) unbanked = true;
+    if (!entry) return;
+    const { amount } = entry, went = bankSlot(player, slot, amount, unbanked);
+    if (went < amount) unbanked = true;
+    moved += went;
   });
   if (unbanked) player.sendMessage(Pouch.MESSAGE.CANT_EMPTY);
   Pouch.refreshBank(player);
+  return moved > 0;
 }
 
-/** An op on the pouch in the bank's inventory panel: View and Empty are the pouch's, the rest deposit. */
+/** An op on the pouch in the bank's inventory panel: View and Empty (the deposit box's only one) are the pouch's, the rest deposit. */
 function inventoryOp(event) {
   if (!Pouch.isPouch(event.item)) return;
   if (event.op === VIEW_OP) openView(event.player, event.item);
-  else if (event.op === EMPTY_OP) bankAll(event.player);
+  else if (event.op === EMPTY_OP) event.deposited = bankAll(event.player);
   else return;
   event.handled = true;
 }

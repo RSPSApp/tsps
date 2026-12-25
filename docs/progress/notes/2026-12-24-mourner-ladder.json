@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mourning's End Part I",
-  "note": "2026-12-24, branch fix/quests-mourner-ladder: the Mourner HQ basement ladder leads to 2543,3327 inside the building instead of behind its north wall. Verified by server/tests/mourner-hq-without-report.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MourningsEndPartI.Quest.js",
-    "server/tests/mourner-hq-without-report.test.cjs"
-  ]
-}

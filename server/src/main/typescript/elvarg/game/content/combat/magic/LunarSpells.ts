@@ -229,6 +229,8 @@ const groupTeleportPlace = (name: string) => name === "tele group ice plateau" ?
 /** Lunar spells that can be fulfilled by the current server primitives. */
 export class LunarSpells {
     public static readonly CASTS = CASTS;
+    /** What the item spells work on, and the spells Dream Mentor teaches: read by the skill catalogue (scripts/player-sdk-spells.cjs). */
+    public static readonly MATERIALS = { PIES, WATER_CONTAINERS, UNSTRUNG, PLANKS, HUNTER_KIT, DREAM_MENTOR_SPELLS };
     /** Spells cast straight from the spellbook (op 1, Cast). */
     private static readonly SELF = new Map<string, LunarSpell>([
         ["vengeance", spell("vengeance", 112)],
@@ -298,7 +300,7 @@ export class LunarSpells {
         }));
     }
 
-    /** A self-cast from the spellbook; `option` is the clicked op (Spellbook Swap's quick books are 2-4). */
+    /** A self-cast from the spellbook; `option` is the clicked op (Spellbook Swap's quick books are 2-4, NPC Contact's 2 and 3). */
     public static handleSelf(player: Player, name: string | undefined, option = 1): boolean {
         let key = name?.trim().toLowerCase() ?? "";
         if (key === "npc contact") key = "astral contact";
@@ -320,7 +322,7 @@ export class LunarSpells {
             case "humidify": return this.castHumidify(player, spell);
             case "hunter kit": return this.castHunterKit(player, spell);
             case "magic imbue": return this.castMagicImbue(player, spell);
-            case "astral contact": return this.castNpcContact(player, spell);
+            case "astral contact": return this.castNpcContact(player, spell, option);
             case "string jewellery": return this.castStringJewellery(player, spell);
         }
         return false;
@@ -886,9 +888,9 @@ export class LunarSpells {
     /**
      * NPC Contact as live casts it (rsprox 4045, rev 237): the animation, graphic and sound on the click, then 7 ticks
      * later the runes and XP go and the contact list (lunar_contact_npc) opens. Walking in between doesn't stop it.
-     * The list and the contacts are plugins/interface/NpcContact.plugin.js's.
+     * The list and the contacts are plugins/interface/NpcContact.plugin.js's, which `option` tells to skip the list.
      */
-    private static castNpcContact(player: Player, spell: LunarSpell): boolean {
+    private static castNpcContact(player: Player, spell: LunarSpell, option: number): boolean {
         // Ours: a second click while the first cast is pending is ignored, so one list costs one cast's runes.
         if (NPC_CONTACT_PENDING.has(player) || !spell.castable(player)) return true;
         NPC_CONTACT_PENDING.add(player);
@@ -911,7 +913,7 @@ export class LunarSpells {
                 NPC_CONTACT_PENDING.delete(player);
                 if (ended || !spell.canCast(player, true)) return;
                 player.getSkillManager().addExperiences(Skill.MAGIC, spell.data.experience);
-                PluginManager.emitCustomEvent("magic:npc-contact", { player });
+                PluginManager.emitCustomEvent("magic:npc-contact", { player, option });
             }
         });
         return true;

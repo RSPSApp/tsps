@@ -8,7 +8,8 @@
  *   "You attempt to light the Jogre bones.", human_createfire; 3 ticks later the light roll (the Wiki's
  *   chance by Firemaking level, retried every 4 ticks), the player steps aside and the tick after, "The fire
  *   catches and the bones begin to burn." with the Burning bones loc (3862), sound 2596 and 90 Firemaking
- *   XP; 35 ticks on the fire is gone and the burnt bones lie there (ticks 6820-6868). Firemaking 30 (Wiki).
+ *   XP; 35 to 47 ticks on the fire is gone and the tick after the burnt bones lie there (ticks 6820-6868).
+ *   Firemaking 30 (Wiki).
  * - Raw-paste burnt bones on a fire: "You marinate the burnt bones perfectly.", human_firecooking, sound
  *   2577, 100 Cooking XP (tick 6980; 75 tick 4297).
  * - Poisonous Karambwan paste on a spear: "You smear the poisonous Karambwan paste over the spear." (tick
@@ -19,7 +20,7 @@
  */
 module.exports = function attachCrafting(api, t) {
   const { ITEM, LOC } = t;
-  const { Skill, Location, Item, Animation, GameObject, ObjectManager, ItemOnGroundManager, Sounds, Sound, HitDamage, HitMask } = api.core;
+  const { Skill, Location, Item, Animation, GameObject, ObjectManager, ItemOnGroundManager, World, Sounds, Sound, HitDamage, HitMask } = api.core;
   const { lightingSuccessChance, canLightFireAt } = require("../../skills/firemaking/Logs.Firemaking");
 
   const NEED_FIREMAKING = "You need a firemaking level of 30 to burn Jogre bones. You could find some other way of burning them.";
@@ -36,7 +37,10 @@ module.exports = function attachCrafting(api, t) {
   const COOK_SOUND = 2577;
   const FIRST_ROLL_TICKS = 3;
   const RETRY_TICKS = 4;
-  const BURN_TICKS = 35;
+  /** Recorded: 35, 37 and 47 ticks (fbeb42e0 t6824-6859, f4b5faa8 t1614-1651, ec55f06b t1592-1639). */
+  const BURN_TICKS = [35, 47];
+  /** The burnt bones, a tick after the fire, are the player's alone and gone 75 ticks later. */
+  const BURNT_BONES = { goesGlobal: false, despawnDelay: 75 };
   const LOAD_TICKS = 2;
   const FIRES = new Set(["Fire"]);
   const RANGES = new Set(["Range", "Cooking range", "Stove", "Fireplace", "Clay oven"]);
@@ -63,7 +67,7 @@ module.exports = function attachCrafting(api, t) {
   function loadVessels(player) {
     const from = player.getLocation().clone();
     const step = () => {
-      if (!t.held(player, ITEM.VESSEL) || !t.held(player, ITEM.RAW_KARAMBWANJI) || !player.getLocation().equals(from)) return;
+      if (!t.held(player, ITEM.VESSEL) || !t.held(player, ITEM.RAW_KARAMBWANJI) || !player.getLocation().equals(from) || t.leaving(player)) return;
       swap(player, ITEM.VESSEL, ITEM.LOADED_VESSEL, ITEM.RAW_KARAMBWANJI);
       t.later(player, LOAD_TICKS, step);
     };
@@ -83,7 +87,8 @@ module.exports = function attachCrafting(api, t) {
     // Where logs can't be lit ("You can't light a fire here."), neither can the bones (Firemaking's own check).
     if (!canLightFireAt(player, tile, area)) return;
     t.take(player, ITEM.JOGRE_BONES);
-    ItemOnGroundManager.registerLocation(player, new Item(ITEM.JOGRE_BONES, 1), tile, area);
+    // These very bones burn, not another player's lying there.
+    const bones = ItemOnGroundManager.registerLocation(player, new Item(ITEM.JOGRE_BONES, 1), tile, area);
     const attempt = { tile };
     lighting.set(player, attempt);
     const tryLight = () => {
@@ -92,9 +97,8 @@ module.exports = function attachCrafting(api, t) {
     };
     const roll = () => {
       if (lighting.get(player) !== attempt) return;
-      const ground = ItemOnGroundManager.getGroundItem(player.getUsername(), ITEM.JOGRE_BONES, tile, area);
-      if (!player.getLocation().equals(tile) || !ground) {
-        lighting.delete(player); // walked off, or the bones were picked up: they stay as they are
+      if (!player.getLocation().equals(tile) || t.leaving(player) || bones.isPendingRemoval() || !World.getItems().includes(bones)) {
+        lighting.delete(player); // walked off, died, teleporting, or the bones were picked up: they stay as they are
         return;
       }
       if (Math.random() >= lightingSuccessChance(t.level(player, Skill.FIREMAKING))) {
@@ -103,7 +107,7 @@ module.exports = function attachCrafting(api, t) {
         return;
       }
       lighting.delete(player);
-      ItemOnGroundManager.deregister(ground);
+      ItemOnGroundManager.deregister(bones);
       step(player);
       // The XP with the roll, on the player's own timer; the fire itself on a world one.
       t.addXp(player, Skill.FIREMAKING, BONES_FIREMAKING_XP);
@@ -131,9 +135,10 @@ module.exports = function attachCrafting(api, t) {
     Sounds.sendSound(player, Sound.FIRE_SUCCESSFUL);
     spam(player, "The fire catches and the bones begin to burn.");
     // On a world timer, as Firemaking's fires: it burns out and leaves the bones even if the player logs out.
-    t.worldLater(BURN_TICKS, () => {
+    const [shortest, longest] = BURN_TICKS;
+    t.worldLater(shortest + Math.floor(Math.random() * (longest - shortest + 1)), () => {
       ObjectManager.deregister(fire, true);
-      ItemOnGroundManager.registerLocation(player, new Item(ITEM.BURNT_JOGRE_BONES, 1), tile, area);
+      t.worldLater(1, () => ItemOnGroundManager.registerLocation(player, new Item(ITEM.BURNT_JOGRE_BONES, 1), tile, area, BURNT_BONES));
     });
   }
 

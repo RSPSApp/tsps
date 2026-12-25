@@ -158,10 +158,20 @@ Mining:
 
 The client sends Refresh by itself every ~17 ticks.
 
+A click carries only the button's number. If somebody leaves while it is on its way, the rows below move up and the number stands for the next player. So the server remembers whom each row has shown, and what sub 6 has said, since the viewer opened the screen from the list (ours):
+- Kick, Accept, Reject and sub 6 act at once if the button has always stood for the same.
+- Kick doesn't take out a member who is inside the raid or has logged out in there. The leader reads "NAME is inside the Archive." (ours).
+- If it hasn't, the screen closes and a question names what the button does now, for example "Accept NAME into your party?" with Yes. / No. "Yes." acts on that player only. If they have left or withdrawn meanwhile, or the viewer no longer leads, nothing changes but the screen. That also holds if they have applied again: the answer is for the application that was asked about, and the new one waits. Quitting one's own party for the other one is part of that question, not a second one.
+- Clicks that were on their way to the screen as it closed are dropped, so after the answer every button starts afresh. So are clicks on the list that arrive when a party's screen has already opened, but for those that open a party.
+- Apply also asks if somebody else leads the party by now, as the screen isn't drawn again for someone who has yet to apply.
+- Straight from one party's screen to another's, every button asks.
+- A preferred size or number of completions that is typed after the lead has passed on changes nothing.
+- The arrows don't ask: they only change the order.
+
 Captured details:
 - A new party opens on the applicants tab with a preferred size of 4.
 - Joining sets `tfa_mycontroller` (varp 5913) to an opaque number. It is -1 outside a party.
-- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party.
+- *Estimate:* the rules behind the buttons, modelled on the Theatre of Blood's. A rejected player is blocked until the leader unblocks. Leaving hands the lead to the next member. Leaving the lobby leaves the party, and ends an application, also by going into the Archive with a party of one's own. A member asked to quit their party for another keeps it if the other can't take them by the time they answer, or has another leader. The board takes an application only from someone in the lobby.
 
 ## The raid
 
@@ -175,9 +185,9 @@ Captured details:
    - `tfa_client_partyslot` (the viewer's slot, from 1);
    - each slot's `tfa_client_p0-7`: 1-27 health, 30 dead, 31 not in the room;
    - the timer, script 10036 `(ticks, 1 = stopped)`, every tick.
-6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first.
+6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first. The party is settled as the leader goes in (ours): the board takes no applications for it, the ones still waiting end, and those players can apply to another party or make their own.
 7. Nobody can join once the Inert Guardian has been touched (or after it is beaten): "Your party has already started the challenge. You can't join them now." (our wording), and "Step Inside Now!" goes back to "Party".
-8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it.
+8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it. Members who are still in the lobby keep the party, and the next one leads (ours).
 
 *Estimates:* needing a party, and the late-join message.
 
@@ -229,21 +239,25 @@ Captured details:
 - Spectate on a HUD slot (a script trigger on 974:5, `[slot, 1]`) sets `tfa_spectate_slot` to the slot + 1. It sends that player's inventory as another's (inv 93 + 32768), opens `tfa_spectate_hud_inv` (978) on side3 with script 158 and "Ping", and says "Spectating NAME...". `[-1, 1]` goes back to the room.
 - **Estimate:** a won challenge brings the dead back at the room's entrance, and Ocellus' beside where he fell: the way in is gone with the floor, so they could not walk to the Blade. The same holds for anyone else in his room but outside his quadrant, and for a member who logs back in.
 
-**A wipe**, two ticks after the last fighter falls:
+**A wipe**, two ticks after the last fighter has fallen, once nobody else in the raid is still falling:
 - The boss bar clears, "You failed to survive the Fractured Archive.", a fade, and jingle 90.
-- Three ticks later everyone is at 4130,5560 in front of the door, also whoever was between two rooms.
+- Three ticks later everyone is at 4130,5560 in front of the door, also whoever was between two rooms. Someone who starts to fall in those three ticks (poison, outside the fight) gets up at their respawn point.
 - *Ours:* whoever logs in during those three ticks finds the raid ended, as they would a moment later.
+- The party stays together ([update of 28 October 2026](https://oldschool.runescape.wiki/w/Update:Halloween_Event_2026,_TFA_Tweaks_%26_More!)): in the lobby, on the board again, and free to go back in. That opens a new raid, with the same checks as any other. *Ours:* a member who is logged out at that moment isn't in it any more, as when they log out in the lobby. (The same update stopped players from being removed from the party by logging out and back in during a raid. Here they keep their place while the raid lasts.)
 - Those who fought lose their items as a death would there, to a gravestone ("Some of your dropped items are being held in a gravestone, near where you died.").
 
 **Abandoning** by the Passageway (62766, placed at 4124,5569):
 - A warning: "You are about to abandon the raid. If you do this, you will not be able to return to your current run."
 - "Abandon the raid?" with Yes, abandon the raid. / No, I want to stay.
 - "You abandon the raid and leave the Fractured Archive.", a fade, and the move to 4128,5559 three ticks later.
+- It takes the member out of the party, also if the others are wiped in those three ticks. *Ours:* members still in the lobby as the last raider goes keep the party, and the next one leads.
 - The Passageway's ops are off while a challenge runs (opflags 0).
 - A member who has fallen in the challenge, or is falling, can't abandon: "A mysterious force prevents you from doing that." They stay for the fight's end, which settles their items. *Estimate:* the line is the Tombs of Amascut's for its dead; no recording has the Archive's.
 - *Ours:* a member who gives up after someone has reached the vault has their loot banked, as it is already rolled. Before that they get nothing.
 
 **Logouts.** *Estimate*, as the Theatre of Blood: a logout in a challenge counts as a death. Logging back in returns the player to the raid while it lasts. If it has ended, they lose their items as the wipe would have, unless the challenge they logged out in was won: a won challenge brings its dead back, so it does the same for them, and the raid ending without a wipe (everyone left after Ocellus before the vault was built, or gave up after a won room) costs them nothing. Their save keeps the logout, no longer as a fall, from the win on. If the party reached the vault, their loot is also banked at login (see the vault notes below). What was in Guide prices or on offer in a trade goes with them, after a wipe too. A logout costs no Hardcore status or group life: the Wiki has only a death do that here.
+
+A login's game window is sent after the login's own code, and again as the player presses Play on the welcome screen. It closes the HUD and has every side tab, so both times the raid opens the HUD again (`Raid.showAfterLogin`), and a spectator still has no inventory or combat tab. The lobby opens its overlay (975) again after Play.
 
 *Ours:* a member who logs out before a boss is started and returns during the fight is a fighter from then on, so the boss goes for them as for anyone else, and the party is not wiped while they stand. The boss keeps the hitpoints it started with, and the unique's chance the party size. Ocellus is the exception from his third phase on, also for a member who follows late through the door: the way into his arena is gone with the floor, so they could not reach him. They wait at the entrance, where neither side can hurt the other, do not keep the party from a wipe and lose nothing in it, and stand beside him with the others once he falls. A fighter who is still on the way in as the floor goes is put on the edge of his first quadrant.
 
@@ -302,7 +316,8 @@ Captured details:
 
 **Enraged**, once its health is below a third:
 - It takes off at once and stops its ranged attacks.
-- Every 20 ticks a special, and five ticks later `enraged_phase01` with "@mes_hl_ora@The Archive Guardian focuses intently on you!". Ten ticks later 43 damage lands on that player's tile, through prayer.
+- Every 20 ticks a special, and five ticks later `enraged_phase01` with "@mes_hl_ora@The Archive Guardian focuses intently on you!". Ten ticks later 43 damage lands on that player's tile, through prayer (which prayer, and whether the other player shared it, isn't known).
+- **The beam is shared** ([strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies), 28 November 2026): it is split evenly between its target and everyone on their tile or in the line of fire, which runs from its middle through the target's tile and on. Protect from Magic lets two thirds of a player's share through, a wall between them and it two thirds, both together four ninths. The others are told "The Archive Guardian focuses intently on [player name]!". *Estimates:* the total, 43 for each player still fighting, that the shares are even, and that the beam is a tile wide. The total is uncertain: it assumes the 43 captured in a duo was a shared, unreduced hit. If they shared it under Protect from Magic, it would be about 64 a player. Nor does it fit the Wiki's "fatal attack when two or more players are present" and "99+": alone in it, the target of a duo takes 86.
 - With a live battery about four tiles away, the battery takes it:
   - The battery is hit for its full hitpoints, plays `guthixian_battery_despawn` and shakes the camera, and is destroyed (16663) two ticks later.
   - The player takes 20.
@@ -409,7 +424,9 @@ From the captures of five fights (four to five players).
   - Three ticks after each magic attack a Corpse (16687, 62 hitpoints) fades in there (0 to 30 cycles) and walks a tile a tick to him. One that reaches him is absorbed (`xarth_corpse_absorbed_01`, gone two ticks later) and heals him twice the hitpoints it has left (hitsplat 6: 124 for an unhurt one). One killed plays `xarth_corpse_death_01` with the doused flame and goes four ticks later.
 - **His fire shield** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710)): in phase one he is "immune to melee attacks"; melee lands for 0 until phase two, where he "will now also take regular damage from melee attacks". The five recorded fights cannot show it: a spectator sees his hitsplats but not who hit him with what.
 - **His slash:** the [Wiki](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710) says melee "is used in both phases", beside magic in the first and ranged in the second. An attack at someone next to his footprint (corners too) is his slash half the time, otherwise the phase's magic or ranged attack at the same player. In phase two anyone beside him is targeted before the rest ("he will still prioritise players closest to him"). *Estimates:* the chance and the reach. The recordings have 17 slashes and 19 ranged attacks at a player next to him, all in phase two and nearly all in one recording (`rsprox_transcripts/241/900114`); nobody recorded stood next to him in phase one.
-- **Burn** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710) and [Burn](https://oldschool.runescape.wiki/w/Burn?oldid=15410099)): each stack makes a player take 8% more damage, at most 8. A phase one magic attack adds one as it lands and restarts the burn's timer; the wave adds 3, 2 behind a falling heap; standing in an arena fire adds one with each burn. The stacks raise his hits, the wave, the AoE and the fires. *Estimate:* unrenewed, the stacks run out after 40 ticks (the standard burn's length). Not done: the burn's own damage every four ticks (the Wiki calls Xarth's a burn "starting at 1 damage" without saying how it falls), and a player standing in for a pillar.
+- **Burn** (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710) and [Burn](https://oldschool.runescape.wiki/w/Burn?oldid=15410099)): each stack makes a player take 8% more damage, at most 8. A phase one magic attack adds one as it lands, whatever the size of the party, and restarts the burn's timer; the wave adds 3, 2 behind a falling heap, 1 behind a player; standing in an arena fire adds one with each burn. The stacks raise his hits, the wave, the AoE and the fires. *Estimate:* unrenewed, the stacks run out after 40 ticks (the standard burn's length). Not done: the burn's own damage every four ticks (the Wiki calls Xarth's a burn "starting at 1 damage" without saying how it falls).
+- **Prayer:** his magic and his slash pierce prayer, "though the damage is moderately reduced" (Wiki, [strategies](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15440686)). *Estimates,* from an [older revision](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15419132) as the page no longer gives numbers: a fifth of his magic's 36 gets through Protect from Magic (worked out from "a max hit of 9 through prayer" at 5 stacks; 11 at 8), and Protect from Melee halves his slash. Protect from Missiles blocks his ranged attack.
+- **A player as a pillar** (Wiki, strategies and [Burn](https://oldschool.runescape.wiki/w/Burn)): in the wave, a player with another in front of them on the same row or column takes 7 and one burn stack; the one in front takes it all, as does everyone sharing a tile. *Estimate:* it works at any distance.
 - **The bind** (Wiki): the AoE is "the tormented demons' special attack, binding all players in the arena". As a tormented demon's ([Tormented Demon](https://oldschool.runescape.wiki/w/Tormented_Demon?oldid=15387439): the bind is released and "players have 2 ticks to move off"), it holds them until the fireballs leave, 2 ticks (captured: they leave 60 cycles in and land at 120).
 - **Death:** `xarth_death_01` with its graphic. Six ticks later he and the corpses go, his footprint becomes `invisible_type8_nonblocking`, and the room is won.
 - **The blast's and the AoE's damage** (Wiki, the same page): the wave deals 45, "around 25" behind a falling heap, and an AoE fireball up to 20, each before the burn. *Estimate:* each rolls from half of that.

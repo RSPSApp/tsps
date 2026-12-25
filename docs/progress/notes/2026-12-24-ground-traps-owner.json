@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-24, branch fix/hunter-ground-traps: Lay (a magic box's Activate) on a trap lying on the ground follows the rule for taking it, so an Ironman gets the same line for another player's trap; a Group Ironman may lay a group mate's. Ours for traps: the line is recorded for logs (rsprox.net 1613 t265-283, rev 225, normal members' world). Verified by server/tests/hunter-ground-trap-owners.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/hunter-ground-trap-owners.test.cjs"
+  ]
+}

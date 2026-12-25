@@ -10,9 +10,13 @@
  * towards the three attacks", and the count isn't reset by leaving combat. The splat is 3x3, and a
  * player standing on a pool takes 4 poison damage every two ticks, 1 to 2 with poison immunity.
  * The animations, projectiles, sounds and flight times are from rsprox captures 1000480 and 1000143.
+ *
+ * Their superior, the colossal hydra (Wiki, Colossal Hydra), fights with the same two styles and casts lightning
+ * instead of the spit, after every five attacks (hydras/Lightning.Hydras.js).
  */
 const fs = require("fs");
 const path = require("path");
+const Lightning = require("./hydras/Lightning.Hydras");
 
 let api = null;
 let DATA = null;
@@ -44,13 +48,18 @@ function worldCycle() {
   return Number(core().World.getProcessCycle());
 }
 
+const isColossal = (npc) => data().colossal.ids.includes(npc.getId?.());
+
+/** The hydra's own numbers: the colossal hydra's, or the ordinary ones. */
+const valuesOf = (npc) => (isColossal(npc) ? data().colossal : data());
+
 function isHydra(mobile) {
-  return Boolean(mobile?.isNpc?.()) && data().ids.includes(mobile.getId?.());
+  return Boolean(mobile?.isNpc?.()) && (data().ids.includes(mobile.getId?.()) || isColossal(mobile));
 }
 
 /**
- * The hydra's next attack: "special" on every twelfth, else its style, switched after three of them
- * (Wiki). The first style is random; the count lives on the hydra, so leaving combat keeps it.
+ * The hydra's next attack: "special" on every twelfth (the colossal hydra's every sixth), else its style,
+ * switched after three of them (Wiki). The first style is random; the count lives on the hydra, so leaving combat keeps it.
  */
 function nextAttack(npc) {
   let state = counts.get(npc);
@@ -59,7 +68,7 @@ function nextAttack(npc) {
     counts.set(npc, state);
   }
   state.count++;
-  if (state.count % data().specialEvery === 0) return "special";
+  if (state.count % valuesOf(npc).specialEvery === 0) return "special";
   if (state.run >= data().stylesBeforeSwitch) {
     state.style = state.style === "magic" ? "ranged" : "magic";
     state.run = 0;
@@ -99,8 +108,8 @@ function areaSound(npc, sound, location, delay) {
   });
 }
 
-function tileGraphic(npc, id, location, delay = 0) {
-  const graphic = core().Graphic.delayed(id, delay, 0);
+function tileGraphic(npc, id, location, delay = 0, height = 0) {
+  const graphic = core().Graphic.delayed(id, delay, height);
   for (const player of viewers(npc, location)) player.getPacketSender().sendGraphic(graphic, location);
 }
 
@@ -265,12 +274,13 @@ function method() {
       const kind = nextAttack(character);
       if (kind === "special") {
         this.style = null;
-        character.performAnimation(new Animation(data().special.anim));
-        spitPoison(character, target);
+        character.performAnimation(new Animation(valuesOf(character).special.anim));
+        if (!isColossal(character)) spitPoison(character, target);
+        else if (target.isPlayer()) Lightning.cast(character, target);
         return;
       }
       this.style = kind;
-      character.performAnimation(new Animation(data().styles[kind].anim));
+      character.performAnimation(new Animation(valuesOf(character).styles[kind].anim));
       this.delay = shoot(character, target, kind);
     }
 
@@ -296,13 +306,18 @@ function basicAttackPoison(event) {
   if (isHydra(event?.attacker)) event.handled = true;
 }
 
+function bindLightning(pluginApi) {
+  Lightning.bind(pluginApi, { send, later, tileGraphic, areaSound, chebyshev, randomInt });
+}
+
 module.exports = {
   name: "Hydras",
-  description: "Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds.",
+  description: "Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds. The superior colossal hydra throws lightning after every five attacks instead, which chases the player and paralyses them.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
-    pluginApi.registerNpcCombatMethodProvider(data().ids, method(), { singleton: false });
+    bindLightning(pluginApi);
+    pluginApi.registerNpcCombatMethodProvider([...data().ids, ...data().colossal.ids], method(), { singleton: false });
     pluginApi.onCustomEvent("combat:npc-poison", basicAttackPoison);
   },
   _test: { nextAttack, flightEnd, landingTicks, splatTiles, tickPools, land, pools, reset, method, data },

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: panning plays its sound (2377) and the cup's box says \"You find a shiny cup covered in mud.\"; there was no sound and the box said \"You find a special cup in the mud.\" Recordings f363cd11 and 28086fb8 (revision 243, normal worlds). Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Finds.DigSite.js"
+  ]
+}

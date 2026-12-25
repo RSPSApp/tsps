@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/spirits-of-the-elid-rsprox-parity: the doors of the Water Ravine Dungeon and the genie's door are walked through and shut two ticks later, as rsprox.com recordings 3bcd4d93, 090b2699 and 3b14d17c (revision 243) show; they used to move the player across the cave. Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs", "server/plugins/objects/Doors.plugin.js"]
+}

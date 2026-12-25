@@ -4,7 +4,7 @@
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage, restoreAtCompletion } = require("../QuestRuntime");
   const CameraShake = require("../../interface/CameraShake.plugin");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
@@ -130,8 +130,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AWOWOGEI_MONKEYS_BRIEFED = 4096;
   /** Tchiki nuts picked from the bush (hundred_ilm_nuts 20, RFD-KingAwowogei tick 4213). */
   const AWOWOGEI_TCHIKI_TAKEN = 8192;
-  /** A red banana being pulled down (hundred_ilm_red_banana_tree 2, ticks 4081-4084). */
+  /** Using the rope on the red banana tree, until the banana is down. */
   const AWOWOGEI_PICKING = new WeakSet();
+  /** South-west of the tree (15580 at 2696,2785, two wide), where it is pulled down. */
+  const RED_BANANA_TREE_PULL_TILE = [2696, 2784];
   const ORDINARY_BANANAS = [ItemIdentifiers.BANANA, ItemIdentifiers.BANANA_2];
   const ORDINARY_NUTS = [ItemIdentifiers.MONKEY_NUTS, ItemIdentifiers.MONKEY_NUTS_2];
   const START_HOOK = "quest:recipe-for-disaster:start";
@@ -1178,6 +1180,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function hasOrEquipped(player, itemId, slot) {
     return has(player, itemId) || equipmentId(player, slot) === itemId;
   }
+  /** Wiki (Mogre Camp, oldid=15434803): the Medallion of the Deep on the neck stands in for the fishbowl helmet and the diving apparatus. */
+  function wearsMedallion(player) {
+    return equipmentId(player, api.core.Equipment.AMULET_SLOT) === ItemIdentifiers.MEDALLION_OF_THE_DEEP;
+  }
+  function dressedToDive(player) {
+    const { HEAD_SLOT, CAPE_SLOT } = api.core.Equipment;
+    return wearsMedallion(player) || (equipmentId(player, HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
+      && equipmentId(player, CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS);
+  }
+  /** Ours: Murphy has no spare to hand a player who wears the medallion instead. */
+  function lostDivingGear(player, itemId, slot) {
+    return !wearsMedallion(player) && !hasOrEquipped(player, itemId, slot);
+  }
   function carriedWeight(player) {
     let weight = 0;
     for (const container of [player.getInventory(), player.getEquipment()]) {
@@ -1428,25 +1443,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       || (ownPage && value.includes("has a full inventory"))) return !hasSpace(player);
     if (ownPage && value.includes("doesn't have a fishbowl")) return !has(player, ItemIdentifiers.EMPTY_FISHBOWL);
     if (ownPage && value.includes("has a fishbowl")) return has(player, ItemIdentifiers.EMPTY_FISHBOWL);
-    if (ownPage && value.includes("lost their diving helmet")) return !hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
-    if (ownPage && value.includes("lost their diving apparatus")) return !hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("all their equipment")) return hasOrEquipped(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
-      && hasOrEquipped(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
-    if (ownPage && value.includes("doesn't have the diving equipment on")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS;
-    }
+    if (ownPage && value.includes("lost their diving helmet")) return lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT);
+    if (ownPage && value.includes("lost their diving apparatus")) return lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("all their equipment")) return !lostDivingGear(player, ItemIdentifiers.FISHBOWL_HELMET, api.core.Equipment.HEAD_SLOT)
+      && !lostDivingGear(player, ItemIdentifiers.DIVING_APPARATUS, api.core.Equipment.CAPE_SLOT);
+    if (ownPage && value.includes("doesn't have the diving equipment on")) return !dressedToDive(player);
     if (stepId === "bPnGSr") return !!follower(player) && !followerIsCat(player);
     if (stepId === "V2XqCw") return !!follower(player) && followerIsCat(player);
     if (stepId === "gnpYPb") return hasPetCarried(player);
     if (ownPage && value.includes("weighs more than 27kg")) return carriedWeight(player) >= 28_000;
-    if (ownPage && value.includes("properly equipped")) {
-      const { Equipment } = api.core;
-      return equipmentId(player, Equipment.HEAD_SLOT) === ItemIdentifiers.FISHBOWL_HELMET
-        && equipmentId(player, Equipment.CAPE_SLOT) === ItemIdentifiers.DIVING_APPARATUS
-        && carriedWeight(player) < 28_000;
-    }
+    if (ownPage && value.includes("properly equipped")) return dressedToDive(player) && carriedWeight(player) < 28_000;
     if (DWARF_NPCS.has(npcId)) {
       const ingredients = [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG,
         ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
@@ -1818,6 +1824,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         "I think I'll leave it.", () => player.sendMessage("You leave the fishcake for now.")) })));
   }
   /**
+   * Wiki transcript (Freeing King Awowogei, "Eating stuffed snake"): Eat asks first; No just closes. It names no
+   * stage, so it always asks, as the cooked jubbly's recorded prompt does.
+   */
+  function confirmSnakeEat(request) {
+    if (request.itemId !== ItemIdentifiers.STUFFED_SNAKE) return;
+    request.held = true;
+    api.sendMultiChatboxPrompt(request.player, "Are you sure you want to eat the cooked snake?",
+      "Yes", () => request.eat(),
+      "No", () => {});
+  }
+  /**
    * Hides only come from the sea bed, and the Wiki says they "will disappear" on surfacing (no recording
    * surfaces with any). Main's line is kept for the message.
    */
@@ -2179,9 +2196,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     if (stepId === "azBBMr") {
-      const { Equipment } = api.core;
-      if (equipmentId(player, Equipment.HEAD_SLOT) !== ItemIdentifiers.FISHBOWL_HELMET
-        || equipmentId(player, Equipment.CAPE_SLOT) !== ItemIdentifiers.DIVING_APPARATUS
+      if (!dressedToDive(player)
         || carriedWeight(player) >= 28_000 || player.getInventory().getFreeSlots() < 7
         || player.getAttribute("pets:current")?.isRegistered?.() || hasPetCarried(player)) {
         player.sendMessage("To dive, wear the fishbowl helmet and diving apparatus, weigh less than 28 kg, leave seven inventory slots free, and put away any pet.");
@@ -2631,6 +2646,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function openRescueScroll(player, scroll) {
     const sender = player.getPacketSender();
     const uid = (child) => (153 << 16) | child;
+    restoreAtCompletion(api, player);
     sender.sendJingle(152, 0); // quest complete 1
     sender.sendInterfaceRemoval();
     sender.sendInterfaceScript(2524, [-1, -1]);
@@ -3903,7 +3919,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const derived = briefed ? 20 : state & 64 ? 10 : 0;
     return Math.max(saved === 15 ? 20 : saved, derived);
   }
-  function syncAwowogeiQuestVarbits(player) {
+  function syncAwowogeiQuestVarbits(player, pulling = false) {
     const state = awowogeiState(player);
     const freed = awowogeiQuestStage(player) >= 50;
     const sender = player.getPacketSender();
@@ -3916,7 +3932,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendVarbit(1917, freed ? 0 : state & AWOWOGEI_SNAKE_FOUND ? 10 : 0);
     // hundred_ilm_red_banana_tree: 1 once told of the tree (726), 2 while a banana is pulled down,
     // 3 once one has been (4081-4084, 4098-4101); it stays 3 after the hand-in.
-    sender.sendVarbit(1918, AWOWOGEI_PICKING.has(player) ? 2
+    sender.sendVarbit(1918, pulling ? 2
       : state & AWOWOGEI_RED_TREE_FOUND ? 3 : state & 16 ? 1 : 0);
   }
   function setAwowogeiStage(player, value) {
@@ -4159,21 +4175,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return;
       }
       if (!hasSpace(player)) return player.sendMessage("You do not have space in your inventory for that item.");
-      // Ticks 4081-4084: the gorilla pulls the tree down (seqs 3479 and 3478, sound 1032), the tree
-      // is 2, and the banana comes three ticks later.
-      AWOWOGEI_PICKING.add(player);
-      player.performAnimation(new api.core.Animation(3479));
-      player.getPacketSender().sendSound(1032, 1, 0);
-      syncAwowogeiQuestVarbits(player);
-      api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
-        AWOWOGEI_PICKING.delete(player);
-        if (player.isRegistered?.() === false) return;
-        if (hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
-          player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
-          player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
-        }
-        syncAwowogeiQuestVarbits(player);
-      }));
+      pullRedBananaTree(player, event.object);
       return;
     }
     const objectDefinition = event.object?.getDefinition?.();
@@ -4204,6 +4206,43 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       cookStuffedSnake(player);
     }
+  }
+
+  /**
+   * The gorilla pulls the tree down (RFD-KingAwowogei ticks 4080-4084 and 4097-4101; rsprox.com 545344de ticks
+   * 1459-1463): a tick after the use they step to the tree's south-west and it bends with them (seq 3478 on the tree,
+   * 3479 on the player, rope and all) while hundred_ilm_red_banana_tree is 2; the banana comes three ticks later.
+   */
+  function pullRedBananaTree(player, tree) {
+    const { Animation, CountdownTask, Location, TaskManager } = api.core;
+    const queue = player.getMovementQueue();
+    const [x, y] = RED_BANANA_TREE_PULL_TILE;
+    AWOWOGEI_PICKING.add(player);
+    // Released only while the hold is still ours: a death or another scene may have taken its own since.
+    const hold = queue.reset().setBlockMovement(true).getBlockMovementGeneration();
+    const serial = player.getTeleportSerial();
+    const stays = () => player.isRegistered() && player.getHitpoints() > 0 && player.getTeleportSerial() === serial;
+    const letGo = () => {
+      AWOWOGEI_PICKING.delete(player);
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+      syncAwowogeiQuestVarbits(player);
+    };
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (!stays()) return letGo();
+      const at = player.getLocation();
+      if (at.getY() === y && at.getX() === x + 1) queue.stepWhileHeld(-1, 0);
+      player.setPositionToFace(new Location(x, y + 1, 0));
+      syncAwowogeiQuestVarbits(player, true);
+      player.performAnimation(new Animation(3479));
+      player.getPacketSender().sendObjectAnimation(tree, new Animation(3478)).sendSound(1032, 1, 0);
+      TaskManager.submit(new CountdownTask(player, 3, () => {
+        if (stays() && equippedMonkey(player, GORILLA_GREEGREE_IDS) && hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
+          player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
+          player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
+        }
+        letGo();
+      }));
+    }));
   }
 
   /**
@@ -4248,6 +4287,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const playerLocation = event.player.getLocation();
     const objectLocation = event.object?.getLocation?.();
     if (!objectLocation) return;
+    if (isBananaTree) {
+      // Only the two tiles south of it are walkable. Live ends on 2697,2784 from the east and from the north
+      // (545344de ticks 1455-1458), and uses the pull tile itself from there (RFD-KingAwowogei tick 4096).
+      const [x, y] = RED_BANANA_TREE_PULL_TILE;
+      const south = playerLocation.getX() <= x && playerLocation.getY() <= y;
+      event.destination = { x: south ? x : x + 1, y, z: 0 };
+      return;
+    }
     const definition = event.object.getDefinition?.();
     const size = Math.max(definition?.getSizeX?.() ?? 1, definition?.getSizeY?.() ?? 1);
     const reach = Math.max(
@@ -4257,8 +4304,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       playerLocation.getY() - (objectLocation.getY() + size - 1),
       0
     );
-    // This shore tree's footprint blocks every adjacent route mask. Once the
-    // player reaches its footprint, use the current tile for the interaction.
+    // The rock is used from the tile the player has come to beside it.
     if (reach <= 2) event.destination = { x: playerLocation.getX(), y: playerLocation.getY(), z: playerLocation.getZ() };
   }
 
@@ -5799,6 +5845,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemAction("Spicy stew", { Smell: handleDaveStewSmell });
   api.onNpcDeath(handlePirateCrabDeath);
   api.onCustomEvent("food:confirm", confirmFishcakeEat);
+  api.onCustomEvent("food:confirm", confirmSnakeEat);
   api.onCustomEvent("player:died", handlePirateDied);
   api.onNpcDeath(handleAmikCombatDrop);
   api.onGroundItemPickup(handleAmikPickup);

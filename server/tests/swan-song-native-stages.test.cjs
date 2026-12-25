@@ -112,3 +112,26 @@ test("the Master Crafter with dreadlocks is the one who knows about pot lids", a
   assert.equal(h.stage(f), 120);
   assert.match(await hear(5812, [2937, 3290, 0]), /A pot with a lid\. Nothing more, nothing less\./);
 });
+
+// Wiki, Transcript:Master Crafter: "Young capeless Master Crafter" and "Capeless Master Crafter". The page's default talk is the eldest's, about his cape.
+for (const level of [40, 99]) {
+  test(`outside the quest the two crafters without a cape give their own greeting at ${level} Crafting`, async (t) => {
+    const { Skill } = h.core;
+    for (const stage of [0, 120, 200]) {
+      const f = h.actor(t, { at: [2937, 3289, 0], stage, done: [] });
+      f.player.getSkillManager().setMaxLevel(Skill.CRAFTING, level);
+      f.player.getSkillManager().setCurrentLevel(Skill.CRAFTING, level);
+      const said = [];
+      for (const [id, tile] of [[5811, [2937, 3288, 0]], [5812, [2937, 3290, 0]], [5810, [2938, 3289, 0]]]) {
+        const lines = [];
+        await h.talk(f, h.spawn(f, id, tile));
+        for (let i = 0; i < 20 && h.shown(f)?.text; i++) { lines.push(h.shown(f).text); await h.continueLine(f); }
+        said.push(lines.join(" "));
+        f.player.getPacketSender().sendInterfaceRemoval();
+      }
+      assert.match(said[0], /^Hello, and welcome to the Crafting Guild\.[^?]*workshops\.$/, `5811 at ${stage}: ${said[0]}`);
+      assert.match(said[1], stage === 120 ? /^A pot with a lid|pot with a lid\. Nothing more/ : /^Yeah\?.*Whassup\?.*Right on!$/, `5812 at ${stage}: ${said[1]}`);
+      assert.match(said[2], /workshops\. .*(?:Yes|Skillcape)/, `5810 at ${stage}: ${said[2]}`);
+    }
+  });
+}

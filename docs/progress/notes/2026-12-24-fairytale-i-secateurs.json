@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Fairytale I - Growing Pains",
-  "note": "2026-12-24, branch fix/fairytale-i-rsprox-parity: the magic secateurs stab with human_sword_stab (386) and swing with their own sound, ft_secateurs (1106), in every style; they had a sword's thrust and sounds. From rsprox.com recordings on normal worlds: 39e3bdf7192f4aca8656d74c4aab3351 ticks 77-228 (Stab) and b85fec742e26406f99241ade6214c86a ticks 2876-2894 (Stab) and 2899-2940 (Slash). Verified by server/tests/fairytale-i-secateurs.test.cjs. Task statuses are unchanged.",
-  "implementedIn": ["server/tests/fairytale-i-secateurs.test.cjs"]
-}

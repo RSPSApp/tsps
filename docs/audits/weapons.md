@@ -205,9 +205,8 @@ These are the ones worth reporting upstream (a cache or Wiki error, not a server
 
 `30891` is the Wiki's **inside-ToA** row. The cache holds the outside-Tombs of Amascut values
 (58/45), which the Wiki also lists as `#Outside ToA`, so the outside stats are correct. The
-inside-ToA boost (+108 stab / +67 strength) is not implemented anywhere in
-`plugins/minigames/toa`, so the partisan is weaker inside the raid than live OSRS. That is
-content work, not a data fix, and is left open here.
+inside-ToA stats (+108 stab / +67 strength) are added by `plugins/items/Keris.plugin.js` while
+the wielder is in the Tombs of Amascut.
 
 The `23985`/`23989` and `12796` rows are join artifacts rather than data (see the first group);
 the CSV keeps them so the numbers are traceable.

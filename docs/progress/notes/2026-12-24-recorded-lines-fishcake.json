@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Recipe for Disaster",
-  "note": "2026-12-24, branch fix/recorded-chat-lines: Grinding cod, kelp and crab meat and slicing bread for Pirate Pete's fishcake send the recorded spam line with its animation, and the pestle's sound, in place of a chatbox line (rsprox c6cf251c t26375, t26382, t27478, t27484). Verified by server/tests/recorded-refusal-lines.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/RecipeForDisaster.Quest.js",
-    "server/tests/recorded-refusal-lines.test.cjs"
-  ]
-}

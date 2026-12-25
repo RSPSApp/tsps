@@ -21,13 +21,15 @@ function inWilderness(x, y, z) {
 const groupKey = (key) => String(key).toLowerCase();
 
 /**
- * @param entries [{ key, x, y, z }] - key groups spawns (NPC name, combat level...)
+ * @param entries [{ key, x, y, z, spawn }] - key groups spawns (NPC name, combat level...); `spawn`, the same object on every
+ *   entry of one spawn, so a query of several of its keys counts it once
  * @param exclude (x, y, z) => true drops a spawn (members land on a F2P world)
- * @returns Map(group key -> Map(cell key -> { key, x, y, z, count }))
+ * @returns Map(group key -> Map(cell key -> { key, z, spawns: Map(spawn -> its entry) }))
  */
 function buildNpcClusters(entries, exclude = () => false) {
   const byName = new Map();
-  for (const { key: group, x, y, z } of entries) {
+  for (const entry of entries) {
+    const { key: group, x, y, z } = entry;
     if (group === null || group === undefined || inWilderness(x, y, z) || exclude(x, y, z)) {
       continue;
     }
@@ -39,24 +41,17 @@ function buildNpcClusters(entries, exclude = () => false) {
     const key = `${x >> CELL_SHIFT},${y >> CELL_SHIFT},${z}`;
     let cell = cells.get(key);
     if (!cell) {
-      cells.set(key, (cell = { key, sumX: 0, sumY: 0, z, count: 0 }));
+      cells.set(key, (cell = { key, z, spawns: new Map() }));
     }
-    cell.count += 1;
-    cell.sumX += x;
-    cell.sumY += y;
-  }
-  for (const cells of byName.values()) {
-    for (const cell of cells.values()) {
-      cell.x = Math.round(cell.sumX / cell.count);
-      cell.y = Math.round(cell.sumY / cell.count);
-    }
+    cell.spawns.set(entry.spawn ?? entry, entry);
   }
   return byName;
 }
 
 /**
  * Clusters of any of `keys` on the bot's plane, nearest first. Groups sharing a
- * cell merge into one cluster (cows and goblins in one field crowd each other).
+ * cell merge into one cluster (cows and goblins in one field crowd each other);
+ * a spawn that several of the keys name (a multi-NPC's forms) is one NPC in it.
  */
 function nearestClusters(index, keys, from) {
   const merged = new Map();
@@ -67,18 +62,18 @@ function nearestClusters(index, keys, from) {
       }
       const into = merged.get(cell.key);
       if (into) {
-        into.x = Math.round((into.x * into.count + cell.x * cell.count) / (into.count + cell.count));
-        into.y = Math.round((into.y * into.count + cell.y * cell.count) / (into.count + cell.count));
-        into.count += cell.count;
+        for (const [spawn, at] of cell.spawns) into.spawns.set(spawn, at);
       } else {
-        merged.set(cell.key, { key: cell.key, x: cell.x, y: cell.y, z: cell.z, count: cell.count });
+        merged.set(cell.key, { key: cell.key, z: cell.z, spawns: new Map(cell.spawns) });
       }
     }
   }
-  const clusters = [...merged.values()];
-  for (const cluster of clusters) {
-    cluster.distance = Math.max(Math.abs(cluster.x - from.x), Math.abs(cluster.y - from.y));
-  }
+  // The middle is worked out once, from the spawns themselves, so the order of the keys does not move it.
+  const clusters = [...merged.values()].map(({ key, z, spawns }) => {
+    const middle = (axis) => Math.round([...spawns.values()].reduce((sum, at) => sum + at[axis], 0) / spawns.size);
+    const x = middle("x"), y = middle("y");
+    return { key, x, y, z, count: spawns.size, distance: Math.max(Math.abs(x - from.x), Math.abs(y - from.y)) };
+  });
   return clusters.sort((a, b) => a.distance - b.distance);
 }
 
@@ -136,7 +131,7 @@ function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
     for (const spawn of spawns) {
       const at = spawn.getPosition();
       for (const key of keysFor(world.core, keyOf, spawn.getId(), null, forms)) {
-        fixed.push({ key, x: at.getX(), y: at.getY(), z: at.getZ() });
+        fixed.push({ key, x: at.getX(), y: at.getY(), z: at.getZ(), spawn });
       }
     }
     cached = { fixed, spawnFile: spawns.length > 0, keysByType: new Map(), signature: null, index: null };
@@ -167,7 +162,7 @@ function npcClustersFor(world, cacheKey, keyOf, { forms = "all" } = {}) {
       if (npc.type !== null) cached.keysByType.set(npc.type, keys);
     }
     for (const key of keys) {
-      entries.push({ key, x: npc.x, y: npc.y, z: npc.z });
+      entries.push({ key, x: npc.x, y: npc.y, z: npc.z, spawn: npc });
     }
   }
   const index = buildNpcClusters(entries, (x, y) => WorldDefinition?.isMembersArea?.(x, y) === true);

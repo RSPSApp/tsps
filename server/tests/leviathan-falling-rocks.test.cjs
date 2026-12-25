@@ -8,7 +8,11 @@ const { before, test } = require("node:test");
 const { boot } = require("./helpers/scenario.cjs");
 const { bossVisit } = require("./helpers/boss-visit.cjs");
 
-const ORB = 10278, LOOP = 10279, ROAR = 10282, RUBBLE = 47590, RUMBLE = 3308, CRASH = 7035, AWAKENERS_ORB = 28334;
+const ORB = 10278, LOOP = 10279, ROAR = 10282, RUBBLE = 47590, RUMBLE = 3308, CRASH = 7035, IMPACT = 7049, SHOVED = 1114, AWAKENERS_ORB = 28334;
+/** A Varrock teleport tablet, and the ticks from breaking it to being gone. */
+const TABLET = 8007, TABLET_TICKS = 4;
+/** In Varrock, past the 5x5 square the tablet lands in: every tile of the square can walk towards it. */
+const OUTSIDE = [3218, 3424];
 const SHATTERS = [2475, 2476], STAYS = [2477, 2478, 2479, 2480];
 const CROSS = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0]];
 /** A rock's ticks in the air, by its graphic's delay (12,065 landings). */
@@ -40,25 +44,47 @@ async function fight(t, awakened) {
   }
   v.until(() => session.fight?.boss?.isRegistered(), 14, "the Leviathan rises");
   assert.equal(session.fight.awakened, awakened);
-  const seen = { seqs: [], rocks: [], heard: [] }, sender = player.getPacketSender(), { boss } = session.fight;
+  const seen = { seqs: [], rocks: [], heard: [], struck: [], played: [] }, sender = player.getPacketSender(), { boss } = session.fight;
   const animate = boss.performAnimation.bind(boss), graphic = sender.sendGraphic.bind(sender), sound = sender.sendAreaSound.bind(sender);
+  const own = player.performAnimation.bind(player), effect = sender.sendSoundEffect.bind(sender);
   const source = (x, y) => session.sourceTile(new core.Location(x, y, 0)).slice(0, 2);
   t.mock.method(boss, "performAnimation", (animation) => { seen.seqs.push([now(), animation.getId()]); return animate(animation); });
   t.mock.method(sender, "sendGraphic", (shown, at) => {
     const id = shown.getId(), rock = { at: now(), id, stays: STAYS.includes(id), delay: shown.getDelay(), tile: source(at.getX(), at.getY()).join() };
-    if (rock.stays || SHATTERS.includes(id)) seen.rocks.push(rock);
+    if (rock.stays || SHATTERS.includes(id)) seen.rocks.push({ ...rock, onShutIn: rock.tile === visit.at().join() && visit.shutIn() });
     return graphic(shown, at);
   });
   t.mock.method(sender, "sendAreaSound", (id, x, y, z, loops, delay, radius) => {
     if (id === RUMBLE || id === CRASH) seen.heard.push(`${now()} ${id} ${source(x, y)} ${loops} ${delay} ${radius}`);
     return sound(id, x, y, z, loops, delay, radius);
   });
-  return Object.assign(v, {
+  t.mock.method(player, "performAnimation", (animation) => { seen.played.push([now(), animation.getId(), animation.getDelay()]); return own(animation); });
+  t.mock.method(sender, "sendSoundEffect", (id, loops, delay, volume) => {
+    if (id === IMPACT) seen.struck.push([now(), loops, delay]);
+    return effect(id, loops, delay, volume);
+  });
+  const visit = Object.assign(v, {
     now, session, boss, seen,
+    at: () => session.sourceTile(player.getLocation()).slice(0, 2),
+    /** The player stands in a rock with no free tile to be shoved to. */
+    shutIn() {
+      const { hazards } = session.fight, [x, y] = visit.at(), around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [x + dx, y + dy]));
+      return around.every((tile) => !hazards.open(tile));
+    },
+    walkTo(location) { player.getCombat().reset(); player.getMovementQueue().requestWalk(location); },
+    /** Stands on `rock`'s tile to the tick before it lands, the boss held off so that nothing else hurts; `volley` lets it go on. */
+    under(rock) {
+      session.fight.nextAttack = Infinity;
+      v.stand(session.tile(rock.tile.split(",").map(Number)));
+      while (now() < rock.at + FALL[rock.delay] - 1) v.ticks(1);
+      Object.assign(v, { hurt: 0 });
+      seen.struck.length = 0; seen.played.length = 0;
+    },
     rubble: () => session.area.getObjects().filter((object) => object.getId() === RUBBLE)
       .map((object) => source(object.getLocation().getX(), object.getLocation().getY()).join()).sort(),
     /** Stands on `spot` until the next volley's roar; its orbs, and the rocks it brings down. */
     volley(spot) {
+      if (session.fight.nextAttack === Infinity) session.fight.nextAttack = session.fight.tick + 1;
       const from = now(), last = seen.seqs.findLast(([, seq]) => seq === ROAR)?.[0] ?? 0;
       v.stand(session.tile(spot));
       v.until(() => seen.seqs.some(([at, seq]) => at > from && seq === ROAR), 40, "the volley's roar");
@@ -66,6 +92,7 @@ async function fight(t, awakened) {
       return { roar, orbs: of(ORB, LOOP), looped: of(LOOP) > 0, rocks: seen.rocks.filter(({ at }) => at > from) };
     },
   });
+  return visit;
 }
 const tiles = (rocks) => rocks.map(({ tile }) => tile).sort();
 const cross = ([x, y]) => CROSS.map(([dx, dy]) => `${x + dx},${y + dy}`).sort();
@@ -108,12 +135,11 @@ test("the awakened boss drops its five rocks after every volley too, but none be
     v.ticks(8);
   }
   assert.equal(v.rubble().length, 27);
-  // Back beside the last ones: the side they cover gets nothing (rsprox 100 and 1751), the player's own tile always does.
-  const [x, y] = SPOTS.at(-1), covered = [`${x - 1},${y - 1}`, `${x - 1},${y}`, `${x},${y - 1}`];
-  assert.deepEqual(tiles(v.volley([x - 1, y - 1]).rocks), cross([x - 1, y - 1]).filter((tile) => !covered.slice(1).includes(tile)));
+  // Back beside the last ones: the side they cover gets nothing (rsprox 100 and 1751).
+  const [x, y] = SPOTS.at(-1), covered = [`${x - 1},${y}`, `${x},${y - 1}`];
+  assert.deepEqual(tiles(v.volley([x - 1, y - 1]).rocks), cross([x - 1, y - 1]).filter((tile) => !covered.includes(tile)));
   v.ticks(8);
-  assert.deepEqual(tiles(v.volley([x - 1, y - 1]).rocks), [covered[0]], "standing among them, only the one aimed at the player");
-  v.ticks(8);
+  assert.deepEqual(v.at(), [x - 2, y - 2], "shoved out between them");
   assert.deepEqual(v.seen.heard.sort(), landings(v.seen.rocks));
 });
 
@@ -131,33 +157,122 @@ for (const awakened of [false, true]) test(`no rock falls where one lies or is o
   assert.equal(thrown.filter(({ stays }) => stays).length, 0, "the player's tile, and the awakened boss's four beside it, have theirs coming");
   assert.equal(thrown.length > 10, !awakened, "the ordinary boss's shattering ones find other tiles");
   v.ticks(40);
-  assert.ok(v.seen.rocks.filter(({ at, tile }) => at > from + 4 && tile === own).length > 2, "standing still is no shelter");
+  assert.ok(v.seen.rocks.filter(({ at, stays }) => at > from + 4 && stays).length > 2, "standing still is no shelter");
   for (const [n, rock] of v.seen.rocks.entries()) for (const other of v.seen.rocks.slice(0, n)) if (other.tile === rock.tile) {
     assert.ok(other.at + FALL[other.delay] < rock.at, `one was on its way: ${JSON.stringify([other, rock])}`);
-    assert.ok(!other.stays || rock.tile === own, `one lay there: ${JSON.stringify([other, rock])}`);
+    // A player with rocks all round stays in theirs, and that doesn't spare them the next.
+    assert.ok(!other.stays || rock.onShutIn, `one lay there: ${JSON.stringify([other, rock])}`);
   }
 });
 
-test("the rocks that shatter do no damage here after the quest yet, and none is heard once the boss is dead", async (t) => {
-  const v = await fight(t, false);
-  for (const spot of SPOTS.slice(0, 2)) {
-    const { rocks } = v.volley(spot), of = (rock) => rock.tile.split(",").map(Number);
-    const shatter = rocks.find((rock) => !rock.stays && rock.delay === 80 && !v.session.fight.hazards.nearPool(of(rock)));
-    if (!shatter) continue; // 11 to 30 rocks at one of three delays: some roars have no late one away from the bites
-    v.stand(v.session.tile(of(shatter)));
-    while (v.now() < shatter.at + FALL[80] - 1) v.ticks(1);
-    v.hurt = 0;
-    v.ticks(1);
-    assert.ok(v.seen.heard.includes(`${v.now()} ${CRASH} ${shatter.tile} 1 0 5`), "it lands on the player");
-    assert.equal(v.hurt, 0);
+/** A shattering rock on its way down with nothing near it that bites or stays. */
+function shattering(v, rocks) {
+  const { hazards } = v.session.fight;
+  return rocks.find(({ stays, delay, tile }) => !stays && delay === 80 && !hazards.nearPool(tile.split(",").map(Number)));
+}
+
+test("a shattering rock hurts who stood under it, in place, and not who steps there as it lands", async (t) => {
+  const v = await fight(t, false), hits = [], stepped = [];
+  for (let volley = 0; volley < 30 && (hits.length < 4 || stepped.length < 2); volley++) {
+    // Between volleys the rocks are cleared, so the arena never fills up; every third one the player steps on late.
+    v.session.fight.hazards.clearRubble();
+    const rock = shattering(v, v.volley([2088, 6380]).rocks);
+    if (!rock) continue; // 11 to 30 rocks at one of three delays: some roars have no late one away from the bites
+    const tile = rock.tile.split(",").map(Number);
+    v.under(rock);
+    if (!hits.length) v.session.fight.perfect = true; // the volleys' orbs hit too
+    if (volley % 3 === 2) v.stand(v.session.tile([tile[0] + (tile[0] > 2081 ? -1 : 1), tile[1]]));
+    const late = volley % 3 === 2 && !v.session.fight.hazards.taken(v.at());
+    if (late) v.input(() => v.walkTo(v.session.tile(tile))); else if (volley % 3 === 2) continue; else v.ticks(1);
+    assert.ok(v.seen.heard.includes(`${v.now()} ${CRASH} ${rock.tile} 1 0 5`), "it lands");
+    assert.deepEqual(v.at(), tile, "on the player's tile, and nobody is moved");
+    (late ? stepped : hits).push(v.hurt);
+    assert.deepEqual(v.seen.struck, late ? [] : [[v.now(), 1, 30]]);
+    assert.ok(!v.seen.played.some(([, seq]) => seq === SHOVED));
   }
-  const { rocks } = v.volley(SPOTS[2]);
+  assert.ok(hits.length >= 4 && hits.every((hurt) => hurt >= 17 && hurt <= 22), `17 to 22: ${hits}`);
+  assert.deepEqual([...new Set(stepped)], [0], `stepping on: ${stepped}`);
+  assert.deepEqual(v.failed.filter((task) => task === "Perfect Leviathan").length, 1, "once, by the first");
+});
+
+for (const awakened of [false, true]) test(`a rock that stays shoves the player off its tile, ${awakened ? "awakened" : "ordinary"}`, async (t) => {
+  const v = await fight(t, awakened), { player, session } = v, landed = [], faced = [];
+  for (const [n, spot] of SPOTS.entries()) {
+    const [x, y] = spot, { hazards } = session.fight;
+    // The second time a rock lies south-west already, the third time west as well; then south-west is free but closed
+    // off; the last time there are rocks all round.
+    const rocks = [[], [[-1, -1]], [[-1, -1], [-1, 0]], [[-1, 0], [0, -1], [-2, -1], [-1, -2]], CROSS.slice(1).concat([[1, 1], [1, -1], [-1, 1], [-1, -1]])][n];
+    const rock = v.volley(spot).rocks.find(({ tile }) => tile === spot.join());
+    for (const [dx, dy] of rocks) hazards.place([x + dx, y + dy]);
+    v.under(rock);
+    player.getCombat().attack(v.boss);
+    assert.equal(player.getCombat().getTarget(), v.boss);
+    v.ticks(1);
+    landed.push(v.at().map((at, axis) => at - spot[axis]).join());
+    assert.ok(v.rubble().includes(spot.join()));
+    assert.ok(v.hurt >= 17 && v.hurt <= 22, `volley ${n + 1}: ${v.hurt}`);
+    assert.deepEqual(v.seen.struck, [[v.now(), 1, 30]]);
+    const slide = player.getForceMovement();
+    if (n === 4) { assert.equal(slide ?? null, null, "nowhere to go"); continue; }
+    assert.equal(player.getCombat().getTarget() ?? null, null, "the target is dropped");
+    assert.deepEqual(v.seen.played.at(-1), [v.now(), SHOVED, 0]);
+    assert.deepEqual([slide.getSpeed(), slide.getReverseSpeed()], [0, 30]);
+    faced.push(slide.getDirection());
+    assert.deepEqual(session.sourceTile(slide.getStart()).slice(0, 2), spot);
+    // The next tick they are their own again.
+    const [px, py] = v.at(), free = [[-1, 0], [0, -1], [1, 0], [0, 1]].map(([dx, dy]) => [px + dx, py + dy]).find((tile) => hazards.open(tile));
+    v.input(() => v.walkTo(session.tile(free)));
+    assert.equal(player.getForceMovement() ?? null, null);
+    assert.deepEqual(v.at(), free, `volley ${n + 1}: walks on`);
+    v.ticks(2);
+  }
+  // The awakened boss's own rocks take the four sides as well.
+  assert.deepEqual(landed, ["-1,-1", awakened ? "-1,1" : "-1,0", "-1,1", "-1,1", "0,0"]);
+  assert.deepEqual(faced, [3, 3, 0, 1], "away from the boss: west, west, north, east");
+});
+
+test("a shoved player is let go when the boss dies on that tick, and none is heard or hits once it is dead", async (t) => {
+  const v = await fight(t, false), { player } = v, spot = SPOTS[2];
+  v.under(v.volley(spot).rocks.find(({ tile }) => tile === spot.join()));
+  v.ticks(1);
+  assert.notEqual(player.getForceMovement() ?? null, null);
+  v.session.fight.stop();
+  v.ticks(1);
+  assert.equal(player.getForceMovement() ?? null, null);
+
+  const w = await fight(t, false), { rocks } = w.volley(spot), heard = w.seen.heard.length;
   assert.ok(rocks.length > 11);
-  const heard = v.seen.heard.length;
-  v.lethalHit(v.boss);
-  v.until(() => v.boss.getHitpoints() <= 0, 3, "the boss dies while they fall");
-  assert.ok(v.now() < rocks[0].at + 6, "before any lands");
-  v.ticks(10);
-  assert.equal(v.seen.heard.length, heard, "silent (rsprox: 4,745 landings after a death)");
-  assert.ok(!v.rubble().includes(SPOTS[2].join()));
+  w.lethalHit(w.boss);
+  w.until(() => w.boss.getHitpoints() <= 0, 3, "the boss dies while they fall");
+  assert.ok(w.now() < rocks[0].at + 6, "before any lands");
+  w.hurt = 0;
+  w.ticks(10);
+  assert.equal(w.seen.heard.length, heard, "silent (rsprox: 4,745 landings after a death)");
+  assert.equal(w.hurt, 0);
+  assert.ok(!w.rubble().includes(spot.join()));
+});
+
+test("a player who teleports out on the tick of a shove, or the next, is where their client shows them", async (t) => {
+  const ClientView = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk");
+  for (const late of [0, 1]) {
+    const v = await fight(t, false), { core, player, session } = v, spot = SPOTS[2];
+    player.getInventory().adds(TABLET, 1);
+    const view = ClientView.track(player, core.World), shown = () => { const { x, y } = view.scene.players.get(player.getIndex()); return [x, y]; };
+    const server = () => [player.getLocation().getX(), player.getLocation().getY()];
+    const rock = v.volley(spot).rocks.find(({ tile }) => tile === spot.join()), lands = rock.at + FALL[rock.delay];
+    session.fight.nextAttack = Infinity;
+    while (v.now() < lands + late - TABLET_TICKS - 1) v.ticks(1);
+    v.input(() => v.clickItem(TABLET, "Break"));
+    while (v.now() < lands + late) { assert.ok(!session.ended); v.ticks(1); }
+    assert.ok(session.ended, "gone on this tick");
+    assert.deepEqual(v.seen.played.filter(([, seq]) => seq === SHOVED).map(([at]) => at), [lands]);
+    assert.deepEqual(shown(), server(), `${late} ticks after the shove`);
+    v.ticks(2);
+    assert.deepEqual(shown(), server(), "two ticks on");
+    const from = server();
+    v.input(() => v.walkTo(new core.Location(...OUTSIDE, 0)));
+    v.ticks(2);
+    assert.notDeepEqual(server(), from);
+    assert.deepEqual(shown(), server(), "after a walk");
+  }
 });

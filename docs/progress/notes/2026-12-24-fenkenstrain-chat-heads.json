@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: 90 lines of the quest's talks have live's chat heads (Dr Fenkenstrain, the gardener, the creature, Roavar and the player); all were the default 589 or, for \"Okay...\", another quest's. From rsprox.com recordings f7b90a4870f943268c4ce094d791a998, 90c11a149529499885bd2ed3740537b8 and, for some of the talks, 062f9a696a544b7aaf2d622c1e1929ff, revision 243, normal worlds, which agree on every line; six said after the quest from rsprox.net recording 369 (ticks 2153-2158, 2448), revision 231, a normal world. The heads no longer reach another quest's talk after a search of a bookcase or the clock. Lines no public recording shows keep the default. Verified by server/tests/creature-of-fenkenstrain-chat-heads.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/creature-of-fenkenstrain-chatheads.json",
+    "server/tests/creature-of-fenkenstrain-chat-heads.test.cjs"
+  ]
+}

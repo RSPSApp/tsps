@@ -25,6 +25,13 @@ unlock every item in Diango's Holiday-items list (cache enum 708) but the last o
 
 Holiday music unlocks with its holiday's event ([music.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/music.md)).
 
+**Room for an event's rewards** (`Room.SeasonalEvents.js`). An event gives all of its items or none. A noted reward that
+stacks on what the player carries needs no free slot (the 2025 Christmas event asks for 12 in any case, as live did). With
+too few free slots the player reads the line of the event's transcript, in a text box with the number in red. A stack so
+full that it can't take two more is told by name instead: "You can't carry any more noted pumpkins. Put some away to receive
+your Halloween event rewards." That line is ours. The Wiki has none for it, and more free slots wouldn't help. Fred, who
+hands over Halloween 2025's noted rewards on a later talk, says it in the chat, as the transcript has no such talk.
+
 **Known gaps.** Diango's Toy Store lacks the painted shortsword, kiteshield and shortbow that the Wiki lists
 (`shops.json` is generated, so this needs a new osrsreboxed-db export). These item options do nothing yet, because no
 source shows what the player does or because the server has no such option on other players: the Easter basket's Fling, the
@@ -74,7 +81,7 @@ planting and trapping are not refused as on live.
 | [2021](https://oldschool.runescape.wiki/w/2021_Halloween_event) | – | 706 | 1 NPC, 19 items, 13 varbits, 1 animation | no |
 | [2022](https://oldschool.runescape.wiki/w/2022_Halloween_event) | – | 333 | 13 NPCs, 119 objects, 46 items, 16 varbits | no |
 | [2023](https://oldschool.runescape.wiki/w/2023_Halloween_event) | Trick-or-treating Reloaded | 138 | 1 NPC, 13 items, 14 varbits, 1 animation | no |
-| [2024](https://oldschool.runescape.wiki/w/2024_Halloween_event) | Pumpkin by numbers | 195 | 7 NPCs, 294 objects, 142 items, 24 varbits, 9 animations | no |
+| [2024](https://oldschool.runescape.wiki/w/2024_Halloween_event) | Pumpkin by numbers | 195 | 7 NPCs, 294 objects, 142 items, 24 varbits, 9 animations | yes, switched off, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2024-source.md) |
 | [2025](https://oldschool.runescape.wiki/w/2025_Halloween_event) | Spook-a-thon Decoration Contest | 131 | 1 NPC, 6 objects, 13 items, 12 varbits | yes, [source](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2025-source.md) |
 
 ### Easter
@@ -160,10 +167,10 @@ planting and trapping are not refused as on live.
 **First, live's next events.** One event per holiday is what live runs, its cache and transcript are fresh, recordings
 appear while it runs, and it unlocks all the older rewards. Nothing below adds a reward a player cannot already get.
 
-**Halloween 2024, Pumpkin by numbers, if a second event is wanted.** It is the only past event with all three sources: a
-complete transcript, its own NPCs, 294 objects, 24 varbits and 9 animations still in the running cache, and a public
-recording of someone playing it (rsprox.net 1686, revision 226, 24 October 2024). It takes place on an ordinary farm south
-of Falador, so it needs no private area. A maintainer has to choose when it runs, because live gives no date for it.
+**Halloween 2024, Pumpkin by numbers, is built but switched off**, because live has run it only once. It was the only past
+event with all three sources: a complete transcript, its people and scenery still in the running cache, and a public
+recording of someone playing it. When it runs is the server owner's choice: enable `halloween-2024` in `events.json` with a
+window of its own, or use `::forceevent halloween-2024 on`.
 
 **Not without a recording:**
 

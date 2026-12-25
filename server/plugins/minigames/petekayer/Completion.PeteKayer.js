@@ -31,7 +31,8 @@ function claim(player) {
       return new Item(definition.isStackable() ? id : definition.getNoteId(), amount);
     });
     const slots = rewards.filter((item) => !inventory.contains(item.getId())).length;
-    if (inventory.getFreeSlots() < slots) {
+    // A stack that is nearly full takes no slot and still can't take them all.
+    if (inventory.getFreeSlots() < slots || rewards.some((item) => inventory.getAddableAmount(item) < item.getAmount())) {
       left = true;
       continue;
     }

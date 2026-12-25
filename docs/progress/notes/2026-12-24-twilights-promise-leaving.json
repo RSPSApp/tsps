@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-24, branch fix/twilights-promise-rsprox-parity: a player who dies, teleports, logs out or is moved during one of the quest's scenes or timed errands is let go where that takes them, with no box left up and nothing more given, and a line left over from it moves no stage; while a scene holds the player, Escape, the run orb, the side tabs and the world do nothing. Ours (no public recording). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-leaving.test.cjs"
+  ]
+}

@@ -142,7 +142,7 @@ test('native final Table Serve enforces source capacity and calendar closure can
   }
   await click();
   assert.equal(player.getPrivateArea(),null);assert.equal(Progress.read(player).phase,'ready');
-  assert.ok(packets.some(packet=>Buffer.from(packet).includes(Buffer.from('You need 1 more free inventory slot'))),'source one-slot refusal reaches the actual player packet');
+  assert.ok(packets.some(packet=>Buffer.from(packet).includes(Buffer.from('You need <col=ff0000>1</col> more free inventory slot'))),'source one-slot refusal reaches the actual player packet');
   player.getInventory().deleteAtSlot(16,1);
   await click();const area=player.getPrivateArea();assert.ok(area,'the remaining table starts its isolated cutscene');
   const cast=[...area.getNpcs()];

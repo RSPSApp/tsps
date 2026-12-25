@@ -18,6 +18,8 @@ const ThickVines = require("./woodcutting/ThickVines.Woodcutting");
 const Shrine = require("./woodcutting/Shrine.Woodcutting");
 const SplitLogs = require("./woodcutting/SplitLogs.Woodcutting");
 const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
+const Bloodwood = require("./woodcutting/Bloodwood.Woodcutting");
+const EngorgedBloodwood = require("./woodcutting/EngorgedBloodwood.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
 const FellingAxe = require("./woodcutting/FellingAxe.Woodcutting");
 const SecateursAttachment = require("./woodcutting/SecateursAttachment.Woodcutting");
@@ -269,6 +271,8 @@ const AXES = [
   axe(ItemIds.DRAGON_FELLING_AXE, 61, 7, 10071, { felling: true }),
   axe(ItemIds._3RD_AGE_AXE, 61, 7, 7264),
   axe(ItemIds.DRAGON_AXE, 61, 7, 2846, { standard: true }),
+  axe(ItemIds.DRAGON_AXE_OR_, 61, 7, 24), // human_woodcutting_trailblazer_axe_no_infernal
+  axe(ItemIds.DRAGON_AXE_OR__3, 61, 7, 11940), // human_woodcutting_trailblazer_reloaded_axe_no_infernal
   axe(ItemIds.INFERNAL_AXE_UNCHARGED_, 61, 7, 2117, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 8778, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 8778, { requiredFiremaking: 85 }),
@@ -678,6 +682,7 @@ const TREES = [
   },
   {
     name: "burnt tree",
+    members: true,
     objectNames: ["Burnt tree"],
     action: "Chop down",
     requiredLevel: 1,
@@ -789,6 +794,12 @@ function canUseAxe(player, axe) {
     skills.getCurrentLevel(Skill.AGILITY) >= (axe.requiredAgility ?? 1) &&
     skills.getCurrentLevel(Skill.FIREMAKING) >= (axe.requiredFiremaking ?? 1)
   );
+}
+
+/** Every axe the player holds or wields and can use, in the order of AXES_BEST_FIRST. */
+function usableAxes(player, eligible = choppingAxeEligible) {
+  const worn = getEquippedWeaponId(player);
+  return AXES_BEST_FIRST.filter((axe) => (worn === axe.id || player.getInventory().contains(axe.id)) && canUseAxe(player, axe) && eligible(axe));
 }
 
 // The default skips members axes on free worlds, as every chop does (Forestry's roots, Wintertodt and the Ent
@@ -1174,8 +1185,11 @@ function wearsWoodcuttingCape(player) {
   return stored.result === true;
 }
 
-/** Returns true when a nest fell to the ground. */
-function maybeDropBirdNest(player) {
+/**
+ * Returns true when a nest fell to the ground: under the player at the usual chance, unless the tree has its
+ * own `chance` and `position`.
+ */
+function maybeDropBirdNest(player, { chance: baseChance = 1 / BIRD_NEST_DROP_CHANCE, position = null } = {}) {
   if (!player) {
     return false;
   }
@@ -1187,9 +1201,7 @@ function maybeDropBirdNest(player) {
   const boost = { player, multiplier: 1 };
   pluginApi?.emitCustomEvent("woodcutting:nest-chance", boost);
   const multiplier = Number(boost.multiplier) > 1 ? Number(boost.multiplier) : 1;
-  const chance = (wearsWoodcuttingCape(player)
-    ? WOODCUTTING_CAPE_NEST_MULTIPLIER / BIRD_NEST_DROP_CHANCE
-    : 1 / BIRD_NEST_DROP_CHANCE) * multiplier;
+  const chance = baseChance * (wearsWoodcuttingCape(player) ? WOODCUTTING_CAPE_NEST_MULTIPLIER : 1) * multiplier;
   if (Math.random() >= chance) {
     return false;
   }
@@ -1200,10 +1212,16 @@ function maybeDropBirdNest(player) {
   const drop = { player, itemId: nestId, handled: false };
   pluginApi?.emitCustomEvent("woodcutting:nest-drop", drop);
   if (drop.handled) return false;
-  ItemOnGroundManager.registers(player, new Item(nestId, 1));
+  ItemOnGroundManager.registerLocation(player, new Item(nestId, 1), position ?? player.getLocation().clone(), undefined,
+    { despawnDelay: ClueNests.NEST_DESPAWN_TICKS });
   player.getPacketSender().sendSoundEffect(NEST_FALL_SOUND, 1, 0, 1);
   player.sendMessage("<col=ff0000>A bird's nest falls out of the tree.</col>");
   return true;
+}
+
+/** "woodcutting:roll-nest" { player, chance, position }: a nest from a tree cut outside this plugin (undead trees). */
+function rollRequestedNest({ player, chance, position }) {
+  maybeDropBirdNest(player, { chance, position });
 }
 
 function rollNestSeed(nestId) {
@@ -1410,13 +1428,15 @@ function depleteTree(player, treeObject, tree) {
   return true;
 }
 
-// Skip held axes marked members-only on free worlds.
-function choppingAxeEligible(axe) {
-  // Before register (a fixture calling the helpers directly) there is no world to ask: every axe counts.
+/** Whether this world lets the item through: a free one leaves members' axes and logs alone. */
+function usableHere(itemId) {
+  // Before register (a fixture calling the helpers directly) there is no world to ask: everything counts.
   if (!pluginApi) return true;
   const { WorldDefinition, CacheDefinitions } = pluginApi.core;
-  return WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(axe.id)?.isMembers !== true;
+  return WorldDefinition.isMembersWorld() || !(itemId >= 0) || CacheDefinitions.getItem(itemId)?.isMembers !== true;
 }
+
+const choppingAxeEligible = (axe) => usableHere(axe.id);
 
 /** The current tree, including an unchanged loc lazily copied into a template scene. */
 function treeAt(id, location, privateArea, type, face) {
@@ -1441,6 +1461,11 @@ function treeAt(id, location, privateArea, type, face) {
 }
 
 function startWoodcutting(player, treeObject, tree, activeSessions) {
+  // Two magic trees stand on free land, by the Mage Training Arena; the Wiki calls them members' too. The words are ours.
+  if (!usableHere(tree.logId)) {
+    player.sendMessage("You need to be on a members' world to chop down this tree.");
+    return false;
+  }
   const request = { player, object: treeObject, allow: true };
   pluginApi.emitCustomEvent("woodcutting:validate-tree", request);
   if (!request.allow) return false;
@@ -1809,6 +1834,28 @@ function endWoodcuttingSession({ player }) {
   clearSkillingTimer(player);
 }
 
+function sendSwing(player) {
+  sendSpam(player, SWING_MESSAGE);
+}
+
+function useCrystalCharge(player, axeId) {
+  return CrystalAxe.tryUseCharge(player, Math.random, axeId);
+}
+
+/** What Vampyrium's bloodwood trees share with the trees here. */
+const BLOODWOOD_HELPERS = {
+  findBestUsableAxe,
+  usableAxes,
+  calculateCutChance,
+  lumberjackXpMultiplier,
+  useFellingRation,
+  rollForesterRationEnergy,
+  levelMessage,
+  noAxeMessage: NO_AXE_MESSAGE,
+  sendSwing,
+  useCrystalCharge,
+};
+
 module.exports = {
   name: "Woodcutting",
   config: {
@@ -1816,7 +1863,7 @@ module.exports = {
   },
   AXES_BEST_FIRST,
   TREES,
-  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds.",
+  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, Varlamore's ent seeds, and Vampyrium's bloodwood trees.",
   register(api) {
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
@@ -1849,6 +1896,8 @@ module.exports = {
       startChopping: (player, object, tree) => startWoodcutting(player, object, tree, activeSessions),
       stopChopping: (player) => stopWoodcutting(activeSessions, player),
     });
+    Bloodwood.attach(api, BLOODWOOD_HELPERS);
+    EngorgedBloodwood.attach(api, BLOODWOOD_HELPERS);
 
     api.onPlayerDisconnect(endWoodcuttingSession);
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
@@ -1860,6 +1909,7 @@ module.exports = {
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);
     // A log cut outside this plugin counts too (Animal Magnetism's undead twigs: tracking_logs_chopped moves with each).
     api.onCustomEvent("woodcutting:count-log", countRequestedLog);
+    api.onCustomEvent("woodcutting:roll-nest", rollRequestedNest);
     api.onCustomEvent("equipment:effects", addLumberjackSetText);
 
     api.onItemFirstAction((event) => {

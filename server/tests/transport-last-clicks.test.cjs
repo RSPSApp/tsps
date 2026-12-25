@@ -140,7 +140,9 @@ const TRIPS = {
   "East Ardougne": { npc: [8805, 2556, 3266, 0], at: [2556, 3265, 0], op: "Talk-to", stages: { biohazard: 5 }, picks: ["Yes I do."] },
   "Councillor Hughes' house": { npc: [10922, 1614, 3668, 0], at: [1614, 3667, 0], op: "Talk-to", stages: { a_kingdom_divided: 1 }, picks: ["Let's get going."], to: [1677, 3686, 0] },
   "the drunken dwarf's house": { npc: [6045, 2826, 10215, 0], at: [2826, 10214, 0], op: "Talk-to", stages: { forgettable_tale: 0 }, with: able, picks: ["Very interested!", "No.", "Yes."] },
-  "Keldagrim, The Giant Dwarf": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Play/] },
+  "Keldagrim, The Giant Dwarf": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Play/], to: [2827, 10216, 0], ticks: 230,
+    // From tick 5 the scene is a copy of the map, which a death leaves for the headquarters: quest-scene-return-state.
+    deaths: [1, 2, 3, 4] },
   "Keldagrim, without the scene": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Skip/] },
   "Keldagrim from Thurgo": { npc: [4733, 3001, 3144, 0], at: [3001, 3143, 0], op: "Talk-to", stages: { giant_dwarf: 20 }, items: [AXE, IRON_BAR, REDBERRY_PIE, SAPPHIRE, SAPPHIRE, SAPPHIRE], picks: [/axe/, /redberry pie/, /axe/, /^Return/], once: true },
   "the Hollows": { obj: [6969, 3523, 3284], at: [3522, 3285, 0], option: "Board", picks: [() => pause(219, 1, 1)], cost: 10, to: [3498, 3380, 0], ticks: 60 },
@@ -378,7 +380,8 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
     });
     assert.ok(landed > 0, "control: the trip is made");
     const failed = [];
-    for (let death = 1; death < landed; death++) {
+    for (const death of trip.deaths ?? Array.from({ length: landed - 1 }, (_, i) => i + 1)) {
+      assert.ok(death < landed, "a death before the arrival");
       const f = traveller(t, trip);
       f.lastClick = clicks;
       h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });

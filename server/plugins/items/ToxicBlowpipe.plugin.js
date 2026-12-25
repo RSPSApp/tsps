@@ -1,5 +1,6 @@
 let core;
 let pluginApi;
+const BankCharges = require("./BankCharges");
 const { restricted, PRESET_TEXT } = require("./PoweredStaff");
 const { takeInto } = require("./TakeInto");
 const methods = new Map();
@@ -1004,6 +1005,12 @@ function fillCharges(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  group: 4332, attribute: "bank-charges:toxic-blowpipe", max: TOXIC_BLOWPIPE_MAX_SCALES, materials: [["ZULRAHS_SCALES", 1]],
+  read: (item) => BlowpipeState.read(item).scales,
+  write: (item, scales) => BlowpipeState.update(item, (state) => ({ ...state, scales })),
+};
+
 module.exports = {
   name: "ToxicBlowpipe",
   description: "Adds the toxic blowpipe: loading Zulrah's scales and darts, dart-based ranged strength, checking, unloading, uncharging, dismantling and picking ammunition up into it.",
@@ -1017,6 +1024,7 @@ module.exports = {
     core.ItemAliases.register(core.ItemIdentifiers.BLAZING_BLOWPIPE, core.ItemIdentifiers.TOXIC_BLOWPIPE);
     core.ItemAliases.register(core.ItemIdentifiers.BLAZING_BLOWPIPE_EMPTY_, core.ItemIdentifiers.TOXIC_BLOWPIPE_EMPTY_);
     api.onCombatHitDamage(rememberDamage);
+    BankCharges.register(api, BANK_CHARGES);
     api.registerRangedAmmoResolver({ resolve: rangedAmmoResolverResolve });
     api.registerRangedAmmoHandler({ checkAmmo: rangedAmmoHandlerCheckAmmo, decrementAmmo: rangedAmmoHandlerDecrementAmmo });
     api.registerBonusProvider({ apply: bonusProviderApply });

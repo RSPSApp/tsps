@@ -11,14 +11,15 @@
  *
  * Tiadeche's progress is the native tbwt_tiadeche varp (321), mirrored from the saved attribute: 1 met,
  * 2 he wants a Karambwan, 3 he has the baited vessel, 4 he asks for the vessel to go to Tinsay, 5
- * Tinsay's manual, 6 the manual is his (local 1001562 ticks 6182-7917). 7 (post-quest Fishing XP
- * claimed) stays in the attribute only. Tinsay, Tamayu and Lubufu have no varp live sends; their
+ * Tinsay's manual, 6 the manual is his (local 1001562 ticks 6182-7917), 7 his Fishing XP after the quest
+ * (ec55f06b t3030, f4b5faa8 t3225). Tinsay, Tamayu and Lubufu have no varp live sends; their
  * progress is saved attributes, as before (Cookers.Cooking.js and BarbarianTraining.plugin.js read
  * Tinsay's and Tamayu's).
  */
 module.exports = function createState(api) {
   const { ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O, Skill, Item, CountdownTask, TaskManager } = api.core;
   const { startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { taken } = require("../../world/Landing");
 
   const t = {
     api,
@@ -44,6 +45,7 @@ module.exports = function createState(api) {
       TINSAY: [N.TINSAY, N.TINSAY_2], // 4701, 4702
       TAMAYU: [N.TAMAYU, N.TAMAYU_2, N.TAMAYU_3, N.TAMAYU_4], // 4703-4706
       LUBUFU: N.LUBUFU, // 4707
+      LUBUFU_SPOT: N.FISHING_SPOT_62, // 4714, lubufu_karambwan
       HUNT_TAMAYU: 4705, // tbwt_tamayu_hunter
       HUNT_TAMAYU_VICTOR: 4706, // tbwt_tamayu_final_hunter
       SHAIKAHAN: 4708,
@@ -112,6 +114,8 @@ module.exports = function createState(api) {
       /** 1 once the player has killed the Shaikahan. */
       SHAIKAHAN_SLAIN: "quest.tai_bwo_wannai_trio.shaikahan-slain",
       LUBUFU_COUNT: "quest.tai_bwo_wannai_trio.lubufu-count",
+      /** 1 once Lubufu has named the Karambwan: only then can the player ask him about it. */
+      KARAMBWAN_NAMED: "quest.tai_bwo_wannai_trio.karambwan-named",
       /** 1 from Timfraku's coin box (stage 5, coins paid) until the completion: a save in between is finished at login. */
       REWARD_PENDING: "quest.tai_bwo_wannai_trio.reward-pending",
     }),
@@ -121,11 +125,10 @@ module.exports = function createState(api) {
     TAMAYU: Object.freeze({ MET: 2, WATCHED: 3, DONE: 4, CLAIMED: 5 }),
     /**
      * Lubufu: 1 met, 2 he has said what he does with his Karambwan (his bait offer shows), 5 + n bait
-     * delivered (5 asked for it), 25 all 20 delivered, 26-27 "What do you use to catch Karambwan?" asked
-     * once or twice since, 28 the apprenticeship refused, 31 apprentice.
+     * delivered (5 asked for it), 25 all 20 delivered, 26-27 one or two of the player's
+     * questions answered since, 28 the apprenticeship refused, 31 apprentice.
      */
     LUBUFU: Object.freeze({ MET: 1, HEARD_KARAMBWAN: 2, FETCH: 5, GIVEN: 25, ASKED_TWICE: 27, REFUSED: 28, APPRENTICE: 31 }),
-    LUBUFU_ASKS_BEFORE_OFFER: 3,
 
     /** The item used on an NPC, for the transcript's "if the player uses..." conditions. */
     lastUsedItem: new Map(),
@@ -140,10 +143,19 @@ module.exports = function createState(api) {
     if (t.state(player, key) < value) t.setState(player, key, value);
   };
   t.sendTiadecheVarp = (player) => {
-    player.getPacketSender().sendConfig(t.TIADECHE_VARP, Math.min(t.state(player, t.KEY.TIADECHE), t.TIADECHE.DONE));
+    player.getPacketSender().sendConfig(t.TIADECHE_VARP, t.state(player, t.KEY.TIADECHE));
   };
+  /** Dead or teleporting, from the blow or the cast on: gone from what they were doing, though still on its tile. */
+  t.leaving = taken;
   t.held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   t.take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
+  /** Before a hand-in's box: whether the player still has what it takes. Without it the talk ends there, and nothing changes. */
+  t.handsIn = (event, itemId, amount = 1) => {
+    if (t.held(event.player, itemId, amount)) return true;
+    event.handled = true;
+    event.end = true;
+    return false;
+  };
   t.give = (player, itemId, amount = 1) => player.getInventory().forceAdd(player, new Item(itemId, amount));
   t.level = (player, skill) => player.getSkillManager().getCurrentLevel(skill);
   t.addXp = (player, skill, amount) => player.getSkillManager().addExperiences(skill, amount);
@@ -156,23 +168,72 @@ module.exports = function createState(api) {
   /** A timer not tied to a player: it runs on through a logout (a fire left burning). */
   const worldKey = {};
   t.worldLater = (ticks, callback) => TaskManager.submit(new CountdownTask(worldKey, ticks, callback));
-  /**
-   * A hand-out due `ticks` from now (an item box live shows a few ticks later): given then, or at once if the
-   * player logs out first, so nothing taken from them is lost in the gap.
-   */
+  /** Hand-outs still to come, per player; a logout or a server stop gives them (flushPending), so nothing taken is lost. */
   const pending = new WeakMap();
-  t.giveLater = (player, ticks, give) => {
+  function owe(player, give) {
     const list = pending.get(player) ?? [];
     const entry = { give, done: false };
     list.push(entry);
     pending.set(player, list);
+    return entry;
+  }
+  function settle(player, entry) {
+    if (entry.done) return;
+    entry.done = true;
+    entry.give();
+    const left = (pending.get(player) ?? []).filter((other) => !other.done);
+    if (left.length) pending.set(player, left);
+    else pending.delete(player);
+  }
+  /**
+   * A hand-in exchanged for something a pause later: `give()` as its box comes (`settle()`, false when it is too late;
+   * `open()` until then). The talk over before that, however (closed, walked away from, another dialogue in its place, its
+   * player moved, teleporting or dead), `back()` returns what was handed in. A logout or a server stop still gives, as before.
+   */
+  t.exchange = (event, give, back) => {
+    const { player } = event;
+    const going = t.talks.going(event);
+    const lost = t.talks.lost(event);
+    const entry = owe(player, () => (lost() ? back() : give()));
+    /** Whether it is still to come; over by now, the hand-in is given back here. */
+    const open = () => {
+      if (entry.done) return false;
+      if (going()) return true;
+      entry.give = back;
+      settle(player, entry);
+      return false;
+    };
+    const watch = () => t.worldLater(1, () => {
+      if (open()) watch();
+    });
+    watch();
+    return {
+      open,
+      settle() {
+        if (!open()) return false;
+        settle(player, entry);
+        return true;
+      },
+    };
+  };
+  /** For a pause's `onPause`: runs `step` that many ticks into it, unless the pause is over by then. */
+  t.inPause = (event, ticks, step) => (waiting) => {
+    const { player } = event;
+    const going = t.talks.going(event);
     t.later(player, ticks, () => {
-      if (entry.done) return;
-      entry.done = true;
-      give();
-      const left = (pending.get(player) ?? []).filter((other) => !other.done);
-      if (left.length) pending.set(player, left);
-      else pending.delete(player);
+      if (going() && player.getDialogueManager().getCurrent() === waiting) step();
+    });
+  };
+  /** Holds the talk for `ticks` (an action's `event.wait`), with `started(waiting)` as it begins. Closed meanwhile, or its player gone, it is over. */
+  t.hold = (event, ticks, started) => (resume) => {
+    const { player } = event;
+    const held = player.getDialogueManager().getCurrent();
+    const going = t.talks.going(event);
+    started?.(held);
+    t.later(player, ticks, () => {
+      if (player.getDialogueManager().getCurrent() !== held) return;
+      if (going()) resume();
+      else player.getDialogueManager().reset(); // its chatbox closed as the pause began: one that is up is not its own
     });
   };
   t.flushPending = (player) => {
@@ -185,7 +246,14 @@ module.exports = function createState(api) {
     pending.delete(player);
   };
   t.npcAnimation = (npc, id) => npc?.performAnimation?.(new api.core.Animation(id));
-  t.play = (player, npcId, variant, select, npc = null) => startTranscript(api, player, npcId, t.PAGE, variant, select, npc);
+  t.play = (player, npcId, variant, select, npc = null) => startTranscript(api, player, npcId, t.PAGE, variant, select, npc, { scoped: true });
+  /** Talk-to with one of the five: the quest's own playback of what `variant` picks, so that the talk has an owner too. */
+  t.talkTo = (variant, first) => (event) => {
+    if (first?.(event)) return true;
+    const { player, npc, npcId } = event;
+    const picked = variant({ player, npc, npcId });
+    return picked ? t.play(player, npcId, picked, undefined, npc) : false;
+  };
   t.Skill = Skill;
   t.dialogueRecord = () => loadTranscripts(api)?.[t.PAGE];
   /** The first step (depth first, through options and the page's shared branches) `match` accepts. */
@@ -240,5 +308,8 @@ module.exports = function createState(api) {
     event.pauseTicks = pause.ticks;
   };
 
+  t.talks = require("./Talk.TaiBwoWannaiTrio")(api, t);
+  /** The units' dialogue listeners: silent once the talk has lost its player. */
+  t.onTalk = t.talks.listen;
   return t;
 };

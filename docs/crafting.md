@@ -181,7 +181,8 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   - Sinew (15303474): a knife on a damaged monkey tail, 10, 15 XP, 1 tick.
   - Broodoo shields (15261109): a hammer on a tribal mask with 2 snakeskins and 8 nails of any kind, 35, 100 XP,
     0 ticks. The poison, disease and combat masks each make their shield with 10 charges, with that shield's
-    cache sequence (`human_shield_crafting_poison`, `_disease`, `_combat`).
+    cache sequence (`human_shield_crafting_poison`, `_disease`, `_combat`). What a worn one does is
+    [Broodoo shields](broodoo-shields.md).
   - Camphor crate (15231354): a hammer or a chisel on camphor logs, with both carried (or an Imcando hammer
     wielded) and 4 adamantite nails, 62, 50 XP, 2 ticks.
   - Bryophyta's staff (15354514): Bryophyta's essence and a battlestaff, either way round, 62, no XP, 3 ticks.
@@ -202,8 +203,8 @@ Recording ids refer to the capture database at https://rsprox.net/database.
 - `tests/crafting-assembly.test.cjs` loads every plugin and uses each pair of items of every Wiki Crafting recipe
   made from carried items alone (`tests/fixtures/crafting-item-on-item-wiki.json`, from the Wiki's Bucket API) on
   each other. It lists the ones nothing answers, with the reason: quest steps answered only at their stage, Lunar
-  spells, the fishing crane object, and the one below. Its player has no quest progress, so the quest-gated
-  recipes on that list, crab armour among them, also check that their gates hold.
+  spells and the fishing crane object. Its player has no quest progress, so the quest-gated recipes on that list,
+  crab armour among them, also check that their gates hold.
 
 ## Other plugins touched
 
@@ -225,8 +226,6 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   (1.5 XP), but nothing gives the rate or the line. The level-12 refusal line is ours.
 - Limestone bricks: two uses sent in one tick both carve on that tick. Recording 690 tick 302 answered
   the second one tick later; one capture, cause unknown.
-- The Medallion of the Deep needs Sailing's waterlogged journal.
-- Broodoo shields are made with their 10 charges, but the shields' effect in combat is not done.
 - Recipes made by using an item on an object (a facility) are not in the coverage test.
 - Pottery: the cup crack rate, exact crack messages, messages for other pottery types and
   full-inventory cup behaviour still need capture evidence. Cups retain their previous guaranteed

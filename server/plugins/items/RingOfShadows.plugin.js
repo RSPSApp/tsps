@@ -14,6 +14,8 @@
  * Not built: Lassar Undercity taking the worn ring off on arrival.
  */
 
+const BankCharges = require("./BankCharges");
+
 const CHARGES_META_KEY = "ring-of-shadows:charges";
 const UNLOCKED_ATTRIBUTE = "ring-of-shadows:unlocked";
 const MAX_CHARGES = 1000;
@@ -265,10 +267,17 @@ function uncharge({ player, item }) {
   if (dropped) player.sendMessage("Some of the runes did not fit in your inventory and were dropped on the floor.");
 }
 
+const BANK_CHARGES = {
+  group: 4351, attribute: "bank-charges:ring-of-shadows", max: MAX_CHARGES,
+  materials: [["SOUL_RUNE", 1], ["BLOOD_RUNE", 1], ["DEATH_RUNE", 1], ["LAW_RUNE", 1]],
+  read: charges, write: (item, count, player) => setCharges(player, item, count),
+};
+
 function attach(pluginApi) {
   init(pluginApi);
   pluginApi.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   pluginApi.persistAttribute(UNLOCKED_ATTRIBUTE, 0);
+  BankCharges.register(pluginApi, BANK_CHARGES);
   for (const ring of ["Ring of shadows", "Ring of shadows (uncharged)"]) {
     for (const rune of ["Soul rune", "Blood rune", "Death rune", "Law rune"]) {
       pluginApi.onItemOnItem(rune, ring, useRune, { noted: false });

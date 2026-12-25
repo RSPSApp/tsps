@@ -123,7 +123,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     [STAGE_TRAP, 95],
     [STAGE_ABOMINATION, 100],
     [STAGE_ABANDONED, 110],
-    [STAGE_NEW_BASE, 115],
+    [STAGE_NEW_BASE, 120], // QH talk to Vertida (110 and 115 are still Safalaan)
     [STAGE_NOTES_RECEIVED, 120],
     [STAGE_NOTES_READ, 125],
     [STAGE_FLAIL, 130],
@@ -284,8 +284,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // Tiles
   // ---------------------------------------------------------------------------
 
-  const WALL_TOP_TILE = { x: 3642, y: 3207, z: 1 };
-  const HOUSE_STAIRS_LANDING = { x: 3593, y: 9670, z: 0 };
+  const WALL_TOP_TILE = { x: 3641, y: 3207, z: 1 }; // the ledge that leads to the vents: the roof loc fills 3642, and east of it is a closed room
+  const HOUSE_STAIRS_LANDING = { x: 3593, y: 9674, z: 0 }; // RSProx 395 tick 21742 (9670 is walled in behind the stairs)
   const SERAFINA_HOUSE_TILE = { x: 3594, y: 9674, z: 0 };
   const NEW_BASE_TILE = { x: 3600, y: 9615, z: 0 };
   const VERTIDA_NEW_BASE_TILE = { x: 3599, y: 9611, z: 0 };

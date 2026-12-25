@@ -1,4 +1,6 @@
 /** Wiki Arclight: altar creation, shard charges and per-sword infusion for Emberlight. */
+const BankCharges = require('./BankCharges');
+
 const ARC_META = 'arclight';
 const MAX_CHARGES = 10000;
 let core;
@@ -57,6 +59,13 @@ function combine(player, item) {
     'You combine Darklight with the shards and it seems to glow in your hands creating Arclight. Your Arclight has 1000 charges.'));
 }
 
+const SHARD_CHARGES = 333;
+
+/** Wiki, Arclight: an ancient shard gives 333 charges, and three at once 1,000. */
+function shardsWorth(shards) {
+  return Math.floor(shards / 3) * 1000 + (shards % 3) * SHARD_CHARGES;
+}
+
 function charge(event) {
   const I = core.ItemIdentifiers, ids = [event.usedItemId, event.usedWithItemId];
   if (!ids.includes(I.ANCIENT_SHARD)) return;
@@ -75,10 +84,10 @@ function charge(event) {
     event.player.sendMessage('Your Arclight is already fully charged.');
     return;
   }
-  const shards = Math.min(inventory.getAmount(I.ANCIENT_SHARD), Math.ceil((MAX_CHARGES - current.charges) / 1000) * 3);
+  const shards = Math.min(inventory.getAmount(I.ANCIENT_SHARD), BankCharges.fewestLots(MAX_CHARGES - current.charges, SHARD_CHARGES, shardsWorth));
   if (!shards) return;
   inventory.deleteNumber(I.ANCIENT_SHARD, shards);
-  current.charges = Math.min(MAX_CHARGES, current.charges + Math.floor(shards / 3) * 1000 + (shards % 3) * 333);
+  current.charges = Math.min(MAX_CHARGES, current.charges + shardsWorth(shards));
   sword.setId(I.ARCLIGHT).setMetaValue(ARC_META, current);
   refresh(event.player);
 }
@@ -118,6 +127,12 @@ function hitResolved({ attacker, hit }) {
   }
 }
 
+const BANK_CHARGES = {
+  group: 4339, attribute: 'bank-charges:arclight', max: MAX_CHARGES, step: SHARD_CHARGES, worth: shardsWorth, materials: [['ANCIENT_SHARD', 1]],
+  read: (item) => state(item).charges,
+  write: (item, charges) => item.setMetaValue(ARC_META, { ...state(item), charges }),
+};
+
 function attach(api) {
   core = api.core;
   pluginApi = api;
@@ -126,6 +141,7 @@ function attach(api) {
   api.onItemAction('Arclight', { Check: check });
   api.onItemAction('Arclight (inactive)', { Check: check });
   api.onCombatHitResolved(hitResolved);
+  BankCharges.register(api, BANK_CHARGES);
 }
 
 module.exports = { name: 'Arclight', description: 'Arclight: made at an altar from the Darklight, charged with ancient shards, and infused per sword for extra damage against demons.', members: true, state, register(api) { attach(api); }, _test: { enhance, charge, hitResolved } };

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Another Slice of H.A.M.",
-  "note": "2026-12-24, a player the snipers kill wakes at their respawn point; the fight took the tile they woke on for one outside the village and moved them off the map. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/anothersliceofham/Stage.AnotherSliceOfHAM.js"
-  ]
-}

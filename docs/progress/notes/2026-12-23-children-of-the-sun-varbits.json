@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-23, branch fix/children-of-the-sun-rsprox-parity: Alina has met the player (9646) from the line that asks them, not from the first one, so a talk left early starts again; stage 18 comes with Itzla's last line before the cell and stage 22 as he goes, three ticks into the fade. Sources: the public recordings in docs/quests/children-of-the-sun/README.md. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/children-of-the-sun-progress.test.cjs"]
+}

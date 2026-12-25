@@ -168,6 +168,7 @@ function setup({ combatLevel = 35 } = {}) {
   require('../plugins/quests/quests/WitchsHouse.Quest')(api);
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'witchs_house');
 
+  const stacks = new Map();
   const inventory = {
     getAmount: (id) => itemAmounts.get(id) ?? 0,
     adds(id, amount = 1) {
@@ -188,6 +189,12 @@ function setup({ combatLevel = 35 } = {}) {
     },
     isFull: () => freeSlots <= 0,
     getFreeSlots: () => freeSlots,
+    /** Each item lies in the slot of its own id. */
+    getItems: () => Object.fromEntries([...itemAmounts].filter(([, amount]) => amount > 0).map(([id]) => {
+      if (!stacks.has(id)) stacks.set(id, { getId: () => id, getAmount: () => itemAmounts.get(id) });
+      return [id, stacks.get(id)];
+    })),
+    deleteAtSlot: (slot, amount) => inventory.deleteNumber(slot, amount),
     get: () => null,
   };
 
@@ -294,7 +301,7 @@ function setup({ combatLevel = 35 } = {}) {
     return event;
   };
   const onObject = (itemId, objectId, extra = {}) => {
-    const event = { player, itemId, objectId, handled: false, ...extra };
+    const event = { player, itemId, itemSlot: itemId, objectId, handled: false, ...extra };
     for (const handler of itemOnObject) handler(event);
     return event;
   };

@@ -78,12 +78,12 @@ const own = (f, ids = [...FORMS, MOUSE]) => [...core.World.getNpcs()].filter((n)
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const box = (f) => h.shown(f)?.text ?? null;
 const clickLoc = (f, [id, x, y], clickType = 1) => send(f, { type: "object_option", id, x, y, clickType });
-const useOnLoc = (f, itemId, [objectId, x, y]) => send(f, { type: "item_on_object", objectId, x, y, itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16 });
-const drop = (f, itemId) => send(f, { type: "inventory_action", itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16, option: "Drop" });
+const useOnLoc = (f, itemId, [objectId, x, y], slot = f.player.getInventory().getSlotForItemId(itemId)) => send(f, { type: "item_on_object", objectId, x, y, itemId, slot, widgetId: 149 << 16 });
+const drop = (f, itemId, slot = f.player.getInventory().getSlotForItemId(itemId)) => send(f, { type: "inventory_action", itemId, slot, widgetId: 149 << 16, option: "Drop" });
 const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
 const goOn = (f, group = chatbox(f)) => send(f, { type: "dialogue_continue", widgetId: (group << 16) | ({ 217: 5, 231: 5, 229: 4 }[group] ?? 0), childIndex: -1 });
 const removals = (f) => f.calls.filter((call) => call.name === "sendInterfaceRemoval").length;
-const useOn = (f, itemId, npc) => send(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16 });
+const useOn = (f, itemId, npc, slot = f.player.getInventory().getSlotForItemId(itemId)) => send(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: 149 << 16 });
 const teleTo = (f, at) => f.player.moveTo(new core.Location(at[0], at[1], at[2] ?? 0));
 const pickAt = (f, childIndex) => send(f, { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex });
 const pick = (f, option) => pickAt(f, h.MultiChatboxPrompt.getPending(f.player).options.indexOf(option) + 1);
@@ -433,6 +433,28 @@ test("dropped cheese brings the mouse too; a player on its tile steps west and t
     go(plain, 3);
     assert.deepEqual([count(plain, CHEESE), own(plain).length], [0, 0], `${why} it is dropped like any other`);
   }
+});
+
+const slots = (f) => f.player.getInventory().getItems().slice(0, 3).map((item) => (item?.getAmount() > 0 ? item.getId() : null));
+for (const [how, put] of [["dropped", (f) => drop(f, CHEESE, 2)], ["used on the hole", (f) => useOnLoc(f, CHEESE, HOLE, 2)]]) {
+  for (const clicks of [1, 2]) {
+    test(`of two cheeses the one clicked is ${how}, with ${clicks} click${clicks > 1 ? "s" : ""} on it before the world moves on`, async (t) => {
+      const f = actor(t, { at: how === "dropped" ? ON_HOLE : [2903, 3467, 0], stage: 2, items: [CHEESE, DOOR_KEY, CHEESE] });
+      for (let i = 0; i < clicks; i++) await put(f);
+      go(f, 4);
+      assert.deepEqual([slots(f), own(f).length], [[CHEESE, DOOR_KEY, null], 1]);
+    });
+  }
+}
+
+test("a cheese that has left its slot before the mouse comes is not taken, nor another that lies there now", async (t) => {
+  const f = actor(t, { at: ON_HOLE, stage: 2, items: [CHEESE, DOOR_KEY, CHEESE] });
+  await drop(f, CHEESE, 2);
+  go(f);
+  const inventory = f.player.getInventory(), [first, , last] = inventory.getItems();
+  inventory.setItem(0, last).setItem(2, first);
+  go(f, 4);
+  assert.deepEqual([slots(f), own(f).length], [[CHEESE, DOOR_KEY, CHEESE], 0]);
 });
 
 test("the fountain's words before the diary is read (b02 t5831) and after (bbe t607)", async (t) => {

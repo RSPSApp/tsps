@@ -917,13 +917,15 @@ module.exports = function registerWitchsHouseQuest(api) {
 
   /**
    * Cheese on a mouse hole, or dropped beside it (4dfe341f t575, b02447e6 t5714, bf3f07c4 t17404): the player bends down,
-   * and a tick later the cheese is gone and the (owner-only) mouse is out.
+   * and a tick later the cheese is gone and the (owner-only) mouse is out. It is the cheese in the clicked slot: moved or
+   * gone by then, as after a second click on it, no other is taken.
    */
-  function putCheeseDown(player) {
+  function putCheeseDown(player, slot) {
+    const inventory = player.getInventory(), cheese = inventory.getItems()[slot];
     reach(player, PICKUP_FLOOR_ANIMATION, REACH_DELAY);
     soon(player, MOUSE_DELAY, () => {
-      if (!held(player, CHEESE_ITEM_ID)) return;
-      player.getInventory().deleteNumber(CHEESE_ITEM_ID, 1);
+      if (inventory.getItems()[slot] !== cheese || cheese?.getId() !== CHEESE_ITEM_ID || cheese.getAmount() <= 0) return;
+      inventory.deleteAtSlot(slot, 1);
       bringOutMouse(player);
       for (const [sound, delay] of CHEESE_SOUNDS) Sounds.sendSound(player, new Sound(sound, 1, delay, 0));
       const box = () => talks.play(player, "the-witch-s-house-after-dropping-cheese-in-front-of-the-mouse-hole");
@@ -957,7 +959,7 @@ module.exports = function registerWitchsHouseQuest(api) {
 
   function useCheeseOnHole(event) {
     event.handled = true;
-    putCheeseDown(event.player);
+    putCheeseDown(event.player, event.itemSlot);
   }
 
   /** Wiki: "Drop your cheese or use it on the mouse hole." Before and after the quest it is dropped like any other. */
@@ -969,7 +971,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     if (at.getZ() !== 0 || !inBounds(at.getX(), at.getY(), MOUSE_ROOM)) return;
     event.handled = true;
     event.dropToGround = false;
-    putCheeseDown(player);
+    putCheeseDown(player, event.slot);
   }
 
   /** The shed key on the shed door opens it like Open with the key held. */

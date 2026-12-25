@@ -667,13 +667,37 @@ test("the notes, the key and the statuette are handed out again only to a player
   }
 });
 
-test("a full pack gets no mushroom and no box", async (t) => {
+test("a full pack: the mushroom falls at the player's feet, for them alone and for 200 ticks (rsprox.net 1694 t918-925)", async (t) => {
+  const ground = h.core.ItemOnGroundManager;
   const f = actor(t, { stage: S.CONVINCE, tile: [3494, 3088, 0], items: [[I.LOBSTER, 28]] });
   await click(f, 6311, [3495, 3088]);
+  assert.deepEqual(f.animations.map((a) => a.id), [832]);
+  assert.deepEqual(sounds(f), [[2581, 0]]);
+  assert.equal(h.shown(f)?.text, "You pick a mushroom.");
+  assert.deepEqual(boxItems(f), [I.BLACK_MUSHROOM]);
+  assert.ok(!texts(f).some((text) => /space|hold/.test(text)), JSON.stringify(texts(f)));
   assert.equal(count(f, I.BLACK_MUSHROOM), 0);
-  assert.equal(h.shown(f), null);
-  assert.deepEqual(f.animations, []);
-  assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).length, 0);
+  const [mushroom, ...others] = ground.ownedBy(f.player.getUsername());
+  assert.equal(others.length, 0);
+  assert.equal(mushroom.getItem().getId(), I.BLACK_MUSHROOM);
+  assert.deepEqual([mushroom.getPosition().getX(), mushroom.getPosition().getY()], at(f).slice(0, 2));
+  assert.equal(mushroom.getgoesGlobal(), false);
+  assert.equal(mushroom.getDespawnDelay(), 200);
+  assert.equal(ground.getTiming(mushroom).privateUntilTick, 0, "never shown to others");
+  assert.equal(ground.getGroundItem("someone else", I.BLACK_MUSHROOM, f.player.getLocation(), null), null);
+  // t924-925: a slot is freed and the next pick goes into the pack, the first mushroom still lying there.
+  await h.continueLine(f);
+  f.player.getInventory().deleteNumber(I.LOBSTER, 1);
+  await click(f, 6311, [3495, 3088]);
+  assert.equal(count(f, I.BLACK_MUSHROOM), 1);
+  assert.deepEqual(ground.ownedBy(f.player.getUsername()), [mushroom]);
+  const age = mushroom.getTick();
+  for (let tick = age + 1; tick <= 200; tick++) {
+    assert.equal(mushroom.isPendingRemoval(), false, `tick ${tick}`);
+    h.core.World.processCycle++;
+    ground.process();
+  }
+  assert.equal(ground.ownedBy(f.player.getUsername()).length, 0, "gone after 200 ticks");
 });
 
 test("each pick gives a mushroom (Wiki: pick a second for Shadow of the Storm)", async (t) => {

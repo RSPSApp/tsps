@@ -25,6 +25,7 @@ module.exports = function registerTheGolemQuest(api) {
   const { Location, Skill, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, openBook, giveReward, questStartMessage } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { pickBlackMushroom } = require("../BlackMushrooms.Quests");
 
   const PAGE = "The Golem";
   const VARP_THE_GOLEM = 437; // golem_quest
@@ -80,7 +81,6 @@ module.exports = function registerTheGolemQuest(api) {
   const CABINET_KEY_ITEM_ID = ItemIdentifiers.DISPLAY_CABINET_KEY; // 4617 golem_statuettekey
   const STATUETTE_ITEM_ID = ItemIdentifiers.STATUETTE; // 4618
   const STRANGE_IMPLEMENT_ITEM_ID = ItemIdentifiers.STRANGE_IMPLEMENT; // 4619 golem_golemkey
-  const MUSHROOM_ITEM_ID = ItemIdentifiers.BLACK_MUSHROOM; // 4620
   const FEATHER_ITEM_ID = ItemIdentifiers.PHOENIX_FEATHER; // 4621
   const INK_ITEM_ID = ItemIdentifiers.BLACK_DYE; // 4622 golem_ink
   const QUILL_ITEM_ID = ItemIdentifiers.PHOENIX_QUILL_PEN; // 4623
@@ -1130,19 +1130,6 @@ module.exports = function registerTheGolemQuest(api) {
     }
   }
 
-  /** Recorded pick (rsprox 226/01694, 235/03333, 241/911592, 242 tick 1283): animation, sound, item box. Wiki: "Pick a second for Shadow of the Storm". */
-  function pickMushroom(player) {
-    const { CacheDefinitions } = api.core;
-    if (freeSlots(player) <= 0) { // Ours: no public recording with a full pack.
-      inventory(player).full();
-      return;
-    }
-    inventory(player).adds(MUSHROOM_ITEM_ID, 1);
-    player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_pickuptable")));
-    player.getPacketSender().sendSound(SOUND_PICK, 1, 0);
-    itemBox(player, MUSHROOM_ITEM_ID, "You pick a mushroom.");
-  }
-
   /** Ticks 463-479: the search line, then the find two ticks later. */
   function searchBookcase(player) {
     if (searching.has(player)) return;
@@ -1168,7 +1155,7 @@ module.exports = function registerTheGolemQuest(api) {
     const { player, objectId } = event;
     if (objectId === MUSHROOM_OBJECT_ID) {
       event.handled = true;
-      pickMushroom(player);
+      pickBlackMushroom(api, player);
       return;
     }
     if (objectId === BOOKCASE_OBJECT_ID) {

@@ -188,9 +188,11 @@ export async function publishWebRelease(stage, root, commit, id, target, fetcher
 const PROGRESS = 'assets/extensions/rsps-world-auth/osrs-progress.json';
 
 export function publishProgress(source, root) {
-    const bytes = fs.readFileSync(source);
-    const { categories } = JSON.parse(bytes);
+    const progress = JSON.parse(fs.readFileSync(source)), { categories } = progress;
     if (!Array.isArray(categories) || !categories.length || !categories.every(category => Array.isArray(category.items))) throw Error('Invalid progress file');
+    // The page never reads an item's parity block, which says how far the item has been checked, so it stays in the repository.
+    for (const { items } of categories) for (const item of items) delete item.parity;
+    const bytes = Buffer.from(JSON.stringify(progress));
     const pages = [`public/${PROGRESS}`, PROGRESS].filter(name => fs.existsSync(path.join(root, name)));
     if (!pages.length) throw Error(`The progress page's file is not under ${root}`);
     // One of the two names can be a link to the other: then only the real one is written. A link to anywhere else is refused below.

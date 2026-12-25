@@ -99,6 +99,16 @@ for (const web of ['', 'public/']) test(`the progress page gets the reviewed fil
     publishProgress(f.source, f.live);
     assert.equal(fs.statSync(f.page).ino, before, 'an unchanged file is not rewritten');
 });
+test('the page gets every field but the parity blocks, and the repository keeps its file', t => {
+    // A small file of its own: the Deploy workflow runs this test, so a broken docs/progress/osrs-progress.json must not fail it.
+    const file = parity => JSON.stringify({ updated: 'new', categories: [
+        { name: 'Quests', items: [{ id: 'a', weight: 2, tasks: { core: 'done' }, devNotes: ['Kept.'], ...parity }, { id: 'b' }] },
+        { name: 'Bosses', items: [{ id: 'c', ...parity }] }] });
+    const before = file({ parity: { core: { status: 'unverified' } } }), f = progressFixture(t, '', before);
+    publishProgress(f.source, f.live);
+    assert.equal(f.read(), file());
+    assert.equal(fs.readFileSync(f.source, 'utf8'), before);
+});
 test('both copies are updated when the site has two', t => {
     const f = progressFixture(t);
     f.write(path.join(f.live, 'public', progressPage), '{"updated":"old"}');

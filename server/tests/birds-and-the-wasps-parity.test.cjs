@@ -210,9 +210,9 @@ const AREA_SOUND = { OWN: 872, OVERRIDE: 5589, OVERRIDDEN: 5588 };
 const FADE_SCRIPT = 948;
 /** The line each scene starts from, the scene's last line, and Bea's first line after it. */
 const SCENES = [
-  { name: "wasps", stage: 20, vars: {}, items: [], start: "I'd be delighted!", last: "Every farmer fer 'emself!", next: "Wot kind o' bees turn inta wasps on transit!" },
-  { name: "birds", stage: 30, vars: {}, items: [], start: "We should probably go and find out what's going on...", last: "Well, this won' do at all.", next: "Birds really wasn't wot I was 'opin' to farm." },
-  { name: "killers", stage: 40, vars: {}, items: [], start: "Let's go get them set up then.", last: "Yeah, I reckon they are...", next: "This bee dealer is leaving a lot to be desired." },
+  { name: "wasps", stage: 20, vars: {}, items: [], start: "I'd be delighted!", first: "Right, lets get these lil' fuzzy bumblers moved in.", last: "Every farmer fer 'emself!", next: "Wot kind o' bees turn inta wasps on transit!" },
+  { name: "birds", stage: 30, vars: {}, items: [], start: "We should probably go and find out what's going on...", first: "See anythin'?", last: "Well, this won' do at all.", next: "Birds really wasn't wot I was 'opin' to farm." },
+  { name: "killers", stage: 40, vars: {}, items: [], start: "Let's go get them set up then.", first: "You head over to the new hives, excited to finally introduce some bees to their new homes...", last: "Yeah, I reckon they are...", next: "This bee dealer is leaving a lot to be desired." },
 ];
 
 /** A player beside Bea, talking, with `scene`'s first line up. Camera, fade and interface calls go to f.sent. */
@@ -388,7 +388,7 @@ for (const [name, ours] of Object.entries(BOXES)) {
       assert.equal(h.shown(f), null, `${what}: no line, box or menu follows`);
       assert.ok(!f.player.getDialogueManager().isActive(), `${what}: no talk is left`);
       assert.equal(kept(f), was, what);
-      assert.equal(f.player.getPrivateArea() ?? null, null, `${what}: no scene`);
+      assert.ok(!f.player.getPrivateArea(), `${what}: no scene`);
     }
   });
 }
@@ -609,4 +609,200 @@ for (const [where, keep] of Object.entries(KEPT)) {
     await h.continueLine(f);
     assert.deepEqual([h.shown(f), count(f, ITEM.BEE_BOX)], [null, 0]);
   });
+}
+
+// --- Every way out of a scene ---------------------------------------------------------------------------
+
+const VARROCK_TABLET = 8007, RUN_VARP = 173, RESPAWN = [3222, 3218, 0], SCENE_EXIT = [3314, 3376, 0];
+const FADE_TARGET = (161 << 16) | 1;
+const where = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
+const widget = (f, groupId, childId) => f.connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1 }]);
+/** The clicks of a player who tries to leave. */
+const CLICKS = {
+  "a one-tile walk": (f) => { const [x, y] = where(f); return f.connection.dispatch([{ type: "move", worldX: x + 1, worldY: y, modifierFlags: 0, run: false }]); },
+  Escape: (f) => f.connection.dispatch([{ type: "interface_close" }]),
+  "the run orb": (f) => f.connection.dispatch([{ type: "varp_transmit", varpId: RUN_VARP, value: 1 }]),
+  "an emote": (f) => widget(f, 216, 2),
+  "a teleport spell": (f) => widget(f, 218, 26),
+  "a teleport tablet": (f) => f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: f.player.getInventory().getSlotForItemId(VARROCK_TABLET), itemId: VARROCK_TABLET, option: "Break" }]),
+};
+/** How far each scene is: from the line that starts it, before its copy opens, between two lines, on a line and on the way back. */
+const PHASES = {
+  "before the copy opens": async (f) => { await h.continueLine(f); },
+  "between its lines": async (f, scene) => { await reach(f, scene.first); while (h.shown(f)?.text) await h.continueLine(f); },
+  "on a line": async (f, scene) => { await reach(f, scene.first); },
+  "on the way back": async (f, scene) => { await reach(f, scene.last); await h.continueLine(f); for (let i = 0; i < 20 && f.player.getPrivateArea(); i++) h.tick(f); },
+};
+const RUNES = [[563, 1], [556, 3], [554, 1]];
+/** `scene` as far as `phase`, with what the clicks need in the pack. */
+async function inScene(t, scene, phase) {
+  const f = await atScene(t, { ...scene, items: [...scene.items, [VARROCK_TABLET, 1], ...RUNES] });
+  f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 60);
+  f.player.getSkillManager().setCurrentLevel(Skill.MAGIC, 60, false);
+  await PHASES[phase](f, scene);
+  return f;
+}
+/** Nothing of a scene is left on the player: no copy, no lock, no black screen. */
+function freed(f, what) {
+  assert.ok(!f.player.getPrivateArea(), `${what}: out of the copy`);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${what}: movement`);
+  assert.ok(!f.player.getPacketSender().getSubInterfaceAt(FADE_TARGET), `${what}: no fade left`);
+}
+for (const scene of SCENES) for (const phase of Object.keys(PHASES)) {
+  const back = phase === "on the way back", onLine = phase === "on a line";
+  test(`the ${scene.name} scene, ${phase}: ${onLine ? "a click ends it at the crate" : "a click does nothing"}`, async (t) => {
+    for (const [how, press] of Object.entries(CLICKS)) {
+      const f = await inScene(t, scene, phase), was = kept(f);
+      await press(f);
+      h.tick(f);
+      if (onLine) {
+        // A side tab is shut: neither spell nor tablet can be reached, and one sent all the same casts nothing.
+        h.ticks(f, 9);
+        assert.deepEqual([where(f), h.shown(f)], [SCENE_EXIT, null], how);
+        freed(f, how);
+        assert.equal(kept(f), was, how);
+        continue;
+      }
+      if (back) {
+        await reach(f, scene.next, 12);
+        assert.deepEqual(where(f), SCENE_EXIT, how);
+        h.ticks(f, 3);
+        freed(f, how);
+      } else await reach(f, scene.last);
+      assert.equal(count(f, VARROCK_TABLET), 1, `${how}: no tablet broken`);
+      assert.equal(f.player.isTeleportingReturn(), false, how);
+    }
+  });
+  test(`the ${scene.name} scene, ${phase}: a real death ends it at the respawn, one moved away stays there`, async (t) => {
+    const dead = await inScene(t, scene, phase), stage = h.stage(dead);
+    h.PM.emitCustomEvent("gravestones:met-death", { player: dead.player }); // not the first death, which ends at Death's
+    WAYS_OUT.dead(dead);
+    waitFor(dead, () => !dead.player.isDyingReturn(), "the respawn");
+    h.ticks(dead, 12);
+    assert.deepEqual([where(dead), h.shown(dead), h.stage(dead)], [RESPAWN, null, stage]);
+    freed(dead, "dead");
+    const moved = await inScene(t, scene, phase);
+    WAYS_OUT["moved away"](moved);
+    h.ticks(moved, 12);
+    assert.deepEqual([where(moved), h.shown(moved), h.stage(moved)], [FAR, null, stage]);
+    freed(moved, "moved away");
+  });
+  test(`the ${scene.name} scene, ${phase}: a logout saves the player on the farm`, async (t) => {
+    const f = await inScene(t, scene, phase), stage = h.stage(f);
+    f.player.onLogout();
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    h.ticks(f, 12);
+    assert.deepEqual([where(f), h.stage(f), !!f.player.getPrivateArea()], [phase === "before the copy opens" ? BESIDE_BEA : SCENE_EXIT, stage, false]);
+  });
+}
+test("a sting used on a feather on the way back from the killers' scene does nothing, and the player goes on (t3592-3594)", async (t) => {
+  const f = await atScene(t, { ...SCENES[2], items: [[ITEM.STING, 5], [ITEM.BROWN_FEATHER, 5]] });
+  await PHASES["on the way back"](f, SCENES[2]);
+  const slot = (id) => f.player.getInventory().getSlotForItemId(id), was = kept(f);
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: slot(ITEM.STING), itemId: ITEM.STING, target: { kind: "inventory", slot: slot(ITEM.BROWN_FEATHER), id: ITEM.BROWN_FEATHER } }]);
+  h.tick(f);
+  assert.ok(!h.shown(f)?.text, "no box");
+  await reach(f, SCENES[2].next, 12);
+  assert.equal(kept(f), was);
+});
+
+const busy = (f) => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === 12393).map(({ args }) => args[1]);
+for (const scene of SCENES) {
+  test(`the ${scene.name} scene sets busy until Bea resumes`, async (t) => {
+    const f = await inScene(t, scene, "before the copy opens");
+    assert.equal(busy(f).at(-1), 1);
+    await reach(f, scene.next);
+    assert.deepEqual(busy(f).slice(-2), [1, 0]);
+  });
+  for (const phase of ["on a line", "between its lines"]) {
+    test(`the ${scene.name} scene, ${phase}: forced movement and same-tile placement release the copy`, async (t) => {
+      for (const force of [true, false]) {
+        const f = await inScene(t, scene, phase), p = f.player;
+        assert.ok(p.getPrivateArea());
+        WAYS_OUT[force ? "in a forced move" : "moved onto their own tile"](f);
+        h.ticks(f, 10);
+        freed(f, phase);
+        assert.deepEqual(where(f), SCENE_EXIT);
+        assert.equal(h.stage(f), scene.stage);
+        assert.equal(chatbox(f), -1);
+        await f.connection.dispatch([{ type: "move", worldX: 3314, worldY: 3377, modifierFlags: 0, run: false }]);
+        h.ticks(f, 3);
+        assert.deepEqual(where(f), [3314, 3377, 0]);
+      }
+    });
+  }
+  for (const phase of Object.keys(PHASES)) {
+    test(`the ${scene.name} scene, ${phase}: a window stays open and ends the scene`, async (t) => {
+      for (const [name, [open, isUp]] of Object.entries(WINDOWS)) {
+        const f = await inScene(t, scene, phase), stage = h.stage(f);
+        f.sent.length = 0;
+        open(f);
+        h.ticks(f, 12);
+        freed(f, name);
+        assert.deepEqual([isUp(f), h.shown(f), h.stage(f), fades(f)], [true, null, stage, []], name);
+        if (name === "a make menu") {
+          f.player.getPacketSender().closeCreationMenu();
+          h.ticks(f, 2);
+          assert.equal(chatbox(f), -1);
+        }
+        if (name !== "the bank") assert.equal(f.player.getPacketSender().getVarbit(12393), 0, name);
+      }
+    });
+  }
+  for (const abort of [false, true]) {
+    test(`the ${scene.name} scene after ${abort ? "abort" : "return"}: no fade on death or relocation`, async (t) => {
+      for (const leave of [WAYS_OUT.dead, WAYS_OUT["moved away"]]) {
+        const f = await inScene(t, scene, abort ? "on a line" : "on the way back");
+        if (abort) {
+          await CLICKS.Escape(f);
+          waitFor(f, () => !f.player.getPrivateArea(), "exit");
+        }
+        f.sent.length = 0;
+        h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+        leave(f);
+        h.ticks(f, 12);
+        assert.deepEqual(fades(f), []);
+        freed(f, "exit");
+      }
+    });
+  }
+}
+
+for (const scene of SCENES) {
+  test(`a stale ${scene.name} scene Continue leaves the creation menu open`, async (t) => {
+    const f = await inScene(t, scene, "on a line");
+    const group = chatbox(f), [open, isUp] = WINDOWS["a make menu"];
+    assert.ok(group === 231 || group === 229);
+    open(f);
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | (group === 229 ? 4 : 5), childIndex: -1 }]);
+    h.tick(f);
+    assert.ok(isUp(f));
+    f.player.getPacketSender().closeCreationMenu();
+    h.tick(f);
+    assert.equal(chatbox(f), -1);
+  });
+
+  for (const holder of ["bank", "busy modal", "NORMAL", "TELE_TAB"]) {
+    test(`the ${scene.name} scene leaves busy with the ${holder}`, async (t) => {
+      for (const phase of Object.keys(PHASES)) {
+        const f = await inScene(t, scene, phase), sender = f.player.getPacketSender();
+        // The harness records only top-level calls. Include writes nested inside the bank open.
+        const writes = t.mock.method(sender, "sendVarbit");
+        if (holder === "bank") f.player.getBank(0).open();
+        else if (holder === "busy modal") {
+          sender.setBusyModal(true);
+          sender.sendSubInterface(MAIN_TARGET, 84, 0);
+        } else core.TeleportHandler.teleport(f.player, new core.Location(...FAR), core.TeleportType[holder], false);
+        h.tick(f);
+        if (holder === "bank") assert.ok(sender.isSubInterfaceOpen(BANK));
+        else if (holder === "busy modal") assert.ok(sender.isBusyModal());
+        else assert.ok(f.player.isTeleportingReturn());
+        assert.equal(sender.getVarbit(12393), 1, phase);
+        assert.ok(!writes.mock.calls.some(({ arguments: [id, value] }) => id === 12393 && value === 0), phase);
+        h.ticks(f, 12);
+        assert.ok(!f.player.getPrivateArea());
+        if (holder === "NORMAL" || holder === "TELE_TAB") assert.deepEqual(where(f), FAR);
+      }
+    });
+  }
 }

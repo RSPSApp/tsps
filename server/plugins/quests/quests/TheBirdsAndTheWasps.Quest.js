@@ -82,6 +82,12 @@ module.exports = function registerTheBirdsAndTheWaspsQuest(api) {
     guard.showBox(player, new PlayerDialogue(0, "Looks like I've caught enough. I'd best let Bea know.", 588));
   }
 
+  /** A sting used on a feather while a scene has the player does nothing (rsprox.com 40b873ba t3592). */
+  function itemOnItem(event) {
+    if (scenes.isPlaying(event.player)) event.handled = true;
+    else items.itemOnItem(event);
+  }
+
   function loggedIn({ player }) {
     common.sendVars(player);
     items.track(player);
@@ -110,9 +116,8 @@ module.exports = function registerTheBirdsAndTheWaspsQuest(api) {
   api.onItemAction("Wasp dart", { Inspect: items.inspect });
   api.onItemAction("Killer wasp dart", { Inspect: items.inspect });
   api.onItemAction("Bea's supplies", { Open: items.openSupplies });
-  api.onItemOnItem(items.itemOnItem);
-  api.onCustomEvent("interface:close", scenes.protect);
-  api.onCustomEvent("player:world-input", scenes.protect);
+  api.onItemOnItem(itemOnItem);
+  scenes.register();
   api.onPlayerLogin(loggedIn);
   api.onPlayerLogout(loggedOut);
 };

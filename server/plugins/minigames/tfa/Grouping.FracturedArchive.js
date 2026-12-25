@@ -31,8 +31,6 @@ const DETAILS_BUTTON = {
   KICK_FIRST: 10, MOVE_UP_FIRST: 18, MOVE_DOWN_FIRST: 26, ACCEPT_FIRST: 34, REJECT_FIRST: 41,
 };
 const DETAILS_BUTTON_LAST = 47;
-/** How long after a button has changed a click on it may still be meant for what it was (ours). */
-const SEEN_AFTER_TICKS = 2;
 /** The details screen's panels (10060's last argument): new parties open on the applicants. */
 const TAB = { MEMBERS: 0, APPLICANTS: 1 };
 const PAUSEBUTTON = 1 << 0;
@@ -42,8 +40,10 @@ const GROUPING_ACTIVITY = "Fractured Archive";
 const ATTR = {
   /** The party whose details the player has open (not saved). */
   VIEWING: "fractured-archive:viewing-party",
-  /** What the details screen's buttons stand for, since when, and the player's last click there (`noteShown`; not saved). */
+  /** What the details screen's buttons have stood for since the player opened it (`noteShown`; not saved). */
   SHOWN: "fractured-archive:details-shown",
+  /** A question about the party is open in place of the screen (`ask`; not saved). */
+  ASKED: "fractured-archive:details-asked",
   TAB: "fractured-archive:details-tab",
   /** The list's Friends/Clan Only filter (varbit 16380, which the row script reads). */
   FRIENDS_FILTER: "fractured-archive:friends-filter",
@@ -121,6 +121,7 @@ function openList(player) {
   const sender = player.getPacketSender();
   player.setAttribute(ATTR.VIEWING, null);
   player.setAttribute(ATTR.SHOWN, null);
+  player.setAttribute(ATTR.ASKED, null);
   refreshOverlay(player);
   sender.sendInterface(Shared.id("iface", "PARTY_LIST"));
   const listed = Parties.listed();
@@ -143,6 +144,9 @@ function clickList(player, slot) {
       bringGroup(player, party);
     }
     openDetails(player, party);
+  } else if (viewedParty(player)) {
+    // Sent before a party's screen came over the list: it stays, with what its buttons have stood for.
+    return;
   } else if (slot === LIST_BUTTON.FILTER) {
     const on = player.getAttribute(ATTR.FRIENDS_FILTER) === true;
     player.setAttribute(ATTR.FRIENDS_FILTER, !on);
@@ -157,7 +161,7 @@ function clickList(player, slot) {
 function selectRow(player, row) {
   const party = Parties.listed()[row];
   if (!party) {
-    openList(player);
+    if (!viewedParty(player)) openList(player);
     return;
   }
   openDetails(player, party);
@@ -179,6 +183,7 @@ function openDetails(player, party) {
   const sender = player.getPacketSender();
   const rights = party.rightsOf(player);
   player.setAttribute(ATTR.VIEWING, party.id);
+  player.setAttribute(ATTR.ASKED, null);
   noteShown(player, party);
   sender.sendInterface(Shared.id("iface", "PARTY_DETAILS"));
   // Eight member rows, leader first: the footer counts applicants from the ninth row on.
@@ -197,12 +202,12 @@ function openDetails(player, party) {
 
 /**
  * A click on the details screen carries only its button's number, and may be on its way as somebody leaves and the rows move
- * up. So it is kept what the main button (by the viewer's rights) and each member's and applicant's row stand for, and since
- * when: see `isLate`.
+ * up. So it is kept what the main button (by the viewer's rights) and each member's and applicant's row have stood for since
+ * the player opened the screen. A click on one that hasn't always stood for the same is answered by a question that names
+ * what it does now: see `clickDetails`.
  */
 function noteShown(player, party) {
   const before = player.getAttribute(ATTR.SHOWN);
-  const known = before?.party === party.id ? before : null;
   const nameAt = (players) => (_, row) => players[row]?.getUsername() ?? null;
   const buttons = [
     party.rightsOf(player),
@@ -211,37 +216,37 @@ function noteShown(player, party) {
   ];
   const shown = {
     party: party.id,
-    click: known?.click ?? null,
     buttons: buttons.map((is, index) => {
-      const was = known?.buttons[index];
-      // Straight from another party's screen, every button has changed. From the list, none has been shown before.
-      if (!was) return { is, changed: before ? Shared.cycle() : -Infinity };
-      if (was.is === is) return was;
-      // Someone new in an empty row changes nothing for a click on it: that was for whoever had it before.
-      return { is, changed: was.is === null ? was.changed : Shared.cycle() };
+      if (!before) return { is, changed: false };
+      // Straight from another party's screen: this click may still be for that one.
+      if (before.party !== party.id) return { is, changed: true };
+      const was = before.buttons[index];
+      // An emptied row remembers who was in it.
+      if (is === null) return was;
+      return { is, changed: was.changed || (was.is !== null && was.is !== is) };
     }),
   };
   player.setAttribute(ATTR.SHOWN, shown);
   return shown;
 }
 
-/** Where `noteShown` keeps what this button stands for; -1 for one that can't pick the wrong player to add or remove. */
-function shownIndex(slot) {
-  if (slot === DETAILS_BUTTON.PRIMARY) return 0;
-  if (slot >= DETAILS_BUTTON.KICK_FIRST && slot < DETAILS_BUTTON.MOVE_UP_FIRST) return 1 + slot - DETAILS_BUTTON.KICK_FIRST;
-  if (slot < DETAILS_BUTTON.ACCEPT_FIRST || slot > DETAILS_BUTTON_LAST) return -1;
-  return 1 + Shared.MAX_PARTY_SIZE + (slot - DETAILS_BUTTON.ACCEPT_FIRST) % Parties.APPLICANT_ROWS;
+/**
+ * Asks about the party in place of its screen. Clicks that were already on their way to the screen are dropped, so the
+ * next one can only come from the screen that is drawn after the answer. No answer counts outside the lobby.
+ */
+function ask(player, title, ...options) {
+  player.getPacketSender().sendInterfaceRemoval();
+  player.setAttribute(ATTR.VIEWING, null);
+  player.setAttribute(ATTR.SHOWN, null);
+  player.setAttribute(ATTR.ASKED, true);
+  Shared.options(player, title, ...options.map((option) => (typeof option !== "function" ? option : () => {
+    if (Shared.inLobby(player.getLocation())) option();
+  })));
 }
 
-/**
- * Whether this click may have been sent before the player saw what its button stands for now. Their own last click having
- * been on the same button, in an earlier tick, it wasn't: the client sends no second one before the screen is drawn again.
- */
-function isLate({ buttons, click }, slot) {
-  const changed = buttons[shownIndex(slot)]?.changed ?? -Infinity;
-  const now = Shared.cycle();
-  if (now - changed > SEEN_AFTER_TICKS) return false;
-  return !(click?.slot === slot && click.tick >= changed && click.tick < now);
+function openPartyOrList(player, party) {
+  if (Parties.byId(party.id)) openDetails(player, party);
+  else openList(player);
 }
 
 function viewedParty(player) {
@@ -275,15 +280,9 @@ function primaryAction(player, party) {
     openDetails(player, party);
   } else if (rights === RIGHTS.CAN_APPLY) {
     if (Parties.partyOf(player)) {
-      player.getPacketSender().sendInterfaceRemoval();
-      player.setAttribute(ATTR.SHOWN, null);
-      Shared.options(player, "You are already in a party.",
-        "Stay in my existing party.", () => openDetails(player, party),
-        "Quit that one and apply to this one.", () => {
-          // The other party may have gone in, filled up or ended meanwhile: then they keep the one they have.
-          if (party.takesApplicationOf(player)) leaveParty(player);
-          apply(player, party);
-        });
+      ask(player, "You are already in a party.",
+        "Stay in my existing party.", () => openPartyOrList(player, party),
+        "Quit that one and apply to this one.", () => quitAndApply(player, party));
       return;
     }
     apply(player, party);
@@ -292,13 +291,18 @@ function primaryAction(player, party) {
   }
 }
 
+/** The other party may have gone in, filled up or ended meanwhile: then they keep the one they have. */
+function quitAndApply(player, party) {
+  if (party.takesApplicationOf(player)) leaveParty(player);
+  apply(player, party);
+}
+
 function apply(player, party) {
-  // Answered after something moved them out of the lobby, which is where the board takes applications.
+  // The board takes applications in the lobby only.
   if (!Shared.inLobby(player.getLocation())) return;
   if (!enlist(party, player)) {
     player.sendMessage("You can't apply to this party right now.");
-    if (Parties.byId(party.id)) openDetails(player, party);
-    else openList(player);
+    openPartyOrList(player, party);
     return;
   }
   if (letsStraightIn(party, player)) {
@@ -319,15 +323,10 @@ function enlist(party, player) {
 
 /** The leader's Accept for one of the party's applicants. */
 function acceptAsLeader(party, applicant) {
-  answerApplicant(party.leader, party, party.applicants.indexOf(applicant), true);
+  answerApplicant(party.leader, party, applicant, true);
 }
 
-function answerApplicant(player, party, index, accept) {
-  const applicant = party.applicants[index];
-  if (!applicant) {
-    openDetails(player, party);
-    return;
-  }
+function answerApplicant(player, party, applicant, accept) {
   if (accept) {
     if (party.isFull()) {
       player.sendMessage("Your party is already full.");
@@ -346,25 +345,101 @@ function answerApplicant(player, party, index, accept) {
   if (isViewing(applicant, party)) openDetails(applicant, party);
 }
 
+/** The leader's Kick for one of the party's members. */
+function removeMember(party, member) {
+  member.sendMessage("You have been removed from the party.");
+  leaveParty(member);
+  refreshParty(party);
+}
+
+/** The question for the main button, by the viewer's rights; there it does nothing if they can't apply. */
+const PRIMARY_QUESTION = {
+  [RIGHTS.LEADER]: () => "Disband your party?",
+  [RIGHTS.MEMBER]: (leader) => `Leave the party of ${leader}?`,
+  [RIGHTS.APPLICANT]: (leader) => `Withdraw your application to the party of ${leader}?`,
+  [RIGHTS.CAN_APPLY]: (leader) => `Apply to the party of ${leader}?`,
+};
+
+/**
+ * What a click on this button does to whom, for those that change who is in the party or its list: where `noteShown` keeps
+ * the button, the question that names it, whether it still can, and doing it. Null for any other button, and an empty row.
+ */
+function choiceFor(player, party, slot) {
+  if (slot === DETAILS_BUTTON.PRIMARY) return primaryChoice(player, party, 0);
+  if (!party.isLeader(player)) return null;
+  if (slot >= DETAILS_BUTTON.KICK_FIRST && slot < DETAILS_BUTTON.MOVE_UP_FIRST) {
+    const row = slot - DETAILS_BUTTON.KICK_FIRST;
+    const member = party.members[row];
+    if (member === player) return primaryChoice(player, party, 1 + row);
+    return member && {
+      index: 1 + row,
+      question: `Remove ${Shared.displayName(member)} from your party?`,
+      stands: () => party.isLeader(player) && party.has(member),
+      act: () => removeMember(party, member),
+    };
+  }
+  if (slot >= DETAILS_BUTTON.ACCEPT_FIRST && slot <= DETAILS_BUTTON_LAST) {
+    const accept = slot < DETAILS_BUTTON.REJECT_FIRST;
+    const row = slot - (accept ? DETAILS_BUTTON.ACCEPT_FIRST : DETAILS_BUTTON.REJECT_FIRST);
+    const applicant = party.applicants[row];
+    const name = applicant && Shared.displayName(applicant);
+    return applicant && {
+      index: 1 + Shared.MAX_PARTY_SIZE + row,
+      question: accept ? `Accept ${name} into your party?` : `Reject the application of ${name}?`,
+      stands: () => party.isLeader(player) && party.applicants.includes(applicant),
+      act: () => answerApplicant(player, party, applicant, accept),
+    };
+  }
+  return null;
+}
+
+function primaryChoice(player, party, index) {
+  const rights = party.rightsOf(player);
+  const leader = Shared.displayName(party.leader);
+  const own = Parties.partyOf(player);
+  // Quitting is part of this question: a second one right after it could take an answer that was meant for the first.
+  const quits = rights === RIGHTS.CAN_APPLY && own;
+  const question = quits ? `Quit your party and apply to the party of ${leader}?` : PRIMARY_QUESTION[rights]?.(leader);
+  return question && {
+    index,
+    question,
+    stands: () => party.rightsOf(player) === rights && Parties.partyOf(player) === own,
+    act: () => primaryAction(player, party),
+    confirmed: quits ? () => quitAndApply(player, party) : null,
+  };
+}
+
+function askFirst(player, party, { question, stands, act, confirmed }) {
+  const { leader } = party;
+  ask(player, question,
+    "Yes.", () => {
+      if (!Parties.byId(party.id) || party.leader !== leader || !stands()) {
+        player.sendMessage("The party has changed. Check the list and try again.");
+        openPartyOrList(player, party);
+        return;
+      }
+      player.setAttribute(ATTR.VIEWING, party.id);
+      (confirmed ?? act)();
+    },
+    "No.", () => openPartyOrList(player, party));
+}
+
 function clickDetails(player, slot) {
   const party = viewedParty(player);
+  if (!party && player.getAttribute(ATTR.ASKED)) return;
   if (slot === DETAILS_BUTTON.BACK || !party) {
     openList(player);
     return;
   }
-  // Again here, for a change that hasn't drawn the screen.
-  const shown = noteShown(player, party);
-  const late = isLate(shown, slot);
-  shown.click = { slot, tick: Shared.cycle() };
-  if (late) {
-    player.sendMessage("The party has just changed. Check the list and try again.");
-    openDetails(player, party);
+  const choice = choiceFor(player, party, slot);
+  if (choice) {
+    // Noted again here, for a change that hasn't drawn the screen.
+    if (noteShown(player, party).buttons[choice.index].changed) askFirst(player, party, choice);
+    else choice.act();
     return;
   }
   const leader = party.isLeader(player);
-  if (slot === DETAILS_BUTTON.PRIMARY) {
-    primaryAction(player, party);
-  } else if (slot === DETAILS_BUTTON.UNBLOCK && leader) {
+  if (slot === DETAILS_BUTTON.UNBLOCK && leader) {
     party.blocked.clear();
     refreshParty(party);
   } else if (slot === DETAILS_BUTTON.SIZE && leader) {
@@ -383,27 +458,12 @@ function clickDetails(player, slot) {
   } else if (slot === DETAILS_BUTTON.SPECTATING && leader) {
     party.spectating = !party.spectating;
     refreshParty(party);
-  } else if (slot >= DETAILS_BUTTON.KICK_FIRST && slot < DETAILS_BUTTON.MOVE_UP_FIRST && leader) {
-    const member = party.members[slot - DETAILS_BUTTON.KICK_FIRST];
-    if (member === player) {
-      primaryAction(player, party);
-      return;
-    }
-    if (member) {
-      member.sendMessage("You have been removed from the party.");
-      leaveParty(member);
-    }
-    refreshParty(party);
   } else if (slot >= DETAILS_BUTTON.MOVE_UP_FIRST && slot < DETAILS_BUTTON.ACCEPT_FIRST && leader) {
     const up = slot < DETAILS_BUTTON.MOVE_DOWN_FIRST;
     party.move(slot - (up ? DETAILS_BUTTON.MOVE_UP_FIRST : DETAILS_BUTTON.MOVE_DOWN_FIRST), up ? -1 : 1);
     refreshParty(party);
-  } else if (slot >= DETAILS_BUTTON.ACCEPT_FIRST && slot < DETAILS_BUTTON.REJECT_FIRST && leader) {
-    answerApplicant(player, party, slot - DETAILS_BUTTON.ACCEPT_FIRST, true);
-  } else if (slot >= DETAILS_BUTTON.REJECT_FIRST && slot <= DETAILS_BUTTON_LAST && leader) {
-    answerApplicant(player, party, slot - DETAILS_BUTTON.REJECT_FIRST, false);
   } else {
-    // Refresh, the mode label, or a leader's button for someone else: the client waits on a
+    // Refresh, the mode label, an empty row, or a leader's button for someone else: the client waits on a
     // pause button until the screen is drawn again.
     openDetails(player, party);
   }

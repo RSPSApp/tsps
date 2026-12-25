@@ -158,7 +158,12 @@ Mining:
 
 The client sends Refresh by itself every ~17 ticks.
 
-A click carries only the button's number. If somebody leaves while it is on its way, the rows below move up and the number stands for the next player. So the server remembers since when each row has shown its player, and since when sub 6 has said what it says. A click on Kick, Accept, Reject or sub 6 within two ticks of a change to that button does nothing but draw the screen again, with "The party has just changed. Check the list and try again." (ours). It does count if the viewer's last click was on the same button in an earlier tick, because the client sends no second one before the screen is drawn again. Someone new in a row that was empty isn't a change. Straight from one party's screen to another's, every button counts as changed. *Limits:* a click that takes more than two ticks to arrive is taken for whoever is in the row by then. So is a quick second press of the same button, if a change by somebody else was drawn between the two presses and another came with the first.
+A click carries only the button's number. If somebody leaves while it is on its way, the rows below move up and the number stands for the next player. So the server remembers whom each row has shown, and what sub 6 has said, since the viewer opened the screen from the list (ours):
+- Kick, Accept, Reject and sub 6 act at once if the button has always stood for the same.
+- If it hasn't, the screen closes and a question names what the button does now, for example "Accept NAME into your party?" with Yes. / No. "Yes." acts on that player only. If they have left or withdrawn meanwhile, or the viewer no longer leads, nothing changes but the screen. Quitting one's own party for the other one is part of that question, not a second one.
+- Clicks that were on their way to the screen as it closed are dropped, so after the answer every button starts afresh. So are clicks on the list that arrive when a party's screen has already opened, but for those that open a party.
+- Straight from one party's screen to another's, every button asks.
+- The arrows don't ask: they only change the order.
 
 Captured details:
 - A new party opens on the applicants tab with a preferred size of 4.

@@ -212,3 +212,121 @@ test("a boost to 17 Thieving or 49 Crafting doesn't start the quest, and a drain
     assert.equal(amount(f, I.SANDY_HAND), starts ? 1 : 0);
   });
 });
+
+// --- Only a lost item is replaced, and every lost one can be ---
+
+/** Talk -> the item that must not be doubled while it is in the bank. */
+const REPLACED = {
+  "Bert's second hand": () => I.SANDY_HAND, "Bert's wet hand": () => I.BEER_SOAKED_HAND,
+  "Bert's rota again": () => I.BERTS_ROTA, "Bert's second scroll": () => I.A_MAGIC_SCROLL, "a lost orb": () => I.MAGICAL_ORB,
+  "a lost serum": () => I.TRUTH_SERUM, "a lost head": () => I.WIZARDS_HEAD,
+};
+for (const [talk, item] of Object.entries(REPLACED)) {
+  test(`${talk}: replaced once lost, not while it is in the bank, and not into a full pack`, async () => {
+    await each(async (t) => {
+      const { f } = await had(t, TALKS[talk]);
+      assert.equal(amount(f, item()), 1, "lost");
+      assert.equal(h.stage(f), TALKS[talk].stage);
+    });
+    await each(async (t) => {
+      const f = await open(t, TALKS[talk], { begin: false });
+      bank(f, item());
+      await (TALKS[talk].bell ? h.clickObject(f, BELL, BELL_AT) : h.talk(f, f.npc));
+      const picks = [...(TALKS[talk].picks ?? [])];
+      for (let i = 0; i < 60 && (h.shown(f) || i < 20); i++) {
+        const up = h.shown(f);
+        if (!up) h.tick(f);
+        else if (up.who !== "menu") await h.continueLine(f);
+        else if (up.text.split("|").includes(picks[0])) await h.choose(f, picks.shift());
+        else break;
+      }
+      assert.equal(amount(f, item()), 0, "banked");
+    });
+    await each(async (t) => {
+      const f = await open(t, TALKS[talk], { begin: false });
+      while (f.player.getInventory().getFreeSlots() > 0) give(f, I.SHARK);
+      await (TALKS[talk].bell ? h.clickObject(f, BELL, BELL_AT) : h.talk(f, f.npc));
+      await play(f, TALKS[talk].picks);
+      assert.equal(amount(f, item()), 0);
+      f.player.getInventory().deleteNumber(I.SHARK, 1);
+      await (TALKS[talk].bell ? h.clickObject(f, BELL, BELL_AT) : h.talk(f, f.npc));
+      await play(f, TALKS[talk].picks);
+      assert.equal(amount(f, item()), 1, "asked again with room");
+      assert.equal(h.stage(f), TALKS[talk].stage);
+    });
+  });
+}
+
+/** Talk -> what it gives, the stage a full pack leaves (the Wiki's refusals) and the talk with room. */
+const HANDED = {
+  "Bert's rota": [() => I.BERTS_ROTA, 30, "Bert's rota", 40],
+  "Sandy's desk": [() => I.SANDYS_ROTA, 40, "Sandy's desk", 50], Mazion: [() => I.WIZARDS_HEAD, 140, "Mazion", 150],
+};
+for (const [talk, [item, stage, again, then = stage]] of Object.entries(HANDED)) test(`${talk}: a pack that is full leaves the item to be had again`, async (t) => {
+  const f = await open(t, TALKS[talk], { begin: false }), setup = TALKS[again];
+  const start = () => (setup.click ? h.clickObject(f, ...setup.click) : h.talk(f, f.npc));
+  while (f.player.getInventory().getFreeSlots() > 0) give(f, I.SHARK);
+  await start();
+  await play(f, TALKS[talk].picks);
+  assert.equal(h.stage(f), stage);
+  assert.equal(amount(f, item()), 0);
+  f.player.getInventory().deleteNumber(I.SHARK, 1);
+  await start();
+  await play(f, setup.picks);
+  assert.equal(amount(f, item()), 1);
+  assert.equal(h.stage(f), then);
+});
+
+test("the pickpocketed sand needs room, and is there to be taken again", async (t) => {
+  const f = await open(t, TALKS.Sandy, { begin: false });
+  while (f.player.getInventory().getFreeSlots() > 0) give(f, I.SHARK);
+  await h.talk(f, f.npc, 3);
+  await play(f);
+  assert.equal(amount(f, I.SAND), 0);
+  f.player.getInventory().deleteNumber(I.SHARK, 1);
+  await h.talk(f, f.npc, 3);
+  await play(f);
+  assert.equal(amount(f, I.SAND), 1);
+});
+
+test("at 50 a lost Bert's rota is copied again, and the scroll waits for both", async (t) => {
+  const f = await open(t, { ...TALKS["the scroll"], items: () => [I.SANDYS_ROTA] });
+  await play(f);
+  assert.deepEqual([h.stage(f), amount(f, I.BERTS_ROTA), amount(f, I.A_MAGIC_SCROLL)], [50, 1, 0]);
+  await h.talk(f, f.npc);
+  await play(f);
+  assert.deepEqual([h.stage(f), amount(f, I.BERTS_ROTA), amount(f, I.SANDYS_ROTA), amount(f, I.A_MAGIC_SCROLL)], [60, 0, 0, 1]);
+});
+
+test("with the bottle and all that comes of it gone, Betty takes another vial; with the dye in the bank she doesn't", async () => {
+  for (const banked of [false, true]) await each(async (t) => {
+    const f = await open(t, { stage: 70, serum: 3, npc: "BETTY", items: () => [I.VIAL] }, { begin: false });
+    if (banked) bank(f, I.PINK_DYE);
+    await h.talk(f, f.npc);
+    await play(f, [T.HAND]);
+    assert.deepEqual([amount(f, I.VIAL), amount(f, I.BOTTLED_WATER)], banked ? [1, 0] : [0, 1]);
+    assert.equal(f.player.getAttribute(T.SERUM), 3, "the serum doesn't go back");
+  });
+});
+
+test("the vial gone before \"I have one here!\" is continued gives no bottle", async (t) => {
+  const f = await open(t, TALKS["Betty's vial"]);
+  const picks = [T.HAND];
+  for (let i = 0; i < 40 && h.shown(f)?.text !== "I have one here!"; i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, picks.shift()); else if (h.shown(f)) await h.continueLine(f); else h.tick(f);
+  }
+  f.player.getInventory().deleteNumber(I.VIAL, 1);
+  await h.continueLine(f);
+  assert.equal(amount(f, I.BOTTLED_WATER), 0);
+  assert.equal(Number(f.player.getAttribute(T.SERUM)) || 0, 0);
+});
+
+test("a lens made after the quest takes varbit 1532 from 6 back to 4, as on rsprox.net 1698 t2800; during it nothing goes back", async () => {
+  for (const [stage, serum, left] of [[160, 6, 4], [70, 5, 5], [70, 3, 4]]) await each(async (t) => {
+    const f = await open(t, { stage, serum, npc: "BETTY", items: () => [I.PINK_DYE, I.LANTERN_LENS] }, { begin: false });
+    f.player.getPacketSender().sendVarbit(1532, serum);
+    await used(f, I.PINK_DYE, { kind: "inventory", slot: slotOf(f, I.LANTERN_LENS) });
+    assert.deepEqual(texts(await play(f)), ["You use your dye to make a rose-tinted lens."]);
+    assert.deepEqual([f.player.getAttribute(T.SERUM), f.player.getPacketSender().getVarbit(1532)], [left, left], `${stage}, ${serum}`);
+  });
+});

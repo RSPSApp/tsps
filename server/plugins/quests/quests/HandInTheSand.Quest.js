@@ -38,6 +38,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createWizardsGuildBell } = require("../WizardsGuildBell");
   const { createTalkGuard, forced } = require("../handinthesand/Talk.HandInTheSand");
 
@@ -366,6 +367,11 @@ module.exports = function registerHandInTheSandQuest(api) {
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
+  /** Whether the player still has one of these anywhere (carried, banked, in a grave...): only a lost item is replaced. */
+  const owns = (player, ...itemIds) => itemIds.some((itemId) => ownsAnywhere(api, player, itemId));
+  /** The hand as the player should have it by now: dry from Bert, soaked once the Captain dropped it in his beer. */
+  const ownsTheHand = (player) => (quest.getStage(player) >= STAGE_ASK_WIZARDS ? owns(player, BEER_SOAKED_HAND) : owns(player, SANDY_HAND, BEER_SOAKED_HAND));
+
   const hasSandpitItems = (player) => player.getInventory().getAmount(EARTH_RUNE) >= 5 && held(player, BUCKET_OF_SAND);
 
   function freeSlots(player) {
@@ -385,7 +391,13 @@ module.exports = function registerHandInTheSandQuest(api) {
     return Number(player.getAttribute(SERUM_ATTRIBUTE)) || SERUM_UNSTARTED;
   }
 
+  /**
+   * During the quest the serum only goes forward: a second bottle's worth of juice, dye or lens doesn't undo a step already
+   * made. After it live writes the step again: a lens made for While Guthix Sleeps takes varbit 1532 from 6 back to 4
+   * (rsprox.net 1698 t2800).
+   */
   function setSerum(player, value) {
+    if (serumLevel(player) >= value && !quest.isComplete(player)) return;
     player.setAttribute(SERUM_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(VARBIT_SERUM, value);
   }
@@ -608,12 +620,17 @@ module.exports = function registerHandInTheSandQuest(api) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return null;
     if (stage >= STAGE_DELIVER_SCROLL) return "returning-to-bert-with-his-original-rota-talking-afterwards";
-    if (stage >= STAGE_CONFRONT_BERT) return "returning-to-bert-with-his-original-rota";
+    if (stage >= STAGE_CONFRONT_BERT) {
+      // Ours: he asks after Sandy again until both rotas are with the player, and copies his own again.
+      return held(player, SANDYS_ROTA) && held(player, BERTS_ROTA)
+        ? "returning-to-bert-with-his-original-rota"
+        : "getting-bert-s-rota-talking-to-bert-afterwards";
+    }
     if (stage >= STAGE_VISIT_SANDY) return "getting-bert-s-rota-talking-to-bert-afterwards";
     if (stage >= STAGE_BERT_HOURS) return "getting-bert-s-rota";
     if (stage >= STAGE_ASK_WIZARDS) return "talking-to-guard-captain-talking-to-bert-afterwards";
     if (stage >= STAGE_INVESTIGATE_HAND) {
-      return held(player, SANDY_HAND)
+      return owns(player, SANDY_HAND)
         ? "talking-to-bert-talking-to-bert-again"
         : "talking-to-guard-captain-talking-to-bert-afterwards";
     }
@@ -625,7 +642,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (stage >= STAGE_COMPLETE) return null;
     if (stage >= STAGE_BERT_HOURS) return "talking-to-zavistic-rarve-talking-to-guard-captain-afterwards";
     if (stage >= STAGE_ASK_WIZARDS) {
-      return held(player, BEER_SOAKED_HAND)
+      return owns(player, BEER_SOAKED_HAND)
         ? "talking-to-zavistic-rarve-talking-to-guard-captain-afterwards"
         : "talking-to-guard-captain-reclaiming-the-beer-soaked-hand-from-the-captain";
     }
@@ -641,12 +658,12 @@ module.exports = function registerHandInTheSandQuest(api) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return null;
     if (stage === STAGE_VISIT_SANDY) {
-      return held(player, SANDYS_ROTA)
+      return owns(player, SANDYS_ROTA)
         ? "getting-sandy-s-rota-talking-to-sandy-with-sandy-s-rota-in-the-inventory"
         : "getting-sandy-s-rota-talking-to-sandy";
     }
     if (stage === STAGE_CONFRONT_BERT) {
-      return held(player, SANDYS_ROTA)
+      return owns(player, SANDYS_ROTA)
         ? "getting-sandy-s-rota-talking-to-sandy-with-sandy-s-rota-in-the-inventory"
         : null;
     }
@@ -677,7 +694,12 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (stage >= STAGE_INTERROGATE_SANDY) {
       return "returning-back-to-zavistic-talking-to-zavistic-again";
     }
-    if (stage >= STAGE_DISTRACT_SANDY) return "talking-to-betty-talking-to-zavistic-rarve-again";
+    if (stage >= STAGE_DISTRACT_SANDY) {
+      // Wiki: he replaces a lost orb during the quest; only this talk asks him for it.
+      return owns(player, MAGICAL_ORB, MAGICAL_ORB_ACTIVE)
+        ? "talking-to-betty-talking-to-zavistic-rarve-again"
+        : "returning-back-to-zavistic-talking-to-zavistic-again";
+    }
     if (stage >= STAGE_MAKE_SERUM) return "returning-back-to-zavistic-talking-to-zavistic-again";
     if (stage >= STAGE_DELIVER_SCROLL) return "returning-back-to-zavistic";
     if (stage >= STAGE_BERT_HOURS) return "talking-to-zavistic-rarve-talking-to-zavistic-afterwards";
@@ -702,6 +724,8 @@ module.exports = function registerHandInTheSandQuest(api) {
       const serum = serumLevel(player);
       if (serum >= SERUM_FINISHED) return "talking-to-betty-talking-to-betty-again";
       if (serum >= SERUM_MADE) return "talking-to-betty-talking-to-betty-afterwards";
+      // Ours: with the bottle and all that is made from it gone, she asks for a vial again; nothing else gives one.
+      if (serum >= SERUM_BOTTLE && !owns(player, BOTTLED_WATER, REDBERRY_JUICE, PINK_DYE, ROSE_TINTED_LENS)) return "talking-to-betty";
       if (serum >= SERUM_LENS) {
         return held(player, ROSE_TINTED_LENS)
           ? "talking-to-betty-talking-to-betty-with-the-lens"
@@ -726,7 +750,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   function mazionVariant(player) {
     const stage = quest.getStage(player);
     if (stage === STAGE_RETURN_HEAD) {
-      return held(player, WIZARDS_HEAD)
+      return owns(player, WIZARDS_HEAD)
         ? "checking-the-entrana-sandpit-talking-to-mazion-talking-to-mazion-with-the-head"
         : "checking-the-entrana-sandpit-talking-to-mazion-reclaiming-the-wizard-s-head";
     }
@@ -776,20 +800,20 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (value.includes("completed zogre flesh eaters")) return zogreComplete(player);
     if (value.includes("does not have the beer soaked hand")) return !has(BEER_SOAKED_HAND);
     if (value.includes("has the beer soaked hand")) return has(BEER_SOAKED_HAND);
-    if (value.includes("lost the sandy hand")) return !has(BEER_SOAKED_HAND);
-    if (value.includes("lost the rota")) return !has(BERTS_ROTA);
-    if (value.includes("does not have sandy's rota")) return !has(SANDYS_ROTA);
-    if (value.includes("already has sandy's rota")) return has(SANDYS_ROTA);
+    if (value.includes("lost the sandy hand")) return !ownsTheHand(player);
+    if (value.includes("lost the rota")) return !owns(player, BERTS_ROTA);
+    if (value.includes("does not have sandy's rota")) return !owns(player, SANDYS_ROTA);
+    if (value.includes("already has sandy's rota")) return owns(player, SANDYS_ROTA);
     if (value.includes("pickpocket attempt fails")) return !pickpocketSucceeds(player);
     if (value.includes("pickpocket attempt succeeds")) return pickpocketSucceeds(player);
     if (value.includes("has lost the magical orb")) {
-      return !has(MAGICAL_ORB) && !has(MAGICAL_ORB_ACTIVE);
+      return !owns(player, MAGICAL_ORB, MAGICAL_ORB_ACTIVE);
     }
     if (value.includes("does not have a vial with them")) return !has(VIAL);
     if (value.includes("has a vial with them")) return has(VIAL);
     if (value.includes("doesn't have an empty vial")) return !has(VIAL);
     if (value.includes("doesn't have the sand")) return !has(SAND);
-    if (value.includes("lost the truth serum")) return !has(TRUTH_SERUM);
+    if (value.includes("lost the truth serum")) return !owns(player, TRUTH_SERUM);
     if (value.includes("truth serum isn't complete")) return serumLevel(player) < SERUM_FINISHED;
     if (value.includes("sandy has not been distracted")) {
       return quest.getStage(player) < STAGE_DRUG_COFFEE;
@@ -873,7 +897,7 @@ module.exports = function registerHandInTheSandQuest(api) {
         quest.setStage(player, STAGE_INVESTIGATE_HAND);
         for (let index = 0; index < QUESTION_ATTRIBUTES.length; index++) setQuestion(player, index, true);
       }
-      if (!held(player, SANDY_HAND) && !held(player, BEER_SOAKED_HAND)) {
+      if (!ownsTheHand(player)) {
         player.getInventory().adds(SANDY_HAND, 1);
       }
       return;
@@ -910,7 +934,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
     if (stepId === DESK_ROTA_MESSAGE) {
-      if (!held(player, SANDYS_ROTA)) player.getInventory().adds(SANDYS_ROTA, 1);
+      if (!owns(player, SANDYS_ROTA)) player.getInventory().adds(SANDYS_ROTA, 1);
       if (quest.getStage(player) < STAGE_CONFRONT_BERT) {
         quest.setStage(player, STAGE_CONFRONT_BERT);
       }
@@ -967,7 +991,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
     if (stepId === NEW_SERUM_MESSAGE) {
-      if (!held(player, TRUTH_SERUM)) player.getInventory().adds(TRUTH_SERUM, 1);
+      if (!owns(player, TRUTH_SERUM)) player.getInventory().adds(TRUTH_SERUM, 1);
       return;
     }
     if (stepId === POUR_SERUM_MESSAGE) {
@@ -1008,7 +1032,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
     if (MAZION_HEAD_MESSAGES.has(stepId)) {
-      if (!held(player, WIZARDS_HEAD)) player.getInventory().adds(WIZARDS_HEAD, 1);
+      if (!owns(player, WIZARDS_HEAD)) player.getInventory().adds(WIZARDS_HEAD, 1);
       if (quest.getStage(player) < STAGE_RETURN_HEAD) {
         quest.setStage(player, STAGE_RETURN_HEAD);
       }
@@ -1073,19 +1097,16 @@ module.exports = function registerHandInTheSandQuest(api) {
 
     if (event.action === "receive") {
       if (stepId === BERT_LOST_HAND_ACTION) {
-        if (quest.getStage(player) >= STAGE_ASK_WIZARDS) {
-          if (!held(player, BEER_SOAKED_HAND)) player.getInventory().adds(BEER_SOAKED_HAND, 1);
-        } else if (!held(player, SANDY_HAND)) {
-          player.getInventory().adds(SANDY_HAND, 1);
-        }
+        if (ownsTheHand(player)) return;
+        player.getInventory().adds(quest.getStage(player) >= STAGE_ASK_WIZARDS ? BEER_SOAKED_HAND : SANDY_HAND, 1);
         return;
       }
       if (stepId === CAPTAIN_RECLAIM_ACTION) {
-        if (!held(player, BEER_SOAKED_HAND)) player.getInventory().adds(BEER_SOAKED_HAND, 1);
+        if (!owns(player, BEER_SOAKED_HAND)) player.getInventory().adds(BEER_SOAKED_HAND, 1);
         return;
       }
       if (stepId === BERT_ROTA_ACTION) {
-        if (!held(player, BERTS_ROTA)) player.getInventory().adds(BERTS_ROTA, 1);
+        if (!owns(player, BERTS_ROTA)) player.getInventory().adds(BERTS_ROTA, 1);
         if (quest.getStage(player) < STAGE_VISIT_SANDY) quest.setStage(player, STAGE_VISIT_SANDY);
         return;
       }
@@ -1139,8 +1160,9 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (!player || !stepId) return;
     if (stepId === LOST_ROTA_CONDITION_ID) {
       if (
-        quest.getStage(player) === STAGE_VISIT_SANDY &&
-        !held(player, BERTS_ROTA) &&
+        quest.getStage(player) >= STAGE_VISIT_SANDY &&
+        quest.getStage(player) <= STAGE_CONFRONT_BERT &&
+        !owns(player, BERTS_ROTA) &&
         freeSlots(player) > 0
       ) {
         player.getInventory().adds(BERTS_ROTA, 1);
@@ -1161,7 +1183,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       if (freeSlots(player) < 1) return;
       const stage = quest.getStage(player);
       const orb = stage >= STAGE_INTERROGATE_SANDY ? MAGICAL_ORB_ACTIVE : MAGICAL_ORB;
-      if (!held(player, orb)) player.getInventory().adds(orb, 1);
+      if (!owns(player, MAGICAL_ORB, MAGICAL_ORB_ACTIVE)) player.getInventory().adds(orb, 1);
       return;
     }
     if (SANDY_NPC_IDS.has(npcId) && quest.getStage(player) === STAGE_DISTRACT_SANDY) {
@@ -1260,21 +1282,19 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     if (npcId === BETTY_NPC_ID && text === "I have one here!") {
       // t8059-8060: the vial for the bottle on the continue of "I have one here!".
-      if (quest.getStage(player) === STAGE_MAKE_SERUM && serumLevel(player) === SERUM_UNSTARTED) {
+      if (quest.getStage(player) === STAGE_MAKE_SERUM && serumLevel(player) < SERUM_MADE) {
         event.after = () => {
-          if (serumLevel(player) !== SERUM_UNSTARTED) return;
-          if (held(player, VIAL)) player.getInventory().deleteNumber(VIAL, 1);
+          if (serumLevel(player) >= SERUM_MADE || !held(player, VIAL)) return;
+          player.getInventory().deleteNumber(VIAL, 1);
           setSerum(player, SERUM_BOTTLE);
-          if (!held(player, BOTTLED_WATER)) player.getInventory().adds(BOTTLED_WATER, 1);
+          player.getInventory().adds(BOTTLED_WATER, 1);
         };
       }
       return;
     }
     if (BERT_NPC_IDS.has(npcId) && String(text).startsWith("I be hopin' tha search")) {
       if (quest.getStage(player) !== STAGE_DELIVER_SCROLL) return;
-      if (held(player, MAGIC_SCROLL) || held(player, MAGICAL_ORB) || held(player, MAGICAL_ORB_ACTIVE)) {
-        return;
-      }
+      if (owns(player, MAGIC_SCROLL, MAGICAL_ORB, MAGICAL_ORB_ACTIVE)) return;
       if (freeSlots(player) > 0) player.getInventory().adds(MAGIC_SCROLL, 1);
       return;
     }

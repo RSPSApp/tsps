@@ -66,6 +66,7 @@ function harness(options = {}) {
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
     getWorld: () => ({ getNpcs: () => npcs }),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcsInteraction: (names, actions) => names.forEach(name => attach(namedNpcs, name, actions)),
     onNpcInteraction: (npc, actions) => { if (typeof npc === 'function') genericNpc.push(npc); else attach(namedNpcs, npc, actions); },
     onItemAction: (a, b) => { if (typeof a === 'function') itemActions.push(a); },
@@ -223,6 +224,8 @@ function player({ realWire = false } = {}) {
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inv,
+    getEquipment: () => null,
+    getBanks: () => [],
     getPacketSender: () => packet,
     getDialogueManager: () => p.manager,
     getSkillManager: () => ({

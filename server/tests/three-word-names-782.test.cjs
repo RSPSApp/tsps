@@ -37,6 +37,8 @@ after(() => PM.emitServerShutdown({}));
 async function login(name) {
   const { player, error } = await connectHeadlessClient(name, PASSWORD);
   if (!player) return { error };
+  // Without Tutorial Island a new account must choose its game mode first, and commands wait for that.
+  PM.emitCustomEvent("account:skip-onboarding", { player });
   const packets = [];
   const session = player.getSession();
   const send = session.sendClientPacket.bind(session);

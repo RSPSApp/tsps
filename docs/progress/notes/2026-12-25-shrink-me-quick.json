@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Grim Tales",
+  "note": "2026-12-25, branch fix/shrink-me-quick-room-and-cat: shrink-me-quick is drunk only in the room with the mouse hole of the witch's house, and not while a cat follows; elsewhere, and with the cat, it stays in the pack and the Wiki's lines say why (page Shrink-me-quick). Drunk or used on the beanstalk it leaves its vial, and drinking gives the line \"You drink the Shrink-Me-Quick potion.\" (rsprox.com fa746e61c0834004a78ca44d04ed3a17 ticks 11022 and 12295, revision 243, normal world 512). Ours: the potion is used up as the player shrinks and not at the click, so breaking off costs nothing. Not built: live's fades, camera and shrinking animation, its chat lines on entering the room and on teleporting out of the hole (the same recording, ticks 11019 and 11170), and the animation of its own in Barbarian Assault. Verified by server/tests/shrink-me-quick.test.cjs, grim-tales-beanstalk-multiloc.test.cjs and qh728-q053.test.cjs. Statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GrimTales.Quest.js",
+    "server/tests/shrink-me-quick.test.cjs"
+  ]
+}

@@ -66,7 +66,7 @@ function actor(t, stage) {
 }
 
 test('planting, watering, shrinking and chopping all happen on the map\'s own beanstalk', t => {
-  const { MAGIC_BEANS, SEED_DIBBER, WATERING_CAN_8_, SHRINK_ME_QUICK, RUNE_AXE } = core.ItemIdentifiers;
+  const { MAGIC_BEANS, SEED_DIBBER, WATERING_CAN_8_, SHRINK_ME_QUICK, RUNE_AXE, VIAL } = core.ItemIdentifiers;
   const a = actor(t, STAGE.BEANS);
   for (const id of [MAGIC_BEANS, SEED_DIBBER, WATERING_CAN_8_, SHRINK_ME_QUICK, RUNE_AXE]) a.p.getInventory().adds(id, 1);
   assert.equal(a.name(), 'Earth Mound');
@@ -83,6 +83,7 @@ test('planting, watering, shrinking and chopping all happen on the map\'s own be
   quest.setStage(a.p, STAGE.GOBLIN_GIVEN);
   a.use(SHRINK_ME_QUICK);
   assert.deepEqual([a.stage(), a.options()], [STAGE.SHRUNK, ['Chop']]);
+  assert.deepEqual([SHRINK_ME_QUICK, VIAL].map(id => a.p.getInventory().getAmount(id)), [0, 1], 'the potion leaves its vial');
   a.click('Chop');
   assert.deepEqual([a.stage(), a.name(), a.options()], [STAGE.CUT, 'Beanstump', []]);
 });

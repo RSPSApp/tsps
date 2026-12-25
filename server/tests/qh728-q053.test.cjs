@@ -382,8 +382,8 @@ function routeToCompletion(h) {
   // Drink one potion in the house; the transcript action enters the mouse hole.
   h.setLocation(2903, 3466, 0);
   h.drink(I.SHRINK_ME_QUICK);
-  assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 1, 'the second potion is kept for the beanstalk');
   h.action(N.MIAZRQA, 'i7lDh5');
+  assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 1, 'the second potion is kept for the beanstalk');
   assert.deepEqual([h.getLocation().getX(), h.getLocation().getY(), h.getLocation().getZ()],
     [MOUSE_HOLE_ENTRY.x, MOUSE_HOLE_ENTRY.y, MOUSE_HOLE_ENTRY.z]);
 

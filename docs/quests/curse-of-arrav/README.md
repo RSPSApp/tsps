@@ -13,9 +13,9 @@ travel: travel_to
 
 # The Curse of Arrav
 
-From the start to the plan for the heist (varbit 11479 from 0 to 42: the Uzer Mastaba, the Trollweiss tunnels and Zemouregal's Fort), the quest follows a
-complete live playthrough recorded with RSProx. The rest is as before: the sewer under Zemouregal's base, the vault's code and the fight with Arrav are
-still shortened or left out (see the header of `CurseOfArrav.Quest.js`). It has not been played in a client since this change.
+The whole quest (varbit 11479 from 0 to 60) follows a complete live playthrough recorded with RSProx: the Uzer Mastaba, the Trollweiss tunnels, Zemouregal's
+Fort, his base with its vault, the fight with Arrav and the way out. What the recording leaves open is under Findings. It has not been played in a client
+since this change.
 
 ## Sources
 
@@ -48,9 +48,23 @@ still shortened or left out (see the header of `CurseOfArrav.Quest.js`). It has 
 | 38 | Elias takes the plans | t10719 |
 | 40 | he has shown the last view of the base | t10735 |
 | 42 | "Elias departs." | t10753 |
+| 44 | "Ready when you are." to Elias outside the base | t10812 |
+| 46 | the base's inner door is opened with the key | t10884 |
+| 48 | out of the sewer on the vault's side | t10995 |
+| 50 | the code key is found | t11023 |
+| 52 | the vault's doors unlatch; crossing the fire traps changes nothing | t11092 |
+| 54 | Zemouregal's last line at the pedestal | t11157 |
+| 56 | Arrav is beaten, two ticks after he falls | t11766 |
+| 58 | Elias teleports the player out | t11811 |
+| 60 | the reward | t11838 |
 
-No save is migrated (table in [native-quest-state-a.md](../native-quest-state-a.md)). The earlier saved stages keep their meaning; 22, 24, 26, 28, 29 and 40 are
-new. A saved 20 is a player who passed the tunnels when there was no rubble in them: it is still sent as 30, and nothing is left for them to mine.
+No save is migrated (table in [native-quest-state-a.md](../native-quest-state-a.md)). Every earlier saved stage keeps its meaning; 22, 24, 26, 28, 29, 40, 47, 53
+and 54 are new, and having crossed the sewer is an attribute of its own.
+
+- A saved 20 is a player who passed the tunnels when there was no rubble in them: it is still sent as 30, and nothing is left for them to mine.
+- A saved 52 is a player who took the heart when there was no fight: only Elias' rescue is left, from the pedestal or the vault's doors.
+- A finished player still gets everywhere they could, but needs what everyone needs there now: insulated boots in the sewer, and a mithril grapple and a
+  crossbow to the vault's far side. The way back needs nothing.
 
 ## The mastaba
 
@@ -71,6 +85,18 @@ Code: `server/plugins/quests/coa/`, one file each, with the recorded ticks in it
   once. Some pieces cannot be mined, and five bring more rubble down to the east. Lamistard's four tablets lie there to be read.
 - **Fort** (`Fort.CurseOfArrav.js`): Arrav is there at 32 only. The door behind him shuts two ticks after it opens, and trying it first starts his talk.
 - **Plan** (`Plan.CurseOfArrav.js`): Elias goes through the plans over five views of the base, then leaves.
+
+## The base and the vault
+
+- **Sewer and storage room** (`Base.CurseOfArrav.js`): 26 generators shock whoever comes near without insulated boots back to the kitchen. The chest is
+  picked, with a chance to fail.
+- **Code panel** (`VaultPanel.CurseOfArrav.js`): each player's code key has four letters, which the panel's own table and strips turn into the code. The
+  recorded key EHBI gives the recorded 6309.
+- **Fire traps** (`Vault.CurseOfArrav.js`): crossed with a mithril grapple and a crossbow.
+- **Pedestal and rescue** (`Heart.CurseOfArrav.js`): Zemouregal's scene and Elias' rescue, each in the player's own copy of the vault.
+- **Arrav** (`Fight.CurseOfArrav.js`): melee every five ticks, with a flying axe after one to four swings. Armoured zombies rise once he is below 480
+  hitpoints, two at a time from 240, and leave venom where they walk. Whoever leaves or dies fights him again from the vault's doors, without the scene;
+  dying as he falls counts as beating him (Wiki).
 
 Tests: `server/tests/curse-of-arrav-*.test.cjs`.
 
@@ -96,3 +122,15 @@ Tests: `server/tests/curse-of-arrav-*.test.cjs`.
 - **open** Two camera turns are recorded with a duration of 0, which our protocol refuses; they are sent with 1.
 - **open** The words of three of the tablets are the Wiki's; only the granite one was read in the recording.
 - **open** Not built: the fort's bookcases (50506, 50507) and the Mahjarrat notes (30318), which only the Wiki describes.
+- **open** What a wrong code does. Elias warns of an alarm after more than two, but no source shows it. Ours stays up until Back is pressed.
+- **open** The Wiki's one example of a code (DAFE is 9449) does not agree with the panel's table and Quest Helper (4994). The table is used.
+- **open** How the decoder strips move on the panel comes from the RuneScape 3 Wiki, and dragging them is not supported.
+- **open** The chance to pick the chest (ours 1 in 2, from one failure and one success) and for a generator to fire (ours 3 in 4, from 61 of 79), and the
+  shock's damage, which was 13 and 12.
+- **open** Walking into the fire traps or the detection spells does nothing. The Wiki gives about 14 damage and waking up far away.
+- **open** Whether the grapple can break, and what the way back over the traps needs (ours: never, and nothing).
+- **open** Everything about Arrav comes from one fight, with a crossbow and Protect from Melee. The axe hit twice (20 and 23): its roll of 1 to 26, and the same
+  roll on him when it is caught, are ours. So is the first swing three ticks after he sets off, which was seen once.
+- **open** How venom grows on a player who stands in it (recorded 3, 3, 4, 4; the Wiki has up to 20), and whether there is a limit to living zombies (ours: none).
+- **open** The grave and a logout in the vault are in the kitchen. The Wiki says only "in the caves past the zombies".
+- **open** Arrav's health bar appears two ticks earlier than recorded.

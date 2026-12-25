@@ -788,7 +788,7 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1], [I.GOLEM_PROGRAM, 1]] });
   const golem = h.spawn(f, GOLEM, GOLEM_TILE);
   await useOnNpc(f, golem, I.GOLEM_PROGRAM);
-  assert.deepEqual(texts(f), ["You can't see a way to put the instructions in the golem's skull"]);
+  assert.deepEqual(texts(f), ["You can't see a way to put the instructions in the golem's skull."]);
   clear(f);
   await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
   assert.deepEqual(texts(f), ["You insert the key and the golem's skull hinges open."]);
@@ -817,6 +817,8 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   assert.deepEqual(scroll.map((c) => c.args[1]), [I.STATUETTE]);
   assert.equal(varbit(f, V.HEAD), 1, "the skull is still open under the scroll");
   void qp;
+  h.ticks(f, 12);
+  assert.equal(varbit(f, V.HEAD), 1, "and stays so while the scroll is up");
   clear(f);
   f.player.getPacketSender().sendInterfaceRemoval();
   h.tick(f);
@@ -829,13 +831,62 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   assert.equal(skills.getExperience(h.core.Skill.CRAFTING) - xp[0], 1000, "rewarded once");
 });
 
-test("the implement without the program opens the skull and it shuts again (Wiki)", async (t) => {
-  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+const SKULL = ["You insert the key and the golem's skull hinges open.", "The golem's skull shuts automatically."];
+/** The tick a message came on. */
+const tickOf = (f, text) => f.messages.findLast((m) => m.text === text)?.tick;
+
+test("the skull shuts by itself 11 ticks after the implement, the program carried or not (rsprox.com db46b082 t1527-1538)", async (t) => {
+  for (const items of [[[I.STRANGE_IMPLEMENT, 1]], [[I.STRANGE_IMPLEMENT, 1], [I.GOLEM_PROGRAM, 1]]]) {
+    const f = actor(t, { stage: S.CONVINCE, items });
+    const golem = h.spawn(f, GOLEM, GOLEM_TILE);
+    await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+    h.ticks(f, 20);
+    assert.deepEqual(texts(f), SKULL);
+    assert.equal(tickOf(f, SKULL[1]) - tickOf(f, SKULL[0]), 11);
+    assert.equal(varbit(f, V.HEAD), 0);
+    // It opens again, for another 11 ticks.
+    clear(f);
+    await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+    h.ticks(f, 20);
+    assert.equal(tickOf(f, SKULL[1]) - tickOf(f, SKULL[0]), 11);
+  }
+});
+
+test("a talk or a window up when the skull's time comes holds it open until that is gone (db46b082 t1544-1566)", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1], [I.GOLEM_PROGRAM, 1]] });
   const golem = h.spawn(f, GOLEM, GOLEM_TILE);
   await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+  await useOnNpc(f, golem, I.GOLEM_PROGRAM);
+  h.ticks(f, 30);
+  assert.equal(varbit(f, V.HEAD), 1, "held by the program's talk");
+  await f.connection.dispatch([{ type: "interface_close" }]);
   h.ticks(f, 2);
-  assert.deepEqual(texts(f), ["You insert the key and the golem's skull hinges open.", "The golem's skull shuts automatically."]);
   assert.equal(varbit(f, V.HEAD), 0);
+  assert.deepEqual(texts(f), SKULL);
+  // The scroll of a player who hurries: closed before the 11 ticks are over, the skull waits for them.
+  await useOnNpc(f, golem, I.STRANGE_IMPLEMENT);
+  await useOnNpc(f, golem, I.GOLEM_PROGRAM);
+  for (let i = 0; i < 3; i++) await h.continueLine(f);
+  assert.equal(stage(f), S.COMPLETE);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 12);
+  assert.equal(varbit(f, V.HEAD), 0);
+  assert.equal(tickOf(f, SKULL[1]) - tickOf(f, SKULL[0]), 11);
+});
+
+test("the skull shuts after a death too, and a logout ends its clock", async (t) => {
+  const f = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+  await useOnNpc(f, h.spawn(f, GOLEM, GOLEM_TILE), I.STRANGE_IMPLEMENT);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 20);
+  assert.equal(varbit(f, V.HEAD), 0);
+  const g = actor(t, { stage: S.CONVINCE, items: [[I.STRANGE_IMPLEMENT, 1]] });
+  await useOnNpc(g, h.spawn(g, GOLEM, GOLEM_TILE), I.STRANGE_IMPLEMENT);
+  h.PM.emitPlayerLogout({ player: g.player, username: g.player.getUsername() });
+  g.player.setRegistered(false);
+  h.ticks(g, 20);
+  assert.deepEqual(texts(g), [SKULL[0]]);
 });
 
 test("walking away during the program keeps it, and a relog closes the skull for another try", async (t) => {

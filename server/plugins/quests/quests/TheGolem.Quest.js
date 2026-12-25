@@ -95,6 +95,7 @@ module.exports = function registerTheGolemQuest(api) {
   const SOUND_TURN_STATUE = 1852;
   const SOUND_DEMON_DOOR = 1848;
   const SOUND_PROGRAM = 1849;
+  const SKULL_OPEN_TICKS = 11;
   const LOC_ANIM_DOOR_OPEN = 1909; // golem_door_open, on the temple door (tick 1184)
 
   // The Exam Centre's south-east bookcase.
@@ -257,6 +258,8 @@ module.exports = function registerTheGolemQuest(api) {
   const searching = new WeakSet();
   /** Players whose program conversation is playing: its last line completes the quest. */
   const reprogramming = new WeakSet();
+  /** The cycle each player's golem's skull shuts by itself. */
+  const skullShuts = new WeakMap();
 
   let quest;
 
@@ -698,11 +701,32 @@ module.exports = function registerTheGolemQuest(api) {
     quest.complete(player);
   }
 
-  /** Tick 1442: the skull shuts as the completion scroll closes. */
+  /** The skull shuts on the tick the completion scroll closes, its time being up by then (all four runs, db46b082 tick 1566). */
   function handleInterfaceClosed({ player, interfaceId }) {
     if (interfaceId === TIMELINE_GROUP) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     if (interfaceId === LETTER_GROUP && readingLetter.delete(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-    if (interfaceId === COMPLETED_SCROLL_GROUP && headOpen(player) && quest.isComplete(player)) shutSkull(player);
+    if (interfaceId === COMPLETED_SCROLL_GROUP && headOpen(player) && api.core.World.getProcessCycle() >= skullShuts.get(player)) shutSkull(player);
+  }
+
+  /**
+   * The skull shuts by itself 11 ticks after the implement (rsprox.com db46b082 ticks 1527 -> 1538, the program carried),
+   * or, with a talk, a box or a window up by then, once that is gone (1544 -> 1566).
+   */
+  function openSkull(player) {
+    setHeadOpen(player, true);
+    player.sendMessage("You insert the key and the golem's skull hinges open.");
+    const cycle = api.core.World.getProcessCycle() + SKULL_OPEN_TICKS;
+    skullShuts.set(player, cycle);
+    schedule(player, SKULL_OPEN_TICKS, () => shutSkullOnceFree(player, cycle));
+  }
+
+  function shutSkullOnceFree(player, cycle) {
+    if (!headOpen(player) || skullShuts.get(player) !== cycle) return; // shut already, or opened again since
+    if (player.getInterfaceId() > 0 || player.getPacketSender().getChatboxGroupId() >= 0) {
+      schedule(player, 1, () => shutSkullOnceFree(player, cycle));
+      return;
+    }
+    shutSkull(player);
   }
 
   function shutSkull(player) {
@@ -782,10 +806,7 @@ module.exports = function registerTheGolemQuest(api) {
   /** Tick 1430: the strange implement opens the skull for the program. */
   function useImplement(player) {
     if (stageOf(player) !== STAGE_CONVINCE_GOLEM || headOpen(player)) return false;
-    setHeadOpen(player, true);
-    player.sendMessage("You insert the key and the golem's skull hinges open.");
-    // Wiki "without the new instructions": with nothing to put in, it shuts again (Ours: a tick later).
-    if (!held(player, PROGRAM_ITEM_ID)) schedule(player, 1, () => { if (headOpen(player)) shutSkull(player); });
+    openSkull(player);
     return true;
   }
 
@@ -793,7 +814,7 @@ module.exports = function registerTheGolemQuest(api) {
   function useProgram(player, npcId) {
     if (quest.isComplete(player)) return false;
     if (!headOpen(player)) {
-      player.sendMessage("You can't see a way to put the instructions in the golem's skull");
+      player.sendMessage("You can't see a way to put the instructions in the golem's skull."); // db46b082 tick 1538
       return true;
     }
     if (stageOf(player) !== STAGE_CONVINCE_GOLEM) return false;

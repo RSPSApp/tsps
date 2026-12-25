@@ -63,7 +63,7 @@ The completion threshold is the cache's quest DB row (10).
 | 348 golem_clay | 1-4, one per soft clay (38, 48, 55, 63) | NPC 6277: 0-1 broken 5134, 2-3 damaged 5135, 4 repaired 5136 |
 | 349-351 statuettes A-C | 0 faces right, 1 left; A and B turned to 1 (1180, 1184) | 6303-6305 -> 6307 right, 6308 left |
 | 352 statuette D | 1 inserted facing left (1102), 2 turned right (1174) | 6306 -> 6309 empty (no Turn), 6308 left, 6307 right |
-| 353 golem_head_open | 1 the implement (1430), 0 as the completion scroll closes (1442) | |
+| 353 golem_head_open | 1 the implement (1430), 0 by itself (below) | |
 | 354 golem_throne_gems | 1 the gems taken (1230) | 6300 -> 6301 throne, 6302 no gems |
 | 355 golem_retrieved_statuette | 1 the statuette out of the case (677) | 24626 -> 24627 Study/Open, 24550 Study only |
 | 356 golem_seen_underground | 1 on the first climb down, the landing tick (129) | |
@@ -121,7 +121,10 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   dye, "You crush the mushroom and create some black dye." The feather on the dye becomes the pen in an item box, and the dye is kept (1388, and local 1001607).
 - **The program** (1406): with the click (rsprox.com `db46b082` 1470, `f1a43838` 2281), the papyrus becomes the
   program in an item box reading "You write on the papyrus:<br>YOUR TASK IS DONE". The pen is kept.
-- **The implement** (1429-1430): "You insert the key and the golem's skull hinges open." (game message).
+- **The implement** (1429-1430): "You insert the key and the golem's skull hinges open." (game message). The skull
+  shuts by itself 11 ticks later, "The golem's skull shuts automatically.", the program carried or not (rsprox.com
+  `db46b082` ticks 1527-1538), or once a talk, box or window that is up by then has closed (1544-1566). The program on the
+  shut skull: "You can't see a way to put the instructions in the golem's skull." (1538).
 - **Completion** (1434-1442): the program plays synth sound 1849 and three lines. Continuing the last takes the
   program and completes: 1 quest point, 1,000 Crafting and 1,000 Thieving XP, the scroll with the statuette
   at 78,126. Closing the scroll shuts the skull with "The golem's skull shuts automatically."
@@ -157,8 +160,7 @@ The Wiki's wording is kept; the capture says:
 ## Not covered
 
 - Ours (no source): the Crafting refusals for the repair and the program, the full-inventory refusal at the
-  throne, the skull shutting a tick after the implement
-  when no program is carried (Wiki: it shuts; the delay is not recorded), Elissa's letter option hidden until
+  throne, Elissa's letter option hidden until
   the letter is read and the quest started, and the key giving no statuette once
   one is in its alcove.
 - Black dye's Empty option does nothing; no recording empties it.

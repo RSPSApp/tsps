@@ -178,7 +178,8 @@ for (const [name, { open, typed, came }] of Object.entries(NAME_BOXES)) {
   test(`the Chemist's riddle takes the place of ${name}, and the 2026 Halloween event ends: the riddle's box closes and nothing is left waiting`, async t => {
     const f = atTheRiddle(t);
     await talkTo(f, chemist);
-    for (let n = 0; n < 10 && !line(f); n++) tick();
+    // After his first menu: that one closes a name box itself, his lines don't.
+    await readUntil(f, () => /^Try me\.$/.test(line(f)));
     await open(f);
     tick();
     assert.ok(f.player.getEnteredSyntaxAction(), "a name is asked for");

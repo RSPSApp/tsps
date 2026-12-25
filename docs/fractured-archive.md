@@ -175,7 +175,7 @@ Captured details:
    - `tfa_client_partyslot` (the viewer's slot, from 1);
    - each slot's `tfa_client_p0-7`: 1-27 health, 30 dead, 31 not in the room;
    - the timer, script 10036 `(ticks, 1 = stopped)`, every tick.
-6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first.
+6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first. The party is settled as the leader goes in (ours): the board takes no applications for it, the ones still waiting end, and those players can apply to another party or make their own.
 7. Nobody can join once the Inert Guardian has been touched (or after it is beaten): "Your party has already started the challenge. You can't join them now." (our wording), and "Step Inside Now!" goes back to "Party".
 8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it.
 

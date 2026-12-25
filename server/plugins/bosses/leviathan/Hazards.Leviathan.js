@@ -18,16 +18,34 @@ class Hazards {
     this.smokeCover = new Set();
     this.objects = new Map();
     this.originalClip = new Map();
-    this.floor = new Set();
+    /** Every tile of the arena a player can stand on. */
+    this.floor = this.walkable();
+    /**
+     * Where a rock falls that isn't aimed: no further than ten tiles from the centre, the arena's edges included. All
+     * 303 of these tiles got one of the 17,976 recorded rocks, and no other tile did (rsprox 100, 550, 555, 788, 1703,
+     * 1750, 1751, 1754, 3285).
+     */
+    const { centre, looseRocks } = Common.data.arena, none = new Set(looseRocks.none.map(Model.key));
+    this.looseRockTiles = [...this.floor].filter(key => !none.has(key)).map(key => key.split(',').map(Number))
+      .filter(at => Model.distance(at, centre) <= looseRocks.reach);
     this.pathfinder = null;
     this.tornado = null;
     this.pathCentre = null;
     this.pathNext = null;
     this.firstRoar = true;
-    const { west, east, south, north } = Common.data.arena;
-    for (let x = west; x <= east; x++) for (let y = south; y <= north; y++) {
-      if ((this.session.area.getClip(this.session.tile([x, y])) & Common.core.RegionManager.BLOCKED_MASK) === 0) this.floor.add(Model.key([x, y]));
+  }
+  /** The tiles a player's own steps can take them to from where they climb in, west to east. Open tiles nobody can reach lie out in the water. */
+  walkable() {
+    const { west, east, south, north } = Common.data.arena, { RegionManager } = Common.core;
+    const start = Common.data.site.arenaArrival.slice(0, 2), reached = new Set([Model.key(start)]), todo = [start];
+    for (const at of todo) for (const [dx, dy] of ADJACENT) {
+      const next = [at[0] + dx, at[1] + dy], key = Model.key(next);
+      if (reached.has(key) || next[0] < west || next[0] > east || next[1] < south || next[1] > north) continue;
+      if (!RegionManager.canMovestart(this.session.tile(at), this.session.tile(next), 1, 1, this.session.area)) continue;
+      reached.add(key);
+      todo.push(next);
     }
+    return new Set(todo.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(Model.key));
   }
   playerTile() { return this.session.sourceTile(this.fight.player.getLocation()).slice(0, 2); }
   open(tile) { return this.floor.has(Model.key(tile)) && !this.blockers.has(Model.key(tile)); }
@@ -88,7 +106,7 @@ class Hazards {
    */
   fallingBreaks() {
     const { min, max, delays } = Common.data.roar.fallingBreaks;
-    const tiles = [...this.floor].filter(key => !this.taken(key.split(',').map(Number)));
+    const tiles = this.looseRockTiles.filter(at => !this.taken(at)).map(Model.key);
     for (let n = Common.random(min, max); n > 0 && tiles.length; n--) {
       const [key] = tiles.splice(Common.random(0, tiles.length - 1), 1), delay = Common.pick(delays);
       Common.tileGraphic(this.fight.player, this.session.area, key.split(',').map(Number), `fallingBreak${Common.random(0, 1)}`, delay);
@@ -194,7 +212,7 @@ class Hazards {
         if (Model.key(this.playerTile()) === Model.key(target)) Common.damage(fight, Common.random(0, Common.data.damage.lightning));
       });
       if (fight.awakened) {
-        const tiles = [...this.floor].map(key => key.split(',').map(Number)).filter(at => Model.distance(at, Common.data.arena.centre) > 6);
+        const tiles = this.looseRockTiles.filter(at => Model.distance(at, Common.data.arena.centre) > 6);
         if (tiles.length) this.drop(Common.pick(tiles), false, delay);
       }
     });
@@ -205,7 +223,7 @@ class Hazards {
       for (let tick = schedule.firstWarningTicks; tick < schedule.firstWarningTicks + schedule.pulses; tick += schedule.sideIntervalTicks)
         fight.at(tick, () => {
           if (!fight.alive() || fight.special !== 'lightning') return;
-          const tiles = [...this.floor].map(key => key.split(',').map(Number)).filter(at => !this.nearPool(at));
+          const tiles = this.looseRockTiles.filter(at => !this.nearPool(at));
           if (tiles.length) for (let orb = 0; orb < schedule.sideOrbs; orb++)
             this.drop(Common.pick(tiles), false, schedule.sideFlightTicks);
         });

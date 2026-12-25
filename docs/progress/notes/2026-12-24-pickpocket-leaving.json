@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-24, branch fix/pickpocket-resolves-after-leaving: nothing comes of a pickpocket whose player has been moved or teleported, or has begun a teleport, before it ends, and a failure's blow misses such a player, Movario's bodyguard Darve letting them go while he walks up; a walk still changes nothing (rsprox.com 3bff7d1d321e45c3ad668aed1297a52e ticks 1608-1611, 1831-1834: live resolves the attempt whatever walk is clicked, and holds the player until the blow, which is not covered). Ours: no public recording found shows a teleport, a death or a forced move in between.",
+  "implementedIn": ["server/tests/pickpocket-leaving.test.cjs", "server/tests/movario-darve.test.cjs"]
+}

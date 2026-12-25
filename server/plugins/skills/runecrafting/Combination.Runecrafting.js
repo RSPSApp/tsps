@@ -12,9 +12,9 @@ const { actionExperience } = require("../SkillActions");
  * number of the elemental runes, and either the used rune's talisman (spent) or an active Magic Imbue (the talisman
  * is then kept); what binds in place of pure essence elsewhere (`runecrafting:essence`) does here too. Essence, runes and
  * talisman go whether or not the runes bind; each rune binds on a 50% chance, and a worn Binding necklace (16 uses, one
- * per altar use) binds them all. A batch is refused before spending anything when the bound runes cannot fit in the
- * inventory. The Raiments of the Eye and the abyssal lantern add runes to those that bind (Wiki: Money making
- * guide/Crafting steam runes counts 60% and 10%).
+ * per altar use) binds them all. A batch is refused before spending anything when the bound runes fit neither in the
+ * inventory nor, with Rune-picking on, in a rune pouch that holds them. The Raiments of the Eye and the abyssal lantern
+ * add runes to those that bind (Wiki: Money making guide/Crafting steam runes counts 60% and 10%).
  * XP an essence is each rune's own Recipe infobox on the Wiki, by altar. The Steam rune page's table says 9.3 on the
  * Water altar and its prose 9.5; the table is used.
  * rsprox 1757 (rev 227) tick 18626: an earth rune on the water altar with 6 pure essence gave 2 mud runes with the
@@ -195,6 +195,7 @@ function combine(event) {
   const bonusRunes = Math.min(bonus, catalysts - base);
   const extracts = Extracts.plan(player, rune.made, bound, catalysts - base - bonusRunes);
   const made = base + bonusRunes + extracts.runes;
+  const pouch = { player, itemId: rune.made, amount: made, stored: 0, runePicking: true };
 
   if (bound > 0) {
     // Check the actual rolled output after the same slot-specific debits as the real transaction.
@@ -206,8 +207,14 @@ function combine(event) {
     Extracts.take(preview, extracts);
     const newStacks = [rune.made, stone].filter((id) => id && !preview.contains(id)).length;
     if (preview.getAddableAmount(new core.Item(rune.made, made)) < made || preview.getFreeSlots() < newStacks) {
-      inventory.full();
-      return;
+      // Wiki, Rune pouch: with Rune-picking on, crafted runes go directly into a pouch that holds them. Then only the stone
+      // needs a slot.
+      const roomForStone = !stone || preview.contains(stone) || preview.getFreeSlots() > 0;
+      if (!preview.contains(rune.made) && roomForStone) api.emitCustomEvent("rune-pouch:gather", pouch);
+      if (!pouch.stored) {
+        inventory.full();
+        return;
+      }
     }
   }
 
@@ -217,7 +224,7 @@ function combine(event) {
   if (!useImbue) takeFrom(inventory, talismanSlots, 1);
   if (catalystSlots) takeFrom(inventory, catalystSlots, made);
   Extracts.take(inventory, extracts, true);
-  if (bound > 0) inventory.addItem(new core.Item(rune.made, made));
+  if (bound > 0 && !pouch.stored) inventory.addItem(new core.Item(rune.made, made));
   if (bound > 0 && stone) inventory.addItem(new core.Item(stone, bound));
 
   player.performGraphic(craftGraphic);

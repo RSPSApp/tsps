@@ -10,6 +10,7 @@ process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, afterEach, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: \"Ask about Village.\" during the quest opens the village menu, and Timfraku's answers about his sons go back to the menu of the three; both closed the chat (the transcript; the village menu also in rsprox.net 1102, a Leagues recording, t15002-15024). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

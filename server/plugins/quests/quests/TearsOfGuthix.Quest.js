@@ -49,19 +49,22 @@
  * - The chasm's rocks (6672 on the south shelf, 6673 by the north ledge) move
  *   the player to the tile beyond the rock (rock x +- 1); 6672 only goes down.
  */
-const { died } = require("../../world/Landing");
+const { onTheWay, taken } = require("../../world/Landing");
+const Talk = require("../tearsofguthix/Talk.TearsOfGuthix");
 
 module.exports = function registerTearsOfGuthixQuest(api) {
-  const { Animation, ForceMovement, Skill, ItemIdentifiers, NpcIdentifiers,
+  const { Animation, Flag, ForceMovement, Skill, ItemIdentifiers, NpcIdentifiers,
     ObjectIdentifiers, Location, Task, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, getRegisteredQuests, loadTranscripts,
     questStartMessage } = require("../QuestRuntime");
   const mining = require("../../skills/Mining.plugin.js");
+  const { holdSceneClicks } = require("../QuestScenes");
   const Chasm = require("../../minigames/tearsofguthix/Chasm.TearsOfGuthix");
   const Juna = require("../../minigames/tearsofguthix/Juna.TearsOfGuthix");
 
   const JUNA_NPC_ID = NpcIdentifiers.JUNA;
-  const PAGE = "Tears of Guthix";
+  const PAGE = Talk.QUEST_PAGE;
+  const CHATHEADS = require("../data/tears-of-guthix-chatheads.json");
 
   const VARP_TEARS_OF_GUTHIX = 449;
   const STAGE_NOT_STARTED = 0;
@@ -97,9 +100,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /**
    * rsprox local 1001964/1002071 and 1696/1698: the climb moves the player at once to the tile
    * beyond the rock (rock x +-1) with an exact move from the tile they left over 100 client cycles,
-   * facing west, and climbing_loop (2454, 5 loops). Going east (down the slope) it is
-   * tog_climb_slope_down (2050) two ticks after the player's last step (1001964 ticks 19353 ->
-   * 19355, 19637 -> 19639); going west, up 6673, tog_climb_slope_up (2049) one tick after (19482
+   * facing west, and climbing_loop (2454, 5 loops). Going east (down the slope) the player first turns their back to it
+   * (1001964 ticks 19354, 19638) and it is tog_climb_slope_down (2050) two ticks after their last step
+   * (1001964 ticks 19353 -> 19355, 19637 -> 19639); going west, up 6673, tog_climb_slope_up (2049) one tick after (19482
    * -> 19483). 6672 only goes down: from its east side the player turns to it and gets the
    * message a tick after the last step (1696 tick 326). The interaction itself runs a tick after
    * the last step here, so the delays below count from it.
@@ -149,6 +152,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
    * seven ticks 1001964 took in all.
    */
   const TOG_FLOAT_AFTER_ARRIVAL_TICKS = 2;
+  const FACE_AHEAD_TILES = 10;
   const LIGHT_CREATURE_APPROACH_LIMIT = 20;
   const TOG_FLOAT_DELAY_TICKS = 7;
   /**
@@ -164,6 +168,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const TOG_FLOAT_HOLD_CYCLES = 50;
   const TOG_FLOAT_POSE_TICKS = 5;
   const TOG_CARRY_FIRST_STEP_TICK = 4;
+  /**
+   * From the float-up tick to the float-down's, every stance is tog_player_float_across, with none to run
+   * (all eight crossings: 55eb9510 t5780-5810, 100229f7 t471-496, 97d9f5be t585-613, effb0007 t20433-20462).
+   */
+  const TOG_FLOAT_ACROSS_ANIMATION = 2048;
+  const FLOATING_STANCES = [...Array(6).fill(TOG_FLOAT_ACROSS_ANIMATION), -1];
   /**
    * The creature carries the player (1001964 and 1002071 agree): on the float-up tick it telejumps
    * to the tile south-west of the player, plays light_creature_grow and becomes
@@ -237,11 +247,15 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const TELL_STORIES_MESSAGE = "You tell Juna some stories of your adventures.";
   const RANDOM_STORIES_VARIANT = "starting-off-random-stories";
 
+  const SCROLL_BOWL_ZOOM = 400;
+  const SCROLL_BOWL_POSITION = [78, 128];
+  const QUEST_COMPLETE_1_JINGLE = 152;
+
   const SIDE_CARNILLEAN = 0;
   const SIDE_HAZEEL = 1;
 
   let quest;
-  /** Players with a crossing coming or in flight ({ key, destination, carrying }), so a second click does not chain one. */
+  /** Players with a crossing coming or in flight ({ key, destination, carrying, at: the float's tile }), so a second click does not chain one. */
   const crossings = new WeakMap();
   /** Light creatures coming for or carrying a player now; a second player crosses without one. */
   const carriers = new WeakSet();
@@ -267,6 +281,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     const request = { player, side: null };
     api.emitCustomEvent("hazeel-cult:get-side", request);
     return request.side;
+  }
+
+  /** Ours: Escape, the run orb, an emote or a side tab does nothing to a player on the way across. */
+  function isCarried(player) {
+    const crossing = crossings.get(player);
+    return crossing?.carrying === true && player.getLocation().equals(crossing.at);
   }
 
   function hasBowl(player) {
@@ -385,7 +405,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /** "Yes." to "Start the Tears of Guthix quest?": a player who cannot start it hears no story. */
   function handleStartHook(hook) {
     const { player, npcId } = hook;
-    if (npcId !== JUNA_NPC_ID || hook.hook !== START_HOOK) return;
+    if (npcId !== JUNA_NPC_ID || hook.hook !== START_HOOK || Talk.endsAt(hook)) return;
     if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
     if (questPoints(player) < MIN_QUEST_POINTS) {
       player.sendMessage(`You need at least ${MIN_QUEST_POINTS} Quest Points to start this quest.`);
@@ -402,12 +422,17 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     player.getPacketSender().sendCameraMoveTo(CAMERA_PAN.x, CAMERA_PAN.y, CAMERA_PAN.height,
       { rate: CAMERA_PAN.rate, rate2: CAMERA_PAN.rate2, heightRelative: false });
     panned.add(player);
-    // Ours: a conversation that closes early (walked away) gives the camera back too.
+    // Ours: a conversation that closes early (walked away), gives way to another box or loses its player gives the camera
+    // back too. Another box, whoever opened it, is left alone.
+    const here = onTheWay(player);
+    const talk = player.getDialogueManager().getOwner();
+    const herBox = () => talk !== undefined && player.getDialogueManager().getOwner() === talk &&
+      player.getPacketSender().getChatboxOwner() === talk;
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, player, false); }
       execute() {
         if (!panned.has(player)) return this.stop();
-        if (player.getDialogueManager?.()?.isActive?.() === true) return;
+        if (here() && herBox()) return;
         this.stop();
         resetCamera(player);
       }
@@ -420,21 +445,32 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   }
 
   /**
-   * Juna's lines: her introduction's last line marks it heard, and the quest's last start line
-   * gives the camera back once the player continues past it.
+   * Juna's lines: her introduction's last line marks it heard, so does the first of her story of the light
+   * creatures, and the quest's last start line gives the camera back, each once the player continues past it.
    */
   function handleJunaLine(request) {
     if (request.npcId !== JUNA_NPC_ID) return;
     const { player } = request;
     if (request.text === INTRO_LAST_LINE && !Juna.introHeard(player)) {
       request.after = () => Juna.markIntroHeard(player);
+    } else if (request.text === Juna.LIGHT_CREATURES_LINE) {
+      request.after = () => Juna.markLightCreaturesHeard(player);
     } else if (request.text === LAST_START_LINE) {
       request.after = () => resetCamera(player);
     }
   }
 
+  /** The recorded head of each line of the talks with Juna (../data/tears-of-guthix-chatheads.json). */
+  function animateHead(event) {
+    const { npcId, playing, step } = event;
+    if (npcId !== JUNA_NPC_ID || !step || (playing?.page !== PAGE && playing?.page !== Talk.JUNA_PAGE)) return;
+    const head = typeof step.player === "string" ? CHATHEADS.player[step.player] : CHATHEADS.npc[step.npc ?? step.text];
+    if (head !== undefined) event.expression = head;
+  }
+
   /** "Congratulations! Quest complete!" from the returning-with-a-stone-bowl variant. */
   function handleAction(event) {
+    if (Talk.endsAt(event)) return;
     if (event.npcId === JUNA_NPC_ID && event.stepId === CAMERA_PAN_STEP_ID) {
       startQuest(event.player);
       event.handled = true;
@@ -509,6 +545,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
         tick++;
         if (player.isRegistered?.() === false || !player.getLocation().equals(at) || swings.get(player) !== key) {
           this.stop();
+          return;
+        }
+        // Ours: a death or a teleport on the way gives no stone.
+        if (taken(player)) {
+          this.stop();
+          swings.delete(player);
           return;
         }
         if (tick === MINE_SWING_DELAY_TICKS) {
@@ -594,10 +636,14 @@ module.exports = function registerTearsOfGuthixQuest(api) {
    */
   function askJourney(player, creature, { usesLantern, menuDelay }) {
     const at = player.getLocation().clone();
+    const onTheirWay = onTheWay(player);
+    const gone = () => crossings.has(player) || taken(player) || !onTheirWay() || !player.getLocation().equals(at);
     later(player, menuDelay, () => {
-      if (player.isRegistered?.() === false || crossings.has(player) || !player.getLocation().equals(at)) return;
+      if (player.isRegistered?.() === false || gone()) return;
+      // Ours: a box that has opened since the click is left alone.
+      if (menuDelay > 0 && player.getPacketSender().getChatboxGroupId() >= 0) return;
       const go = (into) => () => {
-        if (crossings.has(player) || !player.getLocation().equals(at)) return;
+        if (gone()) return;
         if (!has(player, LIT_SAPPHIRE_LANTERN_ITEM_ID)) player.sendMessage(NO_LANTERN_MESSAGE);
         else if (usesLantern && creature && !creatureSeesLantern(at, creature.getLocation())) player.sendMessage(TOO_FAR_MESSAGE);
         else attractCreature(player, creature, { into });
@@ -608,8 +654,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   /**
    * The creature comes and carries the player off. Picked from the menu, or down in While Guthix Sleeps, it takes its
-   * first step with the message, and both turn to face the way they go the tick after it arrives (226/1696 t404-412,
-   * 226/1698 t6858-6864, 227/910655 t2859); `quest`: this quest's own crossing starts a tick later (1001964).
+   * first step with the message (226/1696 t404-412, 226/1698 t6858-6864, 227/910655 t2859); `quest`: this quest's own
+   * crossing starts a tick later (1001964). Both turn to face the way they go the tick after it arrives, in this quest
+   * too (55eb9510 t5779, 100229f7 t470, 97d9f5be t584, effb0007 t20432).
    */
   function attractCreature(player, creature, { into = false, quest: inQuest = false } = {}) {
     const southSide = player.getLocation().getY() <= CHASM_MIDDLE_Y;
@@ -624,7 +671,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       carrier.setScriptedMovement(true);
       carrier.getMovementQueue?.().reset();
     }
-    // A player who walks away before the float is left alone, and the creature drifts off again.
+    // A player who walks away, dies or teleports before the float is left alone, and the creature drifts off again.
     const abandon = () => {
       TaskManager.cancelTasks(key);
       crossings.delete(player);
@@ -646,7 +693,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       constructor() { super(1, key, false); }
       execute() {
         tick++;
-        if (player.isRegistered?.() === false || !player.getLocation().equals(start)) {
+        if (player.isRegistered?.() === false || taken(player) || !player.getLocation().equals(start)) {
           this.stop();
           abandon();
           return;
@@ -660,8 +707,8 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           return;
         }
         const waited = carrier ? tick - arrivedTick : tick;
-        if (carrier && !inQuest && waited === 1) {
-          const ahead = new Location(start.getX(), start.getY() + (southSide ? 10 : -10), start.getZ());
+        if (carrier && waited === 1) {
+          const ahead = new Location(start.getX(), start.getY() + (southSide ? FACE_AHEAD_TILES : -FACE_AHEAD_TILES), start.getZ());
           player.setPositionToFace(ahead);
           carrier.setPositionToFace(ahead);
         }
@@ -696,11 +743,21 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     return path;
   }
 
+  /** The stances of the float, or the ones the player had before it. */
+  function setFloating(player, floating) {
+    const crossing = crossings.get(player);
+    if (floating) crossing.stances = player.getRenderAnimations();
+    else if (player.getRenderAnimations() !== FLOATING_STANCES) return;
+    player.setRenderAnimations(floating ? FLOATING_STANCES : crossing?.stances ?? null);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
   /** The float: up, across a tile a tick with the creature beneath, and down (see the constants). */
   function carry(player, carrier, from, destination) {
     const crossing = crossings.get(player);
     if (!crossing) return;
     crossing.carrying = true;
+    crossing.at = from.clone();
     const { key, into } = crossing;
     const z = from.getZ();
     const path = into ? carryPath(from, destination, CHASM_DROP_STRAIGHT_STEPS) : carryPath(from, destination);
@@ -709,6 +766,8 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     movement.reset();
     movement.setBlockMovement(true);
     player.performAnimation(new Animation(TOG_FLOAT_UP_ANIMATION));
+    // The way down is While Guthix Sleeps' own, and its recordings were not read for this.
+    if (!into) setFloating(player, true);
     // Live sends a still exact move with the float (to1 = to2 = the player's tile, 50 cycles, facing south).
     // North from the shelf (227/910655 t2860, on the way down).
     const facing = destination[1] > from.getY() ? FACE_NORTH : FACE_SOUTH;
@@ -721,18 +780,28 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       player.getPacketSender().sendSound(LIGHT_CREATURE_UP_SOUND, 1, 0);
     }
     let tick = 0;
-    let expected = from.clone();
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, key, false); }
       execute() {
         tick++;
         // Gone, or taken elsewhere mid-float (a teleport): the float ends where they are.
-        if (player.isRegistered?.() === false || !player.getLocation().equals(expected)) {
+        if (player.isRegistered?.() === false || !player.getLocation().equals(crossing.at)) {
           this.stop();
+          setFloating(player, false);
           crossings.delete(player);
           player.setForceMovement(null);
           movement.setBlockMovement(false);
           if (carrier) releaseCreature(carrier, false);
+          return;
+        }
+        // Ours: the dead are carried no further across; the respawn takes them, and frees the creature above. The way
+        // down answers for its own dead.
+        if (!into && taken(player)) {
+          player.setForceMovement(null);
+          if ((player.getHitpoints?.() ?? 1) <= 0) {
+            crossing.carrying = false;
+            setFloating(player, false);
+          }
           return;
         }
         if (tick === 1) {
@@ -744,7 +813,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           const at = player.getLocation().clone();
           const next = new Location(step[0], step[1], z);
           player.moveTo(next);
-          expected = next;
+          crossing.at = next;
           player.setForceMovement(new ForceMovement(at, new Location(step[0] - at.getX(), step[1] - at.getY()), 0,
             TICK_CYCLES, facing, 0));
           if (carrier) carrier.telejump(new Location(step[0] - 1, step[1] - 1, z));
@@ -761,6 +830,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           }
         }
         if (tick === floatTicks) {
+          setFloating(player, false);
           player.performAnimation(new Animation(TOG_FLOAT_DOWN_ANIMATION));
           if (carrier) {
             carrier.performAnimation(new Animation(api.core.CacheDefinitions.getSeqId(LIGHT_CREATURE_SHRINK_ANIMATION)));
@@ -873,8 +943,9 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     }
     const to = new Location(rockX + (east ? 1 : -1), rockY, rockZ);
     player.getMovementQueue().reset();
+    if (east) player.setPositionToFace(new Location(from.getX() - 1, from.getY(), from.getZ()));
     later(player, east ? CLIMB_DOWN_DELAY_TICKS : CLIMB_UP_DELAY_TICKS, () => {
-      if (died(player) || !player.getLocation().equals(from)) return;
+      if (player.isRegistered?.() === false || taken(player) || !player.getLocation().equals(from)) return;
       climbOver(player, from, to, east ? CLIMB_DOWN_ANIMATION : CLIMB_UP_ANIMATION);
     });
   }
@@ -933,7 +1004,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   /** The random story the player tells, and the box the export lost before it. */
   function handleStoryActions(event) {
-    if (event.npcId !== JUNA_NPC_ID) return;
+    if (event.npcId !== JUNA_NPC_ID || Talk.endsAt(event)) return;
     if (event.stepId === TELL_STORIES_STEP_ID) {
       event.steps = [{ type: "message", id: QUEST_TELL_STORIES_STEP_ID, text: TELL_STORIES_MESSAGE }];
       event.handled = true;
@@ -956,20 +1027,22 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   /** One who dies mid-float (poison) leaves their grave on the ledge they left, not over the pool. */
   function graveOnLedge(request) {
     const crossing = crossings.get(request.player);
-    if (!crossing?.carrying) return;
+    if (!crossing?.at) return;
     request.tile = { x: crossing.start.getX(), y: crossing.start.getY(), z: crossing.start.getZ() };
   }
 
   /** A player who logs out mid-float is saved on the far side, not over the pool; on the way down, where they left. */
   function handleLogout({ player }) {
     const crossing = crossings.get(player);
-    crossings.delete(player);
     if (!crossing) return;
+    setFloating(player, false);
+    crossings.delete(player);
     TaskManager.cancelTasks(crossing.key);
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false);
     if (crossing.carrier) releaseCreature(crossing.carrier, false);
-    if (crossing.carrying) player.setLocation(crossing.into ? crossing.start.clone() : new Location(...crossing.destination));
+    // One the respawn or something else has moved off the float stays where they are.
+    if (crossing.at && player.getLocation().equals(crossing.at)) player.setLocation(crossing.into ? crossing.start.clone() : new Location(...crossing.destination));
   }
 
   quest = registerQuest(api, {
@@ -982,8 +1055,12 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 1000, label: "Crafting" }],
     otherRewards: ["Access to the Tears of Guthix"],
-    // The scroll shows the bowl (1001964 tick 19677: questscroll:quest_model tog_bowl).
+    // The scroll shows the bowl (1001964 tick 19677: questscroll:quest_model tog_bowl), at this zoom and place, with
+    // jingle "quest complete 1" (100229f7 t563, 97d9f5be t679, 38b2f7d2 t4378, e03768d8 t13398, effb0007 t20598).
     scrollItemId: STONE_BOWL_ITEM_ID,
+    scrollItemZoom: SCROLL_BOWL_ZOOM,
+    scrollItemPosition: SCROLL_BOWL_POSITION,
+    completionJingleId: QUEST_COMPLETE_1_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -999,7 +1076,11 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   api.onNpcRoute(routeLanternToLightCreature);
   api.onObjectInteraction(climbTogRocks);
   api.onCustomEvent("npc-dialogue:action", handleStoryActions);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:line", handleJunaLine);
+  api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
+  api.onCustomEvent("npc-dialogue:choice", Talk.endsAt);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onObjectInteraction(JUNA_LOC_NAME, { "Talk-to": talkToJuna });
   api.onObjectInteraction("Magical rocks", { Mine: mineMagicStone });
   api.onCustomEvent("player:interaction-cleared", interruptSwing);
@@ -1007,4 +1088,5 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("gravestones:grave-location", graveOnLedge);
+  holdSceneClicks(api, isCarried);
 };

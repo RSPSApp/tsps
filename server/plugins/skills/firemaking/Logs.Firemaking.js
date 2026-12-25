@@ -371,6 +371,22 @@ function lightingLevel(log, bow = false) {
   return bow ? Math.min(99, log.requiredLevel + 20) : log.requiredLevel;
 }
 
+/** Whether `stack` still lies on the ground: its owner may take it, or somebody else burn it, before it catches. */
+function onGround(stack) {
+  return !!stack && !stack.isPendingRemoval() && pluginApi.getWorld().getItems().includes(stack);
+}
+
+/**
+ * Whether `player` may burn a log lying on the ground. Live answers an Ironman's Light, and their tinderbox on the log,
+ * as it does their Take: "You're an Ironman, so you can't take items that other players have dropped." (recording 1613).
+ */
+function mayBurn(player, groundItem) {
+  const permission = { player, groundItem, allow: true };
+  pluginApi.emitCustomEvent("ground-item:can-store", permission);
+  return permission.allow;
+}
+
+/** `source`: the mode, the bow, and for a log on the ground the very stack (`groundItem`). */
 function startFiremakingAttempt(player, log, source, activeSessions) {
   if (!player || !log || !source) {
     return false;
@@ -401,7 +417,8 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   }
 
   let sessionLocation;
-  let privateArea = player.getPrivateArea();
+  let groundItem = null;
+  const privateArea = player.getPrivateArea();
 
   if (source.mode === SESSION_MODE.INVENTORY) {
     sessionLocation = player.getLocation().clone();
@@ -414,17 +431,8 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
     }
   } else if (source.mode === SESSION_MODE.GROUND) {
     sessionLocation = source.location?.clone?.();
-    privateArea = source.privateArea ?? privateArea;
-    if (!sessionLocation) {
-      return false;
-    }
-    const existingGroundLog = ItemOnGroundManager.getGroundItem(
-      player.getUsername(),
-      log.itemId,
-      sessionLocation,
-      privateArea
-    );
-    if (!existingGroundLog) {
+    groundItem = source.groundItem;
+    if (!sessionLocation || !onGround(groundItem)) {
       return false;
     }
   } else {
@@ -443,7 +451,7 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
     // Left queued, the next step cancelled the session and stranded the log on the ground.
     player.getMovementQueue()?.reset?.();
     inventory.deleteNumber(log.itemId, 1);
-    ItemOnGroundManager.registerLocation(player, new Item(log.itemId, 1), sessionLocation, privateArea);
+    groundItem = ItemOnGroundManager.registerLocation(player, new Item(log.itemId, 1), sessionLocation, privateArea);
   }
 
   activeSessions.set(player, {
@@ -452,6 +460,7 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
     bow,
     bowId: source.bowId,
     log,
+    groundItem,
     location: sessionLocation,
     startLocation: player.getLocation().clone(),
     privateArea,
@@ -525,16 +534,10 @@ function completeInventoryOrGroundFire(player, state) {
     return false;
   }
 
-  const groundLog = ItemOnGroundManager.getGroundItem(
-    player.getUsername(),
-    state.log.itemId,
-    state.location,
-    state.privateArea
-  );
-  if (!groundLog) {
+  if (!onGround(state.groundItem)) {
     return false;
   }
-  ItemOnGroundManager.deregister(groundLog);
+  ItemOnGroundManager.deregister(state.groundItem);
 
   let logs = 1;
   if (state.fromInventory) {
@@ -695,17 +698,9 @@ function processFiremakingTick(activeSessions, currentTick) {
       continue;
     }
 
-    if (session.mode === SESSION_MODE.GROUND) {
-      const groundLog = ItemOnGroundManager.getGroundItem(
-        player.getUsername(),
-        session.log.itemId,
-        session.location,
-        session.privateArea
-      );
-      if (!groundLog) {
-        stopFiremaking(activeSessions, player);
-        continue;
-      }
+    if (session.mode === SESSION_MODE.GROUND && !onGround(session.groundItem)) {
+      stopFiremaking(activeSessions, player);
+      continue;
     }
 
     if (session.catchTick != null) {
@@ -875,57 +870,53 @@ function handleItemOnGroundItem(event, activeSessions) {
   player.getMovementQueue().walkToGroundItem(position, () => {
     // A trade that opened, a teleport or a death on the way ends the use, as for a log's own Light.
     if (player.busy()) return;
-    const groundItem = ItemOnGroundManager.getGroundItem(
-      player.getUsername(),
+    // The player's own log before anybody else's, as their Take picks it.
+    const groundItem = ItemOnGroundManager.getOperableGroundItem(
+      player,
       groundItemId,
       position,
-      player.getPrivateArea()
+      ItemOnGroundManager.takeOperation(groundItemId)
     );
     if (!groundItem) {
       return;
     }
 
+    event.handled = true;
     player.setPositionToFace(position);
+    if (!mayBurn(player, groundItem)) return;
     startFiremakingAttempt(
       player,
       log,
       {
         mode: SESSION_MODE.GROUND,
         location: position,
-        privateArea: player.getPrivateArea(),
+        groundItem,
       },
       activeSessions
     );
-    event.handled = true;
   });
 }
 
 function handleGroundItemLight(event, activeSessions) {
-  const { player, groundItemId, location } = event;
+  const { player, groundItem, groundItemId, location } = event;
   const log = LIGHTABLE_LOGS_BY_ID.get(groundItemId);
-  if (!log) {
+  if (!log || !onGround(groundItem)) {
     return;
   }
 
   const position = new Location(location.x, location.y, location.z);
-  const groundItem = ItemOnGroundManager.getGroundItem(
-    player.getUsername(),
-    groundItemId,
-    position,
-    player.getPrivateArea()
-  );
-  if (!groundItem) {
+  player.setPositionToFace(position);
+  if (!mayBurn(player, groundItem)) {
+    event.handled = true;
     return;
   }
-
-  player.setPositionToFace(position);
   const started = startFiremakingAttempt(
     player,
     log,
     {
       mode: SESSION_MODE.GROUND,
       location: position,
-      privateArea: player.getPrivateArea(),
+      groundItem,
     },
     activeSessions
   );

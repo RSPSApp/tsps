@@ -139,6 +139,9 @@ test('actual lethal transition freezes perfect loot context and death awards onc
   h.move([2076, 6378]);
   h.api.emitCustomEvent('npc-drops:location', where);
   assert.deepEqual(h.session.sourceTile(where.location), [2076, 6378, 0]);
+  h.move([2084, 6382]);
+  h.api.emitCustomEvent('npc-drops:location', where);
+  assert.deepEqual(h.session.sourceTile(where.location), [2084, 6382, 0], 'on the arena\'s north row too');
 });
 
 test('foreign killers and replaced fights never receive encounter context or counts', t => {

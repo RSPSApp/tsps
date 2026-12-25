@@ -9,6 +9,8 @@ const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponIn
 const unit = (name) => require(`../plugins/minigames/cox/${name}.ChambersOfXeric`);
 
 const WHIP = 4151;
+const BONES = 526; // a raider who dies leaves them
+const OVERLOAD = 20996; // one in every lot of Vasa's supplies
 const TURNS = ["NORTH", "EAST", "SOUTH", "WEST"];
 const TEKTON = { WALKING: 7541, FIGHTING: 7542, ENRAGED_WALKING: 7543, ENRAGED_FIGHTING: 7544, ANVIL: 7545 };
 
@@ -462,3 +464,175 @@ test("Vasa's boulders can do the 40 of rsprox 234/00820 t2241 at that party's sc
   const big = { getId: () => npc.getId(), getDefinition: () => ({ getStats: () => scaled.stats }) };
   assert.ok(Monsters.maxHitFor(big, most, Monsters.LEVELS.RANGED) >= 40, `${most} alone`);
 });
+
+// A boss felled by what a rebound returned, with no raider's own hit on record, is nobody's kill and leaves nothing (Wiki,
+// Ring of recoil), but his room is done all the same.
+
+/** `each()` before every tick, until `done()`. */
+function tickUntil(done, each, most) {
+  for (let i = 0; i < most && !done(); i++) {
+    each();
+    cox.ticks(1);
+  }
+  assert.ok(done(), "in time");
+}
+
+const dead = (npc) => npc.getHitpoints() <= 0;
+const heal = (clients) => { for (const { player } of clients) if (!dead(player)) player.setHitpoints(99); };
+/** Vasa chooses no crystal: he goes on throwing from the middle. */
+const holdVasa = (room) => { room.pulse = 0; };
+const wearRecoil = ({ player }) => player.getEquipment().setItem(cox.core.Equipment.RING_SLOT, new cox.core.Item(2550));
+
+/** Vasa's boulder at the last of these raiders, kept at `hitpoints`, and what their ring of recoil returns fells him. */
+function boulder({ raid, room, clients }, hitpoints = 99) {
+  const client = clients.at(-1);
+  const { player } = client;
+  tickUntil(() => room.state === "aiming", () => heal(clients), 80);
+  tickUntil(() => dead(room.vasa), () => {
+    holdVasa(room);
+    heal(clients);
+    player.setHitpoints(hitpoints);
+    wearRecoil(client);
+    if (player.getLocation().getDistance(room.centre()) > 6) player.moveTo(sides(raid, room.vasa, 2)[0]);
+    room.vasa.setHitpoints(1);
+  }, 80);
+}
+
+/** The last of these raiders fells him with a whip. */
+function whip({ room, clients }) {
+  const client = clients.at(-1);
+  wear(client, WHIP);
+  tickUntil(() => room.state === "aiming", () => heal(clients), 80);
+  tickUntil(() => dead(room.vasa), () => {
+    holdVasa(room);
+    heal(clients);
+    room.vasa.setHitpoints(1);
+    room.vasa.setCurrentLevels(cox.core.Skill.DEFENCE, 1);
+    if (client.player.getCombat().getTarget() !== room.vasa) attack(client, room.vasa);
+  }, 80);
+}
+
+/** What fells Vasa; `credited` where it is the last raider's kill. */
+const LAST_HITS = {
+  "Vengeance on his blast": { fell({ room, clients: [{ player }] }) {
+    cox.until(() => room.teleports === 1, 60);
+    room.vasa.setHitpoints(45);
+    player.setHasVengeance(true);
+    cox.until(() => dead(room.vasa), 20);
+  } },
+  "a ring of recoil": { fell: (made) => boulder(made) },
+  "a ring of recoil as its wearer dies": { size: 2, fell(made) {
+    boulder(made, 1);
+    cox.until(() => made.raid.deaths.length === 1, 10);
+  } },
+  "a ring of recoil as its wearer logs out": { size: 2, async fell(made) {
+    boulder(made);
+    await cox.logout(made.clients[1]);
+  } },
+  "a raider": { credited: true, fell: whip },
+  "a raider who logs out": { size: 2, credited: true, async fell(made) {
+    whip(made);
+    await cox.logout(made.clients[1]);
+  } },
+  "a raider and a ring of recoil on one tick": { size: 2, credited: true, fell({ room, clients }) {
+    const { CombatFactory, PendingHit } = cox.core;
+    tickUntil(() => room.state === "aiming", () => heal(clients), 80);
+    const count = countHits(room.vasa);
+    room.vasa.setHitpoints(5);
+    CombatFactory.handleRecoil(clients[0].player, room.vasa, 50);
+    CombatFactory.addPendingHit(new PendingHit(clients[1].player, room.vasa, cox.Shared.styleMethod("melee"), { damage: 5, delay: 0, rollAccuracy: false }));
+    cox.until(() => count.hits > 0, 3);
+    assert.ok(dead(room.vasa) && count.hits === 2, "both on that tick");
+  } },
+};
+
+for (const [what, { size = 1, credited = false, fell }] of Object.entries(LAST_HITS)) {
+  test(`Vasa felled by ${what}: his room is done once and the way on opens`, async (t) => {
+    const { ItemOnGroundManager, RegionManager } = cox.core;
+    const made = await raidWith(t, "VASA_NISTIRIO", size);
+    const { raid, room, clients } = made;
+    const { vasa } = room;
+    const killer = credited ? clients.at(-1).player : null;
+    const told = t.mock.method(room, "onNpcDeath");
+    const achieved = t.mock.method(unit("CombatAchievements"), "complete", () => {});
+    const announced = t.mock.method(cox.Shared, "raidMessage");
+    const dropped = t.mock.method(ItemOnGroundManager, "register");
+    clients.forEach((client, i) => {
+      client.player.setAutoRetaliate(false);
+      cox.place(client, sides(raid, vasa)[i * 5]);
+    });
+    cox.until(() => room.fire, 60);
+    const shut = [room.fire, ...room.exits].map((object) => object.getLocation());
+    assert.ok(shut.length === 3 && shut.every((tile) => RegionManager.blocked(tile, raid.map)), "the fire and both exits");
+    await fell(made);
+    tickUntil(() => !vasa.isRegistered(), () => heal(clients), 20);
+    const points = raid.totalPoints;
+    for (let i = 0; i < 20; i++) { heal(clients); cox.ticks(1); }
+    const deaths = told.mock.calls.filter(({ arguments: [npc] }) => npc === vasa);
+    assert.deepEqual(deaths.map(({ arguments: [, by] }) => by), [killer], "told once");
+    assert.equal(room.completed, true);
+    assert.deepEqual(shut.filter((tile) => RegionManager.blocked(tile, raid.map)), [], "nothing in the way");
+    assert.equal(achieved.mock.calls.filter(({ arguments: [, task] }) => task === "Stop Drop and Roll").length, 1);
+    assert.equal(raid.totalPoints, points, "no points for the death itself");
+    const slain = announced.mock.calls.filter(({ arguments: [player, line] }) => player === clients[0].player && line.includes("Vasa Nistirio is slain by"));
+    assert.equal(slain.length, credited ? 1 : 0);
+    const supplies = dropped.mock.calls.map(({ arguments: [item] }) => item.getItem().getId()).filter((id) => id !== BONES);
+    assert.equal(supplies.length > 0, credited, "supplies only from somebody's kill");
+    assert.equal(supplies.filter((id) => id === OVERLOAD).length, credited ? 1 : 0, "one lot of them");
+  });
+}
+
+/** The raid's other rooms with something a rebound can fell: how it is woken, what has to fall and what shuts the way on. */
+const ROOMS = {
+  TEKTON: { bosses: (room) => [room.tekton], shut: (room) => [room.fire, room.exitCrystal] },
+  VANGUARD: { bosses: (room) => room.vanguards, shut: (room) => [room.exitCrystal] },
+  DARK_ALTAR_ROOM: { bosses: (room) => room.mystics },
+  LIZARDMEN_SHAMAN: { bosses: (room) => room.shamans, shut: (room) => room.blockers },
+  MUTTADILES: { bosses: (room) => [room.small, room.large], shut: (room) => [room.exitCrystal] },
+  VESPULA: { wake: (room, { player }) => room.enter(player), bosses: (room) => [room.portal], shut: (room) => room.tendrils },
+  ICE_DEMON: { wake: (room) => room.defreeze(), bosses: (room) => [room.demon], shut: (room) => [room.storm] },
+  OLM: { bosses: (room) => [room.leftClaw, room.rightClaw, room.head], wake(room, client) {
+    Object.assign(room, { risen: true, phase: room.totalPhases });
+    cox.place(client, room.raid.map.landing(room.raid.map.olmCentre));
+    room.rise();
+  } },
+};
+
+for (const [key, { wake = () => {}, bosses, shut = () => [] }] of Object.entries(ROOMS)) {
+  test(`${key}: the room is done once when a rebound fells the last of it`, async (t) => {
+    const { CombatFactory, RegionManager } = cox.core;
+    // One version of the rooms: in another the Vanguards' crystal stands partly on tiles that are shut without it.
+    const made = await raidWith(t, key === "OLM" ? "TEKTON" : key, 1, { variant: 1, entry: "NORTH" });
+    const { raid, clients: [client] } = made;
+    const room = key === "OLM" ? raid.olmRoom : made.room;
+    const { player } = client;
+    const told = t.mock.method(room, "onNpcDeath");
+    const standing = () => bosses(room).filter((npc) => npc?.isRegistered() && !dead(npc));
+    const beside = () => {
+      const [npc] = standing();
+      if (!npc || ["OLM", "VESPULA"].includes(key) || player.getLocation().getDistance(npc.getLocation()) <= 6) return;
+      player.moveTo(sides(raid, npc)[0]);
+    };
+    player.setAutoRetaliate(false);
+    wake(room, client);
+    tickUntil(() => standing().length > 0 && shut(room).every(Boolean), () => { heal([client]); beside(); }, 60);
+    const inTheWay = shut(room).map((object) => object.getLocation());
+    assert.ok(inTheWay.every((tile) => RegionManager.blocked(tile, raid.map)), "shut");
+    const fallen = new Set();
+    tickUntil(() => (key === "OLM" ? raid : room).completed, () => {
+      heal([client]);
+      beside();
+      wearRecoil(client);
+      for (const npc of standing()) {
+        npc.setHitpoints(1);
+        CombatFactory.handleRecoil(player, npc, 50);
+        fallen.add(npc);
+      }
+    }, 200);
+    cox.ticks(12);
+    assert.deepEqual(inTheWay.filter((tile) => RegionManager.blocked(tile, raid.map)), [], "nothing in the way");
+    const deaths = told.mock.calls.map(({ arguments: [npc] }) => npc).filter((npc) => fallen.has(npc));
+    assert.ok(deaths.length > 0 && new Set(deaths).size === deaths.length, "told once of each");
+    assert.ok(told.mock.calls.every(({ arguments: [, killer] }) => !killer), "nobody's kill");
+  });
+}

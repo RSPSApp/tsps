@@ -290,7 +290,7 @@ function returnOnLogin({ player }) {
   Shared.raidMessage(player, "Your party could not be re-found.");
 }
 
-/** A raid NPC died: its room hears of it. */
+/** A raid NPC died and somebody has the kill: its room hears of it (Room.hearUncreditedDeaths for the rest). */
 function roomNpcDied(event) {
   const room = event.npc?.__coxRoom;
   if (!room || room.raid.destroyed) return;
@@ -301,7 +301,9 @@ function roomNpcDied(event) {
 /** A raid NPC about to die: its room may keep it alive (Vanguards out of balance, phases). */
 function roomNpcDying(event) {
   const room = event.npc?.__coxRoom;
-  if (room && !room.raid.destroyed && room.beforeNpcDeath(event.npc)) event.preventDeath = true;
+  if (!room || room.raid.destroyed) return;
+  if (room.beforeNpcDeath(event.npc)) event.preventDeath = true;
+  else event.npc.__coxDying = true;
 }
 
 /** rsprox captures: what the raid's monsters drop is everyone's at once (timeUntilPublic 0). */

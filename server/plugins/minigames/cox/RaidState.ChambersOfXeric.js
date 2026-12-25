@@ -148,6 +148,19 @@ class Room {
   /** One of the room's NPCs died; `killer` is a player or null. */
   onNpcDeath() {}
 
+  /**
+   * The server reports no death that is nobody's kill (NPCDeathTask): felled by what a ring of recoil or Vengeance
+   * returned, with no raider's own hit in the last 60 seconds. The room hears of it the tick after the body is gone, or
+   * its way on would stay shut.
+   */
+  hearUncreditedDeaths() {
+    for (const npc of this.npcs) {
+      if (!npc.__coxDying || npc.isRegistered()) continue;
+      this.npcs.delete(npc);
+      this.onNpcDeath(npc, null);
+    }
+  }
+
   /** One of the room's NPCs is about to die; true keeps it alive. */
   beforeNpcDeath() {
     return false;
@@ -540,7 +553,10 @@ class Raid {
     if (this.destroyed) return false;
     this.ticks++;
     for (const player of [...this.players]) this.trackRoom(player);
-    for (const room of this.rooms) room.tick();
+    for (const room of this.rooms) {
+      room.hearUncreditedDeaths();
+      room.tick();
+    }
     for (const hook of tickHooks) hook(this);
     if (this.ticks % TIMER_REFRESH === 0) {
       for (const player of this.players) player.getPacketSender().sendVarbit(Shared.VARBIT.TIMER, this.ticksSinceStart());

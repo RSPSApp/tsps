@@ -222,3 +222,17 @@ test("fighters: the levels of the cache and the hits of the recordings (cache re
   const definition = own(f, 989)[0].getCurrentDefinition();
   assert.deepEqual([...definition.getStats().slice(0, 3), definition.getAttackSpeed(), definition.getMaxHit()], [60, 60, 60, 5, 8]);
 });
+
+test("pet: Ivan does not leave while a pet follows, and none is with the player in the swamp (Wiki)", async (t) => {
+  const f = actor(t, { stage: 310, at: [3512, 9842, 0], vars: TITHE_OVER, items: [I.CALLISTO_CUB] });
+  await send(f, { type: "inventory_action", itemId: I.CALLISTO_CUB, slot: slotOf(f, I.CALLISTO_CUB), widgetId: 149 << 16, option: "Drop" });
+  h.ticks(f, 2);
+  const pet = f.player.getAttribute("pets:current");
+  if (!pet) assert.fail(`no pet: ${said(f).join("|")}`);
+  await talk(f, 9630);
+  assert.match(h.shown(f).text, /Let's leave when your follower is safe\.$/);
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.notEqual(f.player.getInterfaceId(), 53);
+});

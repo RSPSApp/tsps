@@ -47,6 +47,8 @@ const V = Object.freeze({
   DREZEL_POST_PIP: "standard-dialogue-after-priest-in-peril",
 });
 const DREZEL_PAGE = "Drezel";
+const PET_REFUSAL = "_MNE1A"; // HIDEOUT_IVAN's "Let's leave when your follower is safe."
+const PET_ATTRIBUTE = "pets:current"; // the Pets plugin's follower
 
 /** Transcript step ids this unit answers or acts on. */
 const STEP = Object.freeze({
@@ -248,6 +250,8 @@ module.exports = function attachEscort(context) {
     return common.play(player, npcId, now >= STAGE.HIDEOUT_TALK ? hideoutVariant : jobVariant, undefined, PAGE, npc);
   }
 
+  const petFollows = (player) => player.getAttribute(PET_ATTRIBUTE)?.isRegistered?.() === true;
+
   function talkIvan(event) {
     const { player, npcId, npc } = event;
     if (npcId === NPC.IVAN_AMBUSH) return talkAmbushIvan(event);
@@ -256,6 +260,8 @@ module.exports = function attachEscort(context) {
     if (now < STAGE.STARTED || now >= STAGE.IVAN_DELIVERED) return false;
     if (now < STAGE.HIDEOUT_TALK) return common.play(player, npcId, V.JOB_IVAN, undefined, PAGE, npc);
     if (now < STAGE.MEMBERS_TOLD) return common.play(player, npcId, V.HIDEOUT_IVAN, undefined, PAGE, npc);
+    // Wiki: no pet comes along (no public recording). One in the pack is not looked at.
+    if (petFollows(player)) return common.play(player, npcId, V.HIDEOUT_IVAN, (steps) => steps.find((step) => step.id === PET_REFUSAL).steps, PAGE, npc);
     // 300-310: his three lines, then the route map (t3356-3364; again at 310, t3426-3432 and t3800-3811).
     return common.play(player, npcId, V.TALK_IVAN, (steps) => steps.slice(0, 3), PAGE, npc);
   }
@@ -393,6 +399,8 @@ module.exports = function attachEscort(context) {
       multi: false, // multiway_indicator 0 (t3490): "I'm already under attack."
       canTeleport: () => null,
       musicTrack: AMBUSH_MUSIC,
+      allowSummonPet: false,
+      barsFollowers: true,
     }, { instance: { sourceChunk: route.sourceChunk, size: AMBUSH.size }, at: route.at, exit: AMBUSH.exitPath });
     const ambush = { player, scene, route, number, juvinates: [], ivan: null, done: false, fled: false, arrived: api.core.World.getProcessCycle() };
     ambushes.set(player, ambush);

@@ -222,7 +222,7 @@ module.exports = function registerInAidOfTheMyrequeQuest(api) {
       case "W7PXmc": return npcId === NpcIdentifiers.AUREL;
       case "DFVOiZ": return npcId === NpcIdentifiers.CORNELIUS;
       case "pSicFq": return npcId === NpcIdentifiers.GABRIELA;
-      case "_MNE1A": return false; // pet follower: not modelled, never blocks
+      case "_MNE1A": return false; // the escort plays Ivan's refusal of a pet itself
       default: return null;
     }
   }

@@ -74,11 +74,12 @@ function leads(raid, player) {
   return Raid.raidOf(player) === raid && raid.party.isLeader(player);
 }
 
-/** The raid begins with everyone in: whoever it is being built for is let in first (a few ticks), and the leader asks again. */
+/** The raid begins with everyone in: whoever is still on their way gets there first, or doesn't, and the leader asks again. */
 function beginRaid(raid, player) {
   if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player)) return;
-  if (raid.firstIn) {
-    player.sendMessage(`You can't begin the raid yet: ${Shared.displayName(raid.firstIn)} is still on their way in.`);
+  const { arriving } = raid;
+  if (arriving) {
+    player.sendMessage(`You can't begin the raid yet: ${Shared.displayName(arriving)} is still on their way in.`);
     return;
   }
   if (!mayStart(raid, player, false)) return;

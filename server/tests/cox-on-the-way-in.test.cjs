@@ -23,6 +23,8 @@ before(() => cox.start());
 
 const names = (raid) => [...raid.players].map((player) => player.getUsername()).sort();
 const inside = (raid, { player }) => raid.players.has(player) && raid.map.contains(player.getLocation());
+const emptyEctophial = ({ player, connection }) =>
+  connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId: ECTOPHIAL, slot: player.getInventory().getSlotForItemId(ECTOPHIAL), option: "Empty" }]);
 const strike = ({ player }) => player.getCombat().getHitQueue().addPendingDamage([new HitDamage(120, HitMask.RED)]);
 const marked = ({ player }) => player.getAttribute(cox.RaidState.ATTR_RAID) != null || player.getAttribute(cox.Shared.ATTR.INSIDE) != null;
 
@@ -34,6 +36,11 @@ function entrance() {
   return { object, beside: cox.beside({ map: null }, object) };
 }
 
+/** The first answer of the question on screen. */
+const firstOption = async (client) => {
+  await client.connection.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 }]);
+  cox.ticks(1);
+};
 const clickEnter = (client) => cox.clickObject(client, entrance().object, "Enter");
 
 /** A leader and Generals beside the entrance, each with five items, and no raid yet. */
@@ -173,7 +180,7 @@ test("an Ectophial emptied on the way in takes the player away, never into the r
     const { raid } = party;
     await clickEnter(general);
     cox.ticks(wait - 1);
-    await leader.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId: ECTOPHIAL, slot: leader.player.getInventory().getSlotForItemId(ECTOPHIAL), option: "Empty" }]);
+    await emptyEctophial(leader);
     let everIn = false;
     for (let tick = 0; tick < DEATH; tick++) {
       cox.ticks(1);
@@ -204,6 +211,34 @@ test("a raid closes when the only one it is being built for logs out or leaves t
     assert.deepEqual([raid.destroyed, !party.raid, party.isLeader(leader.player)], [true, true, true], "closed, and the party still stands");
     await clickEnter(leader);
     cox.until(() => party.raid && inside(party.raid, leader));
+  }
+});
+
+test("Begin waits for whoever is in the fade, and counts only those who got in", async (t) => {
+  t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
+  for (const [what, hinder, size] of [
+    ["gets in", () => {}, 2],
+    ["dies", ({ player }) => player.setHitpoints(0), 1],
+    ["is teleported away", ({ player }) => player.moveTo(new cox.core.Location(3213, 3424, 0)), 1],
+  ]) {
+    const { party, clients: [leader, general] } = await outside(t, 2);
+    await clickEnter(leader);
+    cox.until(() => party.raid && inside(party.raid, leader));
+    const { raid } = party;
+    await cox.press(leader, cox.Shared.INTERFACE.PARTY_TAB, 14);
+    // Both on one tick, whoever enters first: they are in the fade as the leader's answer is read.
+    World.playerProcessOrder = [...new Set([general.player, leader.player, ...World.playerProcessOrder])];
+    World.nextPlayerOrderShuffleCycle = Infinity;
+    leader.lines.length = 0;
+    await clickEnter(general);
+    await firstOption(leader);
+    assert.deepEqual([raid.stage, raid.players.size], [cox.RaidState.STAGE.WAITING, 2], `${what}: not begun`);
+    assert.ok(leader.lines.includes(`You can't begin the raid yet: ${general.name} is still on their way in.`), what);
+    await hinder(general);
+    cox.ticks(3);
+    await cox.press(leader, cox.Shared.INTERFACE.PARTY_TAB, 14);
+    await firstOption(leader);
+    assert.deepEqual([raid.stage, raid.original.size, raid.scale, raid.players.size], [cox.RaidState.STAGE.STARTED, size, size, size], what);
   }
 });
 

@@ -469,6 +469,11 @@ class Raid {
     else if (this.party.isLeader(player)) this.leaderAway = true;
   }
 
+  /** Someone still on their way in, or null: whoever the raid is being built for, or a raider in the fade, not on its map yet. */
+  get arriving() {
+    return this.firstIn ?? [...this.players].find((player) => !this.map.contains(player.getLocation())) ?? null;
+  }
+
   /** Whoever the raid is being built for logged out or left the channel: their place is free, and with nobody else in, it closes. */
   firstInGone(player) {
     if (this.firstIn !== player) return;

@@ -1,4 +1,12 @@
 // OSRS Wiki: Werewolf / Wolfbane. Cache gamevals pair each human with its werewolf form.
+
+/**
+ * Ticks from the change until the citizen stands at home again as a human. Recorded in rsprox 365 (rev 231, normal
+ * world: t10605 to t11104, t12599 to t13098, t13971 to t14470), 1850 (rev 227, Leagues V: t4856 to t5355) and 91
+ * (rev 227, Leagues V: t514 to t1013). Hits in between don't restart it, and the werewolf lets go of its target.
+ */
+const WEREWOLF_TICKS = 499;
+
 let core;
 const forms = new Map();
 let transformAnimation;
@@ -29,11 +37,19 @@ function attacked({ attacker, target }) {
   target.setHitpoints(Math.max(1, target.getMaxHitpoints() - missingHealth));
   target.performAnimation(new core.Animation(transformAnimation));
   core.CombatFactory.clearHitRollCache(target);
+  core.TaskManager.submit(new core.CountdownTask(target, WEREWOLF_TICKS, () => turnBack(target)));
+}
+
+/** The werewolf goes and the citizen is back at once, as after a death; a werewolf that is dying dies. */
+function turnBack(npc) {
+  if (!npc.isRegistered() || npc.getHitpoints() <= 0) return;
+  core.World.getRemoveNPCQueue().push(npc);
+  new core.NPCRespawnTask(npc, 1).execute();
 }
 
 module.exports = {
   name: "CanifisCitizens",
-  description: "Turns Canifis citizens into werewolves when a player attacks them without a Wolfbane, keeping their remaining health.",
+  description: "Turns Canifis citizens into werewolves when a player attacks them without a Wolfbane, keeping their remaining health, and back into humans after five minutes.",
   members: true,
   register(api) {
     core = api.core;

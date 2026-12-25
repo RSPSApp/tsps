@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC spawns",
+  "note": "2026-12-25, branch fix/canifis-werewolves-turn-back: a Canifis citizen that became a werewolf is a citizen again, at home and unhurt, 499 ticks after the change, also in the middle of a fight (https://github.com/RSPSApp/tsps/issues/10371). Source: rsprox 365 (revision 231, a normal world), 1850 and 91 (revision 227, Leagues V). Checked by server/tests/canifis-werewolves-turn-back.test.cjs and in game.",
+  "implementedIn": [
+    "server/plugins/npcs/CanifisCitizens.plugin.js",
+    "server/tests/canifis-werewolves-turn-back.test.cjs"
+  ]
+}

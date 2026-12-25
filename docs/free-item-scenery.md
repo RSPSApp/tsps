@@ -3,13 +3,14 @@
 Scenery that hands out an item:
 
 - The small fishing net (loc `net`, Take), in `server/plugins/objects/SceneryTake.plugin.js`.
+- Molch Island's king worm (loc `aerial_fishing_king_worm` 34648, Take), in the same plugin. It gives a king worm and, as the Wiki (King worm (scenery), revision 15330140) says, unlike normal item spawns does not disappear after being picked up. No recording or Wiki text gives its timing, animation or sound: it follows the small fishing net's captured sequence (ours). The ground spawn on its tile stays.
 - The spade in Rimmington mine (loc `rimmington_mining_spade`, Take), in the same plugin. The loc also stands at Battlefront and in Civitas illa Fortis.
 - The chicken coops (locs `chicken_coop_empty`, `chicken_coop_bare` and `chicken_coop_bare2`, all named "Coop", Search) at the Lumbridge and Falador farms, in `server/plugins/objects/ScenerySearch.plugin.js`.
 - Barrels, nets and a sack, one row each in `server/plugins/objects/data/take-from.json`, also in the SceneryTake plugin.
 
 ## The arrive delay
 
-The net, the spade and the coops act after live's arrive delay (osrs-docs, Mechanics: Delays): a player who stepped on the previous tick is delayed one more tick. The server runs an op on the tick after the arrival, so the op acts two ticks after the arrival. A player who clicks from beside the object is not delayed. Any world click on the tick a delayed op is due does nothing, a walk click included, as osrs-docs has input during a delay ignored. The full-inventory line comes before the delay, a tick after the arrival (233/00468 tick 496, the spade); ours for the other refusals. Ours: a player who is moved or dies during the delay gets nothing. `server/plugins/objects/ArriveDelay.js` holds the delay for all three.
+The net, the spade, the coops and the king worm act after live's arrive delay (osrs-docs, Mechanics: Delays): a player who stepped on the previous tick is delayed one more tick. The server runs an op on the tick after the arrival, so the op acts two ticks after the arrival. A player who clicks from beside the object is not delayed. Any world click on the tick a delayed op is due does nothing, a walk click included, as osrs-docs has input during a delay ignored. The full-inventory line comes before the delay, a tick after the arrival (233/00468 tick 496, the spade); ours for the other refusals. Ours: a player who is moved or dies during the delay gets nothing. `server/plugins/objects/ArriveDelay.js` holds the delay for all of them.
 
 The captures show this on every walk-up: the player faces the loc a tick after arriving, and the op acts a tick later (rsprox 227/01858 ticks 13824-13827, 234/03275 ticks 9351-9354, 232/03179 ticks 15055-15057, 233/00468 ticks 247-249).
 
@@ -71,7 +72,6 @@ From rsprox 232/03179 (ticks 15055-15186):
 
 ## Not covered
 
-- Molch Island's king worm (loc `aerial_fishing_king_worm` 34648, Take): the Wiki (King worm (scenery), revision 15330140) says it is never used up, but no source has how fast it can be taken, and king worms sell. The ground spawn on its tile stays.
 - The candles on Entrana (loc 19127, Steal): the Wiki (Candles, revision 15366271) has the level, the experience and the punishment, but not the chance.
 
 - The ground spawns of eggs by the coops (`server/data/definitions/ground-items.json`) are left as they are; the Wiki lists them as item spawns (Egg, revision 15408299).

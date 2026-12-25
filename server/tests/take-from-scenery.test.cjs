@@ -15,9 +15,9 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 
-const APPLE = 1955, ROTTEN = 1984, TAR = 1939, SEAWEED = 401, PICKAXE = 1265, KNIFE = 946, BERRY = 30937, PINEAPPLE = 2114, WIRE = 10981;
+const APPLE = 1955, ROTTEN = 1984, TAR = 1939, SEAWEED = 401, PICKAXE = 1265, KNIFE = 946, BERRY = 30937, PINEAPPLE = 2114, WIRE = 10981, KING_WORM = 2162;
 const ITEMS = { [APPLE]: "apple", [ROTTEN]: "rotten apple", [TAR]: "swamp tar", [SEAWEED]: "seaweed", [PICKAXE]: "pickaxe",
-  [KNIFE]: "knife", [BERRY]: "berry", [PINEAPPLE]: "pineapple", [WIRE]: "wire" };
+  [KNIFE]: "knife", [BERRY]: "berry", [PINEAPPLE]: "pineapple", [WIRE]: "wire", [KING_WORM]: "king worm" };
 /** loc, its tile, a tile beside it, the emptied loc, what it gives. */
 const APPLES = { name: "the Lady Zay's apples", loc: 16885, at: [2216, 3796, 2], by: [2216, 3797, 2], empty: 16886, item: "apple" };
 const BARRELS = [APPLES,
@@ -27,6 +27,7 @@ const NETS = [[[2354, 3702, 0], [2354, 3701, 0]], [[2356, 3700, 0], [2355, 3700,
   .map(([at, by]) => ({ name: `the net at ${at}`, loc: 13609, at, by, empty: 13608, item: "seaweed" }));
 const PICKAXES = { name: "Cam Torum's pickaxes", loc: 51495, at: [1504, 9546, 1], by: [1504, 9545, 1], item: "pickaxe" };
 const SACK = { name: "the sack by the Mage Arena", loc: 14743, at: [3093, 3956, 0], by: [3094, 3956, 0], item: "knife" };
+const KING_WORM_SPOT = { name: "Molch Island's king worm", loc: 34648, at: [1365, 3632, 0], by: [1365, 3633, 0], item: "king worm" };
 const OTHER_SACK = { loc: 14743, at: [3025, 3632, 0], by: [3026, 3632, 0] };
 const CAERULA = [[1698, 3290, 1698, 3289], [1696, 3285, 1696, 3286], [1702, 3288, 1702, 3287], [1707, 3277, 1707, 3278], [1713, 3282, 1713, 3281],
   [1717, 3278, 1717, 3277]].map(([x, y, bx, by]) => ({ name: `the caerula bush at ${x},${y}`, loc: 56449, at: [x, y, 0], by: [bx, by, 0], item: "berry" }));
@@ -213,6 +214,26 @@ for (const net of NETS) {
     assert.equal(locAt(net), net.loc);
   });
 }
+
+test("Molch Island's king worm: one a click, the scenery stays, and both players can take it (Wiki: King worm (scenery))", async (t) => {
+  const [f, g] = [actor(t, KING_WORM_SPOT), actor(t, KING_WORM_SPOT)];
+  await press(f, KING_WORM_SPOT);
+  await press(g, KING_WORM_SPOT);
+  worldTick([f, g], 3);
+  assert.deepEqual(f.seen, [[2, "item", "king worm"]], "after live's arrive delay and the pickup animation");
+  assert.deepEqual(g.seen, [[2, "item", "king worm"]]);
+  assert.equal(locAt(KING_WORM_SPOT), KING_WORM_SPOT.loc, "the king worm scenery is never used up");
+  f.seen.length = 0;
+  f.clock = 0;
+  await once(f, KING_WORM_SPOT);
+  assert.deepEqual(f.of("item"), ["king worm"], "and it can be taken again");
+  fill(f);
+  f.seen.length = 0;
+  await once(f, KING_WORM_SPOT);
+  assert.deepEqual(f.of("message"), [NO_ROOM]);
+  assert.deepEqual(f.of("item"), []);
+  assert.equal(locAt(KING_WORM_SPOT), KING_WORM_SPOT.loc);
+});
 
 test("Cam Torum's pickaxes: one, in a box, and no second one while a pickaxe is worn or carried", async (t) => {
   const again = "You already have a pickaxe. Best leave these ones here in case someone else needs one.";

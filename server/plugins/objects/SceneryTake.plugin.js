@@ -8,6 +8,12 @@
  * carried; a click on the tick the net arrives does nothing, so clicking every tick gives a net
  * every other tick. Ours: with a full inventory, the spade's line.
  *
+ * Molch Island's king worm (loc `aerial_fishing_king_worm` 34648, Take): the Wiki (King worm
+ * (scenery), revision 15330140) says it gives one king worm and, unlike a ground spawn, never
+ * disappears. No recording or Wiki text gives its timing, animation or sound, so it follows the
+ * small fishing net's captured Take-from-scenery sequence (ours). The ground spawn on its tile is
+ * separate and stays.
+ *
  * The spade in Rimmington mine (loc `rimmington_mining_spade`), rsprox 233/00468 ticks 247-249:
  * human_pickuptable, the spade, synth 2733 and the loc's empty version
  * (`rimmington_mining_no_spade`) on one tick, with no message. With a full inventory, only "You
@@ -37,23 +43,21 @@ let core;
 /** Loc id -> its row in data/take-from.json. */
 let rows = null;
 
-/** Players whose net is on its way, until the end of the tick it arrives. */
-const reaching = new WeakSet();
+/** Players whose staying item (the net or the king worm) is on its way, until the tick it arrives. */
+const stayingReaching = { net: new WeakSet(), kingWorm: new WeakSet() };
 /** Tiles whose spade is taken and not back yet. */
 const takenSpades = new Set();
 
-const tileKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
-
-function takeNet(event) {
+function takeStaying(event, loc, itemId, reaching) {
   const { player } = event;
-  if (event.objectId !== core.CacheDefinitions.getLocId("net")) return false;
+  if (event.objectId !== core.CacheDefinitions.getLocId(loc)) return false;
   if (reaching.has(player) || isDelayed(core, player)) return;
   if (player.getInventory().getFreeSlots() < 1) return void player.sendMessage(NO_ROOM);
-  afterArrival(core, player, () => reachForNet(player));
+  afterArrival(core, player, () => reachForStaying(player, itemId, reaching));
 }
 
-/** The animation now; the net on the next tick, and no new take until the tick after. */
-function reachForNet(player) {
+/** The animation now; the item on the next tick, and no new take until the tick after. */
+function reachForStaying(player, itemId, reaching) {
   reaching.add(player);
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("human_pickupfloor")));
   let delivered = false;
@@ -62,7 +66,7 @@ function reachForNet(player) {
       if (delivered) return void this.stop();
       delivered = true;
       if (!player.isRegistered() || player.getInventory().getFreeSlots() < 1) return void this.stop();
-      player.getInventory().adds(core.ItemIdentifiers.SMALL_FISHING_NET, 1);
+      player.getInventory().adds(itemId, 1);
       core.Sounds.sendSound(player, core.Sound.PICK_UP_ITEM);
     }
 
@@ -72,6 +76,16 @@ function reachForNet(player) {
     }
   })(1));
 }
+
+function takeNet(event) {
+  return takeStaying(event, "net", core.ItemIdentifiers.SMALL_FISHING_NET, stayingReaching.net);
+}
+
+function takeKingWorm(event) {
+  return takeStaying(event, "aerial_fishing_king_worm", core.ItemIdentifiers.KING_WORM, stayingReaching.kingWorm);
+}
+
+const tileKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
 
 /** True when the spade at `key` is not for this player: taken, no room or one carried (both said when `say`). */
 function refuseSpade(player, key, say) {
@@ -162,11 +176,12 @@ function emptyFor(player, object, { loc, ticks, line }) {
 
 module.exports = {
   name: "SceneryTake",
-  description: "Taking small fishing nets, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
+  description: "Taking small fishing nets and Molch Island's king worms, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
   register(api) {
     core = api.core;
     ignoreInputWhenDue(api);
     api.onObjectInteraction("<col=ff9040>Small fishing net</col>", { Take: takeNet });
+    api.onObjectInteraction("<col=ff9040>King worm</col>", { Take: takeKingWorm });
     api.onObjectInteraction("Spade", { Take: takeSpade });
     for (const [name, option] of TAKE_FROM_CLICKS) api.onObjectInteraction(name, { [option]: takeFrom.bind(null, api) });
   },

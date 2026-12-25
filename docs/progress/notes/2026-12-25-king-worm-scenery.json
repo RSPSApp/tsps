@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-25, branch coverage/wiki-18-king-worm-molch-island-scene-20261225: Molch Island's king worm scenery (loc aerial_fishing_king_worm 34648, Take) now gives a king worm (2162) and stays in the world, as the Wiki (King worm (scenery), revision 15330140) says. No recording or Wiki text gives its timing, animation or sound, so it follows the small fishing net's captured Take-from-scenery sequence (human_pickupfloor, then the item and pickup sound a tick later, after the arrive delay; ours). Its existing ground spawns (the scenery tile and the four true Molch Island spawns) are unchanged. Verified by server/tests/take-from-scenery.test.cjs. Existing task statuses unchanged."
+}

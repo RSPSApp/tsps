@@ -1121,6 +1121,331 @@ test("the rope dropped, or a teleport cast, on the tick it is used: no descent, 
   }
 });
 
+// --- Another chat during a timed step ---
+
+/** Closes whatever is open and at once opens a line of somebody else's; whether it is still the one shown. */
+function otherChat(f) {
+  const { DialogueChainBuilder, StatementDialogue } = h.core, line = new StatementDialogue(0, "Another chat.");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  f.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line));
+  return () => f.player.getDialogueManager().getCurrent() === line && f.player.getPacketSender().getChatboxGroupId() === 229;
+}
+const spikes = async (t) => { const f = actor(t, { stage: 27, at: [3365, 9539, 0], attributes: { [BITS]: GOLEMS_BEATEN } }); level(f, "THIEVING", 37); await click(f, 10399, [3365, 9538]); return f; };
+const rocks = async (t) => { const f = actor(t, { stage: 27, at: [3377, 9547, 0], items: [BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } }); level(f, "MINING", 37); await click(f, 10396, [3378, 9547]); return f; };
+const arrow = async (t) => { const f = archer(t); assert.ok(await shoot(f)); return f; };
+
+test("another chat opened during a channel's work, its arrow or its hold, or on the rope down the root, ends the step and is left alone (ours)", async (t) => {
+  // [the step, the ticks in on which the other chat opens]
+  for (const [name, start, waits] of [["spikes", spikes, [1, 2, 3, 4, 5]], ["rocks", rocks, [1, 2, 3, 4]], ["arrow", arrow, [0, 1, 2, 3, 4, 5, 6, 7]],
+    ["rope", (test) => onTheRope(test), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]], ["rope, after a step", (test) => onTheRope(test, [3372, 3129]), [0, 1, 2]]]) {
+    for (const wait of waits) {
+      const f = await start(t), label = `${name}, tick ${wait}`;
+      h.ticks(f, wait);
+      const before = [h.stage(f), f.player.getAttribute(BITS) || 0, has(f, ROPE)], messages = f.messages.length, climbing = tileOf(f)[1] === 3132;
+      const at = climbing ? [3371, 3129] : tileOf(f); // nobody can walk off the climb's tile
+      const shown = otherChat(f);
+      for (let i = 0; i < 25; i++) { h.tick(f); assert.ok(shown(), `${label}: the other chat, ${i} ticks on`); }
+      assert.deepEqual([h.stage(f), f.player.getAttribute(BITS) || 0, has(f, ROPE)], before, label);
+      assert.deepEqual([tileOf(f), ...free(f)], [at, 0, false, null], label);
+      assert.deepEqual(f.messages.slice(messages).map((m) => m.text).filter((text) => text !== "Another chat."), [], label);
+    }
+  }
+});
+
+/** Every kind of chat somebody else can open, over whatever is there; whether it is still shown. */
+const OTHER_CHATS = {
+  "a talk": otherChat,
+  "a lone message (229)": (f) => {
+    h.core.StatementDialogue.send(f.player, "Another chat.");
+    const box = f.player.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+    return () => box.groupId === 229 && f.player.getPacketSender().getSubInterfaceAt((162 << 16) | 568) === box;
+  },
+  "a menu (219)": (f) => {
+    assert.equal(h.MultiChatboxPrompt.showPrompt("test", f.player, "Another chat?", ["Yes.", () => {}, "No.", () => {}]), true);
+    return () => f.player.getPacketSender().getChatboxGroupId() === 219;
+  },
+  "an item box (193)": (f) => {
+    const { DialogueChainBuilder, ItemStatementDialogue } = h.core, box = new ItemStatementDialogue(0, BUCKET, "Another chat.");
+    f.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
+    return () => f.player.getDialogueManager().getCurrent() === box;
+  },
+};
+const LEVEL_UP = 233, SHOWS_UNLOCKS = 4371;
+/** `skill` one experience short of `level`. */
+function shortOf(f, skill, level) {
+  const { SkillManager } = require("../dist/game/content/skill/SkillManager");
+  f.player.getSkillManager().setExperience(h.core.Skill[skill], SkillManager.getExperienceForLevel(level) - 1);
+}
+const chatGroup = (f) => f.player.getPacketSender().getChatboxGroupId();
+const continueLevel = (f) => f.connection.dispatch([{ type: "dialogue_continue", widgetId: (LEVEL_UP << 16) | 3, childIndex: -1 }]);
+
+test("no step begins behind a chat opened on the way to it, of any kind, and none by another box in its place", async (t) => {
+  const walks = [
+    ["spikes", { stage: 27, at: [3365, 9542, 0], attributes: { [BITS]: GOLEMS_BEATEN } }, (f) => { level(f, "THIEVING", 37); return click(f, 10399, [3365, 9538]); }],
+    ["rocks", { stage: 27, at: [3374, 9547, 0], items: [BRONZE_PICKAXE], attributes: { [BITS]: GOLEMS_BEATEN } }, (f) => { level(f, "MINING", 37); return click(f, 10396, [3378, 9547]); }],
+  ];
+  for (const [name, options, start] of walks) {
+    for (const [kind, open] of Object.entries(OTHER_CHATS)) {
+      for (const replaced of [false, true]) {
+        const f = actor(t, options), label = `${name}, ${kind}${replaced ? ", then a lone message" : ""}`;
+        await start(f);
+        h.tick(f);
+        let shown = open(f);
+        for (let i = 0; i < 35; i++) {
+          if (replaced && i === 5) { f.player.getPacketSender().sendInterfaceRemoval(); shown = OTHER_CHATS["a lone message (229)"](f); }
+          h.tick(f);
+          assert.ok(shown(), `${label}, tick ${i}`);
+        }
+        assert.deepEqual([h.stage(f), f.player.getAttribute(BITS) || 0], [options.stage, options.attributes[BITS]], label);
+        assert.deepEqual(free(f), [0, false, null], label);
+        assert.deepEqual(said(f).filter((text) => !/Another chat|music/.test(text)), [], label);
+      }
+    }
+  }
+});
+
+test("each kind of other chat ends a step under way", async (t) => {
+  for (const [name, start] of Object.entries({ spikes, rocks, arrow, rope: (test) => onTheRope(test) })) {
+    for (const [kind, open] of Object.entries(OTHER_CHATS)) {
+      const f = await start(t), label = `${name}, ${kind}`;
+      h.ticks(f, 1);
+      const before = [h.stage(f), f.player.getAttribute(BITS) || 0, tileOf(f)], shown = open(f);
+      for (let i = 0; i < 25; i++) { h.tick(f); assert.ok(shown(), label); }
+      assert.deepEqual([h.stage(f), f.player.getAttribute(BITS) || 0, tileOf(f)], before, label);
+      assert.deepEqual(free(f), [0, false, null], label);
+    }
+  }
+});
+
+test("a chat opened and gone again while the arrow flies has ended it too", async (t) => {
+  const f = await arrow(t);
+  h.tick(f);
+  otherChat(f);
+  h.ticks(f, 2);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 12);
+  assert.equal(varbit(f, 1451), 0);
+});
+
+test("the level a step's own experience brings, its pop-up and the box of what it unlocks, stops nothing", async (t) => {
+  for (const [start, skill, reached, bit] of [[spikes, "THIEVING", 38, 1450], [rocks, "MINING", 41, 1449], [archer, "RANGED", 40, 1451]]) {
+    // Continued on every tick it can be, one or more after the pop-up opens.
+    for (let wait = 0; wait <= (skill === "RANGED" ? 8 : 2); wait++) {
+      const f = await start(t), label = `${skill}, continued after ${wait}`;
+      f.player.getPacketSender().sendVarbit(SHOWS_UNLOCKS, 1);
+      level(f, skill, reached - 1);
+      shortOf(f, skill, reached);
+      if (skill === "RANGED") assert.ok(await shoot(f));
+      for (let i = 0; i < 12 && chatGroup(f) !== LEVEL_UP; i++) h.tick(f);
+      assert.equal(chatGroup(f), LEVEL_UP, `${label}: the pop-up`);
+      h.ticks(f, wait);
+      await continueLevel(f);
+      h.tick(f);
+      assert.ok([193, 11, 229].includes(chatGroup(f)), `${label}: the box, ${chatGroup(f)}`);
+      h.ticks(f, 14);
+      assert.equal(varbit(f, bit), 1, label);
+      assert.ok(heard(f, WHIRR), label);
+      assert.deepEqual(free(f), [0, false, null], label);
+    }
+  }
+});
+
+test("another chat in place of that pop-up, or of its box, ends the step all the same", async (t) => {
+  for (const [kind, open] of Object.entries(OTHER_CHATS)) {
+    for (const continued of [false, true]) {
+      const label = `${kind}, over the ${continued ? "box" : "pop-up"}`;
+      // The shot's level comes with its arrow in the air, the water's with the player held.
+      const f = archer(t);
+      f.player.getPacketSender().sendVarbit(SHOWS_UNLOCKS, 1);
+      level(f, "RANGED", 39);
+      shortOf(f, "RANGED", 40);
+      assert.ok(await shoot(f));
+      assert.equal(chatGroup(f), LEVEL_UP);
+      if (continued) await continueLevel(f);
+      h.tick(f);
+      const shown = open(f);
+      for (let i = 0; i < 25; i++) { h.tick(f); assert.ok(shown(), label); }
+      assert.deepEqual([varbit(f, 1451), ...free(f), heard(f, WHIRR)], [0, 0, false, null, null], label);
+
+      const g = await spikes(t);
+      g.player.getPacketSender().sendVarbit(SHOWS_UNLOCKS, 1);
+      shortOf(g, "THIEVING", 38);
+      for (let i = 0; i < 8 && chatGroup(g) !== LEVEL_UP; i++) h.tick(g);
+      if (continued) { await continueLevel(g); h.tick(g); }
+      const still = open(g);
+      h.tick(g);
+      assert.deepEqual(free(g), [0, false, null], label);
+      for (let i = 0; i < 25; i++) { h.tick(g); assert.ok(still(), label); }
+      assert.deepEqual([varbit(g, 1450), heard(g, WHIRR)], [1, null], label);
+    }
+  }
+});
+
+test("a level from elsewhere is another chat: it ends the spikes and the rope down the root", async (t) => {
+  for (const [name, start] of Object.entries({ spikes, rope: (test) => onTheRope(test) })) {
+    const f = await start(t);
+    shortOf(f, "PRAYER", 43);
+    h.tick(f);
+    f.player.getSkillManager().addExperiences(h.core.Skill.PRAYER, 5);
+    assert.equal(chatGroup(f), LEVEL_UP);
+    const before = [h.stage(f), f.player.getAttribute(BITS) || 0, tileOf(f)];
+    h.ticks(f, 25);
+    assert.deepEqual([h.stage(f), f.player.getAttribute(BITS) || 0, tileOf(f)], before, name);
+    assert.deepEqual(free(f), [0, false, null], name);
+  }
+});
+
+const ROOT_USE = { type: "inventory_use_on", slot: 0, itemId: ROPE, target: { kind: "loc", id: 6382, x: 3369, y: 3132 } };
+
+test("a level the spikes brought is over with them: neither that skill's next level nor a combat level carries the rope down the root on", async (t) => {
+  for (const kind of ["Thieving", "combat"]) {
+    for (const wait of [1, 3, 5]) { // before the lasso, and after it
+      const f = await spikes(t), label = `${kind}, tick ${wait}`;
+      shortOf(f, "THIEVING", 38);
+      for (let i = 0; i < 12 && heard(f, WHIRR) === null; i++) h.tick(f);
+      assert.equal(chatGroup(f), LEVEL_UP, label);
+      f.player.getPacketSender().sendInterfaceRemoval();
+      f.player.getInventory().adds(ROPE, 1);
+      f.player.moveTo(new h.core.Location(3371, 3129, 0));
+      h.quest().setStage(f.player, 20);
+      h.tick(f);
+      if (kind === "combat") {
+        for (const skill of ["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS"]) level(f, skill, 40);
+        h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() }); // the combat level it counts from
+      }
+      await f.connection.dispatch([ROOT_USE]);
+      h.ticks(f, wait);
+      if (kind === "Thieving") {
+        shortOf(f, "THIEVING", 39);
+        f.player.getSkillManager().addExperiences(h.core.Skill.THIEVING, 5);
+      } else {
+        const { SkillManager } = require("../dist/game/content/skill/SkillManager");
+        f.player.getSkillManager().addExperiences(h.core.Skill.ATTACK, SkillManager.getExperienceForLevel(44));
+        assert.equal(chatGroup(f), LEVEL_UP, label);
+        await continueLevel(f); // the combat level's own pop-up
+      }
+      h.tick(f);
+      assert.equal(chatGroup(f), LEVEL_UP, label);
+      h.ticks(f, 25);
+      assert.deepEqual([h.stage(f), tileOf(f), chatGroup(f)], [20, [3371, 3129], LEVEL_UP], label);
+      assert.deepEqual(free(f), [0, false, null], label);
+    }
+  }
+});
+
+test("within one shot, another Ranged level after the shot's own pop-up is closed ends the arrow and the hold", async (t) => {
+  for (const wait of [1, 3, 6, 7]) { // in the air, and as the water runs
+    const f = archer(t);
+    level(f, "RANGED", 39);
+    shortOf(f, "RANGED", 40);
+    assert.ok(await shoot(f));
+    assert.equal(chatGroup(f), LEVEL_UP);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, wait);
+    const cleared = varbit(f, 1451);
+    shortOf(f, "RANGED", 41);
+    f.player.getSkillManager().addExperiences(h.core.Skill.RANGED, 5);
+    assert.equal(chatGroup(f), LEVEL_UP);
+    h.ticks(f, 20);
+    assert.deepEqual([varbit(f, 1451), heard(f, WHIRR), chatGroup(f), ...free(f)], [cleared, null, LEVEL_UP, 0, false, null], `tick ${wait}`);
+  }
+});
+
+test("a level from elsewhere behind the work's own pop-up ends the work once that one is continued", async (t) => {
+  const f = archer(t);
+  level(f, "RANGED", 39);
+  shortOf(f, "RANGED", 40);
+  shortOf(f, "PRAYER", 43);
+  assert.ok(await shoot(f));
+  f.player.getSkillManager().addExperiences(h.core.Skill.PRAYER, 5);
+  h.tick(f);
+  await continueLevel(f);
+  h.ticks(f, 20);
+  assert.deepEqual([varbit(f, 1451), heard(f, WHIRR), chatGroup(f)], [0, null, LEVEL_UP]);
+});
+
+test("a combat level that comes with the work's own stops nothing", async (t) => {
+  const f = archer(t);
+  for (const skill of ["ATTACK", "STRENGTH", "DEFENCE"]) level(f, skill, 1);
+  // The Ranged level that brings a combat level with it.
+  let from = 39;
+  const combat = (value) => { level(f, "RANGED", value); return f.player.getSkillManager().getCombatLevel(); };
+  while (combat(from) === combat(from + 1)) from++;
+  level(f, "RANGED", from);
+  shortOf(f, "RANGED", from + 1);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.ok(await shoot(f));
+  h.tick(f);
+  await continueLevel(f);
+  h.tick(f);
+  assert.equal(chatGroup(f), LEVEL_UP, "the combat level's pop-up");
+  h.ticks(f, 14);
+  assert.deepEqual([varbit(f, 1451), heard(f, WHIRR) !== null], [1, true]);
+});
+
+test("a gameframe redrawn while the box of what the level unlocks is up stops nothing, and redraws the box", async (t) => {
+  for (const wait of [1, 3, 5, 6]) {
+    const f = archer(t);
+    f.player.getPacketSender().sendVarbit(SHOWS_UNLOCKS, 1);
+    level(f, "RANGED", 39);
+    shortOf(f, "RANGED", 40);
+    assert.ok(await shoot(f));
+    await continueLevel(f);
+    h.ticks(f, wait);
+    const slot = () => f.player.getPacketSender().getSubInterfaceAt((162 << 16) | 568), group = chatGroup(f), mount = slot();
+    assert.notEqual(group, LEVEL_UP);
+    f.player.getDialogueManager().refreshCurrent();
+    assert.equal(chatGroup(f), group);
+    assert.notEqual(slot(), mount, "sent again");
+    h.ticks(f, 14);
+    assert.deepEqual([varbit(f, 1451), heard(f, WHIRR) !== null], [1, true], `tick ${wait}`);
+  }
+});
+
+test("every box of a level-up of many levels is the work's own", async (t) => {
+  const { SkillManager } = require("../dist/game/content/skill/SkillManager");
+  const f = await spikes(t);
+  f.player.getPacketSender().sendVarbit(SHOWS_UNLOCKS, 1);
+  // As on a world of high rates: the water takes a player boosted to 37 from 1 to 20.
+  level(f, "THIEVING", 1, 37);
+  const skills = f.player.getSkillManager(), give = skills.addExperiences.bind(skills);
+  skills.addExperiences = (skill, amount, ...rest) => give(skill, skill === h.core.Skill.THIEVING ? SkillManager.getExperienceForLevel(20) : amount, ...rest);
+  for (let i = 0; i < 8 && chatGroup(f) !== LEVEL_UP; i++) h.tick(f);
+  await continueLevel(f);
+  h.tick(f);
+  const first = f.player.getDialogueManager().getCurrent();
+  assert.ok(first);
+  await h.continueLine(f);
+  const second = f.player.getDialogueManager().getCurrent();
+  assert.ok(second && second !== first, "the second box");
+  assert.equal(heard(f, WHIRR), null);
+  h.ticks(f, 4);
+  assert.equal(f.player.getDialogueManager().getCurrent(), second);
+  assert.ok(heard(f, WHIRR));
+});
+
+test("the pick stops swinging as the rocks are given up", async (t) => {
+  const RESET = h.core.Animation.DEFAULT_RESET_ANIMATION.getId(), away = (f) => f.connection.dispatch([{ type: "move", worldX: 3376, worldY: 9547, modifierFlags: 0, run: false }]);
+  for (const [name, stop] of Object.entries({ "another chat": otherChat, "a walk": away, "a move": (f) => f.player.moveTo(new h.core.Location(3424, 2930, 0)) })) {
+    const f = await rocks(t);
+    h.ticks(f, 3);
+    assert.ok(animated(f, 625).length > 0);
+    const from = f.animations.length;
+    await stop(f);
+    h.ticks(f, 3);
+    assert.deepEqual(f.animations.slice(from).map((a) => a.id), [RESET], name);
+  }
+});
+
+test("one who logged out on the rope's climb is put back where the rope was thrown; nobody near it is moved", (t) => {
+  for (const [at, to] of [[[3371, 3132], [3371, 3129]], [[3371, 3131], null], [[3371, 3130], null], [[3372, 3130], null], [[3371, 3129], null]]) {
+    const f = actor(t, { stage: 20, at: [...at, 0] });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    h.ticks(f, 3);
+    assert.deepEqual(tileOf(f), to ?? at, String(at));
+  }
+});
+
 // --- The end ---
 
 test("the statuette on its plinth completes the quest: the scroll, its jingle and what is taken (3bcd4d93 t1816, 090b2699 t3997, 3b14d17c t9014, 79a10e32 t4491)", async (t) => {

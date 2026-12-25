@@ -124,6 +124,8 @@ function setup(pluginPath) {
     getAutocastSpell: () => null,
     reset() {} };
   const sender = new Proxy({
+    getChatboxGroupId: () => -1,
+    withChatboxOwner: (_owner, present) => present(),
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { configs.set(id, value); return sender; },
     getVarp: (id) => configs.get(id) ?? 0,

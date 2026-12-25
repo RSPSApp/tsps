@@ -44,7 +44,7 @@ function setup(username = 'elid-rope-test') {
   const attrs = new Map(), inventory = new Map(), messages = [];
   inventory.set(ROPE, 1);
   let location = new Location(3371, 3129, 0);
-  const sender = new Proxy({}, { get: () => () => sender });
+  const sender = new Proxy({}, { get: (_target, name) => () => (name === 'getChatboxGroupId' ? -1 : sender) }); // no chat open
   const player = {
     getUsername: () => username,
     getAttribute: (key) => attrs.get(key),

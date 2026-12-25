@@ -34,6 +34,16 @@ spirits), [3199](https://rsprox.net/download/3199) (the crevice, with and withou
 
 Newest first.
 
+- **fixed (2026-12-24)** Another chat opened while a channel is worked, its arrow flies or its player is held, or on the rope down the
+  root, ends that step and is left alone; the step used to go on behind it. None of these steps has a box of its own, so none begins
+  behind a chat opened on the way to it either. A channel whose water already runs stays clear, and rocks given up stop the pick's
+  swing. Only the pop-up of a level the work itself brings, and the box of what it unlocks, stop nothing while they are the ones
+  shown. **Ours (no public recording).**
+  - One taken off the rope during its climb, by another chat or a logout, is put back at 3371,3129: nobody can walk off the
+    climb's tile (3371,3132). Only that one tile counts.
+  - A golem that has fallen still opens its door behind another chat: that is the golem's end, not a scene of the player's.
+
+  Covered by `tests/spirits-elid-capture.test.cjs`.
 - **fixed (2026-12-24)** A talk, a menu or a box left open as its player is moved away, or dies, does nothing when it is
   continued: it closes, opens no other line, menu or box, and gives, takes and moves on nothing. That goes for every line, menu
   and option of the quest's page and of its people's own pages (Ali the Carter's water sale aside); they used to go on from

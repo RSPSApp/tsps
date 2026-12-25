@@ -776,6 +776,68 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Items: robes, shoes, key, crevice, statuette
   // ==========================================================================
 
+  /** The level-up pop-up's "Click here to continue" (levelup_display, 233:3). */
+  const LEVEL_UP_CONTINUE = (233 << 16) | 3;
+  /**
+   * player -> the owner of every box the channel work under way brings by its own experience, from its start to its end: the level-up
+   * pop-up it opens, and what follows that one's Continue. No other box has it, one of the same skill's next level included.
+   */
+  const ownLevelUps = new WeakMap();
+
+  /** Experience a channel gives; a pop-up it opens is the work's own. */
+  function award(player, skill, amount) {
+    const owner = ownLevelUps.get(player);
+    owner.awarding = true;
+    player.getPacketSender().withChatboxOwner(owner, () => player.getSkillManager().addExperiences(skill, amount));
+    owner.awarding = false;
+  }
+
+  /** Runs `act` with each chat it opens, and each dialogue it starts, owned by `owner`: the dialogue's later boxes and redraws keep it. */
+  function ownedBy(player, owner, act) {
+    const manager = player.getDialogueManager(), own = Object.getOwnPropertyDescriptor(manager, "startDialogues"), start = manager.startDialogues;
+    manager.startDialogues = (chain, given) => start.call(manager, chain, given ?? owner);
+    try {
+      player.getPacketSender().withChatboxOwner(owner, act);
+    } finally {
+      delete manager.startDialogues;
+      if (own) Object.defineProperty(manager, "startDialogues", own);
+    }
+  }
+
+  /** Continue on the work's own pop-up: SkillLevelUp's next box (what the level unlocks, a second skill, the combat level) is the work's too. */
+  function continueOwnLevelUp(event) {
+    const { player, packet } = event;
+    if (event.handled || packet?.type !== "dialogue_continue" || packet.widgetId !== LEVEL_UP_CONTINUE || !inOwnLevelUp(player)) return;
+    event.handled = true;
+    const owner = ownLevelUps.get(player);
+    owner.continued = true;
+    ownedBy(player, owner, () => api.core.PluginManager.emitInterfaceActionClick({
+      player, buttonId: LEVEL_UP_CONTINUE, action: packet.childIndex, groupId: LEVEL_UP_CONTINUE >>> 16, childId: LEVEL_UP_CONTINUE & 0xffff, handled: false,
+    }));
+  }
+
+  /** A level from elsewhere queues behind the work's own pop-up: what Continue brings is then no longer surely the work's. */
+  function handleLevelAnnounced({ player }) {
+    const owner = ownLevelUps.get(player);
+    if (owner && !owner.awarding) owner.mixed = true;
+  }
+
+  /** Whether the chat shows the pop-up, or a box after it, of a level the work under way brought itself. */
+  function inOwnLevelUp(player) {
+    const owner = ownLevelUps.get(player);
+    return owner !== undefined && player.getPacketSender().getChatboxOwner() === owner && !(owner.mixed && owner.continued);
+  }
+
+  /** Whether anything is in the chatbox: a talk's line, a menu (219), an item box (193) or a lone message (229). */
+  const inChat = (player) => Boolean(player.getDialogueManager?.().getCurrent?.()) || player.getPacketSender().getChatboxGroupId?.() >= 0;
+
+  /**
+   * No timed step here has a box of its own (the work at a channel, the arrow in the air, the water running, the rope down the root):
+   * a chat, whenever it opened, has the player, so none begins behind one, and one under way ends and leaves that chat alone
+   * (ours; no public recording shows it). Only the level-up the work itself brings is no other chat.
+   */
+  const inAnotherChat = (player) => inChat(player) && !inOwnLevelUp(player);
+
   const MEND_SOUND = 2591;
   const MEND_XP = 4;
 
@@ -852,11 +914,13 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         if (pending.stepping && !pending.tile && !player.getLocation().equals(ROOT_LASSO_TILE)) Scenes.walk(player, ROOT_LASSO_TILE);
         return;
       }
+      if (inChat(player)) return; // opened on the way here
       const descent = { from: player.getLocation().clone() };
       ropeDescents.set(player, descent);
       player.getMovementQueue().reset();
       // Until the lasso the player can still drop the rope or cast a teleport: no descent then (no public recording).
-      const mayDescend = (tile) => player.getLocation().equals(tile) && held(player, ROPE_ITEM_ID) && !died(player) && !player.isTeleportingReturn?.();
+      const mayDescend = (tile) => player.getLocation().equals(tile) && held(player, ROPE_ITEM_ID) && !died(player) && !player.isTeleportingReturn?.()
+        && !inChat(player);
       Scenes.later(player, ROOT_STEP_DELAY_TICKS, () => {
         if (ropeDescents.get(player) !== descent) return;
         // Moved off (a teleport, a walk) before the step: no descent.
@@ -943,6 +1007,11 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     player.getPacketSender().sendCameraReset();
   }
 
+  /** Nobody can walk off the climb's tile: one left on it, by another chat or a logout, is put back where the rope was thrown. */
+  function leaveClimbTile(player) {
+    if (player.getLocation().equals(ROPE_CLIMB_TILE)) player.moveTo(ROOT_LASSO_TILE.clone());
+  }
+
   /** Capture 1788: lasso, descent camera, climb, fade, teleport to (3349,9536), reset and theme. */
   function playRopeDescent(player, descent) {
     const queue = player.getMovementQueue();
@@ -955,8 +1024,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     // Still there: a teleport during the descent leaves the player where they went, nothing half-open.
     const stillAtRoot = () => {
       if (ropeDescents.get(player) !== descent) return false;
-      if (player.getLocation().equals(descent.tile)) return true;
+      const there = player.getLocation().equals(descent.tile);
+      if (there && !inChat(player)) return true;
       breakOffDescent(player, descent);
+      if (there) leaveClimbTile(player);
       return false;
     };
     const climbAt = ROPE_CLIMB_DELAY_TICKS;
@@ -1262,7 +1333,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function stopChannelWork({ player } = {}) {
     if (!player) return;
+    // The pick swings on until it is told to stop; a death and a teleport have their own animation.
+    if (channelWork.get(player)?.swinging && player.isRegistered?.() !== false && !died(player) && !player.isTeleportingReturn?.()) {
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    }
     channelWork.delete(player);
+    ownLevelUps.delete(player);
     release(player);
   }
 
@@ -1300,8 +1376,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     channelWork.set(player, work);
     const run = (tick) => {
       if (channelWork.get(player) !== work) return;
-      if (player.getHitpoints() <= 0 || player.isTeleportingReturn?.() || !player.getLocation().equals(work.at)) return stopChannelWork({ player });
-      if (step(tick)) return channelWork.delete(player);
+      if (player.getHitpoints() <= 0 || player.isTeleportingReturn?.() || !player.getLocation().equals(work.at)
+        || inAnotherChat(player)) return stopChannelWork({ player });
+      if (step(tick, work)) return channelWork.delete(player);
       Scenes.later(player, 1, () => run(tick + 1));
     };
     run(0);
@@ -1309,21 +1386,22 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   /** The water runs: the line, the bit, the sound and the experience on one tick, the machinery three ticks on. */
   function floodChannel(player, room, message = null) {
+    if (!ownLevelUps.has(player)) ownLevelUps.set(player, {}); // a click has dropped the arrow's
     if (message) player.sendMessage(message);
     player.sendMessage("The water flows into the hole.");
     setBit(player, room.channelBit);
     player.getPacketSender().sendSound(WATER_SOUND, 1, 0);
-    player.getSkillManager().addExperiences(room.skill, CHANNEL_XP);
+    award(player, room.skill, CHANNEL_XP);
     const at = player.getLocation().clone();
     const besideChannel = room.isInside(at) && at.getZ() === 0
       && room.channelTiles.some((tile) => Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY())) <= CHANNEL_REACH);
     const wait = (left) => {
-      if (died(player)) return release(player); // the machinery is not for the dying
+      if (died(player) || inAnotherChat(player)) return stopChannelWork({ player }); // the machinery is not for the dying
       // Moved off by a teleport: let go at once.
       if (!player.getLocation().equals(at)) release(player);
       else if (besideChannel && left === WHIRR_TICKS - (room.busyAfterWater ?? 0)) hold(player);
       if (left > 0) return Scenes.later(player, 1, () => wait(left - 1));
-      release(player);
+      stopChannelWork({ player });
       player.sendMessage("You hear the whirr of machinery.");
     };
     wait(WHIRR_TICKS);
@@ -1353,10 +1431,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     const { ChatType } = api.core;
     const done = ROCKS_MIN_TICKS + Math.floor(Math.random() * ROCKS_TICK_CHOICES);
-    workAtChannel(player, (tick) => {
+    workAtChannel(player, (tick, work) => {
       if (tick === 1) player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You swing your pick at the rock.");
       if (tick < done) {
-        if (PICK_SWING_TICKS.has(tick)) player.performAnimation(pickaxe.animation);
+        if (!PICK_SWING_TICKS.has(tick)) return false;
+        player.performAnimation(pickaxe.animation);
+        work.swinging = true;
         return false;
       }
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
@@ -1383,7 +1463,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     );
     if (!room) return false;
     event.handled = true;
-    if (!channelWork.has(player) && mayClearChannel(player, room)) room.work(player, room);
+    if (channelWork.has(player) || inChat(player) || !mayClearChannel(player, room)) return true;
+    ownLevelUps.set(player, {});
+    room.work(player, room);
     return true;
   }
 
@@ -1429,18 +1511,27 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       return false;
     }
     event.handled = true;
-    if (shotAtTarget.has(player) || !mayClearChannel(player, room)) return true;
+    if (shotAtTarget.has(player) || inChat(player) || !mayClearChannel(player, room)) return true;
     method.start(player, npc);
     method.finished(player, npc); // pays for the arrow, which drops under the target
-    player.getSkillManager().addExperiences(Skill.HITPOINTS, TARGET_HITPOINTS_XP);
-    player.getSkillManager().addExperiences(Skill.RANGED, TARGET_HIT_XP);
+    ownLevelUps.set(player, {});
+    award(player, Skill.HITPOINTS, TARGET_HITPOINTS_XP);
+    award(player, Skill.RANGED, TARGET_HIT_XP);
     const shot = {};
     shotAtTarget.set(player, shot);
-    Scenes.later(player, TARGET_DOWN_TICKS, () => {
+    const fly = (left) => Scenes.later(player, 1, () => {
       if (shotAtTarget.get(player) !== shot) return;
+      if (inAnotherChat(player)) {
+        shotAtTarget.delete(player);
+        ownLevelUps.delete(player);
+        return;
+      }
+      if (left > 1) return fly(left - 1);
       shotAtTarget.delete(player);
       if (questActive(player) && !hasBit(player, room.channelBit)) floodChannel(player, room, "You manage to shoot down the target.");
+      else ownLevelUps.delete(player);
     });
+    fly(TARGET_DOWN_TICKS);
     return true;
   }
 
@@ -1683,6 +1774,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     migrateLegacyStage(player);
     refreshQuestList(player);
     syncVarbits(player);
+    leaveClimbTile(player);
   }
 
   // ==========================================================================
@@ -1758,6 +1850,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onPlayerDeath(stopChannelWork);
   api.onPlayerLogout(stopChannelWork);
   api.onCustomEvent("player:world-input", handleChannelInput);
+  api.onCustomEvent("player:input", continueOwnLevelUp);
+  api.onCustomEvent("level-up:announced", handleLevelAnnounced);
   // On the rope from the lasso: a click made as the rope was used still acts, on the tick before, and may break it off.
   holdSceneClicks(api, (player) => heldAtChannel.has(player) || Boolean(ropeDescents.get(player)?.tile));
 };

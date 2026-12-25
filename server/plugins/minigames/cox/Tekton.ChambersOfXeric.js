@@ -246,7 +246,24 @@ class TektonRoom extends Raid.Room {
     this.wait = this.enraged ? TIMING.FIRST_SWING_ENRAGED : TIMING.FIRST_SWING;
     this.form(FORM.FIGHTING, FORM.ENRAGED_FIGHTING);
     this.anim(ANIM.STANCE, 30);
-    this.solid(true);
+    this.standSolid();
+  }
+
+  under(location) {
+    const x = location.getX() - this.tekton.getLocation().getX();
+    const y = location.getY() - this.tekton.getLocation().getY();
+    return x >= 0 && x < SIZE && y >= 0 && y < SIZE;
+  }
+
+  /** On the tick he plants himself, a raider at his edge and all (820 t2790); one further in walks out first, or it shuts them in (ours). */
+  standSolid() {
+    if (this.block) return;
+    const { RegionManager } = Shared.core();
+    const shutIn = (at) => this.under(at) && ![[-1, 0], [1, 0], [0, -1], [0, 1]].some(([x, y]) => {
+      const next = at.transform(x, y);
+      return !this.under(next) && RegionManager.canMovestart(at, next, 1, 1, this.map);
+    });
+    if (!this.raiders().some((player) => shutIn(player.getLocation()))) this.solid(true);
   }
 
   /** A solid block where he stands while fighting (no walking under him). */
@@ -262,6 +279,7 @@ class TektonRoom extends Raid.Room {
   }
 
   fight() {
+    this.standSolid();
     if (--this.wait > 0) return undefined;
     const reachable = this.reachable();
     if (reachable.length === 0) return this.retreat();
@@ -313,12 +331,8 @@ class TektonRoom extends Raid.Room {
 
   /** Raiders under him as he walks take 1-3. */
   stomp() {
-    const at = this.tekton.getLocation();
-    const size = this.tekton.getSize();
     for (const player of this.raiders()) {
-      const x = player.getLocation().getX() - at.getX();
-      const y = player.getLocation().getY() - at.getY();
-      if (x < 0 || x >= size || y < 0 || y >= size) continue;
+      if (!this.under(player.getLocation())) continue;
       this.hurt.add(player);
       Shared.damage(player, Shared.random(1, 3));
     }

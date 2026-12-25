@@ -44,7 +44,9 @@
  *   (rotations 0 and 1) are checked for the west version (843, 3282) and the north one (820 for
  *   the crystals and centre, 3285, 3389), all with the room entered from the west or east. No
  *   capture has the east version, or a room entered from the south or north.
- * Not on the Wiki (to check against a capture): the boulder base (18) and its 3x3; the far half's
+ * Ours: the boulder base (21), the lowest that allows the 40 a raider takes at 820 t2241 by our scaling (its Tekton's
+ *   8,400 hitpoints are ours at a scale of 54 or 55; 20 gives 39 there).
+ * Not on the Wiki (to check against a capture): the boulders' 3x3; the far half's
  *   tiles beyond the one distance seen; "The crystal is currently invulerable to damage."; how
  *   long prayers stay blocked past 15 ticks.
  */
@@ -69,7 +71,7 @@ const PULSE = 4;
 const BOULDER_EVERY = 3;
 const CRYSTAL_TIMER = [66, 67];
 const LEAVE_TICKS = 2;
-const BOULDER_BASE = 18;
+const BOULDER_BASE = 21;
 /** From the teleport: 3389 still refused a prayer 15 ticks after 7409. */
 const PRAYER_BLOCK_TICKS = 13;
 const SIPHON_HITSPLAT = 11;
@@ -249,7 +251,7 @@ class VasaRoom extends Raid.Room {
       this.raid.stateOf(player).noPrayerUntil = this.raid.ticks + PRAYER_BLOCK_TICKS;
       player.performGraphic(Shared.gfx(GFX.STUNNED, { height: 124 }));
       Shared.sound(player, SOUND.STUNNED);
-      this.blast += Math.max(0, Math.min(99, player.getHitpoints()) - 5);
+      this.blast += Math.max(0, player.getHitpoints() - 5);
     }
   }
 
@@ -271,12 +273,25 @@ class VasaRoom extends Raid.Room {
     const close = viewers.filter((player) => player.getLocation().getDistance(middle) <= 4);
     // The blast is shared between everyone caught in it.
     if (close.length > 0 && this.blast > 0) {
-      const damage = Math.min(99, Math.floor(this.blast / close.length));
+      const damage = Math.floor(this.blast / close.length);
       for (const player of close) {
         if (far.includes(player) && Shared.isProtected(player, "magic")) continue;
-        Shared.damage(player, damage);
+        this.blastHit(player, damage);
       }
     }
+  }
+
+  /** His own hit, not an attack's: it asks for the rebounds itself (Wiki: "use Vengeance to rebound large amounts of damage back"). */
+  blastHit(player, damage) {
+    const { CombatFactory, HitDamage, HitMask } = Shared.core();
+    if (damage <= 0 || player.getHitpoints() <= 0) return;
+    const hit = new HitDamage(damage, HitMask.RED).setSource(this.vasa);
+    hit.onApplied((taken) => {
+      if (taken <= 0 || !this.alive()) return;
+      if (CombatFactory.wearingRecoilRing(player)) CombatFactory.handleRecoil(player, this.vasa, taken);
+      if (player.hasVengeanceReturn()) CombatFactory.handleVengeance(player, this.vasa, damage);
+    });
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
   }
 
   /** The room's tiles one can walk to from the middle; its map also has open tiles shut in by walls. */
@@ -393,7 +408,7 @@ class VasaRoom extends Raid.Room {
     this.leaving = LEAVE_TICKS;
   }
 
-  /** Back to the centre, his first step 2 ticks after he left (820 four times, 3389). */
+  /** Back to the centre, his first step 2 ticks after 7414: the timer run out (820 four times) or the crystal felled (3285, 3389). */
   returning() {
     if (this.leaving > 0) {
       if (--this.leaving === 0) Shared.core().PathFinder.calculateWalkRoute(this.vasa, this.home.getX(), this.home.getY());

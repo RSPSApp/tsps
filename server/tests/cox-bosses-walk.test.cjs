@@ -362,3 +362,103 @@ test("Vasa's special puts nobody on a tile shut in by walls nor a far one beside
   }
   assert.deepEqual([...wrong], []);
 });
+
+/** A walk click on this tile. */
+function walkTo(client, tile) {
+  client.connection.dispatch([{ type: "move", worldX: tile.getX(), worldY: tile.getY(), modifierFlags: 0, run: false }]);
+}
+
+test("whoever is under Tekton as he plants himself walks out from any of his tiles, while he fights on", async (t) => {
+  const { raid, room, clients: [beside, under] } = await raidWith(t, "TEKTON", 2);
+  const npc = room.tekton;
+  for (const client of [beside, under]) client.player.setAutoRetaliate(false);
+  cox.place(beside, sides(raid, npc)[0]);
+  cox.until(() => room.state === "rising");
+  const outcome = [];
+  const beneath = () => {
+    const [at, his] = [under.player.getLocation(), npc.getLocation()];
+    return at.getX() >= his.getX() && at.getX() < his.getX() + 4 && at.getY() >= his.getY() && at.getY() < his.getY() + 4;
+  };
+  // In the open, and at his anvil, where some of his sides are walls.
+  for (const place of [away(raid, room)[0], room.home.clone()]) for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
+    room.solid(false);
+    npc.getMovementQueue().reset();
+    npc.moveTo(place.clone());
+    const [spot] = sides(raid, npc);
+    const open = sides(raid, npc).some((tile) => Math.abs(tile.getX() - place.getX() - x) + Math.abs(tile.getY() - place.getY() - y) === 1);
+    beside.player.moveTo(spot);
+    under.player.moveTo(place.transform(x, y));
+    Object.assign(room, { state: "engaging", target: beside.player, searching: 0, enraged: false, repaired: true });
+    cox.ticks(1);
+    assert.equal(room.state, "fighting");
+    // One at his edge doesn't keep his block away (rsprox 234/00820 t2790).
+    if (open !== Boolean(room.block)) outcome.push(`${x},${y}: his block ${room.block ? "is there" : "waits"}`);
+    walkTo(under, spot);
+    let ticks = 0;
+    for (; ticks < 40 && beneath(); ticks++) {
+      for (const { player } of [beside, under]) player.setHitpoints(99);
+      cox.ticks(1);
+    }
+    if (ticks > 8) outcome.push(`${x},${y}: under him for ${ticks} ticks`);
+    cox.ticks(1);
+    assert.equal(room.state, "fighting", "the other raider keeps him");
+    assert.ok(room.block, "his block stands once they are out");
+  }
+  assert.deepEqual(outcome, []);
+});
+
+test("Vasa's blast takes all but 5 of more than 99 hitpoints, and Vengeance and a ring of recoil answer it", async (t) => {
+  for (const [hitpoints, vengeance, ring] of [[99, false, false], [118, false, false], [118, true, false], [118, false, true], [118, true, true]]) {
+    const { raid, room, clients: [client] } = await raidWith(t, "VASA_NISTIRIO", 1);
+    const { player } = client;
+    const { vasa } = room;
+    player.setAutoRetaliate(false);
+    cox.place(client, sides(raid, vasa)[0]);
+    cox.until(() => room.state === "special" && room.teleports === 1, 60);
+    // They ate on the way: the blast's sum is taken as he teleports them (rsprox 234/03285 t15761-15770: 118, then 21 after a hit cut by 15%).
+    player.setHitpoints(hitpoints);
+    room.blast = 0;
+    room.teleport();
+    if (vengeance) player.setHasVengeance(true);
+    if (ring) player.getEquipment().setItem(cox.core.Equipment.RING_SLOT, new cox.core.Item(2550));
+    const full = vasa.getHitpoints();
+    cox.until(() => player.getHitpoints() < hitpoints, 20);
+    assert.equal(player.getHitpoints(), 5, `${hitpoints} hitpoints`);
+    cox.ticks(2);
+    const took = hitpoints - 5;
+    const back = (vengeance ? Math.floor(took * 0.75) : 0) + (ring ? Math.floor(took / 10) + 1 : 0);
+    assert.equal(full - vasa.getHitpoints(), back, `Vengeance ${vengeance}, ring ${ring}`);
+    assert.equal(player.hasVengeanceReturn(), false, "spent");
+  }
+});
+
+test("Vasa's special takes a raider outside beside the fire too, in any version and turn of the room", async (t) => {
+  for (const variant of [0, 1, 2]) for (const entry of TURNS) {
+    const { raid, room, clients: [inside, outside], party } = await raidWith(t, "VASA_NISTIRIO", 2, { variant, entry });
+    const middle = room.centre();
+    cox.place(inside, sides(raid, room.vasa)[0]);
+    cox.until(() => room.fire, 60);
+    const doorstep = sides(raid, { getLocation: () => room.fire.getLocation(), getSize: () => 2 }).sort((a, b) => b.getDistance(middle) - a.getDistance(middle))[0];
+    outside.player.moveTo(doorstep);
+    assert.ok(!joined(raid, middle).has(doorstep.toString()) || doorstep.getDistance(middle) > 9, "outside");
+    cox.until(() => room.teleports === 1, 20);
+    assert.ok([...room.near, ...room.far].includes(outside.player), `version ${variant} heading ${entry}`);
+    cox.Parties.disband(party);
+    for (const { player } of [inside, outside]) { player.getForcedLogoutTimer().start(0); player.requestLogout(); }
+    cox.ticks(6);
+  }
+});
+
+test("Vasa's boulders can do the 40 of rsprox 234/00820 t2241 at that party's scale", async (t) => {
+  const { raid, room, clients: [client] } = await raidWith(t, "VASA_NISTIRIO", 1);
+  const strikes = t.mock.method(cox.Shared, "strike", () => ({ getTotalDamage: () => 0 }));
+  cox.place(client, sides(raid, room.vasa)[0]);
+  cox.until(() => { client.player.setHitpoints(99); return strikes.mock.callCount() > 0; }, 80);
+  const [npc, , style, most] = strikes.mock.calls[0].arguments;
+  assert.deepEqual([npc, style], [room.vasa, "ranged"]);
+  // Its Tekton had 8,400 hitpoints: 54 raiders. A solo raid's boulder is at its base.
+  const Monsters = unit("Monsters");
+  const scaled = Monsters.scale(npc.getId(), { size: 54, challenge: false, maxCombat: 126, maxHitpoints: 99, averageMining: 99 });
+  const big = { getId: () => npc.getId(), getDefinition: () => ({ getStats: () => scaled.stats }) };
+  assert.ok(Monsters.maxHitFor(big, most, Monsters.LEVELS.RANGED) >= 40, `${most} alone`);
+});

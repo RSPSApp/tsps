@@ -271,6 +271,7 @@ Recordings 820 (a duo, six anvil visits) and 3389 (solo) show the whole fight.
 - He leaves on his 9th swing the first time and his 16th after each repair; back from the anvil he is enraged until his 6th swing.
 - At the anvil (12-21 ticks) sparks come every 4 ticks, each spot in turn, and he heals every 3 ticks (85 at 8,400 hitpoints), not on the last tick.
 - He wakes on a 4-tick pulse, with a raider within 4 tiles. The first step away comes 2 ticks after his last swing, then a tile a tick to the anvil: hits do not stop him or turn him round, and he walks over raiders in his way.
+- The block under him (30023) comes on the tick he plants himself, with a raider at his edge too (820 t2790). Ours: while a raider stands further in, it waits until they are out, or it would shut them in.
 - Every room's exit crystal shatters with loc anim 7506 and area sounds 1021 and 3821, and is gone 4 ticks later.
 - Defence specials on him follow the Wiki's rules: the first dragon warhammer or elder maul special always lands, and failed ones still drain ([defence-drain-specials.md](defence-drain-specials.md)).
 
@@ -297,7 +298,8 @@ Recording 820 has a whole fight (five specials), 3282 the end of one.
 
 - Woken: 7408, the fire 4 ticks later, then 7409 and his first special. A special runs from 7409: the teleport 3 ticks later (those beside him stunned, gfx 245), prayers blocked for 13 ticks ("Vasa Nistirio has blocked your use of prayers." and sound 2673 only on trying one), the explosion (7410, eight falling projectiles) at 8 and the blast landing at 12; he lights the next crystal on the first pulse from 12.
 - Walking, he throws a boulder at each raider every 3 ticks (landing 2 ticks later) and stomps twice a tick (sound 3834). Neither hits nor raiders in his way hold him up.
-- The special moves raiders only to tiles one can walk to from the middle: the room's second version (1) has an open tile shut in by walls.
+- The special moves raiders only to tiles one can walk to from the middle: the room's second version (1) has an open tile shut in by walls. The blast has no cap (3285 t15770: 113 before a Defence cut, at 118 hitpoints), and Vengeance and a ring of recoil answer it (Wiki).
+- The boulders' base isn't known. Ours, 21, is the lowest that gives the 40 seen at 820 t2241.
 - At a crystal: 7412 and the healing form on one tick, sound 2885 every 2 ticks, 66-67 ticks, then 7414, the crystal going 2 ticks later, on the tick of his first step back. His hitsplat of 1% every 2 ticks shows the siphon; the healing is one lump at the end, and nothing if the crystal falls.
 - Dying: 7415; 3 ticks later he and his crystal go, the exit crystals shatter and the fire goes.
 

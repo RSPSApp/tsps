@@ -487,7 +487,7 @@ function walkStraight(npc, location) {
 /**
  * A boss its room walks and attacks for (Tekton, Vasa). Hitting it gives it no target: with one, the core
  * combat clears its walk on every tick that target is in reach. It walks over whoever stands in its way
- * (820: Tekton onto raiders' tiles at t2790, t2919, t3019, t3070 and t3097; 3285: Vasa at t15772 and t15781).
+ * (820: Tekton onto raiders' tiles, as at t2790, t2919 and t3019; 3285: Vasa at t15772 and t15781).
  */
 function ownWalk(npc) {
   npc?.setFlag("combat:no-retaliate");

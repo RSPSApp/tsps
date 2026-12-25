@@ -1,0 +1,4 @@
+{
+  "item": "Quests/At First Light",
+  "note": "2026-12-25, branch fix/at-first-light-rsprox-parity: Atza's line about her chores plays no sound. Sound 3424 is a stamina potion running out (rsprox.com 08124a72b00d4dfb89f2b8872cd5cdc7, 8c29c7615c86406f91d07e457a63a1a6 and 2355d0975249412583370bd12a5c67a1 ticks 745, 730 and 945), and none of the three sends it on her line (ticks 1311, 1346 and 1887). Verified by server/tests/at-first-light-capture.test.cjs. Task statuses unchanged."
+}

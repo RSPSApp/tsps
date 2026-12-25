@@ -50,6 +50,7 @@ function makePlayer() {
   let full = false;
   let location = new core.Location(1753, 3074, 0);
   let area = null;
+  let interfaceId = -1;
 
   const usedSlots = () => [...items.values()].filter((amount) => amount > 0).length;
   const inventory = {
@@ -80,6 +81,10 @@ function makePlayer() {
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { configs.set(id, value); return sender; },
     sendJingle(id) { jingles.push(id); return sender; },
+    getChatboxGroupId: () => -1,
+    getOpenSubInterfaces: () => [],
+    sendInterface(id) { interfaceId = id; return sender; },
+    sendInterfaceRemoval() { interfaceId = -1; return sender; },
   }, {
     get: (target, key) => (key in target ? target[key] : (...args) => { target[key]?.push?.(args); return sender; }),
   });
@@ -108,6 +113,7 @@ function makePlayer() {
     getMovementQueue: () => movement,
     // The fake task runs a callback at once, so the advert watch (which re-arms every tick while the quest is at the advert) would never end: it ends when the player has no hitpoints.
     getHitpoints: () => 0,
+    getInterfaceId: () => interfaceId,
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
     setUntargetable: noop,
     getArea: () => area,
@@ -161,7 +167,7 @@ function harness(player) {
     getOpFlags() { return this.opFlags; }
   }
   class FakeCountdownTask { constructor(key, ticks, callback) { this.callback = callback; } }
-  const TaskManager = { submit(task) { task.callback(); }, cancelTasks() {} };
+  const TaskManager = { submit(task) { task.callback?.(); }, cancelTasks() {} };
 
   const coreApi = Object.create(core);
   Object.defineProperties(coreApi, {
@@ -335,6 +341,7 @@ test('the spice box number pad close button (max int) just closes, with no wrong
     player.enteredAmount.execute(2147483647);
     assert.deepEqual(player.messages.slice(before), [], 'no "The box remains locked."');
     assert.equal(player.varbits.get(11183), 2, 'still locked');
+    h.action(SPICE_MERCHANT, 'gRONbi');
     player.enteredAmount.execute(1234);
     assert.equal(player.messages.at(-1), 'The box remains locked.', 'a real wrong code still says so');
   } finally {

@@ -45,10 +45,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
     StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
 
   const PAGE = "Meat and Greet";
+  const talks = require("../meatandgreet/Talk.MeatAndGreet")(api, PAGE);
   const START_HOOK = "quest:meat-and-greet:start";
   const CHILDREN_OF_THE_SUN_KEY = "children_of_the_sun";
 
@@ -472,7 +473,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const choice = selectVariant({ npcId, player });
     if (typeof choice !== "string") return false;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, choice, (steps) => shapeVariant(player, choice, steps), event.npc ?? null);
+    talks.play(player, npcId, PAGE, choice, (steps) => shapeVariant(player, choice, steps), event.npc ?? null);
     return true;
   }
 
@@ -580,10 +581,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
       if (stepId === UNLOCKED_STEP) event.box = { statement: true };
     }
     if (npcId === SPICE_MERCHANT_NPC_ID && BOX_STEP_IDS.has(stepId)) {
-      event.handled = true;
-      event.end = true;
-      // The transcript closes its chatbox as this action ends; the keypad opens after.
-      later(player, 1, () => openSpiceBox(player));
+      // The keypad opens on the tick of the continue (d53c688b24434f6e8f477502f0e8de91@1342, ba7ba008e2e84947a5ee401cb30b2ea4@627,
+      // rsprox.net 1695@8056): the talk closes its own box first.
+      talks.endAt(event);
+      openSpiceBox(player);
       return;
     }
     if (npcId === EMELIO_NPC_ID) {
@@ -625,7 +626,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         advance(player, STAGE_LELIA_ATE);
       }
       if (stepId === ADVERT_STEP) {
-        event.handled = true;
+        talks.endAt(event);
         // Returning to Lelia after she ate (stage 16) uses the short ready-check variant,
         // which has no "Yup..." line; agreeing there must still mark the advert ready.
         if (stage(player) === STAGE_LELIA_ATE) advance(player, STAGE_ADVERT);
@@ -638,7 +639,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
         const scene = scenes.get(player);
         if (scene) event.wait = (resume) => {
           scene.line = null;
-          StatementDialogue.send(player, "", false);
+          player.getPacketSender().withChatboxOwner(player.getDialogueManager().getOwner(), () => StatementDialogue.send(player, "", false));
           later(scene, 1, resume);
         };
       }
@@ -650,7 +651,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     const { player, itemId, npcId } = event;
     if (itemId !== TEST_KEBAB_ITEM_ID || !CONNOISSEURS[npcId] || scenes.has(player) || stage(player) !== STAGE_RECIPE) return;
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null);
+    talks.play(player, npcId, PAGE, "making-the-ultimate-kebab-getting-the-connoisseurs-to-taste-test-the-current-test-kebab", null, event.target ?? null);
   }
 
   function handleStartHook(event) {
@@ -673,8 +674,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
 
   function openSpiceBox(player) {
     if (stage(player) !== STAGE_DELIVERIES || sub(player, "spice") !== 2) return;
-    player.getPacketSender().sendInterface(KEYPAD_INTERFACE).sendClientScript(KEYPAD_SCRIPT, ...KEYPAD_SCRIPT_ARGS);
-    player.setEnteredAmountAction({ execute: (value) => enterCode(player, value) });
+    const open = () => player.getPacketSender().sendInterface(KEYPAD_INTERFACE).sendClientScript(KEYPAD_SCRIPT, ...KEYPAD_SCRIPT_ARGS);
+    talks.ask(player, KEYPAD_INTERFACE, open, (value) => enterCode(player, value));
   }
 
   function enterCode(player, value) {
@@ -689,7 +690,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     }
     setSub(player, "spice", 3);
     player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0);
-    startTranscript(api, player, SPICE_MERCHANT_NPC_ID, PAGE, "searching-for-spices-unlocking-the-box");
+    talks.play(player, SPICE_MERCHANT_NPC_ID, PAGE, "searching-for-spices-unlocking-the-box");
   }
 
   // ==========================================================================
@@ -890,9 +891,18 @@ module.exports = function registerMeatAndGreetQuest(api) {
     });
   }
 
+  /** Closes the chatbox of the scene: the empty one that holds the player is nobody's, so no talk's end closes it. */
+  function closeBox(player) {
+    player.getDialogueManager().reset();
+    const open = player.getPacketSender().getChatboxGroupId();
+    if (open >= 0) player.getPacketSender().closeInterface(open);
+  }
+
   /** The advert's lines, from the first or from the step `from`. */
   function playAdvert(player, from = null) {
-    startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
+    // The empty box that held the player on the way in is nobody's: a talk would take it for another's.
+    closeBox(player);
+    talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing", (steps) => {
       const found = locate(steps, ADVERT_STEP);
       if (!found) return [];
       const lines = found.list.slice(found.index + 1);
@@ -1001,7 +1011,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
       face(player, [LOBBY_TILE[0], LOBBY_TILE[1] + 1]);
       controls(player, true);
       later(player, 2, () => { fade(player, false); controls(player, false); });
-      later(player, 4, () => startTranscript(api, player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur"));
+      later(player, 4, () => talks.play(player, LELIA_NPC_ID, PAGE, "guerilla-marketing-talking-to-lelia-after-killing-the-minotaur"));
     });
   }
 
@@ -1301,9 +1311,10 @@ module.exports = function registerMeatAndGreetQuest(api) {
   ];
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.holdAll();
   for (const [name, npcId] of talkers) api.onNpcInteraction(name, { "Talk-to": (event) => talkTo(event, npcId) });
   api.onItemOnNpc(handleItemOnNpc);
   api.onObjectInteraction("Wolf Den", { Enter: enterDen });

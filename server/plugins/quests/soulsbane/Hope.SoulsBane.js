@@ -10,7 +10,8 @@ const PHASES = NPC.HOPELESS.length;
 const HITS_PER_MESSAGE = 8;
 const FOOD_HEAL = 0.75;
 const WHITE = 0xffffff;
-const JINGLE = { INTRO: 183 };
+/** A second of silence, with which the room's song stops for good as the fight starts (rsprox 00053d5d tick 2722, ef167fcf tick 3557). */
+const JINGLE = { INTRO: 183, SILENCE: 266 };
 const SOUND = { FLASH: 2425 };
 const AFTER_KILL = [
   "Is there any end to killing these monsters?", "This is hard work!", "I've almost killed them all now!", "Maybe if I kill one more?",
@@ -39,32 +40,30 @@ function createHopeRoom(api, ctx) {
 
   function* introScript(run) {
     const { player } = run;
-    yield* S.filmIn(run, ROOM.hope);
+    yield* S.filmIn(run, ROOM.hope, { boxed: true });
     S.setVarbit(player, VARBIT.HOPE_BRIDGE, 0);
-    yield 1;
+    yield S.REGION_READY;
     S.jingle(run, JINGLE.INTRO);
     S.camera(run, [3095, 5194, 275], [3093, 5194, 25]);
     yield 1;
     S.held(run, "What's the point? No-one will ever help me.");
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     S.move(run, [3095, 5194, 925]);
     yield 4;
     S.look(run, [3083, 5194, 25]);
     yield 3;
     S.move(run, [3072, 5206, 925]);
     yield 8;
-    yield S.release(run);
-    yield 1;
+    yield S.again(run);
     S.held(run, "I'm not worth anything. Will anyone ever combat my HOPELESSNESS?");
     S.look(run, [3084, 5207, 25]);
-    yield 6;
-    S.music(run, ROOM.hope.music);
-    yield 1;
-    yield S.release(run);
-    yield* S.filmOut(run, ROOM.hope);
+    yield 8;
+    yield S.again(run);
+    yield* S.filmOut(run, ROOM.hope, { boxed: true });
     yield 2;
     ctx.setStage(player, STAGE.HOPELESS);
     prepare(run);
+    S.jingle(run, JINGLE.SILENCE);
   }
 
   /** The player's hit lands on one of them. */
@@ -109,15 +108,15 @@ function createHopeRoom(api, ctx) {
 
   function* bridgeAppears(run) {
     const { player } = run;
-    S.lock(run, true);
-    S.Scenes.fade(player, true, 50, 255, WHITE);
+    S.hold(run);
+    S.fade(player, true, 50, 255, WHITE);
     S.sound(player, SOUND.FLASH);
     yield 3;
     S.enter(player, ROOM.bridge);
-    yield 1;
-    S.Scenes.fade(player, false, 50, 255, WHITE);
+    yield S.REGION_READY;
+    S.fade(player, false, 50, 255, WHITE);
     S.sound(player, SOUND.FLASH);
-    S.lock(run, false);
+    S.hold(run, false);
     yield S.me(run, "A bridge of hope! Tolna should feel that help is at hand by now!", HEAD.NEUTRAL_LONG);
   }
 

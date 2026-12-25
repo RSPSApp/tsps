@@ -57,31 +57,32 @@ function createConfusionRoom(api, ctx) {
 
   function* introScript(run) {
     const { player } = run;
-    yield* S.filmIn(run, ROOM.confusion);
+    yield* S.filmIn(run, ROOM.confusion, { boxed: true });
     prepare(run);
-    yield 1;
+    yield S.REGION_READY;
     S.jingle(run, JINGLE.INTRO);
     S.camera(run, [3043, 5195, 650], [3057, 5199, 500]);
     yield 1;
     S.held(run, "Where am I? How long have I been here? Am I still the person I once was?");
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     S.camera(run, [3052, 5212, 825], [3057, 5197, 500], S.DRIFT);
     yield 8;
     S.camera(run, [3069, 5204, 825], [3057, 5199, 500], S.DRIFT);
     yield 8;
     S.move(run, [3058, 5185, 625]);
     yield 8;
-    yield S.release(run);
+    yield S.again(run);
     S.held(run, "Oh why am I so CONFUSED?");
     S.camera(run, [3054, 5201, 250], [3054, 5207, 200], S.DRIFT);
     yield 8;
-    yield S.release(run);
-    S.music(run, ROOM.confusion.music);
-    S.held(run);
-    yield 1;
-    yield* S.filmOut(run, ROOM.confusion);
-    ctx.setStage(player, STAGE.CONFUSION);
-    prepare(run);
+    yield S.again(run);
+    yield* S.filmOut(run, ROOM.confusion, {
+      boxed: true,
+      built: () => {
+        ctx.setStage(player, STAGE.CONFUSION);
+        prepare(run);
+      },
+    });
   }
 
   // ==========================================================================
@@ -128,8 +129,9 @@ function createConfusionRoom(api, ctx) {
     ctx.oweCutscene(player, true);
     S.setVarbit(player, VARBIT.CONFUSION_FINAL_DOOR, 1);
     S.play(run, (function* clear() {
+      S.hold(run);
       yield 4;
-      yield S.me(run, "Aha! The exit is now clear! This Tolna's mind really is a mess.", HEAD.NEUTRAL);
+      yield S.me(run, "Aha! The exit is now clear! This Tolna's mind really is a mess.", HEAD.NEUTRAL_LONG);
       yield* flashback(run);
     })());
   }
@@ -160,9 +162,9 @@ function createConfusionRoom(api, ctx) {
     S.sound(player, SOUND.DOOR);
     yield 1;
     S.sound(player, SOUND.NOWHERE);
-    S.Scenes.fade(player, true);
+    S.fade(player, true);
     yield 6;
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     S.lock(run, false);
     yield 2;
     showDoor(run, base, false);
@@ -181,24 +183,21 @@ function createConfusionRoom(api, ctx) {
 
   function* flashback(run) {
     const { player } = run;
-    yield* S.filmIn(run, ROOM.confusion, BACK);
-    yield 1;
+    yield* S.filmIn(run, ROOM.confusion, { at: BACK });
+    yield S.REGION_READY;
     const tolna = S.actor(run, NPC.TOLNA_YOUNG, [3064, 5187], { face: [3064, 5197] });
     S.anim(tolna, ANIM.SCARED);
     S.jingle(run, JINGLE.FLASHBACK);
     S.camera(run, [3064, 5199, 350], [3064, 5187, 25], { rate: 232, rate2: 232 }, { rate: 100, rate2: 100 });
     yield 1;
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     yield 2;
     S.move(run, [3064, 5191, 350], { rate: 5, rate2: 5 });
-    yield S.say(run, tolna, "Tolna", "Leave me... But I don't want to... How can you say that...", HEAD.SAD);
-    S.held(run);
+    yield S.say(run, tolna, "Tolna", "Leave me... But I don't want to... How can you say that...", HEAD.PLEADING);
     yield 5;
-    yield S.say(run, tolna, "Tolna", "I've done nothing wrong... Arrrghhh...", HEAD.SAD);
-    S.held(run);
-    yield 3;
-    ctx.oweCutscene(player, false);
-    yield* S.filmOut(run, ROOM.confusion, BACK);
+    yield S.say(run, tolna, "Tolna", "I've done nothing wrong... Arrrghhh...", HEAD.SHOCKED);
+    yield 2;
+    yield* S.filmOut(run, ROOM.confusion, { at: BACK, built: () => ctx.oweCutscene(player, false), slow: true });
     prepare(run);
   }
 

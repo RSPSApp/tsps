@@ -33,9 +33,11 @@ const SOUND = { FIRE: 1776, RELEASE: 1781 };
 const SPECIAL = { anim: 3804, graphic: 630, projectile: 631 };
 /** Where the burst flies as well as at the monsters. */
 const BURST = [[3015, 5230], [3024, 5230], [3024, 5221], [3015, 5221], [3033, 5221], [3033, 5230]];
+/** Where Launa looks after her son. */
+const SON_GONE = [3244, 3407];
 
 function createRageRoom(api, ctx) {
-  const { Animation, Equipment, Graphic, HitDamage, HitMask, Item, Misc, Projectile, Skill } = api.core;
+  const { Animation, Equipment, Graphic, HitDamage, HitMask, Item, ItemOnGroundManager, Misc, Projectile, Skill } = api.core;
   const { S } = ctx;
 
   // ==========================================================================
@@ -73,27 +75,24 @@ function createRageRoom(api, ctx) {
     const { player } = run;
     S.cinematic(run, true);
     S.held(run);
-    S.actor(run, NPC.BEAR, SPAWN_TILE.get(NPC.BEAR));
-    S.actor(run, NPC.UNICORN, SPAWN_TILE.get(NPC.UNICORN));
-    yield 2;
+    for (const id of [NPC.BEAR, NPC.UNICORN]) S.actor(run, id, SPAWN_TILE.get(id), { wanderRadius: 4 });
+    yield S.REGION_READY;
     S.jingle(run, JINGLE.INTRO);
     S.camera(run, [3039, 5237, 425], [3034, 5239, 300]);
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     yield 1;
     S.held(run, "Why should I, Tolna, be trapped in such a wretched place?");
     S.camera(run, [3032, 5245, 475], [3008, 5219, 300], S.DRIFT);
     yield 5;
-    yield S.release(run);
+    yield S.again(run);
     S.held(run, "Arrghh, It's not fair! Feel my ANGER!");
     S.sound(player, SOUND.FIRE, 0, 2);
     S.camera(run, [3017, 5237, 475], [3025, 5216, 300], S.DRIFT);
     yield 6;
     S.camera(run, [3029, 5227, 625], [3035, 5228, 300], S.DRIFT);
-    yield 3;
-    S.music(run, ROOM.rage.music);
-    yield 2;
-    yield S.release(run);
-    yield* S.filmOut(run, ROOM.rage);
+    yield 5;
+    yield S.again(run);
+    yield* S.filmOut(run, ROOM.rage, { boxed: true });
     ctx.setStage(player, STAGE.RAGE);
     prepare(run);
     yield 2;
@@ -128,10 +127,13 @@ function createRageRoom(api, ctx) {
   // The weapon rack
   // ==========================================================================
 
-  /** Takes whatever rack weapon the player has, worn or carried. */
+  /** Takes whatever rack weapon the player has, worn, carried or on the floor. */
   function returnWeapon(player) {
     const inventory = player.getInventory();
     const equipment = player.getEquipment();
+    for (const dropped of ItemOnGroundManager.ownedBy(player.getUsername())) {
+      if (WEAPON_IDS.has(dropped.getItem().getId())) ItemOnGroundManager.deregister(dropped);
+    }
     for (const itemId of WEAPON_IDS) {
       const amount = inventory.getAmount(itemId);
       if (amount > 0) inventory.deleteNumber(itemId, amount);
@@ -147,7 +149,15 @@ function createRageRoom(api, ctx) {
 
   function useRack(player) {
     const run = S.runOf(player);
-    if (!run || run.room !== ROOM.rage || S.busy(run)) return;
+    if (run?.room === ROOM.rage && !S.busy(run)) S.play(run, searchRack(run));
+  }
+
+  /** The rack takes back what it gave, then asks, the tick after the player reaches it. */
+  function* searchRack(run) {
+    const { player } = run;
+    S.hold(run);
+    yield 1;
+    S.hold(run, false);
     returnWeapon(player);
     Talk.ask(api, player, "Which weapon would you like to take?",
       ...WEAPONS.flatMap((weapon) => [weapon.label, () => takeWeapon(player, weapon)]), "None", () => {});
@@ -212,6 +222,8 @@ function createRageRoom(api, ctx) {
   function* unleash(run) {
     const { player } = run;
     yield 1;
+    S.hold(run);
+    player.getCombat().reset();
     S.setVarbit(player, VARBIT.RAGE_SPECIAL, 1);
     player.performGraphic(new Graphic(SPECIAL.graphic));
     player.forceChat("Arrrgghhh!");
@@ -259,30 +271,32 @@ function createRageRoom(api, ctx) {
   function* flashback(run) {
     const { player } = run;
     yield* S.filmIn(run, ROOM.varrock);
-    yield 1;
+    yield S.REGION_READY;
     const launa = S.actor(run, NPC.LAUNA_YOUNG, [3248, 3396], { face: [3258, 3396] });
     const tolna = S.actor(run, NPC.TOLNA_YOUNG, [3249, 3396], { face: [3239, 3396] });
     S.camera(run, [3257, 3392, 650], [3248, 3397, 25]);
     yield 1;
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     S.jingle(run, JINGLE.FLASHBACK);
     yield 1;
     S.Scenes.walk(tolna, [3250, 3397, 0]);
     S.Scenes.walk(tolna, [3250, 3398, 0]);
+    S.Scenes.later(run.scene, 2, () => tolna && S.Scenes.face(tolna, [3248, 3396]));
     yield 1;
     yield S.say(run, launa, "Launa", "Where are you going?", HEAD.NEUTRAL);
     yield S.say(run, tolna, "Tolna", "I can't live with your rules any more, Mother.", HEAD.NEUTRAL, "I can't live with your rules any longer, Mother.");
     yield S.say(run, tolna, "Tolna", "I'm tired of working hard for very little money. There's great wealth that's mine for the taking!", HEAD.NEUTRAL_LONG);
     yield S.say(run, launa, "Launa", "But why? We're surviving perfectly fine on what we're earning.", HEAD.ASKING_LONG);
     yield S.say(run, tolna, "Tolna", "I'm tired of your pathetic outlook. Good bye.", HEAD.NEUTRAL);
-    S.held(run);
-    yield 1;
     for (const [x, y] of [[3246, 3402], [3243, 3404], [3243, 3414]]) S.Scenes.walk(tolna, [x, y, 0]);
     yield 3;
-    yield S.say(run, launa, "Launa", "Tolna?", HEAD.SAD);
+    yield (resume) => {
+      S.say(run, launa, "Launa", "Tolna?", HEAD.SAD)(resume);
+      if (launa) S.Scenes.face(launa, SON_GONE);
+    };
     yield S.say(run, launa, "Launa", "TOLNA !!!", HEAD.SHOCKED);
     ctx.oweCutscene(player, false);
-    yield* S.filmOut(run, ROOM.rage, [3028, 5230, 0]);
+    yield* S.filmOut(run, ROOM.rage, { at: [3028, 5230, 0] });
     prepare(run);
   }
 
@@ -291,10 +305,7 @@ function createRageRoom(api, ctx) {
     const run = S.runOf(player);
     if (!run || S.busy(run) || ctx.stage(player) < STAGE.RAGE_DONE) return;
     if (ctx.owesCutscene(player)) S.play(run, flashback(run));
-    else {
-      returnWeapon(player); // "cannot be taken from the room" (Wiki)
-      ctx.fear.intro(run);
-    }
+    else ctx.fear.intro(run);
   }
 
   /** The run is over: nothing of the room's goes up the rope. */

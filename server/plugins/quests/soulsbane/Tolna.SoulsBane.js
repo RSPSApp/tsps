@@ -9,21 +9,26 @@ const HEAD_TILES = [[2986, 5211], [2983, 5209], [2983, 5213]]; // 1075, 1076, 10
 const BRANA_PLEADING = [2979, 5210];
 const BRANA_WATCHING = [2969, 5210];
 const HUMAN = [2984, 5211];
-const JINGLE = { INTRO: 184 };
+/** Where the player comes to stand: before the heads as Brana pleads. */
+const MEETING = [2979, 5212];
+/** Ticks the walk to the meeting takes, a tile each from the entrance. */
+const MEETING_WALK = 8;
+/** A second of silence, with which the chamber's song stops as the heads appear (rsprox 00053d5d tick 3161, ef167fcf tick 4015). */
+const JINGLE = { INTRO: 184, SILENCE: 266 };
 const SOUND = { FADE: 1773 };
 const ANIM = { FADE: 3834, WAKE: 3807 };
 const FADE_TICKS = 4;
 const HUMAN_TALK = "finding-tolna-talking-to-human-tolna";
 
 function createTolnaRoom(api, ctx) {
-  const { CombatFactory } = api.core;
+  const { CombatFactory, World } = api.core;
   const { S } = ctx;
 
   function prepare(run) {
     const { player } = run;
     const human = ctx.stage(player) >= STAGE.TOLNA_HUMAN;
     HEAD_TILES.forEach((_, index) => S.setVarbit(player, VARBIT.TOLNA_HEAD_DEAD + index, human ? 1 : 0));
-    S.actor(run, NPC.BRANA, BRANA_WATCHING, { face: [2980, 5210] });
+    S.actor(run, NPC.BRANA, BRANA_WATCHING, { face: [2981, 5210] });
     if (human) standHuman(run);
     else heads(run).forEach((npc, index) => npc && run.monsters.set(npc, { kind: "tolna", index, run, npc }));
   }
@@ -54,16 +59,15 @@ function createTolnaRoom(api, ctx) {
 
   function* confrontation(run) {
     const { player } = run;
-    yield 1;
     yield* S.filmIn(run, ROOM.tolna);
     const [, south, north] = heads(run);
-    const brana = S.actor(run, NPC.BRANA, BRANA_PLEADING, { face: [2989, 5210] });
+    const brana = S.actor(run, NPC.BRANA, BRANA_PLEADING, { face: [2981, 5210] });
     const pleads = (text, head) => S.say(run, brana, "Brana", text, head);
-    yield 1;
+    yield S.REGION_READY;
     S.jingle(run, JINGLE.INTRO);
     S.camera(run, [2960, 5219, 600], [2982, 5211, 100]);
     yield 1;
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     yield 1;
     S.move(run, [2977, 5220, 700], { rate: 5, rate2: 5 });
     yield 10;
@@ -88,15 +92,22 @@ function createTolnaRoom(api, ctx) {
     yield pleads("Sorry but your mother and I...", HEAD.NEUTRAL);
     yield 1;
     yield pleads("...tried so hard to find you!", HEAD.NEUTRAL);
-    S.held(run);
     yield 2;
-    player.getMovementQueue().setBlockMovement(false);
-    S.Scenes.walk(player, [2979, 5212, 0]);
-    yield 4;
-    yield S.box(run, "Lies!");
-    S.held(run);
-    for (const head of [south, north]) if (head) S.Scenes.face(head, player.getLocation());
+    const from = World.getProcessCycle();
+    S.walkPlayer(run, [...MEETING, 0]);
     yield 1;
+    run.script.each = () => {
+      for (const head of [south, north]) if (head) S.Scenes.face(head, player.getLocation());
+    };
+    yield 3;
+    yield S.box(run, "Lies!");
+    const left = from + MEETING_WALK - 1 - World.getProcessCycle();
+    if (left > 0) yield left;
+    S.held(run);
+    yield 1;
+    run.script.each = null;
+    S.endWalk(run);
+    S.Scenes.face(player, [2981, 5212]);
     yield S.box(run, "Ah, we have a visitor!");
     yield 1;
     yield (resume) => {
@@ -105,17 +116,15 @@ function createTolnaRoom(api, ctx) {
     };
     yield 1;
     yield S.box(run, "Hah! If that's the way you think, then you shall both die!");
-    S.held(run);
-    S.Scenes.fade(player, true);
-    yield 3;
-    ctx.setStage(player, STAGE.TOLNA);
-    S.setVarbit(player, VARBIT.TOLNA_MET, 1);
-    S.enter(player, ROOM.tolna);
-    S.closeChat(player);
-    S.cinematic(run, false);
-    yield 1;
+    yield* S.filmOut(run, ROOM.tolna, {
+      built: () => {
+        ctx.setStage(player, STAGE.TOLNA);
+        S.setVarbit(player, VARBIT.TOLNA_MET, 1);
+      },
+      slow: true,
+    });
     prepare(run);
-    S.Scenes.fade(player, false);
+    S.jingle(run, JINGLE.SILENCE);
   }
 
   /** The last head does not drop dead: it fades, and Tolna lies where it was. */
@@ -129,18 +138,19 @@ function createTolnaRoom(api, ctx) {
     event.preventDeath = true;
     meta.gone = true;
     const { player } = run;
-    S.play(run, (function* fades() {
+    meta.npc.setUntargetable(true);
+    S.Scenes.later(run.scene, 1, () => {
       S.setVarbit(player, VARBIT.TOLNA_HEAD_DEAD + meta.index, 1);
       ctx.setStage(player, STAGE.TOLNA_HUMAN);
-      player.getCombat().reset();
       meta.npc.getCombat().reset();
-      meta.npc.setUntargetable(true);
       S.anim(meta.npc, ANIM.FADE);
       S.sound(player, SOUND.FADE);
-      yield FADE_TICKS;
-      S.removeMonster(run, meta.npc);
-      S.anim(standHuman(run), ANIM.WAKE);
-    })());
+      player.getCombat().reset();
+      S.Scenes.later(run.scene, FADE_TICKS, () => {
+        S.removeMonster(run, meta.npc);
+        S.anim(standHuman(run), ANIM.WAKE);
+      });
+    });
   }
 
   /** "If a player poisons one head, then all the heads are poisoned" (Wiki); the poison lands just after its hit. */

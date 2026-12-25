@@ -1,0 +1,257 @@
+// Run after `yarn build`: node --test tests/souls-bane-recorded.test.cjs
+//
+// A Soul's Bane's scenes, talks and scroll as rsprox.com 00053d5da5cb4fbdbfb6a77609269945 (ticks 336-3379, world 503) and
+// ef167fcf0e574c6e8a2779b2f3f738b0 (ticks 1652-4241, world 524) have them, both revision 243 on normal worlds. The numbers below
+// are read from the recordings, which agree on them; each scene's ticks count from its first packet, and from each continue.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const { h, setup, LOC, RIFT, at, near, source, varbit, mounted, visitor, standing, climbDown, click, sent, tick, watch, watchTick, assertFree, each } = require("./helpers/souls-bane-scenes.cjs");
+
+before(setup);
+after(h.teardown);
+
+const LAUNA = 2009, TOLNA = 2010;
+const VARBIT = { FEAR_HOLE: 2012, FEAR_KILLS: 2019, LAST_HOLE: 2027, REAPER_UP: 2035, EXIT_LIT: 2030, RACK: 2029, WATCHED: 2560, FOV: 4606 };
+const free = (f) => !f.player.getMovementQueue().isMovementBlocked() && !h.shown(f);
+const seen = (f) => varbit(f, VARBIT.WATCHED) === 1;
+const stage = (value) => (f) => h.stage(f) === value;
+
+/** Into the rift, and through a room's way out once its first line is read; returns the tick the scene starts on. */
+const through = (loc, done) => async (f) => {
+  await climbDown(f);
+  await watch(f, () => free(f));
+  await click(f, loc);
+  await watch(f, () => f.player.getMovementQueue().isMovementBlocked());
+  const from = f.tick;
+  await watch(f, () => done(f) && free(f));
+  tick(f, 4);
+  return from;
+};
+
+const line = (npc, face, text, head, over = text) => [`you face ${face}`, `${npc} shout "${over}"`, `head ${head}`, `"${text}"`];
+const VOICE = {
+  anger: "Why should I, Tolna, be trapped in such a wretched place?", rage: "Arrghh, It's not fair! Feel my ANGER!",
+  fear: "It's so quiet and dark. I FEAR I may never escape this horrid place.", help: "Mum, Dad, help me!",
+  confusion: "Where am I? How long have I been here? Am I still the person I once was?", confused: "Oh why am I so CONFUSED?",
+  hope: "What's the point? No-one will ever help me.", hopeless: "I'm not worth anything. Will anyone ever combat my HOPELESSNESS?",
+};
+const BRANA = "2979,5210";
+const pleads = (text, head) => ({ 1: line(1056, BRANA, text, head) });
+
+/** Scene -> [stage, a memory still owed, how it is played, what is sent]. The parts are cut at the player's continues. */
+const SCENES = {
+  "the first climb, into the room of anger": [1, {}, async (f) => {
+    const from = f.tick + 1;
+    await climbDown(f, 1);
+    await watch(f, () => h.stage(f) === 2 && free(f));
+    tick(f, 4);
+    return from;
+  }, [
+    { 0: ["you face 3310,3452", "camera at 3307,3444,450 100,100", "camera on 3310,3452,25 100,100"], 1: ["you play 3838"], 2: ["dark"],
+      5: ["you play -1", '""', "1060 at 3025,5234", "1061 at 3014,5228"],
+      7: ["jingle 180", "camera at 3039,5237,425 232,100", "camera on 3034,5239,300 232,100", "light"],
+      8: [`"${VOICE.anger}"`, "camera at 3032,5245,475 4,4", "camera on 3008,5219,300 4,4"], 13: [`"${VOICE.anger}"`, "may go on"] },
+    { 0: [`"${VOICE.rage}"`, "sound 1776", "camera at 3017,5237,475 4,4", "camera on 3025,5216,300 4,4"],
+      6: ["camera at 3029,5227,625 4,4", "camera on 3035,5228,300 4,4"], 11: [`"${VOICE.rage}"`, "may go on"] },
+    { 0: ['""', "dark"], 4: ["light", "1060 at 3025,5234", "1061 at 3014,5228", "1062 at 3029,5222", "1065 at 3035,5237"] },
+  ]],
+  "Tolna leaves home": [3, { owed: true }, through(LOC.TUNNEL, seen), [
+    { 0: ["you face 3038,5228", "dark"],
+      5: ["1055 at 3248,3396", "1055 face 3258,3396", "1059 at 3249,3396", "1059 face 3239,3396", "camera at 3257,3392,650 232,100", "camera on 3248,3397,25 232,100"],
+      6: ["light", "jingle 178"], 8: line(1055, "3248,3396", "Where are you going?", 588), 9: ["1059 face 3248,3396"] },
+    { 0: line(1059, "3250,3398", "I can't live with your rules any more, Mother.", 588, "I can't live with your rules any longer, Mother.") },
+    { 0: line(1059, "3250,3398", "I'm tired of working hard for very little money. There's great wealth that's mine for the taking!", 589) },
+    { 0: line(1055, "3248,3396", "But why? We're surviving perfectly fine on what we're earning.", 555) },
+    { 0: line(1059, "3250,3398", "I'm tired of your pathetic outlook. Good bye.", 588) },
+    { 3: [...line(1055, "3248,3396", "Tolna?", 610), "1055 face 3244,3407"] },
+    { 0: line(1055, "3248,3396", "TOLNA !!!", 571) },
+    { 0: ["dark"], 4: ["light"] },
+  ]],
+  "into the room of fear": [3, {}, through(LOC.TUNNEL, stage(4)), [
+    { 0: ["you face 3038,5228", "dark"], 3: ['""'], 5: ["jingle 182", "camera at 3047,5246,400 232,100", "camera on 3053,5218,200 232,100"],
+      6: [`"${VOICE.fear}"`, "light", "camera at 3052,5226,375 4,4"], 14: ["camera at 3067,5235,375 100,100", "camera on 3069,5216,150 100,100"],
+      18: [`"${VOICE.fear}"`, "may go on"] },
+    { 0: [`"${VOICE.help}"`, "camera at 3051,5234,400 100,100", "camera on 3045,5236,100 100,100"],
+      4: ["camera at 3058,5237,375 100,100", "camera on 3062,5241,100 100,100"], 9: [`"${VOICE.help}"`, "may go on"] },
+    { 0: ['""', "dark"],
+      5: ["light", "head 589", '"you: Hmmm, no light sources. So why can I still see down here? This can\'t be just a simple dungeon."'] },
+    {},
+  ]],
+  "Tolna falls into the rift": [5, { owed: true }, through(LOC.LIT_HOLE, seen), [
+    { 0: ["you face 3046,5235", "dark"], 5: ["1059 at 3304,3424", "jingle 180", "camera at 3300,3428,950 232,100", "camera on 3299,3421,75 232,100"],
+      8: ["light"], 14: ["1059 face 3300,3421"], 15: ["1059 face 3298,3422"], 16: ["1059 face 3297,3419"],
+      19: ["1059 play 3836", "loc 13925 plays 3835", "sound 1777"], 25: ["dark"], 29: ["light"] },
+  ]],
+  "into the room of confusion": [5, {}, through(LOC.LIT_HOLE, stage(6)), [
+    { 0: ["you face 3046,5235", "dark"], 3: ['""', "five beasts"], 5: ["jingle 181", "camera at 3043,5195,650 232,100", "camera on 3057,5199,500 232,100"],
+      6: [`"${VOICE.confusion}"`, "light", "camera at 3052,5212,825 4,4", "camera on 3057,5197,500 4,4"],
+      14: ["camera at 3069,5204,825 4,4", "camera on 3057,5199,500 4,4"], 22: ["camera at 3058,5185,625 4,4"], 30: [`"${VOICE.confusion}"`, "may go on"] },
+    { 0: [`"${VOICE.confused}"`, "camera at 3054,5201,250 4,4", "camera on 3054,5207,200 4,4"], 8: [`"${VOICE.confused}"`, "may go on"] },
+    { 0: ['""', "dark"], 3: ["five beasts"], 4: ["light"] },
+  ]],
+  "Tolna in his own mind": [7, { owed: true }, through(LOC.LAST_DOOR, seen), [
+    { 0: ["you face 3051,5200", "dark"],
+      5: ["1059 at 3064,5187", "1059 face 3064,5197", "1059 play 3837", "jingle 182", "camera at 3064,5199,350 232,232", "camera on 3064,5187,25 100,100"],
+      6: ["light"], 8: ["camera at 3064,5191,350 5,5", ...line(1059, "3064,5187", "Leave me... But I don't want to... How can you say that...", 597)] },
+    { 5: line(1059, "3064,5187", "I've done nothing wrong... Arrrghhh...", 571) },
+    { 2: ["dark"], 7: ["light"] },
+  ]],
+  "into the room of hopelessness": [7, {}, through(LOC.LAST_DOOR, stage(8)), [
+    { 0: ["you face 3051,5200", "you play 3071", "sound 1775", "dark"], 3: ['""'], 5: ["jingle 183", "camera at 3095,5194,275 232,100", "camera on 3093,5194,25 232,100"],
+      6: [`"${VOICE.hope}"`, "light", "camera at 3095,5194,925 4,4"], 10: ["camera on 3083,5194,25 4,4"], 13: ["camera at 3072,5206,925 4,4"], 21: [`"${VOICE.hope}"`, "may go on"] },
+    { 0: [`"${VOICE.hopeless}"`, "camera on 3084,5207,25 4,4"], 8: [`"${VOICE.hopeless}"`, "may go on"] },
+    { 0: ['""', "dark"], 4: ["light"],
+      6: [...["3077,5203", "3088,5201", "3076,5197", "3085,5199", "3096,5199"].flatMap((tile) => [`1072 at ${tile}`, `1072 face ${tile.slice(0, 5)}${tile.slice(5) - 5}`]), "jingle 266"] },
+  ]],
+  "Brana pleads with the heads": [9, {}, through(LOC.BRIDGE_EXIT, stage(10)), [
+    { 0: ["you face 3020,5188", "dark"],
+      3: ["1075 at 2986,5211", "1075 face 2986,5206", "1076 at 2983,5209", "1076 face 2983,5204", "1077 at 2983,5213", "1077 face 2983,5208", "1056 at 2979,5210", "1056 face 2981,5210"],
+      5: ["jingle 184", "camera at 2960,5219,600 232,100", "camera on 2982,5211,100 232,100"], 6: ["light"], 7: ["camera at 2977,5220,700 5,5"],
+      17: line(1056, BRANA, "Son! Is that you?", 571) },
+    pleads("Please speak to me! Tolna?", 571),
+    { 1: ['"Why should I speak to you? Besides, I\'m no longer the boy you once knew."', "may go on"] },
+    pleads("What do you mean?", 571),
+    pleads("You'll always be my son!", 571),
+    { 1: ['"No. Something evil in this dungeon has morphed my body and mind."', "may go on"] },
+    pleads("There must be a way.", 588),
+    pleads("Don't give up so easily!", 588),
+    { 1: ['"Don\'t give up? You had your chance to help me, 25 years it\'s taken you!"', "may go on"] },
+    pleads("Sorry but your mother and I...", 588),
+    pleads("...tried so hard to find you!", 588),
+    { 6: ['"Lies!"', "may go on"] },
+    { 0: ['""'], 1: ["you face 2981,5212", '"Ah, we have a visitor!"', "may go on"] },
+    { 1: ['you shout "Your father isn\'t lying."', "head 588", '"you: Your father isn\'t lying."'] },
+    { 1: ['"Hah! If that\'s the way you think, then you shall both die!"', "may go on"] },
+    { 0: ["dark"],
+      5: ["light", "1056 at 2969,5210", "1056 face 2981,5210", "1075 at 2986,5211", "1075 face 2986,5206", "1076 at 2983,5209", "1076 face 2983,5204", "1077 at 2983,5213", "1077 face 2983,5208", "jingle 266"] },
+  ]],
+};
+
+/** The beasts' places are drawn anew each round, and the heads' turning after the walking player is tested on its own. */
+function comparable(parts) {
+  return parts.map((part) => Object.fromEntries(Object.entries(part).flatMap(([at, words]) => {
+    const beasts = words.filter((word) => /^10(67|68|69|70|71) at /.test(word));
+    const others = words.filter((word) => !beasts.includes(word) && !/^107[67] face 29[78]\d,5212$/.test(word));
+    if (beasts.length === 5) others.push("five beasts");
+    return others.length ? [[at, others]] : [];
+  })));
+}
+
+for (const [scene, [from, options, play, expected]] of Object.entries(SCENES)) {
+  test(`${scene}: every camera, box, head, jingle, sound and turn on its tick`, () => each(async (t) => {
+    const f = visitor(t, from, { rope: true, ...options });
+    const start = await play(f);
+    assert.deepEqual(comparable(sent(f, start)), expected);
+    assertFree(f, scene);
+  }));
+}
+
+const slay = (npc) => npc.setHitpoints(0);
+
+test("the player is walked to the heads a tile a tick, running or not, and the two side heads follow", () => each(async (scope) => {
+  const f = visitor(scope, 9);
+  f.player.setRunning(true);
+  await climbDown(f);
+  await click(f, LOC.BRIDGE_EXIT);
+  await watch(f, () => f.trace.some(([, words]) => words.includes("tried so hard")));
+  await watch(f, () => source(f)[0] > 2971);
+  const steps = [source(f)];
+  while (steps.length < 9) {
+    tick(f);
+    steps.push(source(f));
+  }
+  assert.deepEqual(steps.map(([x]) => x), [2972, 2973, 2974, 2975, 2976, 2977, 2978, 2979, 2979]);
+  for (const head of [1076, 1077]) assert.ok(f.trace.some(([, words]) => words === `${head} face 2978,5212`), `${head} looks after them`);
+  await watch(f, () => h.stage(f) === 10 && free(f));
+  assert.equal(f.player.isWalkOnly(), false);
+}));
+
+test("a line clicked away in a room leads on: Tolna's memory comes all the same", async () => {
+  // rsprox 00053d5d tick 1947 and ef167fcf tick 2608.
+  await each(async (scope) => {
+    const f = visitor(scope, 4);
+    await climbDown(f);
+    await watch(f, () => free(f));
+    for (let kill = 0; kill < 5; kill++) {
+      tick(f);
+      await click(f, LOC.HOLE + varbit(f, VARBIT.FEAR_HOLE));
+      await watch(f, () => standing(f, 1066).length === 1 && !f.player.getMovementQueue().isMovementBlocked());
+      slay(standing(f, 1066)[0]);
+      tick(f, 2);
+    }
+    for (let i = 0; i < 6 && !h.shown(f); i++) tick(f);
+    assert.match(h.shown(f).text, /^Phew/);
+    await f.connection.dispatch([{ type: "move", worldX: at(f)[0], worldY: at(f)[1] - 3, modifierFlags: 0 }]);
+    tick(f, 2);
+    assert.equal(h.shown(f), null);
+    await watch(f, () => seen(f) && free(f), 80);
+    tick(f, 4);
+    assert.ok(f.trace.some(([, words]) => words === "1059 play 3836"), "he falls");
+    assertFree(f, "after it");
+  });
+});
+
+test("the dark holes: the tick after the player's look, the word, and the reaper that strikes at once", () => each(async (scope) => {
+  const f = visitor(scope, 4);
+  await climbDown(f);
+  await watch(f, () => free(f));
+  const hole = varbit(f, VARBIT.FEAR_HOLE);
+  const looked = async (id) => {
+    await click(f, id);
+    await watch(f, () => f.player.getMovementQueue().isMovementBlocked());
+    return f.tick;
+  };
+  const events = (from) => f.calls.filter(({ tick: when, name, args }) => when >= from && (name === "sendVarbit" && [6719, 2035].includes(args[0]) || name === "mountSubInterface" && args[1] === 168))
+    .map(({ tick: when, name, args }) => [when - from, name === "sendVarbit" ? `${args[0]}=${args[1]}` : `overlay ${args[1]}`]);
+  // rsprox ef167fcf ticks 2402-2411.
+  let from = await looked(LOC.HOLE + ((hole + 1) % 6));
+  tick(f, 12);
+  assert.deepEqual(events(from), [[1, "6719=2"], [9, "6719=0"]]);
+  assert.equal(f.overhead.at(-1).tick - from, 4);
+  assert.equal(standing(f, 1066).length, 0);
+  // rsprox ef167fcf ticks 2359-2368.
+  from = await looked(LOC.HOLE + hole);
+  tick(f, 12);
+  assert.deepEqual(events(from), [[1, "6719=2"], [7, "2035=1"], [7, "overlay 168"], [9, "6719=0"]]);
+  assertFree(f, "after the look");
+}));
+
+test("another overlay that has come in the place of the dark or of the reaper's faces stays, also when the player is moved out", async () => {
+  const OTHER = 171, FADE = 174, FACES = 168, SLOT = (161 << 16) | 1;
+  for (const [what, hole, group, moved] of [["the faces", 0, FACES], ["an empty hole's dark", 1, FADE], ["the dark, and a move", 1, FADE, true]]) await each(async (scope) => {
+    const f = visitor(scope, 4), sender = f.player.getPacketSender();
+    await climbDown(f);
+    await watch(f, () => free(f));
+    await click(f, LOC.HOLE + ((varbit(f, VARBIT.FEAR_HOLE) + hole) % 6));
+    await watch(f, () => mounted(f, group));
+    const other = sender.mountSubInterface(SLOT, OTHER, 1);
+    if (moved) f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    tick(f, 12);
+    assert.equal(sender.getSubInterfaceAt(SLOT), other, what);
+    sender.closeSubInterfaceMount(other);
+    assertFree(f, what);
+  });
+});
+
+test("the rack takes its weapon back and asks a tick after the player reaches it", () => each(async (scope) => {
+  const f = visitor(scope, 2);
+  await climbDown(f);
+  await click(f, LOC.RACK);
+  await watch(f, () => h.shown(f)?.who === "menu");
+  await h.choose(f, "The Spear");
+  assert.equal(varbit(f, VARBIT.RACK), 2);
+  tick(f, 2);
+  await click(f, LOC.RACK);
+  tick(f); // rsprox ef167fcf ticks 1894-1895: beside it, then the menu with nothing in hand
+  assert.equal(varbit(f, VARBIT.RACK), 2);
+  await watch(f, () => h.shown(f)?.who === "menu", 3);
+  assert.equal(varbit(f, VARBIT.RACK), 0);
+  assert.equal(f.player.getInventory().getAmount(7809), 0);
+  assert.deepEqual(h.shown(f).text, "The Sword|The Spear|The Mace|The Battleaxe|None");
+}));
+
+test("cut scenes send the recorded field of view", () => each(async (scope) => {
+  const f = visitor(scope, 1, { rope: true });
+  await climbDown(f);
+  assert.equal(varbit(f, VARBIT.FOV), 1);
+}));

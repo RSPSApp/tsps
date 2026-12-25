@@ -2,6 +2,8 @@
  * The rift's mouth east of Varrock: the rope, the climb down into the room the quest has reached (or, once it is
  * done, the training caves), the ways back up and the warning signs.
  */
+const { taken } = require("../../world/Landing");
+const { gone } = require("../../world/ScopedTalks");
 const { SURFACE, STAGE, VARBIT, roomFor, ROOM } = require("./Common.SoulsBane");
 const Talk = require("./Talk.SoulsBane");
 
@@ -14,6 +16,8 @@ const ROPE_SOUND = 1774;
 const TRAINING_CAVE = [3105, 5280, 0];
 const CLIMBING_ATTRIBUTE = "souls-bane:climbing";
 const DESCENT = { move: [3307, 3444, 450], look: [3310, 3452, 25], rates: { rate: 100, rate2: 100 } };
+/** The tick of the climb on which the player is down (rsprox 00053d5d ticks 419-424, ef167fcf ticks 1739-1744). */
+const DOWN = 5;
 const SIGN = "The sign has some rough text carved into it: 'Here lies the Dungeon<br>of Tolna! Since the rescue of Tolna from this rift, the monsters"
   + "<br>below have improved their combat strengths - so beware! Just because<br>you found the monsters easy to kill last time, doesn't mean they will<br>be easy this time!'";
 
@@ -57,6 +61,7 @@ function createRift(api, ctx) {
   /** The rope edge's own tile, whichever of its multi-loc forms the click named. */
   const atRope = (location) => location?.getX?.() === 3310 && location.getY() === 3452;
 
+  /** One tick after another, so that a death, a teleport or a move from anywhere, forced ones too, ends the climb on its own tick. */
   function climbDown(player) {
     const stage = ctx.stage(player);
     const first = stage === STAGE.STARTED;
@@ -65,19 +70,22 @@ function createRift(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     S.Scenes.face(player, [3310, 3452]);
     S.Scenes.camera(player, DESCENT.move, DESCENT.look, DESCENT.rates);
-    S.anim(player, CLIMB_ANIM);
-    if (first) S.Scenes.later(player, 1, () => S.Scenes.fade(player, true));
-    S.Scenes.later(player, 4, () => {
-      player.setAttribute(CLIMBING_ATTRIBUTE, null);
-      player.getMovementQueue().setBlockMovement(false);
-      player.getPacketSender().sendCameraReset();
-      S.anim(player, -1);
-      if (player.getHitpoints() <= 0 || !player.getLocation().equals(edge)) { // died or was moved meanwhile
-        S.Scenes.closeFade(player);
+    const climb = (tick) => S.Scenes.later(player, 1, () => {
+      const left = gone(player) || !player.getLocation().equals(edge);
+      if (!left && tick < DOWN) {
+        if (tick === 1) S.anim(player, CLIMB_ANIM);
+        if (tick === 2 && first) S.fade(player, true);
+        climb(tick + 1);
         return;
       }
-      arrive(player, stage, first);
+      player.setAttribute(CLIMBING_ATTRIBUTE, null);
+      if (!taken(player)) player.getMovementQueue().setBlockMovement(false); // a death or a teleport frees the player itself
+      player.getPacketSender().sendCameraReset();
+      if (left) S.closeOverlay(player);
+      if (!gone(player)) S.anim(player, -1);
+      if (!left) arrive(player, stage, first);
     });
+    climb(1);
   }
 
   function arrive(player, stage, first) {

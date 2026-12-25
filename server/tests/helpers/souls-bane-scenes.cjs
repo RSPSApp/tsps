@@ -10,7 +10,7 @@ const { ForceMovementTask } = require("../../dist/game/task/impl/ForceMovementTa
 
 const LUMBRIDGE = [3222, 3218], RIFT = [3309, 3452], EDGE = { id: 13968, x: 3310, y: 3452 };
 const ROPE = "souls-bane:rope-attached", OWED = "souls-bane:cutscene-owed";
-const FADE = 174, INVENTORY = 149, INVENTORY_TAB = (161 << 16) | 79, SPELLBOOK = 218, EMOTES = 216, PRAYERS = 541, THICK_SKIN = 9, RUN_VARP = 173;
+const FADE = 174, FACES = 168, RAGE_BAR = 315, INVENTORY = 149, INVENTORY_TAB = (161 << 16) | 79, SPELLBOOK = 218, EMOTES = 216, PRAYERS = 541, THICK_SKIN = 9, RUN_VARP = 173;
 const VARBITS = { cutscene: 542, minimap: 6719, gravestones: 12139, fov: 4606 };
 const RACK = { SWORD: 7806, BATTLEAXE: 7807, MACE: 7808, SPEAR: 7809 };
 const LOC = { RACK: 13993, TUNNEL: 13882, HOLE: 13891, LIT_HOLE: 13898, FIRST_DOOR: 13907, LAST_DOOR: 13912, BRIDGE_EXIT: 13933, WAY_UP: 13878 };
@@ -228,6 +228,9 @@ function assertFree(f, what) {
   assert.equal(player.isUntargetable(), false, `${what}: untargetable`);
   assert.equal(player.isWalkOnly?.() ?? false, false, `${what}: walk only`);
   assert.equal(mounted(f, FADE), false, `${what}: the fade is up`);
+  assert.equal(mounted(f, FACES), false, `${what}: the reaper's faces are up`);
+  const [x, y] = source(f), angry = inside(f) && x >= 3008 && x < 3040 && y >= 5216 && y < 5248;
+  if (!angry) assert.equal(mounted(f, RAGE_BAR), false, `${what}: the rage bar is up`);
   for (const [name, id] of Object.entries(VARBITS)) assert.equal(varbit(f, id) ?? 0, 0, `${what}: ${name}`);
   assert.equal(sender.subInterfaceTargets.get(INVENTORY)?.targetUid ?? INVENTORY_TAB, INVENTORY_TAB, `${what}: no inventory tab`);
   const camera = lastCall(f, ({ name }) => /^sendCamera(MoveTo|LookAt|Reset)$/.test(name));

@@ -151,7 +151,9 @@ module.exports = function registerFamilyCrestQuest(api) {
   /** The antipoison going down Johnathon (synth 2401 "liquid", tick 2032). */
   const LIQUID_SOUND = 2401;
 
-  const talks = require("./Talk.FamilyCrest")({ api, pages: new Set([PAGE, "Dimintheis", "Caleb", "Avan", "Johnathon"]) });
+  const OWN_PAGES = new Set([PAGE, "Dimintheis", "Caleb", "Avan", "Johnathon"]);
+  const talks = require("./Talk.FamilyCrest")({ api, pages: OWN_PAGES });
+  const setHead = require("./ChatHeads.FamilyCrest")(OWN_PAGES);
 
   const page = (p, variant) => ({ page: p, variant });
   const has = (player, itemId, quantity = 1) => player.getInventory().getAmount(itemId) >= quantity;
@@ -764,6 +766,7 @@ module.exports = function registerFamilyCrestQuest(api) {
   talks.listen("npc-dialogue:choice", handleChoice);
   talks.listen("npc-dialogue:line", handleLine);
   talks.listen("npc-dialogue:line", fillGauntletName);
+  talks.listen("npc-dialogue:line", setHead);
   talks.listen("npc-dialogue:menu", shapeMenu);
   talks.listen("npc-dialogue:action", handleGauntletImbue);
   talks.listen("npc-dialogue:action", handleDialogueAction);

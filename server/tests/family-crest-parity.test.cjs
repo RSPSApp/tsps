@@ -732,3 +732,60 @@ test("8a4df274 t1910-1915, t1923-1926, t1936-1939: the bar four ticks after the 
     assert.equal(wait(id), 2, `${id}: t1924 -> t1926, t1937 -> t1939`);
   }
 });
+
+// --- Chat heads --------------------------------------------------------------------------------------------------
+
+/** Each chatbox as the recordings send it, "speaker|its words", with the animation of its head (if_setanim): not the quest's own table. */
+const RECORDED_HEADS = require("./data/family-crest-recorded-heads.json");
+const HEAD_COMPONENTS = new Set([(231 << 16) | 2, (217 << 16) | 2]);
+/** Who, the stage, what is carried, the menu answers. Together they reach every recorded box. */
+const TALKS = [
+  ["DIMINTHEIS", S.UNSTARTED, [], ["Why would a nobleman live in a dump like this?", "So where is this crest?", "Yes."]],
+  ["DIMINTHEIS", S.UNSTARTED, [], ["Hi, I am a bold adventurer.", "So where is this crest?", "Yes."]],
+  ["CALEB", S.DIMINTHEIS, [], ["Are you Caleb Fitzharmon?", "So can I have your bit?", "Ok, I will get those."]],
+  ["CALEB", S.CALEB, ["SHRIMPS", "SALMON", "TUNA", "BASS", "SWORDFISH"], ["Uh... what happened to the rest of it?"]],
+  ["GEM_TRADER", S.SEEKING_AVAN, [], ["I'm in search of a man named Avan Fitzharmon."]],
+  ["AVAN", S.GEM_TRADER, [], ["I'm looking for a man named Avan Fitzharmon."]],
+  ["BOOT", S.AVAN, [], ["Hello. I'm in search of very high quality gold."]],
+  ["AVAN", S.BOOT, ["PERFECT_RING", "PERFECT_NECKLACE"], []],
+  ["JOHNATHON", S.AVAN_PIECE, [], []],
+  ["JOHNATHON", S.JOHNATHON, ["SUPERANTIPOISON_4_"], [], "use"],
+  ["DIMINTHEIS", S.CURED, ["FAMILY_CREST"], []],
+  ["DIMINTHEIS", S.COMPLETE, ["STEEL_GAUNTLETS"], ["Have you got any quests for me?", "Oh come on, however menial"]],
+];
+
+test("8a4df274, 4e067f43, 969d5633, e65065e2, e36febb5, 5ed5d2d9, and 7c04cf0c for the talk after the quest: every recorded line has its recorded head", async (t) => {
+  const left = new Set(Object.keys(RECORDED_HEADS));
+  for (const [who, stage, items, picks, how] of TALKS) {
+    const f = actor(t, { at: beside(NPC[who]), stage, items: items.map((name) => I[name]) });
+    const npc = h.spawn(f, ...NPC[who]), sender = f.player.getPacketSender(), queue = [...picks];
+    let head = null;
+    const animate = sender.sendInterfaceAnimation.bind(sender);
+    sender.sendInterfaceAnimation = (uid, animation, ...rest) => {
+      if (HEAD_COMPONENTS.has(uid)) head = animation;
+      return animate(uid, animation, ...rest);
+    };
+    if (how === "use") {
+      for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+      await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId: I[items[0]], slot: 0, widgetId: 149 << 16 }]);
+      for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
+    } else await h.talk(f, npc);
+    for (let i = 0; i < 60; i++) {
+      const line = h.shown(f);
+      if (!line) break;
+      if (line.who === "menu") {
+        if (!queue.length) break;
+        const pick = queue.shift();
+        await h.choose(f, line.text.split("|").find((option) => option.startsWith(pick)) ?? pick);
+        continue;
+      }
+      const key = `${line.who === "PLAYER" ? "player" : line.npcId}|${line.text}`;
+      if (key in RECORDED_HEADS) {
+        assert.equal(head, RECORDED_HEADS[key], key);
+        left.delete(key);
+      }
+      await h.continueLine(f);
+    }
+  }
+  assert.deepEqual([...left], [], "recorded lines no talk came to");
+});

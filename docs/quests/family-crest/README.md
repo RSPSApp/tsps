@@ -20,13 +20,26 @@ the jewellery 1638-1654, Johnathon 2017-2055, Chronozon 2438-2910, the hand-in 3
 post-quest talks and Family Pest) and local recording 1002185 (SHA-256 `0e60f24f...d727f`, 2026-11-12;
 cited as B below). Ticks below are 1002252's unless marked B.
 
+Compared again on 2026-12-25 with the public recordings on rsprox.com, all from normal worlds, cited by their first eight
+characters:
+
+| Recording | Revision, date, world | What it plays |
+| --- | --- | --- |
+| [8a4df274](https://rsprox.com/recordings/8a4df274574543a0b9fa6f97b2b6d1b9/?from=609&to=2952) | 243, 2026-12-17, 535 | the whole quest, ticks 609-2952 |
+| [4e067f43](https://rsprox.com/recordings/4e067f435fb347878b852d8f71da2924/?from=2409&to=4419) | 243, 2026-12-16, 425 | the whole quest, 2409-4419 |
+| [969d5633](https://rsprox.com/recordings/969d56336a174496917a0bb9b8be8295/?from=7535&to=10525) | 242, 2026-11-12, 358 | the whole quest, 7535-10525 (B below) |
+| [e65065e2](https://rsprox.com/recordings/e65065e204e94b4ebb8c765ed57c53c3/?from=944&to=3451) | 243, 2026-11-27, 489 | the start to the player's death at Chronozon, 944-3451 |
+| [e36febb5](https://rsprox.com/recordings/e36febb574e8438a8111da3dd6aede6c/?from=3172&to=5468) | 243, 2026-12-24, 307 | the start to the player's death at Chronozon, 3172-5468; the recording goes on to 13518 without him. Read: 3170-4800, 5405-5604 and 13319-13518 |
+| [5ed5d2d9](https://rsprox.com/recordings/5ed5d2d9319d4fe9959912c6fad0d86d/?from=6178&to=6453) | 243, 2026-12-24, 307 | Chronozon to the end, 6178-6453 |
+| [7c04cf0c](https://rsprox.com/recordings/7c04cf0c7d8e4b24a63c542e1485c9ae/?from=3714&to=3747) | 243, 2026-12-12, 514 | after the quest: Dimintheis asked for another quest, 3714-3747 |
+
 The plugin is `server/plugins/quests/quests/FamilyCrest.Quest.js`, with the Witchaven levers in
 `WitchavenPuzzle.FamilyCrest.js` and the doors' crossing in `server/plugins/objects/Doors.plugin.js`
 (`PASS_THROUGH_GATES`). The words are the generated "Family Crest" transcript and the Dimintheis, Caleb,
 Avan, Johnathon, Boot and Gem trader NPC transcripts; where live words a line differently,
 osrsreboxed-db's `capture-sources.json` lays the capture's wording over the Wiki. Checked by
 `server/tests/family-crest-capture.test.cjs` (real Player, packets, plugins, cache and map),
-`family-crest-perfect-gold.test.cjs` and the Family Crest cases in `quest-plugins.test.cjs`.
+`family-crest-parity.test.cjs` (the public recordings), `family-crest-perfect-gold.test.cjs` and the Family Crest cases in `quest-plugins.test.cjs`.
 
 ## Stage (varp 148 `crestquest`)
 
@@ -57,6 +70,10 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
   multi-NPCs, Avan 4983 (shown as 385 "Man", then 386/387 "Avan"), Caleb 4986 (4317/5433) and Johnathon
   4988 (5443/5445); every line of theirs has the multi-NPC as its head and the shown form's name ("Man"
   until Avan's quest talk ends).
+- **Chat animations** (`plugins/quests/data/family-crest-chatheads.json`): 92 lines carry the animation the recordings send with
+  them, and the recordings agree on every one. Seven of them are the talk after the quest that asks Dimintheis for another (7c04cf0c 3714-3747). The rest
+  (Johnathon's questions, the talks between steps, the lost pieces, Dimintheis's "Other" and lost gauntlets, the sons' imbues) are
+  in no public recording and keep the default.
 - **Boxes.** The fish exchange, Johnathon's sweat, the murmur after the quest and Family Pest's smells are
   messageboxes (229); the jewellery is an objectbox_double (11) with the perfect ring and necklace; the crest
   hand-in, the imbues and Dimintheis's returned pair are objectboxes (193) with the item.
@@ -76,13 +93,15 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
   leaves out the question just asked.
 - **Chronozon** (2441-2474, 2864-2893): every Blast spell cast at him says "Chronozon weakens..." on the
   cast's own tick, repeats included; a Blast that splashes or hits 0 says nothing and doesn't count (Wiki: he
-  has to be hit for actual damage; every recorded cast did damage). Short of all four, the hit that empties his health bar is followed by
+  has to be hit for actual damage; every recorded cast did damage). A splash says nothing (5ed5d2d9 6194, e36febb5 5432, 5437). Short of all four, the hit that empties his health bar is followed by
   "Chronozon regenerates..." the next tick and full health (2477 -> 2478). The Wiki: he dies once each of
   the four Blast spells has hit him.
 - **His fall**: `demon_death_greater` and `black_demon_death` (398) the tick after the last hit, Johnathon's piece on his tile
   on that same tick, and six ticks later he goes and leaves his vile ashes (rsprox.com 8a4df274 ticks 2828-2835, 4e067f43
-  4295-4302, 969d5633 10368-10375). The piece is the killer's for good and lies for 200 ticks. **Ours:** the Blasts count for the
-  life of his they hit.
+  4295-4302, 969d5633 10368-10375, 5ed5d2d9 6325-6332). The piece is the killer's for good and lies for 200 ticks. **Ours:** the
+  Blasts count for the life of his they hit. The Wiki (Trivia) has a player who has defeated him once need none to kill him
+  again; no public recording shows it, and here each life needs all four. Whether the Blasts from before he regenerates still
+  count after it is in none either (both players cast all four again); here they do.
 - **The Witchaven Dungeon** (1210-1356): "This door is locked." from a door the levers keep shut; a lever pull
   is `macro_lever_switch_up`/`_down`, synth 2400, the lever's other loc and "The lever is now up."/"down.".
   The player faces the lever on the tick after the click and it turns on the next, on its tile already (rsprox.com 8a4df274 ticks

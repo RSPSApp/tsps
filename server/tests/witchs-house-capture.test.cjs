@@ -99,9 +99,11 @@ test("the start: varp 226, the message and the player's answer on one tick, with
   assert.match(texts(f, from)[0], /^You've started a new quest: .*Witch's House/);
   await goOn(f); go(f);
   assert.equal(box(f), "Thanks, mister!");
+  assert.deepEqual(heads(f), [567, 554, 613, 588, 567]);
   await goOn(f); go(f);
   assert.equal(box(f), null);
   await talkToBoy(f);
   await talkUntil(f, "Well, it's in the shed in that garden.");
+  assert.deepEqual(heads(f).slice(5), [554, 610, 614], "b02 t6040-6046, 4df t1078-1084");
   assert.equal(says(f, "new quest").length, 1, "said once");
 });

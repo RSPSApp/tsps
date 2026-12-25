@@ -227,6 +227,8 @@ module.exports = function registerWitchsHouseQuest(api) {
     { 44: "Although am considering", 45: "Lucy as it reminds me of", 46: "my mother!" },
   ];
 
+  const NOT_YET_HEAD = 610; // chatsad1
+
   const START_HOOK = "quest:witch-s-house:start";
   const COMPLETE_ACTION_ID = "uyv8q6";
 
@@ -323,6 +325,11 @@ module.exports = function registerWitchsHouseQuest(api) {
       return (player?.getSkillManager?.().getCombatLevel?.() ?? 10) < 10;
     }
     return null;
+  }
+
+  /** "Not yet." has a head of its own here (rsprox.com b02447e6 t6043); the shared table has another quest's. */
+  function handleLine(event) {
+    if (event.npcId === BOY_NPC_ID && event.step?.player === "Not yet.") event.expression = NOT_YET_HEAD;
   }
 
   /** The stage and the message come with "Ok, I'll see what I can do." (rsprox.com bbe608fb t327). */
@@ -1034,6 +1041,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   api.registerArea(new WitchsGarden());
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleDoorToggle);

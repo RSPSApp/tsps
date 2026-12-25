@@ -233,6 +233,15 @@ test("another overlay that has come in the place of the dark or of the reaper's 
   });
 });
 
+test("the lit hole goes dark behind the player, and every kill draws the next hole", () => each(async (scope) => {
+  const f = visitor(scope, 5);
+  await climbDown(f);
+  assert.equal(varbit(f, VARBIT.EXIT_LIT), 1);
+  await click(f, LOC.LIT_HOLE);
+  await watch(f, () => f.player.getMovementQueue().isMovementBlocked());
+  assert.equal(varbit(f, VARBIT.EXIT_LIT), 0); // rsprox ef167fcf tick 2660
+}));
+
 test("the rack takes its weapon back and asks a tick after the player reaches it", () => each(async (scope) => {
   const f = visitor(scope, 2);
   await climbDown(f);

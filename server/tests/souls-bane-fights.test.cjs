@@ -122,3 +122,25 @@ test("an illusion goes the tick after its eighth hit", async (t) => {
   assert.ok(p.messages.includes("That monster wasn't even real!")); // rsprox ef167fcf ticks 2761-2762
   assert.equal(illusion.getHitpoints(), 0);
 });
+
+test("a reaper strikes the tick after it appears", async (t) => {
+  // rsprox ef167fcf ticks 2366-2368: it appears, strikes, and the hit lands as the light comes back.
+  const p = await inRoom(t, 4);
+  await W.send(p, { type: "dialogue_continue", widgetId: (217 << 16) | 5, childIndex: -1 });
+  W.tick(2);
+  const hole = 13891 + varbit(p, 2012), at = p.getLocation();
+  for (let x = at.getX() - 40; x <= at.getX() + 40; x++) {
+    for (let y = at.getY() - 40; y <= at.getY() + 40; y++) {
+      if (MapObjects.getPrivateArea(p, hole, new core.Location(x, y, 0))) await W.send(p, { type: "object_option", id: hole, x, y, clickType: 1 });
+    }
+  }
+  assert.ok(W.until(() => alive(p, 1066).length === 1, 60));
+  const [reaper] = alive(p, 1066);
+  assert.ok(W.until(() => log.some(([, kind, id]) => kind === "hit" && id === 1066), 10));
+  const struck = log.find(([, kind, id, animation]) => kind === "anim" && id === 1066 && animation === 3812)[0];
+  // Beside the player at once, or a step or two from where the player looked in (00053d5d ticks 1220-1224).
+  const [x, y] = reaper.born.tile, [px, py] = source(p, p.getLocation());
+  const beside = Math.max(x - px, px - x - 1, 0) + Math.max(y - py, py - y - 1, 0) === 1;
+  assert.ok(beside ? struck - reaper.born.tick === 1 : struck - reaper.born.tick <= 5, `${struck - reaper.born.tick}`);
+  assert.equal(log.find(([, kind, id]) => kind === "hit" && id === 1066)[0] - struck, 1);
+});

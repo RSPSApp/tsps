@@ -118,14 +118,15 @@ function createFearRoom(api, ctx) {
     }
     yield 3;
     S.setVarbit(player, VARBIT.FEAR_REAPER_UP, 1);
-    run.reaper = S.monster(run, NPC.REAPER, HOLES[hole], { kind: "reaper" });
+    run.reaper = S.monster(run, NPC.REAPER, HOLES[hole], { kind: "reaper" }, { wanderRadius: 0 });
+    const { reaper } = run;
+    if (reaper) S.Scenes.later(run.scene, 1, () => reaper.getCombat().attack(player)); // it strikes the next tick, in the dark
     S.overlay(player, FACES);
     S.sound(player, SOUND.SCARE);
     yield 2;
     S.closeOverlay(player);
     S.lock(run, false);
     run.held = false;
-    run.reaper?.getCombat().attack(player);
   }
 
   function killed(run) {
@@ -135,9 +136,9 @@ function createFearRoom(api, ctx) {
     if (ctx.stage(player) !== STAGE.FEAR) return;
     run.reapers += 1;
     S.setVarbit(player, VARBIT.FEAR_KILLS, run.reapers);
+    S.setVarbit(player, VARBIT.FEAR_LAST_HOLE, run.hole);
+    hide(run, (run.hole + 1 + Misc.getRandom(HOLES.length - 2)) % HOLES.length);
     if (run.reapers < REAPERS) {
-      S.setVarbit(player, VARBIT.FEAR_LAST_HOLE, run.hole);
-      hide(run, (run.hole + 1 + Misc.getRandom(HOLES.length - 2)) % HOLES.length);
       player.forceChat(AFTER_KILL[run.reapers - 1]);
       return;
     }
@@ -190,7 +191,10 @@ function createFearRoom(api, ctx) {
     const run = S.runOf(player);
     if (!run || S.busy(run) || ctx.stage(player) < STAGE.FEAR_DONE) return;
     if (ctx.owesCutscene(player)) S.play(run, flashback(run));
-    else ctx.confusion.intro(run);
+    else {
+      S.setVarbit(player, VARBIT.FEAR_EXIT_LIT, 0);
+      ctx.confusion.intro(run);
+    }
   }
 
   return { intro, resume, lookInside, killed, takeHole };

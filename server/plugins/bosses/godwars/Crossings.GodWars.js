@@ -2,11 +2,13 @@
 
 /**
  * The ways into the four strongholds, as captured (ticks from arrival), with the Wiki's 70 level
- * requirements:
+ * requirements: the real level for Strength, Ranged and Agility ("cannot be boosted"), the current
+ * one for Hitpoints (Ice bridge: boostable).
  *
  * - Bandos: the big door. Strength and a hammer bang the gong (godwars_hammer_gong_hammer), the
  *   door opens at +3 and the player steps through. Wiki (God Wars Dungeon): warhammers, the elder
- *   maul and the Imcando hammer work too; the cache has a godwars_hammer_gong_* for each.
+ *   maul and the Imcando hammer work too; the cache has a godwars_hammer_gong_* for each but
+ *   Statius's warhammer, which doesn't work here.
  * - Armadyl: the pillar. A crossbow with a mithril grapple fires at +1 (dorgesh_xbow_swing, the
  *   grapple spot and the pillar's swing), two exact-moves at +4 and +5 cross the gap.
  * - Saradomin: the two rocks. Tie-rope spends a rope and keeps the rope there for good (varbits
@@ -20,8 +22,8 @@ const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 const MithGrapple = require("../../skills/agility/MithGrapple.Agility");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
-function level(player, skill) {
-  return player.getSkillManager().getCurrentLevel(Common.core.Skill[skill]);
+function realLevel(player, skill) {
+  return player.getSkillManager().getMaxLevel(Common.core.Skill[skill]);
 }
 
 function weaponName(player) {
@@ -49,7 +51,7 @@ function bangGong({ player }) {
     ObstacleRunner.run({ player }, [{ walk: [door.east.slice(0, 2)] }]);
     return true;
   }
-  if (level(player, "STRENGTH") < door.strength) {
+  if (realLevel(player, "STRENGTH") < door.strength) {
     player.sendMessage(`You need a Strength level of ${door.strength} to bang the gong.`);
     return true;
   }
@@ -78,7 +80,7 @@ function grapple(event) {
     player.sendMessage("You need a mithril grapple-tipped bolt with a rope to do that.");
     return true;
   }
-  if (level(player, "RANGED") < pillar.ranged) {
+  if (realLevel(player, "RANGED") < pillar.ranged) {
     player.sendMessage(`You need a Ranged level of ${pillar.ranged} to cross here.`);
     return true;
   }
@@ -112,7 +114,7 @@ function tieRope({ player, objectId }) {
   if (!rope) return false;
   const { crossings } = Common.data;
   if (player.getAttribute(Common.ropeAttribute(rope.varbit)) === true) return climbDownRope({ player, objectId });
-  if (level(player, "AGILITY") < crossings.ropeAgility && !agilityWaived(Common.core, player)) {
+  if (realLevel(player, "AGILITY") < crossings.ropeAgility && !agilityWaived(Common.core, player)) {
     player.sendMessage(`You need an Agility level of ${crossings.ropeAgility} to climb down here.`);
     return true;
   }
@@ -144,7 +146,7 @@ function climbDownRope({ player, objectId }) {
 function swim({ player }) {
   const bridge = Common.data.crossings.zamorakBridge;
   if (ObstacleRunner.isBusy(player)) return true;
-  if (level(player, "HITPOINTS") < bridge.hitpoints) {
+  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.HITPOINTS) < bridge.hitpoints) {
     player.sendMessage(`You need a Hitpoints level of ${bridge.hitpoints} to swim across.`);
     return true;
   }

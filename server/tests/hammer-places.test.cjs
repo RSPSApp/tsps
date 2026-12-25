@@ -1,7 +1,9 @@
 // Run after `yarn build`: node --test tests/hammer-places.test.cjs
 // The places that take the Imcando hammer in either hand or in the pack as they take a hammer: a Tempoross mast, a Pest
-// Control barricade, the gong of Bandos' big door, and the crabs and storage units of the Chambers of Xeric. A whole
-// world: every plugin loaded, a real Player, the native client packets and World.process ticks.
+// Control barricade, the gong of Bandos' big door, and the crabs and storage units of the Chambers of Xeric. Also what else
+// swings there (warhammers, mauls, blunt weapons), each with its animation, and two of the places' other Wiki rules: the
+// strongholds' levels can't be boosted, and a repair at Tempoross trains Construction only for the owner of a house.
+// A whole world: every plugin loaded, a real Player, the native client packets and World.process ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -20,6 +22,8 @@ const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
 const { Raid } = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
 const { Party } = require("../plugins/minigames/cox/Parties.ChambersOfXeric");
 const Storage = require("../plugins/minigames/cox/Storage.ChambersOfXeric");
+const CoxShared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+const Tempoross = require("../plugins/minigames/tempoross/Shared.Tempoross");
 
 const plain = (text) => String([text].flat().join(" ")).replace(/<br>/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 const BUILD_MENU = 458;
@@ -80,11 +84,12 @@ function actor(t, at) {
       p.moveTo(new core.Location(location.getX(), location.getY(), location.getZ()));
       p.needsPlacement = false;
     },
-    /** The player has only these: `pack` in the inventory, `weapon` and `shield` worn. */
-    holds({ pack = [], weapon, shield }) {
+    /** The player has only these: `pack` in the inventory, `weapon`, `shield` and `ammunition` worn. */
+    holds({ pack = [], weapon, shield, ammunition }) {
       p.getInventory().resetItems();
       p.getEquipment().resetItems();
-      for (const [slot, id] of [[core.Equipment.WEAPON_SLOT, weapon], [core.Equipment.SHIELD_SLOT, shield]]) {
+      for (const [slot, id] of [[core.Equipment.WEAPON_SLOT, weapon], [core.Equipment.SHIELD_SLOT, shield],
+        [core.Equipment.AMMUNITION_SLOT, ammunition]]) {
         if (id) p.getEquipment().setItem(slot, new core.Item(id));
       }
       for (const [id, amount = 1] of pack.map((item) => [item].flat())) p.getInventory().adds(id, amount);
@@ -133,7 +138,7 @@ const PLACES = {
     animations: { hammer: 3931, imcando: 8918 },
     refusal: "You'll need a hammer to make any repairs!",
     /** Every repair takes one log. */
-    logs: 3,
+    uses: () => ({ id: I.LOGS, has: 3, takes: 1 }),
     async open(t) {
       const boat = PestControl._test.BOATS.find((each) => each.key === "novice");
       const f = actor(t, [boat.waitingLocation.getX(), boat.waitingLocation.getY(), 0]);
@@ -159,7 +164,7 @@ const PLACES = {
     },
   },
   "a Jewelled Crab": {
-    animations: { hammer: 1755, imcando: 1755 },
+    animations: { hammer: 1755, imcando: 8915 },
     refusal: "You don't have a suitable weapon equipped for hammering the crab.",
     async open(t) {
       const { f, raid } = raidOf(t);
@@ -168,6 +173,7 @@ const PLACES = {
       return { f, ready() {
         crab.setNpcTransformationId(7576);
         crab.getMovementQueue().setBlockMovement(true);
+        f.p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 90);
         const at = crab.getLocation();
         f.beside(new core.Location(at.getX() + 1, at.getY(), at.getZ()));
       }, click: () => f.send({ type: "npc_option", index: crab.getIndex(), clickType: option }, 1),
@@ -175,19 +181,30 @@ const PLACES = {
     },
   },
   "a storage unit in the Chambers of Xeric": {
-    animations: { hammer: null, imcando: null },
+    animations: { hammer: 3676, imcando: 8912 },
     refusal: "You need a hammer to build anything here.",
+    /** The small unit takes two planks. */
+    uses: () => ({ id: I.MALLIGNUM_ROOT_PLANK, has: 3, takes: 2 }),
     async open(t) {
       const { f, raid } = raidOf(t);
-      const [unit] = Storage.findUnits(raid);
+      raid.storageUnits = Storage.findUnits(raid);
       return { f, ready() {
-        f.p.getPacketSender().sendInterfaceRemoval();
-        const at = unit.getLocation();
+        raid.storageTier = 0;
+        raid.storageUnits = raid.storageUnits.map((unit) => CoxShared.replaceObject(raid.map, unit, 29769));
+        const at = raid.storageUnits[0].getLocation();
         f.beside(new core.Location(at.getX(), at.getY() - 1, at.getZ()));
-      }, click: () => f.send(objectOption(unit, "Build"), 2), done: () => f.p.getInterfaceId() === BUILD_MENU };
+      }, async click() {
+        await f.send(objectOption(raid.storageUnits[0], "Build"), 2);
+        // The menu's first row is the small unit; it stands two ticks after the choice.
+        if (f.p.getInterfaceId() === BUILD_MENU) await f.send({ type: "dialogue_continue", widgetId: (BUILD_MENU << 16) | 2, childIndex: 1 }, 4);
+      }, done: () => raid.storageTier === 1 && raid.storageUnits[0].getId() === 29770 };
     },
   },
 };
+
+/** Every swing of the five places, by any tool: exactly the right one plays. */
+const SWINGS = new Set([1755, 8915, 3676, 8912, 7049, 9351, 10046, 11127, 11128, 3931, 8918, 7214, 8949, 7215, 9352, 10047, 11129, 11130,
+  7619, 7620, 7621, 7622, 7623, 7624, 7625, 7626]);
 
 /** A started solo Challenge Mode raid, whose layout always has the crab room. */
 function raidOf(t) {
@@ -205,7 +222,8 @@ function raidOf(t) {
 for (const [name, place] of Object.entries(PLACES)) {
   test(`${name} takes the Imcando hammer in either hand or in the pack, and still asks for a hammer`, async (t) => {
     const { f, ready, click, done } = await place.open(t);
-    const also = place.logs ? [[I.LOGS, place.logs]] : [];
+    const uses = place.uses?.();
+    const also = uses ? Array(uses.has).fill(uses.id) : [];
     const { hammer, imcando } = place.animations;
     for (const [how, held, animation] of [
       ["a hammer in the pack", { pack: [I.HAMMER] }, hammer],
@@ -221,8 +239,8 @@ for (const [name, place] of Object.entries(PLACES)) {
       await click();
       assert.equal(done(), true, `${how}: done; said ${f.messages}`);
       assert.ok(!f.messages.includes(place.refusal), `${how}: no refusal`);
-      if (animation) assert.ok(f.animations.includes(animation), `${how}: animation ${animation} in ${f.animations}`);
-      if (place.logs) pack[I.LOGS]--;
+      assert.deepEqual(f.animations.filter((id) => SWINGS.has(id)), [animation], `${how}: its animation, of ${f.animations}`);
+      if (uses) pack[uses.id] -= uses.takes;
       assert.deepEqual(f.all(), [pack, worn], `${how}: the hammer stays`);
     }
     for (const [how, held] of [["nothing", {}], ["a noted hammer", { pack: [I.HAMMER + 1] }], ["a broken Imcando hammer", { pack: [25633] }]]) {
@@ -232,7 +250,7 @@ for (const [name, place] of Object.entries(PLACES)) {
       await click();
       assert.equal(done(), false, `${how}: refused`);
       assert.deepEqual(f.messages.filter((line) => line === place.refusal), [place.refusal], `${how}: ${f.messages}`);
-      assert.ok(![hammer, imcando].some((id) => f.animations.includes(id)), `${how}: no animation`);
+      assert.deepEqual(f.animations.filter((id) => SWINGS.has(id)), [], `${how}: no animation`);
       assert.deepEqual(f.all(), had, `${how}: nothing used up`);
       f.p.getPacketSender().sendInterfaceRemoval();
     }
@@ -258,17 +276,114 @@ test("every warhammer and the elder maul bang the gong, wielded or in the pack, 
       assert.deepEqual(f.all(), had, `${name} stays`);
     }
   }
-  for (const held of [{ pack: [I.RUNE_WARHAMMER + 1] }, { weapon: I.RUNE_SCIMITAR }]) {
+  // Ours: Statius's warhammer is refused, as the cache has no gong animation for it.
+  for (const held of [{ pack: [I.RUNE_WARHAMMER + 1] }, { weapon: I.RUNE_SCIMITAR }, { weapon: I.STATIUSS_WARHAMMER }]) {
     f.holds(held);
     ready();
     await click();
     assert.equal(done(), false);
     assert.deepEqual(f.messages, ["You need a hammer to bang the gong."]);
   }
-  f.p.getSkillManager().setLevel(core.Skill.STRENGTH, 69);
-  f.holds({ weapon: I.DRAGON_WARHAMMER });
-  ready();
-  await click();
-  assert.equal(done(), false);
-  assert.deepEqual(f.messages, ["You need a Strength level of 70 to bang the gong."]);
+});
+
+test("a storage unit goes up with the dragon warhammer or the elder maul, wielded or in the pack, each with its own animation", async (t) => {
+  const { f, ready, click, done } = await PLACES["a storage unit in the Chambers of Xeric"].open(t);
+  const planks = [I.MALLIGNUM_ROOT_PLANK, I.MALLIGNUM_ROOT_PLANK];
+  const builds = async (held, animation, how) => {
+    f.holds({ ...held, pack: [...held.pack ?? [], ...planks] });
+    ready();
+    const xp = f.p.getSkillManager().getExperience(core.Skill.CONSTRUCTION);
+    await click();
+    assert.equal(done(), true, `${how}: built; said ${f.messages}`);
+    assert.deepEqual(f.animations.filter((id) => SWINGS.has(id)), [animation], how);
+    assert.equal(f.p.getInventory().getAmount(I.MALLIGNUM_ROOT_PLANK), 0, `${how}: the planks are used`);
+    assert.ok(f.p.getSkillManager().getExperience(core.Skill.CONSTRUCTION) > xp, `${how}: Construction experience`);
+  };
+  for (const [id, animation] of [[I.DRAGON_WARHAMMER, 7049], [26710, 9351], [28035, 10046], [I.ELDER_MAUL, 11127], [27100, 11128]]) {
+    const { name } = CacheDefinitions.getItem(id);
+    await builds({ weapon: id }, animation, `${name} wielded`);
+    await builds({ pack: [id] }, animation, `${name} in the pack`);
+    await builds({ weapon: id, pack: [I.IMCANDO_HAMMER] }, animation, `${name} wielded, the Imcando hammer in the pack`);
+    await builds({ pack: [id, I.IMCANDO_HAMMER] }, 8912, `${name} and the Imcando hammer in the pack`);
+    await builds({ pack: [id, I.HAMMER] }, 3676, `${name} and a hammer in the pack`);
+  }
+});
+
+test("a Jewelled Crab is smashed with any blunt weapon that has a crush bonus, and with the Wiki's own examples", async (t) => {
+  const { f, ready, click, done } = await PLACES["a Jewelled Crab"].open(t);
+  const smash = async (held) => {
+    f.holds(held);
+    ready();
+    await click();
+    return [done(), f.animations.filter((id) => SWINGS.has(id)), f.messages.filter((line) => line === PLACES["a Jewelled Crab"].refusal).length];
+  };
+  for (const id of [
+    // Blunt with a crush bonus.
+    I.TZHAAR_KET_OM, I.TZHAAR_KET_OM_T_, I.TZHAAR_KET_EM, I.HILL_GIANT_CLUB, I.BARRONITE_MACE, I.ROLLING_PIN, I.BONE_CLUB, I.RUNE_WARHAMMER,
+    // The Wiki's examples.
+    I.DRAGON_WARHAMMER, I.ELDER_MAUL, I.ABYSSAL_BLUDGEON, I.CURSED_GOBLIN_HAMMER, I.TORAGS_HAMMERS, I.GRANITE_MAUL, I.GRANITE_HAMMER,
+    I.FRYING_PAN, I.MEAT_TENDERISER,
+  ]) {
+    const { name } = CacheDefinitions.getItem(id);
+    assert.deepEqual(await smash({ weapon: id }), [true, [1755], 0], name);
+    assert.deepEqual(await smash({ weapon: id, pack: [I.IMCANDO_HAMMER] }), [true, [1755], 0], `${name}, the Imcando hammer in the pack`);
+    assert.deepEqual(await smash({ pack: [id] }), [false, [], 1], `${name} in the pack`);
+  }
+  // Blunt without a crush bonus, a crush bonus without being blunt, and neither.
+  for (const id of [I.RUBBER_CHICKEN, I.DRAGON_MACE, I.RUNE_SCIMITAR]) {
+    assert.deepEqual(await smash({ weapon: id }), [false, [], 1], CacheDefinitions.getItem(id).name);
+  }
+});
+
+test("a stronghold asks for the real level 70 in Strength, Ranged and Agility, and for the current one in Hitpoints", async (t) => {
+  const f = actor(t, [2852, 5333, 2]);
+  const click = async (id, at, from) => {
+    core.RegionManager.loadMapFiles(...from);
+    f.beside(new core.Location(...from, 2));
+    await f.send({ type: "object_option", id, x: at[0], y: at[1], clickType: 1 }, 12);
+  };
+  for (const [skill, held, id, at, from, refusal, through] of [
+    ["STRENGTH", { pack: [I.HAMMER] }, 26461, [2851, 5333], [2852, 5333], "You need a Strength level of 70 to bang the gong.",
+      () => f.p.getLocation().getX() <= 2850],
+    ["RANGED", { weapon: I.RUNE_CROSSBOW, ammunition: I.MITH_GRAPPLE_2 }, 26380, [2871, 5270], [2872, 5269], "You need a Ranged level of 70 to cross here.",
+      () => f.p.getLocation().getY() >= 5279],
+    ["AGILITY", { pack: [I.ROPE] }, 26561, [2913, 5300], [2912, 5300], "You need an Agility level of 70 to climb down here.",
+      () => f.p.getInventory().getAmount(I.ROPE) === 0],
+  ]) {
+    for (const [real, current, allowed] of [[69, 90, false], [70, 60, true]]) {
+      f.p.getSkillManager().setLevel(core.Skill[skill], real);
+      f.p.getSkillManager().setCurrentLevels(core.Skill[skill], current);
+      f.holds(held);
+      await click(id, at, from);
+      assert.equal(through(), allowed, `${skill} ${current}/${real}: said ${f.messages}`);
+      assert.equal(f.messages.includes(refusal), !allowed, `${skill} ${current}/${real}: ${f.messages}`);
+    }
+  }
+  for (const [real, current, allowed] of [[69, 80, true], [70, 60, false]]) {
+    f.p.getSkillManager().setLevel(core.Skill.HITPOINTS, real);
+    f.p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, current);
+    f.holds({});
+    await click(26518, [2885, 5333], [2885, 5332]);
+    assert.equal(f.p.getLocation().getY() >= 5345, allowed, `HITPOINTS ${current}/${real}: said ${f.messages}`);
+    assert.equal(f.messages.includes("You need a Hitpoints level of 70 to swim across."), !allowed);
+  }
+});
+
+test("a repair at Tempoross trains Construction only for the owner of a house, and scores for everyone", async (t) => {
+  const { f, ready, click, done } = await PLACES["a Tempoross mast"].open(t);
+  const owns = () => { const request = { player: f.p }; PM.emitCustomEvent("construction:owns-house", request); return request.owns; };
+  const repair = async () => {
+    f.holds({ pack: [I.HAMMER] });
+    ready();
+    const xp = f.p.getSkillManager().getExperience(core.Skill.CONSTRUCTION), points = Tempoross.points(f.p);
+    await click();
+    assert.equal(done(), true, `repaired; said ${f.messages}`);
+    assert.ok(f.messages.includes("You repair the mast."));
+    return [f.p.getSkillManager().getExperience(core.Skill.CONSTRUCTION) - xp, Tempoross.points(f.p) - points];
+  };
+  assert.equal(owns(), false, "a new player has no house");
+  assert.deepEqual(await repair(), [0, 40]);
+  PM.emitCustomEvent("construction:grant-house", { player: f.p });
+  assert.equal(owns(), true);
+  assert.deepEqual(await repair(), [4 * 90, 40]);
 });

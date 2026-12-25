@@ -12,7 +12,7 @@
  * washes over you." (+10 points). Repair: `human_poh_build`, sound 938, "You repair the mast."
  * and without a hammer the mesbox "You need a hammer to repair the mast.".
  * Wiki: a rope or the full spirit angler outfit tethers; each site breaks 15-25% of waves,
- * scaling with the storm; repairing gives 40 points and 4 x Construction level XP.
+ * scaling with the storm; repairing gives 40 points and 4 x Construction level XP, the XP only to the owner of a house.
  */
 
 const Shared = require("./Shared.Tempoross");
@@ -125,7 +125,7 @@ class Tethers {
     Shared.spam(player, `You repair the ${site.data.kind}.`);
     this.fight.addPoints(player, DATA.points.repair);
     CombatAchievements.repaired(player);
-    Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));
+    if (Shared.ownsHouse(player)) Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));
   }
 }
 

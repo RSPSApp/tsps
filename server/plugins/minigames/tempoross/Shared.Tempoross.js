@@ -324,6 +324,13 @@ function addXp(player, skill, amount) {
   player.getSkillManager().addExperiences(core().Skill[skill], amount);
 }
 
+/** Asks Construction. Wiki (Mast, 29 March 2021): a repair pays no Construction experience without a house. */
+function ownsHouse(player) {
+  const request = { player, owns: true };
+  api()?.emitCustomEvent?.("construction:owns-house", request);
+  return request.owns !== false;
+}
+
 function points(player) {
   return player.getPacketSender().getVarbit(VARBIT.POINTS);
 }
@@ -387,5 +394,5 @@ module.exports = {
   NPC, SPOT_IDS, LOC, ITEM, FISH, LOSABLE, VARBIT, VARP, INTERFACE, LOBBY_HUD, SCRIPT, ANIM, GFX, SOUND, JINGLE, MUSIC,
   OVERLAY_HUD_UID, OVERLAY_ATMOSPHERE_UID, CHUNK, RED, CYAN, PINK,
   loc, inBox, randomInt, pick, later, repeat, statement, doubleItemStatement, npcSays, fade, animate, makeGraphic, graphic, hasItem, baseLevel, addXp,
-  points, permits, xpBase, startAction, stopAction, actionOf, spam,
+  ownsHouse, points, permits, xpBase, startAction, stopAction, actionOf, spam,
 };

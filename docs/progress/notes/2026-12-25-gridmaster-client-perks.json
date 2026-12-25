@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-25, branch fix/10018-gridmaster-relics-client: a Grid Master character's claimed perks are sent to the client the way 217 rev 234 recordings do, so its own screens know them: Golden God's alchemy is no longer greyed out without runes (https://github.com/RSPSApp/tsps/issues/10018), and the same goes for the other perks the client checks, such as Grimoire and Specialist. Details: server/docs/gridmaster.md; tests: server/tests/gridmaster-play.test.cjs."
+}

@@ -174,7 +174,9 @@ test("a new character starts without the kit, with quests and the client's featu
   assert.equal(player.items.length, 0);
   const quests = hooks.emitted.find((entry) => entry.name === "league:complete-quests").payload;
   assert.equal(quests.items, false);
-  assert.equal(varp(player, "feature_flags_cached") & 8, 8);
+  assert.equal(varp(player, "feature_flags_cached"), 15);
+  assert.equal(varp(player, "event_league_relics"), 5737);
+  assert.equal(varp(player, "event_rewards_temp_9"), 0, "no perk claimed yet");
   assert.equal(varp(player, "event_points_completed"), 0);
   assert.equal(varbit(player, "bingo_initial_setup_done"), 1);
 });
@@ -476,6 +478,51 @@ test("one of the three tool relics cannot be taken twice", () => {
   assert.match(player.shown.at(-1)[0]?.text ?? JSON.stringify(player.shown.at(-1)), /already have/);
   assert.equal(Grid.claim(player, toolSlots[1], 1), true);
   assert.equal(Grid.claim(player, toolSlots[2], 2), true);
+});
+
+/** What the client's script 8284 answers for a relic's struct (enum event_league_relics, then script 8291's varp and bit). */
+function clientPerk(player, name) {
+  const { relic } = grid.slots.flat().find((reward) => reward?.name === name);
+  if ((varp(player, "feature_flags_cached") & 1) === 0) return false;
+  const bit = CacheDefinitions.getEnumValues(varp(player, "event_league_relics")).get(relic);
+  return ((varp(player, `event_rewards_temp_${9 + Math.floor(bit / 32)}`) >>> (bit % 32)) & 1) === 1;
+}
+const claimNamed = (player, name) => {
+  const slot = grid.slots.findIndex((choices) => choices?.some((reward) => reward.name === name));
+  assert.equal(Grid.claim(player, slot, grid.slots[slot].findIndex((reward) => reward.name === name)), true, name);
+};
+
+test("a claimed perk is active in the client's own scripts, so Golden God's alchemy isn't greyed out (#10018)", () => {
+  const player = makePlayer();
+  nearBank = true;
+  for (let id = 0; id < grid.tiles.length; id++) finish(player, id);
+  assert.equal(clientPerk(player, "Golden God"), false);
+  claimNamed(player, "Golden God");
+  assert.equal(clientPerk(player, "Golden God"), true);
+  assert.equal(clientPerk(player, "Grimoire"), false, "only the claimed one");
+  // The bits of three claims in rsprox 3275: Fairy's Flight 1 -> 129, Minimum Potential -> 65665, the axe's Lumberjack -> 65667.
+  const recorded = makePlayer();
+  for (let id = 0; id < grid.tiles.length; id++) finish(recorded, id);
+  const seen = [];
+  const tools = grid.slots.flatMap((choices, slot) => (choices?.[0]?.name === "Power Miner" ? [slot] : []));
+  Grid.claim(recorded, tools[0], 0);
+  seen.push(varp(recorded, "event_rewards_temp_9"));
+  for (const name of ["Fairy's Flight", "Minimum Potential"]) { claimNamed(recorded, name); seen.push(varp(recorded, "event_rewards_temp_9")); }
+  Grid.claim(recorded, tools[1], 1);
+  seen.push(varp(recorded, "event_rewards_temp_9"));
+  assert.deepEqual(seen, [1, 129, 65665, 65667]);
+});
+
+test("a finished grid sends the recorded perk flags", () => {
+  const player = makePlayer();
+  nearBank = true;
+  for (let id = 0; id < grid.tiles.length; id++) finish(player, id);
+  let tool = 0;
+  grid.slots.forEach((choices, slot) => {
+    if (choices?.some((reward) => reward?.relic)) assert.equal(Grid.claim(player, slot, choices[0].name === "Power Miner" ? tool++ : choices.findIndex((reward) => reward.relic)), true, choices[0].name);
+  });
+  assert.equal(varp(player, "event_rewards_temp_9"), 33546175, "rsprox 787, 820 and 197 others");
+  assert.equal(varp(player, "event_rewards_temp_10"), 0);
 });
 
 test("a claimed quest completes without item rewards, as live", () => {

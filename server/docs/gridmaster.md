@@ -28,6 +28,13 @@ account's Grid Master character, saved apart from its other characters. `::grid`
   task's completion as bit `id % 32` of complete var `id / 32`; script 8280 maps ids 0-51 to the
   progress varbits.
   A tile's id is its place in the grid, 0-48, row by row (script 8142).
+- What the client itself knows of the claimed perks (spellbook, prayer, special attack, rune pouch and
+  Slayer screens ask script 8284): `feature_flags_cached` (4920) bit 0, varp `event_league_relics`
+  (4910) naming the enum that gives each relic struct a bit (5737), and those bits in
+  `event_rewards_temp_9` and `_10` (4908, 4909). All 217 recordings with the varps send 15 and 5737
+  (rev 234); a finished grid is 33546175, every bit but Clue Compass's and Unnatural Selection's,
+  which no reward gives. A claim adds its bit (rsprox 3275 ticks 1414, 2166 and 3617). Bit 1 of the
+  flags shows the Combat Masteries. `Grid.sync` sends them all.
 
 ## What is built
 

@@ -111,6 +111,18 @@ function xpMultiplier(player) {
   return 1 + (Common.DATA.xpBasePercent + extra) / 100;
 }
 
+/** The claimed perks as the client's scripts test them: each relic struct's bit, 32 to a varp. */
+function perkFlags(player) {
+  const { enum: enumId, varps } = Common.DATA.perkFlags;
+  const bitOf = Common.core.CacheDefinitions.getEnumValues(enumId);
+  const values = varps.map(() => 0);
+  for (const reward of claimedRewards(player)) {
+    const bit = reward.relic ? bitOf.get(reward.relic) : undefined;
+    if (bit !== undefined) values[bit >> 5] |= 1 << (bit % 32);
+  }
+  return values;
+}
+
 /** Everything the client's grid scripts read. */
 function variables(saved) {
   const { tiles } = grid();
@@ -125,11 +137,13 @@ function variables(saved) {
 function sync(player) {
   const { CacheDefinitions } = Common.core;
   const sender = player.getPacketSender();
-  const { varp, bit } = Common.DATA.featureFlag;
+  const { featureFlag, perkFlags: perks } = Common.DATA;
   const saved = state(player);
   const values = variables(saved);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_tutorial"), tutorial(player).stage);
-  sender.sendConfig(CacheDefinitions.getVarpId(varp), 1 << bit);
+  sender.sendConfig(CacheDefinitions.getVarpId(featureFlag.varp), featureFlag.value);
+  sender.sendConfig(CacheDefinitions.getVarpId(perks.enumVarp), perks.enum);
+  perkFlags(player).forEach((value, index) => sender.sendConfig(CacheDefinitions.getVarpId(perks.varps[index]), value));
   sender.sendInterfaceFlagsRange(ORB_COMPONENT, 0, 0, FLAG_SCRIPT_TRIGGER);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_initial_setup_done"), 1);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_icon_flash"), saved.flash || tutorial(player).stage === 2 ? 1 : 0);

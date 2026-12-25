@@ -1421,8 +1421,6 @@ module.exports = function registerBiohazardQuest(api) {
     if (passingDoors.has(player)) return false;
     const z = location.getZ?.() ?? location.z;
     if (z !== 0) return false;
-    // Song of the Elves fights for the headquarters in a private copy of the town, with nobody behind its doors.
-    if (player.getPrivateArea?.()) return false;
     const x = location.getX?.() ?? location.x, y = location.getY?.() ?? location.y;
     if (x === HQ_BACK_DOOR.x && y === HQ_BACK_DOOR.y) {
       event.handled = true;

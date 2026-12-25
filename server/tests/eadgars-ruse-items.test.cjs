@@ -229,7 +229,7 @@ test("a parrot lost after Eadgar has seen it is his to give back, once, and with
   const full = player(t, { stage: 50, at: PLACES.EADGAR[0] });
   fill(full);
   await h.talk(full, h.spawn(full, h.core.NpcIdentifiers.EADGAR, PLACES.EADGAR[1]));
-  assert.equal((await play(full))[2], "Eadgar: That's what I thought. Clear some space and take it back.");
+  assert.deepEqual((await play(full)).slice(1), ["player: ...", "Eadgar: That's what I thought. Clear some space and take it back."], "and nothing after it");
   assert.equal(count(full, "DRUNK_PARROT") + dropped(full, "DRUNK_PARROT").length, 0);
 });
 

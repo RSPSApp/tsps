@@ -856,8 +856,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return;
     }
     if (text === HAVE_IT_BACK) {
-      if (freeSlots(player) < 1) event.text = NO_ROOM_FOR_PARROT;
-      else if (!ownsAnywhere(api, player, DRUNK_PARROT)) hand(player, DRUNK_PARROT);
+      if (freeSlots(player) < 1) {
+        event.text = NO_ROOM_FOR_PARROT;
+        event.steps = [{ type: "end" }];
+      } else if (!ownsAnywhere(api, player, DRUNK_PARROT)) hand(player, DRUNK_PARROT);
       return;
     }
     if (text.startsWith("Good work. How about those other items?")) {

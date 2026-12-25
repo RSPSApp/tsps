@@ -1,4 +1,4 @@
 {
   "item": "Quests/Pandemonium",
-  "note": "2026-12-24, branch fix/pandemonium-rsprox-parity: the stage changes three ticks after \"Old Grog departs.\", as he goes in the dark, where it changed with the box. A player who dies, teleports, logs out or gets another dialogue in the box's place before that finds him still there (our own choice; no public recording). Existing task statuses unchanged."
+  "note": "2026-12-24, branch fix/pandemonium-rsprox-parity: the stage changes three ticks after \"Old Grog departs.\", as he goes in the dark, where it changed with the box. A player who dies, teleports or logs out before that finds him still there (our own choice; no public recording). Existing task statuses unchanged."
 }

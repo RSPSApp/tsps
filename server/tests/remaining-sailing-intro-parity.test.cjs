@@ -115,6 +115,8 @@ function setup() {
     sendTypedMessage(type, text, from) { messages.push({ type, text, from }); return sender; },
     sendInterfaceRemoval() { return sender; },
     hasInterruptibleInterface() { return false; },
+    getChatboxGroupId() { return -1; },
+    getChatboxOwner() {},
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
     getAttribute: (key) => attrs.get(key),
@@ -155,7 +157,7 @@ function setup() {
     isNpc: () => false,
     getEquipment: () => ({ getItems: () => [], getAmount: () => 0 }),
     getBanks: () => [],
-    getDialogueManager: () => ({ isActive: () => false, startDialogues() {}, getCurrent() { return null; }, getOwner() {} }),
+    getDialogueManager: () => ({ isActive: () => false, startDialogues() {}, getCurrent() { return null; }, getOwner() {}, reset() {} }),
     getPrivateArea: () => player.__area ?? null,
     setMobileInteraction(target) { player.target = target; },
     setPositionToFace(target) { player.face = target; },
@@ -209,7 +211,12 @@ function setup() {
   };
   const tickOnce = () => {
     tick++;
-    for (const task of [...tasks]) if (!executed.has(task) && task.due <= tick) { executed.add(task); task.run(); }
+    for (const task of [...tasks]) if (!executed.has(task) && task.due <= tick) {
+      if (task.run) { executed.add(task); task.run(); continue; }
+      task.due = tick + 1; // a repeating Task
+      task.execute();
+      if (!task.isRunning()) executed.add(task);
+    }
   };
   const answerPrompt = (label) => {
     const index = lastPrompt.pairs.indexOf(label);
@@ -378,10 +385,9 @@ test('Pandemonium uses the captured varbit stages and the real raft cargo route'
   assert.equal(quest.getStage(h.player), 46);
   assert.equal(h.inventory.get(h.core.ItemIdentifiers.CAPTAINS_LOG) ?? 0, 0, 'the starter log is replaced');
   assert.equal(h.inventory.get(h.core.ItemIdentifiers.CAPTAINS_LOG_2), 1, 'by the full captain\'s log (31986)');
-  const box = {};
-  h.player.getDialogueManager = () => ({ isActive: () => true, getOwner: () => undefined, getCurrent: () => box });
+  inTalk(h);
   h.player.moveTo(new h.core.Location(3050, 2968, 0));
-  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' }).opened(box);
+  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' });
   assert.equal(quest.getStage(h.player), 46, 'Old Grog is still there');
   h.tickOnce(); h.tickOnce(); h.tickOnce();
   assert.equal(quest.getStage(h.player), 48, 'three ticks after the box (rsprox 243 ticks 1838-1841)');
@@ -745,6 +751,16 @@ test('Pandemonium boards the ship and goes to the shipyard in the dark (rsprox 2
   }
 });
 
+/** The player is in one of the quest's talks, whose chatbox is up, until the returned call. */
+function inTalk(h) {
+  let owner = {};
+  const sender = h.player.getPacketSender(), leave = () => { owner = undefined; };
+  h.player.getDialogueManager = () => ({ isActive: () => !!owner, getOwner: () => owner, getCurrent: () => owner, reset: leave });
+  Object.assign(sender, { getChatboxOwner: () => owner, getChatboxGroupId: () => (owner ? 229 : -1),
+    closeChatboxFor: (of) => { if (of === owner) leave(); } });
+  return leave;
+}
+
 test('Pandemonium Old Grog leaves in the dark (rsprox 242, 1002482 ticks 4114-4118)', () => {
   const h = setup();
   const quest = load(h, 'Pandemonium.Quest.js');
@@ -752,10 +768,10 @@ test('Pandemonium Old Grog leaves in the dark (rsprox 242, 1002482 ticks 4114-41
   for (const login of h.hooks.login) login({ player: h.player });
   const grogId = h.core.CacheDefinitions.getNpcId('sailing_intro_grog');
   let gone = null;
-  const fades = watchFades(h), box = {};
-  h.player.getDialogueManager = () => ({ isActive: () => true, getOwner: () => undefined, getCurrent: () => box });
+  const fades = watchFades(h);
+  inTalk(h);
   h.api.removeNpc = (npc) => { if (npc.getId() === grogId) gone = fades.log.length; };
-  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' }).opened(box);
+  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' });
   assert.notEqual(h.varbits.get(6719), 2);
   fades.pass(1);
   assert.equal(h.varbits.get(6719), 2, 'the minimap goes a tick after the fade starts');
@@ -775,16 +791,14 @@ test('Pandemonium Jim\'s camera shots narrow the view, and walking away gives it
     load(h, 'Pandemonium.Quest.js');
     const hidden = [], sender = h.player.getPacketSender();
     sender.sendHideNpcOps = (on) => { hidden.push(on); return sender; };
-    let current = {};
-    h.player.getDialogueManager = () => ({ isActive: () => !!current, getCurrent: () => current });
+    const leave = inTalk(h);
     const board = h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.JUNIOR_JIM_2, stepId: 'VOIS_P', kind: 'message' });
-    board.opened(current);
     for (let i = 0; i < 5; i++) h.tickOnce();
     assert.equal(h.varbits.get(4606), 4, `${ending}: fov_clamp while the box is up`);
     assert.deepEqual(hidden, [true]);
     assert.equal(h.cameras.at(-1)[0], 'look');
     if (ending === 'continue') board.after();
-    current = null;
+    leave();
     h.tickOnce(); h.tickOnce();
     assert.equal(h.varbits.get(4606), 0, ending);
     assert.deepEqual(hidden, [true, false], ending);
@@ -1646,7 +1660,7 @@ test('Pandemonium gangplanks refuse the ship away from Port Sarim', () => {
   const { h, quest } = voyageHarness();
   const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
   const boxes = [];
-  h.player.getDialogueManager = () => ({ isActive: () => false, getCurrent: () => null,
+  h.player.getDialogueManager = () => ({ isActive: () => false, getCurrent: () => null, getOwner() {}, reset() {},
     startDialogues: (builder) => boxes.push(builder.getDialogues().get(0)?.getText?.()) });
   try {
     const ship = underWay(h, quest);

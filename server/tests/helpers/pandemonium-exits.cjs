@@ -43,12 +43,13 @@ async function each(play) {
 }
 
 /** Logged in at `stage`, with what a player there has. */
-function actor(t, { stage = 0, at: tile = SARIM, items = () => [], attributes = {}, raft = stage >= 28, task = stage >= 34 && stage < 44 }) {
-  const f = h.actor(t, { stage, at: tile, items: [I.TINDERBOX, ...items()], done: [], attributes: { "pandemonium:stage-version": 3, ...attributes } });
+function actor(t, { stage = 0, at: tile = SARIM, items = () => [], attributes = {}, raft = stage >= 28, task = stage >= 34 && stage < 44, done = [] }) {
+  const f = h.actor(t, { stage, at: tile, items: [I.TINDERBOX, ...items()], done, attributes: { "pandemonium:stage-version": 3, ...attributes } });
   if (raft) core.Sailing.giveBoat(f.player, "raft", "the_pandemonium");
   if (task) Ports.setSlots(f.player, [{ id: TASK, taken: 0, delivered: 0 }, null, null, null, null]);
   f.view = { hidden: false, moved: false };
   f.opened = [];
+  f.boxes = [];
   openedBy.set(f.player, f.opened);
   let dark = false;
   f.dark = () => dark && f.player.getPacketSender().getSubInterfaceAt(FADE) !== undefined;
@@ -62,6 +63,7 @@ function actor(t, { stage = 0, at: tile = SARIM, items = () => [], attributes = 
   spy("sendCameraMoveTo", () => { f.view.moved = true; });
   spy("sendCameraReset", () => { f.view.moved = false; });
   spy("sendInterface", (id) => f.opened.push(id));
+  spy("sendChatboxInterface", (id) => f.boxes.push(id));
   // The overlay may stay up once it has faded in: its script's last fade says which.
   for (const name of ["sendSubInterface", "mountSubInterface"]) {
     spy(name, (uid, group, type, { postScripts = [] } = {}) => { if (uid === FADE) dark = postScripts[0]?.args[3] === 0; });
@@ -120,13 +122,38 @@ function login(f) {
 }
 
 const OTHER = "Something else has your attention.";
+const COINS = 995;
+/** The kinds of chat something else can open: how, on which interface, and what its Continue or first option sends. The last three close nothing first. */
+const chats = () => ({
+  "another dialogue": [(f) => {
+    f.player.getPacketSender().sendInterfaceRemoval();
+    f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, OTHER)));
+  }, 229, { widgetId: (229 << 16) | 4, childIndex: -1 }],
+  "a lone message box": [(f) => core.StatementDialogue.send(f.player, OTHER), 229, { widgetId: (229 << 16) | 4, childIndex: -1 }],
+  "a lone item box": [(f) => core.ItemStatementDialogue.send(f.player, COINS, OTHER), 193, { widgetId: core.ItemStatementDialogue.UNIVERSE_UID, childIndex: -1 }],
+  "a menu": [(f) => core.MultiChatboxPrompt.showPrompt("PandemoniumTest", f.player, OTHER, ["One", () => {}, "Two", () => {}]), 219,
+    { widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }],
+});
+const KINDS = ["another dialogue", "a lone message box", "a lone item box", "a menu"];
 /** Something else takes the chatbox, as a random event or another plugin's box does. */
-function replaceTalk(f) {
-  f.player.getPacketSender().sendInterfaceRemoval();
-  const box = new core.StatementDialogue(0, OTHER);
-  f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(box));
-  assert.equal(f.player.getDialogueManager().getCurrent(), box);
-  return box;
+function replaceTalk(f, kind = KINDS[0]) {
+  const [open, group, answer] = chats()[kind];
+  open(f);
+  const other = { kind, group, answer, boxes: f.boxes.length, current: f.player.getDialogueManager().getCurrent() };
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, kind);
+  return other;
+}
+/** That chat is still the one up, nothing has been opened over or behind it, and it has no dialogue but its own. */
+function stillUp(f, other, what) {
+  const manager = f.player.getDialogueManager();
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), other.group, `${what}: ${other.kind} is up`);
+  assert.deepEqual(f.boxes.slice(other.boxes), [], `${what}: a box over ${other.kind}`);
+  assert.equal(manager.isActive() ? manager.getCurrent() : undefined, other.kind === KINDS[0] ? other.current : undefined, `${what}: a talk behind ${other.kind}`);
+}
+/** Its Continue, or a pick from its menu, closes it, a tick later at the most. */
+async function answer(f, other) {
+  await send(f, { type: "dialogue_continue", ...other.answer });
+  tick(f);
 }
 
 /** Nothing of the quest is left on a player who is elsewhere; `other`: the unrelated box that stays up. */
@@ -138,10 +165,10 @@ function free(f, what, other) {
     { fov: 0, arrow: 0, minimap: 0, hidden: false, moved: false }, what);
   assert.equal(sender.getSubInterfaceAt(OVERLAY_HUD), undefined, `${what}: the intro HUD`);
   assert.equal(f.dark(), false, `${what}: the dark`);
-  const manager = f.player.getDialogueManager();
-  assert.equal(manager.isActive() ? manager.getCurrent() : undefined, other, `${what}: a talk`);
-  if (other) assert.equal(h.shown(f)?.text, OTHER, what);
-  else assert.equal(h.shown(f), null, what);
+  if (other) return stillUp(f, other, what);
+  assert.equal(f.player.getDialogueManager().isActive(), false, `${what}: a talk`);
+  assert.equal(h.shown(f), null, what);
+  assert.equal(sender.getChatboxGroupId(), -1, `${what}: a chatbox`);
 }
 
 const talkTo = (find) => async (f) => { await h.talk(f, find(f)); };
@@ -162,5 +189,92 @@ const inYard = (stage, then) => async (f) => {
 };
 const yardJim = talkTo((f) => own(f, SHIPYARD_JIM));
 
-module.exports = { h, LUMBRIDGE, PUB, DOCK, SARIM, LEDGER, TASK, CRATE, FOV, MINIMAP, setup, at, near, varbit, own, ship, tick, send, each, actor, state, kept, AWAY, CLICKS, logout, login, replaceTalk, free,
-  talkTo, npcAt, will, dockJim, aboard, steve, grog, inYard, yardJim, OLD_GROG };
+const dark = (f) => varbit(f, MINIMAP) === 2;
+const says = (text) => (f) => h.shown(f)?.who !== "menu" && h.shown(f)?.text?.startsWith(text);
+const packetFor = (f) => {
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  return { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : group === 229 ? 4 : 0), childIndex: -1 };
+};
+/** Reads on until `done`, a tick at a time. */
+async function until(f, done, picks = [], limit = 400) {
+  const left = [...picks];
+  for (let i = 0; i < limit; i++) {
+    if (done(f)) return;
+    await onward(f, left);
+  }
+  assert.fail(`not reached; stage ${h.stage(f)}, "${h.shown(f)?.text}", ${at(f)}`);
+}
+async function onward(f, left = []) {
+  const line = h.shown(f);
+  if (line?.who === "menu") {
+    const pick = left.findIndex((option) => line.text.split("|").includes(option));
+    if (pick < 0) return tick(f);
+    await h.choose(f, left.splice(pick, 1)[0]);
+  } else if (line?.text) await h.continueLine(f);
+  else tick(f);
+}
+/** The last line continued, and no tick after it: what it starts is still to come. */
+const proceed = async (f) => { await send(f, packetFor(f)); };
+/** Reads on until `done`, with no tick after the continue or the pick that brings it. */
+async function upTo(f, done, picks = []) {
+  const left = [...picks];
+  for (let i = 0; i < 400 && !done(f); i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") {
+      const options = line.text.split("|"), pick = left.findIndex((option) => options.includes(option));
+      assert.ok(pick >= 0, line.text);
+      await send(f, { type: "dialogue_continue", widgetId: h.core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: options.indexOf(left.splice(pick, 1)[0]) + 1 });
+    } else if (line?.text) await proceed(f);
+    if (!done(f)) tick(f);
+  }
+  assert.ok(done(f), `not reached; stage ${h.stage(f)}, "${h.shown(f)?.text}"`);
+}
+const partOf = (f, part) => ship(f).spec.locs.find((entry) => entry.part === part);
+async function operate(f, part, option) {
+  const { boat } = ship(f), loc = partOf(f, part);
+  const clickType = h.core.ObjectDefinition.forPlayer(loc.id, f.player).getActions().indexOf(option) + 1;
+  await send(f, { type: "object_option", id: loc.id, x: boat.deckBaseX + loc.x, y: boat.deckBaseY + loc.y, clickType });
+}
+async function deploy(f) {
+  const { boat } = ship(f);
+  await send(f, { type: "object_option", id: h.core.CacheDefinitions.getLocId("sailing_intro_salvaging_hook"), x: boat.deckBaseX + 3, y: boat.deckBaseY + 2, clickType: 1 });
+}
+const portal = async (f) => { await send(f, { type: "object_option", id: h.core.ObjectIdentifiers.SHIPYARD_PORTAL, x: 2083, y: 2731, clickType: 1 }); };
+const TOOLS = () => [I.SAW, I.HAMMER];
+
+/** Jim's box with a camera -> [the player, the talk, its step]. */
+const CAMERAS = [
+  ["the docking point", { stage: 30, at: DOCK }, dockJim, "LhIFh_"],
+  ["the notice board", { stage: 44, at: DOCK, items: () => [I.CAPTAINS_LOG] }, dockJim, "VOIS_P"],
+  ["the captain's log", { stage: 44, at: DOCK, items: () => [I.CAPTAINS_LOG] }, dockJim, "mBygf3"],
+];
+/** Scene -> [the player, up to its first tick, how many ticks of it, its menus' picks]. */
+const SCENES = {
+  "aboard from Port Sarim": [{ stage: 0 }, async (f) => { await will(f); await upTo(f, () => f.dark(), ["Yes.", "I guess I'm ready..."]); }, 6],
+  "ashore again": [{ stage: 8 }, async (f) => { await aboard(f); await until(f, says("This isn't the can-do attitude"), ["Actually, I want to go back to Port Sarim."]); await proceed(f); }, 4],
+  "ashore by the gangplank": [{ stage: 8 }, async (f) => {
+    h.PM.emitCustomEvent("sailing:disembark-supplied", { player: f.player, boat: ship(f).boat, dock: { id: "port_sarim", theName: "Port Sarim" } });
+  }, 4],
+  "the salvage and the way into the pub": [{ stage: 14 }, deploy, 90],
+  "into the shipyard": [{ stage: 24, at: DOCK, items: () => [I.OLD_CUP] }, async (f) => { await dockJim(f); await upTo(f, () => f.dark()); }, 6],
+  "out of the shipyard by Jim": [{ stage: 28, at: DOCK, items: TOOLS }, inYard(30, async (f) => { await yardJim(f); await upTo(f, () => f.dark()); }), 6],
+  "out of the shipyard by the portal": [{ stage: 28, at: DOCK, items: TOOLS }, inYard(30, async (f) => { await portal(f); await until(f, dark); }), 6],
+  "out of the shipyard without the quest": [{ stage: 28, at: DOCK, items: TOOLS }, inYard(50, async (f) => { await portal(f); await until(f, dark); }), 6],
+  "Steve's shop": [{ stage: 24, at: PUB }, async (f) => { await steve(f); await until(f, says("Aye!"), ["Let's see what you have."]); await proceed(f); }, 3],
+  "Old Grog's dark": [{ stage: 46, at: PUB }, async (f) => { await grog(f); await upTo(f, () => f.dark()); }, 7],
+  "Old Grog's dark, by Steve": [{ stage: 46, at: PUB }, async (f) => { await steve(f); await upTo(f, () => f.dark()); }, 7],
+  "the helm": [{ stage: 8 }, async (f) => { await operate(f, "helm", "Navigate"); }, 5],
+  "the stop at the wreck": [{ stage: 10 }, async (f) => {
+    await operate(f, "helm", "Navigate");
+    tick(f, 5);
+    await operate(f, "sails", "Set");
+    tick(f, 5);
+    const { boat } = ship(f);
+    boat.fineX = 3032 * 128; boat.fineY = 3039 * 128 + 96; // one of the recordings' stops
+    boat.moveMode = 0;
+  }, 5],
+};
+
+module.exports = { h, LUMBRIDGE, PUB, DOCK, SARIM, LEDGER, TASK, CRATE, FOV, MINIMAP, setup, at, near, varbit, own, ship, tick, send, each, actor, state, kept, AWAY, CLICKS, logout, login, KINDS, replaceTalk, stillUp, answer, free,
+  talkTo, npcAt, will, dockJim, aboard, steve, grog, inYard, yardJim, OLD_GROG, STEVE, WILL_ABOARD, SHIPYARD_JIM,
+  dark, says, until, onward, proceed, upTo, operate, deploy, packetFor, SCENES, CAMERAS };

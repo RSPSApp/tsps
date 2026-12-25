@@ -72,7 +72,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const PortTasks = require("../../skills/sailing/porttasks/Common.PortTasks");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { aboard, onTheWay } = require("../../world/Landing");
-  const { createTalkGuard } = require("../pandemonium/Talk.Pandemonium");
+  const { createTalkGuard, holdsChat, closeChat } = require("../pandemonium/Talk.Pandemonium");
 
   // NPCs (cache ids; NpcIdentifiers comments).
   const WILL_NPC_ID = NpcIdentifiers.WILL; // 14959, the cached boat scene's Will
@@ -338,7 +338,12 @@ module.exports = function registerPandemoniumQuest(api) {
   /** Alive, logged in and not on a teleport. */
   const settled = (player) => player.isRegistered() && player.getHitpoints() > 0 && !player.isDying && !player.isTeleportingReturn?.();
   /** Every talk, menu and box of the quest goes on only where its player is. */
-  const Talk = createTalkGuard({ page: PAGE, settled });
+  const Talk = createTalkGuard({ page: PAGE, settled, tasks: api.core });
+  /** The quest's talks have an owner, which tells their chatbox from any other. */
+  const play = (player, npcId, page, variant, select, npc) => startTranscript(api, player, npcId, page, variant, select, npc, { scoped: true });
+  /** Any chatbox at all: a talk, a menu, or a message or item box sent on its own, which no dialogue stands behind. */
+  const chatboxUp = (player) => player.getPacketSender().getChatboxGroupId() >= 0;
+  const inChat = (player) => Scenes.chatOpen(player) || chatboxUp(player);
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   /** Carried, banked or on the ground: Steve hands out no second cup. Junior Jim wants the one in the pack. */
   const ownsCup = (player) => ownsAnywhere(api, player, OLD_CUP_ITEM_ID);
@@ -559,10 +564,9 @@ module.exports = function registerPandemoniumQuest(api) {
     // The set lets go of someone moved out of it only later in the tick, so their tile answers.
     if (scene.area ? player.getPrivateArea() !== scene.area || !scene.area.contains(player.getLocation())
       : !onShip(player, tutorialScene(player))) return false;
-    const manager = player.getDialogueManager();
-    return scene.phase === "dialogue"
-      ? manager.isActive() && manager.getOwner() === scene.dialogueOwner
-      : manager.getCurrent() === scene.holdDialogue;
+    // A message or item box sent on its own leaves the dialogue as it is, so the chatbox answers too.
+    return scene.phase === "dialogue" ? holdsChat(player, scene.dialogueOwner)
+      : player.getDialogueManager().getCurrent() === scene.holdDialogue && player.getPacketSender().getChatboxOwner() === scene.holdOwner;
   }
 
   function salvageLater(scene, ticks, action) {
@@ -578,12 +582,27 @@ module.exports = function registerPandemoniumQuest(api) {
     const previousPlayback = scene.playback;
     scene.playback?.cancel?.();
     // A synchronous close callback may have opened a different feature's prompt.
-    if (previousPlayback && player.getDialogueManager().isActive()) { endSalvageScene(player); return false; }
+    if (previousPlayback && inChat(player)) { endSalvageScene(player); return false; }
     scene.phase = phase;
     scene.holdOwner = Object.freeze({});
     player.getPacketSender().withChatboxOwner(scene.holdOwner, () => Scenes.hold(player));
     scene.holdDialogue = player.getDialogueManager().getCurrent();
     return true;
+  }
+
+  /**
+   * A look at the scene on every tick, before the player's packets: another chat has ended it by then, so its Continue
+   * is its own. The set's own look comes after them, and there is none while the scene is still aboard.
+   */
+  function watchSalvage(scene) {
+    const { Task, TaskManager } = api.core;
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, scene, false); }
+      execute() {
+        if (salvageScenes.get(scene.player) !== scene) this.stop();
+        else if (!canContinueSalvage(scene)) endSalvageScene(scene.player);
+      }
+    })());
   }
 
   function salvagePose(scene, mobile, sequence) {
@@ -634,6 +653,7 @@ module.exports = function registerPandemoniumQuest(api) {
     clearArrow(player);
     Scenes.fade(player, true);
     if (!holdSalvage(scene, "opening")) return;
+    watchSalvage(scene);
     salvageLater(scene, 2, () => enterSalvageSet(scene));
     // The owner and actors must receive their new native map/NPC context before the camera.
     salvageLater(scene, 3, () => salvageCamera(scene, [1490, 4513], [1510, 4508]));
@@ -777,7 +797,7 @@ module.exports = function registerPandemoniumQuest(api) {
       sender.closeChatboxFor(owner);
       if (manager.getCurrent() === held) manager.reset();
     };
-    playHeld(player, { stays: () => here() && manager.getCurrent() === held, close }, [
+    playHeld(player, { stays: () => here() && manager.getCurrent() === held && sender.getChatboxOwner() === owner, close }, [
       () => movement.stepWhileHeld(1, -1),
       () => {
         movement.stepWhileHeld(0, -1);
@@ -793,11 +813,10 @@ module.exports = function registerPandemoniumQuest(api) {
   }
 
   function greetWashedUpPlayer(player) {
-    if (!player.isRegistered() || quest.getStage(player) !== STAGE_SALVAGED
-      || player.getDialogueManager().isActive()) return;
+    if (!player.isRegistered() || quest.getStage(player) !== STAGE_SALVAGED || inChat(player)) return;
     const steve = steveNear(player);
     if (steve) steve.setPositionToFace?.(player.getLocation());
-    startTranscript(api, player, STEVE_NPC_ID, PAGE, STEVE_FIRST_VARIANT, undefined, steve);
+    play(player, STEVE_NPC_ID, PAGE, STEVE_FIRST_VARIANT, undefined, steve);
   }
 
   /** The Steve this player sees in the pub: ours, or Prying Times' owner spawn. */
@@ -1154,10 +1173,10 @@ module.exports = function registerPandemoniumQuest(api) {
     const stage = quest.getStage(player);
     // The next tick's watch sees it stopped in range.
     if (stage === STAGE_SAIL_ACCEPTED && nearWreck(scene.boat)) scene.voyageStarted = true;
-    if (player.getDialogueManager().isActive() || player.getPacketSender().hasInterruptibleInterface()) return;
+    if (inChat(player) || player.getPacketSender().hasInterruptibleInterface()) return;
     if (stage === STAGE_BOARDED) {
       scene.will.setMobileInteraction(player);
-      startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ABOARD_VARIANT, undefined, scene.will);
+      play(player, WILL_NPC_ID, PAGE, WILL_ABOARD_VARIANT, undefined, scene.will);
     } else if (stage === STAGE_ARRIVED) {
       explainSalvaging(player);
     }
@@ -1167,7 +1186,7 @@ module.exports = function registerPandemoniumQuest(api) {
   function explainSalvaging(player) {
     const scene = tutorialScene(player);
     if (scene) scene.explained = true;
-    startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ARRIVAL_VARIANT);
+    play(player, WILL_NPC_ID, PAGE, WILL_ARRIVAL_VARIANT);
   }
 
   function handleTutorialDialogueLine(event) {
@@ -1217,7 +1236,8 @@ module.exports = function registerPandemoniumQuest(api) {
     Scenes.fade(player, true);
     Scenes.later(player, 1, () => {
       if (tutorialScene(player) !== scene) return;
-      if (!onShip(player, scene)) {
+      // A chat opened in the dark keeps them aboard, too.
+      if (!onShip(player, scene) || inChat(player)) {
         scene.goingAshore = false;
         Scenes.fade(player, false);
         return;
@@ -1236,6 +1256,7 @@ module.exports = function registerPandemoniumQuest(api) {
     const { player, boat, dock } = event;
     if (dock.id !== PORT_SARIM_DOCK_ID || tutorialScene(player)?.boat !== boat) return;
     event.accepted = true;
+    if (inChat(player)) return;
     goAshore(player, `You disembark at ${dock.theName}.`);
   }
 
@@ -1267,7 +1288,9 @@ module.exports = function registerPandemoniumQuest(api) {
   /** Talking to Old Grog himself starts the finale, as live's run did (opnpc1 sailing_intro_grog). */
   function grogTalkTo({ player, npc }) {
     if (quest.isComplete(player) || quest.getStage(player) < STAGE_JIM_DONE || quest.getStage(player) >= STAGE_GROG_DONE) return false;
-    startTranscript(api, player, OLD_GROG_NPC_ID, PAGE, STEVE_FINALE_VARIANT, undefined, npc);
+    // Opened on the way to him: the click itself has closed any other.
+    if (inChat(player)) return true;
+    play(player, OLD_GROG_NPC_ID, PAGE, STEVE_FINALE_VARIANT, undefined, npc);
     return true;
   }
 
@@ -1280,14 +1303,10 @@ module.exports = function registerPandemoniumQuest(api) {
     const { player } = event;
     // rsprox 242: a blank-continue message box for four ticks, then its continue.
     event.box = { statement: true, holdTicks: 4 };
-    const manager = player.getDialogueManager(), here = aboard(player);
-    // The box is still the held one on the last step: its continue comes after it, on the same tick.
-    let own;
-    event.opened = (dialogue) => { own = dialogue; };
-    const talking = () => own !== undefined && manager.getCurrent() === own;
+    const owner = player.getDialogueManager().getOwner(), here = aboard(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.fade(player, true);
-    playHeld(player, { stays: () => here() && talking(), close: () => { if (talking()) player.getPacketSender().sendInterfaceRemoval(); } }, [
+    playHeld(player, { stays: () => here() && holdsChat(player, owner), close: () => closeChat(player, owner) }, [
       () => Scenes.controls(player, true),
       null,
       () => grogLeaves(player),
@@ -1335,7 +1354,7 @@ module.exports = function registerPandemoniumQuest(api) {
     const { CountdownTask, TaskManager } = api.core;
     const here = onTheWay(player);
     TaskManager.submit(new CountdownTask(player, 1, () => {
-      if (settled(player) && here() && !Scenes.chatOpen(player)) ShopManager.open(player, SHOP_PANDEMONIUM_PUB);
+      if (settled(player) && here() && !inChat(player)) ShopManager.open(player, SHOP_PANDEMONIUM_PUB);
     }));
   }
 
@@ -1467,31 +1486,47 @@ module.exports = function registerPandemoniumQuest(api) {
   // ids, so their whole conversation is replayed through startTranscript.
   // ==========================================================================
 
+  /** Steve, Ribs, Junior Jim and the port masters play the page's own variants, as talks of the quest's with an owner. */
+  function questTalkTo(event) {
+    const { player, npcId, npc, definition, clickType } = event;
+    if (definition?.getActions?.()?.[clickType - 1]?.toLowerCase() !== "talk-to") return;
+    const variant = selectVariant({ npcId, player });
+    // After the quest another may have the person first: Steve is Prying Times' until that is done.
+    if (!variant || (quest.isComplete(player)
+      && api.core.PluginManager.emitNpcDialogueVariant({ player, npc, npcId, definition }) !== variant)) return;
+    event.handled = true;
+    if (inChat(player)) return;
+    const request = { player, npc, npcId };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    event.handled = request.handled === true;
+  }
+
   function willAnneTalkTo(event) {
     const { player, npcId, definition } = event;
     const name = definition?.getName?.();
     if (name !== "Will" && name !== "Anne") return false;
     if (quest.isComplete(player)) return false; // no post-quest variant in the dump
+    if (inChat(player)) return true;
     const stage = quest.getStage(player);
     if (stage >= STAGE_BOARDED && stage <= STAGE_SALVAGE_READY
       && !StaticShips.isAboard(player, tutorialScene(player)?.staticShip)) {
       endTutorialShip(player);
-      startTranscript(api, player, npcId, PAGE, WILL_BACK_AT_PORT_VARIANT);
+      play(player, npcId, PAGE, WILL_BACK_AT_PORT_VARIANT);
       return true;
     }
     if (stage === 0 || stage === STAGE_STARTED || stage === STAGE_INTERVIEW_DONE) {
       // The two short "after starting"/"after being offered" variants lose their jump
       // targets (and the offer variant its boarding action) in the dump, so the full
       // interview is replayed; it reaches the boarding action reliably.
-      startTranscript(api, player, npcId, PAGE, WILL_START_VARIANT);
+      play(player, npcId, PAGE, WILL_START_VARIANT);
       return true;
     }
     if (stage === STAGE_BOARDED) {
-      startTranscript(api, player, npcId, PAGE, WILL_ABOARD_VARIANT, undefined, event.npc);
+      play(player, npcId, PAGE, WILL_ABOARD_VARIANT, undefined, event.npc);
       return true;
     }
     if (stage === STAGE_SAILING || stage === STAGE_SAIL_ACCEPTED) {
-      startTranscript(api, player, npcId, PAGE, WILL_SAIL_OFF_VARIANT);
+      play(player, npcId, PAGE, WILL_SAIL_OFF_VARIANT);
       return true;
     }
     if (stage === STAGE_ARRIVED) {
@@ -1499,7 +1534,7 @@ module.exports = function registerPandemoniumQuest(api) {
       return true;
     }
     if (stage === STAGE_SALVAGE_READY) {
-      startTranscript(api, player, npcId, PAGE, WILL_ARRIVAL_AGAIN_VARIANT);
+      play(player, npcId, PAGE, WILL_ARRIVAL_AGAIN_VARIANT);
       return true;
     }
     return false;
@@ -1626,7 +1661,7 @@ module.exports = function registerPandemoniumQuest(api) {
     travelFade(player, true);
     const here = onTheWay(player);
     Scenes.later(player, 1, () => {
-      if (!settled(player) || !here() || quest.getStage(player) > STAGE_SALVAGE_READY
+      if (!settled(player) || !here() || inChat(player) || quest.getStage(player) > STAGE_SALVAGE_READY
         || !startTutorialShip(player, { boarding: true })) {
         travelFade(player, false);
         return;
@@ -1654,7 +1689,7 @@ module.exports = function registerPandemoniumQuest(api) {
     endTutorialShip(player);
     teleport(player, PANDEMONIUM_LANDING_TILE, () => {
       if (player.isRegistered?.() === false) return;
-      startTranscript(api, player, STEVE_NPC_ID, PAGE, WILL_SWIM_VARIANT, dropJumps);
+      play(player, STEVE_NPC_ID, PAGE, WILL_SWIM_VARIANT, dropJumps);
     });
   }
 
@@ -1725,19 +1760,18 @@ module.exports = function registerPandemoniumQuest(api) {
       };
       // Walking away closes the box without its continue, a move by the server leaves it open and another dialogue takes its
       // place: the camera and menus still come back.
-      let own;
-      event.opened = (dialogue) => { own = dialogue; };
-      if (box.camera) Scenes.later(player, 1, () => whileShown(player, own, here, release));
+      const owner = player.getDialogueManager().getOwner();
+      if (box.camera) Scenes.later(player, 1, () => whileShown(player, owner, { over: () => over, here, release }));
     }
   }
 
-  function whileShown(player, box, here, release) {
-    const open = box && player.getDialogueManager().getCurrent() === box;
-    if (!open || !settled(player) || !here()) {
-      if (open) player.getPacketSender().sendInterfaceRemoval();
+  function whileShown(player, owner, { over, here, release }) {
+    if (over()) return;
+    if (!holdsChat(player, owner) || !settled(player) || !here()) {
+      closeChat(player, owner);
       return release();
     }
-    Scenes.later(player, 1, () => whileShown(player, box, here, release));
+    Scenes.later(player, 1, () => whileShown(player, owner, { over, here, release }));
   }
 
   /** Live narrows the view and hides every menu while Jim's camera shots play (rsprox 242, ticks 3973-3996). */
@@ -1898,13 +1932,15 @@ module.exports = function registerPandemoniumQuest(api) {
     const ship = tutorialScene(player);
     if (!ship || !StaticShips.isAboard(player, ship.staticShip)) return;
     event.handled = true;
+    // Opened on the way to the hook: the click itself has closed any other. The same for the helm and the crates.
+    if (inChat(player)) return;
     const stage = quest.getStage(player);
     if (stage === STAGE_SALVAGE_READY) {
       beginSalvageScene(player);
     } else if (stage === STAGE_ARRIVED) {
       explainSalvaging(player);
     } else if (stage >= STAGE_BOARDED && stage < STAGE_SALVAGE_READY) {
-      startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_DEPLOY_EARLY_VARIANT);
+      play(player, WILL_NPC_ID, PAGE, WILL_DEPLOY_EARLY_VARIANT);
     }
   }
 
@@ -1912,21 +1948,17 @@ module.exports = function registerPandemoniumQuest(api) {
     const stage = quest.getStage(event.player);
     if (stage < STAGE_CUP_GIVEN || stage >= STAGE_HOLD_BUILT) return;
     event.handled = true;
-    startTranscript(api, event.player, JIM_NPC_ID, PAGE, variant);
+    if (inChat(event.player)) return;
+    play(event.player, JIM_NPC_ID, PAGE, variant);
   }
 
   function modifySchematics(event) {
     const { player } = event;
     const stage = quest.getStage(player);
-    if (stage >= STAGE_CUP_GIVEN && stage < STAGE_HOLD_BUILT) {
-      event.handled = true;
-      startTranscript(api, player, JIM_NPC_ID, PAGE, JIM_SCHEMATICS_BEFORE_VARIANT);
-      return;
-    }
-    if (stage >= STAGE_HOLD_BUILT && !quest.isComplete(player)) {
-      event.handled = true;
-      startTranscript(api, player, JIM_NPC_ID, PAGE, JIM_SCHEMATICS_AFTER_VARIANT);
-    }
+    if (stage < STAGE_CUP_GIVEN || quest.isComplete(player)) return;
+    event.handled = true;
+    if (inChat(player)) return;
+    play(player, JIM_NPC_ID, PAGE, stage < STAGE_HOLD_BUILT ? JIM_SCHEMATICS_BEFORE_VARIANT : JIM_SCHEMATICS_AFTER_VARIANT);
   }
 
   // ==========================================================================
@@ -1948,9 +1980,11 @@ module.exports = function registerPandemoniumQuest(api) {
     const visiting = () => settled(player) && Shipyard.visitedBoat(player) !== undefined;
     const manager = player.getDialogueManager(), waiting = manager.getCurrent();
     const here = onTheWay(player);
+    // The talk waits with its chatbox closed; one that is up is another's.
+    const waits = () => manager.getCurrent() === waiting && !chatboxUp(player);
     travelFade(player, true);
     Scenes.later(player, 1, () => {
-      if (settled(player) && here()) {
+      if (settled(player) && here() && waits()) {
         Shipyard.beginVisit(player, dock, raft.slot, undefined, { questVisit: true });
         ensureShipyardJim(player);
       }
@@ -1961,7 +1995,8 @@ module.exports = function registerPandemoniumQuest(api) {
           return;
         }
         beginShipyardTutorial(player);
-        resume();
+        if (waits()) resume();
+        else if (waiting && manager.getCurrent() === waiting) manager.reset();
       });
     });
   }
@@ -1998,8 +2033,9 @@ module.exports = function registerPandemoniumQuest(api) {
     if (!isQuestRaftHold(player, boat, hotspot, facility)) return;
     quest.setStage(player, STAGE_HOLD_BUILT);
     introHint(player, HINT.DONE);
+    if (inChat(player)) return;
     // Its message ("Junior Jim helpfully provides ...") is a chat message on live, then his line.
-    startTranscript(api, player, JIM_NPC_ID, PAGE, JIM_BUILD_VARIANT, undefined, shipyardJimByPlayer.get(player) ?? null);
+    play(player, JIM_NPC_ID, PAGE, JIM_BUILD_VARIANT, undefined, shipyardJimByPlayer.get(player) ?? null);
   }
 
   /** The portal at stage 30: back on the docks, Jim carries on from his shipyard return line. */
@@ -2016,8 +2052,8 @@ module.exports = function registerPandemoniumQuest(api) {
     const landed = aboard(player);
     Scenes.later(player, 1, () => {
       // Whoever has gone from the landing, or is dying, asks Jim on the docks: he has the same line there.
-      if (!settled(player) || !landed() || quest.getStage(player) !== STAGE_HOLD_BUILT || player.getDialogueManager().isActive()) return;
-      startTranscript(api, player, JIM_NPC_ID, PAGE, JIM_SHIPYARD_RETURN_VARIANT, afterShipyardReturn);
+      if (!settled(player) || !landed() || quest.getStage(player) !== STAGE_HOLD_BUILT || inChat(player)) return;
+      play(player, JIM_NPC_ID, PAGE, JIM_SHIPYARD_RETURN_VARIANT, afterShipyardReturn);
     });
   }
 
@@ -2072,12 +2108,14 @@ module.exports = function registerPandemoniumQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_ARRIVED || stage === STAGE_SALVAGE_READY) {
       event.handled = true;
+      if (inChat(player)) return true;
       if (stage === STAGE_ARRIVED) explainSalvaging(player);
-      else startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ARRIVAL_AGAIN_VARIANT);
+      else play(player, WILL_NPC_ID, PAGE, WILL_ARRIVAL_AGAIN_VARIANT);
       return true;
     }
     if (!control.helm || control.option !== "Navigate") return false;
     event.handled = true;
+    if (inChat(player)) return true;
     if (stage === STAGE_BOARDED) startDeckDialogue(player, scene);
     else takeTutorialHelm(player, scene, stage);
     return true;
@@ -2189,7 +2227,7 @@ module.exports = function registerPandemoniumQuest(api) {
   /** Will explains as the ship stops. Ours: a chat something else has open is left alone, and he starts once it is gone. */
   function explainOnArrival(player, scene) {
     if (!onShip(player, scene) || scene.explained || quest.getStage(player) !== STAGE_ARRIVED) return;
-    if (Scenes.chatOpen(player)) Scenes.later(player, 1, () => explainOnArrival(player, scene));
+    if (inChat(player)) Scenes.later(player, 1, () => explainOnArrival(player, scene));
     else explainSalvaging(player);
   }
 
@@ -2489,12 +2527,14 @@ module.exports = function registerPandemoniumQuest(api) {
   api.onNpcInteraction("Will", { "Talk-to": willAnneTalkTo });
   api.onNpcInteraction("Anne", { "Talk-to": willAnneTalkTo });
   api.onNpcInteraction("Old Grog", { "Talk-to": grogTalkTo });
+  api.onNpcInteraction(questTalkTo);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
   api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
   api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", Talk.holdAction);
   api.onObjectInteraction(handleObjectInteraction);
   BoatManager.onAfterTick(watchTutorialVoyages);
   holdSceneClicks(api, inHeldScene);

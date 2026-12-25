@@ -34,8 +34,7 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   please wait"). Every faded teleport had this. The fade now waits for the new
   map, as live's does, and so does the server's close of it (for up to 10 seconds).
 - **fixed** Walking away during one of Jim's camera shots left the camera there, and so did a move by the server, with the
-  narrow view, the hidden menus and the arrow. Another dialogue in the box's place gives them back too, and is left alone
-  (ours; no public recording).
+  narrow view, the hidden menus and the arrow (ours; no public recording).
 - **open** The ship can appear a moment after the screen fades in on boarding: the client builds it apart
   from the map. Seen in a slow software-rendered client.
 - **open** The client has no packet to hide object menus (live's `hidelocops`) during Jim's shots; NPC
@@ -60,8 +59,7 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The helm step waited for the player to continue, and the crew's first heading and two HUD steps came a tick
   early. None of them comes any more to a player who has left the helm or the ship, or is dying (ours; no public
   recording).
-- **fixed** Old Grog's stage came with his box, three ticks early. Another dialogue that takes the box's place leaves him
-  there and the stage as it was (ours; no public recording).
+- **fixed** Old Grog's stage came with his box, three ticks early.
 - **fixed** Stage 44 came a tick after the delivery (ef724086 tick 1702: the same tick), and a logout in between left 42 with
   no port task, for good. Such a save has the task again at its next login (ours).
 - **fixed** Escape, the run orb, an emote, a side tab or a walk click broke off the salvage scene; they do nothing while a
@@ -71,8 +69,9 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   something moves out of the salvage set, who heard its next line; and a ship that stops at the wreck as its player dies
   or teleports away has not arrived, also by the side panel's Stop. Whoever was moved off the ship or out of the set stays
   where they are after a login (ours).
-- **fixed** Steve's shop and Will's explanation at the wreck took the place of a dialogue something else had just opened. The
-  shop stays shut then, and Will waits (ours; no public recording).
+- **fixed** A dialogue, a message or item box or a menu that something else opened was overwritten by the quest's next line,
+  went on with the quest from its own Continue, or was closed by it. Any of them ends the talk or scene now and stays up;
+  whatever the player was on the way to do doesn't start over it (ours; no public recording).
 - **fixed** The completion scroll showed a sawmill coupon and our own wording and order, with another quest jingle.
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
   message. General Sailing.
@@ -177,6 +176,12 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 - **Leaving a talk** (ours; no public recording does it): every line, menu and box of the quest ends when a teleport, a
   death or another move takes its player away. What was already set stays; whoever comes back asks again. The shipyard
   trip is part of Jim's talk and carries it on.
+- **Another chat** (ours; no public recording has one): the quest's talks are `scoped` transcripts, so their chatbox has an
+  owner. A talk or held scene whose chatbox is another's (a dialogue, a lone message or item box, a menu) ends on that
+  tick with the screen, the camera and the controls back, and leaves the other up. In Old Grog's dark he is then still
+  there at 46. Boarding, going ashore, the shipyard trip and Steve's shop don't happen behind one. Will's explanation at
+  the wreck waits for it to close. A click closes any chat, so one that is up on arrival was opened on the way: the hook, the
+  helm, the sails, the crates, the schematics and the quest's people then do nothing.
 - **Hint arrows** (varbit 14192 toggles round each): helm deck (4,5) west 70, sail cloth (4,3)
   south 250, hook (3,2) west 90; shipyard saws 2082,2720 centre 60, hammers 2082,2721 centre 60,
   gangplank 2087,2724 south 30, raft hotspot deck (3,2) centre 30.

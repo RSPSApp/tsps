@@ -16,8 +16,7 @@
  * past it; `steps` play right after the line (a box the Wiki leaves out). A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
  * hand-outs, instead of a chat message, `steps` to replace the box with transcript
- * lines (a refusal the Wiki writes as speech), `opened(dialogue)` to be told which dialogue the box is as it
- * opens (a scene that lasts as long as its own box), and `after` to run once the player continues past
+ * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
  * that box. Any other action step's handler can likewise set `steps` to play in its place (a box
  * the Wiki marks as missing). A statement box or one-item box can also hold its continue for `box.holdTicks` while a
  * scene plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
@@ -1683,12 +1682,10 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
               api.core.TaskManager.submit(new api.core.CountdownTask(player, delayTicks, () => {
                 if (cancelled || manager.getCurrent?.() !== waiting) return;
                 startChain(box);
-                message.opened?.(manager.getCurrent?.());
               }));
               return;
             }
             startChain(box);
-            message.opened?.(manager.getCurrent?.());
             return;
           }
           if (!message.handled) player.sendMessage(formatPlayerText(String(step.text ?? ""), player));

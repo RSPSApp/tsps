@@ -163,3 +163,20 @@ test("off the unconscious villager: over it, one pocket, and no second (R1 t3127
   assert.equal(pack(f).getAmount(COINS), 5);
   assert.equal(f.player.getTimers().has(h.core.TimerKey.STUN), false, "it can't hit back");
 });
+
+test("a villager wakes with the words of their kind (R3 t2021; R7 t998; R1 t31282, R2 t121)", async (t) => {
+  for (const [id, words] of [[6139, "My head hurts."], [6140, "Ow, my poor head."], [6141, "Ouch, my head."]]) {
+    const f = actor(t, { stage: 10, at: FIELD });
+    wear(f, "WEAPON_SLOT", BLACKJACK);
+    const villager = h.spawn(f, id, [FIELD[0] + 1, FIELD[1], 0]), said = [];
+    const chat = villager.forceChat.bind(villager);
+    villager.forceChat = (text) => { said.push(text); return chat(text); };
+    rig(t, 0);
+    await click(f, villager, 5);
+    assert.ok(until(f, () => h.stage(f) === 11, 4));
+    rigged = null;
+    h.ticks(f, 15);
+    assert.equal(said.at(-1), words);
+    h.core.World.getNpcs().remove(villager);
+  }
+});

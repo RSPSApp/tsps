@@ -33,6 +33,11 @@ const URCHIN_REACH = 10;
 const ONLOOKER_REACH = 15;
 /** The Wiki's knock-out chart, the same for every target: 80/240 out of 256. */
 const KNOCK_OUT_CHART = [80, 240];
+/**
+ * What each kind of villager says on waking: rsprox.com fbaa54ea, t2021 (6139); 9a73aee7, t998 (6140); 32902c15, t31282 and
+ * 286705da, t121 (6141). Ours, from those four: that it goes by the kind.
+ */
+const WAKING_WORDS = Object.freeze(["My head hurts.", "Ow, my poor head.", "Ouch, my head."]);
 const URCHIN_LINES = Object.freeze(["Hey you, camel features! Come here.", "???"]);
 const VILLAGER_LINES = Object.freeze(["I know your game, guttersnipe.", "You won't fool anyone with that trick again."]);
 
@@ -275,7 +280,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
     if (!unconscious.delete(npc)) return;
     npc.getMovementQueue().setBlockMovement(false);
     animate(npc, SEQ.WAKE);
-    npc.forceChat("Ouch, my head.");
+    npc.forceChat(WAKING_WORDS[kindOf(npc) - 1]);
   }
 
   const hooks = { urchinAgain: null };

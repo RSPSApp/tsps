@@ -130,6 +130,9 @@ module.exports = function registerAtFirstLightQuest(api) {
   const PICK_TICKS = 2;
   const ASSEMBLE_LINE_TICKS = 2;
 
+  // The completion scroll and its jingle, as the public recordings have them (8c29c7615c86406f91d07e457a63a1a6 tick 1691).
+  const SCROLL_FUR_ZOOM = 400, SCROLL_FUR_POSITION = [78, 128], COMPLETION_JINGLE = 152;
+
   const VARS_ATTRIBUTE = "at-first-light:vars";
   const STAGE_VERSION_ATTRIBUTE = "at-first-light:stage-version";
   const OLD_FLAGS_ATTRIBUTE = "quest.at_first_light.flags";
@@ -1019,7 +1022,10 @@ module.exports = function registerAtFirstLightQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: 500, label: "Herblore" },
     ],
     scrollItemId: TRIMMED_FUR_ITEM_ID,
-    otherRewards: ["Access to Master Tier Hunters' Rumours"],
+    scrollItemZoom: SCROLL_FUR_ZOOM,
+    scrollItemPosition: SCROLL_FUR_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
+    otherRewards: ["Access to Master Tier", "Hunters' Rumours"],
     buildJournal,
     journalAsSent: true,
     onReward: grantReward,

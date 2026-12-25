@@ -7,6 +7,7 @@
 // does. Ticks in the test names are the capture's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
@@ -664,4 +665,28 @@ test("a double click on the leafy bush with a full inventory drops one leaf, wit
   h.ticks(f, 5);
   await play(f);
   assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === I.SMOOTH_LEAF).length, 2);
+});
+
+// --- The completion scroll ----------------------------------------------------------------------
+
+test("public recording 8c29c7615c86406f91d07e457a63a1a6 t1691: the trimmed fur's place and zoom on the scroll, its reward lines, and the jingle", async (t) => {
+  const f = actor(t, { stage: 11, attributes: { "at-first-light:stage-version": 1, "at-first-light:vars": (1 << 5) | (1 << 7) | (1 << 11) } });
+  const sender = f.player.getPacketSender();
+  const sent = [];
+  for (const name of ["sendJingle", "sendInterfacePosition", "sendItemOnInterfaces", "sendString"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push([name, f.tick, ...args]); return original(...args); };
+  }
+  await play(f, () => h.talk(f, npcAt(f, NPC.APATURA, [1554, 3033, 0])));
+  assert.equal(stage(f), 12);
+  assert.equal(f.player.getInterfaceId(), 153);
+  const of = (name) => sent.filter((call) => call[0] === name).map((call) => call.slice(2));
+  const MODEL = (153 << 16) | 5;
+  assert.deepEqual(of("sendJingle").map(([id]) => id), [152]);
+  assert.deepEqual(of("sendItemOnInterfaces").filter(([uid]) => uid === MODEL), [[MODEL, I.TRIMMED_FUR, 400]]);
+  assert.deepEqual(of("sendInterfacePosition").filter(([uid]) => uid === MODEL), [[MODEL, 78, 128]]);
+  const line = (child) => of("sendString").findLast(([, uid]) => uid === ((153 << 16) | child))?.[0];
+  assert.equal(line(4), "You have completed At First Light!");
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map(line),
+    ["1 Quest Point", "4,500 Hunter XP", "800 Construction XP", "500 Herblore XP", "Access to Master Tier", "Hunters' Rumours", ""]);
 });

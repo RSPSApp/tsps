@@ -1,4 +1,4 @@
-// Lighting logs on the ground: which stack burns, and for whom. Real players, packets, plugins, cache and map.
+// Lighting logs on the ground: which stack burns, for whom, and whose ashes are left. Real players, packets, plugins, cache and map.
 // From server/: node --test tests/ground-log-owners.test.cjs
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -171,4 +171,38 @@ test("the lighting ends when somebody takes the logs, though others lie there", 
   core.ItemOnGroundManager.deregister(taken);
   h.ticks(f, 8);
   assert.deepEqual([xp(f) - from, logs(), fires().length], [0, [left], 0]);
+});
+
+const ashes = () => core.World.getItems().filter((stack) => stack.getItem().getId() === I.ASHES && !stack.isPendingRemoval());
+/** Lights a log from the inventory on the tile and lets the fire burn out. */
+async function burn(f) {
+  f.player.setLocation(new core.Location(...TILE));
+  f.player.getInventory().adds(I.WILLOW_LOGS, 1);
+  await h.dispatch(f, { type: "inventory_use_on", itemId: I.TINDERBOX, slot: slot(f, I.TINDERBOX), target: { kind: "inventory", slot: slot(f, I.WILLOW_LOGS) } });
+  h.ticks(f, 8);
+  assert.equal(fires().length, 1, "it burns");
+  h.PM.emitCustomEvent("firemaking:burn-out", { object: fires()[0] });
+  assert.equal(fires().length, 0, "and burns out");
+}
+
+test("a fire leaves its player ashes to take, also where another player's lie", async (t) => {
+  t.after(clearFires);
+  const owner = player(t);
+  await burn(owner);
+  const [theirs] = ashes();
+  assert.deepEqual(ashes().map((stack) => stack.getOwner()), [owner.player.getUsername()]);
+  for (let i = 0; i < 101; i++) {
+    core.World.processCycle++;
+    core.ItemOnGroundManager.process();
+  }
+  for (const mode of ["ironman", null]) {
+    const f = player(t, mode);
+    assert.ok(core.ItemOnGroundManager.canSee(f.player, theirs), "everybody sees the first player's by now");
+    await burn(f);
+    await burn(f);
+    assert.deepEqual(ashes().map((stack) => stack.getOwner()), [owner.player.getUsername(), f.player.getUsername()], "one of their own, however often they light a fire there");
+    await h.dispatch(f, { type: "ground_item_action", itemId: I.ASHES, x: TILE[0], y: TILE[1], option: "Take" });
+    h.ticks(f, 4);
+    assert.deepEqual([f.player.getInventory().getAmount(I.ASHES), ashes()], [1, [theirs]], mode ?? "ordinary");
+  }
 });

@@ -177,13 +177,11 @@ function dropAshes(player, location) {
   ) {
     return;
   }
-  const existingAshes = ItemOnGroundManager.getGroundItem(
-    player.getUsername(),
-    ItemIds.ASHES,
-    location,
-    player.getPrivateArea()
-  );
-  if (!existingAshes) {
+  // Only the player's own ashes count: another player's on the tile are not theirs, and an Ironman may not take them.
+  const area = player.getPrivateArea();
+  const lying = ItemOnGroundManager.ownedBy(player.getUsername()).some((stack) => stack.getItem().getId() === ItemIds.ASHES
+    && stack.getPosition().equals(location) && stack.getPrivateArea() === area);
+  if (!lying) {
     ItemOnGroundManager.registerLocation(player, new Item(ItemIds.ASHES, 1), location);
   }
 }

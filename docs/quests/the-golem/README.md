@@ -33,11 +33,10 @@ is Land of the Goblins' plugin, for every player. The phoenix feather is the pic
 (`server/plugins/skills/data/pickpocketing.json`). The words are the Wiki's "The Golem" and "Curator Haig
 Halen" transcripts. osrsreboxed-db's `capture-sources.json` adds this capture's start prompt and Elissa's
 "Sorry, I need to go.", and its `runtime-bindings.json` puts the curator's Fossil Island menu back under its
-option. Where the capture words a message differently, the Wiki's wording is kept (see "Recorded
-differences").
+option. Where a recording words a message differently, its words are used.
 
 Checked by `server/tests/the-golem-capture.test.cjs` (real Player, packets, plugins, cache and map),
-`the-golem-reading.test.cjs`, `the-golem-study-case.test.cjs`, the Golem cases in
+`the-golem-exits.test.cjs` (leaving the talks and timed steps half-way), `the-golem-reading.test.cjs`, `the-golem-study-case.test.cjs`, the Golem cases in
 `golem-storm-quest-parity.test.cjs`, and in game over the agent MCP.
 
 ## Stages (varbit 346 golem_a, varp 437)
@@ -151,23 +150,24 @@ the run orb and an emote.
 
 ## Recorded differences
 
-The Wiki's wording is kept; the capture says:
-
-- Three obvious slips in the Wiki transcript are corrected to the capture (as Rum Deal's start prompt was):
-  the start prompt's "Yes."/"No." (Wiki "Yes"/"No", tick 26), Elissa's "I wrote"/"That" (Wiki "AI wrote",
-  a lower-case "that", ticks 375-376), and "The golem's skull shuts automatically." (Wiki "golems", tick 1442).
+- The Wiki transcript's slips are corrected to the recordings: the start prompt's "Yes."/"No." (Wiki "Yes"/"No", tick
+  26), Elissa's "I wrote"/"That" (Wiki "AI wrote", a lower-case "that", ticks 375-376), and "The golem's skull shuts
+  automatically." (Wiki "golems", tick 1442).
 - Entering the throne room, live sends the music unlock before "You step into the portal." (1195); ours after
   (the region music system).
+- Live sets busy (varbit 12393) under every talk and box from its second tick (`27244c35` 7113-7125); ours only under the
+  letter, the notes and the display case.
 
 ## Not covered
 
 - Ours (no source): the Crafting refusals for the repair and the program, the full-inventory refusal at the
-  throne, Elissa's letter option hidden until
-  the letter is read and the quest started, and the key giving no statuette once
-  one is in its alcove.
+  throne, Elissa's letter option hidden until the letter is read and the quest started, and the key giving no
+  statuette once one is in its alcove.
 - Black dye's Empty option does nothing; no recording empties it.
-- The quest-history varbits (last_quest_*, last_started_*, last_completed_*) live sends are not sent by
-  QuestRuntime for any quest.
+- No public recording: "No." at the start, clay before the start, the golem at stages 1 and 5 and after the quest, Elissa's
+  other questions, "Well, I, er, just want it.", the case without the key or with the statuette taken, a second statuette
+  in an alcove, a turn once they are locked, the throne, the pen before the skeleton is seen, the mushroom without a vial.
+  They play the Wiki's words, or the capture's where it has them (above).
 - Ours: the notes, the key and the statuette are handed out again only to a player who owns none in the pack, the bank, on
   the ground, in a grave or at Death's Office; a full pack gets no mushroom and no box.
 

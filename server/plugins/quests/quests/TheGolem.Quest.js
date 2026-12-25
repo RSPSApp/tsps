@@ -3,9 +3,8 @@
  *
  * Built against a whole run of the quest on live: the user's RSProx capture TheGolem.bin
  * (revision 242; docs/quests/the-golem/README.md lists the facts and ticks). Spoken lines come
- * from the "The Golem" transcript page; messages are the Wiki transcript's, sent as the capture
- * sends them (game message or item box). Where the capture words a message differently the
- * Wiki's wording is kept and the README records the difference.
+ * from the "The Golem" transcript page, messages from the recordings, or from the Wiki's transcript
+ * where none has them (game message or item box as recorded).
  *
  * Stages (varbit 346 golem_a in varp 437): 0 unstarted, 1 repair the golem, 2 open the portal,
  * 3 the curator told the player about the statuette, 4 statuette replaced, 5 portal open,

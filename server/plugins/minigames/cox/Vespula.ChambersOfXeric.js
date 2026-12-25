@@ -624,7 +624,10 @@ function vespulaCombat(api) {
   };
 }
 
-/** Wiki: flying, she and her soldiers can't be meleed except with a halberd. */
+/**
+ * Wiki: flying, she and her soldiers can't be meleed except with a halberd, nor hit with the eldritch nightmare staff's
+ * special without an autocast spell (`reachesFlyers`).
+ */
 function flyingTooHigh(event) {
   const target = event.target;
   const room = target?.__coxRoom;
@@ -636,8 +639,8 @@ function flyingTooHigh(event) {
   const form = target.getNpcTransformationId() > 0 ? target.getNpcTransformationId() : target.getId();
   if (![NPC.VESPULA, NPC.ENRAGED, NPC.SOLDIER].includes(form)) return;
   const { CombatType, Equipment } = Shared.core();
-  if (event.method?.type?.() !== CombatType.MELEE) return;
   const player = event.attacker.getAsPlayer();
+  if (event.method?.type?.() !== CombatType.MELEE && event.method?.reachesFlyers?.(player) !== false) return;
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
   const name = weapon >= 0 ? Shared.core().ItemDefinition.forId(weapon)?.getName?.() ?? "" : "";
   if (HALBERD.test(name)) return;

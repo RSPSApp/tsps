@@ -148,10 +148,10 @@ function setup({ combatLevel = 35 } = {}) {
         getId() { return this.id; },
         getLocation() { return new core.Location(spec.x, spec.y, spec.z); },
         getSpawnLocation() { return new core.Location(spec.x, spec.y, spec.z); },
-        isRegistered() { return true; },
+        isRegistered() { return spawned.includes(this); },
         wanderRadius: spec.wanderRadius,
         attacked: [],
-        getCombat() { return { attack: (target) => this.attacked.push(target) }; },
+        getCombat() { return { attack: (target) => this.attacked.push(target), reset() {} }; },
         setMaxHitpoints() { return this; },
         setHitpoints() { return this; },
       };
@@ -325,6 +325,13 @@ function setup({ combatLevel = 35 } = {}) {
     for (const handler of npcBeforeDeath) handler(event);
     return event;
   };
+  /** A form's last hit: the next one comes out a tick later, and the wolf's body goes. */
+  const defeat = (npc) => {
+    const event = beforeDeath(npc);
+    if (!event.preventDeath) api.removeNpc(npc);
+    tick();
+    return event;
+  };
   const processAreas = () => {
     const mobile = { isPlayer: () => true, getAsPlayer: () => player };
     for (const area of areas) area.process(mobile);
@@ -333,7 +340,7 @@ function setup({ combatLevel = 35 } = {}) {
   return {
     quest, player, attributes, itemAmounts, configs, varbits, messages, spawned, groundItems, xp, areas,
     boxes, animations, sounds, hits, levels, emitted, movement, custom, locs,
-    variant, condition, hook, action, object, onObject, onNpc, itemAction, pickup, beforeDeath, processAreas,
+    variant, condition, hook, action, object, onObject, onNpc, itemAction, pickup, beforeDeath, defeat, processAreas,
     toggle, tick,
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getLocation: () => location,
@@ -497,7 +504,7 @@ test('fresh stage 0 follows the mandatory route and completes on varp 226 = 7', 
   for (let index = 0; index < EXPERIMENT_FORMS.length; index++) {
     const npc = h.spawned.find((entry) => entry.id === EXPERIMENT_FORMS[index]);
     assert.ok(npc, `form ${index + 1} is present`);
-    const event = h.beforeDeath(npc);
+    const event = h.defeat(npc);
     assert.equal(h.messages.at(-1), forms[index]);
     if (index < EXPERIMENT_FORMS.length - 1) {
       assert.equal(event.preventDeath, true);
@@ -952,8 +959,9 @@ test('with the shed ball gone, the last form leaves one on the crate, not under 
   h.setBallSpawnPresent(false);
   h.setLocation(2933, 3463);
   h.toggle(O.DOOR_104, SHED_DOOR_TILE);
+  h.setLocation(SHED_DOOR_TILE.x, SHED_DOOR_TILE.y);
   for (let index = 0; index < EXPERIMENT_FORMS.length; index++) {
-    h.beforeDeath(h.spawned.find((entry) => entry.id === EXPERIMENT_FORMS[index]));
+    h.defeat(h.spawned.find((entry) => entry.id === EXPERIMENT_FORMS[index]));
   }
   assert.equal(h.groundItems.length, 1);
   const { location } = h.groundItems[0];
@@ -977,7 +985,7 @@ test('Nora takes over her own movement and recovers from a stuck step or a tile 
   assert.deepEqual([witch.x, witch.y], [2906, 3463], 'patrolling east again');
 });
 
-test('the shapeshifter wanders the shed until the glare, and each new form attacks at once', () => {
+test('the shapeshifter wanders the shed until the glare, and each new form attacks as it comes out', () => {
   const h = setup();
   h.setStage(5);
   h.give(I.KEY_9);
@@ -986,9 +994,10 @@ test('the shapeshifter wanders the shed until the glare, and each new form attac
   const glob = h.spawned.find((npc) => npc.id === EXPERIMENT_FORMS[0]);
   assert.equal(glob.wanderRadius, 2);
   assert.deepEqual(glob.attacked, [], 'not aggressive on entry');
+  h.setLocation(SHED_DOOR_TILE.x, SHED_DOOR_TILE.y);
   h.pickup(I.BALL, BALL_SPAWN_TILE);
   assert.deepEqual(glob.attacked, [h.player], 'the glare turns it on the player');
-  h.beforeDeath(glob);
+  h.defeat(glob);
   const spider = h.spawned.find((npc) => npc.id === EXPERIMENT_FORMS[1]);
   assert.equal(spider.wanderRadius, 2);
   assert.deepEqual(spider.attacked, [h.player]);

@@ -152,11 +152,16 @@ module.exports = function registerWitchsHouseQuest(api) {
   const HOUSE_INSIDE_MIN_X = 2901;
   const GARDEN_MAX_Y = 3465;
   const SHED_INSIDE_MIN_X = 2934;
+  const SHED = { minX: SHED_INSIDE_MIN_X, maxX: 2937, minY: 3459, maxY: 3467 };
 
   const MOUSE_TILE = { x: 2903, y: 3466, z: 0 };
   /** The room with the hole and the back door. */
   const MOUSE_ROOM = { minX: 2901, maxX: 2903, minY: 3466, maxY: 3467 };
   const EXPERIMENT_TILE = { x: 2935, y: 3462, z: 0 };
+  const FORM_CHANGE_DELAY = 1;
+  /** What each form after the first comes out with: the spider's attack, the bear's and the wolf's cries. */
+  const FORM_SOUNDS = [null, 537, 300, 2181];
+  const FORM_SOUND_RADIUS = 10;
   /** It wanders the shed (2935,3462 -> 2934,3462 -> 2934,3464, ticks 657-662) until the glare. */
   const EXPERIMENT_WANDER_RADIUS = 2;
   const BALL_SPAWN_TILE = { x: 2935, y: 3460, z: 0 };
@@ -276,6 +281,8 @@ module.exports = function registerWitchsHouseQuest(api) {
   let itemOnGroundManager;
   const experimentByPlayer = new Map();
   const mouseByPlayer = new Map();
+  /** Forms without Hitpoints left: turning into the next, or dying. */
+  const spentForms = new WeakSet();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   /** A cormorant's glove is worn as a weapon, the rest on the hands. */
@@ -591,9 +598,10 @@ module.exports = function registerWitchsHouseQuest(api) {
     objectBox(player, SHED_KEY_ITEM_ID, unread ? FOUND_SHED_KEY_UNREAD : FOUND_SHED_KEY);
   }
 
-  function spawnExperiment(player) {
+  /** Every form comes out on the shed's middle tile, wherever the one before it fell (see turnInto). */
+  function spawnForm(player, index) {
     const npc = api.spawnNpc({
-      id: EXPERIMENT_NPC_IDS[0],
+      id: EXPERIMENT_NPC_IDS[index],
       x: EXPERIMENT_TILE.x,
       y: EXPERIMENT_TILE.y,
       z: EXPERIMENT_TILE.z,
@@ -601,16 +609,16 @@ module.exports = function registerWitchsHouseQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (npc) {
-      // Quest spawn: without this its death queues the definition's own respawn,
-      // leaving an untracked shapeshifter behind in the shed.
-      npc.__skipDefaultRespawn = true;
-      experimentByPlayer.set(player, npc);
-    }
+    if (!npc) return null;
+    // Quest spawn: without this its death queues the definition's own respawn,
+    // leaving an untracked shapeshifter behind in the shed.
+    npc.__skipDefaultRespawn = true;
+    experimentByPlayer.set(player, npc);
+    return npc;
   }
 
   function ensureExperiment(player) {
-    if (!experimentByPlayer.has(player)) spawnExperiment(player);
+    if (!experimentByPlayer.has(player)) spawnForm(player, 0);
   }
 
   /** Every way in brings out a fresh shapeshifter, the old one gone, even once it has been beaten (ticks 652, 900, 1150). */
@@ -619,7 +627,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     const old = experimentByPlayer.get(player);
     if (old) api.removeNpc(old);
     experimentByPlayer.delete(player);
-    spawnExperiment(player);
+    spawnForm(player, 0);
   }
 
   /** On the crate, where the shed's own ball lies. */
@@ -651,6 +659,9 @@ module.exports = function registerWitchsHouseQuest(api) {
       skills.setCurrentLevel(skill, Math.max(0, level - drain), true);
     }
   }
+
+  /** Within its walls, for the player; `inShed` is about its ball. */
+  const insideShed = (at) => at.getZ() === 0 && inBounds(at.getX(), at.getY(), SHED);
 
   /**
    * Taking the shed's ball before the experiment dies leaves the player weakened and the ball
@@ -690,26 +701,29 @@ module.exports = function registerWitchsHouseQuest(api) {
       return;
     }
 
-    const location = npc.getLocation();
-    experimentByPlayer.delete(owner);
-    api.removeNpc(npc);
-    const next = api.spawnNpc({
-      id: EXPERIMENT_NPC_IDS[index + 1],
-      x: location.getX(),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: EXPERIMENT_WANDER_RADIUS,
-      owner,
-      ownerOnly: true,
-    });
-    if (next) {
-      next.__skipDefaultRespawn = true;
-      experimentByPlayer.set(owner, next);
-      // Each new form fights on at once (the spider's attack sound plays as it appears, tick 712).
-      next.getCombat?.().attack(owner);
-    }
-    for (const line of FORM_MESSAGES[index]) owner.sendMessage(line);
     event.preventDeath = true;
+    if (spentForms.has(npc)) return;
+    spentForms.add(npc);
+    npc.getCombat?.().reset?.();
+    later({}, FORM_CHANGE_DELAY, () => turnInto(owner, npc, index + 1));
+  }
+
+  /**
+   * The tick after a form's last hit (bbe608fb t689-690, b02447e6 t5912-5913) the next one stands on the shed's middle tile
+   * and goes for the player. In six recorded changes it is seen a step from there towards a player to the south, in three
+   * on the tile itself beside one to the north; its sound always comes from the tile. The last form's hold on the player
+   * (single-way combat) makes it give up again, so it waits until it is attacked. For a player who has left the shed, died
+   * or is in a forced move on that tick none comes (ours): their next way in brings out the first form.
+   */
+  function turnInto(owner, npc, index) {
+    if (experimentByPlayer.get(owner) !== npc) return;
+    api.removeNpc(npc);
+    experimentByPlayer.delete(owner);
+    if (!owner.isRegistered() || leaving(owner) || !insideShed(owner.getLocation())) return;
+    spawnForm(owner, index)?.getCombat?.().attack(owner);
+    const { x, y, z: level } = EXPERIMENT_TILE;
+    Sounds.playAreaSound({ soundId: FORM_SOUNDS[index], x, y, level, radius: FORM_SOUND_RADIUS });
+    for (const line of FORM_MESSAGES[index - 1]) owner.sendMessage(line);
   }
 
   function grimTalesStarted(player) {

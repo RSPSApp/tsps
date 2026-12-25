@@ -237,10 +237,10 @@
       "key": "asgarnia",
       "_comment": "The Kingdom of Asgarnia (Rimmington, Port Sarim, Mudskipper Point, Melzar's Maze, the Crafting Guild, Falador, Taverley with its dungeon, Burthorpe, Goblin Village, Ice Mountain, the Monastery, White Wolf Mountain), Entrana, Troll Country (Death Plateau, the Troll Stronghold, Trollheim) with the God Wars Dungeon, the Void Knights' Outpost and the Ruins of Camdozaal.",
       "rects": [[45, 50, 47, 54], [44, 54, 44, 57], [45, 55, 45, 58], [46, 48, 46, 48], [47, 49, 47, 49], [43, 52, 44, 52], [40, 40, 41, 41], [44, 81, 46, 84], [45, 89, 47, 90]],
-      "squares": [[44, 153], [43, 153], [58, 88], [47, 77], [34, 77], [19, 19], [20, 19], [21, 19]],
+      "squares": [[44, 153], [43, 153], [46, 155], [47, 155], [58, 88], [47, 77], [34, 77], [19, 19], [20, 19], [21, 19]],
       "_clueSource": "Squares 34,77 and 19-21,19, off the surface map: the Burthorpe Games Room (easy emote 'Cheer at the games room') and Cerberus's Lair (master's Key Master). OSRS Wiki leagueRegion, raw pages retrieved 2026-12-16: Burthorpe_Games_Room, Cerberus.",
       "_instancedSource": "Squares 58,88, 47,77, off the surface map: the Motherlode Mine and the Rogues' Den (Wiki leagueRegion; #7198).",
-      "_undergroundSource": "Square 44,153 is Taverley Dungeon's north-west (its hellhounds, black demons, black dragons and the way into Cerberus's Lair at 2873,9847) and 43,153 the west end of its upper level (the 12 task-only black dragons), so neither may inherit Kandarin from surface squares 44,53 and 43,53. Wiki: Taverley Dungeon and Cerberus are in Asgarnia."
+      "_undergroundSource": "Square 44,153 is Taverley Dungeon's north-west (its hellhounds, black demons, black dragons and the way into Cerberus's Lair at 2873,9847) and 43,153 the west end of its upper level (the 12 task-only black dragons), so neither may inherit Kandarin from surface squares 44,53 and 43,53. Wiki: Taverley Dungeon and Cerberus are in Asgarnia. Squares 46-47,155 are the Old School Museum under Falador (Wiki leagueRegion = Asgarnia), not part of the Wilderness above them on the map."
     },
     "4": {
       "key": "kandarin",

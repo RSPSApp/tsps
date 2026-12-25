@@ -84,7 +84,8 @@ for (const [name, click] of Object.entries(CLICKS)) {
       await click(f);
       if (floating) assert.deepEqual({ running: f.player.isRunningReturn(), animated: f.animations.length, prayers: [...f.player.getPrayerActive()] }, before, what);
       h.ticks(f, DONE + 5);
-      if (name === "a one-tile walk" && ticks < FLOAT_FROM - 1) assert.notDeepEqual(at(f), SHELF, `${what}: a player who walks off is left alone`); // on the last tick the float comes first
+      // Live sends busy from the approach on, so a walk there may be refused; ours ends the crossing. Either leaves the player on one side.
+      if (name === "a one-tile walk" && ticks < FLOAT_FROM - 1) assert.ok(at(f).join() === SHELF.join() || at(f)[1] >= LEDGE[1], `${what}: at ${at(f)}`);
       else if (name === "a one-tile walk" && ticks === DONE - 1) assert.deepEqual(at(f), [SHELF[0], SHELF[1] + 1], `${what}: free again`);
       else assert.deepEqual(at(f), SHELF, what);
       free(f, what);
@@ -140,10 +141,11 @@ test("the stone comes only to a player who stays at the rock", async () => {
       for (let i = 0; i < 5 && !f.messages.some(({ text }) => /swing your pick/.test(text)); i++) h.tick(f);
       assert.ok(f.messages.some(({ text }) => /swing your pick/.test(text)), what);
       h.ticks(f, ticks);
+      const from = at(f);
       await leave(f);
       h.ticks(f, 14);
-      // A walk clicked on the last tick sets off as the stone comes.
-      const stays = !(name in AWAY) && (name !== "a one-tile walk" || ticks === MINE_TICKS - 1);
+      // A walk clicked on the last tick sets off as the stone comes. Live sends busy in the swing, so an earlier one may be refused; ours sets off.
+      const stays = name === "a one-tile walk" && ticks < MINE_TICKS - 1 ? at(f).join() === from.join() : !(name in AWAY);
       assert.equal(f.messages.some(({ text }) => /manage to mine/.test(text)), stays, what);
       assert.equal(stones(f), stays ? 1 : 0, what);
       if (name in AWAY) assert.ok(home(f), what);

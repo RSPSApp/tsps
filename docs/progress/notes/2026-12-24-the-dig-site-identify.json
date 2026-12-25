@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: Terry names the powder and the liquid on the Continue of the last line about each, in the item's own slot (no recording tells that from the first free slot); both changed at the click, into the first free slot. Recording f363cd11 (revision 243, normal world) ticks 3858 and 3881. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Chemicals.DigSite.js"
+  ]
+}

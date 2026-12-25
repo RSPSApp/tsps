@@ -3623,6 +3623,25 @@ test("the yard's crates hand out a saw and a hammer", () => {
   clearTasks();
 });
 
+test("the yard's crates give nothing to a player who carries that tool already", () => {
+  const h = shipyardHarness();
+  const inventory = h.player.getInventory();
+  const take = (name) => {
+    h.shipyard.objects[name]["Take-from"]({ player: h.player, location: { x: 2082, y: 2721, z: 0 }, definition: { getName: () => name } });
+    TaskManager.process();
+    return h.statements.at(-1)?.getDialogues().get(0).getText();
+  };
+  // Wiki: Transcript:Crate of saws, Transcript:Crate of hammers.
+  assert.equal(take("Crate of saws"), "You take a saw from the crate.");
+  assert.equal(take("Crate of saws"), "The crate is full of saws, but you leave them as you already have one.");
+  assert.equal(inventory.getAmount(8794), 1);
+  assert.equal(take("Crate of hammers"), "You take a hammer from the crate.", "a saw is no hammer");
+  assert.equal(take("Crate of hammers"), "The crate is full of hammers, but you leave them as you already have one.");
+  assert.equal(inventory.getAmount(2347), 1);
+  assert.deepEqual(h.sounds, [2582, 2582], "only for the two taken");
+  clearTasks();
+});
+
 test("a facility can't be built without a saw and a hammer: the customisation closes on an item box", () => {
   const h = shipyardHarness();
   const built = registerPlugin("ShipyardFacilities.Sailing");

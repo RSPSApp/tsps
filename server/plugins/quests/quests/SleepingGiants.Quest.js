@@ -6,6 +6,7 @@
  */
 
 const { died, onTheWay } = require("../../world/Landing");
+const { holdsHammer } = require("../../items/Hammers");
 
 module.exports = function registerSleepingGiantsQuest(api) {
   const {
@@ -159,10 +160,6 @@ module.exports = function registerSleepingGiantsQuest(api) {
   const CHISEL_ITEM_ID = ItemIdentifiers.CHISEL; // 1755
   const PREFORM_ITEM_ID = ItemIdentifiers.PREFORM; // 27010
   const CRATE_TAKE_BOX_ITEMS = Object.freeze([ItemIdentifiers.BRONZE_BATTLEAXE, ItemIdentifiers.IRON_BAR]);
-  const HAMMER_ITEM_IDS = new Set([
-    ItemIdentifiers.HAMMER, // 2347
-    ItemIdentifiers.IMCANDO_HAMMER, // 25644
-  ]);
   const NAIL_ITEM_IDS = [
     ItemIdentifiers.STEEL_NAILS, // 1539
     ItemIdentifiers.BRONZE_NAILS, // 4819
@@ -439,11 +436,6 @@ module.exports = function registerSleepingGiantsQuest(api) {
     return player.getInventory().getAmount(itemId) >= amount;
   }
 
-  function hasHammer(player) {
-    for (const itemId of HAMMER_ITEM_IDS) if (held(player, itemId)) return true;
-    return HAMMER_ITEM_IDS.has(player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.());
-  }
-
   function nails(player) {
     return NAIL_ITEM_IDS.reduce((sum, itemId) => sum + player.getInventory().getAmount(itemId), 0);
   }
@@ -463,13 +455,13 @@ module.exports = function registerSleepingGiantsQuest(api) {
 
   function hasRepairMaterials(player, toolId) {
     if (toolId === TRIP_HAMMER_OBJECT_ID) {
-      return held(player, OAK_LOGS_ITEM_ID) && nails(player) >= 5 && hasHammer(player);
+      return held(player, OAK_LOGS_ITEM_ID) && nails(player) >= 5 && holdsHammer(api.core, player);
     }
     if (toolId === GRINDSTONE_OBJECT_ID) {
       return held(player, CHISEL_ITEM_ID);
     }
     return held(player, OAK_LOGS_ITEM_ID, 2) && nails(player) >= 5
-      && held(player, WOOL_ITEM_ID) && hasHammer(player);
+      && held(player, WOOL_ITEM_ID) && holdsHammer(api.core, player);
   }
 
   function consumeRepairMaterials(player, toolId) {

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the stone tablet's plinth stays bare through the hand-in to Terry (itdigsitetablet keeps its bit in varp 135); it was filled again the moment Terry took the tablet. When the game puts it back is in no public recording we read: that it is back on the next way down either winch, or in the next session, is our choice (a recording made after the quest, rsprox 232/03231, has the bit clear). Recordings f363cd11 tick 4311 and 97746f92 tick 1222 (revision 243, normal worlds). Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/State.DigSite.js",
+    "server/plugins/quests/digsite/Shafts.DigSite.js"
+  ]
+}

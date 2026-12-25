@@ -49,6 +49,7 @@ class Fight {
     this.events = this.events.filter(e => e.at > this.tick);
     for (const event of due) if (!this.stopped) event.action();
     if (!this.alive()) return;
+    this.hazards.shove();
     Achievements.observe(this);
     if (!this.enraged && this.boss.getHitpoints() <= this.stats.hitpoints * 0.2) this.enterEnrage();
     this.hazards.process();

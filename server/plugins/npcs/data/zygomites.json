@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "about": "Zygomites in combat (docs/dormant-npcs.md). Three rev 243 recordings on rsprox.com, 431 attacks on a player beside them: 0f640796 (1024, from tick 6434) and e03768d8 (1024, from 5931), 72d0bbd4 (537, from 6954). Either attack, about half each, four ticks apart, both with zygomite_attack 3326. The spores: start 35, end 35 + 5 a tile from the south-west tile, heights 92 to 124, progress 64; the impact sound only when the attack gets through. Recording f3b3009c (rev 242, tick 20642) has an Ancient Zygomite shoot from four tiles away: end 55, the hit on the next tick.",
+    "wiki": "https://oldschool.runescape.wiki/w/Zygomite and /w/Ancient_Zygomite: magical melee and magical ranged, both rolled against Magic defence, blocked by Protect from Melee and Protect from Missiles; the max hits; the Ancient's shot reaches 5 tiles. Ours: the others' reaches as far."
+  },
+  "anim": 3326,
+  "range": 5,
+  "meleeChance": 0.5,
+  "meleeSound": 2566,
+  "spores": {
+    "projectile": 576,
+    "start": 35,
+    "perTile": 5,
+    "startHeight": 92,
+    "endHeight": 124,
+    "progress": 64,
+    "sound": 1965,
+    "impactSound": 1966
+  },
+  "maxHits": {
+    "537": {"melee": 7, "ranged": 6},
+    "1024": {"melee": 8, "ranged": 10},
+    "7797": {"melee": 9, "ranged": 10}
+  }
+}

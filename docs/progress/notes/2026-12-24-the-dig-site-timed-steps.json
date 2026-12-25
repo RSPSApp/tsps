@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the winches and ropes, panning, the specimen tray, digging, the cupboards opened and shut, the chest and the blast let go, at once, of a player who dies, teleports, sets off on a teleport, logs out or steps away, or whose chat is replaced by another, on every tick: no way down, find, experience, sound, shake or box after it, the other chat left alone, and no second one from repeated clicks. None starts behind a chat that opened on the walk up. The way down a winch, a dig and the blast hold the player, so a step, a teleport, the run orb and the side tabs (emotes, prayers, items worn, taken off or dropped) wait: f363cd11 (revision 243, normal world) sets the busy bit (varp 3077) at ticks 3564-3566 and 2660-2665. A climb or dig cut short is not paid for again on the next try, and the tray, a dig, panning and the chest find nothing once their tool is gone or, for the tray and a dig, the pack has filled. Before, most of these finished for a player who had died, left or dropped the tool, a climb stepped away from paid its Agility XP each time. No public recording shows any step cut short; those rules are ours, by world/Landing.js. The bricks stay blown for a player who leaves the blast half way. Verified by server/tests/dig-site-leaves.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/State.DigSite.js",
+    "server/plugins/quests/digsite/Finds.DigSite.js",
+    "server/plugins/quests/digsite/Chemicals.DigSite.js",
+    "server/plugins/quests/digsite/Shafts.DigSite.js"
+  ]
+}

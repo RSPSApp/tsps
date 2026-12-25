@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: Every line of the quest's straight run, from Auguste's greeting to the reward, has the chat head live gives it (94 lines read from two public normal-world recordings). Lines no recording read shows keep the default head. Verified by server/tests/enlightened-journey-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/plugins/quests/data/enlightened-journey-chatheads.json",
+    "server/tests/enlightened-journey-chat-heads.test.cjs"
+  ]
+}

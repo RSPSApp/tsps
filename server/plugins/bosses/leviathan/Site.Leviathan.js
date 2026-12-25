@@ -1,5 +1,6 @@
 const Common = require('./Common.Leviathan');
 const { Encounter } = require('./Encounter.Leviathan');
+const Model = require('./Model.Leviathan');
 const Records = require('./Records.Leviathan');
 // Revision241 cache locations, independently checked for Travel actions.
 const CAMP_BOAT = 49212, ISLAND_BOAT = 49213, SCAR_STONE = 49209;
@@ -61,6 +62,8 @@ class Session extends Encounter {
   end() {
     if (this.ended) return;
     this.ended = true; sessions.delete(this.player); this.fight?.stop();
+    // A shove's slide ends in here. Kept through a teleport out on its tick, it leaves the client in the wrong place for good.
+    if (this.player.getForceMovement()) this.player.setForceMovement(null);
     this.player.setNpcViewDistance(this.previousNpcViewDistance);
     for (const tail of this.tails) {
       if (tail.getPrivateArea() === this.area) this.area.remove(tail);
@@ -204,10 +207,10 @@ function quickEscape({ player, objectId }) {
  */
 function boatFromArena(event) {
   if (event.objectId !== Common.ids.locs.boatLeave) return;
-  const session = sessionOf(event.player);
-  if (!session) return;
+  // The fight's own floor says who stands in the arena: its west side reaches further out than the tile climbed onto.
+  const hazards = sessionOf(event.player)?.fight?.hazards;
+  if (!hazards?.floor.has(Model.key(hazards.playerTile()))) return;
   const at = event.player.getLocation();
-  if (session.sourceTile(at)[0] < Common.data.site.arenaArrival[0]) return;
   event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
 }
 function leave(player) {
@@ -269,7 +272,7 @@ function attach(api) {
   api.onObjectInteraction('Stepping Stone', { Cross: cross });
   api.onObjectInteraction('Scoreboard', { Read: readScoreboard });
   api.onBeforeObjectInteraction(readScoreboardParent);
-  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian });
+  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian, Travel: guardian });
   api.onPlayerLogin(recover);
   api.onPlayerDeath(death);
   api.onCustomEvent('gravestones:grave-location', grave);

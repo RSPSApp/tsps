@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: a real death or a move out of the hand-off, the climb, the creation, the flight or the scare lets the player go at once (controls, tabs, camera, screen and line), without moving tol_prog or pulling them back; the scene plays again. Ours: no public recording shows either."
+}

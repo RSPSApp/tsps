@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: another chat opened during a dig, a brushed chimney or an opening memorial ends it with nothing done and stays as it is, and a digging player stands still; one opened on the way there keeps it from beginning. The scene finished behind it, and its item box replaced it. The gardener's guide also stays while a menu or a lone message box replaces the head's box. What a clock or bookcase talk was opened at is read for that talk alone. Our choice (no public recording). Verified by server/tests/creature-of-fenkenstrain-leaving.test.cjs, server/tests/creature-of-fenkenstrain-digging.test.cjs and server/tests/creature-of-fenkenstrain-stale-lines.test.cjs, which closes every talk, menu and box at every line and opens another at once. Task statuses are unchanged.",
+  "implementedIn": []
+}

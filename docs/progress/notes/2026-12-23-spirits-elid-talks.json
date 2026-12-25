@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/spirits-of-the-elid-rsprox-parity: the quest can be started at any level (Wiki) and says so in the recorded message, the spirits' and Awusah's talks move it on at the line live does (rsprox.com 3bcd4d93, 090b2699, 3b14d17c and 79a10e32, revision 243), and Awusah and Shiratti answer a lost statuette (Wiki). Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs"]
+}

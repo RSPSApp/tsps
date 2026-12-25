@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: pouring the chemical compound on the bricks gives the empty vial back, in the first free slot; the vial was lost. Recordings f363cd11 tick 4010 and 97746f92 tick 1051 (revision 243, normal worlds). Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Shafts.DigSite.js"
+  ]
+}

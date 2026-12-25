@@ -47,9 +47,10 @@
  * - The drink troll is removed when killed, when its owner disembarks, or on logout;
  *   Steve has no post-quest variant, so a completed player replays the "subsequent" one.
  */
+const { holdsHammer } = require("../../items/Hammers");
+
 module.exports = function registerPryingTimesQuest(api) {
   const {
-    Equipment,
     DialogueChainBuilder,
     Item,
     ItemStatementDialogue,
@@ -78,8 +79,6 @@ module.exports = function registerPryingTimesQuest(api) {
   const CROWBAR_ITEM_ID = ItemIdentifiers.CROWBAR; // 31807
   const STOUT_ITEM_ID = ItemIdentifiers.BOTTLE_OF_FISH_BLADDER_STOUT; // 31833
   const SAWMILL_COUPON_ITEM_ID = ItemIdentifiers.SAWMILL_COUPON_OAK_PLANK_; // 32085
-  const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
-  const IMCANDO_HAMMER_ITEM_ID = ItemIdentifiers.IMCANDO_HAMMER; // 25644
   const STEEL_BAR_ITEM_ID = ItemIdentifiers.STEEL_BAR; // 2353
   const REDBERRY_PIE_ITEM_ID = ItemIdentifiers.REDBERRY_PIE; // 2325
 
@@ -261,12 +260,7 @@ module.exports = function registerPryingTimesQuest(api) {
   }
 
   function hasCrowbarMaterials(player) {
-    const weapon = player.getEquipment().get(Equipment.WEAPON_SLOT);
-    const hammer =
-      held(player, HAMMER_ITEM_ID) ||
-      held(player, IMCANDO_HAMMER_ITEM_ID) ||
-      weapon?.getId?.() === IMCANDO_HAMMER_ITEM_ID;
-    return hammer && held(player, STEEL_BAR_ITEM_ID) && held(player, REDBERRY_PIE_ITEM_ID);
+    return holdsHammer(api.core, player) && held(player, STEEL_BAR_ITEM_ID) && held(player, REDBERRY_PIE_ITEM_ID);
   }
 
   /** True when the player is on their own boat (sailing_boarded_boat). */

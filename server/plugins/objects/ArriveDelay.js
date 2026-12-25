@@ -12,6 +12,9 @@
 /** Each player's last delayed op: the world cycle it was due on. */
 const dueOn = new WeakMap();
 
+/** For a task that acts on the player: this tick's world clicks are ignored, as on the tick of a delayed op. */
+const ignoreInputNow = (core, player) => void dueOn.set(player, core.World.getProcessCycle());
+
 /** Runs `action` now, or a tick from now if the player stepped last tick. */
 function afterArrival(core, player, action) {
   if (!player.getMovementQueue().didMovePreviousCycle()) return void action();
@@ -20,7 +23,7 @@ function afterArrival(core, player, action) {
   core.TaskManager.submit(new (class extends core.Task {
     execute() {
       this.stop();
-      dueOn.set(player, core.World.getProcessCycle());
+      ignoreInputNow(core, player);
       if (player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
         && player.getLocation().equals(start) && player.getPrivateArea() === area) action();
     }
@@ -33,7 +36,7 @@ const isDelayed = (core, player) => dueOn.get(player) === core.World.getProcessC
 /**
  * Registers the "player:world-input" hook that ignores every world click, a walk click included, on
  * the tick a delayed op is due, so it neither acts nor closes what the delayed op has just opened.
- * Each plugin that uses afterArrival calls it from register.
+ * Each plugin that uses afterArrival or ignoreInputNow calls it from register.
  */
 function ignoreInputWhenDue(api) {
   api.onCustomEvent("player:world-input", (input) => {
@@ -41,4 +44,4 @@ function ignoreInputWhenDue(api) {
   });
 }
 
-module.exports = { afterArrival, isDelayed, ignoreInputWhenDue };
+module.exports = { afterArrival, ignoreInputNow, isDelayed, ignoreInputWhenDue };

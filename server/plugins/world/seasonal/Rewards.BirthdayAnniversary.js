@@ -4,18 +4,16 @@
 // noted half full wine jugs, once per account; Diango keeps the cosmetics retrievable.
 const Data = require("./Data.BirthdayAnniversary");
 const Progress = require("./Progress.BirthdayAnniversary");
+const Room = require("./Room.SeasonalEvents");
 
 function items(api) {
   const I = api.core.ItemIdentifiers;
   return Data.REWARDS.map(name => new api.core.Item(I[name], 1));
 }
 function jugs(api) { return new api.core.Item(api.core.ItemIdentifiers.HALF_FULL_WINE_JUG_2, Data.WINE_JUGS); }
-/** Slots the whole reward still needs: four cosmetics, and the jug note unless it stacks. */
-function slotsNeeded(api, player) {
-  const inventory = player.getInventory();
-  return Data.REWARDS.length + (inventory.getAmount(jugs(api).getId()) > 0 ? 0 : 1);
-}
-function missingSlots(api, player) { return Math.max(0, slotsNeeded(api, player) - player.getInventory().getFreeSlots()); }
+function rows(api) { return [...items(api), jugs(api)].map(item => ({ id: item.getId(), amount: item.getAmount() })); }
+/** What keeps the whole reward out of the inventory (Room.SeasonalEvents.js). */
+function shortage(api, player) { return Room.shortage(api, player, rows(api)); }
 /**
  * Any completed birthday event unlocks these (Wiki: Smooth dance, Crazy dance, Party; Birthday event lists
  * this one as 2026's). The line is the one live sends in Halloween's event.
@@ -36,14 +34,13 @@ function unlock(api, player) {
 }
 function grant(api, { player }) {
   if (Progress.rewarded(player) || !Progress.complete(player)) return;
-  const inventory = player.getInventory(), all = [...items(api), jugs(api)];
   // All or nothing: a full inventory leaves the reward waiting with Wizard Gary.
-  if (missingSlots(api, player) > 0 || all.some(item => inventory.getAddableAmount(item) !== item.getAmount())) return;
+  if (shortage(api, player)) return;
   // EventScheduler's grant adds the items all or nothing and records the once-per-account
   // completion. Diango's unlock stays separate, as before: a refused unlock is logged and
   // does not hold back the items.
   const request = { player, eventKey: Data.EVENT_KEY, completion: Data.EVENT_KEY,
-    rewards: all.map(item => ({ itemId: item.getId(), amount: item.getAmount() })) };
+    rewards: rows(api).map(({ id, amount }) => ({ itemId: id, amount })) };
   api.emitCustomEvent("events:grant-reward", request);
   if (request.granted !== true) {
     // The completion is recorded but the progress is not (a rolled-back save): the rewards were
@@ -82,6 +79,6 @@ function settle(api, { player }) {
   Progress.advance(api, player, "rewarding", "complete");
   unlock(api, player);
 }
-function space(api, request) { request.needed = missingSlots(api, request.player); }
+function space(api, request) { request.short = shortage(api, request.player); }
 
-module.exports = { grant, settle, importClaim, space, slotsNeeded, missingSlots };
+module.exports = { grant, settle, importClaim, space };

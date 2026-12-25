@@ -109,6 +109,15 @@ function dungeonAreaClass() {
       return "Smoke Devil Dungeon";
     }
 
+    /** The smoke on the screen (world/SmokeOverlay.plugin.js) has no area of its own here: an actor holds one. */
+    process(character) {
+      if (character?.isPlayer?.()) Common.api.emitCustomEvent("smoke-overlay:process", { player: character.getAsPlayer() });
+    }
+
+    postLeave(character) {
+      if (character?.isPlayer?.()) Common.api.emitCustomEvent("smoke-overlay:leave", { player: character.getAsPlayer() });
+    }
+
     /**
      * Wiki (Smoke devil): they reside in a multicombat area. Live (rsprox 1510, rev 224): the
      * multiway icon comes on as the player lands at the entrance (2404, 9415) and stays on to the room.
@@ -137,10 +146,59 @@ function playersInside() {
   });
 }
 
+/**
+ * Breive at the Smoky cave (Leagues VI 1161 tick 9489; rev 226 1654): Enter without a facemask, gas mask
+ * or Slayer helmet plays his warning over his chat head (chatcon3), then "Select an option" with
+ * "Enter anyway.|Stay outside."; "Enter anyway." lands the player at the dungeon's entrance on the
+ * answer's own tick (1161 tick 9495), as the cave's plain Enter does (LocTeleports, no animation or
+ * fade). With protection, Enter goes straight in (LocTeleports).
+ */
+const CAVE_ENTRANCE = "smokedevil_cave_entrance";
+const DUNGEON_ENTRANCE = [2404, 9415, 0];
+const SMOKE_WARNING = {
+  line: "Hey, you don't <col=0000ff>*cough*</col> wanna go in there without <col=0000ff>*cough*</col> some kind of protection from the smoke. Your lungs aren't as tough as <col=0000ff>*wheeze*</col> mine.",
+  expression: "chatcon3",
+  title: "Select an option",
+  options: ["Enter anyway.", "Stay outside."],
+};
+
+/** What keeps the smoke out: the smoke devils' protection in slayer-gear.json, every Slayer helmet recolour included. */
+const SMOKE_PROTECTION = /^(facemask|gas mask)|slayer helmet/i;
+
+/** Whether the player wears it, or content gives them a Slayer helmet's effects ("slayer:helmet"). Works without Slayer. */
+function smokeProtected(player) {
+  const worn = player.getEquipment().getItems();
+  if (worn.some((item) => item?.getId() > 0 && SMOKE_PROTECTION.test(Common.core.ItemDefinition.forId(item.getId())?.getName() ?? ""))) return true;
+  const helmet = { player, worn: null };
+  Common.api.emitCustomEvent("slayer:helmet", helmet);
+  return helmet.worn !== null;
+}
+
+/** onBeforeObjectInteraction: Breive stops an unprotected Enter with his warning. */
+function warnAtEntrance(event) {
+  const { player, object } = event;
+  if (event.handled || event.clickType !== 1 || !player || !object) return;
+  const { CacheDefinitions, DialogueChainBuilder, NpcDialogue, OptionDialogue, Location } = Common.core;
+  if (object.getId() !== CacheDefinitions.getLocId(CAVE_ENTRANCE) || smokeProtected(player)) return;
+  event.handled = true;
+  const start = player.getLocation().clone();
+  const chain = new DialogueChainBuilder();
+  chain.add(new NpcDialogue(0, BREIVE.npc, SMOKE_WARNING.line, "Breive", CacheDefinitions.getSeqId(SMOKE_WARNING.expression)));
+  chain.add(new OptionDialogue(1, {
+    executeOption(option) {
+      player.getPacketSender().sendInterfaceRemoval();
+      if (Number(option) !== 1 || !player.getLocation().equals(start)) return;
+      player.moveTo(new Location(...DUNGEON_ENTRANCE));
+    },
+  }, ...SMOKE_WARNING.options).setTitle(SMOKE_WARNING.title));
+  player.getDialogueManager().startDialogues(chain);
+}
+
 function attach(api) {
   area = new (areaClass())();
   api.registerArea(area);
   api.registerArea(new (dungeonAreaClass())());
+  api.onBeforeObjectInteraction(warnAtEntrance);
 }
 
-module.exports = { attach, areaClass, dungeonAreaClass, ensureWalkThrough, playersInside, refuse, ROOM, DUNGEON, BREIVE };
+module.exports = { attach, areaClass, dungeonAreaClass, ensureWalkThrough, playersInside, refuse, warnAtEntrance, smokeProtected, ROOM, DUNGEON, BREIVE, SMOKE_WARNING, DUNGEON_ENTRANCE };

@@ -9,6 +9,7 @@
  */
 const Common = require("./Common.Cooking");
 const { pauseForLevelUp, actionInterval, actionExperience, giveBonusItem } = require("../SkillActions");
+const FreeToPlay = require("../../modes/FreeToPlay.plugin");
 
 /** Ticks from the choice (or the arrival) to the first food, then to the second, then each after. */
 const FIRST_COOK_TICKS = 2;
@@ -857,6 +858,13 @@ function handleCook(event) {
 
   const cookable = cookableFor(event.itemId);
   const onFire = isFire(definition);
+  // A free food that cooks into a members' one, a potato: the line the item rule already gives for members' raw food.
+  const members = cookable ? null : Common.cookables().get(event.itemId);
+  if (members && !members.facility && !availableOnWorld(members) && suitsCooker(members, onFire)) {
+    event.handled = true;
+    FreeToPlay.refuseItem(event.player);
+    return;
+  }
   const refusal = cookable ? !onFire && cookable.rangeRefusal : spitOnlyRefusal(event.itemId);
   if (refusal) {
     event.handled = true;

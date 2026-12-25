@@ -12,6 +12,10 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+
+const CHANCE = MithGrapple.breakChance;
+MithGrapple.breakChance = 0; // but in the tests at the end of the file
 
 const TREE = [2841, 3434];
 const TREE_ROCK = [2841, 3426];
@@ -333,4 +337,94 @@ test("the Poison Waste's grapple tree asks for the crossbow and the grapple", (t
   };
   assert.deepEqual(refused({ grapple: false }), ["You need a mithril grapple-tipped bolt with a rope to do that."], "rsprox 226/01694 tick 3727");
   assert.deepEqual(refused({ geared: false }), ["You need a crossbow equipped to do that."]);
+});
+
+const ammunition = (a) => a.p.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT]?.getId();
+/** What a player was told, but for the diary's line. */
+const lines = (a) => of(a, "msg").map(([, message]) => message).filter((message) => !message.includes("Achievement Diary"));
+
+/** Every grapple used in `t` breaks. */
+function breaking(t) {
+  MithGrapple.breakChance = 1;
+  t.after(() => { MithGrapple.breakChance = 0; });
+}
+
+/** Until the last crossing's ropes are gone. */
+function ropesDown(a) {
+  for (let i = 0; i < 20 && (locAt(TREE, 10)?.getId() !== 17062 || locAt(ROCKS, 10)?.getId() !== 17042); i++) a.process();
+}
+
+/** Clicks the loc and plays the crossing out, answering the tick it began on. */
+function crossOver(a, objectId, tile) {
+  ropesDown(a);
+  click(a, objectId, tile);
+  play(a, () => a.p.getAttribute("agility.obstacle") != null, 10);
+  const startTick = a.tick - 1;
+  play(a, () => a.p.getAttribute("agility.obstacle") == null, 25);
+  return startTick;
+}
+
+test("a grapple breaks as its player reaches the top of the Catherby Rocks (rsprox 357 tick 456)", (t) => {
+  breaking(t);
+  const a = actor(t, [2864, 3429], { agility: 32, strength: 35, ranged: 35 });
+  const startTick = crossOver(a, 17042, ROCKS);
+  assert.deepEqual(a.tile(), [2869, 3430], "it carries its player over first");
+  assert.deepEqual(of(a, "msg"), [[startTick + 11, "<col=ef1020>After untying the rope, you find that your grapple is broken and useless.</col>"]],
+    "two ticks before the tabs are back");
+  assert.equal(ammunition(a), -1);
+  assert.equal(a.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), core.ItemIdentifiers.BRONZE_CROSSBOW, "the crossbow stays");
+  a.log.length = 0;
+  a.p.moveTo(new core.Location(2864, 3429, 0));
+  ropesDown(a);
+  click(a, 17042, ROCKS);
+  play(a, () => lines(a).length > 0, 10);
+  assert.deepEqual(lines(a), ["You need a mithril grapple tipped bolt with a rope to do that."]);
+});
+
+test("elsewhere it breaks as the crossing ends, once, and never on one that isn't finished or is made barehanded", (t) => {
+  breaking(t);
+  const tree = actor(t, [2841, 3423], { agility: 36, strength: 22, ranged: 39 });
+  crossOver(tree, 17062, TREE);
+  assert.deepEqual([tree.tile(), lines(tree), ammunition(tree)], [[2841, 3433], [MithGrapple.BROKEN], -1]);
+  assert.equal(done(tree.p), true, "the diary's task is done all the same");
+
+  const waste = sentToLongramble(t, [2333, 3074]);
+  crossOver(waste, 49908, WASTE_TREE);
+  assert.deepEqual([waste.tile(), lines(waste), ammunition(waste)], [[2334, 3086], [MithGrapple.BROKEN], -1]);
+
+  const cut = actor(t, [2841, 3425], { agility: 36, strength: 22, ranged: 39 });
+  ropesDown(cut);
+  click(cut, 17062, TREE);
+  cut.process();
+  cut.p.getAttribute("agility.obstacle").stop();
+  assert.deepEqual([lines(cut), ammunition(cut)], [[], 9419]);
+
+  // 72 Agility, but too weak for the grapple in their hands.
+  const swimmer = actor(t, [2841, 3423], { agility: 72, strength: 1, ranged: 1 });
+  crossOver(swimmer, 17062, TREE);
+  assert.deepEqual([swimmer.tile(), lines(swimmer), ammunition(swimmer)], [[2841, 3433], [], 9419]);
+});
+
+test("a grapple taken off on the way breaks in the pack", (t) => {
+  breaking(t);
+  const a = actor(t, [2841, 3423], { agility: 36, strength: 22, ranged: 39 });
+  ropesDown(a);
+  click(a, 17062, TREE);
+  play(a, () => a.p.getAttribute("agility.obstacle") != null, 10);
+  a.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(-1, 0));
+  a.p.getInventory().adds(9419, 2);
+  play(a, () => a.p.getAttribute("agility.obstacle") == null, 25);
+  assert.deepEqual([lines(a), a.p.getInventory().getAmount(9419)], [[MithGrapple.BROKEN], 1]);
+});
+
+test("one use in 25 breaks it (Wiki)", (t) => {
+  MithGrapple.breakChance = CHANCE;
+  t.after(() => { MithGrapple.breakChance = 0; });
+  const a = actor(t, [2841, 3423]);
+  const roll = t.mock.method(Math, "random", () => 0.04);
+  MithGrapple.untie(core, a.p);
+  assert.deepEqual([lines(a), ammunition(a)], [[], 9419]);
+  roll.mock.mockImplementation(() => 0.0399);
+  MithGrapple.untie(core, a.p);
+  assert.deepEqual([lines(a), ammunition(a)], [[MithGrapple.BROKEN], -1]);
 });

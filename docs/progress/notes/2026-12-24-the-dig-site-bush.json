@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: searching the bush by the urns gives the teddy, the player's \"Hey, something has been dropped here...\" and then the box \"You find... something.\"; the line was missing and the box said \"You find a teddy bear.\" Recording f363cd11 (revision 243, normal world) ticks 1023-1027; 28086fb8, 996209c9 and 1a50dbfa have the same line. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Finds.DigSite.js"
+  ]
+}

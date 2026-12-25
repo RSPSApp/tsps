@@ -1,0 +1,8 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-24, branch feat/halloween-2024: finishing the 2024 Halloween event gives a carved pumpkin head, the scarecrow shirt and the scarecrow, with two noted pumpkins and halloween masks of each colour, opens all earlier Halloween items at Diango and unlocks the earlier Halloween music. The event ships switched off. Covered by server/tests/halloween-2024-event.test.cjs. All four tasks remain in-progress: other holiday items still have no handler (issue #783).",
+  "implementedIn": [
+    "server/plugins/world/seasonal/Rewards.PumpkinByNumbers.js",
+    "server/plugins/world/HolidayUnlocks.Music.js"
+  ]
+}

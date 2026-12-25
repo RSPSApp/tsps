@@ -32,7 +32,8 @@
  * - Completing: Krystilia's tasks add to the Wilderness streak, Mortimer's to his own
  *   (slayer_mortimer_tasks_completed) and give only their points modifier; the others add to
  *   the standard streak. No points for the first four (Wiki), then the master's points times
- *   the 10th/50th/100th/250th/1,000th multiplier. Messages are captured lines.
+ *   the 10th/50th/100th/250th/1,000th multiplier. Messages are captured lines. A Boss task adds
+ *   5,000 Slayer XP (Wiki).
  */
 const Data = require("./Data.Slayer");
 const State = require("./State.Slayer");
@@ -52,6 +53,9 @@ const NO_POINTS_MASTER = "<col=ef1020>You've completed </col>{streak} tasks<col=
 
 const COUNT_REMINDER = "You still need to kill {remaining} monsters to complete your current Slayer assignment.";
 const COUNT_REMINDER_STEP = 10;
+
+/** Slayer XP for finishing a Boss task, however short (Wiki, Boss Slayer). */
+const BOSS_TASK_XP = 5000;
 
 /** Masters whose tasks give no points and say so (Turael/Aya, Spria). */
 const NO_POINTS = 0;
@@ -980,6 +984,10 @@ function complete(player, task) {
   const share = partnerTask(player) ? { own: ownKills(player), total: amount } : null;
   tellNextTick(player, fill(COMPLETE, { amount, name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
   clear(player);
+  // With a Slayer partner, only for somebody who killed the boss at least once themself (Wiki, Slayer § Changes).
+  if (task.taskId === Data.BOSS_TASK_ID && share?.own !== 0) {
+    player.getSkillManager().addExperiences(core.Skill.SLAYER, BOSS_TASK_XP);
+  }
   // Under a fifth killed themself: no points, no streak, and not a completed task (update post: it "will
   // only count as completed for both players if each of them has killed at least 20%").
   if (share && !contributed(share.own, share.total)) {

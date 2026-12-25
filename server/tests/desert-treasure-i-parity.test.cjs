@@ -278,7 +278,12 @@ test('Smokey well: the smoke warning once during the hunt, then down beside the 
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
-  const well = () => fire(h.objectInteraction, { player: p, objectId: core.ObjectIdentifiers.SMOKEY_WELL, handled: false });
+  const well = (clickType = 1) => {
+    const event = { player: p, objectId: core.ObjectIdentifiers.SMOKEY_WELL, clickType, handled: false };
+    fire(h.objectInteraction, event);
+    return event;
+  };
+  assert.equal(well(2).handled, false, 'Smoke, the second option, is left to the overlay toggle');
   well();
   assert.equal(p.moves.length, 0, 'live: the warning first');
   well();

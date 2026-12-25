@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Perilous Moons",
-  "note": "2026-12-24, branch import/monster-max-hits: the quest's Sulphur Nagua hits up to 11 instead of 1 (osrsreboxed-db's max hit correction, from the Wiki's \"11 total\"). The same import gives The Final Dawn's Emissary Archers 8 and Beneath Cursed Sands' Menaphite Akh 22 for its slash, both from the Wiki's damage formula, and the Stronghold of Security skeletons 10. Not checked in game. Remains: the quest nagua shows one hitsplat where the Wiki has two. Verified by server/tests/monster-max-hit-import.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/data/definitions/monsters-complete.json",
-    "server/tests/monster-max-hit-import.test.cjs"
-  ]
-}

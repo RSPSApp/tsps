@@ -1625,6 +1625,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     finishFight(player, FIGHT_LOST);
   }
 
+  /** The Items Kept on Death screen: the fight is a safe area. */
+  function deathNotice(notice) {
+    if (hasFlag(notice.player, "fight.active")) notice.safe = true;
+  }
+
   function handleAction(event) {
     const { player, stepId } = event;
     if (!player || !stepId || !event.pages?.some(page => page.page === PAGE)) return;
@@ -2504,6 +2509,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   // Outranks weapon resolvers (twin weapons, macuahuitl), which load earlier from plugins/combat and plugins/items.
   api.registerCombatMethodResolver({ resolve: resolveStageCombat, overridesWeapon: true });
   api.onPlayerBeforeDeath(handlePlayerBeforeDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

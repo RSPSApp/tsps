@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Tale of the Righteous",
-  "note": "2026-12-24, Istoria's Teleport option, and accepting her offer to leave, send the player from the Library Historical Archive back to the Arceuus Library with the recorded cast (rsprox.com 9405d6837b8244138374f753124a1f84 ticks 4893-4901); before, neither did anything and the archive had no way out. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TaleOfTheRighteous.Quest.js",
-    "server/tests/tale-of-the-righteous-teleports.test.cjs"
-  ]
-}

@@ -109,8 +109,7 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   Julie, Varrock's guard and Hops after the quest are from rsprox.net 3220 (t78-80, t180-188) and 3218 (t3784, t6621), revision 232; Julie's
   request at Guidor's door counts then too (biohazard_met_julie, 3220 t187).
   The mourner behind the headquarters' door is 9009 (live 9231, 3dbbd0ed t731-738, a8eb6d76 t896-905). The same ticks
-  also send the busy varbit (12393), the recent-quests varps (6230 on), scripts 5931 and 4871, varp 456 and songs, which
-  this quest does not.
+  also send the busy varbit (12393), the recent-quests varps (6230 on) and script 4871, which this quest does not.
 
 Not captured, kept as the plugin's own ("Ours" in the source): Investigate without feed, the
 squeeze before the crossing, the way out of south-east Varrock with a vial, Elena at stages 2-4,

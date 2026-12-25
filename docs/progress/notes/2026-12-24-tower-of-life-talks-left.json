@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: a talk ends for a player who has died, teleported or been moved from it: the box still up, continued, moves no stage, hands out nothing, opens no puzzle and completes nothing. Ours: no public recording shows it."
+}

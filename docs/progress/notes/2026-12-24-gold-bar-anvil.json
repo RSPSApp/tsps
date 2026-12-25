@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Legends' Quest",
-  "note": "2026-12-24, branch fix/quests-gold-bar-anvil: a gold bar on an anvil offers the golden bowl after \"No.\" to Between a Rock...'s golden helmet. Verified by server/tests/legends-bowl-anvil.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/BetweenARock.Quest.js",
-    "server/plugins/quests/legendsquest/Caves.LegendsQuest.js",
-    "server/tests/legends-bowl-anvil.test.cjs"
-  ]
-}

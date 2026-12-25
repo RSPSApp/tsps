@@ -119,6 +119,11 @@ Search on a chest, wardrobe or jewellery case of the house the player broke into
     hear that Victor might be leaving his house soon.").
   - Varbit `varlamore_thieving_house_last_checked` holds the house number told: 1 Lavinia, 2 Victor, 3 Caius.
   - "Yes please." puts a hint arrow (height 100) over the owner's outside door tile.
+  - Asking again about a house already told is free: "Already forgotten? Head over to Caius's house.", with no question and
+    no valuables needed (1105 ticks 10430-10451; the Wiki's transcripts have that line after the payment). It lasts until
+    the house reopens or the player breaks in. That it is free before the owner has left, too, is Ours.
+  - "Yes, don't ask me again." pays, and from then on every lookup about another house is paid for without the question
+    (the option is in 1105 tick 10837 and in the Wiki's transcripts; that it still costs 15 valuables each time is Ours).
 - **Oriana:**
   - Her first meeting sets varbit `varlamore_thieving_house_stranger_met`, so her multinpc (spawned as
     `varlamore_dodgy_character_multi`) shows "Oriana" with Trade-in.
@@ -127,6 +132,13 @@ Search on a chest, wardrobe or jewellery case of the house the player broke into
   - Then the coins-and-valuables box "You hand in X valuable items for Y coins." and "There ya go! Don't spend it all at
     once." (1102, 1104, 1105).
 - **Oli's stew** (1098): the stew goes, its item box shows, and Oli's lines follow.
+
+## The extra finds and Rocky
+
+- **"You find something extra valuable: X"** (sound 2655): a gold or jewelled ring, amulet or necklace, or a Blessed bone
+  statuette, by the Wiki's weights out of 6,250 a successful search.
+- **[Rocky](https://oldschool.runescape.wiki/w/Rocky):** the Wiki's base of 206,777, less 25 a Thieving level, on every
+  theft. That the shiny object's theft rolls too is Ours.
 
 ## Ours
 
@@ -153,10 +165,6 @@ These are not from any source:
 
 ## Not covered
 
-- **The extra finds:** "You find something extra valuable: X" (jewellery up to diamond, the blessed bone statuette),
-  sound 2655. The captures show three of them (1104, 1105), and neither source gives rates.
-- **"Yes, don't ask me again."** pays like "Yes." but doesn't stop the question.
-- **Rocky** (1/206,777 per house).
 - **The owner's idle animations** on their errand.
 - **The door's invisible blocking locs** while the owner steps in.
 - **The urchin's door hint arrow** being reset before the whistle.

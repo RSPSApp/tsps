@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: Varmen's letter counts when it is read before the quest is started (varbit 347 to 1), as two of the four runs on rsprox.com play it (2f3fc822b4a345fd88cc7589a334cd2e tick 16812, 27244c3571ca431f87a34e7dd54baf61 tick 7100), and the player is busy (varbit 12393) while it is open (27244c35 ticks 7100 to 7105); before, a letter read early had to be read again. Elissa has her option for it once the quest is started (ours; no public recording). Verified by server/tests/the-golem-capture.test.cjs. Task statuses unchanged."
+}

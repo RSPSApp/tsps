@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: A bucket of sand used on an empty sack makes a sandbag and a bucket used on a sandbag makes a bucket of sand, before, during and after the quest, and every sand pit (Entrana, Zanaris, Rellekka, Yanille, Dorgesh-Kaan, Prifddinas, Sunset Coast, the Great Conch) fills a sack without the quest (Wiki: Sandbag, Sand pit; no public recording read shows either). The sack and bucket clicked are the ones that change. Keeping the emptied container and saying nothing are our own choices. Filling a sack from a sand pile is not built. Verified by server/tests/enlightened-journey-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

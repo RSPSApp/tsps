@@ -1,7 +1,8 @@
 "use strict";
 
 /**
- * Basilisk Knights in combat, from plugins/npcs/data/basilisk-knights.json (docs/basilisk-knights.md).
+ * Basilisk Knights and their superior, the Basilisk Sentinel, in combat, from
+ * plugins/npcs/data/basilisk-knights.json (docs/basilisk-knights.md).
  *
  * Wiki (Basilisk Knight/Strategies): they "use standard melee and magic attacks, both with a maximum
  * hit of 20", they "will attempt to enter melee range once engaged in combat", and out of melee range
@@ -9,13 +10,15 @@
  * attack speed "will match the player's current attack speed ... but can only go as low as 4 ticks".
  * The rsprox capture of recording 1862 gives the rest: both styles beside the player, every 4 ticks,
  * the cast's projectile, impact graphic and sounds. Without a mirror shield the hits are Equipment.Slayer's.
+ * The Sentinel fights the same way and also throws a stone orb (basilisks/Stone.Basilisks.js).
  */
 const fs = require("fs");
 const path = require("path");
+const CloseIn = require("./CloseIn");
+const Stone = require("./basilisks/Stone.Basilisks");
 
 let api = null;
 let DATA = null;
-let MethodClass = null;
 
 function core() {
   return api.core;
@@ -26,65 +29,20 @@ function data() {
   return DATA;
 }
 
-/** The tiles a mobile covers: [minX, minY, maxX, maxY]. */
-function footprint(mobile) {
-  const at = mobile.getLocation();
-  const size = Math.max(1, mobile.getSize?.() ?? 1);
-  return [at.getX(), at.getY(), at.getX() + size - 1, at.getY() + size - 1];
-}
-
-/** Melee range: the target touches the knight's footprint along an edge (not diagonally), on its floor. */
-function beside(npc, target) {
-  if (npc.getLocation().getZ() !== target.getLocation().getZ()) return false;
-  const [ax, ay, bx, by] = footprint(npc);
-  const [cx, cy, dx, dy] = footprint(target);
-  const gapX = Math.max(0, cx - bx, ax - dx);
-  const gapY = Math.max(0, cy - by, ay - dy);
-  return (gapX === 1 && gapY === 0) || (gapX === 0 && gapY === 1);
-}
-
-/** In melee range: beside it with that edge open, by core's melee reach (a wall between them isn't). */
-function inMelee(npc, target) {
-  if (!beside(npc, target)) return false;
-  const { CombatRange, CombatFactory } = core();
-  return CombatRange.canReach(npc, CombatFactory.MELEE_COMBAT, target);
-}
-
-/** Where each knight last found it couldn't step closer: { x, y, target, tx, ty }. */
-const stuck = new WeakMap();
-
-const sameTile = (location, x, y) => location.getX() === x && location.getY() === y;
-
+/** In melee range: beside it with that edge open. */
+const inMelee = (npc, target) => CloseIn.inMelee(core(), npc, target);
 /**
- * Whether the knight can't get any closer to its target, so it casts from where it stands (Wiki: they
- * "attempt to enter melee range", and out of it "only retaliate with Magic"). It can't when it can't move
- * at all (a freeze), or when its last step toward the target hit scenery. That holds while neither of
- * them moves; once one does, the knight tries again.
+ * Whether it can't step closer, so it casts from where it stands (Wiki: they "attempt to enter melee range", and
+ * out of it "only retaliate with Magic").
  */
-function cannotCloseIn(npc, target) {
-  if (!target) return false;
-  // Beside it across a wall there's no closer tile to step to.
-  if (beside(npc, target)) return !inMelee(npc, target);
-  const movement = npc.getMovementQueue?.();
-  if (movement && movement.getMobility?.()?.canMove?.() === false) return true;
-  const at = npc.getLocation();
-  const to = target.getLocation();
-  if (movement?.wasRouteInvalidated?.()) {
-    stuck.set(npc, { x: at.getX(), y: at.getY(), target, tx: to.getX(), ty: to.getY() });
-    return true;
-  }
-  const last = stuck.get(npc);
-  if (last && last.target === target && sameTile(at, last.x, last.y) && sameTile(to, last.tx, last.ty)) return true;
-  stuck.delete(npc);
-  return false;
-}
+const cannotCloseIn = (npc, target) => CloseIn.cannotCloseIn(core(), npc, target);
 
 /**
  * When the cast lands, in client cycles: rec 1862 sends end 60 up to 3 tiles from the knight's centre
  * tile, then 6 more a tile (63 at 4, 69 at 5, 75 at 6), across 1,092 casts.
  */
-function landingCycle(npc, target) {
-  const { minEnd, base, perTile } = data().magic.projectile;
+function landingCycle(npc, target, magic = data().magic) {
+  const { minEnd, base, perTile } = magic.projectile;
   const from = core().Projectile.centreOf(npc);
   const to = target.getLocation();
   const tiles = Math.max(Math.abs(from.getX() - to.getX()), Math.abs(from.getY() - to.getY()));
@@ -109,11 +67,13 @@ function sendSounds(target, sounds) {
   for (const [id, delay] of sounds) Sounds.sendSound(target, new Sound(id, 1, delay, 0));
 }
 
-/** The combat method; the provider makes one per attack, so the style lives only for that attack. */
-function method() {
-  if (MethodClass) return MethodClass;
+/**
+ * The combat method, with the knight's or the Sentinel's `magic` cast; the provider makes one per attack, so the
+ * style lives only for that attack.
+ */
+function method(magic = data().magic) {
   const { CombatMethod, CombatType, PendingHit, Animation, Graphic, Projectile } = core();
-  MethodClass = class BasiliskKnightCombatMethod extends CombatMethod {
+  return class BasiliskKnightCombatMethod extends CombatMethod {
     constructor(npc = null) {
       super();
       this.npc = npc;
@@ -150,8 +110,8 @@ function method() {
         sendSounds(target, data().melee.sounds);
         return;
       }
-      const { anim, projectile, impact, sounds, landSound } = data().magic;
-      this.landing = landingCycle(character, target);
+      const { anim, projectile, impact, sounds, landSound } = magic;
+      this.landing = landingCycle(character, target, magic);
       character.performAnimation(new Animation(anim));
       Projectile.createProjectile(character, target, projectile.id, projectile.start, this.landing,
         projectile.startHeight / 4, projectile.endHeight / 4)
@@ -163,20 +123,49 @@ function method() {
 
     hits(character, target) {
       const melee = this.type() === CombatType.MELEE;
-      const delay = melee ? data().melee.hitDelay : Projectile.ticksToLand(this.landing || landingCycle(character, target));
+      const delay = melee ? data().melee.hitDelay : Projectile.ticksToLand(this.landing || landingCycle(character, target, magic));
       return [new PendingHit(character, target, this, delay)];
     }
   };
-  return MethodClass;
+}
+
+/** The Sentinel's: the knight's attacks, and now and then the stone orb in place of one. */
+function sentinelMethod() {
+  const { CombatType } = core();
+  const Knight = method({ ...data().magic, projectile: { ...data().magic.projectile, ...data().sentinel.projectile } });
+  return class BasiliskSentinelCombatMethod extends Knight {
+    /** The Wiki gives its speed as 4 without the knights' exception. */
+    attackSpeed() {
+      return data().speed;
+    }
+
+    start(character, target) {
+      this.orb = Stone.ready(character, target);
+      if (!this.orb) {
+        super.start(character, target);
+        return;
+      }
+      this.style = CombatType.MAGIC;
+      Stone.throwAt(character, target);
+    }
+
+    hits(character, target) {
+      return this.orb ? [] : super.hits(character, target);
+    }
+  };
 }
 
 module.exports = {
   name: "BasiliskKnights",
-  description: "Basilisk Knight combat: walks into melee range, then melee or magic beside the player; magic from where it can't step closer, at the player's attack speed (4 ticks at the fastest), with the captured cast.",
+  description: "Basilisk Knight combat: walks into melee range, then melee or magic beside the player; magic from where it can't step closer, at the player's attack speed (4 ticks at the fastest), with the captured cast. The Basilisk Sentinel also throws an orb that encases a player who stands still in stone.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
     pluginApi.registerNpcCombatMethodProvider(data().ids, method(), { singleton: false });
+    Stone.bind(pluginApi);
+    pluginApi.registerNpcCombatMethodProvider(data().sentinel.ids, sentinelMethod(), { singleton: false });
+    pluginApi.onCustomEvent("player:world-input", Stone.struggleInStone);
+    pluginApi.onCanAttack(Stone.refuseAttackInStone);
   },
-  _test: { beside, inMelee, cannotCloseIn, landingCycle, speedAgainst, method, data },
+  _test: { beside: CloseIn.beside, inMelee, cannotCloseIn, landingCycle, speedAgainst, method, data },
 };

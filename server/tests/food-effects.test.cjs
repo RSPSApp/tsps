@@ -763,7 +763,7 @@ test("kebabs at full Hitpoints: no some-health line; the Varlamorian kebab doesn
   assert.equal(eaten.messages[0], "spam: You eat the kebab.");
 });
 
-test("Papaya fruit restores 5% run energy; Ugthanki kebab says Yum! only when it heals (Wiki)", () => {
+test("Papaya fruit restores 5% run energy; Ugthanki kebab says Yum! only when it heals, and the bad one rarely heals (Wiki)", (t) => {
   // Wiki (Papaya fruit): "They restore 8 Hitpoints and 5% run energy when eaten."
   const papaya = createPlayerEating("PAPAYA_FRUIT");
   assert.equal(papaya.hp, 58);
@@ -780,8 +780,15 @@ test("Papaya fruit restores 5% run energy; Ugthanki kebab says Yum! only when it
   assert.deepEqual(full.messages, ["spam: You eat the ugthanki kebab."]);
 
   // 1883 is the bad kebab (Wiki: Ugthanki kebab (bad)), which shares the name; the Wiki gives it no "Yum!".
-  const bad = createPlayerEating("UGTHANKI_KEBAB");
-  assert.deepEqual(bad.said, [], "the bad kebab says nothing");
+  // It "will usually heal nothing when eaten, but sometimes heals for 9"; ours is three in four and one in four.
+  for (const [roll, hp, lines] of [[0, 50, []], [0.74, 50, []], [0.76, 59, ["spam: It heals some health."]], [0.999, 59, ["spam: It heals some health."]]]) {
+    t.mock.method(Math, "random", () => roll);
+    const bad = createPlayerEating("UGTHANKI_KEBAB");
+    t.mock.restoreAll();
+    assert.equal(bad.hp, hp, `roll ${roll}`);
+    assert.deepEqual(bad.said, [], "the bad kebab says nothing");
+    assert.deepEqual(bad.messages, ["spam: You eat the ugthanki kebab.", ...lines]);
+  }
 });
 
 function createPlayerEating(name, options) {

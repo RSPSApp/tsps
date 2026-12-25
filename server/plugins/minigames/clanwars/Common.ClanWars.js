@@ -6,6 +6,8 @@ const channelGames = new Map();
 const LOBBY = { minX: 3124, maxX: 3135, minY: 3618, maxY: 3631, z: 0 };
 const RETURN = [3128, 3629, 0];
 const IN_MATCH_ATTRIBUTE = "clan-wars:in-match";
+/** The Items Kept on Death screen's message, recorded in the free-for-all arena (rsprox 430 t1886). Ours: a battle's too. */
+const DEATH_NOTICE = "You're in <col=ff0000>Clan Wars</col>, which is a <col=ff0000>safe area</col>.<br>If you die you will keep all your items.";
 /** Captain, FriendsChatRank: the lowest chat-channel rank that may challenge (Wiki, Clan Wars). */
 const CAPTAIN = 5;
 /** Clans and chat-channels number and name themselves separately, so a clan's key is marked as one. */
@@ -72,6 +74,6 @@ function fighting(game, player) {
     && player.getArea() === game.area;
 }
 
-module.exports = { init, matches, negotiations, channelGames, LOBBY, RETURN, IN_MATCH_ATTRIBUTE,
+module.exports = { init, matches, negotiations, channelGames, LOBBY, RETURN, IN_MATCH_ATTRIBUTE, DEATH_NOTICE,
   channel, teams, team, captain, isClan, groupByKey, inLobby, uid, group, loc, bit, now, location, live, key, fighting,
   get api() { return api; }, get core() { return api.core; } };

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Making Friends with My Arm",
+  "note": "2026-12-25, the Weiss fire notes show as my2arm_status 195 when Snowflake gives them and 196 once read, where Quest Helper reads them and goes back to her; the client was sent 190 and 195, so it asked for the notes to be read again. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MakingFriendsWithMyArm.Quest.js"
+  ]
+}

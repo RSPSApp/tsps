@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: the quest starts, with its start message, as \"Sure, why not.\" is continued, and tol_prog 4, 6, 12 and 16 and tol_nofingers_asked move as their lines are shown, not as the talk is built (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 246, 342, 424, 765, 2447, 2597). The start asks for an unboosted Construction level of 10 (Wiki), and a refusal ends the talk."
+}

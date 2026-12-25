@@ -167,6 +167,12 @@ function loggedIn(event) {
   recoverMissingRaid(event);
 }
 
+/** "player:bootstrap-complete" and "gameframe:ready" (Play on the welcome screen): a login's game window is up. */
+function showRaidAfterLogin({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid && player.getArea?.() === raid.area) raid.showAfterLogin(player);
+}
+
 function useTeleportCrystal(event) {
   const room = raidRoom(event.player);
   // The Wardens' is the way to the burial chamber, also for those the party has left behind there.
@@ -449,6 +455,8 @@ module.exports = function registerTombsRaid(api) {
   Shared.bind(api);
   api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   api.onPlayerLogin(loggedIn);
+  api.onCustomEvent("player:bootstrap-complete", showRaidAfterLogin);
+  api.onCustomEvent("gameframe:ready", showRaidAfterLogin);
   api.onCustomEvent("combat-special:cost", specialCost);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
   api.onCustomEvent("npc-drops:roll", Raid.suppressBossTableDrops);

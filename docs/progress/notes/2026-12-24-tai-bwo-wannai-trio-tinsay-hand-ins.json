@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: Tinsay no longer says \"Well, hand it here then.\" to a player who has the rum or the sandwich he asked for: \"Yes, I have it right here.\" goes straight into the item box (rsprox.com fbeb42e0 t7502-7505, t7572-7575). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

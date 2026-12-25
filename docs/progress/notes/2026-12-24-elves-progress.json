@@ -1,7 +1,0 @@
-{
-  "implementedIn": [
-    "server/plugins/quests/quests/SongOfTheElves.Quest.js"
-  ],
-  "note": "2026-12-24, branch fix/quests-elves-progress: varbit sote (9016) follows Alrena's tabard as recorded (12 asked for, 14 paid, 16 made; rsprox 236/911323). The 6 and 8 during Edmond's first talk are still missing. Verified by server/tests/sote-alrena-tabard.test.cjs. Existing task statuses unchanged.",
-  "item": "Quests/Song of the Elves"
-}

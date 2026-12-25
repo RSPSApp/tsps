@@ -27,7 +27,7 @@ async function cross(f, [id, tile, floor]) {
 }
 
 test("the roof route leads from the rubble's wall to the window, and back down", async (t) => {
-  const f = h.actor(t, { stage: 20, at: [3642, 3207, 1], done: ["darkness_of_hallowvale"] });
+  const f = h.actor(t, { stage: 20, at: [3641, 3207, 1], done: ["darkness_of_hallowvale"] });
   for (const obstacle of OUT) await cross(f, obstacle);
   assert.deepEqual(at(f), [3666, 3237, 2], "off the ridge on the window's side");
   await h.clickObject(f, WINDOW, [3687, 3221]);

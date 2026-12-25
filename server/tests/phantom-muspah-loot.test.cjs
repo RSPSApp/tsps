@@ -42,7 +42,8 @@ test("the uniques fill one roll of 100 and the secondary table its 235", () => {
   const sum = (rows) => rows.reduce((total, row) => total + row.weight, 0);
   assert.equal(table.rolls, 2);
   assert.equal(sum(table.entries.filter((row) => row.separate_roll)), 100);
-  assert.equal(sum(table.entries.filter((row) => !row.separate_roll && !row.pre_roll)), 235);
+  assert.equal(sum(table.entries.filter((row) => !row.separate_roll && !row.pre_roll)), table.main_max_roll);
+  assert.equal(table.main_max_roll, 4 * 235, "in quarters, for the shark table's 3.75/235");
 });
 
 test("a kill gives one unique, and two regular rolls or one with three supplies", (t) => {

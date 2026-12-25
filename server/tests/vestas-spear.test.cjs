@@ -14,8 +14,10 @@ const core = PluginManager.getCoreApi();
 const { World, CombatType } = core;
 
 const hitModifiers = [];
+const customEvents = {};
 require("../plugins/combat/specials/VestasSpearBh.SpecialAttack")({
   core, registerCombatSpecial: CombatSpecial.register, onPlayerHitModify: (handler) => hitModifiers.push(handler),
+  onCustomEvent: (name, handler) => { customEvents[name] = handler; },
 });
 before(async () => CachePipeline.initialize(path.resolve(__dirname, "..")));
 
@@ -85,6 +87,9 @@ test("the wielder is immune to melee and ranged hits for 8 ticks from the use, n
   const incoming = (type) => {
     const hit = { getCombatType: () => type, total: 9, setTotalDamage(n) { this.total = n; } };
     for (const modify of hitModifiers) modify({ player: p, hit });
+    const query = { target: p, type, immune: false };
+    customEvents["combat:hit-immune"](query);
+    assert.equal(query.immune, hit.total === 0, "the event answers as the hit is treated");
     return hit.total;
   };
   assert.equal(incoming(CombatType.MELEE), 0);

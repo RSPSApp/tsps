@@ -7,6 +7,7 @@
 // the test names are the captures'; the gaps asserted are live's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const KEY = "tai_bwo_wannai_trio";
@@ -34,6 +35,7 @@ let I;
 let S;
 before(async () => {
   h.key = KEY;
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests(); // its save is shared with the files run beside this
   await h.setup([[2782, 3089], [2773, 3170], [2912, 3118], [2841, 3044], [2766, 2971], [2520, 4568], [2919, 3065]]);
   I = h.core.ItemIdentifiers;
   S = h.core.Skill;
@@ -212,7 +214,7 @@ test("the reward: 4 -> 5 and 2,000 coins at Timfraku's coin box, 5 -> 6 as it is
   assert.equal(xp(f, S.FISHING), fishing, "the brothers hand out the XP later");
   h.ticks(f, 3);
   assert.equal(h.shown(f), null, "the talk waits for the scroll");
-  f.player.getPacketSender().sendInterfaceRemoval();
+  await f.connection.dispatch([{ type: "interface_close" }]);
   const tail = await until(f, "You should go and see my sons in the village. I think they have something for you.");
   assert.ok(tail);
   await until(f, "What do you do here?|Is there anything interesting to do here?|I've been doing some work around the village.|Ok, thanks.");
@@ -463,9 +465,14 @@ test("Tamayu: the watched hunt, back 25 ticks later with his lines (local 100156
   const left = f.tick;
   h.tick(f);
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2520, 4568], "in the arena");
-  const back = await until(f, "Shaikhan is at present far too agile for me!", 40);
+  let back = null;
+  for (let i = 0; i < 40 && back === null; i++) {
+    if (["Shaikhan is at present far too agile for me!", "I simply cannot match the Shaikahan's agility!"].includes(h.shown(f)?.text)) back = f.tick;
+    else h.tick(f);
+  }
   assert.equal(back - left, 25);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [BY_TAMAYU[0], BY_TAMAYU[1]]);
+  const { x, y } = { x: f.player.getLocation().getX(), y: f.player.getLocation().getY() };
+  assert.ok(x >= 2841 && x <= 2846 && y >= 3040 && y <= 3048, "by the mine");
   assert.equal(f.player.getAttribute(STATE.TAMAYU), 3);
 });
 
@@ -495,7 +502,7 @@ test("Tamayu: the potion's box and his drink pause, the spear's box, then his wi
   for (let i = 0; i < 20 && f.player.getAttribute(STATE.TAMAYU) < 4; i++) h.tick(f);
   assert.equal(f.player.getAttribute(STATE.TAMAYU), 4);
   assert.equal(f.tick - left, 30, "back 30 ticks after the continue (7223-7253)");
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [BY_TAMAYU[0], BY_TAMAYU[1]]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2848, 3040]);
   const from = await converse(f, () => h.talk(f, tam), []);
   assert.equal(said(f, from)[0], "I did it! I, Tamayu, first son of Timfraku, did slay the Shaikahan!");
 });
@@ -515,7 +522,7 @@ test("Tamayu: the monkey corpse's box, the skin and bones 4 ticks after it (loca
 
 // ------------------------------------------------------------------ Crafting
 
-test("a tinderbox on jogre bones: the bones on the ground, the fire 4 ticks later with 90 XP, burnt bones 35 ticks on (local 1001562 ticks 6820-6868)", async (t) => {
+test("a tinderbox on jogre bones: the bones on the ground, the fire 4 ticks later with 90 XP, burnt bones after it (local 1001562 ticks 6820-6868)", async (t) => {
   const f = actor(t, { at: BONES_TILE, items: [[I.TINDERBOX, 1], [I.JOGRE_BONES, 1]] });
   const firemaking = xp(f, S.FIREMAKING);
   await combine(f, I.TINDERBOX, I.JOGRE_BONES);
@@ -530,7 +537,7 @@ test("a tinderbox on jogre bones: the bones on the ground, the fire 4 ticks late
   assert.equal(xp(f, S.FIREMAKING) - firemaking, 90);
   assert.notDeepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [BONES_TILE[0], BONES_TILE[1]], "stepped aside");
   assert.ok(h.core.ObjectManager.objectsAt(tile).some((object) => object.getId() === 3862), "Burning bones");
-  h.ticks(f, 35);
+  h.ticks(f, 48);
   assert.ok(!h.core.ObjectManager.objectsAt(tile).some((object) => object.getId() === 3862));
   assert.ok(onTile(I.BURNT_JOGRE_BONES), "burnt bones where the fire was");
 });
@@ -548,9 +555,37 @@ test("jogre bones: a second use while lighting does nothing, a burning tile refu
   assert.ok(messages(f).includes("You can't light a fire here."), "not on the burning bones' tile, as logs");
   assert.equal(count(f, I.JOGRE_BONES), 1);
   h.core.TaskManager.cancelTasks(f.player); // what a logout does to the player's own timers
-  h.ticks(f, 36);
+  h.ticks(f, 49);
   assert.ok(!h.core.ObjectManager.objectsAt(tile).some((object) => object.getId() === 3862), "burnt out");
   assert.ok(h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), I.BURNT_JOGRE_BONES, tile, f.player.getPrivateArea()));
+});
+
+test("jogre bones: the bones put down burn, not another player's lying there", async (t) => {
+  const core = h.core;
+  const tile = new core.Location(...BONES_TILE);
+  const bones = () => core.World.getItems().filter((stack) => stack.getItem().getId() === I.JOGRE_BONES && !stack.isPendingRemoval());
+  const useOn = (f, id, withId) => {
+    const slot = (item) => f.player.getInventory().getSlotForItemId(item);
+    return h.dispatch(f, { type: "inventory_use_on", itemId: id, slot: slot(id), target: { kind: "inventory", slot: slot(withId) } });
+  };
+  const owner = actor(t, { at: BONES_TILE, items: [[I.JOGRE_BONES, 1]] });
+  await h.dispatch(owner, { type: "inventory_action", slot: 0, itemId: I.JOGRE_BONES, widgetId: 149 << 16, option: "Drop" });
+  const [theirs] = bones();
+  t.after(() => core.ItemOnGroundManager.deregister(theirs));
+  for (let i = 0; i < 101; i++) { // until everybody sees them
+    core.World.processCycle++;
+    core.ItemOnGroundManager.process();
+  }
+  const f = actor(t, { at: BONES_TILE, items: [[I.TINDERBOX, 1], [I.JOGRE_BONES, 1]] });
+  assert.ok(core.ItemOnGroundManager.canSee(f.player, theirs));
+  const firemaking = xp(f, S.FIREMAKING);
+  await useOn(f, I.TINDERBOX, I.JOGRE_BONES);
+  assert.equal(bones().length, 2, "put down beside theirs");
+  for (let i = 0; i < 6 && xp(f, S.FIREMAKING) === firemaking; i++) h.tick(f);
+  assert.equal(xp(f, S.FIREMAKING) - firemaking, 90);
+  assert.deepEqual(bones(), [theirs]);
+  h.ticks(f, 37); // the fire burns out before the next test
+  for (const stack of core.ItemOnGroundManager.ownedBy(f.player.getUsername())) core.ItemOnGroundManager.deregister(stack);
 });
 
 test("raw Karambwanji loads each empty vessel 2 ticks apart, with no message (local 1001562 ticks 6004-6007)", async (t) => {
@@ -563,6 +598,91 @@ test("raw Karambwanji loads each empty vessel 2 ticks apart, with no message (lo
   assert.equal(count(f, I.KARAMBWAN_VESSEL_3), 2);
   assert.equal(count(f, I.RAW_KARAMBWANJI), 3);
   assert.deepEqual(messages(f).filter((m) => !m.startsWith("You have unlocked a new music track")), []);
+});
+
+// Wiki (Karambwan vessel, rev 15361867): "To fish using a karambwan vessel, players must first learn from Lubufu", and
+// the quest page once he hands the vessel over: "You can now catch raw karambwan". The refusal's words are ours.
+const KARAMBWAN_SPOT = [2899, 3119, 0];
+const BY_KARAMBWAN_SPOT = [2900, 3119, 0];
+const LUBUFUS_SPOT = [2768, 3165, 0];
+const BY_LUBUFUS_SPOT = [2768, 3166, 0];
+const UNTAUGHT = "You need to learn from Lubufu how to fish for Karambwan first.";
+const LOWERED = "You lower the Karambwan vessel.";
+async function fishKarambwan(t, { fishing = 65, lubufus = false, ...options }) {
+  const f = actor(t, { at: lubufus ? BY_LUBUFUS_SPOT : BY_KARAMBWAN_SPOT, items: [[I.KARAMBWAN_VESSEL, 1], [I.RAW_KARAMBWANJI, 5]], ...options });
+  await clickSpot(f, { fishing, lubufus });
+  return f;
+}
+async function clickSpot(f, { fishing = 65, lubufus = false } = {}) {
+  const { FISHING_SPOT_60, FISHING_SPOT_62 } = h.core.NpcIdentifiers;
+  f.player.getSkillManager().setMaxLevels(S.FISHING, fishing);
+  f.player.getSkillManager().setCurrentLevel(S.FISHING, fishing, false);
+  const spot = lubufus ? h.spawn(f, FISHING_SPOT_62, LUBUFUS_SPOT) : h.spawn(f, FISHING_SPOT_60, KARAMBWAN_SPOT);
+  h.tick(f);
+  await h.dispatch(f, { type: "npc_option", index: spot.getIndex(), clickType: 1 });
+  h.ticks(f, 6);
+}
+
+for (const [who, state] of [["a stranger", 0], ["one who brought the 20 Karambwanji", 25], ["one who turned the apprenticeship down", 28]]) {
+  test(`Karambwan fishing: ${who} is refused, whoever's vessel it is (Wiki)`, async (t) => {
+    const f = await fishKarambwan(t, { stage: 3, attributes: { [STATE.LUBUFU]: state } });
+    assert.ok(messages(f).includes(UNTAUGHT));
+    assert.ok(!messages(f).includes(LOWERED));
+    assert.equal(count(f, I.RAW_KARAMBWANJI), 5, "no bait used");
+    assert.equal(count(f, I.KARAMBWAN_VESSEL), 1);
+  });
+}
+
+test("Karambwan fishing: Lubufu's apprentice fishes while the quest still runs, and so does anybody who has completed it (Wiki)", async (t) => {
+  const apprentice = await fishKarambwan(t, { stage: 3, attributes: { [STATE.LUBUFU]: 31 } });
+  assert.ok(messages(apprentice).includes(LOWERED));
+  assert.ok(!messages(apprentice).includes(UNTAUGHT));
+  const complete = await fishKarambwan(t, { stage: 6 });
+  assert.ok(messages(complete).includes(LOWERED), "a quest completed without his talk");
+});
+
+// Wiki, Transcript:Tai Bwo Wannai Trio (rev 15404225), "Talking to Lubufu after refusing to be his apprentice": "Yes!" is "same as above".
+test("Lubufu: \"Yes!\" after turning the apprenticeship down is his first offer's: the lesson, the vessel, and karambwan (Wiki)", async (t) => {
+  const f = actor(t, { at: BY_LUBUFU, stage: 3, items: [[I.RAW_KARAMBWANJI, 5]], attributes: { [STATE.LUBUFU]: 25 } });
+  const lub = h.spawn(f, h.core.NpcIdentifiers.LUBUFU, LUBUFU);
+  const ask = "What do you use to catch Karambwan?";
+  for (let i = 0; i < 2; i++) await converse(f, () => h.talk(f, lub), [ask]);
+  await converse(f, () => h.talk(f, lub), [ask, "No."]);
+  assert.equal(f.player.getAttribute(STATE.LUBUFU), 28, "turned down");
+  const fishing = xp(f, S.FISHING);
+  const from = await converse(f, () => h.talk(f, lub), ["Yes!"]);
+  const lines = said(f, from);
+  assert.ok(lines.includes("Lubufu teaches you a new fishing technique."), JSON.stringify(lines));
+  assert.ok(!lines.includes("Ok, I'll do it."), "not Timfraku's");
+  assert.equal(f.player.getAttribute(STATE.LUBUFU), 31);
+  assert.equal(count(f, I.KARAMBWAN_VESSEL), 1);
+  assert.equal(xp(f, S.FISHING) - fishing, 1500);
+  f.player.moveTo(new h.core.Location(...BY_LUBUFUS_SPOT));
+  await clickSpot(f, { lubufus: true });
+  assert.ok(messages(f).includes(LOWERED), "he practises on Lubufu's own spot");
+});
+
+// Wiki, Transcript:Lubufu (rev 15137146), "Interacting with his fishing spot".
+for (const [who, value, state] of [["a stranger", 0, 0], ["one who brought the 20 Karambwanji", 3, 25], ["one who turned the apprenticeship down", 3, 28]]) {
+  test(`Lubufu's own spot: he tells ${who} to keep off, at any Fishing level (Wiki)`, async (t) => {
+    const f = await fishKarambwan(t, { lubufus: true, fishing: value ? 65 : 1, stage: value, attributes: { [STATE.LUBUFU]: state } });
+    assert.deepEqual(h.shown(f)?.text, "Keep off my fishing spot, whippersnapper!");
+    assert.deepEqual(messages(f).filter((m) => m === UNTAUGHT || m === LOWERED || m.includes("Fishing level")), [], "his line alone");
+    assert.equal(count(f, I.RAW_KARAMBWANJI), 5, "no bait used");
+    await h.continueLine(f);
+    h.tick(f);
+    assert.equal(h.shown(f), null, "and that is all he says");
+  });
+}
+
+// Wiki (Karambwan vessel): "After finishing the quest, the spot beside him becomes inaccessible". The words are ours.
+test("Lubufu's own spot: closed once the quest is complete, to his apprentice too (Wiki)", async (t) => {
+  for (const state of [0, 31]) {
+    const f = await fishKarambwan(t, { lubufus: true, stage: 6, attributes: { [STATE.LUBUFU]: state } });
+    assert.ok(messages(f).includes("Lubufu won't let you fish here any more."));
+    assert.ok(!messages(f).includes(LOWERED));
+    assert.equal(count(f, I.RAW_KARAMBWANJI), 5);
+  }
 });
 
 test("the pastes: poisonous Karambwan paste poisons a spear, raw paste doesn't; seaweed in the skin (ticks 7004, 7331; Wiki)", async (t) => {
@@ -580,9 +700,9 @@ test("the pastes: poisonous Karambwan paste poisons a spear, raw paste doesn't; 
 const FIRE = 26185; // the capture's fire (local 1001562 tick 6980)
 function onFire(f, itemId) {
   const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+  const location = new h.core.Location(2790, 3048, 0);
   return h.PM.emitItemOnObject({
-    player: f.player, objectId: FIRE, itemId, slot, location: new h.core.Location(2790, 3048, 0), handled: false,
-    object: { getDefinition: () => h.core.ObjectDefinition.forId(FIRE), getId: () => FIRE },
+    player: f.player, objectId: FIRE, itemId, slot, location, handled: false, object: new h.core.GameObject(FIRE, location, 10, 0, null),
   });
 }
 

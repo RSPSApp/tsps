@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: each mixture goes to the first free slot once both of its parts are gone, and the compound is made, with its Herblore XP, on the Continue of \"Excellent! This looks just right!\", which asks for level 10 Herblore again (our choice, for a boost that has run out); it was made at the click and mixtures took the slot of the item clicked last. The mixes give 2, 2.5 and 3 Herblore XP; each gave 2.5. All twelve recorded mixes: f363cd11 ticks 3885-3905, 996209c9 ticks 5800-5828, 28086fb8 ticks 14520-14540 and 97746f92 ticks 986-1012 (revision 243, normal worlds), whose clients are sent 2, 3 and 3 or 2, 2 and 3, as the Wiki's page Mixed chemicals has it. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Chemicals.DigSite.js"
+  ]
+}

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Forsaken Tower",
-  "note": "2026-12-23, branch fix/forsaken-tower-rsprox-parity: inspecting the sealed display case goes on to the panel beneath it (interface 623), whose four locks show which machines are done, as rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 (tick 682) and cbed7c4d713e4d48982bcdebf46c57e0 (tick 828) have it (revision 243, normal worlds). Verified by server/tests/the-forsaken-tower-capture.test.cjs. Task statuses unchanged."
-}

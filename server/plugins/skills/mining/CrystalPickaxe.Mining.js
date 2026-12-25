@@ -4,6 +4,8 @@
  * An empty pickaxe turns inactive and mines like a dragon pickaxe. Wearing an
  * elven signet gives a 10% chance to save the charge.
  */
+const BankCharges = require("../../items/BankCharges");
+
 const START_CHARGES = 10000;
 const MAX_CHARGES = 20000;
 const SHARD_CHARGES = 100;
@@ -103,6 +105,12 @@ function addShardCharges(event) {
   event.handled = true;
 }
 
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.CRYSTAL_TOOLS, max: MAX_CHARGES, step: SHARD_CHARGES, materials: [["CRYSTAL_SHARD", 1]],
+  items: ["CRYSTAL_PICKAXE"],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, { charges: count }),
+};
+
 function attach(pluginApi) {
   core = pluginApi.core;
   api = pluginApi;
@@ -120,6 +128,7 @@ function attach(pluginApi) {
   api.onItemAction("Crystal pickaxe", { Check: checkCharges });
   api.onItemOnItem("Crystal shard", "Crystal pickaxe", addShardCharges, { noted: false });
   api.onItemOnItem("Crystal shard", "Crystal pickaxe (inactive)", addShardCharges, { noted: false });
+  BankCharges.register(api, BANK_CHARGES);
 }
 
 module.exports = { attach, tryUseCharge, charges, MAX_CHARGES, START_CHARGES };

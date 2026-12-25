@@ -10,7 +10,8 @@
  *   the box, "Urrrgggg." and "Aarrrgghhh!" each held three ticks as a chathead line with no
  *   continue and overhead, then the failure box (Strength drained 1-3, ticks 599-647) or
  *   "Raarrrggggg! Yes!" (488 = 3, coffin_open 54) and the success box two ticks later (591-664).
- * - The other Ogre coffins' Open: the "lid ... won't budge" message box (ticks 349-374, 566).
+ * - The other Ogre coffins' Open: the "lid ... won't budge" message box (ticks 349-374, 566), with their keys and
+ *   locks in OgreCoffins.Thieving.js.
  * - The ogre stone doors: the key line on entering or "You push the gates open." leaving, the
  *   player stepping through as the two leaves swing open (inviswall + the open leaves one tile
  *   south) and shut two ticks later (ticks 2390-2399, 2721-2727).
@@ -40,8 +41,6 @@ const SLASH_BASH_DESPAWN_TICKS = 500;
 
 const SKELETON_ID = 6893;
 const NORTH_WEST_COFFIN_ID = 6843; // zogre_coffin_special_entity, a multiloc on 488
-const LOCKED_COFFIN_IDS = new Set([6848, 6850, 6883]); // ogre_coffin, ogre_wall_coffin, ogre_dark_coffin
-const LOCKED_COFFIN_TEXT = "The lid to the coffin feels very solid, it won't budge. However, you can see a very crude lock mechanism, maybe a key will open it?";
 const STAND_ID = 6897;
 /** ogre_cavedoorl/r, and the open leaves (ogre_cavedoorl_inactive 6874, ogre_cavedoorr_inactive 6873) and inviswall 38848 they swap with. */
 const STONE_DOOR_LEFT = 6872;
@@ -188,10 +187,6 @@ module.exports = function attachTomb(api, ctx) {
     ctx.startTranscript(player, ctx.GRISH_NPC_ID, "entering-jiggig-use-knife-on-ogre-coffin");
   }
 
-  function lockedCoffin(player) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, LOCKED_COFFIN_TEXT)));
-  }
-
   // --------------------------------------------------------------------------
   // The ogre stone doors
   // --------------------------------------------------------------------------
@@ -313,11 +308,6 @@ module.exports = function attachTomb(api, ctx) {
     const { objectId } = event;
     if (objectId === SKELETON_ID && op === "search") return searchSkeleton(event), true;
     if (objectId === NORTH_WEST_COFFIN_ID && op === "search") return searchNorthWestCoffin(event), true;
-    if (LOCKED_COFFIN_IDS.has(objectId) && op === "open") {
-      event.handled = true;
-      lockedCoffin(event.player);
-      return true;
-    }
     if ((objectId === STONE_DOOR_LEFT || objectId === STONE_DOOR_RIGHT) && op === "open") return openStoneDoor(event), true;
     if (objectId === STAND_ID && op === "search") return searchStand(event), true;
     return false;

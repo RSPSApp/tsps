@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: a dig, a brushed chimney and an opening memorial let go of a player who dies, teleports or is moved before they are done, and take back only their own lock and busy varbit: no part or mould in another place, and nobody is pulled down into the cave. A lock or busy varbit that another scene or an open window has by then stays theirs. Nothing is found once the spade or the brush is gone, and Escape, the run orb, emotes, side tabs and world clicks wait until the scene is over. Our choice (no public recording). Verified by server/tests/creature-of-fenkenstrain-leaving.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-leaving.test.cjs"
+  ]
+}

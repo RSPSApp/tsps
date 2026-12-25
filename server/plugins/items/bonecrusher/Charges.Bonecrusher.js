@@ -22,6 +22,8 @@
  * A PvM death keeps the bonecrusher beyond the usual items (Wiki: Items Kept on Death). A player
  * kill does not. The charges stay on the player either way.
  */
+const BankCharges = require("../BankCharges");
+
 const CHARGES_ATTRIBUTE = "bonecrusher:charges";
 const INACTIVE_ATTRIBUTE = "bonecrusher:inactive";
 
@@ -143,10 +145,6 @@ function charge(event) {
   player.getPacketSender().sendSound(CHARGE_SOUND, 1, 0);
 }
 
-const WITHDRAWAL_CHARGES_ATTRIBUTE = "bonecrusher:withdrawal-charges";
-const CONFIGURE_CHARGES_OP = 9; // bankmain item op, cache param 2257
-const bankInteractions = new WeakMap();
-
 /** Set by the Items Kept on Death screen while it is showing a player-kill preview. */
 const PREVIEW_PVP_ATTRIBUTE = "items-kept-on-death:preview-pvp";
 
@@ -175,56 +173,18 @@ function destroyed({ player, itemId }) {
   if (tokens > 0) core.ItemOnGroundManager.registers(player, new core.Item(core.ItemIdentifiers.ECTO_TOKEN, tokens));
 }
 
-function currentBankInteraction(saved) {
-  return bankInteractions.get(saved.player) === saved && core.Bank.isOpen(saved.player) &&
-    saved.player.getBank(saved.tab).getItems()[saved.slot] === saved.item &&
-    saved.item.getId() === core.ItemIdentifiers.BONECRUSHER && saved.item.getAmount() > 0;
-}
-
-function configureCharges(event) {
-  const { player, item, tab, slot, op } = event;
-  if (op !== CONFIGURE_CHARGES_OP || item?.getId() !== core.ItemIdentifiers.BONECRUSHER) return;
-  event.handled = true;
-  if (!Number.isInteger(tab) || tab < 0 || tab >= core.Bank.BANK_SEARCH_TAB_INDEX || !Number.isInteger(slot) || slot < 0) return;
-  const saved = { player, item, tab, slot };
-  bankInteractions.set(player, saved);
-  if (!currentBankInteraction(saved)) return;
-  player.setEnteredAmountAction({
-    acceptsZero: true,
-    execute(amount) {
-      if (!currentBankInteraction(saved) || !Number.isInteger(amount) || amount < 0 || amount > MAX_CHARGES) return;
-      player.setAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, amount);
-      bankInteractions.delete(player);
-    },
-  });
-  player.getPacketSender().sendEnterAmountPrompt(`Set withdrawal charges (0 - ${format(MAX_CHARGES)}; 0 disables):`);
-}
-
-function withdrawn({ player, items }) {
-  if (!core.Bank.isOpen(player) || !Array.isArray(items) ||
-      !items.some(item => item?.getId() === core.ItemIdentifiers.BONECRUSHER &&
-        player.getInventory().getItems().includes(item))) return;
-  const wanted = player.getAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE);
-  if (!Number.isInteger(wanted) || wanted <= charges(player) || wanted > MAX_CHARGES) return;
-  let needed = Math.ceil((wanted - charges(player)) / CHARGES_PER_TOKEN);
-  let consumed = 0;
-  for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX && needed > 0; tab++) {
-    const bank = player.getBank(tab);
-    const available = Math.min(needed, bank.getAmount(core.ItemIdentifiers.ECTO_TOKEN));
-    if (available <= 0) continue;
-    bank.delete(core.ItemIdentifiers.ECTO_TOKEN, available);
-    needed -= available;
-    consumed += available;
-  }
-  if (consumed > 0) setCharges(player, Math.min(MAX_CHARGES, charges(player) + consumed * CHARGES_PER_TOKEN));
-}
+/** The bonecrusher and its necklace: one group, and the charges are the player's own. */
+const BANK_CHARGES = {
+  group: 4341, attribute: "bonecrusher:withdrawal-charges", max: MAX_CHARGES, step: CHARGES_PER_TOKEN,
+  materials: [["ECTO_TOKEN", 1]],
+  read: (item, player) => charges(player), write: (item, count, player) => setCharges(player, count),
+};
 
 module.exports = function registerCharges(pluginApi) {
   api = pluginApi;
   core = api.core;
   api.persistAttribute(CHARGES_ATTRIBUTE, 0);
   api.persistAttribute(INACTIVE_ATTRIBUTE, 0);
-  api.persistAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, 0);
   api.onItemAction("Bonecrusher", { Check: check, Activity: toggleActivity, Uncharge: uncharge });
   // Check/Uncharge is the inventory option; Check and Uncharge are the worn ones.
   api.onItemAction("Bonecrusher necklace", {
@@ -234,8 +194,7 @@ module.exports = function registerCharges(pluginApi) {
   api.onItemOnItem("Ecto-token", "Bonecrusher necklace", charge);
   api.onCustomEvent("destroy-item:destroyed", destroyed);
   api.onShouldKeepItemOnDeath(keepOnPvmDeath);
-  api.onCustomEvent(core.Bank.ITEM_OP_EVENT, configureCharges);
-  api.onCustomEvent(core.Bank.WITHDRAWN_ITEMS_EVENT, withdrawn);
+  BankCharges.register(api, BANK_CHARGES);
 };
 module.exports.charges = charges;
 module.exports.active = active;

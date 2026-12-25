@@ -955,363 +955,325 @@ test("Giant Dwarf: declining the initial departure leaves quest and dock unchang
     || (call.name === "sendInterface" && presentationGroups.has(call.args[0]))));
 });
 
-// Opening contract: cache/native producer ordering and ordinary inputs, not a rendered movie.
-test("Giant Dwarf: Play stages the opening and arrest in a private map, then restores the HQ offer", async t => {
-  const { f } = await giantDwarfInitial(t);
-  const q = quest("giant_dwarf");
-  assert.equal(q.getStage(f.player), 5, "valid ordinary start acceptance precedes Play");
-  const before = giantDwarfState(f);
-  core.RegionManager.loadMapFiles(2878, 10177);
-  const originalStatue = () => [0, 1, 2].map(plane => (core.MapObjects.getObjectsAt(new core.Location(2878, 10177, plane), null) ?? [])
-    .map(object => [object.getId(), object.getType(), object.getFace()]));
-  const realStatueBefore = originalStatue();
-  assert.deepEqual(realStatueBefore.map(parts => parts.find(part => [7031, 7040, 7042].includes(part[0]))),
-    [[7042, 10, 0], [7040, 10, 0], [7031, 10, 0]], "actual cache statue roots/effective planes precede the causal Play target");
-  const bystander = actor(t, { start: GIANT_DWARF_DOCKS.city.start });
-  ticks(bystander, 3);
-  const bystanderPosition = giantDwarfPosition(bystander);
-  const bystanderPacketStart = bystander.packets.length;
-  t.after(() => {
-    const area = f.player.getPrivateArea();
-    if (area instanceof core.TemplatedInstanceArea && !area.isDestroyed()) area.leave(f.player, true);
-  });
-  await giantDwarfChoose(f, "Play Cutscene");
-  const area = f.player.getPrivateArea();
-  assert.ok(area instanceof core.TemplatedInstanceArea, "GIANT_DWARF4403_TARGET_STAGED_OPENING: accepted Play must allocate its private map");
-  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
-  assert.equal(f.player.isUntargetable(), true);
-  assert.ok(f.player.getLocation().getX() >= 8192, "owner occupies the allocated copy");
-  const rebuild = f.packets.find(packet => packet.op === OP.REBUILD_REGION)?.frame;
-  assert.ok(rebuild, "real session sends an encoded template rebuild");
-  const templateChunks = decodeTemplateChunks(rebuild);
-  assert.ok(templateChunks.length > 0, "template rebuild has actual source chunks");
-  assert.ok(templateChunks.some(packed => ((packed >>> 14) & 1023) === (2878 >> 3)
-    && ((packed >>> 3) & 2047) === (10177 >> 3)), "actual rebuild includes the bound statue source chunk");
-  const intact = area.getObjects().filter(object => [7032, 7041, 7043].includes(object.getId()));
-  assert.deepEqual(intact.map(object => [object.getId(), object.getLocation().getX() - area.getBaseX(),
-    object.getLocation().getY() - area.getBaseY(), object.getLocation().getZ(), object.getType(), object.getFace()]).sort((a, b) => a[3] - b[3]),
-    [[7043, 78, 49, 0, 10, 0], [7041, 78, 49, 1, 10, 0], [7032, 78, 49, 2, 10, 0]], "only private concrete parts use the actual root placements");
-  const mapLines = new Set(), dockLines = new Set(), guards = new Set();
-  let dockHeldBeforeSpeech = false;
-  await clickThrough(f, () => {
-    const current = f.player.getDialogueManager().getCurrent();
-    const text = current?.getText?.();
-    if (typeof text === "string" && f.player.getPacketSender().isSubInterfaceOpen(172)) mapLines.add(text);
-    const currentGuards = area.entities.filter(npc => npc.isNpc?.() && npc.getId() === core.NpcIdentifiers.BLACK_GUARD_BERSERKER);
-    for (const guard of currentGuards) guards.add(guard);
-    if (currentGuards.length === 2 && !dockHeldBeforeSpeech) {
-      assert.ok(current instanceof core.ActionDialogue && current.isSelfAdvancing(), "new guards wait under the scene's held chain before the next-tick transcript");
-      assert.ok(currentGuards.every(guard => f.player.getLocalNpcs().includes(guard)), "spawn cycle publishes both guards before overhead begins");
-      dockHeldBeforeSpeech = true;
-    }
-    if (typeof text === "string" && currentGuards.length === 2) {
-      dockLines.add(text);
-      assert.ok(currentGuards.every(guard => f.player.getLocalNpcs().includes(guard)), "dock speakers entered the real local NPC view before dialogue");
-      assert.ok(!area.getObjects().some(object => [7032, 7041, 7043].includes(object.getId())), "dock phase no longer owns intact statue presentation");
-    }
-    // Both players share this world cycle; do not process global tasks a second time.
-    bystander.tick++;
-    AreaManager.process(bystander.player);
-    bystander.player.getMovementQueue().process();
-    core.World.updateLocalNpcs(bystander.player, [...core.World.getNpcs()]);
-    bystander.player.getSession().flushClient(core.World.processCycle);
-    bystander.player.resetUpdating();
-    return giantDwarfPosition(f).join() === "2827,10214,0" && text === "Identify yourself, human!";
-  }, 500);
-  assert.deepEqual(giantDwarfPosition(f), [2827, 10214, 0], "normal end arrives at the real HQ");
-  assert.equal(f.player.getDialogueManager().getCurrent()?.getText?.(), "Identify yourself, human!", "existing Veldaban offer resumes after teardown");
-  assert.deepEqual(giantDwarfState(f), before, "presentation preserves accepted stage5, packed progress, inventory and QP");
-  assert.ok(mapLines.has("Look, there's the statue of King Alvis, guarding the entrance to Keldagrim!"));
-  assert.ok(mapLines.has("Amazing! And we're going to go straight past it?"));
-  assert.ok(mapLines.has("Er, hold on! There's something wrong!"));
-  assert.ok(mapLines.has("Aaargh!"), "ordinary map dialogue reaches the collision warning");
-  assert.equal(dockHeldBeforeSpeech, true, "normal Play crossed the guarded actor visibility boundary");
-  assert.equal(guards.size, 2, "dock arrest uses two distinct private concrete guards");
-  assert.ok([...guards].every(guard => guard.getOwner() === f.player && guard.isOwnerOnly()), "arrest actors belong only to the scene owner");
-  assert.ok(dockLines.has("Halt! By order of the Black Guard, you are under arrest!"));
-  assert.ok(dockLines.has("Come with us, human! Commander Veldaban wants a word with you!"));
+// The opening as nine recordings play it (rsprox local 1001573 ... 1003143; 1003123 starts at tick 383).
+const GD_UID = { atmosphere: (161 << 16) | 1, hud: (161 << 16) | 8, modal: (161 << 16) | 16 };
+const GD_BASE = [2816, 10144]; // the copy's first tile on the real map
 
-  // WIDGET_OPEN_SUB is variable-short: opcode/length precede targetUID/group/type.
-  const sceneOpens = f.packets.filter(packet => packet.op === 103 && packet.frame.readInt32BE(3) === ((161 << 16) | 16));
-  const groups = sceneOpens.map(packet => packet.frame.readUInt16BE(7));
-  const transitions = groups.filter((group, index) => index === 0 || groups[index - 1] !== group);
-  assert.deepEqual(transitions, [152, 151, 152, 172], "native title, story, city/statue title and map producers occur in order");
-  const visibleParents = f.ledger.calls.filter(call => call.name === "sendInterfaceDisplayState" && call.args[1] === false).map(call => call.args[0]);
-  assert.deepEqual(visibleParents.filter(uid => uid >>> 16 === 151).map(uid => uid & 0xffff), [0, 1, 2, 3, 4, 5, 6, 7, 8], "all native story parent layers become visible in order");
-  assert.deepEqual(visibleParents.filter(uid => uid >>> 16 === 152).map(uid => uid & 0xffff), [0, 3, 6], "only opening title parent layers are revealed");
-  // WIDGET_SET_ANIMATION is fixed: opcode, UID, signed animation ID.
-  const animationPackets = f.packets.filter(packet => packet.op === 114 && packet.frame.readInt32BE(1) === ((172 << 16) | 4));
-  assert.deepEqual(animationPackets.map(packet => packet.frame.readInt16BE(5)), [-1, 2138], "fresh model is paused, then its native sequence released in canonical order");
-  assert.ok(f.ledger.calls.filter(call => call.name === "sendCameraMoveTo").length >= 3, "palace/city/statue views are actual camera producers");
-  assert.equal(f.ledger.calls.filter(call => /^sendCamera/.test(call.name)).at(-1)?.name, "sendCameraReset");
-  assert.equal(area.isDestroyed(), true);
-  assert.ok([...guards].every(guard => !guard.isRegistered()), "normal end removes the private arrest actors");
-  assert.equal(f.player.getPrivateArea(), null);
-  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-  assert.equal(f.player.isUntargetable(), false);
-  assert.equal(f.player.getPacketSender().getVarbit(542), 0);
-  assert.equal(f.player.getPacketSender().getVarbit(6719), 0);
-  for (const group of [151, 152, 172]) assert.equal(f.player.getPacketSender().isSubInterfaceOpen(group), false);
-  assert.deepEqual(giantDwarfPosition(bystander), bystanderPosition);
-  assert.deepEqual(originalStatue(), realStatueBefore, "private presentation never changes the real city's statue roots");
-  assert.equal(bystander.player.getPrivateArea(), null);
-  assert.ok(!bystander.packets.slice(bystanderPacketStart).some(packet => packet.op === OP.REBUILD_REGION), "bystander receives no private map rebuild");
-  await giantDwarfChoose(f, "Yes, I will do this.");
-  ticks(f, 4);
-  const accepted = giantDwarfState(f);
-  assert.equal(accepted.stage, 10, "ordinary Veldaban task acceptance still advances the existing stage");
-  assert.deepEqual(accepted.inventory, before.inventory);
-  assert.equal(accepted.questPoints, before.questPoints);
-  assert.equal(accepted.savedQuestPoints, before.savedQuestPoints, "accepting the task does not award completion rewards");
+/** Records what the scene sends, each on its tick from the fade that starts it, tiles as the real map's. */
+function giantDwarfRecord(t, f) {
+  const sender = f.player.getPacketSender(), log = [];
+  let start = null;
+  const note = (...entry) => { if (start !== null) log.push([f.tick - start, ...entry]); };
+  const tile = (x, y) => {
+    const area = f.player.getPrivateArea();
+    return [x - area.getBaseX() + GD_BASE[0], y - area.getBaseY() + GD_BASE[1]];
+  };
+  const spy = (target, name, before) => {
+    const original = target[name];
+    t.mock.method(target, name, function (...args) { before(...args); return original.apply(this, args); });
+  };
+  const opened = (uid, group, type, options) => {
+    const args = options?.postScripts?.[0]?.args;
+    if (group === 174 && start === null) start = f.tick;
+    note("open", uid, group, ...(args ? [args.join()] : []));
+  };
+  spy(sender, "mountSubInterface", opened);
+  spy(sender, "closeSubInterfaceMount", mount => note("close", mount?.groupId ?? mount?.group));
+  spy(sender, "sendInterfaceDisplayState", (uid, hidden) => note(hidden ? "hide" : "show", uid >>> 16, uid & 0xffff));
+  spy(sender, "sendInterfaceAnimation", (uid, seq) => note("anim", uid >>> 16, uid & 0xffff, seq));
+  spy(sender, "sendNpcHeadOnInterface", (npc, uid) => note("head", npc, uid >>> 16));
+  spy(sender, "sendString", (text, uid) => note("text", uid >>> 16, uid & 0xffff, text));
+  spy(sender, "sendSong", (song, fades) => {
+    if (song === 147) start ??= f.tick; // silence goes out just before the fade
+    note("song", song, ...(fades ? [Object.values(fades).join()] : []));
+  });
+  spy(sender, "sendSound", sound => note("sound", sound));
+  spy(sender, "sendConfig", (varp, value) => [5588, 5589].includes(varp) && note("varp", varp, value));
+  spy(sender, "sendVarbit", (varbit, value) => [4606, 18141].includes(varbit) && note("varbit", varbit, value));
+  spy(f.player, "setPositionToFace", at => note("face", ...(at ? tile(at.getX(), at.getY()) : [])));
+  spy(sender, "sendCameraMoveTo", (x, y, h, r) => note("move", ...tile(x, y), h, r.rate, r.rate2));
+  spy(sender, "sendCameraLookAt", (x, y, h, r) => note("look", ...tile(x, y), h, r.rate, r.rate2));
+  const of = (...kinds) => log.filter(entry => kinds.includes(entry[1]));
+  return { log, of, now: () => (start === null ? null : f.tick - start) };
+}
+
+/** Plays the opening up to `until` ticks after its fade began, continuing nothing. */
+async function giantDwarfPlay(t, until, valid = true) {
+  const { f } = await giantDwarfInitial(t, valid);
+  const seen = giantDwarfRecord(t, f);
+  t.after(() => { const area = f.player.getPrivateArea(); if (area && !area.isDestroyed()) area.leave(f.player, true); });
+  await giantDwarfChoose(f, "Play Cutscene");
+  for (let i = 0; seen.now() === null && i < 5; i++) tick(f);
+  assert.notEqual(seen.now(), null, "Play starts the scene's fade");
+  if (until > seen.now()) ticks(f, until - seen.now());
+  return { f, seen, area: f.player.getPrivateArea() };
+}
+
+test("Giant Dwarf: the opening's cameras, titles, story and map come on the recorded ticks", async t => {
+  const { seen } = await giantDwarfPlay(t, 183);
+  assert.deepEqual(seen.of("move", "look"), [
+    [6, "move", 2851, 10199, 800, 100, 100], [6, "look", 2879, 10199, 300, 100, 100],
+    [80, "look", 2821, 10181, 300, 3, 3], [81, "move", 2851, 10219, 800, 6, 6],
+    [86, "move", 2879, 10239, 800, 3, 3], [90, "look", 2879, 10229, 300, 3, 3],
+    [103, "look", 2879, 10229, 25, 4, 4], [103, "move", 2879, 10239, 120, 6, 6],
+    [105, "look", 2879, 10177, 25, 3, 3], [105, "move", 2879, 10184, 120, 3, 3],
+    [107, "look", 2879, 10177, 200, 3, 3], [107, "move", 2879, 10184, 200, 3, 3],
+    [126, "move", 2888, 10172, 900, 3, 3], [132, "move", 2874, 10167, 900, 3, 3],
+  ]);
+  assert.deepEqual(seen.of("open").filter(([, , , group]) => [151, 152, 172, 174].includes(group)), [
+    [0, "open", GD_UID.atmosphere, 174, "0,255,0,0,50"],
+    [6, "open", GD_UID.atmosphere, 174, "0,0,0,255,50"],
+    [9, "open", GD_UID.hud, 152], [23, "open", GD_UID.modal, 151],
+    [110, "open", GD_UID.hud, 152], [132, "open", GD_UID.hud, 152],
+    [147, "open", GD_UID.atmosphere, 172],
+    [183, "open", GD_UID.atmosphere, 174, "0,0,0,0,0"],
+  ], "the map covers the whole screen, as the fade does");
+  assert.deepEqual(seen.of("show", "hide").filter(([, , group]) => group === 152),
+    [[9, "show", 152, 0], [20, "hide", 152, 0], [110, "show", 152, 3], [123, "hide", 152, 3], [132, "show", 152, 6], [147, "hide", 152, 6]]);
+  assert.deepEqual(seen.of("show").filter(([, , group]) => group === 151).map(([at, , , line]) => [at, line]),
+    [[23, 0], [25, 1], [36, 2], [38, 3], [40, 4], [53, 5], [55, 6], [57, 7], [59, 8]]);
+  assert.deepEqual(seen.of("hide").filter(([, , group]) => group === 151).map(([at, , , line]) => [at, line]),
+    [[32, 0], [34, 1], [47, 2], [49, 3], [51, 4], [69, 5], [71, 6], [73, 7], [75, 8]]);
+  assert.equal(seen.of("text").find(([, , group, child]) => group === 151 && child === 9)[4], "Five hundred years have passed since the rule of King Alvis, ");
 });
 
-for (const phase of ["held", "resumed"]) {
-  test(`Giant Dwarf: foreign visible chatbox preserves its owner when the ${phase} scene chain is still current`, async t => {
-    const { f } = await giantDwarfInitial(t);
-    const before = giantDwarfState(f);
-    t.after(() => {
-      const area = f.player.getPrivateArea();
-      if (area instanceof core.TemplatedInstanceArea && !area.isDestroyed()) area.leave(f.player, true);
+test("Giant Dwarf: the boat sails under the lines, which nobody has to continue", async t => {
+  const { seen, f } = await giantDwarfPlay(t, 178);
+  assert.deepEqual(seen.of("anim").filter(([, , group]) => group === 172), [], "the map's own animation is left to run from the tick it opens");
+  const lines = seen.of("text").filter(([, , group, child]) => ([231, 217].includes(group) && child === 6) || (group === 60 && child === 7));
+  assert.deepEqual(lines.map(([at, , group, , text]) => [at, group, text.replace(/<br>/g, " ")]), [
+    [148, 231, "Look, there's the statue of King Alvis, guarding the entrance to Keldagrim!"],
+    [155, 217, "Amazing! And we're going to go straight past it?"],
+    [162, 231, "That's right!"],
+    [166, 231, "Er, hold on! There's something wrong!"],
+    [171, 60, "Aaargh!"],
+  ]);
+  assert.deepEqual(seen.of("head"), [[148, "head", 2432, 231], [162, "head", 2432, 231], [166, "head", 2432, 231], [171, "head", 7725, 60]]);
+  assert.deepEqual(seen.of("anim").map(([at, , , , seq]) => [at, seq]), [[148, 568], [155, 567], [162, 567], [166, 588], [171, 571], [171, 571]]);
+  assert.deepEqual(seen.of("sound"), [[155, "sound", 1153], [171, "sound", 1154]]);
+  assert.deepEqual(seen.of("song"), [[0, "song", 147, "0,50,0,0"], [4, "song", 350, "0,0,0,0"]]);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 60, "the shout is still up");
+});
+
+test("Giant Dwarf: a continue packet does not hurry a line, and Escape does not end the scene", async t => {
+  const { seen, f, area } = await giantDwarfPlay(t, 149);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 }]);
+  tick(f);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  tick(f);
+  assert.equal(f.player.getPrivateArea(), area, "still playing");
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231, "the first line stays up");
+  ticks(f, 155 - seen.now());
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 217, "the second comes on its own tick");
+});
+
+test("Giant Dwarf: the arrest on the dock, the headquarters and Veldaban follow by themselves", async t => {
+  const { f, seen, area } = await giantDwarfPlay(t, 10);
+  const before = giantDwarfState(f);
+  assert.deepEqual([f.player.getLocation().getX() - area.getBaseX() + GD_BASE[0], f.player.getLocation().getY() - area.getBaseY() + GD_BASE[1],
+    f.player.getLocation().getZ()], [2866, 10198, 1], "on the palace floor, as recorded");
+  const statue = () => area.getObjects().filter(object => [7032, 7041, 7043].includes(object.getId())).length;
+  assert.equal(statue(), 3, "the statue stands until the boat has hit it");
+  ticks(f, 184 - seen.now());
+  assert.equal(statue(), 0);
+  const guards = area.entities.filter(npc => npc.isNpc?.() && npc.getId() === core.NpcIdentifiers.BLACK_GUARD_BERSERKER);
+  assert.deepEqual(guards.map(npc => [npc.getLocation().getX() - area.getBaseX() + GD_BASE[0], npc.getLocation().getY() - area.getBaseY() + GD_BASE[1]]),
+    [[2890, 10226], [2890, 10224]]);
+  assert.ok(guards.every(npc => npc.getOwner() === f.player && npc.isOwnerOnly()));
+  const shouts = [];
+  for (const guard of guards) t.mock.method(guard, "forceChat", text => shouts.push([seen.now(), guards.indexOf(guard), text]));
+  ticks(f, 213 - seen.now());
+  assert.deepEqual(shouts, [[185, 0, "Halt!"], [186, 1, "Halt!"]]);
+  assert.deepEqual(seen.of("move", "look").slice(-2), [[184, "move", 2897, 10220, 650, 32, 232], [184, "look", 2889, 10223, 425, 44, 232]]);
+  assert.deepEqual(seen.of("text").filter(([at, , group, child]) => at > 183 && [231, 217].includes(group) && child === 6).map(([at, , , , text]) => [at, text.replace(/<br>/g, " ")]), [
+    [187, "Halt! By order of the Black Guard, you are under arrest!"],
+    [195, "What?? I didn't do anything! It wasn't me!"],
+    [202, "Come with us, human! Commander Veldaban wants a word with you!"],
+  ]);
+  const [crash, dock] = seen.of("song").slice(2);
+  assert.deepEqual(crash, [179, "song", 147, "0,20,0,0"]);
+  assert.ok([395, 396].includes(dock[2]), "either of Keldagrim's songs");
+  assert.deepEqual([dock[0], dock[3]], [181, "0,0,0,0"]);
+  assert.deepEqual(seen.of("face").at(-1), [184, "face", 2890, 10225], "the player looks between the guards");
+  tick(f);
+  assert.deepEqual(giantDwarfPosition(f), [2827, 10216, 0], "214: the real headquarters");
+  assert.equal(area.isDestroyed(), true);
+  assert.ok(guards.every(npc => !npc.isRegistered()));
+  assert.equal(f.player.getPacketSender().getVarbit(542), 1, "the cutscene comes off two ticks later");
+  ticks(f, 2);
+  assert.equal(f.player.getPacketSender().getVarbit(542), 0);
+  assert.equal(f.player.getPacketSender().getVarbit(6719), 0);
+  const VIEW = [[4606, 1], [5589, 25], [5588, 1], [18141, 1]];
+  assert.deepEqual(seen.of("varbit", "varp"), [
+    ...VIEW.map(([id, on]) => [4, id > 5000 && id < 6000 ? "varp" : "varbit", id, on]),
+    ...VIEW.map(([id]) => [216, id > 5000 && id < 6000 ? "varp" : "varbit", id, 0]),
+  ], "the wider view and the quieter area sounds last as long as the cutscene");
+  assert.equal(f.player.isUntargetable(), false);
+  assert.notEqual(f.player.getDialogueManager().getCurrent()?.getText?.(), "Identify yourself, human!");
+  ticks(f, 219 - seen.now());
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText?.(), "Identify yourself, human!", "219: Veldaban speaks");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.player.getAttribute("music:hold"), false);
+  assert.deepEqual(giantDwarfState(f), before, "the scene itself changes nothing of the quest or the pack");
+  await giantDwarfChoose(f, "Yes, I will do this.");
+  ticks(f, 4);
+  assert.equal(quest("giant_dwarf").getStage(f.player), 10);
+});
+
+/** Free again at the headquarters (or `at`), with nothing of the scene left and nothing more to come. */
+function giantDwarfFree(f, area, before, at = [2827, 10214, 0]) {
+  const from = f.ledger.calls.length;
+  assert.equal(area.isDestroyed(), true);
+  assert.equal(f.player.getPrivateArea(), null);
+  if (at) assert.deepEqual(giantDwarfPosition(f), at);
+  assert.equal(f.player.getAttribute("giant-dwarf:boat-scene-exit"), null);
+  assert.notEqual(f.player.getAttribute("music:hold"), true);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.player.isUntargetable(), false);
+  for (const varbit of [542, 6719, ...(f.player.isRegistered() ? [4606, 18141] : [])]) assert.equal(f.player.getPacketSender().getVarbit(varbit), 0);
+  const stands = giantDwarfPosition(f);
+  ticks(f, 230);
+  assert.deepEqual(giantDwarfPosition(f), stands);
+  assert.deepEqual(giantDwarfState(f), before);
+  assert.ok(!f.ledger.calls.slice(from).some(call => ["sendSubInterface", "mountSubInterface"].includes(call.name)
+    && [151, 152, 172].includes(call.args[1])), "no later step opens anything");
+}
+
+const GIANT_DWARF_PHASES = { intro: 12, story: 45, map: 160, dock: 190 };
+for (const [phase, at] of Object.entries(GIANT_DWARF_PHASES)) {
+  for (const how of ["logout", "forced-exit"]) {
+    test(`Giant Dwarf: ${phase} ${how} gives everything back without the offer`, async t => {
+      const { f, area } = await giantDwarfPlay(t, at);
+      const before = giantDwarfState(f);
+      assert.deepEqual(f.player.getAttribute("giant-dwarf:boat-scene-exit"), [2827, 10214, 0]);
+      if (how === "logout") f.player.onLogout();
+      else f.player.moveTo(area.tile(110, 98, 0)); // outside the copy
+      ticks(f, 3);
+      giantDwarfFree(f, area, before);
+      assert.equal(f.player.getDialogueManager().isActive(), false);
     });
-    await giantDwarfChoose(f, "Play Cutscene");
-    const area = f.player.getPrivateArea();
-    assert.ok(area instanceof core.TemplatedInstanceArea, "ordinary Play reaches a real held scene");
-    const sender = f.player.getPacketSender(), manager = f.player.getDialogueManager();
-    if (phase === "resumed") {
-      await clickThrough(f, () => sender.isSubInterfaceOpen(172)
-        && typeof manager.getCurrent()?.getText?.() === "string", 160);
-      assert.equal(sender.isSubInterfaceOpen(172), true);
-      assert.equal(typeof manager.getCurrent()?.getText?.(), "string", "canonical warning transcript has resumed");
-    }
-    const oldChainOwner = manager.getOwner(), oldEntry = manager.getCurrent();
-    assert.ok(oldChainOwner, "held and resumed chains have an actual opaque owner");
-    assert.equal(sender.getChatboxOwner(), oldChainOwner, "visible presentation initially belongs to the scene chain");
-    const foreignOwner = Object.freeze({});
-    const foreignGroup = sender.getChatboxGroupId() === 218 ? 231 : 218; // Both are native cache chatbox groups.
-    sender.withChatboxOwner(foreignOwner, () => sender.sendChatboxInterface(foreignGroup));
-    assert.equal(manager.getCurrent(), oldEntry, "actual sender replacement deliberately leaves the old manager entry intact");
-    assert.equal(manager.getOwner(), oldChainOwner);
-    assert.equal(sender.getChatboxOwner(), foreignOwner);
-    ticks(f, 2); // Actual area process must detect loss of the visible presentation, not just chain identity.
-    assert.equal(area.isDestroyed(), true);
-    assert.equal(f.player.getPrivateArea(), null);
-    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-    assert.equal(f.player.isUntargetable(), false);
-    assert.equal(manager.isActive(), false, "retained scene chain is reset without closing foreign UI");
-    assert.equal(sender.getChatboxGroupId(), foreignGroup);
-    assert.equal(sender.getChatboxOwner(), foreignOwner);
-    const afterCancel = f.packets.length;
-    ticks(f, 200);
-    assert.equal(sender.getChatboxGroupId(), foreignGroup, "delayed scene tasks cannot close the foreign presentation");
-    assert.equal(sender.getChatboxOwner(), foreignOwner);
-    assert.equal(manager.isActive(), false, "interruption never resumes the task offer");
-    assert.deepEqual(giantDwarfState(f), before);
-    assert.ok(!f.packets.slice(afterCancel).some(packet => packet.op === 103
-      && packet.frame.readInt32BE(3) === ((161 << 16) | 16)
-      && [151, 152, 172].includes(packet.frame.readUInt16BE(7))), "no delayed phase reopens the scene");
+  }
+  test(`Giant Dwarf: another feature's chat in the ${phase} ends the scene and stays up`, async t => {
+    const { f, area } = await giantDwarfPlay(t, at);
+    const before = giantDwarfState(f), sender = f.player.getPacketSender(), owner = Object.freeze({});
+    const group = sender.getChatboxGroupId() === 218 ? 231 : 218;
+    sender.withChatboxOwner(owner, () => sender.sendChatboxInterface(group));
+    ticks(f, 3);
+    giantDwarfFree(f, area, before);
+    assert.equal(sender.getChatboxGroupId(), group);
+    assert.equal(sender.getChatboxOwner(), owner);
   });
 }
 
-async function giantDwarfOpenPhase(t, phase) {
-  const { f } = await giantDwarfInitial(t);
-  await giantDwarfChoose(f, "Play Cutscene");
-  const area = f.player.getPrivateArea();
-  assert.ok(area instanceof core.TemplatedInstanceArea, "ordinary Play establishes the private scene before interruption");
-  t.after(() => { if (!area.isDestroyed()) area.leave(f.player, true); });
-  if (phase === "map") {
-    await clickThrough(f, () => f.player.getPacketSender().isSubInterfaceOpen(172)
-      && typeof f.player.getDialogueManager().getCurrent()?.getText?.() === "string", 160);
-    assert.equal(f.player.getPacketSender().isSubInterfaceOpen(172), true);
-  } else if (phase === "dock") {
-    await clickThrough(f, () => area.entities.filter(npc => npc.isNpc?.() && npc.getId() === core.NpcIdentifiers.BLACK_GUARD_BERSERKER).length === 2
-      && typeof f.player.getDialogueManager().getCurrent()?.getText?.() === "string", 220);
-    const guards = area.entities.filter(npc => npc.isNpc?.() && npc.getId() === core.NpcIdentifiers.BLACK_GUARD_BERSERKER);
-    assert.equal(guards.length, 2);
-    assert.ok(guards.every(guard => f.player.getLocalNpcs().includes(guard)), "dock interruption follows actual actor visibility");
-  }
-  assert.deepEqual(f.player.getAttribute("giant-dwarf:boat-scene-exit"), [2827, 10214, 0]);
-  return { f, area };
+for (const [phase, at, uid] of [
+  ["titles", 12, GD_UID.hud], ["story", 45, GD_UID.modal], ["map", 160, GD_UID.atmosphere], ["dock's fade", 212, GD_UID.atmosphere],
+  // Between the scene's own panels, where the next one would open over it.
+  ["gap", 22, GD_UID.modal], ["gap before the statue's title", 109, GD_UID.hud], ["gap before the map", 146, GD_UID.atmosphere],
+]) {
+  test(`Giant Dwarf: another interface over the ${phase} ends the scene and stays open`, async t => {
+    const { f, area } = await giantDwarfPlay(t, at);
+    const before = giantDwarfState(f), sender = f.player.getPacketSender();
+    const other = sender.mountSubInterface(uid, OTHER_GROUP, 1);
+    ticks(f, 3);
+    assert.ok(sender.getSubInterfaceAt(uid) === other);
+    giantDwarfFree(f, area, before);
+  });
 }
-for (const phase of ["intro", "map", "dock"]) {
-  for (const how of ["logout", "forced-exit", "Escape"]) {
-    test(`Giant Dwarf: ${phase} ${how} restores controls and cancels the opening without a task offer`, async t => {
-      const { f, area } = await giantDwarfOpenPhase(t, phase);
-      const before = giantDwarfState(f);
-      const actors = area.entities.filter(npc => npc.isNpc?.());
-      if (how === "logout") f.player.onLogout();
-      else if (how === "forced-exit") f.player.moveTo(area.tile(104, 98, 0)); // Outside the allocation as well as scene bounds.
-      else await f.connection.dispatch([{ type: "interface_close" }]);
-      ticks(f, 3);
-      assert.equal(area.isDestroyed(), true);
-      assert.deepEqual(giantDwarfPosition(f), [2827, 10214, 0], "safe real exit, including a forced step beyond the destroyed copy");
-      assert.equal(f.player.getPrivateArea(), null);
-      assert.equal(f.player.getAttribute("giant-dwarf:boat-scene-exit"), null);
-      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-      assert.equal(f.player.isUntargetable(), false);
-      assert.equal(f.player.getPacketSender().getVarbit(542), 0);
-      assert.equal(f.player.getPacketSender().getVarbit(6719), 0);
-      assert.ok(actors.every(npc => !npc.isRegistered()));
-      const afterExit = f.ledger.calls.length;
-      ticks(f, 200);
-      assert.deepEqual(giantDwarfPosition(f), [2827, 10214, 0]);
-      assert.deepEqual(giantDwarfState(f), before);
-      assert.equal(f.player.getDialogueManager().isActive(), false, "abnormal teardown never resumes Veldaban's task offer");
-      assert.ok(!f.ledger.calls.slice(afterExit).some(call => ["sendSubInterface", "mountSubInterface"].includes(call.name)
-        && [151, 152, 172].includes(call.args[1])), "cancelled phase tasks never reopen their presentation");
-    });
-  }
-}
-test("Giant Dwarf: a forced engine death recovers the grave and cannot resume the opening later", async t => {
-  const { f, area } = await giantDwarfOpenPhase(t, "map");
+
+test("Giant Dwarf: a hook that ends the scene as the story opens stops the rest of that tick", async t => {
+  const { f, area, seen } = await giantDwarfPlay(t, 22);
+  const before = giantDwarfState(f);
+  let armed = true;
+  t.after(() => { armed = false; });
+  PM.createApi("GiantDwarfStoryOpened").onCustomEvent("interface:opened", event => {
+    if (!armed || event.player !== f.player || event.groupId !== 151) return;
+    armed = false;
+    area.leave(f.player, false);
+  });
+  ticks(f, 2);
+  assert.equal(armed, false);
+  assert.ok(!seen.of("show").some(([, , group]) => group === 151));
+  giantDwarfFree(f, area, before);
+});
+
+test("Giant Dwarf: a death in the scene leaves its grave at the headquarters and nothing resumes", async t => {
+  const { f, area } = await giantDwarfPlay(t, 160);
   const request = { player: f.player, tile: { x: f.player.getLocation().getX(), y: f.player.getLocation().getY(), z: 0 } };
   PM.emitCustomEvent("gravestones:grave-location", request);
   assert.deepEqual(request.tile, { x: 2827, y: 10214, z: 0 });
   const errors = [];
   t.mock.method(console, "error", (...args) => errors.push(args.map(String).join(" ")));
-  // Cinematic owners are untargetable; force the real engine death task, not an invented combat route.
   const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
   core.TaskManager.submit(new PlayerDeathTask(f.player));
   ticks(f, 12);
-  assert.deepEqual(errors, [], "forced death does not fall through exception recovery");
+  assert.deepEqual(errors, []);
   assert.equal(area.isDestroyed(), true);
   assert.ok(f.player.getLocation().getX() < 8192);
-  assert.equal(f.player.getAttribute("giant-dwarf:boat-scene-exit"), null);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-  assert.equal(f.player.isUntargetable(), false);
+  const stands = giantDwarfPosition(f);
+  ticks(f, 230);
+  assert.deepEqual(giantDwarfPosition(f), stands);
   assert.equal(quest("giant_dwarf").getStage(f.player), 5);
-  const returned = giantDwarfPosition(f);
-  ticks(f, 200);
-  assert.deepEqual(giantDwarfPosition(f), returned, "cancelled scene never teleports a respawned player");
 });
-test("Giant Dwarf: saved in-copy recovery uses the persisted real HQ exit", async t => {
-  const { f, area } = await giantDwarfOpenPhase(t, "intro");
-  const savedPosition = f.player.getLocation().clone(), savedExit = [...f.player.getAttribute("giant-dwarf:boat-scene-exit")];
+
+test("Giant Dwarf: a player saved inside the copy comes back at the headquarters", async t => {
+  const { f, area } = await giantDwarfPlay(t, 12);
+  const saved = f.player.getLocation().clone(), exit = [...f.player.getAttribute("giant-dwarf:boat-scene-exit")];
   f.player.onLogout();
   assert.equal(area.isDestroyed(), true);
-  const restored = actor(t, { start: [savedPosition.getX(), savedPosition.getY(), savedPosition.getZ()] });
+  const restored = actor(t, { start: [saved.getX(), saved.getY(), saved.getZ()] });
   quest("giant_dwarf").setStage(restored.player, 5);
-  restored.player.setAttribute("giant-dwarf:boat-scene-exit", savedExit);
+  restored.player.setAttribute("giant-dwarf:boat-scene-exit", exit);
   PM.emitPlayerLogin({ player: restored.player, username: restored.player.getUsername() });
   ticks(restored, 4);
   assert.deepEqual(giantDwarfPosition(restored), [2827, 10214, 0]);
   assert.equal(restored.player.getAttribute("giant-dwarf:boat-scene-exit"), null);
-  assert.equal(restored.player.getMovementQueue().isMovementBlocked(), false);
-  assert.equal(quest("giant_dwarf").getStage(restored.player), 5);
 });
 
-test("Giant Dwarf: a replacement overlay lifetime survives scene cancellation", async t => {
-  const { f, area } = await giantDwarfOpenPhase(t, "intro");
-  const sender = f.player.getPacketSender(), target = (161 << 16) | 16;
-  const replacement = sender.mountSubInterface(target, OTHER_GROUP, 1);
-  ticks(f, 3);
-  assert.equal(area.isDestroyed(), true);
-  assert.equal(sender.getSubInterfaceAt(target), replacement, "old scene receipt cannot close the new overlay lifetime");
-  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-  assert.equal(f.player.isUntargetable(), false);
-  assert.equal(f.player.getDialogueManager().isActive(), false);
-  ticks(f, 200);
-  assert.equal(sender.getSubInterfaceAt(target), replacement);
-  assert.equal(quest("giant_dwarf").getStage(f.player), 5);
-});
-
-async function giantDwarfBeforeHandoff(t, handoff) {
-  const { f, area } = await giantDwarfOpenPhase(t, handoff === "dock" ? "map" : "intro");
-  const marker = handoff === "dock"
-    ? call => call.name === "sendInterfaceAnimation" && call.args[0] === ((172 << 16) | 4) && call.args[1] === 2138
-    : call => call.name === "sendInterfaceDisplayState" && call.args[0] === ((152 << 16) | 6) && call.args[1] === false;
-  await clickThrough(f, () => f.ledger.calls.some(marker), 180);
-  const at = f.ledger.calls.find(marker);
-  assert.ok(at, "real phase producer establishes the deferred handoff boundary");
-  assert.equal(f.tick, at.tick, "stop on the observed producer's own world cycle");
-  ticks(f, handoff === "dock" ? 26 : 5);
-  return { f, area };
-}
-for (const handoff of ["map", "dock"]) {
-  test(`Giant Dwarf: foreign chatbox immediately before due ${handoff} callback prevents all handoff writes`, async t => {
-    const { f, area } = await giantDwarfBeforeHandoff(t, handoff);
-    const sender = f.player.getPacketSender(), manager = f.player.getDialogueManager();
-    const previous = manager.getCurrent(), previousOwner = manager.getOwner(), foreignOwner = Object.freeze({});
-    const foreignGroup = sender.getChatboxGroupId() === 218 ? 231 : 218;
-    sender.withChatboxOwner(foreignOwner, () => sender.sendChatboxInterface(foreignGroup));
-    assert.equal(manager.getCurrent(), previous); assert.equal(manager.getOwner(), previousOwner);
-    let guardAdds = 0;
-    const registry = core.World.getNpcs(), add = registry.add.bind(registry);
-    t.mock.method(registry, "add", npc => {
-      if (npc.getId() === core.NpcIdentifiers.BLACK_GUARD_BERSERKER && npc.getOwner() === f.player) guardAdds++;
-      return add(npc); // Observe the actual producer; never substitute a registry outcome.
-    });
-    const beforeDue = f.ledger.calls.length;
-    tick(f); // Tasks run before area process: this is precisely the due callback, not an early cancellation.
-    assert.equal(area.isDestroyed(), true);
-    assert.equal(guardAdds, 0, "no transient guard spawn before area cancellation");
-    const dueCalls = f.ledger.calls.slice(beforeDue);
-    assert.ok(!dueCalls.some(call => call.name === "sendCameraMoveTo" || call.name === "sendInterfaceAnimation"
-      || ["mountSubInterface", "sendSubInterface"].includes(call.name) && [151, 152, 172].includes(call.args[1])), "lost presentation blocks phase writes before global-task execution");
-    assert.equal(sender.getChatboxOwner(), foreignOwner); assert.equal(sender.getChatboxGroupId(), foreignGroup);
-    assert.equal(manager.isActive(), false);
+for (const [when, at] of [["while the screen first fades", 1], ["between the headquarters and Veldaban", 215]]) {
+  test(`Giant Dwarf: a full-screen interface opened ${when} stays open and the player is free`, async t => {
+    const { f, seen } = await giantDwarfPlay(t, at);
+    const sender = f.player.getPacketSender(), other = sender.mountSubInterface(GD_UID.atmosphere, OTHER_GROUP, 1);
+    ticks(f, 230);
+    assert.ok(sender.getSubInterfaceAt(GD_UID.atmosphere) === other);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.equal(f.player.getDialogueManager().isActive(), false, "no offer over it");
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-    ticks(f, 200);
-    assert.equal(sender.getChatboxOwner(), foreignOwner); assert.equal(sender.getChatboxGroupId(), foreignGroup);
-    assert.equal(manager.isActive(), false); assert.equal(quest("giant_dwarf").getStage(f.player), 5);
+    assert.notEqual(f.player.getAttribute("music:hold"), true);
+    assert.equal(sender.getVarbit(542), 0);
+    if (at === 1) assert.ok(!seen.of("open").some(([, , , group]) => [151, 152, 172].includes(group)));
   });
 }
-test("Giant Dwarf: a new same-group story receipt immediately before reveal receives no old parent writes", async t => {
-  const { f, area } = await giantDwarfOpenPhase(t, "intro");
-  const sender = f.player.getPacketSender(), target = (161 << 16) | 16;
-  await clickThrough(f, () => sender.isSubInterfaceOpen(151), 40);
-  const mount = f.ledger.calls.find(call => call.name === "mountSubInterface" && call.args[1] === 151);
-  assert.ok(mount); assert.equal(f.tick, mount.tick, "first reveal is due on the next native task cycle");
-  const replacement = sender.mountSubInterface(target, 151, 1), beforeDue = f.ledger.calls.length;
-  tick(f);
-  assert.equal(area.isDestroyed(), true);
-  assert.equal(sender.getSubInterfaceAt(target), replacement);
-  assert.ok(!f.ledger.calls.slice(beforeDue).some(call => call.name === "sendInterfaceDisplayState" && call.args[0] >>> 16 === 151), "old queued reveal cannot mutate the replacement group's parent state");
-  ticks(f, 200);
-  assert.equal(sender.getSubInterfaceAt(target), replacement);
-  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-  assert.equal(f.player.getDialogueManager().isActive(), false);
-});
-test("Giant Dwarf: lost manager ownership at a due map handoff preserves the foreign chain", async t => {
-  const { f, area } = await giantDwarfBeforeHandoff(t, "map");
-  const sender = f.player.getPacketSender(), manager = f.player.getDialogueManager();
-  const visibleOwner = sender.getChatboxOwner(), foreignOwner = Object.freeze({});
-  const foreignEntry = new core.ActionDialogue(0, { execute() {} }, true);
-  manager.startDialogues(new core.DialogueChainBuilder().add(foreignEntry), foreignOwner);
-  assert.equal(sender.getChatboxOwner(), visibleOwner, "actual foreign action changes manager ownership without presenting another chatbox");
-  const beforeDue = f.ledger.calls.length;
-  tick(f);
-  assert.equal(area.isDestroyed(), true);
-  assert.equal(manager.getCurrent(), foreignEntry); assert.equal(manager.getOwner(), foreignOwner);
-  assert.ok(!f.ledger.calls.slice(beforeDue).some(call => ["mountSubInterface", "sendSubInterface"].includes(call.name) && call.args[1] === 172));
-  ticks(f, 200);
-  assert.equal(manager.getCurrent(), foreignEntry); assert.equal(manager.getOwner(), foreignOwner);
-  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-});
 
-for (const replacement of ["same-group", "end-scene"]) {
-  test(`Giant Dwarf: synchronous story interface-open ${replacement} stops the original caller's writes`, async t => {
-    const { f, area } = await giantDwarfOpenPhase(t, "intro");
-    const sender = f.player.getPacketSender(), target = (161 << 16) | 16;
-    let armed = true, fired = 0, foreignReceipt, beforeWrites;
-    t.after(() => { armed = false; });
-    PM.createApi(`GiantDwarfOpenedBoundary-${replacement}`).onCustomEvent("interface:opened", event => {
-      if (!armed || event.player !== f.player || event.targetUid !== target || event.groupId !== 151) return;
-      armed = false; fired++;
-      if (replacement === "same-group") foreignReceipt = sender.mountSubInterface(target, 151, 1);
-      else area.leave(f.player, false);
-      beforeWrites = f.ledger.calls.length;
-    });
-    await clickThrough(f, () => fired > 0, 40);
-    assert.equal(fired, 1, "actual one-shot interface:opened producer ran without recursive replacement");
-    assert.equal(area.isDestroyed(), true);
-    assert.ok(!f.ledger.calls.slice(beforeWrites).some(call => call.name === "sendInterfaceDisplayState" && call.args[0] >>> 16 === 151), "post-mount check precedes every original parent write");
-    if (replacement === "same-group") assert.equal(sender.getSubInterfaceAt(target), foreignReceipt);
-    else assert.equal(sender.getSubInterfaceAt(target), undefined, "a receipt returned after its scene ended is closed only if still current");
-    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+for (const how of ["logout", "teleport", "chat"]) {
+  test(`Giant Dwarf: a ${how} while the screen first fades never opens the scene`, async t => {
+    const { f, seen } = await giantDwarfPlay(t, 1);
+    const sender = f.player.getPacketSender();
+    if (how === "logout") f.player.onLogout();
+    else if (how === "teleport") f.player.moveTo(new core.Location(3213, 3424, 0));
+    else sender.withChatboxOwner({}, () => sender.sendChatboxInterface(218));
+    const at = giantDwarfPosition(f);
+    ticks(f, 230);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.deepEqual(giantDwarfPosition(f), at);
+    assert.notEqual(f.player.getAttribute("music:hold"), true);
+    if (how !== "logout") assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.ok(!seen.of("open").some(([, , , group]) => [151, 152, 172].includes(group)));
+  });
+}
+
+for (const how of ["logout", "teleport"]) {
+  test(`Giant Dwarf: a ${how} between the headquarters and Veldaban leaves the player free and unasked`, async t => {
+    const { f } = await giantDwarfPlay(t, 215);
+    if (how === "logout") f.player.onLogout();
+    else f.player.moveTo(new core.Location(3213, 3424, 0));
+    ticks(f, 20);
+    assert.deepEqual(giantDwarfPosition(f), how === "logout" ? [2827, 10216, 0] : [3213, 3424, 0]);
     assert.equal(f.player.getDialogueManager().isActive(), false);
-    ticks(f, 200);
-    if (replacement === "same-group") assert.equal(sender.getSubInterfaceAt(target), foreignReceipt);
-    else assert.equal(sender.getSubInterfaceAt(target), undefined);
-    assert.equal(quest("giant_dwarf").getStage(f.player), 5);
+    assert.notEqual(f.player.getAttribute("music:hold"), true);
+    if (how === "teleport") {
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(f.player.getPacketSender().getVarbit(542), 0);
+    }
   });
 }

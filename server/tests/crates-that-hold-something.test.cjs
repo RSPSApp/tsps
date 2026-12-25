@@ -161,8 +161,16 @@ test("Armadyl's Eyrie: what the crate gives fires the grapple at the pillar", as
     await f.connection.dispatch([{ type: "inventory_action", widgetId: core.Inventory.INTERFACE_ID, slot: f.player.getInventory().getSlotForItemId(itemId), itemId, option: "Wield" }]);
     ticks(2);
   }
+  // Another grapple for the next pillar: this one breaks (Wiki: one in 25).
+  const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+  const chance = MithGrapple.breakChance;
+  t.after(() => { MithGrapple.breakChance = chance; });
+  MithGrapple.breakChance = 1;
   await click(f, 26380, [2871, 5270], { wait: 25 });
-  assert.ok(f.player.getLocation().getY() > 5274, `across: ${f.player.getLocation()} ${told(f)}`);
+  const lines = told(f);
+  assert.ok(f.player.getLocation().getY() > 5274, `across: ${f.player.getLocation()} ${lines}`);
+  assert.equal(lines.at(-1), MithGrapple.BROKEN);
+  assert.ok(!(f.player.getEquipment().get(core.Equipment.AMMUNITION_SLOT)?.getId() > 0), "the ammunition slot is empty");
 });
 
 test("Armadyl's Eyrie: without room for both the crate keeps both", async (t) => {

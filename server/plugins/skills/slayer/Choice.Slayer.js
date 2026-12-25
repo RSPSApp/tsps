@@ -17,6 +17,7 @@
 const Data = require("./Data.Slayer");
 const State = require("./State.Slayer");
 const Tasks = require("./Tasks.Slayer");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 const CHOICES = 3;
 /** Each choice's slot on slayer_task_choice:content (0, 10, 20). */
@@ -137,7 +138,7 @@ function open(player, master, npcId = null) {
 function pick(event) {
   const player = event.player;
   const slot = Number(event.slot ?? event.action);
-  if (!player || !Number.isInteger(slot) || slot % SLOT_STEP !== 0) return;
+  if (!player || !stillTalking(player) || !Number.isInteger(slot) || slot % SLOT_STEP !== 0) return;
   const chosen = choice(player, slot / SLOT_STEP + 1);
   const master = Data.get().masters.get(State.varbit(player, "slayer_choose_rolled_master"));
   const entry = chosen && master?.tasks.find((row) => row.task.id === chosen.taskId);

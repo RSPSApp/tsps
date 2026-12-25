@@ -1,7 +1,0 @@
-{
-  "item": "Quests/At First Light",
-  "note": "2026-12-25, branch fix/at-first-light-rsprox-parity: every talk of the quest has an owner and ends when its player is teleported, carried off, dying or has another chatbox or a main interface (a bank) opened over it; the pick of a leaf and the pile's first line stop when the player leaves or opens something first, or for the pile puts the hammer away. Ours: no public recording shows an interrupted talk. Verified by server/tests/at-first-light-stale-lines.test.cjs and at-first-light-displaced.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/atfirstlight/Talk.AtFirstLight.js"
-  ]
-}

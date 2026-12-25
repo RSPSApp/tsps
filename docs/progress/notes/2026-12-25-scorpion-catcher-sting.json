@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Scorpion Catcher",
-  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: a scorpion picked up stings a tick after \"The scorpion stings you!\", for 3 with the player's own hurt sound and no poison, whether they stood beside it or walked up, during the quest and after it (rsprox.net 469, rev 233, normal world, t2625-2626, t2708-2709, t2712-2713: the third scorpion, after the quest). Before, the hit came on the message's tick to a player beside it, and without a sound. Verified by server/tests/scorpion-catcher-capture.test.cjs; no client was opened."
-}

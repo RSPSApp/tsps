@@ -1,6 +1,6 @@
 {
   "item": "Skills/Sailing",
-  "note": "2026-12-24, branch feat/skill-guide-sailing-materials: \"Check materials\" in the skill guide answers for boat parts and facilities, from the Sailing guide and the Construction guide's rows for the same items: a line for each boat type that has the part, one for a facility, red where the inventory is short. rsprox 907, 908, 934, 936, 937, 3461 and 3467 (rev 235). Verified by server/tests/skill-guide.test.cjs against 27 recorded replies. Task statuses unchanged.",
+  "note": "2026-12-24, branch feat/skill-guide-sailing-materials: \"Check materials\" in the skill guide answers for boat parts and facilities, from the Sailing guide and the Construction guide's rows for the same items: a line for each boat type that has the part, one for a facility, red where the inventory is short, with Mithril nails counted for Steel nails as live does. rsprox 907, 908, 934, 936, 937, 3461, 3467 and 3792 (rev 235). Verified by server/tests/skill-guide.test.cjs against 33 recorded replies. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/interface/SkillGuide.plugin.js",
     "server/plugins/interface/skillguide/BoatMaterials.SkillGuide.js",

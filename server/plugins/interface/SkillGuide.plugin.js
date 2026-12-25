@@ -278,9 +278,19 @@ function checkMaterials(event) {
   for (const list of materialsOf(args[1])) if (tellMaterials(event.player, list)) event.handled = true;
 }
 
+/**
+ * The items the guide counts for a material: any nails for Construction's generic ones, and for a boat's Steel nails the
+ * Mithril ones too (rsprox 3792 ticks 14426 and 14433, 908 tick 34018). Only the colour: building still takes Steel nails.
+ */
+function countedAs(id) {
+  const { ItemIdentifiers } = api.core;
+  if (id === ANY_NAILS_OBJ) return nailIds(ItemIdentifiers);
+  return id === ItemIdentifiers.STEEL_NAILS ? [id, ItemIdentifiers.MITHRIL_NAILS] : [id];
+}
+
 /** "Steel keel (skiff): 10 x Steel keel parts, 5 x Lead bar", red where the inventory is short. */
 function tellMaterials(player, { name, materials }) {
-  const { CacheDefinitions, ItemIdentifiers, ChatTextLayout } = api.core;
+  const { CacheDefinitions, ChatTextLayout } = api.core;
   const inventory = player.getInventory();
   const parts = [];
   for (let i = 0; i + 1 < materials.length; i += 2) {
@@ -288,9 +298,7 @@ function tellMaterials(player, { name, materials }) {
     const item = CacheDefinitions.getItem(id);
     const amount = materials[i + 1];
     if (!item?.name || amount < 0) continue;
-    const held = id === ANY_NAILS_OBJ
-      ? nailIds(ItemIdentifiers).reduce((total, nail) => total + inventory.getAmount(nail), 0)
-      : inventory.getAmount(id);
+    const held = countedAs(id).reduce((total, kind) => total + inventory.getAmount(kind), 0);
     const label = amount + "\u00a0x\u00a0" + item.name; // "25000 x Air rune": live has no separator, rsprox 937
     parts.push(held < amount ? "<col=ef1020>" + label + "</col>" : label);
   }

@@ -210,13 +210,24 @@ const CHANGED = new Map([
 
 test("the Sailing guide's materials are the recorded ones, a line for each boat type that has the part", () => {
   const { replies } = require("./fixtures/skill-guide-boat-materials.json");
-  assert.equal(replies.length, 27);
+  assert.equal(replies.length, 33);
   for (const { item, from, held = {}, lines } of replies) {
     const items = new Map(Object.entries(held).map(([id, amount]) => [Number(id), amount]));
     const said = materialsOf(item, { items });
     if (!CHANGED.has(item)) assert.deepEqual(said, lines, from);
     else assert.equal(words(said), CHANGED.get(item)(words(lines)), from);
   }
+});
+
+test("Mithril nails count for a boat's Steel nails, only when there are enough, and no other nails do", () => {
+  const { STEEL_NAILS, MITHRIL_NAILS, BRONZE_NAILS, IRON_NAILS, BLACK_NAILS, ADAMANTITE_NAILS, RUNE_NAILS, DRAGON_NAILS } = ItemIdentifiers;
+  const station = (...held) => materialsOf(32224, { items: new Map(held) })[0].replace(/^.*plank<\/col>, /, "");
+  const plain = "16 x Steel nails", red = `<col=ef1020>${plain}</col>`;
+  assert.equal(station([MITHRIL_NAILS, 16]), plain);
+  assert.equal(station([MITHRIL_NAILS, 15]), red);
+  assert.equal(station([STEEL_NAILS, 16]), plain);
+  assert.equal(station([STEEL_NAILS, 15]), red);
+  for (const nails of [BRONZE_NAILS, IRON_NAILS, BLACK_NAILS, ADAMANTITE_NAILS, RUNE_NAILS, DRAGON_NAILS]) assert.equal(station([nails, 1000]), red);
 });
 
 test("every item the Sailing guide checks has materials, from the Construction guide too", () => {

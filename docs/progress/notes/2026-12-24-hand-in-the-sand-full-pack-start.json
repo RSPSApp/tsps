@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: with a full pack Bert's talk ends before the hand with \"You don't have enough inventory space.\" and the quest does not start; it started and the hand was lost. Ours: the Wiki's transcript is marked incomplete here, and no public recording has it. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

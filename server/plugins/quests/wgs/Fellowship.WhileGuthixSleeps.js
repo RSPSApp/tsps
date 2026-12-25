@@ -174,10 +174,17 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if(itemId!==SUPER_SERUM||stage(player)!==300||target.getId()!==CAPTIVE||target.getOwner?.()!==player||!held(player,SUPER_SERUM))return false;
   e.handled=true;return talk({player,npcId:CAPTIVE});
  }
+ // The rose-tinted lens is Hand in the Sand's step, here too (varbit 1532 6→4, sound 2392, its box: rsprox.net 1698 t2800).
+ // Ours: a player who is not that far in it (only a set stage gets here without the quest) makes the lens here, with no box.
+ const HAND_LENS_STAGE=70;
+ function beforeHandLens(player){
+  const request={player,key:'hand_in_the_sand',stage:null};api.emitCustomEvent('quest:get-stage',request);
+  return (request.stage??0)<HAND_LENS_STAGE;
+ }
  function combine(e){
   const {player}=e;if(stage(player)<250||stage(player)>=320)return;
   const pair=(a,b)=>(e.usedItemId===a&&e.usedWithItemId===b)||(e.usedItemId===b&&e.usedWithItemId===a);
-  const recipe=pair(DYE,LENS)?[DYE,LENS,ROSE_LENS]:pair(ENRICHED_HERB,SERUM)?[ENRICHED_HERB,SERUM,SUPER_SERUM]:null;
+  const recipe=pair(DYE,LENS)&&beforeHandLens(player)?[DYE,LENS,ROSE_LENS]:pair(ENRICHED_HERB,SERUM)?[ENRICHED_HERB,SERUM,SUPER_SERUM]:null;
   if(!recipe)return;e.handled=true;for(const id of recipe.slice(0,2))if(!held(player,id))return;
   for(const id of recipe.slice(0,2))player.getInventory().deleteNumber(id,1);player.getInventory().adds(recipe[2],1);
  }

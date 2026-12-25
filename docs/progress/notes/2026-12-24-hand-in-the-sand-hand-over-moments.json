@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: Bert's scroll and 60 come on the continue of \"A scroll appeared?...\" (2ac658b7 t7881-7882, 16c1d6cf t1278, 5ae3cd40 t1382), the sand's 80 on the continue of \"Don't forget to dilute it...\" (t8148-8149, t1535, t1690) and the orb's 130 on the continue of \"Well, well...\" (t8560, t1952, t2077). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: the Wizards' Guild bell brings Zavistic at every step from 20 to 150, and after the quest he thanks the player for Clarence, at the bell and in the guild (OSRS Wiki, Transcript:Zavistic Rarve); Zogre Flesh Eaters under way keeps its own talks. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/helpers/hand-in-the-sand-talks.cjs",
+    "server/tests/qh728-q054.test.cjs",
+    "server/tests/hand-in-the-sand-capture.test.cjs",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

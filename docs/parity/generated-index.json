@@ -1932,7 +1932,7 @@
       }
     },
     "Quests/The Hand in the Sand": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Hand_in_the_Sand",
         "revid": 15355846,
@@ -1940,13 +1940,13 @@
         "latestChangeDate": "2021-02-17"
       },
       "publicArchive": {
-        "query": "text:The Hand in the Sand",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varbit:1527 OR varbit:1531 OR varbit:1532 OR varbit:1535 OR varbit:1537 OR text:The Hand in the Sand",
+        "totalHits": 4,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1698",
+        "newestQualifyingDate": "2024-10-31",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Holy Grail": {

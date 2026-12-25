@@ -53,7 +53,7 @@ function player(t, name, stage, at = { x: 3483, y: 9832, z: 0 }) {
   p.setAttribute(STAGE_KEY, stage);
   p.setAttribute(VARS_ATTRIBUTE, impliedVarbits(stage));
   p.setAttribute(SAVE_VERSION_ATTRIBUTE, 2);
-  const seen = { messages: [], texts: [], boxText: null, chatbox: [], items: [], varbits: [], anims: [], gfx: [], sounds: [], interfaces: [] };
+  const seen = { messages: [], texts: [], boxText: null, chatbox: [], items: [], varbits: [], anims: [], gfx: [], sounds: [], interfaces: [], models: [], positions: [] };
   const sender = p.getPacketSender();
   for (const [varbit, value] of Object.entries(impliedVarbits(stage))) sender.sendVarbit(Number(varbit), value);
   const send = p.sendMessage.bind(p);
@@ -65,7 +65,8 @@ function player(t, name, stage, at = { x: 3483, y: 9832, z: 0 }) {
   for (const [method, record] of [
     ["sendString", (text, id) => { seen.texts.push(String(text)); if (id === BOX_TEXT) seen.boxText = String(text); }],
     ["sendChatboxInterface", (group) => seen.chatbox.push(group)],
-    ["sendItemOnInterfaces", (id, item) => seen.items.push(item)],
+    ["sendItemOnInterfaces", (id, item, zoom) => { seen.items.push(item); seen.models.push([id, item, zoom]); }],
+    ["sendInterfacePosition", (...args) => seen.positions.push(args)],
     ["sendVarbit", (id, value) => seen.varbits.push([id, value])],
     ["sendSoundEffect", (id) => seen.sounds.push(id)],
     ["sendInterface", (id) => seen.interfaces.push(id)],
@@ -316,6 +317,9 @@ test("the hand-in: the rod and 430 at its box, the rewards on the continue after
   assert.ok(seen.messages.some((text) => text.startsWith("Congratulations, you've completed a quest")));
   ticks(2);
   assert.ok(seen.interfaces.includes(153), "the scroll");
+  const model = (153 << 16) | 5; // rsprox.com f46dc501 t8400
+  assert.deepEqual(seen.models.findLast(([id]) => id === model), [model, I().ROD_OF_IVANDIS_10_, 400]);
+  assert.deepEqual(seen.positions.at(-1), [model, 78, 128]);
   const before = seen.texts.length;
   PM.emitInterfaceActionClick({ player: p, buttonId: (153 << 16) | 16, action: 1, handled: false });
   assert.ok(seen.texts.slice(before).includes("So what now?"), seen.texts.slice(before).join(" | "));

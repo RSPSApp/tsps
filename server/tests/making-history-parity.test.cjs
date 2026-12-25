@@ -557,6 +557,14 @@ test("577cff7c tick 1645, 98a0c03b 1661, d189294a 28657: the scroll's model, pla
   assert.deepEqual([count(f, I.COINS), count(f, I.LETTER_5), count(f, I.ENCHANTED_KEY)], [750, 0, 1]);
 });
 
+test("Jorral announces Making History on the start tick", async (t) => {
+  const f = await reach(t, "the start");
+  await h.choose(f, "Yes.");
+  assert.equal(h.stage(f), STARTED);
+  assert.deepEqual(f.messages.filter(({ text }) => text.startsWith("You've started a new quest:")).map(({ tick, text }) =>
+    [tick, text.replace(/<[^>]+>/g, "")]), [[f.tick, "You've started a new quest: Making History"]]);
+});
+
 // --- Erin -----------------------------------------------------------------------------------------------------
 
 test("Erin calls the guards while he remembers a theft, and talks again once he has forgotten it", async (t) => {

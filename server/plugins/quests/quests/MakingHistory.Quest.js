@@ -68,7 +68,7 @@ const { ownsAnywhere } = require("../OwnedItems.Quests");
  */
 module.exports = function registerMakingHistoryQuest(api) {
   const { Equipment, Item, ItemIdentifiers, Location, NpcIdentifiers, Skill, World } = api.core;
-  const { loadTranscripts, registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { loadTranscripts, registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const createTalks = require("../makinghistory/Talk.MakingHistory");
   const setHead = require("../makinghistory/ChatHeads.MakingHistory");
   const { markProgress } = require("../Recent.QuestRuntime");
@@ -770,6 +770,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     player.setAttribute(KEY_LAST_ATTRIBUTE, -1);
     sendProgressVarbits(player);
     quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
   }
 
   /** Room is looked at again as the letter changes hands: without it nothing moves on, and he offers it at the next talk. */

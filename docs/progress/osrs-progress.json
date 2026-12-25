@@ -4628,14 +4628,40 @@
                       "The three market guards of Port Roberts (npcs 14881-14883) walk one round of the stalls every 90 ticks: each is on the same tile at the same tick of every round (t911-10499)."
                     ],
                     "excerptRef": "https://rsprox.net/download/907"
+                  },
+                  {
+                    "id": "rsprox.com:3bff7d1d321e45c3ad668aed1297a52e",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-19",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Walking off during a pickpocket does not stop a failure. Attempt t1608, a walk clicked and \"You fail to pick the man's pocket.\" t1609, the blow and stun graphic 245 t1610, \"You've been stunned!\" and the hit t1611. Again at t1831-1834, with the walk clicked on the attempt's own tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3bff7d1d321e45c3ad668aed1297a52e/?from=1606&to=1612"
+                  },
+                  {
+                    "id": "rsprox.com:28086fb81ab247509a24897526741bd2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 333",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Nor a success: workman attempt t11526; on t11529 the walk is clicked and \"You pick the workman's pocket...\" and \"You find a specimen brush.\" arrive; the player first moves on t11530."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/28086fb81ab247509a24897526741bd2/?from=11524&to=11531"
                   }
                 ],
                 "uncovered": [
                   "No public recording opens a 10 coins, nature rune or 50 coins chest: the Rogues' Castle chest is their template, and the two coin chests' damage and loot lines are ours.",
                   "No public recording shows an arrest at Port Roberts or its cell.",
-                  "Pickpocketing, the other stalls, blackjacking, the Pyramid Plunder and house robbery were not compared with a qualifying recording here."
+                  "The other stalls, blackjacking, the Pyramid Plunder and house robbery were not compared with a qualifying recording here. Of pickpocketing only three attempts with a walk clicked during them were.",
+                  "No public recording shows a teleport or forced move in the middle of a pickpocket attempt.",
+                  "In the recorded failures the player stays on the spot until the blow; ours walks while the attempt resolves."
                 ],
-                "notes": "The cited behaviour was merged in #9673 (trapped chests) and #10286 (the market guards)."
+                "notes": "The cited behaviour was merged in #9673 (trapped chests) and #10286 (the market guards). The pickpocket recordings are the ones cited by #10362, which was still open when they were entered."
               },
               {
                 "id": "implement-levels-xp-and-success-formulas",

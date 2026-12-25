@@ -188,7 +188,7 @@ function free(f, what) {
   assert.equal(f.player.isUntargetable(), false, `${what}: untargetable`);
   assert.equal(sender.subInterfaceTargets.has(FADE), false, `${what}: the fade is up`);
   // Nested sends during interface open/close are absent from the harness's top-level call list.
-  for (const id of [542, 6719, 12139]) assert.equal(sender.getVarbit(id), 0, `${what}: varbit ${id}`);
+  for (const id of [542, 6719, 12139, 12393]) assert.equal(sender.getVarbit(id), 0, `${what}: varbit ${id}`);
 }
 
 /** The tile of a loc on the map, by its id, near a tile. */

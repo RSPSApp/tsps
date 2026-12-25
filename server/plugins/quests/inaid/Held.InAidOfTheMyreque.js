@@ -11,6 +11,8 @@
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { gone, staying, windowsOf, covered, displaced, MODAL_TYPES } = require("./Talk.InAidOfTheMyreque");
 
+const BUSY = 12393; // busy: 1 while the scene has the player
+
 /** `Talk`: the quest's talks, which a scene's own move carries along. */
 function createHeld(api, Talk) {
   const { ActionDialogue, CountdownTask, DialogueChainBuilder, Task, TaskManager } = api.core;
@@ -29,6 +31,7 @@ function createHeld(api, Talk) {
     if (before) breakOff(before);
     const hold = { player, undo, still: staying(player), owner: null, free: false, fade: null, alone: false, before: windowsOf(player) };
     holds.set(player, hold);
+    player.getPacketSender().sendVarbit(BUSY, 1);
     player.getMovementQueue().reset();
     const watch = new Task(1, hold);
     watch.execute = () => {
@@ -90,6 +93,7 @@ function createHeld(api, Talk) {
   /** Lets the player go while the scene's last box stays up: `undo` then runs once that box closes, however it does. */
   function free(hold) {
     hold.free = true;
+    sender(hold).sendVarbit(BUSY, 0);
   }
 
   /** Takes the scene's own box away while the scene goes on, or notes that the player has continued it. */
@@ -121,6 +125,7 @@ function createHeld(api, Talk) {
   function finish(hold, { box = false } = {}) {
     if (holds.get(hold.player) !== hold) return;
     close(hold);
+    sender(hold).sendVarbit(BUSY, 0);
     if (box && hold.owner) Talk.closeOwn(hold.player, hold.owner);
   }
 
@@ -128,6 +133,7 @@ function createHeld(api, Talk) {
     if (holds.get(hold.player) !== hold) return;
     close(hold);
     if (!logout) {
+      if (!hold.free) sender(hold).sendVarbit(BUSY, 0);
       if (hold.owner) Talk.closeOwn(hold.player, hold.owner);
       if (hold.fade) sender(hold).closeSubInterfaceMount(hold.fade);
     }

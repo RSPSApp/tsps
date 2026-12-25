@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: 258 lines of Timfraku, Lubufu, the three brothers and the player carry live's chat animations; a line no public recording has keeps the default (rsprox.com fbeb42e0, ec55f06b, f4b5faa8, 8c29c761, ad3d17b3, a21ec6db, 2d599546, a916d5c9, 9d2729d2). Verified by server/tests/tai-bwo-wannai-trio-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/taibwowannaitrio/Heads.TaiBwoWannaiTrio.js",
+    "server/tests/tai-bwo-wannai-trio-chat-heads.test.cjs"
+  ]
+}

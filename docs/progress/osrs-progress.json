@@ -37556,60 +37556,402 @@
             "searchHints": [
               "text:Tai Bwo Wannai Trio"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "7c15391e8a9395879b7bc1c24b2c7cab7f4d4ff6",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Lubufu: the transcript makes his apprentice offer wait for the third time the player asks what he uses to catch Karambwan; live makes it after any two answers heard to the end and that question asked next (8c29c761 t17120-17172, a21ec6db t3588-3642, 2d599546 t1680-1739).",
+              "Lubufu: the transcript sends the questions after the bait back to the menu; live ends the talk with each answer (8c29c761 t17136, t17154).",
+              "Tinsay: the transcript has \"Well, hand it here then.\" before the rum and the sandwich; live goes straight to the box when the player has the item (fbeb42e0 t7502-7505, t7572-7575).",
+              "Timfraku: the transcript has \"Roving adventurer,\" and \"Wandering wayfarer, please accept my eternal gratitude!\"; live says \"Adventurer,\" (fbeb42e0 t8077) and \"Wayfarer,\" (ad3d17b3 t22285). The transcript's words are kept, with the recorded chat animation.",
+              "Tamayu: the transcript has \"Tamayu, I have brought you more agility potion.\" with any four-dose potion after the spear; live leaves it out for a first one (8c29c761 t17906-17911)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Tai Bwo Wannai Trio core flows, refusal/failure states, and logout/recovery edge cases."
+                "Give Tinsay each wrong item: the rum with a whole banana, the stuffed monkey, and every wrong kind of Jogre bones; and answer \"Yes.\" with nothing.",
+                "Give Tamayu agility potions of one, two and three doses, one after another, and watch the hunt with an iron spear, a poisoned spear, and a potion but no spear.",
+                "Give Tiadeche an empty vessel and a raw Karambwanji; refuse his first catch.",
+                "Refuse Lubufu's apprenticeship; hand him fewer than 20 Karambwanji; ask him about the taste of Karambwan after the bait.",
+                "Refuse the start, and start as a travelling explorer and as a nobody.",
+                "Log out, die of poison and click items during the hunt; try a hut door between the start and the end of the quest.",
+                "Open the quest journal after each step."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/tai-bwo-wannai-trio/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fbeb42e043424fc28341e0daa0598370",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-24",
+                    "worldActivity": "normal world 351",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 320: 1 as \"Well then adventurer, ...\" is continued (t5486), 2 as the start prompt opens (t5544), 3 on \"Yes.\" with the start message (t5547), 4 as the last son's farewell is continued (t7942), 5 with the coin box (t8097), 6 as it is continued (t8101).",
+                      "Varp 321: 1 to 6 (t6182, t6195, t6216, t6719, t7761, t7917)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbeb42e043424fc28341e0daa0598370/?from=5471&to=8105"
+                  },
+                  {
+                    "id": "rsprox.com:ec55f06b5f5d4ddb9faddfd49dfc5ff0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps of varp 320 (t505, t557, t561, t2710, t2982, t2986); varp 321 at 7 with Tiadeche's XP box (t3030)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=489&to=3162"
+                  },
+                  {
+                    "id": "rsprox.com:f4b5faa8dee14ade869d24513e9f9d26",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 532",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 320 at t505, t556, t560, t3176, t3179; varp 321 at 7 (t3225)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f4b5faa8dee14ade869d24513e9f9d26/?from=489&to=3400"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 320 at 1, 2, 3 (t16730, t16783, t16786) for a wandering wayfarer, and 6 (t19111)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=16716&to=19150"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A start refused, and the start as a travelling explorer or a nobody, are the Wiki's: no public recording.",
+                  "Jungle Potion as the start's condition is the Wiki's; the levels are checked where they are used, not at the start, as the Wiki says.",
+                  "busy (varbit 12393) is on for the length of every talk (f4b5faa8 t491); not sent."
+                ],
+                "notes": "The stages of varps 320 and 321 are set on the recorded lines. Varp 321 goes to 7 with Tiadeche's reward after the quest."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/tai-bwo-wannai-trio/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fbeb42e043424fc28341e0daa0598370",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-24",
+                    "worldActivity": "normal world 351",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the shortest route; \"What do you use to catch Karambwan?\" asked three times for Lubufu's offer (t5801-5867); \"Talk about Karambwan...\" on his menu (t5658)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbeb42e043424fc28341e0daa0598370/?from=5471&to=8105"
+                  },
+                  {
+                    "id": "rsprox.com:ec55f06b5f5d4ddb9faddfd49dfc5ff0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same route and the three brothers' talks after the quest (t3019-3159); an answer of Lubufu's walked away from does not count towards his offer (t985-1058)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=489&to=3162"
+                  },
+                  {
+                    "id": "rsprox.com:f4b5faa8dee14ade869d24513e9f9d26",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 532",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same route, with Lubufu's offer on the third question (t965-1026)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f4b5faa8dee14ade869d24513e9f9d26/?from=489&to=3400"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lubufu met with \"I wasn't going anywhere...\": no \"Talk about Karambwan...\" on his menu (t16976); three different questions bring his offer (t17120-17172); a first potion after the spear (t17905-17911)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=16716&to=19150"
+                  },
+                  {
+                    "id": "rsprox.com:a21ec6dbc3d6490bac21c937a4a143b1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lubufu as in 8c29c761 (t3450, t3588-3642); Tiadeche asked again before Tinsay has the vessel (t4185-4268)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a21ec6dbc3d6490bac21c937a4a143b1/?from=3182&to=4268"
+                  },
+                  {
+                    "id": "rsprox.com:2d599546cf384c9abd116c85896e6256",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 436",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lubufu as in 8c29c761 (t1537, t1680-1739)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2d599546cf384c9abd116c85896e6256/?from=1296&to=2282"
+                  },
+                  {
+                    "id": "rsprox.com:ad3d17b3bc2a41959eb0c3ca0f646ab4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Tamayu, Tinsay, Tiadeche and Timfraku to the end; the manual used on Tiadeche (t22064)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=21119&to=22332"
+                  },
+                  {
+                    "id": "rsprox.com:a916d5c954c6446296b251aa6bdfc54e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 532",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Tamayu's stall declined (t4417-4436)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a916d5c954c6446296b251aa6bdfc54e/?from=4411&to=4450"
+                  },
+                  {
+                    "id": "rsprox.com:9d2729d2b4e6440a9ecc7e8781d5c267",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Tamayu's stall declined (t4789-4808)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9d2729d2b4e6440a9ecc7e8781d5c267/?from=4783&to=4822"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Every wrong hand-in to Tinsay and Tiadeche, the potions of fewer than four doses, Lubufu's part deliveries and the refused apprenticeship are the Wiki's: no public recording.",
+                  "Lines no recording has keep the default chat animation.",
+                  "That Lubufu's offer needs \"What do you use to catch Karambwan?\" as the question after two answers is inferred: in all six recordings the offer follows it, and none asks another one then.",
+                  "Timfraku during the quest (\"Welcome back, ...\", his sons, the village menu) is the transcript's, with the default chat animation: only rsprox.net 1102, a Leagues recording, shows it.",
+                  "Leaving a talk or a hand-in half-way, or being moved away from one, is ours: no public recording.",
+                  "\"Yes!\" after refusing Lubufu's apprenticeship is the Wiki's first offer again; that he replaces no vessel the player still has, and that Tinsay writes no second manual, is ours: no public recording.",
+                  "That Lubufu's question about the taste of Karambwan counts and ends like the other three, and that \"What do you do?\" and \"Do you have any children?\" name the Karambwan to the player, is inferred.",
+                  "Timfraku's thanks and the end of Lubufu's menu (\"Leave...\") keep the transcript's words."
+                ],
+                "notes": "258 lines carry their recorded chat animation; all nine recordings agree on every one. Lubufu's offer comes after any two answers heard to the end and then what he catches Karambwan with; each question after the bait ends with its answer. Tinsay takes what he asked for without the transcript's \"Well, hand it here then.\". A hand-in left at any step loses nothing and leaves nobody stuck, and a line still open when the player has been moved away, or a pause whose talk is gone, does nothing."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/tai-bwo-wannai-trio/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fbeb42e043424fc28341e0daa0598370",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-24",
+                    "worldActivity": "normal world 351",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The watched hunt (t7097-7122) and the win (t7223-7253): camera, a blow every 3 ticks with two sounds, the win's four blows, its words and jingle 190, back at 2848,3040; seaweed on the arena's east shore (t7237).",
+                      "The vessels baited (t6004-6007), Tiadeche's catch (t6234-6246), the jogre bones burnt (t6820-6860) and marinated (t6980), the spear poisoned (t7004), the monkey skinned (t7308-7324), Tinsay's three requests (t7494-7690) and the manual (t7739-7761)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbeb42e043424fc28341e0daa0598370/?from=5471&to=8105"
+                  },
+                  {
+                    "id": "rsprox.com:ec55f06b5f5d4ddb9faddfd49dfc5ff0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both hunts (t1887-1913, t2002-2033); bones burning for 47 ticks (t1592-1640)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=489&to=3162"
+                  },
+                  {
+                    "id": "rsprox.com:f4b5faa8dee14ade869d24513e9f9d26",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 532",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both hunts (t1888-1918, t2010-2045); bones burning for 37 ticks (t1614-1652)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f4b5faa8dee14ade869d24513e9f9d26/?from=489&to=3400"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both hunts (t17842-17868, t17952-17980), with the other first line after the watched one (t17868)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=16716&to=19150"
+                  },
+                  {
+                    "id": "rsprox.com:ad3d17b3bc2a41959eb0c3ca0f646ab4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both hunts (t21180-21206, t21290-21328)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=21119&to=22332"
+                  },
+                  {
+                    "id": "1653",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-22",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest, on normal world 367: a raw Karambwan ground (t558-563) and a poorly cooked one (t1251-1256), the pastes refused on a dragon dagger and runite bolts (t569, t1277, t1282), and the poisonous paste on a rune spear (t1341)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1653"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The hunts with an iron or a poisoned spear, or with a potion alone, are the Wiki's lines after the watched hunt's scene: no public recording.",
+                  "Live's arena is shared and its camera starts one to seven ticks after the move, once the client has the map; here the hunt is the player's own and starts after one tick (two for the win).",
+                  "How often each blow, first line, burning time and way-back tile comes up is ours.",
+                  "Held clicks, the refused teleport, and a death or logout in the arena are ours: no public recording.",
+                  "A hut door between the start and the end of the quest: no public recording.",
+                  "That the vessel catches nothing before Lubufu's lesson, and what he says at his own fishing spot before and after the quest, are the Wiki's, the refusals' words ours: no public recording."
+                ],
+                "notes": "The hunts play as recorded, with the arena's birds and seaweed and without taking the side tabs or the minimap away; nothing of one plays to a player who has died or been moved away, or been put elsewhere in the arena, or once another chatbox is up. The burnt bones lie there the tick after the fire, for the player alone and for 75 ticks. Grinding a raw Karambwan has its recorded message."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "docs/quests/tai-bwo-wannai-trio/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fbeb42e043424fc28341e0daa0598370",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-24",
+                    "worldActivity": "normal world 351",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "2,000 coins with Timfraku's box (t8097); the scroll, its raw Karambwan at zoom 400 and 78,128, its lines and jingle 153 (t8101); his last words as it closes (t8103)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fbeb42e043424fc28341e0daa0598370/?from=5471&to=8105"
+                  },
+                  {
+                    "id": "rsprox.com:ec55f06b5f5d4ddb9faddfd49dfc5ff0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 334",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll (t2986); 5,000 Fishing XP with Tiadeche's box (t3030), 5,000 Cooking XP with Tinsay's (t3087), 2,500 Attack and Strength XP and the rune spear with Tamayu's (t3148)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ec55f06b5f5d4ddb9faddfd49dfc5ff0/?from=489&to=3162"
+                  },
+                  {
+                    "id": "rsprox.com:f4b5faa8dee14ade869d24513e9f9d26",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 532",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll (t3179) and Tiadeche's XP with his box (t3225)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f4b5faa8dee14ade869d24513e9f9d26/?from=489&to=3400"
+                  },
+                  {
+                    "id": "rsprox.com:8c29c7615c86406f91d07e457a63a1a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll (t19111)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c29c7615c86406f91d07e457a63a1a6/?from=16716&to=19150"
+                  },
+                  {
+                    "id": "rsprox.com:ad3d17b3bc2a41959eb0c3ca0f646ab4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll (t22303) and Timfraku's last words as it closes (t22332)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=21119&to=22332"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "At completion live also sends script 4871, and before the jingles 188, 189 and 190 during the quest it silences the song (147); neither is sent.",
+                  "Most of the journal between the start and Tiadeche's request is Quest Helper's or our own wording; see the quest's README.",
+                  "Buying at the brothers' stalls: no public recording found."
+                ],
+                "notes": "The scroll, its jingle and the coins are as recorded, and each brother's XP comes with his box, once."
               }
             ]
           }

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: each pause and each Shaikahan hunt belongs to the talk it came from: with that talk closed or another dialogue in its place nothing more of it plays and the other dialogue is left alone. A hunt is then off and the player back where they set off; Tinsay's vessel and Tamayu's monkey come back when the talk is over before their exchange. Ours: no public recording shows it. Verified by server/tests/tai-bwo-wannai-trio-interrupted.test.cjs and server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

@@ -8,7 +8,7 @@
   "site": { "campBoat": [2065, 6435, 0], "campReturn": [2063, 6435, 0], "islandBoat": [2065, 6371, 0], "islandArrival": [2067, 6370, 0], "handholds": [2070, 6368, 0], "arenaArrival": [2071, 6368, 0],
     "rowOut": { "message": "You row out to the island...", "face": [2067, 6368, 0], "minimapTicks": 1, "moveTicks": 2, "inTicks": 4, "closeTicks": 6 },
     "climb": { "seq": 828, "message": "The brain holds fall away as you use them.", "moveTicks": 1, "spawnTicks": 6 }, "guardianArrival": [2021, 6433, 0] },
-  "arena": { "west": 2071, "east": 2092, "south": 6363, "north": 6381, "boss": [2078, 6369, 0], "centre": [2081, 6372], "pathCorners": [[2075, 6378], [2087, 6378], [2087, 6366], [2075, 6366]], "tornadoSpawn": [2089, 6365], "loot": [2075, 6371, 0] },
+  "arena": { "west": 2070, "east": 2092, "south": 6362, "north": 6383, "looseRocks": { "reach": 10, "none": [[2077, 6362], [2078, 6362], [2079, 6362], [2091, 6369], [2091, 6370], [2091, 6374], [2091, 6375]] }, "boss": [2078, 6369, 0], "centre": [2081, 6372], "pathCorners": [[2075, 6378], [2087, 6378], [2087, 6366], [2075, 6366]], "tornadoSpawn": [2089, 6365], "loot": [2075, 6371, 0] },
   "pathfinder": { "spawnDelayTicks": 3, "stepTicks": 1, "auraTint": { "startCycle": 0, "endCycle": 30, "hue": 9, "saturation": 7, "lightness": 70, "weight": 70 }, "telegraph": { "height": 124, "delays": [0, 30, 60, 90] } },
   "tails": [
     { "npc": "tailRing1", "tile": [2053,6355,0], "face": "NORTH_EAST", "bite": "tailBite1" },

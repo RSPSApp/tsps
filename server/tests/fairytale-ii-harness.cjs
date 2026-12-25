@@ -195,7 +195,25 @@ const WINDOWS = {
   "a text prompt": [(f) => { f.player.setEnteredSyntaxAction({ execute() {} }); f.player.getPacketSender().sendEnterInputPrompt("Who?"); }, (f) => f.player.getPacketSender().hasInputPrompt()],
 };
 
+async function answerPrompt(f, kind, ...more) {
+  const sender = f.player.getPacketSender(), answers = [];
+  const action = { execute: (value) => answers.push(value) };
+  const amount = kind === "amount";
+  if (amount) {
+    f.player.setEnteredAmountAction(action);
+    sender.sendEnterAmountPrompt("How many?");
+  } else {
+    f.player.setEnteredSyntaxAction(action);
+    sender.sendEnterInputPrompt("Who?");
+  }
+  assert.ok(sender.hasInputPrompt());
+  await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "rune" }, ...more], true);
+  assert.deepEqual(answers, [amount ? 7 : "rune"]);
+  assert.equal(sender.hasInputPrompt(), false);
+}
+
 module.exports = {
+  answerPrompt,
   h, PLACES, HOME, ATTR, CERTIFICATE, DONE, BUSY, FADE, FADE_GROUP, LEFT, OTHERS, WINDOWS, setup, watchHooks, enter, npc, talkTo, bringUp, until, ticksUntil,
   id, count, varbit, of, at, blocked, walk, faded, texts, slotOf, use, rolled, setLevel: level_, heldScene,
 };

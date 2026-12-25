@@ -522,11 +522,16 @@ test("walking off the lamp box still shows the jingle, 'Congratulations' and the
   const sender = f.player.getPacketSender();
   const jingle = sender.sendJingle.bind(sender);
   sender.sendJingle = (id, ...rest) => { jingles.push(id); return jingle(id, ...rest); };
-  f.player.getPacketSender().sendInterfaceRemoval();
-  f.player.getDialogueManager().reset();
-  f.player.moveTo(new h.core.Location(2352, 4460, 0));
+  await f.connection.dispatch([{ type: "move", worldX: 2352, worldY: 4460, modifierFlags: 0 }]);
   h.ticks(f, 3);
-  assert.equal(congratulations(f), 1, "shown once the box is gone");
+  assert.equal(sender.getChatboxGroupId(), 233, "the reward's level-up keeps the chatbox");
+  assert.equal(congratulations(f), 0);
+  for (let i = 0; i < 3 && sender.getChatboxGroupId() === 233; i++) {
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (233 << 16) | 3, childIndex: -1 }]);
+    h.tick(f);
+  }
+  h.ticks(f, 2);
+  assert.equal(congratulations(f), 1, "shown once the level-ups are gone");
   assert.equal(jingles.filter((id) => id === 154).length, 1, "with the quest jingle");
   assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "An Antique Lamp"), "and the scroll");
   f.player.getPacketSender().sendInterfaceRemoval();

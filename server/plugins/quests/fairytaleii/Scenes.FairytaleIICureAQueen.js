@@ -11,9 +11,9 @@
  * - The magic essence poured on the sleeping Queen, who wakes four ticks later (2415-2419).
  * - The star flowers of the cosmic entity's plane, which sprout, bloom and wither (1966-2098).
  */
-module.exports = function createFairytaleIIScenes(api) {
+module.exports = function createFairytaleIIScenes(api, talks) {
   const {
-    Animation, CacheDefinitions, Graphic, Location, PlayerDialogue, DialogueChainBuilder, Sound, Sounds,
+    Animation, CacheDefinitions, Graphic, Location, PlayerDialogue, Sound, Sounds,
     StatementDialogue, Task, TaskManager,
   } = api.core;
 
@@ -74,8 +74,8 @@ module.exports = function createFairytaleIIScenes(api) {
     steps.push([PAN_END, () => {
       endRoomPan(player);
       onDone(player);
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0,
-        "Wow! Somebody has trashed this cave! And what's happened to Fairy Nuff and the Fairy Queen?", SCARED)));
+      talks.showBox(player, new PlayerDialogue(0,
+        "Wow! Somebody has trashed this cave! And what's happened to Fairy Nuff and the Fairy Queen?", SCARED));
     }]);
     timeline(state, steps);
   }
@@ -163,20 +163,9 @@ module.exports = function createFairytaleIIScenes(api) {
       [16, () => {
         fade(player, false);
         player.getMovementQueue().setBlockMovement(false);
-        state.wake = new StatementDialogue(0, "You slowly wake up in an unknown place.");
-        player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(state.wake)
-          .add(new api.core.ActionDialogue(1, { execute: () => {
-            player.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE_UID);
-            player.getDialogueManager().reset?.();
-            player.getPacketSender().sendInterfaceRemoval();
-          } })));
-      }],
-      // Walking off the box skips its close; the overlay goes once the box is gone (Ours).
-      [18, () => {
-        if (player.getDialogueManager().getCurrent?.() !== state.wake) {
-          player.getPacketSender().closeSubInterface?.(OVERLAY_ATMOSPHERE_UID);
-        }
+        // The overlay goes with the box (1234), however that goes.
+        talks.showBox(player, new StatementDialogue(0, "You slowly wake up in an unknown place."),
+          () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));
       }],
     ], () => knockouts.delete(player));
   }

@@ -1652,6 +1652,54 @@
       "menu": "Cross-bridge Tree",
       "id": 5003,
       "added": { "varbits": "3928=7", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1672, 9687, 0],
+      "to": [1678, 3246, 0],
+      "menu": "Climb-up Staircase",
+      "id": 56518,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1678, 3246, 0],
+      "to": [1672, 9687, 0],
+      "menu": "Climb-down Stairs",
+      "id": 54518,
+      "added": { "varbits": "16663>4", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2847, 9636, 0],
+      "to": [2845, 9636, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2847, 9635, 0],
+      "to": [2845, 9635, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2845, 9636, 0],
+      "to": [2847, 9636, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "quests": "Dragon Slayer I", "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [2845, 9635, 0],
+      "to": [2847, 9635, 0],
+      "menu": "Climb-over Wall",
+      "id": 25161,
+      "added": { "quests": "Dragon Slayer I", "ticks": 5 }
     }
   ]
 }

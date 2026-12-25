@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "eeb14b99a94cbbced12e19dbbec6d6760c5ba258d8ebd3d6add7496168923223"
+      "sha256": "ad39770c3328495bdeb7dfdca3256b3a1c7b6041e458559a00ed35b3cbb723ea"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6782,7 +6782,13 @@
       [[3502,3429,0],[3502,3432,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,3],
       [[3502,3429,0],[3502,3425,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,4],
       [[3502,3430,0],[3502,3432,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,2],
-      [[3502,3430,0],[3502,3425,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,5]
+      [[3502,3430,0],[3502,3425,0],"Cross-bridge Tree",5003,null,null,null,"3928=7",null,5],
+      [[1672,9687,0],[1678,3246,0],"Climb-up Staircase",56518,null,null,null,null,null,2],
+      [[1678,3246,0],[1672,9687,0],"Climb-down Stairs",54518,null,null,null,"16663>4",null,2],
+      [[2847,9636,0],[2845,9636,0],"Climb-over Wall",25161,null,null,null,null,null,5],
+      [[2847,9635,0],[2845,9635,0],"Climb-over Wall",25161,null,null,null,null,null,5],
+      [[2845,9636,0],[2847,9636,0],"Climb-over Wall",25161,null,null,"Dragon Slayer I",null,null,5],
+      [[2845,9635,0],[2847,9635,0],"Climb-over Wall",25161,null,null,"Dragon Slayer I",null,null,5]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

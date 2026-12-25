@@ -408,7 +408,16 @@ copy of the chamber, with its own gate out (49891, Escape); there is no copy her
   through the prayer without ear protection, so at most 1 (27 of 27 shots did nothing in 2325d95e, and a
   fifth is the least that leaves anything of a 5); the tortoises' attack is silent, as neither recording has
   one fighting back; recoil and Vengeance still hurt them without the chime.
-- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19), and its tar.
+- **The tar on the floor** (`areas/PoisonWasteDungeon.plugin.js`): running over it gives "You accidentally step in some
+  sticky tar!" in red and switches run off (Wiki, The Path of Glouphrie, revision 15438957). Both come a tick
+  after the running step, before the next one; that step may end on the tar or only cross it; walking does
+  nothing. Four runs show it: rsprox.net 1694 (revision 226, normal world), ticks 3991 and 4050, and
+  2325d95e (revision 243, normal world 394), ticks 5827 and 5923. The words and the red are the newer recording's
+  (1694 has "accidently", in `e00a19`). The same runs pass a pool's thin edge
+  (5826) and a loose puddle (1694, tick 4044; 5916) with nothing said. **Ours:** which of the edges they don't
+  pass count: those that cover more than half their tile; a Ctrl-click's run ends as well.
+- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19). That is the only
+  recorded hit, and the Wiki gives no damage.
 - **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
   The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 

@@ -2164,6 +2164,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
+    // The door to the tapestry in Zemouregal's Fort (The Curse of Arrav, rev 243 recording ticks 10465-10467): iron_door_open,
+    // the open leaf west of the doorway. Fort.CurseOfArrav.js has Arrav stop the player first (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mah3_door_to_tapestry"), 2859, 3870, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2859, 3870, 0, 0],
+        [core.CacheDefinitions.getLocId("mah3_door_to_tapestry_open"), 2858, 3870, 0, 1],
+      ],
+      crossX: 2859,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
     // The Water Ravine Dungeon's two double doors (Spirits of the Elid; rsprox 3bcd4d93, rev 243: the ancestral doors
     // t1012-1014, the lake doors t1280-1282): inviswall on both leaves' tiles, the open leaves one tile north, the opener walks across and the doors
     // are back two ticks later. SpiritsOfTheElid.Quest decides who may pass (door:toggle).

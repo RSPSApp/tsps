@@ -105,26 +105,34 @@ test("the fort: Elias, the tunnel, Arrav, the tapestry, and out again on foot", 
   await h.converse(f, () => h.talk(f, elias), ["Alright. I'll be back once I've explored this fort."]);
   assert.deepEqual([varbit(f, COA), h.stage(f)], [20, 18], "to the tunnel");
   stand(f, 2807, 3859);
-  await click(f, 55779, [2808, 3860]);
-  assert.deepEqual([where(f), varbit(f, COA)], [[2811, 10266, 0], 30], "in the cellar, with no rubble to mine");
-  await click(f, 50508, [2811, 10267]);
-  assert.deepEqual([where(f), varbit(f, COA)], [[2850, 3871, 0], 32], "Arrav");
-  await h.converse(f, () => h.talk(f, npcAt(14129, 2856, 3871)));
+  await click(f, 50583, [2808, 3860]);
+  const inTunnels = (x, y) => { const tile = f.player.getPrivateArea()?.sourceTile(x, y, 0); return tile && [tile.getX(), tile.getY(), 0]; };
+  assert.deepEqual([where(f), varbit(f, COA)], [inTunnels(2757, 10259), 22], "at the first of the rubble, in a copy of the player's own");
+  // The mining is in curse-of-arrav-tunnels.test.cjs; here it is all cleared.
+  h.quest().setStage(f.player, 29);
+  assert.equal(varbit(f, COA), 30);
+  stand(f, ...inTunnels(2811, 10266));
+  await click(f, 50508, inTunnels(2811, 10267));
+  assert.deepEqual([where(f), varbit(f, COA)], [[2856, 3868, 0], 32], "Arrav");
+  await h.converse(f, () => h.talk(f, npcAt(12105, 2856, 3871)));
+  h.ticks(f, 3);
   assert.equal(varbit(f, COA), 34, "the tapestry");
   stand(f, 2858, 3870);
   await click(f, 50514, [2859, 3870]);
-  assert.deepEqual(where(f), [2860, 3870, 0]);
+  assert.deepEqual(where(f), [2859, 3870, 0]);
   await click(f, 50516, [2861, 3865]);
   assert.deepEqual([has(f, 30310), has(f, 30311), varbit(f, COA)], [1, 1, 36], "the plans to Elias");
 
   stand(f, 2856, 3870);
   await click(f, 50509, [2854, 3868]);
-  assert.deepEqual(where(f), [2811, 10266, 0], "down to the cellar");
-  for (let i = 0; i < 12 && where(f)[1] > 10000; i++) await click(f, 50585, [2755, 10258]);
+  assert.deepEqual(where(f), inTunnels(2811, 10266), "down to the cellar");
+  for (let i = 0; i < 12 && f.player.getPrivateArea(); i++) await click(f, 50585, inTunnels(2755, 10258));
   assert.deepEqual(where(f), [2807, 3859, 0], "through the tunnel to the mountain");
 
   const out = actor(t, 34, [3505, 3036, 0], [30310, 30311, JAR_FULL]);
+  // The talk goes on over the views of the base, with the chatbox closed for six ticks before and after them.
   await h.converse(out, () => h.talk(out, elias));
+  for (let i = 0; i < 4 && h.stage(out) < 42; i++) await h.converse(out, () => h.ticks(out, 3));
   assert.deepEqual([varbit(out, COA), h.stage(out)], [42, 42], "Elias departs for the base");
   assert.ok(npcAt(12610, 3341, 3516), "and waits there");
 });

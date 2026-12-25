@@ -209,7 +209,7 @@ test("a finished player whose save is in the vault walks out", async (t) => {
 test("the quest goes on once Arrav has told it all, and not before", async (t) => {
   const VARBIT_COA = 11479;
   const f = actor(t, 30, [2855, 3871, 0]);
-  const arrav = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 14129);
+  const arrav = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 12105);
   const progress = () => f.player.getPacketSender().getVarbit(VARBIT_COA);
   await h.talk(f, arrav);
   assert.ok(h.shown(f));
@@ -221,6 +221,7 @@ test("the quest goes on once Arrav has told it all, and not before", async (t) =
   assert.equal(h.stage(f), 30);
   const lines = await h.converse(f, () => h.talk(f, arrav));
   assert.ok(lines.some((line) => /and I will save you Arrav, I promise\./.test(line)), JSON.stringify(lines));
+  h.ticks(f, 3); // he is called away first
   assert.equal(h.stage(f), 32);
   assert.equal(progress(), 34);
 });
@@ -254,10 +255,14 @@ test("a lost Base key is found behind the tapestry again until it has been used"
 
 test("a finished player still gets into Zemouregal's Fort and through the mastaba's doors", async (t) => {
   const f = actor(t, 58, [2807, 3859, 0]);
-  await open(f, 55779, [2808, 3860]);
-  assert.deepEqual(where(f), [2811, 10266, 0], "the cave on Trollweiss Mountain");
+  await open(f, 50583, [2808, 3860]);
+  h.ticks(f, 4);
+  assert.deepEqual(where(f), [2757, 10259, 0], "the cave on Trollweiss Mountain");
+  f.player.moveTo(tile([2811, 10266]));
+  h.ticks(f, 2);
   await open(f, 50508, [2811, 10267]);
-  assert.deepEqual(where(f), [2850, 3871, 0], "up the cellar stairs into the fort");
+  h.ticks(f, 4);
+  assert.deepEqual(where(f), [2856, 3868, 0], "up the cellar stairs into the fort");
 
   const mastaba = actor(t, 58, [3886, 4597, 0]);
   await open(mastaba, 50211, [3885, 4597]);
@@ -268,7 +273,7 @@ test("a finished player still gets into Zemouregal's Fort and through the mastab
   assert.equal(skeleton.player.getInventory().getFreeSlots(), 28, "no second lever key");
 
   const outsider = actor(t, 0, [2807, 3859, 0], [], {}, []);
-  await open(outsider, 55779, [2808, 3860]);
+  await open(outsider, 50583, [2808, 3860]);
   assert.ok(where(outsider)[1] < 3870, `nobody gets in without the quest, at ${where(outsider)}`);
 });
 

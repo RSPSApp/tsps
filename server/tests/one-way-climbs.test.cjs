@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/one-way-climbs.test.cjs
 //
 // Stairs and ladders whose only option is "Climb" go the one way they lead and never ask "Which way would you like to
-// climb?" (docs/climbing.md). Real object_option packets with every plugin loaded; each place is climbed there and back.
+// climb?" (docs/climbing.md); the middle of a flight asks, in live's words. Real object_option packets with every plugin loaded; each place is climbed there and back.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
 const { boot } = require("./helpers/scenario.cjs");
@@ -56,7 +56,8 @@ function climber(t, at, setup = {}) {
   const performAnimation = player.performAnimation.bind(player);
   player.performAnimation = (animation) => { animations.push(animation.getId()); return performAnimation(animation); };
   const click = ([id, x, y]) => connection.dispatch([{ type: "object_option", id, x, y, clickType: 1 }]);
-  return { player, animations, click, at: () => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], asked: () => MultiChatboxPrompt.getPending(player)?.title ?? null };
+  const answer = (childIndex) => connection.dispatch([{ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex }]);
+  return { player, animations, click, answer, at: () => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], asked: () => MultiChatboxPrompt.getPending(player)?.title ?? null };
 }
 
 const ticks = (count) => { for (let i = 0; i < count; i++) core.World.process(); };
@@ -113,13 +114,44 @@ test("the same click on every tick climbs once, though the other end stands on t
   assert.equal(p.asked(), null);
 });
 
-test("the middle of a flight, with Climb-up and Climb-down beside Climb, still asks (Lumbridge castle; rsprox.com 3fb34705@4055)", async (t) => {
-  const p = climber(t, [3205, 3209, 1]);
-  await p.click([16672, 3204, 3207]);
-  ticks(4);
-  assert.equal(p.asked(), "Which way would you like to climb?");
-  assert.deepEqual(p.at(), [3205, 3209, 1]);
-});
+/** [where, the loc, the tile clicked from, the question, its options, the floor each option leads to]. */
+const QUESTIONS = [
+  ["Lumbridge castle's stairs (rsprox.com 3fb34705@4338)", [16672, 3204, 3207, 1], [3205, 3209, 1],
+    "Climb up or down the stairs?", ["Climb up the stairs.", "Climb down the stairs."], [2, 0]],
+  ["the ladder of Lumbridge's general store (rsprox 2818@182)", [16684, 3229, 3213, 1], [3229, 3214, 1],
+    "Climb up or down the ladder?", ["Climb Up.", "Climb Down."], [2, 0]],
+  ["the Grand Tree's ladder (rsprox 1151@89)", [56233, 2466, 3495, 1], [2466, 3494, 1],
+    "Climb up or down the ladder?", ["Climb Up.", "Climb Down.", "Climb all the way up."], [2, 0, 3]],
+  ["the Wizards' Tower (rsprox 1693@4406)", [12537, 3103, 3159, 1], [3105, 3160, 1], "Which way do you want to go?", ["Up", "Down"], [2, 0]],
+  ["the Dark Wizards' Tower (rsprox.com 6b502198@3585)", [11889, 2907, 3334, 1], [2906, 3335, 1],
+    "Select an option", ["Climb up", "Climb down"], [2, 0]],
+  ["the Dark Warriors' Fortress (rsprox.com 387b0757@4027)", [14747, 3022, 3625, 1], [3023, 3625, 1],
+    "Select an option", ["Climb up", "Climb down"], [2, 0]],
+  ["the Lighthouse (rsprox.com 1a591ab3@931)", [4569, 2506, 3640, 1], [2505, 3641, 1], "Select an option", ["Climb up.", "Climb down."], [2, 0]],
+  ["the Lighthouse of its quest (the same recording's)", [4569, 2442, 4600, 1], [2441, 4601, 1],
+    "Select an option", ["Climb up.", "Climb down."], [2, 0]],
+  ["the Wilderness stairs (rsprox 463@3)", [14736, 3280, 3936, 1], [3281, 3938, 1], "Select an option", ["Climb up", "Climb down"], [2, 0]],
+  ["Civitas illa Fortis' wooden stairs (rsprox 1162@8636)", [52631, 1647, 3091, 1], [1646, 3092, 1],
+    "Climb up or down the stairs?", ["Climb up.", "Climb down."], [2, 0]],
+];
+
+for (const [where, loc, from, title, options, floors] of QUESTIONS) {
+  test(`the middle of a flight asks which way in live's words: ${where}`, async (t) => {
+    for (const [index, floor] of floors.entries()) {
+      const p = climber(t, from);
+      const shown = [], sender = p.player.getPacketSender(), script = sender.sendClientScript.bind(sender);
+      sender.sendClientScript = (id, ...args) => { if (id === 58) shown.push(args); return script(id, ...args); };
+      placed(loc);
+      await p.click(loc);
+      ticks(6);
+      assert.deepEqual(shown, [[title, options.join("|")]]);
+      assert.equal(p.at()[2], from[2], "nobody moves before the answer");
+      await p.answer(index + 1);
+      ticks(4);
+      assert.equal(p.at()[2], floor, options[index]);
+    }
+  });
+}
 
 test("a plain Climb leads one way only where the other end leads back (Port Piscarilius, first floor)", () => {
   // 1781,3717 goes up and 1781,3719 goes down; from either, the search finds the other's far end too.

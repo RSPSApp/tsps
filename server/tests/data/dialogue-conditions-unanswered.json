@@ -3133,11 +3133,6 @@
     "If the player has another open inventory space:": 1
    }
   },
-  "Lucien": {
-   "scene": {
-    "If the player doesn't have a Pendant of Lucien in their possession:": 2
-   }
-  },
   "Lumbridge Guide": {
    "state": {
     "Unknown condition:": 1

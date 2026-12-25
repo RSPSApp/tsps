@@ -112,9 +112,9 @@ module.exports = function attachEscort(context) {
   /** The armour varbits and the control mask (1989 burgh_ivan_armour_give_control: helm 1, legs 2, body 4; t3384-3399). */
   const ARMOUR_CONTROL_VARBIT = 1989;
   const ARMOUR = new Map([
-    [ITEM.HELM, { varbit: VARBIT.IVAN_HELM, mask: 1, thanks: "helmet", offer: "a helmet", count: "one" }],
-    [ITEM.LEGS, { varbit: VARBIT.IVAN_LEGS, mask: 2, thanks: "steel legs", offer: "some platelegs", count: "some" }],
-    [ITEM.BODY, { varbit: VARBIT.IVAN_BODY, mask: 4, thanks: "chainbody", offer: "a chainbody", count: "one" }],
+    [ITEM.HELM, { varbit: VARBIT.IVAN_HELM, mask: 1, head: 568, thanks: "helmet", offer: "a helmet", count: "one" }],
+    [ITEM.LEGS, { varbit: VARBIT.IVAN_LEGS, mask: 2, head: 569, thanks: "steel legs", offer: "some platelegs", count: "some" }],
+    [ITEM.BODY, { varbit: VARBIT.IVAN_BODY, mask: 4, head: 569, thanks: "chainbody", offer: "a chainbody", count: "one" }],
   ]);
   const ARMOUR_SLOTS = new Set([0, 4, 5, 7]); // head, body, shield, legs (equipment slots)
 
@@ -762,6 +762,8 @@ module.exports = function attachEscort(context) {
     let text = request.text;
     const piece = ARMOUR.get(offer.itemId);
     if (piece) {
+      // f46dc501 t6683-6711, 2bfb1300 t8090-8156.
+      if (text.includes("[helmet/chainbody/steel legs]")) request.expression = piece.head;
       text = text.replace("[helmet/chainbody/steel legs]", piece.thanks)
         .replace("[a helmet/a chainbody/some platelegs]", piece.offer)
         .replace("[one/some]", piece.count);

@@ -5,14 +5,16 @@
 const CITIZENS = "entering-burgh-de-rott-speaking-to-citizens";
 const FURNACE = "entering-burgh-de-rott-fixing-the-furnace-speaking-to-citizens-while-fixing-the-furnace";
 const AUREL = "entering-burgh-de-rott-fixing-the-general-store-aurel";
+const BANK = "entering-burgh-de-rott-fixing-the-bank-speaking-to-citizens-while-fixing-the-bank";
 const OFF = "I'd best be off.", THANKS = "Okay, thanks.";
+const ASKS = 554;
 const HELP = "I'd like to help fix up the town.", NEXT = "What should I do now?", PROMISE = "I'll take a look.";
 
 /** Variant -> [the page's goodbye, live's]. */
 const GOODBYES = Object.freeze({
   "entering-burgh-de-rott-attempting-to-enter": ["Ok, goodbye.", "Okay, goodbye."], // f46dc501 t2759, 2bfb1300 t4209
   [CITIZENS]: [THANKS, OFF], // f46dc501 t2813, 2bfb1300 t4264
-  "entering-burgh-de-rott-fixing-the-bank-speaking-to-citizens-while-fixing-the-bank": [THANKS, OFF], // f46dc501 t4977
+  [BANK]: [THANKS, OFF], // f46dc501 t4977
   [FURNACE]: [THANKS, OFF], // f46dc501 t5027
   // Ours: no public recording of these two; the town's other menus all end so.
   "entering-burgh-de-rott-speaking-to-citizens-while-clearing-the-inn": [THANKS, OFF],
@@ -37,7 +39,10 @@ const LINES = Object.freeze({
   "It's just perfect, thanks so much for your efforts.": "It's just perfect. Thanks so much for your efforts.", // a townsperson's, t571
 });
 
-module.exports = function attachWords({ api, PAGE }) {
+/** The chat heads the recordings show, by who says the words (docs/quests/in-aid-of-the-myreque/README.md, "Chat heads"). */
+const CHATHEADS = require("../data/in-aid-of-the-myreque-chatheads.json");
+
+module.exports = function attachWords({ api, state, STAGE, PAGE }) {
   /** Talks in which Aurel has just been promised his roof and walls. */
   const promised = new WeakSet();
 
@@ -59,9 +64,17 @@ module.exports = function attachWords({ api, PAGE }) {
 
   function onLine(event) {
     const { playing, step } = event;
-    if (playing?.page !== PAGE) return;
+    if (playing?.page !== PAGE && playing?.page !== "Aurel") return;
     if (playing.variant === AUREL && step?.player === PROMISE && event.startedOn) promised.add(event.startedOn);
     if (LINES[event.text]) event.text = LINES[event.text];
+    const heads = typeof step?.player === "string" ? CHATHEADS.player : CHATHEADS.npc;
+    // "What should I do now?" has another face to Aurel (f46dc501 t3842, 2bfb1300 t5488, 529de720 t4456) and to the townspeople
+    // until the bank is mended (2bfb1300 t6410; 588 from then on, f46dc501 t4981 and t5031).
+    const asks = step?.player === NEXT && (playing.variant === AUREL || (playing.variant === BANK && state.stage(event.player) < STAGE.BANK_WALL_FIXED));
+    const head = asks ? ASKS
+      : heads[step?.player ?? step?.npc ?? step?.text] ?? heads[event.text];
+    // The shared table of heads knows a line by its words alone: what this quest's recordings show goes before it.
+    if (head !== undefined) event.expression = head;
   }
 
   /** The citizens' page from live's greeting on, for a player let in for the chest. */

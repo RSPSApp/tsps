@@ -145,6 +145,8 @@ module.exports = function attachTithe(context) {
   const fights = new WeakMap();
   /** fight actor -> its fight. */
   const actorFight = new WeakMap();
+  /** His head as he says it again in the copy (f46dc501 t5553, 2bfb1300 t6787). */
+  const REPRISE_HEAD = 589;
   /** player -> "challenge" | "reprise" while Gadderanks' challenge line plays. */
   const challengePhase = new WeakMap();
 
@@ -794,6 +796,7 @@ module.exports = function attachTithe(context) {
         if (startsWith(event, "I've had enough of you poking")) {
           event.speakerId = NPC.GADDERANKS;
           if (challengePhase.get(player) === "challenge") event.before = () => challengeShown(player);
+          else event.expression = REPRISE_HEAD;
           return;
         }
         if (speaker === "Gadderanks") event.speakerId = NPC.GADDERANKS_WOUNDED;

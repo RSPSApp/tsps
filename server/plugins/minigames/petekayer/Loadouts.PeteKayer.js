@@ -108,10 +108,17 @@ function partOf(uid) {
   return parts.get(uid);
 }
 
+/** Everything a load-out holds, to compare it by. */
+const contents = ({ worn, inventory, spellbook }) => [...Object.values(wornSlots).map((slot) => worn[slot] ?? 0), ...inventory, spellbook].join();
+
+/** Saved only if the click changed something. It is drawn again either way: the client has moved things in its own copy. */
 function change(player, tab, edit) {
   const loadout = loadoutOf(player, tab);
+  const before = contents(loadout);
   edit(loadout);
-  player.setAttribute(LOADOUTS_ATTRIBUTE, { ...player.getAttribute(LOADOUTS_ATTRIBUTE), [tab.name]: loadout });
+  if (contents(loadout) !== before) {
+    player.setAttribute(LOADOUTS_ATTRIBUTE, { ...player.getAttribute(LOADOUTS_ATTRIBUTE), [tab.name]: loadout });
+  }
   send(player, tab, loadout);
 }
 

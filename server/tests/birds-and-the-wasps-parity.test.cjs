@@ -565,3 +565,48 @@ test("a prompt opened by the sting's XP keeps the chatbox on the fiftieth or enr
     assert.equal(boxLines(f, "The wasps become enraged with you!"), roll ? 0 : 1);
   }
 });
+
+// --- The dealer's box, kept elsewhere -------------------------------------------------------------------
+
+const WHIP = 4151;
+const graves = (f) => { const held = { player: f.player, grave: null, office: [] }; h.PM.emitCustomEvent("gravestones:state", held); return held; };
+/** Ticks until `done()`, 60 at the most. */
+function waitFor(f, done, what) {
+  for (let i = 0; i < 60; i++) {
+    if (done()) return;
+    h.tick(f);
+  }
+  assert.fail(`${what} never came`);
+}
+/** A real death that leaves the box in a gravestone: the three whips are worth more, and a death keeps three. */
+function dieWithBox(f) {
+  for (let i = 0; i < 3; i++) f.player.getInventory().add(new core.Item(WHIP, 1), false);
+  f.player.getInventory().add(new core.Item(ITEM.BEE_BOX, 1), false);
+  h.PM.emitCustomEvent("gravestones:met-death", { player: f.player }); // not the first death, whose grave waits for Death's talk
+  WAYS_OUT.dead(f);
+  waitFor(f, () => !f.player.isDyingReturn(), "the respawn");
+  assert.deepEqual([count(f, ITEM.BEE_BOX), graves(f).grave?.items.map((item) => item.id)], [0, [ITEM.BEE_BOX]], "in the grave");
+}
+const KEPT = {
+  "in the bank": (f) => { f.player.getBank(0).add(new core.Item(ITEM.BEE_BOX, 1), false); },
+  "in a gravestone": dieWithBox,
+  "at Death's Office": (f) => {
+    dieWithBox(f);
+    f.player.getAttribute("gravestones:grave").duration = 1; // its 15 minutes are over
+    waitFor(f, () => !graves(f).grave, "the grave's end");
+    assert.deepEqual(graves(f).office.map((item) => item.id), [ITEM.BEE_BOX]);
+  },
+};
+for (const [where, keep] of Object.entries(KEPT)) {
+  test(`the dealer has no second box for a player with one ${where}`, async (t) => {
+    const f = actor(t, 15, { at: BESIDE_DEALER });
+    keep(f);
+    f.player.moveTo(new core.Location(...BESIDE_DEALER));
+    h.ticks(f, 2);
+    await toDealer(f);
+    await h.continueLine(f);
+    assert.equal(h.shown(f)?.text, "Thanks, but I'm already at my stinging insect quota right now.");
+    await h.continueLine(f);
+    assert.deepEqual([h.shown(f), count(f, ITEM.BEE_BOX)], [null, 0]);
+  });
+}

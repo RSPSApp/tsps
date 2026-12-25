@@ -69,6 +69,7 @@ const LOOP_TIPS_BACK = "Let's talk about something else.";
 
 function createTalk(api, common, { scenes, items, guard }) {
   const { loadTranscripts, giveReward, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { PAGE, STAGE, NPC, ITEM, VARBITS, has } = common;
   const BEAS = new Set([NPC.BEA_SPAWN, NPC.BEA, NPC.BEA_DONE]);
   const DEALERS = new Set([NPC.DEALER_SPAWN, NPC.DEALER]);
@@ -143,10 +144,12 @@ function createTalk(api, common, { scenes, items, guard }) {
     }
   }
 
+  /** A box in the bank, a grave or at Death's Office is not lost: he has no second one for it. Ours: no public recording asks. */
+  const boxKept = (player) => ownsAnywhere(api, player, ITEM.BEE_BOX);
   function dealerTalk(player) {
     const stage = common.stage(player);
     if (stage === STAGE.BEES) return V.DEALER;
-    if (stage === STAGE.BOX) return has(player, ITEM.BEE_BOX) ? V.DEALER_AGAIN : V.DEALER_LOST;
+    if (stage === STAGE.BOX) return boxKept(player) ? V.DEALER_AGAIN : V.DEALER_LOST;
     return null;
   }
 
@@ -284,7 +287,7 @@ function createTalk(api, common, { scenes, items, guard }) {
       case "The dealer shoves the box into your hands.":
       case "The dealer shoves a box into your hands.":
         event.box = { items: [ITEM.BEE_BOX] };
-        if ((stage === STAGE.BEES || stage === STAGE.BOX) && !has(player, ITEM.BEE_BOX)) {
+        if ((stage === STAGE.BEES || stage === STAGE.BOX) && !boxKept(player)) {
           giveReward(player, ITEM.BEE_BOX, 1);
           common.advance(player, STAGE.BOX);
           items.track(player);

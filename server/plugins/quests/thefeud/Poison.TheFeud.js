@@ -13,6 +13,8 @@ const RATCATCHERS_CHARMER_STAGE = 19; // Ratcatchers' STAGE_STORY_HEARD: its own
 const TABLE_TILE = Object.freeze({ x: 3356, y: 2957 });
 const CHARMED_TICKS = 10; // t4106 to t4116
 const CAUGHT_TICKS = 13; // t4119
+/** From the step up to a snake that won't have it to the box (rsprox.com 32902c15, t32121 to 32123; 9a73aee7, t1786 to 1788). */
+const REFUSED_TICKS = 2;
 const SNAKE_RESPAWN_TICKS = 30; // t4119 to t4149
 const POISONED_TICKS = 4; // t4488 to t4492
 /** The Wiki's chart (from Jagex): by Agility level, 100/230 out of 256. */
@@ -78,6 +80,7 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
     if (itemId !== ITEM.SNAKE_CHARM || !npc || !NPC.SNAKES.has(npc.getId())) return false;
     event.handled = true;
     if (charmed.has(npc) || npc.getHitpoints() <= 0) return;
+    if (carries(player, ITEM.BASKET) && !charms(player)) return refused(player, npc);
     charmed.add(npc);
     player.getMovementQueue().reset();
     player.setPositionToFace(npc.getLocation());
@@ -94,6 +97,31 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
     core.TaskManager.submit(new core.CountdownTask(npc, CHARMED_TICKS, () => endCharm(player, npc, there)));
   }
 
+  const open = (player, from, to) => core.RegionManager.canMove(from.getX(), from.getY(), to.getX(), to.getY(), to.getZ(), 1, 1, player.getPrivateArea());
+
+  /** Up to the tile south of it, and then the box; the snake is held but never notices (rsprox.com 32902c15, t32120-32123, t32176, t32231). */
+  function refused(player, npc) {
+    const at = player.getLocation(), snake = npc.getLocation();
+    const south = new core.Location(snake.getX(), snake.getY() - 1, snake.getZ());
+    const steps = Math.max(Math.abs(south.getX() - at.getX()), Math.abs(south.getY() - at.getY()));
+    const walks = steps > 0 && open(player, snake, south) && open(player, at, south);
+    const goal = walks ? south : at.clone();
+    charmed.add(npc);
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().setBlockMovement(true);
+    player.getMovementQueue().reset();
+    player.setPositionToFace(snake);
+    const there = stay.act(player); // a step already asked for is the player's own way out
+    const arrived = stay.act(player, { tile: goal });
+    if (walks) core.TaskManager.submit(new core.CountdownTask(npc, 1, () => { if (there()) player.getMovementQueue().reset().addSteps(south); }));
+    core.TaskManager.submit(new core.CountdownTask(npc, (walks ? steps : 1) + REFUSED_TICKS, () => {
+      release(npc);
+      if (!npc.isRegistered() || !arrived()) return;
+      player.setPositionToFace(npc.getLocation());
+      script.alone(player, npc.getId(), [statement("Your snake charming skills are insufficient to pacify the creature.")]);
+    }));
+  }
+
   function release(npc) {
     charmed.delete(npc);
     npc.getMovementQueue().setBlockMovement(false);
@@ -105,14 +133,15 @@ module.exports = function createPoison(api, ids, state, script, scenes, stay) {
     if (npc.isRegistered()) animate(npc, -1);
   }
 
+  function charms(player) {
+    const [low, high] = CHARM_CHART;
+    const level = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
+    return random() * 256 < 1 + Math.floor((low * (99 - level) + high * (level - 1)) / 98 + 0.5);
+  }
+
   function endCharm(player, npc, there) {
     if (!npc.isRegistered() || !there()) return leave(npc);
     if (!carries(player, ITEM.BASKET)) return escape(player, npc, "You have nowhere to put the snake.");
-    const [low, high] = CHARM_CHART;
-    const level = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
-    if (random() * 256 >= 1 + Math.floor((low * (99 - level) + high * (level - 1)) / 98 + 0.5)) {
-      return escape(player, npc, "Your snake charming skills are insufficient to pacify the creature.");
-    }
     animate(npc, SEQ.SNAKE_CAUGHT);
     core.TaskManager.submit(new core.CountdownTask(npc, CAUGHT_TICKS - CHARMED_TICKS, () => {
       release(npc);

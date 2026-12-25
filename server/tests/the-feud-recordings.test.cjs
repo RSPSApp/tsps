@@ -209,3 +209,46 @@ test("the charmer's kit: the flute, then the basket (R1 t32076; R2 t690)", async
   await reach(f, "If you're that desperate to try");
   assert.deepEqual([slotOf(f, CHARM), slotOf(f, BASKET)], [1, 2]);
 });
+
+test("a snake that won't be charmed: up to the tile south of it, the box two ticks on, and nothing else (R1 t32121-32123, t32176-32178, t32231-32233; R7 t1786-1788)", async (t) => {
+  for (const [dx, dy, steps] of [[-1, 0, 1], [0, -1, 0], [0, 1, 2]]) {
+    const f = actor(t, { stage: 17, at: [FIELD[0] + dx, FIELD[1] + dy, 0], items: [[CHARM], [BASKET]] });
+    const snake = h.spawn(f, SNAKE, FIELD), south = [FIELD[0], FIELD[1] - 1];
+    rig(t, 0.9999);
+    await useOnNpc(f, CHARM, snake);
+    h.tick(f);
+    h.ticks(f, Math.max(1, steps));
+    assert.deepEqual([tile(f.player), h.shown(f)], [south, null]);
+    assert.equal(snake.getMovementQueue().isMovementBlocked(), true, "held still");
+    h.tick(f);
+    assert.equal(h.shown(f), null);
+    h.tick(f);
+    rigged = null;
+    assert.equal(h.shown(f)?.text, "Your snake charming skills are insufficient to pacify the creature.");
+    assert.equal(snake.getMovementQueue().isMovementBlocked(), false);
+    h.ticks(f, 8);
+    assert.equal(f.animations.some(({ id }) => id === 1878), false, "without a note played");
+    assert.equal(snake.getCombat().getTarget?.() === f.player, false, "and the snake never notices");
+    assert.deepEqual([pack(f).getAmount(BASKET), h.stage(f)], [1, 17]);
+    h.core.World.getNpcs().remove(snake);
+  }
+});
+
+test("walked or moved away from a snake that won't be charmed: no box (ours)", async (t) => {
+  const { Location } = h.core;
+  for (const leave of [(f) => f.player.moveTo(new Location(...TOWN)), (f) => f.connection.dispatch([{ type: "move", worldX: FIELD[0] - 3, worldY: FIELD[1], modifierFlags: 0, run: false }])]) {
+    for (const on of [0, 1, 2]) {
+      const f = actor(t, { stage: 17, at: [FIELD[0] - 1, FIELD[1], 0], items: [[CHARM], [BASKET]] });
+      const snake = h.spawn(f, SNAKE, FIELD);
+      rig(t, 0.9999);
+      await useOnNpc(f, CHARM, snake);
+      h.ticks(f, 1 + on);
+      rigged = null;
+      await leave(f);
+      h.ticks(f, 6);
+      assert.equal(f.said.length, 0, `tick ${on}`);
+      assert.equal(snake.getMovementQueue().isMovementBlocked(), false);
+      h.core.World.getNpcs().remove(snake);
+    }
+  }
+});

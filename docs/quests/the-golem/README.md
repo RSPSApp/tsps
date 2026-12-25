@@ -98,11 +98,11 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   the statuette is placed (stage 4); Dig Site, Bone Voyage and Shield of Arrav ask `the-golem:curator-step`. "Talk about Fossil
   Island." leads to "I've got some questions regarding Fossil Island." and its own menu (561-576).
 - **Pickpocket** (649-651): animation 881, synth sound 2581 with delay 10, the key and an item box. No XP.
-  With nothing to take (before stage 3, or the key owned) the same animation, no sound, and "You attempt to pick the
-  curator's pocket, but he doesn't have anything of note." (rsprox.com `db46b082` tick 1063 with the key held;
-  `8904ca58` tick 1079 with the quest complete). Before the start and up to stage 3 that is inferred (no public recording):
-  the Wiki has "The curator doesn't seem to have anything of value." there. His menu has the statuette option first, or second after "Talk
-  about Fossil Island." (558; `db46b082` 1033).
+  Before stage 3 he only gives "The curator doesn't seem to have anything of value." (Wiki; no public recording). From then
+  on, with nothing to take, the same animation, no sound, and "You attempt to pick the curator's pocket, but he doesn't
+  have anything of note." (rsprox.com `db46b082` tick 1063 with this quest's key held; `8904ca58` tick 1079 with the quest
+  complete, just after Ethically Acquired Antiquities' storeroom key; inferred between the two). His menu has the statuette
+  option first, or second after "Talk about Fossil Island." (558; `db46b082` 1033).
 - **The case** 24626 (665-761): Study opens vm_timeline 534 with model 25576, then 25568 with the stolen line
   (670, 680). Open with the key gives the statuette and varbit 355 at once, and the item box two ticks later
   (676-679). The key on the emptied case gives another the same way (758-761). The statuette on the golem

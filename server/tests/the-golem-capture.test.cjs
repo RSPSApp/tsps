@@ -543,13 +543,31 @@ test("before the notes the curator keeps his own conversation (no statuette opti
 
 const NOTHING_OF_NOTE = "You attempt to pick the curator's pocket, but he doesn't have anything of note.";
 
+const NOTHING_OF_VALUE = "The curator doesn't seem to have anything of value.";
+
+test("an empty pocket: the Wiki's line until the curator has told of the statuette, the recorded one from then on", async (t) => {
+  for (const [value, items, line, animations] of [
+    [S.UNSTARTED, [], NOTHING_OF_VALUE, []], [S.REPAIR, [], NOTHING_OF_VALUE, []], [S.PORTAL, [], NOTHING_OF_VALUE, []],
+    [S.STATUETTE, [[I.DISPLAY_CABINET_KEY, 1]], NOTHING_OF_NOTE, [881]], // rsprox.com db46b082 t1063
+    [S.COMPLETE, [], NOTHING_OF_NOTE, [881]], // 8904ca58 t1079
+  ]) {
+    const f = actor(t, { stage: value, tile: [3257, 3446, 0], items });
+    await h.talk(f, h.spawn(f, CURATOR, [3258, 3447, 0]), 3);
+    h.ticks(f, 2);
+    assert.deepEqual(texts(f), [line], `stage ${value}`);
+    assert.deepEqual(f.animations.map((a) => a.id), animations, `stage ${value}`);
+    assert.deepEqual(sounds(f), []);
+    assert.equal(count(f, I.DISPLAY_CABINET_KEY), items.length);
+  }
+});
+
 test("t649-653: Pickpocket at stage 3 steals the key with the recorded animation and sound; only once", async (t) => {
   const f = actor(t, { stage: S.PORTAL, tile: [3257, 3446, 0], attributes: { [A.LETTER]: 3 } });
   const curator = h.spawn(f, CURATOR, [3258, 3447, 0]);
   await h.talk(f, curator, 3);
   h.ticks(f, 2);
-  assert.deepEqual(texts(f), [NOTHING_OF_NOTE]);
-  assert.deepEqual(f.animations.map((a) => a.id), [881]);
+  assert.deepEqual(texts(f), [NOTHING_OF_VALUE], "before the display case is known (Wiki, no public recording)");
+  assert.deepEqual(f.animations, []);
   assert.deepEqual(sounds(f), []);
   quest().setStage(f.player, S.STATUETTE);
   clear(f);

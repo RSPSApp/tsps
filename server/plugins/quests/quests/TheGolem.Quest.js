@@ -1001,10 +1001,14 @@ module.exports = function registerTheGolemQuest(api) {
   /** Tick 649 -> 651: the key, once the curator has told the player where the statuette is. Wiki: only one copy of it can be had. */
   function pickCuratorPocket(event) {
     const { player } = event;
+    if (stageOf(player) < STAGE_FIND_STATUETTE) {
+      // Wiki, "If the player has not yet learned about the display case" (no public recording).
+      player.sendMessage("The curator doesn't seem to have anything of value.");
+      return;
+    }
     if (stageOf(player) !== STAGE_FIND_STATUETTE || ownsAnywhere(api, player, CABINET_KEY_ITEM_ID)) {
-      // rsprox.com db46b082 tick 1063 (the key held) and 8904ca5819b044e3a71bbc038469772a tick 1079 (The Golem complete),
-      // without a sound. Inferred before he has told of the statuette (no public recording), where the Wiki has "The
-      // curator doesn't seem to have anything of value."
+      // rsprox.com db46b082 tick 1063 (this quest's key held) and 8904ca5819b044e3a71bbc038469772a tick 1079 (The Golem
+      // complete, just after Ethically Acquired Antiquities' storeroom key 29906), without a sound. Inferred in between.
       player.performAnimation(new Animation(SEQ_PICKPOCKET));
       player.sendMessage("You attempt to pick the curator's pocket, but he doesn't have anything of note.");
       return;

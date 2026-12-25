@@ -23,7 +23,7 @@ retested. A few shared and travel problems remain.
 - **fixed** Thormac's enchant screen (interface 332) was removed when the conversation ended, so Enchant did nothing. It now opens on the next tick, and only that screen closing ends the service.
 - **fixed** Velrak's cell and the dusty key both work. The jail key opened the door at 2931, 9690, Velrak gave the dusty key, and that key opened the gate at 2924, 9803. [#1204](https://github.com/RSPSApp/tsps/issues/1204) is closed.
 - **fixed** Abbot Langley told a player with 31 Prayer or more that they are not devout enough, and the ladder at 3057, 3483 climbed for everyone. He now lets in anyone with 31 Prayer, and the ladder stops everyone else, as two live recordings have it.
-- **open** The Old wall opens on the recorded tick, but our engine steps the player through one tick later; live does both on the same tick.
+- **fixed** The Old wall opened as the player arrived and they stepped through a tick later. It now opens the tick after the arrival and the player steps through on that tick, as two live recordings have it.
 - **open** After the quest the Barbarian Outpost guard loses his right-click Toggle-vials (varp 77 goes back to 0, as recorded, and the cache then shows npc 7285). Talking to him still offers it. The guard himself was not recorded.
 - **open** `travel_to` reported the large door at 2908, 9698 (loc 1521) blocked ("nothing happened after Open") after the door had opened. Walking through it worked.
 - **open** `travel_to` has no route out of the Taverley secret room. The Old wall at 2875, 9799 (loc 2117) is not a planned transport. Search works and crosses it.

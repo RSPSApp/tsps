@@ -196,6 +196,7 @@ test("the Old wall is walked through both ways, open for two ticks [1129-1131 / 
   for (const [from, to] of [[9799, 9798], [9798, 9799]]) {
     assert.equal(f.p.getLocation().getY(), from);
     f.log.length = 0; f.sounds.length = 0;
+    const teleports = f.p.getTeleportSerial();
     await f.c.dispatch([{ type: "object_option", id: 2117, x: 2875, y: 9799, clickType: 1 }]);
     for (let i = 0; i < 6 && !f.log.length; i++) tick(f);
     assert.deepEqual(f.log.map((entry) => entry[2]), ["You've found a secret door!"]);
@@ -204,13 +205,27 @@ test("the Old wall is walked through both ways, open for two ticks [1129-1131 / 
     assert.ok(!loc(2117, 2875, 9799), "the wall is gone");
     assert.deepEqual([loc(38848, 2875, 9799)?.getType(), loc(38848, 2875, 9799)?.getFace()], [0, 3]);
     assert.deepEqual([loc(1631, 2875, 9798)?.getType(), loc(1631, 2875, 9798)?.getFace()], [0, 0]);
-    let teleports = f.p.getTeleportSerial?.();
+    assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2875, to], "stepped through on the same tick");
+    assert.equal(f.p.getTeleportSerial(), teleports, "walked, not teleported");
     tick(f);
-    assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2875, to]);
-    assert.equal(f.p.getTeleportSerial?.(), teleports, "walked, not teleported");
-    tick(f); tick(f);
+    assert.ok(!loc(2117, 2875, 9799), "open for two ticks");
+    tick(f);
     assert.ok(loc(2117, 2875, 9799) && !loc(38848, 2875, 9799) && !loc(1631, 2875, 9798), "shut again");
   }
+});
+
+test("walked up to, the Old wall opens the tick after the arrival [1128-1129 / 831-832]", async (t) => {
+  const f = actor(t, [2872, 9799, 0]);
+  quest("scorpion_catcher").setStage(f.p, 2);
+  await f.c.dispatch([{ type: "object_option", id: 2117, x: 2875, y: 9799, clickType: 1 }]);
+  let arrived;
+  for (let i = 0; i < 10 && !f.log.length; i++) {
+    tick(f);
+    if (arrived === undefined && f.p.getLocation().equals(new core.Location(2875, 9799, 0))) arrived = f.tick;
+  }
+  assert.deepEqual(f.log, [[arrived + 1, "game", "You've found a secret door!"]]);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2875, 9798]);
+  tick(f); tick(f);
 });
 
 test("the Old wall is also crossed by a player who clicks it from beside it", async (t) => {

@@ -17,7 +17,7 @@
  * - The Seer's mirror scene plays with the chatbox closed, a message every 4 ticks (t880-892 / t345-357), and varp 76
  *   goes to 2 as he names the crack in the wall (t897 / t361).
  * - Old wall 2117 is walked through: an invisible wall stands in for it and leaf 1631 beside it for two ticks, with
- *   sound 62 (t1129-1131 / t832-834).
+ *   sound 62 (t1129-1131 / t832-834). It opens the tick after the player arrives, and they step through on that tick.
  * - A caught scorpion leaves the world on the tick of the message (t954, t1135, t1236 / t844, t984, t1164), and the cage
  *   that holds it takes the used cage's slot. How long it stays away was not recorded; the NPC definition's respawn
  *   time is used.
@@ -508,6 +508,11 @@ module.exports = function registerScorpionCatcherQuest(api) {
     walkThroughSecretWall(player, event.object);
   }
 
+  /** The search is answered before the tick's movement, so the wall opens and the player steps through on one tick. */
+  function routeSecretWall(event) {
+    if (event.objectId === SECRET_WALL_ID && event.clickType === 1) event.operateBeforeMovement = true;
+  }
+
   /** Opens the wall for two ticks and walks the player through it, in or out (the header's captured sequence). */
   function walkThroughSecretWall(player, wall) {
     const { CacheDefinitions, CountdownTask, TaskManager } = api.core;
@@ -577,6 +582,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
   api.onNpcInteraction(handleScorpionInteraction);
   api.onItemOnNpc(onCageOnScorpion);
   api.onObjectInteraction(handleSecretWall);
+  api.onObjectRoute(routeSecretWall);
   api.onPlayerLogin(handleLogin);
   api.onInterfaceActionClick(handleEnchantClick);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);

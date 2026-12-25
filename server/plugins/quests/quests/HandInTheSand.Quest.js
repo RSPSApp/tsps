@@ -103,6 +103,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   const ZOGRE_OPTION = "I'm here about the sicks...err Zogres";
   const SANDY_PROBLEM_OPTION = "I have a rather sandy problem that I'd like to palm off on you.";
 
+  const MORE_HELP_OPTION = "Can you help me more?";
+
   const START_HOOK = "quest:the-hand-in-the-sand:start";
 
   const SANDY_HAND = ItemIdentifiers.SANDY_HAND;
@@ -1209,6 +1211,11 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (npcId === ZAVISTIC_NPC_ID && texts.includes(ZOGRE_OPTION) && !zogreStarted(player)) {
       const sandy = notice.options.find((option) => option?.text === SANDY_PROBLEM_OPTION);
       if (sandy) notice.select = sandy;
+      return;
+    }
+    // Wiki: he sends the player to Betty just once. Ours: his menu leaves the question out after that.
+    if (npcId === ZAVISTIC_NPC_ID && texts.includes(MORE_HELP_OPTION) && Number(player.getAttribute(TELEPORTED_ATTRIBUTE)) === 1) {
+      notice.options = notice.options.filter((option) => option?.text !== MORE_HELP_OPTION);
       return;
     }
     if (SANDY_NPC_IDS.has(npcId) && quest.getStage(player) === STAGE_INTERROGATE_SANDY) {

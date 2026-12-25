@@ -392,3 +392,15 @@ test("after the quest, with Zogre Flesh Eaters under way, Zavistic is that quest
   await h.clickObject(f, BELL, BELL_AT);
   assert.ok(!said(await play(f), "Thank you so much for helping to lay Clarence"));
 });
+
+// --- Zavistic's teleport is given once (Wiki) ---
+
+test("once sent to Betty the player isn't offered the teleport again", async (t) => {
+  const f = await open(t, { ...TALKS["the offer of a teleport"], attributes: { [T.TELEPORTED]: 1 } });
+  await play(f);
+  const options = h.shown(f).text.split("|");
+  assert.equal(options.length, 3, JSON.stringify(options));
+  assert.ok(!options.includes("Can you help me more?"));
+  await h.choose(f, options[2]);
+  assert.ok(h.shown(f), "the others still answer");
+});

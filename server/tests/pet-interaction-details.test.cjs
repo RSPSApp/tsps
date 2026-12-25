@@ -87,9 +87,13 @@ for (const key of ['LIL_ZIK', 'GIANT_SQUIRREL', 'PET_KRAKEN']) test(`native Prob
   assert.equal(f.messages.filter(m => m.startsWith('You reclaim your ')).length, 1);
   assert.ok(f.messages.includes(`You reclaim your ${core.ItemDefinition.forId(id).getName()}.`), JSON.stringify(f.messages));
 });
-test('putting a pet down and picking it up say nothing in the chat (#784)', async t => {
-  const f = actor(t), n = await summon(f);
+test('putting a pet down and picking it up say nothing in the chat, and only the pick-up bends down (#784)', async t => {
+  const f = actor(t), played = [];
+  t.mock.method(f.p, 'performAnimation', a => { played.push(a.getId()); });
+  const n = await summon(f);
+  assert.deepEqual(played, [-1], 'the drop clears the animation, it does not bend down');
   await pickup(f, n);
+  assert.deepEqual(played, [-1, 827]);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.LIL_ZIK), 1);
   assert.deepEqual(f.messages.filter(m => /your pet/i.test(m)), []);
 });

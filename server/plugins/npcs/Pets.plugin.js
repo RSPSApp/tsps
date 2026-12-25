@@ -2056,7 +2056,8 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     } else {
       player.getInventory().deleteNumber(pet.itemId, 1);
       Sounds.sendSound(player, Sound.DROP_ITEM);
-      player.performAnimation(pet.puppy ? new Animation(-1) : INTERACTION_ANIM);
+      // Live clears the animation; bending down is the pick-up's (rsprox 265 tick 3583, 2783, 2785).
+      player.performAnimation(new Animation(-1));
       player.setPositionToFace(npc.getLocation());
     }
   } else if (reward) {
@@ -2101,7 +2102,7 @@ function pickup(player, npc, { auto = false } = {}) {
 
   if (player.getInventory().isFull()) {
     if (!auto) {
-      player.sendMessage("You don't have enough inventory space.");
+      player.sendMessage("You don't have enough inventory space to pick up your follower."); // rsprox 1104, 3153
       return true;
     }
     // A logout cannot leave the follower behind: OSRS banks a pet with no inventory room.
@@ -2129,7 +2130,7 @@ function pickup(player, npc, { auto = false } = {}) {
     removeNpcQueueSize: World.getRemoveNPCQueue().length,
   });
 
-  // No chat line, here or on the drop: none in 161 recorded Pick-ups (rsprox.net index), nor in 9 drops (rsprox 265, 270, 271, 2562, 2606, 2783, 2785).
+  // No chat line, here or on the drop: none in 95 recorded pick-ups of a follower, nor in about 80 drops (rsprox 265, 2783, 2785 and others).
   if (pet.puppy) player.getPacketSender().sendSoundEffect(2582, 1, 20);
   else Sounds.sendSound(player, PET_PICKUP_SOUND);
   // The physical item now represents the pet; snapshots must not also restore a follower.

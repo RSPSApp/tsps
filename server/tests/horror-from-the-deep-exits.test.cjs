@@ -24,6 +24,7 @@ const EXITS = {
   Escape: { leave: (f) => f.connection.dispatch([{ type: "interface_close" }]) },
   "the run orb": { leave: (f) => f.connection.dispatch([{ type: "varp_transmit", varpId: 173, value: 1 }]) },
   "an emote": { leave: (f) => f.connection.dispatch([{ type: "emote", index: 0, loop: false }]) },
+  "another chat": { leave: (f) => f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Another matter."))) },
   "a side tab's emote": { leave: (f) => press(f, (216 << 16) | 2, 2) },
 };
 const FIGHTS = { "the dagannoth": { stage: 4, step: JR_STEP, arrival: 8 }, "the mother": { stage: 5, step: MOTHER_STEP, arrival: 9 } };
@@ -149,13 +150,15 @@ const CROSSINGS = {
   "the ladder up from it": { stage: 4, at: [2518, 4618, 0], id: 4412, tile: [2519, 4618], to: [2446, 4604, 0] },
   "the inner ladder down": { stage: 4, at: [2515, 4629, 0], id: 4485, tile: [2515, 4630], to: [2515, 4632, 0] },
   "the inner ladder up": { stage: 4, at: [2515, 4632, 0], id: 4413, tile: [2515, 4631], to: [2515, 4629, 0] },
+  "the jump over the bridge": { stage: 1, flags: FLAG.BRIDGE_LEFT, at: [2596, 3608, 0], id: 4615, tile: [2596, 3608], to: [2599, 3608, 0] },
   "the strange wall's door": { stage: 4, at: [2516, 4626, 0], id: 4545, tile: [2516, 4627], to: [2516, 4627, 0] },
 };
-for (const [name, { stage, at, id, tile, to }] of Object.entries(CROSSINGS)) {
-  test(`${name}, left on each tick: nobody is pulled back or left held`, async () => {
+for (const [name, { stage, flags, at, id, tile, to }] of Object.entries(CROSSINGS)) {
+  test(`${name}, left on each tick: nobody is pulled back or left held`, async (t) => {
     const faults = [];
+    if (id === 4615) t.mock.method(Math, "random", () => 0); // a good jump
     for (const [how, exit] of Object.entries(EXITS)) for (let tick = 0; tick <= 4; tick++) await alone(async (own) => {
-      const f = enter(own, { stage, flags: (stage === 4 ? REPAIRED : BRIDGES | FLAG.KEY_GIVEN | FLAG.DOOR) | FLAG.WALL, at });
+      const f = enter(own, { stage, flags: flags ?? (stage === 4 ? REPAIRED | FLAG.WALL : BRIDGES | FLAG.KEY_GIVEN | FLAG.DOOR | FLAG.WALL), at });
       exit.prepare?.(f);
       await clickLoc(f, id, tile);
       h.ticks(f, tick);

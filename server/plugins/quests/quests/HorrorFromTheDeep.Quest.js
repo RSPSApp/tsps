@@ -509,12 +509,13 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     const { player, npcId } = event;
     if (!player || !LARRISSA_NPC_IDS.has(npcId)) return;
     const stage = quest.getStage(player);
-    if (stage === STAGE_STARTED && event.text === KEY_RETURNED_LINE
-      && bridgesFixed(player) && (hasItem(player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED))) {
+    // Ours: asked again as the line is continued, for a key dropped while she talks.
+    const mayGoIn = () => bridgesFixed(player) && (hasItem(player, LIGHTHOUSE_KEY) || hasFlag(player, FLAG_DOOR_UNLOCKED));
+    if (stage === STAGE_STARTED && event.text === KEY_RETURNED_LINE && mayGoIn()) {
       const previous = event.after;
       event.after = () => {
         previous?.();
-        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
+        if (quest.getStage(player) === STAGE_STARTED && mayGoIn()) quest.setStage(player, STAGE_ENTERED_LIGHTHOUSE);
       };
       return;
     }

@@ -29,6 +29,7 @@ const TALKS = {
   "Gunnjorn's key": { stage: 1, at: H.OUTPOST, open: talk(NPC.GUNNJORN) },
   "Gunnjorn's other key": { stage: 1, flags: FLAG.KEY_GIVEN, at: H.OUTPOST, open: talk(NPC.GUNNJORN) },
   "the wall": { stage: 4, flags: REPAIRED, items: ["AIR_RUNE"], at: H.CAVE, open: (f) => H.useOnLoc(f, "AIR_RUNE", 4543, [2514, 4627]), picks: ["Yes"] },
+  "the bookcase": { stage: 2, flags: KEYED | FLAG.DOOR, at: [2444, 4603, 1], open: async (f) => { await H.clickLoc(f, 4617, [2444, 4604]); h.ticks(f, 3); }, picks: ["Take all three books"] },
   "Jossik in the cave": { stage: 4, flags: REPAIRED | FLAG.WALL, at: H.JOSSIK, open: talk(NPC.JOSSIK_HURT) },
   "Jossik and the mother": { stage: 5, flags: REPAIRED | FLAG.WALL, at: H.JOSSIK, open: talk(NPC.JOSSIK_HURT) },
   "Jossik's casket": { stage: 10, items: ["RUSTY_CASKET"], at: H.UPSTAIRS, open: talk(NPC.JOSSIK), picks: ["Zamorak", "I wish it were one of the other gods.", "Zamorak", "Zamorak"] },
@@ -37,7 +38,10 @@ const TALKS = {
 };
 const give = (f, item, amount) => f.player.getInventory().adds(H.idOf(item), amount);
 const press = (f, widgetId, slot = -1) => f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot, buttonNum: 1 }]);
-/** `stays`: the player is still there, so the talk goes on if its box is still up. */
+const statement = (f) => f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, OTHER)));
+const OTHER = "Another matter.";
+const QUEST_ITEMS = ["LIGHTHOUSE_KEY", "RUSTY_CASKET", "AIR_RUNE"];
+/** `stays`: the player is still there, so the talk goes on if its box is still up; `chat`: another one takes its place. */
 const EXITS = {
   "moved far": { leave: (f) => H.moveTo(f, LUMBRIDGE) },
   "moved one tile": { leave: (f) => { const [x, y, z] = where(f); H.moveTo(f, [x, y - 1, z]); } },
@@ -54,6 +58,9 @@ const EXITS = {
   "a one-tile walk": { leave: (f) => { const [x, y] = where(f); return H.walk(f, [x - 1, y]); } },
   "a long walk": { leave: (f) => { const [x, y] = where(f); return H.walk(f, [x - 3, y]); } },
   Escape: { leave: (f) => f.connection.dispatch([{ type: "interface_close" }]) },
+  "another chat": { chat: true, leave: statement },
+  "a full pack": { stays: true, full: true, leave: H.fill },
+  "its items gone": { stays: true, leave: (f) => { for (const item of QUEST_ITEMS) f.player.getInventory().deleteNumber(H.idOf(item), H.has(f, item)); } },
   "the run orb": { stays: true, leave: (f) => f.connection.dispatch([{ type: "varp_transmit", varpId: 173, value: 1 }]) },
   "an emote": { stays: true, leave: (f) => f.connection.dispatch([{ type: "emote", index: 0, loop: false }]) },
   "a side tab's emote": { stays: true, leave: (f) => press(f, (216 << 16) | 2, 2) },
@@ -90,10 +97,12 @@ async function advance(f, spec, steps) {
 
 for (const [name, spec] of Object.entries(TALKS)) {
   test(`${name}: answered after leaving, nothing more of it happens`, async () => {
+    let goal = null;
     const count = await alone(async (own) => {
       const f = enter(own, spec);
       await spec.open(f);
       const { taken } = await advance(f, spec, 60);
+      goal = state(f);
       for (const boss of bosses(f)) h.core.World.getNpcs().remove(boss);
       return taken;
     });
@@ -116,11 +125,18 @@ for (const [name, spec] of Object.entries(TALKS)) {
           const now = state(f);
           if (now.stage !== had.stage || now.flags !== had.flags || now.bosses !== had.bosses) faults.push(`${how} at ${step}: ${JSON.stringify(had)} -> ${JSON.stringify(now)}`);
           if (spent !== null && how !== "a real death" && now.pack !== spent) faults.push(`${how} at ${step}: pack ${spent} -> ${now.pack}`);
-          if (line(f)) faults.push(`${how} at ${step}: still says ${line(f).text}`);
+          if (exit.chat ? line(f)?.text !== OTHER : line(f)) faults.push(`${how} at ${step}: still says ${line(f)?.text}`);
           if (now.window > 0 && now.window !== had.window && how !== "a real death") faults.push(`${how} at ${step}: opened ${now.window}`);
         } else {
           h.ticks(f, 3);
-          if (line(f)) await advance(f, spec, 1);
+          // Played on: a full pack takes no more, and nothing goes further than the talk undisturbed.
+          const slots = f.player.getInventory().getFreeSlots();
+          for (let left = 40; left > 0 && line(f); left--) await answer(f, spec, used);
+          h.ticks(f, 12); // a boss called by it has arrived
+          const now = state(f);
+          if (now.stage > goal.stage) faults.push(`${how} at ${step}: stage ${now.stage}`);
+          if (exit.full && f.player.getInventory().getFreeSlots() !== slots && !name.includes("casket") && !name.includes("Rewards") && name !== "the wall") faults.push(`${how} at ${step}: ${slots} slots to ${f.player.getInventory().getFreeSlots()}`);
+          if (how === "its items gone" && name === "Larrissa and the key" && now.stage !== had.stage) faults.push(`${how} at ${step}: stage ${had.stage} to ${now.stage}`);
         }
         assert.equal(f.player.getMovementQueue().isMovementBlocked() && f.player.getHitpoints() > 0 && !f.player.isTeleportingReturn(), false, `${how} at ${step}: free to walk`);
         for (const boss of bosses(f)) h.core.World.getNpcs().remove(boss);
@@ -130,7 +146,6 @@ for (const [name, spec] of Object.entries(TALKS)) {
   });
 }
 
-const OTHER = "Another matter.";
 /** Everything that can cover a line or a menu, sent alone as features send it: none of them ends the talk's own chain. */
 const send = (f, group) => f.player.getPacketSender().sendChatboxInterface(group);
 const COVERS = {

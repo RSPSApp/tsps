@@ -188,3 +188,52 @@ test("A t2002, B t896-899: a dropped library book is gone, with the drop's sound
     assert.ok(![...World.getItems()].some((ground) => ground.getItem().getId() === id), "nothing on the floor");
   }
 });
+
+// --- The book --------------------------------------------------------------------------------------------
+
+const BOOK = 392;
+const bookText = (f, child) => f.calls.filter((c) => c.name === "sendString" && c.args[1] === ((BOOK << 16) | child)).at(-1)?.args[0];
+const animationIds = (f) => f.animations.map((a) => a.id);
+
+test("A t1998-2002, B t892-896: reading the Envoy opens the two-page book, moves the quest on, and dropping it shuts it", async (t) => {
+  const f = actor(t, { tile: [1632, 3801, 2], stage: S.GALANA, items: [[I.VARLAMORE_ENVOY]] });
+  await itemOption(f, I.VARLAMORE_ENVOY, "Read");
+  assert.equal(f.player.getInterfaceId(), BOOK);
+  assert.deepEqual([stage(f), varbit(f, V.STAGE)], [S.READ, 4]);
+  assert.deepEqual(animationIds(f), [1350]);
+  assert.deepEqual([6, 9, 10].map((child) => bookText(f, child)), ["The Envoy to Varlamore", "1", "2"]);
+  // Every line of the two pages as recorded (tick 1998): 44-58 left, 60-74 right.
+  const RECORDED = {
+    44: "Although it has been many", 45: "years since the fighting", 46: "ended, the war with", 47: "Varlamore remains fresh in", 48: "the minds of Kourend's",
+    49: "people. The betrayal of", 50: "Emperor Imafore is hard to", 51: "forget and it is likely that this", 52: "mistrust will continue for", 53: "numerous lifetimes.",
+    54: "", 55: "In the hope of repairing the", 56: "relationship with Varlamore,", 57: "King Kharedst III ordered", 58: "an envoy be sent to the",
+    60: "Shining Kingdom. However,", 61: "the envoy is not all that was", 62: "sent.", 63: "", 64: "For over one hundred", 65: "decades the original Royal",
+    66: "Accord of Twill was kept safe", 67: "within the Historical Archive", 68: "of Kourend. The Accord", 69: "survived the Long Winter,", 70: "the Age of Strife and the",
+    71: "War of the Five Houses but", 72: "it did not survive the", 73: "foolishness of our great King", 74: "Kharedst.",
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(RECORDED).map((child) => [child, bookText(f, Number(child))])), RECORDED);
+  clear(f);
+  await itemOption(f, I.VARLAMORE_ENVOY, "Drop");
+  assert.equal(f.player.getInterfaceId() > 0, false, "the book is shut");
+  assert.ok(animationIds(f).includes(-1), "and the reading pose with it");
+  assert.equal(stage(f), S.READ);
+});
+
+test("the Envoy's ten pages hold its whole transcript (Wiki), and turn to the last", async (t) => {
+  const f = actor(t, { tile: [1632, 3801, 2], stage: S.READ, items: [[I.VARLAMORE_ENVOY]] });
+  await itemOption(f, I.VARLAMORE_ENVOY, "Read");
+  const words = [];
+  for (let spread = 0; spread < 5; spread++) {
+    assert.equal(bookText(f, 9), String(spread * 2 + 1));
+    for (let child = 44; child <= 74; child++) if (child !== 59) words.push(bookText(f, child));
+    await f.connection.dispatch([{ type: "widget_action", widgetId: (BOOK << 16) | 77, groupId: BOOK, childId: 77, buttonNum: 1 }]);
+    h.tick(f);
+  }
+  const text = words.filter(Boolean).join(" ");
+  assert.equal(text.split(" ").length, 481, "as many words as the Wiki has");
+  assert.match(text, /^Although it has been many years .* the Accord may yet return to Kourend\.$/);
+  for (const sentence of ["Alas, the Accord never made it to Varlamore. It was day 1,372 of the 135th decade when they departed.",
+    "The ship, the crew and the Accord itself were all lost beneath the waves. The only survivor was the envoy himself",
+    "Not long after the Council took over, the search for the Accord was finally called off. Over time,",
+    "They assembled a search party and entered the caves. Alas, the search party consisted of historians"]) assert.ok(text.includes(sentence), sentence);
+});

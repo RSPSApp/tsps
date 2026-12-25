@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: Varbit 2337 is 2 once the Fairy chef has answered; 2332 stays 1 after the quest; 2331 is set as the ring trip to the Goraks starts, four ticks before it lands; the first ring trip after the quest takes 2326 to 100; varbits that go with a stage are sent in live's order, and Fairytale I no longer sends 1807 back to 1 between them. rsprox.com 31ae2e18, e4097f31, babfd30f and df2bbb33 (revision 243, normal worlds). Verified by server/tests/fairytale-ii-progress.test.cjs. Task statuses unchanged."
+}

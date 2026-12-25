@@ -154,6 +154,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const VARBIT_FAIRY_NUFF_CHECK = 1809; // 1 = Nuff has introduced herself, bits 26-27
   const FT2_KEY = "fairytale_ii_cure_a_queen";
   /** Fairytale II's stage from which it sets 1808 to 2 (its Pick-pocket Godfather). */
+  const FT2_STARTED_STAGE = 20;
   const FT2_PICKPOCKET_STAGE = 50;
   const SWAN_SONG_KEY = "swan_song";
   /** Swan Song sends the player to Malignius from this stage (SwanSong.Quest.js STAGE_MALIGNIUS). */
@@ -395,7 +396,8 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     const sender = player.getPacketSender();
     const stage = quest.getStage(player);
     const zanaris = stage >= STAGE_GARDENERS_REPORTED ? 1 : 0;
-    sender.sendVarbit(VARBIT_FAIRY_QUEEN_CHECK, zanaris);
+    // Fairytale II has the Queen gone (2) from its start on (31ae2e18 t9543).
+    if (ft2Stage(player) < FT2_STARTED_STAGE) sender.sendVarbit(VARBIT_FAIRY_QUEEN_CHECK, zanaris);
     // Fairytale II turns the Godfather into its Pick-pocket version (2) from its own stage 50.
     if (ft2Stage(player) < FT2_PICKPOCKET_STAGE) sender.sendVarbit(VARBIT_FAIRY_GODFATHER_CHECK, zanaris);
     const positions = stage >= STAGE_HAS_RECIPE && stage < STAGE_COMPLETE ? natureItemPositions(player) : [];

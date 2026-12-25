@@ -23,7 +23,8 @@
  *   73 gorak claw powder added (2398),
  *   75 the potion was poured on the Fairy Queen (2415),
  *   80 the Queen is awake (2419; the 2971 multinpc stands her up),
- *   90 complete (2532; cache DB row 47 column 19 requires >= 90).
+ *   90 complete (2532; cache DB row 47 column 19 requires >= 90),
+ *  100 the first fairy ring trip after that (df2bbb33 t1283).
  *
  * Sibling varbits written alongside the stage (all in varp 810 unless noted):
  * 2327 fairynuff_cert_taken, 2328 fairyring_use, 2329 fairyring_permission,
@@ -126,6 +127,11 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const STAGE_POTION_USED = 75;
   const STAGE_QUEEN_AWAKE = 80;
   const STAGE_COMPLETE = 90;
+  /** The first ring trip after the quest (df2bbb33 t1283). Of 200 finished accounts at login, 197 have it and three are at 90. */
+  const STAGE_RINGS_USED = 100;
+  /** The stages live writes after the varbits that go with them (31ae2e18 t8823, t9543, t9744, t10095); the others come first. */
+  const VARBITS_FIRST = new Set([STAGE_WAITING, STAGE_INVESTIGATING, STAGE_GROTTO_SEEN, STAGE_PERMISSION]);
+  const CHEF_SEEN = 2; // 2337 as her answer shows (31ae2e18 t9800)
 
   const NUFFS_CERTIFICATE_ITEM_ID = ItemIdentifiers.NUFFS_CERTIFICATE; // 9025
   const BROKEN_GLASS_ITEM_ID = ItemIdentifiers.BROKEN_GLASS_2; // 1469, the shelves' box (323)
@@ -272,6 +278,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   const STAR_PLANE_ZONE = { minX: 2060, maxX: 2098, minY: 4806, maxY: 4862, levels: [0] };
   const GORAK_PLANE_ZONE = { minX: 3009, maxX: 3072, minY: 5312, maxY: 5380, levels: [0] };
+  const GORAK_PLANE_CODE = "DIR";
   const HIDEOUT_SEQUENCE = ["AIR", "DLR", "DJQ", "AJS"];
   // Cache loc 29495 is 1x1 here; ordinary DB89 destinations likewise match its anchor (846).
   const HIDEOUT_RING = new Location(2328, 4426, 0);
@@ -314,6 +321,18 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     const step = hideoutSequence.get(player) ?? 0;
     const next = code === HIDEOUT_SEQUENCE[step] ? step + 1 : code === HIDEOUT_SEQUENCE[0] ? 1 : 0;
     hideoutSequence.set(player, next < HIDEOUT_SEQUENCE.length ? next : 0);
+  }
+
+  /**
+   * A ring trip setting off, four ticks before it lands: the way to the Goraks sets 2331 (e4097f31 t5661, landing at t5665),
+   * and the first trip after the quest its last stage (df2bbb33 t1283).
+   */
+  function ringTripStarts({ player, code }) {
+    const stage = quest.getStage(player);
+    if (stage === STAGE_COMPLETE) quest.setStage(player, STAGE_RINGS_USED);
+    if (code !== GORAK_PLANE_CODE || stage < STAGE_HANDED_OVER || stage >= STAGE_COMPLETE) return;
+    setPlane(player, PLANE_GORAK);
+    syncProgress(player);
   }
 
   /** The travel log reads the same per-player prefix as destination resolution, without changing it. */
@@ -382,6 +401,8 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function advance(player, value) {
     if (quest.getStage(player) < value && !quest.isComplete(player)) {
+      // The certificate comes up on the wall (2327) only after the start (t9543).
+      if (VARBITS_FIRST.has(value)) syncProgress(player, value, { wall: value !== STAGE_INVESTIGATING });
       quest.setStage(player, value);
       syncProgress(player);
     }
@@ -394,25 +415,24 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   }
 
   /** Re-sends every sibling varbit in varp 810 (the quest stage lives in 2326) and FT1's two. */
-  function syncProgress(player) {
+  function syncProgress(player, stage = quest.getStage(player), { wall = true } = {}) {
     const sender = player.getPacketSender();
-    const stage = quest.getStage(player);
-    const complete = stage >= STAGE_COMPLETE;
-    sender.sendVarbit(VARBIT_CERT_TAKEN, stage < STAGE_INVESTIGATING ? 0 : flag(player, CERT_TAKEN_ATTRIBUTE) ? 2 : 1);
+    if (stage >= STAGE_INVESTIGATING) sender.sendVarbit(VARBIT_FAIRY_QUEEN_FT1, 2);
+    // Fairy Nuff has left her grotto for good: 1 after the quest too (what every finished account's login has).
+    sender.sendVarbit(VARBIT_NUFF_VISIBLE, stage >= STAGE_INVESTIGATING ? 1 : 0);
+    if (wall) sender.sendVarbit(VARBIT_CERT_TAKEN, stage < STAGE_INVESTIGATING ? 0 : flag(player, CERT_TAKEN_ATTRIBUTE) ? 2 : 1);
     sender.sendVarbit(VARBIT_RING_USE, stage >= STAGE_PERMISSION ? 1 : 0);
     sender.sendVarbit(VARBIT_RING_PERMISSION, stage >= STAGE_PERMISSION ? 2 : flag(player, DENIED_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_COSMIC_PLANE, visited(player, PLANE_COSMIC) ? 1 : 0);
     sender.sendVarbit(VARBIT_GORAK_PLANE, visited(player, PLANE_GORAK) ? 1 : 0);
-    sender.sendVarbit(VARBIT_NUFF_VISIBLE, stage >= STAGE_INVESTIGATING && !complete ? 1 : 0);
     sender.sendVarbit(VARBIT_MARTIN_CHAT, stage >= STAGE_WAITING ? 1 : 0);
     sender.sendVarbit(VARBIT_UNIVERSAL_MYSTERY, flag(player, MYSTERY_ATTRIBUTE) ? 1 : 0);
-    sender.sendVarbit(VARBIT_REWARD_GIVEN, complete ? 1 : 0);
+    sender.sendVarbit(VARBIT_REWARD_GIVEN, stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_CERT_EXAMINED, studied(player) ? 1 : 0);
-    sender.sendVarbit(VARBIT_CHEF_CHAT, flag(player, CHEF_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_CHEF_CHAT, flag(player, CHEF_ATTRIBUTE) ? CHEF_SEEN : 0);
     sender.sendVarbit(VARBIT_SIGN_READ, flag(player, SIGN_ATTRIBUTE) ? 4 : 0);
     sender.sendVarbit(VARBIT_TRASHED_PAN, roomPanSeen(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_GORAK_KILLED, flag(player, GORAK_ATTRIBUTE) ? 1 : 0);
-    if (stage >= STAGE_INVESTIGATING) sender.sendVarbit(VARBIT_FAIRY_QUEEN_FT1, 2);
     // The Godfather's spawn (5850) offers Pick-pocket only while 1808 is 2 (1002 -> 1882).
     if (stage >= STAGE_PICKPOCKET && stage < STAGE_HANDED_OVER) sender.sendVarbit(VARBIT_FAIRY_GODFATHER_FT1, 2);
     else if (stage >= STAGE_HANDED_OVER) sender.sendVarbit(VARBIT_FAIRY_GODFATHER_FT1, 1);
@@ -565,6 +585,14 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       };
       return;
     }
+    if (npcId === FAIRY_CHEF_NPC_ID) {
+      if (!text.startsWith("Sorry dearie, no, but I have seen a sign")) return;
+      event.before = () => {
+        player.setAttribute(CHEF_ATTRIBUTE, 1);
+        syncProgress(player);
+      };
+      return;
+    }
     if (FAIRY_GODFATHER_NPC_IDS.has(npcId)) {
       const stage = quest.getStage(player);
       if (stage < STAGE_INVESTIGATING || stage >= STAGE_PERMISSION) return;
@@ -572,7 +600,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       if (text.startsWith("Eet does? Oh, sorry, must-a geeven yous da wrong-a scroll.")) {
         event.before = () => grantFairyRingPermission(player);
       } else if (text.startsWith("Good. Now-a yous talk-a to da co-ordinator.")) {
-        // The Wiki's "Yes, okay." route (not captured): permission once he says so. Ours: on the line.
+        // "Yes, okay.": as this line shows (31ae2e18 t10095).
         event.before = () => grantFairyRingPermission(player);
       }
       return;
@@ -661,14 +689,6 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     if (!ft1Complete(player) || quest.getStage(player) >= STAGE_INVESTIGATING) return;
     advance(player, STAGE_INVESTIGATING);
     player.sendMessage(questStartMessage(player, "Fairytale II - Cure a Queen")); // 77
-  }
-
-  function handleConditionEvent(event) {
-    const { player, stepId } = event;
-    if (stepId === "ucI2OP") {
-      player.setAttribute(CHEF_ATTRIBUTE, 1);
-      syncProgress(player);
-    }
   }
 
   function handleActionEvent(event) {
@@ -1126,7 +1146,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function handleGorakPlaneZoneEnter({ player }) {
     if (!questActive(player)) return;
-    // 2331 goes to 1 on arrival (2094).
+    // The ring sets it as the trip starts; this is for a player who gets there another way.
     if (quest.getStage(player) < STAGE_HANDED_OVER) return;
     setPlane(player, PLANE_GORAK);
     syncProgress(player);
@@ -1206,15 +1226,15 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 2500);
   }
 
-  api.persistAttribute(CERT_TAKEN_ATTRIBUTE);
+  api.persistAttribute(CERT_TAKEN_ATTRIBUTE, 0);
   api.persistAttribute(ROOM_PAN_ATTRIBUTE, false);
-  api.persistAttribute(STUDIED_ATTRIBUTE);
-  api.persistAttribute(DENIED_ATTRIBUTE);
-  api.persistAttribute(PLANES_ATTRIBUTE);
-  api.persistAttribute(CHEF_ATTRIBUTE);
-  api.persistAttribute(SIGN_ATTRIBUTE);
-  api.persistAttribute(MYSTERY_ATTRIBUTE);
-  api.persistAttribute(GORAK_ATTRIBUTE);
+  api.persistAttribute(STUDIED_ATTRIBUTE, 0);
+  api.persistAttribute(DENIED_ATTRIBUTE, 0);
+  api.persistAttribute(PLANES_ATTRIBUTE, 0);
+  api.persistAttribute(CHEF_ATTRIBUTE, 0);
+  api.persistAttribute(SIGN_ATTRIBUTE, 0);
+  api.persistAttribute(MYSTERY_ATTRIBUTE, 0);
+  api.persistAttribute(GORAK_ATTRIBUTE, 0);
   api.persistAttribute(MARTIN_WAIT_ATTRIBUTE, 0);
   api.persistAttribute(MARTIN_TALK_ATTRIBUTE, 0);
   api.persistAttribute(RECAP_DONE_ATTRIBUTE, 0);
@@ -1257,7 +1277,6 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:condition", handleConditionEvent);
   api.onCustomEvent("npc-dialogue:action", handleActionEvent);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", talks.noteLine);
@@ -1265,6 +1284,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onCustomEvent("fairy-rings:access", answerFairyRingAccess);
   api.onCustomEvent("fairy-rings:destination", resolveFairyRingDestination);
   api.onCustomEvent("fairy-rings:hideout-code", answerHideoutCode);
+  api.onCustomEvent("fairy-rings:departing", ringTripStarts);
   api.onCustomEvent("fairy-rings:travelled", recordFairyRingTravel);
   api.onCustomEvent("fairy-rings:invalid", recordFairyRingTravel);
   api.onObjectInteraction("Healing certificate", { Take: handleTakeCertificate });

@@ -31,20 +31,15 @@ const GHOST_WIRE = 1386;
 const MUSEUM_WIRE = 1390;
 const SLUG_MENACE_STAGE = 'quest.the_slug_menace.stage';
 
-// The plugin captures startTranscript at module load. Record variants instead of
-// replaying them; the tests dispatch the transcript actions those variants carry.
+// The plugin plays its talks by "npc-dialogue:start", which nothing answers here. Record the variants instead; the tests
+// dispatch the transcript actions those variants carry.
 const transcripts = [];
 // What a `select` handed back (the plugin's own cut of a variant), last first.
 const selections = [];
-const realStartTranscript = runtime.startTranscript;
-runtime.startTranscript = (_api, _player, _npcId, page, variant, select) => {
+function recordStart({ variant: { page, variant }, select }) {
   transcripts.push(variant);
-  if (typeof select === 'function') {
-    const raw = runtime.loadTranscripts({ core })?.[page]?.variants?.[variant] ?? [];
-    selections.unshift(select(raw));
-  }
-  return true;
-};
+  if (typeof select === 'function') selections.unshift(select(runtime.loadTranscripts({ core })?.[page]?.variants?.[variant] ?? []));
+}
 const MakingHistory = require(QUEST_FILE);
 
 before(async () => {
@@ -253,6 +248,7 @@ function setup() {
     varpId: -1, startedValue: 1, completionValue: 2,
   });
   MakingHistory(api);
+  api.onCustomEvent('npc-dialogue:start', recordStart);
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'making_history');
   return {
     api, quest, restless, priest, spawned, removed, ground, localHooks, queries,
@@ -433,9 +429,11 @@ test('Dron quiz keeps the Wiki menu order with Lunch in Quest Helper slot 2', ()
       player, npcId: N.DRON, npc: { getId: () => N.DRON }, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false,
     });
-    assert.equal(started?.variant, 'talking-to-dron-talking-to-dron-again');
-    const transcript = require('../data/definitions/npc-dialogues.json')['Making History'].variants[started.variant];
-    assert.equal(started.select, undefined, 'canonical quiz needs no runtime repair');
+    assert.deepEqual(started?.variant, { page: 'Making History', variant: 'talking-to-dron-talking-to-dron-again' });
+    const transcript = require('../data/definitions/npc-dialogues.json')['Making History'].variants[started.variant.variant];
+    const selected = started.select(transcript);
+    assert.equal(selected.at(-1).type, 'play', 'only the scoped finish follows the quiz');
+    assert.deepEqual(selected.slice(0, -1), transcript, 'canonical quiz needs no runtime repair');
     const findMenu = steps => {
       for (const step of steps ?? []) {
         if (step.type === 'choice' && step.options?.length === 2 && step.options[0].text === 'Tea' && step.options[1].text === 'Lunch') return step;
@@ -839,7 +837,6 @@ test('the enchanted key is rewarded and can be bought back', () => {
 });
 
 // Restore the shared function after the file's tests have registered the module.
-process.on('exit', () => { runtime.startTranscript = realStartTranscript; });
 
 test('requirements and Jorral ownership use registered public quest queries', () => {
   const ctx = setup();
@@ -907,7 +904,7 @@ test('the real Silver merchant runner preserves cancel, banked-key and full-bag 
     // Live opens with the silver line and its menu, then "Ask about the outpost." leads into the
     // after-quest talk (rsprox capture local 1002311 ticks 492-495).
     const start = player => {
-      const started = realStartTranscript(ctx.api, player, N.SILVER_MERCHANT, 'Silver merchant', 'after-making-history');
+      const started = runtime.startTranscript(ctx.api, player, N.SILVER_MERCHANT, 'Silver merchant', 'after-making-history');
       const manager = player.getDialogueManager();
       for (let n = 0; n < 5 && manager.isActive() && !MultiChatboxPrompt.getPending(player); n++) manager.advance();
       assert.deepEqual(MultiChatboxPrompt.getPending(player)?.options, ['Yes please.', 'Ask about the outpost.', 'No thank you.']);
@@ -992,7 +989,8 @@ test('Jorral takes the journal, Dron\'s story and the scroll in one talk, then t
     assert.deepEqual(head.slice(0, 4), ['Hi there.', "How's it going?", 'I found a journal!', "Good work. Let's see what it says."]);
     assert.equal(head.filter((text) => text === 'Hi there.').length, 1, 'one greeting for every hand-in');
     assert.ok(head.indexOf('Interesting.') < head.indexOf("I've talked to the warrior."));
-    assert.equal(head.at(-1), 'Well...', 'the talk pauses for the fade after "Well..."');
+    // The talk waits for the black screen after "Well..." (making-history-parity.test.cjs) and goes on.
+    assert.ok(head.indexOf('Well...') < head.indexOf("I have been in contact with the ghost you suggested, and I've recovered this:"));
 
     // Without Dron's story the scroll follows the journal and the whole story ends the talk.
     const both = playerFixture(inventoryFixture(new Map([[I.JOURNAL_4, 1], [I.SCROLL, 1]])));

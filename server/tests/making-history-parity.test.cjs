@@ -1,0 +1,400 @@
+// Run after `yarn build`: node --test tests/making-history-parity.test.cjs
+//
+// Making History against the public normal-world recordings on rsprox.com, cited by their first eight characters:
+// docs/quests/making-history/README.md has the table of them.
+// Real Player, PlayerSession and ClientConnection, plugins, cache and map: clicks are packets, ticks are World.process's.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const h = require("./quest-capture-harness.cjs");
+
+const JORRAL = [3490, [2437, 3347]], ERIN = [8722, [2658, 3316]], BLANIN = [3496, [2674, 3670]], DRON = [3495, [2656, 3698]];
+const DROALAK = [6128, [3658, 3470]], MELINA = [6127, [3671, 3481]], LATHAS = [9228, [2578, 3293, 1]];
+const DIG_TILE = [2442, 3140, 0], FAR = [3222, 3218, 0];
+const TRADER = "quest.making_history.trader", GHOST = "quest.making_history.ghost", WARR = "quest.making_history.warr", BITS = "quest.making_history.bits";
+const STARTED = 1, COMPLETE = 2;
+const JOURNAL_GIVEN = 1, SCROLL_GIVEN = 2, DRON_TOLD = 4, FULL_STORY = 8, KING_SEEN = 16, LETTER_GIVEN = 64;
+const ALL_TOLD = { [TRADER]: 3, [GHOST]: 3, [WARR]: 2, [BITS]: JOURNAL_GIVEN | SCROLL_GIVEN | DRON_TOLD };
+const WITH_LETTER = { ...ALL_TOLD, [BITS]: ALL_TOLD[BITS] | FULL_STORY | LETTER_GIVEN };
+const WITH_REPLY = { ...ALL_TOLD, [BITS]: WITH_LETTER[BITS] | KING_SEEN };
+const MESSAGEBOX = 229, FADE = 174, BANK = 12, CREATION_MENU = 270;
+
+const menuOpens = new WeakMap();
+let I;
+before(async () => {
+  h.key = "making_history";
+  await h.setup([[2437, 3347], [2658, 3316], [2442, 3140], [2674, 3670], [2656, 3698], [3658, 3470], [3671, 3481], [2578, 3293], [3222, 3218]],
+    { definitions: true });
+  I = h.core.ItemIdentifiers;
+  h.PM.createApi("HistoryOpens").onCustomEvent("interface:opened", ({ player, groupId }) => {
+    if (groupId === CREATION_MENU) menuOpens.set(player, (menuOpens.get(player) ?? 0) + 1);
+  });
+});
+after(() => h.teardown());
+
+const count = (f, id) => f.player.getInventory().getAmount(id);
+const slotOf = (f, id) => f.player.getInventory().getSlotForItemId(id);
+const give = (f, id, amount = 1) => f.player.getInventory().add(new h.core.Item(id, amount), false);
+const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
+const beside = ([, [x, y, z = 0]]) => [x, y - 1, z];
+/** Game messages; the music tracks of the places the tests move a player through aside. */
+const texts = (f) => f.messages.filter((m) => m.type === undefined).map((m) => String(m.text))
+  .filter((text) => !text.startsWith("You have unlocked a new music track"));
+const clear = (f) => { f.calls.length = 0; f.messages.length = 0; f.animations.length = 0; };
+const varbits = (f, id) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id).map((c) => c.args[1]);
+
+function actor(t, { at, stage = STARTED, attributes = {}, items = [], ghostspeak = true } = {}) {
+  const f = h.actor(t, { at, stage, done: ["priest_in_peril", "the_restless_ghost"], attributes, amulet: ghostspeak });
+  for (const name of items) give(f, I[name]);
+  h.tick(f);
+  clear(f);
+  return f;
+}
+
+const dig = async (f) => {
+  await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: slotOf(f, I.SPADE), itemId: I.SPADE, option: "Dig" }]);
+  for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+};
+const feel = async (f) => {
+  const from = f.messages.length;
+  await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: slotOf(f, I.ENCHANTED_KEY), itemId: I.ENCHANTED_KEY, option: "Feel" }]);
+  h.tick(f);
+  return f.messages.slice(from).map((m) => m.text);
+};
+const useOn = async (f, a, b) => {
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: slotOf(f, a), itemId: a, target: { kind: "inventory", slot: slotOf(f, b), id: b } }]);
+  h.tick(f);
+};
+
+/** Starts a scene's talk or box and continues it (answering menus with `picks`) until `at` shows. */
+async function until(f, start, at, picks = []) {
+  const queue = [...picks];
+  await start(f);
+  for (let i = 0; i < 160; i++) {
+    const line = h.shown(f);
+    if (line?.text.includes(at)) return;
+    if (!line || !line.text) h.tick(f); // a black screen, or the tour's empty box
+    else if (line.who === "menu") await h.choose(f, queue.shift());
+    else await h.continueLine(f);
+  }
+  assert.fail(`"${at}" never came; said ${JSON.stringify(f.said.slice(-3))}`);
+}
+const talkTo = (who) => (f) => h.talk(f, h.spawn(f, ...who));
+const goOn = (f, pick) => (pick ? h.choose(f, pick) : h.continueLine(f));
+
+// --- A talk or box its player has left ----------------------------------------------------------------
+
+const START_PICKS = ["Tell me more."];
+const QUIZ = ["I'm after important answers.", "Why, you're the famous warrior Dron!", "An iron mace", "Breakfast", "Lunch", "Bunnies", "Red", "36", "8",
+  "Fifth and Fourth", "North East side of town", "Blanin", "Fluffy", "12, but what does that have to do with anything?"];
+/** Every step that changes something: its set-up, how it starts, the line or menu it hangs on, the picks before, and the menu's answer. */
+const STEPS = {
+  "the start": [{ at: beside(JORRAL), stage: 0 }, talkTo(JORRAL), "Yes.|No.", START_PICKS, "Yes."],
+  "Erin's key": [{ at: beside(ERIN) }, talkTo(ERIN), "Why not. I can't use it anyway.", ["Ask about the outpost."]],
+  "the dig": [{ at: DIG_TILE, attributes: { [TRADER]: 1 }, items: ["SPADE", "ENCHANTED_KEY"] }, dig, "You use the spade and find a chest."],
+  "the chest": [{ at: DIG_TILE, attributes: { [TRADER]: 2 }, items: ["ENCHANTED_KEY", "CHEST"] }, (f) => useOn(f, I.ENCHANTED_KEY, I.CHEST), "You look in the chest"],
+  "Blanin": [{ at: beside(BLANIN) }, talkTo(BLANIN), "I know this sounds strange"],
+  "Dron": [{ at: beside(DRON), attributes: { [WARR]: 1 } }, talkTo(DRON), "You would.", QUIZ],
+  "Droalak's errand": [{ at: beside(DROALAK) }, talkTo(DROALAK), "OK, well perhaps you could give her"],
+  "Melina's amulet": [{ at: beside(MELINA), attributes: { [GHOST]: 1 }, items: ["SAPPHIRE_AMULET"] }, talkTo(MELINA), "Goodbye."],
+  "Droalak's scroll": [{ at: beside(DROALAK), attributes: { [GHOST]: 2 } }, talkTo(DROALAK), "Of course. Let me know if it was of any use"],
+  "the journal": [{ at: beside(JORRAL), attributes: { [TRADER]: 3 }, items: ["JOURNAL_4"] }, talkTo(JORRAL), "Interesting."],
+  "Dron's story": [{ at: beside(JORRAL), attributes: { [WARR]: 2 } }, talkTo(JORRAL), "It seems you're lucky"],
+  "the scroll": [{ at: beside(JORRAL), attributes: { [GHOST]: 3 }, items: ["SCROLL"] }, talkTo(JORRAL), "Very interesting. So there was"],
+  "the letter": [{ at: beside(JORRAL), attributes: ALL_TOLD }, talkTo(JORRAL), "You've got that right!"],
+  "the King's reply": [{ at: beside(LATHAS), attributes: WITH_LETTER, items: ["LETTER_4"] }, talkTo(LATHAS), "Very well, I will comply", ["Talk about the outpost."]],
+  "the finale": [{ at: beside(JORRAL), attributes: WITH_REPLY, items: ["LETTER_5"] }, talkTo(JORRAL), "Take a look at the artefacts"],
+};
+async function reach(t, name) {
+  const [setup, start, at, picks] = STEPS[name];
+  const f = actor(t, setup);
+  await until(f, start, at, picks);
+  clear(f);
+  return f;
+}
+
+/** What the ways out bring, and the amulet a death takes off. */
+const SUPPLIES = () => new Set([I.LAW_RUNE, I.AIR_RUNE, I.FIRE_RUNE, I.VARROCK_TELEPORT, I.GHOSTSPEAK_AMULET]);
+/** What the quest keeps of the player. */
+const kept = (f) => ({
+  stage: h.stage(f),
+  attributes: [TRADER, GHOST, WARR, BITS].map((key) => f.player.getAttribute(key) ?? 0),
+  pack: f.player.getInventory().getItems().filter((item) => item?.getId() > 0 && !SUPPLIES().has(item.getId())).map((item) => `${item.getId()}x${item.getAmount()}`).sort(),
+  xp: [h.core.Skill.PRAYER, h.core.Skill.CRAFTING].map((skill) => f.player.getSkillManager().getExperience(skill)),
+});
+/** What takes a player out of a talk; the spell and the tablet by their clicks. */
+const WAYS_OUT = {
+  "moved away": (f) => f.player.moveTo(new h.core.Location(...FAR)),
+  dead: (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "in a forced move": (f) => {
+    const { ForceMovement, Location } = h.core;
+    h.core.TaskManager.submit(new h.core.ForceMovementTask(f.player, 2,
+      new ForceMovement(f.player.getLocation().clone(), new Location(1, 0), 0, 60, 1, 819)));
+  },
+  "casting a teleport": async (f) => {
+    for (const [id, amount] of [[I.LAW_RUNE, 1], [I.AIR_RUNE, 3], [I.FIRE_RUNE, 1]]) give(f, id, amount);
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.MAGIC, 70);
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.MAGIC, 70, false);
+    await f.connection.dispatch([{ type: "widget_action", widgetId: (218 << 16) | 26, groupId: 218, childId: 26, buttonNum: 1 }]);
+    f.connection.processTurnPackets();
+    assert.equal(f.player.isTeleportingReturn(), true, "the cast has begun");
+  },
+  "breaking a teleport tablet": async (f) => {
+    give(f, I.VARROCK_TELEPORT);
+    await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: slotOf(f, I.VARROCK_TELEPORT), itemId: I.VARROCK_TELEPORT, option: "Break" }]);
+    f.connection.processTurnPackets();
+    assert.equal(f.player.isTeleportingReturn(), true, "the tablet is broken");
+  },
+  "logged out": (f) => {
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    f.player.setRegistered(false);
+  },
+};
+for (const name of Object.keys(STEPS)) {
+  test(`a talk left behind: ${name}`, async (t) => {
+    const pick = STEPS[name][4];
+    const f = await reach(t, name);
+    const was = kept(f);
+    await goOn(f, pick);
+    assert.notDeepEqual(kept(f), was, "the step changes something for a player who is there");
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      const g = await reach(t, name);
+      const before = kept(g);
+      await leave(g);
+      if (h.shown(g)) await goOn(g, pick);
+      h.ticks(g, 2);
+      assert.deepEqual(kept(g), before, way);
+      assert.equal(h.shown(g), null, `${way}: no line, box or menu comes after it`);
+    }
+  });
+}
+
+/** Another feature's lone box, sent as features send one: over whatever is up, with nothing closed first. */
+const otherBox = (f) => h.core.StatementDialogue.send(f.player, "Another feature's box.");
+/** The client's answer to the box or menu that is up now, on the tick it is given. */
+function answerNow(f, pick) {
+  const group = chatbox(f);
+  const packet = pick
+    ? { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: h.MultiChatboxPrompt.getPending(f.player).options.indexOf(pick) + 1 }
+    : { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : 4), childIndex: -1 };
+  return () => f.connection.dispatch([packet], true);
+}
+const MAIN_MODAL = (161 << 16) | 16, CHAT_MODAL = (162 << 16) | 568;
+const mounted = (f, target) => f.player.getPacketSender().getSubInterfaceAt(target)?.groupId;
+/** Windows other features open over a talk, by the calls they open them with: how, and whether it is still there. */
+const WINDOWS = {
+  "the bank": [(f) => f.player.getBank(0).open(), (f) => f.player.getInterfaceId() === BANK && mounted(f, MAIN_MODAL) === BANK],
+  "a floater modal": [(f) => f.player.getPacketSender().sendSubInterface((161 << 16) | 18, 259, 0),
+    (f) => mounted(f, (161 << 16) | 18) === 259 && chatbox(f) < 0],
+  "a main modal": [(f) => f.player.getPacketSender().sendSubInterface(MAIN_MODAL, 259, 0), (f) => mounted(f, MAIN_MODAL) === 259],
+  "a creation menu": [(f) => f.player.getPacketSender().sendCreationMenu(new h.core.CreationMenu("How many?", [I.BRONZE_DAGGER], { execute() {} })),
+    (f) => mounted(f, CHAT_MODAL) === CREATION_MENU && f.player.getCreationMenu() !== null],
+  "an amount prompt": [(f) => {
+    f.player.setEnteredAmountAction({ execute() {} });
+    f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+  }, (f) => f.player.getEnteredAmountAction() !== null],
+  "a name prompt": [(f) => {
+    f.player.setEnteredSyntaxAction({ execute() {} });
+    f.player.getPacketSender().sendEnterInputPrompt("What name?");
+  }, (f) => f.player.getEnteredSyntaxAction() !== null],
+};
+for (const name of Object.keys(STEPS)) {
+  test(`another feature's box or window over a talk: ${name}`, async (t) => {
+    const pick = STEPS[name][4];
+    for (const sameTick of [true, false]) {
+      const f = await reach(t, name), was = kept(f), answer = answerNow(f, pick);
+      otherBox(f);
+      if (sameTick) await answer();
+      h.ticks(f, 8);
+      assert.deepEqual(kept(f), was, `a lone box, ${sameTick ? "with the talk's own Continue on the same tick" : "left up"}`);
+      if (!sameTick) assert.equal(chatbox(f), MESSAGEBOX, "the other box is left up");
+    }
+    for (const [what, [open, isOpen]] of Object.entries(WINDOWS)) {
+      const f = await reach(t, name), was = kept(f);
+      open(f);
+      if (what === "a creation menu") assert.equal(menuOpens.get(f.player), 1);
+      assert.ok(isOpen(f), `${what} opens`);
+      h.ticks(f, 8);
+      assert.ok(isOpen(f), `${what} stays open`);
+      assert.equal(h.shown(f), null, `${what}: the talk is over`);
+      assert.deepEqual(kept(f), was, what);
+    }
+  });
+}
+
+for (const group of [229, 231, 217, 193]) {
+  test(`a replacement ${group} continues immediately, after a tick or after a move`, async (t) => {
+    for (const when of ["now", "tick", "move"]) {
+      for (const box of [217, 231, 229]) {
+        const f = box === 229 ? await reach(t, "the dig") : actor(t, { at: beside(JORRAL), stage: 0 });
+        if (box !== 229) await talkTo(JORRAL)(f);
+        if (box === 231) await h.continueLine(f);
+        assert.equal(chatbox(f), box);
+        const was = kept(f);
+        if (group === 229) otherBox(f);
+        if (group === 231) new h.core.NpcDialogue(0, 306, "Another NPC.").send(f.player);
+        if (group === 217) new h.core.PlayerDialogue(0, "Another line.").send(f.player);
+        if (group === 193) new h.core.ItemStatementDialogue(0, I.BUCKET, "A bucket.").send(f.player);
+        if (when === "move") WAYS_OUT["moved away"](f);
+        if (when === "tick") h.tick(f);
+        assert.equal(chatbox(f), group);
+        const child = { 229: 4, 231: 5, 217: 5, 193: 0 }[group];
+        await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: group === 193 ? 0 : -1 }], true);
+        assert.equal(chatbox(f), -1);
+        assert.deepEqual(kept(f), was);
+      }
+    }
+  });
+}
+
+for (const amount of [true, false]) {
+  test(`a same-tick ${amount ? "amount" : "name"} answer ends Jorral's talk`, async (t) => {
+    const f = actor(t, { at: beside(JORRAL), stage: 0 });
+    await talkTo(JORRAL)(f);
+    const answers = [], action = { execute: (...args) => answers.push(args.at(-1)) };
+    if (amount) {
+      f.player.setEnteredAmountAction(action);
+      f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      f.player.getPacketSender().sendEnterInputPrompt("What name?");
+    }
+    await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "abc" }], true);
+    assert.deepEqual(answers, [amount ? 5 : "abc"]);
+    assert.equal(chatbox(f), -1);
+  });
+}
+
+test("a normal last box closes only its own talk", async (t) => {
+  const f = await reach(t, "Blanin"), floater = (161 << 16) | 18;
+  f.player.getPacketSender().sendSubInterface(floater, 259, 1);
+  clear(f);
+  await h.continueLine(f);
+  assert.equal(chatbox(f), -1);
+  assert.equal(mounted(f, floater), 259);
+  assert.ok(!f.calls.some((c) => c.name === "sendInterfaceRemoval"));
+});
+
+test("King Lathas: Talk about something else closes only the menu", async (t) => {
+  const f = actor(t, { at: beside(LATHAS), attributes: WITH_LETTER, items: ["LETTER_4"] });
+  const pick = "Talk about something else.", floater = (161 << 16) | 18;
+  await until(f, talkTo(LATHAS), pick);
+  f.player.getPacketSender().sendSubInterface(floater, 259, 1);
+  clear(f);
+  await h.choose(f, pick);
+  assert.equal(chatbox(f), -1);
+  assert.ok(!f.calls.some((c) => c.name === "sendInterfaceRemoval"));
+  assert.equal(mounted(f, floater), 259);
+});
+
+test("the Silver merchant yields to the Song of the Elves tax talk", async (t) => {
+  const f = actor(t, { at: beside(ERIN), stage: COMPLETE });
+  h.quest("song_of_the_elves").setStage(f.player, 50);
+  await talkTo(ERIN)(f);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /new taxes/);
+});
+
+// --- Scenes that hold the player ------------------------------------------------------------------------
+
+const VARBIT_CUTSCENE = 542, VARBIT_MINIMAP = 6719, VARBIT_MUSEUM = 1390;
+const fadeUp = (f) => f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1)?.groupId === FADE;
+const isHeld = (f) => f.player.getMovementQueue().isMovementBlocked();
+/** Each scene: the line it follows, how long it lasts, the line that comes after it, and the ticks to leave it on. */
+const SCENES = {
+  "the tour of the outpost": [{ at: beside(JORRAL), stage: 0 }, "That's what I like to hear.", START_PICKS, 57, "If all goes well, I hope", [0, 1, 10, 56]],
+  "the black screen in Dron's story": [{ at: beside(JORRAL), attributes: { [WARR]: 2 } }, "Well...", [], 6, "And then I asked him", [0, 2, 4]],
+  "the black screen in the finale": [{ at: beside(JORRAL), attributes: WITH_REPLY, items: ["LETTER_5"] }, "I can now continue with my plans", [], 6, "Take a look at the artefacts", [0, 2, 4]],
+};
+async function enter(t, name, ticks = 0) {
+  const [setup, at, picks] = SCENES[name];
+  const f = actor(t, setup);
+  await until(f, talkTo(JORRAL), at, picks);
+  await h.continueLine(f);
+  h.ticks(f, ticks);
+  assert.ok(isHeld(f), `${name} holds the player`);
+  return f;
+}
+for (const name of Object.keys(SCENES)) {
+  test(`${name}: a creation menu opens once and ends the scene`, async (t) => {
+    const f = await enter(t, name, 2);
+    const [open, up] = WINDOWS["a creation menu"];
+    open(f);
+    h.ticks(f, 60);
+    assert.deepEqual([menuOpens.get(f.player), up(f), isHeld(f), fadeUp(f)], [1, true, false, false]);
+  });
+}
+for (const type of ["NORMAL", "TELE_TAB"]) for (const at of [0, 1, 2, 10, 56]) {
+  test(`the tour leaves a ${type} teleport in control at tick ${at}`, async (t) => {
+    const f = await enter(t, "the tour of the outpost", at);
+    h.core.TeleportHandler.teleport(f.player, new h.core.Location(...FAR), h.core.TeleportType[type], false);
+    h.tick(f);
+    assert.equal(f.player.isTeleportingReturn(), true);
+    for (let n = 0; n < 10 && f.player.isTeleportingReturn(); n++) {
+      assert.ok(isHeld(f));
+      assert.equal(f.player.isUntargetable(), true);
+      h.tick(f);
+    }
+    assert.equal(f.player.isTeleportingReturn(), false);
+    assert.equal(f.player.isUntargetable(), false);
+    assert.equal(isHeld(f), false);
+    assert.equal(fadeUp(f), false);
+  });
+}
+const send = (f, packet) => f.connection.dispatch([packet]);
+/** Clicks that would close the talk's chat. */
+const HELD_CLICKS = {
+  Escape: (f) => send(f, { type: "interface_close" }),
+  "the run orb": (f) => send(f, { type: "varp_transmit", varpId: 173, value: f.player.isRunningReturn() ? 0 : 1 }),
+  "an emote": (f) => send(f, { type: "widget_action", widgetId: (216 << 16) | 2, groupId: 216, childId: 2, slot: 1, buttonNum: 1 }),
+  "a spell": (f) => send(f, { type: "widget_action", widgetId: (218 << 16) | 26, groupId: 218, childId: 26, buttonNum: 1 }),
+  "a walk": (f) => send(f, { type: "move", x: f.player.getLocation().getX() - 1, y: f.player.getLocation().getY() }),
+};
+for (const [name, [, , , length, next, ticks]] of Object.entries(SCENES)) {
+  test(`${name}: held for ${length} ticks whatever is clicked, then the talk goes on`, async (t) => {
+    const f = await enter(t, name), from = f.tick, tile = f.player.getLocation().clone();
+    for (const click of Object.values(HELD_CLICKS)) {
+      await click(f);
+      h.tick(f);
+    }
+    while (!h.shown(f)?.text && f.tick - from < length + 5) h.tick(f);
+    assert.ok(h.shown(f)?.text.includes(next), "the next line");
+    assert.equal(f.tick - from, length);
+    assert.equal(isHeld(f), false);
+    assert.ok(tile.equals(f.player.getLocation()), "nothing moved them");
+  });
+  test(`${name}: every way out of it lets the player go, and nothing of it comes after`, async (t) => {
+    // Its tabs closed, the tour leaves no spell or tablet to click.
+    const ways = Object.entries(WAYS_OUT).filter(([way]) => !/teleport/.test(way) || length < 57);
+    for (const at of ticks) {
+      for (const [way, leave] of ways) {
+        const f = await enter(t, name, at), before = kept(f);
+        if (/teleport/.test(way)) {
+          // Clicks are held; one cast from a command or a trap isn't.
+          h.core.TeleportHandler.teleport(f.player, new h.core.Location(...FAR), h.core.TeleportType.NORMAL, false);
+        } else await leave(f);
+        clear(f);
+        h.ticks(f, 1);
+        assert.equal(h.shown(f), null, `${way} at ${at}`);
+        h.ticks(f, length + 3);
+        assert.deepEqual(kept(f), before, `${way} at ${at}`);
+        assert.equal(h.shown(f), null, `${way} at ${at}: no line after it`);
+        if (way === "logged out") continue;
+        assert.equal(isHeld(f), false, `${way} at ${at}: free to walk`);
+        assert.equal(fadeUp(f), false, `${way} at ${at}: no black screen left up`);
+        const sender = f.player.getPacketSender();
+        assert.deepEqual([sender.getVarbit(VARBIT_CUTSCENE), sender.getVarbit(VARBIT_MINIMAP)], [0, 0], `${way} at ${at}`);
+        assert.deepEqual(varbits(f, VARBIT_MUSEUM).filter(Boolean), [], `${way} at ${at}: the museum doesn't open after it`);
+      }
+    }
+  });
+  test(`${name}: another feature's box over it ends it and stays up`, async (t) => {
+    for (const at of ticks) {
+      const f = await enter(t, name, at), before = kept(f);
+      otherBox(f);
+      h.ticks(f, length + 3);
+      assert.equal(chatbox(f), MESSAGEBOX, `at ${at}`);
+      assert.deepEqual([kept(f), h.shown(f), isHeld(f), fadeUp(f)], [before, null, false, false], `at ${at}`);
+    }
+  });
+}

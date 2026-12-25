@@ -331,7 +331,7 @@ function createBlastMethod() {
       // The hit's own damage, not the roll: a target the blast can't hurt has made it a 0.
       const dealt = Math.min(hit.getTotalDamage(), Math.max(0, target.getHitpoints()));
       if (dealt > 0) {
-        player.getSkillManager().addExperience(Skill.DEFENCE, dealt * DEFENCE_XP_PER_DAMAGE);
+        core.CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, dealt * DEFENCE_XP_PER_DAMAGE);
       }
       return [hit];
     }

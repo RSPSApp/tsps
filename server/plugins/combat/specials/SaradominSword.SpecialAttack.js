@@ -17,9 +17,8 @@ function buildSpecial(core) {
       const attacker = hit.getAttacker();
       const damage = hit.getTotalDamage();
       if (attacker.isPlayer() && damage > 0) {
-        const skills = attacker.getAsPlayer().getSkillManager();
-        skills.addExperience(Skill.MAGIC, damage * 2, true);
-        skills.addExperience(Skill.HITPOINTS, damage * 4 / 3, true);
+        CombatFactory.awardCombatExperience(attacker.getAsPlayer(), hit.getTarget(), Skill.MAGIC, damage * 2);
+        CombatFactory.awardCombatExperience(attacker.getAsPlayer(), hit.getTarget(), Skill.HITPOINTS, damage * 4 / 3);
       }
     }
   }

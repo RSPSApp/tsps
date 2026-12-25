@@ -398,3 +398,52 @@ for (const [name, [, , , length, next, ticks]] of Object.entries(SCENES)) {
     }
   });
 }
+
+// --- Chat heads -------------------------------------------------------------------------------------------
+
+const RECORDED_HEADS = require("./data/making-history-recorded-heads.json");
+/** Together these reach every recorded line: who, their set-up and the menu answers. */
+const TALKS = [
+  [JORRAL, { stage: 0 }, ["Tell me more.", "Yes."]],
+  [ERIN, {}, ["Ask about the outpost."]],
+  [BLANIN, {}, []],
+  [DRON, { attributes: { [WARR]: 1 } }, QUIZ],
+  [DROALAK, {}, []],
+  [MELINA, { attributes: { [GHOST]: 1 }, items: ["SAPPHIRE_AMULET"] }, []],
+  [DROALAK, { attributes: { [GHOST]: 2 } }, []],
+  [JORRAL, { attributes: { [TRADER]: 3, [GHOST]: 3, [WARR]: 2 }, items: ["JOURNAL_4", "SCROLL"] }, []],
+  [LATHAS, { attributes: WITH_LETTER, items: ["LETTER_4"] }, ["Talk about the outpost."]],
+  [JORRAL, { attributes: WITH_REPLY, items: ["LETTER_5"] }, []],
+];
+test("577cff7c, 98a0c03b, d189294a, d36f2685, 093cf5f9, 08cdf3ea: every recorded line has its recorded head", async (t) => {
+  const left = new Set(Object.keys(RECORDED_HEADS));
+  for (const [who, setup, picks] of TALKS) {
+    const f = actor(t, { at: beside(who), ...setup }), queue = [...picks], sender = f.player.getPacketSender();
+    let head = null, npcHead = null, words = null;
+    const watched = (name, note) => {
+      const original = sender[name].bind(sender);
+      sender[name] = (...args) => { note(...args); return original(...args); };
+    };
+    watched("sendInterfaceAnimation", (uid, animation) => { if ([231, 217].includes(uid >>> 16)) head = animation; });
+    watched("sendNpcHeadOnInterface", (npcId) => { npcHead = npcId; });
+    watched("sendString", (text, uid) => { if ([231, 217].includes(uid >>> 16) && (uid & 0xffff) === 6) words = text; });
+    await h.talk(f, h.spawn(f, ...who));
+    for (let i = 0; i < 160; i++) {
+      const line = h.shown(f);
+      if (line?.who === "menu") {
+        if (!queue.length) break;
+        await h.choose(f, queue.shift());
+        continue;
+      }
+      if (!line || !line.text) { h.tick(f); continue; }
+      const player = line.who === "PLAYER", key = `${player ? "player" : npcHead}|${line.text}`;
+      if (line.who !== "StatementDialogue") {
+        assert.equal(head, RECORDED_HEADS[key], key);
+        left.delete(key);
+      }
+      if (line.text.startsWith("That's what I like")) assert.equal(words, "That's what I like to hear.<br>Let me tell you about the outpost...");
+      await h.continueLine(f);
+    }
+  }
+  assert.deepEqual([...left], [], "recorded lines no talk came to");
+});

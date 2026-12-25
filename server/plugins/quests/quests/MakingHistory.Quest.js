@@ -65,6 +65,7 @@ module.exports = function registerMakingHistoryQuest(api) {
   const { Equipment, Item, ItemIdentifiers, Location, NpcIdentifiers, Skill, World } = api.core;
   const { loadTranscripts, registerQuest, refreshQuestList } = require("../QuestRuntime");
   const createTalks = require("../makinghistory/Talk.MakingHistory");
+  const setHead = require("../makinghistory/ChatHeads.MakingHistory");
 
   const PAGE = "Making History";
   const JORRAL_PAGE = "Jorral";
@@ -1476,6 +1477,7 @@ module.exports = function registerMakingHistoryQuest(api) {
   Talks.listen("npc-dialogue:action", handleAction);
   Talks.listen("npc-dialogue:line", handleDialogueLine);
   Talks.listen("npc-dialogue:line", fillTranscriptBlanks);
+  Talks.listen("npc-dialogue:line", (event) => { if (Talks.ours(event)) setHead(event); });
   Talks.listen("npc-dialogue:choice", handleDialogueChoice);
   Talks.holdAll();
   api.onNpcInteraction(handleNpcInteraction);

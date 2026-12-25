@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-24, the door to the temple's back room lets the player in and out again once it has been entered, so a death to the Enforcer no longer ends the quest there, the painting leads to the chest again after a fight that was left and for a scroll left behind, and back out, and Servius and Attala wait with Galna in Teumo's house (rsprox 3128, ticks 457-471 and 1351-1383). Verified by server/tests/final-dawn-way-back.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-way-back.test.cjs"
-  ]
-}

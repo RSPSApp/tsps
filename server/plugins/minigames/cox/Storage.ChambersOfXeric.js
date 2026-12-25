@@ -41,6 +41,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 
 const INVENTORY = { PRIVATE: 583, SHARED: 582, PLAYER: 93 };
 const COMPONENT = {
@@ -55,9 +56,14 @@ const MOUNT_UNIT = 30107;
 const PLANK = 21036;
 /** Wiki (Kindling): it can't be stored since December 2023. */
 const KINDLING = 20799;
-/** A hammer, Imcando hammer (and off-hand), dragon warhammer and elder maul, ornamented ones too. */
-const HAMMERS = [2347, 25644, 29775, 13576, 26710, 28035, 21003, 27100];
-const BUILD_ANIM = 3676;
+/** human_poh_build and human_poh_build_imcando_hammer: the cache has a build for every hammer the unit takes but Statius's. */
+const BUILD_ANIM = { HAMMER: 3676, IMCANDO_HAMMER: 8912 };
+/**
+ * Besides any hammer (items/Hammers.js), with their builds: the dragon warhammer (human_poh_build_dwh, _dwh_ornament and
+ * _dwh_bh_corrupted), the elder maul (human_poh_build_elder_maul, _elder_maul_ornament) and Statius's warhammer (Wiki, its
+ * Deadman page: "works in place of a regular hammer" here), which shows the plain hammer's build (ours).
+ */
+const HEAVY_HAMMERS = new Map([[13576, 7049], [26710, 9351], [28035, 10046], [21003, 11127], [27100, 11128], [22622, BUILD_ANIM.HAMMER]]);
 const BUILD_MENU = { INTERFACE: 458, CONTENTS: 2, ENTRY_SCRIPT: 7988, LIST_SCRIPT: 1406 };
 
 /** The tiers: their object, menu icon, level, and personal / shared space. Tier 0 is the unbuilt unit. */
@@ -524,9 +530,14 @@ function dismissWarning({ player }) {
 
 // ---------------------------------------------------------------- the units
 
-function hasHammer(player) {
-  const weapon = player.getEquipment().getItems()[Shared.core().Equipment.WEAPON_SLOT]?.getId?.();
-  return HAMMERS.some((id) => player.getInventory().contains(id) || weapon === id);
+/** The build with the player's hammer; undefined without one. Ours: a wielded heavy one shows before what the pack holds. */
+function buildAnimation(player) {
+  const core = Shared.core();
+  const wielded = HEAVY_HAMMERS.get(player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId?.());
+  if (wielded) return wielded;
+  if (holdsImcandoHammer(core, player)) return BUILD_ANIM.IMCANDO_HAMMER;
+  if (holdsHammer(core, player)) return BUILD_ANIM.HAMMER;
+  return HEAVY_HAMMERS.get([...HEAVY_HAMMERS.keys()].find((id) => player.getInventory().contains(id)));
 }
 
 function buildMenuRow(tier, built, planks) {
@@ -535,7 +546,7 @@ function buildMenuRow(tier, built, planks) {
 
 /** The creation menu: one row per tier on its Wiki key, with the planks it takes from here. */
 function openCreation(player, raid) {
-  if (!hasHammer(player)) {
+  if (!buildAnimation(player)) {
     Shared.statement(player, "You need a hammer to build anything here.");
     return;
   }
@@ -597,13 +608,14 @@ function build(player, raid, index) {
     player.sendMessage(`You need at least ${planks} mallignum root planks to build this.`);
     return;
   }
-  if (!hasHammer(player)) {
+  const animation = buildAnimation(player);
+  if (!animation) {
     Shared.statement(player, "You need a hammer to build anything here.");
     return;
   }
   player.getInventory().delete(PLANK, planks);
   player.getSkillManager().addExperiences(Skill.CONSTRUCTION, (index - current) * XP_PER_TIER);
-  player.performAnimation(new Animation(BUILD_ANIM));
+  player.performAnimation(new Animation(animation));
   Shared.sound(player, 938);
   raid.addPoints(player, (index - current) * POINTS_PER_TIER);
   raid.buildingStorage = true;

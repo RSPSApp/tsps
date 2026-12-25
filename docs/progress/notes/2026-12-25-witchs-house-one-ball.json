@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Witch's House",
+  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: one ball a player (rsprox.com 4dfe341f t1037, cc7613ae t18558), from the shed or elsewhere, one in the bank, a grave or Death's Office counted (ours), and none after the quest (Wiki, Ball); with no experiment there, one comes out in the Wiki's words. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WitchsHouse.Quest.js",
+    "server/tests/witchs-house-capture.test.cjs"
+  ]
+}

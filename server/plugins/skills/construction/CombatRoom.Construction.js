@@ -9,6 +9,7 @@ const House = require("./House.Construction");
 // hitpoints, topped up every tick, and never retaliates. Its Upgrade and Remove only refuse
 // until the sand bag is detached (rsprox.net recs 2765, 2767; rev 229).
 const DUMMY_NPCS = { COMBAT_DUMMY: Ids.npc("poh_combat_dummy_npc"), UNDEAD_COMBAT_DUMMY: Ids.npc("poh_combat_dummy_undeadslayer_npc") };
+const DUMMY_NPC_IDS = new Set(Object.values(DUMMY_NPCS));
 const PICK_UP = Ids.seq("human_pickuptable");
 const NO_RETALIATE = "combat:no-retaliate";
 
@@ -74,7 +75,16 @@ function tendDummies(house) {
   }
 }
 
+/**
+ * Wiki (Combat dummy, revision 14913427): "no experience will be granted for hitting it". Ours: nor for the cast, a spell's
+ * base experience or Invocate's.
+ */
+function payNoExperience(award) {
+  if (award.target?.isNpc?.() && DUMMY_NPC_IDS.has(award.target.getId())) award.multiplier = 0;
+}
+
 function attachCombatRoom(api) {
+  api.onCustomEvent("combat:experience", payNoExperience);
   api.onObjectInteraction("Combat dummy", { Attach: attach });
   api.onObjectInteraction("Undead combat dummy", { Attach: attach });
   // The cache names them in colour tags; match the plain names too.

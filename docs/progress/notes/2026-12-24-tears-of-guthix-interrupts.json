@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Tears of Guthix",
-  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: a death or a teleport under way ends the light creature's approach, the pick's swing and the climb before they move the player or give the stone, the dead are carried no further and, logging out, are saved where the respawn puts them, the menu of ways does not take the place of a box opened since the click, and Escape, the run orb, an emote or a side tab does nothing on the way across (no public recording). Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/tears-of-guthix-interrupts.test.cjs"
-  ]
-}

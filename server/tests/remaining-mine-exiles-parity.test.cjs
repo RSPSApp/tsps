@@ -148,7 +148,7 @@ function setup(pluginPath, questKey, options = {}) {
       forceAdd(_player, item) { inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount()); },
     }),
     getEquipment: waterbirth
-      ? () => ({ get: (slot) => ({ getId: () => slot === 3 ? weaponId : -1 }), contains: () => false, getValidItems: () => weaponId > 0 ? [new core.Item(weaponId)] : [] })
+      ? () => ({ get: (slot) => ({ getId: () => slot === 3 ? weaponId : -1 }), contains: () => false, getAmount: (id) => Number(weaponId > 0 && id === weaponId), getValidItems: () => weaponId > 0 ? [new core.Item(weaponId)] : [] })
       : () => ({ get: () => ({ getId: () => -1 }), getAmount: () => 0, getValidItems: () => [] }),
     getBank: () => ({ contains: () => false }), getBanks: () => [],
     ...(waterbirth ? {
@@ -1443,7 +1443,15 @@ test('Fremennik Exiles celebration plays through real NpcDialogues/DialogueManag
 
 const TRIALS = 'quest.fremennik_trials.trials';
 const trial = (h, index) => (h.attrs.get(TRIALS) >>> (index * 3)) & 7;
-const fremennik = () => setup('../plugins/quests/quests/FremennikTrials.Quest', 'fremennik_trials', { waterbirth: true });
+const fremennik = () => {
+  const h = setup('../plugins/quests/quests/FremennikTrials.Quest', 'fremennik_trials', { waterbirth: true });
+  // NpcDialogues, which plays npc-dialogue:start in the server, is not loaded here.
+  h.api.onCustomEvent('npc-dialogue:start', (request) => {
+    const { player, npcId, variant, select } = request;
+    request.handled = runtime.startTranscript(h.api, player, npcId, variant.page, variant.variant, select);
+  });
+  return h;
+};
 // The trials themselves (merchant chain, bouncer door and stage, maze, Peer's house) are covered against the rsprox
 // captures with real packets in tests/fremennik-trials-*.test.cjs (issue 4886).
 const SEER_RIDDLE = 'quest.fremennik_trials.seer_riddle';
@@ -1469,13 +1477,10 @@ test('Fremennik Trials: Olaf can offer his own trial during the merchant errand'
   const variant = h.hooks.variants[0]({ player: h.player, npcId: N.OLAF_THE_BARD_2 });
   assert.match(variant, /finding-the-unique-flower/);
   h.choice(N.OLAF_THE_BARD_2, 'Ask about becoming a Fremennik');
-  assert.equal(h.tasks.length, 1, 'the merchant menu must link to Olaf’s own trial');
-  h.tick(1);
-  assert.ok(h.player.getDialogueManager().getCurrent(), 'the trial transcript opens');
+  assert.ok(h.player.getDialogueManager().getCurrent(), 'the merchant menu must link to Olaf’s own trial');
   h.choice(N.OLAF_THE_BARD_2, 'Yes');
   assert.equal(trial(h, 1), 1);
   h.choice(N.OLAF_THE_BARD_2, 'Ask about becoming a Fremennik');
-  h.tick(1);
   assert.match(h.player.getDialogueManager().getCurrent().getDialogues().values().next().value.getText(), /writing this epic/);
 });
 
@@ -1487,8 +1492,7 @@ test('Fremennik Trials: Askeladden hands out the pet rock during the merchant er
   assert.equal(trial(h, 1), 1);
   assert.match(h.hooks.variants[0]({ player: h.player, npcId: N.ASKELADDEN }), /finding-the-unique-flower/);
   h.choice(N.ASKELADDEN, 'Ask about becoming a Fremennik');
-  assert.equal(h.tasks.length, 1, 'the merchant menu must link to Askeladden’s pet rock talk');
-  h.tick(1);
+  assert.ok(h.player.getDialogueManager().getCurrent(), 'the merchant menu must link to Askeladden’s pet rock talk');
   assert.match(h.player.getDialogueManager().getCurrent().getDialogues().values().next().value.getText(), /golden wool from Lalli/);
 });
 
@@ -1533,7 +1537,10 @@ test('Fremennik Trials: Peer offers and performs his bank spell when talked to a
     getBank: () => ({ contains: () => false, getFreeSlots: () => 800, refreshItems() {} }),
     isSearchingBank: () => false, getCurrentBankTab: () => 0,
   });
-  chain.find((entry) => entry.constructor.name === 'ActionDialogue').send(h.player);
+  // The talk's own check follows the line, and the spell comes after it.
+  const act = (entries) => entries.find((entry) => entry.constructor.name === 'ActionDialogue').send(h.player);
+  act(chain);
+  act([...h.player.getDialogueManager().getCurrent().getDialogues().values()]);
   assert.deepEqual(moved, [I.COINS], 'Yes deposits what the player carries');
 });
 

@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-24, branch fix/camdozaal-pickaxe-barrel: Camdozaal's pickaxe barrel answers in text boxes with the full inventory first: \"You need one free inventory space to take a pickaxe.\" (OSRS Wiki, Transcript:Barrel (Ruins of Camdozaal)). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/camdozaal/Barrels.Camdozaal.js",
-    "server/tests/camdozaal-native.test.cjs"
-  ]
-}

@@ -3,6 +3,9 @@
 const CHARGES_ATTRIBUTE = "camulet:charges";
 const UNLIMITED_ATTRIBUTE = "quest.enakhras_lament.camulet-unlimited";
 const DEFAULT_CHARGES = 4;
+/** enakh_camulet_charge: the charges left, or 7 for unlimited (rsprox.com 545344de, 4304: 4; rsprox.net 3021, 5709: 7). */
+const CHARGES_VARBIT = 1574;
+const UNLIMITED_VALUE = 7;
 const WORN_OPTION_PARAM = 451;
 const FIRST_WORN_OPTION_CLICK = 2;
 
@@ -39,6 +42,11 @@ function unlimited(player) {
 
 function setCharges(player, amount) {
   player.setAttribute(CHARGES_ATTRIBUTE, Math.max(0, amount));
+  sendCharges({ player });
+}
+
+function sendCharges({ player }) {
+  player.getPacketSender().sendVarbit(CHARGES_VARBIT, unlimited(player) ? UNLIMITED_VALUE : charges(player));
 }
 
 function wornOptionName(itemId, clickType) {
@@ -154,6 +162,7 @@ module.exports = {
     core = pluginApi.core;
     api.persistAttribute(CHARGES_ATTRIBUTE, DEFAULT_CHARGES);
     api.onItemAction(onItemAction);
+    api.onCustomEvent("camulet:send-charges", sendCharges); // Enakhra's Lament: this player has had one
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     api.onItemOnItem("Ugthanki dung", "Camulet", rechargeWithDung, { noted: false });
   },

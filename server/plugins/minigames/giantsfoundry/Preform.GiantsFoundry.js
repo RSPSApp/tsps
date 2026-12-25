@@ -276,14 +276,13 @@ function keepPreformWorn(event) {
   event.allow = false;
 }
 
-/** A preform worn outside the cave (an old save) goes back into storage, and so does a lost one. */
+/**
+ * A lost preform goes back into storage, and so does one still worn: a server stop saves the player without the logout
+ * that stores it.
+ */
 function checkLogin({ player }) {
   recoverPreform(player);
-  if (Shared.wornPreform(player) && !Shared.inRoom(player.getLocation())) store(player);
-  else if (Shared.wornPreform(player)) {
-    holdStance(player);
-    openHud(player);
-  }
+  storeOnLeave(player);
 }
 
 module.exports = function attachPreform(api) {

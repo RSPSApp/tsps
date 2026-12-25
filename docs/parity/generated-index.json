@@ -1788,7 +1788,7 @@
       }
     },
     "Quests/The Fremennik Trials": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Fremennik_Trials",
         "revid": 15437795,
@@ -1796,8 +1796,8 @@
         "latestChangeDate": "2021-01-20"
       },
       "publicArchive": {
-        "query": "text:The Fremennik Trials",
-        "totalHits": 3,
+        "query": "varp:347 OR text:The Fremennik Trials",
+        "totalHits": 6,
         "qualifyingHits": 2,
         "newestQualifyingId": "936",
         "newestQualifyingDate": "2025-11-30",

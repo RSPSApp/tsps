@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Clicking the pipe did nothing; only using the lit object on it worked. On live the click makes the player reach (seq 827) a tick after turning to it, and a tick later the object goes with \"You put the lit strange object in the pipe.\" (rsprox.com b1a6e22d t2383-2386, 1ceb8397 t2235-2238). Using the object keeps \"into the pipe.\" with no reach (d6aa7129 t5697, 0a959fc5 t774, 04622a96 t503).",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Reveller.FremennikTrials.js",
+    "server/tests/fremennik-trials-reveller.test.cjs"
+  ]
+}

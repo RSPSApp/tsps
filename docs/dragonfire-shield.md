@@ -25,7 +25,7 @@ shield from 0 to 1. The rsprox.net index has no attempts at these. Cache names f
 | Activate while recharging | `You must let the shield cool down before using it again.` |
 | Next attack while armed | replaces the attack: `sa_attack` 2 -> 0, varbit `dragonfire_shield_recharge` (6539) 0 -> 24, seq 6696, spotanim 1165, area sound 3761 (range 10); projectile 1166 at 80 -> 85 client cycles, heights 120; impact spotanim 1167 delay 85 height 120; area sound 161 at the target, delay 85; one charge used (50 -> 49) |
 | Hit | 3 ticks later at 1 tile (9 damage) |
-| Defence xp | 36 on the blast tick for 9 damage (4 per damage) |
+| Defence xp | 36 on the blast tick for 9 damage (4 per damage); tsps pays for the damage done, so none at a target the blast can't hurt |
 | Recharge | varbit 6539 falls by 1 every 8 ticks (24 steps, 192 ticks; Mod Ash on the Wiki) |
 | DFS Empty (inventory) | `You vent the shield's remaining charges harmlessly into the air.`, seq 6700, spotanim 1168, sound 3760; the shield becomes uncharged |
 | Bottled dragonbreath on the uncharged shield | `You charge your shield using the bottled dragonbreath.`; Inspect then reports 50 |

@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Neither made a sound when attacking. Koschei's four forms send staff_stab 2562 with all 231 recorded swings (rsprox.com 6cbc3414 t1599-2023), the Draugen unarmed_punch 2566 with all 19 (b1a6e22d t2915-2987, against a player casting spells). The rows are in scripts/npc-recorded-sounds.json, so a rerun of the miner keeps them.",
+  "implementedIn": [
+    "server/scripts/npc-recorded-sounds.json",
+    "server/tests/fremennik-trials-hunter.test.cjs",
+    "server/tests/fremennik-trials-warrior.test.cjs",
+    "server/data/definitions/npc-combat-sounds.json"
+  ]
+}

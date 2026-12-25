@@ -1,4 +1,0 @@
-{
-  "item": "Bosses/Revenant maledictus",
-  "note": "2026-12-25, branch fix/avarice-worn-check: Check on a worn amulet of avarice tells how long the Forinthry surge still lasts (https://github.com/RSPSApp/tsps/issues/8087). Source: rsprox.net recording 3394, tick 236 (rev 235, a Grid Master world), and the OSRS Wiki, Revenant maledictus. The singular \"1 min\" is ours, and without a surge the click still says \"Nothing interesting happens.\", since no source for that answer was found. Not built: passing the surge on by killing a surged player, a world hop taking a minute off it, and the 30 seconds a Grid Master recording (rsprox.net 3396) gives to put the amulet back on. Checked by server/tests/forinthry-surge-skull.test.cjs."
-}

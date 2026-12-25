@@ -100,14 +100,16 @@ class Hazards {
     });
   }
   /**
-   * The rocks that shatter as they land, all over the arena: rsprox 227, 11-30 a fall (2475/2476 at
-   * 20, 50 or 80 client cycles) beside the rocks that stay. Only the staying ones block and shove; both
-   * hurt who stands under them.
+   * The rocks that shatter as they land, all over the arena (2475/2476 at 20, 50 or 80 client cycles) beside
+   * the rocks that stay. Only the staying ones block and shove; both hurt who stands under them. The awakened
+   * boss drops as many as in one of its 38 recorded falls, each as likely: 9 to 32, 19.4 on average (rsprox 100,
+   * 788, 1751, 3285). The ordinary boss and the quest's drop 11 to 30, narrower than the 7 to 38 recorded in the
+   * ordinary boss's 763 falls; 720 of those lie within 11 to 30.
    */
   fallingBreaks() {
-    const { min, max, delays } = Common.data.roar.fallingBreaks;
+    const { min, max, delays } = Common.data.roar.fallingBreaks, recorded = this.fight.stats.fallingBreakCounts;
     const tiles = this.looseRockTiles.filter(at => !this.taken(at)).map(Model.key);
-    for (let n = Common.random(min, max); n > 0 && tiles.length; n--) {
+    for (let n = recorded ? Common.pick(recorded) : Common.random(min, max); n > 0 && tiles.length; n--) {
       const [key] = tiles.splice(Common.random(0, tiles.length - 1), 1), delay = Common.pick(delays);
       Common.tileGraphic(this.fight.player, this.session.area, key.split(',').map(Number), `fallingBreak${Common.random(0, 1)}`, delay);
       this.breakOver(key, delay);
@@ -185,7 +187,7 @@ class Hazards {
         if (free.length) this.dropRoar(Common.pick(free));
       }
     }
-    if (!this.fight.awakened) this.fallingBreaks();
+    this.fallingBreaks();
   }
   lightning() {
     const fight = this.fight, { inferred } = Common.data;

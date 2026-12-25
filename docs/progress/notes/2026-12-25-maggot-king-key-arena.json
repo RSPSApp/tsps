@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Slayer",
-  "note": "2026-12-25, branch fix/maggot-king-key-arena: the Maggot King's brimstone key falls in the player's arena, not behind the bone wall (Wiki, update of 15 July 2026; on which tile is ours), and by the way into the lair if the player has left before he falls (ours). Verified by server/tests/maggot-king-corpse.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/maggotking/Instance.MaggotKing.js",
-    "server/tests/maggot-king-corpse.test.cjs"
-  ]
-}

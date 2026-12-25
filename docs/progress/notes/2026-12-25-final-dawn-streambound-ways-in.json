@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-25, The keystone fragment locates in the Streambound Cavern whichever way the player came in: both Neypotzli entrances, the Earthbound's cave and the two tunnels. Only the north-east entrance counted before. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-keystone-cavern.test.cjs"
-  ]
-}

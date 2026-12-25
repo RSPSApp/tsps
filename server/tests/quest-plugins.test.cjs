@@ -88,6 +88,7 @@ function mockApi() {
     playerBeforeDeath: [],
     npcBeforeDeath: [],
     npcDeath: [],
+    npcDeathAnimation: [],
     npcHitModify: [],
     combatHitRoll: [],
     canBankItem: [],
@@ -119,6 +120,7 @@ function mockApi() {
     onPlayerBeforeDeath: h => handlers.playerBeforeDeath.push(h),
     onNpcBeforeDeath: h => handlers.npcBeforeDeath.push(h),
     onNpcDeath: h => handlers.npcDeath.push(h),
+    onNpcDeathAnimation: h => handlers.npcDeathAnimation.push(h),
     onNpcHitModify: (h) => handlers.npcHitModify.push(h),
     onCombatHitRoll: h => handlers.combatHitRoll.push(h),
     onCanBankItem: h => handlers.canBankItem.push(h),
@@ -334,7 +336,10 @@ test('Family Crest brothers swap gauntlets for free or 25,000 coins, and Chronoz
   assert.equal(coinAnswer, undefined, "other NPCs' coin checks are not answered with the 25,000 gauntlet price");
 
   const { CombatSpells, CombatType } = api.core;
+  const laid = [];
+  api.getItemOnGroundManager = () => ({ registerLocation: (owner, item) => laid.push([owner, item.getId()]) });
   const caster = { ...player, isPlayer: () => true, getAsPlayer() { return this; }, getAttribute: () => 10,
+    getEquipment: () => null, getBanks: () => [],
     getCombat: () => ({ getSelectedSpell: () => CombatSpells.FIRE_BLAST, getPreviousCast: () => null }) };
   const other = { ...caster };
   let creditedKiller = caster;
@@ -343,6 +348,7 @@ test('Family Crest brothers swap gauntlets for free or 25,000 coins, and Chronoz
     getDefinition: () => ({ getHitpoints: () => 170 }),
     setHitpoints(v) { this.hp = v; },
     getCombat: () => ({ getKiller: () => creditedKiller }),
+    getPrivateArea: () => null,
   };
   const impact = (spell, attacker = caster, damage = 5) => {
     const hit = { getAttacker: () => attacker, getCombatType: () => CombatType.MAGIC, isAccurate: () => damage > 0, getTotalDamage: () => damage, getSpell: () => spell };
@@ -373,12 +379,16 @@ test('Family Crest brothers swap gauntlets for free or 25,000 coins, and Chronoz
   assert.equal(beforeDeath(), true, 'Chronozon heals when nobody has damage credit');
 
   const award = killer => {
-    for (const handler of handlers.npcDeath) handler({ killer, npcId: NpcIdentifiers.CHRONOZON });
+    creditedKiller = killer;
+    if (beforeDeath()) return;
+    for (const handler of handlers.npcDeathAnimation) handler({ npc, npcId: NpcIdentifiers.CHRONOZON, location: { x: 3089, y: 9934, z: 0 } });
   };
   award(other);
   assert.equal(items.get(Items.CREST_PART_3) ?? 0, 0, 'a new killer selected at death still needs all four blasts');
+  assert.equal(laid.length, 0);
   award(caster);
-  assert.equal(items.get(Items.CREST_PART_3) ?? 0, 0, 'death does not duplicate the canonical ground drop in the inventory');
+  assert.deepEqual(laid.map(([owner, id]) => [owner === caster, id]), [[true, Items.CREST_PART_3]], 'one piece on the ground, the killer’s');
+  assert.equal(items.get(Items.CREST_PART_3) ?? 0, 0, 'and none in the inventory');
   creditedKiller = caster;
   assert.equal(beforeDeath(), true, 'death consumes the killer’s Blast progress');
 });

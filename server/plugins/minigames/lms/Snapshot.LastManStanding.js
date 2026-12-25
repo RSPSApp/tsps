@@ -6,7 +6,7 @@
  */
 const Common = require("./Common.LastManStanding");
 const { stashed, fit, COMBAT_SKILLS } = require("./Stash.LastManStanding");
-const { snapshotStyles } = require("../belongings/Stash.Belongings");
+const { snapshotAutocast, snapshotStyles } = require("../belongings/Stash.Belongings");
 const Dragonfire = require("../../combat/DragonfireProtection");
 
 const DIVINE_STATE_ATTRIBUTE = "potions:divine:state";
@@ -37,12 +37,8 @@ function snapshot({ player, save }) {
     skills.maxLevel[at] = max;
     skills.experience[at] = experience;
   });
-  const book = MagicSpellbook[stash.spellbook] ?? MagicSpellbook.NORMAL;
-  if (save.getSpellBook() !== book) {
-    save.autocastSpellId = -1;
-    save.autocastDefensive = false;
-  }
-  save.setSpellBook(book);
+  save.setSpellBook(MagicSpellbook[stash.spellbook] ?? MagicSpellbook.NORMAL);
+  snapshotAutocast(save, stash);
   save.setSpecPercentage(stash.special ?? 100);
   save.setRunEnergy(stash.run ?? 100);
   save.setHasVengeance(false);

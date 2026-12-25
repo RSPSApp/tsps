@@ -44,3 +44,13 @@ test("let-in: the first way through the gate after the food is 50 and the townsp
   h.ticks(f, 6);
   assert.ok(at(f)[1] < 3244, `through the gate: ${at(f)}`);
 });
+
+test("bucket: a bucket used on the pile empties alone, in its slot (t3628-3669)", async (t) => {
+  const f = actor(t, { stage: 70, at: [3489, 3226, 0], items: [I.BUCKET_OF_RUBBLE_5, I.BUCKET_OF_RUBBLE_3] });
+  const slot = slotOf(f, I.BUCKET_OF_RUBBLE_5);
+  await useOn(f, I.BUCKET_OF_RUBBLE_5, 12749, 3489, 3227);
+  await until(f, () => held(f, I.BUCKET) > 0, "emptied");
+  assert.equal(f.player.getInventory().getItems()[slot].getId(), I.BUCKET);
+  assert.equal(held(f, I.BUCKET_OF_RUBBLE_3), 1, "the other one keeps its rubble");
+  assert.ok(said(f).includes("You empty the bucket of rubble."), said(f).join("|"));
+});

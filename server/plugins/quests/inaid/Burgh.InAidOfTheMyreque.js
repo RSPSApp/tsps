@@ -177,6 +177,7 @@ module.exports = function attachBurgh(context) {
       + " it back onto the rubble pile.", // t1249
     emptyPrompt: "Empty your rubble onto the pile?", // t1251
     emptied: "You empty your rubble onto the pile.", // t1255
+    emptiedOne: "You empty the bucket of rubble.", // f46dc501 t3629
     letIn: "The townspeople allow you to enter, curious as to what you put in the chest.", // f46dc501 t2788, 2bfb1300 t4250
     nothing: "Nothing interesting happens.", // t373, as live sent it after the chest's box
   });
@@ -996,10 +997,15 @@ module.exports = function attachBurgh(context) {
     return true;
   }
 
-  /** The Wiki: the buckets are used on the pile to empty them (Ours: as the menu's Yes). */
-  function bucketOnPile(event) {
-    if (event.objectId !== RUBBLE_PILE || !RUBBLE_BUCKETS.includes(event.itemId)) return false;
-    emptyBuckets(event.player);
+  /** A bucket used on the pile: that one alone, in its slot (f46dc501 t3628-3669, five in turn). */
+  function bucketOnPile({ player, objectId, itemId, itemSlot }) {
+    if (objectId !== RUBBLE_PILE || !RUBBLE_BUCKETS.includes(itemId)) return false;
+    const inventory = player.getInventory();
+    if (inventory.getItems()[itemSlot]?.getId() !== itemId) return true;
+    inventory.set(itemSlot, new core.Item(BUCKET, 1));
+    inventory.refreshItems();
+    common.anim(player, POUR);
+    common.message(player, LIVE_TEXT.emptiedOne);
     return true;
   }
 

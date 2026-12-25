@@ -2712,13 +2712,15 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   /**
-   * 49513 once Malleta has agreed (1703, 172238-172410): a fade, the "Ghorrock Prison" title, and under it 6 (dt2 +2) and
-   * the prison floor; the guard is waiting a few steps north. The fade runs from Ghorrock's 200 tint, and the title's black
-   * lifts back to it.
+   * 49513 once Malleta has agreed (1703, 172238-172410): a fade, the first time the "Ghorrock Prison" title, and under it 6
+   * (dt2 +2) and the prison floor; the guard is waiting a few steps north. The fade runs from Ghorrock's 200 tint, and the
+   * black lifts back to it. A way back in has no title: the four recorded are after the quest (rsprox 91 [10526], 1751 [3759],
+   * 1827 [1225], 3285 [19761]), when the door leads to the asylum, which has no tint; that it is the same during it is ours.
    */
   const GHORROCK_FADE_OPACITY = 200;
   function enterGhorrockPrison(p) {
-    arriveUnderTitle(p, "Ghorrock Prison", () => {
+    const title = p.getAttribute(SUCELLUS_PRISON_ENTERED) ? null : "Ghorrock Prison";
+    startRide(p, { title, from: GHORROCK_FADE_OPACITY, to: p.getAttribute(SUCELLUS_DEFEATED) ? 255 : GHORROCK_FADE_OPACITY, land: () => {
       p.setAttribute(SUCELLUS_PRISON_ENTERED, true);
       // Out of the cell already: back to where the player got to, as a login at the door goes. The guard and the
       // cell are behind them, and the cell's own way out no longer answers.
@@ -2732,7 +2734,7 @@ module.exports = function registerDesertTreasureII(api) {
         enterSucellusArea(p, false);
       }
       syncNativeProgress(p);
-    }, GHORROCK_FADE_OPACITY);
+    } });
   }
 
   /** The prison again for a player out of the cell: their last place in it, or the asylum's gate once the Duke is dead. */
@@ -3300,32 +3302,32 @@ module.exports = function registerDesertTreasureII(api) {
       : "praefectus-classis-perseriya-talking-to-the-catalytic-guardian");
   }
 
-  /** The ride a player is on with the Guardian, from the fade until the black lifts. */
+  /** The ride a player is on under a black screen, from the fade until it lifts: the Guardian's, the boat's, the prison door's. */
   const rides = new WeakMap();
 
   /**
-   * The Guardian's ride. rsprox 1703 (rev 226): the first time the screen fades on tick 4856, "The Scar" stands on the black from
-   * 4861 to 4869 and the rift takes the player on 4872; on the way back in it fades on 8235 and the rift takes them on 8238,
-   * without the title. Both times the minimap goes on the tick after the fade (4857, 8236) and is back as the black lifts, two
-   * ticks after the landing (4874, 8240). That the player is held for just as long is ours: their two mouse clicks in that time
-   * (4871, 4874) led to no action, and the first one is on 4876.
+   * The ways into the chapters' places, as rsprox 1703 (rev 226, an ordinary world) plays all of them. The first time, with the
+   * place's `title`: the fade (The Stranglewood 1922, The Scar 4856, Ghorrock Prison 9009), the name on the black from 5 to 13, the
+   * landing on 16. After that: no title, and the landing on 3 (the boat 3886, the Scar 8235; for the prison's door see there). The
+   * minimap goes on the tick after the fade and is back as the black lifts, two ticks after the landing. That the player is held for
+   * just as long is ours: their two mouse clicks on the first way into the Scar (4871, 4874) led to no action, and the first one is
+   * on 4876. `land` takes them there; `from` and `to`: how far the screen was open, and how far it opens again.
    */
-  function rideToTheScar(p, first) {
-    if (rides.has(p) || scarCampOf(p)) return;
+  function startRide(p, { title = null, land, from = 255, to = 255 }) {
+    if (rides.has(p)) return;
     endTrade(p);
     p.getMovementQueue?.().reset?.();
-    scarLive.fade(p, true);
-    const arrival = first ? 16 : 3;
+    const black = scarLive.fade(p, true, from);
+    const arrival = title ? 16 : 3;
     let stillRiding = onTheWay(p);
     const moments = {
       1: () => holdRider(p, true),
       [arrival]: () => {
-        p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true); // dt2_scar 4 -> 6 on landing, tick 4872: who leaves on the way was never there
-        enterScar(p);
-        stillRiding = onTheWay(p); // asked anew: the rift's own move is not the player leaving
+        land();
+        stillRiding = onTheWay(p); // asked anew: the ride's own move is not the player leaving
       },
     };
-    if (first) moments[3] = () => showChapterTitle(p, "The Scar", () => stillRiding(), { place: true });
+    if (title) moments[3] = () => showChapterTitle(p, title, () => stillRiding(), { place: true, clear: to });
     let tick = 0;
     // The task has its own key: a TaskManager.cancelTasks(player) elsewhere must not leave the player held under the black.
     const ride = new (class extends api.core.Task {
@@ -3333,16 +3335,26 @@ module.exports = function registerDesertTreasureII(api) {
       execute() {
         if (rides.get(p) !== this) return this.stop(); // logged out
         tick++;
-        if (tick < arrival + 2 && stillRiding()) return moments[tick]?.();
-        // The black lifts; at once for a player taken elsewhere or dead meanwhile: no more title, and the rift takes nobody.
+        const riding = stillRiding();
+        if (tick < arrival + 2 && riding) return moments[tick]?.();
+        // The black lifts; at once for a player taken elsewhere or dead meanwhile: no more title, and nobody is landed.
         this.stop();
         rides.delete(p);
         holdRider(p, false);
-        liftFade(p); // the title lifts its own black
+        // A title lifts its own black, and what has taken the overlay since keeps it.
+        if (p.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE) === black) liftFade(p, riding ? to : 255);
       }
     })();
     rides.set(p, ride);
     api.core.TaskManager.submit(ride);
+  }
+  /** The Guardian's ride. */
+  function rideToTheScar(p, first) {
+    if (scarCampOf(p)) return;
+    startRide(p, { title: first ? "The Scar" : null, land: () => {
+      p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true); // dt2_scar 4 -> 6 on landing, tick 4872: who leaves on the way was never there
+      enterScar(p);
+    } });
   }
   function holdRider(p, held) {
     scarLive.controls(p, held);
@@ -3353,7 +3365,8 @@ module.exports = function registerDesertTreasureII(api) {
    * talk's end has closed an open trade already; one that is still there is closed, which gives both offers back.
    */
   function endTrade(p) {
-    const trading = p.getTrading();
+    const trading = p.getTrading?.();
+    if (!trading) return; // a test's stub player
     if (trading.getState() === api.core.TradeState.REQUESTED_TRADE) trading.resetAttributes();
     else trading.closeTrade();
   }
@@ -5083,7 +5096,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
   // dt2_textoverlay (837): the text on component 12 and its eight shadows (4-11), black behind it (1) and before it (13), both
   // clear until a script says otherwise. 7057 fades a layer and 7059 a text, from one transparency (0 solid, 255 clear) to another.
-  const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
+  const OVERLAY_ATMOSPHERE = (161 << 16) | 1, MINIMAP_STATE = 6719; // 2: hidden
   const FADE_OVERLAY_GROUP = 174; // QuestScenes' fade
   const TEXT_OVERLAY_GROUP = 837, TITLE_TEXTS = [12, 4, 5, 6, 7, 8, 9, 10, 11], BEHIND_TITLE = 1, BEFORE_TITLE = 13;
   const FADE_LAYER = 7057, FADE_TEXT = 7059, TITLE_FADE_CYCLES = 50;
@@ -5093,14 +5106,17 @@ module.exports = function registerDesertTreasureII(api) {
   const fadeTitle = (p, from, to, cycles = TITLE_FADE_CYCLES) =>
     TITLE_TEXTS.forEach((component) => p.getPacketSender().sendClientScript?.(FADE_TEXT, from, to, cycles, titleUid(component)));
   const writeTitle = (p, text) => TITLE_TEXTS.forEach((component) => p.getPacketSender().sendString(text, titleUid(component)));
-  /** Opens the screen of a player whose fade is still over it; nothing else that took the overlay meanwhile is touched. */
+  /**
+   * Opens the screen of a player whose fade is still over it, and closes the fade two ticks later (1703: 3891 and 3893, 8240 and
+   * 8242); nothing else that took the overlay meanwhile is touched.
+   */
   function liftFade(p, clear) {
     const sender = p.getPacketSender();
     if (sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE)?.groupId !== FADE_OVERLAY_GROUP) return;
     const mount = scarLive.fade(p, false, clear);
     // With a key of its own, as the ride: a TaskManager.cancelTasks(player) must not leave the layer there.
     api.core.TaskManager.submit(new (class extends api.core.Task {
-      constructor() { super(3, {}); }
+      constructor() { super(2, {}); }
       execute() { this.stop(); if (p.isRegistered()) sender.closeSubInterfaceMount(mount); }
     })());
   }
@@ -5149,19 +5165,24 @@ module.exports = function registerDesertTreasureII(api) {
     })());
   }
   /**
-   * The first way into The Stranglewood or Ghorrock Prison (rsprox 1703, ticks 1922-1942 and 9009-9029): the fade, the title on
-   * its black three ticks later, and the landing 13 ticks into that. `clear`: how far the screen opens, and was open.
+   * The end of a boss's scene: rsprox 1703 lands the player with the camera and the tabs back, but keeps the black and the hidden
+   * minimap for two ticks more (Vardorvis 3528 and 3530, The Leviathan 8357 and 8359). Whoever leaves in those two ticks has both
+   * back at once.
    */
-  function arriveUnderTitle(p, title, land, clear = 255) {
-    let stillComing = onTheWay(p);
-    ghorrock.fadeOut(p, 0, 50, clear);
-    nextTicks(p, 3, () => showChapterTitle(p, title, () => stillComing(), { place: true, clear }));
-    nextTicks(p, 16, () => {
-      // Teleported out or dead meanwhile: it ends without them, and the boat or the door takes them again.
-      if (!stillComing()) return;
-      land();
-      stillComing = onTheWay(p); // asked anew: this move is not the player leaving
-    });
+  function openAfterLanding(p) {
+    const sender = p.getPacketSender(), stillThere = onTheWay(p), black = sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
+    sender.sendVarbit(MINIMAP_STATE, 2);
+    let tick = 0;
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, {}); }
+      execute() {
+        if (p.isRegistered?.() === false) return this.stop();
+        if (++tick < 2 && stillThere()) return;
+        this.stop();
+        sender.sendVarbit(MINIMAP_STATE, 0);
+        if (sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE) === black) liftFade(p);
+      }
+    })());
   }
   function doubleItemStatement(p, firstItemId, secondItemId, text) {
     const { DialogueChainBuilder, DoubleItemStatementDialogue } = api.core;
@@ -6299,7 +6320,7 @@ module.exports = function registerDesertTreasureII(api) {
         return true;
       }
       // rsprox 1703 [1922-1938]: the first trip is under "The Stranglewood" and lands at 1194,3452
-      // with 10 -> 12; later trips are a silent fade ([3886-3891]).
+      // with 10 -> 12; later trips are a silent fade ([3886-3893]).
       const first = progress < 6;
       const land = () => {
         if (first && Number(p.getAttribute(VARDORVIS_PROGRESS)) < 6) p.setAttribute(VARDORVIS_PROGRESS, 6);
@@ -6311,19 +6332,7 @@ module.exports = function registerDesertTreasureII(api) {
         if (inChapter(p, "vardorvis") && p.getAttribute(STRANGLEWOOD_CITY_ENTERED)) spawnSurfaceKasonde(p);
       };
       if (first) talk(p, N.GOLEM_3, "carnifex-maximus-vardorvis-travelling-to-the-stranglewood-for-the-first-time");
-      p.getMovementQueue?.().reset?.();
-      if (first) {
-        arriveUnderTitle(p, "The Stranglewood", land);
-        return true;
-      }
-      const stillComing = onTheWay(p);
-      ghorrock.fadeOut(p);
-      nextTicks(p, 2, () => {
-        // Teleported out or dead meanwhile: the trip ends without them, the boat takes them again, and the screen opens.
-        if (!stillComing()) return ghorrock.reopen(p);
-        land();
-        ghorrock.fadeIn(p);
-      });
+      startRide(p, { title: first ? "The Stranglewood" : null, land });
       return true;
     }
     if (inChapter(p, "vardorvis") && [O.ENTRY_20, O.ENTRY_21].includes(objectId)
@@ -7918,7 +7927,7 @@ module.exports = function registerDesertTreasureII(api) {
   holdSceneClicks(api, (p) => rides.has(p) || (inDt2Scene(p) && p.getDialogueManager?.().isActive?.() === true));
 
   stranglewood = require("../dt2/Stranglewood.DesertTreasureII")(api, {
-    I, N, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, ghorrock, nextTicks, infection,
+    I, N, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, openAfterLanding, ghorrock, nextTicks, infection,
     copyTemple: copyStranglewoodTemple,
     spawned: () => spawned,
     keys: { VARDORVIS_PROGRESS, STRANGLEWOOD_CITY_ENTERED, ATTR_VARDORVIS_AREA, ATTR },
@@ -7949,6 +7958,6 @@ module.exports = function registerDesertTreasureII(api) {
   });
   // Read by the Scar handlers above at run time, after registration.
   const scarLive = require("../dt2/Scar.DesertTreasureII")(api, {
-    has, setScarVarbit, enterScar, SCAR_VARBIT_SENT, SCAR_SHIP_BURNING: "desert-treasure-ii:scar-ship-burning",
+    has, setScarVarbit, enterScar, openAfterLanding, SCAR_VARBIT_SENT, SCAR_SHIP_BURNING: "desert-treasure-ii:scar-ship-burning",
   });
 };

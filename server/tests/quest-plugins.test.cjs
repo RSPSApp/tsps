@@ -12144,7 +12144,7 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
   const core = {
     ...base.core,
     TemplatedInstanceArea: TestArea,
-    TaskManager: { submit: task => tasks.push(task), cancelTasks() {} },
+    TaskManager: { submit: task => { task.setRunning?.(true); tasks.push(task); }, cancelTasks() {} },
     NPC: { create: (id, location) => ({
       id, location, animations: [],
       setOwner() {}, setOwnerOnly() {}, setScriptedMovement() {}, getLocation() { return this.location; },
@@ -12183,8 +12183,8 @@ test('Desert Treasure II Ghorrock cell, escape and odd-key gate follow rsprox 17
     getPrivateArea: () => attrs.get('desert-treasure-ii:sucellus-area') ?? null,
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99 }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, isActive: () => false }),
-    getMovementQueue: () => ({ reset() {}, addSteps(location) { player.location = location; } }),
-    performGraphic() {}, performAnimation() {},
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {}, addSteps(location) { player.location = location; } }),
+    performGraphic() {}, performAnimation() {}, setUntargetable() {},
     getPacketSender: () => new Proxy({}, { get: (_t, prop) => prop === 'sendVarbit' ? (id, value) => varbits.set(id, value) : () => {} }),
     getEquipment: () => ({ getAmount: () => 0, getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 14 }),
     getInventory: () => ({ getAmount: (id) => inventory.get(id) ?? 0,

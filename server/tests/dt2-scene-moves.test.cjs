@@ -50,13 +50,12 @@ async function visit(t, at, progress = {}, inventory = [{ item: VARROCK_TELEPORT
   return v;
 }
 
-/** The ways out of a scene's moment (the tablet takes three ticks, so only the long scenes use it). Each returns once the player is out. */
+/**
+ * The ways out of a scene's moment. Each returns once the player is out. A teleport tablet is none: a trip holds the player's own
+ * clicks, and the other moments are shorter than its three ticks.
+ */
 const WAYS_OUT = {
   "who is taken elsewhere": (v) => v.player.moveTo(new v.core.Location(3213, 3424, 0)),
-  "who breaks a tablet": (v) => {
-    v.input(() => v.clickItem(VARROCK_TELEPORT, "Break"));
-    v.until(() => v.at()[0] > 3000 && v.at()[0] < 3300, 12, "the tablet takes the player to Varrock");
-  },
   "who dies in it": (v) => {
     v.player.getCombat().getHitQueue().addPendingDamage([new v.core.HitDamage(200, v.core.HitMask.RED)]);
     v.until(() => v.player.getHitpoints() > 0 && v.player.getPrivateArea() === null && v.at()[0] > 3000 && v.at()[0] < 3300, 15, "the player respawns");
@@ -71,7 +70,6 @@ for (const [name, progress] of [["first", 5], ["later", 7]]) {
     assert.deepEqual(v.at(), [1194, 3452, 0]);
   });
   for (const [who, leave] of Object.entries(WAYS_OUT)) {
-    if (who.includes("tablet") && progress !== 5) continue;
     test(`the ${name} boat trip to the Stranglewood moves no player ${who}`, async (t) => {
       const v = await visit(t, [1227, 3468], { "vardorvis-progress": progress });
       v.input(() => new ObjectActionPacketListener().executeAction(v.player, BOAT, 1227, 3469, 1, "Travel"));
@@ -96,7 +94,6 @@ const intoPrison = (v) => {
 const outside = (v) => v.player.getPrivateArea() === null;
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the way into Ghorrock Prison moves no player ${who}, and the door lets them in again`, async (t) => {
     const v = await visit(t, [2927, 10353], PRISON);
     v.input(() => v.clickObject(PRISON_DOOR, [2926, 10354], "Enter"));
@@ -129,7 +126,6 @@ test("the guard's ambush takes the gear and puts the player in the cell", async 
 });
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the guard's ambush takes nothing from a player ${who}, and strikes again on their return`, async (t) => {
     const v = await atAmbush(t);
     const tablets = () => v.player.getInventory().getAmount(VARROCK_TELEPORT);
@@ -169,7 +165,6 @@ test("the escape from the cell leaves the player by the cell door", async (t) =>
 });
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the escape from the cell moves no player ${who}`, async (t) => {
     const v = await atEscape(t);
     leave(v);
@@ -200,7 +195,6 @@ test("the Scar's memory room ends with the player out of it", async (t) => {
 });
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the Scar's memory room moves no player ${who}`, async (t) => {
     const v = await visit(t, [1913, 6426], {});
     const room = memoryRoom(v);
@@ -241,7 +235,6 @@ for (const [ride, [, ticks]] of Object.entries(RIDES)) {
   });
 
   for (const [who, leave] of Object.entries(WAYS_OUT)) {
-    if (who.includes("tablet")) continue; // the ride holds the player's own clicks (dt2-scar-ride-screen.test.cjs)
     test(`the Catalytic Guardian's rift takes no player ${who} ${ride}`, async (t) => {
       const v = await atRift(t, ride);
       leave(v);
@@ -273,7 +266,6 @@ test("the Scar puts a burning player out at its camp", async (t) => {
 });
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the Scar puts no burning player ${who} out at its camp`, async (t) => {
     const v = await visit(t, [1913, 6426], {});
     burnShip(v);
@@ -302,7 +294,6 @@ test("the Figure's knockout locks the player up in the cell", async (t) => {
 });
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the Figure's knockout locks up no player ${who}`, async (t) => {
     const v = await atVaultDoor(t);
     v.ticks(2);
@@ -334,7 +325,6 @@ test("the Whisperer's way in puts the player at the fight, and the HUD comes up"
   assert.ok(inLassar(v));
 });
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the Whisperer's wake-up moves no player ${who}`, async (t) => {
     const v = await atCathedral(t, ...WAKE);
     v.ticks(2);
@@ -388,7 +378,6 @@ test("the neuron room's knockout puts the player back at its start", async (t) =
 });
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
-  if (who.includes("tablet")) continue;
   test(`the neuron room's knockout moves and strikes no player ${who}`, async (t) => {
     const v = await atNeuron(t);
     neuronRoom(v);
@@ -463,7 +452,6 @@ for (const [place, way] of Object.entries(WAYS_IN)) {
     assert.equal(v.actor(), undefined);
   });
   for (const [who, leave] of Object.entries(WAYS_OUT)) {
-    if (who.includes("tablet")) continue;
     test(`${place} takes no player ${who}, and lets them in again`, async (t) => {
       for (const ticks of way.leave) {
         const v = await goIn(t, way);

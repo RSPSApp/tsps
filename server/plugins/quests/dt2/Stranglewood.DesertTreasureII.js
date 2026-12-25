@@ -82,7 +82,7 @@ const AMBUSH = {
 const { onTheWay } = require("../../world/Landing");
 
 module.exports = function createStranglewood(api, ctx) {
-  const { I, N, keys, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, ghorrock, spawned, nextTicks } = ctx;
+  const { I, N, keys, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, openAfterLanding, ghorrock, spawned, nextTicks } = ctx;
   const progress = (p) => Number(p.getAttribute(keys.VARDORVIS_PROGRESS)) || 0;
   const owned = (p) => {
     let npcs = spawned().get(p);
@@ -295,13 +295,13 @@ module.exports = function createStranglewood(api, ctx) {
     const request = { player: p, session: null, handled: false };
     api.emitCustomEvent("vardorvis:quest-enter", request);
     if (!request.session) {
-      ghorrock.fadeIn(p);
+      openAfterLanding(p);
       return;
     }
     p.setAttribute(keys.ATTR_VARDORVIS_AREA, request.session.area);
     markBossStarted(p, "vardorvis");
     syncNativeProgress(p);
-    ghorrock.fadeIn(p);
+    openAfterLanding(p);
   }
 
   /** rsprox 1703 [3754]: the kill sends 40 -> 42; the boss plugin has already counted it. */

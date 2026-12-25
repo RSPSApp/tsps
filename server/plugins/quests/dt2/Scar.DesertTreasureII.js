@@ -971,7 +971,7 @@ module.exports = function createScar(api, ctx) {
         }
         // The lair as live loads it after the reveal: the boss already lying there (1703:153662).
         if (there && !area.isDestroyed?.()) revealed?.(area);
-        if (there) Scenes.fade(p, false);
+        if (there) ctx.openAfterLanding(p);
         else if (tick <= ticks.fadeIn || tick > ticks.fadeOut) reopen(p); // the black is still there
       }
     })());

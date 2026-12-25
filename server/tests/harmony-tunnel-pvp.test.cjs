@@ -5,11 +5,12 @@
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
 const fs = require("node:fs");
+const path = require("node:path");
 
-const readFileSync = fs.readFileSync;
+const WORLD_JSON = path.join("definitions", "world.json"), readFileSync = fs.readFileSync;
 fs.readFileSync = function (file, ...rest) {
   const text = readFileSync.call(this, file, ...rest);
-  if (!String(file).endsWith("definitions/world.json")) return text;
+  if (!String(file).endsWith(WORLD_JSON)) return text;
   const world = JSON.parse(String(text));
   return JSON.stringify({ ...world, zones: [...world.zones, { tags: ["pvp"] }] });
 };

@@ -25,7 +25,9 @@ module.exports = function tower(shared) {
   const LETTER_INTERFACE = 809, DIRECTION_INTERFACE = 810, PAPER_INTERFACE = 808;
   const MAIN_MODAL = (161 << 16) | 16;
   const WORDS = [['Chua', 'Moki', 'Lini', 'Kualt'], ['Chaki', 'Koma', 'Ueai', 'Huka'], ['Iknil', 'Kemo', 'Ami', 'Ikam']];
-  const DIRECTIONS = ['Makt', 'Takam', 'Uitt', 'Silam'];
+  const DIRECTIONS = ['Makt', 'Takam', 'Uitt', 'Silam'], COMPASS = ['North', 'East', 'South', 'West'];
+  /** What the first trial keeps, all of it cleared as the second begins (RSProx 1695 tick 3442). */
+  const FIRST_TRIAL_DONE = { gate: 0, lettersOpen: 0, directionsOpen: 0, readPoem: 0, translated: 0 };
   const PREFIX = 'descending-into-the-tower-of-ascension-';
   const V = {
     FIRST: PREFIX + 'first-trial', KEY: PREFIX + 'first-trial-pickpocketing-a-cultist',
@@ -142,6 +144,7 @@ module.exports = function tower(shared) {
     Scenes.later(active(player) ?? player, 2, () => {
       Scenes.end(player, false);
       advance(player, value);
+      if (value === S.TRIAL_2) change(player, FIRST_TRIAL_DONE);
       const remove = value >= S.TRIAL_3 ? [BANDAGE] : value === S.TRIAL_2 ? [KEY, BOOK, POEM, NOTE, ...SCRAPS] : [];
       for (const id of remove) if (held(player, id)) player.getInventory().deleteNumber(id, player.getInventory().getAmount(id));
       const plane = value < S.TRIAL_2 ? 1 : 2;
@@ -196,6 +199,32 @@ module.exports = function tower(shared) {
     return { type: 'choice', options: WORDS[index].map(word => ({ text: word + '.', steps: index < 2 ? [phraseMenu(player, index + 1, [...chosen, word])] : [{ type: 'action', id: 'hod-phrase', words: [...chosen, word] }] })) };
   }
 
+  /**
+   * The prince's translations. The transcript puts his answers under each word, but what follows one only under the first
+   * answer to "Silam."; so each word gets its own answer here and then the same menu. RSProx 1140 (tick 6314) and 1695
+   * (tick 3371): the menu has the poem's words, each once, and the first one asked, whichever it is, makes him recognise
+   * the language.
+   */
+  function translations(player, another = false) {
+    return steps => {
+      const data = state(player), menu = steps.find(step => step.type === 'choice');
+      const option = start => menu.options.find(({ text }) => text.startsWith(start));
+      const answers = word => option(word).steps.find(step => step.type === 'random').options.map(answer => answer.steps.filter(step => step.type === 'line'));
+      const recognises = answer => answer[0].text.startsWith('Ah, I recognise this language.');
+      const more = locate(menu.options.flatMap(({ steps: nested }) => nested), 'vIkUES').list.find(step => step.type === 'choice').options[0];
+      const next = { type: 'choice', options: [{ ...more, steps: [...more.steps, { type: 'action', id: 'hod-translate' }] }, option("Thanks! I'm done")] };
+      const answer = direction => data.translated
+        ? pick(answers(DIRECTIONS[direction]).filter(lines => !recognises(lines)))
+        : answers('Silam').find(recognises).map(line => ({ ...line, text: line.text.replace("'West'", `'${COMPASS[direction]}'`) }));
+      const words = { type: 'choice', options: [...new Set(data.directions)].map(direction => {
+        const text = DIRECTIONS[direction] + '.';
+        return { text, steps: [{ player: text }, ...answer(direction), next] };
+      }) };
+      if (another) return [words];
+      return [steps[0], data.translated ? { ...steps[1], text: "I'll give it a go." } : steps[1], words];
+    };
+  }
+
   function talk({ player, npcId, npc }) {
     if (!active(player)) return false;
     const variant = selectVariant({ player, npcId });
@@ -208,7 +237,7 @@ module.exports = function tower(shared) {
             ...(held(player, NOTE) || SCRAPS.some(id => held(player, id)) ? [{ player: 'I think so!' }, phraseMenu(player)] : [{ player: "Not quite yet, but I'll have it in no time." }, { type: 'line', speaker: 'Forebearer Janus', text: 'We shall see.' }])],
         }) }];
       }, npc);
-    } else play(player, npcId, variant, npcId === JANUS && stage(player) === S.PASSPHRASE ? afterFirst : null, npc);
+    } else play(player, npcId, variant, variant === V.TRANSLATE ? translations(player) : npcId === JANUS && stage(player) === S.PASSPHRASE ? afterFirst : null, npc);
     return true;
   }
 
@@ -349,6 +378,11 @@ module.exports = function tower(shared) {
     const { player, stepId, step } = event;
     if (stepId === 'hod-tower-box') { event.handled = true; event.box = step?.items?.length ? { items: step.items } : { statement: true }; return; }
     if (!active(player)) return;
+    if (stepId === 'hod-translate') {
+      event.handled = true; event.end = true;
+      play(player, ITZLA, V.TRANSLATE, translations(player, true), active(player).itzla);
+      return;
+    }
     if (stepId === 'hod-phrase') {
       event.handled = true; event.end = true;
       if (!step?.words?.every((word, i) => word === state(player).phrase[i])) {
@@ -389,7 +423,10 @@ module.exports = function tower(shared) {
     if (index === 4) {
       advance(player, S.SURVIVED);
       scene.itzla?.getCombat().reset();
-      Scenes.later(scene, 2, () => { for (const npc of scene.brawlers?.flat() ?? []) npc?.performAnimation(new Animation(STAND)); });
+      scene.itzla?.setNpcTransformationId(ITZLA_READY);
+      scene.itzla?.setEnabledOps(TALK_ONLY);
+      // Those on their knees stand up; whoever is still on his way back only walks there (RSProx 1695 ticks 3708 to 3713).
+      Scenes.later(scene, 3, () => { for (const npc of scene.brawlers?.flat() ?? []) if (npc?.__hodKneels) npc.performAnimation(new Animation(STAND)); });
       play(player, JANUS, V.SECOND_DONE);
       return;
     }
@@ -406,7 +443,7 @@ module.exports = function tower(shared) {
     });
   }
 
-  /** A beaten brawler walks back to his post and takes a knee there until the trial is over. */
+  /** A beaten brawler walks back to his post, and takes a knee there unless the trial is already won. */
   function toPost(scene, npc, ticks = 12) {
     const { at: [x, y], facing } = npc.__hodPost, { __hodTrial } = npc;
     if (__hodTrial !== scene) return;
@@ -417,6 +454,8 @@ module.exports = function tower(shared) {
       return;
     }
     Scenes.face(npc, facing);
+    if (stage(scene.owner) !== S.TRIAL_2) return;
+    npc.__hodKneels = true;
     npc.performAnimation(new Animation(TAKE_KNEE));
   }
 

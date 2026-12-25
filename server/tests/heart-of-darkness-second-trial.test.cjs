@@ -66,7 +66,7 @@ test("before the trial all sixteen brawlers stand at their posts, and only talk 
 
 test("they step out in the recorded order, go back beaten and kneel there, and stand up when it is over", async (t) => {
   const f = await inTrial(t);
-  const janus = actors(f).find((npc) => npc.getId() === JANUS), shouts = [], knelt = new Map(), stood = new Set();
+  const janus = actors(f).find((npc) => npc.getId() === JANUS), shouts = [], knelt = new Map(), poses = new Map(), stood = new Map();
   const shout = janus.forceChat.bind(janus);
   janus.forceChat = (text) => { shouts.push(text); return shout(text); };
   const home = new Map(brawlers(f).map((npc) => [npc, post(npc)]));
@@ -74,7 +74,8 @@ test("they step out in the recorded order, go back beaten and kneel there, and s
     const animate = npc.performAnimation.bind(npc);
     npc.performAnimation = (animation) => {
       if (animation.getId() === TAKE_KNEE) knelt.set(npc, post(npc));
-      if (animation.getId() === STAND) stood.add(npc);
+      if (animation.getId() === STAND) stood.set(npc, f.tick);
+      poses.set(npc, animation.getId());
       return animate(animation);
     };
   }
@@ -92,12 +93,27 @@ test("they step out in the recorded order, go back beaten and kneel there, and s
       assert.ok(npc, `${wave[beaten]} is out after ${beaten} beaten`);
       npc.setHitpoints(0);
       assert.equal(npc.getEnabledOps(), NOTHING, "a beaten brawler cannot be attacked");
+      if (index === 3 && beaten === 3) continue;
       assert.ok(await until(f, () => knelt.has(npc)), `${wave[beaten]} takes a knee`);
       assert.equal(knelt.get(npc), wave[beaten], "back at his own post");
     }
   }
+  // RSProx 1695 ticks 3708 to 3713 and 1140 ticks 6656 to 6659: won, the fifteen on their knees stand up three ticks on,
+  // and the last one beaten only walks back to his post.
+  const won = f.tick, last = [...home].find(([, where]) => where === WAVES[3][3])[0];
   assert.equal(h.stage(f), SURVIVED);
-  tick(f, 4);
-  assert.equal(stood.size, 16);
-  assert.equal(brawlers(f).length, 16);
+  assert.equal(itzla(f).getId(), READY);
+  assert.equal(itzla(f).getEnabledOps(), TALK);
+  assert.ok(await until(f, () => post(last) === WAVES[3][3]), "the last one walks back too");
+  tick(f, 20);
+  for (const [npc, where] of home) {
+    assert.equal(post(npc), where);
+    if (npc === last) assert.ok(!knelt.has(npc) && !stood.has(npc), "he neither kneels nor stands up");
+    else {
+      assert.equal(poses.get(npc), STAND, `${where} ends on his feet`);
+      assert.equal(stood.get(npc) - won, 3);
+    }
+  }
+  const said = await h.converse(f, () => h.talk(f, itzla(f)));
+  assert.ok(said.some((line) => /Great work there, .*I wonder what our next trial will be\./.test(line)), JSON.stringify(said));
 });

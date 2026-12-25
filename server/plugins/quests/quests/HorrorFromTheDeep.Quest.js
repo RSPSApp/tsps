@@ -23,8 +23,9 @@
  * copy, its ladder back up, and the real top floor's staircase (where the repair leaves the
  * player) back down into the copy. Once complete, the real lighthouse and basement are used.
  *
- * The mother cycles through its six weaknesses: first 28 ticks after she appears, then every
- * 30 (capture ticks 1592-2190). Damage is gated against the current phase.
+ * The mother cycles through its six weaknesses: first 28 ticks after she lands, then every
+ * 30 (capture ticks 1592-2190). Damage is gated against the current phase. Her attacks are in
+ * ../horrorfromthedeep/Mother.HorrorFromTheDeep.js.
  * Gaps: the salvaged-prayerbook screen and the post-quest bookcase are not simulated. After the
  * casket exchange, his talk opens the Lighthouse Store. Sword and arrow wall offerings are
  * matched by item name rather than the cache weapon category.

@@ -22,9 +22,9 @@ basalt pair.
 ## Findings
 
 - **open** The broken bridge's fail chance before the repair (50% at level 1, none at 100) is ours.
-  Neither the recording nor the Wiki gives it.
-- **open** The north basalt pair (4552/4553) slips and washes the player back as the south pair (4556/4557)
-  does. The recording only shows the south pair failing.
+  Neither the recordings nor the Wiki give it: four jumps are recorded, good at levels 59 and 60, bad at 65 and 73.
+- **open** The pair 4556/4557 slips and washes the player back as 4552/4553 does. Every recorded slip is on 4552,
+  going north.
 - **open** The stage 5 journal lines are written by us; the recording never opens the journal at stage 5.
 - **fixed** The lighthouse and cave are played in their cache copies, as the recording does. The doorway
   crosses between the real lighthouse (2509,3636) and its copy (2445,4596). Larrissa inside sets stages 2
@@ -36,7 +36,7 @@ basalt pair.
   (interface 142).
 - **fixed** The dagannoth (976, 977, 978, then 979) and the mother arrive with the recorded camera moves,
   sounds and hint arrows. The dagannoth lands on a free tile 2-4 tiles from the player. The mother is
-  marked and chitters (1618) as her scene starts, and sound 1617 plays on every colour change. Her
+  marked and chitters (1618) a tick after the camera moves, and sound 1617 plays on every colour change. Her
   colours change 28 ticks after she appears, then every 30. The quest dagannoths keep their target
   across the cave: before, the mother stood at her spawn and never attacked.
 - **fixed** Both arrival scenes hold the player (varbit busy, no walking, teleports or ladders) until the
@@ -47,10 +47,10 @@ basalt pair.
 - **fixed** The reward is the Wiki's 4,662.5 XP in each skill.
 - **fixed** The basalt rocks are five pairs with their own XP (2 on the rock jumps, none to the beach or
   shore), the jump sound 2461, and the slip, tide and hit on failure.
-- **fixed** The Rellekka broken bridge dives (anim 1115) before the repair and may fail for 1-5 damage.
-  After the repair it is a walk with the balance sound 2451.
+- **fixed** The Rellekka broken bridge is jumped (anim 769) before the repair, or, on a failure, dived (1115)
+  for 1-5 damage. After the repair it is a walk with the balance sound 2451.
 - **fixed** The journal rows, the reward scroll title, and the XP order (Strength, Ranged, Magic) follow
-  the recording. The Lighthouse key is kept after unlocking the door, as recorded.
+  the recording. The Lighthouse key is used up on the front door; a player let in by Larrissa keeps it. Both are recorded.
 - **fixed** Lighthouse entry fix merged after a bounded native checkpoint. [#1242](https://github.com/RSPSApp/tsps/pull/1242)
 
 ## Runs
@@ -159,9 +159,43 @@ is not a whole-quest playthrough or a repair of the issue's other five visual re
   at 6 (local 1002955 ticks 14759-14767, 1003149 ticks 1639-1647). Local 1003193 (ticks 4200-4208) shows the
   same forms on a less regular path. She leaves the water 8 ticks in; ours lands her on 2517,4653, as local
   1002632 tick 1592. Still different:
-  - Live moves the camera a tick before she appears and the camera turns to her; here all three happen on the
-    same tick.
-  - Her landing probably depends on where the player stands. In local 1002632 the player was on 2528,4649. In
-    1002955, 1003149 and 1003193, with the player on 2517,4633, she comes back into view on 2519,4648 and
-    2518,4648 at tick 11 and 2517,4648 at tick 12; from 2517,4653 she couldn't be there by tick 11. Those
-    landings were out of the player's view, so the tile isn't recorded.
+  - Her landing varies. In local 1002632 it was 2517,4653, with the player on 2528,4649. In 1002955, 1003149 and
+    1003193, with the player on 2517,4633, she comes back into view on 2519,4648 and 2518,4648 at tick 11 and
+    2517,4648 at tick 12; those landings were out of the player's view, so their tiles aren't recorded. In
+    rsprox.com bddf4815 she lands on 2516,4643. Ours takes 2517,4653 or 2516,4643, an even pick.
+
+## Compared with five recordings (24 December 2026)
+
+Normal worlds on rsprox.com. The first four are whole runs, revision 243; the fifth has only the casket, revision 241.
+
+| Recording | World, date | Quest |
+| --- | --- | --- |
+| [5d4fad13f5f447e281cab63cdba12507](https://rsprox.com/recordings/5d4fad13f5f447e281cab63cdba12507) (local 1002955) | 357, 2026-12-08 | ticks 13605-15127 |
+| [1a591ab3cbb643cba9f693cd25873639](https://rsprox.com/recordings/1a591ab3cbb643cba9f693cd25873639) (local 1003149) | 348, 2026-12-14 | ticks 321-1777 |
+| [062f9a696a544b7aaf2d622c1e1929ff](https://rsprox.com/recordings/062f9a696a544b7aaf2d622c1e1929ff) (local 1003193) | 394, 2026-12-16 | ticks 3076-4382 |
+| [bddf481588aa420ea6249abd7f2f843b](https://rsprox.com/recordings/bddf481588aa420ea6249abd7f2f843b) | 407, 2026-12-20 | ticks 881-2614 |
+| [c3e724855b63454b9477ec92b5ecc275](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275) | 405, 2026-10-23 | ticks 6290-6328 |
+
+- **The mother's attacks.** Without Protect from Missiles she fires from up to ten tiles off, two hits a shot. With it on
+  she walks in and bites; one that can't reach the player does nothing until the prayer goes off. Beside a player who prays
+  against neither she bites on (bddf4815 ticks 2308-2550). The spines are sent to the player she fights alone, like their
+  sound. From the Wiki: up to 9 in melee and 12 twice at range, and spines against Protect from Melee.
+- **Jossik as a safespot.** The dagannoth comes to 2517,4635 and can't reach a player on 2517,4633, as recorded twice. The
+  mother stops there too in 062f9a69 but gets one tile nearer in bddf4815; here she stops.
+- **Both bosses** get a hitpoint back every 20 ticks. The dagannoth leaves after ten minutes (Wiki).
+- **The key** used on the front door is used up and sets stage 2 with the bridge fixed (1a591ab3 tick 907). A click with
+  the key in the pack does the same; that is ours, as no public recording shows it.
+- **Leaving.** Any talk of the quest's answered after its player was moved away, died or logged out, or while a forced move
+  has them, ends with nothing done, and so does one that another line, box, menu, prompt or window has covered; it closes
+  its own chat only. A forced move also ends a boss's arrival, keeps the doorway shut and is finished first when a boss
+  dies. A click on the world or in the pack while a boss arrives is dropped, where live keeps it until the end (1a591ab3 ticks 1644 and 1646,
+  answered on 1647; local 1002632: a Take clicked on tick 1573 waited until 1592). Prayers, taking worn items
+  off, the tabs' windows and the run orb answer at once; teleports of any kind are refused. All of this is ours.
+- **The bookcase and the casket.** A book the player still has anywhere is not given again. A casket in the bank, a grave, at
+  Death's Office or with a retrieval service has to be fetched, also when it was put there during the talk. Both are ours but
+  for the bank, which is the Wiki's.
+- **Not sent** (shared code): `busy` with each talk, box, jump and ladder; client scripts 4871 at the start and the end and
+  5931 at the end; varp 456's pulse at the end.
+- **Not recorded:** Larrissa inside the lighthouse, her answers about her cousin and the bridge, every refusal, the
+  bookcase, the journal at stage 5, a slip on 4556 or going south, a kill by recoil, a full pack at the end, any talk after the
+  quest but the casket's.

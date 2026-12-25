@@ -92,3 +92,13 @@ test("anything but a plank on the broken bridge gets a box", async (t) => {
   h.ticks(f, 3);
   assert.equal(h.shown(f)?.text, "That won't help fix the bridge.");
 });
+
+test("an offering gone from the pack before the Yes is not placed", async (t) => {
+  const f = enter(t, { stage: 4, flags: REPAIRED, items: ["AIR_RUNE"], at: H.CAVE });
+  await useOnLoc(f, "AIR_RUNE", 4543, [2514, 4627]);
+  await play(f, [], ({ who }) => who === "menu");
+  f.player.getInventory().deleteNumber(H.idOf("AIR_RUNE"), 1);
+  await play(f, ["Yes"]);
+  assert.equal(H.flags(f), REPAIRED);
+  assert.ok(!said(f).some((text) => text.startsWith("You place")));
+});

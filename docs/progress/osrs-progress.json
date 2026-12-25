@@ -54837,64 +54837,342 @@
             "searchHints": [
               "text:One Small Favour"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "928588553911899931984d12d616424ebd5d7443",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Sanfew: the transcript offers \"A dwarf I know wants to become an initiate.\" from his first menu on; live only once \"Do you accept dwarves?\" has been asked (e7f12737 t1911-t1923, fc1f7ab9 t1892-t1904).",
+              "The Apothecary: the transcript has one conversation from the herbal tincture to the smashed pot; live lets a player who left it before the pot is smashed ask for the salts again (e7f12737 t1406-t1433).",
+              "Johanhus: the transcript's welcome ends \"We have no quarrel with a fellow brother.\"; live's does not (all five recordings).",
+              "Rewards: the page lists no Smithing XP; the recordings pay 333 for the pillar (c5626bac t673, 7f3bb30e t4443) and 333 or 334 for the directionals (c5626bac t696, 7f3bb30e t4425)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising One Small Favour core flows, refusal/failure states, and logout/recovery edge cases."
+                "Ask Captain Shanks to take the axe, before and after he has refused.",
+                "Refuse each favour once, and ask each NPC again while their favour is open.",
+                "Drop, bank and lose each quest item, then ask for another: the blunt axe, the tincture, both mattresses, the oxide, the scroll, the vane parts, the weather report, the salts, the cages, the sharpened axe, the log.",
+                "Talk to each NPC who hands something over with a full inventory.",
+                "Teleport, log out and die during the sculpture scene, both casts and the light switch; leave the Slagilith for five minutes; read the scroll with it up.",
+                "Break a gem while cutting it and buy a second red topaz; then mend the pillar.",
+                "Open the journal after both lamps."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e7f127373dd146d79ac1b1603ea7f384",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 0 to 80: 5 on \"Yes.\" with the start message (t410), 10 (t527), 20 (t653), 25 (t773), 45 (t950), 50 (t1068), 55 (t1200), 60 (t1289), 62 (t1375), 63 (t1433), 65 (t1468), 70 (t1612), 75 (t1805), 80 (t1975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e7f127373dd146d79ac1b1603ea7f384/?from=380&to=2010"
+                  },
+                  {
+                    "id": "rsprox.com:fc1f7ab9c36e4a679f535cbdc740a0b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 0 to 115: 84 with the tea (t2268), 86 (t2346), 88 (t2418), 90 (t2565), 95 (t2724), 100 with the search (t2800), 105 (t2910), 110 (t3115), 115 (t3279)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fc1f7ab9c36e4a679f535cbdc740a0b3/?from=380&to=3290"
+                  },
+                  {
+                    "id": "rsprox.com:a21ec6dbc3d6490bac21c937a4a143b1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 0 (t5262) to 145 (t9515), and varp 417 for the eight lights (t8921-t9100)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a21ec6dbc3d6490bac21c937a4a143b1/?from=5230&to=9520"
+                  },
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 115 to 285: 120 (t2750), 125 with the eighth light's own box (t2941), 130 (t2973), 150 (t3914), 152 (t3973), 155 (t3980), 160 (t4019), the vane's 175 to 185 (t4294-t4531), 280 (t6427), 285 (t6440). Varp 417: the lights, the vane, bit 19 as the directionals are mended (t4425, 334 XP), bit 17 as the pillar is (t4443, 333 XP)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 416 from 145 (t28) to 285 (t2864); varp 417 for the vane (bit 17 with the pillar t673, bit 19 with the directionals t696, to t777) and the lamps (t2854, t2864)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Stage 15 (Captain Shanks) is the Wiki's and Quest Helper's: no public recording.",
+                  "The start's requirements are the Wiki's, boosts counting; the refusal's words are ours.",
+                  "Ordinary talks still lack busy (varbit 12393).",
+                  "A gang member's kill moves varp 416 a tick before its drop and the Slagilith's a tick after (c5626bac t1391, t185); here both move with the drop.",
+                  "The eighth light's box and the last vane part's, left another way than by their continue, settle 125 and 185 too: ours, no public recording."
+                ],
+                "notes": "The stages of varp 416 and the bits of varp 417 are set on the recorded lines and boxes. Saves from before the live stages are moved to them once, at login."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e7f127373dd146d79ac1b1603ea7f384",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Yanni's start to Sanfew's deal by the shortest way; the Apothecary asked again at 62 (t1406-t1433) and his empty boxes (t1385, t1400, t1404); Sanfew's menu before and after \"Do you accept dwarves?\" (t1911-t1923)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e7f127373dd146d79ac1b1603ea7f384/?from=380&to=2010"
+                  },
+                  {
+                    "id": "rsprox.com:fc1f7ab9c36e4a679f535cbdc740a0b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same way, on to Bleemadge, Arhein, Phantuwti, Cromperty, Tindel and Rantz (t2331-t3282)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fc1f7ab9c36e4a679f535cbdc740a0b3/?from=380&to=3290"
+                  },
+                  {
+                    "id": "rsprox.com:a21ec6dbc3d6490bac21c937a4a143b1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same way with more answers: Brian (t5545-t5585), Hammerspike (t6780-t6851); Arhein met for the first time (t7439-t7455)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a21ec6dbc3d6490bac21c937a4a143b1/?from=5230&to=9520"
+                  },
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Gnormadium to Yanni's finish; Cromperty straight to his questions (t3442-t3451); Petra's talk left and had again (t3984-t4022)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Petra to Yanni's finish, with Phantuwti's \"You're talking in riddles\" answer (t374-t411)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  },
+                  {
+                    "id": "rsprox.com:c5ebcfaaf93d46f9bb935590bfaf8742",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-10",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Not this quest: Cromperty's \"So what have you invented?\" and his teleport offer, which are on this quest's page too (t16139-t16209)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5ebcfaaf93d46f9bb935590bfaf8742/?from=16100&to=16399"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Refusals, the talks with a favour still open, and every lost-item talk are the Wiki's: no public recording.",
+                  "419 lines of the page carry their recorded chat animation; the others keep the default 589.",
+                  "Sanfew's first option is \"Chat regarding Eadgar.\" on live (e7f12737 t1902); here it has the words of his own page.",
+                  "With Current Affairs under way or done, Arhein's menu has \"I think I might have misplaced that duck.\" and \"More options...\" (fc1f7ab9 t2502, 7f3bb30e t4670); not built.",
+                  "The jungle forester's menu differs from recording to recording (e7f12737 t508, fc1f7ab9 t511); what decides it is not known, and one form is built.",
+                  "Moving away, another chatbox, a modal on any target or a prompt answered even in the same turn ends the old action. Creation menus stay mounted without a second open event. Ours, no public recording."
+                ],
+                "notes": "The words are the Wiki transcript's, with live's where two lines differ, and its breaks in the seven lines, and opening space in the one, that wrap otherwise (7f3bb30e t4765, t5407; a21ec6db t6267, t6397, t7073, t7504, t8171, t7919). The recordings agree on every chat animation. The Apothecary's \"No, I can... I can order plenty\" is the newer wording (e7f12737, fc1f7ab9); a21ec6db t6452 has the transcript's."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e7f127373dd146d79ac1b1603ea7f384",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The blunt axe and the tincture given with the continue of their boxes (t527, t1375); Brian and Horvik taking theirs (t653, t1289)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e7f127373dd146d79ac1b1603ea7f384/?from=380&to=2010"
+                  },
+                  {
+                    "id": "rsprox.com:fc1f7ab9c36e4a679f535cbdc740a0b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 452",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Guthix rest (t2263-t2268); the sculpture's camera from 2608,9834 (t2774-t2788), busy from t2780 and clicks dropped meanwhile; the note (t2800)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fc1f7ab9c36e4a679f535cbdc740a0b3/?from=380&to=3290"
+                  },
+                  {
+                    "id": "rsprox.com:a21ec6dbc3d6490bac21c937a4a143b1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The camera again, the walk going on after it (t7773-t7792); the eight lights (t8921-t9104); the switch (t9131-t9146)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a21ec6dbc3d6490bac21c937a4a143b1/?from=5230&to=9520"
+                  },
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lights and the switch (t2770-t2990), busy at t2959-t2990; both casts (t3912-t3984), the second hitting the wall (t3980); the roof climbs (t4332-t4553); the scroll read with Petra out (t3985); the vane and the anvil (t4345-t4531); the gang (t4969-t5005); pot lids and the airtight pot (t5336-t5366); the hand-ins to the end."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Both casts and the Slagilith (t21-t241), busy at t22-t33 and t189, the second hitting the wall (t196); the roof climbs (t510-t794); the vane and the anvil (t535-t777); the gang (t1377-t1426); the airtight pot (t1645); Horvik's, Seth's, Brian's and the forester's hand-ins (t1741-t2622)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  },
+                  {
+                    "id": "466",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-11",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Not this quest, complete at login: the lid slid onto the pot in both click orders (t2146, t2273, t2662, t3672); Open on the airtight pot with room (t2267) and with a full pack (t2468)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/466"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The Wiki's stepwise herb-tea mixes are not built; heating a bowl or cup of water, and its message, are ours.",
+                  "The hot water poured into a cup comes two ticks after the click here; the recordings show one (fc1f7ab9 t2264) and two (a21ec6db t7228).",
+                  "No public recording of replacement gems, spare vane parts or full packs at hand-outs. Here a full pack sends the item to the floor. Missing coins or cages end the sale without a handover. Only the gem offered can be sold, while still needed and in stock.",
+                  "The Slagilith goes after exactly five minutes, the longest the Wiki's \"within 5 minutes\" allows.",
+                  "The far sides of the area that starts the sculpture scene, and the scroll's message with the Slagilith up, are inferred.",
+                  "A teleport, a death, a logout, another chat or a window opened in the middle of a scene ends it with nothing left behind: ours, no public recording.",
+                  "What a hand-in takes is checked again as its box is continued, and a lost item (a lamp and a chicken cage too) is replaced only for a player who has it nowhere, and paid for only then: ours.",
+                  "A Smithing boost that runs out during the hammering, or an Agility one during the climb, stops it, and a second click meanwhile does nothing: ours.",
+                  "Smithing XP of 333.3 for the pillar and for the directionals is inferred from 333 and 334 in the recordings."
+                ],
+                "notes": "Items change hands on the recorded continue. The sculpture scene, the casts and the switch send busy (varbit 12393) and ignore clicks. The sculpture sets it one tick after the camera starts."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/one-small-favour/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:7f3bb30ef5774ffe830869429df59511",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The key ring and two lamps with 280 (t6427); the scroll: the mahogany log at zoom 400 at 78,128, jingle 154, five reward lines; both lamps on Runecraft, 10,000 XP each (t6432, t6440)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f3bb30ef5774ffe830869429df59511/?from=2700&to=6450"
+                  },
+                  {
+                    "id": "rsprox.com:c5626bac1a624b5ba2c357712bce254c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 410",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same finish (t2837), and the lamps on Herblore and Firemaking (t2854, t2864)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=1&to=2870"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's lines come from one recorded run that is not on the public sites; the journal after both lamps is ours.",
+                  "Cromperty's second scroll costs 100 coins in his words; the transcript has no step that hands it over, so when it changes hands is ours. A lamp dropped and given back by Yanni is the Wiki's, in our words: no public recording.",
+                  "The order of the completion's packets was not compared."
+                ],
+                "notes": "The quest counts as complete at 285, with the second lamp, as the Wiki has it for King's Ransom and Swan Song."
               }
             ]
           }

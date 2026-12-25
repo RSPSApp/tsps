@@ -79,6 +79,9 @@ module.exports = function registerScorpionCatcherQuest(api) {
   const HARD_ENCHANT_PRICE = 30000;
   const ELITE_ENCHANT_PRICE = 20000;
   const COINS = ItemIdentifiers.COINS;
+  /** Where his line on the price leaves it open; he names the player's own (Wiki: Thormac, 21 April 2016). */
+  const PRICE_BLANK = "[20,000 / 30,000 / 40,000]";
+  const THORMAC_PAGE = "Thormac";
   /** The interface's "Enchant" buttons, one per elemental battlestaff (cache script 330). */
   const ENCHANT_STAFF_BY_BUTTON = new Map([
     [3, ItemIdentifiers.SMOKE_BATTLESTAFF],
@@ -300,6 +303,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
   /** The lines a live effect lands on (see the header's ticks). */
   function handleLine(event) {
     const { player, npcId, text } = event;
+    if (event.playing?.page === THORMAC_PAGE) event.text = text.replace(PRICE_BLANK, () => enchantPrice(player).toLocaleString("en-US"));
     if (event.playing?.page !== PAGE) return;
     if (npcId === THORMAC_NPC_ID && text === CAGE_LINE) {
       event.before = () => {

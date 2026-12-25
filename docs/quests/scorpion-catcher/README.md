@@ -29,7 +29,7 @@ retested. A few shared and travel problems remain.
 - **open** `travel_to` reported the large door at 2908, 9698 (loc 1521) blocked ("nothing happened after Open") after the door had opened. Walking through it worked.
 - **open** `travel_to` has no route out of the Taverley secret room. The Old wall at 2875, 9799 (loc 2117) is not a planned transport. Search works and crosses it.
 - **open** `travel_to` to the Sorcerer's Tower top from west of Seers' Village returned no-route near 2601, 3477. The ground floor, then the ladders, worked.
-- **open** Thormac's post-quest line shows the unresolved price "[20,000 / 30,000 / 40,000]" instead of 40,000 coins. That text is generated dialogue. The enchant still charges 40,000.
+- **fixed** Thormac's post-quest line showed the unresolved price "[20,000 / 30,000 / 40,000]". He now names what the player pays: 40,000 coins, or 30,000 or 20,000 with the hard or elite Kandarin Diary.
 
 ## Runs
 

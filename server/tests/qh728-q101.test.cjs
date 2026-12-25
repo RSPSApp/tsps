@@ -569,6 +569,7 @@ test("native Thormac charges the earned Kandarin enchantment fee", async t => {
     const send = async packet => { await connection.dispatch([packet]); turn(); };
     const talk = npc.getCurrentDefinition(player).getActions().indexOf("Talk-to") + 1;
     assert.ok(talk > 0);
+    const lines = [];
     await send({ type: "npc_option", index: npc.getIndex(), clickType: talk });
     for (let attempt = 0; attempt < 10 && player.getInterfaceId() !== 332; attempt++) {
       const prompt = core.MultiChatboxPrompt.getPending(player), manager = player.getDialogueManager();
@@ -584,9 +585,11 @@ test("native Thormac charges the earned Kandarin enchantment fee", async t => {
         const mount = sender.subInterfaceTargets.get(group);
         assert.ok(mount); assert.equal(sender.getSubInterfaceAt(mount.targetUid), mount);
         assert.match(manager.getCurrent().getText?.() ?? "", /scorpions|battlestaff|materials needed/);
+        lines.push(manager.getCurrent().getText());
         await send({ type: "dialogue_continue", widgetId: (player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
       } else turn();
     }
+    assert.equal(lines.at(-1), `Yes, it'll cost you ${row.fee.toLocaleString("en-US")} coins for the materials needed though. Which sort of staff did you want enchanting?`);
     assert.equal(player.getInterfaceId(), 332, "native post-quest dialogue must admit the real enchant screen");
     assert.equal(player.getPacketSender().isSubInterfaceOpen(332), true);
     assert.equal(owned(I.COINS), row.held); assert.equal(owned(I.AIR_BATTLESTAFF), 1);

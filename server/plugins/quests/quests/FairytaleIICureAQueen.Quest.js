@@ -978,58 +978,75 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     return ids.includes(a) && ids.includes(b);
   }
 
-  function brew(player, seqId, message) {
+  const RECIPE_FIRST = "I should learn how Fairy Nuff wants the potion prepared first."; // Ours
+  const HERBLORE_LEVEL = 57;
+
+  function work(player, seqId) {
     player.performAnimation(new Animation(seqId));
     api.core.Sounds.sendSound(player, new api.core.Sound(SYNTH_GRIND, 1, 0, 1));
-    player.getPacketSender().sendTypedMessage(ChatType.SPAM, message);
+  }
+
+  const done = (player, message) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, message);
+
+  /** The slot the click had `itemId` in. */
+  const slotOf = (event, itemId) => (event.usedItemId === itemId ? event.usedItemSlot : event.usedWithItemSlot);
+  const inSlot = (player, slot, itemId) => player.getInventory().getItems()[slot]?.getId() === itemId;
+
+  /** Whether the player may mix it, as asked when they start and again when it is mixed: a boost can run out between. */
+  function canMix(player) {
+    if (!potionRecipeTaught(player)) {
+      player.sendMessage(RECIPE_FIRST);
+      return false;
+    }
+    if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) >= HERBLORE_LEVEL) return true;
+    // Ours: the Wiki gives the level, not the line.
+    player.sendMessage("You need a Herblore level of 57 to mix this potion.");
+    return false;
+  }
+
+  /** Players at a mix that has yet to come out. */
+  const mixing = new WeakSet();
+
+  /**
+   * One ingredient into the vial (babfd30f t28054, t28071): the player starts, and a tick later the vial has become `result`
+   * where it was. The two things clicked are the ones that go; with either gone from its slot, or the player taken away,
+   * nothing is mixed.
+   */
+  function mix(event, { vial, add, result, message, xp = 0, stage }) {
+    const { player } = event;
+    event.handled = true;
+    if (mixing.has(player) || !canMix(player)) return;
+    const vialSlot = slotOf(event, vial), addSlot = slotOf(event, add), serial = player.getTeleportSerial();
+    mixing.add(player);
+    work(player, HERBING_VIAL_SEQ);
+    api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () => {
+      mixing.delete(player);
+      if (talks.gone(player) || player.getTeleportSerial() !== serial) return;
+      if (!inSlot(player, vialSlot, vial) || !inSlot(player, addSlot, add) || !canMix(player)) return;
+      done(player, message);
+      advance(player, stage);
+      player.getInventory().deleteAtSlot(addSlot, 1, false).setItem(vialSlot, new Item(result, 1)).refreshItems();
+      if (xp > 0) player.getSkillManager().addExperiences(Skill.HERBLORE, xp);
+    }));
   }
 
   function handleItemOnItem(event) {
     const { player } = event;
     if (pair(event, PESTLE_AND_MORTAR_ITEM_ID, GORAK_CLAWS_ITEM_ID)) {
-      if (!held(player, GORAK_CLAWS_ITEM_ID)) return;
       event.handled = true;
-      player.getInventory().deleteNumber(GORAK_CLAWS_ITEM_ID, 1);
-      player.getInventory().adds(GORAK_CLAW_POWDER_ITEM_ID, 1);
-      brew(player, HERBING_GRIND_SEQ, "You grind the Gorak's claw into dust."); // 2394
-      return;
-    }
-    if (pair(event, STAR_FLOWER_ITEM_ID, VIAL_OF_WATER_ITEM_ID)) {
-      event.handled = true;
-      if (!potionRecipeTaught(player)) {
-        // Ours.
-        player.sendMessage("I should learn how Fairy Nuff wants the potion prepared first.");
-        return;
-      }
-      if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < 57) {
-        // Ours: the Wiki gives the level, not the line.
-        player.sendMessage("You need a Herblore level of 57 to mix this potion.");
-        return;
-      }
-      player.getInventory().deleteNumber(STAR_FLOWER_ITEM_ID, 1);
-      player.getInventory().deleteNumber(VIAL_OF_WATER_ITEM_ID, 1);
-      player.getInventory().adds(MAGIC_ESSENCE_UNF_ITEM_ID, 1);
-      brew(player, HERBING_VIAL_SEQ, "You put the star flower into the vial of water."); // 2390-2391
-      if (quest.getStage(player) >= STAGE_RECIPE) advance(player, STAGE_UNFINISHED_POTION);
-      return;
-    }
-    if (pair(event, GORAK_CLAW_POWDER_ITEM_ID, MAGIC_ESSENCE_UNF_ITEM_ID)) {
-      event.handled = true;
-      if (!potionRecipeTaught(player)) {
-        player.sendMessage("I should learn how Fairy Nuff wants the potion prepared first.");
-        return;
-      }
-      if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < 57) {
-        player.sendMessage("You need a Herblore level of 57 to mix this potion.");
-        return;
-      }
-      player.getInventory().deleteNumber(GORAK_CLAW_POWDER_ITEM_ID, 1);
-      player.getInventory().deleteNumber(MAGIC_ESSENCE_UNF_ITEM_ID, 1);
+      const slot = slotOf(event, GORAK_CLAWS_ITEM_ID);
+      if (!inSlot(player, slot, GORAK_CLAWS_ITEM_ID)) return;
+      // On the click's own tick, unlike a mix (2394; babfd30f t28063).
+      done(player, "You grind the Gorak's claw into dust.");
+      work(player, HERBING_GRIND_SEQ);
+      player.getInventory().setItem(slot, new Item(GORAK_CLAW_POWDER_ITEM_ID, 1)).refreshItems();
+    } else if (pair(event, STAR_FLOWER_ITEM_ID, VIAL_OF_WATER_ITEM_ID)) {
+      mix(event, { vial: VIAL_OF_WATER_ITEM_ID, add: STAR_FLOWER_ITEM_ID, result: MAGIC_ESSENCE_UNF_ITEM_ID,
+        message: "You put the star flower into the vial of water.", stage: STAGE_UNFINISHED_POTION }); // 2390-2391
+    } else if (pair(event, GORAK_CLAW_POWDER_ITEM_ID, MAGIC_ESSENCE_UNF_ITEM_ID)) {
       // Magic essence(3), for 130 Herblore XP (2398; the Wiki's Magic essence page).
-      player.getInventory().adds(ItemIdentifiers.MAGIC_ESSENCE_3_, 1);
-      player.getSkillManager().addExperiences(Skill.HERBLORE, MAGIC_ESSENCE_XP);
-      brew(player, HERBING_VIAL_SEQ, "You mix the gorak claws into your potion."); // 2397-2398
-      if (quest.getStage(player) >= STAGE_RECIPE) advance(player, STAGE_FINISHED_POTION);
+      mix(event, { vial: MAGIC_ESSENCE_UNF_ITEM_ID, add: GORAK_CLAW_POWDER_ITEM_ID, result: ItemIdentifiers.MAGIC_ESSENCE_3_,
+        message: "You mix the gorak claws into your potion.", xp: MAGIC_ESSENCE_XP, stage: STAGE_FINISHED_POTION }); // 2397-2398
     }
   }
 
@@ -1053,7 +1070,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       return;
     }
     if (!potionRecipeTaught(player)) {
-      player.sendMessage("I should learn how Fairy Nuff wants the potion prepared first.");
+      player.sendMessage(RECIPE_FIRST);
       return;
     }
     if (stage >= STAGE_POTION_USED || Scenes.isHeld(player)) return;

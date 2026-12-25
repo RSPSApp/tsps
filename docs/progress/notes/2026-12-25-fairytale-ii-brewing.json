@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-25, branch fix/fairytale-ii-rsprox-parity: The two mixes come out a tick after the click, where the vial was and from the two items clicked, with the Herblore level and the items looked at again there. rsprox.com babfd30f t28054-28072, bd5a527f t9034-9054 (revision 243, normal worlds). Verified by server/tests/fairytale-ii-brewing.test.cjs. Task statuses unchanged."
+}

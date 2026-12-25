@@ -5,15 +5,14 @@
  *
  * - Fairy Nuff's ransacked grotto: the camera sweep on first entry (283-306).
  * - The Fairy Godfather's pickpocket: the success box and jingle (1603), and the failure, where Fat
- *   Rocco knocks the player out and they wake somewhere outside Zanaris (1216-1234, 1363-1384,
- *   1486-1504).
+ *   Rocco knocks the player out and they wake somewhere outside Zanaris (e4097f31 t4680-4699, t4839-4858).
  * - Fairy Nuff's spell of awakening with the secateurs (1882).
  * - The magic essence poured on the sleeping Queen, who wakes four ticks later (2415-2419).
  * - The star flowers of the cosmic entity's plane, which sprout, bloom and wither (1966-2098).
  */
 module.exports = function createFairytaleIIScenes(api, talks) {
   const {
-    Animation, CacheDefinitions, Graphic, Location, PlayerDialogue, Sound, Sounds,
+    Animation, CacheDefinitions, Graphic, Location, PathFinder, PlayerDialogue, Sound, Sounds,
     StatementDialogue, Task, TaskManager,
   } = api.core;
 
@@ -172,24 +171,8 @@ module.exports = function createFairytaleIIScenes(api, talks) {
   // The Godfather's pocket
   // ==========================================================================
 
-  /** Runs `steps` ([tick, fn] after the start) on one task keyed to `state`. */
-  function schedule(state, steps, onDone) {
-    let tick = 0;
-    const last = Math.max(...steps.map(([at]) => at));
-    TaskManager.submit(new (class extends Task {
-      execute() {
-        tick++;
-        for (const [at, fn] of steps) if (at === tick) fn();
-        if (tick >= last) {
-          this.stop();
-          onDone?.();
-        }
-      }
-    })(1, state));
-  }
-
   const PICKPOCKET_SEQ = () => seq("human_pickpocket", 881);
-  const BEATEN_SEQ = () => seq("human_staff_block", 415);
+  const BEATEN_SEQ = 415; // human_staff_block, for a player whose weapon has no block of its own
   const SYNTH_PICK = 2581;
   const SYNTH_CUDGEL = 1842;
   const STEALING_JINGLE = 204; // "pickpocket fairy godfather" (1603)
@@ -199,7 +182,6 @@ module.exports = function createFairytaleIIScenes(api, talks) {
   /** Where each recorded failure woke the player (1227, 1379, 1499); the Wiki only says outside Zanaris. */
   const WAKE_TILES = [[3186, 3211, 0], [3139, 3260, 0], [3139, 3228, 0]];
   const ROCCO_NPC_IDS = new Set([5839, 5852]); // fairy_henchman2 and its multinpc
-  const knockouts = new Map();
 
   function fade(player, out) {
     player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
@@ -220,6 +202,13 @@ module.exports = function createFairytaleIIScenes(api, talks) {
     player.getPacketSender().sendJingle(STEALING_JINGLE);
   }
 
+  /** Ticks after the attempt (e4097f31 t4680 and t4839). */
+  const LESSON = { turn: 2, shout: 3, firstLook: 5, lookEvery: 2, lastLook: 15 };
+  /** Ticks after the blow, which waits for Rocco to come over: t4687 -> t4694 and t4696; t4846 -> t4853 and t4855. */
+  const BLOW = { move: 7, wake: 9 };
+  /** Rocco stops two tiles away: he was on the Godfather's far side both times. */
+  const ROCCO_REACH = 2;
+
   function nearbyRocco(godfather) {
     const at = godfather?.getLocation?.();
     if (!at) return null;
@@ -230,46 +219,75 @@ module.exports = function createFairytaleIIScenes(api, talks) {
     return null;
   }
 
+  const near = (npc, player) => npc.getLocation().getDistance(player.getLocation()) <= ROCCO_REACH;
+
   /**
-   * Failure, after the reach (1216): "Rocco, teach-a thees thief a lesson!" over the Godfather (+3),
-   * Rocco comes over (+4), the player is beaten unconscious as the screen fades (+5), moved outside
-   * Zanaris (+11) and wakes as it fades back (+16); the fade closes with the wake-up box (1234). Only
-   * the second recorded failure also says "You fail to pick the Fairy Godfather's pocket." (1364);
-   * as the Wiki's failure branch and the other two (1216, 1486), it is not sent.
+   * Failure, on the tick of the reach: "You fail to pick the Fairy Godfather's pocket.", then "Rocco, teach-a thees thief a
+   * lesson!" over the Godfather, and Rocco walks over. We infer a check every other tick: the blow came seven
+   * ticks after both attempts of e4097f31, with Rocco there after two steps and after three, and five after the first of
+   * FairyTale2's. The screen fades, the player is moved outside Zanaris and wakes as it fades back; the fade closes with the
+   * wake-up box.
    */
   function knockOut(player, godfather) {
-    if (knockouts.has(player)) return;
-    const state = {};
-    knockouts.set(player, state);
-    player.getMovementQueue().reset().setBlockMovement(true);
+    if (held.has(player)) return;
+    const sender = player.getPacketSender();
+    let faded = false;
+    const scene = hold(player, () => {
+      if (faded) sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    });
+    player.sendMessage("You fail to pick the Fairy Godfather's pocket.");
     const rocco = nearbyRocco(godfather);
     const [x, y, z] = WAKE_TILES[Math.floor(Math.random() * WAKE_TILES.length)];
-    schedule(state, [
-      [3, () => godfather?.forceChat?.("Rocco, teach-a thees thief a lesson!")],
-      [4, () => rocco?.setPositionToFace?.(player.getLocation())],
-      [5, () => {
-        player.sendMessage("You're beaten unconscious.");
-        player.performAnimation(new Animation(BEATEN_SEQ()));
-        synth(player, SYNTH_CUDGEL);
-        fade(player, true);
-      }],
-      [11, () => player.moveTo(new Location(x, y, z))],
-      [16, () => {
-        fade(player, false);
-        player.getMovementQueue().setBlockMovement(false);
-        // The overlay goes with the box (1234), however that goes.
-        talks.showBox(player, new StatementDialogue(0, "You slowly wake up in an unknown place."),
-          () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));
-      }],
-    ], () => knockouts.delete(player));
-  }
-
-  function endKnockOut(player) {
-    const state = knockouts.get(player);
-    if (!state) return;
-    knockouts.delete(player);
-    TaskManager.cancelTasks(state);
-    player.getMovementQueue().setBlockMovement(false);
+    const blow = () => {
+      rocco?.setPositionToFace(player.getLocation());
+      player.sendMessage("You're beaten unconscious.");
+      const block = player.getBlockAnim();
+      player.performAnimation(new Animation(block >= 0 ? block : BEATEN_SEQ));
+      synth(player, SYNTH_CUDGEL);
+      fade(player, true);
+      faded = true;
+      timeline(player, scene, [
+        [BLOW.move, () => {
+          player.moveTo(new Location(x, y, z));
+          scene.serial = player.getTeleportSerial();
+        }],
+        [BLOW.wake, () => {
+          letGo(player, scene, { busy: true });
+          fade(player, false);
+          // Busy and the fade both go with the box (t4699), however that goes.
+          const awake = () => {
+            setBusy(player, scene, false);
+            sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+          };
+          if (talks.idle(player, scene.serial)) talks.showBox(player, new StatementDialogue(0, "You slowly wake up in an unknown place."), awake);
+          else awake();
+        }],
+      ]);
+    };
+    let tick = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (held.get(player) !== scene) return this.stop();
+        if (talks.gone(player) || player.getTeleportSerial() !== scene.serial) {
+          this.stop();
+          return cut(player);
+        }
+        tick++;
+        if (tick === 1) setBusy(player, scene, true);
+        if (tick === LESSON.turn) godfather?.setPositionToFace(player.getLocation());
+        if (tick === LESSON.shout) godfather?.forceChat("Rocco, teach-a thees thief a lesson!");
+        if (tick > LESSON.shout && rocco) {
+          const queue = rocco.getMovementQueue();
+          if (near(rocco, player)) queue.reset();
+          else if (queue.size() === 0) PathFinder.calculateWalkRoute(rocco, player.getLocation().getX(), player.getLocation().getY());
+        }
+        if (tick < LESSON.firstLook || (tick - LESSON.firstLook) % LESSON.lookEvery !== 0) return;
+        // Ours: with no Rocco about, or none who can get there, the blow comes anyway.
+        if (rocco && !near(rocco, player) && tick < LESSON.lastLook) return;
+        this.stop();
+        blow();
+      }
+    })(1, scene));
   }
 
   // ==========================================================================
@@ -289,6 +307,22 @@ module.exports = function createFairytaleIIScenes(api, talks) {
   /** The Queen stands up four ticks after the potion (2415 -> 2419). */
   const WAKE_TICKS = 4;
   const pours = new Map();
+
+  /** Runs `steps` ([tick, fn] after the start) on one task keyed to `state`. */
+  function schedule(state, steps, onDone) {
+    let tick = 0;
+    const last = Math.max(...steps.map(([at]) => at));
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        tick++;
+        for (const [at, fn] of steps) if (at === tick) fn();
+        if (tick >= last) {
+          this.stop();
+          onDone?.();
+        }
+      }
+    })(1, state));
+  }
 
   /** The player kneels and pours; the sleeping Queen's loc plays her waking (2415), then `onAwake`. */
   function pourPotion(player, bed, onAwake) {
@@ -453,14 +487,13 @@ module.exports = function createFairytaleIIScenes(api, talks) {
   /** Logout or death: every scene ends and the player's flowers go. */
   function endAll(player, logout = false) {
     cut(player, logout);
-    endKnockOut(player);
     endPour(player);
     leaveField(player);
   }
 
   return {
     walkIn, startRoomPan, isHeld: (player) => held.has(player),
-    reach, stealJingle, knockOut, isKnockedOut: (player) => knockouts.has(player),
+    reach, stealJingle, knockOut,
     nuffEnchant, pourPotion, isPouring: (player) => pours.has(player),
     enterField, leaveField, pickFlower, bloomOf, hasField: (player) => fields.has(player),
     endAll,

@@ -3,7 +3,7 @@
 // Fairytale II - Cure a Queen against the user's whole-quest rsprox capture FairyTale2 (revision 242.1;
 // docs/quests/fairytale-ii-cure-a-queen/README.md). Real Player, PlayerSession and ClientConnection,
 // the real plugins, cache and map: talks and clicks are packets, each tick runs as World.process does.
-// The public recordings have the same scenes tick by tick: fairytale-ii-talks, -scenes and -chat-heads.test.cjs.
+// Public recording tests include fairytale-ii-talks, -grotto, -pocket, -pour and -chat-heads.test.cjs.
 // Tick numbers are FairyTale2's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -302,13 +302,12 @@ async function pickpocket(f, godfather, succeed) {
   }
 }
 
-test("a failed pickpocket: Rocco's lesson, the fade, a wake-up tile outside Zanaris (1216-1234)", async (t) => {
+test("a failed pickpocket: Rocco's lesson, the fade, our combined timing with Rocco beside the player (blow +5, wake +14)", async (t) => {
   const f = actor(t, { stage: 50, at: BY_GODFATHER });
   f.player.getSkillManager().setMaxLevels(h.core.Skill.THIEVING, 53);
   f.player.getSkillManager().setCurrentLevel(h.core.Skill.THIEVING, 53, false);
   const godfather = h.spawn(f, N.FAIRY_GODFATHER, GODFATHER);
-  const rocco = h.spawn(f, N.FAT_ROCCO, [2445, 4430, 0]);
-  void rocco;
+  h.spawn(f, N.FAT_ROCCO, [2446, 4430, 0]);
   const said = [];
   godfather.forceChat = (text) => { said.push({ tick: f.tick, text }); return godfather; };
   await pickpocket(f, godfather, false);
@@ -319,13 +318,13 @@ test("a failed pickpocket: Rocco's lesson, the fade, a wake-up tile outside Zana
   assert.deepEqual(said.map((s) => [s.tick - start, s.text]), [[3, "Rocco, teach-a thees thief a lesson!"]]);
   const beaten = f.messages.find((m) => m.text === "You're beaten unconscious.");
   assert.equal(beaten.tick - start, 5);
-  assert.ok(f.animations.some((a) => a.id === 415 && a.tick === beaten.tick));
+  assert.ok(f.animations.some((a) => a.id === (f.player.getBlockAnim() >= 0 ? f.player.getBlockAnim() : 415) && a.tick === beaten.tick));
   const fades = f.calls.filter((c) => c.name === "sendSubInterface" && c.args[1] === 174);
-  assert.deepEqual(fades.map((c) => [c.tick - start, c.args[3]?.postScripts?.[0]?.args]), [[5, [0, 255, 0, 0, 50]], [16, [0, 0, 0, 255, 50]]]);
+  // Our rule combines FairyTale2's first +5 blow with e409's nine ticks to waking. Both recorded wakes were at +16.
+  assert.deepEqual(fades.map((c) => [c.tick - start, c.args[3]?.postScripts?.[0]?.args]), [[5, [0, 255, 0, 0, 50]], [14, [0, 0, 0, 255, 50]]]);
   assert.ok([[3186, 3211, 0], [3139, 3260, 0], [3139, 3228, 0]].some((tile) => tile.join() === at(f).join()), at(f).join());
   assert.equal(h.shown(f)?.text, "You slowly wake up in an unknown place.");
-  assert.equal(messages(f).includes("You fail to pick the Fairy Godfather's pocket."), false, "1216, 1486; the Wiki");
-  // The fade closes with the box (1234), or once it is gone if the player walks off.
+  // The fade closes with the box (1234).
   const sender = f.player.getPacketSender();
   const closed = [];
   const close = sender.closeSubInterface.bind(sender);

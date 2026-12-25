@@ -927,7 +927,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_PICKPOCKET || stage >= STAGE_HANDED_OVER) return false;
     event.handled = true;
-    if (Scenes.isKnockedOut(player)) return true;
+    if (Scenes.isHeld(player)) return true;
     // The Wiki (Queen's secateurs): not a second pair with one in the pack or the bank, though a dropped pair doesn't count.
     if (ownsAnywhere(api, player, QUEENS_SECATEURS_ITEM_ID, { ground: false })) {
       pickpocket.set(player, "already");

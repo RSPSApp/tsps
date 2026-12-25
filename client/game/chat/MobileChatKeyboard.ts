@@ -29,10 +29,17 @@ export class MobileChatKeyboard {
     private open = false;
     /** The game's line as the keys sent so far leave it. */
     private line = "";
+    /** The field's text and the game's line when Enter was pressed, until the game has handled the key. */
+    private entered = "";
+    private enteredLine = "";
+    /** The game's line when it was last read. */
+    private seen = { prompt: false, text: "" };
     /** True around the deliberate blur() in focusInput(true), so the blur handler does not reset. */
     private refocusing = false;
 
-    constructor(private readonly deps: MobileChatKeyboardDeps) {}
+    constructor(private readonly deps: MobileChatKeyboardDeps) {
+        deps.inputManager.onKeysProcessed = () => this.followGameLine();
+    }
 
     get isOpen(): boolean {
         return this.open;
@@ -63,23 +70,53 @@ export class MobileChatKeyboard {
         this.focusInput(true);
     }
 
-    /** Starts from the line the typed keys go to: an open chatbox prompt's, else the chat line. */
-    private edit(text?: string, maxLength?: number): void {
+    /** The line the typed keys go to: an open chatbox prompt's, else the chat line. */
+    private gameLine(): { prompt: boolean; text: string } {
         const vars = this.deps.varManager;
         const prompt = vars.getVarcInt(MESLAYERMODE) > 0;
+        return { prompt, text: vars.getVarcString(prompt ? MESLAYERINPUT : CHATINPUT) ?? "" };
+    }
+
+    private edit(text?: string, maxLength?: number): void {
         const input = this.ensureInput();
-        input.value = text ?? vars.getVarcString(prompt ? MESLAYERINPUT : CHATINPUT) ?? "";
-        const limit = maxLength ?? (prompt ? vars.getVarcInt(OSM_LAST_KEYBOARD_LIMIT) : CHAT_MAX_LENGTH);
+        this.seen = this.gameLine();
+        input.value = text ?? this.seen.text;
+        const limit = maxLength ??
+            (this.seen.prompt ? this.deps.varManager.getVarcInt(OSM_LAST_KEYBOARD_LIMIT) : CHAT_MAX_LENGTH);
         if (limit > 0) input.maxLength = limit;
         else input.removeAttribute("maxlength");
         this.line = input.value;
+        this.entered = this.enteredLine = "";
         this.open = true;
+    }
+
+    /**
+     * Runs once the game has handled the keys. Where its line isn't what they should have left (Enter
+     * sent it, a prompt opened or closed, a letter was refused), the field starts again from that line.
+     */
+    private followGameLine(): void {
+        const input = this.input;
+        if (!this.open || !input) return;
+        const { prompt, text } = this.gameLine();
+        const switched = prompt !== this.seen.prompt;
+        if (switched || (text !== this.seen.text && (this.entered || text !== this.line))) {
+            this.edit();
+        } else if (this.entered) {
+            // Enter left the line as it was, as in a search box.
+            this.line = this.enteredLine + this.line;
+            this.entered = this.enteredLine = "";
+            this.sendEdit(input);
+        }
+        this.seen = { prompt, text };
     }
 
     /** Sends the keys that turn the game's line into the field's text, wherever it was edited. */
     private sendEdit(input: HTMLInputElement): void {
+        // After Enter only new letters count: a correction would edit a message that is already sent.
+        if (!input.value.startsWith(this.entered)) return;
         // Characters the line can't take, or has no room for, never got there: no Backspace for them.
-        const taken = Array.from(input.value).filter((char) => isPrintableChar(char.charCodeAt(0))).join("");
+        const taken = Array.from(input.value.slice(this.entered.length))
+            .filter((char) => isPrintableChar(char.charCodeAt(0))).join("");
         const next = input.maxLength > 0 ? taken.slice(0, input.maxLength) : taken;
         let same = 0;
         while (same < next.length && next[same] === this.line[same]) same++;
@@ -145,6 +182,9 @@ export class MobileChatKeyboard {
             if (event.key === "Enter") {
                 event.preventDefault();
                 this.deps.inputManager.enqueueOsrsKeyPress(OSRS_KEY_ENTER, "Enter");
+                this.entered = input.value;
+                this.enteredLine += this.line;
+                this.line = "";
             }
         });
         // iOS's Done blurs the input without running hide(); reset the toggle's varc so the next

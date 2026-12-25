@@ -471,6 +471,8 @@ export class InputManager {
     keyRemapping?: KeyRemapper;
     /** The F-key and Esc hotkeys, for a key Key Remapping let through; true when they took it. */
     onRemappedHotkey?: (event: KeyboardEvent) => boolean;
+    /** The game has handled the frame's keys, and they are cleared. */
+    onKeysProcessed?: () => void;
     /** OSRS key codes pressed this frame, for widget key-down listeners (if_setonkeydown). */
     keyDownCodes: number[] = [];
     /** OSRS key codes released this frame, for widget key-up listeners (if_setonkeyup). */
@@ -1808,6 +1810,7 @@ export class InputManager {
 
         // Clear per-frame OSRS key pressed tracking (for wasKeyPressed)
         this.osrsKeyPressedThisFrame.clear();
+        this.onKeysProcessed?.();
 
         // Finish synthetic touch-tap hold after UI has processed clickMode3 + clickMode2.
         if (this.touchTapReleaseAfterFrames > 0) {

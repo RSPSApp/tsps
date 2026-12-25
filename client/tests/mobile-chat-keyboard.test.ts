@@ -156,12 +156,19 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
     }
 });
 
-/** The phone keyboard on a stand-in for script 74, which adds a printable character up to the line's limit. */
+/** The phone keyboard and the client's key queue, on a stand-in for the chat's key scripts (73, 74 and 112). */
 async function phoneChat(run: (phone: {
     keyboard: import("../game/chat/MobileChatKeyboard").MobileChatKeyboard;
     vars: Map<number, number | string>;
-    /** The text field as a browser leaves it after an edit. */
+    sent: string[];
+    /** The text field as a browser leaves it after an edit; `edit` lets the game handle the keys, `change` doesn't yet. */
     edit(value: string): void;
+    change(value: string): void;
+    /** Letters typed behind the field's text, as far as its maximum length lets the browser. */
+    type(text: string): void;
+    enter(): void;
+    frame(): void;
+    field(): string;
     line(): string;
 }) => void): Promise<void> {
     const dom = new JSDOM("", { url: "http://localhost/?mobile=1", pretendToBeVisual: true });
@@ -169,31 +176,52 @@ async function phoneChat(run: (phone: {
     Object.assign(globalThis, { window: dom.window, document: dom.window.document });
     try {
         const { MobileChatKeyboard } = await import("../game/chat/MobileChatKeyboard");
+        const { InputManager } = await import("../game/InputManager");
         const { isPrintableChar } = await import("../rs/cs2/handlers/StringOps");
-        const vars = new Map<number, number | string>([[335, ""], [359, ""]]);
-        const edited = () => (Number(vars.get(5) ?? -1) > 0 ? 359 : 335);
+        const vars = new Map<number, number | string>([[335, ""], [359, ""], [417, ""]]);
+        const sent: string[] = [];
+        // An open All Settings search (varc 11) takes the keys, else a prompt, else the chat.
+        const edited = () => (vars.get(11) ? 417 : Number(vars.get(5) ?? -1) > 0 ? 359 : 335);
         const limit = () => (edited() === 359 ? Number(vars.get(216)) : 80);
         const line = () => String(vars.get(edited()));
+        const inputManager = new InputManager();
         const keyboard = new MobileChatKeyboard({
-            inputManager: {
-                enqueueTypedChar: (char: number) => {
-                    if (isPrintableChar(char) && line().length < limit()) vars.set(edited(), line() + String.fromCharCode(char));
-                },
-                enqueueOsrsKeyPress: () => vars.set(edited(), line().slice(0, -1)), // Backspace
-            },
+            inputManager,
             varManager: {
                 getVarcInt: (id: number) => vars.get(id) ?? -1,
                 setVarcInt: (id: number, value: number) => vars.set(id, value),
                 getVarcString: (id: number) => vars.get(id),
             },
         } as any);
-        const field = () => dom.window.document.querySelector("input")!;
+        const input = () => dom.window.document.querySelector("input")!;
+        const frame = () => {
+            for (const { keyTyped, keyPressed } of inputManager.keyEvents) {
+                if (keyTyped === 85) vars.set(edited(), line().slice(0, -1));
+                else if (keyTyped === 84) {
+                    if (edited() === 417) continue; // a search box keeps its text
+                    if (line()) sent.push(line());
+                    vars.set(edited(), "").set(5, 0);
+                } else if (isPrintableChar(keyPressed) && line().length < limit()) {
+                    vars.set(edited(), line() + String.fromCharCode(keyPressed));
+                }
+            }
+            inputManager.onFrameEnd();
+        };
+        const change = (value: string) => {
+            input().value = value;
+            input().dispatchEvent(new dom.window.Event("input"));
+        };
         run({
-            keyboard, vars, line,
-            edit: (value) => {
-                field().value = value;
-                field().dispatchEvent(new dom.window.Event("input"));
+            keyboard, vars, sent, line, frame, change,
+            edit: (value) => { change(value); frame(); },
+            type: (text) => {
+                for (const char of text) {
+                    if (input().maxLength < 0 || input().value.length < input().maxLength) change(input().value + char);
+                    frame();
+                }
             },
+            enter: () => input().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", cancelable: true })),
+            field: () => input().value,
         });
     } finally {
         ["window", "document"].forEach((name, index) => {
@@ -258,4 +286,73 @@ test("the phone keyboard starts from the line that is open", () => phoneChat(({ 
     edit("zezim");
     assert.equal(line(), "zezim", "a tap on the open prompt goes on with its text");
     assert.equal(vars.get(335), "half a messages");
+}));
+
+test("messages follow each other without a tap in between", () => phoneChat(({ keyboard, vars, sent, type, enter, frame, field, line }) => {
+    keyboard.showFromGesture();
+    const messages = ["hello there everyone", "selling yew logs", "anyone for barrows", "how much is a whip", "i will buy ten"];
+    for (const message of messages) {
+        type(message);
+        enter();
+        frame();
+        assert.deepEqual([field(), line()], ["", ""], "the field starts again with the game's line");
+    }
+    assert.deepEqual(sent, messages, "86 letters, though one message takes 80");
+
+    // An amount prompt, then chat again.
+    vars.set(5, 7).set(216, 10);
+    keyboard.show("", 10);
+    type("25");
+    enter();
+    frame();
+    type("thanks for that");
+    assert.deepEqual([sent.at(-1), field(), line()], ["25", "thanks for that", "thanks for that"]);
+}));
+
+test("after Enter only new letters count until the game has sent the line", () => phoneChat(({ keyboard, sent, edit, change, enter, frame, field, line }) => {
+    keyboard.showFromGesture();
+    edit("good teh");
+    enter();
+    change("good the");
+    frame();
+    assert.deepEqual([sent, field(), line()], [["good teh"], "", ""], "a late correction leaves nothing in the next message");
+
+    edit("gz");
+    enter();
+    change("gzty");
+    enter();
+    change("gztybye");
+    frame();
+    assert.deepEqual([sent.slice(1), field(), line()], [["gz", "ty"], "bye", "bye"], "letters typed meanwhile arrive");
+}));
+
+test("the field follows a line the game changes without Enter", () => phoneChat(({ keyboard, vars, edit, type, enter, frame, field, line }) => {
+    vars.set(335, "half a message");
+    keyboard.showFromGesture();
+    vars.set(335, "");
+    frame();
+    assert.equal(field(), "", "a line the game cleared");
+
+    vars.set(5, 7).set(216, 10);
+    keyboard.show("", 10);
+    vars.set(5, 0);
+    frame();
+    type("more than ten");
+    assert.equal(line(), "more than ten", "a prompt that closed with nothing typed leaves its limit behind");
+
+    // A letter the line refuses: the first Backspace takes the last one the player sees.
+    vars.set(5, 7).set(216, 3).set(359, "");
+    keyboard.show("", 80);
+    type("12345");
+    edit(field().slice(0, -1));
+    assert.deepEqual([line(), field()], ["12", "12"]);
+
+    // The settings search has a line of its own, and Enter leaves it alone.
+    vars.set(5, 0).set(11, 1);
+    keyboard.show("", 50);
+    type("sound");
+    enter();
+    frame();
+    edit("soun");
+    assert.equal(line(), "soun");
 }));

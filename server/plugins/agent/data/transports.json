@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "a5d5d0fc6ee76386b8333b137503ad2da0ca09fb693b6d9af4428cc54959f743"
+      "sha256": "c65077283c5277772974b605b5258513405fb7abbe45135ef52e8c00a346510a"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -8130,10 +8130,10 @@
       [[2581,3847,0],[2629,3693,0],"Rellekka Sailor",3680,null,null,"The Fremennik Trials",null,null,7],
       [[2222,3796,2],[2138,3899,2],"Travel Captain Bentley",6650,null,null,null,null,null,12],
       [[2138,3899,2],[2222,3796,2],"Travel Captain Bentley",6650,null,null,null,null,null,12],
-      [[3055,3245,0],[1824,3691,0],"Port Piscarilius Veos",8630,null,null,null,"4897=1",null,6,"Port Piscarilius"],
-      [[3055,3245,0],[1504,3399,0],"Land's End Veos",8630,null,null,null,"4897=1",null,6,"Land's End"],
-      [[1824,3691,0],[3055,3245,0],"Port Sarim Veos",10726,null,null,null,null,null,6,"Port Sarim"],
-      [[1824,3691,0],[1504,3399,0],"Land's End Veos",10726,null,null,null,null,null,6,"Land's End"],
+      [[3055,3245,0],[1824,3691,0],"Port Piscarilius Veos",8630,null,null,null,"4897=1;12296<12",null,6,"Port Piscarilius"],
+      [[3055,3245,0],[1504,3399,0],"Land's End Veos",8630,null,null,null,"4897=1;12296<12",null,6,"Land's End"],
+      [[1824,3691,0],[3055,3245,0],"Port Sarim Veos",10726,null,null,null,"12296<12",null,6,"Port Sarim"],
+      [[1824,3691,0],[1504,3399,0],"Land's End Veos",10726,null,null,null,"12296<12",null,6,"Land's End"],
       [[1504,3399,0],[3055,3245,0],"Port Sarim Captain Magoro",7471,null,null,null,null,null,6,"Port Sarim"],
       [[1504,3399,0],[1824,3691,0],"Port Piscarilius Captain Magoro",7471,null,null,null,null,null,6,"Port Piscarilius"],
       [[3048,3234,0],[2834,3331,1],"Take-boat Monk of Entrana",1165,null,null,null,null,null,15],
@@ -8142,7 +8142,11 @@
       [[2659,2676,0],[3041,3202,0],"Travel Squire",1769,null,null,null,null,null,11],
       [[1494,2985,0],[1443,2977,0],"Travel Antonia",13984,null,"COINS=20",null,null,null,4,"Aldarin"],
       [[1443,2977,0],[1494,2985,0],"Travel Antonia",13985,null,"COINS=20",null,null,null,4,"Sunset Coast"],
-      [[3055,3245,0],[1824,3691,0],"Talk-to Veos",8630,null,null,null,"4897=0",null,6,"Port Piscarilius"]
+      [[3055,3245,0],[1824,3691,0],"Talk-to Veos",8630,null,null,null,"4897=0;12296<12",null,6,"Port Piscarilius"],
+      [[3055,3245,0],[1824,3691,0],"Port Piscarilius Cabin Boy Herbert",10933,null,null,null,"12296>11",null,6,"Port Piscarilius"],
+      [[3055,3245,0],[1504,3399,0],"Land's End Cabin Boy Herbert",10933,null,null,null,"12296>11",null,6,"Land's End"],
+      [[1824,3691,0],[3055,3245,0],"Port Sarim Cabin Boy Herbert",10932,null,null,null,"12296>11",null,6,"Port Sarim"],
+      [[1824,3691,0],[1504,3399,0],"Land's End Cabin Boy Herbert",10932,null,null,null,"12296>11",null,6,"Land's End"]
     ],
     "teleportation_boxes": [
       [[1858,7051,0],[3087,3496,0],"Edgeville Amulet of Glory",13523,null,null,null,null,null,4,"Edgeville"],

@@ -85,3 +85,32 @@ for (const state of [1, 2]) {
     assert.ok(result.state >= 3, "the first flight is made: " + result.state);
   });
 }
+
+/** From this stage of A Kingdom Divided (varbit akd) Cabin Boy Herbert has the ship, at both docks and for good. */
+const HERBERT = { akd: "akd", from: 12, complete: 150, sarim: [11126, 3053, 3245], piscarilius: [11125, 1824, 3691] };
+
+test("once Cabin Boy Herbert has Veos' ship, Great Kourend is sailed to and from with him", async (t) => {
+  const plans = async (akd, at, goals) => {
+    const ids = await scenario(t, { at });
+    const bot = await scenario(t, { at, varbits: { [varbit(ids, KOUREND.name)]: 1, [varbit(ids, HERBERT.akd)]: akd } });
+    return goals.map(({ x, y }) => menus(bot.sdk.client.queries.planTravel(x, y, 0)));
+  };
+  const there = [KOUREND.landing, LANDS_END], back = [{ x: KOUREND.dock[0], y: KOUREND.dock[1] }], port = [KOUREND.landing.x, KOUREND.landing.y, 0];
+  assert.deepEqual(await plans(HERBERT.from - 2, KOUREND.dock, there), [["Port Piscarilius Veos"], ["Land's End Veos"]]);
+  assert.deepEqual(await plans(HERBERT.from - 2, port, back), [["Port Sarim Veos"]]);
+  for (const akd of [HERBERT.from, HERBERT.complete]) {
+    assert.deepEqual(await plans(akd, KOUREND.dock, there), [["Port Piscarilius Cabin Boy Herbert"], ["Land's End Cabin Boy Herbert"]]);
+    assert.deepEqual(await plans(akd, port, back), [["Port Sarim Cabin Boy Herbert"]]);
+  }
+});
+
+test("walkTo sails to Port Piscarilius with Cabin Boy Herbert", async (t) => {
+  const bot = await scenario(t, { at: KOUREND.dock, quests: { "A Kingdom Divided": "complete" } });
+  place(bot, t, ...HERBERT.sarim);
+  place(bot, t, ...HERBERT.piscarilius);
+  PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+  const { result, why } = await bot.run((sdk) => sdk.client.actions.walkTo(KOUREND.landing.x, KOUREND.landing.y, 3, { timeoutTicks: 200 }), { maxTicks: 260 });
+  assert.ok(result, why);
+  assert.equal(result.success, true, JSON.stringify(result).slice(0, 900));
+  assert.deepEqual(result.legs.filter((leg) => leg.transport)[0], { transport: "Port Piscarilius Cabin Boy Herbert" });
+});

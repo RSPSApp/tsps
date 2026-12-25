@@ -1,6 +1,8 @@
 {
   "$comment": "The chat animation of each recorded line of Making History's talks, by speaker and exact transcript text, from the public recordings docs/quests/making-history/README.md lists, which agree on every line. Kept apart from chathead-animations.json so common lines (I see.) don't change other talks' heads.",
   "player": {
+    "Hello again.": 588,
+    "I'm sure it's been a valuable find.": 588,
     "8": 588,
     "36": 588,
     "Hi there.": 588,
@@ -107,6 +109,8 @@
     "Take a look at the artefacts in the new museum room. You may find something of interest.": 589
   },
   "Silver merchant": {
+    "Hello, I hope Jorral was pleased with that Journal.": 588,
+    "You know you can use that enchanted key you have on your keyring all over Gielinor. Who knows what you might find?": 590,
     "Silver! Silver! Best prices for buying and selling in all Kandarin!": 589,
     "That I am. What do you want? You realise I'm working here.": 589,
     "What's it to you?": 554,

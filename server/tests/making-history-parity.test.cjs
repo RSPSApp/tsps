@@ -444,6 +444,7 @@ const RECORDED_HEADS = require("./data/making-history-recorded-heads.json");
 /** Together these reach every recorded line: who, their set-up and the menu answers. */
 const TALKS = [
   [JORRAL, { stage: 0 }, ["Tell me more.", "Yes."]],
+  [ERIN, { stage: COMPLETE, items: ["ENCHANTED_KEY", "STEEL_KEY_RING"] }, ["Ask about the outpost."]],
   [ERIN, {}, ["Ask about the outpost."]],
   [BLANIN, {}, []],
   [DRON, { attributes: { [WARR]: 1 } }, QUIZ],
@@ -454,10 +455,20 @@ const TALKS = [
   [LATHAS, { attributes: WITH_LETTER, items: ["LETTER_4"] }, ["Talk about the outpost."]],
   [JORRAL, { attributes: WITH_REPLY, items: ["LETTER_5"] }, []],
 ];
-test("577cff7c, 98a0c03b, d189294a, d36f2685, 093cf5f9, 08cdf3ea: every recorded line has its recorded head", async (t) => {
+test("577cff7c, 98a0c03b, d189294a, d36f2685, 093cf5f9, 08cdf3ea, rsprox.net 1702: every recorded line has its recorded head", async (t) => {
   const left = new Set(Object.keys(RECORDED_HEADS));
+  // A global fallback happens to agree on "Hello again." Check the quest entry independently too.
+  const heads = require("../plugins/quests/makinghistory/data/chatheads.json");
+  assert.equal(heads.player["Hello again."], RECORDED_HEADS["player|Hello again."]);
   for (const [who, setup, picks] of TALKS) {
     const f = actor(t, { at: beside(who), ...setup }), queue = [...picks], sender = f.player.getPacketSender();
+    if (who === ERIN && setup.stage === COMPLETE) {
+      await useOn(f, I.ENCHANTED_KEY, I.STEEL_KEY_RING);
+      assert.equal(count(f, I.ENCHANTED_KEY), 0);
+      const ring = f.player.getInventory().get(slotOf(f, I.STEEL_KEY_RING));
+      f.player.getBank(0).add(ring, false);
+      f.player.getInventory().deleteNumber(I.STEEL_KEY_RING, 1);
+    }
     let head = null, npcHead = null, words = null;
     const watched = (name, note) => {
       const original = sender[name].bind(sender);

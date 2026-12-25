@@ -285,7 +285,15 @@ The [shared retrieval service](gravestones.md#item-retrieval-services), `if1` 11
 
 `Stats.*`, in the saved attribute `tob:stats`, per mode: attempts (each entering), completions, deaths, and the best challenge and overall time per team size. The counts stay in `tob:completions` and `tob:entry-completions` (older saves) and `tob:hard-completions`.
 
-The scoreboard (363) has a View tab per mode (varbit 12270 `tob_scoreboard_tab`; script 4492) and a grid of text, components 41–66. No capture opens it, so which cell shows what is read off the labels' order and is unconfirmed. "Global" is the running server's totals since it started, not saved.
+The scoreboard (363) has a View tab per mode (varbit 12270 `tob_scoreboard_tab`; script 4492) and a grid of text, components 41–66. "Global" is the running server's totals since it started, not saved.
+
+The Normal tab, all 26 cells filled, is in [231/409](https://rsprox.net/download/409), a normal world, tick 10758:
+
+- **41–46:** attempts, completions and deaths, each Personal then Global.
+- **47–66:** four cells for each party size, one to five: Personal Overall, Personal Challenge, Global Overall, Global Challenge. A size without a time shows "-".
+- Script 2524 `[-1, -1]` and the board come first, in the same tick. No `busy` and no tab varbit is sent. Walking off closes it on the tick of the step (10790).
+
+The cache names the cells the same way (`data_a_p`, `data_solo_g_r`) and has one grid for the three tabs, so Entry and Hard use the same order. No public recording shows those tabs or a click on one.
 
 ## Escape crystal
 

@@ -29091,14 +29091,13 @@
             "searchHints": [
               "text:The Golem"
             ],
-            "verifiedCommit": "a0f28cd7282571d5e370c00ef99f7e9fa0a4f2c3",
+            "verifiedCommit": "2df3692cabb36eabd829a77e354d8210b8d3abbf",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/quests/the-golem/README.md"
             ],
             "wikiConflicts": [
               "OSRS Wiki Transcript:The Golem has \"You steal a tiny key.\" for the curator's pocket; all four runs (rsprox.com db46b082 t1060) say \"You pick the curator's pocket and steal a key.\"",
-              "OSRS Wiki Transcript:The Golem has \"The curator doesn't seem to have anything of value.\" before the display case is known; no public recording has that moment, and rsprox.com 8904ca58 t1079 (The Golem complete) and db46b082 t1063 (the key held) say \"You attempt to pick the curator's pocket, but he doesn't have anything of note.\"",
               "OSRS Wiki Transcript:The Golem has \"You crush the mushroom and pour the juice into a vial.\"; all four runs (rsprox.com db46b082 t1395) say \"You crush the mushroom and create some black dye.\"",
               "OSRS Wiki Transcript:The Golem lists the curator's statuette option fourth; all four runs (rsprox.com db46b082 t1033) have it first."
             ],
@@ -29353,7 +29352,7 @@
                     "worldActivity": "normal world 661",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Nothing in the curator's pocket, for a player who has The Golem complete (varbit 346 is 10 at t0; t1079)."
+                      "Nothing more in the curator's pocket for a player who has The Golem complete (varbit 346 is 10 at t0) and has just taken the storeroom key 29906 of Ethically Acquired Antiquities, not this quest's key (t1077-1079)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/8904ca5819b044e3a71bbc038469772a/?from=1077&to=1079"
                   },
@@ -29384,7 +29383,7 @@
                   "No public recording: clay before the start, the case without the key or with the statuette taken, a full alcove, a locked statuette, the throne, a mushroom without a vial, the feather on papyrus, the pen before the skeleton is seen. They follow the Wiki.",
                   "Entering the throne room, live sends the music unlock before \"You step into the portal.\"; ours after (the shared region music).",
                   "Our own, no public recording: the notes, the key and the statuette are given again only to a player who owns none in the pack, bank, ground, grave or Death's Office; with a full pack they fall under the player as other rewards do, and no gems are taken.",
-                  "The curator's empty pocket before the quest is started, and until he has told of the statuette, is inferred from the two recordings of it with the key held and after the quest: no public recording.",
+                  "The curator's pocket before he has told of the display case has the Wiki's line, \"The curator doesn't seem to have anything of value.\": no public recording. With the key lost after the statuette is placed, the recorded line for an empty pocket is inferred.",
                   "Our own, no public recording: the bookcase's find and the statuette's box do not come to a player who left, began a teleport or opened something else within their two ticks."
                 ],
                 "notes": "The dye is made by Land of the Goblins' plugin, for every player, and the mushrooms of both places are picked by shared code. The mushroom can be picked again with one held: the Wiki advises a second for Shadow of the Storm."

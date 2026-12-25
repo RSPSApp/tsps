@@ -428,7 +428,9 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const manager = api.getItemOnGroundManager();
     if (manager.getGroundItem(player.getUsername(), itemId, tile, player.getPrivateArea())) return;
     if (manager.getGroundItem(null, itemId, tile, null)) return;
+    // It stays the player's own: a public copy, which others can't see, would keep the next player's away.
     manager.registerLocation(player, new Item(itemId, 1), tile, player.getPrivateArea(), {
+      goesGlobal: false,
       despawnDelay: QUEST_FLOOR_DESPAWN_TICKS,
     });
   }

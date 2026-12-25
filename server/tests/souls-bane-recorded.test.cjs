@@ -264,3 +264,47 @@ test("cut scenes send the recorded field of view", () => each(async (scope) => {
   await climbDown(f);
   assert.equal(varbit(f, VARBIT.FOV), 1);
 }));
+
+test("the last head fades as the player walks up to where Tolna will be, and Tolna looks at them", () => each(async (scope) => {
+  const f = visitor(scope, 10);
+  await climbDown(f);
+  f.player.setRunning(true);
+  const area = f.player.getPrivateArea();
+  f.player.moveTo(area.sourceTile(2976, 5212, 0));
+  tick(f);
+  for (const id of [1076, 1077]) slay(standing(f, id)[0]);
+  tick(f, 2);
+  slay(standing(f, 1075)[0]);
+  const from = f.tick, steps = [];
+  for (let i = 0; i < 7; i++) {
+    tick(f);
+    steps.push(source(f)[0]);
+  }
+  // rsprox 00053d5d ticks 3264-3269 and ef167fcf ticks 4120-4125: the hit, then a step a tick and Tolna on the fifth.
+  assert.deepEqual(steps, [2977, 2978, 2979, 2980, 2980, 2980, 2980]);
+  const human = f.trace.filter(([, words]) => words.startsWith("1057")).map(([when, words]) => [when - from, words]);
+  assert.deepEqual(human, [[5, "1057 at 2984,5211"], [5, "1057 face 2980,5212"], [5, "1057 play 3807"]]);
+  assert.equal(f.player.isWalkOnly(), false);
+  assert.equal(h.stage(f), 11);
+}));
+
+test("off the middle of the path the player walks up to Tolna all the way too, running or not", () => each(async (scope) => {
+  const f = visitor(scope, 10);
+  await climbDown(f);
+  f.player.setRunning(true);
+  f.player.moveTo(f.player.getPrivateArea().sourceTile(2979, 5209, 0));
+  tick(f);
+  for (const id of [1076, 1077]) slay(standing(f, id)[0]);
+  tick(f, 2);
+  slay(standing(f, 1075)[0]);
+  const steps = [source(f)];
+  for (let i = 0; i < 5; i++) {
+    tick(f);
+    steps.push(source(f));
+  }
+  assert.deepEqual(steps.at(-1), [2980, 5212]);
+  const lengths = steps.slice(1).map(([x, y], i) => Math.max(Math.abs(x - steps[i][0]), Math.abs(y - steps[i][1])));
+  assert.deepEqual(lengths, [1, 1, 1, 0, 0]);
+  assert.equal(f.player.isWalkOnly(), false);
+  assertFree(f, "beside Tolna");
+}));

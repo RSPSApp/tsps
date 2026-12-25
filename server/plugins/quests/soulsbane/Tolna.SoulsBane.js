@@ -2,6 +2,7 @@
  * Tolna's chamber: Brana pleads with what his son has become, the player steps in, and the three heads fight where
  * they stand. The last to die leaves Tolna himself on the path. Only ground-floor tiles: see Common's `groundOnly`.
  */
+const { gone } = require("../../world/ScopedTalks");
 const { wake } = require("./Combat.SoulsBane");
 const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
 const Talk = require("./Talk.SoulsBane");
@@ -10,8 +11,9 @@ const HEAD_TILES = [[2986, 5211], [2983, 5209], [2983, 5213]]; // 1075, 1076, 10
 const BRANA_PLEADING = [2979, 5210];
 const BRANA_WATCHING = [2969, 5210];
 const HUMAN = [2984, 5211];
-/** Where the player comes to stand: before the heads as Brana pleads. */
+/** Where the player comes to stand: before the heads as Brana pleads, and before Tolna himself, who looks there. */
 const MEETING = [2979, 5212];
+const BEFORE_TOLNA = [2980, 5212];
 /** Ticks the walk to the meeting takes, a tile each from the entrance. */
 const MEETING_WALK = 8;
 /** A second of silence, with which the chamber's song stops as the heads appear (rsprox 00053d5d tick 3161, ef167fcf tick 4015). */
@@ -44,7 +46,7 @@ function createTolnaRoom(api, ctx) {
   }
 
   function standHuman(run) {
-    return S.actor(run, NPC.TOLNA_FREED, HUMAN, { face: [2974, 5211] });
+    return S.actor(run, NPC.TOLNA_FREED, HUMAN, { face: BEFORE_TOLNA });
   }
 
   function resume(player) {
@@ -128,7 +130,10 @@ function createTolnaRoom(api, ctx) {
     S.jingle(run, JINGLE.SILENCE);
   }
 
-  /** The last head does not drop dead: it fades, and Tolna lies where it was. */
+  /**
+   * The last head does not drop dead: it fades as the player walks up the path, and Tolna lies where it was
+   * (rsprox 00053d5d tick 3265, ef167fcf tick 4121).
+   */
   function dying(run, meta, event) {
     if (meta.gone) {
       event.preventDeath = true;
@@ -147,6 +152,9 @@ function createTolnaRoom(api, ctx) {
       S.anim(meta.npc, ANIM.FADE);
       S.sound(player, SOUND.FADE);
       player.getCombat().reset();
+      const at = S.Scenes.toSource(player);
+      const tiles = Math.max(BEFORE_TOLNA[0] - at.getX(), Math.abs(BEFORE_TOLNA[1] - at.getY()));
+      if (!gone(player) && at.getX() < BEFORE_TOLNA[0]) S.stroll(run, BEFORE_TOLNA, tiles); // ours: one beside the heads stays there
       S.Scenes.later(run.scene, FADE_TICKS, () => {
         S.removeMonster(run, meta.npc);
         S.anim(standHuman(run), ANIM.WAKE);

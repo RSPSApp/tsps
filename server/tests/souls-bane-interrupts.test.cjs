@@ -333,6 +333,22 @@ test("a full pack gets no rack weapon and no second one", () => each(async (scop
   assert.ok(f.messages.some(({ text }) => text === "You don't have enough inventory space."));
 }));
 
+test("Tolna walks nobody who has clicked elsewhere, and their run comes back with the click", () => each(async (scope) => {
+  const f = visitor(scope, 10);
+  await entered(f);
+  f.player.setRunning(true);
+  f.player.moveTo(f.player.getPrivateArea().sourceTile(2973, 5212, 0));
+  tick(f, 1);
+  for (const id of [1076, 1077, 1075]) for (const npc of standing(f, id)) slay(npc);
+  tick(f, 2);
+  assert.equal(source(f)[0], 2975);
+  await f.connection.dispatch([{ type: "move", worldX: at(f)[0] - 6, worldY: at(f)[1], modifierFlags: 0 }]);
+  tick(f, 1);
+  assert.equal(f.player.isWalkOnly(), false);
+  tick(f, 6);
+  assert.equal(source(f)[0], 2969);
+}));
+
 /** Every box of a scene: the step it is in, the ticks to it, and the words on it. */
 const SCENE_BOXES = {
   "the voice's first line, timed": ["the first climb and the voice of anger", /^Why should I, Tolna/, false],
@@ -424,6 +440,24 @@ test("a forced move ends a look into a hole: no reaper, and the player stays in 
   tick(f, 12);
   assert.deepEqual([at(f), inside(f), standing(f, 1066).length, varbit(f, 2035)], [[x, y - 1], true, 0, 0]);
   assertFree(f, "in the room");
+}));
+
+test("the last head's fall sends nobody walking who is in a forced move", () => each(async (t) => {
+  const f = visitor(t, 10);
+  await entered(f);
+  f.player.moveTo(f.player.getPrivateArea().sourceTile(2975, 5212, 0));
+  tick(f);
+  const [x, y] = at(f);
+  for (const id of [1076, 1077]) for (const npc of standing(f, id)) slay(npc);
+  tick(f, 2);
+  slay(standing(f, 1075)[0]);
+  forcedMove(f, [x - 1, y], 5);
+  for (let i = 0; i < 4; i++) {
+    tick(f);
+    assert.deepEqual([at(f), f.player.isWalkOnly(), f.player.getMovementQueue().size()], [[x, y], false, 0], `tick ${i}`);
+  }
+  tick(f, 6);
+  assert.deepEqual([at(f), h.stage(f)], [[x - 1, y], 11]);
 }));
 
 test("a forced move on the way down the rope ends the climb where it began, at every stage", async () => {

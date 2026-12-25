@@ -54,7 +54,7 @@ function createSoulsBaneScenes(api, ctx) {
     if (!run) {
       run = {
         player, scene: null, room, monsters: new Map(), script: null, box: null,
-        cinematic: false, locked: false, held: false, walking: false,
+        cinematic: false, locked: false, held: false, walking: false, strolling: false,
       };
       runs.set(player, run);
       const rules = {
@@ -225,7 +225,7 @@ function createSoulsBaneScenes(api, ctx) {
     if (taken(player)) return true;
     // A forced move ends neither the run nor the hold on the player. They are let go of as they are, and leave a cut scene's set once down.
     const filmed = run.cinematic;
-    run.walking = false;
+    run.walking = run.strolling = false;
     player.setWalkOnly(WALK_ONLY_SOURCE, false);
     if (filmed) cinematic(run, false);
     release(run);
@@ -392,10 +392,21 @@ function createSoulsBaneScenes(api, ctx) {
     run.player.getMovementQueue().reset().setBlockMovement(true);
   }
 
+  /** The player sets off at a walk by themselves, for `ticks` tiles; their next click has them run again. */
+  function stroll(run, [x, y], ticks) {
+    const { player } = run;
+    player.setWalkOnly(WALK_ONLY_SOURCE, true);
+    player.getMovementQueue().reset();
+    Scenes.walk(player, [x, y, 0]);
+    run.strolling = true;
+    Scenes.later(run.scene, ticks, () => endStroll({ player }));
+  }
+
   /**
-   * A click on the ground ends a room's line, though the player is held (rsprox 00053d5d tick 869).
+   * A click on the ground: it ends a stroll's pace, and a room's line, though the player is held (rsprox 00053d5d tick 869).
    */
   function clicked({ player }) {
+    endStroll({ player });
     const run = runs.get(player);
     const answer = run?.held && !run.cinematic && boxUp(run) ? run.script?.answer : null;
     if (!answer) return;
@@ -408,6 +419,13 @@ function createSoulsBaneScenes(api, ctx) {
     const run = runs.get(player), script = run?.script;
     if (!script || run.box === null || boxUp(run) || groupId !== player.getPacketSender().getChatboxGroupId()) return;
     if (!carried(run)) lose(run, script);
+  }
+
+  function endStroll({ player }) {
+    const run = runs.get(player);
+    if (!run?.strolling) return;
+    run.strolling = false;
+    player.setWalkOnly(WALK_ONLY_SOURCE, false);
   }
 
   function camera(run, move, look, rates = FAST, lookRates = rates) {
@@ -485,7 +503,7 @@ function createSoulsBaneScenes(api, ctx) {
 
   return {
     Scenes, FAST, DRIFT, REGION_READY, runOf, busy, setVarbit, overlay, fade, closeOverlay, enter, leave, inRoom, play, closeBox, held, again, box, me, say, cinematic, lock, hold,
-    filmIn, filmOut, walkPlayer, endWalk, chatUp, camera, look, move, sound, areaSound, music, jingle, anim, actor, monster, metaOf,
+    filmIn, filmOut, walkPlayer, endWalk, stroll, chatUp, camera, look, move, sound, areaSound, music, jingle, anim, actor, monster, metaOf,
     removeMonster, clearMonsters,
   };
 }

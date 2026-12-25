@@ -487,6 +487,7 @@ test("the roof ladder needs Agility 36 and an anvil repair Smithing 30, boosts c
   assert.equal(p.getLocation().getZ(), 1, "Agility 35: no climb");
   skills.setCurrentLevels(core.Skill.AGILITY, 36, false);
   assert.equal(climb(ladder()), true);
+  for (let i = 0; i < 2; i++) core.TaskManager.process();
   assert.equal(p.getLocation().getZ(), 3, "boosted to 36, onto the roof");
 });
 

@@ -31,6 +31,7 @@ module.exports = function attachVane(api, osf) {
   const SMITHING_ANIMATION = 898; // human_smithing (t6086)
   const HAMMER_ANIMATION = 1755; // human_hammer_hit, with brassclash2 (1976) delayed 15; the box a tick later (t5915, t6157)
   const HAMMER_SOUND = 1976;
+  const REACH_ANIMATION = 828; // human_reachforladder
   const VANE_ANIMATION = 1733; // the vane's loc animation as it is fixed, with fix_weathervane (1725) (t6168)
   const VANE_SOUND = 1725;
   const VANE_LOC = { id: 5811, x: 2702, y: 3476, z: 3, type: 10, face: 0 };
@@ -215,22 +216,31 @@ module.exports = function attachVane(api, osf) {
 
   const atTile = (location, tile) => location && location.x === tile.getX() && location.y === tile.getY() && location.z === tile.getZ();
 
+  /** Up or down: the reach, and the other floor a tick later (c5626bac t510-t511, t736-t737, 7f3bb30e t4332-t4333, t4389-t4390). */
+  function climb(player, to, may = () => true) {
+    if (working(player) || !may()) return;
+    player.performAnimation(new Animation(REACH_ANIMATION, 10));
+    afterwards(player, () => { if (may()) player.moveTo(to); });
+  }
+
   function climbRoofLadder(event) {
     if (resolvedId(event) !== LOC.ROOF_LADDER || !atTile(event.location ?? event.object?.getLocation?.(), LADDER_TILE)) return false;
     event.handled = true;
     // Wiki (One Small Favour, Seers' Village): Agility 36, boostable, to climb the ladder. The refusal is ours.
-    if (event.player.getSkillManager().getCurrentLevel(Skill.AGILITY) < ROOF_AGILITY) {
-      event.player.sendMessage(`You need an Agility level of ${ROOF_AGILITY} to climb this ladder.`);
-      return true;
-    }
-    event.player.moveTo(ROOF_TILE);
+    // It is asked for again as the player goes up: a boost can run out meanwhile.
+    const { player } = event;
+    climb(player, ROOF_TILE, () => {
+      if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) >= ROOF_AGILITY) return true;
+      player.sendMessage(`You need an Agility level of ${ROOF_AGILITY} to climb this ladder.`);
+      return false;
+    });
     return true;
   }
 
   function descendRoofTrapdoor(event) {
     if (resolvedId(event) !== LOC.ROOF_TRAPDOOR || !atTile(event.location ?? event.object?.getLocation?.(), TRAPDOOR_TILE)) return false;
     event.handled = true;
-    event.player.moveTo(BELOW_TILE);
+    climb(event.player, BELOW_TILE);
     return true;
   }
 

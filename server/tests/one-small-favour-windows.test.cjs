@@ -62,6 +62,11 @@ const ON = {
     await useOn(f, PILLAR, 5811, [2702, 3476]);
     return untilMoving(f);
   }],
+  "the climb to the roof": [async () => {
+    const f = worker({ stage: 180, at: AT_LADDER });
+    await f.connection.dispatch([{ type: "object_option", id: 26118, x: 2715, y: 3472, clickType: 1 }]);
+    return untilMoving(f);
+  }],
 };
 const at = (f) => { const tile = f.player.getLocation(); return [tile.getX(), tile.getY(), tile.getZ()]; };
 for (const [name, [reach, option]] of Object.entries(ON)) for (const [what, [open, isUp]] of Object.entries(OVER)) {

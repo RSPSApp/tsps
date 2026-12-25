@@ -592,6 +592,29 @@ test("two parts used in one tick: the first is done with its own box, and the se
   assert.equal(h.shown(g)?.text, `You fix the ${NAME[mended]}.`);
 });
 
+test("the roof's ladder and trapdoor: the reach, and the other floor a tick later (c5626bac t510-t511, t587-t588, 7f3bb30e t4332-t4333, t4389-t4390)", async (t) => {
+  for (const [from, id, y, to] of [[[2714, 3472, 1], 26118, 3472, [2714, 3472, 3]], [[2714, 3472, 3], 26119, 3472, [2714, 3472, 1]]]) {
+    const f = player(t, { stage: 180, at: from }), delays = [], perform = f.player.performAnimation;
+    f.player.performAnimation = function (animation) { delays.push(animation.getDelay()); return perform.call(this, animation); };
+    const tile = () => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
+    await f.connection.dispatch([{ type: "object_option", id, x: 2715, y, clickType: 1 }]);
+    for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
+    assert.deepEqual([f.animations.at(-1).id, delays.at(-1), tile()], [828, 10, from]);
+    h.tick(f);
+    assert.deepEqual(tile(), to);
+  }
+  // Agility boosted to 36, and the boost gone as the player goes up.
+  const f = player(t, { stage: 180, at: [2714, 3472, 1] }), agility = h.core.Skill.AGILITY;
+  f.player.getSkillManager().setMaxLevels(agility, 35).setCurrentLevel(agility, 36, false);
+  await f.connection.dispatch([{ type: "object_option", id: 26118, x: 2715, y: 3472, clickType: 1 }]);
+  for (let i = 0; i < 5 && !f.animations.length; i++) h.tick(f);
+  f.player.setAttribute("potions:boost-cycle", 1);
+  h.PM.emitPlayerProcess({ player: f.player });
+  h.ticks(f, 3);
+  assert.equal(f.player.getLocation().getZ(), 1);
+  assert.equal(f.messages.at(-1).text, "You need an Agility level of 36 to climb this ladder.");
+});
+
 test("the pillar's XP is paid with its varp bit set already, by a second topaz bought", async (t) => {
   const f = player(t, { stage: 180, at: AT_ANVIL, items: [HAMMER, BROKEN_PILLAR, I.STEEL_BAR], attributes: { [MULTI]: LIT | (1 << 17) } });
   const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.SMITHING), before = xp();

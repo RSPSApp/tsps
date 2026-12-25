@@ -1723,12 +1723,22 @@ module.exports = function registerHandInTheSandQuest(api) {
       && held(player, ROSE_TINTED_LENS) && player.getAttribute(COUNTER_ATTRIBUTE) === true;
   }
 
+  /** Ours: "beside" is within three tiles of his desk, which he never leaves; the recordings rub the orb a tile or two away. */
+  const BESIDE_SANDY = Object.freeze({ x: 2788, y: 3176, z: 0, tiles: 3 });
+  function besideSandy(player) {
+    const at = player.getLocation(), { x, y, z, tiles } = BESIDE_SANDY;
+    return at.getZ() === z && Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y)) <= tiles;
+  }
+
   function handleItemAction(event) {
     const { player, itemId, option } = event;
     if (!player || itemId !== MAGICAL_ORB) return;
     if (String(option).toLowerCase() !== "activate") return;
-    if (quest.getStage(player) !== STAGE_ACTIVATE_ORB) return;
     event.handled = true;
+    if (quest.getStage(player) !== STAGE_ACTIVATE_ORB || !besideSandy(player)) {
+      player.sendMessage("Nothing interesting happens!"); // Wiki, "Magical orb": with this exclamation mark
+      return;
+    }
     startTranscript(
       api,
       player,

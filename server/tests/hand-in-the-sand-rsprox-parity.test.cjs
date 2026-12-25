@@ -346,3 +346,19 @@ test("the reward scroll shows the sandy hand at zoom 400, at (78,128)", async (t
   assert.ok(sent.some((row) => row.includes(I.SANDY_HAND) && row.includes(400)), JSON.stringify(sent));
   assert.ok(sent.some((row) => row.includes(78) && row.includes(128)), JSON.stringify(sent));
 });
+
+// --- The orb is rubbed beside Sandy (Wiki, "Magical orb") ---
+
+const rub = (f) => send(f, { type: "inventory_action", slot: slotOf(f, I.MAGICAL_ORB), itemId: I.MAGICAL_ORB, widgetId: 149 << 16, option: "Activate" });
+test("the orb records Sandy beside him only", async () => {
+  for (const [x, y, works] of [[2789, 3175, true], [2787, 3179, true], [2784, 3176, false], [2598, 3084, false]]) await each(async (t) => {
+    const f = await open(t, { stage: 100, npc: "SANDY", items: () => [I.MAGICAL_ORB] }, { begin: false });
+    f.player.setLocation(new h.core.Location(x, y, 0));
+    h.ticks(f, 2);
+    await rub(f);
+    await play(f);
+    assert.equal(h.stage(f), works ? 110 : 100, `at ${x},${y}`);
+    assert.equal(messages(f).includes("Nothing interesting happens!"), !works);
+    assert.deepEqual([amount(f, I.MAGICAL_ORB), amount(f, I.MAGICAL_ORB_A_)], works ? [0, 1] : [1, 0]);
+  });
+});

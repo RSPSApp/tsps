@@ -13,19 +13,36 @@ travel: travel_to
 
 # Eadgar's Ruse
 
-The end of the quest (stage 87 to 110) was played in game: fake man to Burntmeat, drawers, storeroom door, crate past the guards, then Sanfew. Before this fix the storeroom door could not be unlocked, so the quest could not be finished. The storeroom, drawers, thistle and hatch were checked against live RSProx recording [105679](https://rsprox.net/database) (rev 241, a full run of the quest) and LostCityRS/Content `quest_eadgar`. Stages 0 to 87 were not replayed in this run.
+The whole quest was compared with four live runs, below; they agree with each other. The stages before 87 were not played in game (Runs).
+
+## Recordings
+
+Public recordings on rsprox.com, all normal worlds:
+
+| Recording | Date | Revision, world | The quest |
+| --- | --- | --- | --- |
+| ecddac52ebfe4430917c02d771fcb34f | 2026-12-11 | 243, 407 | t411-3769 |
+| bf3b46f2ea5a4bee9c8b8d35a2f84f63 | 2026-11-28 | 243, 395 | t7336-10812 |
+| 0938ca90e1c54e09abfbf0d21f3526e2 | 2026-11-02 | 241, 513 | t3238-6508; the run earlier notes call 105679 |
+| d1791ab639074e9097ad5c8c5e7ed878, a1475de85bcb4b23befb314fd5aed33f | 2026-12-14 | 243, 507 | the start (t494), then the rest (t2152-5608) |
+
+rsprox.net 738 and 739 (revision 233, September 2025, normal worlds) show the thistle, Eadgar's stew and the drawers.
 
 ## Findings
 
-- **open** Eadgar has no line at stage 85 ("Did you get that parrot back?"), and his stew exchange is missing: neither is in the transcript dump.
-- **fixed** The storeroom door (3810) could never be unlocked: Doors.plugin answered its Open before the quest's handler ran. The quest now guards it through `door:toggle`: "You need to find the right key to open this door." until stage 90 with the key, then "You unlock the door." (sound 1631), stage 100, and the player walks through: the door opens onto 3811 with an inviswall on the doorway, carries the opener across and shuts two ticks later (recording 105679 tick 6351, 739 ticks 3751 and 4921). From inside it always lets the player out.
-- **fixed** The storeroom had no guards' behaviour. The eight patrols (4148-4155) now walk their LostCity loops (every corner matches the recording), and each one spots a player on its own tile or one or two tiles ahead. The sleeping guard (4156) stays by the crate and wakes once the goutweed item box is closed. Either guard says "!" or "Hm?" and throws a rock (animation 284, projectile 290, sounds 2663 and 1499). Two ticks later the player is knocked out for 0-6 damage with the fade, then two ticks after that wakes at 2865,10088 with spot animation 291. These are the recording's ticks 6385, 6387, 6389 and 6390.
+- **fixed** The storeroom's guards. A patrolling guard threw with the sleeping one's animation (284) and its knockout came a tick late. Now, as recorded: "!" with animation 1259, the knockout 1 tick on, the wake-up by the door 2 ticks after that, the fade closed 1 after that (ecddac52 t3548-3552, t3593-3597, t3609-3613; bf3b46f2 t10554-10558 and seven more, a1475de8 t5201-5205 and five more). The rock takes 5 cycles longer for each tile it flies. The sleeping guard says "Hm?" with 284 on the tick the item box closes, by a click (ecddac52 t3448) or a walk (bf3b46f2 t10679), and his knockout comes 2 ticks on. The throw's sound is 1499 alone: the 2663 it also had was the recording player's prayer going off. The knockout sounds like the player's own hurt, or their block for a 0 (511, ecddac52 t3450), not always 519.
+- **fixed** A teleport or a death during a guard's rock could be followed by the wake-up by the door. Now either ends it, as a move out of the storeroom does, and the fade goes. Recorded: a teleport begun as the knockout lands takes the player away (ecddac52 t3665-3670, a1475de8 t5505-5510).
+- **fixed** The sleeping guard snores: spot animation 277 and area sound 869, 8 to 16 ticks apart (ecddac52 t3366-3375, t3410-3434).
+- **fixed** The storeroom door (3810) could never be unlocked: Doors.plugin answered its Open before the quest's handler ran. The quest now guards it through `door:toggle`: "You need to find the right key to open this door." until stage 90 with the key, then "You unlock the door." (sound 1631), stage 100, and the player walks through: the door opens onto 3811 with an inviswall on the doorway, carries the opener across and shuts two ticks later (ecddac52 t3381-3383, 0938ca90 t6351). From inside it always lets the player out.
+- **fixed** The eight patrols (4148-4155) walk their LostCity loops, and each one spots a player on its own tile or one or two tiles ahead. In ecddac52 and bf3b46f2 all 11 catches are on its own tile or one or two ahead, and no guard misses a player it should see by that rule.
 - **fixed** Goutweed from the crate was a chat line. It is now an item box (193), as recorded.
-- **fixed** The kitchen drawers' Open searched for the key. Open now opens them (3816 to 3817, animation 536, sound 58, as recorded), Close shuts them (animation 535, sound 57, recording 739), and only Search on the open drawers finds the key. That happens only at stage 90, with no key held or banked (LostCity).
+- **fixed** The kitchen drawers' Open searched for the key. Open now opens them (3816 to 3817, animation 536, sound 58, as recorded), Close shuts them (animation 535, sound 57, rsprox.net 739), and only Search on the open drawers finds the key, at stage 90.
 - **fixed** The troll thistle never moved. Each pick now moves it to another of its five grass patches (LostCity; the recordings show four of them), with sound 2581.
-- **fixed** Drying, grinding and mixing had no animation or sound. Drying now plays the cooking animation 897 with the recorded cooking sound 2577 (the only recording hides the animation behind a troll fight, so 897 follows LostCity's cooking script); grinding plays 364 with 2608 and mixing 363 with 2608, as recorded.
+- **fixed** Drying plays the cooking animation 897 with sound 2577 (ecddac52 t2651), grinding 364 with 2608 and mixing 363 with 2608, as recorded.
 - **fixed** Alco-chunks were used up on the hatch after Eadgar had already seen the parrot. They are kept now, and the hatch only says the parrot flew off.
 - **fixed** The completion's Herblore XP ignored `experience: false` (quest packs).
+- **open** Not sent, from shared code: busy (varbit 12393) with each talk, client script 4871 at the start and the reward, 5931 and varp 456 on the reward tick; script 2249 with the storeroom's fade; the cooking success count (varbit 10648) with the dried thistle.
+- **open** No public recording shows the quest journal, a refused hand-in, a dropped parrot or fake man, the second way to ask Tegid, or anything interrupted.
 
 ## Runs
 

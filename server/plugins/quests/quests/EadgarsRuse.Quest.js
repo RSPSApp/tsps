@@ -18,13 +18,11 @@
  * this quest starts so that quest's Eadgar branch keeps running, and every Eadgar
  * hook is gated on this quest's stages.
  *
- * Source: https://github.com/LostCityRS/Content/tree/65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe/scripts/quests/quest_eadgar
+ * The recorded quest: rsprox.com ecddac52ebfe4430917c02d771fcb34f, bf3b46f2ea5a4bee9c8b8d35a2f84f63 (revision 243) and
+ * 0938ca90e1c54e09abfbf0d21f3526e2 (241); docs/quests/eadgars-ruse/README.md has the rest.
+ * Also: https://github.com/LostCityRS/Content/tree/65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe/scripts/quests/quest_eadgar
  * The storeroom guards (patrols and the sleeping guard's knockout) are in
- * ../eadgarsruse/Storeroom.EadgarsRuse.js. Trollheim Teleport's quest lock is in
- * SpellTeleports. Live run checked against: RSProx recording 105679 (rev 241).
- *
- * Gaps: the stage-85 "Did you get that parrot back?" line and the generic Eadgar
- * stew exchange are absent from the transcript dump.
+ * ../eadgarsruse/Storeroom.EadgarsRuse.js. Trollheim Teleport's quest lock is in SpellTeleports.
  */
 module.exports = function registerEadgarsRuseQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -94,7 +92,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const DRUIDIC_RITUAL_COMPLETE = 4;
   const TROLL_STRONGHOLD_COMPLETE = 50;
   const HERBLORE_LEVEL = 31;
-  const TRUTH_POTION_XP = 11000;
+  const REWARD_XP = 11000;
 
   const GOUTWEED = ItemIdentifiers.GOUTWEED;
   const TROLL_THISTLE = ItemIdentifiers.TROLL_THISTLE;
@@ -177,7 +175,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   /**
    * LostCity eadgar_troll_thistle.rs2: every pick moves the thistle to another of five grass
-   * patches (loc 3812 in m45_57). Recordings 105679 and 738 show it on four of them.
+   * patches (loc 3812 in m45_57). The recordings show it on four of them.
    */
   const THISTLE_TILES = [
     [2883, 3670],
@@ -186,18 +184,14 @@ module.exports = function registerEadgarsRuseQuest(api) {
     [2892, 3686],
     [2902, 3674],
   ];
-  /**
-   * Recording 105679: the pick (2581), drying (sound 2577, the cooking sound), grinding (364, 2608)
-   * and mixing (363, 2608). The drying animation is hidden behind a troll fight in the only recording;
-   * LostCity dries the thistle through its cooking script, so it is human_firecooking (897).
-   */
+  /** The thistle: picked (ecddac52 t2625), dried with the cooking animation (t2651), ground (t2656) and mixed (t2661). */
   const PICK_SOUND = 2581;
   const DRY_ANIMATION = 897;
   const DRY_SOUND = 2577;
-  const UNLOCK_SOUND = 1631; // recording 105679 tick 6351
   const GRIND_ANIMATION = 364;
   const MIX_ANIMATION = 363;
   const HERB_SOUND = 2608;
+  const UNLOCK_SOUND = 1631; // ecddac52 t3381
   const KITCHEN_DRAWERS_OPEN_LOC_ID = ObjectIdentifiers.KITCHEN_DRAWERS_2; // 3817
   const DRAWERS_SEARCH_OP = 2;
 
@@ -452,7 +446,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   function grantReward(player, _quest, options = {}) {
     if (options.experience === false) return;
-    player.getSkillManager().addExperiences(Skill.HERBLORE, TRUTH_POTION_XP);
+    player.getSkillManager().addExperiences(Skill.HERBLORE, REWARD_XP);
   }
 
   // ---------------------------------------------------------------------------
@@ -1004,7 +998,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.getInventory().deleteNumber(STOREROOM_KEY, 1);
       quest.setStage(player, STAGE_STOREROOM_OPEN);
       player.sendMessage("You unlock the door.");
-      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0); // recording 105679 tick 6351
+      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0);
       return true;
     }
     player.sendMessage("You need to find the right key to open this door.");
@@ -1099,7 +1093,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
-    xpRewards: [{ skillId: Skill.HERBLORE.getIndex(), amount: TRUTH_POTION_XP, label: "Herblore" }],
+    xpRewards: [{ skillId: Skill.HERBLORE.getIndex(), amount: REWARD_XP, label: "Herblore" }],
     scrollItemId: GOUTWEED,
     rewardItemLabel: "The ability to use the Trollheim Teleport spell",
     otherRewards: ["Goutweed can be exchanged with Sanfew for herbs"],

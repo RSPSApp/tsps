@@ -103,3 +103,13 @@ test("a full pack: the casket makes room for the book; without the casket he wai
   assert.ok(!texts(lines).some((text) => text.startsWith("Wow!")));
   assert.deepEqual([has(f, BOOK), flags(f)], [0, 0], "and it can be asked for again");
 });
+
+test("a dropped casket can't be taken back (Wiki)", async (t) => {
+  const f = enter(t, { stage: 10, at: H.UPSTAIRS });
+  h.core.ItemOnGroundManager.registers(f.player, casket(f));
+  h.tick(f);
+  const [x, y] = H.where(f);
+  await f.connection.dispatch([{ type: "ground_item_action", itemId: H.idOf("RUSTY_CASKET"), x, y, option: "Take" }]);
+  h.ticks(f, 3);
+  assert.deepEqual([has(f, "RUSTY_CASKET"), H.said(f).includes("It is too old and fragile to pick up.")], [0, true]);
+});

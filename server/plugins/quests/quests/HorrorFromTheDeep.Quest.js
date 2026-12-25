@@ -188,6 +188,9 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const MOTHER_KILLED_VARIANT = "upon-killing-the-dagannoth-mother";
   const DAGANNOTH_KILLED_VARIANT = "upon-killing-the-dagannoth-or-talking-to-jossik";
   const LADDER_BEFORE_REPAIR_VARIANT = "talking-to-larrissa-inside-the-lighthouse-attempting-to-climb-down-the-iron-ladder-before-fixing-the-lighthouse";
+  const BOOKCASE_VARIANT = "talking-to-larrissa-inside-the-lighthouse-searching-the-bookcase-in-the-floornumber-uk-1";
+  const BOOKCASE_QUESTION_ID = "dToh2f";
+  const WALL_STARTED_VARIANT = "returning-to-larrissa-using-a-valid-sword-on-the-strange-wall-talking-to-larrissa-after-starting-to-put-things-in-the-strange-wall";
   const DOOR_BEFORE_BRIDGE_VARIANT = "getting-the-key-attempting-to-enter-the-lighthouse-before-repairing-the-bridge";
   // Capture tick 994 (and the real basement at 2519,9994 once complete): the basement's ladder
   // lands beside the ground floor's, on the copy's 2446,4604 or the real 2510,3644.
@@ -465,7 +468,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return "upon-killing-the-dagannoth-or-talking-to-jossik-talking-to-larrissa-after-killing-the-dagannoth";
     }
     if (stage >= STAGE_REPAIRED_LIGHTHOUSE) {
-      return inside ? "returning-to-larrissa" : "returning-to-larrissa-talking-to-larrissa-outside";
+      if (!inside) return "returning-to-larrissa-talking-to-larrissa-outside";
+      // With only some of the offerings in the wall she says less (Transcript:Horror from the Deep).
+      const offered = WALL_BITS.filter((bit) => hasFlag(player, bit)).length;
+      return offered > 0 && offered < WALL_BITS.length ? WALL_STARTED_VARIANT : "returning-to-larrissa";
     }
     if (stage >= STAGE_SPOKEN_INSIDE) {
       return inside
@@ -733,6 +739,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     return !hasItem(player, RUSTY_CASKET) && ownsAnywhere(api, player, RUSTY_CASKET, { ground: false });
   }
 
+  const missingBooks = (player) => [MANUAL, DIARY, JOURNAL].filter((book) => !ownsAnywhere(api, player, book));
+
   /** Answer the bookcase prose conditions; everything else belongs to another plugin. */
   function answerCondition({ player, npcId, text }) {
     if (!JOSSIK_NPC_IDS.has(npcId)) return null;
@@ -748,8 +756,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     if (value.includes("full inventory")) return freeSlots(player) === 0;
     if (!value.includes("inventory space")) return null;
     const slots = freeSlots(player);
-    if (value.includes("three open inventory spaces")) return slots < 3;
-    if (value.includes("space for all three")) return slots >= 3;
+    if (value.includes("three open inventory spaces")) return slots < missingBooks(player).length;
+    if (value.includes("space for all three")) return slots >= missingBooks(player).length;
     if (value.includes("does not have an open inventory space")) return slots < 1;
     if (value.includes("does have inventory space")) return slots >= 1;
     return null;
@@ -1075,6 +1083,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       summonMother(player);
       return;
     }
+    if (stepId === BOOKCASE_QUESTION_ID) {
+      event.box = { statement: true };
+      return;
+    }
     if (stepId === WALL_PLACE_ACTION_ID) {
       event.handled = true;
       placeWallPiece(player);
@@ -1107,16 +1119,11 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return;
     }
     const book = BOOK_ACTIONS.get(stepId);
-    if (book !== undefined) {
-      if (freeSlots(player) >= 1) player.getInventory().adds(book, 1);
-      return;
-    }
-    if (stepId === "yT1TRy") {
-      if (freeSlots(player) < 3) return;
-      player.getInventory().adds(MANUAL, 1);
-      player.getInventory().adds(DIARY, 1);
-      player.getInventory().adds(JOURNAL, 1);
-    }
+    if (book === undefined && stepId !== "yT1TRy") return;
+    // Ours: a book the player still has anywhere is not handed out again.
+    const wanted = missingBooks(player).filter((itemId) => book === undefined || itemId === book);
+    if (!wanted.length) player.sendMessage("There is nothing else of interest here.");
+    else if (freeSlots(player) >= wanted.length) for (const itemId of wanted) player.getInventory().adds(itemId, 1);
   }
 
   function handleNpcDeath(event) {
@@ -1301,20 +1308,10 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     passThrough(player, event.object ?? null, crossTo(tile));
   }
 
+  /** The bookcase asks which of its books to take (Transcript:Horror from the Deep). */
   function handleBookcase(event) {
-    const { player } = event;
     event.handled = true;
-    const books = [MANUAL, DIARY, JOURNAL].filter((itemId) => !hasItem(player, itemId));
-    if (books.length === 0) {
-      player.sendMessage("There is nothing else of interest here.");
-      return;
-    }
-    if (freeSlots(player) < books.length) {
-      player.sendMessage("You do not have enough room to take all three.");
-      return;
-    }
-    for (const book of books) player.getInventory().adds(book, 1);
-    player.sendMessage("You take the books from the bookcase.");
+    play(event.player, JOSSIK_DUNGEON_ID, BOOKCASE_VARIANT);
   }
 
   /**
@@ -1356,7 +1353,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
       return;
     }
     if (event.itemId !== PLANK) {
-      player.sendMessage("That won't help fix the bridge.");
+      mesbox(player, "That won't help fix the bridge.");
       return;
     }
     const side = event.objectId === ObjectIdentifiers.BROKEN_BRIDGE ? FLAG_BRIDGE_LEFT : FLAG_BRIDGE_RIGHT;
@@ -1525,6 +1522,13 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
     sender.sendInterface(METAL_DOOR_INTERFACE);
   }
 
+  /** Wiki (Rusty casket): dropped, it can't be taken back, by hand or with Telekinetic Grab; Jossik has it. */
+  function refuseCasket(event) {
+    if (event.groundItemId !== RUSTY_CASKET) return;
+    event.handled = true;
+    event.player.sendMessage("It is too old and fragile to pick up.");
+  }
+
   function handleItemOnObject(event) {
     if (BRIDGE_IDS.has(event.objectId)) return handleBridgePlank(event);
     if (LIGHTING_MECHANISM_IDS.has(event.objectId)) return handleLightingMechanism(event);
@@ -1597,6 +1601,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.registerNpcCombatMethodProvider([...MOTHER_IDS], motherCombat(api.core), { singleton: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onGroundItemPickup(refuseCasket, { atCast: true });
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(handlePlayerDeath);
   api.onPlayerLocationChange(clearBossAfterOwnerExit);

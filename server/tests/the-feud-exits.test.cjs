@@ -522,6 +522,45 @@ test("a second pocket off the same unconscious villager: the refusal is for whoe
   });
 });
 
+test("a pocket judged as it is picked: a boost that has run out, a last slot filled", async () => {
+  const pocket = ACTS["a pocket picked"], coins = (f) => f.player.getInventory().getAmount(COINS);
+  const { THIEVING } = h.core.Skill;
+  await each(async (t) => { // base 29, boosted to 30: the potions' own minute ends it
+    const f = actor(t, { ...pocket, thieving: 29 });
+    f.player.getSkillManager().setCurrentLevel(THIEVING, 30, false);
+    const had = [coins(f), state(f).thieving];
+    await pocket.start(f);
+    f.player.setAttribute("potions:boost-cycle", 1);
+    require("../plugins/items/Potions.plugin.js")._test.processBoostDecay(f.player);
+    assert.equal(f.player.getSkillManager().getCurrentLevel(THIEVING), 29, "run out");
+    h.ticks(f, 6);
+    assert.deepEqual([h.stage(f), coins(f), state(f).thieving], [6, ...had]);
+  });
+  await each(async (t) => {
+    const f = actor(t, pocket), inventory = f.player.getInventory();
+    inventory.deleteNumber(COINS, 5000);
+    while (inventory.getFreeSlots() > 1) inventory.adds(1511, 1);
+    await pocket.start(f);
+    inventory.adds(1511, 1);
+    const had = state(f).thieving, animations = f.animations.length;
+    h.ticks(f, 6);
+    assert.deepEqual([h.stage(f), coins(f), state(f).thieving, f.animations.slice(animations).some(({ id }) => id === 881)], [6, 0, had, false]);
+  });
+});
+
+test("a knock-out needs 30 Thieving as it is now", async () => {
+  await each(async (t) => {
+    const f = actor(t, { stage: 10, at: FIELD });
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.THIEVING, 29, false);
+    wear(f, "WEAPON_SLOT", BLACKJACK);
+    await lucky(async () => {
+      await f.connection.dispatch([{ type: "npc_option", index: h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]).getIndex(), clickType: 5 }]);
+      h.ticks(f, 3);
+    });
+    assert.deepEqual([h.stage(f), f.messages.at(-1).text], [10, "You need a Thieving level of at least 30 to do this."]);
+  });
+});
+
 /** The safe under a window that doesn't take its place. */
 const under = (how) => (WINDOW_OF[how]?.endsWith(`on ${MAIN_MODAL}`) ? [] : [`330 on ${MAIN_MODAL}`]);
 

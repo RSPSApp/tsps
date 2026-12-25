@@ -75,17 +75,19 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
 
   // ------------------------------------------------------------------------------------------- Pickpocketing
 
+  const skilled = (player) => player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) >= POCKET_LEVEL;
+  const room = (player) => player.getInventory().getFreeSlots() > 0 || player.getInventory().getAmount(ids.ITEM.COINS) > 0;
+
   function pickpocket(event) {
     const { player, npc } = event;
     if (!isVillager(npc, player)) return false;
     event.handled = true;
     if (pocketing.has(player)) return;
     if (player.getTimers().has(core.TimerKey.STUN)) return spam(player, "You're stunned!");
-    if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < POCKET_LEVEL) {
+    if (!skilled(player)) {
       return script.alone(player, event.npcId, [S.statement(`You need level ${POCKET_LEVEL} thieving to pick the villager's pocket.`)]);
     }
-    const inventory = player.getInventory();
-    if (inventory.getFreeSlots() < 1 && inventory.getAmount(ids.ITEM.COINS) < 1) return inventory.full();
+    if (!room(player)) return player.getInventory().full();
     const stage = state.getStage(player);
     // The Wiki's quest page: it always fails until the Operator asks for it; after that pocket it needs a trick.
     const out = isUnconscious(npc);
@@ -120,6 +122,9 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
 
   function picked(player, npc, out) {
     if (!alive(npc)) return;
+    // Both as they are now: a boost can have run out since the click, and the last slot been filled.
+    if (!skilled(player)) return void player.sendMessage(`You need level ${POCKET_LEVEL} thieving to pick the villager's pocket.`);
+    if (!room(player)) return void player.getInventory().full();
     animate(player, out ? SEQ.PICKPOCKET_UNCONSCIOUS : SEQ.PICKPOCKET);
     sound(player, SOUND.PICK);
     player.sendMessage("You pick the villager's pocket.");
@@ -250,6 +255,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
     if (!ready(event)) return event.handled === true;
     const { player, npc } = event;
     if (isUnconscious(npc)) return void player.sendMessage("I can't do that. They're unconscious.");
+    if (!skilled(player)) return void player.sendMessage(`You need a Thieving level of at least ${POCKET_LEVEL} to do this.`); // Blackjacking.Thieving's words
     if (onlooker(player, npc)) return void player.sendMessage("Perhaps I shouldn't do this just yet. I think someone will see me.");
     npc.setFollowing(null);
     npc.getMovementQueue().reset();

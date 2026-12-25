@@ -6,6 +6,7 @@
 // World.process does. Ticks in the test names are the capture's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
@@ -138,7 +139,7 @@ test("t23-28: the broken golem's prompt 'Start The Golem quest?' Yes. starts the
   const golem = h.spawn(f, GOLEM, GOLEM_TILE);
   const said = await play(f, () => h.talk(f, golem), ["Yes."]);
   assert.deepEqual(said, [
-    "Broken clay golem: Damage... severe... Task... incomplete...",
+    "Broken clay golem: Damage... severe... task... incomplete...",
     "MENU[Start The Golem quest?]: Yes.|No.",
     "PLAYER: Shall I try to repair you?",
     "Broken clay golem: Repairs... needed...",
@@ -222,6 +223,115 @@ test("t75-97: from stage 2 the golem's three questions each answer", async (t) =
   const leave = await play(f, () => h.talk(f, golem), ["I'll get right on it."]);
   assert.equal(leave.at(-1), "PLAYER: I'll get right on it.");
 });
+
+// --- The chat boxes ----------------------------------------------------------------------------------
+
+/**
+ * Every recorded chat box of the quest's page as live sends it, [the speaker's head and name, the head's animation, the
+ * text with its row breaks], by the talk it is in: rsprox.com 2f3fc822, db46b082, 27244c35 and f1a43838 (whole runs,
+ * the same in each that has the line), and 105a3ef2, f363cd11 and 28086fb8 for the curator's news.
+ */
+const ME = "PLAYER";
+const UZER_AT = [UZER, GOLEM, GOLEM_TILE], DIGSITE_AT = [[3374, 3430, 0], ELISSA, [3374, 3429, 0]], MUSEUM_AT = [[3257, 3446, 0], CURATOR, [3258, 3447, 0]];
+const PORTAL_LINE = ["Clay golem", 611, "My task is incomplete. You must open the portal so I<br>can defeat the great demon."];
+const RECORDED_BOXES = [
+  ["the start", UZER_AT, { stage: S.UNSTARTED }, ["Yes."], [
+    ["Broken clay golem", 611, "Damage... severe...<br>task... incomplete..."],
+    [ME, 554, "Shall I try to repair you?"],
+    ["Broken clay golem", 567, "Repairs... needed..."],
+  ]],
+  ["the last clay", UZER_AT, { stage: S.REPAIR, items: ["SOFT_CLAY"], attributes: { [A.CLAY]: 3 } }, [], [
+    ["Clay golem", 575, "Damage repaired..."],
+    ["Clay golem", 567, "Thank you. My body and mind are fully healed."],
+    ["Clay golem", 589, "Now I must complete my task by defeating the great<br>enemy."],
+    [ME, 554, "What enemy?"],
+    ["Clay golem", 589, "A great demon. It broke through from its dimension to<br>attack the city."],
+    ["Clay golem", 589, "The golem army was created to fight it. Many were<br>destroyed, but we drove the demon back!"],
+    ["Clay golem", 590, "The demon is still wounded. You must open the portal<br>so that I can strike the final blow and complete my<br>task."],
+  ]],
+  ["how to open the portal", UZER_AT, { stage: S.PORTAL }, ["How do I open the portal?"], [
+    PORTAL_LINE,
+    [ME, 554, "How do I open the portal?"],
+    ["Clay golem", 589, "The four statuettes in the temple must be turned to the<br>correct pattern."],
+    ["Clay golem", 589, "I do not know the pattern. Golems are not permitted to<br>open the portal."],
+  ]],
+  ["Elissa and the letter", DIGSITE_AT, { stage: S.PORTAL, attributes: { [A.LETTER]: 1 } }, ["I found a letter in the desert with your name on."], [
+    ["Elissa", 567, "Hello there."],
+    [ME, 554, "I found a letter in the desert with your name on."],
+    ["Elissa", 588, "Ah, so you've found the ruins of Uzer."],
+    ["Elissa", 611, "I wrote that letter to my late husband when he was<br>exploring there."],
+    ["Elissa", 612, "That was a great city as well, but the museum could<br>only fund one excavation and this one was closer to<br>home."],
+    ["Elissa", 589, "If you're interested in his expedition, the notes he made<br>are in the library in the Exam Centre."],
+  ]],
+  ["the curator and the statuette", MUSEUM_AT, { stage: S.PORTAL, attributes: { [A.LETTER]: 3 } },
+    ["I'm looking for a statuette recovered from the city of Uzer.", "I want to open a portal to the lair of an elder-demon."], [
+      ["Curator Haig Halen", 588, "Welcome to the museum of Varrock."],
+      [ME, 589, "I'm looking for a statuette recovered from the city of<br>Uzer."],
+      ["Curator Haig Halen", 568, "Ah yes, a very impressive artefact. The people of that<br>city were excellent sculptors."],
+      ["Curator Haig Halen", 588, "It's in the display case upstairs."],
+      [ME, 588, "No, I need to take it away with me."],
+      ["Curator Haig Halen", 554, "What do you want it for?"],
+      [ME, 588, "I want to open a portal to the lair of an elder-demon."],
+      ["Curator Haig Halen", 572, "Good heavens! I'd never let you do such a dangerous<br>thing."],
+    ]],
+  ["the curator's news", MUSEUM_AT, { stage: S.PORTAL, attributes: { [A.LETTER]: 3 } }, ["Have you any interesting news?"], [
+    ["Curator Haig Halen", 588, "Welcome to the museum of Varrock."],
+    [ME, 588, "Have you any interesting news?"],
+    ["Curator Haig Halen", 590, "Yes, we found a rather interesting island to the North<br>of Morytania. We believe that it may be of<br>archaeological significance."],
+    [ME, 554, "Oh? That sounds interesting."],
+    ["Curator Haig Halen", 591, "Indeed. We are making the final preparations for our<br>voyage, in fact, you may be just the person we are<br>looking for... Assuming you've got the necessary<br>qualifications, that is."],
+    [ME, 554, "Would I qualify then?"],
+  ]],
+  ["the demon is dead", UZER_AT, { stage: S.SEEN }, [], [
+    PORTAL_LINE,
+    [ME, 567, "It's okay, the demon is dead!"],
+    ["Clay golem", 575, "The demon must be defeated..."],
+    [ME, 555, "No, you don't understand. I saw the demon's skeleton.<br>It must have died of its wounds."],
+    ["Clay golem", 575, "Demon must be defeated! Task incomplete."],
+  ]],
+  ["told already", UZER_AT, { stage: S.CONVINCE }, [], [
+    PORTAL_LINE,
+    [ME, 614, "I already told you, he's dead!"],
+    ["Clay golem", 610, "Task incomplete."],
+    [ME, 588, "Oh, how am I going to convince you?"],
+  ]],
+  ["the program", UZER_AT, { stage: S.CONVINCE, items: ["STRANGE_IMPLEMENT", "GOLEM_PROGRAM"] }, [], [
+    ["Clay golem", 576, "New instructions...<br>Updating program..."],
+    ["Clay golem", 567, "Task complete!"],
+    ["Clay golem", 567, "Thank you. Now my mind is at rest."],
+  ]],
+];
+
+/** The chat boxes the client is sent from now on: the head, its animation, the name and the text of each. */
+function watchBoxes(t, f) {
+  const sender = f.player.getPacketSender(), boxes = [];
+  const send = { animation: sender.sendInterfaceAnimation.bind(sender), text: sender.sendString.bind(sender) };
+  let animation = null, name = null;
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, id) => {
+    if (uid === ((231 << 16) | 2) || uid === ((217 << 16) | 2)) animation = id;
+    return send.animation(uid, id);
+  });
+  t.mock.method(sender, "sendString", (text, uid) => {
+    const [group, child] = [uid >> 16, uid & 0xffff];
+    if ((group === 231 || group === 217) && child === 4) name = group === 217 ? ME : text;
+    // Live breaks every line itself; the client here breaks what comes unbroken, by the same widths.
+    if ((group === 231 || group === 217) && child === 6) boxes.push([name, animation, text.includes("<br>") ? text : h.core.ChatTextLayout.wrap(text).join("<br>")]);
+    return send.text(text, uid);
+  });
+  return boxes;
+}
+
+for (const [label, [tile, npcId, npcTile], setup, picks, expected] of RECORDED_BOXES) {
+  test(`the recorded chat boxes, heads and row breaks: ${label}`, async (t) => {
+    const items = (setup.items ?? []).map((name) => [I[name], 1]);
+    const f = actor(t, { ...setup, tile, items });
+    const npc = h.spawn(f, npcId, npcTile);
+    const boxes = watchBoxes(t, f);
+    for (const [id] of items) await useOnNpc(f, npc, id);
+    await play(f, items.length ? null : () => h.talk(f, npc), picks);
+    assert.deepEqual(boxes.slice(0, expected.length), expected);
+  });
+}
 
 // --- The letter, Elissa and the notes ------------------------------------------------------------
 

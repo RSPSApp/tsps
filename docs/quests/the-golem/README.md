@@ -19,6 +19,15 @@ SHA-256 `027e1914...2fd858`; the start at tick 26, the repairs at 36-63, the let
 completion at 1438, then the post-quest talk at 1444). Ticks below are the capture's. A second run, local
 recording 1001607 (revision 241), agrees wherever both recorded the same step.
 
+Four more whole runs, all on normal worlds of rsprox.com, agree with it; ticks after an id are that recording's:
+
+| Recording | Revision, date | Start | Completion |
+| --- | --- | --- | --- |
+| [`2f3fc822`](https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16803&to=17840) | 241, 2026-10-27 | 16828 | 17829 |
+| [`db46b082`](https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=680&to=1570) | 243, 2026-12-11 | 688 | 1564 |
+| [`27244c35`](https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=7093&to=8070) | 243, 2026-12-19 | 7119 | 8019 |
+| [`f1a43838`](https://rsprox.com/recordings/f1a43838868e42339fcbd3f91e5d80e9/?from=1500&to=2360) | 243, 2026-12-20 | 1510 | 2355 |
+
 The plugin is `server/plugins/quests/quests/TheGolem.Quest.js`. Black dye (the pestle on a black mushroom)
 is Land of the Goblins' plugin, for every player. The phoenix feather is the pickpocketing data's
 (`server/plugins/skills/data/pickpocketing.json`). The words are the Wiki's "The Golem" and "Curator Haig
@@ -63,6 +72,9 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
 
 ## Facts the plugin relies on
 
+- **The lines' heads.** The head animation of every line the runs below play, by speaker, for this page only, checked
+  box by box with the row breaks in `the-golem-capture.test.cjs`. Live breaks "Damage... severe... / task...
+  incomplete..." and "New instructions... / Updating program..." itself. Lines no recording plays keep the default head.
 - **Chatheads.** Every golem line has the multi-NPC 6277 as its head, and the name of the form it shows:
   "Broken clay golem" (25, 30), "Damaged clay golem" at two and three clays (51, 58), "Clay golem" once
   repaired (65 onwards).
@@ -135,7 +147,6 @@ The Wiki's wording is kept; the capture says:
   Wiki's "You steal a tiny key." is used.
 - Crushing the mushroom: "You crush the mushroom and create some black dye." (1309, and local 1001607). The
   Wiki's "You crush the mushroom and pour the juice into a vial." is used.
-- "Damage... severe... task... incomplete..." with a lower-case "task" (25). The Wiki's capital is kept.
 - Three obvious slips in the Wiki transcript are corrected to the capture (as Rum Deal's start prompt was):
   the start prompt's "Yes."/"No." (Wiki "Yes"/"No", tick 26), Elissa's "I wrote"/"That" (Wiki "AI wrote",
   a lower-case "that", ticks 375-376), and "The golem's skull shuts automatically." (Wiki "golems", tick 1442).

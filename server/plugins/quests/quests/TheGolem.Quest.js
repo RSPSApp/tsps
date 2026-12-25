@@ -149,6 +149,69 @@ module.exports = function registerTheGolemQuest(api) {
   const UZER_RUINS_ZONE = { minX: 2706, maxX: 2738, minY: 4881, maxY: 4918, levels: [0] };
   const COMPLETED_SCROLL_GROUP = 153;
 
+  /**
+   * The chat heads of the page's recorded lines, by who speaks: rsprox.com 2f3fc822b4a345fd88cc7589a334cd2e,
+   * db46b08213964334883a408cc92786b7, 27244c3571ca431f87a34e7dd54baf61 and f1a43838868e42339fcbd3f91e5d80e9 (whole
+   * runs), and 105a3ef2f012432689795ce221c7ac21, f363cd11ee854661922f75cc57ffddb4 and 28086fb81ab247509a24897526741bd2
+   * (the curator's news). They hold for this page only: another quest's player may say "What enemy?" otherwise.
+   */
+  const GOLEM_HEADS = {
+    "Damage... severe... Task... incomplete...": 611,
+    "Repairs... needed...": 567,
+    "Damage repaired...": 575,
+    "Thank you. My body and mind are fully healed.": 567,
+    "Now I must complete my task by defeating the great enemy.": 589,
+    "A great demon. It broke through from its dimension to attack the city.": 589,
+    "The golem army was created to fight it. Many were destroyed, but we drove the demon back!": 589,
+    "The demon is still wounded. You must open the portal so that I can strike the final blow and complete my task.": 590,
+    "My task is incomplete. You must open the portal so I can defeat the great demon.": 611,
+    "The four statuettes in the temple must be turned to the correct pattern.": 589,
+    "I do not know the pattern. Golems are not permitted to open the portal.": 589,
+    "The demon must be defeated...": 575,
+    "Demon must be defeated! Task incomplete.": 575,
+    "Task incomplete.": 610,
+    "New instructions... Updating program...": 576,
+    "Task complete!": 567,
+    "Thank you. Now my mind is at rest.": 567,
+  };
+  const ELISSA_HEADS = {
+    "Hello there.": 567,
+    "Ah, so you've found the ruins of Uzer.": 588,
+    "I wrote that letter to my late husband when he was exploring there.": 611,
+    "That was a great city as well, but the museum could only fund one excavation and this one was closer to home.": 612,
+    "If you're interested in his expedition, the notes he made are in the library in the Exam Centre.": 589,
+  };
+  const CURATOR_HEADS = {
+    "Welcome to the museum of Varrock.": 588,
+    "Ah yes, a very impressive artefact. The people of that city were excellent sculptors.": 568,
+    "It's in the display case upstairs.": 588,
+    "What do you want it for?": 554,
+    "Good heavens! I'd never let you do such a dangerous thing.": 572,
+    "Yes, we found a rather interesting island to the North of Morytania. We believe that it may be of archaeological significance.": 590,
+    "Indeed. We are making the final preparations for our voyage, in fact, you may be just the person we are looking for... Assuming you've got the necessary qualifications, that is.": 591,
+  };
+  const PLAYER_HEADS = {
+    "Shall I try to repair you?": 554,
+    "What enemy?": 554,
+    "How do I open the portal?": 554,
+    "It's okay, the demon is dead!": 567,
+    "No, you don't understand. I saw the demon's skeleton. It must have died of its wounds.": 555,
+    "I already told you, he's dead!": 614,
+    "Oh, how am I going to convince you?": 588,
+    "I found a letter in the desert with your name on.": 554,
+    "I'm looking for a statuette recovered from the city of Uzer.": 589,
+    "No, I need to take it away with me.": 588,
+    "I want to open a portal to the lair of an elder-demon.": 588,
+    "Have you any interesting news?": 588,
+    "Oh? That sounds interesting.": 554,
+    "Would I qualify then?": 554,
+  };
+  /** The two lines live breaks itself, and the first one's small "task" (all four runs). */
+  const RECORDED_ROWS = {
+    "Damage... severe... Task... incomplete...": "Damage... severe...<br>task... incomplete...",
+    "New instructions... Updating program...": "New instructions...<br>Updating program...",
+  };
+
   const START_HOOK = "quest:the-golem:start";
   /** Lines whose Continue moves the quest on, as the capture's ticks show. */
   const ELISSA_NOTES_LINE = /^If you're interested in his expedition, the notes he made are in the library in the Exam Centre\.$/;
@@ -557,7 +620,18 @@ module.exports = function registerTheGolemQuest(api) {
   /** Lines whose Continue moves the quest on (`after` runs once the player continues past it). */
   function handleDialogueLine(event) {
     moveQuestOn(event);
-    if (event.playing?.page === PAGE) holdLine(event);
+    if (event.playing?.page !== PAGE) return;
+    setRecordedHead(event);
+    holdLine(event);
+  }
+
+  function setRecordedHead(event) {
+    const { npcId, step } = event;
+    const words = step.player ?? step.npc ?? step.text;
+    const heads = typeof step.player === "string" ? PLAYER_HEADS
+      : npcId === ELISSA_NPC_ID ? ELISSA_HEADS : npcId === CURATOR_NPC_ID ? CURATOR_HEADS : GOLEM_HEADS;
+    event.expression = heads[words] ?? event.expression;
+    if (heads === GOLEM_HEADS && RECORDED_ROWS[words]) event.boxes = [RECORDED_ROWS[words]];
   }
 
   function moveQuestOn(event) {

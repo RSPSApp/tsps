@@ -754,6 +754,22 @@ test("of two empty pots the lid goes on the one clicked", async (t) => {
   assert.deepEqual(f.player.getInventory().getItems().slice(0, 3).map((item) => item?.getId() ?? -1), [POT, -1, I.AIRTIGHT_POT]);
 });
 
+test("Open takes the airtight pot apart: the pot in its slot, the lid in the first free one; with a full pack it says why not (rsprox.net 466 t2267, t2468)", async (t) => {
+  const [POT, LID] = [1931, 4440], ids = (f) => f.player.getInventory().getItems().map((item) => item?.getId() ?? -1);
+  const open = (f, slot) => f.connection.dispatch([{ type: "inventory_action", itemId: I.AIRTIGHT_POT, slot, widgetId: 149 << 16, option: "Open" }]);
+  for (const stage of [235, 285]) {
+    const f = player(t, { stage, at: HERE, items: [HAMMER, 1511, I.AIRTIGHT_POT, 1511] });
+    f.player.getInventory().setItem(1, new h.core.Item(-1, 0));
+    await open(f, 2);
+    h.tick(f);
+    assert.deepEqual([ids(f).slice(0, 5), f.messages.at(-1).text, f.animations.length], [[HAMMER, LID, POT, 1511, -1], "You open the pot.", 0]);
+  }
+  const full = player(t, { stage: 235, at: HERE, items: [I.AIRTIGHT_POT, ...Array(27).fill(1511)] }), was = ids(full);
+  await open(full, 0);
+  h.tick(full);
+  assert.deepEqual([ids(full), full.messages.at(-1).text], [was, "You don't have enough inventory space to separate the lid from the pot."]);
+});
+
 test("live's own line breaks (7f3bb30e t4765, t5407, a21ec6db t6267, t6397, t7073, t7504, t7919, t8171)", async () => {
   const BREAKS = [
     ["Bleemadge, the T.R.A.S.H. fitted", ["Hey there, did you get your T.R.A.S.H?"], "Hey there, did you get your T.R.A.S.H? <br>Arhein said that he'd send one of this associates up with it."],

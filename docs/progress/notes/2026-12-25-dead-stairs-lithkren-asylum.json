@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-25, branch fix/dead-stairs-lithkren-asylum: three stairs that led nowhere now lead on: two in the copy of Lithkren's dungeon that Dragon Slayer II uses, as the recorded copy's do, and the way out of Duke Sucellus' asylum (ours, from the Wiki). Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/one-way-climbs.test.cjs"
+  ]
+}

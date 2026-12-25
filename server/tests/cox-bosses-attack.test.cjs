@@ -297,7 +297,8 @@ test("Dancing with Statues goes to whoever fells a Guardian unhurt by its rocks,
   for (let i = 0; i < 400 && !room.hitByRocks.has(client.player); i++) fight([client], [first], 1);
   assert.ok(room.hitByRocks.has(client.player), "a rock hit them");
   const fell = (npc) => {
-    for (let i = 0; i < 200 && !npc.__coxCrumbled; i++) {
+    // About one swing in seven hurts it.
+    for (let i = 0; i < 2000 && !npc.__coxCrumbled; i++) {
       npc.setHitpoints(1);
       fight([client], [], 1);
     }

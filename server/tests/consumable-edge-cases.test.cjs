@@ -687,15 +687,15 @@ test("the boost cycle drains on the restore timer's grid, 25 ticks before its re
   ]);
 });
 
-// Wiki (Temporary skill boost): four 15-second segments; logging out 10 seconds into the cycle
+// Wiki (Temporary skill boost): four 15-second segments; logging out 13 seconds into the cycle
 // leaves 60 seconds after logging in, the interrupted segment starting again.
 test("a logout keeps the boost cycle in 15-second segments and a login resumes it on the new clock", (t) => {
   let cycle = 5_000;
   t.mock.method(require("../dist/game/World").World, "getProcessCycle", () => cycle);
   const player = createPlayer({ base: 99, current: 99 });
-  player.setAttribute("potions:boost-cycle", cycle * 600 + 50_000);
+  player.setAttribute("potions:boost-cycle", cycle * 600 + 47_000);
   saveAndLoad(player);
-  assert.equal(player.getAttribute("potions:boost-cycle-left"), 60_000, "10 seconds in: 60 seconds left, as the Wiki's example");
+  assert.equal(player.getAttribute("potions:boost-cycle-left"), 60_000, "13 seconds in: 60 seconds left (12-second segments would leave 48)");
   cycle = 200; // a server restart: the tick clock starts again
   player.setAttribute("potions:boost-cycle", 1_700_000_000_000); // an older save's wall-clock value
   resumeTimedEffects({ player });

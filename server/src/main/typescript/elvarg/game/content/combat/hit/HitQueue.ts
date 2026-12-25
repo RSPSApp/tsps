@@ -164,6 +164,14 @@ export class HitQueue {
         this.drainDamage(currentCycle, hold > currentCycle);
     }
 
+    /**
+     * The ordinary attacks due with the hit now landing no longer land: for a hit that puts its target out of reach,
+     * as `process` skips an attack whose target already is. Damage queued by itself still lands.
+     */
+    dropDueAttacks(): void {
+        for (const damage of this.pendingDamage) damage.dropAttack();
+    }
+
     private drainDamage(currentCycle: number, stalled: boolean): void {
         const character = this.character;
         const held: HitDamage[] = [];
@@ -171,7 +179,7 @@ export class HitQueue {
         const ownHeld = this.ownHeldUntil > currentCycle;
         while (this.pendingDamage.length > 0) {
             const damage = this.pendingDamage.shift()!;
-            // An earlier splat of its attack ended the attack (HitDamage.dropRestOfAttack).
+            // Something it set off ended its attack (HitDamage.dropAttack, dropDueAttacks).
             if (damage.isDropped()) continue;
             if (ownHeld || (stalled && HitQueue.incomingFromOther(damage, character))) {
                 held.push(damage);

@@ -10,18 +10,19 @@
  * a trap), judged on the Hitpoints it left. The Wiki counts a hit for 0 on a wearer already that low
  * (Passive effect) and self-inflicted damage (Ring of life: a rock cake, a locator orb; rsprox 224/01503, a
  * normal world, t531; 234/00832, a Grid Master world, t22). The rest of a multi-hit attack no longer lands
- * (Wiki: Sulphur Nagua). Poison, venom, burns, bleeds and disease (`isStatusDamage`) don't set it off: no source
- * says they do.
+ * (Wiki: Sulphur Nagua), nor do other ordinary attacks due with it. Poison, venom, disease and the burns and
+ * bleeds a player goes on carrying (`isStatusDamage`) don't set it off: no source says they do.
  *
  * The ring goes, and the line comes, as the wearer lands, three ticks after the hit (01503 t534, 00832 t25).
- * Someone the hit's script also moves (a fall, a push) is judged once they come to rest (ours).
+ * Someone the hit's script also moves or holds (a fall, a push) is judged once it lets go of them (ours).
  *
  * The teleport works up to level 30 Wilderness, but Tele Block stops it and the effect never cures
  * poison. Where teleports are refused, "ring-of-life:can-escape" { player, allowed, refused } lets content
  * allow it anyway (Group Ironman: a Hardcore Group Ironman in the minigames of the 2 March 2022 update):
- * only the place, so a busy or held player still isn't saved. `refused` keeps the effect off without
- * asking about the teleport (the Dream World). A refusal is silent (ours): the wearer asked for nothing,
- * and it would come back with every hit.
+ * only the place, so a held player still isn't saved. `refused` keeps the effect off without
+ * asking about the teleport (the Dream World), `hardcoreGroupOnly` for everyone but a Hardcore Group Ironman (the
+ * same update: the replays of two quest bosses). A refusal is silent (ours): the wearer asked for nothing, and it
+ * would come back with every hit.
  *
  * The ring's own "Toggle-respawn" (Wiki): after the medium Ardougne Diary its teleport can be switched to East
  * Ardougne, the marketplace tile the Defence cape's option uses. The refusal line and option labels are TSPS wording.
@@ -35,7 +36,7 @@ let ringIds = new Set();
 
 const ARDOUGNE_ATTRIBUTE = "ring-of-life:ardougne-respawn";
 const ARDOUGNE_MARKET = [2662, 3305, 0];
-/** How long a hit waits for someone being moved to come to rest (ours). */
+/** How long a hit waits for someone its script moves or holds (ours). */
 const MOVED_TICKS = 5;
 
 function ardougneDiaryDone(player) {
@@ -87,9 +88,15 @@ function judge(player, hit, waited = 0) {
     return;
   }
 
-  // A script that moves the wearer as it hurts them (a fall, a push): nobody can teleport until they come to rest.
+  // Decision approved 2026-11-15: a hit landing mid-teleport still counts (OSRS queued hits can), but it
+  // starts no second teleport.
+  if (player.isTeleportingReturn()) {
+    return;
+  }
+
+  // A script that moves or holds the wearer as it hurts them (a fall, a push): nobody can teleport until it lets go.
   // Not after a hit made 0: that was another escape, which has moved them (the escape crystal).
-  if (player.isNeedsPlacement() || player.getForceMovement() != null) {
+  if (player.isNeedsPlacement() || player.getForceMovement() != null || player.getMovementQueue().isMovementBlocked()) {
     if (waited < MOVED_TICKS && hit.getDamage() > 0) {
       pluginApi.getTaskManager().submit(new core.CountdownTask(player, 1, () => judge(player, hit, waited + 1)));
     }
@@ -104,7 +111,18 @@ function judge(player, hit, waited = 0) {
     return;
   }
 
-  if (saveFromDeath(player)) hit.dropRestOfAttack();
+  if (!saveFromDeath(player)) {
+    return;
+  }
+  hit.dropAttack();
+  player.getCombat().getHitQueue().dropDueAttacks();
+}
+
+/** Whether content that asked for `hardcoreGroupOnly` lets the effect work for this player. */
+function inHardcoreGroup(player) {
+  const query = { player, mode: "none" };
+  pluginApi.emitCustomEvent("ironman:mode", query);
+  return query.mode === "group-hardcore";
 }
 
 /** The player's respawn point (RespawnPoints.plugin.js), else the world's spawn. */
@@ -156,8 +174,6 @@ function landed(player, ringId) {
  * drops below 10% (Wiki), as combat does at 10% Hitpoints.
  */
 function saveFromDeath(player) {
-  // Decision approved 2026-11-15: a hit landing mid-teleport still counts (OSRS queued hits can), but it
-  // starts no second teleport.
   if (player.isTeleportingReturn()) return false;
   const ringId = player.getEquipment().get(Equipment.RING_SLOT)?.getId?.();
   const hasRing = ringIds.has(ringId);
@@ -175,9 +191,11 @@ function saveFromDeath(player) {
     ? (player.getAttribute(ARDOUGNE_ATTRIBUTE) === true ? ARDOUGNE_MARKET : null)
     : cape.destination;
   const destination = tile ? new core.Location(tile[0], tile[1], tile[2] ?? 0) : respawnPoint(player);
-  const escape = { player, allowed: false, refused: false };
+  const escape = { player, allowed: false, refused: false, hardcoreGroupOnly: false };
   pluginApi?.emitCustomEvent("ring-of-life:can-escape", escape);
-  if (escape.refused) return false;
+  if (escape.refused || (escape.hardcoreGroupOnly && !inHardcoreGroup(player))) return false;
+  // An open window doesn't stop it: an ordinary attack has closed it by now (CombatFactory.executeHit), a script's hit hasn't.
+  if (player.busy() && !player.getMovementQueue().isMovementBlocked()) player.getPacketSender().sendInterfaceRemoval(true);
   const free = askQuietly(player, () => (escape.allowed === true
     ? core.TeleportHandler.playerReqs(player, 30)
     : core.TeleportHandler.checkReqs(player, destination, 30)));

@@ -9,7 +9,7 @@ const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/Npc
 
 const HERE = [3256, 3270], LUMBRIDGE = [3222, 3218];
 const WILDERNESS_30 = [3100, 3759], WILDERNESS_31 = [3100, 3767];
-const CAMP = [2063, 6435];
+const CAMP = [2063, 6435], YAMAS_DOMAIN = [1440, 10080];
 const RING_LINE = 'Your ring of life saves you and is destroyed in the process.';
 const CAPE_LINE = 'Your cape saves you.';
 const plugin = (file) => require(`../plugins/${file}`);
@@ -22,7 +22,7 @@ let kept = null;
 let crystalSet = {};
 
 before(async () => {
-  ({ core, api } = await World.start([HERE, LUMBRIDGE, WILDERNESS_30, WILDERNESS_31, CAMP, [2077, 6372]]));
+  ({ core, api } = await World.start([HERE, LUMBRIDGE, WILDERNESS_30, WILDERNESS_31, CAMP, [2077, 6372], YAMAS_DOMAIN]));
   new NpcDefinitionLoader().load(); // the monsters' combat stats
   ids = core.ItemIdentifiers;
   api.onCustomEvent('combat:damage-apply', ({ target, hit }) => {
@@ -190,6 +190,41 @@ test("a special's splats still on their way go with it; another attacker's hit l
   assert.equal(victim.getHitpoints(), 7);
 });
 
+test('of the attacks due on one tick, those after the one that set it off do not land; what a script queued does', (t) => {
+  const { CombatFactory, PendingHit } = core;
+  const [first, second] = [monster(t, 'GUARD'), monster(t, 'GUARD', [HERE[0] + 1, HERE[1]])];
+  const attack = (npc, damage) => it.getCombat().getHitQueue().addPendingHit(
+    new PendingHit(npc, it, CombatFactory.getMethod(npc), { delay: 1, rollAccuracy: false, damage }), core.World.getProcessCycle() + 1);
+  it.setHitpoints(50);
+  attack(first, 44);
+  attack(second, 8);
+  World.tick();
+  assert.equal(it.getHitpoints(), 6, 'the second is as late as one on the next tick');
+  saved();
+  assert.equal(it.getHitpoints(), 6);
+
+  it = fresh(t);
+  it.setHitpoints(50);
+  attack(second, 1); // before it: lands, and is counted
+  attack(first, 43);
+  api.onCustomEvent('combat:hit-landed', ({ target, hit }) => { if (target === it && hit.getDamage() === 43) queue(red(2)); });
+  World.tick();
+  assert.equal(it.getHitpoints(), 4);
+  saved();
+});
+
+test('an open window does not stop it, a hit of its own script has not closed one', (t) => {
+  for (const window of [84, 12, 595]) { // worn stats, bank, world map
+    it = fresh(t);
+    it.getPacketSender().sendInterface(window);
+    World.tick();
+    assert.ok(it.busy() && it.getInterfaceId() === window);
+    queue(red(90));
+    World.tick();
+    saved();
+  }
+});
+
 test('a hit for 0 does it for a wearer already that low (Wiki: Passive effect)', (t) => {
   it.setHitpoints(9);
   World.tick(3);
@@ -256,7 +291,7 @@ test('killed on the way out: the wearer dies there, and the ring was not used up
   assert.equal(said(RING_LINE), 0);
 });
 
-test('a push that hurts does it once the wearer has come to rest; one who is held is not saved', () => {
+test('a push that hurts does it once the wearer is let go; one held for longer is not saved', () => {
   const { ForceMovement, ForceMovementTask, Location, TaskManager } = core;
   it.setHitpoints(9);
   TaskManager.submit(new ForceMovementTask(it, 2, new ForceMovement(it.getLocation().clone(), new Location(2, 0), 0, 60, 0, -1)));
@@ -267,12 +302,24 @@ test('a push that hurts does it once the wearer has come to rest; one who is hel
   assert.ok(World.until(() => it.isTeleportingReturn(), 4));
   saved();
 
-  World.wear(it, 'RING_OF_LIFE');
-  it.messages.length = 0;
-  it.getMovementQueue().setBlockMovement(true);
-  queue(red(1));
+  const held = (ticks) => {
+    World.wear(it, 'RING_OF_LIFE');
+    it.messages.length = 0;
+    it.getMovementQueue().setBlockMovement(true);
+    it.getPacketSender().sendInterface(84);
+    queue(red(1));
+    World.tick(ticks);
+    assert.deepEqual([it.isTeleportingReturn(), wearsRing(), it.messages, it.getInterfaceId()], [false, true, [], 84], 'nothing yet');
+    it.getMovementQueue().setBlockMovement(false);
+    World.tick(2);
+  };
+  held(3); // a wall crusher's hold, and one tick more
+  assert.ok(it.isTeleportingReturn());
   World.tick(3);
-  assert.deepEqual([it.isTeleportingReturn(), wearsRing(), it.messages], [false, true, []]);
+  assert.deepEqual([standsAt(LUMBRIDGE), wearsRing(), said(RING_LINE)], [true, false, 1]);
+  held(8);
+  assert.ok(!it.isTeleportingReturn());
+  notSaved();
 });
 
 test('poison, venom, burns, bleeds and disease do not do it (no source says they do)', () => {
@@ -302,6 +349,45 @@ test('poison, venom, burns, bleeds and disease do not do it (no source says they
     assert.deepEqual([wearsRing(), said(RING_LINE)], [true, 0], name);
   }
   it.setHitpoints(9);
+  queue(red(1));
+  World.tick();
+  saved();
+});
+
+test("nor do a boss's own: Yama's burn, Akkha's, Zebak's bleed, Araxxor's venom, a pool with poison's splat", (t) => {
+  const { AkkhaRoom } = plugin('minigames/toa/Akkha.TombsOfAmascut')._test;
+  const { ZebakRoom } = plugin('minigames/toa/Zebak.TombsOfAmascut')._test;
+  const bleeding = { bleeding: new Map(), maxHit: (amount) => amount };
+  for (const [name, start] of [
+    ["Akkha's burn", () => AkkhaRoom.prototype.burn.call({ affected: () => true, later: (_, act) => act(), challengePlayers: () => [] }, it, 99)],
+    ["Zebak's bleed", () => {
+      bleeding.bleeding.set(it, { until: Infinity, moved: true });
+      ZebakRoom.prototype.tickBleeding.call(bleeding, [it]);
+    }],
+    ["Araxxor's venom", () => queue(plugin('bosses/araxxor/Shared.Araxxor').venomHit(core, 4))],
+    ["a pool's poison", () => queue(new core.HitDamage(4, core.HitMask.GREEN))],
+  ]) {
+    it.setHitpoints(10);
+    start();
+    World.tick();
+    assert.ok(it.getHitpoints() < 10, name);
+    notSaved(it, 2);
+    assert.ok(wearsRing(), name);
+  }
+
+  it = fresh(t, YAMAS_DOMAIN);
+  const Domain = plugin('bosses/yama/Domain.Yama');
+  Domain.enter(it);
+  World.tick(12);
+  const session = Domain.sessionOf(it);
+  plugin('bosses/yama/Fight.Yama').challenge(session);
+  assert.ok(World.until(() => session.fight, 20));
+  World.tick(3);
+  session.fight.nextAttack = Infinity;
+  it.setHitpoints(11);
+  plugin('bosses/yama/Hits.Yama').burn(session.fight, 10);
+  assert.ok(World.until(() => it.getHitpoints() <= 9, 12), 'the burn hurts');
+  assert.ok(!it.isTeleportingReturn() && wearsRing());
   queue(red(1));
   World.tick();
   saved();

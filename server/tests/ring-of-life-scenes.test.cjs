@@ -16,7 +16,7 @@ let core, api, ids;
 let next = null, leaving = null;
 
 before(async () => {
-  ({ core, api } = await World.start([[3222, 3218], [2572, 9499], [2588, 9573], [1246, 10085], [2400, 5986], [2913, 3451]]));
+  ({ core, api } = await World.start([[3222, 3218], [2572, 9499], [2588, 9573], [1246, 10085], [2400, 5986], [2913, 3451], [2466, 2845], [2152, 4545]]));
   new NpcDefinitionLoader().load();
   ids = core.ItemIdentifiers;
   api.onCustomEvent('combat:damage-apply', ({ target, hit }) => {
@@ -44,6 +44,8 @@ function wearer(t, at) {
   leaving = null;
   return it;
 }
+
+const questNamed = (name) => plugin('quests/QuestRuntime').questNamed(name);
 
 /** Struck within `limit` ticks, out at Lumbridge with everything but the ring, and left alone there. */
 function escapes(it, limit = 100) {
@@ -117,16 +119,53 @@ for (const [name, start] of [
     World.tick();
     api.emitCustomEvent('npc-dialogue:action', { player: it, npcId: core.NpcIdentifiers.THAERISK, stepId: 'c_eyt5', handled: false });
   }],
-  ['the Fragment of Seren (Song of the Elves), again through the memoriam device', (it) => {
-    plugin('quests/QuestRuntime').questNamed('Song of the Elves').complete(it, { experience: false, scroll: false, announce: false });
-    api.emitCustomEvent('memoriam-device:challenge', { player: it });
+  ['the Fragment of Seren (Song of the Elves)', async (it) => {
+    questNamed('Song of the Elves').setStage(it, 190);
+    for (const done of ['camp-defense-complete', 'camp-battle', 'fragment-fought']) it.setAttribute(`quest.song_of_the_elves.${done}`, true);
+    it.setAttribute('quest.song_of_the_elves.late-chapter', 19);
+    it.moveTo(new core.Location(2152, 4545, 1));
+    World.tick(2);
+    await World.send(it, { type: 'object_option', id: 3222, x: 2150, y: 4545, clickType: 1 }); // the scout's cave, back to her
+    World.tick(2);
+    await World.send(it, { type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 }); // Yes.
+    World.tick();
   }],
 ]) {
-  test(`a quest's fight: ${name}`, (t) => {
+  test(`a quest's fight: ${name}`, async (t) => {
     const it = wearer(t, [3222, 3225]);
-    start(it);
+    await start(it);
     World.tick();
     assert.ok(it.getPrivateArea(), 'the fight began');
+    escapes(it);
+  });
+}
+
+for (const [name, place, start] of [
+  ['the Fragment of Seren (memoriam device)', [3222, 3225], (it) => {
+    questNamed('Song of the Elves').complete(it, { experience: false, scroll: false, announce: false });
+    api.emitCustomEvent('memoriam-device:challenge', { player: it });
+  }],
+  ['Galvek (Pool of Dreams)', [2466, 2845], (it) => {
+    questNamed('Dragon Slayer II').complete(it, { experience: false, scroll: false, announce: false });
+    const POOL = 31825;
+    plugin('quests/quests/DragonSlayerII.Quest')._test.reminisce({ player: it, objectId: POOL, option: 'Reminisce' });
+  }],
+]) {
+  test(`a replay of a quest's fight, safe to die in: ${name} uses up a Hardcore Group Ironman's ring only (Wiki)`, (t) => {
+    let it = wearer(t, place);
+    start(it);
+    World.tick();
+    const area = it.getPrivateArea();
+    assert.ok(area, 'the fight began');
+    assert.ok(World.until(() => next === null, 100), 'struck');
+    World.tick(3);
+    assert.deepEqual([wearsRing(it), it.isTeleportingReturn(), it.messages.includes(RING_LINE)], [true, false, false]);
+    assert.ok(it.getPrivateArea() === area && it.getHitpoints() > 0, 'still fighting');
+
+    it = wearer(t, place);
+    api.emitCustomEvent('ironman:set-mode', { player: it, mode: 'group-hardcore' });
+    start(it);
+    World.tick();
     escapes(it);
   });
 }

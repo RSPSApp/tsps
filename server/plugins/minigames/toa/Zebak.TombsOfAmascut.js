@@ -692,7 +692,7 @@ class ZebakRoom extends Raid.Room {
       }
       if (!bleed.moved) continue;
       bleed.moved = false;
-      Shared.damage(player, Shared.random(this.maxHit(BLEED.MOVING_MIN), this.maxHit(BLEED.MOVING_MAX)));
+      Shared.damage(player, Shared.random(this.maxHit(BLEED.MOVING_MIN), this.maxHit(BLEED.MOVING_MAX)), { carried: true });
     }
   }
 
@@ -1501,3 +1501,5 @@ module.exports = function registerZebak(api) {
   Raid.onRaidArea("canAttack", swimmerCantAttack);
   Shared.onObject(api, ROCK_STEPS, climbRockSteps);
 };
+
+module.exports._test = { ZebakRoom };

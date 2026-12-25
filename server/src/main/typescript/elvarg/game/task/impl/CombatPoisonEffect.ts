@@ -108,7 +108,7 @@ export class CombatPoisonEffect extends Task {
       // The venom hitsplat is its own type, not the poison one the green mask maps
       // to (65). The id is RuneLite's own (HitsplatID.VENOM); no capture of ours
       // shows a venom tick, so it is not checked against live's wire.
-      const hit = new HitDamage(currentValue, HitMask.GREEN).markStatusDamage().setSplatTypes(VENOM_HITSPLAT_TYPE, VENOM_HITSPLAT_TYPE).onApplied(damageTaken => {
+      const hit = new HitDamage(currentValue, HitMask.GREEN).setSplatTypes(VENOM_HITSPLAT_TYPE, VENOM_HITSPLAT_TYPE).onApplied(damageTaken => {
         if (damageTaken > 0 && this.entity.isRegistered() && this.entity.isVenomed() &&
             this.entity.getVenomGeneration() === generation) {
           this.entity.setLastVenomDamage(damageTaken);
@@ -124,7 +124,7 @@ export class CombatPoisonEffect extends Task {
     this.entity
       .getCombat()
       .getHitQueue()
-      .addPendingDamage([new HitDamage(poisonDamage, HitMask.GREEN).markStatusDamage()]);
+      .addPendingDamage([new HitDamage(poisonDamage, HitMask.GREEN)]);
 
     this.entity.setPoisonDamage(currentValue - 1);
     this.ticksUntilHit = 30;

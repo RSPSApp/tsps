@@ -69,7 +69,8 @@ function departed(event) {
 /**
  * "ring-of-life:can-escape" { player, allowed }: the Ring of Life's effect (and the Defence and max
  * capes') works for a Hardcore Group Ironman in these minigames, where a death costs a life
- * (Update:Group Ironman Improvements, 2 March 2022). Its quest replays don't exist here.
+ * (Update:Group Ironman Improvements, 2 March 2022). Two of its quest replays, the Fragment of Seren's and Galvek's,
+ * refuse no teleport and keep the effect from everyone else themselves (`hardcoreGroupOnly`); Glough's doesn't exist here.
  */
 function ringOfLifeEscape(request) {
   if (Common.modeOf(request.player) !== Common.modeOfVariant("hardcore")) return;

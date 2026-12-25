@@ -63,8 +63,10 @@ opened from a chat option is built outside any plugin's code.
 The Ring of Life's effect, and the Defence and max capes', works for a Hardcore Group Ironman in
 the minigames the update of 2 March 2022 lists, where teleports are otherwise refused: the Fight
 Caves, the Inferno, Knight Waves, the Mage Training Arena, Nightmare Zone and Pest Control (`ringOfLifeAreas`;
-RingOfLife asks `ring-of-life:can-escape`). Its quest replays don't exist here.
-The escape only overrides the place: a busy or held player isn't saved (`TeleportHandler.playerReqs`,
+RingOfLife asks `ring-of-life:can-escape`). In two of its quest replays, the Fragment of Seren's and Galvek's,
+teleports aren't refused: the quests answer `hardcoreGroupOnly`, so nobody else's ring is used up in a fight
+that is safe for them. The Glough replay doesn't exist here.
+The escape only overrides the place: a held player isn't saved (`TeleportHandler.playerReqs`,
 checkReqs without the destination).
 
 ## Leaving a group (Leaving)

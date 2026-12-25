@@ -65,6 +65,8 @@ function createPlayer({ hp = 100, max = 100, ring = -1, cape = -1, teleblocked =
     isTeleportingReturn() { return this.teleporting === true; },
     isNeedsPlacement: () => false,
     getForceMovement: () => null,
+    busy: () => false,
+    getMovementQueue: () => ({ isMovementBlocked: () => false }),
     getPacketSender: () => ({ sendMessage: (message) => messages.push(message) }),
     getDialogueManager: () => ({ startDialogues() {} }),
     lose(damage) { hp -= damage; },
@@ -77,7 +79,7 @@ function createPlayer({ hp = 100, max = 100, ring = -1, cape = -1, teleblocked =
       getCurrentLevel: (skill) => (skill === Skill.HITPOINTS ? hp : 99),
       getMaxLevel: (skill) => (skill === Skill.HITPOINTS ? max : 99),
     }),
-    getCombat: () => ({ getTeleblockTimer: () => ({ finished: () => !teleblocked }) }),
+    getCombat: () => ({ getTeleblockTimer: () => ({ finished: () => !teleblocked }), getHitQueue: () => ({ dropDueAttacks() {} }) }),
     sendMessage: (message) => messages.push(message),
     attributes: new Map(),
     getAttribute(key) { return this.attributes.get(key); },
@@ -89,7 +91,7 @@ function createPlayer({ hp = 100, max = 100, ring = -1, cape = -1, teleblocked =
 /** A hit for `damage` lands: the ring hears of it once its Hitpoints are gone. */
 function hit(player, damage) {
   player.lose(damage);
-  RingOfLife._test.onHitLanded({ target: player, hit: { isStatusDamage: () => false, dropRestOfAttack() {} } });
+  RingOfLife._test.onHitLanded({ target: player, hit: { isStatusDamage: () => false, dropAttack() {} } });
 }
 
 /** The teleport last started comes down. */

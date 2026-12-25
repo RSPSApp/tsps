@@ -225,7 +225,7 @@ export class HitDamage {
     private statusDamage = false;
 
     /**
-     * A tick of something the target already carries (poison, venom, a burn, a bleed, disease), not a hit on it:
+     * A tick of something the target already carries (venom, a burn, a bleed, disease), not a hit on it:
      * PendingHit's isStatusDamage, for damage queued by itself.
      */
     public markStatusDamage(): HitDamage {
@@ -233,11 +233,12 @@ export class HitDamage {
         return this;
     }
 
+    /** Marked as such, or shown with poison's splat, which a cloud or a pool of poison has too. */
     public isStatusDamage(): boolean {
-        return this.statusDamage;
+        return this.statusDamage || this.startHitmask === HitMask.GREEN;
     }
 
-    /** Every splat of the attack this one belongs to, itself included; empty for damage queued by itself. */
+    /** Every splat of the ordinary attack this one belongs to, itself included; empty for damage queued by itself. */
     private attackSplats: readonly HitDamage[] = [];
     private dropped = false;
 
@@ -246,9 +247,9 @@ export class HitDamage {
         return this;
     }
 
-    /** The other splats of this one's attack that haven't landed yet no longer do (HitQueue skips them). */
-    public dropRestOfAttack(): void {
-        for (const splat of this.attackSplats) if (splat !== this) splat.dropped = true;
+    /** The splats of this one's attack that haven't landed yet no longer do (HitQueue skips them). */
+    public dropAttack(): void {
+        for (const splat of this.attackSplats) splat.dropped = true;
     }
 
     public isDropped(): boolean {

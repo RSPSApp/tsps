@@ -1106,7 +1106,7 @@ class AkkhaRoom extends Raid.Room {
     player.performGraphic(Shared.gfx(GRAPHIC.FIRE, { height: 124 }));
     this.later(1, () => {
       if (!this.affected(player)) return;
-      Shared.damage(player, MAX_HIT.BURN);
+      Shared.damage(player, MAX_HIT.BURN, { carried: true });
       for (const other of this.challengePlayers()) {
         if (other !== player && other.getLocation().getDistance(player.getLocation()) <= 1) this.applyEffect(other, 3);
       }

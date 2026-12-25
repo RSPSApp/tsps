@@ -485,11 +485,12 @@ function graphicAt(viewer, id, location, { delay = 0, height = 0 } = {}) {
 }
 
 /** The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). */
-function damage(target, amount) {
+function damage(target, amount, { carried = false } = {}) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
   const hit = new HitDamage(Math.trunc(amount), HitMask.RED);
   hit.__toaRoom = true;
+  if (carried) hit.markStatusDamage();
   target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 

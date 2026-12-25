@@ -558,7 +558,7 @@ export class CombatFactory {
     private static applyResolvedHitDamage(target: Mobile, resolvedHit: PendingHit): void {
         const hits = resolvedHit.getHits();
         for (const hit of hits) if (hit.getSource() == null) hit.setSource(resolvedHit.getAttacker());
-        if (hits.length > 1) for (const hit of hits) hit.setAttackSplats(hits);
+        for (const hit of hits) hit.setAttackSplats(hits);
         const delays = resolvedHit.getHitDelays();
         if (!delays || delays.length <= 1 || delays.length !== hits.length) {
             target.getCombat().getHitQueue().addPendingDamage(hits);

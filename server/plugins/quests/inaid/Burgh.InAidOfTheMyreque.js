@@ -673,6 +673,13 @@ module.exports = function attachBurgh(context) {
     common.message(player, carriesPickaxe(player) ? OUR_TEXT.noLevel : OUR_TEXT.noPickaxe);
   }
 
+  /** The pickaxe has gone, or a boost has run out, since the work began (Ours: no public recording). */
+  function stopSwinging(player) {
+    actions.delete(player);
+    common.anim(player, -1);
+    noPickaxe(player);
+  }
+
   /** A pickaxe on the collapsed wall (t798-803). */
   function breakWall(player) {
     if (state.get(player, VARBIT.INN_WALL) !== 0 || stage(player) < STAGE.WALL_CLIMBED) return false;
@@ -685,7 +692,8 @@ module.exports = function attachBurgh(context) {
     common.message(player, TEXT.swingWall());
     player.performAnimation(pickaxe.animation);
     common.later(player, WALL_BREAK_TICKS, (p) => {
-      if (!acting() || !pickaxeFor(p) || state.get(p, VARBIT.INN_WALL) !== 0) return;
+      if (!acting() || state.get(p, VARBIT.INN_WALL) !== 0) return;
+      if (!pickaxeFor(p)) return stopSwinging(p);
       state.set(p, VARBIT.INN_WALL, 1);
       state.advance(p, STAGE.RUBBLE_MINED);
       common.message(p, TEXT.brokeWall());
@@ -805,12 +813,15 @@ module.exports = function attachBurgh(context) {
     // Live swings again the tick before each step (t819 swing, t821 / t824 / t827 swings, steps t822 / t825 / t828).
     const swingThenStep = (p) => {
       common.later(p, MINE_STEP_TICKS - 1, (q) => {
-        if (acting() && Scenes.get(q) === scene && entry.object) q.performAnimation(pickaxe.animation);
+        if (!acting() || Scenes.get(q) !== scene || !entry.object) return;
+        if (pickaxeFor(q)) q.performAnimation(pickaxe.animation);
+        else stopSwinging(q);
       });
       common.later(p, MINE_STEP_TICKS, next);
     };
     const next = (p) => {
-      if (!acting() || Scenes.get(p) !== scene || !entry.object || !pickaxeFor(p)) return;
+      if (!acting() || Scenes.get(p) !== scene || !entry.object) return;
+      if (!pickaxeFor(p)) return stopSwinging(p);
       setRubbleStep(scene, entry, entry.step + 1);
       common.sound(p, MINE_ORE);
       p.getSkillManager().addExperiences(Skill.MINING, RUBBLE_MINING_XP);

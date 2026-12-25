@@ -77,6 +77,52 @@ test("route map: a logout on the way leaves nothing of the trip", async (t) => {
   assert.ok(at(f)[0] >= IN_COPY, "a new trip goes");
 });
 
+/** The rubble's pickaxe work: [the player, the click, what shows a step of it, its ticks]. */
+const DIGS = {
+  "the collapsed wall": [{ stage: STAGE.WALL_CLIMBED, at: [3490, 3231, 0] }, (f) => {
+    const slot = slotOf(f, I.RUNE_PICKAXE), [x, y] = tileOf(12738, [3490, 3231, 0]);
+    return send(f, { type: "item_on_object", itemId: I.RUNE_PICKAXE, slot, widgetId: 149 << 16, objectId: 12738, x, y });
+  }, (f) => varbit(f, VARBIT.INN_WALL)],
+  "the cellar's rubble": [{ stage: 100, at: [3490, 3231, 0], vars: { [VARBIT.INN_WALL]: 1, [VARBIT.INN_TRAPDOOR]: 1, [VARBIT.INN_RUBBLE]: 14 } }, async (f) => {
+    const heap = () => f.player.getPrivateArea?.()?.getObjects?.().find((object) => object.getId() >= 12812 && object.getId() <= 12815);
+    if (!heap()) {
+      await send(f, { type: "object_option", id: 12743, x: 3490, y: 3232, clickType: 1 });
+      for (let i = 0; i < 6 && !heap(); i++) h.tick(f);
+      const tile = heap().getLocation();
+      f.player.moveTo(new h.core.Location(tile.getX() - 1, tile.getY(), tile.getZ()));
+      h.tick(f);
+    }
+    const tile = heap().getLocation();
+    await send(f, { type: "object_option", id: heap().getId(), x: tile.getX(), y: tile.getY(), clickType: 1 });
+  }, (f) => xp(f, "MINING")],
+};
+for (const [name, [config, click, steps]] of Object.entries(DIGS)) test(`${name}: a Mining boost that runs out stops the pickaxe with nothing done, and boosted again it goes on`, async () => {
+  let stopped = 0;
+  for (let wait = 1; wait < 9; wait++) await each(async (t) => {
+    const f = actor(t, { ...config, items: [I.RUNE_PICKAXE] });
+    level(f, "MINING", 40, 41);
+    f.animations.length = 0;
+    await click(f);
+    for (let i = 0; i < 8 && !f.animations.length; i++) h.tick(f);
+    assert.ok(f.animations.length, `no swing: ${said(f).join("|")}`);
+    h.ticks(f, wait);
+    const before = steps(f);
+    if ([-1, h.core.Animation.DEFAULT_RESET_ANIMATION?.getId()].includes(f.animations.at(-1).id)) return; // the work was done by then
+    boostEnds(f, "MINING", 40);
+    const swings = f.animations.length;
+    h.ticks(f, 12);
+    assert.equal(steps(f), before, `after ${wait}`);
+    assert.deepEqual(f.animations.slice(swings).map(({ id }) => id), [-1], `after ${wait}: the pickaxe is put away`);
+    assert.equal(said(f).filter((text) => /Mining level to use/.test(text)).length, 1);
+    stopped++;
+    level(f, "MINING", 40, 41);
+    await click(f);
+    h.ticks(f, 12);
+    assert.notEqual(steps(f), before, "again");
+  });
+  assert.ok(stopped > 0);
+});
+
 test("Lvl-1 Enchant: a Magic boost that runs out before the ninth tick leaves the rod, the runes and the stage as they were", async () => {
   const cast = (f) => send(f, { type: "widget_target", sourceWidgetId: spellWidget("lvl-1 enchant"), sourceSlot: -1, sourceItemId: -1,
     targetWidgetId: 149 << 16, targetSlot: slotOf(f, I.SILVTHRILL_ROD_2), targetItemId: I.SILVTHRILL_ROD_2 });

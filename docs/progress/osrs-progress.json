@@ -35013,64 +35013,346 @@
             "searchHints": [
               "text:Making History"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "e75857ae65a4fa5ba0b8906df77ccb44b6b95954",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Making History core flows, refusal/failure states, and logout/recovery edge cases."
+                "Feel the enchanted key at every distance during the quest, before the chest is dug up, and again with the chest, the journal and after handing the journal in.",
+                "Dig at the edges of the square round 2442,3140 (four and five tiles off), with and without a free slot.",
+                "Lose the key, chest, journal, scroll and each letter in turn (drop, bank, death) and ask for each again; take each hand-out with a full pack.",
+                "Give Dron each wrong answer, North West side of town among them.",
+                "Talk to Jorral between the hand-ins, ask him all three questions, and pick Talk about something else. to King Lathas.",
+                "Open Erin's shop during the quest. Talk to Erin after the key dissolves and to Dron, Blanin, Droalak and Jorral after the quest; read the journal and study the museum.",
+                "Leave a talk by a teleport, and be attacked by the hobgoblin during the tour.",
+                "Open the quest journal at every stage."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 604 through the whole quest, each change on the tick it has here: makinghistory_prog 1 (t389), 2 (t1374), 3 (t1473), 4 (t1645); trader 1 (t483), 2 (t537), 4 (t1293); warr 2 (t739), 3 (t895), 4 (t1316); ghost 2 (t1002), 4 with melina_pres (t1068), 5 (t1098), 6 (t1329); objloc (t1638); enchantedkey 1 (t1645).",
+                      "The quests in progress: Making History first again with each letter (t1374, t1473) and The Enchanted Key first at the end (t1645)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=389&to=1645"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes (start t382, letters t1377 and t1496, end t1661)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=382&to=1661"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes with the ghosts before Dron (start t26951, letters t28394 and t28596, end t28657)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=26951&to=28657"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The refusal of a player without Priest in Peril or The Restless Ghost: no public recording. It follows the Wiki.",
+                  "Not sent: varbit 12393 (busy) while a talk is open."
+                ],
+                "notes": "The varbits are one varp's bit fields and move on the continue past their line, as recorded. The saved stage is 1 or 2; the finer progress is in its own saved attributes. The recent, last started and last completed quest varps come from the shared quest runtime, with the letters' and The Enchanted Key's moves added by the quest."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every talk of the shortest route, its menus and boxes, and the animation and head of each line.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t389)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=270&to=1645"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, menus and heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t382)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=267&to=1661"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, menus and heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t26951)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=26829&to=28657"
+                  },
+                  {
+                    "id": "rsprox.com:d36f26853cc8493ba5f2ff09ea587d3b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-30",
+                    "worldActivity": "normal world 470",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jorral's first talk to \"There are three people that may be able to help:\"; the same heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t657)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d36f26853cc8493ba5f2ff09ea587d3b/?from=507&to=678"
+                  },
+                  {
+                    "id": "rsprox.com:093cf5f97be84acbac9b41bbde709826",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jorral's first talk and Erin's; the same heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t700)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/093cf5f97be84acbac9b41bbde709826/?from=524&to=855"
+                  },
+                  {
+                    "id": "rsprox.com:08cdf3ea34bd4992a1429b85f1418cd6",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jorral's first talk and Erin's; the same heads.",
+                      "Quest-start message on the tick varp 604 becomes 1 (t4222)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08cdf3ea34bd4992a1429b85f1418cd6/?from=4078&to=4348"
+                  },
+                  {
+                    "id": "1702",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-11-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 226.1 t1705-1728, post-quest Erin with the keyring banked. Outpost heads 588, 588, 588, 590 (t1713-1716). The shop opens directly from the menu (t1725, 300/301 without 217)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1702"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Jorral's answers on the three people, his talk between hand-ins, Dron's wrong answers, the lost items' talks, King Lathas's second talk and post-quest talks apart from Erin in 1702: no public recording found by their words. They follow the Wiki's transcript and keep the default chat animation.",
+                  "\"North West side of town\" (ours: one of Dron's insults), Jorral's refusal of a lost letter with a full pack (ours) and \"Talk about something else.\" (it ends the talk) have no words in any source. Droalak says nothing between the scroll's hand-in and the end.",
+                  "No public recording shows these interruptions. Moving, teleporting, dying or opening another box, window or prompt ends the talk. The last treasure still counts when its box is displaced. Missing hand-overs and the King's exit option close only the quest chat. A teleport keeps its own protection during the tour.",
+                  "Not sent: varbit 12393 (busy) while a talk is open.",
+                  "The during-quest shop follows the recorded post-quest menu by inference. No public recording shows it or the theft refusal."
+                ],
+                "notes": "As recorded: 162 lines with their animation, the multinpcs' heads for Droalak, Melina and King Lathas, the row break in Jorral's line before the tour, the message boxes for what is read, and every piece handed in in one talk with the black screen after \"Well...\". Erin opens his shop directly after the quest."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour (t324 to t381): its captions, camera, jingle, varps and overlay, and no song at its end. The dig at 2442,3140 (t532), the chest's box and the journal's slot (t538 to t547), the two black screens (t1303 to t1309, t1635 to t1641), the items' slots at each hand-over."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=324&to=1641"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the dig at 2442,3140 (t528)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=318&to=1657"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the dig at 2439,3139 (t27180)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=26885&to=28650"
+                  },
+                  {
+                    "id": "rsprox.com:d36f26853cc8493ba5f2ff09ea587d3b",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-30",
+                    "worldActivity": "normal world 470",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour, and the dig at 2438,3142 (t1017). The overlay goes as the talk is left (t684)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d36f26853cc8493ba5f2ff09ea587d3b/?from=587&to=1035"
+                  },
+                  {
+                    "id": "rsprox.com:093cf5f97be84acbac9b41bbde709826",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour, and the dig at 2438,3144 (t920)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/093cf5f97be84acbac9b41bbde709826/?from=630&to=940"
+                  },
+                  {
+                    "id": "rsprox.com:08cdf3ea34bd4992a1429b85f1418cd6",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 478",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The tour, and the dig at 2440,3140 (t4419)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08cdf3ea34bd4992a1429b85f1418cd6/?from=4155&to=4435"
+                  },
+                  {
+                    "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 343",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest, The Enchanted Key's whole route: 29 Feels with their synths and eleven digs, from tiles the Wiki's pins for five sites do not allow, and its end in the quests last completed (t6134)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=4245&to=6134"
+                  },
+                  {
+                    "id": "1702",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-11-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Revision 226.1 t1837-3379, 48 Feels and eleven treasure digs agree with the chosen sites. The Rellekka dig at t1918 narrows 49 possible tiles to 36 (x 2713..2718, y 3608..3613). Warm at t2215 rules out the Lumbridge Swamp pin 3161,3176 under the Wiki cuts.",
+                      "At t3379-3383 the key dissolves in item box 193 (6754, zoom 400), without scroll 153 or a jingle."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1702"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The key's messages during the quest, their distances (50, 100, 150 and 200 squares) and any synth: no public recording feels it before the chest. They follow the Wiki's transcript.",
+                  "The far edges of the square the chest comes up from, and the exact tile of The Enchanted Key's sites, are ours inside what the recordings allow.",
+                  "Lost items, full packs and the ways out of the tour and the black screens: no public recording. Ours: an item is lost when it is nowhere, a hand-over is checked at the box that takes it, and a scene lets the player go.",
+                  "Not sent: varp 5991 as the tour starts, and if_sethide 303:5 with script 2249 beside each fade.",
+                  "The hobgoblin whose attack cancels the talk after the tour (Wiki): the player can't be attacked in it here.",
+                  "Only the 4/5 temperature boundary is bracketed by the 151 Feels. The Wiki supplies the cuts in gaps at 17..42, 59, 115..122 and 451..504."
+                ],
+                "notes": "Five sites move one to three Chebyshev squares from the Wiki pins. The ghosts are understood with either ghostspeak amulet or Morytania legs 2 or better (Wiki). Reading the journal and the museum's displays follow the Wiki."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:577cff7c3c554709a8a85bb1017992dc",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 521",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "750 coins, 1,000 Prayer and Crafting experience and 3 quest points on the last continue, jingle 152, and the scroll: the key at zoom 400 and 78,128 and its five lines. The clear overlay goes with the scroll (t1647)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/577cff7c3c554709a8a85bb1017992dc/?from=1645&to=1647"
+                  },
+                  {
+                    "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 310",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/98a0c03b270e49ae9ebe7c38440a82ff/?from=1661&to=1663"
+                  },
+                  {
+                    "id": "rsprox.com:d189294a39d94941a9b860579e1b0b0b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d189294a39d94941a9b860579e1b0b0b/?from=28657&to=28678"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The quest journal: no public recording opens it, and its words are ours.",
+                  "A full pack at the reward: no public recording."
+                ],
+                "notes": "As recorded. The key stays with the player who has it anywhere; one without it gets it with the reward (Wiki)."
               }
             ]
           }

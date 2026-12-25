@@ -161,6 +161,11 @@ module.exports = function registerHandInTheSandQuest(api) {
     PUT_DOWN: 2739, // put_down, Betty's vial on her counter (t8104)
     TELEPORT: 200, // teleport_all, Zavistic sending the player to Betty (t8035)
   };
+  /**
+   * t8101-8104: the chat closes on Betty's last continue, and two ticks later she sets the vial down
+   * (sequence 832), turned to (3016,3259), as the vial, its sound and its box come.
+   */
+  const BETTY_PLACES_VIAL = Object.freeze({ TICKS: 2, ANIM: 832, FACE: [3016, 3259] });
   const PICKPOCKET_ANIM = 881; // human_pickpocket, every attempt on Sandy (t7675-7683)
   /**
    * Zavistic's teleport (t8033-8037): he casts (human_castentangle) on the continue, the player human_shrink (delay 4)
@@ -264,7 +269,6 @@ module.exports = function registerHandInTheSandQuest(api) {
   const BOX_SOUNDS = new Map([
     [HAND_DELIVERED_MESSAGE, SOUND.DROP_HAND],
     [LENS_MADE_MESSAGE, SOUND.DRIP_LIQUID],
-    [BETTY_VIAL_MESSAGE, SOUND.PUT_DOWN],
     [LENS_COUNTER_MESSAGE, SOUND.VIAL_SHATTER],
     [POUR_SERUM_MESSAGE, SOUND.SERUM],
     [ORB_ACTIVATED_MESSAGE, SOUND.ORB],
@@ -343,6 +347,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   const casting = new WeakMap();
   /** The scene of a player back at the bell, until Zavistic's next line: a click before it would keep the line from coming. */
   const awaitingZavistic = new WeakMap();
+  /** Betty's talk as it goes over to the owner its vial's box plays under (awaitVial). */
+  const vialWaits = new WeakMap();
   const Talk = createTalkGuard({ pages: new Set([PAGE, "Betty"]), inScene: (player) => cutscenes.has(player) });
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
@@ -908,7 +914,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
     if (stepId === BETTY_VIAL_MESSAGE) {
-      setCounter(player, true);
+      awaitVial(event);
       return;
     }
     if (stepId === PINK_DYE_SALE_MESSAGE) {
@@ -1003,6 +1009,49 @@ module.exports = function registerHandInTheSandQuest(api) {
         quest.setStage(player, STAGE_RETURN_HEAD);
       }
     }
+  }
+
+  /**
+   * The two ticks between Betty's last line and her vial. Her box plays from here under an owner of its own, so that another
+   * dialogue, box or menu can be told from it. Ours: a player who is taken away, walks off, presses Escape or gets another chat
+   * meanwhile sees neither the vial nor its box, and the other chat stays.
+   */
+  function awaitVial(event) {
+    const { player } = event;
+    const wait = vialWaits.get(player);
+    if (!wait) {
+      const own = { owner: null };
+      vialWaits.set(player, own);
+      event.handled = true;
+      startTranscript(api, player, BETTY_NPC_ID, PAGE, event.playing.variant, () => [event.step], event.npc, { scoped: true });
+      vialWaits.delete(player);
+      own.owner = player.getDialogueManager().getOwner();
+      return;
+    }
+    event.box = { ...event.box, delayTicks: BETTY_PLACES_VIAL.TICKS };
+    // Before the box's own countdown, so that on each tick it looks before the box can open over another chat.
+    let ticks = 0;
+    const task = new api.core.Task(1, wait, false);
+    task.execute = () => {
+      ticks += 1;
+      const goes = player.isRegistered?.() !== false && !Talk.lost(event) && ownChat(player, wait);
+      if (goes && ticks < BETTY_PLACES_VIAL.TICKS) return;
+      task.stop();
+      if (goes) placeVial(event);
+      else dropChat(player, wait);
+    };
+    api.core.TaskManager.submit(task);
+  }
+
+  /** Betty's vial on her counter; the box opens in the same tick. */
+  function placeVial({ player, npc }) {
+    if (quest.getStage(player) !== STAGE_MAKE_SERUM || serumLevel(player) !== SERUM_LENS) return;
+    if (npc?.isRegistered?.()) {
+      npc.setPositionToFace(new Location(...BETTY_PLACES_VIAL.FACE, npc.getLocation().getZ()));
+      npc.performAnimation(new Animation(BETTY_PLACES_VIAL.ANIM));
+    }
+    sound(player, SOUND.PUT_DOWN);
+    setCounter(player, true);
   }
 
   /** Message and action steps that hand items over, consume them or advance the quest. */
@@ -1349,7 +1398,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     });
   }
 
-  /** The scene's talk is still the player's chat: no other dialogue, box or menu has taken its place. */
+  /** The talk `state` owns is still the player's chat: no other dialogue, box or menu has taken its place. */
   function ownChat(player, state) {
     const sender = player.getPacketSender();
     return player.getDialogueManager().getOwner() === state.owner
@@ -1404,9 +1453,14 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (inside) Scenes.place(player, state.from);
   }
 
-  /** The scene's own lines and what it still had to do; another chat in their place is left alone. */
+  /** The scene's own lines and what it still had to do. */
   function dropTalk(player, state) {
     Scenes.cancel(player);
+    dropChat(player, state);
+  }
+
+  /** Closes the chat `state` owns; another in its place is left alone. */
+  function dropChat(player, state) {
     player.getPacketSender().closeChatboxFor(state.owner);
     if (player.getDialogueManager().getOwner() === state.owner) player.getDialogueManager().reset();
   }

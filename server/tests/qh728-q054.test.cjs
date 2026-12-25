@@ -14,6 +14,7 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
+require('./helpers/clean-hook-log.cjs');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { PacketSender } = require('../dist/net/packet/PacketSender');
@@ -213,6 +214,8 @@ function player({ realWire = false } = {}) {
     sendVarbit(id, value) { p.wire?.sendVarbit(id, value); varbits.set(id, value); log.push(['sendVarbit', id, value]); return packet; },
     sendConfig(id, value) { p.wire?.sendConfig(id, value); log.push(['sendConfig', id, value]); return packet; },
     sendString(text, uid) { p.text = text; return packet; },
+    // This player's boxes are never mounted; one presented for an owner is presented all the same.
+    getChatboxGroupId: () => -1, getChatboxOwner: () => undefined, withChatboxOwner: (_owner, present) => present(),
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (target, key) => target[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = {
@@ -510,17 +513,26 @@ test('auxiliary wire replays only earned state and preserves parent siblings and
   sender.sendConfig(635, (1 << 9) | (1 << 10) | (1 << 11));
   sender.sendConfig(636, 0x40001);
   h.quest.setStage(p, 70);
-  const line = { player: p, npcId: N.BETTY, text: 'I have one here!' };
+  p.items.set(I.VIAL, 1);
+  const line = { player: p, npcId: N.BETTY, text: 'I have one here!', step: { player: 'I have one here!' },
+    playing: { page: h.quest.name, variant: 'talking-to-betty' }, startedOn: p.getLocation() };
   h.api.emitCustomEvent('npc-dialogue:line', line);
   assert.equal(sender.getVarbit(1532), 0, 'nothing until "I have one here!" is continued');
   line.after();
   assert.equal(sender.getVarbit(1532), 1);
+  p.attrs.set('quest.hand_in_the_sand.serum', 4); // the lens made, as Betty's vial needs
   sender.sendVarbit(1537, 2);
-  h.api.emitCustomEvent('npc-dialogue:action', { player: p, stepId: 'sB80ti', kind: 'message' });
+  const variant = 'talking-to-betty-talking-to-betty-with-the-lens';
+  h.api.emitCustomEvent('npc-dialogue:action', { player: p, npcId: N.BETTY, stepId: 'sB80ti', kind: 'message', action: undefined,
+    step: { type: 'message', id: 'sB80ti', text: 'Betty places a vial on her counter.' }, text: 'Betty places a vial on her counter.',
+    playing: { page: h.quest.name, variant }, startedOn: p.getLocation() });
+  assert.equal(sender.getVarbit(1537), 2, 'not before Betty sets it down');
+  h.tick(2);
   assert.equal(sender.getVarbit(1537), 1, 'actual Hand vial placement owns its form');
   assert.equal(sender.getVarp(635) & 0xe00, 0xe00);
   // Bits 0-2 are this quest's own Sandy (1535) and mug (1536), set from the stage; 9-10 the counter.
   assert.equal(sender.getVarp(636) & ~0x607, 0x40000);
+  p.attrs.set('quest.hand_in_the_sand.serum', 1);
   sender.sendVarbit(1532, 0); sender.sendVarbit(1537, 0);
   for (const fn of h.hooks.onPlayerLogin ?? []) fn({ player: p });
   h.api.emitCustomEvent('player:bootstrap-complete', { player: p });

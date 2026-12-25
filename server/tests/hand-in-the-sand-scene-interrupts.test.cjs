@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const { LUMBRIDGE, FADE, INTERRUPTIONS, at, near, mounted, each, left, logout, clean, equip, clicksDoNothing, send, clicks } = require("./helpers/enlightened-journey-interrupts.cjs");
-const { h, TALKS, REGIONS, AT_THE_BELL, BELL, BELL_AT, TELEPORTED, open } = require("./helpers/hand-in-the-sand-talks.cjs");
+const { h, TALKS, REGIONS, AT_THE_BELL, BELL, BELL_AT, TELEPORTED, COUNTER, HAND, open } = require("./helpers/hand-in-the-sand-talks.cjs");
 
 const BETTYS = [3014, 3259];
 let I;
@@ -178,6 +178,76 @@ test("Zavistic's teleport: the clicks do nothing on any tick", async () => {
     await clicksDoNothing(f, `${ticks} ticks on`);
     h.ticks(f, 8);
     assert.deepEqual(at(f), BETTYS);
+  });
+});
+
+// --- Betty's vial, two ticks after her last line ---
+
+/** Her last line has been continued, and the chat is closed. */
+async function vialAwaited(t) {
+  const f = await open(t, TALKS["the vial on the counter"]);
+  for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith("Why it makes the person"); i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, HAND); else if (h.shown(f)) await h.continueLine(f); else h.tick(f);
+  }
+  await send(f, { type: "dialogue_continue", widgetId: (f.player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, "the chat is closed");
+  return f;
+}
+/** She has not set the vial down, nor said so. */
+function noVial(f, what) {
+  assert.notEqual(f.player.getAttribute(COUNTER), true, what);
+  assert.notEqual(f.player.getPacketSender().getVarbit(1537), 1, what);
+  assert.ok(!f.said.some(({ text }) => text.startsWith("Betty places")), what);
+  assert.ok(!f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 2739), `${what}: the vial's sound`);
+}
+
+for (const [name, chat] of Object.entries(CHATS)) for (const closed of [false, true]) {
+  test(`Betty's vial: ${name}${closed ? ", the chat closed first," : ""} while she fetches it stays, and there is no vial`, async () => {
+    for (let ticks = 0; ticks < 2; ticks++) await each(async (t) => {
+      const f = await vialAwaited(t);
+      h.ticks(f, ticks);
+      const what = `${ticks} ticks on`;
+      if (closed) f.player.getPacketSender().sendInterfaceRemoval();
+      chat(f);
+      const group = f.player.getPacketSender().getChatboxGroupId(), up = lone(name) ? null : h.shown(f);
+      h.ticks(f, 25);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, what);
+      assert.deepEqual(h.shown(f), up, what);
+      noVial(f, what);
+    });
+  });
+}
+
+for (const [name, packet] of [["a step", { type: "move", worldX: 3014, worldY: 3258, modifierFlags: 0 }], ["Escape", { type: "interface_close" }]]) {
+  test(`Betty's vial: ${name} while she fetches it leaves the talk, to be had again`, async () => {
+    for (let ticks = 0; ticks < 2; ticks++) await each(async (t) => {
+      const f = await vialAwaited(t);
+      h.ticks(f, ticks);
+      await send(f, packet);
+      h.ticks(f, 25);
+      assert.equal(h.shown(f), null);
+      noVial(f, `${ticks} ticks on`);
+      await h.talk(f, f.npc);
+      const picks = [HAND];
+      for (let i = 0; i < 40 && f.player.getAttribute(COUNTER) !== true; i++) {
+        const up = h.shown(f);
+        if (up?.who === "menu") await h.choose(f, picks.shift()); else if (up) await h.continueLine(f); else h.tick(f);
+      }
+      assert.ok(h.shown(f)?.text.startsWith("Betty places"));
+    });
+  });
+}
+
+test("Betty's vial: a forced move while she fetches it, and there is no vial", async () => {
+  for (let ticks = 0; ticks < 2; ticks++) for (const delay of [1, 3]) await each(async (t) => {
+    const f = await vialAwaited(t);
+    h.ticks(f, ticks);
+    const [x, y] = at(f), what = `${ticks} ticks on, ${delay} long`;
+    shove(f, delay);
+    h.ticks(f, 25);
+    assert.deepEqual(at(f), [x, y - 1], what);
+    assert.equal(h.shown(f), null, what);
+    noVial(f, what);
   });
 });
 

@@ -65,3 +65,42 @@ for (const [x, y] of [[2598, 3086], [2597, 3085], [2598, 3084]]) test(`the sandp
   const stands = zavistic().getLocation();
   assert.ok(Math.max(Math.abs(stands.getX() - BELL_AT[0]), Math.abs(stands.getY() - BELL_AT[1])) <= 4, `Zavistic at ${stands}`);
 });
+
+// --- Betty sets the vial down (t8101-8104; 16c1d6cf... t1485-1488) ---
+
+test("Betty sets the vial on her counter two ticks after her talk closes, turned to the counter's side, as its box opens", async (t) => {
+  const f = await open(t, TALKS["the vial on the counter"]);
+  const done = [], animate = f.npc.performAnimation.bind(f.npc), turn = f.npc.setPositionToFace.bind(f.npc);
+  f.npc.performAnimation = (animation) => { done.push([f.tick, "animation", animation.getId()]); return animate(animation); };
+  f.npc.setPositionToFace = (tile) => { done.push([f.tick, "turn", tile?.getX(), tile?.getY()]); return turn(tile); };
+  let last = 0, box = null;
+  for (let i = 0; i < 40 && !box; i++) {
+    const up = h.shown(f);
+    if (up?.text.startsWith("Betty places")) box = f.tick;
+    else if (up?.who === "menu") await h.choose(f, T.HAND);
+    else if (up) { last = f.tick; assert.notEqual(f.player.getAttribute(T.COUNTER), true); await h.continueLine(f); } else h.tick(f);
+  }
+  const closed = last + 1;
+  assert.equal(box - closed, 2);
+  assert.equal(f.player.getAttribute(T.COUNTER), true);
+  const of = (kind) => done.filter(([tick, what]) => what === kind && tick >= box - 1).map((entry) => entry.slice(2));
+  assert.deepEqual(of("animation"), [[832]]);
+  assert.deepEqual(of("turn").at(0), [3016, 3259]);
+  assert.ok(f.calls.some(({ name, args, tick }) => name === "sendSoundEffect" && args[0] === 2739 && tick >= box - 1), "put_down with it");
+});
+
+test("a player taken away while Betty sets the vial down gets neither vial nor box", async () => {
+  for (const [name, interrupt] of Object.entries(INTERRUPTIONS)) for (let ticks = 0; ticks < 2; ticks++) await each(async (t) => {
+    const f = await open(t, TALKS["the vial on the counter"]);
+    for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith("Why it makes the person"); i++) {
+      if (h.shown(f)?.who === "menu") await h.choose(f, T.HAND); else if (h.shown(f)) await h.continueLine(f); else h.tick(f);
+    }
+    await h.continueLine(f);
+    assert.equal(h.shown(f), null);
+    h.ticks(f, ticks - 1);
+    interrupt(f);
+    h.ticks(f, 14);
+    assert.ok(!f.said.some(({ text }) => text.startsWith("Betty places")), `${name}, ${ticks} ticks on`);
+    assert.notEqual(f.player.getAttribute(T.COUNTER), true, `${name}, ${ticks} ticks on`);
+  });
+});

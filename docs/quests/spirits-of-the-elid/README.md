@@ -150,7 +150,9 @@ Newest first.
     the south (3bcd4d93 1092-1096), a tick after the water in the east (1172-1174), and from the water in the north (1257-1260);
     the same ticks in 090b2699 and 3b14d17c. The run orb, emotes, worn items, prayers, spells and Escape are held with them:
     ours, as in this server's other scenes (`holdSceneClicks`); no public recording tries them.
-  - Boosts count towards the three levels of 37 (Wiki).
+  - Boosts count towards the three levels of 37 (Wiki). The level is asked again as the block comes out, as the rocks give way and as the
+    arrow lands: a boost that has run out by then stops the work with the usual refusal, no water and no experience, and the
+    channel can be worked again. **Ours (no public recording).**
   - **Ours (no public recording):** five, six and seven ticks for the rocks are taken as equally likely. The Hitpoints experience
     is the usual 4/3 a damage, of which the recordings show the whole number, 1. Until the rocks give way a click, a step, a
     teleport or a death stops the work; a teleport, a death or a logout ends the hold.

@@ -1127,17 +1127,6 @@
     "Otherwise:": 1
    }
   },
-  "Cobado": {
-   "refused": {
-    "If the player does not have an orange on their head:": 1,
-    "If the player has an orange on their head and all of the Varlamore tokens, and has not received the reward yet:": 1,
-    "If the player has an orange on their head, the purple token but not all of the other tokens, and has not received the blueberry muffin:": 1,
-    "If the player has an orange on their head:": 1
-   },
-   "items": {
-    "If the player hasn't received the one coin yet:": 1
-   }
-  },
   "Cold War": {
    "scene": {
     "If missing the hammer:": 1,
@@ -1260,11 +1249,6 @@
    }
   },
   "Dark Mage (Abyss)": {
-   "refused": {
-    "If the player already has a Colossal pouch:": 1,
-    "If the player does not have a free inventory space:": 1,
-    "If the player has a free inventory space:": 1
-   },
    "scene": {
     "When given a reward casket:": 1,
     "When given another clue scroll:": 1,
@@ -1587,16 +1571,6 @@
     "During The Giant Dwarf:": 1
    }
   },
-  "Dwarven Boatman (ore hauler)": {
-   "items": {
-    "If the player has 1 gold ore:": 1,
-    "If the player has no gold ore:": 1,
-    "If the player is wearing the Ring of Charos(a):": 1
-   },
-   "account": {
-    "If the player does not have sufficient bank space or is an Ultimate Ironman:": 1
-   }
-  },
   "Dwarven Ferryman": {
    "scene": {
     "If the player has fewer than 2 coins:": 1
@@ -1606,12 +1580,6 @@
    "scene": {
     "If the player is female:": 1,
     "If the player is male:": 1
-   }
-  },
-  "Eadgar": {
-   "items": {
-    "If the player does not have any logs:": 1,
-    "If the player has a set of logs:": 1
    }
   },
   "Eblis": {
@@ -2942,18 +2910,12 @@
    }
   },
   "Laidee Gnonock": {
-   "refused": {
-    "With a Slayer helmet:": 1,
-    "Without a Slayer helmet:": 1
-   },
    "scene": {
     "If the player does not have free inventory space:": 1,
     "If the player has one free inventory space:": 1
    },
    "state": {
-    "If the player has claimed the elite, master, or grandmaster rewards:": 1,
-    "If the player has claimed the rewards for any combat tier:": 1,
-    "If the player has unclaimed rewards:": 1
+    "If the player has claimed the rewards for any combat tier:": 1
    }
   },
   "Lammy Langle": {
@@ -3163,11 +3125,6 @@
    "items": {
     "If the player does not have any more open inventory spaces:": 1,
     "If the player has another open inventory space:": 1
-   }
-  },
-  "Lucien": {
-   "scene": {
-    "If the player doesn't have a Pendant of Lucien in their possession:": 2
    }
   },
   "Lumbridge Guide": {
@@ -3774,11 +3731,6 @@
     "If the player has not completed the Smithing portion of Barbarian Training:": 1,
     "If the player has plant pot smashing disabled:": 1,
     "If the player has plant pot smashing enabled:": 1
-   }
-  },
-  "Pandemonium": {
-   "items": {
-    "If the player lost the old cup:": 3
    }
   },
   "Pandur Hosidius": {
@@ -5150,11 +5102,6 @@
    "state": {
     "If the player speaks to Elias after reading his message:": 1,
     "If the player speaks to Elias before receiving his message:": 1
-   }
-  },
-  "The Dig Site": {
-   "quest": {
-    "If the player's skill levels are lower than the quest requirements:": 1
    }
   },
   "The Feud": {

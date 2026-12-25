@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: the Shaikahan hunts play as recorded: a blow every 3 ticks with its two sounds, four blows of his own in the win with the beast's death sound on the last, the first pair still fighting, the arena's birds and five seaweeds, no side tab or minimap taken away, and the player put down by the mine (always 2848,3040 after the win); the first line after the watched hunt is one of two. With a spear and fewer than four doses the Wiki's three lines play. Clicks are held in the arena, and nothing of a hunt plays to a player who has died or been moved away (rsprox.com fbeb42e0 t7097-7122, t7223-7253, ec55f06b t1887-1913, t2002-2033, f4b5faa8 t1888-1918, t2010-2045, 8c29c761 t17842-17980, ad3d17b3 t21180-21328). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

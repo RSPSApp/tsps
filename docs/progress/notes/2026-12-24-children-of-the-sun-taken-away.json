@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Children of the Sun",
+  "note": "2026-12-24, branch fix/children-of-the-sun-rsprox-parity: a talk or a scene of the quest ends for a player who is taken away from it. A line, option or box still open after a death, a teleport or any other move does nothing; before, it moved the quest on from anywhere, up to completing it, and put the player back in Varrock. From the first tick of a death or a teleport no scene fades, shouts or moves the player, and it lets go only of what it held itself. A tail closed as it begins takes its guard away, so Alina and Noah can start it again, and a scene left early gives the area its song back. Ours: no public recording leaves a talk or a scene of the quest this way. Existing task statuses are unchanged."
+}

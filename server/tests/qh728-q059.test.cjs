@@ -407,7 +407,8 @@ test('q059 mandatory handler route: start gate, bridge, key, door, light, wall, 
   // Transcript: "(The player is teleported to outside the strange wall.)"; capture tick 2396: 2515,10001.
   assert.deepEqual(h.position(), [2515, 10001, 0]);
   const said = JSON.stringify([...(h.player.dialogues.at(-1)?.getDialogues?.().values() ?? [])]);
-  assert.ok(said.includes("Okay, it's dead! Let's get out of here!"), 'the post-kill transcript plays: ' + said.slice(0, 200));
+  // The talk outside the wall waits for the completion scroll (quest-completion-endings.test.cjs plays it).
+  assert.ok(!said.includes("Okay, it's dead! Let's get out of here!"), 'not over the scroll: ' + said.slice(0, 200));
   for (const id of [35,36,37,38,40,41,42,43,44,45,46,47,48]) assert.equal(h.varbits.get(id), 1, `earned helper flag ${id}`);
   assert.ok(h.varbits.get(34) >= 10);
 });

@@ -1,0 +1,10 @@
+{
+  "item": "Minigames/Last Man Standing",
+  "note": "2026-12-23, issue https://github.com/RSPSApp/tsps/issues/7855: Pete Kayer's Taste Vengeance challenge is built: six opponents beaten by rebounding their heavy attacks, from the second on but for the third together with a special of the player's own, a 5 second Vengeance cooldown, and the extended training against Kasper. The two fights that award the vouchers and the load-out menu are not built (docs/pete-kayers-challenges.md). Verified by server/tests/pete-kayers-vengeance.test.cjs, server/tests/pete-kayers-no-banking.test.cjs and server/tests/vengeance.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/petekayer/Vengeance.PeteKayer.js",
+    "server/plugins/minigames/petekayer/Guard.PeteKayer.js",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/EffectSpells.ts",
+    "server/tests/pete-kayers-vengeance.test.cjs"
+  ]
+}

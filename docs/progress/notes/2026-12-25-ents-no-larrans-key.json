@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-25, branch fix/ents-no-larrans-key: ents no longer drop Larran's keys on a task from Krystilia (Wiki, Ent, from Mod Ash); they still drop the Slayer's enchantment. Verified by server/tests/slayers-enchantment.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/slayer/Keys.Slayer.js",
+    "server/tests/slayers-enchantment.test.cjs"
+  ]
+}

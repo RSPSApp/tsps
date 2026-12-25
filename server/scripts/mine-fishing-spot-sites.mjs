@@ -52,7 +52,7 @@ const NOT_MOVED_HERE = new Set([
   16338, 16339, 16340, 16341, 16342, 16343, // boat spots
   7730, 7731, 7732, 7733, // Kylie Minnow's platform moves its own
   8523, // aerial fishing (Molch) has its own spots
-  635, 3317, 4079, 4080, 4081, 4082, 6731, 9478, // quest and tutorial spots
+  3317, 4079, 4080, 4081, 4082, 6731, 9478, // quest and tutorial spots
 ]);
 
 /** "<file>:<line>". The file may be an absolute Windows path, whose drive has a colon of its own; the line may end in CRLF. */

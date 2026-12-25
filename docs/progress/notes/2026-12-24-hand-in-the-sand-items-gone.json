@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: every hand-over looks again for the beer, the hand, both rotas, the scroll, the vial (Betty's and Zavistic's), the lens, the sand, the orb and the head as it is made; without it the talk ends and the stage stays, where the quest moved on, up to its completion. Ours: no public recording. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/plugins/quests/handinthesand/Talk.HandInTheSand.js",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

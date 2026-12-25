@@ -1,0 +1,10 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-25, branch fix/party-room-museum-stairs: Climb on the Falador Party Room's two staircases and then \"Climb down\" leads to the Old School Museum, as their Climb-down option did (Wiki, Falador Party Room); the question has live's words. The museum is open on a free world, both levels, and is Asgarnia's in a league, and its own staircase joins the two levels (Wiki, Old School Museum). Verified by server/tests/party-room.test.cjs, f2p-free-areas.test.cjs and league-areas.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/partyroom/Stairs.PartyRoom.js",
+    "server/data/definitions/world.json",
+    "server/plugins/objects/data/climb-links.json",
+    "server/plugins/modes/data/league-areas.json"
+  ]
+}

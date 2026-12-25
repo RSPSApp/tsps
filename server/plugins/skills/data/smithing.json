@@ -30,13 +30,16 @@
       "name": "Blurite bar",
       "bar": "BLURITE_BAR",
       "level": 13,
+      "superheatLevel": 10,
+      "superheatRefusal": "You need a Smithing level of 10 to smelt blurite.",
       "xp": 8,
       "ingredients": [["BLURITE_ORE", 1]],
       "barPhrase": "a blurite bar",
       "smeltMessage": "You smelt the blurite in the furnace.",
       "retrieveMessage": "You retrieve a bar of blurite.",
       "missingMessage": "You need at least one blurite ore to smelt a blurite bar.",
-      "quest": "the_knights_sword"
+      "quest": "the_knights_sword",
+      "members": true
     },
     {
       "name": "Iron bar",
@@ -144,6 +147,7 @@
     {
       "$comment": "https://oldschool.runescape.wiki/w/Lovakite_bar - only at the Lovakite furnace in Lovakengj.",
       "name": "Lovakite bar",
+      "members": true,
       "bar": "LOVAKITE_BAR",
       "level": 45,
       "xp": 20,
@@ -157,6 +161,7 @@
     },
     {
       "name": "'perfect' gold bar",
+      "members": true,
       "bar": "PERFECT_GOLD_BAR",
       "level": 40,
       "xp": 22.5,

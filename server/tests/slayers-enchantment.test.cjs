@@ -148,6 +148,12 @@ test("the level 130 bandit, whose table gave one to anybody, and the ent: one on
   assert.equal(kill(t, slayer(t, WILDERNESS, null, 0), ENT, LUCKY).enchantments, 0);
 });
 
+test("an ent on the task leaves no Larran's key, alone among the enchantment's monsters", (t) => {
+  // Wiki (Ent): "they do not drop looting bags or Larran's keys".
+  assert.deepEqual(kill(t, slayer(t, WILDERNESS, "Ents", KRYSTILIA), ENT, LUCKY), { enchantments: 1, keys: 0 });
+  assert.deepEqual(kill(t, slayer(t, WILDERNESS, "Bandits", KRYSTILIA), BANDIT, LUCKY), { enchantments: 1, keys: 1 });
+});
+
 // Live: a brimstone key in rsprox 2960 t1149, the enchantment in 1545 t6262 (main game); both items in rsprox.com (rev 241, Deadman
 // worlds) 387b0757f46c45e29ae209dbb689dc90 t4567 and c16ac862f61549bda93b1ec202095cef t4956.
 test("a key and an enchantment are part of the kill's own loot, before and after the bones, told to the loot tracker once", (t) => {

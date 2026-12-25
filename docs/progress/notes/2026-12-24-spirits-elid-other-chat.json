@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-24, branch fix/spirits-of-the-elid-rsprox-parity: another chat opened during the work at a water channel, its arrow or its hold, or on the rope down the root, ends that step and is left alone, and a player left on the climb's tile is put back where the rope was thrown (our own choices; no public recording shows them). Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs"]
+}

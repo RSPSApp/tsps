@@ -31,10 +31,8 @@ and then asks his four ordinary questions (the menu is seen in 44d8e050 and 4489
 [47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=618&to=628#t620) the scroll is closed and he says
 that line at t620, and the player teleports away at t626 without continuing it).
 
-Live opens its quest rating prompt (983) in the chatbox beside the scroll; ours has none. All five also refill the player's run energy to
-100% on that tick, and send song 147 (silence, no fades) just before the jingle; ours leaves the energy as it is and sends the area's own
-track there. `busy` (12393) stays on from the talk through the scroll to the questions (read in 44d8e050 and 4489e72b); ours sends none.
-These are left to the code every quest shares. Two players closed the scroll with its own button and two with
+The rating box beside the scroll, the refilled run energy and the silence before the jingle are every quest's ([quest completion](../../quest-completion.md)).
+`busy` (12393) stays on from the talk through the scroll to the questions (read in 44d8e050 and 4489e72b); ours sends none. Two players closed the scroll with its own button and two with
 the rating prompt's; no public recording walks away from it, and ours then says nothing. The line's head is 554, as on live.
 Covered by `server/tests/tale-of-the-righteous-scroll.test.cjs`.
 

@@ -45,7 +45,11 @@ Bank top-ups provisionally round the missing target charges up to whole pages,
 bounded by available pages and whole-page capacity. A partial page is preserved;
 if fewer than20 slots remain below capacity it is not topped beyond20,000.
 
-Binding spell base-damage discrepancies, global Hofuthand configuration and exact
+Hofuthand's one amount for all items sets the tomes too, each with the page type
+it was set to ([bank-configure-charges.md](bank-configure-charges.md)). A tome never set
+gets the pages in the bank, as Configure-Charges does; burnt ones if both are there.
+
+Binding spell base-damage discrepancies and exact
 boss encounter timing/RNG are separate work; this feature does not establish their parity.
 
 ## Native verification

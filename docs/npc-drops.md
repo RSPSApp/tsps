@@ -29,6 +29,8 @@ Other rows depend on the player, and the Wiki lists both sides of the choice on 
 
 A row without another side leaves an empty slot. If nobody answers, every row stays and the roll grows by what is over, so the last rows are never cut off. The drop viewer shows what that player can get.
 
+The three sea snakes give herbs (5/128) and seeds (14/128) only to a killer who stands on the snake's south-west tile as the loot is rolled, when it falls: "the only possible way to get any seeds or herbs from any Sea Snake variant" ([Wiki Fun Facts 2022, day 21](https://oldschool.runescape.wiki/w/File:Wiki_Fun_Facts_2022_day_21.png)). The table keeps these rows in `south_west_tile`, and `withSouthWestTile` puts them in 19 of the slots of its 44-coin row for that roll; any other kill has the coins. The tile is the one the loot falls on, and a player can walk onto it while the snake dies. The Wiki's picture says "at the moment the death script starts", the giant's page "at the moment the drop is rolled" and the smaller snakes' pages "at the moment the drop appears"; we follow the pages, so a click onto the tile just after the last hit counts. The drop viewer lists the rows under Conditional rewards. A content builder's creature that borrows one of these tables gives them on its own south-west tile: it hands `npc-drops:roll-table` the `location` it died on.
+
 A `shared_table` row can carry `bonus_drops`: items that come with that roll whatever it gives. A lizard's 42 fire runes are 4/128 alone and 10/128 with its herb, a tortoise's cabbages and arrows the same with herbs and seeds.
 
 Tertiary drops can be made likelier per kill on `npc-drops:tertiary-chance` { player, npc, npcId, rules }, emitted once per kill before the tertiary rolls (only when the table has any): a listener pushes `{ pattern, multiplier }`, and each entry whose name matches is that many times as likely. An imbued ring of wealth adds ×2 for clue scrolls in the Wilderness; Mortimer's clue tasks add theirs ([slayer.md](slayer.md)).
@@ -135,6 +137,7 @@ Verification for this import: TypeScript build and 26 focused integration tests 
 | `addNpcs` | NPC ids mapped to a table the dumper doesn't map them to, or given the extra tables it misses | 110 variants and versions (Phosani's Nightmare, the Nightmare, Ghast, Kalphite Guardian, Slagilith…), added by hand in September; the five Chaos Temple zombie pirates, whose page's `dropversion=Diary` table the dumper exports but does not map |
 | `tables.<id>.addEntries` / `addTertiary` | entries added to a table | the Abyssal Sire's pet, the Abyssal orphan |
 | `tables.<id>.removeSections` | sections of a table left out of every roll | Yama's Contract section (what his contracts reward, not a normal kill) |
+| `tables.<id>.removeItems` | items of a table left out of every roll, which another plugin drops on its own conditions | the buffalo's token ([varlamore-tokens.md](varlamore-tokens.md)) |
 | `subtables` | shared tables the dumper doesn't export | none: the uncommon seed table is in the dump since #1952 |
 
 ## A world's own edits

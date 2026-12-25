@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the male slave's chains are picked before he trades clothes; failures count, a guard near by may see one; stage 8 comes with the slave's line before the trade, varbit 2803 with its last box (rsprox.com recording c4d5249a (rev 243) ticks 14855-14992 and 15181-15301; stage 8 the same in 8292afa5 tick 5125, 002fadcb 2907 and a17834c9 1342; ours: a trade left on that line is offered again; chances from the Wiki's Male slave page). Verified by server/tests/tourist-trap-slave.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Slave.TouristTrap.js",
+    "server/tests/tourist-trap-dart.test.cjs",
+    "server/tests/tourist-trap-slave.test.cjs"
+  ]
+}

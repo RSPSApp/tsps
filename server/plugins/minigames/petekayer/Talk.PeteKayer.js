@@ -8,30 +8,35 @@ const isAside = ([, , where]) => where !== undefined;
 
 /**
  * A talk is lines of [who, text], in the transcript's order: "player", or the cache's name of the NPC speaking. They go
- * in the chat box, and `choice` follows the last one: { options: [[text, chosen]] }. The challenge waits until they are
- * read or clicked away (`listening`). A line marked "overhead" is said over the speaker's head instead, and one marked
- * "message" is a chat message: at once if it comes before the others, and once the chat box is closed if it comes after.
+ * in the chat box, and `next` follows the last one: { options: [[text, chosen]], title? }, or { then } for something
+ * that simply happens. The challenge waits until they are read or clicked away (`listening`). A line marked "overhead"
+ * is said over the speaker's head instead, and one marked "message" is a chat message: at once if it comes before the
+ * others, and once the chat box is closed if it comes after them.
  */
-function converse(session, lines, choice = null) {
+function converse(session, lines, next = {}) {
   const spoken = lines.filter((line) => !isAside(line));
   const first = spoken.length > 0 ? lines.indexOf(spoken[0]) : lines.length;
   callOut(session, lines.slice(0, first));
   session.afterwards = lines.slice(first).filter(isAside);
-  if (spoken.length > 0 || choice) openChatBox(session, spoken, choice);
+  if (spoken.length > 0 || next.options || next.then) openChatBox(session, spoken, next);
 }
 
-function openChatBox(session, lines, choice) {
-  const { CacheDefinitions, DialogueChainBuilder, NpcDialogue, OptionDialogue, PlayerDialogue } = Common.core;
+function openChatBox(session, lines, next) {
+  const { ActionDialogue, CacheDefinitions, DialogueChainBuilder, NpcDialogue, OptionDialogue, PlayerDialogue } = Common.core;
   const { player } = session;
   const chain = new DialogueChainBuilder();
   const said = (index, who, text) => (who === "player" ? new PlayerDialogue(index, text) : new NpcDialogue(index, CacheDefinitions.getNpcId(who), text));
   lines.forEach(([who, text], index) => chain.add(said(index, who, text)));
-  if (choice) {
-    const executeOption = (option) => {
-      player.getPacketSender().sendInterfaceRemoval();
-      if (!session.over) choice.options[option - 1]?.[1]();
-    };
-    chain.add(new OptionDialogue(lines.length, { executeOption }, ...choice.options.map(([text]) => text)));
+  const { options, title, then } = next;
+  const done = (action) => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (!session.over) action?.();
+  };
+  if (options) {
+    const executeOption = (option) => done(options[option - 1]?.[1]);
+    chain.add(new OptionDialogue(lines.length, { executeOption }, ...options.map(([text]) => text)).setTitle(title));
+  } else if (then) {
+    chain.add(new ActionDialogue(lines.length, { execute: () => done(then) }));
   }
   session.listening = true;
   player.getDialogueManager().startDialogues(chain);

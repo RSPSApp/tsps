@@ -2784,6 +2784,7 @@ export class PluginManager {
       Barrows: require(`${combat}/Barrows`).Barrows,
       applyPrayerDrainModifiers: require(`${combat}/EquipmentEffects`).applyPrayerDrainModifiers,
       hitTargetOf: require(`${combat}/EquipmentEffects`).hitTargetOf,
+      withHitVictim: require(`${combat}/EquipmentEffects`).withHitVictim,
       CombatEquipment: require(`${combat}/CombatEquipment`).CombatEquipment,
       CombatRange: require(`${combat}/CombatRange`).CombatRange,
       CombatPosition: require(`${combat}/CombatPosition`).CombatPosition,
@@ -2855,6 +2856,7 @@ export class PluginManager {
       Sound: require("../game/Sound").Sound,
       Sounds: require("../game/Sounds").Sounds,
       NpcCombatSounds: require("../game/definition/NpcCombatSounds").NpcCombatSounds,
+      EquipmentSounds: require("../game/definition/EquipmentSounds").EquipmentSounds,
       Location: require(`${model}/Location`).Location,
       Mobile: require("../game/entity/impl/Mobile").Mobile,
       ActorVisuals: require("../game/model/ActorVisuals").ActorVisuals,
@@ -5214,11 +5216,11 @@ export class PluginManager {
     return PluginManager.combatDamageProvider;
   }
 
-  /** Whether a hit on `target` counts other bonuses than the player's worn totals (`differsAgainst`). */
-  public static bonusesDifferAgainst(player: any, target: any): boolean {
+  /** Whether a hit on `target` with `spell` counts other bonuses than the player's worn totals (`differsAgainst`). */
+  public static bonusesDifferAgainst(player: any, target: any | null, spell: any | null = null): boolean {
     return PluginManager.bonusProviders.some((entry) => {
       try {
-        return entry.provider.differsAgainst?.(player, target) === true;
+        return entry.provider.differsAgainst?.(player, target, spell) === true;
       } catch (err) {
         console.error(
           `[plugins] bonus provider failed (${entry.pluginName})`,
@@ -5229,11 +5231,11 @@ export class PluginManager {
     });
   }
 
-  public static applyBonusProviders(player: any, bonuses: number[], target: any | null = null): void {
+  public static applyBonusProviders(player: any, bonuses: number[], target: any | null = null, spell: any | null = null): void {
     if (!player || !Array.isArray(bonuses)) {
       return;
     }
-    const event: PluginBonusEvent = { player, bonuses, target };
+    const event: PluginBonusEvent = { player, bonuses, target, spell };
     for (const entry of PluginManager.bonusProviders) {
       try {
         entry.provider.apply(event);

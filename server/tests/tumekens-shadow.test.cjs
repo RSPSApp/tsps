@@ -31,6 +31,7 @@ test("Tumeken's shadow: its own spell, the x3 (x4 in the tombs) passive and char
   const updates = [];
   const api = {
     core: PluginManager.getCoreApi(),
+    persistAttribute() {},
     registerCombatMethodResolver: (resolver) => resolvers.push(resolver),
     registerBonusProvider: (provider) => providers.push(provider),
     getBonusManager: () => ({ update: (player) => updates.push(player) }),

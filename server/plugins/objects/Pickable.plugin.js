@@ -75,6 +75,11 @@ function wearsGloves(player, rule) {
   return named(rule?.also) || (rule?.names ?? []).some((word) => name.includes(word));
 }
 
+/** `nettles:gloves-worn` { player, protects }: whether what the player wears on their hands keeps nettles off. */
+function answerNettleGloves(request) {
+  request.protects = wearsGloves(request.player, PICKABLE_BY_NAME.get("Nettles").needsGloves);
+}
+
 /** Removes the plant for everyone (or swaps in its empty version) until it respawns. */
 function deplete(object, pickable, random = Math.random) {
   const key = plantKey(object);
@@ -196,6 +201,7 @@ module.exports = {
     for (const pickable of PICKABLES) {
       api.onObjectInteraction(pickable.name, { Pick: pick, pick: pick, "pick-flax": pick });
     }
+    api.onCustomEvent("nettles:gloves-worn", answerNettleGloves);
   },
 };
 

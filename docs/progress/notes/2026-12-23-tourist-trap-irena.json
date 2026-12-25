@@ -1,0 +1,15 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: Ana stands at the pass and gives the wrought iron key, each skill has a stage, the start opens with the box that says she cries, and the scroll has live's bronze dart, place, jingle and five reward lines (rsprox.com recording c4d5249a (rev 243) ticks 14484-14534 and 17339-17401). Verified by server/tests/tourist-trap-irena.test.cjs, server/tests/tourist-trap-route.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Ana.TouristTrap.js",
+    "server/plugins/quests/touristtrap/Finish.TouristTrap.js",
+    "server/plugins/quests/touristtrap/Stages.TouristTrap.js",
+    "server/tests/tourist-trap-ana.test.cjs",
+    "server/tests/tourist-trap-escape.test.cjs",
+    "server/tests/tourist-trap-irena.test.cjs",
+    "server/tests/tourist-trap-route.test.cjs",
+    "server/tests/tourist-trap-saves.test.cjs"
+  ]
+}

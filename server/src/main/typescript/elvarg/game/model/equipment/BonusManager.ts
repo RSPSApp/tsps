@@ -1,5 +1,6 @@
 import { Player } from "../../entity/impl/player/Player";
 import type { Mobile } from "../../entity/impl/Mobile";
+import type { CombatSpell } from "../../content/combat/magic/CombatSpell";
 import { ItemDefinition } from "../../definition/ItemDefinition";
 import { Equipment } from "../container/impl/Equipment";
 import { getCrystalBowAttackBonus, getCrystalBowRangedStrength, isCrystalBow } from "../../content/combat/ranged/CrystalBow";
@@ -45,17 +46,19 @@ export class BonusManager {
     }
 
     /**
-     * The bonuses a hit on `target` counts: the worn totals, unless a plugin's bonus isn't for that target
-     * (Tumeken's shadow multiplies nothing against a player). The totals themselves stay as worn.
+     * The bonuses a hit on `target` with `spell` counts: the worn totals, unless a plugin's bonus isn't for that
+     * target or spell (Tumeken's shadow multiplies its own spell only, and nothing against a player). The totals
+     * themselves stay as worn.
      */
-    public static against(player: Player, target: Mobile | null | undefined): BonusManager {
-        if (!target || !PluginManager.bonusesDifferAgainst(player, target)) return player.getBonusManager();
+    public static against(player: Player, target: Mobile | null | undefined, spell?: CombatSpell | null): BonusManager {
+        if (!target && !spell) return player.getBonusManager();
+        if (!PluginManager.bonusesDifferAgainst(player, target ?? null, spell ?? null)) return player.getBonusManager();
         const bonuses = new BonusManager();
-        bonuses.store(BonusManager.workOut(player, target));
+        bonuses.store(BonusManager.workOut(player, target ?? null, spell ?? null));
         return bonuses;
     }
 
-    private static workOut(player: Player, target: Mobile | null): number[] {
+    private static workOut(player: Player, target: Mobile | null, spell: CombatSpell | null = null): number[] {
         const bonuses = new Array(BonusManager.BONUS_COUNT).fill(0);
         // Plugins can switch an item's stats off (members items on a free-to-play world).
         const counts = (itemId: number) => PluginManager.emitCanUseItem(player, itemId, "bonus") !== false;
@@ -90,7 +93,7 @@ export class BonusManager {
                 bonuses[RANGED_STRENGTH_INDEX] += rangedStrengthBonus - Number(definitionBonuses[RANGED_STRENGTH_INDEX] ?? 0);
             }
         }
-        PluginManager.applyBonusProviders(player, bonuses, target);
+        PluginManager.applyBonusProviders(player, bonuses, target, spell);
         return bonuses;
     }
 

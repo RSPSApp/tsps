@@ -68,7 +68,6 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
   counting, as the Wiki's Seers' Village requirements say. The refusal messages are ours.
 
 **Not covered.**
-- The quest-rating interface (983) live opens after the scroll. No quest in tsps opens it.
 - The Wiki's stepwise herb-tea mixes (items 4464 onward). Guthix rest is made in one step from
   a cup of hot water holding all three herbs, as the capture did.
 
@@ -119,5 +118,5 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
   Three recovery paths (tincture, iron oxide, weather report) worked.
 - **Found and fixed:** the Guthix rest, the vane search and Captain Shanks above; the three
   scenes were then filmed (sculpture pan, light switch, Petra's release).
-- **Not checked:** the quest-rating interface and gems crushing while cut. Petra's walk and the
+- **Not checked:** gems crushing while cut. Petra's walk and the
   talks after completion with Horvik, Phantuwti and Bleemadge were checked afterwards.

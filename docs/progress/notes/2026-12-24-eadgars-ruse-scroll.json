@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: the reward plays jingle 152 and shows the goutweed at zoom 400 with the three recorded lines (rsprox.com ecddac52ebfe4430917c02d771fcb34f t3769 and three more runs). Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/eadgars-ruse-items.test.cjs"
+  ]
+}

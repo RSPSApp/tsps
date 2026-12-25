@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: Winelda's teleport turns the camera to the tile the player stands on; it always turned to 2654,9875 (rsprox.com 20d69018 tick 1484, fd848627 tick 2918). Verified by server/tests/temple-of-ikov-recordings.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: the juice's message, the lens, counter, sand, pickpocket, coffee, full orb and sandpit boxes and Betty's \"Talk to Betty about other matters.\" have live's words (all six recordings) in place of the Wiki transcript's. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

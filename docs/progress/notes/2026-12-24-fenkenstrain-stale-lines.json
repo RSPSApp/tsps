@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: a talk, menu or box of the quest that is still up on a player who has been moved away closes at the next click, and starts, advances, gives, takes, opens and says nothing; it went on wherever the player was. Our choice (no public recording). For it the dialogue player's menu and condition events also carry the tile the talk began on (startedOn), and a condition event can end the talk. Verified by server/tests/creature-of-fenkenstrain-stale-lines.test.cjs, which walks every way through 54 talks and boxes. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-stale-lines.test.cjs"
+  ]
+}

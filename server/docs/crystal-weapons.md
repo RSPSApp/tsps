@@ -39,4 +39,4 @@ Test: `tests/crystal-weapons.test.cjs`.
 - The message for the last charge is not captured or on the Wiki; `Your <weapon> cannot hold any more charges.` is ours.
 - Uncharge's words are ours, on the pattern of the revenant weapons' recorded prompt (rsprox 4096): "If you uncharge this weapon, its
   charges will be lost." and "If you uncharge this weapon, the crystal shards used to corrupt it will not be returned."
-- Configure-Charges and death handling are not implemented.
+- Death handling is not implemented.

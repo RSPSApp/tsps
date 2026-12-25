@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: the curator takes no rubies towards a medallion from a player who was moved away before answering \"Yes - I know I can't get them back.\": the museum's payment now leaves alone an option whose talk another plugin has ended. Our own rule (no public recording). The ordinary payment is unchanged. Verified by server/tests/the-golem-exits.test.cjs and server/tests/museum-curator-medallion.test.cjs. Task statuses unchanged."
+}

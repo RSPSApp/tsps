@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch fix/pandemonium-rsprox-parity: the helm step comes a tick after Anne's last line shows, not when the player continues; the crew's first heading and the HUD's next step come a tick after the helm is taken, and the HUD's text goes a tick after the stop at the wreck, where both came at once. None of them comes to a player who has left the helm or the ship, or is dying (our own choice; no public recording). Existing task statuses unchanged."
+}

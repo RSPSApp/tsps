@@ -1,5 +1,6 @@
 import { CrossFloor } from "../../../game/CrossFloor";
 import { World } from "../../../game/World";
+import { CombatSpell } from "../../../game/content/combat/magic/CombatSpell";
 import { CombatSpells } from "../../../game/content/combat/magic/CombatSpells";
 import { EffectSpells } from "../../../game/content/combat/magic/EffectSpells";
 import { Spell } from "../../../game/content/combat/magic/Spell";
@@ -271,6 +272,7 @@ export class NPCOptionPacketListener {
         const sound = spell.castSound();
         if (sound) Sounds.sendSound(player, sound);
         spell.startCast(player, npc);
+        if (spell instanceof CombatSpell) spell.launchUnrolledProjectile(player);
         const experience = Number(spell.baseExperience()) || 0;
         if (experience > 0) player.getSkillManager().addExperiences(Skill.MAGIC, experience);
         return true;

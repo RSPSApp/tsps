@@ -2,8 +2,8 @@
 
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
-the session every challenge runs in, Prayer Protection, Power of Freezes, Combo Eating, Special Attacks, and the
-rewards. Gear Switching, Taste Vengeance and the two fights are not, so nothing in the game completes the final
+the session every challenge runs in, Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo
+Eating, Taste Vengeance, and the rewards. The two fights are not, so nothing in the game completes the final
 challenge or hands out vouchers yet.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
@@ -145,6 +145,58 @@ up, and keeps the best. Talking to Pete offers more of it or the way out. A play
 ask him in any stage to start this extended training straight away. The first completion gives 20 blighted super
 restores.
 
+## Gear Switching
+
+`Gear.PeteKayer.js`. The sparring partner wears one style's gear (three npcs, 16608 to 16610) and prays against that
+style. He doesn't hit back, and can't be beaten.
+
+| Stage | He | An attack counts when |
+| --- | --- | --- |
+| 1 | stays in ranged gear | it isn't ranged; one is enough |
+| 2 | changes after every attack, never twice to the same | it comes within 10 ticks, in a style he doesn't pray against, in all of that style's gear; eight in a row |
+| 3 | the same | the same, within 7 ticks |
+| 4 | the same | it is the counter to what he wears by the combat triangle, within 10 ticks; eight in a row |
+| 5 | the same | the same, within 7 ticks |
+
+A full set is the body, the legs and the weapon. Too slow, too little of the gear or the wrong style sets the streak
+back to 0, and Pete says which it was. An attack that misses counts like any other. His prayer takes 40% off, as a
+player's would. The time stands still while Pete is being listened to. Talking to him repeats what the stage asks for,
+and makes the kit whole again for a player who has lost some of it.
+
+Then he can be practised on by the last stage's rules. Increase speed and Lower speed give the player less time or
+more, from 6 to 12 ticks. The scoreboard counts the streak and keeps the best. The first completion gives 20 blighted
+super restores.
+
+## Taste Vengeance
+
+`Vengeance.PeteKayer.js`. Six opponents, one after the other, each beaten by what he does to the player. The Lunar
+spellbook is lent, Vengeance costs no runes (the kit's rune pouch pays for that spell alone) and its cooldown is 5 seconds
+instead of 30.
+
+| Stage | He | Beaten by |
+| --- | --- | --- |
+| 1 TankTester | uses the godsword's special, once the player stands next to him | Vengeance |
+| 2 DharokFan | swings Dharok's greataxe, once the player stands next to him | Vengeance and a special |
+| 3 2Fast4U | throws three dragon knives, then uses the godsword's special | Vengeance, cast after the third knife: an earlier one goes on a knife |
+| 4 2Fast4U | throws three dragon knives, then uses the Voidwaker's special | Vengeance and a special |
+| 5 2Fast4U | the same, and prays against the weapon he sees | the same, with the special from a weapon he hasn't seen yet |
+| 6 UrSpadeIsMine | shoots a dragon crossbow for 0 to 4; a shot of about 30 is followed by the Voidwaker's special; prays too | the same |
+
+Vengeance has to rebound his heavy attack, and the special has to land within 4 ticks of that, before or after. In the
+stages that need a special Pete calls when such an attack is coming. Anything else leaves him on his feet: a blow of
+the player's own takes all but his last hitpoint, and he is whole again once the moment has passed. If the player dies
+in the same moment, it counts as a win; dying otherwise starts the stage again. He waits while Pete is being listened
+to. Hand to hand he reaches the player from a side only, not off a corner or through a wall, like anyone else in the
+game, and he strikes on the tick he steps up; standing off a corner in the first two stages, he takes that one step
+himself.
+
+Pete explains the scenario, lets the player leave (he asks first, if the challenge isn't done) and, once it is done,
+starts the extended training: Kasper fights with a whip, a crossbow and ice barrage, prays against the weapon he sees
+and follows a hard hit with the Voidwaker's special. There his hitpoints are real, and he comes back when beaten. The
+scoreboard calls it "Free for all". The first completion gives 100 blighted vengeance sacks.
+
+`magic:vengeance-cooldown` { player, seconds } is the core's hook for the shorter cooldown ([vengeance.md](vengeance.md)).
+
 ## The kits
 
 A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
@@ -195,15 +247,31 @@ at 1; Justine and the crate read the same varbit on the server.
   way to the list in stage 2.
 - Kevin's practice: his answers to the four options, how he moves, and what scores. That Pete is the one to ask for it
   straight away, and the words: the Wiki only says it can be done, and these are Taste Vengeance's.
+- Gear Switching's ticks (how long there is for each attack, and how far the partner can be sped up or slowed down),
+  that he changes the tick after an attack or once it is too late, that he always prays against the style he wears,
+  what counts as a full set, and his answers to the two options. Also that an attack which misses counts, that the
+  clock stands still while Pete is listened to, that a ranged attack in stage 1 gets the line for clicking him away,
+  that the attack which ends a stage gets no praise, that practice without a streak has no "Too slow!", and that prayer
+  points are full at each stage and whenever Pete is asked.
+- Taste Vengeance's hit sizes (but for the crossbow's 0 to 4 and its hard hit of about 30), attack speeds and how
+  often the crossbow hits hard, how far apart the rebound and the special may land, how fast he answers a weapon with
+  a prayer, that a special which counts always hits for its most, that the player's own blows leave him a hitpoint,
+  that he walks up to the player from the third stage on, by the shortest way round walls and round Pete, that Pete
+  only calls in the stages that need a special, that the rune pouch pays for Vengeance alone, and all of how Kasper
+  fights in the extended training.
+- That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence. In the
+  cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
+  40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
-- That the supplies are noted, the line when there is no room for them, and no teleporting out.
+- That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
+  stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
 - The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
 - The crate gives a fabric on every Loot; the Wiki sets no limit.
 
 ## Not done
 
-- Gear switch, vengeance, both fights, and the load-out menu (971), which the supply
+- Both fights, and the load-out menu (971), which the supply
   crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.

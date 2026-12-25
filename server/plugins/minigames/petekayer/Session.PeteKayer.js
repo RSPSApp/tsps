@@ -29,9 +29,12 @@ const PROTECTED_SHARE = 0.6;
 /** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
 const RAISE = 0;
 const LOWER = 1;
+const SOUTH = 6;
 
 const stash = createStash({ source: Common, attribute: STASH_KEY, keepEffects: true });
 const sessions = new Map();
+/** The opponents a player fights as if they were players. */
+const opponents = new WeakSet();
 let ArenaClass = null;
 
 const sessionOf = (player) => sessions.get(player) ?? null;
@@ -193,7 +196,7 @@ function every(session) {
 }
 
 /** `tile` is one of the template's ([x, y]), or a location in this copy. */
-function spawn(session, npcId, tile, face) {
+function spawn(session, npcId, tile, face = SOUTH) {
   const at = Array.isArray(tile) ? session.area.at(tile) : tile;
   const npc = Common.api.spawnNpc({ id: npcId, x: at.getX(), y: at.getY(), z: 0, wanderRadius: 0, owner: session.player, ownerOnly: true, face });
   if (!npc) return null;
@@ -203,20 +206,64 @@ function spawn(session, npcId, tile, face) {
   return npc;
 }
 
+/** Someone to fight, by the cache's name for him. He doesn't hit back by himself, and his prayers work as a player's. */
+function opponent(session, name, tile) {
+  const npc = spawn(session, Common.core.CacheDefinitions.getNpcId(name), tile);
+  npc.setFlag("combat:no-retaliate", true);
+  opponents.add(npc);
+  return npc;
+}
+
+/** Pete: "your protection prayers will only reduce damage by 40%", and so do theirs; a monster's would block the hit. */
+function asBetweenPlayers({ target, hit: dealt }) {
+  if (opponents.has(target)) dealt.setProtectionShare(PROTECTED_SHARE);
+}
+
+/** Nor does one die the way a monster does, with its drops and kill counts. */
+function noMonstersDeath(event) {
+  if (opponents.has(event.npc)) event.preventDeath = true;
+}
+
+/** Takes an opponent's last hitpoints, whatever the blow came to: he drops with a word. */
+function fell(session, npc, text) {
+  const { Animation, PrayerHandler } = Common.core;
+  const combat = session.player.getCombat();
+  if (npc.getHitpoints() > 0) npc.setHitpoints(0);
+  PrayerHandler.deactivatePrayers(npc);
+  npc.performAnimation(new Animation(npc.getDefinition().getDeathAnim()));
+  npc.forceChat(text);
+  if (combat.getTarget() === npc) combat.clearInteraction();
+}
+
+function useSpellbook(player, name) {
+  const book = Common.core.MagicSpellbook[name];
+  player.setSpellbook(book);
+  player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
+}
+
 function despawn(session, npc) {
   if (!npc || !session.npcs.delete(npc)) return;
   session.area.remove(npc);
   Common.core.World.getRemoveNPCQueue().push(npc);
 }
 
-/** An opponent's hit of up to `maxHit`, less what a protection prayer against its style takes off. True when one was on. */
-function hit(player, { maxHit, style }) {
-  const { HitDamage, HitMask, PrayerHandler } = Common.core;
-  const safe = PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
-  const rolled = Math.floor(Math.random() * (maxHit + 1));
-  const damage = safe ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
+function protectedFrom(player, style) {
+  const { PrayerHandler } = Common.core;
+  return PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
+}
+
+/** An opponent's hit, less what a protection prayer against its style takes off. Answers with what is left. */
+function deal(player, rolled, style) {
+  const { HitDamage, HitMask } = Common.core;
+  const damage = protectedFrom(player, style) ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
   player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
-  return safe;
+  return damage;
+}
+
+/** One of up to `maxHit`. True when a protection prayer was on. */
+function hit(player, { maxHit, style }) {
+  deal(player, Math.floor(Math.random() * (maxHit + 1)), style);
+  return protectedFrom(player, style);
 }
 
 /** Hitpoints and prayer points back to full. */
@@ -239,6 +286,44 @@ function free({ area }, at, dx, dy) {
   return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
 }
 
+const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+/**
+ * The first step of the shortest way to a tile he reaches the player from: the tile he steps on, or null when there is
+ * no way. It goes round walls, and round the tiles `isTaken` names: the engine's own routes lead through whoever stands
+ * there, and a step that somebody blocks stays ahead of all later ones.
+ */
+function stepTowards(session, npc, isTaken) {
+  const to = session.player.getLocation();
+  const start = npc.getLocation().clone();
+  const seen = new Set([start.toString()]);
+  const open = [{ at: start, first: null }];
+  for (const { at, first } of open) {
+    if (first && inReach(session, at, to)) {
+      npc.getMovementQueue().walkStep(...first);
+      return start.transform(...first);
+    }
+    for (const [dx, dy] of STEPS) {
+      const next = at.transform(dx, dy);
+      if (seen.has(next.toString()) || !free(session, at, dx, dy) || isTaken(next)) continue;
+      seen.add(next.toString());
+      open.push({ at: next, first: first ?? [dx, dy] });
+    }
+  }
+  return null;
+}
+
+/** One step from `to`, with no wall between. */
+function nextTo(session, at, to) {
+  const [dx, dy] = [to.getX() - at.getX(), to.getY() - at.getY()];
+  return Math.max(Math.abs(dx), Math.abs(dy)) === 1 && free(session, at, dx, dy);
+}
+
+/** Whether a blow reaches hand to hand: next to `to`, and not off a corner. The engine's own attacks have the same rule. */
+function inReach(session, at, to) {
+  return nextTo(session, at, to) && (at.getX() === to.getX() || at.getY() === to.getY());
+}
+
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
 function beside(player, npc) {
   if (!npc?.isRegistered()) return false;
@@ -258,6 +343,16 @@ function neverDie(event) {
 /** The Items Kept on Death screen: a safe area. */
 function deathNotice(notice) {
   if (sessionOf(notice.player)) notice.safe = true;
+}
+
+/**
+ * Where nobody strikes the player there is nothing to start over for. But they aren't to be stuck at 0 hitpoints
+ * either, where the server takes no clicks.
+ */
+function recover(session) {
+  if (!session.fallen) return;
+  session.fallen = false;
+  refill(session.player);
 }
 
 /** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
@@ -373,6 +468,11 @@ function kitRunes(cost) {
   cost.items = cost.items.map((item) => (handsOut.has(copies.get(item.getId())) ? new Item(copies.get(item.getId()), item.getAmount()) : item));
 }
 
+/** What a challenge lends can be worn at any level: Gear Switching has armour that needs Defence, and leaves the player's as it is. */
+function anyLevel(query) {
+  if (sessionOf(query.wearer)?.handsOut?.has(query.definition.getId())) query.waived = true;
+}
+
 /** Nor to turn into coins: a league relic or perk can cast High Level Alchemy without the runes that are held outside. */
 function noAlchemy(policy) {
   if (sessionOf(policy.player)) policy.allowed = false;
@@ -388,6 +488,8 @@ function attachSession(api) {
   api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
+  api.onPlayerDealtDamage(asBetweenPlayers);
+  api.onNpcBeforeDeath(noMonstersDeath);
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCanShop(noShops);
   api.onCanBank(noBanking);
@@ -395,9 +497,10 @@ function attachSession(api) {
   api.onCanTrade(noTrading);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
+  api.onCustomEvent("equipment:skill-requirement", anyLevel);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, despawn, PROTECTED_SHARE,
-  giveKit, swapKit, hit, refill, mend, free, beside, sessionOf, stashed: stash.stashed };
+module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
+  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };

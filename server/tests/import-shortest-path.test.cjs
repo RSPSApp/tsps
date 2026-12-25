@@ -370,12 +370,12 @@ test("varbit corrections: Edgeville Monastery's ladders up are only for members 
 });
 
 test('an added row goes in once with its needs; one the source has by now, a repeat or a malformed one changes nothing', () => {
-  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.added?.info) };
+  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.added?.info && c.menu.startsWith('Talk-to ')) };
   const [veos, regulus] = addInput.corrections;
   const data = { ships: [] };
   applyCorrections(data, addInput);
   assert.deepEqual(data, {
-    ships: [[veos.from, veos.to, 'Talk-to Veos', 8630, null, null, null, '4897=0', null, 6, 'Port Piscarilius']],
+    ships: [[veos.from, veos.to, 'Talk-to Veos', 8630, null, null, null, '4897=0;12296<12', null, 6, 'Port Piscarilius']],
     transports: [[regulus.from, regulus.to, 'Talk-to Regulus Cento', 12884, null, null, 'Children of the Sun', '9652>0;9652<3', null, 6, 'Civitas illa Fortis']],
   });
   const before = clone(data);

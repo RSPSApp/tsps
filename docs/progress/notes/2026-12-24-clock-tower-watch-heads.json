@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: Brother Kojo's watch talk has its eight recorded chat heads (567, 567, 588, 610, 589, 591, 588, 567; rsprox.net 2597, revision 229.1, ticks 2736-2743); before, seven of the eight differed. They are set for this talk only, the shared table is unchanged. Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

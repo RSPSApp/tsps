@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-24, The second of the three rocks between Trollheim and the Wilderness (16545 at 2948,3679) climbs to the top, as the first does, in one crossing: it left the player on the ledge at 2949,3679, where only the rock back down helps, and a walk clicked half-way still could. A player who already stands on the ledge climbs down by the same rock, as before. The uppermost rock still refuses from above (rsprox 1463 has that click and no climb). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/dead-agility-shortcuts.test.cjs"
+  ]
+}

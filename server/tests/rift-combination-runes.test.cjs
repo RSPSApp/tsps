@@ -121,6 +121,10 @@ function use(f, itemId) {
   const { id, at } = placed.get(f.altar);
   return send(f, { type: "item_on_object", widgetId: INVENTORY << 16, objectId: id, itemId, slot: f.p.getInventory().getSlotForItemId(itemId), x: at[0], y: at[1] });
 }
+function craft(f) {
+  const { id, at } = placed.get(f.altar);
+  return send(f, { type: "object_option", id, x: at[0], y: at[1], action: "Craft-rune" });
+}
 function powerUp(f) {
   const npc = Game.greatGuardian();
   const options = core.CacheDefinitions.getNpc(npc.getId()).actions;
@@ -213,7 +217,6 @@ test("a full pack loses no cell and no talisman: neither is given without room f
     assert.ok(!f.messages.some((line) => /couldn't hold|strange talisman/.test(line)), f.messages.join(" | "));
   }
   // The altar's own rune, and Craft-rune with only a cell to charge.
-  const altar = placed.get("air"), craft = (f) => send(f, { type: "object_option", id: altar.id, x: altar.at[0], y: altar.at[1], action: "Craft-rune" });
   const g = actor(t, { altar: "air", items: [essence(2), [cell, 2], [I.BRONZE_DAGGER, 25]] });
   await craft(g);
   assert.deepEqual([g.has(I.AIR_RUNE) > 0, g.has(item(Shared.ITEM.ELEMENTAL_STONE)), g.has(cell), cells(g)[0], g.has(talisman)], [true, 2, 2, 0, 0]);
@@ -247,6 +250,89 @@ test("no room for the runes and the stones: refused with nothing spent", async (
   f.p.getInventory().delete(I.BRONZE_DAGGER, 1);
   await use(f, I.FIRE_RUNE);
   assert.deepEqual([f.has(I.SMOKE_RUNE), f.has(POLY.elemental())], [1, 1]);
+});
+
+test("Craft-rune without room for both the runes and the stones: refused with nothing spent", async (t) => {
+  const ESSENCE = item(Shared.ITEM.ESSENCE), CELL = item(Shared.ITEM.UNCHARGED_CELL);
+  for (const [altar, rune, stone, tier] of [["air", I.AIR_RUNE, Shared.ITEM.ELEMENTAL_STONE, 1], ["cosmic", I.COSMIC_RUNE, Shared.ITEM.CATALYTIC_STONE, 2]]) {
+    // One essence frees one slot, for the runes; the stone has none. The low roll would give the lantern's extra rune and a talisman.
+    const f = actor(t, { altar, items: [essence(1), [CELL, 1], [I.ABYSSAL_LANTERN_MAGIC_LOGS_, 1], [I.BRONZE_DAGGER, 25]] });
+    const held = () => [f.has(rune), f.has(item(stone)), f.has(ESSENCE), f.has(CELL), cells(f)[tier - 1]];
+    const before = f.xp();
+    chance(t, [0]);
+    await craft(f);
+    assert.deepEqual(held(), [0, 0, 1, 1, 0], altar);
+    assert.deepEqual([f.messages, f.graphics, f.xp()], [["Not enough space in your inventory."], [], before]);
+    f.p.getInventory().delete(I.BRONZE_DAGGER, 1);
+    await craft(f);
+    assert.deepEqual([f.has(rune) > 0, ...held().slice(1)], [true, 1, 0, 0, 1], `${altar}, with a free slot`);
+  }
+});
+
+test("Craft-rune in a full pack that holds the runes or the stones goes through, and loses neither", async (t) => {
+  const STONE = item(Shared.ITEM.ELEMENTAL_STONE);
+  for (const held of [I.AIR_RUNE, STONE]) {
+    const f = actor(t, { altar: "air", items: [essence(1), [held, 5], [I.BRONZE_DAGGER, 26]] });
+    chance(t, [0.99]);
+    await craft(f);
+    assert.deepEqual([f.has(I.AIR_RUNE), f.has(STONE), f.has(item(Shared.ITEM.ESSENCE))], held === STONE ? [10, 6, 0] : [15, 1, 0]);
+  }
+});
+
+test("a stack with no room for all of the runes, the lantern's with them: nothing is spent or announced", async (t) => {
+  // 30 runes for 3 essence, and the magic logs' 3 more.
+  const most = 2147483647, STONE = item(Shared.ITEM.ELEMENTAL_STONE);
+  for (const [lit, room, goes] of [[false, 29, false], [false, 30, true], [true, 32, false], [true, 33, true]]) {
+    const f = actor(t, { altar: "air", items: [essence(3), [I.AIR_RUNE, most - room], ...(lit ? [[I.ABYSSAL_LANTERN_MAGIC_LOGS_, 1]] : [])] });
+    chance(t, [0.99]);
+    await craft(f);
+    assert.deepEqual([f.has(I.AIR_RUNE), f.has(STONE), f.has(item(Shared.ITEM.ESSENCE))], goes ? [most, 3, 0] : [most - room, 0, 3], `room for ${room}`);
+  }
+  // At level 1 an essence gives one rune, and the low roll the lantern's one more, with its line.
+  const line = "Your lantern gets you a bonus rune.";
+  for (const [room, messages] of [[1, ["Not enough space in your inventory."]], [2, [line]]]) {
+    const f = actor(t, { altar: "air", level: 1, items: [essence(1), [I.AIR_RUNE, most - room], [I.ABYSSAL_LANTERN_MAGIC_LOGS_, 1]] });
+    chance(t, [0]);
+    await craft(f);
+    assert.deepEqual([f.has(I.AIR_RUNE), f.has(STONE)], room === 2 ? [most, 1] : [most - 1, 0]);
+    assert.deepEqual(f.messages.filter((text) => !/strange talisman/.test(text)), messages);
+  }
+});
+
+test("Craft-rune in a full pack with Rune-picking on: the runes go into the pouch, and the slot to the stone", async (t) => {
+  const Pouch = require("../plugins/items/runepouch/Common.RunePouch"), STONE = item(Shared.ITEM.CATALYTIC_STONE);
+  // One essence gives two runes. [picking on, what the pouch holds, whether the craft goes through]
+  for (const [on, held, goes] of [[true, 100, true], [false, 100, false], [true, 0, false], [true, Pouch.MAX_AMOUNT - 1, false]]) {
+    const f = actor(t, { altar: "cosmic", items: [essence(1), [I.RUNE_POUCH, 1], [I.BRONZE_DAGGER, 26]] });
+    f.p.setAttribute(Pouch.RUNES_ATTRIBUTE, [held ? [I.COSMIC_RUNE, held] : null, null, null]);
+    f.p.getPacketSender().sendVarbit(Pouch.varbit("take_runes_toggle"), on ? 1 : 0);
+    chance(t, [0.99]);
+    await craft(f);
+    assert.deepEqual([Pouch.amountOf(f.p, I.COSMIC_RUNE), f.has(I.COSMIC_RUNE), f.has(STONE), f.has(item(Shared.ITEM.ESSENCE))], goes ? [held + 2, 0, 1, 0] : [held, 0, 0, 1], `picking ${on}, ${held} held`);
+    assert.equal(f.messages.includes("Not enough space in your inventory."), !goes);
+  }
+});
+
+test("combination runes in a full pack with Rune-picking on: the runes go into the pouch, and the slot to the stone", async (t) => {
+  const Pouch = require("../plugins/items/runepouch/Common.RunePouch"), ESSENCE = item(Shared.ITEM.ESSENCE);
+  // [picking on, what the pouch holds, whether the craft goes through]
+  for (const [on, held, goes] of [
+    [true, 100, true], [false, 100, false], [true, 0, false], [true, Pouch.MAX_AMOUNT - 1, true], [true, Pouch.MAX_AMOUNT, false],
+  ]) {
+    const why = `picking ${on}, ${held} held`;
+    const f = actor(t, { altar: "air", items: [essence(1), [I.FIRE_RUNE, 20], [I.RUNE_POUCH, 1], [I.BRONZE_DAGGER, 25]], worn: [I.BINDING_NECKLACE] });
+    assert.equal(f.p.getInventory().getFreeSlots(), 0);
+    f.p.setAttribute(Pouch.RUNES_ATTRIBUTE, [held ? [I.SMOKE_RUNE, held] : null, null, null]);
+    f.p.getPacketSender().sendVarbit(Pouch.varbit("take_runes_toggle"), on ? 1 : 0);
+    imbue(f);
+    const before = f.xp();
+    chance(t, [0.99]);
+    await use(f, I.FIRE_RUNE);
+    const after = [Pouch.amountOf(f.p, I.SMOKE_RUNE), f.has(I.SMOKE_RUNE), f.has(POLY.elemental()), f.has(ESSENCE), f.has(I.FIRE_RUNE)];
+    assert.deepEqual(after, goes ? [held + 1, 0, 1, 0, 19] : [held, 0, 0, 1, 20], why);
+    assert.equal(f.messages.includes("Not enough space in your inventory."), !goes, why);
+    near(f.xp() - before, goes ? 8.5 : 0, why);
+  }
 });
 
 test("the Great Guardian takes them for 3 energy of the altar's kind and 5 experience a stone", async (t) => {

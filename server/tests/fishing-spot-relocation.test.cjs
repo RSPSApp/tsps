@@ -402,6 +402,40 @@ test("Lumbridge Swamp spots jump between the captured tiles: free tiles only, 25
   }
 });
 
+test("Rum Deal's three squid spots move between the seven recorded tiles, 250 to 1,100 ticks apart (1440, 3034)", async () => {
+  const { Relocation, spot, ticks, restore } = await world();
+  try {
+    const rows = SPAWNS.filter((row) => row.id === 635);
+    assert.equal(rows.length, 3);
+    const site = Relocation.SITES.find((value) => value.id === 635);
+    const tiles = site.tiles.map(([x, y]) => `${x},${y}`);
+    const spots = rows.map((row) => spot(635, row.x, row.y));
+    ticks(1);
+    const where = (npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
+    const last = spots.map(() => null), gaps = [], seen = new Set();
+    let was = spots.map(where);
+    for (let t = 0; t < 60000; t++) {
+      ticks(1);
+      const now = spots.map(where);
+      assert.equal(new Set(now).size, 3, "no two on one tile");
+      now.forEach((tile, n) => {
+        if (tile === was[n]) return;
+        assert.ok(tiles.includes(tile), tile);
+        seen.add(tile);
+        if (last[n] !== null) gaps.push(t - last[n]);
+        last[n] = t;
+      });
+      was = now;
+    }
+    assert.equal(seen.size, 7, "every recorded tile is used");
+    assert.ok(gaps.length > 150, `${gaps.length} moves`);
+    assert.ok(Math.min(...gaps) >= 250 && Math.max(...gaps) <= 1100, `${Math.min(...gaps)}-${Math.max(...gaps)}`);
+    assert.ok(Math.max(...gaps) > 1000, "some stay as long as on film, past the usual 530");
+  } finally {
+    restore();
+  }
+});
+
 test("a spot with every site tile held waits; another fishing spot on a tile holds it too", async () => {
   const { core, Relocation, spot, ticks, sounds, restore } = await world();
   const { NpcIdentifiers: N } = core;

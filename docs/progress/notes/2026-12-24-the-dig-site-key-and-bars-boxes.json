@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: \"Doug hands you a key.\" and \"The expert gives you 2 gold bars as payment.\" come in a box with the item; both were chat lines. The key's box shows only when a key is given: not with a full pack or a key carried or banked. Recordings f363cd11 ticks 3683 and 4306 and 28086fb8 (revision 243, normal worlds). Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Shafts.DigSite.js"
+  ]
+}

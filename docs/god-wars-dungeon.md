@@ -45,7 +45,9 @@ Kree'arra, his three bodyguards and the aviansies fly (`flying` in the data file
 
 The refusal is "The Aviansie is flying too high for you to attack using melee." (rsprox 227/910288, and the Wiki's [Aviansie](https://oldschool.runescape.wiki/w/Aviansie)). Kree'arra and his bodyguards have names of their own, so theirs has no "The". This page always gave "Kree'arra is flying ..." as captured, but not where; Dawn's shows it too ("Dawn is flying too high for you to attack using melee.", rsprox 1863 t11392). By April 2026 Dawn's line had become "It's flying too high to hit using melee." (rsprox 1143, revision 237); no recording found shows an aviansie's since.
 
-Not done: the Wiki says the Eldritch nightmare staff's special reaches a flying monster only with an autocast spell chosen, and that a refused melee attack makes an aviansie attack the player.
+The eldritch nightmare staff's special reaches a flying monster only with an autocast spell chosen, and is refused with the same line without one ([Eldritch Nightmare staff](https://oldschool.runescape.wiki/w/Eldritch_Nightmare_staff)). The special's method answers `reachesFlyers(player)`; the rules of the other flying monsters (Dawn, Vespula and her soldiers, the Fractured Archive's Guardian, the Armadylean guard) ask it too.
+
+Not done: the Wiki says that a refused melee attack makes an aviansie attack the player.
 
 ### God items
 

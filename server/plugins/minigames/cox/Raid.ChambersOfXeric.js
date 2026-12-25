@@ -74,8 +74,15 @@ function leads(raid, player) {
   return Raid.raidOf(player) === raid && raid.party.isLeader(player);
 }
 
+/** The raid begins with everyone in: whoever is still on their way gets there first, or doesn't, and the leader asks again. */
 function beginRaid(raid, player) {
-  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player) || !mayStart(raid, player, false)) return;
+  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player)) return;
+  const { arriving } = raid;
+  if (arriving) {
+    player.sendMessage(`You can't begin the raid yet: ${Shared.displayName(arriving)} is still on their way in.`);
+    return;
+  }
+  if (!mayStart(raid, player, false)) return;
   raid.start();
   if (raid.stage !== Raid.STAGE.STARTED) return;
   Shared.api().emitCustomEvent("group-pvm:started", { players: [...raid.players], activity: "the Chambers of Xeric" });

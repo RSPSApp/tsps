@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: each stage and item comes with its recorded line (rsprox.com ecddac52ebfe4430917c02d771fcb34f t411-3769), and a line, box or option answered after the player was moved away, teleported or died ends the talk and gives nothing (ours, no public recording). Verified by server/tests/eadgars-ruse-recorded-talks.test.cjs and eadgars-ruse-stale-lines.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/eadgars-ruse-recorded-talks.test.cjs",
+    "server/tests/eadgars-ruse-stale-lines.test.cjs"
+  ]
+}

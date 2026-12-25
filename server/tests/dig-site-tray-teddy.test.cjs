@@ -6,6 +6,7 @@
 // cache's own Search option. No client ran.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
+require("./helpers/dig-site-suite.cjs");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();

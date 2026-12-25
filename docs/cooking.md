@@ -312,6 +312,9 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   on a baked potato at 39 (40 XP), then on the potato with butter cheese at 47 (40), chilli con
   carne at 41 (15), egg and tomato at 51 (45), mushroom & onion at 64 (55) or tuna and corn at
   68 (10). Every step is 2 ticks. The chilli and tuna bowls come back empty.
+- A free world bakes no potato: a potato is free, but a
+  [baked potato](https://oldschool.runescape.wiki/w/Baked_potato) is members' (Wiki). Used on a range there it says "To use this
+  item please login to a members' server.", as members' raw food does. Ours: no recording shows a free world refusing one.
 - Chocolate cake ([Chocolate cake](https://oldschool.runescape.wiki/w/Chocolate_cake),
   [Money making guide/Making chocolate cake](https://oldschool.runescape.wiki/w/Money_making_guide/Making_chocolate_cake)):
   a chocolate bar or chocolate dust on a cake at 50 (30 XP); both are used up, and it is
@@ -403,6 +406,10 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
   butter (38, 40.5, 19) or cheese (48, 64, 26); cream to butter (38, 22.5, 10) or cheese (48, 46,
   19); butter or not garlic butter to cheese (48, 23.5, 10). With a full inventory the product
   drops to the ground. Cream needs no empty pot. Churning is members-only.
+- A [bottomless milk bucket](https://oldschool.runescape.wiki/w/Bottomless_milk_bucket) of regular milk churns as a bucket
+  of milk does, one use for each, and keeps its slot; no empty bucket comes back. One choice makes 28 at most, the menu's
+  own limit: the Wiki gives its cheese "an AFK timer of 7 minutes", and 28 at 26 ticks are 7 minutes 17 seconds. One
+  used on the churn is the only one churned; for Churn, buckets of milk go first (ours). A teleport stops any churning.
 
 ### Baked potato toppings
 
@@ -471,7 +478,6 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
   cake." follows Lost City's 2004 content. Its level refusal is the recipes' template. Chocolate on
   a 2/3 cake or a slice does nothing (no source adds it). With both bars and dust carried, a use
   makes cakes from the clicked chocolate only (no source covers a mixed inventory).
-- The bottomless milk bucket on a churn (Wiki: it replaces a bucket of milk).
 
 ## Pending wine limit regression coverage
 

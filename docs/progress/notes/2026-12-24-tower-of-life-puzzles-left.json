@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: a machine's puzzle closes when its player is moved away or dies; a press from elsewhere counts for nothing and the finished cage stops turning. Ours: no public recording shows it."
+}

@@ -56,12 +56,19 @@ manager.invalidateWidgetContent(sprite, "test-sprite");
 assert.equal(manager.isAnyRootDirty(), false, "a sprite update does not dirty the root");
 assert.deepEqual(manager.getPreciseDirtyRects(), [{ x: 98, y: 198, w: 24, h: 24 }]);
 
+// So is an arc, whatever its type: the orbs regeneration rings (type 10) turn 50 times a second.
+for (const type of [3, 10]) {
+    reset();
+    manager.invalidateWidgetContent(widget(type, { arcStart: 0, arcEnd: 100 }), "test-arc");
+    assert.equal(manager.isAnyRootDirty(), false, "an arc update does not dirty the root");
+    assert.deepEqual(manager.getPreciseDirtyRects(), [{ x: 98, y: 198, w: 24, h: 24 }]);
+}
+
 // Anything whose drawing can leave the box keeps the full root redraw.
 for (const [name, w] of [
     ["text", widget(4, { text: "a long line", _textBounds: { x: 100, y: 200, width: 100, height: 12 } })],
     ["model", widget(6, { modelId: 1 })],
     ["rotated sprite", widget(5, { spriteId: 1, spriteAngle: 1024 })],
-    ["arc", widget(3, { arcStart: 0, arcEnd: 100 })],
     ["legacy rectangle", widget(3, { isIf3: false })],
     ["never drawn", widget(3, { _absX: undefined, _absY: undefined, _absWidth: undefined, _absHeight: undefined })],
 ] as const) {

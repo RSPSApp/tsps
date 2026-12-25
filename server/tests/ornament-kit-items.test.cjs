@@ -85,6 +85,25 @@ test("the Demonic axe ornament kit goes on the assembled Soulreaper axe and Dism
   assert.deepEqual(held(it), [axe, I.DEMONIC_AXE_ORNAMENT_KIT]);
 });
 
+test("the purifying sigil makes every Oathplate slayer helmet Radiant for 2,500 aether runes, and Revert takes it back", async (t) => {
+  for (const form of ["", "_i", "sw", "pvpa"]) {
+    const of = (n) => core.CacheDefinitions.getObjId(form.length > 2 || form === "sw" ? `${form}_league_6_slayer_helm${n}_i` : `league_6_slayer_helm${n}${form}`);
+    const it = World.player(t, TILE);
+    it.getInventory().adds(I.PURIFYING_SIGIL, 1);
+    it.getInventory().adds(of(1), 1);
+    it.getInventory().adds(I.AETHER_RUNE, 2499);
+    await use(it);
+    assert.deepEqual(held(it), [I.PURIFYING_SIGIL, I.AETHER_RUNE, of(1)], "one rune short");
+    it.getInventory().adds(I.AETHER_RUNE, 2);
+    await use(it);
+    assert.deepEqual(held(it), [I.PURIFYING_SIGIL, I.AETHER_RUNE, of(2)]);
+    assert.equal(it.getInventory().getAmount(I.AETHER_RUNE), 1);
+    await World.clickItem(it, of(2), "Revert");
+    World.tick(2);
+    assert.deepEqual(held(it), [I.PURIFYING_SIGIL, I.AETHER_RUNE, of(1)], "the runes are gone");
+  }
+});
+
 test("the kit does nothing on an item it has no form for", async (t) => {
   for (const other of [I.OVERLOAD_2_, I.RUNE_BOOTS]) {
     const it = World.player(t, TILE);

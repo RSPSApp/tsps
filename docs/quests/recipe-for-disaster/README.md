@@ -304,7 +304,13 @@ Differences left as they are:
 
 - **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
 
-Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints-feast-pandemonium`.
+- **Issue #8321 (24 December 2026):** checked against local recording 1003229 (RFD-KingAwowogei) and rsprox.com recording 2004023, both revision 243.1.
+  - The red banana tree bends (seq 3478 on 15580) as the gorilla pulls: from the tile beside it the player steps to 2696,2784 a tick after the use, and the banana comes three ticks after that (1003229 ticks 4080-4084 and 4097-4101; 2004023 ticks 1459-1463). The player is held meanwhile; leaving, dying or logging out gives no banana.
+  - "Do you know anything about the King's favourite dish?" on the wise monkeys was missing from the Wiki transcript. It gives the recipe from "How do you know about that" on, and 1914 goes to 20 with the last line (2004023 ticks 810-866); filled in osrsreboxed-db. The reworded option after "Who are you?" ("...about Awowogei's favourite dish?") is not recorded and still ends the talk.
+  - Eating the stuffed snake asks first (Wiki transcript, "Eating stuffed snake"). Not recorded.
+  - The Elder Guards stand still, and they and the bearded Monkey Guard can't be walked through ([entity collision](../../entity-collision.md#the-full-flag)). The Monkey Guard without a beard can, as recorded.
+
+Tests: `rfd-awowogei-ape-atoll`, `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints-feast-pandemonium`.
 
 ## Pirate Pete diving route — 10 December 2026
 

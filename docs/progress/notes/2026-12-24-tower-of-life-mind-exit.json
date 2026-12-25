@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: the mind puzzle's overlay, camera and question go when the player is moved away, not only when the chat closes. Ours: no public recording shows it."
+}

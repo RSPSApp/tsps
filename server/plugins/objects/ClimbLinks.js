@@ -36,10 +36,15 @@ const MAX_PLANE = 3;
 function loadDeclaredLinks() {
   const data = require("./data/climb-links.json");
   const links = new Map();
-  // `landing` is where climbing up lands, `downLanding` where climbing down does.
+  const declare = (end, direction, link) => {
+    const key = `${end.id}:${end.x},${end.y},${end.z}`;
+    links.set(key, { ...links.get(key), [direction]: link });
+  };
+  // `landing` is where climbing up lands, `downLanding` where climbing down does. The middle of a
+  // flight is the top of one pair and the foot of the next.
   for (const { up, down, landing, downLanding } of data.pairs) {
-    links.set(`${up.id}:${up.x},${up.y},${up.z}`, { direction: UP, id: down.id, x: down.x, y: down.y, z: down.z, landing: landing ?? null });
-    links.set(`${down.id}:${down.x},${down.y},${down.z}`, { direction: DOWN, id: up.id, x: up.x, y: up.y, z: up.z, landing: downLanding ?? null });
+    declare(up, UP, { id: down.id, x: down.x, y: down.y, z: down.z, landing: landing ?? null });
+    declare(down, DOWN, { id: up.id, x: up.x, y: up.y, z: up.z, landing: downLanding ?? null });
   }
   return links;
 }
@@ -149,9 +154,11 @@ function inertSameColumnSegment(object, z, loadMaps) {
  */
 function otherEnd(object, direction, loadMaps = true) {
   const from = object.getLocation();
-  const declared = DECLARED_LINKS.get(`${object.getId()}:${from.getX()},${from.getY()},${from.getZ()}`);
-  if (declared) {
-    if (declared.direction !== direction) return null;
+  const links = DECLARED_LINKS.get(`${object.getId()}:${from.getX()},${from.getY()},${from.getZ()}`);
+  if (links) {
+    // Declared one way only: the other way leads nowhere.
+    const declared = links[direction];
+    if (!declared) return null;
     return objectsAround(declared.x, declared.y, declared.z, 0, loadMaps)
       .find((candidate) => candidate.getId() === declared.id) ?? null;
   }
@@ -251,8 +258,8 @@ function destination(object, direction, from, privateArea = null, toEnd = false,
   if (!object || !climbs(object.getId(), direction)) return null;
   // A declared landing wins over the nearest tile: where the captured climb puts the player.
   const location = object.getLocation();
-  const declared = DECLARED_LINKS.get(`${object.getId()}:${location.getX()},${location.getY()},${location.getZ()}`);
-  if (declared?.direction === direction && declared.landing) {
+  const declared = DECLARED_LINKS.get(`${object.getId()}:${location.getX()},${location.getY()},${location.getZ()}`)?.[direction];
+  if (declared?.landing) {
     const { x, y, z } = declared.landing;
     return loadMaps || loadedRegion(x, y)?.isLoaded() ? new Location(x, y, z) : null;
   }

@@ -1131,15 +1131,17 @@ export interface PluginBonusEvent {
   bonuses: number[];
   /** Who the hit being worked out is for; null for the worn totals (the equipment stats screen). */
   target: any | null;
+  /** The spell the hit is cast with; null for the worn totals and for anything that isn't a spell. */
+  spell: any | null;
 }
 
 export interface PluginBonusProvider {
   apply(event: PluginBonusEvent): void;
   /**
-   * For a bonus that isn't for every target: true when a hit on `target` counts other bonuses than the worn
-   * totals. The bonuses are then worked out again for that hit, with `target` set.
+   * For a bonus that isn't for every target or spell: true when a hit on `target` with `spell` (either can be null)
+   * counts other bonuses than the worn totals. The bonuses are then worked out again for that hit, with both set.
    */
-  differsAgainst?(player: any, target: any): boolean;
+  differsAgainst?(player: any, target: any | null, spell: any | null): boolean;
 }
 
 export interface PluginRangedAmmoResolver {
@@ -1785,6 +1787,7 @@ export interface PluginCoreApi {
   applyPrayerDrainModifiers(entity: any, amount: number, context?: any): number;
   /** Who an attacker's hit is judged against: an area hit's own victim while it is rolled, else the combat target. */
   hitTargetOf(attacker: any): any;
+  withHitVictim<T>(attacker: any, victim: any, build: () => T): T;
   CombatEquipment: any;
   CanAttackResponse: any;
   CombatType: any;
@@ -1855,6 +1858,7 @@ export interface PluginCoreApi {
   Sound: any;
   Sounds: any;
   NpcCombatSounds: typeof import("../game/definition/NpcCombatSounds").NpcCombatSounds;
+  EquipmentSounds: typeof import("../game/definition/EquipmentSounds").EquipmentSounds;
   Location: any;
   Mobile: any;
   encodeCharacterList: typeof import("../net/protocol/ClientProtocol").encodeCharacterList;

@@ -196,7 +196,7 @@ function mineVein({ player, objectId, location }) {
   player.performAnimation(wallAnimation(pickaxe));
   // The first roll is Mining's fixed delay, whatever the pickaxe (rsprox_transcripts/241/900036.txt: a vein clicked
   // beside it on tick 2853, the swing on 2854, pay-dirt on 2855); later rolls follow the pickaxe.
-  miners.set(player, { vein, nextRollIn: FIRST_ROLL_DELAY_TICKS, nextAnimationIn: ANIMATION_TICKS });
+  miners.set(player, { vein, nextRollIn: FIRST_ROLL_DELAY_TICKS, nextAnimationIn: ANIMATION_TICKS, ...Mine.workStart(player) });
 }
 
 function stopMining(player, resetAnimation = true) {
@@ -261,6 +261,7 @@ function awardPayDirt(player, vein, now) {
 }
 
 function tickMiner(player, mining, now) {
+  if (Mine.takenAway(player, mining)) return stopMining(player, false);
   if (!player.isRegistered?.() || player.getMovementQueue().size() > 0) return stopMining(player);
   const { vein } = mining;
   const refused = refusal(player, vein);

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: The two experiments and the basket scene play their jingle over silence (song 147 with no fades) instead of restarting Entrana's music under it, and Entrana's music comes back once an experiment's closing fade has cleared. Verified by server/tests/enlightened-journey-rsprox-parity.test.cjs, which reads the song and jingle packets. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/enlightenedjourney/Scenes.EnlightenedJourney.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

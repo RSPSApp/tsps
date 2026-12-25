@@ -682,6 +682,7 @@ const TREES = [
   },
   {
     name: "burnt tree",
+    members: true,
     objectNames: ["Burnt tree"],
     action: "Chop down",
     requiredLevel: 1,
@@ -1184,8 +1185,11 @@ function wearsWoodcuttingCape(player) {
   return stored.result === true;
 }
 
-/** Returns true when a nest fell to the ground. */
-function maybeDropBirdNest(player) {
+/**
+ * Returns true when a nest fell to the ground: under the player at the usual chance, unless the tree has its
+ * own `chance` and `position`.
+ */
+function maybeDropBirdNest(player, { chance: baseChance = 1 / BIRD_NEST_DROP_CHANCE, position = null } = {}) {
   if (!player) {
     return false;
   }
@@ -1197,9 +1201,7 @@ function maybeDropBirdNest(player) {
   const boost = { player, multiplier: 1 };
   pluginApi?.emitCustomEvent("woodcutting:nest-chance", boost);
   const multiplier = Number(boost.multiplier) > 1 ? Number(boost.multiplier) : 1;
-  const chance = (wearsWoodcuttingCape(player)
-    ? WOODCUTTING_CAPE_NEST_MULTIPLIER / BIRD_NEST_DROP_CHANCE
-    : 1 / BIRD_NEST_DROP_CHANCE) * multiplier;
+  const chance = baseChance * (wearsWoodcuttingCape(player) ? WOODCUTTING_CAPE_NEST_MULTIPLIER : 1) * multiplier;
   if (Math.random() >= chance) {
     return false;
   }
@@ -1210,10 +1212,16 @@ function maybeDropBirdNest(player) {
   const drop = { player, itemId: nestId, handled: false };
   pluginApi?.emitCustomEvent("woodcutting:nest-drop", drop);
   if (drop.handled) return false;
-  ItemOnGroundManager.registers(player, new Item(nestId, 1));
+  ItemOnGroundManager.registerLocation(player, new Item(nestId, 1), position ?? player.getLocation().clone(), undefined,
+    { despawnDelay: ClueNests.NEST_DESPAWN_TICKS });
   player.getPacketSender().sendSoundEffect(NEST_FALL_SOUND, 1, 0, 1);
   player.sendMessage("<col=ff0000>A bird's nest falls out of the tree.</col>");
   return true;
+}
+
+/** "woodcutting:roll-nest" { player, chance, position }: a nest from a tree cut outside this plugin (undead trees). */
+function rollRequestedNest({ player, chance, position }) {
+  maybeDropBirdNest(player, { chance, position });
 }
 
 function rollNestSeed(nestId) {
@@ -1420,13 +1428,15 @@ function depleteTree(player, treeObject, tree) {
   return true;
 }
 
-// Skip held axes marked members-only on free worlds.
-function choppingAxeEligible(axe) {
-  // Before register (a fixture calling the helpers directly) there is no world to ask: every axe counts.
+/** Whether this world lets the item through: a free one leaves members' axes and logs alone. */
+function usableHere(itemId) {
+  // Before register (a fixture calling the helpers directly) there is no world to ask: everything counts.
   if (!pluginApi) return true;
   const { WorldDefinition, CacheDefinitions } = pluginApi.core;
-  return WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(axe.id)?.isMembers !== true;
+  return WorldDefinition.isMembersWorld() || !(itemId >= 0) || CacheDefinitions.getItem(itemId)?.isMembers !== true;
 }
+
+const choppingAxeEligible = (axe) => usableHere(axe.id);
 
 /** The current tree, including an unchanged loc lazily copied into a template scene. */
 function treeAt(id, location, privateArea, type, face) {
@@ -1451,6 +1461,11 @@ function treeAt(id, location, privateArea, type, face) {
 }
 
 function startWoodcutting(player, treeObject, tree, activeSessions) {
+  // Two magic trees stand on free land, by the Mage Training Arena; the Wiki calls them members' too. The words are ours.
+  if (!usableHere(tree.logId)) {
+    player.sendMessage("You need to be on a members' world to chop down this tree.");
+    return false;
+  }
   const request = { player, object: treeObject, allow: true };
   pluginApi.emitCustomEvent("woodcutting:validate-tree", request);
   if (!request.allow) return false;
@@ -1894,6 +1909,7 @@ module.exports = {
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);
     // A log cut outside this plugin counts too (Animal Magnetism's undead twigs: tracking_logs_chopped moves with each).
     api.onCustomEvent("woodcutting:count-log", countRequestedLog);
+    api.onCustomEvent("woodcutting:roll-nest", rollRequestedNest);
     api.onCustomEvent("equipment:effects", addLumberjackSetText);
 
     api.onItemFirstAction((event) => {

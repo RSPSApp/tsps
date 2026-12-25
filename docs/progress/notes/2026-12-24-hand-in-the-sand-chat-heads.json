@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: the 104 spoken lines the six recordings show play live's chat head animation (if_setanim on the chat's head) in place of the default 589; the recordings agree on every one. Lines no recording reaches keep 589. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/plugins/quests/data/hand-in-the-sand-chatheads.json",
+    "server/tests/hand-in-the-sand-chat-heads.test.cjs"
+  ]
+}

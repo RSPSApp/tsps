@@ -600,7 +600,7 @@
       }
     },
     "Quests/Children of the Sun": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Children_of_the_Sun",
         "revid": 15431140,
@@ -608,12 +608,12 @@
         "latestChangeDate": "2024-01-17"
       },
       "publicArchive": {
-        "query": "text:Children of the Sun",
-        "totalHits": 4,
-        "qualifyingHits": 4,
-        "newestQualifyingId": "3456",
-        "newestQualifyingDate": "2025-11-20",
-        "newestQualifyingRevision": 235,
+        "query": "varbit:9632 OR varp:4075 OR npc:12644 OR npc:12646 OR npc:12648 OR npc:12650 OR npc:12661",
+        "totalHits": 1,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1637",
+        "newestQualifyingDate": "2024-10-20",
+        "newestQualifyingRevision": 226,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -1050,7 +1050,7 @@
       }
     },
     "Quests/Pandemonium": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Pandemonium",
         "revid": 15432059,
@@ -1058,7 +1058,7 @@
         "latestChangeDate": "2025-11-26"
       },
       "publicArchive": {
-        "query": "text:Pandemonium",
+        "query": "varbit:18314 OR text:Pandemonium",
         "totalHits": 34,
         "qualifyingHits": 25,
         "newestQualifyingId": "4251",
@@ -1536,7 +1536,7 @@
       }
     },
     "Quests/Creature of Fenkenstrain": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Creature_of_Fenkenstrain",
         "revid": 15438383,
@@ -1544,9 +1544,9 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Creature of Fenkenstrain",
-        "totalHits": 1,
-        "qualifyingHits": 1,
+        "query": "varp:399 OR npc:2014 OR loc:5164 OR text:Creature of Fenkenstrain",
+        "totalHits": 8,
+        "qualifyingHits": 2,
         "newestQualifyingId": "370",
         "newestQualifyingDate": "2025-06-24",
         "newestQualifyingRevision": 231,
@@ -1608,16 +1608,16 @@
       }
     },
     "Quests/The Dig Site": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Dig_Site",
-        "revid": 15432883,
-        "pageTimestamp": "2026-12-13T17:01:59Z",
+        "revid": 15438935,
+        "pageTimestamp": "2026-12-21T17:08:18Z",
         "latestChangeDate": "2017-10-26"
       },
       "publicArchive": {
-        "query": "text:The Dig Site",
-        "totalHits": 9,
+        "query": "varp:131 OR text:The Dig Site",
+        "totalHits": 10,
         "qualifyingHits": 3,
         "newestQualifyingId": "960",
         "newestQualifyingDate": "2025-12-04",
@@ -1932,7 +1932,7 @@
       }
     },
     "Quests/The Hand in the Sand": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Hand_in_the_Sand",
         "revid": 15355846,
@@ -1940,13 +1940,13 @@
         "latestChangeDate": "2021-02-17"
       },
       "publicArchive": {
-        "query": "text:The Hand in the Sand",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varbit:1527 OR varbit:1531 OR varbit:1532 OR varbit:1535 OR varbit:1537 OR text:The Hand in the Sand",
+        "totalHits": 4,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1698",
+        "newestQualifyingDate": "2024-10-31",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Holy Grail": {
@@ -2418,7 +2418,7 @@
       }
     },
     "Quests/Spirits of the Elid": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Spirits_of_the_Elid",
         "revid": 15420469,
@@ -2426,12 +2426,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Spirits of the Elid",
-        "totalHits": 5,
-        "qualifyingHits": 3,
-        "newestQualifyingId": "3023",
-        "newestQualifyingDate": "2025-06-19",
-        "newestQualifyingRevision": 231,
+        "query": "varbit:1444 OR npc:4756 OR npc:4738 OR npc:4742 OR npc:4743 OR npc:4744 OR obj:6792 OR message:The Golem disappears, but will be back to defend his door.",
+        "totalHits": 23,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "3917",
+        "newestQualifyingDate": "2026-02-05",
+        "newestQualifyingRevision": 236,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -2544,7 +2544,7 @@
       }
     },
     "Quests/The Tourist Trap": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Tourist_Trap",
         "revid": 15438146,
@@ -2552,12 +2552,12 @@
         "latestChangeDate": "2018-08-02"
       },
       "publicArchive": {
-        "query": "text:The Tourist Trap",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "3792",
-        "newestQualifyingDate": "2025-11-26",
-        "newestQualifyingRevision": 235,
+        "query": "varp:197 OR varbit:2802 OR varbit:2803 OR varbit:2808 OR varbit:2809 OR npc:4632 OR npc:4635 OR npc:4637 OR npc:6233 OR text:The Tourist Trap",
+        "totalHits": 21,
+        "qualifyingHits": 8,
+        "newestQualifyingId": "1203",
+        "newestQualifyingDate": "2026-05-06",
+        "newestQualifyingRevision": 238,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -2634,7 +2634,7 @@
       }
     },
     "Quests/Twilight's Promise": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Twilight%27s_Promise",
         "revid": 15391672,
@@ -2642,8 +2642,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Twilight's Promise",
-        "totalHits": 5,
+        "query": "varbit:9649 OR npc:12918 OR npc:12916 OR text:Twilight's Promise",
+        "totalHits": 6,
         "qualifyingHits": 3,
         "newestQualifyingId": "3128",
         "newestQualifyingDate": "2025-08-13",

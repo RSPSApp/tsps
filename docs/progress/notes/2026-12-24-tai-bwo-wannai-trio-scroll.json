@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: the completion scroll's raw Karambwan has live's zoom (400) and position, and jingle 153 plays, not the common one (rsprox.com fbeb42e0 t8101, ec55f06b t2986, f4b5faa8 t3179, 8c29c761 t19111). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs"
+  ]
+}

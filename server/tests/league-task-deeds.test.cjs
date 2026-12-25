@@ -3856,7 +3856,7 @@ test("Shear an Alpaca: the real Shear, without shears refused, the wool two tick
   assert.equal(npc.getNpcTransformationId?.() ?? -1, -1, "still woolly");
 });
 
-test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back a stage at a time", async (t) => {
+test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back to the full plant", async (t) => {
   const f = pactsCharacter(t);
   const { player } = f;
   const Pineapple = require("../plugins/objects/PineapplePlant.plugin")._test;

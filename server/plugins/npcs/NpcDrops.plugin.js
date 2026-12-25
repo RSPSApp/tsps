@@ -193,7 +193,7 @@ function isNotedQuantity(raw) {
 }
 
 /**
- * npc-drop-overrides.json on top of the dump: NPCs removed or added, entries added to tables, and
+ * npc-drop-overrides.json on top of the dump: NPCs removed or added, entries added to tables, sections or items taken out, and
  * shared tables the dumper doesn't export. Where the dump already has an NPC or shared table, the
  * dump's wins, so a dumper that learns to export it makes the override a no-op.
  */
@@ -225,6 +225,13 @@ function applyOverrides(dump, subtables, overrides) {
       for (const entry of change[key] ?? []) {
         table[field] ??= [];
         if (!table[field].some((existing) => existing.item_id === entry.item_id)) table[field].push(entry);
+      }
+    }
+    // Rows the Wiki lists with a condition their own plugin asks before it drops them.
+    const left = new Set(change.removeItems ?? []);
+    if (left.size > 0) {
+      for (const field of ["entries", "tertiary"]) {
+        if (table[field]) table[field] = table[field].filter((entry) => !left.has(entry.item_id));
       }
     }
     // Sections the Wiki lists on the page but that are not this table's normal kill (a boss's
@@ -388,6 +395,21 @@ const MAIN_ROW_QUESTS = new Map([
   ["quest_fremenniktrials", "fremennik_trials"],
 ]);
 const SPEAR_OR_HASTA_NOTE = /^Players who have not completed Barbarian training will receive the spear instead of the hasta\.$/i;
+
+/**
+ * The table as the killer's tile makes it, for a monster that died on `location`. The sea snakes give herbs and seeds
+ * only to a player on their south-west tile as the loot is rolled, out of the slots that otherwise hold 44 coins
+ * (Wiki Fun Facts 2022, day 21; docs/npc-drops.md).
+ */
+function withSouthWestTile(table, player, location) {
+  const tile = table.south_west_tile;
+  if (!tile || !pluginApi.core.Location.isSameTile(player?.getLocation?.(), location)) return table;
+  const { item_id: itemId, quantity } = tile.in_place_of;
+  const taken = tile.entries.reduce((sum, entry) => sum + entry.weight, 0);
+  const replaced = (entry) => isMainRow(entry) && entry.item_id === itemId && String(entry.quantity) === String(quantity);
+  return { ...table, entries: [...table.entries.map((entry) => (replaced(entry)
+    ? { ...entry, weight: Math.max(0, entry.weight - taken) } : entry)), ...tile.entries] };
+}
 
 /**
  * The table without the main rows this player cannot get. The Wiki lists both sides of a choice on the same slots:
@@ -1277,9 +1299,10 @@ function questItemVerdicts(player, npc, table) {
  * then a single weighted main-table roll, then independent separate/tertiary rolls. A table
  * with `rolls` repeats everything but the guaranteed, tertiary and `once_per_kill` drops that many times.
  * `source` names the kill for npc-drops:chance (the NPC's name unless the caller says otherwise).
+ * `location` is the south-west tile the monster died on (the NPC's, unless the table is rolled for another monster).
  */
-function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc)) {
-  table = withoutOtherPlayers(withoutOtherLocations(table, npc), player);
+function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc), location = npc?.getLocation?.()) {
+  table = withSouthWestTile(withoutOtherPlayers(withoutOtherLocations(table, npc), player), player, location);
   const chance = chanceRules(player, npc, source);
   const questVerdicts = questItemVerdicts(player, npc, table);
   const selected = OrderedRewards.select(table, player, pluginApi, Math.random,
@@ -1737,7 +1760,8 @@ module.exports = {
     // { player, npcId, drops, npc? } rolls that NPC's own table instead, for a boss that rewards
     // several players without dying to each (the Nightmare); `npc` places it (looting bags), and
     // `entryFilter(entry)` keeps only some of its entries (a shared kill rolling its parts apart);
-    // `source` names the roll for npc-drops:chance when there is no NPC to name it (a chest).
+    // `source` names the roll for npc-drops:chance when there is no NPC to name it (a chest), and
+    // `location` is the tile a monster that borrows the table died on (the content builders' creatures).
     api.onCustomEvent("npc-drops:roll-table", (request) => {
       ensureDrops();
       const npcId = Number.isInteger(request.npcId) ? request.npcId : request.npc?.getId?.() ?? null;
@@ -1755,7 +1779,7 @@ module.exports = {
       if (!table) return;
       const npc = request.npc ?? null;
       const source = request.source ?? sourceName(npc, npcId);
-      request.drops.push(...rollTable(table, request.player, npc, killContext(request.player, npc), source));
+      request.drops.push(...rollTable(table, request.player, npc, killContext(request.player, npc), source, request.location));
     });
     api.onCustomEvent("npc-drops:place", placeRolled);
     api.onCustomEvent("private-area:closing", instanceClosing);
@@ -1808,5 +1832,5 @@ module.exports = {
   _test: { loadDrops, tablesByNpc, sharedTables, sharedCategories, rollSharedTable, rollSharedRequest, sharedQuantity },
 
   // Exposed for the smoke test.
-  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
+  __internals: { questRequirement, npcCombatLevel, withoutOtherLocations, withoutOtherPlayers, withSouthWestTile, locationRequirement, DROP_LOCATIONS, loadDrops, rollTable, rollOnce, rollSharedTable, placeDrops, groundOptions, dropFor, tablesByNpc, sharedTables, applyOverrides, applyCustomDrops, isUniqueEntry, rareMultiplier, tableForNpc },
 };

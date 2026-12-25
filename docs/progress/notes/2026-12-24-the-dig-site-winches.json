@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: tying a rope to a winch plays the animation (832), the north-east one says \"You tie the rope to the bucket...\", each climb down gives 2 Agility XP and the climb up animates (828) on arrival; the rope had no animation, both winches said the same line, there was no XP and the climb up animated a tick early. Recording f363cd11 (revision 243, normal world) ticks 3561-3694 and 3996; 97746f92 has the same lines and 996209c9 and 28086fb8 the same Agility total. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Shafts.DigSite.js"
+  ]
+}

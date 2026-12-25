@@ -3,7 +3,7 @@
 /**
  * Protective Slayer equipment (data/slayer-gear.json, from the Wiki):
  * - A monster that punishes the unprotected (banshees without earmuffs, dust devils without a
- *   facemask...) lands its hit, at its unprotected max, and drains stats. Wall beasts only
+ *   facemask...) lands its hit, at its unprotected max, and drains stats (a fever spider diseases). Wall beasts only
  *   grab the unprotected (WallBeast.Slayer.js).
  * - Kurask and turoth only take damage from leaf-bladed weapons, broad ammunition and Magic Dart.
  * - A harpie bug swarm is only harmed with a lit bug lantern worn, a warped creature with the crystal
@@ -121,6 +121,10 @@ function hitResolved({ attacker, target }) {
   if (!monster) return;
   drain(target, monster);
   if (monster.forceChat) target.forceChat?.(monster.forceChat);
+  // Its attacks come faster than disease steps, so a repeat leaves the running clock be.
+  if (monster.disease && target.getHitpoints() > 0) {
+    api?.emitCustomEvent("disease:inflict", { player: target, value: monster.disease, keepClock: true });
+  }
 }
 
 function drain(player, monster) {

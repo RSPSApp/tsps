@@ -21,6 +21,7 @@ module.exports = {
     require("./troublebrewing/Rewards.TroubleBrewing")(api);
     require("./troublebrewing/Areas.TroubleBrewing")(api);
     require("./troublebrewing/Lobby.TroubleBrewing").attachLobby(api);
+    require("./troublebrewing/Contact.TroubleBrewing")(api);
     require("./troublebrewing/Stations.TroubleBrewing").attachStations(api);
   },
 };

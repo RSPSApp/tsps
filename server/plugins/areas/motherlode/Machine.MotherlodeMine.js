@@ -8,11 +8,11 @@ const { Item } = require("../../../src/main/typescript/elvarg/game/model/Item");
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const { Skill } = require("../../../src/main/typescript/elvarg/game/model/Skill");
 const { World } = require("../../../src/main/typescript/elvarg/game/World");
-const { ItemIds, NpcIds } = require("../../../src/main/typescript/elvarg/util/IdEnums");
 const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { NpcDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
 const { ItemStatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
 const { EndDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/EndDialogue");
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 const Mine = require("./State.MotherlodeMine");
 const { loc, swapLoc, findLoc, ObjectManager } = require("./World.MotherlodeMine");
 
@@ -40,10 +40,13 @@ const STRUTS = [
 /** OpenRune's (ISC) strut timer: each breaks 2-4 rounds of 97 ticks after its repair. */
 const STRUT_ROUND_TICKS = 97;
 const STRUT_ROUNDS = [2, 4];
-/** Wiki: a 12% chance to repair each tick at Smithing 1, up to 27% at 99, for 1.5 XP per level. */
+/** Wiki: a 12% chance to repair each tick at Smithing 1, up to 27% at 99, for "1.5 times the player's current Smithing level" (Strut), so a boost counts. */
 const REPAIR_CHANCE = { min: 0.12, max: 0.27 };
 const REPAIR_XP_PER_LEVEL = 1.5;
+const NEEDS_HAMMER = "You need a hammer to repair the strut.";
 const HAMMER_ANIMATION = 3971;
+/** swan_hammer_imcando_hammer: rsprox.com 8b2796bbe2c94e4bb5f6819a0a3e44a9 ticks 142 and 146, the off-hand version worn. */
+const IMCANDO_HAMMER_ANIMATION = 8947;
 const HAMMER_SOUND = 1786;
 const HAMMER_ANIMATION_TICKS = 4;
 
@@ -66,7 +69,6 @@ const CHANNEL_FOAMS = [[[3744, 5660], 0], [[3744, 5672], 2], [[3748, 5660], 0], 
 const WATER_TICKS = 3;
 
 /** The pay-dirt floating down the channel (npc 6564), one tile a tick, as captured. */
-const FLOATING_PAY_DIRT = NpcIds.COL_FF9040_PAY_DIRT_COL;
 const CHANNEL_START = [3748, 5671];
 const CHANNEL_TILES = 11;
 const DEPOSIT_ANIMATION = 832;
@@ -131,7 +133,7 @@ function percyLines(now) {
 }
 
 function percySays(lines) {
-  const percy = World.getNpcs().search((npc) => npc?.getId() === NpcIds.PROSPECTOR_PERCY);
+  const percy = World.getNpcs().search((npc) => npc?.getId() === pluginApi.core.NpcIdentifiers.PROSPECTOR_PERCY);
   percy?.forceChat(lines[Math.floor(Math.random() * lines.length)]);
 }
 
@@ -144,29 +146,43 @@ function repairChance(player) {
 function hammerStrut({ player, location }) {
   const strut = struts.find(({ strut: [x, y] }) => x === location.x && y === location.y);
   if (!strut?.broken) return;
-  if (!player.getInventory().contains(ItemIds.HAMMER)) {
-    player.sendMessage("You need a hammer to repair the strut.");
+  if (!holdsHammer(pluginApi.core, player)) {
+    player.sendMessage(NEEDS_HAMMER);
     return;
   }
-  hammering.set(player, { strut, nextAnimationIn: 0 });
+  hammering.set(player, { strut, nextAnimationIn: 0, ...Mine.workStart(player) });
+}
+
+function stopHammering(player) {
+  hammering.delete(player);
+  player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
 }
 
 function tickHammering(player, work, now) {
+  if (Mine.takenAway(player, work)) {
+    hammering.delete(player);
+    return;
+  }
   const { strut } = work;
   if (!strut.broken || !player.isRegistered?.() || player.getMovementQueue().size() > 0) {
-    hammering.delete(player);
-    player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    stopHammering(player);
+    return;
+  }
+  if (!holdsHammer(pluginApi.core, player)) { // dropped since the click; ours, as a vein asks for the pickaxe again
+    player.sendMessage(NEEDS_HAMMER);
+    stopHammering(player);
     return;
   }
   if (--work.nextAnimationIn <= 0) {
     work.nextAnimationIn = HAMMER_ANIMATION_TICKS;
-    player.performAnimation(new Animation(HAMMER_ANIMATION, 10));
+    player.performAnimation(new Animation(holdsImcandoHammer(pluginApi.core, player) ? IMCANDO_HAMMER_ANIMATION : HAMMER_ANIMATION, 10));
     player.getPacketSender().sendSound(HAMMER_SOUND, 0, 10);
   }
   if (Math.random() >= repairChance(player)) return;
   repairStrut(strut, now);
+  stopHammering(player); // on the same tick, as captured
   pluginApi.emitCustomEvent?.("motherlode:strut-repaired", { player, strut: strut.strut });
-  const level = player.getSkillManager().getMaxLevel(Skill.SMITHING);
+  const level = player.getSkillManager().getCurrentLevel(Skill.SMITHING);
   player.getSkillManager().addExperiences(Skill.SMITHING, level * REPAIR_XP_PER_LEVEL);
 }
 
@@ -203,7 +219,7 @@ function deposit({ player, objectId, location }) {
   const state = Mine.stateOf(player);
   if (location.x === UPPER_HOPPER[0] && location.y === UPPER_HOPPER[1] && !state.upperHopper) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new NpcDialogue(0, NpcIds.MERCY, "I don't think you should be using that without speaking to Percy first."),
+      new NpcDialogue(0, pluginApi.core.NpcIdentifiers.MERCY, "I don't think you should be using that without speaking to Percy first."),
       new EndDialogue(1),
     ));
     return;
@@ -252,7 +268,7 @@ function queueBatch(player, ores) {
 
 function spawnFloating() {
   const [x, y] = CHANNEL_START;
-  const npc = pluginApi.spawnNpc({ id: FLOATING_PAY_DIRT, x, y, z: 0, wanderRadius: 0 });
+  const npc = pluginApi.spawnNpc({ id: pluginApi.core.NpcIdentifiers.COL_FF9040_PAY_DIRT_COL, x, y, z: 0, wanderRadius: 0 });
   npc?.setScriptedMovement?.(true);
   return npc;
 }

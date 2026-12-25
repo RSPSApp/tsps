@@ -122,7 +122,7 @@ test("View guide opens skill_guide_v2 in the floater with the skill's number, as
     assert.equal(click(account, 320, child).handled, true);
     assert.deepEqual(account.sent, [
       ["sendSubInterface", FLOATER_UID, GUIDE, 1],
-      ["sendInterfaceFlagsRange", (GUIDE << 16) | 21, -1, -1, 0],
+      ["sendInterfaceFlagsRange", (GUIDE << 16) | 21, -1, -1, skill === 24 ? 1 << 23 : 0],
       ["sendInterfaceFlagsRange", (GUIDE << 16) | 7, 0, 200, 1 << 1],
       ["sendInterfaceScript", SKILL_GUIDE_V2_INIT, [skill, 0, 0, 0]],
     ]);
@@ -162,7 +162,7 @@ test("both Construction guides list materials for the display item sent by scrip
     assert.equal(click(account, group, child, { scriptTrigger: true, argsData: chair }).handled, true);
     assert.match(account.sent.at(-1)[1], /^crude wooden chair: <col=ef1020>2\u00a0x\u00a0plank<\/col>/i);
     assert.equal(click(account, group, child, { scriptTrigger: true, argsData: parlour }).handled, true);
-    assert.match(account.sent.at(-1)[1], /^parlour: <col=ef1020>1,000\u00a0x\u00a0coins<\/col>$/i);
+    assert.match(account.sent.at(-1)[1], /^parlour: <col=ef1020>1000\u00a0x\u00a0coins<\/col>$/i);
   }
 });
 
@@ -188,6 +188,63 @@ test("Construction checks distinguish enough carried materials from a short stac
   account.mount(GUIDE);
   assert.equal(click(account, GUIDE, 21, { scriptTrigger: true, argsData: Buffer.from([44, 0xa8, 0x8c, 0x03]) }).handled, true);
   assert.deepEqual(account.sent, [["message", "Trailblazer rug: 4\u00a0x\u00a0Bolt of cloth, <col=ef1020>1\u00a0x\u00a0Trailblazer rug</col>"]]);
+});
+
+/** What Check materials says for a display item; `request` is the guide script's first int, 23 on the Sailing guide's rows. */
+function materialsOf(itemId, { items, request = 23, group = GUIDE, child = 21 } = {}) {
+  const account = player(1, items);
+  account.mount(group);
+  const { handled } = click(account, group, child, { scriptTrigger: true, argsData: Buffer.concat([triggerInt(request), triggerInt(itemId)]) });
+  assert.equal(handled, account.sent.length > 0);
+  return account.sent.map(([, text]) => text.replaceAll("\u00a0", " "));
+}
+
+const words = (lines) => lines.join(" ").replace(/<[^>]*>/g, "");
+/** Where the cache has changed since the recordings (rev 235); the longer titles move line breaks, so only the words are compared. */
+const CHANGED = new Map([
+  [32208, (text) => text.replace("8 x Steel bar", "6 x Steel bar")],
+  [32166, (text) => text.replaceAll("linen sails", "canvas sails")],
+  [32172, (text) => text.replaceAll("linen sails", "canvas sails")],
+  [32195, (text) => text.replace("10 x Cupronickel bar", "6 x Runite bar, 6 x Cupronickel bar")],
+]);
+
+test("the Sailing guide's materials are the recorded ones, a line for each boat type that has the part", () => {
+  const { replies } = require("./fixtures/skill-guide-boat-materials.json");
+  assert.equal(replies.length, 33);
+  for (const { item, from, held = {}, lines } of replies) {
+    const items = new Map(Object.entries(held).map(([id, amount]) => [Number(id), amount]));
+    const said = materialsOf(item, { items });
+    if (!CHANGED.has(item)) assert.deepEqual(said, lines, from);
+    else assert.equal(words(said), CHANGED.get(item)(words(lines)), from);
+  }
+});
+
+test("Mithril nails count for a boat's Steel nails, only when there are enough, and no other nails do", () => {
+  const { STEEL_NAILS, MITHRIL_NAILS, BRONZE_NAILS, IRON_NAILS, BLACK_NAILS, ADAMANTITE_NAILS, RUNE_NAILS, DRAGON_NAILS } = ItemIdentifiers;
+  const station = (...held) => materialsOf(32224, { items: new Map(held) })[0].replace(/^.*plank<\/col>, /, "");
+  const plain = "16 x Steel nails", red = `<col=ef1020>${plain}</col>`;
+  assert.equal(station([MITHRIL_NAILS, 16]), plain);
+  assert.equal(station([MITHRIL_NAILS, 15]), red);
+  assert.equal(station([STEEL_NAILS, 16]), plain);
+  assert.equal(station([STEEL_NAILS, 15]), red);
+  for (const nails of [BRONZE_NAILS, IRON_NAILS, BLACK_NAILS, ADAMANTITE_NAILS, RUNE_NAILS, DRAGON_NAILS]) assert.equal(station([nails, 1000]), red);
+});
+
+test("every item the Sailing guide checks has materials, from the Construction guide too", () => {
+  const table = CacheDefinitions.getDbTableId("skill_features");
+  const column = CacheDefinitions.getDbColumn(table, "otherdata_sailing");
+  const checked = CacheDefinitions.getDbTableRows(table).map((row) => row.int(column, -1)).filter((item) => item >= 0);
+  assert.ok(checked.length >= 70, `${checked.length} items`);
+  for (const item of checked) {
+    const said = materialsOf(item);
+    assert.match(said[0] ?? "", /^[A-Z][^:]*: <col=ef1020>\d+ x \S/, CacheDefinitions.getItem(item).name);
+    assert.doesNotMatch(said.join(" "), /undefined|null/);
+    assert.deepEqual(materialsOf(item, { request: 22 }), said);
+  }
+  assert.deepEqual(materialsOf(32213), ["Wooden cargo hold: <col=ef1020>8 x Plank</col>, <col=ef1020>32 x Bronze nails</col>"]);
+  assert.deepEqual(materialsOf(33421), ["Recolour sails: <col=ef1020>10 x Dyes</col>"]);
+  assert.deepEqual(materialsOf(32299, { group: OLD_GUIDE, child: 32 }), ["Trims: <col=ef1020>1 x Mystery ingredient</col>"]);
+  assert.deepEqual(materialsOf(32299, { request: 21 }), [], "no other guide asks");
 });
 
 test("op 2 is offered first: a click another plugin claims (the PvP level prompt) opens no guide", (t) => {

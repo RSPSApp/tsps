@@ -14,6 +14,8 @@
  *   later it pulls back into the wall and is a hole again.
  * - A hole rests before it grabs again: 17 ticks after letting go, 6 after pulling back. A player
  *   still standing in front then is grabbed without moving.
+ * - Killing one brings the others that are dead back, and entering the caves brings back the one by
+ *   the entrance (Wiki, Wall beast).
  * Timings, messages, animations and sounds: rsprox captures 1000134, 1000140, 1001671, 1001932.
  */
 const GEAR = require("../data/slayer-gear.json");
@@ -44,6 +46,9 @@ const REPEL_SOUND = 895;
 /** Every hole faces south (rsprox captures: spawnangle south at all five holes they show), so its front is the tile below it. */
 const FRONT_OFFSET = { x: 0, y: -1 };
 
+/** The hole beside the entrance: the climbing rope lands on 3168,9572 and 3169,9571. */
+const ENTRANCE_HOLE = { x: 3162, y: 9574 };
+
 let api = null;
 let core = null;
 let rule = null;
@@ -60,6 +65,8 @@ const watched = new Set();
 const beasts = new Map();
 /** Players a hole is holding (seen or grabbed). */
 const held = new Set();
+/** Beasts that died and may still be waiting to respawn. */
+const fallen = new Set();
 
 const tileKey = (x, y, z) => `${x},${y},${z}`;
 const squareKey = (x, y, z) => `${x >> 6},${y >> 6},${z}`;
@@ -110,6 +117,30 @@ function track({ player }) {
   const at = player.getLocation();
   if (squares.has(squareKey(at.getX(), at.getY(), at.getZ()))) watched.add(player);
   else watched.delete(player);
+}
+
+const inCaves = (at) => squares.has(squareKey(at.getX(), at.getY(), at.getZ()));
+
+/** Into the caves by the rope or a teleport; a step across a map square's edge is no entrance. */
+function enter({ previous, location }) {
+  if (!inCaves(location) || inCaves(previous) || previous.isWithinDistance(location, 2)) return;
+  for (const npc of fallen) {
+    const home = npc.getSpawnPosition();
+    if (home.getX() === ENTRANCE_HOLE.x && home.getY() === ENTRANCE_HOLE.y) bringBack(npc);
+  }
+}
+
+function bringBack(npc) {
+  fallen.delete(npc);
+  core.NPCRespawnTask.bringBack(npc);
+}
+
+/** `npc:respawn-ticks`: a dead beast leaves the world, just before its own wait starts. */
+function beastDied({ npc }) {
+  if (npc.getId() !== holeId || !fronts.has(tileKey(npc.getSpawnPosition().getX() + FRONT_OFFSET.x,
+    npc.getSpawnPosition().getY() + FRONT_OFFSET.y, npc.getSpawnPosition().getZ()))) return;
+  for (const other of fallen) bringBack(other);
+  fallen.add(npc);
 }
 
 function forget({ player }) {
@@ -313,6 +344,8 @@ function attach(pluginApi) {
   pluginApi.onServerStartup(start);
   pluginApi.onPlayerLogin(track);
   pluginApi.onPlayerMapSquareChange(track);
+  pluginApi.onPlayerMapSquareChange(enter);
+  pluginApi.onCustomEvent("npc:respawn-ticks", beastDied);
   pluginApi.onPlayerLogout(forget);
   pluginApi.onPlayerDisconnect(forget);
 }
@@ -320,5 +353,5 @@ function attach(pluginApi) {
 module.exports = {
   init,
   attach,
-  _test: { start, track, tick, fronts, squares, watched, beasts, held, GRAB_HOLD_TICKS, RETREAT_IDLE_TICKS, GRAB_REST_TICKS, RETREAT_REST_TICKS },
+  _test: { start, track, tick, fronts, squares, watched, beasts, held, fallen, GRAB_HOLD_TICKS, RETREAT_IDLE_TICKS, GRAB_REST_TICKS, RETREAT_REST_TICKS },
 };

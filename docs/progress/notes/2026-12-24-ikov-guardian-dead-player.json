@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: a Guardian of Armadyl no longer turns on a player who died as it spoke its last words (the staff, and its other hostile answers). Ours: no public recording. Verified by server/tests/temple-of-ikov-interrupts.test.cjs, which cuts the quest's other timed scenes short too. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "docs/quests/temple-of-ikov/README.md"
+  ]
+}

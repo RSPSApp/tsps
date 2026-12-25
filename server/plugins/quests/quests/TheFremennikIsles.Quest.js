@@ -89,7 +89,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, afterCompletionScroll } = require("../QuestRuntime");
   const createPerformance = require("../fremennikisles/Performance.FremennikIsles");
   const createCaveEntry = require("../fremennikisles/CaveEntry.FremennikIsles");
   const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
@@ -2086,19 +2086,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     // `prompts: false` (::quest all): no choice pop-ups, so no combat XP either.
     if (options.experience === false || options.prompts === false) return;
     player.setAttribute(COMBAT_XP_ATTRIBUTE, 2);
-    // NpcDialogues sends sendInterfaceRemoval right after the final action, which
-    // would wipe a prompt opened now: open it on the next tick instead.
-    const { CountdownTask, TaskManager } = api.core;
-    if (!CountdownTask || !TaskManager) {
-      offerCombatXp(player);
-      return;
-    }
-    TaskManager.submit(
-      new CountdownTask(player, 1, () => {
-        if (player.isRegistered?.() === false) return;
-        offerCombatXp(player);
-      })
-    );
+    // The scroll first: a menu opened now would take the chatbox from its rating box. A player who walks off picks the
+    // skills with Mawnis.
+    if (options.scroll !== false) afterCompletionScroll(player, () => offerCombatXp(player));
   }
 
   // ==========================================================================

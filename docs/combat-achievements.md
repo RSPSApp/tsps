@@ -9,7 +9,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 - **Fight rules derived from the descriptions.** For the phrasings the cache repeats, the rule comes from the description too: "Kill Vorkath in less than 54 seconds.", "... without a slayer task.", "Kill Skotizo without taking any damage.", "... without taking any damage from her.", "... with only magical attacks.", "... with the Protect from Melee prayer activated.", "... solo.", "... using only special attacks.", "... without equipping any weapon.", "... with a stab weapon." The description has to be exactly one of these. A fight is timed from the first hit either way to the death (`Fights.CombatAchievements.js`, `DerivedRules.CombatAchievements.js`); this covers 34 tasks.
 - **Hand-written fight rules** for a few bosses, in `combatachievements/tasks/<Unit>.CombatAchievements.js`: the Barrows brothers, Bryophyta, Obor, the Kalphite Queen (Prayer Smasher, Chitin Penetrator, Insect Deflection), the Giant Mole (Hard Hitter, Avoiding Those Little Arms, Why Are You Running?, Whack-a-Mole), the Dagannoth Kings and Vorkath (melee only, fists only, the zombified spawn without magic), the Crazy archaeologist (I'd Rather Not Learn: his Rain of Knowledge stamps the tick a book last landed on any player, since its damage never reaches the fight log).
 - **Whose kill it is.** A task about how a boss was fought goes to the player who got the kill: its killer, who also has the kill count and the loot (Wiki, Toppling the Diarchy: "Ensure you have kill credit on both Rex and the second Dagannoth king"). In the recordings, a task at a shared boss comes with the player's own kill count line. The rule still reads the whole fight, so one that depends on the other players (solo, Hoarder, Chitin Penetrator) sees them. Bosses that credit several players run their own plugins.
-- **Defence drains and Vengeance.** The fight tracker credits a drop in an NPC's Defence to the player in the hit that was resolving when it fell: a special attack's or a curse's on the player's hit, a worn item's on the NPC's hit (`fight.loweredDefenceLast()`). `fight.killedByVengeance()` reads whether damage of origin `"vengeance"` (`HitDamage.getOrigin`) took the NPC's last hitpoints, and whose it was. Chitin Penetrator and Insect Deflection use them; the black mask's and Broodoo shield's drains aren't on this server yet.
+- **Defence drains and Vengeance.** The fight tracker credits a drop in an NPC's Defence to the player in the hit that was resolving when it fell: a special attack's or a curse's on the player's hit, a worn item's on the NPC's hit (`fight.loweredDefenceLast()`). `fight.killedByVengeance()` reads whether damage of origin `"vengeance"` (`HitDamage.getOrigin`) took the NPC's last hitpoints, and whose it was. Chitin Penetrator and Insect Deflection use them; a Broodoo shield's drain lands after the tracker has looked at the hit, so it is told with `combat:defence-lowered`; the black mask's drain isn't on this server yet.
 - **Told after the kill's own lines.** A task is credited the moment its rule is met, but a kill's task lines, popups and `combat-achievements:completed` wait until its boss has told the kill count and the fight duration, and come before the loot, on the same tick (rsprox 227/910596 tick 2649, 241/911391 tick 1219). `Lines.CombatAchievements.js` holds them while an NPC's death is being dispatched (`npc-death:started` to `npc-death:finished`) and lets them go when the player's loot is rolled, so a new boss gets the order without doing anything. A boss with a line after its tasks emits `combat-achievements:tell` (the Phantom Muspah's duration, rsprox 227/910663 tick 799; the Royal Titans' "You are eligible to take loot from ...", 231/911269 tick 7267). One that ends outside a death, or tells its loot before its tasks, puts its kill between `combat-achievements:hold` and `combat-achievements:release`: Nex (count, duration, MVP line, tasks: 227/910541 tick 2184, 910376 tick 13266) and the Hueycoatl (count, duration, "The Hueycoatl dropped: ...", tasks: 234/03274 tick 7044, 237/04052 tick 192). The tier unlock line comes a tick after the task (227/910264 ticks 5210 and 5211). Echo kills and tasks finished outside a death are told at once. The Alchemical Hydra lies 10 ticks before it is taken away: its tasks about how it was fought are judged with the killing hit (`Fights.onFelled`, on `combat-achievements:felled`), its count and speed tasks as it goes (227/910504 ticks 11057 and 11067). A Barrows run's own tasks are told before the chest's other lines, and the ones for the chest count after it (227/910466 tick 16687, 237/04057 tick 4318).
 - **Content plugins finish their own tasks**, as diaries do with `diary:task`, from a `CombatAchievements.<Plugin>.js` unit in their folder:
 
@@ -145,13 +145,39 @@ Ours, with no capture or Wiki line to go by:
 - Hilts 1–4 need their tiers to wield too, by the Wiki's "rewards for the appropriate tiers are disabled and become unequippable until the new point requirement is met".
 - A teleport the current tier doesn't allow at all says the wield line of the first tier that has it.
 
-Not modelled: taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
+### A Slayer helmet's look
+
+Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer helmets' pages. No recording was found of it.
+`combatachievements/SlayerHelmets.CombatAchievements.js`; the helmet itself changes in `SlayerHelmet.plugin.js`.
+
+- Laidee Gnonock and Ghommal give a plain Slayer helmet, imbued or not, the look of a boss: TzTok-Jad with the elite
+  rewards claimed, Verzik Vitur with the master's and, from Laidee only, TzKal-Zuk with the grandmaster's. It is free, by
+  their Combat Achievements talk or by using the helmet on them. An imbued helmet stays imbued, and a Nightmare Zone, Soul Wars or Emir's Arena one keeps its kind.
+- A tier whose points the player no longer has (its threshold rose) gives no look, and a Tzkal helmet no boost: "rewards for
+  the appropriate tiers are disabled" (Wiki, Combat Achievements).
+- Without a plain helmet they say "You don't appear to have any regular Slayer Helmets in your inventory.". Any other item
+  used on them gets "What do you expect me to do with this?".
+- A Tzkal helmet shown to TzHaar-Ket-Keh boosts in the Inferno and the Fight Cave without a task ([inferno.md](inferno.md)).
+- **Ours:**
+  - the menu has only the looks whose rewards are claimed (the transcript lists all three);
+  - the helmet changes as "There you go." opens, and not at all if he is gone, the player is dead or they are more than 5
+    tiles apart when the look is picked;
+  - a talk changes the first plain helmet carried, a helmet used on them that very one, also when it has been moved to
+    another slot since;
+  - while another tier waits to be claimed, both have only the claim talk (see above), and the option follows its one
+    option there. The Wiki's transcript of Laidee has both in his one menu;
+  - a helmet that already has a look gets no other: his transcript says "regular Slayer Helmets", though the Slayer helmet's
+    page has it that "Players may freely change this recolour at any time by speaking with Ghommal";
+  - Ghommal speaks Laidee's words and his option stands where Laidee's does: the Wiki has him offer it, but his
+    transcript has no words for it.
+
+Not modelled: a worn Tztok, Vampyric or Tzkal helmet turning plain once its tier is lost, with "As you were no longer eligible to wear your helm, it was reverted to its default state." (Wiki, Tzkal slayer helmet (i)); taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
 
 ## Not modelled
 
 - **Tasks for content this server doesn't have,** and the per-boss mechanics no plugin reports yet (see above).
-- **The other tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts and the slayer helmet recolours). They belong to their own plugins. The hilts are above.
-- **Replacing lost rewards** at Ghommal, and handing in an older hilt.
+- **The other tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts). They belong to their own plugins. The hilts and the Slayer helmet's looks are above.
+- **Replacing lost rewards** (Laidee's "Could I reclaim some rewards?" gives nothing yet), and handing in an older hilt.
 - **The Combat Achievements settings** (`ca_failure_notifications_enabled` and the rest) and failure messages.
 
 ## Reward claim parity (26 October 2026)
@@ -185,6 +211,6 @@ remain separate follow-ups; this phase does not certify the whole tracker item.
 
 Native worktree checks: the prepared QA account claimed Easy and then the remaining tiers through Ghommal’s complete canonical conversation, used its earned lamp for exactly5,000 Runecraft XP, and retained inventory/tier/XP state after relog. This uses a prepared completion-bit state, not a natural completion of655 tasks. The live walkthrough caught a lazy dialogue condition reading a cleared claim after the grant; its new regression fails before the fix and passes after it. The successful result is retained only until that condition is consumed, so the success text no longer becomes a false no-space warning. Codex re-review cleared it.
 
-Natural post-quest Laidee access is a separate data gap: the shipped generated spawn still uses an obsolete ID (13647), which resolves to an unnamed/no-option NPC on the active241 cache. Native unit tests use the correct cache named NPC; this PR does not certify that spawn. Repair through the canonical spawn generator is still needed; no generated JSON was hand-edited.
+Laidee's spawn (13647) is a multi-NPC on the current cache: Laidee takes the place of Ghommal in While Guthix Sleeps, once all seven of the fellowship are recruited (played on 24 December 2026, with the quest done).
 
 Final complete suite after the real dialogue regression and legacy thrall fixture update:8,670/8,670 pass,0 failures/skips (node --test --test-concurrency=4 tests/). All owned native QA worlds are stopped.

@@ -17,6 +17,31 @@ No native playthrough recorded; natural completion pending.
 
 ## Findings
 
+- **fixed, automated checks only** Compared with recordings of the whole quest on live (rsprox.com, revision 243, December
+  2026; `c4d5249a` ticks 14484-17401 from the first line to the scroll, with `8292afa5`, `002fadcb` and `294bc829` for parts of it).
+  Varp 197 now has live's value at every step (the list is in `server/plugins/quests/touristtrap/Stages.TouristTrap.js`), and
+  older saves are moved to the value they mean on login. The slave's chains are picked before he trades, an arrest takes its
+  recorded eight ticks, the mine's doors open and are walked through, and the captain's talk, Al Shabim's, the office, the
+  anvil, the feathers and the hand-in show their boxes and hand over their items when live does. The barrel route is played
+  as recorded, under live's stages 17 to 26: the empty barrel, Ana's two pick-ups, the wooden cart, its driver and the ride
+  (the carts, lift and winch are the finding below), and Ana at the pass. Irena's talk completes the quest with live's scroll item, place, jingle and reward lines. The speakers' chat heads are live's.
+  The rest of the scroll's tick comes from the code all quests share (`docs/quest-completion.md`): the recent quests, the
+  cures of disease and bleeding, the run energy, the area's song going silent and the rating box, which closes with the
+  scroll and holds nobody. Not sent there, though live does: client script 4871, and for a player with neither, the pulse
+  of the disease varp (456) and script 5931.
+  No public recording was found of: a guard finding Ana, the driver's bribe, a talk with the
+  slave after the clothes are lost, or failed feathers; those follow the Wiki and its transcript.
+  The way out of the cell follows one recording (`8292afa5` ticks 4980-5041): the bars, the window, the rock, a slip on the
+  cliff that costs 2 hitpoints, and the drop. How often a player slips, 1 in 4, is a guess of ours: no recording or Wiki page
+  gives a chance. Not recorded: a slip on the rock, the cliff without one, and the way back down the rock.
+  Stage 8 comes with the slave's line before the clothes, as in all four recordings of the trade (`c4d5249a` tick 15276,
+  `8292afa5` 5125, `002fadcb` 2907, `a17834c9` 1342). Ours, as none shows it: a trade left or spoilt on that line stays open,
+  the journal does not call the player disguised yet, and the next talk with the slave offers the trade again.
+  Ours too, for the same reason: a talk belongs to where it was begun, so a line continued by a player who was moved away or
+  died does nothing; and a guard's call-out does not start while a scene holds the player, and ends as one begins.
+  Not reproduced: the private copy of the mine live uses for the cart and the ride. Covered by
+  `server/tests/tourist-trap-*.test.cjs`, real packets with every plugin loaded.
+
 - **fixed, replayed through the agent MCP** Ana's way out of the mine (23 December 2026). Dropping the barrel with her
   in it, walking it out of the mine door or the camp gate, or losing it before this fix puts her back in the mine for
   the barrel to be used on her again; it used to leave the quest without her. Teleports, the cell window and the mine
@@ -38,13 +63,12 @@ No native playthrough recorded; natural completion pending.
     4259 fail, seven others land). Live counts a failed jump until the next ride (varbit 2806); that is not built. None
     shows Ana dropped, taken by the guards, teleported with or banked.
   - Differs from live: each cart ride is a scene on the track there and only a fade here; the transcript's other failed
-    jump, a banged head, is not recorded and left out; the wooden cart out of the camp has its own talk and lands
-    elsewhere; the stage numbers between 17 and 27 are our own.
+    jump, a banged head, is not recorded and left out.
   - Covered by `server/tests/tourist-trap-escape.test.cjs`.
 
 - **fixed, automated checks only** Follow-up player reports (10 December 2026): the male slave
   gives his introduction before the clothing offer, whose state is saved separately; the guard's
-  pineapple request saves stage 9 before walking out or teleporting; the seated Captain Siad's
+  pineapple request saves its stage (10) before walking out or teleporting; the seated Captain Siad's
   transform-parent spawn has zero wander radius, including queued spawns and respawn clones;
   Technical plans Read shows the live item box "Some technical looking plans..."; inventory
   Ana's Look plays the imported barrel reply; both halves of each mine cave mouth lead to the opposite side. From stage 17,
@@ -53,12 +77,12 @@ No native playthrough recorded; natural completion pending.
   [Wiki walkthrough](https://oldschool.runescape.wiki/w/The_Tourist_Trap), and two rev 243 recordings
   of Read mid-quest (923641 tick 2052, 923978 tick 5918), which outrank the Wiki's bronze bar/feathers text.
   No recording reads the plans after completion; the same line is used there.
-  Native packet regressions cover these interactions, both cave directions at stages 17–24,
+  Native packet regressions cover these interactions, both cave directions from stage 17 on,
   the teleport route and the normal-guard control. Full natural playthrough remains pending.
 
 - **fixed, automated checks only** Al Shabim's seven missing-material branches now distinguish
   all combinations of bronze bar, ten feathers and hammer. Finishing the plans conversation
-  records tent permission, with a fresh inventory check on continue. Showing the plans to the guard leaves them in the inventory and plays his usual response.
+  records tent permission (stage 13), with a fresh inventory check on continue. Showing the plans to the guard leaves them in the inventory and plays his usual response.
   The tent curtain opens briefly for a crossing and then closes. A player standing diagonally inside
   can leave in a single step. Exit remains available without permission; anvil use requires permission during
   the active quest. Use gives instructions. Using the bronze bar or the plans on the anvil opens the crafting choice. Cancelling spends nothing.

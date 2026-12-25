@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch review/pandemonium-r3: a line, menu or box of the quest that is still on screen after a teleport, a death or another move does nothing any more, where it could go on elsewhere and advance the quest or hand out its items. Jim gives a log only to a player with none in the pack, the bank or on the ground, and no raft without the cup in the pack (our own choice; no public recording). Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/pandemonium/Talk.Pandemonium.js",
+    "server/tests/pandemonium-talk-exits.test.cjs",
+    "server/tests/pandemonium-scene-exits.test.cjs"
+  ]
+}

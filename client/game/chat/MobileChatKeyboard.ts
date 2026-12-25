@@ -29,8 +29,9 @@ export class MobileChatKeyboard {
     private open = false;
     /** The game's line as the keys sent so far leave it. */
     private line = "";
-    /** The field's text and the game's line when Enter was pressed, until the game has handled the key. */
+    /** The field's text that went to another line: sent by Enter, or composed before a prompt opened or closed. */
     private entered = "";
+    /** The game's line when Enter was pressed, until the game has handled the key. */
     private enteredLine = "";
     /** The game's line when it was last read; no text while the field still has to start again from it. */
     private seen: { prompt: boolean; text?: string } = { prompt: false };
@@ -103,7 +104,18 @@ export class MobileChatKeyboard {
         if (!this.open || !input) return;
         const { prompt, text } = this.gameLine();
         const switched = prompt !== this.seen.prompt;
-        if (switched || (text !== this.seen.text && (this.entered || text !== this.line))) {
+        if (this.composing && !this.entered) {
+            if (switched) {
+                // Only what the word gets from here on is for this line.
+                this.entered = input.value;
+                this.line = "";
+            } else if (prompt && text && text !== this.line) {
+                this.line = text; // without the characters the prompt refused
+                this.seen.text = undefined;
+            }
+        }
+        if (switched || this.seen.text === undefined ||
+            (text !== this.seen.text && (this.entered || text !== this.line))) {
             if (this.composing) this.seen.text = undefined;
             else this.edit();
             return;

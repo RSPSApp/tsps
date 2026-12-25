@@ -204,8 +204,8 @@ async function phoneChat(run: (phone: {
                     if (edited() === 417) continue; // a search box keeps its text
                     if (line()) sent.push(line());
                     vars.set(edited(), "").set(5, 0);
-                } else if (edited() === 359 && vars.get(5) === 7 && !/\d/.test(String.fromCharCode(keyPressed))) {
-                    continue; // an amount takes digits only
+                } else if (edited() === 359 && !(vars.get(5) === 7 ? /\d/ : /[\w -]/).test(String.fromCharCode(keyPressed))) {
+                    continue; // an amount takes digits only, a name no accents
                 } else if (isPrintableChar(keyPressed) && line().length < limit()) {
                     vars.set(edited(), line() + String.fromCharCode(keyPressed));
                 }
@@ -411,6 +411,39 @@ test("a word the phone's keyboard is composing is entered once", () => phoneChat
     enter();
     compose("yew");
     assert.deepEqual([sent.at(-1), line(), field()], ["bank", "yew", "yew"]);
+}));
+
+test("an accent a name refuses costs no letter before it", () => phoneChat(({ keyboard, vars, type, compose, change, commit, field, line }) => {
+    vars.set(5, 2).set(216, 12);
+    keyboard.show("", 12);
+    type("Ren");
+    compose("\u00b4"); // a dead key, which its letter then replaces
+    change("Ren\u00e9");
+    commit();
+    type("e");
+    assert.deepEqual([line(), field()], ["Rene", "Rene"]);
+}));
+
+test("a character an amount refuses can be taken back in the middle of a word", () => phoneChat(({ keyboard, vars, compose, commit, field, line }) => {
+    vars.set(5, 7).set(216, 10);
+    keyboard.show("", 10);
+    compose("1,5");
+    compose("1");
+    assert.equal(line(), "1");
+    compose("1000");
+    commit();
+    assert.deepEqual([line(), field()], ["1000", "1000"]);
+}));
+
+test("a prompt that closes in the middle of a word leaves the unsent message alone", () => phoneChat(({ keyboard, vars, compose, change, commit, frame, field, line }) => {
+    vars.set(335, "hello ").set(5, 2).set(216, 12);
+    keyboard.show("", 12);
+    compose("bob");
+    vars.set(5, 0);
+    frame();
+    change("rob "); // autocorrect
+    commit();
+    assert.deepEqual([line(), field()], ["hello ", "hello "]);
 }));
 
 test("a word that is never finished doesn't stop the field from following the game's line", () => phoneChat(({ keyboard, vars, sent, compose, enter, frame, field, line }) => {

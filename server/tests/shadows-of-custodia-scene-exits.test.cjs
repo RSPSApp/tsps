@@ -139,6 +139,20 @@ for (const [scene, [who, start, ticks, animation]] of Object.entries(SCENES)) {
   });
 }
 
+test("the new place's song starts as the screen fades back in", async () => {
+  // 55eb9510 t7744 and t8037 (ec0ac4a8 t14071 and t14277): with the fade, not with the move.
+  for (const [scene, song] of [["into the den for Antos", 819], ["Antos home", null]]) await each(async (t) => {
+    const [who, start, ticks] = SCENES[scene], f = actor(t, who), songs = [], sender = f.player.getPacketSender(), send_ = sender.sendSong;
+    await start(f);
+    let now = 0;
+    sender.sendSong = function (...args) { songs.push([now, args[0]]); return send_.apply(this, args); };
+    for (now = 1; now <= 8; now++) tick(f);
+    assert.equal(songs.length, 1, `${scene}: ${JSON.stringify(songs)}`);
+    assert.equal(songs[0][0], ticks, scene);
+    if (song !== null) assert.equal(songs[0][1], song, scene);
+  });
+});
+
 for (const [scene, [who, start]] of Object.entries(SCENES)) {
   test(`${scene}: another window or prompt stops the scene and stays open`, async () => {
     for (const [name, [open, up]] of Object.entries(X.WINDOWS)) await each(async (t) => {

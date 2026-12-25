@@ -176,12 +176,16 @@ test("approaching at 20, Florin throws every 10 ticks up to varbit 1969 = 3: thr
   tick(30);
   assert.equal(varbit(p, V.PELT), 3, "no throws past 3");
   assert.equal(florinAnims.length, 3);
-  // Out of Florin's sight, 1969 falls by one ~200 ticks after the last throw (t290 -> t491).
+  // Out of Florin's sight, 1969 falls by one 201 ticks after each throw or fall (f46dc501 t2733, 2934, 3135).
   p.setLocation(new core.Location(3490, 3290, 0));
-  tick(168);
+  tick(170);
   assert.equal(varbit(p, V.PELT), 3);
-  tick(2);
-  assert.equal(varbit(p, V.PELT), 2, "1969 falls back once 200 ticks pass");
+  tick();
+  assert.equal(varbit(p, V.PELT), 2);
+  tick(200);
+  assert.equal(varbit(p, V.PELT), 2);
+  tick();
+  assert.equal(varbit(p, V.PELT), 1);
 });
 
 test("a throw closes an open chatbox (t280: Florin's own talk is cut short)", (t) => {

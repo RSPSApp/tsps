@@ -9,7 +9,7 @@
  *   spotanim 30 on him, his overhead line, projectile 29 (start 28, end 46 + 5 per tile, angle 15,
  *   progress 32, heights 163/96), spotanim 31 on the player delayed to the landing, thrown 2708 and
  *   apple_splat 2285, a 0 hitsplat when it lands (floor(end / 30) ticks), and an open chatbox closes.
- *   Each throw raises varbit 1969 (cap 3); it falls by one every ~200 ticks (t491, t700, t901).
+ *   Each throw raises varbit 1969 (cap 3); it falls by one every 201 ticks (f46dc501 t2733-3336).
  * - The gate at 20 shows only the locked mesbox (t295). From 40 it opens as a pass-through gate
  *   (t445, t1970): inviswall on both gate tiles, the open leaves 12818/12819 on the tiles south,
  *   gate_open 67, the player walks one tile across, and the closed gates are back two ticks later.
@@ -108,7 +108,7 @@ module.exports = function attachBurgh(context) {
   const CHAT_HAPPY = 568;
   const CHAT_SAD = 611;
 
-  const PELT = Object.freeze({ cap: 3, range: 10, every: 10, decay: 200, start: 28, base: 46, perTile: 5, angle: 15,
+  const PELT = Object.freeze({ cap: 3, range: 10, every: 10, decay: 201, start: 28, base: 46, perTile: 5, angle: 15,
     progress: 32, startHeight: 163, endHeight: 96, height: 96 });
   /** Burgh de Rott's map square (64 x 64), where Florin can see the road in. */
   const BURGH_SQUARE = Object.freeze({ x: 54, y: 50 });
@@ -372,7 +372,7 @@ module.exports = function attachBurgh(context) {
       p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(0, core.HitMask.BLUE)]));
   }
 
-  /** 1969 falls by one ~200 ticks after the last throw, then every ~200 (t491, t700, t901). */
+  /** 1969 falls by one 201 ticks after the last throw, then every 201 (f46dc501 t2733, 2934, 3135, 3336; 2bfb1300 t4181, 4382, 4583). */
   function scheduleDecay(player) {
     const token = {};
     decays.set(player, token);

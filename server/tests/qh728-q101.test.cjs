@@ -249,6 +249,7 @@ test('catches before the first hint are refused and an already caught scorpion i
   const pick = h.npcTalk(N.KHARID_SCORPION, ['Pick-up']);
   assert.equal(pick.handled, true);
   assert.ok(h.messages.includes('The scorpion stings you!'), 'pick-up uses the transcript sting line');
+  h.tick();
   assert.equal(h.hits.length, 1, 'the sting deals damage');
   assert.equal(h.hits[0].getDamage(), 3, 'OSRS: picking a scorpion up stings for 3 hitpoints');
 

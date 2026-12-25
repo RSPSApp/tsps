@@ -27,7 +27,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
-  for (const [x, y] of [[2875, 9799], [3057, 3483]]) core.RegionManager.loadMapFiles(x, y);
+  for (const [x, y] of [[2875, 9799], [3057, 3483], [2549, 3566]]) core.RegionManager.loadMapFiles(x, y);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -45,7 +45,7 @@ function actor(t, at) {
     sender[name] = (...args) => { record(...args); return original(...args); };
   };
   spy("sendInterfaceAnimation", (uid, animation) => { f.heads[uid] = animation; });
-  spy("sendSoundEffect", (id) => f.sounds.push([f.tick, id]));
+  spy("sendSoundEffect", (id, ...rest) => f.sounds.push([f.tick, id, ...rest]));
   spy("sendJingle", (id) => f.jingles.push(id));
   spy("sendTypedMessage", (type, text) => f.log.push([f.tick, type === core.ChatType.SPAM ? "spam" : type, text]));
   spy("sendItemOnInterfaces", (uid, item, zoom) => { f.scroll[uid] = [item, zoom]; });
@@ -201,7 +201,7 @@ test("the Old wall is walked through both ways, open for two ticks [1129-1131 / 
     for (let i = 0; i < 6 && !f.log.length; i++) tick(f);
     assert.deepEqual(f.log.map((entry) => entry[2]), ["You've found a secret door!"]);
     const opened = f.tick;
-    assert.deepEqual(f.sounds, [[opened, 62]]);
+    assert.deepEqual(f.sounds.map((sound) => sound.slice(0, 2)), [[opened, 62]]);
     assert.ok(!loc(2117, 2875, 9799), "the wall is gone");
     assert.deepEqual([loc(38848, 2875, 9799)?.getType(), loc(38848, 2875, 9799)?.getFace()], [0, 3]);
     assert.deepEqual([loc(1631, 2875, 9798)?.getType(), loc(1631, 2875, 9798)?.getFace()], [0, 0]);
@@ -258,6 +258,46 @@ test("a caught scorpion leaves the world on the message's tick and comes back [1
     assert.equal(back().length, 1, `back after ${respawn} ticks`);
     assert.deepEqual([back()[0].getLocation().getX(), back()[0].getLocation().getY()], [x, y]);
     core.World.getAddNPCQueue().splice(0);
+  }
+});
+
+/** The world's order for one player: the tasks, then the player's own turn (packets, hits, movement, walk-to). */
+function turn(f) {
+  f.tick++;
+  core.World.processCycle++;
+  core.TaskManager.process();
+  f.c.processTurnPackets();
+  f.p.process();
+}
+test("the scorpion stings a tick after its message, 3 with the player's own hurt sound, beside it or walked up to, and after the quest [rsprox.net 469: 2625-2626, 2708-2709, 2712-2713]", async (t) => {
+  // The third as recorded: at (3059,3486,1), beside it on (3058,3486) and walked up to from (3058,3488).
+  for (const [id, [x, y, z], beside, off] of [
+    [5228, [2877, 9796, 0], [2876, 9796], [2874, 9796]], [5229, [2549, 3566, 0], [2548, 3566], [2546, 3566]],
+    [5230, [3059, 3486, 1], [3058, 3486], [3058, 3488]],
+  ]) for (const from of [beside, off]) for (const stage of [0, 2, 4]) {
+    const label = `${id} from ${from}, stage ${stage}`;
+    const scorpion = PM.spawnNpc({ id, x, y, z, wanderRadius: 0 }, "ScorpionCatcherCapture");
+    const f = actor(t, [...from, z]);
+    quest("scorpion_catcher").setStage(f.p, stage);
+    f.p.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 50);
+    f.p.setHitpoints(50);
+    f.log.length = 0;
+    f.sounds.length = 0;
+    await f.c.dispatch([{ type: "npc_option", index: scorpion.getIndex(), clickType: scorpion.getDefinition().getActions().indexOf("Pick-up") + 1 }]);
+    const hitpoints = [];
+    for (let i = 0; i < 10; i++) {
+      turn(f);
+      hitpoints[f.tick] = f.p.getHitpoints();
+    }
+    assert.deepEqual(f.log.map((entry) => entry[2]), ["The scorpion stings you!"], label);
+    const at = f.log[0][0];
+    assert.deepEqual([hitpoints[at], hitpoints[at + 1], hitpoints.at(-1)], [50, 47, 47], label);
+    assert.equal(f.sounds.length, 1, label);
+    assert.equal(f.sounds[0][0], at + 1, label);
+    assert.ok([518, 519, 520, 521].includes(f.sounds[0][1]) && f.sounds[0][3] === 20, `${label}: ${f.sounds}`);
+    assert.equal(f.p.getPoisonDamage?.() ?? 0, 0, label);
+    assert.ok(scorpion.isRegistered(), `${label}: it stays`);
+    PM.removeNpc(scorpion);
   }
 });
 

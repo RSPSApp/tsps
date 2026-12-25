@@ -36,16 +36,19 @@
  * Every talk, and Thormac's enchanting screen, ends for a player who dies, teleports or is moved away, and a talk whose
  * chat another box has taken (world/ScopedTalks.js; ours: no public recording continues such a line).
  *
- * Picking a scorpion up stings for 3 hitpoints (OSRS Wiki, "The first
- * scorpion"), and the post-quest battlestaff service uses the cache interface
- * 332 "thormac" ("What would you like to enchant?"), which lists one
- * "Enchant" button per elemental battlestaff.
+ * Picking a scorpion up stings: the message, and a tick later 3 damage with the player's own hurt sound, wherever they
+ * stood, and no poison (rsprox.net 469, rev 233, t2625-2626, t2708-2709, t2712-2713; after the quest too).
+ *
+ * The post-quest battlestaff service uses the cache interface 332 "thormac" ("What would you like to enchant?"), which
+ * lists one "Enchant" button per elemental battlestaff.
  */
 module.exports = function registerScorpionCatcherQuest(api) {
   const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { questStartMessage, registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const PassThroughLoc = require("../../objects/PassThroughLoc");
+  const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
+  const { died } = require("../../world/Landing");
   const { createTalks, gone } = require("../../world/ScopedTalks");
 
   const PAGE = "Scorpion Catcher";
@@ -153,8 +156,9 @@ module.exports = function registerScorpionCatcherQuest(api) {
   const START_HOOK = "quest:scorpion-catcher:start";
   /** "finishing-up" ends with this action. */
   const COMPLETE_ACTION_ID = "QeBozC";
-  /** OSRS Wiki: picking a scorpion up stings for 3 hitpoints. */
+  /** Picking a scorpion up: 3 damage, the tick after its message (rsprox.net 469; Wiki: always 3). */
   const STING_DAMAGE = 3;
+  const STING_TICKS = 1;
   /** Thormac hands the cage over as he says this. */
   const CAGE_LINE = "If you go up to the village of Seers, to the North of here, one of them will be able to tell you where the scorpions are now.";
   /** The Seer looks into his mirror once this is continued. */
@@ -242,11 +246,14 @@ module.exports = function registerScorpionCatcherQuest(api) {
     player.getSkillManager().addExperiences(Skill.STRENGTH, 6625);
   }
 
-  /** A hit the player takes, like the trap damage other quests apply. */
-  function sting(player, amount) {
-    const hit = api.core.HitDamage && new api.core.HitDamage(amount, api.core.HitMask.RED);
-    const queue = player.getCombat?.()?.getHitQueue?.();
-    if (hit && queue?.addPendingDamage) queue.addPendingDamage([hit]);
+  /** The scorpion's hit, with the player's own hurt sound. None for one who has died since the message. */
+  function sting(player) {
+    if (died(player)) return;
+    const { HitDamage, HitMask } = api.core;
+    const hit = new HitDamage(STING_DAMAGE, HitMask.RED).onApplied((dealt) => {
+      if (dealt > 0) PlayerHitSounds.playOwnHurtSound(player);
+    });
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
   }
 
   function selectVariant({ npcId, player }) {
@@ -485,7 +492,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (actions && actions[(clickType ?? 1) - 1] !== "Pick-up") return;
     event.handled = true;
     player.sendMessage("The scorpion stings you!");
-    sting(player, STING_DAMAGE);
+    later(player, STING_TICKS, () => sting(player));
   }
 
   function requiredStageForScorpion() {

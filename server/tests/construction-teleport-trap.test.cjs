@@ -245,3 +245,48 @@ test("with two oubliettes a fail goes to the more expensive one", (t) => {
   assert.equal(inOubliette(house, guest.p, cheap.position), false, "the cheaper oubliette is not the destination");
   assert.ok(inOubliette(house, guest.p, rich.position), "the more expensive oubliette is the destination");
 });
+
+// #10269, Wiki Teleport trap: equal-cost oubliettes, the one built last. The rooms are built here, not written to the save.
+function failInto(t, build) {
+  t.mock.method(Math, "random", () => 0.99);
+  const { owner, house, traps } = trapHouse(t, { oubliette: false });
+  build(house, Data.ROOM_BY_KEY.get("OUBLIETTE"));
+  // The order is the save's, so it has to survive one.
+  house.save.rooms = JSON.parse(JSON.stringify(house.save.rooms));
+  Dungeon.setChallengeMode(house, true);
+  const tile = trapTiles(house, traps[0])[0];
+  stand(owner, tile, new core.Location(tile.getX(), tile.getY() + 1, tile.getZ()));
+  Dungeon.processOccupant(owner.p, house);
+  ticks(4);
+  const landed = oublietteRooms(house).filter((position) => inOubliette(house, owner.p, position));
+  House.releaseHouse(owner.p, true);
+  t.mock.restoreAll();
+  return landed[0];
+}
+const EARLY = { plane: 0, x: 4, y: 6 };
+const LATE = { plane: 0, x: 5, y: 6 };
+
+test("two equal oubliettes: the one built last, wherever it is in the grid", (t) => {
+  assert.deepEqual(failInto(t, (house, room) => { house.placeRoom(LATE, room); house.placeRoom(EARLY, room); }), EARLY);
+});
+
+test("two equal oubliettes: the later in the grid when it is the last built", (t) => {
+  assert.deepEqual(failInto(t, (house, room) => { house.placeRoom(EARLY, room); house.placeRoom(LATE, room); }), LATE);
+});
+
+test("moving, rotating and furnishing an oubliette doesn't make it the last built", (t) => {
+  const moved = { plane: 0, x: 6, y: 6 };
+  assert.deepEqual(failInto(t, (house, room) => {
+    house.placeRoom(LATE, room);
+    house.placeRoom(EARLY, room);
+    house.rotateRoom(LATE, 1);
+    assert.equal(house.moveRoom(LATE, moved, 0), true);
+  }), EARLY);
+});
+
+test("oubliettes from saves without a build order tie by the grid, and a new one comes after them", (t) => {
+  const bare = () => ({ roomKey: "OUBLIETTE", rotation: 0, furniture: {} });
+  const old = (house) => { house.save.rooms[0][LATE.x][LATE.y] = bare(); };
+  assert.deepEqual(failInto(t, (house) => { old(house); house.save.rooms[0][EARLY.x][EARLY.y] = bare(); }), LATE);
+  assert.deepEqual(failInto(t, (house, room) => { old(house); house.placeRoom(EARLY, room); }), EARLY);
+});

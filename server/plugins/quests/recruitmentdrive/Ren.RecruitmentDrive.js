@@ -19,6 +19,7 @@ module.exports = function createRenRoom(api, course, ids) {
   const ANSWER_VARBIT = 666; // rd_templock_1
   const CLUES_VARBIT = 667; // rd_templock_2
   const LOCK = 285; // rd_combolock
+  const MAIN_MODAL = (161 << 16) | 16; // where the lock is mounted
   const LETTERS = [43, 44, 45, 46]; // rda, rdb, rdc, rdd
   const LEFT = [47, 49, 51, 53]; // rda_left ...
   const RIGHT = [48, 50, 52, 54]; // rda_right ...
@@ -41,7 +42,7 @@ module.exports = function createRenRoom(api, course, ids) {
   const VARBIT_BY_WORD = [1, 2, 3, 4, 6, 5];
   const CLUE_SETS = [FIRST_CLUES, SECOND_CLUES, FINAL_CLUES];
 
-  /** Player -> { word, letters } for the room. */
+  /** Player -> { word, letters, lock } for the room; `lock` while its window waits for the word (awaitAnswer). */
   const states = new WeakMap();
 
   function state(player) {
@@ -60,8 +61,20 @@ module.exports = function createRenRoom(api, course, ids) {
   }
 
   function clear(player) {
+    const lock = state(player)?.lock;
     states.delete(player);
-    if (player.getInterfaceId?.() === LOCK) player.getPacketSender().closeInterface(LOCK);
+    lock?.end();
+  }
+
+  /** Takes the lock's window down, and only that when another box is up. */
+  function closeLock(player, replaced) {
+    const sender = player.getPacketSender();
+    if (!replaced) {
+      sender.closeInterface(LOCK);
+      return;
+    }
+    player.setInterfaceId(-1);
+    sender.closeSubInterface(MAIN_MODAL);
   }
 
   function clueText(player, set) {
@@ -114,14 +127,14 @@ module.exports = function createRenRoom(api, course, ids) {
     LETTERS.forEach((child) => sender.sendString("A", uid(child)));
     sender.sendInterfaceScript(2524, [-1, -1]);
     sender.sendInterface(LOCK);
+    current.lock = course.talks.awaitAnswer(player, () => player.getInterfaceId() === LOCK, (replaced) => closeLock(player, replaced));
     return true;
   }
 
-  /** The lock's state while its interface is open in the room. A click does nothing once it is closed, or the player is dying or being taken away. */
+  /** The lock's state while it waits for the word. It is over once closed, once another box or window opens, or once anything takes the player away. */
   function openLock(player) {
-    const { talks } = course;
-    if (talks.gone(player) || talks.forced(player) || player.isTeleportingReturn?.() === true) return null;
-    return course.inRoom(player, ROOM) && player.getInterfaceId?.() === LOCK ? state(player) : null;
+    const current = course.inRoom(player, ROOM) ? state(player) : null;
+    return current?.lock?.goesOn() ? current : null;
   }
 
   function turn(event) {
@@ -142,7 +155,7 @@ module.exports = function createRenRoom(api, course, ids) {
     const current = openLock(player);
     if (!current) return false;
     const entered = current.letters.map((letter) => String.fromCharCode(65 + letter)).join("");
-    player.getPacketSender().closeInterface(LOCK);
+    current.lock.end();
     if (entered === WORDS[current.word]) {
       const count = course.passRoom(player, ROOM);
       course.say(player, [{ npc: NPC, text: doorLine(RIGHT_ID) }], () => {

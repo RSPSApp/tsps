@@ -209,6 +209,9 @@ that, or the player reads nothing at all. Core walks the player to the floor ite
 its handlers don't walk themselves. They act on `event.groundItem`, the stack that was clicked, and don't look one up by
 its id and tile: another can lie there by then.
 
+Core sends that line on the engine's channel, as live does for most NPCs. An NPC recorded with it on the game's channel
+goes into the list in `plugins/npcs/NothingInteresting.plugin.js`, with the recording.
+
 `onObjectInteraction(name, actions, { fallback: true })` sorts after every object handler
 registered without it, whatever the load order: a family's plain answer that any plugin's own
 handler for the same name still beats (ScenerySearch's bookcases and sacks). Return false to

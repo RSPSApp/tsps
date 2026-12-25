@@ -22,6 +22,8 @@ const NOTHING = "engine: Nothing interesting happens.";
 /** Whether that line came, on any channel. */
 const saysNothing = ({ messages }) => messages.some((line) => line.endsWith("Nothing interesting happens."));
 const FULL_STACK = 2147483647;
+const BEAVER_PET = 12181;
+const WATSON = 6585; // the spawned parent; the player sees 7303 or 7304
 const plain = (text) => String([text].flat().join(" ")).replace(/<br>/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 
 let core, I, N;
@@ -152,6 +154,43 @@ test("an item that does nothing on an NPC or a player says so once, and nothing 
   }
   assert.deepEqual(f.pack(), pack);
   assert.deepEqual(other.messages, [], "the other player reads nothing");
+});
+
+test("the NPCs recorded with the game's line answer on its channel, once, and all others on the engine's", async (t) => {
+  const f = actor(t, { items: [[I.LOGS]] });
+  const pack = f.pack();
+  const answers = async (id) => {
+    const npc = npcAt(t, id, [3222, 3220, 0]);
+    f.messages.length = 0;
+    await f.send(f.use(0, npc), 6);
+    core.World.getNpcs().remove(npc);
+    return [npc.getCurrentDefinition(f.p).getName(), ...f.messages];
+  };
+  const game = "Nothing interesting happens.";
+  for (const [id, name] of [
+    [N.DUKE_SUCELLUS_4, "Duke Sucellus"], [N.APPRENTICE_FELIX, "Apprentice Felix"], [N.GHAST, "Ghast"], [BEAVER_PET, "Beaver"],
+    [WATSON, "Watson"], [N.KRAGEN, "Kragen"], [N.MARISI, "Marisi"], [N.FALO_THE_BARD, "Falo the Bard"], [N.WEAVE, "Weave"],
+  ]) assert.deepEqual(await answers(id), [name, game]);
+  // The same kind of NPC without a recording, and three recorded with the engine's (revision 241). Doric: rsprox.com
+  // 387b0757f46c45e29ae209dbb689dc90 tick 947; Sir Vyvin: 59b9a591b952437e98783e98c154aecb tick 2826 (both Deadman world 345);
+  // Brother Cedric: 29dea3267cbf4eecba1aada91edf2acd tick 904 (normal world 662).
+  for (const [id, name] of [[N.ELSTAN, "Elstan"], [N.DORIC, "Doric"], [N.SIR_VYVIN, "Sir Vyvin"], [N.BROTHER_CEDRIC, "Brother Cedric"]]) {
+    assert.deepEqual(await answers(id), [name, NOTHING]);
+  }
+  assert.deepEqual(f.pack(), pack);
+});
+
+test("Nature Spirit: a filled pouch still makes a ghast visible, and an item it has no use for gets the line", async (t) => {
+  const f = actor(t, { items: [[I.DRUID_POUCH_2, 3], [I.LOGS]], stages: { "Nature Spirit": 90 } });
+  const ghast = npcAt(t, N.GHAST, [3222, 3220, 0]);
+  t.after(() => { for (const npc of [...core.World.getNpcs()]) if (npc?.getId() === N.GHAST_2) core.World.getNpcs().remove(npc); });
+  await f.send(f.use(1, ghast), 6);
+  assert.deepEqual(f.messages, ["Nothing interesting happens."], "logs");
+  f.messages.length = 0;
+  await f.send(f.use(0, ghast), 6);
+  assert.equal(saysNothing(f), false, `the pouch: ${f.messages}`);
+  assert.ok(f.messages.includes("The druid pouch makes the Ghast visible."), String(f.messages));
+  assert.equal(f.held(I.DRUID_POUCH_2), 2);
 });
 
 test("a use that never arrives says nothing", async (t) => {

@@ -17,7 +17,10 @@ export class UseItemPacketListener {
     return player.getInventory().getItems()[slot] === item && item.getId() === itemId && item.getAmount() > 0;
   }
 
-  /** No plugin took an item used on an NPC, a player or a floor item. Live sends this line on the engine channel. */
+  /**
+   * No plugin took an item used on an NPC, a player or a floor item. Live sends this line on the engine channel, and for
+   * a few NPCs on the game's (plugins/npcs/NothingInteresting.plugin.js).
+   */
   private static nothingInteresting(player: any): void {
     player.getPacketSender().sendTypedMessage(ChatType.ENGINE, "Nothing interesting happens.");
   }

@@ -88,6 +88,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
    - you can't enter a started raid;
    - before the leader is in, only Generals and up may enter.
 3. The raid is built on the first entry ("Please wait a few moments as your raid is being constructed...", 3 ticks).
+4. A player who dies between the click and being let in stays where they fell, and one who teleports goes where the teleport takes them, as on the other ways in. Neither is in the raid. Their party is still theirs. While anyone else is inside or on their way, a leader's place is kept for them (ours). Clicking Enter again changes nothing. If whoever the raid is being built for logs out or leaves the channel and nobody else is in, it closes.
 
 ## The raid
 

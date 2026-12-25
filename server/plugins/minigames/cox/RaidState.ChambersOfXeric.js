@@ -30,6 +30,7 @@ const Layout = require("./Layout.ChambersOfXeric");
 const CoxMap = require("./Map.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
 const { difficultyOf } = require("../RaidDifficulty");
+const { onTheWay, taken } = require("../../world/Landing");
 
 const ATTR_RAID = "cox:raid";
 const raids = new Set();
@@ -308,7 +309,7 @@ class Raid {
     this.absent = new Map();
     /** Of those, who has the completion's messages and counts waiting for them. */
     this.owed = new Set();
-    /** The party's leader only logged out, and nobody inside could take the lead: the raid goes on without them. */
+    /** The raid goes on without its leader: they only logged out and nobody inside could take the lead, or they never came in (neverCameIn). */
     this.leaderAway = false;
     this.points = new Map();
     this.totalPoints = 0;
@@ -376,7 +377,8 @@ class Raid {
 
   /** A raider enters, until the raid has begun: it is built the first time (it takes a moment), then they land. */
   enter(player) {
-    if (this.destroyed) return;
+    // Clicked again on the way in: the first click takes them there.
+    if (this.destroyed || this.firstIn === player || this.players.has(player)) return;
     if (this.stage !== STAGE.WAITING) {
       player.sendMessage("The raid has already been started.");
       return;
@@ -385,15 +387,19 @@ class Raid {
       player.sendMessage("The raid is full!");
       return;
     }
+    // Another raid may still have to put them outside: that move doesn't take them anywhere else.
+    const onWay = leaving.has(player) ? () => true : onTheWay(player);
+    // Held still, something else has them: the Ectophial's pour, before its teleport.
+    const coming = () => onWay() && !taken(player) && player.getMovementQueue?.().isMovementBlocked?.() !== true;
     if (!this.map) {
       this.build();
       this.firstIn = player;
       player.sendMessage("Please wait a few moments as your raid is being constructed...");
       Shared.later(this, BUILD_DELAY, () => {
-        if (this.firstIn === player) this.admit(player);
+        if (this.firstIn === player) this.admit(player, coming);
       });
     } else {
-      this.admit(player);
+      this.admit(player, coming);
     }
     for (const member of this.party.members()) {
       if (!Shared.onMount(member)) continue;
@@ -413,9 +419,17 @@ class Raid {
     return kept.size;
   }
 
-  admit(player) {
+  /**
+   * In through the fade. `coming` says whether a player from the mountain still is: a death or a teleport on the way keeps
+   * them out (Landing). A raider login puts back is this raid's already, and always goes in.
+   */
+  admit(player, coming = () => true) {
     if (this.firstIn === player) this.firstIn = null;
     if (this.destroyed || !player.isRegistered?.()) return;
+    if (!coming()) {
+      this.neverCameIn(player);
+      return;
+    }
     this.absent.delete(player.getUsername());
     if (this.party.isLeader(player)) this.leaderAway = false;
     this.players.add(player);
@@ -426,12 +440,40 @@ class Raid {
     // Supplies a logout kept beside a full inventory would come back where they logged in, before the fade is over.
     this.takeFromWindows(player, this.respawn);
     Shared.fadeMove(player, () => {
+      if (!coming()) {
+        this.neverCameIn(player);
+        return;
+      }
       this.map.enter(player);
       player.moveTo(this.respawn);
       this.showRaidHud(player);
       if (this.owed.delete(player.getUsername())) runHooks(returnHooks, "return", this, player);
     });
     this.refreshTabs();
+  }
+
+  /**
+   * Dead or teleported away on their way in: they aren't in the raid. Their party is still theirs, so a leader keeps it, and
+   * their place inside, while anyone else is in or on their way.
+   */
+  neverCameIn(player) {
+    if (this.players.delete(player)) {
+      this.roomOfPlayer.delete(player);
+      this.raiderState.delete(player);
+      player.setAttribute(ATTR_RAID, null);
+      player.setAttribute(Shared.ATTR.INSIDE, null);
+      this.hideRaidHud(player);
+    }
+    this.refreshTabs();
+    if (this.players.size === 0 && !this.firstIn) this.destroy("empty");
+    else if (this.party.isLeader(player)) this.leaderAway = true;
+  }
+
+  /** Whoever the raid is being built for logged out or left the channel: their place is free, and with nobody else in, it closes. */
+  firstInGone(player) {
+    if (this.firstIn !== player) return;
+    this.firstIn = null;
+    if (this.players.size === 0) this.destroy("empty");
   }
 
   /** A raider who was logged out is not coming back to this raid: they left it, and what waited for them goes. */
@@ -661,7 +703,7 @@ class Raid {
     const { party } = this;
     this.destroy("reload");
     Shared.later(player, BUILD_DELAY, () => {
-      if (!player.isRegistered?.() || Parties.partyOf(player) !== party) return;
+      if (!player.isRegistered?.() || taken(player) || !Shared.onMount(player) || Parties.partyOf(player) !== party) return;
       party.raid ??= new Raid(party);
       party.raid.enter(player);
     });

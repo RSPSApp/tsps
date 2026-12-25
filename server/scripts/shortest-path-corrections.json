@@ -1337,7 +1337,7 @@
       "to": [2867, 9674, 0],
       "menu": "Enter Tunnel",
       "id": 32169,
-      "added": { "varbits": "6104>17", "ticks": 2 }
+      "added": { "varbits": "6104>16", "ticks": 2 }
     }
   ]
 }

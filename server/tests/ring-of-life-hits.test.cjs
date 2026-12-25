@@ -190,6 +190,30 @@ test("a special's splats still on their way go with it; a hit a script queued la
   assert.equal(victim.getHitpoints(), 7);
 });
 
+test('the rest of an attack that began a tick earlier lands, whether it or the hit that saves comes first', (t) => {
+  for (const restFirst of [false, true]) {
+    const victim = it = fresh(t, WILDERNESS_30);
+    const attacker = World.player(t, [WILDERNESS_30[0] + 1, WILDERNESS_30[1]]);
+    World.wear(attacker, 'DRAGON_CLAWS');
+    World.fixDice(attacker, victim, [1, 1, 3, 2]);
+    attacker.getCombat().attack(victim);
+    World.armSpecial(attacker);
+    assert.ok(World.until(() => victim.getHitpoints() < 99, 10), 'the claws hit');
+    victim.setHitpoints(50);
+    const later = () => queue(red(41));
+    if (restFirst) core.TaskManager.submit(new core.CountdownTask(victim, 1, later)); // after the claws' own task
+    else later();
+    const landed = [];
+    api.onCustomEvent('combat:hit-landed', ({ target, hit }) => { if (target === victim) landed.push(hit.getDamage()); });
+    World.tick();
+    assert.deepEqual(landed, restFirst ? [3, 2, 41] : [41, 3, 2]);
+    assert.equal(victim.getHitpoints(), 4);
+    assert.ok(victim.isTeleportingReturn());
+    World.tick(3);
+    assert.deepEqual([standsAt(LUMBRIDGE), victim.getHitpoints(), wearsRing(victim)], [true, 4, false]);
+  }
+});
+
 test('of the attacks due on one tick, those after the one that set it off do not land; what a script queued does', (t) => {
   const { CombatFactory, PendingHit } = core;
   const [first, second] = [monster(t, 'GUARD'), monster(t, 'GUARD', [HERE[0] + 1, HERE[1]])];
@@ -440,6 +464,19 @@ test('the phoenix necklace goes first, and the ring stays for the next time', ()
   saved();
 });
 
+test('on a hit for 0 too: the necklace is used up, the ring only by a later hit (Wiki: Passive effect)', () => {
+  World.wear(it, 'PHOENIX_NECKLACE');
+  it.setHitpoints(9);
+  queue(red(0));
+  World.tick();
+  assert.deepEqual([it.getHitpoints(), it.getEquipment().contains(ids.PHOENIX_NECKLACE)], [38, false], 'healed by 30%, once');
+  notSaved();
+  it.setHitpoints(9);
+  queue(red(0));
+  World.tick();
+  saved();
+});
+
 test('Redemption still heals a wearer the ring is saving', () => {
   it.getPrayerActive()[core.PrayerHandler.REDEMPTION] = true;
   queue(red(91));
@@ -523,9 +560,9 @@ test('the ring cannot be taken off, swapped or dropped on the way out', async ()
   assert.deepEqual([it.getEquipment().contains(ids.RING_OF_LIFE), it.getInventory().contains(ids.RING_OF_LIFE), said(RING_LINE)], [false, false, 1]);
 });
 
-test("the escape crystal's save uses up the crystal alone, not a worn cape's effect or ring as well", (t) => {
+test("the escape crystal's save uses up the crystal alone, not a worn cape's effect, ring or phoenix necklace as well", (t) => {
   const crystal = plugin('items/escapecrystal/Common.EscapeCrystal').crystalId();
-  for (const [worn, set] of [['DEFENCE_CAPE', { ring: true }], ['RING_OF_LIFE', { afk: true, delay: 0 }]]) {
+  for (const [worn, set] of [['DEFENCE_CAPE', { ring: true }], ['RING_OF_LIFE', { afk: true, delay: 0 }], ['PHOENIX_NECKLACE', { afk: true, delay: 0 }]]) {
     it = fresh(t, WILDERNESS_30, worn);
     crystalSet = { player: it, set };
     it.getInventory().adds(crystal, 1);

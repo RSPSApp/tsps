@@ -166,10 +166,13 @@ export class HitQueue {
 
     /**
      * The ordinary attacks due with the hit now landing no longer land: for a hit that puts its target out of reach,
-     * as `process` skips an attack whose target already is. Damage queued by itself still lands.
+     * as `process` skips an attack whose target already is. Damage queued by itself still lands, and so does the rest
+     * of an attack that began earlier (dragon claws' last two splats).
      */
     dropDueAttacks(): void {
-        for (const damage of this.pendingDamage) damage.dropAttack();
+        for (const damage of this.pendingDamage) {
+            if (!damage.hasAttackBegun()) damage.dropAttack();
+        }
     }
 
     private drainDamage(currentCycle: number, stalled: boolean): void {
@@ -185,6 +188,7 @@ export class HitQueue {
                 held.push(damage);
                 continue;
             }
+            damage.markLanded();
             character.addTickHit(this.applyDamage(damage));
         }
         // clearIncoming ran while the drain was going (a phoenix necklace fired): the held hits were

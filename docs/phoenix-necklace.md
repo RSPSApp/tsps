@@ -6,7 +6,8 @@ activating is indexed, so no recording ID backs any detail below).
 
 ## Behaviour
 
-- Damage that leaves the wearer alive at 20% of their maximum Hitpoints or less heals 30% of
+- A hit that leaves the wearer alive at 20% of their maximum Hitpoints or less, a hit for 0 on one already that
+  low included ([Passive effect](https://oldschool.runescape.wiki/w/Passive_effect?oldid=15413889)), heals 30% of
   their base Hitpoints level, rounded down (29 at level 99), and destroys the necklace.
 - Attacks still on their way in are cleared (delayed spells and arrows, the remaining hits of a
   multi-hit special). The wearer's own pending damage (poison, recoil) stays.
@@ -18,10 +19,11 @@ activating is indexed, so no recording ID backs any detail below).
   fires (the Tombs count it as food), so refusals and tallies do not repeat per hit.
 - Later splats of a delayed multi-hit special are dropped through `HitQueue.getIncomingGeneration`,
   and hits held by an animation stall go with `clearIncoming`. The heal uses `Player.heal`.
-- The core only emits `combat:damage-applied` from `Mobile.decrementHealth` after HP is taken.
+- The core only emits `combat:hit-landed` from `Mobile.decrementHealth`, for every hit, after HP is taken.
+- A hit that an escape crystal made 0 as it moved the wearer to safety doesn't use the necklace up too (ours).
 
 ## Not verified
 
 The Wiki does not quote the activation message; "Your phoenix necklace heals you, but is
 destroyed in the process." is our wording. Self-inflicted damage such as a dwarven rock cake is
-covered by the same event, but the Guzzle option is not implemented in this server.
+covered by the same event.

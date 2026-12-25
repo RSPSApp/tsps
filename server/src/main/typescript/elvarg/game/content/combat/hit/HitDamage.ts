@@ -240,11 +240,22 @@ export class HitDamage {
 
     /** Every splat of the ordinary attack this one belongs to, itself included; empty for damage queued by itself. */
     private attackSplats: readonly HitDamage[] = [];
+    private landed = false;
     private dropped = false;
 
     public setAttackSplats(splats: readonly HitDamage[]): HitDamage {
         this.attackSplats = splats;
         return this;
+    }
+
+    /** HitQueue takes it off its target now. */
+    public markLanded(): void {
+        this.landed = true;
+    }
+
+    /** Whether a splat of this one's attack has landed, so that the others are only the rest of it. */
+    public hasAttackBegun(): boolean {
+        return this.attackSplats.some((splat) => splat.landed);
     }
 
     /** The splats of this one's attack that haven't landed yet no longer do (HitQueue skips them). */

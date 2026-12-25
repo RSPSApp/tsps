@@ -103,8 +103,8 @@ function judge(player, hit, waited = 0) {
     return;
   }
 
-  // A phoenix necklace goes first, and the ring stays on. It has healed the wearer by now if the hit took
-  // Hitpoints; it doesn't react to a hit for 0, which is left to it all the same.
+  // A phoenix necklace goes first, and the ring stays on (Wiki: Passive effect). It answers the same event, so it
+  // has healed the wearer already or does so next.
   const phoenix = { player, remaining, active: false };
   pluginApi?.emitCustomEvent("phoenix-necklace:will-trigger", phoenix);
   if (phoenix.active) {

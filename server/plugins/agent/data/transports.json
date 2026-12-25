@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "a5d5d0fc6ee76386b8333b137503ad2da0ca09fb693b6d9af4428cc54959f743"
+      "sha256": "e4f0c5f79cc362db25bdfe98e0b87c23ba33b29ba27982ad414af72668d7e6ac"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6766,7 +6766,13 @@
       [[1406,9633,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
       [[1474,9631,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
       [[1474,9632,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
-      [[1474,9633,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5]
+      [[1474,9633,0],[1441,9637,1],"Quick-escape Stairs",53003,null,null,null,null,null,5],
+      [[1866,4638,0],[1861,4638,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2],
+      [[1864,4638,0],[1869,4638,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2],
+      [[1866,4639,0],[1861,4639,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2],
+      [[1864,4639,0],[1869,4639,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2],
+      [[1866,4640,0],[1861,4640,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2],
+      [[1864,4640,0],[1869,4640,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

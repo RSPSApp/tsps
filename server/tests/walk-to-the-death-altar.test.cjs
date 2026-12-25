@@ -1,0 +1,43 @@
+// Run from server/: node --test tests/walk-to-the-death-altar.test.cjs
+//
+// Mourning's End Part II: with the light door (9788, varbit 1158) open, the way from the crystal dispenser to the Death Altar is down to the
+// temple's middle and through the door (MourningsEndPartII.Quest.js passAltarDoor). The route data had no row for the door, so a walk to the
+// altar found "No route", and so did one back.
+"use strict";
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { scenario } = require("./helpers/scenario.cjs");
+
+const QUEST = "Mourning's End Part II", DISPENSER = [1912, 4639, 1], MIDDLE = [1867, 4639, 0], ALTAR = [1862, 4639, 0], PUZZLE = 6, CRYSTAL_MADE = 5;
+
+const walk = async (bot, [x, y, z]) => {
+  const { result, why } = await bot.run(async (sdk) => {
+    const walked = await sdk.client.actions.walkTo(x, y, 0, { z, timeoutTicks: 300 });
+    const me = sdk.client.read.getPlayer();
+    return { walked, at: [me.x, me.y, me.z] };
+  }, { maxTicks: 340 });
+  assert.ok(result, why);
+  return result;
+};
+const said = ({ walked, at }) => `${at} ${JSON.stringify(walked).slice(0, 500)}`;
+
+test("the way from the crystal dispenser goes down to the temple's middle", async (t) => {
+  const down = await walk(await scenario(t, { at: DISPENSER, quests: { [QUEST]: PUZZLE } }), MIDDLE);
+  assert.ok(down.walked.success, said(down));
+});
+
+test("walkTo passes the open light door to the Death Altar, and back", async (t) => {
+  const bot = await scenario(t, { at: MIDDLE, quests: { [QUEST]: PUZZLE } });
+  const into = await walk(bot, ALTAR);
+  assert.ok(into.walked.success, said(into));
+  assert.deepEqual(into.at, ALTAR);
+  const out = await walk(bot, MIDDLE);
+  assert.ok(out.walked.success, said(out));
+  assert.deepEqual(out.at, MIDDLE);
+});
+
+test("a closed light door is no way", async (t) => {
+  const shut = await walk(await scenario(t, { at: MIDDLE, quests: { [QUEST]: CRYSTAL_MADE } }), ALTAR);
+  assert.equal(shut.walked.reason, "needs_requirements", said(shut));
+  assert.deepEqual(shut.at, MIDDLE);
+});

@@ -1314,6 +1314,54 @@
       "menu": "Quick-escape Stairs",
       "id": 53003,
       "added": { "ticks": 5 }
+    },
+    {
+      "table": "transports",
+      "from": [1866, 4638, 0],
+      "to": [1861, 4638, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1864, 4638, 0],
+      "to": [1869, 4638, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1866, 4639, 0],
+      "to": [1861, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1864, 4639, 0],
+      "to": [1869, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1866, 4640, 0],
+      "to": [1861, 4640, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1864, 4640, 0],
+      "to": [1869, 4640, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
     }
   ]
 }

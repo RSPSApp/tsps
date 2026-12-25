@@ -9,13 +9,14 @@
  * Stages (varp 26, ikov), as live sets them (the user's rev 243 capture TempleOfIkov ticks 212-3173,
  * and rsprox 1002171): 10 started, 20 the trapped lever searched, 30 the lever pulled safely,
  * 40 the Fire Warrior killed, 50 Winelda met, 60 the roots handed in (she teleports the player
- * across the lava), 70 agreed to help the Guardians (Quest Helper: helping Lucien stays at 60 with
- * the staff), 80 complete. Saves from the old 10/50/60/70 numbering are moved once at login.
+ * across the lava), 70 agreed to help the Guardians, 80 complete on their side. Helping Lucien stays
+ * at 60 with the staff and completes at 90 (rsprox.com 7746f46d tick 3037). Saves from the old 10/50/60/70 numbering are moved once at login.
  *
  * Lucien is two world NPCs on ikov_lucien_vis (varbit 10753): ikov_lucien1 (13645) at the Flying
  * Horse Inn shows as 13609 while the value is 0; ikov_lucien2 (13644) at his house shows as
  * 13608 (Talk-to) at 1 and 13607 (Talk-to, Attack) at 2; 3 hides both. Live moves it 0 -> 1
- * when the trap is found, 1 -> 2 on "Ok! I'll help!" and 2 -> 3 at completion.
+ * when the trap is found, 1 -> 2 on "Ok! I'll help!" and 2 -> 3 at completion. A player who gave him
+ * the staff keeps 1, so he stays at his house (7746f46d tick 3037).
  *
  * The player's side (varp-less attribute, read by the Varrock Museum) drives the Guardians:
  * agreeing to help them sets "guardians" and hands over the Armadyl pendant; taking the staff
@@ -27,7 +28,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
-  const { talkMaySetOff } = require("../../world/LastClick");
+  const { talkMaySetOff, stillThere, placeOf, tileOf } = require("../../world/LastClick");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   ObstacleRunner.init(api);
 
   /** The world NPCs (ikov_lucien1, ikov_lucien2) and what they show as for one player. */
@@ -71,6 +73,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const STAGE_CROSSED_LAVA = 60;
   const STAGE_HELPING_GUARDIANS = 70;
   const STAGE_COMPLETE = 80;
+  /** What varp 26 ends on for a player who gave Lucien the staff; their stage is STAGE_COMPLETE too. */
+  const VARP_COMPLETE_FOR_LUCIEN = 90;
 
   const PENDANT_OF_LUCIEN_ITEM_ID = ItemIdentifiers.PENDANT_OF_LUCIEN;
   const ARMADYL_PENDANT_ITEM_ID = ItemIdentifiers.ARMADYL_PENDANT;
@@ -144,7 +148,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   // after the last continue and gets the camera back 3 ticks later.
   const WINELDA_LANDING_TILE = { x: 2664, y: 9876, z: 0 };
   const WINELDA_CAMERA_FROM = { x: 2659, y: 9880, height: 1500 };
-  const WINELDA_CAMERA_AT = { x: 2654, y: 9875, height: 50 };
+  const WINELDA_CAMERA_LOOK_HEIGHT = 50;
   const WINELDA_CAMERA_CUT = { rate: 100, rate2: 232 };
   const WINELDA_CAMERA_PAN = { rate: 3, rate2: 10 };
   const WINELDA_CAST_SPOTANIM = 111; // teleport_casting
@@ -174,6 +178,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const bridgeApproaches = new WeakMap(), bridgePassages = new WeakMap(), bridgeOrigins = new WeakMap();
 
 
+  // The completion scroll as rsprox.com fd848627 tick 3143 has it (if_setobject, if_setposition, midi_jingle).
+  const SCROLL_LONGBOW_ZOOM = 400;
+  const SCROLL_LONGBOW_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 153;
   const START_LINE_PREFIX = "Here is my pendant.";
   const SKILL_WARNING_STEP_ID = "UdGTse";
   const LOST_PENDANT_STEP_ID = "BH3ct0";
@@ -197,10 +205,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
     "ir-ZYZ", "Z00rUz", "GUJaTp", "yrI1iq", "yPcDYb", "yW7QWI", "KcVBoC", TAKE_STAFF_ACTION_ID,
     "1rbR2r", // after the quest, to a player who sided with Lucien
   ]);
+  const PAGE = "Temple of Ikov";
   /** The Guardians' conversations after the quest are on their own page. */
   const GUARDIAN_PAGE = "Guardian of Armadyl";
   const GUARDIAN_AFTER_HELPING_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-against-lucien";
   const GUARDIAN_AFTER_LUCIEN_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-with-lucien";
+  /** Lucien's conversation at his house after the quest, for a player who gave him the staff. */
+  const LUCIEN_PAGE = "Lucien";
+  const LUCIEN_AFTER_HELPING_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-with-lucien";
+  const ANOTHER_LUCIEN_PENDANT_STEP_ID = "9JqbeA"; // "Lucien has given you another pendant!" after the quest
   const ANOTHER_ARMADYL_PENDANT_STEP_ID = "ASjFMa"; // "The guardian gives you another pendant."
   const GIVE_STAFF_STEP_ID = "VBn1hb"; // "You give Lucien the Staff of Armadyl."
   const FIRE_WARRIOR_ATTACK_STEP_ID = "Ro3B9M"; // "A mighty hero!"
@@ -245,6 +258,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const FIRE_WARRIOR_PRIVATE_NPC_IDS = new Set([FIRE_WARRIOR_NPC_ID]);
   const guardianChallenges = new WeakMap();
   const defeatedGuardian = new WeakMap();
+  /** The player's teleport serial as a Guardian called out over the staff: moved away since, it lets them be. */
+  const staffChallenges = new WeakMap();
   const guardianConversations = new WeakMap();
   const lucienConversations = new WeakMap();
 
@@ -257,9 +272,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     (player.getEquipment().getItems() || []).some(
       (item) => item && item.getId?.() === ARMADYL_PENDANT_ITEM_ID
     );
-  const ownsQuestItem = (player, itemId) =>
-    held(player, itemId) || player.getEquipment().getAmount(itemId) > 0
-      || player.getBanks().some(bank => bank?.getAmount(itemId) > 0);
+  const ownsQuestItem = (player, itemId) => ownsAnywhere(api, player, itemId);
   /** Into the inventory, or on the floor when it is full (the Wiki transcript's note on both pendants). */
   function giveOrDrop(player, itemId) {
     const item = new Item(itemId, 1);
@@ -309,7 +322,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
-      // Ours: the completed page was not recorded.
+      // Ours: no public recording has the completed page.
       return [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "", ...struck(JOURNAL_LAVA_DONE),
         "", "<col=ff0000>QUEST COMPLETE!</col>"];
     }
@@ -321,7 +334,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
     if (stage >= STAGE_CROSSED_LAVA) {
       const lines = [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "", ...struck(JOURNAL_LAVA_DONE)];
-      // Ours (Quest Helper's step; Lucien's side was not recorded).
+      // Ours (Quest Helper's step; no public recording opens the journal on Lucien's side).
       if (sideOf(player) === SIDE_LUCIEN) lines.push("", `I have the ${hl("Staff of Armadyl")}. I should take it to ${hl("Lucien")}.`);
       return lines;
     }
@@ -331,7 +344,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
         `first get her ${hl("twenty limpwurt roots")}`];
     }
     if (stage >= STAGE_TRAP_FOUND) {
-      // Ours: stages 20-40 were not recorded; their lines are live's stage-50 summary as far as it goes.
+      // Ours: no public recording opens the journal at stages 20-40; their lines are live's stage-50 summary as far as it goes.
       const lines = [...JOURNAL_START, "", "I have entered the chamber of fear. I found a trap on a lever",
         stage >= STAGE_LEVER_PULLED ? "and have disabled it. I pulled the lever." : "and have disabled it."];
       if (stage >= STAGE_FIRE_WARRIOR_KILLED) {
@@ -415,6 +428,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     // Re-fetched (2026-12-22) as "Without the required skills or recommended combat level to complete it:".
     if (value.includes("skill levels are lower") || value.includes("without the required skills")) return startWarning(player) !== null;
     if (value.includes("lost the pendant")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
+    if (value.includes("doesn't have a pendant of lucien")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("still has the pendant")) return ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;
     if (value.includes("without 42 thieving")) return thievingLevel(player) < 42;
@@ -477,10 +491,18 @@ module.exports = function registerTempleOfIkovQuest(api) {
     for (const npc of stale) api.removeNpc(npc);
   }
 
+  /** A player who gave Lucien the staff finds him at his house until While Guthix Sleeps is over (Wiki, Pendant of Lucien). */
+  function staysAtHisHouse(player) {
+    if (sideOf(player) !== SIDE_LUCIEN) return false;
+    const sequel = { player, key: "while_guthix_sleeps", complete: false };
+    api.emitCustomEvent("quest:is-complete", sequel);
+    return !sequel.complete;
+  }
+
   /** ikov_lucien_vis for a stage: see the header. */
   function lucienVisibility(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_COMPLETE) return 3;
+    if (stage >= STAGE_COMPLETE) return staysAtHisHouse(player) ? 1 : 3;
     if (stage >= STAGE_HELPING_GUARDIANS) return 2;
     if (stage >= STAGE_TRAP_FOUND) return 1;
     return 0;
@@ -524,10 +546,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function removeFireWarrior(player) {
-    const scene = fireWarriorScenes.get(player);
-    scene?.task?.stop();
-    scene?.cancel?.();
-    fireWarriorScenes.delete(player);
+    endFireWarriorScene(player, fireWarriorScenes.get(player));
     const npc = fireWarriorByPlayer.get(player);
     if (!npc) return;
     fireWarriorByPlayer.delete(player);
@@ -575,16 +594,90 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (quest.getStage(player) >= STAGE_STARTED) return;
     quest.setStage(player, STAGE_STARTED);
     player.sendMessage(questStartMessage(player, PAGE));
-    if (!held(player, PENDANT_OF_LUCIEN_ITEM_ID)) player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
+    if (!ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
+  }
+
+  /** The chat heads the recordings show, by speaker and words (docs/quests/temple-of-ikov/README.md, "Chat heads"). */
+  const CHATHEADS = require("../data/temple-of-ikov-chatheads.json");
+
+  function setRecordedHead(event) {
+    const { playing: talk, step, definition } = event;
+    if (talk?.page !== PAGE || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    event.expression = CHATHEADS[speaker]?.[step.player ?? step.npc ?? step.text] ?? event.expression;
+  }
+
+  // A line, menu or box still on screen after its player was moved away, died or began a teleport goes on to nothing: no
+  // stage, item, fight, scroll or next line. A walk closes the chat by itself. Ours: no public recording continues one.
+  const QUEST_NPC_IDS = new Set([...LUCIEN_NPC_IDS, ...GUARDIAN_NPC_IDS, WINELDA_NPC_ID, FIRE_WARRIOR_NPC_ID]);
+  const QUEST_PAGES = new Set([PAGE, GUARDIAN_PAGE, LUCIEN_PAGE]);
+  /** Steps of the two scenes spoken overhead, which nobody continues and which check their player themselves. */
+  const SCENE_STEP_IDS = new Set([TAKE_STAFF_ACTION_ID, FIRE_WARRIOR_KNOCKBACK_STEP_ID]);
+
+  /** The tile each player's talk began on, for its menus, whose events don't say. */
+  const talkTiles = new WeakMap();
+
+  const isAway = (player) => !player.isRegistered() || player.getHitpoints() <= 0 || player.isDyingReturn() || player.isTeleportingReturn();
+  /** Lucien is out of the world as his defeat's line can be continued: that talk is held to its own tile alone. */
+  function lostItsPlayer(event) {
+    const { player } = event, defeat = lucienDefeats.get(player);
+    if (isAway(player)) return true;
+    if (!defeat || defeat.npc !== event.npc) return !stillThere(player, placeOf(event));
+    return player.getTeleportSerial() !== defeat.teleportSerial || !stillThere(player, { from: event.startedOn });
+  }
+  const isQuestTalk = (event) => QUEST_NPC_IDS.has(event.npcId) && QUEST_PAGES.has(event.playing?.page)
+    && event.step?.presentation !== "overhead" && !SCENE_STEP_IDS.has(event.stepId);
+
+  /**
+   * A chat that is not `owner`'s, whatever its kind: a dialogue, or a lone message box (229), menu (219) or item box (193).
+   * Without an `owner`, any chat. A scene of ours whose player has one stops there and leaves it be.
+   */
+  function hasOtherChat(player, owner) {
+    const manager = player.getDialogueManager(), sender = player.getPacketSender();
+    return (manager.isActive() && (!owner || manager.getOwner() !== owner))
+      || (sender.getChatboxGroupId() >= 0 && (!owner || sender.getChatboxOwner() !== owner));
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** The last of the line handlers: what they set to happen as the line shows or is continued waits for the check. */
+  function holdLine(event) {
+    if (!isQuestTalk(event)) return;
+    talkTiles.set(event.player, event.startedOn);
+    const { before, after } = event;
+    if (before) event.before = () => (lostItsPlayer(event) ? endTalk(event.player) : before());
+    else if (lostItsPlayer(event)) event.before = () => endTalk(event.player); // reached from a box
+    event.after = () => (lostItsPlayer(event) ? endTalk(event.player) : after?.());
+  }
+
+  /** An option picked or a step reached: true when the talk ends there. */
+  function endsStaleTalk(event) {
+    if (!isQuestTalk(event)) return false;
+    talkTiles.set(event.player, event.startedOn);
+    if (!lostItsPlayer(event)) return false;
+    event.handled = true;
+    event.end = true;
+    return true;
+  }
+
+  /** A menu reached from a box. */
+  function holdMenu(event) {
+    const { player, npc } = event;
+    if (isQuestTalk(event) && lostItsPlayer({ player, npc, startedOn: talkTiles.get(player) })) event.handled = true;
   }
 
   /** Agreeing to help the Guardians hands over the Armadyl pendant (9p_LQ7). */
   function handleDialogueLine(event) {
+    setRecordedHead(event);
     const baseId = event.npc?.getId?.();
-    if ((baseId === INN_LUCIEN_BASE_ID || baseId === HOUSE_LUCIEN_BASE_ID) && event.step?.type === "line"
-      && event.step.speaker === "Lucien") {
+    if ((baseId === INN_LUCIEN_BASE_ID || baseId === HOUSE_LUCIEN_BASE_ID)
+      && ((event.step?.type === "line" && event.step.speaker === "Lucien") || event.step?.npc !== undefined)) {
       // Live heads Lucien's lines with the world NPC's own id (ikov_lucien1/ikov_lucien2).
       event.speakerId = baseId;
+      event.speakerName = "Lucien"; // the base NPCs have no name of their own
       if (baseId === INN_LUCIEN_BASE_ID && event.text.startsWith(START_LINE_PREFIX)
         && quest.getStage(event.player) < STAGE_STARTED) {
         const { player } = event;
@@ -613,13 +706,20 @@ module.exports = function registerTempleOfIkovQuest(api) {
       // Live (ticks 1356-1360): his second line a tick after the first, the knock-back 3 ticks after that.
       event.overheadTicks = blast ? FIRE_WARRIOR_KNOCKBACK_TICKS : 1;
       event.before = () => {
-        if (scene && !currentFireWarriorScene(event.player, scene)) finishFireWarriorScene(event.player, scene);
+        if (scene && !currentFireWarriorScene(event.player, scene)) endFireWarriorScene(event.player, scene);
         else if (scene && blast) playFireWarriorBlast(event.player, scene.npc);
         else if (scene) fireWarriorCameraAt(event.player, FIRE_WARRIOR_TILE, WINELDA_CAMERA_PAN);
       };
       return;
     }
     if (!GUARDIAN_NPC_IDS.has(event.npcId)) return;
+    if (event.step?.presentation === "overhead"
+      && event.pages?.some(page => page.page === PAGE && page.variants?.includes(STAFF_CHALLENGE_VARIANT))) {
+      // rsprox.com 20d69018 t1607-1608, 7746f46d t2786-2787: the Guardian turns on the player a tick after the words.
+      event.overheadTicks = 1;
+      staffChallenges.set(event.player, event.player.getTeleportSerial());
+      return;
+    }
     // Wiki (Armadyl pendant): a guardian gives another to a player helping them; the transcript's
     // lost-pendant branch shows no hand-over, so this reuses the recorded wording (Ours, as a game message).
     if (event.text === LOST_ARMADYL_PENDANT_LINE && event.step?.player === LOST_ARMADYL_PENDANT_LINE) {
@@ -683,19 +783,19 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
   }
 
-  /** Only the root hand-in was recorded; her repeat teleport plays the same scene. */
+  /** Only the root hand-in is in a public recording; her repeat teleport plays the same scene. */
   function playWineldaTeleport(player, winelda) {
     const { Graphic } = api.core;
     const from = player.getLocation().clone(), to = constructLocation(WINELDA_LANDING_TILE);
     const puff = (at) => player.getPacketSender().sendGlobalGraphic(new Graphic(SMOKEPUFF_SPOTANIM), at);
     const lookAt = (tile, motion) => player.getPacketSender()
-      .sendCameraLookAt(tile.x, tile.y, WINELDA_CAMERA_AT.height, motion);
+      .sendCameraLookAt(tile.x, tile.y, WINELDA_CAMERA_LOOK_HEIGHT, motion);
     ObstacleRunner.run({ player }, [
       { run: () => {
         winelda?.performGraphic(Graphic.atHeight(WINELDA_CAST_SPOTANIM, WINELDA_CAST_HEIGHT));
         player.getPacketSender().sendCameraMoveTo(WINELDA_CAMERA_FROM.x, WINELDA_CAMERA_FROM.y,
           WINELDA_CAMERA_FROM.height, WINELDA_CAMERA_CUT);
-        lookAt(WINELDA_CAMERA_AT, WINELDA_CAMERA_CUT);
+        lookAt(from, WINELDA_CAMERA_CUT);
       } },
       { wait: 1 },
       { anim: SMOKEPUFF_DISAPPEAR_ANIM },
@@ -713,12 +813,20 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function handleAction(event) {
+    if (endsStaleTalk(event)) return;
     const { player, npcId, stepId } = event;
     // Wiki transcript: "Lucien has given you another pendant!" as an item box; it drops to the floor
-    // when the inventory is full. Not recorded.
+    // when the inventory is full. No public recording.
     if (stepId === LOST_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
       if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)
         || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
+      giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
+      event.box = { items: [PENDANT_OF_LUCIEN_ITEM_ID] };
+      return;
+    }
+    // The same after the quest, for a player who sided with him (Wiki, Transcript:Lucien). No public recording.
+    if (stepId === ANOTHER_LUCIEN_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      if (!quest.isComplete(player) || !staysAtHisHouse(player) || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
       giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
       event.box = { items: [PENDANT_OF_LUCIEN_ITEM_ID] };
       return;
@@ -767,7 +875,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
       if (here.getX() !== FIRE_WARRIOR_DOOR_TILE.x || here.getY() > FIRE_WARRIOR_DOOR_TILE.y) return;
       const destination = here.transform(0, -1);
       if (!api.core.RegionManager.canMovestart(here, destination, player.getSize(), player.getSize(), null)) return;
-      scene.task?.stop(); // the exact retreat now owns terminal scene cleanup
       const stumble = api.core.CacheDefinitions.getSeqId("human_stumble_back") ?? -1;
       // Direction 0 is the recorded angle 1024: he stumbles back south still facing the door.
       const force = new api.core.ForceMovement(here.clone(), new api.core.Location(0, -1, 0), 30, 56, 0, stumble);
@@ -776,15 +883,20 @@ module.exports = function registerTempleOfIkovQuest(api) {
       const task = new (class extends api.core.ForceMovementTask {
         execute() {
           if (!currentFireWarriorScene(player, scene) || player.getForceMovement() !== force) {
-            finishFireWarriorScene(player, scene);
+            this.stop();
             return;
           }
+          scene.knockedBack = true;
           super.execute();
-          if (player.getLocation().equals(destination)) announcedFireWarriors.add(scene.npc);
-          finishFireWarriorScene(player, scene);
+          scene.teleportSerial = player.getTeleportSerial(); // the landing's own move
+          announcedFireWarriors.add(scene.npc);
+        }
+        stop() {
+          super.stop();
+          if (!scene.knockedBack) endFireWarriorScene(player, scene); // cut short
         }
       })(player, 1, force);
-      scene.task = task;
+      scene.knockback = task;
       api.getTaskManager().submit(task);
       return;
     }
@@ -801,12 +913,20 @@ module.exports = function registerTempleOfIkovQuest(api) {
       return;
     }
     if (GUARDIAN_NPC_IDS.has(npcId) && GUARDIAN_ATTACK_STEP_IDS.has(stepId)) {
-      const npc = event.npc;
-      if (quest.getStage(player) < STAGE_STARTED || !player.isRegistered() || !npc?.isRegistered()
+      const npc = event.npc, overStaff = stepId === TAKE_STAFF_ACTION_ID;
+      if (quest.getStage(player) < STAGE_STARTED || !player.isRegistered() || player.getHitpoints() <= 0 || !npc?.isRegistered()
         || api.core.World.getNpcs().get(npc.getIndex()) !== npc || npc.getId() !== npcId
         || (npc.getOwner() != null && npc.getOwner() !== player)
         || npc.getPrivateArea() !== player.getPrivateArea()
-        || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
+        || npc.getLocation().getZ() !== player.getLocation().getZ()
+        || (overStaff && (staffChallenges.get(player) !== player.getTeleportSerial()
+          || player.getPacketSender().getChatboxGroupId() >= 0))) {
+        if (!overStaff) return;
+        // His words are overhead: a box on screen is another's. The talk stops here, and the box stays.
+        event.handled = true;
+        player.getDialogueManager().reset();
+        return;
+      }
       event.handled = true;
       event.end = true;
       player.getPacketSender().sendInterfaceRemoval();
@@ -853,10 +973,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
       }
       // Continuing Lucien's defeat line before the scripted completion completes it there.
       event.handled = true;
-      if (lucienDefeats.has(player)) {
-        lucienDefeats.delete(player);
-        completeByDefeat(player);
-      }
+      const defeat = lucienDefeats.get(player);
+      if (!defeat) return;
+      if (hasOtherChat(player, defeat.owner)) { defeat.task.stop(); return; }
+      lucienDefeats.delete(player);
+      completeByDefeat(player);
     }
   }
 
@@ -880,7 +1001,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     let reason;
     if (source === "telegrab") reason = "The staff cannot be telekinetically grabbed."; // Our refusal wording; Wiki rule.
     else if (quest.isComplete(player)) reason = "You have completed the quest of the Temple of Ikov.";
-    else if (ownsQuestItem(player, STAFF_OF_ARMADYL_ITEM_ID)) reason = "I already have the staff.";
+    // One they dropped themselves counts against the staff on the table, not against picking it up again.
+    else if (ownsAnywhere(api, player, STAFF_OF_ARMADYL_ITEM_ID, { ground: isWorldStaff(groundItem) })) reason = "I already have the staff.";
     else if (isWorldStaff(groundItem) && sideOf(player) === SIDE_GUARDIANS) {
       reason = "You decide not to steal the staff as you have agreed to help the Guardians.";
     } else if (isWorldStaff(groundItem) && quest.getStage(player) < STAGE_STARTED) {
@@ -896,6 +1018,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (refuseStaff(player, groundItem, "pickup")) { event.handled = true; return; }
     if (hasDefeatedGuardian(player)) return; // Continue through the ordinary physical transfer.
     event.handled = true;
+    if (hasOtherChat(player)) return; // opened on the way here: the staff waits for another click
     if (player.getInventory().getAddableAmount(groundItem.getItem()) < 1) {
       player.getInventory().full(); return;
     }
@@ -960,10 +1083,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || npc.getLocation().getZ() !== killer.getLocation().getZ()
       || quest.getStage(killer) < STAGE_STARTED) return;
     // The actual dying NPC may have zero HP; identity, not positive NPC HP, owns this credit.
-    const scene = fireWarriorScenes.get(killer);
-    scene?.task?.stop();
-    scene?.cancel?.();
-    fireWarriorScenes.delete(killer);
+    endFireWarriorScene(killer, fireWarriorScenes.get(killer));
     fireWarriorByPlayer.delete(killer);
     if (quest.getStage(killer) < STAGE_FIRE_WARRIOR_KILLED) quest.setStage(killer, STAGE_FIRE_WARRIOR_KILLED);
   }
@@ -973,11 +1093,14 @@ module.exports = function registerTempleOfIkovQuest(api) {
    * no death animation; a tick later his line opens without its continue, two ticks after that he
    * vanishes in smoke (human_smokepuff_tele_disappear, smokepuff sound), he is gone at +7 as the
    * line gains its continue, and the quest completes at +9 whether or not it was continued.
+   * Ours (no public recording): another chat opened meanwhile ends it there and stays, and he can be beaten again. One
+   * already up as he falls (a level-up from that hit) is no part of it: his line takes its place, as any talk does.
    */
   const LUCIEN_DEFEAT_LINE = "You have defeated me for now! I shall reappear in the North!";
   const LUCIEN_DEFEAT_LINE_HOLD_TICKS = 6;
   const LUCIEN_SMOKE_TICKS = 3;
   const LUCIEN_COMPLETE_TICKS = 9;
+  const LEVEL_UP_GROUP = 233; // levelup_display
   const lucienDefeats = new WeakMap();
 
   function lucienDefeatable(player) {
@@ -992,18 +1115,35 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!lucienDefeatable(killer) || lucienDefeats.has(killer)) return;
     // His defeat is played from here: gone at +7 as captured, even if he was walking (NPCDeathTask).
     event.animateAtOnce = true;
-    const defeat = {};
+    const defeat = { npc, teleportSerial: killer.getTeleportSerial(), owner: null, task: null };
     lucienDefeats.set(killer, defeat);
+    const manager = killer.getDialogueManager(), sender = killer.getPacketSender();
+    const opened = sender.getInterruptibleInterfaceOpens();
+    // Before his line only a chat opened since he fell counts, and not the next of that hit's level-ups.
+    const interrupted = () => hasOtherChat(killer, defeat.owner) && (defeat.owner !== null
+      || (sender.getInterruptibleInterfaceOpens() !== opened && !sender.isChatboxInterface(LEVEL_UP_GROUP)));
     let ticks = 0;
-    const task = new api.core.Task(1, killer, false);
+    const task = defeat.task = new api.core.Task(1, killer, false), stop = task.stop.bind(task);
+    // Cut short (the player dead, moved away, teleporting, in another chat or with their tasks cancelled): his own line closes, and he can be beaten again.
+    task.stop = () => {
+      stop();
+      if (lucienDefeats.get(killer) !== defeat) return;
+      lucienDefeats.delete(killer);
+      if (!defeat.owner) return;
+      sender.closeChatboxFor(defeat.owner);
+      if (manager.getOwner() === defeat.owner) manager.reset();
+    };
     task.execute = () => {
       ticks++;
-      if (lucienDefeats.get(killer) !== defeat || !lucienDefeatable(killer)) {
-        if (lucienDefeats.get(killer) === defeat) lucienDefeats.delete(killer);
+      if (lucienDefeats.get(killer) !== defeat || !lucienDefeatable(killer) || isAway(killer)
+        || killer.getTeleportSerial() !== defeat.teleportSerial || interrupted()) {
         task.stop();
         return;
       }
-      if (ticks === 1) startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien", undefined, npc);
+      if (ticks === 1) {
+        startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien", undefined, npc, { scoped: true });
+        defeat.owner = manager.getOwner() ?? {};
+      }
       if (ticks === LUCIEN_SMOKE_TICKS && npc.isRegistered()) {
         // Capture tick 3167: the animation, a smokepuff map_anim on his tile and an area sound (range 10) everyone
         // near him gets; he is a world NPC, so bystanders see and hear it too.
@@ -1076,7 +1216,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const { attacker, target, method } = event;
     // He answers no attack while his door scene plays (the user's rev 243 capture ticks 1353-1364).
     if (attacker?.isNpc?.() && attacker.getId?.() === FIRE_WARRIOR_NPC_ID && target?.isPlayer?.()
-      && fireWarriorScenes.get(target)?.npc === attacker) {
+      && fireWarriorScenes.get(target)?.npc === attacker && !fireWarriorScenes.get(target).knockedBack) {
       event.allow = false;
       return;
     }
@@ -1160,6 +1300,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
         || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
       event.handled = true;
       lucienConversations.delete(player);
+      if (quest.isComplete(player)) {
+        if (!staysAtHisHouse(player)) return; // hidden from them by now
+        startTranscript(api, player, npcId, LUCIEN_PAGE, LUCIEN_AFTER_HELPING_VARIANT, undefined, npc);
+        return;
+      }
       // Wiki (Pendant of Lucien): once he has moved to his house he gives another pendant to a player still on
       // his errand. The transcript has the exchange only at the inn, so its lost-pendant branch plays here.
       if (lostLucienPendantAtHouse(player)) {
@@ -1261,34 +1406,34 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   function matchingFireWarriorScene(player, scene) {
     const npc = scene.npc;
-    return fireWarriorScenes.get(player) === scene && fireWarriorByPlayer.get(player) === npc
+    return fireWarriorScenes.get(player) === scene && fireWarriorByPlayer.get(player) === (npc ?? undefined)
       && player.isRegistered() && player.getHitpoints() > 0 && !defeatedFireWarrior(player)
       && quest.getStage(player) >= STAGE_STARTED && player.getPrivateArea() === null
       && player.getArea() === scene.area && player.getTeleportSerial() === scene.teleportSerial
-      && player.getLocation().equals(scene.start) && npc.getOwner() === player && npc.isOwnerOnly()
-      && npc.getHitpoints() > 0
-      && npc.getPrivateArea() === null && npc.getLocation().getZ() === scene.start.getZ();
+      && player.getLocation().equals(scene.start) && (!npc || (npc.getOwner() === player && npc.isOwnerOnly()
+        && npc.getHitpoints() > 0
+        && npc.getPrivateArea() === null && npc.getLocation().getZ() === scene.start.getZ()));
   }
 
   function currentFireWarriorScene(player, scene) {
     const npc = scene.npc;
-    return matchingFireWarriorScene(player, scene) && npc.isRegistered()
+    return matchingFireWarriorScene(player, scene) && npc?.isRegistered()
       && api.core.World.getNpcs().get(npc.getIndex()) === npc && npc.isVisible()
       && player.getLocalNpcs().includes(npc);
   }
 
-  function finishFireWarriorScene(player, scene) {
-    if (fireWarriorScenes.get(player) !== scene) return;
-    fireWarriorScenes.delete(player);
+  /**
+   * The one way a scene ends, whatever ends it: its tasks and its talk stop and the player has their camera back, at once.
+   * After the knock-back the scene's own task calls it when live gives the camera back.
+   */
+  function endFireWarriorScene(player, scene) {
+    if (!scene || scene.over) return;
+    scene.over = true;
+    if (fireWarriorScenes.get(player) === scene) fireWarriorScenes.delete(player);
     scene.task?.stop();
+    scene.knockback?.stop();
     scene.cancel?.(); // exact scoped owner, preserving a replacement dialogue
-    if (!scene.camera) return;
-    // After the knock-back as live has it; at once when the scene ends any other way.
-    const knockedBack = player.isRegistered() && player.getLocation().getY() === FIRE_WARRIOR_DOOR_TILE.y - 1;
-    if (!knockedBack) { player.getPacketSender().sendCameraReset(); return; }
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, FIRE_WARRIOR_CAMERA_RESET_TICKS, () => {
-      if (player.isRegistered() && !fireWarriorScenes.has(player)) player.getPacketSender().sendCameraReset();
-    }));
+    if (scene.camera && player.isRegistered()) player.getPacketSender().sendCameraReset();
   }
 
   function fireWarriorCameraAt(player, tile, motion) {
@@ -1303,7 +1448,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function playFireWarriorArrival(player, npc) {
-    fireWarriorTileEffect(player, "smokepuff", npc.getLocation(), SMOKEPUFF_SOUND);
     const appear = api.core.CacheDefinitions.getSeqId("human_smokepuff_tele_appear");
     if (appear != null) npc.performAnimation(new api.core.Animation(appear));
     const at = npc.getLocation();
@@ -1323,10 +1467,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (travel != null) sender.sendProjectile(from, door, 0, 130, travel, 31, 31, null, 76, 32, 128);
     fireWarriorTileEffect(player, "fireblast_impact", door, FIREBLAST_HIT_SOUND,
       { height: 124, delay: 130, soundDelay: 124, soundTile: player.getLocation() });
-    const scene = fireWarriorScenes.get(player);
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
-      if (fireWarriorScenes.get(player) === scene && scene?.camera) fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_PAN);
-    }));
+    fireWarriorScenes.get(player).turnToDoor = true; // the camera, on the scene's next tick
   }
 
   function beginFireWarriorEncounter(event) {
@@ -1342,15 +1483,17 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (quest.getStage(player) < STAGE_STARTED || defeatedFireWarrior(player)
       || !player.isRegistered() || player.getHitpoints() <= 0 || player.getPrivateArea()) return;
     if (fireWarriorScenes.has(player)) return;
-    const fresh = !fireWarriorByPlayer.has(player);
-    const npc = ensureFireWarrior(player);
-    if (!npc || announcedFireWarriors.has(npc)) return;
+    const npc = fireWarriorByPlayer.get(player) ?? null;
+    if (npc && announcedFireWarriors.has(npc)) return;
+    if (hasOtherChat(player)) return; // opened on the way here: the door waits for another click
     const scene = { npc, start: player.getLocation().clone(), area: player.getArea(),
       teleportSerial: player.getTeleportSerial(), task: null, played: false,
-      hold: fresh ? FIRE_WARRIOR_APPEAR_HOLD_TICKS : 0 };
+      over: false, camera: false, turnToDoor: false, knockback: null, knockedBack: false, resetIn: FIRE_WARRIOR_CAMERA_RESET_TICKS,
+      hold: !npc ? FIRE_WARRIOR_APPEAR_HOLD_TICKS : 0 };
     fireWarriorScenes.set(player, scene);
     // Only a fresh spawn arrives in smoke; one still standing from an interrupted scene just speaks again.
-    if (fresh) playFireWarriorArrival(player, npc);
+    // Live has the smoke and the camera first and him the next tick (rsprox.com 20d69018 t920-921, 7746f46d t2037-2038).
+    if (!npc) fireWarriorTileEffect(player, "smokepuff", constructLocation(FIRE_WARRIOR_TILE), SMOKEPUFF_SOUND);
     const sender = player.getPacketSender();
     sender.sendCameraMoveTo(FIRE_WARRIOR_CAMERA_FROM.x, FIRE_WARRIOR_CAMERA_FROM.y, FIRE_WARRIOR_CAMERA_FROM.height, WINELDA_CAMERA_CUT);
     fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_CUT);
@@ -1360,32 +1503,50 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const task = new (class extends api.core.Task {
       constructor() { super(1, player); }
       execute() {
-        if (!matchingFireWarriorScene(player, scene)) { finishFireWarriorScene(player, scene); return; }
+        if (scene.knockedBack) {
+          // They may walk by now. Only a death, a teleport or another chat brings the camera back before its time.
+          if (--scene.resetIn <= 0 || player.getHitpoints() <= 0 || hasOtherChat(player, scene.dialogueOwner)
+            || player.getTeleportSerial() !== scene.teleportSerial) endFireWarriorScene(player, scene);
+          return;
+        }
+        // Another chat, of any kind, ends the scene and stays: before his first line, over it or after it.
+        if (!matchingFireWarriorScene(player, scene) || hasOtherChat(player, scene.dialogueOwner)) {
+          endFireWarriorScene(player, scene);
+          return;
+        }
+        if (!scene.npc) {
+          scene.npc = ensureFireWarrior(player);
+          if (scene.npc) playFireWarriorArrival(player, scene.npc);
+          else endFireWarriorScene(player, scene);
+          return;
+        }
         if (scene.played) {
           if (!currentFireWarriorScene(player, scene)
-            || player.getDialogueManager().getOwner() !== scene.dialogueOwner) finishFireWarriorScene(player, scene);
+            || (!scene.knockback && player.getDialogueManager().getOwner() !== scene.dialogueOwner)) {
+            endFireWarriorScene(player, scene);
+          } else if (scene.turnToDoor) {
+            scene.turnToDoor = false;
+            fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_PAN);
+          }
           return;
         }
         if (!currentFireWarriorScene(player, scene)) {
-          if (--left <= 0) finishFireWarriorScene(player, scene);
+          if (--left <= 0) endFireWarriorScene(player, scene);
           return;
         }
         if (scene.hold > 0) { scene.hold--; return; } // his first line 2 ticks after he appears
-        const request = { player, npc, npcId: FIRE_WARRIOR_NPC_ID,
+        const request = { player, npc: scene.npc, npcId: FIRE_WARRIOR_NPC_ID,
           variant: { page: PAGE, variant: "inside-the-dungeon-opening-door-in-the-fire-warrior-room" },
           exact: true, handled: false };
         scene.played = true;
         api.emitCustomEvent("npc-dialogue:start", request);
         scene.cancel = request.cancel;
         scene.dialogueOwner = player.getDialogueManager().getOwner();
-        if (!request.handled || !scene.dialogueOwner) finishFireWarriorScene(player, scene);
+        if (!request.handled || !scene.dialogueOwner) endFireWarriorScene(player, scene);
       }
       stop() {
-        if (!scene.played && fireWarriorScenes.get(player) === scene) {
-          fireWarriorScenes.delete(player);
-          if (scene.camera) player.getPacketSender().sendCameraReset();
-        }
         super.stop();
+        endFireWarriorScene(player, scene);
       }
     })();
     scene.task = task;
@@ -1433,8 +1594,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || !sameTile(event.object?.getLocation(), BOOTS_STAIRS_DOWN_TILE)) return;
     if (require("../../world/Darkness.plugin.js").hasLightSource(event.player)) return;
     event.handled = true;
-    // Wiki transcript (going downstairs without a light source); not recorded.
-    event.player.sendMessage("It's a bit dark down here! You decide not to venture far.");
+    // Wiki transcript (going downstairs without a light source), a box there; no public recording.
+    api.core.StatementDialogue.send(event.player, "It's a bit dark down here! You decide not to venture far.");
   }
 
   function removeBracket(player) {
@@ -1468,11 +1629,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!player.isRegistered() || bracketByPlayer.has(player) || ObstacleRunner.isBusy(player) || !held(player, itemId)
       || api.core.MapObjects.getPrivateArea(player, objectId, object.getLocation()) !== object) return;
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
+    const from = tileOf(player);
     const chain = new DialogueChainBuilder();
     chain.add(new StatementDialogue(0, "You fit the lever into the bracket."));
     chain.add(new ActionDialogue(1, { execute: () => {
       player.getPacketSender().sendInterfaceRemoval();
-      if (!player.isRegistered() || bracketByPlayer.has(player) || !held(player, itemId)) return;
+      if (isAway(player) || !stillThere(player, { from }) || bracketByPlayer.has(player) || !held(player, itemId)) return;
       if (!api.core.ObjectManager.hideMapObjectFor(player, LEVER_BRACKET_ID, object.getLocation())) return;
       player.getInventory().deleteNumber(itemId, 1);
       showBracket(player, object, FITTED_LEVER_ID);
@@ -1505,7 +1667,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
       { wait: 1 }, { sound: LOCKED_SOUND },
       { wait: 1 }, { sound: LOCKED_SOUND },
       { wait: 1 },
-      { run: () => { if (player.isRegistered()) api.core.StatementDialogue.send(player, LEVER_PULL_TEXT); } },
+      { run: () => {
+        if (!player.isRegistered()) return;
+        if (hasOtherChat(player)) player.sendMessage(LEVER_PULL_TEXT); // the box would close it
+        else api.core.StatementDialogue.send(player, LEVER_PULL_TEXT);
+      } },
     ], { keepAnimation: true });
   }
 
@@ -1632,8 +1798,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || (location.y !== 9803 && location.y !== 9802) || location.z !== 0) return;
     if (quest.isComplete(player) || player.getAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE) === 1) return;
     event.handled = true;
-    // Wiki transcript (opening the south gate while it's still locked); not recorded.
-    player.sendMessage("The door won't open!");
+    // Wiki transcript (opening the south gate while it's still locked), a box there; no public recording.
+    api.core.StatementDialogue.send(player, "The door won't open!");
   }
 
   function handleObjectInteraction(event) {
@@ -1666,7 +1832,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function handleStageChanged({ player, key }) {
-    if (key === "temple_of_ikov") showLucien(player);
+    if (key === "temple_of_ikov" || key === "while_guthix_sleeps") showLucien(player);
   }
 
   // This slice covers the guide's negative displayed-weight region only.
@@ -1926,13 +2092,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
   }
 
-  const PAGE = "Temple of Ikov";
-
   quest = registerQuest(api, {
     combatNpcIds: () => [FIRE_WARRIOR_NPC_ID],
     key: "temple_of_ikov",
     name: "Temple of Ikov",
     varpId: VARP_TEMPLE_OF_IKOV,
+    varpValue: (stage, player) => stage >= STAGE_COMPLETE && sideOf(player) === SIDE_LUCIEN ? VARP_COMPLETE_FOR_LUCIEN : stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
@@ -1940,8 +2105,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
       { skillId: Skill.RANGED.getIndex(), amount: 10500, label: "Ranged" },
       { skillId: Skill.FLETCHING.getIndex(), amount: 8000, label: "Fletching" },
     ],
-    // The user's capture tick 3173: a yew longbow, and only these three lines.
+    // The user's capture tick 3173 and rsprox.com fd848627 tick 3143: a yew longbow, and only these three lines.
     scrollItemId: ItemIdentifiers.YEW_LONGBOW,
+    scrollItemZoom: SCROLL_LONGBOW_ZOOM,
+    scrollItemPosition: SCROLL_LONGBOW_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -1959,6 +2127,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", holdLine);
+  api.onCustomEvent("npc-dialogue:choice", endsStaleTalk);
+  api.onCustomEvent("npc-dialogue:menu", holdMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction(handleNpcInteraction);
   api.onCustomEvent("ladders:climb", guardBootsStairs);

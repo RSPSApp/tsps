@@ -27,10 +27,10 @@ module.exports = function createTableRoom(api, course, ids) {
   const LINE_GAP = 5;
   const CLOSE_AT = 18;
   const DIM_AT = 38;
-  const REVEAL_AFTER_DIM = 5;
-  const FADE_IN_AFTER_REVEAL = 3;
+  const REVEAL_AT = 43;
+  const FADE_IN_AT = 46;
 
-  /** Player -> { answer, revealed, talking } for the room. */
+  /** Player -> { answer, revealed, dark, clock, held, steps } for the room: `clock` counts the show's ticks, `held` owns its line. */
   const attempts = new WeakMap();
 
   function layoutAnswer(layout) {
@@ -41,45 +41,61 @@ module.exports = function createTableRoom(api, course, ids) {
 
   function enter(player) {
     const layout = 1 + Math.floor((ids.random ?? Math.random)() * STATUES);
-    const attempt = { answer: layoutAnswer(layout), revealed: false, talking: false };
+    const attempt = { answer: layoutAnswer(layout), revealed: false, dark: false, clock: 0, held: null, steps: [] };
     attempts.set(player, attempt);
     player.getPacketSender().sendVarbit(LAYOUT_VARBIT, layout).sendVarbit(LAYOUT_COPY_VARBIT, layout);
-    const intro = course.lines(course.variant(V_ENTER));
-    intro.forEach((line, index) => {
-      const show = () => {
-        if (attempts.get(player) === attempt && !attempt.talking) course.heldLine(player, NPC, line.text);
-      };
-      if (index === 0) show();
-      else course.later(player, index * LINE_GAP, show);
-    });
-    course.later(player, CLOSE_AT, () => {
-      if (!attempt.talking) course.closeChat(player);
-    });
-    course.later(player, DIM_AT, () => dim(player, attempt));
+    const [dimLine, touchLine] = course.lines(course.variant(V_AFTER));
+    const line = (text) => () => { attempt.held = course.talks.hold(player, NPC, text); };
+    attempt.steps = [
+      ...course.lines(course.variant(V_ENTER)).map(({ text }, index) => ({ at: index * LINE_GAP, run: line(text) })),
+      { at: CLOSE_AT, run: () => course.talks.release(player) },
+      { at: DIM_AT, run: () => {
+        line(dimLine.text)();
+        attempt.dark = true;
+        course.fade(player, true);
+      } },
+      { at: REVEAL_AT, run: () => {
+        attempt.revealed = true;
+        player.getPacketSender().sendVarbit(LAYOUT_VARBIT, 0);
+        line(touchLine.text)();
+      } },
+      { at: FADE_IN_AT, run: () => {
+        attempt.dark = false;
+        course.fade(player, false);
+        course.talks.afterChat(player, attempt.held, () => {
+          if (attempts.get(player) === attempt && !attempt.dark) course.closeFade(player);
+        });
+      } },
+      // A click on the fade in's own tick still does nothing; from the next on it closes the line (rsprox.com
+      // e20a6aa58be74c75b22794ea12089252 t4642-4643).
+      { at: FADE_IN_AT + 1, run: () => course.talks.letGo(player) },
+    ];
+    show(player, attempt);
   }
 
-  function dim(player, attempt) {
+  /**
+   * One tick of the show. A step that is due waits while any chatbox but the show's own line is up: a talk with her (the Wiki)
+   * or, ours, anything else.
+   */
+  function show(player, attempt) {
     if (attempts.get(player) !== attempt || !course.inRoom(player, ROOM)) return;
-    if (attempt.talking) {
-      course.whenChatClear(player, () => dim(player, attempt));
-      return;
+    const [step] = attempt.steps;
+    if (attempt.clock < step.at) attempt.clock++;
+    if (attempt.clock >= step.at && ownChat(player, attempt)) {
+      attempt.steps.shift();
+      step.run();
     }
-    const [dimLine, touchLine] = course.lines(course.variant(V_AFTER));
-    course.heldLine(player, NPC, dimLine.text);
-    course.fade(player, true);
-    course.later(player, REVEAL_AFTER_DIM, () => {
-      if (attempts.get(player) !== attempt) return;
-      attempt.revealed = true;
-      player.getPacketSender().sendVarbit(LAYOUT_VARBIT, 0);
-      course.heldLine(player, NPC, touchLine.text);
-      course.later(player, FADE_IN_AFTER_REVEAL, () => {
-        course.fade(player, false);
-        course.whenChatClear(player, () => course.closeFade(player));
-      });
-    });
+    if (attempt.steps.length) course.laterInside(player, 1, () => show(player, attempt));
+  }
+
+  /** Whether nothing is up but the show's own held line. */
+  function ownChat(player, attempt) {
+    const sender = player.getPacketSender();
+    return sender.getChatboxGroupId() < 0 || sender.getChatboxOwner() === attempt.held;
   }
 
   function clear(player) {
+    if (attempts.get(player)?.dark) course.closeFade(player);
     attempts.delete(player);
   }
 
@@ -100,16 +116,13 @@ module.exports = function createTableRoom(api, course, ids) {
   function talk(event) {
     const { player } = event;
     const attempt = attempts.get(player);
-    if (!course.inRoom(player, ROOM) || !attempt) return false;
+    if (!course.inRoom(player, ROOM) || !attempt) return course.refuse(event);
     if (course.isPassed(player, ROOM)) {
       course.say(player, [{ npc: NPC, text: AFTER_PASS }]);
       return true;
     }
     const talkLines = course.lines(course.variant(V_TALK));
-    attempt.talking = true;
-    course.say(player, talkLines.map((line) => (line.player ? { player: line.player } : { npc: NPC, text: line.text })),
-      () => { attempt.talking = false; });
-    course.whenChatClear(player, () => { attempt.talking = false; });
+    course.say(player, talkLines.map((line) => (line.player ? { player: line.player } : { npc: NPC, text: line.text })));
     return true;
   }
 

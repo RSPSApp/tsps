@@ -95,9 +95,12 @@ the ground, and leagues recordings 1098, 1108, 1718, 1788, 1843 and 1846 for the
   used to come with the fire, so the player stood idle on the log for a tick first.
 - **Blocked tile:** "You can't light a fire here." (game message), seen in recording 1035
   and once on each of the yew, willow, maple and magic log sheets.
-- Not done: an Ironman lighting another player's dropped log gets "You're an Ironman, so
-  you can't take items that other players have dropped." in one recording (1613, rev 225);
-  tsps lights it.
+- **Another player's logs:** an Ironman gets "You're an Ironman, so you can't take items that
+  other players have dropped." for "Light" and for a tinderbox on them, as for "Take" (recording
+  1613, rev 225, normal members' world, ticks 265 to 283). Ours: a Group Ironman may light a group
+  mate's, whose drops they may take; "Light" burns the logs clicked and a log from the inventory
+  burns itself, also when other players' logs lie there; a tinderbox on a tile with several players'
+  logs lights the player's own first; and the Ironman line comes before the Firemaking level.
 
 ## Dynamite
 

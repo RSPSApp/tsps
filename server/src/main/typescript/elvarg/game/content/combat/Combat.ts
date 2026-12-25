@@ -88,6 +88,8 @@ export class Combat {
     private records: Set<Combat> | null = null;
     /** Set when this character leaves the world (forgetFights); damage it still deals is no longer recorded. */
     private leftWorld = false;
+    /** Which of this character's fights this is: endFight starts the next. */
+    private fight = 0;
     private readonly lastAttack = new TickStopwatch();
     /** Damage can delay healing without renewing another fighter\'s single-way tag. */
     private readonly lastDamage = new TickStopwatch();
@@ -966,6 +968,29 @@ export class Combat {
         this.records = null;
         this.recordedIn = null;
         this.leftWorld = true;
+    }
+
+    /**
+     * For an effect that lands later than the hit or click it comes from (a Blood Sacrifice, a thrall's shot): taken
+     * from its target as it starts and asked before it does anything. False once the target has left the world or its
+     * fight has ended (endFight).
+     */
+    public sameFight(): () => boolean {
+        const fight = this.fight;
+        return () => this.fight === fight && this.character.isRegistered();
+    }
+
+    /**
+     * This character's fight ends while it stays in the world (a Canifis werewolf turning human): what is on its way
+     * to it is dropped, sameFight says no, and the damage done to it is forgotten. Not for a boss that changes phase,
+     * whose fight goes on.
+     */
+    public endFight(): void {
+        this.fight++;
+        this.reset();
+        this.setUnderAttack(null);
+        this.clearDamageMap();
+        this.hitQueue.clear();
     }
 
     /**

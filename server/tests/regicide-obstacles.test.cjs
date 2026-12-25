@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
 const REGIONS = [[2008, 4711], [2343, 9622], [2312, 3216], [2268, 3204], [2235, 3181], [2201, 3237], [2238, 3148],
-  [2187, 3163], [2266, 3206], [2314, 9657], [2302, 3214], [2261, 3250], [2277, 3261], [2143, 4648], [2014, 4712], [2209, 3204]];
+  [2187, 3163], [2266, 3206], [2314, 9657], [2302, 3214], [2261, 3250], [2277, 3261], [2143, 4648], [2014, 4712], [2209, 3204], [2275, 3163]];
 let core;
 
 before(async () => {
@@ -118,6 +118,17 @@ test("sticks: passed with the message, or sprung (t1178-t1184)", async (t) => {
   await click(sprung, 3922, 2235, 3181);
   assert.equal((Number(sprung.player.getAttribute(BITS)) >>> 12) & 7, 1, "regicide_spring_count");
   assert.ok(sprung.player.getHitpoints() < 40);
+});
+
+test("sticks with a tree against one end are crossed there and back, never into the tree", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  for (const [sticks, west, east] of [[[2200, 3169], [2199, 3169, 0], [2202, 3169, 0]], [[2275, 3163], [2274, 3163, 0], [2277, 3163, 0]]]) {
+    const f = actor(t, west);
+    await click(f, 3922, ...sticks);
+    assert.deepEqual(tile(f), east);
+    await click(f, 3922, ...sticks);
+    assert.deepEqual(tile(f), west);
+  }
 });
 
 test("a passed stick trap emits regicide:trap-passed for the league's trap task, a sprung one does not (237/01103 t1152)", async (t) => {

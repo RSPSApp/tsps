@@ -284,6 +284,7 @@
   },
   {
     "id": "pandemonium_tutorial_ship",
+    "musicTracks": [350, 55, 6, 35],
     "sailing": {
       "typeId": 3,
       "sidepanelBoatType": 8113,

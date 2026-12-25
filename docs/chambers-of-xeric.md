@@ -88,6 +88,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
    - you can't enter a started raid;
    - before the leader is in, only Generals and up may enter.
 3. The raid is built on the first entry ("Please wait a few moments as your raid is being constructed...", 3 ticks).
+4. A player who dies between the click and being let in stays where they fell, and one who teleports goes where the teleport takes them, as on the other ways in. Neither is in the raid. Their party is still theirs. While anyone else is inside or on their way, a leader's place is kept for them (ours). Clicking Enter again changes nothing. If whoever the raid is being built for logs out or leaves the channel and nobody else is in, it closes.
 
 ## The raid
 
@@ -147,7 +148,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The raid is destroyed when its leader leaves it for good (the steps, an escape crystal, leaving the channel) and no one left inside can lead it ("As there is no one else eligible to kick players from this channel, the raid has been destroyed."), and when the last raider inside is gone.
 - A leader who logs out ends nobody else's raid (Wiki: a logout takes you out once "the raid party has all left"). The lead passes to a raider inside who can kick from the channel. If there is none, the raid goes on and waits for its leader, whoever else leaves, dies or logs out, for as long as someone is inside. The leader is still its leader on their return. No recording shows this, so what the others see meanwhile is ours: nothing changes for them.
 - A raid takes 100 raiders. Until it begins, a leader who is logged out counts as one of them, and so does whoever it is being built for.
-- "No-one may join the party after the raid begins.": it begins with everyone in. While whoever it is being built for is still on their way in (3 ticks at most), Begin says so and the leader asks again (ours), and from then on neither the entrance nor a Reload asked for before lets anyone in.
+- "No-one may join the party after the raid begins.": it begins with everyone in. While somebody is still on their way in (4 ticks at most, the fade included), Begin says so and the leader asks again (ours). It then counts those who got in, and from then on neither the entrance nor a Reload asked for before lets anyone in.
 - When a raid ends and its leader isn't in the party's channel, the party is disbanded, so that the channel can make another.
 - Logging out inside puts you back in when you log in, if the raid is still going and you were in it from the start; otherwise you are put outside ("Your party could not be re-found."). Before the raid has begun, only its leader is put back in, to begin it; the others walk in again, or out by the steps.
 - A raider who is logged out as the Olm falls is still one of the party (Wiki: a logout takes you out once the raid party has all left). They have the target time's points and their own rolls with the rest, kept in the chest while the raid lasts, and their count, messages, best time and Combat Achievements on their return. A unique drawn by someone who left for good is still lost.
@@ -159,7 +160,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 ## Supplies
 
 **Storage units** (Wiki):
-- Every unit in the raid starts tiny (25 personal items, no shared space) and is built up together: small (Construction 30), medium (60), large (90), massive (99), two mallignum root planks and 150 XP a tier, 100 points a tier. Building past a tier costs the tiers between.
+- Every unit in the raid starts tiny (25 personal items, no shared space) and is built up together: small (Construction 30), medium (60), large (90), massive (99), two mallignum root planks and 150 XP a tier, 100 points a tier. Building past a tier costs the tiers between. It takes a hammer, an Imcando hammer (main or off-hand), a dragon warhammer, an elder maul or Statius's warhammer (Deadman's; Wiki), worn or in the pack. The build shows the tool, with the cache's own animations: `human_poh_build` 3676, `human_poh_build_imcando_hammer` 8912, `human_poh_build_dwh` 7049, `_dwh_ornament` 9351 and `_dwh_bh_corrupted` 10046, `human_poh_build_elder_maul` 11127 and `_elder_maul_ornament` 11128. Ours: Statius's shows the plain hammer's 3676, as the cache has none for it; a wielded warhammer or maul shows first, then an Imcando hammer, a plain one, and last a warhammer or maul in the pack.
 - Personal / shared space: 30 / 250, 60 / 500, 90 / 1,000, 120 / 1,500.
 - The shared storage takes the items of cache enum 1666 only. Kindling can't be stored (since December 2023).
 - Raid-only items left in private storage are gone once outside; anything else waits in the mountain's unit, which must be emptied before entering again.
@@ -288,8 +289,9 @@ All five recordings have the room (four solo, one duo).
 
 Recordings 843, 3285 and 3389.
 
-- Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
-- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that. Clicking a shell attacks nothing; a hit already on its way lands in full (up to 6 ticks later).
+- Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, its three hits landing with the swing, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
+- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later, once all are on their spots; their first attack comes 5 ticks after that. Clicking a shell attacks nothing; a hit already on its way lands in full (up to 6 ticks later) and does not stop the shell's walk.
+- The ranged and magic ones fight from their spots, the melee one walks to its target, and that is longer to walk back from. The Wiki's max hits are 18 (melee) and 22, 27 and 33 in Challenge Mode, before scaling.
 
 ## Vasa Nistirio, from rsprox captures
 
@@ -316,7 +318,7 @@ Recordings 820, 3282, 3389, 930011 and 930012.
 
 - The gap is two tiles deep. Invisible blockers (26209) stand past its far row, on the way on, until both guardians are down.
 - Stepping on the far row: both sweep (440, sound 2524 on the far row beside each); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
-- Melee 1203 (sound 2533); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360).
+- Melee 1203 (sound 2533) strikes everyone beside the guardian, each by their own prayer (820: 39 of the 41 swings one guardian made with two or more raiders beside it; Strategies: "a cleaving melee attack"); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360). They attack every 4 ticks (the Wiki; 820 has 67 gaps of 4 and 51 of 5) once hit and never leave their place; the rock goes through Protect from Melee.
 - Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all." and the seeds on the far row beside it; with both down the gap opens 3 ticks after.
 
 ## Skeletal Mystics, from rsprox captures
@@ -349,7 +351,8 @@ Recording 3389 (solo).
 - Lighting a crystal turns it white (29762, sound 1476), gives 400 points, and the dark crystal brightens a step 1-3 ticks later; with all four the crabs go at 4 ticks and the dark crystal shatters at 5 (gfx 1326).
 - Every hitsplat on a crab is a 0 and pays no damage XP (3389, 236/911325, 239/930011, 239/930012). They take no damage from anything (`NPC.setTakesNoDamage`), recoil, Vengeance and League reflects included; those rebounds on a crab are not recorded.
 - A thrall's attack colours a crab like a player's: zombified red, skeletal green, ghostly blue (Wiki, 16 September 2026; no recording has it).
-- Struck crabs keep their colour about 12 ticks; smashing: player 1755, crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
+- Struck crabs keep their colour about 12 ticks; smashing: player 1755 `human_hammer_hit` (3389 tick 3258, revision 235, a Grid Master world: a hammer in the pack and a powered staff in hand), crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
+- What smashes a crab (Wiki): a hammer or Imcando hammer, worn or in the pack, or "any blunt weapon with crush bonuses" in hand. Here that is a weapon of the Wiki's Blunt category with a crush attack bonus above 0, and also whatever the page names (hammers, mauls, the abyssal bludgeon, frying pan, meat tenderiser), as the cursed goblin hammer has no such bonus. An Imcando hammer swings with the cache's `human_hammer_hit_imcando_hammer` 8915, unless another blunt weapon is in hand, which swings with 1755; neither is recorded.
 
 ## Thieving, from rsprox captures
 
@@ -408,7 +411,7 @@ All five recordings.
 
 **Derived, not from a source** (to check): Vespula grounded 33 ticks; tightrope barrier tile turn; the team-size names between Solo and 24+.
 
-**Known differences:** none remain from the ones listed before this change: the Guardian's Challenge Mode max hit is the Wiki's 33, the chest clears its reward-book varbit as it closes, the Olm's parts rise from their dormant forms, and Lightning's block has its own line.
+**Known differences:** the melee Vanguard swings at a raider under it (3389 t4031, t4035); ours, like any monster here, steps off first. None remain from the ones listed before this change: the Guardian's Challenge Mode max hit is the Wiki's 33 (the Vanguards' 27 and 33), the chest clears its reward-book varbit as it closes, the Olm's parts rise from their dormant forms, and Lightning's block has its own line.
 
 **Not built:** the Timeboard's own cache-style interface; its records, message and Read exist, and Read shows a guessed message-box layout.
 

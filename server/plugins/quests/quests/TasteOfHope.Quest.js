@@ -284,7 +284,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // Tiles
   // ---------------------------------------------------------------------------
 
-  const WALL_TOP_TILE = { x: 3642, y: 3207, z: 1 };
+  const WALL_TOP_TILE = { x: 3641, y: 3207, z: 1 }; // the ledge that leads to the vents: the roof loc fills 3642, and east of it is a closed room
   const HOUSE_STAIRS_LANDING = { x: 3593, y: 9674, z: 0 }; // RSProx 395 tick 21742 (9670 is walled in behind the stairs)
   const SERAFINA_HOUSE_TILE = { x: 3594, y: 9674, z: 0 };
   const NEW_BASE_TILE = { x: 3600, y: 9615, z: 0 };
@@ -335,6 +335,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const warningPending = new WeakSet();
   const flailPurchasePending = new WeakSet();
   const lastImmuneMessage = new WeakMap();
+  /** A hit rolled at a vampyre it can't harm -> what tells its player so once it lands. */
+  const unharmed = new WeakMap();
 
   // ---------------------------------------------------------------------------
   // Small helpers
@@ -1314,6 +1316,39 @@ module.exports = function registerTasteOfHopeQuest(api) {
     hit.updateTotalDamage?.();
   }
 
+  /** Aloft while his vyrewatch fight for him: nothing reaches Ranis. */
+  function ranisAloft(player) {
+    const phase = fightByPlayer.get(player)?.phase;
+    return phase === 1 || phase === 3;
+  }
+
+  /**
+   * Ranis "can only be harmed by the Ivandis flail" (Wiki), his vyrewatch by the flail or the rod: what is in hand as a
+   * hit is rolled decides, and a hit that can't harm them pays no damage experience. It says so as it lands.
+   */
+  function ranisImmune(event) {
+    if (!event.attacker?.isPlayer?.()) return;
+    const player = event.attacker.getAsPlayer();
+    if (!wearingFlail(player)) unharmed.set(event.hit, tellFlailOnly);
+    else if (ranisAloft(player)) unharmed.set(event.hit, tellAirborne);
+    else return;
+    event.immune = true;
+  }
+
+  function vyrewatchImmune(event) {
+    if (!event.attacker?.isPlayer?.() || wearingFlailOrRod(event.attacker.getAsPlayer())) return;
+    unharmed.set(event.hit, immune);
+    event.immune = true;
+  }
+
+  function tellFlailOnly(player) {
+    player.sendMessage("Ranis can only be harmed by the Ivandis flail.");
+  }
+
+  function tellAirborne(player) {
+    player.sendMessage("Ranis is airborne - deal with his vyrewatch first!");
+  }
+
   function handleNpcHitModify(event) {
     const { npc, hit } = event;
     if (!npc || !hit) return;
@@ -1326,26 +1361,18 @@ module.exports = function registerTasteOfHopeQuest(api) {
       player.setAttribute(ABOMINATION_HP_ATTRIBUTE, Math.max(0, after));
       return;
     }
-    const isRanis = RANIS_FIGHT_IDS.has(npcId);
-    const isFightVyre = VYREWATCH_FIGHT_IDS.has(npcId);
-    if (!isRanis && !isFightVyre) return;
-    if (isRanis) {
-      if (!wearingFlail(player)) {
-        zeroHit(hit);
-        player.sendMessage("Ranis can only be harmed by the Ivandis flail.");
-        return;
-      }
-    } else if (!wearingFlailOrRod(player)) {
-      zeroHit(hit);
-      immune(player);
+    const tell = unharmed.get(hit);
+    if (tell) {
+      tell(player);
       return;
     }
-    if (!isRanis) return;
+    if (!RANIS_FIGHT_IDS.has(npcId)) return;
     const current = fightState(player);
     if (current.ranis !== npc) current.ranis = npc;
-    if (current.phase === 1 || current.phase === 3) {
+    // Rolled before he took off.
+    if (ranisAloft(player)) {
       zeroHit(hit);
-      player.sendMessage("Ranis is airborne - deal with his vyrewatch first!");
+      tellAirborne(player);
       return;
     }
     const max = npc.getMaxHitpoints?.() ?? 400;
@@ -1998,6 +2025,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("ladders:climb", claimLadder);
   api.onNpcHitModify(handleNpcHitModify);
+  api.onNpcImmune([...RANIS_FIGHT_IDS], ranisImmune);
+  api.onNpcImmune([...VYREWATCH_FIGHT_IDS], vyrewatchImmune);
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

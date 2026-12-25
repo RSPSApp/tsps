@@ -165,7 +165,8 @@ function onDialogueCondition(event) {
   switch (event.stepId) {
     // His book can't be had by NPC Contact (Wiki: Advisor Ghrim), so he doesn't offer it there.
     case COND.lacksBook: return event.npc === null ? false : null;
-    case COND.nothingToCollect: return isUltimate(event.player) || hasNothing(event.player);
+    // hasNothing first: it pays the owed days, and the rating he gives next counts them.
+    case COND.nothingToCollect: return hasNothing(event.player) || isUltimate(event.player);
     case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) !== null;
     case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === null;
     default: return null;

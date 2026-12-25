@@ -2,13 +2,14 @@
  * Tower of Life (members), aligned with a whole revision 242.1 run of the quest (the user's RSProx capture
  * TowerOfLife.bin; every fact and tick is in docs/quests/tower-of-life/README.md).
  *
- * The words come from the "Tower of Life" transcript page and the builders' own pages; this plugin picks the
- * variants, answers the transcript's conditions, runs the hand-outs and machine builds, and moves the stage on
- * the lines the capture moves it on. The puzzles are in toweroflife/Puzzles.TowerOfLife.js and the scenes
- * (the alchemists heading up, the creation cutscene and the scare) in toweroflife/Scenes.TowerOfLife.js.
+ * The words come from the "Tower of Life" transcript page and the builders' own pages, as live boxes and words them
+ * (toweroflife/Talks.TowerOfLife.js); this plugin picks the variants, answers the transcript's conditions, runs the
+ * hand-outs and machine builds, and moves the stage on the lines the capture moves it on. The puzzles are in
+ * toweroflife/Puzzles.TowerOfLife.js and the scenes (the alchemists heading up, the creation cutscene and the scare) in
+ * toweroflife/Scenes.TowerOfLife.js.
  *
  * Stages are tol_prog's own values (varbit 3337, varp 977 bits 0-4), each set where the capture sets it:
- *   2  "Sure, why not." to Effigy's start question
+ *   2  "Sure, why not." to Effigy's start question, as it is continued
  *   4  Bonafido's "Okay. Come to me kitted out like a builder..."
  *   6  Bonafido's "Cosmic! ..." after the builder's quiz
  *   8  first time through the tower door
@@ -25,18 +26,19 @@
  * hammer, saw, a regular beer; rewards: 2 Quest points, 1,000 Construction, 500 Crafting, 500 Thieving and
  * Creature Creation access). "Ours:" marks what neither source covers.
  */
-const { died } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
 const Saws = require("../../items/Saws");
 const { holdsHammer } = require("../../items/Hammers");
 const { createPuzzles } = require("../toweroflife/Puzzles.TowerOfLife");
-const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
+const { createScenes, chatOwner, ownsChat, dropTalk } = require("../toweroflife/Scenes.TowerOfLife");
+const Talks = require("../toweroflife/Talks.TowerOfLife");
 
 module.exports = function registerTowerOfLifeQuest(api) {
   const {
-    Animation, Bank, DialogueChainBuilder, Equipment, Graphic, ItemIdentifiers, Location, NpcIdentifiers,
-    ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
+    Animation, Area, Bank, Boundary, DialogueChainBuilder, Equipment, Graphic, Item, ItemIdentifiers, Location,
+    NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue, ActionDialogue, CountdownTask, TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Tower of Life";
   const START_HOOK = "quest:tower-of-life:start";
@@ -54,6 +56,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const NO_FINGERS_NPC_ID = NpcIdentifiers.NO_FINGERS; // 3597
   const GUMMY_NPC_ID = NpcIdentifiers.GUMMY; // 3598
   const GUNS_NPC_ID = NpcIdentifiers.THE_GUNS; // 3599
+
+  const QUEST_NPC_IDS = new Set([...EFFIGY_NPC_IDS, ...HOMUNCULUS_NPC_IDS, ...TRANSMUTE_NPC_IDS, ...CURRENCY_NPC_IDS,
+    BONAFIDO_NPC_ID, BLACK_EYE_NPC_ID, NO_FINGERS_NPC_ID, GUMMY_NPC_ID, GUNS_NPC_ID]);
 
   // Varp 977 "tol" / 978 and their varbits.
   const VARBIT_STAGE = 3337; // tol_prog
@@ -104,7 +109,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const SHIRT_ITEM_ID = ItemIdentifiers.BUILDERS_SHIRT; // 10863
   const TROUSERS_ITEM_ID = ItemIdentifiers.BUILDERS_TROUSERS; // 10864
   const BOOTS_ITEM_ID = ItemIdentifiers.BUILDERS_BOOTS; // 10865
-  const BEER_ITEM_IDS = [ItemIdentifiers.BEER, ItemIdentifiers.BEER_2]; // 1917/1918
+  const BEER_ITEM_ID = ItemIdentifiers.BEER; // 1917
+  const NOTED_BEER_ITEM_ID = ItemIdentifiers.BEER_2; // 1918, a bank note: no beer to him
   const BEER_TANKARD_ITEM_IDS = new Set([
     ItemIdentifiers.BEER_TANKARD, ItemIdentifiers.BEER_TANKARD_2, ItemIdentifiers.KEG_OF_BEER,
     ItemIdentifiers.KEG_OF_BEER_2, ItemIdentifiers.KEG_OF_BEER_3,
@@ -121,10 +127,13 @@ module.exports = function registerTowerOfLifeQuest(api) {
     RUMMAGE: 5819, YES: 855, SEARCH_PLANT: 5216, SHRUG: 2113, FIX_MACHINE: 5846, PICK_UP: 827,
   });
   const RUMMAGE_GFX = 1025; // tol_player_rummage02, delay 20, height 20 on the crate
-  const SOUND = Object.freeze({ FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91 });
+  const SOUND = Object.freeze({ FIX_MACHINE: 3421, TRAPDOOR_OPEN: 91, HOMUNCULUS_CRY: 3424 });
+  /** The Homunculus's lines before the mind puzzle it is heard with (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 2502, 2507, 2545). */
+  const MIND_CRIES = ["Leeet mwwe free.", "Lieees.", "No so sure it is easy to do."];
   const CRATE_TICKS = 8;
   const PLANT_TICKS = 5;
   const BUILD_TICKS = 4;
+  const STAY_RADIUS = 2;
   /** Ours: the capture found the trousers on the seventh plant searched; the Wiki gives no rate. */
   const TROUSERS_CHANCE = 4;
   const BECKON_MESSAGE = "Try the beckon emote while wearing an item of builders' clothing!";
@@ -151,7 +160,16 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const RECEIVE_HARD_HAT_AFTER_ACTION_ID = "DD5hXm"; // Black-eye's page after the quest
   const RECEIVE_SHIRT_ACTION_ID = "d8nl3j";
   const BUILD_ACTIONS = new Map([["GYrrRh", "pressure"], ["7-wU8Y", "pipe"], ["Dl3PuF", "cage"]]);
-  const OPEN_ACTIONS = new Map([["VtcfG5", "pressure"], ["ZkpaiW", "pipe"], ["p7AQxw", "cage"]]);
+  const PIPE_OPEN_STEP = Object.freeze({ type: "action", id: "tower-of-life:open-pipes" });
+  const OPEN_ACTIONS = new Map([["VtcfG5", "pressure"], [PIPE_OPEN_STEP.id, "pipe"], ["p7AQxw", "cage"]]);
+  /** The pipe machine's box as live has it (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 1325, 1337); the page leaves out the comma, and the box after the build. */
+  const PIPE_MATERIALS_MESSAGE_ID = "KNVhCf";
+  const PIPE_MATERIALS_WORDS = "6 rivets, 4 metal pipes, and 5 metal rings.";
+  const PIPE_OPEN_ACTION_ID = "ZkpaiW";
+  const PIPE_BUILT_BOX = Object.freeze({
+    type: "message", id: "tower-of-life:pipes-need-connecting",
+    text: "Looks like the pipes need connecting, to allow the liquid to travel further up the tower!",
+  });
   const MIND_START_MESSAGE_ID = "CrIrBk";
   const MIND_BAR_OPEN_ACTION_ID = "uGmjY6";
   const MIND_FIXED_ACTION_ID = "yA27Qt";
@@ -209,6 +227,14 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const MIND_LOGIC = 14;
   const MIND_OVERLAY_GROUP = 508; // tol_homonculus_overlay
   const OVERLAY_HUD_UID = (161 << 16) | 8; // overlay_hud (164:8 in the capture's layout)
+  /** Where the camera looks and stands: at one side of the cage as the puzzle starts, changing sides after some questions. */
+  const MIND_VIEW = Object.freeze({ RIGHT: { look: [2648, 3221], from: [2651, 3212] }, LEFT: { look: [2649, 3220], from: [2647, 3213] } });
+  /**
+   * The view after each question, by its place in MIND_QUESTIONS: the same in rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 (ticks 2561-2581) and
+   * 0aa6caa37b274465b89edc1f63b2a2e1 (ticks 7627-7647). Both root for magic and end at the seventh, so no recording shows the
+   * other seven, and the camera stays where it is after those.
+   */
+  const MIND_VIEW_AFTER = new Map([[0, MIND_VIEW.LEFT], [2, MIND_VIEW.RIGHT], [3, MIND_VIEW.LEFT], [6, MIND_VIEW.RIGHT]]);
   /** neutral_arrow_0..14's components. */
   const MIND_ARROWS = [13, 15, 17, 19, 21, 23, 25, 11, 27, 29, 31, 33, 35, 37, 39];
   const MIND_VARIANT = "finished-work-freeing-the-homunculus-returning-to-it";
@@ -251,6 +277,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const busy = new WeakMap();
   /** The machine build waiting on its four ticks, one per player (never persisted: a logout cancels it). */
   const building = new WeakMap();
+  /** The boots' pickpocket each player is at: { target, here }. */
+  const pickingBoots = new WeakMap();
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   /** In the inventory or worn. */
@@ -276,11 +304,87 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }));
   }
 
+  /**
+   * For what comes some ticks after a click (a search, a build, a puzzle's last move): called at the click, it returns
+   * the check for the result, whether the player is alive and still there. Ours: a step or two away still counts.
+   */
+  function staying(player) {
+    const [x, y, z] = [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+    const unmoved = onTheWay(player);
+    return () => unmoved() && player.isTeleportingReturn?.() !== true && atTile(player.getLocation(), { x, y, z }, STAY_RADIUS);
+  }
+
   function atTile(location, tile, radius = 0) {
     return Boolean(location) &&
       Math.abs((location.x ?? location.getX?.()) - tile.x) <= radius &&
       Math.abs((location.y ?? location.getY?.()) - tile.y) <= radius &&
       ((location.z ?? location.getZ?.() ?? 0) === tile.z);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Talks left behind
+  // ---------------------------------------------------------------------------
+
+  /** The tile each talk is had on, by its transcript (`playing`, one object a talk). */
+  const talkTiles = new WeakMap();
+
+  function talkTile({ player, playing, startedOn }) {
+    if (!playing) return startedOn;
+    if (!talkTiles.has(playing)) talkTiles.set(playing, startedOn ?? player.getLocation().clone());
+    return talkTiles.get(playing);
+  }
+
+  const isQuestTalk = ({ playing, npcId }) => playing?.page === PAGE || QUEST_NPC_IDS.has(npcId);
+
+  /** A scene that takes the player elsewhere mid-talk goes on with it there. */
+  function talkGoesWith({ player, playing }) {
+    if (playing) talkTiles.set(playing, player.getLocation().clone());
+  }
+
+  /**
+   * Whether a step of one of the quest's talks is reached by a player who is no longer at the talk: dead, on their way out by
+   * teleport, or moved. A plain move leaves the last box up, so every kind of step asks this before it does anything. Ours:
+   * no public recording shows it.
+   */
+  function talkLeft(event) {
+    const { player } = event;
+    if (!isQuestTalk(event)) return false;
+    if (died(player) || player.isTeleportingReturn?.() === true) return true;
+    const at = talkTile(event);
+    return Boolean(at) && !atTile(player.getLocation(), { x: at.getX(), y: at.getY(), z: at.getZ() }, STAY_RADIUS);
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /**
+   * `npc-dialogue:line`, after every other handler: the event comes long before the line is shown, so it is asked as the
+   * line is shown and as it is continued.
+   */
+  function holdLineToTalk(request) {
+    if (request.skip || !isQuestTalk(request)) return;
+    const { player, before, after } = request;
+    const unlessLeft = (then) => () => (talkLeft(request) ? endTalk(player) : then?.());
+    talkTile(request);
+    request.before = unlessLeft(before);
+    if (after) request.after = unlessLeft(after);
+  }
+
+  /** `npc-dialogue:menu`: no menu opens for them either. */
+  function holdMenuToTalk(notice) {
+    if (!talkLeft(notice)) return;
+    notice.handled = true;
+    endTalk(notice.player);
+  }
+
+  /** A choice, an action, a box or a hook of a talk they left: it does nothing and the talk ends. */
+  function stopsTalk(event) {
+    if (!talkLeft(event)) return false;
+    event.handled = true;
+    event.end = true;
+    return true;
   }
 
   /** Message boxes, one after the other, as live sends them with their own continue. */
@@ -291,8 +395,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.getDialogueManager().startDialogues(chain);
   }
 
+  /** One of the quest's items; false, with its message, when there is no room for it. A full pack takes one more of a stack it holds (the rivets). */
   function giveItem(player, itemId) {
-    if (player.getInventory().getFreeSlots() < 1 && !held(player, itemId)) {
+    if (player.getInventory().getAddableAmount(new Item(itemId, 1)) < 1) {
       player.sendMessage("You don't have enough inventory space."); // Ours: no capture with a full pack
       return false;
     }
@@ -317,10 +422,15 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   const machineProgress = (player, machine) => readInt(player, MACHINE_ATTRIBUTES[machine]);
 
+  /** tol_cage_state: the cage stands from its repair until the Homunculus is made. */
+  function sendCage(player) {
+    sendVarbit(player, VARBIT_CAGE_STATE, machineProgress(player, "cage") >= MACHINE_WORKING && stageOf(player) < STAGE.CREATED ? 1 : 0);
+  }
+
   function setMachineProgress(player, machine, value) {
     player.setAttribute(MACHINE_ATTRIBUTES[machine], value);
     sendVarbit(player, VARBIT_PROGRESS[machine], value);
-    if (machine === "cage") sendVarbit(player, VARBIT_CAGE_STATE, value >= MACHINE_WORKING && stageOf(player) < STAGE.CREATED ? 1 : 0);
+    if (machine === "cage") sendCage(player);
   }
 
   const allMachinesWorking = (player) => MACHINES.every((machine) => machineProgress(player, machine) >= MACHINE_WORKING);
@@ -337,7 +447,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     statements(player, boxes);
   }
 
-  const Puzzles = createPuzzles(api, { sendVarbit, working: machineWorking });
+  const Puzzles = createPuzzles(api, { sendVarbit, staying, working: machineWorking });
 
   /** Held or wielded, Amy's saw included (items/Saws.js, the one rule for a saw). */
   const hasSaw = (player) => Saws.holdsSaw(api.core, player);
@@ -370,9 +480,22 @@ module.exports = function registerTowerOfLifeQuest(api) {
     // The materials go with the progress, four ticks after the swing (capture ticks 2428-2432).
     const build = { machine };
     building.set(player, build);
-    event.wait = (resume) => later(player, BUILD_TICKS, () => {
+    const here = staying(player);
+    event.wait = (resume) => holdBuild(player, build, here, resume);
+  }
+
+  /** The build's four ticks, the chat closed; the materials go and the talk carries on only for a player still there. */
+  function holdBuild(player, build, here, resume) {
+    const { machine } = build;
+    const manager = player.getDialogueManager();
+    const waiting = manager.getCurrent?.();
+    later(player, BUILD_TICKS, () => {
       if (building.get(player) !== build) return;
       building.delete(player);
+      if (!here()) {
+        if (waiting && manager.getCurrent?.() === waiting) manager.reset?.();
+        return;
+      }
       if (machineProgress(player, machine) !== MACHINE_UNFINISHED) return;
       const short = missingMaterial(player, machine);
       if (short) {
@@ -432,6 +555,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
     sender.sendInterfaceDisplayState((MIND_OVERLAY_GROUP << 16) | MIND_ARROWS[align], false);
   }
 
+  function mindCamera(player, { look, from }, speed) {
+    const rate = { rate: speed, rate2: speed };
+    player.getPacketSender().sendCameraLookAt(...look, 75, rate).sendCameraMoveTo(...from, 550, rate);
+  }
+
   /** The overlay and the puzzle's camera go together: walking off (capture tick 3143) or the bar at an end (3284). */
   function closeMind(player) {
     mindTalk.delete(player);
@@ -442,10 +570,16 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function watchMind(player, talk) {
     TaskManager.submit(new CountdownTask(player, 1, () => {
       if (mindTalk.get(player) !== talk) return;
-      // A question menu is a chatbox prompt, not a dialogue entry: it counts as the talk going on.
-      const chatOpen = player.getDialogueManager().isActive?.() === true || !!api.core.MultiChatboxPrompt?.getPending?.(player);
-      if (player.isRegistered?.() === false || !chatOpen) {
+      // Another chat in its place is not the talk: it stays, and the overlay goes.
+      if (player.isRegistered?.() === false || !ownsChat(player, talk.owner)) {
         closeMind(player);
+        dropTalk(player, talk.owner);
+        return;
+      }
+      // Moved away with the chat still up: a teleport closes it, a plain move does not.
+      if (!talk.here()) {
+        closeMind(player);
+        player.getPacketSender().sendInterfaceRemoval();
         return;
       }
       watchMind(player, talk);
@@ -459,9 +593,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.setAttribute(MIND_ALIGN_ATTRIBUTE, MIND_START);
     sendVarbit(player, VARBIT_MIND_ALIGN, MIND_START);
     player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, MIND_OVERLAY_GROUP, 1);
-    const sender = player.getPacketSender();
-    sender.sendCameraLookAt(2648, 3221, 75, { rate: 10, rate2: 10 }).sendCameraMoveTo(2651, 3212, 550, { rate: 10, rate2: 10 });
-    const talk = { answered: 0, next: 0 };
+    mindCamera(player, MIND_VIEW.RIGHT, 10);
+    const talk = { next: 0, here: onTheWay(player), owner: chatOwner(player) };
     mindTalk.set(player, talk);
     watchMind(player, talk);
     event.box = { statement: true };
@@ -473,9 +606,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (delta === undefined) return;
     const talk = mindTalk.get(player);
     if (talk) talk.next = (index + 1) % MIND_QUESTIONS.length;
-    if (talk && talk.answered++ === 0) {
-      player.getPacketSender().sendCameraLookAt(2649, 3220, 75, { rate: 100, rate2: 100 }).sendCameraMoveTo(2647, 3213, 550, { rate: 100, rate2: 100 });
-    }
+    const view = talk && MIND_VIEW_AFTER.get(index);
+    if (view) mindCamera(player, view, 100);
     player.setAttribute(MIND_ALIGN_ATTRIBUTE, Math.max(MIND_MAGIC, Math.min(MIND_LOGIC, mindAlign(player) + delta)));
     sendMind(player);
   }
@@ -492,7 +624,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
       closeMind(player);
       return;
     }
-    if (!mindTalk.has(player)) {
+    const talk = mindTalk.get(player);
+    if (!talk) {
       // The overlay went with the talk: the questions start again from the message box next time.
       event.end = true;
       return;
@@ -501,6 +634,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       player, npc: event.npc, npcId: event.npcId, variant: MIND_VARIANT,
       select: (steps) => steps.slice(steps.findIndex((step) => step.id === MIND_QUESTIONS[0].id)),
     });
+    talk.owner = chatOwner(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -511,17 +645,35 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (stageOf(player) === from) quest.setStage(player, to);
   }
 
-  /** The capture moves tol_prog with these lines, as they are shown. */
+  /** tol_prog 2 and the start message, on one tick (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 246). */
+  function start(player) {
+    if (stageOf(player) !== 0) return;
+    quest.setStage(player, STAGE.STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  /** Runs `move` as the line is shown: the line event comes as the chain is built, up to a whole talk earlier. */
+  function withLine(request, move) {
+    const { before } = request;
+    request.before = () => {
+      before?.();
+      move();
+    };
+  }
+
+  /** The recordings move tol_prog with these lines, as they are shown; the start waits for "Sure, why not." to be continued. */
   function handleLine(request) {
     const { player } = request;
     if (Scenes.handleLine(request)) return;
     const text = String(request.text ?? "");
     const npcId = request.npcId;
-    if (npcId === BONAFIDO_NPC_ID && text.startsWith("Okay. Come to me kitted out")) advanceOn(player, STAGE.STARTED, STAGE.OUTFIT);
-    else if (npcId === BONAFIDO_NPC_ID && text.startsWith("Cosmic!")) advanceOn(player, STAGE.OUTFIT, STAGE.BUILDER);
-    else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Good on you! I knew you would help us!")) advanceOn(player, STAGE.CREATED, STAGE.HELPING);
+    if (EFFIGY_NPC_IDS.has(npcId) && text === "Sure, why not.") request.after = () => start(player);
+    else if (npcId === BONAFIDO_NPC_ID && text.startsWith("Okay. Come to me kitted out")) withLine(request, () => advanceOn(player, STAGE.STARTED, STAGE.OUTFIT));
+    else if (npcId === BONAFIDO_NPC_ID && text.startsWith("Cosmic!")) withLine(request, () => advanceOn(player, STAGE.OUTFIT, STAGE.BUILDER));
+    else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Good on you! I knew you would help us!")) withLine(request, () => advanceOn(player, STAGE.CREATED, STAGE.HELPING));
     else if (EFFIGY_NPC_IDS.has(npcId) && text.startsWith("Wait! What about-") && stageOf(player) === STAGE.ENTERED) Scenes.toTheTop(request);
-    else if (HOMUNCULUS_NPC_IDS.has(npcId) && text.startsWith("Easy. You run down")) advanceOn(player, STAGE.MIND, STAGE.MIND_FIXED);
+    else if (HOMUNCULUS_NPC_IDS.has(npcId) && text.startsWith("Easy. You run down")) withLine(request, () => advanceOn(player, STAGE.MIND, STAGE.MIND_FIXED));
+    else if (HOMUNCULUS_NPC_IDS.has(npcId) && MIND_CRIES.some((cry) => text.startsWith(cry))) withLine(request, () => player.getPacketSender().sendSound(SOUND.HOMUNCULUS_CRY, 1, 0));
     else if (text === "Stay calm, let's do this." && stageOf(player) === STAGE.MIND) {
       // The re-talk's "jump above" goes back to the message box and the questions (capture ticks 3145-3152).
       request.after = () => api.emitCustomEvent("npc-dialogue:start", {
@@ -531,6 +683,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     else if (HOMUNCULUS_NPC_IDS.has(npcId) && text === "I decided to root for magic." && mindAlign(player) === MIND_LOGIC) {
       request.text = "I decided to root for logic.";
+      request.unrecorded = true;
     }
   }
 
@@ -549,6 +702,31 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (npcId === GUMMY_NPC_ID) return selectBuilder(player, TROUSERS_ITEM_ID, "accessing-the-tower-obtaining-builder-s-trousers");
     if (npcId === GUNS_NPC_ID) return selectGuns(player);
     return null;
+  }
+
+  /**
+   * The talks a scene or the mind puzzle hangs on start with an owner (`scoped`), which tells their chat from any other
+   * that takes its place. False for the rest, which play as every NPC's do.
+   */
+  function ownedTalk(event, variant) {
+    return Boolean(variant) && startTranscript(api, event.player, event.npcId, PAGE, variant, undefined, event.npc, { scoped: true });
+  }
+
+  function talkToEffigy(event) {
+    const { player } = event;
+    const stage = stageOf(player);
+    if (stage !== STAGE.MIND_FIXED && !(stage === STAGE.ENTERED && allMachinesWorking(player))) return false;
+    if (!ownsChat(player, undefined)) return true; // opened on the way to him: it stays, and no scene starts
+    const plays = ownedTalk(event, selectEffigy(player));
+    Scenes.scareTalks(player);
+    return plays;
+  }
+
+  function talkToHomunculus(event) {
+    const stage = stageOf(event.player);
+    if (stage !== STAGE.HELPING && stage !== STAGE.MIND) return false;
+    if (!ownsChat(event.player, undefined)) return true;
+    return ownedTalk(event, selectHomunculus(event.player, event.npc));
   }
 
   /** A builder's own page before and after their piece; their quest talk while it is still to get. */
@@ -659,7 +837,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   // Conditions, choices and actions
   // ---------------------------------------------------------------------------
 
-  const hasRegularBeer = (player) => holdsAny(player, BEER_ITEM_IDS);
+  const hasRegularBeer = (player) => held(player, BEER_ITEM_ID);
 
   function makingHistoryComplete(player) {
     const request = { player, key: "making_history", complete: null };
@@ -699,20 +877,23 @@ module.exports = function registerTowerOfLifeQuest(api) {
   }
 
   function handleChoice(event) {
+    if (stopsTalk(event)) return;
     const { player, option } = event;
     const index = pendingQuestion.get(player);
     if (index !== undefined) answerMind(player, index, option);
   }
 
+  /**
+   * "Yes." with too low a Construction level (Wiki: 10, not boostable) ends the talk there. Ours: the message and the
+   * end, as no recording shows a refusal. Otherwise the quest starts on the continue of "Sure, why not." (handleLine).
+   */
   function handleStartHook(event) {
-    if (event.hook !== START_HOOK || !EFFIGY_NPC_IDS.has(event.npcId)) return;
+    if (event.hook !== START_HOOK || !EFFIGY_NPC_IDS.has(event.npcId) || stopsTalk(event)) return;
     const { player } = event;
     if (stageOf(player) !== 0) return;
-    if (player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < CONSTRUCTION_REQUIREMENT) {
-      player.sendMessage(`You need a Construction level of ${CONSTRUCTION_REQUIREMENT} to start this quest.`);
-      return;
-    }
-    quest.setStage(player, STAGE.STARTED);
+    if (player.getSkillManager().getMaxLevel(Skill.CONSTRUCTION) >= CONSTRUCTION_REQUIREMENT) return;
+    player.sendMessage(`You need a Construction level of ${CONSTRUCTION_REQUIREMENT} to start this quest.`);
+    event.end = true;
   }
 
   /** Statement boxes the capture shows as message boxes (the rest of the page's messages are chat lines). */
@@ -739,10 +920,11 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   function handleTranscriptAction(event) {
     const { player, stepId } = event;
-    if (!stepId) return;
+    if (stopsTalk(event) || !stepId) return;
     if (event.kind === "message") {
       if (stepId === MIND_START_MESSAGE_ID) return startMind(event);
       if (WHISTLES.has(stepId)) return whistle(event, WHISTLES.get(stepId));
+      if (stepId === PIPE_MATERIALS_MESSAGE_ID) event.text = PIPE_MATERIALS_WORDS;
       if (BOX_MESSAGE_IDS.has(stepId) || isMachineMessage(event)) event.box = { statement: true };
       return;
     }
@@ -753,20 +935,18 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (stepId === RECEIVE_HARD_HAT_ACTION_ID) {
       event.handled = true;
       if (ownsPiece(player, HARD_HAT_ITEM_ID) || giveItem(player, HARD_HAT_ITEM_ID)) setFlag(player, FLAG_HAT);
+      else event.end = true; // Ours: the talk stops, as its next lines are about a hat now held
       return;
     }
     if (stepId === RECEIVE_HARD_HAT_AFTER_ACTION_ID) {
       event.handled = true;
-      if (!held(player, HARD_HAT_ITEM_ID)) giveItem(player, HARD_HAT_ITEM_ID);
+      if (!held(player, HARD_HAT_ITEM_ID) && !giveItem(player, HARD_HAT_ITEM_ID)) event.end = true;
       return;
     }
     if (stepId === RECEIVE_SHIRT_ACTION_ID) {
       event.handled = true;
-      if (!held(player, SHIRT_ITEM_ID) && giveItem(player, SHIRT_ITEM_ID)) {
-        const beer = BEER_ITEM_IDS.find((beerId) => held(player, beerId));
-        if (beer !== undefined) player.getInventory().deleteNumber(beer, 1);
-        setFlag(player, FLAG_SHIRT);
-      }
+      if (swapBeerForShirt(player)) setFlag(player, FLAG_SHIRT);
+      else event.end = true;
       return;
     }
     if (stepId === MIND_BAR_OPEN_ACTION_ID) {
@@ -783,12 +963,27 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     const built = BUILD_ACTIONS.get(stepId);
     if (built) return buildMachine(event, built);
+    if (stepId === PIPE_OPEN_ACTION_ID) {
+      event.handled = true;
+      event.steps = [PIPE_BUILT_BOX, PIPE_OPEN_STEP];
+      return;
+    }
     const opened = OPEN_ACTIONS.get(stepId);
     if (opened) {
+      // On the tick the box is continued, the chat closed with it (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 1340).
       event.handled = true;
-      event.end = true;
-      later(player, 1, () => Puzzles.openPuzzle(player, opened));
+      player.getPacketSender().sendInterfaceRemoval();
+      Puzzles.openPuzzle(player, opened);
     }
+  }
+
+  /** The beer goes first, so a full pack has its slot for the shirt; with the beer gone since he asked, no shirt. */
+  function swapBeerForShirt(player) {
+    if (!hasRegularBeer(player)) return false;
+    player.getInventory().deleteNumber(BEER_ITEM_ID, 1);
+    if (giveItem(player, SHIRT_ITEM_ID)) return true;
+    player.getInventory().adds(BEER_ITEM_ID, 1);
+    return false;
   }
 
   /** The machine pages' messages are all message boxes in the capture (ticks 1568-1590, 1985-2003, 2207-2437). */
@@ -813,15 +1008,22 @@ module.exports = function registerTowerOfLifeQuest(api) {
     event.handled = true;
     const { player } = event;
     if (busy.get(player)) return true;
+    const stage = stageOf(player);
+    // Wiki (Builder's trousers): a lost pair is in the plants again; owned (Bank.owns) is Ours.
+    const owned = ownsPiece(player, TROUSERS_ITEM_ID);
+    if (stage >= STAGE.OUTFIT && owned) {
+      // No search is played: rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 662.
+      player.sendMessage("You already have the trousers; you don't need to get any more.");
+      return true;
+    }
     busy.set(player, true);
     player.sendMessage("You search the plant...");
     player.performAnimation(new Animation(ANIM.SEARCH_PLANT));
-    const stage = stageOf(player);
-    // Wiki (Builder's trousers): a lost pair is in the plants again; owned (Bank.owns) is Ours.
-    const wanted = stage >= STAGE.OUTFIT && !ownsPiece(player, TROUSERS_ITEM_ID);
-    const found = wanted && Math.floor(Math.random() * TROUSERS_CHANCE) === 0;
+    const found = stage >= STAGE.OUTFIT && Math.floor(Math.random() * TROUSERS_CHANCE) === 0;
+    const here = staying(player);
     later(player, PLANT_TICKS, () => {
       busy.delete(player);
+      if (!here()) return;
       if (!found) {
         player.sendMessage("Nope, nothing here.");
         player.performAnimation(new Animation(ANIM.SHRUG));
@@ -859,6 +1061,15 @@ module.exports = function registerTowerOfLifeQuest(api) {
   function bootsPickpocket(request) {
     if (request.npcId !== NO_FINGERS_NPC_ID || !request.target || !bootsDue(request.player)) return;
     request.target = { ...request.target, ...BOOTS_PICKPOCKET };
+    pickingBoots.set(request.player, { target: request.target, here: staying(request.player) });
+  }
+
+  /** `thieving:loot`, a tick or more after the click: no boots for a player who has walked off by then, though the attempt itself still resolves. */
+  function bootsLeft(event) {
+    const attempt = pickingBoots.get(event.player);
+    if (!event.loot?.some((item) => item.id === BOOTS_ITEM_ID) || !attempt || attempt.here()) return;
+    event.loot = event.loot.filter((item) => item.id !== BOOTS_ITEM_ID);
+    delete attempt.target.successLine;
   }
 
   /** `thieving:looted`: the boots landed; the beckon line follows them (Transcript:Tower of Life). */
@@ -871,8 +1082,10 @@ module.exports = function registerTowerOfLifeQuest(api) {
   /** "But there's no way I'm giving any to you." sets tol_nofingers_asked (capture tick 679). */
   function noFingersAsked(request) {
     if (request.npcId !== NO_FINGERS_NPC_ID || !String(request.text ?? "").startsWith("But there's no way I'm giving any to you")) return;
-    setFlag(request.player, FLAG_NOFINGERS_ASKED);
-    sendVarbit(request.player, VARBIT_NOFINGERS, 1);
+    withLine(request, () => {
+      setFlag(request.player, FLAG_NOFINGERS_ASKED);
+      sendVarbit(request.player, VARBIT_NOFINGERS, 1);
+    });
   }
 
   function handleItemOnNpc(event) {
@@ -884,19 +1097,18 @@ module.exports = function registerTowerOfLifeQuest(api) {
     }
     if (npcId !== GUNS_NPC_ID) return;
     event.handled = true;
-    const noted = event.item?.getDefinition?.()?.isNoted?.() === true;
     const stage = stageOf(player);
     const shirtOwned = ownsPiece(player, SHIRT_ITEM_ID);
-    if (!noted && BEER_ITEM_IDS.includes(itemId) && stage >= STAGE.OUTFIT && !shirtOwned) {
+    if (itemId === BEER_ITEM_ID && stage >= STAGE.OUTFIT && !shirtOwned) {
       clearFlag(player, FLAG_SHIRT);
       startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt");
       return;
     }
-    const context = noted && BEER_ITEM_IDS.includes(itemId)
+    const context = itemId === NOTED_BEER_ITEM_ID
       ? "noted"
       : BEER_TANKARD_ITEM_IDS.has(itemId)
         ? "tankard"
-        : shirtOwned && BEER_ITEM_IDS.includes(itemId) ? "again" : "nonregular";
+        : shirtOwned && itemId === BEER_ITEM_ID ? "again" : "nonregular";
     gunsDrinkContext.set(player, context);
     startTranscript(api, player, GUNS_NPC_ID, PAGE, "accessing-the-tower-obtaining-builder-s-shirt-attempting-to-give-other-beverages");
     gunsDrinkContext.delete(player);
@@ -929,8 +1141,10 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.getPacketSender().sendGraphic(new Graphic(RUMMAGE_GFX, 20, 20), event.object?.getLocation?.() ?? event.location);
     // Ours: the Wiki says a search can come up empty; all 35 of the capture's found something. After the quest the
     // search plays the same and finds one missing costume piece.
+    const here = staying(player);
     later(player, CRATE_TICKS, () => {
       busy.delete(player);
+      if (!here()) return;
       const itemId = afterQuest ? missingPiece(player) : crateItemId;
       if (itemId === undefined || !giveItem(player, itemId)) return;
       player.sendMessage("You found something!");
@@ -958,8 +1172,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
       return;
     }
     if (stage === STAGE.BUILDER && !inside) {
+      // The player's line comes with the stage, on the tick the door opens (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 796).
       quest.setStage(player, STAGE.ENTERED);
-      later(player, 1, () => startTranscript(api, player, EFFIGY_NPC_ID, PAGE, "unfinished-work-entering-the-tower-of-life"));
+      startTranscript(api, player, EFFIGY_NPC_ID, PAGE, "unfinished-work-entering-the-tower-of-life");
     }
   }
 
@@ -982,7 +1197,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (hasFlag(player, FLAG_TRAPDOOR)) return true;
     player.performAnimation(new Animation(ANIM.PICK_UP));
     player.getPacketSender().sendSound(SOUND.TRAPDOOR_OPEN, 1, 40);
+    const here = staying(player);
     later(player, 1, () => {
+      if (!here()) return;
       setFlag(player, FLAG_TRAPDOOR);
       sendVarbit(player, VARBIT_TRAPDOOR, 1);
     });
@@ -1034,10 +1251,40 @@ module.exports = function registerTowerOfLifeQuest(api) {
     if (busy.get(player)) return;
     busy.set(player, true);
     player.performAnimation(new Animation(ANIM.PICK_UP));
+    const here = staying(player);
     later(player, 1, () => {
       busy.delete(player);
-      if (!died(player)) player.moveTo(new Location(...DUNGEON_LANDING));
+      if (here()) player.moveTo(new Location(...DUNGEON_LANDING));
     });
+  }
+
+  /** The tower's floors above the ground, their music the quest's (the ground floor's is the yard's own). */
+  const UPPER_FLOORS = { minX: 2636, maxX: 2662, minY: 3205, maxY: 3235, planes: [1, 2, 3] };
+  const TRACK = Object.freeze({ MAGIC_MAGIC_MAGIC: 235, CREATURE_CRUELTY: 234, WORK_WORK_WORK: 237 });
+
+  /**
+   * What plays upstairs: Magic Magic Magic until the climb to the creation, Creature Cruelty from it, and the yard's own
+   * once the player is down on the first floor with the Homunculus's mind in order; the two floors above keep Creature
+   * Cruelty till then (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 ticks 979-2148, 2159-2612, 2620;
+   * 0aa6caa37b274465b89edc1f63b2a2e1 ticks 6086-7249, 7261-7675, 7682). The yard's own after the quest too (Wiki: Work Work
+   * Work). Before the way in nobody gets upstairs.
+   */
+  function towerTrack(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE.ENTERED) return null;
+    if (stage > STAGE.MIND_FIXED || (stage === STAGE.MIND_FIXED && player.getLocation().getZ() <= 1)) return TRACK.WORK_WORK_WORK;
+    return stage >= STAGE.CREATED || Scenes.isPlaying(player) ? TRACK.CREATURE_CRUELTY : TRACK.MAGIC_MAGIC_MAGIC;
+  }
+
+  class UpperFloorsArea extends Area {
+    getMusicTrack(player) {
+      return towerTrack(player);
+    }
+  }
+
+  function upperFloorsArea() {
+    const { minX, maxX, minY, maxY, planes } = UPPER_FLOORS;
+    return new UpperFloorsArea(planes.map((plane) => new Boundary(minX, maxX, minY, maxY, plane)));
   }
 
   // ---------------------------------------------------------------------------
@@ -1183,7 +1430,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
       sendVarbit(player, VARBIT_PROGRESS[machine], machineProgress(player, machine));
       sendVarbit(player, VARBIT_EXAMINED[machine], hasFlag(player, FLAG_EXAMINED[machine]) ? 1 : 0);
     }
-    sendVarbit(player, VARBIT_CAGE_STATE, machineProgress(player, "cage") >= MACHINE_WORKING && stage < STAGE.CREATED ? 1 : 0);
+    sendCage(player);
     sendVarbit(player, VARBIT_MIND_ALIGN, mindAlign(player));
     sendVarbit(player, VARBIT_HOMONC_PRES, 0);
     sendVarbit(player, VARBIT_TRAPDOOR, hasFlag(player, FLAG_TRAPDOOR) ? 1 : 0);
@@ -1200,9 +1447,13 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   function handleLogout({ player }) {
     building.delete(player);
+    busy.delete(player);
     Scenes.logout(player);
     mindTalk.delete(player);
   }
+
+  // rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791.
+  const COMPLETION_SCROLL = { scrollItemZoom: 400, scrollItemPosition: [78, 128], completionJingleId: 152 };
 
   quest = registerQuest(api, {
     key: "tower_of_life",
@@ -1220,6 +1471,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     ],
     otherRewards: ["Creature Creation Access"],
     scrollItemId: () => SHIRT_ITEM_ID,
+    ...COMPLETION_SCROLL,
     buildJournal,
     onReward: grantReward,
   });
@@ -1234,19 +1486,32 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const Scenes = createScenes(api, {
     setStage: (player, stage) => quest.setStage(player, stage),
     sendVarbit,
-    startTranscript: (player, npcId, variant) => startTranscript(api, player, npcId, PAGE, variant),
+    sendCage,
+    talkGoesWith,
+    startTranscript: (player, npcId, variant) => startTranscript(api, player, npcId, PAGE, variant, undefined, null, { scoped: true }),
   });
 
   api.onNpcDialogueVariant(selectVariant);
+  api.onNpcInteraction("Effigy", { "Talk-to": talkToEffigy });
+  api.onNpcInteraction("Homunculus", { "Talk-to": talkToHomunculus });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleTranscriptAction);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", noFingersAsked);
+  // After the two above, which know the page's own words.
+  api.onCustomEvent("npc-dialogue:line", Talks.speak);
+  api.onCustomEvent("npc-dialogue:line", holdLineToTalk);
+  api.onCustomEvent("npc-dialogue:menu", holdMenuToTalk);
   // A scene ends from its last line's continue, so no other click closes one.
   require("../QuestScenes").holdSceneClicks(api, Scenes.isPlaying, Scenes.breakOff);
+  api.onCustomEvent("player:death-held", Scenes.dying);
+  api.core.Mobile.onBeforeTeleport(Scenes.moved);
+  api.core.Mobile.onBeforeTeleport(Puzzles.moved);
+  api.registerArea(upperFloorsArea());
   api.onCustomEvent("thieving:pickpocket-target", bootsPickpocket);
+  api.onCustomEvent("thieving:loot", bootsLeft);
   api.onCustomEvent("thieving:looted", bootsLooted);
   api.onObjectInteraction("Pressure machine", { Fix: handleMachineFix });
   api.onObjectInteraction("Pipe machine", { Fix: handleMachineFix });

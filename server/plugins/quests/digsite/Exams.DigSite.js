@@ -12,8 +12,10 @@ const S = require("./State.DigSite");
 
 const { STAGE, PAGE, NPC } = S;
 
-/** The students' own page, for after the quest. */
+/** Their own pages, for before and after the quest. */
 const STUDENT_PAGE = "Student";
+const RESEARCHER_PAGE = "Researcher";
+const PANNING_GUIDE_PAGE = "Panning guide";
 const EXAMINER_NPC_IDS = new Set([3635, 3636, 3637]);
 const RESEARCHER_NPC_ID = 3638;
 const PANNING_GUIDE_NPC_ID = 3640;
@@ -71,8 +73,9 @@ const PASSES = new Map([
   [RESULTS[1][3], { stage: STAGE.EXAM_2, certificate: "LEVEL_2_CERTIFICATE" }],
   [RESULTS[2][3], { stage: STAGE.EXAM_3, certificate: "LEVEL_3_CERTIFICATE" }],
 ]);
-const NO_TROWEL_CONDITION = "WdcbQy";
-const HAS_TROWEL_CONDITION = "JL-TXX";
+/** "I have lost my trowel.", during the quest and after it. */
+const NO_TROWEL_CONDITIONS = new Set(["WdcbQy", "Ztih8s"]);
+const HAS_TROWEL_CONDITIONS = new Set(["JL-TXX", "EUaikc"]);
 
 const RETAKE_OPTION = "Yes, I certainly am.";
 const NEXT_EXAM_OPTIONS = new Set(["I am ready for the next exam.", "I am ready for the last exam..."]);
@@ -81,10 +84,12 @@ const FIRST_QUESTION_LINE = /start with the first exam/;
 const TEA_THANKS = "Ah! Lovely! You can't beat a good cuppa... You're free to pan all you want.";
 const NETTLE_TEA_THANKS = "Urg! Is that what you call tea? Oh well, I suppose it will do; you can pan all you want.";
 const PANNING_GUIDE_VARIANT = "the-first-exam-the-student-in-the-orange-shirt-talking-to-the-panning-guide";
-const START_HOOK = "quest:the-dig-site:start";
+const LOW_SKILLS_CONDITION = "VMELHC";
+const START_PROMPT = "Start The Dig Site quest?";
+const SKILL_WARNING = "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it.";
 
-/** Wiki: 25 Thieving, 10 Herblore and 10 Agility. */
-const REQUIRED_SKILLS = [["THIEVING", 25, "Thieving"], ["HERBLORE", 10, "Herblore"], ["AGILITY", 10, "Agility"]];
+/** Wiki: 25 Thieving, 10 Herblore and 10 Agility. None of them is needed to start. */
+const REQUIRED_SKILLS = [["THIEVING", 25], ["HERBLORE", 10], ["AGILITY", 10]];
 
 /** Right answers given in the exam now being sat. */
 const scores = new WeakMap();
@@ -99,7 +104,8 @@ const teaItems = () => {
 };
 const curatorId = () => S.shared.core.NpcIdentifiers.CURATOR_HAIG_HALEN;
 
-const holdsLetter = (player) => S.held(player, items().UNSTAMPED_LETTER) || S.held(player, items().SEALED_LETTER);
+/** Put away or dropped where it can be picked up, a letter is not lost. */
+const ownsLetter = (player) => S.owned(player, items().UNSTAMPED_LETTER) || S.owned(player, items().SEALED_LETTER);
 const awaitingLetter = (player) => S.stageOf(player) === STAGE.STARTED;
 const stamped = (player) => player.getAttribute(S.STAMPED_ATTRIBUTE) === true;
 const canPan = (player) => player.getAttribute(S.PANNING_PERMISSION_ATTRIBUTE) === true;
@@ -117,36 +123,46 @@ function learn(player, key, level) {
   if (learnt(player, key) < level) player.setAttribute(S.LEARNT_ATTRIBUTES[key], level);
 }
 
-function giveLetter(player, itemId) {
-  if (player.getInventory().getFreeSlots() < 1) {
-    // No capture of a full inventory here: the wording is ours. Asking again re-issues it.
-    player.sendMessage("You don't have enough inventory space for the letter.");
-    return;
-  }
-  player.getInventory().adds(itemId, 1);
+/** False, with the talk ended before the line that hands it over, when there is no room. No capture: the wording is ours. */
+function roomFor(player, what) {
+  if (S.hasRoom(player)) return true;
+  player.sendMessage(`You don't have enough inventory space for the ${what}.`);
+  S.endTalk(player);
+  return false;
+}
+
+/** A lost letter written again, unless it has turned up since the player said so. */
+function replaceLetter(player, itemId) {
+  if (!awaitingLetter(player) || ownsLetter(player)) return S.endTalk(player);
+  if (roomFor(player, "letter")) player.getInventory().adds(itemId, 1);
+}
+
+function replaceTrowel(player) {
+  const { TROWEL } = items();
+  if (S.owned(player, TROWEL)) return S.endTalk(player);
+  if (roomFor(player, "trowel")) player.getInventory().adds(TROWEL, 1);
 }
 
 function stampLetter(player) {
-  if (S.held(player, items().UNSTAMPED_LETTER)) {
-    player.getInventory().deleteNumber(items().UNSTAMPED_LETTER, 1);
-    player.getInventory().adds(items().SEALED_LETTER, 1);
-  }
+  if (!awaitingLetter(player) || !S.takeOne(player, items().UNSTAMPED_LETTER)) return S.endTalk(player);
+  player.getInventory().adds(items().SEALED_LETTER, 1);
   S.setFlag(player, S.STAMPED_ATTRIBUTE);
 }
 
-/** The examiner takes the stamped letter and the first exam begins. */
+/** The examiner takes the stamped letter as the first exam begins. */
 function deliverLetter(player) {
-  player.getInventory().deleteNumber(items().SEALED_LETTER, 1);
-  scores.set(player, 0);
+  if (!awaitingLetter(player)) return; // a retake
+  if (!S.takeOne(player, items().SEALED_LETTER)) return S.endTalk(player);
   S.setStage(player, STAGE.EXAM_1);
 }
 
 function examinerVariant(player) {
   const stage = S.stageOf(player);
+  if (stage >= STAGE.COMPLETE) return S.EXAMINER_AFTER;
   if (stage === STAGE.NOT_STARTED) return "starting-the-quest";
   if (stage === STAGE.STARTED) {
     if (!S.held(player, items().SEALED_LETTER)) return "starting-the-quest-talking-to-an-examiner-again";
-    deliverLetter(player);
+    scores.set(player, 0);
     return "the-first-exam-taking-the-exam";
   }
   if (stage === STAGE.EXAM_1) return "the-first-exam-taking-the-exam-repeating-the-exam";
@@ -164,9 +180,7 @@ function lostItemVariant(player, student) {
     player.setAttribute(student.attribute, ASKED);
     return student.first.ask;
   }
-  if (!S.takeOne(player, itemId)) return student.first.missing;
-  player.setAttribute(student.attribute, HELPED);
-  return student.first.give;
+  return S.held(player, itemId) ? student.first.give : student.first.missing;
 }
 
 /** The student in the purple skirt only gives the level 3 answer for an opal, cut or uncut. */
@@ -177,9 +191,8 @@ function opalVariant(player) {
     player.setAttribute(S.OPAL_ASKED_ATTRIBUTE, true);
     return prefix;
   }
-  if (!S.takeOne(player, items().UNCUT_OPAL) && !S.takeOne(player, items().OPAL)) return `${prefix}-returning-without-an-opal`;
-  learn(player, "purple", 3);
-  return `${prefix}-giving-the-student-the-opal`;
+  const held = S.held(player, items().UNCUT_OPAL) || S.held(player, items().OPAL);
+  return held ? `${prefix}-giving-the-student-the-opal` : `${prefix}-returning-without-an-opal`;
 }
 
 function studentVariant(player, student) {
@@ -203,11 +216,21 @@ function studentVariant(player, student) {
 
 function researcherVariant(player) {
   const stage = S.stageOf(player);
+  if (stage === STAGE.NOT_STARTED) return { page: RESEARCHER_PAGE, variant: "standard-dialogue-before-the-dig-site" };
+  if (stage >= STAGE.COMPLETE) return { page: RESEARCHER_PAGE, variant: "standard-dialogue-after-the-dig-site" };
   if (stage < STAGE.EXAM_2) return "the-first-exam-talking-to-the-researcher-before-completing-the-first-exam";
   if (stage === STAGE.EXAM_2) return "the-first-exam-talking-to-the-researcher-after-completing-the-first-exam";
   if (stage === STAGE.EXAM_3) return "the-second-exam-talking-to-the-researcher";
   if (stage === STAGE.TALISMAN) return "the-third-exam-talking-to-the-researcher";
   return "making-a-discovery-talking-to-the-researcher";
+}
+
+/**
+ * Who may pan gets the panning explained; anyone else is asked for tea, after the quest too, as the water refuses them. The
+ * Wiki has both talks without saying when the first begins, so that rule is ours.
+ */
+function guideVariant(player) {
+  return canPan(player) ? { page: PANNING_GUIDE_PAGE, variant: "standard-dialogue" } : PANNING_GUIDE_VARIANT;
 }
 
 /** The Golem's statuette conversation owns the curator while it runs (the-golem:curator-step). */
@@ -221,7 +244,6 @@ function curatorVariant(player) {
   // Only while the letter is still owed; otherwise the curator's own dialogue.
   if (golemCuratorStep(player) || !awaitingLetter(player)) return null;
   if (!stamped(player) && S.held(player, items().UNSTAMPED_LETTER)) {
-    stampLetter(player);
     return "starting-the-quest-getting-the-curator-s-approval";
   }
   return stamped(player) ? "starting-the-quest-getting-the-curator-s-approval-talking-the-curator-again" : null;
@@ -233,49 +255,32 @@ function selectVariant({ npcId, player }) {
   if (student) return studentVariant(player, student);
   if (npcId === RESEARCHER_NPC_ID) return researcherVariant(player);
   if (npcId === curatorId()) return curatorVariant(player);
-  if (npcId === PANNING_GUIDE_NPC_ID) return PANNING_GUIDE_VARIANT;
+  if (npcId === PANNING_GUIDE_NPC_ID) return guideVariant(player);
   return null;
 }
 
-function isQuestComplete(player, key) {
-  const request = { player, key, complete: false };
-  S.shared.api.emitCustomEvent("quest:is-complete", request);
-  return request.complete === true;
-}
-
 function examinerCondition(player, stepId, value) {
+  if (stepId === LOW_SKILLS_CONDITION) return false; // the start menu's warning box says it (warnBeforeStart)
   const answer = RIGHT_ANSWERS.get(stepId);
   if (answer) return learnt(player, answer[0]) >= answer[1];
   const untaught = UNTAUGHT_OPTIONS.get(stepId);
   if (untaught) return learnt(player, untaught[0]) < untaught[1];
   if (RESULT_SCORE.has(stepId)) return (scores.get(player) ?? 0) === RESULT_SCORE.get(stepId);
-  if (stepId === NO_TROWEL_CONDITION) return !S.held(player, items().TROWEL);
-  if (stepId === HAS_TROWEL_CONDITION) return S.held(player, items().TROWEL);
-  if (value.includes("still has the letter") || value.includes("still have the letter")) return holdsLetter(player);
-  if (value.includes("lost the letter")) {
-    if (holdsLetter(player)) return false;
-    giveLetter(player, items().UNSTAMPED_LETTER);
-    return true;
-  }
+  if (NO_TROWEL_CONDITIONS.has(stepId)) return !S.owned(player, items().TROWEL);
+  if (HAS_TROWEL_CONDITIONS.has(stepId)) return S.owned(player, items().TROWEL);
+  if (value.includes("still has the letter") || value.includes("still have the letter")) return ownsLetter(player);
+  if (value.includes("lost the letter")) return !ownsLetter(player);
   return null;
 }
 
 function curatorCondition(player, value) {
   const I = items();
   // Talking to the curator again: re-stamp a lost letter, or stamp another one.
-  if (value.includes("another unstamped letter")) {
-    if (!S.held(player, I.UNSTAMPED_LETTER)) return false;
-    stampLetter(player);
-    return true;
-  }
-  if (value.includes("still has the letter") || value.includes("still have the letter")) return S.held(player, I.SEALED_LETTER);
-  if (value.includes("lost the letter")) {
-    if (holdsLetter(player)) return false;
-    giveLetter(player, I.SEALED_LETTER);
-    return true;
-  }
-  const arrav = isQuestComplete(player, "shield_of_arrav");
-  const romeo = isQuestComplete(player, "romeo_and_juliet");
+  if (value.includes("another unstamped letter")) return S.held(player, I.UNSTAMPED_LETTER) && !S.owned(player, I.SEALED_LETTER);
+  if (value.includes("still has the letter") || value.includes("still have the letter")) return S.owned(player, I.SEALED_LETTER);
+  if (value.includes("lost the letter")) return !ownsLetter(player);
+  const arrav = S.questComplete(player, "shield_of_arrav");
+  const romeo = S.questComplete(player, "romeo_and_juliet");
   if (value.includes("neither shield of arrav")) return !arrav && !romeo;
   if (value.includes("shield of arrav hasn't been completed")) return !arrav && romeo;
   if (value.includes("shield of arrav has been completed")) return arrav;
@@ -330,7 +335,7 @@ function showCertificate(event) {
 function takeShownCertificate(event) {
   if (event.npcId !== curatorId()) return;
   const key = CERTIFICATE_TAKES.get(event.text);
-  if (key) S.takeOne(event.player, items()[key]);
+  if (key) event.before = () => { if (!S.takeOne(event.player, items()[key])) S.endTalk(event.player); };
 }
 
 function giveCertificateReward(event) {
@@ -338,12 +343,16 @@ function giveCertificateReward(event) {
     : event.option === "Something to drink please." ? "FRUIT_BLAST" : null;
   if (!reward || event.npcId !== curatorId()) return;
   const I = items();
-  if (!S.takeOne(event.player, I.LEVEL_3_CERTIFICATE)) return;
+  if (!S.takeOne(event.player, I.LEVEL_3_CERTIFICATE)) {
+    event.end = true;
+    return S.endTalk(event.player);
+  }
   S.give(event.player, I[reward]);
 }
 
 function handleChoice(event) {
-  const { player, npcId, option, stepId } = event;
+  const { player, npc, npcId, option, stepId } = event;
+  if (event.end) return;
   if (npcId === curatorId()) return giveCertificateReward(event);
   if (!EXAMINER_NPC_IDS.has(npcId)) return;
   if (RIGHT_ANSWERS.has(stepId)) scores.set(player, (scores.get(player) ?? 0) + 1);
@@ -352,21 +361,19 @@ function handleChoice(event) {
   const { startTranscript } = require("../QuestRuntime");
   scores.set(player, 0);
   event.end = true;
-  startTranscript(S.shared.api, player, npcId, PAGE, "the-first-exam-taking-the-exam", fromFirstQuestion);
+  startTranscript(S.shared.api, player, npcId, PAGE, "the-first-exam-taking-the-exam", fromFirstQuestion, npc);
 }
 
-/** The examiner's all-correct and lost-trowel branches hand their items over as they begin. */
-function handleChosenCondition({ player, npcId, stepId }) {
-  if (!EXAMINER_NPC_IDS.has(npcId)) return;
+/** The examiner's all-correct branch hands its items over as it begins; what a full pack has no room for lies at the player's feet. */
+function handleChosenCondition(event) {
+  const { player, npcId, stepId } = event;
+  if (!EXAMINER_NPC_IDS.has(npcId) || S.isStale(event)) return;
   const I = items();
-  if (stepId === NO_TROWEL_CONDITION && S.stageOf(player) >= STAGE.EXAM_2 && !S.held(player, I.TROWEL)) {
-    S.give(player, I.TROWEL);
-    return;
-  }
   const pass = PASSES.get(stepId);
   if (!pass || S.stageOf(player) !== pass.stage || (scores.get(player) ?? 0) !== 3) return;
-  S.give(player, I[pass.certificate]);
+  // The trowel takes the first free slot, the certificate the next (f363cd11 tick 1691).
   if (pass.stage === STAGE.EXAM_1 && !S.owned(player, I.TROWEL)) S.give(player, I.TROWEL);
+  S.give(player, I[pass.certificate]);
   S.setStage(player, pass.stage + 1);
 }
 
@@ -405,7 +412,7 @@ function handleItemOnNpc(event) {
   const { tea, nettle } = teaItems();
   const play = (variant) => {
     const { startTranscript } = require("../QuestRuntime");
-    startTranscript(S.shared.api, player, targetId, PAGE, variant);
+    startTranscript(S.shared.api, player, targetId, PAGE, variant, null, event.npc ?? event.target);
   };
   if (targetId === PANNING_GUIDE_NPC_ID && (itemId === tea || nettle.includes(itemId))) {
     event.handled = true;
@@ -419,7 +426,7 @@ function handleItemOnNpc(event) {
     event.handled = true;
     if (itemId === I.UNSTAMPED_LETTER) return play("starting-the-quest-using-an-unstamped-letter-on-the-examiner");
     if (!awaitingLetter(player)) return play("the-first-exam-taking-the-exam-using-another-stamped-letter-on-the-examiner");
-    deliverLetter(player);
+    scores.set(player, 0);
     return play("the-first-exam-taking-the-exam");
   }
   if (targetId !== curatorId()) return;
@@ -429,9 +436,7 @@ function handleItemOnNpc(event) {
   }
   if (!awaitingLetter(player)) return;
   event.handled = true;
-  const first = !stamped(player);
-  stampLetter(player);
-  play(first ? "starting-the-quest-getting-the-curator-s-approval"
+  play(!stamped(player) ? "starting-the-quest-getting-the-curator-s-approval"
     : "starting-the-quest-getting-the-curator-s-approval-talking-the-curator-again");
 }
 
@@ -440,31 +445,76 @@ function handleGuideLine(event) {
   event.before = () => {
     const { tea, nettle } = teaItems();
     const id = event.text === TEA_THANKS ? tea : nettle.find((candidate) => S.held(event.player, candidate));
-    if (id !== undefined) acceptTea(event.player, event.player.getInventory().getSlotForItemId(id));
+    const slot = id === undefined ? -1 : event.player.getInventory().getSlotForItemId(id);
+    if (slot < 0 || !acceptTea(event.player, slot)) S.endTalk(event.player);
   };
 }
 
-function missingSkillRequirements(player) {
+/** Wiki (transcript and infobox): the examiner warns of low skills and starts the quest all the same. */
+function warnBeforeStart(event) {
+  if (!EXAMINER_NPC_IDS.has(event.npcId) || event.prompt !== START_PROMPT) return;
   const { Skill } = S.shared.core;
-  const skills = player.getSkillManager();
-  return REQUIRED_SKILLS.filter(([skill, level]) => skills.getMaxLevel(Skill[skill]) < level);
+  const skills = event.player.getSkillManager();
+  if (REQUIRED_SKILLS.some(([skill, level]) => skills.getMaxLevel(Skill[skill]) < level)) event.warning = SKILL_WARNING;
 }
 
-function handleStartHook({ player, npcId, hook }) {
-  if (!EXAMINER_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-  if (S.stageOf(player) >= STAGE.STARTED) return;
-  const missing = missingSkillRequirements(player);
-  if (missing.length) {
-    for (const [, level, label] of missing) {
-      player.sendMessage(`You need a ${label} level of at least ${level} to start this quest.`);
-    }
-    return;
-  }
+/** The examiner writes the letter (itexaminerletter, varbit 2551) as the quest starts. */
+function startQuest(player) {
+  if (S.stageOf(player) >= STAGE.STARTED || !roomFor(player, "letter")) return;
   player.setAttribute(S.STAMPED_ATTRIBUTE, false);
   for (const attribute of Object.values(S.LEARNT_ATTRIBUTES)) player.setAttribute(attribute, 0);
   S.setStage(player, STAGE.STARTED);
-  // "You can if you get this letter stamped by the Curator of Varrock's museum."
-  giveLetter(player, items().UNSTAMPED_LETTER);
+  const { questStartMessage } = require("../QuestRuntime");
+  player.sendMessage(questStartMessage(player, PAGE));
+  player.getInventory().adds(items().UNSTAMPED_LETTER, 1);
+}
+
+/**
+ * What changes hands as a line shows, which is on the Continue of the line before it (recordings f363cd11 ticks 605,
+ * 716 and 909 and 28086fb8): the quest starts and the letter is written, the curator stamps it, the examiner takes it. A talk whose item is gone by
+ * then ends there. The words for what was lost come with its replacement.
+ */
+const EXAMINER_LINES = [
+  [/^Very well\. You can if you get this letter stamped/, startQuest],
+  [FIRST_QUESTION_LINE, deliverLetter],
+  [/^That was foolish\. Take this one/, (player) => replaceLetter(player, items().UNSTAMPED_LETTER)],
+  [/^Deary me\.\.\. That was a good one/, replaceTrowel],
+];
+const CURATOR_LINES = [
+  [/^There you go, good luck student/, stampLetter],
+  [/^Yes, I saw you drop it as you walked off/, (player) => replaceLetter(player, items().SEALED_LETTER)],
+  [/^You've already given me one of those!/, stampLetter],
+];
+/** The students take their lost items and the opal the same way (f363cd11 ticks 1366, 1450, 1536 and 2241). */
+const STUDENT_LINES = [
+  [/^Hey! My lucky mascot!/, (player) => takeLostItem(player, "purple")],
+  [/^Look what I found!/, (player) => takeLostItem(player, "orange")],
+  [/^Oh wow! You've found it!/, (player) => takeLostItem(player, "green")],
+  [/^Sample preparation: /, takeOpal],
+];
+
+function takeLostItem(player, key) {
+  const student = STUDENT_BY_KEY.get(key);
+  if (!S.takeOne(player, items()[student.item])) return S.endTalk(player);
+  player.setAttribute(student.attribute, HELPED);
+}
+
+function takeOpal(player) {
+  if (S.stageOf(player) !== STAGE.EXAM_3 || learnt(player, "purple") >= 3) return;
+  if (!S.takeOne(player, items().UNCUT_OPAL) && !S.takeOne(player, items().OPAL)) return S.endTalk(player);
+  learn(player, "purple", 3);
+}
+
+function linesOf(npcId) {
+  if (EXAMINER_NPC_IDS.has(npcId)) return EXAMINER_LINES;
+  if (STUDENTS.has(npcId)) return STUDENT_LINES;
+  return npcId === curatorId() ? CURATOR_LINES : [];
+}
+
+function handOver(event) {
+  const lines = linesOf(event.npcId);
+  const found = lines.find(([line]) => line.test(event.text ?? ""));
+  if (found) event.before = () => found[1](event.player);
 }
 
 /** Look-at opens the cache's own certificate page, one interface a level. */
@@ -512,7 +562,8 @@ function attach(api) {
   api.persistAttribute(S.PANNING_PERMISSION_ATTRIBUTE, false);
   api.onNpcInteraction("Examiner", { "Talk-to": talkAboutLostTrowel });
   api.onItemOnNpc(handleItemOnNpc);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
+  api.onCustomEvent("npc-dialogue:line", handOver);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:line", handleGuideLine);

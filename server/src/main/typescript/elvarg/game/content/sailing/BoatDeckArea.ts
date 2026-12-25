@@ -20,6 +20,8 @@ const SOLID_OBJECT = 0x100;
 export class BoatDeckArea extends PrivateArea {
     private readonly walkable = new Set<string>();
     private readonly solid = new Set<string>();
+    /** The boat's own playlist, instead of the sea's under it (Will and Anne's ship). */
+    public musicTracks: readonly number[] | null = null;
 
     constructor(readonly boat: Boat, spec: BoatSpec) {
         super([new Boundary(boat.sceneBaseX, boat.sceneBaseX + 103, boat.sceneBaseY, boat.sceneBaseY + 103, 0)]);
@@ -65,6 +67,10 @@ export class BoatDeckArea extends PrivateArea {
      */
     private locLocation(loc: BoatDeckLoc): Location {
         return new Location(this.boat.deckBaseX + loc.x, this.boat.deckBaseY + loc.y, 0);
+    }
+
+    public getMusicTracks(): readonly number[] | null {
+        return this.musicTracks;
     }
 
     public countsAsMainWorld(): boolean {

@@ -13,6 +13,8 @@
  * ringer gets their own Zavistic, visible to them alone (one recording, one player: whether others see him is
  * uncaptured).
  */
+const { onTheWay, taken } = require("../world/Landing");
+
 const BELL_RING_ANIM = 2103;
 const BELL_SOUND = { soundId: 1959, x: 2598, y: 3086, level: 0, radius: 5 };
 const ARRIVAL = { x: 2598, y: 3087, z: 0 };
@@ -22,6 +24,9 @@ const LEAVE_DISTANCE = 15;
 const ARRIVAL_TICKS = 2;
 /** The Zavistic who answered each player's ring, until he walks off: one per player, whichever quest rang. */
 const visitors = new Map();
+
+/** A forced move has the player: their serial changes only as they land, ticks later. */
+const forced = (player) => player.getForceMovement?.() != null;
 
 function createWizardsGuildBell(api) {
   const { Animation, CountdownTask, Direction, NpcIdentifiers, Task, TaskManager } = api.core;
@@ -95,20 +100,23 @@ function createWizardsGuildBell(api) {
 
   /**
    * Rings `bell` for `player`: the swing now, and a tick later Zavistic arrives and `talk(zavistic)` opens the
-   * conversation.
+   * conversation. Ours: he doesn't come for a player who has died, teleported or been moved since, whom a forced move
+   * has, or who has another chat up by then, and one who walks on is stopped.
    */
   function ring(player, bell, talk) {
     swing(player, bell);
     player.getMovementQueue?.()?.reset?.();
+    const onWay = onTheWay(player);
     TaskManager.submit(new CountdownTask(player, ARRIVAL_TICKS, () => {
-      if (player.isRegistered?.() === false) return;
+      if (player.isRegistered?.() === false || !onWay() || taken(player) || forced(player) || !idle(player)) return;
+      player.getMovementQueue?.()?.reset?.();
       talk(arrive(player));
     }));
   }
 
   /**
    * Zavistic standing at `[x, y, z]` for `player`, facing `face`: back beside the bell after a quest's cutscene took the
-   * player away (The Hand in the Sand, t8635: (2597,3086) facing south-west). One already there is moved.
+   * player away (The Hand in the Sand, t8635). One already there is moved.
    */
   function summon(player, [x, y, z = 0], face) {
     const current = visitors.get(player);

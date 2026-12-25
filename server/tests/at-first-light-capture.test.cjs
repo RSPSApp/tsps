@@ -7,6 +7,7 @@
 // does. Ticks in the test names are the capture's.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
@@ -351,6 +352,19 @@ test("a full inventory: the leaf goes to the ground (Wiki), and the box still sh
   assert.match(h.shown(f)?.text ?? "", /You pull a smooth leaf off the bush\./);
 });
 
+test("each of Fox's lines has the head of the multinpc, 13400, and his name, in every talk the recordings have", async (t) => {
+  const lines = [];
+  for (const [stageAt, items] of [[4, []], [5, [[I.MAKESHIFT_POULTICE, 1]]], [9, [[I.TRIMMED_FUR, 1]]]]) {
+    const f = actor(t, { tile: TILE.FOX, stage: stageAt, items, attributes: { "at-first-light:stage-version": 1 } });
+    const fox = npcAt(f, NPC.FOX_MULTI, [1623, 2982, 0]);
+    clear(f);
+    const own = (await play(f, () => h.talk(f, fox))).filter((line) => line.startsWith("Guild Hunter Fox: "));
+    assert.deepEqual(heads(f), own.map(() => NPC.FOX_MULTI), `stage ${stageAt}`);
+    lines.push(...own);
+  }
+  assert.equal(lines.length, 19, "as many as in each of the three public recordings");
+});
+
 // --- Wolf after the poultice ------------------------------------------------------------------
 
 test("t859-861: the first Wolf talk after the poultice is the single captured line and sets afl_wolf_dialogue; then 'How's the Fox situation?'", async (t) => {
@@ -377,14 +391,16 @@ test("stage 5, Wolf before the poultice: the Wiki's 'I've found Fox...' sets afl
 
 // --- Atza ---------------------------------------------------------------------------------------
 
-test("t968-1037: Atza takes the sample (8), her chores line cries, the pile through 52976 builds on the click and after each player line, then the trimmed fur (9)", async (t) => {
+test("t968-1037: Atza takes the sample (8) without a sound, the pile through 52976 builds on the click and after each player line, then the trimmed fur (9)", async (t) => {
   const f = actor(t, { tile: TILE.ATZA, stage: 7, items: [[I.FUR_SAMPLE, 1], [I.HAMMER, 1]], attributes: { "at-first-light:stage-version": 1 } });
   const atza = npcAt(f, NPC.ATZA, [1698, 3062, 0]);
   const first = await play(f, () => h.talk(f, atza));
   assert.equal(stage(f), 8);
   assert.equal(varbit(f, VB.HOUSETRAPPED), 1);
   assert.equal(first.at(-1), "Atza: It's all in that pile on the floor there. You can work it out, I'm sure.");
-  assert.ok(sounds(f).some((s) => s.id === 3424), "tol_homonculus_crying on 'Oh... Fox usually helps me with my chores' (tick 992)");
+  assert.ok(first.some((line) => /Fox usually helps me with my chores/.test(line)));
+  // tol_homonculus_crying (3424) is a stamina potion running out: at 992 in the capture that was on this line by chance.
+  assert.deepEqual(sounds(f), [], "as the three public recordings have it");
 
   f.player.setLocation(new h.core.Location(1697, 3062, 0));
   clear(f);
@@ -664,4 +680,42 @@ test("a double click on the leafy bush with a full inventory drops one leaf, wit
   h.ticks(f, 5);
   await play(f);
   assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === I.SMOOTH_LEAF).length, 2);
+});
+
+// --- The completion scroll ----------------------------------------------------------------------
+
+test("public recording 8c29c7615c86406f91d07e457a63a1a6 t1691: the trimmed fur's place and zoom on the scroll, its reward lines, and the jingle", async (t) => {
+  const f = actor(t, { stage: 11, attributes: { "at-first-light:stage-version": 1, "at-first-light:vars": (1 << 5) | (1 << 7) | (1 << 11) } });
+  const sender = f.player.getPacketSender();
+  const sent = [];
+  for (const name of ["sendJingle", "sendInterfacePosition", "sendItemOnInterfaces", "sendString"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push([name, f.tick, ...args]); return original(...args); };
+  }
+  await play(f, () => h.talk(f, npcAt(f, NPC.APATURA, [1554, 3033, 0])));
+  assert.equal(stage(f), 12);
+  assert.equal(f.player.getInterfaceId(), 153);
+  const of = (name) => sent.filter((call) => call[0] === name).map((call) => call.slice(2));
+  const MODEL = (153 << 16) | 5;
+  assert.deepEqual(of("sendJingle").map(([id]) => id), [152]);
+  assert.deepEqual(of("sendItemOnInterfaces").filter(([uid]) => uid === MODEL), [[MODEL, I.TRIMMED_FUR, 400]]);
+  assert.deepEqual(of("sendInterfacePosition").filter(([uid]) => uid === MODEL), [[MODEL, 78, 128]]);
+  const line = (child) => of("sendString").findLast(([, uid]) => uid === ((153 << 16) | child))?.[0];
+  assert.equal(line(4), "You have completed At First Light!");
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map(line),
+    ["1 Quest Point", "4,500 Hunter XP", "800 Construction XP", "500 Herblore XP", "Access to Master Tier", "Hunters' Rumours", ""]);
+});
+
+test("public recording 2355d0975249412583370bd12a5c67a1 t1839-1841: the door of Atza's house opens outwards, with the door's sound", async (t) => {
+  const f = actor(t, { tile: [1699, 3064, 0], stage: 7 });
+  const leaves = () => [[1698, 3064], [1699, 3064]].flatMap(([x, y]) => (h.core.MapObjects.mapObjects.get(h.core.MapObjects.getHash(x, y, 0)) ?? [])
+    .filter((loc) => loc.getType() === 0).map((loc) => [loc.getId(), x, y, loc.getFace()]));
+  assert.deepEqual(leaves().filter(([id]) => id === 52594), [[52594, 1698, 3064, 2]]);
+  await click(f, [52594, [1698, 3064]]);
+  h.ticks(f, 3);
+  const door = leaves().filter(([id]) => [52594, 52596].includes(id));
+  assert.deepEqual(door, [[52596, 1699, 3064, 3]]);
+  assert.ok(sounds(f).some(({ id }) => id === 62));
+  await click(f, [52596, [1699, 3064]]);
+  h.ticks(f, 3);
 });

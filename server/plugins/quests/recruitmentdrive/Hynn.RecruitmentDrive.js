@@ -16,7 +16,7 @@ module.exports = function createHynnRoom(api, course, ids) {
   const V_ENTER = "the-tests-ms-hynn-terprett-entering-the-room";
   const AFTER_PASS = "You certainly have the wits to be a Temple Knight. Pass on through the portal to find your next challenge.";
 
-  // In the transcript's order. `varbit`: rd_templock_2; the capture shows 5, 1 and 3, ours: 2 and 4.
+  // In the transcript's order. `varbit`: rd_templock_2, each of the five recorded.
   const RIDDLES = [
     { id: "I6CCMw", varbit: 5, amount: 0 }, // fingers on everything's left hand
     { id: "JkOLon", varbit: 1, amount: 10 }, // husband and daughter
@@ -26,6 +26,8 @@ module.exports = function createHynnRoom(api, course, ids) {
   ];
 
   const riddles = new WeakMap();
+  /** Player -> the way to end their amount prompt. */
+  const prompts = new WeakMap();
 
   function enter(player) {
     const riddle = Math.floor((ids.random ?? Math.random)() * RIDDLES.length);
@@ -36,7 +38,8 @@ module.exports = function createHynnRoom(api, course, ids) {
 
   function clear(player) {
     riddles.delete(player);
-    if (player.getEnteredAmountAction?.()?.riddle === true) player.setEnteredAmountAction(null);
+    prompts.get(player)?.();
+    prompts.delete(player);
   }
 
   function ask(player) {
@@ -44,7 +47,7 @@ module.exports = function createHynnRoom(api, course, ids) {
     const steps = course.variant(V_ENTER);
     const branch = course.findCondition(steps, riddle.id);
     const entries = [course.lines(steps)[0], ...course.lines(branch)].map((line) => ({ npc: NPC, text: line.text }));
-    course.say(player, entries, () => {
+    course.speak(player, entries, () => {
       if (!course.inRoom(player, ROOM) || course.isPassed(player, ROOM)) return;
       if (riddle.amount !== undefined) askAmount(player, riddle);
       else askChoice(player, riddle, branch.find((step) => step.type === "choice"));
@@ -52,18 +55,13 @@ module.exports = function createHynnRoom(api, course, ids) {
   }
 
   function askAmount(player, riddle) {
-    player.setEnteredAmountAction({
-      acceptsZero: true,
-      riddle: true,
-      execute: (amount) => answer(player, Number(amount) === riddle.amount),
-    });
-    player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+    prompts.set(player, course.talks.askAmount(player, "Enter amount:", (amount) => answer(player, amount === riddle.amount)));
   }
 
   function askChoice(player, riddle, choice) {
     const pairs = [];
     for (const option of choice.options) pairs.push(option.text, () => answer(player, option.text === riddle.answer));
-    api.sendMultiChatboxPrompt(player, choice.prompt, ...pairs);
+    course.ask(player, choice.prompt, ...pairs);
   }
 
   function answer(player, right) {
@@ -77,7 +75,7 @@ module.exports = function createHynnRoom(api, course, ids) {
 
   function talk(event) {
     const { player } = event;
-    if (!course.inRoom(player, ROOM) || !riddles.has(player)) return false;
+    if (!course.inRoom(player, ROOM) || !riddles.has(player)) return course.refuse(event);
     if (course.isPassed(player, ROOM)) course.say(player, [{ npc: NPC, text: AFTER_PASS }]);
     else ask(player);
     return true;

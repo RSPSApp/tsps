@@ -29,6 +29,7 @@ h.setup = async function setup(regions, { definitions = false } = {}) {
   h.core.ObjectDefinition.init();
   h.core.RegionManager.init();
   for (const [x, y] of regions) h.core.RegionManager.loadMapFiles(x, y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 };
 h.teardown = () => PM.emitServerShutdown({});
@@ -137,6 +138,23 @@ h.tick = function tick(f) {
   f.player.resetUpdating();
   const line = h.shown(f);
   const last = f.said.at(-1);
+  if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
+};
+/** A tick with the player's step before what they walked to do, as World.process has it: `h.tick = h.worldTick` for a file whose timings depend on the walk up. */
+h.worldTick = function worldTick(f) {
+  const { World, TaskManager } = h.core, { player } = f, queue = player.getMovementQueue();
+  f.tick++;
+  World.processCycle++;
+  TaskManager.process();
+  f.connection.processTurnPackets();
+  queue.beginCycle();
+  queue.process();
+  TaskManager.processWalkTo(player.getIndex());
+  AreaManager.process(player);
+  PM.updatePlayerZones(player);
+  player.getSession().flushClient(World.processCycle);
+  player.resetUpdating();
+  const line = h.shown(f), last = f.said.at(-1);
   if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
 };
 h.ticks = (f, count) => { for (let i = 0; i < count; i++) h.tick(f); };

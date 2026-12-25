@@ -436,7 +436,9 @@ test('"Begin the raid." asks again whether the raid may start: someone who enter
   try {
     RaidUnit.startRaid({ player: leader });
     assert.equal(checks.at(-1).confirms, true, "the question that follows confirms, so a warning doesn't refuse");
-    raid.players.add(fakePlayer('Outsider'));
+    const outsider = fakePlayer('Outsider');
+    outsider.moveTo(leader.getLocation());
+    raid.players.add(outsider);
     leader.prompts.at(-1).args[1]();
     assert.equal(raid.stage, RaidModule.STAGE.WAITING, 'not begun');
     assert.equal(checks.length, 2, 'asked again at Begin');
@@ -820,7 +822,8 @@ test('the Vanguards give the Wiki\'s combat XP bonus for each form in both modes
     check('risen');
     room.shuffle();
     assert.ok(room.vanguards.every((npc) => npc.getNpcTransformationId() === 7526), 'in their shells');
-    // They stand up 9-13 ticks later.
+    // They stand up 9-13 ticks later, once all are on their spots. Nothing walks in this test.
+    for (const npc of room.vanguards) npc.setLocation(room.spots[npc.__coxSpot].clone());
     ticks(13);
     assert.equal(room.stage, 'fighting');
     assert.deepEqual(room.vanguards.map((npc) => npc.getNpcTransformationId()).sort(), [7527, 7528, 7529]);

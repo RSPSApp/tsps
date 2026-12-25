@@ -248,7 +248,9 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   brimstone key, one for a Krystilia task a Larran's key, at a chance set by the monster's combat
   level (1 in 2,060 at level 1 up to 1 in 50 from level 350 for brimstone; 1 in 1,972 to 1 in 50
   for Larran's). Monsters with a Slayer level are 20% likelier, and Larran's keys a further 15%
-  inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
+  inside the Wilderness Slayer Cave. Ents never drop a Larran's key ([Wiki](https://oldschool.runescape.wiki/w/Ent),
+  from Mod Ash: "they do not drop looting bags or Larran's keys"), though they do drop the enchantment below.
+  A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
   a brimstone key from every superior kill, on task or not. A key is part of the kill's own loot, first in it, so
   whatever hears of that loot hears of the key: the loot tracker and the chat's loot messages (rsprox 2960 tick 1149,
@@ -260,7 +262,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   it on `slayer:kill-drops` `{ player, npc, npcId, drops }` (the Wilderness bosses, the revenants). A Wilderness boss's
   lair is told of its other drops, not of a key: rsprox 829 tick 2901 (Artio) and 3376 tick 2796 (Venenatis) tell its
   owner alone. Where the loot comes later than the death (the Maggot King's, Araxxor's and the Royal Titans' corpses, a
-  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told.
+  sea creature's harvest), the key still lies where the monster died, and the loot tracker isn't told. Only the Maggot
+  King's lies elsewhere, in the player's arena ([maggot-king.md](maggot-king.md)).
 - **Slayer's enchantment ([Wiki](https://oldschool.runescape.wiki/w/Slayer%27s_enchantment), from Mod Ash):** a kill that
   counts for a Krystilia task may also drop one, on a roll of its own beside Larran's key: 1 in 320 - floor(0.8 x
   hitpoints), hitpoints counted to 300 (so 1 in 80 at best), and 1 in 30 from a boss (NPC param 1361, which marks the ten
@@ -328,6 +331,8 @@ the molanisk has them, for 8 ticks at most.
 - **Ours:** a ring calls none while one is already out for that player; below 39 Slayer nothing comes
   down; the 8 ticks above; it climbs back 20 ticks after it was last fought, and is on its wall again
   20 ticks after it died or left (Wiki: "relatively quickly").
+- **In a league** the dungeon is Misthalin's (Wiki, `league-areas.json`), so a master gives Molanisks only to a
+  character with that area.
 
 ### Wall beasts
 
@@ -406,7 +411,16 @@ copy of the chamber, with its own gate out (49891, Escape); there is no copy her
   through the prayer without ear protection, so at most 1 (27 of 27 shots did nothing in 2325d95e, and a
   fifth is the least that leaves anything of a 5); the tortoises' attack is silent, as neither recording has
   one fighting back; recoil and Vengeance still hurt them without the chime.
-- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19), and its tar.
+- **The tar on the floor** (`areas/PoisonWasteDungeon.plugin.js`): running over it gives "You accidentally step in some
+  sticky tar!" in red and switches run off (Wiki, The Path of Glouphrie, revision 15438957). Both come a tick
+  after the running step, before the next one; that step may end on the tar or only cross it; walking does
+  nothing. Four runs show it: rsprox.net 1694 (revision 226, normal world), ticks 3991 and 4050, and
+  2325d95e (revision 243, normal world 394), ticks 5827 and 5923. The words and the red are the newer recording's
+  (1694 has "accidently", in `e00a19`). The same runs pass a pool's thin edge
+  (5826) and a loose puddle (1694, tick 4044; 5916) with nothing said. **Ours:** which of the edges they don't
+  pass count: those that cover more than half their tile; a Ctrl-click's run ends as well.
+- **Left out:** the dungeon's gas jets, which hurt whoever stands in one (1694, tick 3989: 19). That is the only
+  recorded hit, and the Wiki gives no damage.
 - **Leagues:** the dungeon and its creatures are Kandarin's (Wiki), so masters give the task with that area.
   The Poison Waste above, where the entrance is, is Tirannwn's (Wiki): getting there on foot needs both.
 

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: A spell on a scripted NPC wider than one tile is in sight when its tile nearest the player is, not only its south-west one, for the cast and for the walk into range, with the size of the form its player sees: the ice over the fountain is melted from the east (rsprox.com 7471478c65284343bc2a59e9b52ddf2f tick 5035), where the fountain hides its south-west tile. Shared code, additive: nothing that was in sight is lost. Verified by server/tests/enakhras-lament-npcs.test.cjs. Task statuses unchanged."
+}

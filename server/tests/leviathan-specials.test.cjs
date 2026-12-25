@@ -2,6 +2,56 @@ const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const H = require('./helpers/leviathan.cjs');
 before(H.initialize);
+/**
+ * Every tile a recorded rock fell on, north to south: [y, from x, to x, ...]. 17,976 rocks: rsprox 100, 550, 555, 788, 1750, 1751,
+ * 1754 and 3285 (ordinary and awakened) and 1703 (Desert Treasure II's boss).
+ */
+const RECORDED = [
+  [6382, 2075, 2077, 2083, 2088], [6381, 2072, 2089], [6380, 2072, 2090], [6379, 2072, 2090], [6378, 2072, 2090], [6377, 2071, 2090],
+  [6376, 2071, 2077, 2085, 2091], [6375, 2071, 2076, 2086, 2090], [6374, 2071, 2076, 2086, 2090], [6373, 2071, 2076, 2086, 2091],
+  [6372, 2071, 2076, 2086, 2091], [6371, 2071, 2076, 2086, 2091], [6370, 2071, 2076, 2086, 2090], [6369, 2071, 2076, 2086, 2090],
+  [6368, 2071, 2077, 2085, 2090], [6367, 2071, 2090], [6366, 2072, 2090], [6365, 2072, 2090], [6364, 2072, 2090],
+  [6363, 2073, 2082, 2087, 2089], [6362, 2076, 2076, 2080, 2080],
+].flatMap(([y, ...spans]) => spans.flatMap((from, n) => n % 2 ? [] : Array.from({ length: spans[n + 1] - from + 1 }, (_, i) => `${from + i},${y}`))).sort();
+
+test('the rocks that shatter fall on every tile they were recorded on, the edge rows too, and on no other', t => {
+  const h = H.harness(t), fell = new Set();
+  h.fight.nextAttack = Infinity;
+  const sender = new Proxy({}, { get: (_, name) => name === 'sendGraphic'
+    ? (graphic, at) => { if ([2475, 2476].includes(graphic.getId())) fell.add(h.session.sourceTile(at).slice(0, 2).join()); } : () => sender });
+  h.p.getPacketSender = () => sender;
+  assert.equal(RECORDED.length, 303);
+  // 11 to 30 a roar: the chance that 500 roars miss one of the 303 is about one in 10^12.
+  for (let roar = 0; roar < 500; roar++) {
+    h.fight.hazards.fallingBreaks();
+    h.step(9);
+  }
+  assert.deepEqual([...fell].sort(), RECORDED);
+});
+
+test('the awakened boss drops as many rocks that shatter as in one of its recorded falls, the ordinary boss and the quest\'s 11 to 30', t => {
+  // rsprox 100, 788, 1751 and 3285, 38 falls: [rocks, falls].
+  const recorded = [[9, 1], [11, 1], [12, 1], [13, 2], [14, 2], [15, 7], [16, 2], [17, 1], [18, 2], [19, 3], [20, 1], [21, 3], [22, 1], [24, 2], [25, 1], [26, 3], [28, 2], [29, 1], [31, 1], [32, 1]];
+  const { awakened, normal, questFight } = require('../plugins/bosses/data/leviathan.json');
+  assert.deepEqual(awakened.fallingBreakCounts, recorded.flatMap(([rocks, falls]) => Array(falls).fill(rocks)));
+  assert.deepEqual([normal.fallingBreakCounts, questFight.fallingBreakCounts], [undefined, undefined]);
+  // The chance that 1,000 falls miss a count is below one in 10^10.
+  for (const [mode, counts] of [[true, recorded.map(([rocks]) => rocks)], [false, Array.from({ length: 20 }, (_, n) => 11 + n)]]) {
+    const h = H.harness(t, mode), seen = new Set();
+    h.fight.nextAttack = Infinity;
+    let rocks = 0;
+    const sender = new Proxy({}, { get: (_, name) => name === 'sendGraphic' ? graphic => { if ([2475, 2476].includes(graphic.getId())) rocks++; } : () => sender });
+    h.p.getPacketSender = () => sender;
+    for (let fall = 0; fall < 1000; fall++) {
+      rocks = 0;
+      h.fight.hazards.fallingBreaks();
+      seen.add(rocks);
+      h.step(9);
+    }
+    assert.deepEqual([...seen].sort((a, b) => a - b), counts, mode ? 'awakened' : 'ordinary');
+  }
+});
+
 test('recorded roar rubble uses falling-stay graphics and lands seven ticks later with permanent first-roar tells', t => {
   const h = H.harness(t), graphics = [];
   h.fight.nextAttack = Infinity;
@@ -13,7 +63,7 @@ test('recorded roar rubble uses falling-stay graphics and lands seven ticks late
   h.fight.hazards.roar();
   const stays = () => graphics.filter(([id]) => id >= 2477 && id <= 2480);
   assert.deepEqual(stays(), [[2479, 50, [2077,6378]], [2479, 50, [2082,6365]], [2479, 50, [2081,6379]]]);
-  // rsprox 227: 11-30 shattering rocks (2475/2476 at 20/50/80 cycles) fall beside the staying ones.
+  // Shattering rocks (2475/2476 at 20/50/80 cycles; recorded 7 to 38, here 11 to 30) fall beside the staying ones.
   const breaks = graphics.filter(([id]) => id === 2475 || id === 2476);
   assert.equal(breaks.length, 21);
   assert.ok(breaks.every(([, delay, at]) => [20, 50, 80].includes(delay) && h.fight.hazards.floor.has(at.join(','))));
@@ -51,6 +101,55 @@ test('first-roar lightning tells use the recorded west/east regions and preserve
   assert.deepEqual(graphics.filter(([id]) => id >= 2477 && id <= 2480), [[2480, 50, [2077,6378]], [2480, 50, [2074,6373]], [2480, 50, [2090,6373]]]);
   h.move([2076, 6378]); h.step(7);
   assert.deepEqual([...h.fight.hazards.objects.values()].map(o => o.getFace()), [3,3,3]);
+});
+/** Where the smoke attack's first boulder shoves a player who stands at 2075,6379, with rocks on these tiles, at this roll. */
+function smokeShove(t, roll, rocks = []) {
+  const h = H.harness(t), [x, y] = [2075, 6379], random = t.mock.method(Math, 'random', () => 0);
+  h.move([x, y]);
+  for (const tile of rocks) assert.ok(h.fight.hazards.place(tile));
+  h.fight.nextSpecial = 'smoke';
+  h.fight.beginSpecial();
+  h.step(5);
+  assert.deepEqual(h.session.sourceTile(h.p.getLocation()).slice(0, 2), [x, y]);
+  random.mock.mockImplementation(() => roll);
+  h.step(1);
+  random.mock.restore();
+  assert.ok(h.fight.hazards.smokeCover.has(`${x},${y}`));
+  return h.session.sourceTile(h.p.getLocation()).slice(0, 2).join();
+}
+test('a smoke boulder shoves the player to a random free tile round it (Wiki strategy page)', t => {
+  const eighths = [...Array(8).keys()].map(i => (i + 0.5) / 8);
+  assert.deepEqual(eighths.map(roll => smokeShove(t, roll)).sort(),
+    ['2074,6378', '2074,6379', '2074,6380', '2075,6378', '2075,6380', '2076,6378', '2076,6379', '2076,6380']);
+  // Not one a rock lies on: every other tile round it takes one, the diagonals stay.
+  const sides = [[2074, 6379], [2076, 6379], [2075, 6380], [2075, 6378]];
+  assert.deepEqual([...new Set(eighths.map(roll => smokeShove(t, roll, sides)))].sort(), ['2074,6378', '2074,6380', '2076,6378', '2076,6380']);
+  // Nor one that rocks close off, here the south-west: the first in a roar rock's order.
+  const pocket = [[2074, 6379], [2075, 6378], [2073, 6378], [2074, 6377]];
+  assert.deepEqual([...new Set(eighths.map(roll => smokeShove(t, roll, pocket)))].sort(), ['2074,6380', '2075,6380', '2076,6378', '2076,6379', '2076,6380']);
+});
+test('a roar\'s rock shoves south-west at any roll', t => {
+  for (const roll of [0, 0.5, 0.999]) {
+    const h = H.harness(t), random = t.mock.method(Math, 'random', () => roll);
+    h.fight.nextAttack = Infinity;
+    h.move([2075, 6379]);
+    h.fight.hazards.dropRoar([2075, 6379]); h.step(7);
+    random.mock.restore();
+    assert.deepEqual(h.session.sourceTile(h.p.getLocation()).slice(0, 2), [2074, 6378]);
+  }
+});
+test('a smoke boulder shoves only the player it lands on, and a cyan side orb nobody', t => {
+  const h = H.harness(t), at = () => h.session.sourceTile(h.p.getLocation()).slice(0, 2);
+  h.fight.nextAttack = Infinity;
+  h.move([2075, 6379]);
+  t.mock.method(Math, 'random', () => 0);
+  h.fight.hazards.drop([2075, 6379]); h.step(2);
+  assert.deepEqual(at(), [2074, 6378]);
+  // Beside them it does not, and a cyan side orb leaves no rock to be shoved by.
+  h.fight.hazards.drop([2074, 6379]); h.step(2);
+  h.fight.hazards.drop([2074, 6378], false); h.step(2);
+  assert.deepEqual(at(), [2074, 6378]);
+  assert.deepEqual([...h.fight.hazards.blockers].sort(), ['2074,6379', '2075,6379']);
 });
 test('a landed boulder from the current smoke wave blocks its final blast', t => {
   const h = H.harness(t);
@@ -218,6 +317,19 @@ test('lightning side-orb eligibility excludes the actual pool-adjacent ring but 
   assert.equal(has([2081,6377]), false, 'north pool adjacency');
   assert.equal(has([2076,6372]), false, 'west pool adjacency');
   assert.equal(has([2077,6367]), false, 'diagonal pool adjacency');
+});
+
+for (const awakened of [false, true]) test(`the ${awakened ? 'awakened lightning attack\'s debris' : 'lightning attack\'s side orbs'} can fall on the recorded tiles alone, the edge rows too`, t => {
+  const h = H.harness(t, awakened), offered = [];
+  t.mock.method(h.Common, 'pick', list => { if (Array.isArray(list[0])) offered.push(list.map(at => at.join(','))); return list[0]; });
+  h.fight.nextAttack = Infinity;
+  h.fight.nextSpecial = 'lightning'; h.fight.beginSpecial(); h.step(5);
+  assert.ok(offered.length > 0);
+  for (const tiles of offered) {
+    assert.deepEqual(tiles.filter(tile => !RECORDED.includes(tile)), []);
+    const edge = tile => ['6362', '6382'].includes(tile.split(',')[1]);
+    assert.deepEqual(tiles.filter(edge).sort(), RECORDED.filter(edge));
+  }
 });
 
 for (const outcome of ['hit', 'adjacent', 'death', 'departure']) test(`a flying normal side orb keeps its one-tile landing and damage boundary (${outcome})`, t => {

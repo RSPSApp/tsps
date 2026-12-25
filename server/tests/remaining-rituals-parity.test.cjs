@@ -30,6 +30,7 @@ function setup(pluginPath) {
   };
   const ground = new Map();
   const groundManager = {
+    ownedBy: () => [...ground.values()],
     getGroundItem(username, id, tile) {
       return ground.get(`${username}:${id}:${tile.getX()}:${tile.getY()}`) ?? null;
     },
@@ -49,6 +50,7 @@ function setup(pluginPath) {
   };
   const originalRangedStart = core.RangedCombatMethod.prototype.start;
   core.RangedCombatMethod.prototype.start = function(player) { player.__rangedShots = (player.__rangedShots ?? 0) + 1; };
+  core.RangedCombatMethod.prototype.finished = () => {};
   const world = { getNpcs: () => [], getPlayers: () => [player] };
   const api = new Proxy({
     core,
@@ -122,9 +124,13 @@ function setup(pluginPath) {
     getAutocastSpell: () => null,
     reset() {} };
   const sender = new Proxy({
+    getChatboxGroupId: () => -1,
+    withChatboxOwner: (_owner, present) => present(),
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { configs.set(id, value); return sender; },
     getVarp: (id) => configs.get(id) ?? 0,
+    getChatboxGroupId: () => -1, // no chatbox is ever up here
+    getChatboxOwner: () => undefined,
     closeSubInterface() { return sender; },
     sendInterfaceRemoval() { return sender; },
     sendInterface() { return sender; },
@@ -149,6 +155,7 @@ function setup(pluginPath) {
   const player = {
     getUsername: () => 'rituals-test',
     getIndex: () => 266,
+    getHitpoints: () => 99,
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
     getPacketSender: () => sender,
@@ -164,7 +171,9 @@ function setup(pluginPath) {
       getFreeSlots: () => 28,
       isFull: () => false,
     }),
+    getBanks: () => [],
     getEquipment: () => ({
+      getAmount: (id) => Object.values(equipment).filter((worn) => worn === id).length,
       get: (slot) => {
         const id = slot === core.Equipment.BODY_SLOT ? equipment.body
           : slot === core.Equipment.LEG_SLOT ? equipment.leg
@@ -192,7 +201,8 @@ function setup(pluginPath) {
     getArea: () => area,
     getMovementQueue: () => movement,
     setUntargetable() {},
-    getDialogueManager: () => ({ startDialogues() {}, reset() {}, isActive: () => false }),
+    setPositionToFace() {},
+    getDialogueManager: () => ({ startDialogues() {}, reset() {}, isActive: () => false, getCurrent: () => undefined, getOwner: () => undefined }),
     getFightType: () => ({ getBonusType: () => 0 }),
     getWeapon: () => null,
     getCombat: () => combat,
@@ -205,13 +215,17 @@ function setup(pluginPath) {
     performAnimation() {},
   };
   require('./side-tabs-stand-in.cjs')(player);
+  let talkTile = null;
   const emit = (name, event = {}) => {
-    const payload = { player, pages: quest.key === "tai_bwo_wannai_trio" ? [{ page: quest.name }] : [], ...event };
+    // A talk's events carry its page and the tile it began on, one object for them all, as NpcDialogues sends them.
+    if (!talkTile?.equals(location)) talkTile = location.clone();
+    const talk = name.startsWith('npc-dialogue:') ? { startedOn: talkTile, playing: { page: quest.name } } : {};
+    const payload = { player, ...talk, pages: quest.key === "tai_bwo_wannai_trio" ? [{ page: quest.name }] : [], ...event };
     api.emitCustomEvent(name, payload);
     return payload;
   };
-  const action = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId });
-  const line = (npcId, text) => emit('npc-dialogue:line', { npcId, text });
+  const action = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId, step: { id: stepId } });
+  const line = (npcId, text) => emit('npc-dialogue:line', { npcId, text, step: { npc: text } });
   const object = (objectId, clickType = 1) => {
     const event = { player, objectId, clickType, location, definition: { getActions: () => ['Clear'] } };
     for (const fn of hooks.objects) fn(event);
@@ -269,6 +283,9 @@ function setup(pluginPath) {
   };
 }
 
+/** The quest's saved bits: Shiratti, then the black, white and grey golems, then the three channels. */
+const SPIRITS_BITS = 'quest.spirits_of_the_elid.bits';
+
 test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key and clears real channels', () => {
   const h = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
   const N = h.core.NpcIdentifiers, O = h.core.ObjectIdentifiers, I = h.core.ItemIdentifiers;
@@ -279,16 +296,7 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   h.action(N.GHASLOR_THE_ELDER, '4JXIDh');
   assert.equal(h.quest.getStage(h.player), 20);
   assert.equal(h.inventory.get(I.BALLAD), 1);
-  assert.ok(h.ground.has('rituals-test:6792:3432:2928'), 'ancestral key must be on the shrine table');
-  const cupboard = h.hooks.namedNpcs.find((entry) => entry.name === 'Cupboard').actions;
-  const cupboardObject = {
-    getLocation: () => new h.core.Location(3420, 2930, 0), getType: () => 10, getFace: () => 0,
-    getPrivateArea: () => null,
-  };
-  cupboard.Open({ player: h.player, objectId: 10384, object: cupboardObject, handled: false });
-  cupboard.Search({ player: h.player, objectId: 10385, object: cupboardObject, location: new h.core.Location(3420, 2930, 0), handled: false });
-  assert.equal(h.inventory.get(I.TORN_ROBE), 1);
-  assert.equal(h.inventory.get(I.TORN_ROBE_2), 1);
+  // The cupboard, the key and the shoes are in spirits-elid-capture.test.cjs.
   for (const fn of h.hooks.custom.get('magic:telekinetic-grab') ?? []) fn({ player: h.player, itemId: 6792 });
   // The grab leaves 20; live advances to 25 at the rope descent's fade (227/01788 tick 5036), as the lasso-step test checks.
   assert.equal(h.quest.getStage(h.player), 20);
@@ -298,23 +306,25 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   h.equipment.leg = I.ROBE_OF_ELIDINIS_2;
   h.give(I.ANCESTRAL_KEY, 1);
   h.give(I.BALLAD, 1);
-  h.setLocation(3353, 9543); // the room before the doors: from anywhere else they lead back to the entrance
-  h.emit('door:toggle', { objectId: O.DOOR_250 });
+  h.setLocation(3353, 9543); // the room before the doors
+  const ancestral = h.emit('door:toggle', { objectId: O.DOOR_250 });
   assert.equal(h.quest.getStage(h.player), 27);
-  assert.equal(h.player.getLocation().getX(), 3365, 'through to the golem corridor');
+  assert.ok(!ancestral.handled, 'the Doors plugin opens it and walks the player through');
 
-  for (const golem of [N.WHITE_GOLEM, N.GREY_GOLEM, N.BLACK_GOLEM]) {
-    for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: golem });
-  }
+  // The fights are in spirits-elid-capture.test.cjs: here all three golems are beaten (black, white and grey).
+  h.attrs.set(SPIRITS_BITS, 0b1110);
   h.give(PICKAXE_ID, 1);
   h.setLocation(3365, 9538);
   h.object(10399);
+  h.runTasks();
   h.setLocation(3378, 9547);
   h.object(10396);
+  h.runTasks();
   h.equipment.weapon = I.MAGIC_SHORTBOW;
   h.equipment.ammo = I.RUNE_ARROW;
   h.setLocation(3375, 9556);
   h.npcInteraction(4763, { npc: h.makeTarget(), clickType: 2 });
+  h.runTasks();
   assert.equal(h.varbits.get(1450), 1);
   assert.equal(h.varbits.get(1449), 1);
   assert.equal(h.varbits.get(1451), 1);
@@ -322,11 +332,10 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
 
   h.emit('door:toggle', { objectId: O.DOOR_248 });
   assert.equal(h.quest.getStage(h.player), 30);
-  h.line(N.NIRRIE, 'throw away a statuette of Elidinis');
+  h.line(N.NIRRIE, "Well that's all very interesting, I wonder what the people of Nardah will think of this.").before();
   assert.equal(h.quest.getStage(h.player), 35);
-  h.line(N.AWUSAH_THE_MAYOR, 'deep crevice in the desert to the west');
+  h.line(N.AWUSAH_THE_MAYOR, 'deep crevice in the desert to the west').before();
   assert.equal(h.quest.getStage(h.player), 40);
-  assert.ok(h.ground.has('rituals-test:6790:3442:2917'), 'Awusah places his shoes');
 
   h.emit('npc-dialogue:choice', { npcId: N.GENIE_3, option: 'Ok I agree to the deal.' });
   assert.equal(h.quest.getStage(h.player), 50);
@@ -380,31 +389,18 @@ test('Spirits of the Elid rejects wrong attack styles and premature statuette us
   assert.equal(h.quest.isComplete(h.player), false);
 });
 
-test('Spirits of the Elid migrates old stages and recovers lost key, robes and shoes', () => {
+test('Spirits of the Elid migrates old stages', () => {
   const legacy = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
   legacy.attrs.set('quest.spirits_of_the_elid.stage', 8);
   legacy.login();
   assert.equal(legacy.quest.getStage(legacy.player), 60);
   assert.equal(legacy.quest.isComplete(legacy.player), true);
   assert.equal(legacy.xp.length, 0, 'migration must not replay rewards');
-
-  const h = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
-  const I = h.core.ItemIdentifiers;
-  h.login();
-  assert.equal(h.ground.size, 0, 'nothing quest-specific is placed before the quest');
-  h.quest.setStage(h.player, 25);
-  h.login();
-  assert.ok(h.ground.has('rituals-test:6792:3432:2928'), 'lost key is restored on relog');
-  h.quest.setStage(h.player, 40);
-  h.login();
-  assert.ok(h.ground.has('rituals-test:6790:3442:2917'), 'lost shoes are restored on relog');
-  h.give(I.TORN_ROBE, 1);
-  h.inventory.delete(I.TORN_ROBE);
-  const cupboard = h.hooks.namedNpcs.find((entry) => entry.name === 'Cupboard').actions;
-  cupboard.Search({ player: h.player, objectId: 10385,
-    object: { getLocation: () => new h.core.Location(3420, 2930, 0), getType: () => 10, getFace: () => 0, getPrivateArea: () => null },
-    location: new h.core.Location(3420, 2930, 0), handled: false });
-  assert.equal(h.inventory.get(I.TORN_ROBE), 1, 'lost torn robes can be recovered');
+  for (const stage of [0, 25, 40]) {
+    legacy.quest.setStage(legacy.player, stage);
+    legacy.login();
+    assert.equal(legacy.ground.size, 0, "the key and the shoes are the world's, not placed for the player");
+  }
 });
 
 /** The Flamtaer status is sent its numbers every 4 ticks (rsprox ea271680 t21-t125): the player stands in the temple and those ticks pass. */
@@ -804,15 +800,18 @@ test('Tai Bwo Wannai Trio plays the captured Shaikahan hunt and delays progress 
   assert.equal(h.movement.blocked, true);
   assert.ok(h.spawned.some((npc) => npc.getId() === 4705));
   assert.ok(h.spawned.some((npc) => npc.getId() === 4709));
-  assert.equal(h.spawned.length,2,'only Tamayu and his quarry appear at first');
+  // The arena's birds are there with them (rsprox.com fbeb42e0 t7097: a pelican beside the two hunters), the winning pair is not.
+  assert.deepEqual(h.spawned.map((npc) => npc.getId()).sort((a, b) => a - b), [282, 283, 283, 4705, 4709]);
   h.runTasks(1);
   assert.deepEqual(h.cameras[0], ['move', 2518, 4571, 350, { rate: 232, rate2: 232 }]);
   h.runTasks(24);
   assert.equal(h.attrs.get('quest.tai_bwo_wannai_trio.tamayu'), 2);
   h.runTasks(25);
   assert.equal(h.attrs.get('quest.tai_bwo_wannai_trio.tamayu'), 3);
-  assert.equal(h.player.getLocation().getX(), 2845);
-  assert.equal(h.player.getLocation().getY(), 3046);
+  // Beside the mine, not where the player set off (2845,3046): on one of the five recorded tiles (rsprox.com fbeb42e0 t7122,
+  // ec55f06b t1913, f4b5faa8 t1918, 8c29c761 t17868, ad3d17b3 t21206).
+  const tile = () => [h.player.getLocation().getX(), h.player.getLocation().getY()];
+  assert.ok(['2845,3040', '2842,3042', '2846,3041', '2841,3040', '2843,3048'].includes(tile().join()), tile().join());
   assert.ok(h.cameras.some(([kind]) => kind === 'reset'));
 
   h.attrs.set('quest.tai_bwo_wannai_trio.agility',4);
@@ -826,8 +825,7 @@ test('Tai Bwo Wannai Trio plays the captured Shaikahan hunt and delays progress 
   h.runTasks(31);
   assert.ok(h.songs.includes(190));
   assert.equal(h.attrs.get('quest.tai_bwo_wannai_trio.tamayu'), 4);
-  assert.equal(h.player.getLocation().getX(), 2845);
-  assert.equal(h.player.getLocation().getY(), 3046);
+  assert.deepEqual(tile(), [2848, 3040], 'every recorded win ends here (fbeb42e0 t7253, ec55f06b t2033, f4b5faa8 t2045)');
 });
 
 test('Tai Bwo Wannai Trio hunt interruption cancels the scene without granting progress', () => {
@@ -862,7 +860,7 @@ test('Spirits ranged target validates the real Shoot option and generic ranged a
   assert.equal(NpcDefinition.forId(4763).getActions()[1], 'Shoot');
   const prepare = (h) => {
     h.quest.setStage(h.player, 27);
-    for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: h.core.NpcIdentifiers.BLACK_GOLEM });
+    h.attrs.set(SPIRITS_BITS, 0b10); // the black golem beaten
     h.setLocation(3375, 9556);
   };
   const shoot = (h, clickType = 2) => h.npcInteraction(4763, { npc: h.makeTarget(), clickType });
@@ -900,15 +898,17 @@ test('Spirits ranged target validates the real Shoot option and generic ranged a
   h.equipment.weapon = h.core.ItemIdentifiers.MAGIC_SHORTBOW;
   h.equipment.ammo = h.core.ItemIdentifiers.RUNE_ARROW;
   event = shoot(h);
+  h.runTasks();
   assert.equal(event.handled, true);
   assert.equal(h.varbits.get(1451), 1);
   assert.equal(h.player.__rangedShots, 1);
-  assert.notEqual(h.player.getLocation().getX(), 3375);
+  assert.equal(h.player.getLocation().getX(), 3375, 'the player stays in the room');
 
   h = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');
   prepare(h);
   h.equipment.weapon = h.core.ItemIdentifiers.RUNE_KNIFE;
   event = shoot(h);
+  h.runTasks();
   assert.equal(event.handled, true, 'self-ammo thrown weapons use the weapon slot');
   assert.equal(h.varbits.get(1451), 1);
   assert.equal(h.player.__rangedShots, 1);
@@ -947,7 +947,7 @@ test('Spirits lost statuette reaches the recorded Genie recovery and re-trades i
   const raw = require('../data/definitions/npc-dialogues.json')['Spirits of the Elid']
     .variants[variant];
   assert.match(JSON.stringify(raw), /UDr1XL/);
-  h.emit('npc-dialogue:action', { npcId: N.GENIE_3, stepId: 'UDr1XL' });
+  h.action(N.GENIE_3, 'UDr1XL');
   assert.equal(inventory.getAmount(I.SOLE), 0);
   assert.equal(inventory.getAmount(I.STATUETTE_2), 1);
   assert.equal(h.quest.getStage(h.player), 55);
@@ -1228,27 +1228,24 @@ test('Spirits dungeon doors and cleared channels leave a route back outside', ()
   const O = h.core.ObjectIdentifiers, I = h.core.ItemIdentifiers;
   const at = () => [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()];
   h.quest.setStage(h.player, 27);
-  h.setLocation(3370, 9553);
-  h.emit('door:toggle', { objectId: O.DOOR_245 });
-  const black = h.spawned.find((npc) => npc.getId() === h.core.NpcIdentifiers.BLACK_GOLEM);
-  assert.ok(black, 'the north-eastern door creates its guardian');
-  assert.deepEqual([black.def.x, black.def.y, black.def.z], [3371, 9553, 0], 'the guardian stays on the reachable corridor side');
   h.equipment.body = I.ROBE_OF_ELIDINIS;
   h.equipment.leg = I.ROBE_OF_ELIDINIS_2;
   h.give(I.ANCESTRAL_KEY, 1);
   h.give(I.BALLAD, 1);
 
-  h.setLocation(3349, 9536);
-  h.emit('door:toggle', { objectId: O.DOOR_250 });
-  assert.deepEqual(at(), [3365, 9544, 0], 'enter the corridor through the ancestral doors');
-  h.emit('door:toggle', { objectId: O.DOOR_250 });
-  assert.deepEqual(at(), [3349, 9536, 0], 'the inner side returns to the entrance');
+  // The Doors plugin walks the player through (spirits-elid-capture.test.cjs); the quest only says who may pass.
+  for (const from of [[3353, 9543], [3353, 9545]]) {
+    h.setLocation(...from);
+    assert.ok(!h.emit('door:toggle', { objectId: O.DOOR_250 }).handled, `the ancestral doors open from ${from}`);
+  }
 
-  for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: h.core.NpcIdentifiers.WHITE_GOLEM });
+  h.attrs.set(SPIRITS_BITS, 0b100); // the white golem beaten
   h.setLocation(3365, 9538);
   h.object(10399);
+  h.runTasks();
   assert.equal(h.varbits.get(1450), 1);
-  assert.deepEqual(at(), [3365, 9544, 0], 'clearing the southern channel returns outside its own door');
+  assert.deepEqual(at(), [3365, 9538, 0], 'clearing the southern channel leaves the player in its room');
+  assert.ok(!h.emit('door:toggle', { objectId: O.DOOR_246 }).handled, 'whose door opens from inside');
   for (const fn of h.hooks.objects) fn({
     player: h.player, objectId: O.CAVE_EXIT_18, clickType: 1,
     definition: { getActions: () => ['Leave'] }, location: h.player.getLocation(),

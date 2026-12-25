@@ -42,7 +42,12 @@ Halls in `plugins/interface/partychest/`.
 - **Stairs:** Climb-down on either spiral staircase at the room's south wall (24248, 24249) walks the player into the Old
   School Museum's upper gallery (3014,9951 or 3065,9951), and Leave on the museum's old passageway (31892) walks them
   back beside the same staircase (3038,3382 or 3053,3382). `Stairs.PartyRoom.js` walks both directions itself, so the
-  museum stays open when the optional `Ladders` plugin is turned off.
+  museum's upper level stays open when the optional `Ladders` plugin is turned off. The plain Climb, which asks "Climb up or
+  down the stairs?", and the museum's own staircase need that plugin.
+- **The museum** ([Wiki](https://oldschool.runescape.wiki/w/Old_School_Museum)) is open on a free world, its lower level too
+  ("now accessible to free-to-play players", 1 March 2023): two `f2p` zones in `world.json`, one per level, from the map's own
+  walls. The staircase in its centre (47314 and 47315) joins the levels, a pair in `plugins/objects/data/climb-links.json`. In a
+  league it is Asgarnia's (the page's `leagueRegion`), not the Wilderness's above its map squares.
 - **Pop:** the player stamps (`human_stamp`); the next tick the balloon becomes its popped loc (id + 8, 123-130) with
   area sound 3252 (radius 12), and the tick after it is gone. A balloon being stamped can't be claimed twice. The item
   is decided on the popped tick. Chance per balloon is `0.5 * items / 216`
@@ -63,6 +68,8 @@ Halls in `plugins/interface/partychest/`.
 - The stairs' landing pairs come from the Shortest Path plugin's live-game transport table
   (`plugins/agent/data/transports.json`), not from an rsprox capture; the map cannot derive them because the museum is a
   separate map area.
+- On the museum's lower level, "Peer-into" on the four displays (Tombs of Amascut, Prifddinas, A Kingdom Divided,
+  Darkmeyer) should play a cutscene each (Wiki). They do nothing yet, nor do the vampyric statue and the apple basket.
 - The six knight positions and four-tick song cadence follow the Near-Reality reference, not a live OSRS capture; the
   existing map control finds blocked tiles there but does not establish the tabletop or exact retail positions. Pete's
   final line is played when he is nearby. No client rendering or live timing was verified.

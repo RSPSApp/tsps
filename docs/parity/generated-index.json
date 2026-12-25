@@ -1050,7 +1050,7 @@
       }
     },
     "Quests/Pandemonium": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Pandemonium",
         "revid": 15432059,
@@ -1058,7 +1058,7 @@
         "latestChangeDate": "2025-11-26"
       },
       "publicArchive": {
-        "query": "text:Pandemonium",
+        "query": "varbit:18314 OR text:Pandemonium",
         "totalHits": 34,
         "qualifyingHits": 25,
         "newestQualifyingId": "4251",
@@ -1608,16 +1608,16 @@
       }
     },
     "Quests/The Dig Site": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Dig_Site",
-        "revid": 15432883,
-        "pageTimestamp": "2026-12-13T17:01:59Z",
+        "revid": 15438935,
+        "pageTimestamp": "2026-12-21T17:08:18Z",
         "latestChangeDate": "2017-10-26"
       },
       "publicArchive": {
-        "query": "text:The Dig Site",
-        "totalHits": 9,
+        "query": "varp:131 OR text:The Dig Site",
+        "totalHits": 10,
         "qualifyingHits": 3,
         "newestQualifyingId": "960",
         "newestQualifyingDate": "2025-12-04",
@@ -1788,7 +1788,7 @@
       }
     },
     "Quests/The Fremennik Trials": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Fremennik_Trials",
         "revid": 15437795,
@@ -1796,8 +1796,8 @@
         "latestChangeDate": "2021-01-20"
       },
       "publicArchive": {
-        "query": "text:The Fremennik Trials",
-        "totalHits": 3,
+        "query": "varp:347 OR text:The Fremennik Trials",
+        "totalHits": 6,
         "qualifyingHits": 2,
         "newestQualifyingId": "936",
         "newestQualifyingDate": "2025-11-30",
@@ -1932,7 +1932,7 @@
       }
     },
     "Quests/The Hand in the Sand": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-25",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Hand_in_the_Sand",
         "revid": 15355846,
@@ -1940,13 +1940,13 @@
         "latestChangeDate": "2021-02-17"
       },
       "publicArchive": {
-        "query": "text:The Hand in the Sand",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varbit:1527 OR varbit:1531 OR varbit:1532 OR varbit:1535 OR varbit:1537 OR text:The Hand in the Sand",
+        "totalHits": 4,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1698",
+        "newestQualifyingDate": "2024-10-31",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Holy Grail": {
@@ -2418,7 +2418,7 @@
       }
     },
     "Quests/Spirits of the Elid": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Spirits_of_the_Elid",
         "revid": 15420469,
@@ -2426,12 +2426,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Spirits of the Elid",
-        "totalHits": 5,
-        "qualifyingHits": 3,
-        "newestQualifyingId": "3023",
-        "newestQualifyingDate": "2025-06-19",
-        "newestQualifyingRevision": 231,
+        "query": "varbit:1444 OR npc:4756 OR npc:4738 OR npc:4742 OR npc:4743 OR npc:4744 OR obj:6792 OR message:The Golem disappears, but will be back to defend his door.",
+        "totalHits": 23,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "3917",
+        "newestQualifyingDate": "2026-02-05",
+        "newestQualifyingRevision": 236,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -2634,7 +2634,7 @@
       }
     },
     "Quests/Twilight's Promise": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Twilight%27s_Promise",
         "revid": 15391672,
@@ -2642,8 +2642,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Twilight's Promise",
-        "totalHits": 5,
+        "query": "varbit:9649 OR npc:12918 OR npc:12916 OR text:Twilight's Promise",
+        "totalHits": 6,
         "qualifyingHits": 3,
         "newestQualifyingId": "3128",
         "newestQualifyingDate": "2025-08-13",

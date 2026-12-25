@@ -34,7 +34,7 @@ Trouble); no all-32 claim.
 | Alcove puzzle | D at 2725,4896 accepts the statuette; each Turn changes only the clicked alcove; A/B/C can be turned before D is placed | varbits 349-352, targets a=1 b=1 c=0 d=2; capture ticks 1020-1031 |
 | Portal / throne room | 6310 -> (2720,4884,2); first-entry skeleton line at stage 5 only; 6282 -> (2721,4911,0) | capture ticks 1042 and 10719 |
 | Open golem head | Implement sets `head_open` 1 and plays only the opening message | varbit 353; capture tick 1251 |
-| Golem program | Used at stage 7; completion keeps `head_open` 1, which clears two ticks later with "The golem's skull shuts automatically." | capture ticks 1257-1262 |
+| Golem program | Used at stage 7; completion keeps `head_open` 1, which clears 11 ticks after the implement, once the scroll has closed, with "The golem's skull shuts automatically." | capture ticks 1257-1262 |
 | Lost statuette recovery | Curator hands a replacement before the alcove placement | Quest Helper statuette tooltip |
 
 Item/monster ids: letter 4615, notes 4616, key 4617, statuette 4618, implement 4619, mushroom 4620,

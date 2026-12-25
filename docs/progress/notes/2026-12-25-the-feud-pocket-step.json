@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Feud",
+  "note": "2026-12-25, branch review/the-feud-r3: the player steps onto the villager's tile a tick after the click and has the pocket two ticks later, in all three pockets (rsprox.com 32902c15, t30714, t30847 and t31276; 286705da, t43 and t113; 31fc40d3, t3034 and t3167; 92150fad, t1228; 6952933b, t60; fbaa54ea, t2014; 9a73aee7, t991).",
+  "implementedIn": [
+    "server/tests/the-feud-recordings.test.cjs"
+  ]
+}

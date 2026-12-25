@@ -94,12 +94,27 @@ test("headpiece on beard: the disguise in the beard's place, and no words (R1 t2
   }
 });
 
-test("the pockets: 3 coins from the first, 5 from the next (R1 t30716, t30849; R2 t45; R4 t3036; R5 t1230)", async (t) => {
-  for (const [stage, coins] of [[6, 3], [8, 5]]) {
-    const f = actor(t, { stage });
-    await click(f, h.spawn(f, VILLAGER, [TOWN[0] + 1, TOWN[1], 0]), 3);
-    assert.ok(until(f, () => h.stage(f) === stage + 1, 8));
-    assert.equal(pack(f).getAmount(COINS), coins);
+/** The urchin sends the player after `villager`, who is within his reach. */
+async function distract(f, at) {
+  await h.talk(f, h.spawn(f, URCHIN, at));
+  await reach(f, "Okay, I see them. Here I go!");
+  await h.continueLine(f);
+}
+
+test("the first two pockets: over the villager a tick on, 3 coins and then 5 (R1 t30714-30716, t30847-30849; R2 t43-45; R4 t3034-3036; R5 t1228-1230; R6 t60-62)", async (t) => {
+  for (const [stage, coins] of [[6, 3], [7, 5]]) {
+    const f = actor(t, { stage, at: FIELD });
+    const villager = h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]);
+    if (stage === 7) await distract(f, [FIELD[0], FIELD[1] - 1, 0]);
+    const from = h.stage(f);
+    await click(f, villager, 3);
+    h.tick(f);
+    assert.deepEqual(tile(f.player), FIELD.slice(0, 2), "the click");
+    h.tick(f);
+    assert.deepEqual([tile(f.player), h.stage(f)], [tile(villager), from], "the step");
+    h.ticks(f, 2);
+    assert.deepEqual([tile(f.player), h.stage(f), pack(f).getAmount(COINS)], [tile(villager), from + 1, coins], "the coins");
+    for (const npc of f.npcs) h.core.World.getNpcs().remove(npc);
   }
 });
 

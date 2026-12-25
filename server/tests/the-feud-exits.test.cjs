@@ -472,6 +472,16 @@ for (const [name, act] of Object.entries(ACTS)) {
   });
 }
 
+test("moved away over an unconscious villager: not held again a tick later", async () => {
+  await each(async (t) => {
+    const f = await started(t, ACTS["the pocket of one knocked out"]);
+    h.tick(f);
+    f.player.moveTo(new h.core.Location(...LUMBRIDGE));
+    h.ticks(f, 1);
+    assert.equal(held(f), false);
+  });
+});
+
 /** The safe under a window that doesn't take its place. */
 const under = (how) => (WINDOW_OF[how]?.endsWith(`on ${MAIN_MODAL}`) ? [] : [`330 on ${MAIN_MODAL}`]);
 

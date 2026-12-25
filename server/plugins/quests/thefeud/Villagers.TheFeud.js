@@ -89,10 +89,17 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
     pocketing.add(player);
     const there = stay.act(player, { reach: REACH, boxes: false });
     if (works) {
-      player.getMovementQueue().reset();
-      player.getMovementQueue().setBlockMovement(true); // held from t1895 to t1897
+      const steps = player.getMovementQueue();
+      steps.reset();
+      steps.setBlockMovement(true); // held from t1895 to t1897
+      // Onto the villager's tile, in all three pockets (rsprox.com 32902c15, t30714, t30847 and t31276; 286705da, t43 and t113).
+      scenes.later(player, 1, () => {
+        steps.setBlockMovement(false);
+        if (there()) steps.reset().addSteps(npc.getLocation());
+      });
+      scenes.later(player, 2, () => { if (there()) steps.setBlockMovement(true); });
       scenes.later(player, PICK_TICKS, () => {
-        player.getMovementQueue().setBlockMovement(false);
+        steps.setBlockMovement(false);
         if (there() && near(player, npc)) picked(player, npc, out);
       });
     }

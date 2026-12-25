@@ -7,7 +7,6 @@ import {
     MESLAYERINPUT,
     MESLAYERMODE,
     OSM_CHAT_KEYBOARD,
-    OSM_LAST_KEYBOARD_LIMIT,
 } from "../../runelite/api/gameval/VarClientID";
 
 /** The chat line's limit in its key script (74). */
@@ -84,8 +83,8 @@ export class MobileChatKeyboard {
         const input = this.ensureInput();
         const seen = this.seen = this.gameLine();
         input.value = text ?? seen.text;
-        const limit = maxLength ??
-            (seen.prompt ? this.deps.varManager.getVarcInt(OSM_LAST_KEYBOARD_LIMIT) : CHAT_MAX_LENGTH);
+        // A prompt limits its line itself, and the commas of a pasted amount don't count there.
+        const limit = seen.prompt ? 0 : maxLength ?? CHAT_MAX_LENGTH;
         if (limit > 0) input.maxLength = limit;
         else input.removeAttribute("maxlength");
         this.line = input.value;
@@ -115,8 +114,9 @@ export class MobileChatKeyboard {
                 this.seen.text = undefined;
             }
         }
-        // Refused letters, and numbers and spaces that picked options, may not use up the field's room.
-        const full = input.maxLength > 0 && input.value.length >= input.maxLength && text !== this.line;
+        // Numbers and spaces that picked options are in no line, and may not use up its room. (A search
+        // box has a limit and a line of its own, which isn't read here.)
+        const full = input.maxLength === CHAT_MAX_LENGTH && input.value.length >= CHAT_MAX_LENGTH && text !== this.line;
         if (switched || full || this.seen.text === undefined ||
             (text !== this.seen.text && (this.entered || text !== this.line))) {
             if (this.composing) this.seen.text = undefined;

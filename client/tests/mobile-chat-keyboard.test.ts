@@ -565,3 +565,18 @@ test("letters an amount refuses leave room for its digits", () => phoneChat(({ k
     type("5");
     assert.deepEqual([line(), field().at(-1)], ["125", "5"]);
 }));
+
+test("a search box filled to its limit can still be edited", () => phoneChat(({ keyboard, vars, type, edit, field, line }) => {
+    vars.set(11, 1);
+    keyboard.show("", 50);
+    type("a".repeat(50));
+    edit(field().slice(0, -2));
+    assert.equal(line().length, 48);
+}));
+
+test("the commas of a pasted amount take no room", () => phoneChat(({ keyboard, vars, edit, line }) => {
+    vars.set(5, 7).set(216, 10);
+    keyboard.show("", 10);
+    edit("100,000,000");
+    assert.equal(line(), "100000000");
+}));

@@ -7,7 +7,7 @@ require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 
-const LEVEL = 278, OVERLAY = (161 << 16) | 1;
+const LEVEL = 278, MINIMAP = 6719, OVERLAY = (161 << 16) | 1;
 const BRAZIERS = { LOGS: [11011, 3114, 9306], OAK_LOGS: [11012, 3116, 9306], WILLOW_LOGS: [11013, 3118, 9306], MAPLE_LOGS: [11014, 3114, 9309], CANDLE: [11015, 3116, 9309], LIT_CANDLE: [11015, 3116, 9309], COAL: [11016, 3118, 9309] };
 const CORRIDOR = [3109, 9309, 1], LIT_ONE = 1 << 22, ALL_LIT = 63 << 19;
 let I;
@@ -51,8 +51,13 @@ test('the dark deepens a level a tick, and lifts as the braziers are lit (747147
   seen.push([level(f), overlay(f)]);
   for (let i = 0; i < 3; i++) { h.tick(f); seen.push([level(f), overlay(f)]); }
   assert.deepEqual(seen, [[1, 97], [2, 98], [3, 96], [3, 96]]);
+  assert.equal(f.player.getPacketSender().getVarbit(MINIMAP), 2, 'no minimap in the full dark (4963)');
   const after = [];
-  for (const name of ['MAPLE_LOGS', 'LOGS', 'OAK_LOGS', 'CANDLE', 'COAL', 'WILLOW_LOGS']) { await light(f, name); after.push([level(f), overlay(f)]); }
+  for (const name of ['MAPLE_LOGS', 'LOGS', 'OAK_LOGS', 'CANDLE', 'COAL', 'WILLOW_LOGS']) {
+    await light(f, name);
+    after.push([level(f), overlay(f)]);
+    assert.equal(f.player.getPacketSender().getVarbit(MINIMAP), 0, `the minimap is back with the first brazier (4972): ${name}`);
+  }
   assert.deepEqual(after, [[2, 98], [2, 98], [2, 98], [1, 97], [1, 97], [0, null]]);
   const last = f.calls.filter(({ name }) => /SubInterface/i.test(name)).length;
   h.ticks(f, 5);
@@ -66,6 +71,19 @@ test('a carried light is one level less, until it burns in its brazier (545344de
   const after = [level(f)];
   for (const name of ['LOGS', 'OAK_LOGS', 'WILLOW_LOGS', 'MAPLE_LOGS', 'LIT_CANDLE', 'COAL']) { await light(f, name); after.push(level(f)); }
   assert.deepEqual(after, [2, 1, 1, 1, 0, 1, 0]);
+});
+
+// Wiki, Light sources; no public recording carries one of these here.
+test('a brighter light is two or three levels less, and lights add up', async (t) => {
+  for (const [lights, expected] of [[['LIT_CANDLE'], [2, 1]], [['OIL_LANTERN_3'], [1, 0]], [['LIT_CANDLE', 'LIT_BLACK_CANDLE'], [1, 0]], [['BULLSEYE_LANTERN_3'], [0, 0]]]) {
+    const f = h.actor(t, { stage: 14, at: CORRIDOR, items: ['TINDERBOX', 'LOGS', ...lights].map((name) => I[name]) });
+    enter(f);
+    h.ticks(f, 3);
+    const seen = [level(f)];
+    await light(f, 'LOGS');
+    seen.push(level(f));
+    assert.deepEqual([seen, f.player.getPacketSender().getVarbit(MINIMAP) ?? 0], [expected, 0], lights.join());
+  }
 });
 
 test('without a light or a brazier burning the insects come; either keeps them off', (t) => {

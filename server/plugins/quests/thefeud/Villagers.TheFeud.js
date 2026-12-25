@@ -15,6 +15,8 @@ const POCKET_LEVEL = 30;
 const PET_BASE = 257211;
 /** The first pocket has 3 coins (rsprox.com 32902c15, t30716; 31fc40d3, t3036; 92150fad, t1230), and each after it 5. */
 const FIRST_POCKET = 3, POCKET = 5;
+/** The arrow over the villager, however soon the pocket is picked (rsprox.com 32902c15: t30842 to 30857, picked at 30849). */
+const ARROW_TICKS = 15;
 const PICK_TICKS = 3; // the click at t1894, the pocket at t1897
 const CAUGHT_SAYS = 2; // t1927
 const CAUGHT_THREATENS = 4; // t1929
@@ -105,8 +107,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
     if (!out) player.getSkillManager().addExperiences(core.Skill.THIEVING, THIEVING_XP);
     api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: PET_BASE, handled: false });
     if (out) return void state.advance(player, STAGE.KNOCKED_OUT, STAGE.POCKET_THREE);
-    if (state.advance(player, STAGE.DISTRACTED, STAGE.POCKET_TWO)) player.getPacketSender().clearHintArrow();
-    else state.advance(player, STAGE.POCKET_JOB, STAGE.POCKET_ONE);
+    if (!state.advance(player, STAGE.DISTRACTED, STAGE.POCKET_TWO)) state.advance(player, STAGE.POCKET_JOB, STAGE.POCKET_ONE);
   }
 
   /** t1925-1931. */
@@ -147,6 +148,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes, stay)
           villager.setPositionToFace(urchin.getLocation());
           villager.forceChat("Excuse me?");
           who.getPacketSender().sendEntityHint(villager);
+          scenes.later(who, ARROW_TICKS, () => who.getPacketSender().clearHintArrow());
         })];
       })];
   }

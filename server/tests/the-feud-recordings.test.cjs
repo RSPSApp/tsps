@@ -102,3 +102,18 @@ test("the pockets: 3 coins from the first, 5 from the next (R1 t30716, t30849; R
     assert.equal(pack(f).getAmount(COINS), coins);
   }
 });
+
+test("the arrow over the distracted villager stays 15 ticks, however soon the pocket is picked (R1 t30842-30857; R2 t39-54)", async (t) => {
+  const f = actor(t, { stage: 7 });
+  const villager = h.spawn(f, VILLAGER, [TOWN[0] + 2, TOWN[1], 0]);
+  await h.talk(f, h.spawn(f, URCHIN, [TOWN[0] + 1, TOWN[1], 0]));
+  await reach(f, "Okay, I see them. Here I go!");
+  await h.continueLine(f);
+  const arrow = f.sent.find(({ name }) => name === "sendEntityHint");
+  await click(f, villager, 3);
+  assert.ok(until(f, () => h.stage(f) === 9, 8));
+  const gone = () => f.sent.find(({ name, tick }) => name === "clearHintArrow" && tick > arrow.tick);
+  assert.equal(gone(), undefined, "still there once the pocket is picked");
+  h.ticks(f, 15);
+  assert.equal(gone().tick - arrow.tick, 15);
+});

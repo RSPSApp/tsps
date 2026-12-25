@@ -160,7 +160,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 ## Supplies
 
 **Storage units** (Wiki):
-- Every unit in the raid starts tiny (25 personal items, no shared space) and is built up together: small (Construction 30), medium (60), large (90), massive (99), two mallignum root planks and 150 XP a tier, 100 points a tier. Building past a tier costs the tiers between.
+- Every unit in the raid starts tiny (25 personal items, no shared space) and is built up together: small (Construction 30), medium (60), large (90), massive (99), two mallignum root planks and 150 XP a tier, 100 points a tier. Building past a tier costs the tiers between. It takes a hammer, an Imcando hammer (main or off-hand), a dragon warhammer, an elder maul or Statius's warhammer (Deadman's; Wiki), worn or in the pack. The build shows the tool, with the cache's own animations: `human_poh_build` 3676, `human_poh_build_imcando_hammer` 8912, `human_poh_build_dwh` 7049, `_dwh_ornament` 9351 and `_dwh_bh_corrupted` 10046, `human_poh_build_elder_maul` 11127 and `_elder_maul_ornament` 11128. Ours: Statius's shows the plain hammer's 3676, as the cache has none for it; a wielded warhammer or maul shows first, then an Imcando hammer, a plain one, and last a warhammer or maul in the pack.
 - Personal / shared space: 30 / 250, 60 / 500, 90 / 1,000, 120 / 1,500.
 - The shared storage takes the items of cache enum 1666 only. Kindling can't be stored (since December 2023).
 - Raid-only items left in private storage are gone once outside; anything else waits in the mountain's unit, which must be emptied before entering again.
@@ -351,7 +351,8 @@ Recording 3389 (solo).
 - Lighting a crystal turns it white (29762, sound 1476), gives 400 points, and the dark crystal brightens a step 1-3 ticks later; with all four the crabs go at 4 ticks and the dark crystal shatters at 5 (gfx 1326).
 - Every hitsplat on a crab is a 0 and pays no damage XP (3389, 236/911325, 239/930011, 239/930012). They take no damage from anything (`NPC.setTakesNoDamage`), recoil, Vengeance and League reflects included; those rebounds on a crab are not recorded.
 - A thrall's attack colours a crab like a player's: zombified red, skeletal green, ghostly blue (Wiki, 16 September 2026; no recording has it).
-- Struck crabs keep their colour about 12 ticks; smashing: player 1755, crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
+- Struck crabs keep their colour about 12 ticks; smashing: player 1755 `human_hammer_hit` (3389 tick 3258, revision 235, a Grid Master world: a hammer in the pack and a powered staff in hand), crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
+- What smashes a crab (Wiki): a hammer or Imcando hammer, worn or in the pack, or "any blunt weapon with crush bonuses" in hand. Here that is a weapon of the Wiki's Blunt category with a crush attack bonus above 0, and also whatever the page names (hammers, mauls, the abyssal bludgeon, frying pan, meat tenderiser), as the cursed goblin hammer has no such bonus. An Imcando hammer swings with the cache's `human_hammer_hit_imcando_hammer` 8915, unless another blunt weapon is in hand, which swings with 1755; neither is recorded.
 
 ## Thieving, from rsprox captures
 

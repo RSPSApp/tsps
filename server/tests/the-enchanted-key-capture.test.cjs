@@ -109,6 +109,50 @@ const RECORDED = [
   [2109, "feel", 3303, 3345, 1201, "The key is steaming. It must be right below your feet."],
   [2111, "dig", 3303, 3345, null, "You found some treasure."],
 ];
+// The whole miniquest of rsprox.com ba7ba008e2e84947a5ee401cb30b2ea4 (revision 243, world 343), as above: ticks 4245-6130.
+const ROUTE_BA7BA008 = ["rellekka", "lumbridge-swamp", "south-ardougne", "south-falador", "gnome-stronghold", "west-ardougne", "grand-exchange", "mudskipper-point", "body-altar", "al-kharid", "south-east-varrock"];
+const RECORDED_BA7BA008 = [
+  [4245, "feel", 2717, 3612, 1201, "The key is steaming. It must be right below your feet."],
+  [4247, "dig", 2717, 3612, null, "You found some treasure."],
+  [4249, "feel", 2717, 3612, 1198, "It's cold"],
+  [4343, "feel", 2446, 3445, 1199, "It's freezing but colder than last time"],
+  [4491, "feel", 2967, 3298, 1198, "It's cold and warmer than last time"],
+  [4581, "feel", 3020, 3164, 1198, "It's cold and warmer than last time"],
+  [4731, "feel", 3156, 3176, 1201, "The key is steaming. It must be right below your feet."],
+  [4733, "dig", 3156, 3176, null, "You found some treasure."],
+  [4735, "feel", 3156, 3176, 1199, "It's freezing"],
+  [4767, "feel", 2619, 3245, 1201, "The key is steaming. It must be right below your feet."],
+  [4769, "dig", 2619, 3245, null, "You found some treasure."],
+  [4771, "feel", 2619, 3245, 1198, "It's cold"],
+  [4942, "feel", 2421, 3380, 1199, "It's freezing but colder than last time"],
+  [5087, "feel", 2967, 3298, 1201, "The key is steaming. It must be right below your feet."],
+  [5089, "dig", 2967, 3298, null, "You found some treasure."],
+  [5091, "feel", 2967, 3298, 1199, "It's freezing"],
+  [5188, "feel", 2446, 3445, 1201, "The key is steaming. It must be right below your feet."],
+  [5190, "dig", 2446, 3445, null, "You found some treasure."],
+  [5192, "feel", 2446, 3445, 1202, "It's warm"],
+  [5274, "feel", 2421, 3380, 1201, "The key is steaming. It must be right below your feet."],
+  [5276, "dig", 2421, 3380, null, "You found some treasure."],
+  [5278, "feel", 2421, 3380, 1199, "It's freezing"],
+  [5391, "feel", 3016, 3160, 1198, "It's cold and warmer than last time"],
+  [5488, "feel", 3032, 3435, 1198, "It's cold and warmer than last time"],
+  [5579, "feel", 3159, 3488, 1201, "The key is steaming. It must be right below your feet."],
+  [5581, "dig", 3159, 3488, null, "You found some treasure."],
+  [5583, "feel", 3159, 3488, 1198, "It's cold"],
+  [5683, "feel", 3034, 3437, 1198, "It's cold and warmer than last time"],
+  [5715, "feel", 3293, 3220, 1198, "It's cold and the same temperature as last time"],
+  [5821, "feel", 3020, 3164, 1201, "The key is steaming. It must be right below your feet."],
+  [5823, "dig", 3020, 3164, null, "You found some treasure."],
+  [5825, "feel", 3020, 3164, 1198, "It's cold"],
+  [5923, "feel", 3032, 3435, 1201, "The key is steaming. It must be right below your feet."],
+  [5925, "dig", 3032, 3435, null, "You found some treasure."],
+  [5927, "feel", 3032, 3435, 1198, "It's cold"],
+  [6008, "feel", 3293, 3220, 1201, "The key is steaming. It must be right below your feet."],
+  [6010, "dig", 3293, 3220, null, "You found some treasure."],
+  [6012, "feel", 3293, 3220, 1198, "It's cold"],
+  [6128, "feel", 3303, 3345, 1201, "The key is steaming. It must be right below your feet."],
+  [6130, "dig", 3303, 3345, null, "You found some treasure."],
+];
 const STORY = [
   "<str>While helping Jorral to save the Ardougne Outpost, I received",
   "<str>a strange key from Erin the silver merchant, which used to",
@@ -318,6 +362,17 @@ test("the recorded route: every Feel answers what live sent, with its synth, and
   assert.equal(f.player.getAttribute(FOUND), 11);
   assert.equal(varbit(f, LOCSTATUS), 2047);
   assert.equal(f.player.getInventory().getAmount(KEY), 0, "the key dissolves");
+});
+
+test("rsprox.com ba7ba008: every Feel and Dig of the whole route, from the tiles they were made on", async (t) => {
+  const f = actor(t, { attributes: { [ORDER]: ROUTE_BA7BA008, [FOUND]: 0 } });
+  for (const [tick, action, x, y, synth, line] of RECORDED_BA7BA008) {
+    moveTo(f, x, y);
+    const from = f.sounds.length;
+    assert.equal((await itemOption(f, action === "feel" ? KEY : SPADE, action === "feel" ? "Feel" : "Dig"))[0], line, `tick ${tick} at ${x},${y}`);
+    if (action === "feel") assert.deepEqual(f.sounds.slice(from).map((s) => s.id), [synth], `tick ${tick} synth`);
+  }
+  assert.equal(f.player.getAttribute(FOUND), 11);
 });
 
 const sitesByKey = Object.fromEntries(require("../plugins/quests/makinghistory/data/enchanted-key.json").sites.map((s) => [s.key, s]));

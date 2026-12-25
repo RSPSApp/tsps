@@ -10,21 +10,19 @@ const FOUND_ATTRIBUTE = "enchanted-key:treasures-found";
 const LOCSTATUS_VARBIT = 1391;
 const STATUS_VARBIT = 13717;
 /**
- * Feel's reading by Chebyshev distance to the next site, each with its own synth (loops 1, delay 0).
- * rsprox captures: local 1002311 (revision 243, 78 Feels) and 1702 (revision 226, 48 Feels) both
- * send only these six readings, at steaming 1-4, burning 5-16, very hot 43-57, warm 59-117, cold
- * 125-450 and freezing 505 and over; neither ever sends "It's hot" or "It's very cold". The Wiki's
- * table (hot 61-100, warm 101-400, cold 401-700, very cold 701-1000, freezing over 1000) disagrees
- * with every one of those samples past 58 squares; docs/quests/the-enchanted-key/README.md.
- * Ours: the cuts inside the recorded gaps. Burning keeps the Wiki's 30 (inside 16-43); 58, 120 and
- * 500 are placed in the gaps 57-59, 117-125 and 450-505.
+ * Feel's reading by Chebyshev distance to the next site, each with its own synth (loops 1, delay 0): the Wiki's table of six
+ * (The Enchanted Key, "Temperature readings"), which every Feel of rsprox.com ba7ba008e2e84947a5ee401cb30b2ea4 (revision 243, 29
+ * of them), local 1002311 (revision 243, 74) and rsprox.net 1702 (revision 226.1, 48) agrees with at the chosen sites.
+ * Only 4/5 is bracketed. The Wiki supplies the other cuts across gaps at 17..42, 59, 115..122 and 451..504.
+ * 1702 t1918 narrows Rellekka to 36 possible tiles and t2215 excludes the Lumbridge Swamp pin. Its eleventh dig
+ * opens the key's item box (193, zoom 400, t3379-3383), without a completion scroll or jingle.
  */
 const FEEDBACK = [
   [4, "The key is steaming. It must be right below your feet.", 1201], // history_key_steaming
-  [30, "Ouch! It's burning hot", 1197], // history_key_burning
-  [58, "It's very hot", 1200], // history_key_hot
-  [120, "It's warm", 1202], // history_key_warm
-  [500, "It's cold", 1198], // history_key_cold
+  [29, "Ouch! It's burning hot", 1197], // history_key_burning
+  [59, "It's very hot", 1200], // history_key_hot
+  [119, "It's warm", 1202], // history_key_warm
+  [499, "It's cold", 1198], // history_key_cold
   [Infinity, "It's freezing", 1199], // history_key_freezing
 ];
 // The quest journal (119) as live sends it (local 1002311 ticks 343, 481 and 2140; 1702 with nine

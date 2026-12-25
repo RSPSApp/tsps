@@ -1,0 +1,78 @@
+// Run after `yarn build`: node --test tests/the-feud-recordings.test.cjs
+// The Feud beside public recordings of revision 243 on rsprox.com: 32902c15687f460da50b2f0ee1fc422e (R1, the whole quest),
+// 286705da8ec644fab64464fb0646a753 (R2), fbaa54ea908c4aa683981e972b6369d3 (R3), 31fc40d3fe4b4b9091796079efe93855 (R4),
+// 92150fad96c5444f91a2877889aa4589 (R5), 6952933b25c347328eddd6818c1dc87c (R6), 9a73aee775e04ed2b06b18d8efcc25be (R7) and
+// 9f684417d73b4711b52816200cbd62cf (R8). Ticks in the names and comments are theirs.
+// Real packets, tasks, maps and every plugin.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const h = require("./quest-capture-harness.cjs");
+// The plugins keep the Math.random they load with, so the dice are loaded here, before them.
+const chance = Math.random;
+let rigged = null;
+Math.random = () => (rigged ? rigged() : chance());
+const rig = (t, value) => { rigged = () => value; t.after(() => { rigged = null; }); };
+h.key = "the_feud";
+require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
+const { FIELDS, VARBIT } = require("../plugins/quests/thefeud/State.TheFeud");
+
+const TOWN = [3352, 2960, 0], FIELD = [3300, 3100, 0];
+const [COINS, BEER, GLOVES, VIAL, KEYS, JEWELS, HEADPIECE, BEARD, BLACKJACK, RECEIPT, POISON, CHARM, BASKET, BASKET_FULL, DISGUISE] =
+  [995, 1917, 1059, 229, 4589, 4590, 4591, 4593, 4599, 4603, 4604, 4605, 4606, 4607, 4611];
+const MORRISANE = 3533, DRUNK = 11871, HAG = 11880, URCHIN = 3539, LEADER = 6136, BOSS = 1974, BANDIT = 1975, THUG = 6138, VILLAGER = 6140, SNAKE = 3544;
+const TOUGH_GUY = 3551, CHAMPION = 738;
+
+before(() => h.setup([TOWN, FIELD, [3374, 2975], [3302, 3211]].map(([x, y]) => [x, y])));
+after(() => h.teardown());
+
+function actor(t, { stage = 0, at = TOWN, set = {}, items = [], agility = 99 } = {}) {
+  const f = h.actor(t, { done: [], at, stage, attributes: { "the-feud:save-version": 2 } });
+  const { Skill, Item } = h.core, skills = f.player.getSkillManager();
+  for (const [skill, level] of [["THIEVING", 99], ["AGILITY", agility]]) skills.setMaxLevels(Skill[skill], level, false).setCurrentLevel(Skill[skill], level, false);
+  skills.setExperience(Skill.THIEVING, 14_000_000);
+  const fields = () => { for (const [field, value] of Object.entries(set)) f.player.setAttribute(FIELDS[field].attribute, value); };
+  fields();
+  h.quest().setStage(f.player, stage); // who shows follows the fields
+  fields(); // starting the quest clears them
+  for (const [id, amount = 1] of items) f.player.getInventory().add(new Item(id, amount), false);
+  f.sent = [];
+  const sender = f.player.getPacketSender();
+  for (const name of ["sendEntityHint", "clearHintArrow", "sendJingle", "sendInterface", "sendInterfacePosition"]) {
+    if (typeof sender[name] !== "function") continue;
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { f.sent.push({ tick: f.tick, name, args }); return original(...args); };
+  }
+  h.tick(f);
+  return f;
+}
+const pack = (f) => f.player.getInventory();
+const slotOf = (f, id) => pack(f).getItems().findIndex((item) => item?.getId() === id);
+const tile = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+const wear = (f, slot, id) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1));
+const varbit = (f, id) => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === id).map(({ tick, args }) => ({ tick, value: args[1] }));
+const until = (f, done, most = 25) => { for (let i = 0; i < most && !done(); i++) h.tick(f); return done(); };
+const useOnNpc = async (f, id, npc) => { await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId: id, slot: slotOf(f, id), widgetId: 149 << 16 }]); };
+const useOnLoc = async (f, itemId, id, x, y) => { await f.connection.dispatch([{ type: "item_on_object", itemId, objectId: id, x, y, widgetId: 149 << 16, slot: slotOf(f, itemId) }]); };
+const click = async (f, npc, clickType) => { await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]); };
+/** Continues until `text` is up. */
+async function reach(f, text) {
+  for (let i = 0; i < 60; i++) {
+    const line = h.shown(f);
+    if (line?.text.startsWith(text)) return line;
+    if (line) await h.continueLine(f); else h.tick(f);
+  }
+  assert.fail(`"${text}" never came up: ${JSON.stringify(f.said.slice(-3))}`);
+}
+
+test("headpiece on beard: the disguise in the beard's place, and no words (R1 t29927)", async (t) => {
+  for (const [used, on] of [[HEADPIECE, BEARD], [BEARD, HEADPIECE]]) {
+    const f = actor(t, { items: [[BEER], [BEARD], [HEADPIECE], [BEER]] });
+    const [from, to] = [slotOf(f, used), slotOf(f, on)], messages = f.messages.length;
+    h.PM.emitItemOnItem({ player: f.player, usedItemId: used, usedWithItemId: on, usedItemSlot: from, usedWithItemSlot: to,
+      usedItem: pack(f).getItems()[from], usedWithItem: pack(f).getItems()[to], handled: false });
+    assert.equal(slotOf(f, DISGUISE), to);
+    assert.deepEqual([pack(f).getAmount(HEADPIECE), pack(f).getAmount(BEARD), pack(f).getAmount(BEER)], [0, 0, 2]);
+    assert.deepEqual(f.messages.slice(messages), []);
+  }
+});

@@ -89,7 +89,7 @@ module.exports = function registerTheFeudQuest(api) {
     state.sync(player);
   }
 
-  /** Headpiece and beard; recording 243/930113 already owned a disguise, so the words are the Wiki's Desert disguise. */
+  /** Headpiece and beard: the disguise takes the place of the one used on, and nothing is said (rsprox.com 32902c15, t29927). */
   function makeDisguise(event) {
     const { player } = event;
     const used = [event.usedItemId, event.usedWithItemId];
@@ -97,10 +97,7 @@ module.exports = function registerTheFeudQuest(api) {
     event.handled = true;
     const inventory = player.getInventory();
     if (inventory.getAmount(ITEM.HEADPIECE) < 1 || inventory.getAmount(ITEM.FAKE_BEARD) < 1) return true;
-    inventory.deleteNumber(ITEM.HEADPIECE, 1);
-    inventory.deleteNumber(ITEM.FAKE_BEARD, 1);
-    inventory.adds(ITEM.DESERT_DISGUISE, 1);
-    player.sendMessage("You combine the headpiece and the fake beard into a desert disguise."); // ours
+    inventory.setItem(event.usedItemSlot, new core.Item(-1, 0)).setItem(event.usedWithItemSlot, new core.Item(ITEM.DESERT_DISGUISE, 1)).refreshItems();
     return true;
   }
 

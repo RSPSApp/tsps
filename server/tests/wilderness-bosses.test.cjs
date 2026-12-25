@@ -83,12 +83,15 @@ test('Escape Caves exits choose only open tiles from each real arrival area', (t
   t.mock.method(Math, 'random', () => roll);
   const blockedNorthTile = [3361, 10297, 0];
   assert.equal(Common.open(...blockedNorthTile), false, 'the captured north arrival contains the wall tile');
+  // Open, but with walls on every side: whoever landed there could not walk away.
+  const walledIn = [3360, 10297, 0];
+  assert.equal(Common.open(...walledIn), true);
 
   for (const box of Common.ESCAPE.arrivals) {
     const openTiles = [];
     for (let x = box[0]; x <= box[2]; x++) {
       for (let y = box[1]; y <= box[3]; y++) {
-        if (Common.open(x, y, box[4])) openTiles.push([x, y, box[4]]);
+        if (Common.open(x, y, box[4]) && String([x, y, box[4]]) !== String(walledIn)) openTiles.push([x, y, box[4]]);
       }
     }
     assert.ok(openTiles.length > 0, `arrival area ${box.join(',')} has a walkable tile`);
@@ -99,6 +102,7 @@ test('Escape Caves exits choose only open tiles from each real arrival area', (t
       assert.deepEqual(actual, openTiles[index]);
       assert.ok(Common.open(...actual), `destination ${actual.join(',')} is open`);
       assert.notDeepEqual(actual, blockedNorthTile);
+      assert.notDeepEqual(actual, walledIn);
     }
   }
 });

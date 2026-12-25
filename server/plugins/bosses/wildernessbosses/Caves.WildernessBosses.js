@@ -285,12 +285,17 @@ function escapeArrival(lair) {
   return arrival;
 }
 
+/** Whether a player can step off the tile: the northern area has one (3360, 10297) that is open but walled in on every side. */
+function canLeave(x, y, z) {
+  return [[0, -1], [-1, 0], [1, 0], [0, 1]].some(([dx, dy]) => core.RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null));
+}
+
 /** Pick an open tile in the landing area; if it is fully blocked, use the nearest open safe area. */
 function randomOpenTile(box) {
   const tiles = [];
   for (let x = box[0]; x <= box[2]; x++) {
     for (let y = box[1]; y <= box[3]; y++) {
-      if (Common.open(x, y, box[4])) tiles.push(new core.Location(x, y, box[4]));
+      if (Common.open(x, y, box[4]) && canLeave(x, y, box[4])) tiles.push(new core.Location(x, y, box[4]));
     }
   }
   if (tiles.length === 0) {
@@ -300,7 +305,7 @@ function randomOpenTile(box) {
     for (const alternative of Common.ESCAPE.arrivals) {
       for (let x = alternative[0]; x <= alternative[2]; x++) {
         for (let y = alternative[1]; y <= alternative[3]; y++) {
-          if (!Common.open(x, y, alternative[4])) continue;
+          if (!Common.open(x, y, alternative[4]) || !canLeave(x, y, alternative[4])) continue;
           const distance = Math.max(Math.abs(x - centerX), Math.abs(y - centerY));
           if (distance < nearestDistance) {
             nearestDistance = distance;

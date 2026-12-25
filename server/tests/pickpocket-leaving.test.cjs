@@ -157,14 +157,13 @@ test("a workman's pocket: a player taken away on any of its ticks gets nothing",
   }
 });
 
-test("back beside him, a player who left can pickpocket again at once", async (t) => {
+test("back beside him, a player who left can pickpocket again: the lost attempt adds no wait to the click cooldown", async (t) => {
   for (const random of [SUCCEED, FAIL]) {
     const f = thief(t);
     await attempt(f, random);
     LEAVE["moved away"].go(f);
-    h.ticks(f, 3);
+    h.tick(f);
     f.player.moveTo(new core.Location(...START));
-    f.player.getClickDelay().reset(0);
     h.tick(f);
     await attempt(f, SUCCEED);
     h.tick(f);

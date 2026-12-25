@@ -581,12 +581,14 @@ function stepToward(npc, player) {
  * A `catcher` walks up as a stall guard does (rsprox 1554 tick 1128, 1098 tick 14190): from the tick after the failure a
  * tile a tick, striking on the tick it arrives, and with no wandering meanwhile. A step that is blocked waits, as a
  * blocked guard does (rsprox 1104 tick 10620, 1102 tick 17789); once the player is out of its reach or sight it gives
- * up and nobody strikes. The player is free meanwhile, as the stall thief is. A new failure takes over a catcher whose
- * every step is blocked.
+ * up and nobody strikes. The player is free meanwhile, as the stall thief is, and may walk; one who is taken away
+ * after the failure is let go, wherever they end up. A new failure takes over a catcher whose every step is blocked.
  */
 function approachTask(player, npc, target) { return new (class extends core.Task {
   constructor() {
     super(1);
+    this.stillAround = stillAround(player);
+    this.caught = caughtAt.get(player);
     this.scripted = approaching.get(npc)?.scripted ?? npc.isScriptedMovement();
     approaching.set(npc, this);
     npc.setScriptedMovement(true);
@@ -605,6 +607,12 @@ function approachTask(player, npc, target) { return new (class extends core.Task
       this.release();
       return;
     }
+    if (!this.stillAround()) {
+      // This failure's hold only: a later one keeps its own.
+      if (caughtAt.get(player) === this.caught) caughtAt.delete(player);
+      this.release();
+      return;
+    }
     if (!core.PathFinder.naiveEntityDestination(npc, player).equals(npc.getLocation())) {
       // Ours: he holds while the player stays in the reach and sight a catch starts from (1104: a blocked guard held
       // about 95 ticks).
@@ -620,25 +628,25 @@ function approachTask(player, npc, target) { return new (class extends core.Task
     this.held = false;
     // Released on the next tick, so no wander walk replaces the last step in this tick's movement.
     this.struck = true;
-    core.TaskManager.submit(caughtTask(player, npc, target, true));
+    core.TaskManager.submit(caughtTask(player, npc, target, { now: true, around: this.stillAround }));
   }
 })(); }
 
 /**
  * Capture (a hero, 2026-10-05): a tick after the failure the NPC turns and strikes, and the
  * player blocks under the stun graphic as the 9-tick stun starts; "You've been stunned!" and the
- * damage come a tick after that.
+ * damage come a tick after that. `now`: a `catcher` strikes as it arrives; `around`: its check, taken at the failure.
  */
-function caughtTask(player, npc, target, now = false) { return new (class extends core.Task {
+function caughtTask(player, npc, target, { now = false, around = stillAround(player) } = {}) { return new (class extends core.Task {
   constructor(player, npc, target) {
     // Not keyed to the player: a new click cancels the player's keyed tasks, but OSRS still
-    // resolves an attempt (and its stun) while the player clicks on. `now`: a `catcher` strikes as it arrives.
+    // resolves an attempt (and its stun) while the player clicks on.
     super(1, now);
     this.player = player;
     this.npc = npc;
     this.target = target;
     this.stunned = false;
-    this.stillAround = stillAround(player);
+    this.stillAround = around;
   }
 
   execute() {

@@ -50,3 +50,9 @@ test("with Necrovarus commanded nothing is asked", async (t) => {
   assert.equal(walked.success, true, said(walked));
   assert.deepEqual(at, TOWN.slice(0, 2));
 });
+
+test("once Ghosts Ahoy is done the barrier offers only Pass, and the way out is still through it", async (t) => {
+  const { walked, at } = await walk(await scenario(t, { at: TOWN, quests: { "Ghosts Ahoy": 8 } }), TEMPLE);
+  assert.equal(walked.success, true, said(walked));
+  assert.deepEqual(at, TEMPLE.slice(0, 2));
+});

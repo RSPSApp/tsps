@@ -535,6 +535,102 @@
     },
     {
       "table": "transports",
+      "from": [3659, 3507, 0],
+      "to": [3659, 3509, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3659, 3507, 0],
+      "to": [3659, 3509, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3660, 3507, 0],
+      "to": [3660, 3509, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3660, 3507, 0],
+      "to": [3660, 3509, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3486, 0],
+      "to": [3651, 3486, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3486, 0],
+      "to": [3651, 3486, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3485, 0],
+      "to": [3651, 3485, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3653, 3485, 0],
+      "to": [3651, 3485, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3669, 3454, 0],
+      "to": [3669, 3452, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3669, 3454, 0],
+      "to": [3669, 3452, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3454, 0],
+      "to": [3670, 3452, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "removed": "the way out is free: Pass lets a player out before and after Ghosts Ahoy, and after it Pay-toll is gone"
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3454, 0],
+      "to": [3670, 3452, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
       "from": [2929, 9517, 0],
       "to": [2929, 9515, 0],
       "menu": "Open Ancient metal gate",

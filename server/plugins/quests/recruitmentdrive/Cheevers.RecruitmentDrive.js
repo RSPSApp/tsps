@@ -89,7 +89,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
     nothingHappens: "Nothing interesting happens.",
   };
   const SOUND = { CHEST: 52, BURNER: 2595, SPADE: 1742, POUR: 2613, STONE_DOOR: 86, VIAL_EMPTY: 2610 };
-  const ANIM = { OPEN_CHEST: 536, VIAL: 363, LAUGH: 861, READ: 1350 };
+  const ANIM = { OPEN_CHEST: 536, VIAL: 363, POUR_ON_SPADE: 2259, LAUGH: 861, READ: 1350 };
   const FIREWAVE = 157;
 
   /** Player -> { found: Set(loc ids), chestOpen, chest, talks } for the room. */
@@ -376,6 +376,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
       useVial(player, itemId, () => {
         player.sendMessage("You pour the vial onto the flat part of the spade.");
         setVarbit(player, VARBIT.REACT_ON_SPADE, 1);
+        player.performAnimation(new api.core.Animation(ANIM.POUR_ON_SPADE));
         player.getPacketSender().sendSound(SOUND.POUR, 255, 0);
       });
       return;
@@ -386,6 +387,7 @@ module.exports = function createCheeversRoom(api, course, ids) {
         player.sendMessage("Something caused a reaction when mixed!");
         player.sendMessage("The spade gets hotter, and expands slightly.");
         setVarbit(player, VARBIT.STONE_DOOR, 2);
+        player.performAnimation(new api.core.Animation(ANIM.POUR_ON_SPADE));
         player.getPacketSender().sendSound(SOUND.POUR, 255, 0);
       });
       return;

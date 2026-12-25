@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Recruitment Drive",
+  "note": "2026-12-24, branch review/recruitment-drive-r2: pouring a vial on the spade in the stone door plays animation 2259 with its sound (rsprox.com e20a6aa58be74c75b22794ea12089252 t4724 and t4742, 6b87f4f9a07440109b34a2a519bc0eb6 t1359 and t1379, 413f63545a9a43f68cd884ee46c17681 t642 and t654, 832af650e6ca474db5aba69fa37c5778 t5159 and t5170). It played none."
+}

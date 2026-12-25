@@ -31,12 +31,19 @@
  *
  * Mechanics varbits written (evidence: `lookup-gameval.ts varbit mourning`):
  *   797  mourning_can_see_eluned (varp 518 bit 0)  1 after the Lletya trip
+ *   799  mourning_gnome        (bits 8-11)         3 the bargain, 5 tickled, 6 told it has everything, 9 released
+ *        with the device mended: his rack (8794) is empty and his world spawn (6287) shows from 7 on
  *   800  mourning_sheep_blue   (bit 12)            1 when blue is re-dyed
  *   801  mourning_sheep_red    (bit 13)            1 when red is re-dyed
  *   802  mourning_sheep_yellow (bit 14)            1 when yellow is re-dyed
  *   803  mourning_sheep_green  (bit 15)            1 when green is re-dyed
- *   804  mourning_gun_ammo     (bits 16-18)        1 while a toad is loaded
+ *   804  mourning_gun_ammo     (bits 16-18)        the loaded toad: 1 red, 2 green, 3 blue, 4 yellow
+ *   805  mourning_elena        (bits 19-21)        4 once Elena has handed over the sieve
+ *   806-808 mourning_food_poison1..3 (bits 22-24)  1 for each poisoned food store
  *   9154 mourning_mourner_vis  (bit 29)            1 after the mourner is killed
+ *   9155 mourning_dye_chat     (bit 30)            1 once the gnome has told where the toads are
+ *   Accounts past the quest log in with 799 = 9, 805 = 4, 9155 = 1 and two stores' bits (rsprox 2, 303, 304, 310);
+ *   the steps between are Quest Helper's (MourningsEndPartI.java, which reads the same varbits on live).
  *
  * Object/ground ids (cache placements, `yarn dump:loc`):
  *   Laundry Basket 4039 at 2912,3418 (Taverley); Trapdoor 8783 at 2542,3327;
@@ -57,13 +64,9 @@
  * Gaps / approximations:
  *  - The mourner outfit drops through npc-drops.json (content 9013); this plugin
  *    only advances the stage on its death. Its stat-drain special is not modelled.
- *  - The torture gnome is spawned per player (owner-only 5309) once Essyllt's key
- *    is held: the static spawn 6287 resolves to nothing at varbit 799's default,
- *    so varbit 799 is left alone rather than toggling the world spawn.
  *  - The "Aim and Fire" combat interface is not scripted; the loaded fixed device
  *    is used directly on a flock and the loaded toad's colour must match it. Loading the
- *    device says so, in a line of our own wording. The loaded colour is saved. Varbit 804 is
- *    sent as 1 for any colour, as the colour-to-value map is unknown. A second toad is refused
+ *    device says so, in a line of our own wording. The loaded colour is saved. A second toad is refused
  *    and the device can't be wielded empty (Wiki), each with a line of our own wording; the
  *    wield rule applies only while loading is possible (the fixed-device stage to the sheep).
  *    The Empty option isn't scripted.
@@ -241,12 +244,19 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   /** Inside the building, where players go down from (rsprox 243/960001 tick 153); 2542,3328 is behind its north wall. */
 const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const LLETYA_SQUARE = { x: 2352, y: 3170, z: 0 };
-  const GNOME_SPAWN = { x: 2036, y: 4630, z: 0 };
 
   const VARP_MOURNINGS_END_PART_I = 517; // mourning_quest
   const VARBIT_SEE_ELUNED = 797; // mourning_can_see_eluned
   const VARBIT_MOURNER_VIS = 9154; // mourning_mourner_vis
+  const VARBIT_GNOME = 799; // mourning_gnome
   const VARBIT_GUN_AMMO = 804; // mourning_gun_ammo
+  const VARBIT_ELENA = 805; // mourning_elena
+  const VARBIT_DYE_CHAT = 9155; // mourning_dye_chat
+  const VARBIT_BY_STORE = new Map([["37330", 806], ["37331", 807], ["37332", 808]]); // mourning_food_poison1..3
+  /** mourning_gnome by the gnome's state (GNOME_STATE_ATTRIBUTE), and once he is released. */
+  const GNOME_VARBIT = [0, 3, 5, 6];
+  const GNOME_RELEASED = 9, SIEVE_GIVEN = 4;
+  const AMMO_BY_COLOUR = { red: 1, green: 2, blue: 3, yellow: 4 };
   const SHEEP_VARBIT_BY_COLOUR = new Map([
     ["red", 801], // mourning_sheep_red
     ["green", 803], // mourning_sheep_green
@@ -342,7 +352,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const START_HOOK = "quest:mourning-s-end-part-i:start";
 
   let quest;
-  const spawnedGnomeByPlayer = new Map();
 
   // ==========================================================================
   // Small state helpers
@@ -421,8 +430,15 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     return true;
   }
 
+  /** 1 the bargain, 2 tickled, 3 told that the player has everything he asked for. */
   function gnomeState(player) {
     return Number(player.getAttribute(GNOME_STATE_ATTRIBUTE)) || 0;
+  }
+
+  function setGnomeState(player, state) {
+    if (gnomeState(player) >= state) return;
+    player.setAttribute(GNOME_STATE_ATTRIBUTE, state);
+    syncVarbits(player);
   }
 
   function storesPoisoned(player) {
@@ -762,7 +778,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     const { player, npcId, option } = event;
     if (!player || !GNOME_IDS.has(npcId)) return;
     if (String(option ?? "").toLowerCase().includes(GNOME_AGREE_OPTION)) {
-      player.setAttribute(GNOME_STATE_ATTRIBUTE, 1);
+      setGnomeState(player, 1);
     }
   }
 
@@ -834,9 +850,13 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
         return "earning-their-trust-it-s-a-deal-talking-to-the-gnome-again-2";
       }
       player.setAttribute(GNOME_PARCELS_ATTRIBUTE, 1);
+      syncVarbits(player);
       return "earning-their-trust-it-s-a-deal-talking-to-the-gnome-again";
     }
-    if (gnomeState(player) >= 1) return "earning-their-trust-torture-chamber-talking-to-the-gnome-again";
+    if (gnomeState(player) >= 1) {
+      if (gnomeState(player) >= 2 && hasGnomeMaterials(player)) setGnomeState(player, 3); // "I have it all here."
+      return "earning-their-trust-torture-chamber-talking-to-the-gnome-again";
+    }
     return "earning-their-trust-torture-chamber-bargains-and-bluffs";
   }
 
@@ -969,7 +989,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     player.sendMessage("Aim and Fire isn't available here: use the loaded device directly on a sheep of that colour.");
     take(player, toadId, 1);
     player.setAttribute(LOADED_ATTRIBUTE, COLOUR_BY_TOAD.get(toadId));
-    player.getPacketSender().sendVarbit(VARBIT_GUN_AMMO, 1);
+    syncVarbits(player);
     return true;
   }
 
@@ -983,9 +1003,8 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     if (loadedColour(player) !== colour) return false;
     if (sheepBitSet(player, colour)) return false;
     player.setAttribute(LOADED_ATTRIBUTE, "");
-    player.getPacketSender().sendVarbit(VARBIT_GUN_AMMO, 0);
     player.setAttribute(SHEEP_ATTRIBUTE, sheepBits(player) | SHEEP_BIT_BY_COLOUR.get(colour));
-    player.getPacketSender().sendVarbit(SHEEP_VARBIT_BY_COLOUR.get(colour), 1);
+    syncVarbits(player);
     player.sendMessage(`You re-dye the ${colour} sheep.`);
     if (allSheepDyed(player)) advance(player, STAGE_SHEEP);
     return true;
@@ -1072,7 +1091,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
         return true;
       }
       if (hasToadCrunchies(player)) {
-        player.setAttribute(GNOME_STATE_ATTRIBUTE, 2);
+        setGnomeState(player, 2);
         play(player, GNOME_CHATHEAD, "earning-their-trust-torture-chamber-tickling-the-gnome-s-feet-with-a-feather");
         return true;
       }
@@ -1169,6 +1188,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     player.sendMessage("You add the toxin to the grain, after a few seconds of mixing you can't tell the difference.");
     poisoned.push(store);
     player.setAttribute(STORES_ATTRIBUTE, poisoned.join(","));
+    syncVarbits(player);
     if (poisoned.length >= 2) advance(player, STAGE_STORES);
     return true;
   }
@@ -1176,6 +1196,10 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   function handleItemOnObject(event) {
     const { player, itemId, objectId, location } = event;
     if (!player) return;
+    if (GNOME_RACK_IDS.has(objectId)) {
+      event.handled = gnomeItem(player, itemId);
+      return;
+    }
     if (itemId === BARREL || itemId === BARREL_2) {
       event.handled = barrelOnPile(player, objectId);
       return;
@@ -1310,37 +1334,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   }
 
   // ==========================================================================
-  // Torture gnome spawn (owner-only)
-  // ==========================================================================
-
-  function ensureGnome(player) {
-    if (!player) return;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_RECRUIT || stage >= STAGE_COMPLETE) {
-      removeGnome(player);
-      return;
-    }
-    if (spawnedGnomeByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: GNOME_CHATHEAD,
-      x: GNOME_SPAWN.x,
-      y: GNOME_SPAWN.y,
-      z: GNOME_SPAWN.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) spawnedGnomeByPlayer.set(player, npc);
-  }
-
-  function removeGnome(player) {
-    const npc = spawnedGnomeByPlayer.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    spawnedGnomeByPlayer.delete(player);
-  }
-
-  // ==========================================================================
   // Varbit sync and journal
   // ==========================================================================
 
@@ -1349,7 +1342,12 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_SEE_ELUNED, stage >= STAGE_STARTED ? 1 : 0);
     sender.sendVarbit(VARBIT_MOURNER_VIS, stage >= STAGE_DISGUISE ? 1 : 0);
-    sender.sendVarbit(VARBIT_GUN_AMMO, loadedColour(player) ? 1 : 0);
+    const released = stage >= STAGE_FIXED_DEVICE;
+    sender.sendVarbit(VARBIT_GNOME, released ? GNOME_RELEASED : stage >= STAGE_RECRUIT ? GNOME_VARBIT[gnomeState(player)] ?? 0 : 0);
+    sender.sendVarbit(VARBIT_DYE_CHAT, stage >= STAGE_SHEEP || (released && Number(player.getAttribute(GNOME_PARCELS_ATTRIBUTE)) === 1) ? 1 : 0);
+    sender.sendVarbit(VARBIT_ELENA, stage >= STAGE_ELENA ? SIEVE_GIVEN : 0);
+    for (const [store, varbit] of VARBIT_BY_STORE) sender.sendVarbit(varbit, storesPoisoned(player).includes(store) ? 1 : 0);
+    sender.sendVarbit(VARBIT_GUN_AMMO, AMMO_BY_COLOUR[loadedColour(player)] ?? 0);
     for (const [colour, varbit] of SHEEP_VARBIT_BY_COLOUR) {
       sender.sendVarbit(varbit, sheepBitSet(player, colour) ? 1 : 0);
     }
@@ -1476,7 +1474,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     if (!player) return;
     refreshQuestList(player);
     syncVarbits(player);
-    ensureGnome(player);
   }
 
   /** Wiki: "the device can only be wielded when filled with ammo." Checked only while loading is possible. */
@@ -1495,11 +1492,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     if (player) syncVarbits(player);
   }
 
-  function handleLogout({ player }) {
-    if (!player) return;
-    removeGnome(player);
-  }
-
   function handleStageChanged(event) {
     if (!event || event.key !== "mournings_end_part_i" || !event.player) return;
     if (event.stage === 0) {
@@ -1512,7 +1504,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       event.player.setAttribute(LOADED_ATTRIBUTE, "");
     }
     syncVarbits(event.player);
-    ensureGnome(event.player);
   }
 
   // ==========================================================================
@@ -1576,7 +1567,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("ladders:climb", claimHqLadder);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
   api.onCanEquip(canEquipDevice);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

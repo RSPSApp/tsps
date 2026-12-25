@@ -108,10 +108,9 @@ async function show(message: string): Promise<void> {
         };
         return;
     } catch {}
-    const registration = await Promise.race([
-        serviceWorkerReady,
-        new Promise<undefined>((resolve) => setTimeout(resolve, WORKER_WAIT_MS)),
-    ]);
+    await Promise.race([serviceWorkerReady, new Promise((resolve) => setTimeout(resolve, WORKER_WAIT_MS))]);
+    // Asked for anew: another tab may have registered the worker since this one tried.
+    const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
     if (wantsNotification()) registration?.active?.postMessage({ title: APP_NAME, body: message });
 }
 

@@ -133,6 +133,8 @@ async function main(): Promise<void> {
     worker.activate();
     assert.deepEqual(await alerts(), [], "no alert waits for a worker the browser refused");
     assert.equal(warn.mock.callCount(), 1);
+    notifier.notify("later");
+    assert.deepEqual(await alerts(), ["later"], "unless another tab registered it since");
 
     worker = install();
     worker.activate();

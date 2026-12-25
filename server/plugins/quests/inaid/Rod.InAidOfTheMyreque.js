@@ -91,8 +91,6 @@ module.exports = function attachRod(context) {
     [MODERN_DAY, "burgh_book_moderndaymorytania"],
   ].map(([itemId, key]) => [itemId, { title: LIBRARY_BOOKS[key].title, pages: bookPagesFromSpreads(LIBRARY_BOOKS[key].spreads) }]));
 
-  /** Players whose enchant is under way (live ignores a second cast meanwhile, t4569). */
-  const enchanting = new WeakSet();
   /** Players whose completion scroll leads on to Darkness of Hallowvale, with the Veliaf they spoke to. */
   const continuingToDarkness = new WeakMap();
   /** Players whose Darkness of Hallowvale talk runs straight on from the hand-in (its "So what now?"). */
@@ -176,11 +174,14 @@ module.exports = function attachRod(context) {
 
   /** Three ticks of building with the hammer, then the boards are gone for this player (t4480-4483). */
   function breakBoards(player, hammerId) {
+    const hold = Held.begin(player, (logout) => !logout && common.anim(player, -1));
+    if (!hold) return;
     common.anim(player, BOARDS_ANIM);
     common.sound(player, BOARDS_SOUND);
-    for (let tick = 1; tick < BOARDS_TICKS; tick++) common.atSpot(player, tick, (p) => common.anim(p, BOARDS_ANIM));
-    common.atSpot(player, BOARDS_TICKS, (p) => {
-      if (state.get(p, VARBIT.TOMB_BOARDS) === 1 || !common.held(p, hammerId)) return;
+    for (let tick = 1; tick < BOARDS_TICKS; tick++) Held.step(hold, tick, (p) => common.anim(p, BOARDS_ANIM));
+    Held.step(hold, BOARDS_TICKS, (p) => {
+      if (!common.held(p, hammerId)) return Held.breakOff(hold);
+      Held.finish(hold);
       state.set(p, VARBIT.TOMB_BOARDS, 1);
       common.anim(p, -1);
       common.itemBox(p, hammerId, words("rod-of-ivandis-making-a-new-rod-ivandis-tomb-removing-the-boards", "o_HD4c"));
@@ -276,21 +277,25 @@ module.exports = function attachRod(context) {
     const { player, spell, spellName, itemId, slot } = event;
     if (itemId !== ROD || spellName !== "Lvl-1 Enchant" || stage(player) < STAGE.ROD_MADE) return;
     event.handled = true;
-    if (enchanting.has(player)) return;
+    if (Held.get(player)) return;
     if (player.getInventory().getItems()[slot]?.getId() !== ROD || !spell.canCast(player, false)) return;
-    enchanting.add(player);
-    state.advance(player, STAGE.ROD_ENCHANTED);
+    // 410 comes with the cast (t4563), nine ticks before the rod: broken off or failed, the stage goes back.
+    let advanced = false;
+    const undo = () => { if (advanced && stage(player) === STAGE.ROD_ENCHANTED) state.setStage(player, STAGE.ROD_MADE); };
+    const hold = Held.begin(player, undo);
+    if (!hold) return;
+    advanced = state.advance(player, STAGE.ROD_ENCHANTED);
     player.getPacketSender().sendClientScript(SIDE_BUTTON_SWITCH_SCRIPT, MAGIC_TAB);
-    common.later(player, ENCHANT_TICKS, (p) => {
-      enchanting.delete(p);
-      if (!common.held(p, ROD) || !spell.canCast(p, true)) return;
+    Held.step(hold, ENCHANT_TICKS, (p) => {
+      Held.finish(hold);
+      if (!common.held(p, ROD) || !spell.canCast(p, true)) return undo();
       common.anim(p, ENCHANT_ANIM);
       common.gfx(p, ENCHANT_GFX, ENCHANT_GFX_HEIGHT);
       common.replaceInSlot(p, ROD, ENCHANTED_ROD);
       common.sound(p, ENCHANT_SOUND);
       p.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
       common.itemBox(p, ENCHANTED_ROD, words("rod-of-ivandis-making-a-new-rod-empowering-the-rod-enchanting-the-rod", "ET0SD9"));
-    }, (p) => enchanting.delete(p));
+    });
   }
 
   // --- The Salve well (t4706-4710)
@@ -309,9 +314,12 @@ module.exports = function attachRod(context) {
       common.message(player, words(variant, "JmywEU"));
       return true;
     }
+    const hold = Held.begin(player, (logout) => !logout && common.anim(player, -1));
+    if (!hold) return true;
     common.anim(player, WELL_ANIM);
     common.sound(player, WELL_SOUND);
-    common.atSpot(player, WELL_TICKS, (p) => {
+    Held.step(hold, WELL_TICKS, (p) => {
+      Held.finish(hold);
       if (!common.held(p, ROPE) || !common.replaceInSlot(p, ENCHANTED_ROD, ROD_OF_IVANDIS)) return;
       state.advance(p, STAGE.ROD_BLESSED);
       common.itemBox(p, ROD_OF_IVANDIS, words(variant, "SaJL9k"));

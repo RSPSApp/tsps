@@ -86,6 +86,10 @@ const SCENES = {
   } },
   "the challenge": { stage: 230, at: STORE, vars: { ...TITHE, [VARBIT.GADDERANKS_CHAT]: 1, [VARBIT.JUVINATE_CHAT]: 1 }, ticks: 5, start: (f) => talk(f, 4479, shows(/^I've had enough of you/)) },
   "Veliaf's leave": { stage: 280, at: STORE, vars: { [VARBIT.BLOOD_TITHE]: 2 }, ticks: 3, start: (f) => talk(f, 4479, shows(/^Veliaf heads back/)) },
+  "the boards": { stage: 375, at: [3483, 9832, 0], items: () => [I.HAMMER], ticks: 3, boxless: true, start: async (f) => {
+    await useOn(f, I.HAMMER, 12772, 3483, 9832);
+    await until(f, () => animated(3676)(f), "the boards");
+  } },
   "the crawl": { stage: 375, at: [3483, 9832, 0], vars: { [VARBIT.TOMB_BOARDS]: 1 }, ticks: 3, boxless: true, start: async (f) => {
     await click(f, 12770, 3484, 9832);
     await until(f, () => animated(2796)(f), "the crawl");
@@ -111,6 +115,14 @@ const SCENES = {
     await send(f, { type: "npc_option", index: own(f, 4485)[0].getIndex(), clickType: 1 });
     await until(f, () => h.shown(f), "the talk");
     await talkUntil(f, shows(/^Gadderanks passes away/));
+  } },
+  "the enchantment": { stage: 400, at: [3493, 9630, 0], items: () => [I.SILVTHRILL_ROD_2, I.WATER_RUNE, I.COSMIC_RUNE], ticks: 9, boxless: true, undone: true, start: async (f) => {
+    await enchant(f);
+    await until(f, () => h.stage(f) === STAGE.ROD_ENCHANTED, "the cast", 2);
+  } },
+  "the well": { stage: 410, at: [3423, 9891, 0], items: () => [I.SILVTHRILL_ROD_3, I.ROPE], ticks: 4, boxless: true, start: async (f) => {
+    await useOn(f, I.SILVTHRILL_ROD_3, 3485, 3423, 9890);
+    await until(f, () => animated(832)(f), "the well");
   } },
 };
 

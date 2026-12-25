@@ -58,6 +58,19 @@ function refreshOverlay(player) {
   sender.sendConfig(Shared.id("varp", "CONTROLLER"), party ? party.controller : -1);
 }
 
+/**
+ * "fractured-archive:party-changed": a raider has left the party, or its raid is over and no "Step Inside Now!" is left. The
+ * members in the lobby see it, also on the party's screen if they have that open: they may lead now, which changes what its
+ * buttons do.
+ */
+function showPartyChange({ party }) {
+  for (const member of party.members) {
+    if (party.raid?.hasMember(member)) continue;
+    refreshOverlay(member);
+    if (isViewing(member, party) && member.getInterfaceId() === Shared.id("iface", "PARTY_DETAILS")) openDetails(member, party);
+  }
+}
+
 function refreshParty(party) {
   if (!party) return;
   for (const member of party.members) {
@@ -317,7 +330,9 @@ function clickDetails(player, slot) {
       primaryAction(player, party);
       return;
     }
-    if (member) {
+    if (member && party.raid?.hasMember(member)) {
+      player.sendMessage(`${Shared.displayName(member)} is inside the Archive.`);
+    } else if (member) {
       member.sendMessage("You have been removed from the party.");
       leaveParty(member);
     }
@@ -412,6 +427,7 @@ module.exports = function registerGrouping(api) {
   api.onServerStartup(announceActivity);
   api.onObjectInteraction("Grouping Board", { Inspect: inspectBoard });
   api.onInterfaceActionClick(resumeButton);
+  api.onCustomEvent("fractured-archive:party-changed", showPartyChange);
 };
 
 Object.assign(module.exports, {

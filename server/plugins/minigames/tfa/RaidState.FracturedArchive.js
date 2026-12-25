@@ -41,6 +41,8 @@ const ENTER_HUD_DELAY = 7;
 const WIPE_DELAY = 2;
 const WIPE_MOVE_DELAY = 3;
 const LEAVE_MOVE_DELAY = 3;
+/** The most a wipe waits for a death that never ends (ours). */
+const DEATH_WAIT_TICKS = 10;
 
 /** Between rooms (captured): the move four ticks after the fade, the HUD two ticks later. */
 const ROOM_MOVE_DELAY = 4;
@@ -151,6 +153,8 @@ class Member {
     this.moving = false;
     /** The key of the room they are on their way to. */
     this.goingTo = null;
+    /** Said "Yes, abandon the raid.", and is on their way out. */
+    this.gaveUp = false;
   }
 }
 
@@ -986,6 +990,7 @@ class Raid {
     }
     if (!room?.isStarted() || !member.fighting) {
       player.moveTo(room ? room.worldLoc(room.arrivalTile()) : Shared.loc(TILE.RAID_ARRIVAL));
+      this.checkWipe();
       return;
     }
     member.dead = true;
@@ -1069,14 +1074,24 @@ class Raid {
     player.moveTo(room.worldLoc(room.arrivalTile()));
   }
 
-  /** The raid fails once nobody in the challenge is standing. */
-  checkWipe() {
+  /**
+   * The raid fails once nobody in the challenge is standing. Someone still falling is waited for. Every death that ends asks
+   * for itself, so an older question no longer counts; one that never ends holds the wipe for DEATH_WAIT_TICKS at most.
+   */
+  checkWipe(waited = false) {
     const room = this.room;
     if (this.over || !room?.isStarted()) return;
     if (room.fighters().length > 0) return;
+    const deaths = this.deathCount;
     Shared.later(this, WIPE_DELAY, () => {
-      if (!this.over && this.room === room && room.isStarted() && room.fighters().length === 0) this.fail();
+      if (this.over || this.room !== room || !room.isStarted() || room.fighters().length > 0 || this.deathCount !== deaths) return;
+      if (waited || !this.someoneFalling()) this.fail();
+      else Shared.later(this, DEATH_WAIT_TICKS, () => this.deathCount === deaths && this.checkWipe(true));
     });
+  }
+
+  someoneFalling() {
+    return this.players.some((player) => !this.member(player).dead && player.isFinishingDeath?.() === true);
   }
 
   /** Everyone back in the lobby, their items lost as a death would take them (captured). */
@@ -1102,7 +1117,7 @@ class Raid {
         record(player, "overall", "wipes");
         record(player, "overall", "failures");
         this.leaveArea(player);
-        this.remove(player);
+        this.remove(player, !this.member(player).gaveUp);
         player.moveTo(Shared.loc(TILE.WIPE_RETURN));
         if (fought) Shared.core().PlayerDeathTask.loseItemsAsDeath(player, Shared.loc(TILE.WIPE_RETURN));
         else Shared.api().emitCustomEvent("window-items:return", { player });
@@ -1125,6 +1140,7 @@ class Raid {
       Shared.mesbox(player, "A mysterious force prevents you from doing that.");
       return;
     }
+    this.member(player).gaveUp = true;
     player.sendMessage("You abandon the raid and leave the Fractured Archive.");
     record(player, "overall", "failures");
     Shared.fade(player, true);
@@ -1156,8 +1172,8 @@ class Raid {
     });
   }
 
-  /** Takes a player out of the raid and their party. */
-  remove(player) {
+  /** Takes a player out of the raid, and out of their party unless they were wiped with it. */
+  remove(player, wiped = false) {
     // The room settles what the player is owed (the vault's loot), wherever in the raid they are.
     this.room?.onPlayerGone?.(player);
     const member = this.members.get(player);
@@ -1176,12 +1192,13 @@ class Raid {
     Shared.api().emitCustomEvent("fractured-archive:left", { player, raid: this });
     player.getPacketSender().sendConfig(Shared.id("varp", "CONTROLLER"), -1);
     Shared.api().emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
-    this.party.remove(player);
+    if (!wiped) this.party.remove(player);
     // Nobody left inside: the raid ends; anyone logged out finds no party when they return.
     if (this.players.length === 0) {
       this.dispose();
       return;
     }
+    if (!wiped) Shared.api().emitCustomEvent("fractured-archive:party-changed", { party: this.party });
     this.pruneRooms();
     this.checkWipe();
   }
@@ -1266,8 +1283,20 @@ class Raid {
     this.room = null;
     if (!this.area.isDestroyed()) this.area.destroy();
     raids.delete(this.id);
-    this.party.raid = null;
-    this.party.dispose();
+    this.endForParty();
+  }
+
+  /**
+   * The party outlives its raid: after a wipe (the 28 October 2026 update), and for the members who were still in the lobby
+   * when the last raider left or logged out (ours). It's on the board again and can go in again. Members who are logged out
+   * leave it (ours), as they do in the lobby; the next one leads.
+   */
+  endForParty() {
+    const { party } = this;
+    party.raid = null;
+    for (const member of [...party.members]) if (this.away.has(member.getUsername())) party.remove(member);
+    if (party.members.length === 0) party.dispose();
+    Shared.api().emitCustomEvent("fractured-archive:party-changed", { party });
   }
 }
 

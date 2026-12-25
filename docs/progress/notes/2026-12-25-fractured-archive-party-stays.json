@@ -1,0 +1,11 @@
+{
+  "item": "Raids/The Fractured Archive",
+  "note": "2026-12-25, branch fix/archive-party-stays: a party outlives its raid. After a wipe it stays together (update of 28 October 2026, TFA Tweaks), is on the Grouping Board again and can go back in, which opens a new raid with the same checks as any other. When the last raider gives up or logs out, the members who are still in the lobby keep the party, the next one leads, and \"Step Inside Now!\" goes back to \"Party\" (ours). A member who is logged out as the raid ends isn't in the party any more (ours). The wipe waits for whoever is still falling, so everyone gets up in the lobby. A leader in the lobby can't remove a member who is inside (ours). Verified by server/tests/tfa-party-goes-in.test.cjs (real logins, clicks on the board and the door, World ticks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tfa/RaidState.FracturedArchive.js",
+    "server/plugins/minigames/tfa/Grouping.FracturedArchive.js",
+    "server/plugins/minigames/tfa/Lobby.FracturedArchive.js",
+    "server/plugins/minigames/tfa/Raid.FracturedArchive.js",
+    "server/tests/tfa-party-goes-in.test.cjs"
+  ]
+}

@@ -1860,6 +1860,166 @@
       "menu": "Enter Tunnel",
       "id": 32169,
       "added": { "varbits": "6104>16", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1866, 4638, 0],
+      "to": [1864, 4638, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1864, 4638, 0],
+      "to": [1866, 4638, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1866, 4639, 0],
+      "to": [1864, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1864, 4639, 0],
+      "to": [1866, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1866, 4640, 0],
+      "to": [1864, 4640, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1864, 4640, 0],
+      "to": [1866, 4640, 0],
+      "menu": "Pass-through Light door",
+      "id": 9788,
+      "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1884, 4639, 0],
+      "to": [1886, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9787,
+      "added": { "varbits": "1157=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1886, 4639, 0],
+      "to": [1884, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9787,
+      "added": { "varbits": "1157=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1905, 4638, 0],
+      "to": [1901, 4638, 1],
+      "menu": "Climb-up Staircase",
+      "id": 10015,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1901, 4638, 1],
+      "to": [1905, 4638, 0],
+      "menu": "Climb-down Staircase",
+      "id": 10016,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1886, 4638, 0],
+      "to": [1890, 4638, 1],
+      "menu": "Climb-up Staircase",
+      "id": 10015,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1890, 4638, 1],
+      "to": [1886, 4638, 0],
+      "menu": "Climb-down Staircase",
+      "id": 10016,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1890, 4638, 1],
+      "to": [1890, 4634, 2],
+      "menu": "Climb-up Staircase",
+      "id": 10015,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1890, 4634, 2],
+      "to": [1890, 4638, 1],
+      "menu": "Climb-down Staircase",
+      "id": 10016,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1890, 4640, 1],
+      "to": [1890, 4644, 2],
+      "menu": "Climb-up Staircase",
+      "id": 10015,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1890, 4644, 2],
+      "to": [1890, 4640, 1],
+      "menu": "Climb-down Staircase",
+      "id": 10016,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1896, 4620, 1],
+      "to": [1892, 4620, 2],
+      "menu": "Climb-up Staircase",
+      "id": 10017,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1892, 4620, 2],
+      "to": [1896, 4620, 1],
+      "menu": "Climb-down Staircase",
+      "id": 10018,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1896, 4658, 1],
+      "to": [1892, 4658, 2],
+      "menu": "Climb-up Staircase",
+      "id": 10017,
+      "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [1892, 4658, 2],
+      "to": [1896, 4658, 1],
+      "menu": "Climb-down Staircase",
+      "id": 10018,
+      "added": { "ticks": 1 }
     }
   ]
 }

@@ -1,0 +1,9 @@
+{
+  "item": "Weapons & equipment/Special attacks",
+  "note": "2026-12-25, branch fix/invocate-without-autocast: without an autocast spell the eldritch nightmare staff's Invocate leaves the caster where they stand. It is then refused like melee by the aviansies, Kree'arra's team, Vespula and her soldiers, the Fractured Archive's Guardian and the Armadylean guard, and does nothing to Dawn (Wiki, Eldritch Nightmare staff, revision 15373601). Verified by server/tests/eldritch-nightmare-staff-invocate.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/specials/EldritchNightmareStaff.SpecialAttack.js",
+    "server/plugins/bosses/godwars/Combat.GodWars.js",
+    "server/tests/eldritch-nightmare-staff-invocate.test.cjs"
+  ]
+}

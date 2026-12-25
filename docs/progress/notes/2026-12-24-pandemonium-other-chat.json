@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch review/pandemonium-r5: a dialogue, a message or item box or a menu that something else opens during one of the quest's talks, scenes or camera boxes ends it and stays up, where the quest overwrote or closed it, or went on from its Continue. The shop, boarding, going ashore and the shipyard trip don't happen behind one, Will's explanation at the wreck waits for it, and the hook, the helm, the crates, the schematics and the quest's people start nothing over one opened on the way to them (our own choice; no public recording). Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Pandemonium.Quest.js",
+    "server/plugins/quests/pandemonium/Talk.Pandemonium.js",
+    "server/tests/pandemonium-chat-exits.test.cjs",
+    "server/tests/pandemonium-talk-exits.test.cjs"
+  ]
+}

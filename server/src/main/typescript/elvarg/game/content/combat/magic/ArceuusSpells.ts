@@ -332,7 +332,7 @@ export class ArceuusSpells {
         if (selfSpell?.refusedBeforeItemChecks(player)) return true;
         if (key === "demonic offering" && !ArceuusOfferings.hasDemonicRemains(player) ||
             key === "sinister offering" && !ArceuusOfferings.hasBones(player)) {
-            player.sendMessage("You do not have any suitable remains in your inventory.");
+            player.sendMessage(ArceuusOfferings.nothingToOffer(player, key));
             return true;
         }
         // Guesses: the wording for no herbs, full run energy and no prayer.

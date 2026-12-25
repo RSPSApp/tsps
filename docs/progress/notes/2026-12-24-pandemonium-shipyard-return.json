@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-24, branch fix/pandemonium-rsprox-parity: once the cargo hold is built, Jim's \"Let's get back to the Pandemonium, shall we?\" fades back to the docks at once and he goes on there, where the rest of his talk played in the shipyard and a teleport followed it. The way out of any shipyard visit no longer pulls back a player who has teleported out, is still on a teleport out or is dying (our own choice; no public recording). Existing task statuses unchanged."
+}

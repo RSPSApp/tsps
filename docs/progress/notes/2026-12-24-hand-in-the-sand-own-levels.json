@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: Bert's \"Yes.\" looks at the player's own 17 Thieving and 49 Crafting, not at boosted or drained levels (OSRS Wiki: neither can be boosted). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

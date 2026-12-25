@@ -1531,7 +1531,7 @@ test('Pandemonium native Deploy uses the actual copied salvage and shore scenes 
   await f.advance(); f.tick(5);
   assert.equal(player.getPacketSender().getChatboxGroupId(),11);
   assert.deepEqual(player.getDialogueManager().getCurrent().getItemIds(), [31337,31338]);
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),0,'the box only shows the cup');
   assert.equal(f.quest.getStage(player),14,'the item popup cannot commit the unfinished shore sequence');
   assert.equal(f.poses.at(-1).id,core.Animation.DEFAULT_RESET_ANIMATION.getId(),'the captured hook-reset loop stops at the item popup');
   for(let n=0;n<100&&!f.poses.some(pose=>pose.id===10044);n++)await f.advance();
@@ -1663,7 +1663,7 @@ test('Pandemonium native scene cancellation preserves a replacement prompt and p
   await pandemoniumDeploy(f); f.tick(SCENE_OPENING);
   const old = f.player.getPrivateArea();
   await f.advance(); f.tick(5);
-  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),0);
   PM.createApi('PandemoniumReplacement').sendMultiChatboxPrompt(f.player,'Keep this choice','Yes',()=>{},'No',()=>{});
   const replacement = f.player.getDialogueManager().getCurrent();
   f.tick(3);
@@ -1685,9 +1685,10 @@ test('Pandemonium native full bag refuses new salvage but permits a carried-cup 
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),0);
   assert.ok(f.ship());
   f.player.getInventory().deleteNumber(core.ItemIdentifiers.BONES,1);
-  await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.advance(); f.tick(5);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
   assert.equal(f.player.getInventory().getFreeSlots(),0);
+  f.quest.setStage(f.player,14); // A save from when the cup came with the box that shows it.
   const { PlayerSave }=require('../dist/game/entity/impl/player/persistence/PlayerSave');
   const save=PlayerSave.fromPlayer(f.player);
   PM.emitPlayerLogout({player:f.player,username:f.player.getUsername()});
@@ -1698,14 +1699,14 @@ test('Pandemonium native full bag refuses new salvage but permits a carried-cup 
   assert.equal(restored.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
 });
 
-test('Pandemonium native Close clears the flushed looping shore pose', async t => {
+test('Pandemonium a chat closed by other content clears the flushed looping shore pose', async t => {
   const f=pandemoniumCinematicFixture(t);
   await pandemoniumDeploy(f);f.tick(SCENE_OPENING);
   for(let n=0;n<100&&!f.poses.some(pose=>pose.id===10044);n++)await f.advance();
   assert.ok(f.poses.some(pose=>pose.id===10044));
   assert.equal(f.player.getAnimation(),null,'the real update flush has consumed its animation mask');
   const start=f.poses.length;
-  await f.connection.dispatch([{type:'interface_close'}]);f.connection.processTurnPackets();f.tick();
+  f.player.closeInterruptibleInterfaces();f.tick();
   assert.equal(f.quest.getStage(f.player),14);
   assert.ok(f.poses.slice(start).some(pose=>pose.id===core.Animation.DEFAULT_RESET_ANIMATION.getId()),'leaving cannot retain the captured looping floor pose');
 });
@@ -1733,12 +1734,12 @@ test('Pandemonium closing the final shore fade cancels its saved stage commit an
   const area = f.player.getPrivateArea();
   assert.ok(area instanceof core.TemplatedInstanceArea);
   assert.equal(f.quest.getStage(f.player), 14);
-  await f.connection.dispatch([{ type: 'interface_close' }]); f.connection.processTurnPackets();
+  f.player.closeInterruptibleInterfaces(); // As other content's interface does; the client's own close is held here.
   await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 }]);
   f.connection.processTurnPackets(); f.tick(15);
   assert.equal(area.isDestroyed(), true);
   assert.equal(f.quest.getStage(f.player), 14, 'the cancelled finish cannot commit after its timer expires');
-  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP), 1);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP), 0);
   assert.ok(f.ship());
   await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP), 1);

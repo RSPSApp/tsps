@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: the hands, rotas, scroll, orb, serum and head are given again only when the player has none anywhere (carried, worn, banked, in a grave, at a retrieval service, on the ground); a lost orb is replaced at 80-100 too (OSRS Wiki, Magical orb), Bert copies his lost rota at 50 and asks for both before the scroll, and Betty takes another vial when the bottle and all that is made from it are gone (ours). The serum's varbit only goes forward during the quest; after it a lens takes 1532 from 6 back to 4, as live (rsprox.net 1698 t2800). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/qh728-q054.test.cjs",
+    "server/tests/hand-in-the-sand-capture.test.cjs",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

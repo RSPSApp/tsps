@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch review/the-hand-in-the-sand-r2: while While Guthix Sleeps asks for a rose-tinted lens (its stages 250-319), pink dye on a lantern lens runs this quest's lens step: varbit 1532 6 to 4, sound 2392 and \"You use your dye to make a rose-tinted lens.\" in an item box (rsprox.net 1698 t2800). While Guthix Sleeps makes the lens itself, silently as before, only for a player whose Hand in the Sand is below stage 70 (ours: only a set stage gets there). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/wgs/Fellowship.WhileGuthixSleeps.js",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

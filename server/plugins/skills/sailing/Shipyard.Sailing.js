@@ -92,6 +92,8 @@ const SOUND_TAKE_TOOL = 2582;
  * aboard it, and the hotspot the customisation interface is building on (parts when unset).
  */
 const visits = new Map();
+/** Players the portal is fading out: a second way out in the same tick adds nothing. */
+const leaving = new WeakSet();
 let pluginApi;
 
 function later(player, ticks, action) {
@@ -453,20 +455,27 @@ function aboardVisit(player) {
  * one of where the player stood with its shipwright.
  */
 function exitShipyard({ player }) {
-  const from = visits.get(player)?.from;
+  const visit = visits.get(player);
+  const from = visit?.from;
   const fallback = content().docks.find((candidate) => candidate.shipyardReturn)?.shipyardReturn;
-  if (!from && !fallback) return;
+  if ((!from && !fallback) || leaving.has(player)) return;
+  leaving.add(player);
   fade(player, true);
   later(player, 1, () => {
+    leaving.delete(player);
     const spot = from
       ? tileBeside(pluginApi.getRegionManager?.(), from, null, true)
       : new Location(fallback.x, fallback.y, fallback.z);
-    if (!died(player)) {
+    // Whoever teleports out in the dark goes where that takes them, also while it is still under way.
+    if (player.isRegistered?.() !== false && !died(player) && !player.isTeleportingReturn?.()
+      && visits.get(player) === visit && (visit || inShipyard(player.getLocation()))) {
       endVisit(player);
       player.moveTo(spot);
       pluginApi.emitCustomEvent("sailing:shipyard-exited", { player });
     }
-    later(player, 1, () => fade(player, false));
+    later(player, 1, () => {
+      if (player.isRegistered?.() !== false) fade(player, false);
+    });
   });
 }
 
@@ -516,6 +525,7 @@ function visitedBoat(player) {
 }
 
 function forgetVisit({ player }) {
+  leaving.delete(player);
   const visit = visits.get(player);
   if (visit) awardPendingXp(player, visit);
   // Ours: saved back at the dock the visit started from, as the portal's Exit would leave them.
@@ -535,6 +545,7 @@ module.exports = {
   readOptionRow,
   customiseBoat,
   beginVisit,
+  exitShipyard,
   visitedBoat,
   refreshShownBoat,
   aboardVisit,

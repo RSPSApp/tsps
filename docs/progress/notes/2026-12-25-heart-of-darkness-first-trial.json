@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2026-12-25, The Tower of Ascension's first trial follows RSProx 1140 (ticks 6303 to 6404) and 1695 (ticks 3365 to 3444): the prince is asked for the poem's own words and answers the one chosen, his first translation sends varbit 11171, the second trial clears it and the trial's other varbits, the completed note shows its words between dashes on the scroll's seventh line, a single scrap says that it is part of a larger note, the poem's title is coloured and a direction may come twice. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hod/Tower.TheHeartOfDarkness.js",
+    "server/tests/heart-of-darkness-first-trial.test.cjs"
+  ]
+}

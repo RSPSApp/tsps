@@ -1,8 +1,9 @@
 {
   "item": "Quests/Mourning's End Part I",
-  "note": "2026-12-25, The client is told how far each errand is: the gnome's varbit (his rack empties and he stands beside it once released), the loaded toad's colour, Elena's sieve, the toad talk and each poisoned store. The feather is used on the rack itself. Task statuses unchanged.",
+  "note": "2026-12-25, The client is told how far each errand is: the gnome's varbit (his rack empties and he stands beside it once released), the loaded toad's colour, Elena's sieve, the toad talk and each poisoned store. The feather is used on the rack itself. He is let up only after the bargain, the tickling and the talk with everything he asked for, each counted once it has been read. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/MourningsEndPartI.Quest.js",
+    "server/tests/mournings-end-part-i-gnome.test.cjs",
     "server/tests/mournings-end-part-i-guide-varbits.test.cjs"
   ]
 }

@@ -271,8 +271,12 @@ test("skillMethods: a pickpocket row names its quest, the NPC ids it claims, and
   // The level-20 "Guard" is the H.A.M. storeroom's (ids 4522-4526), not every Guard: its row says which NPCs count.
   assert.deepEqual([row("ham storeroom guard")?.level, row("ham storeroom guard")?.at.npcIds], [20, [4522, 4523, 4524, 4525, 4526]]);
   assert.deepEqual([row("guard")?.level, row("guard")?.at.npcIds], [40, undefined]);
+  // Two targets are stolen from by another option of their menu (pickpocketing.json `option`): neither has a Pickpocket to click.
+  const data = require("../plugins/skills/data/pickpocketing.json").targets.filter((d) => !d.option);
+  const thieving = bot.sdk.data.server.skillMethods({ skill: "thieving" });
+  const option = (name) => thieving.find((m) => m.kind === "gather" && m.at?.npcs?.includes(name))?.at.option;
+  assert.deepEqual([option("Digsite workman"), option("Desert Phoenix")], ["Steal-from", "Grab-feather"]);
   // A row's name is its identity: no two pickpocket rows share one, and every target in the data has its row.
-  const data = require("../plugins/skills/data/pickpocketing.json").targets;
   assert.equal(new Set(rows.map((m) => m.name)).size, rows.length);
   assert.equal(rows.length, data.length);
   assert.equal(rows.filter((m) => m.quests).length, data.filter((d) => d.quest).length);
@@ -517,7 +521,10 @@ test("skillMethods: rooms (kind room: type id, level, cost in coins) and the saw
   assert.ok(kitchen.inputs[0].count >= 1000 && Number.isInteger(kitchen.at.room.id));
   assert.equal(rows.filter((m) => m.kind === "room" && m.name === "skill hall").length, 1, "a hall's upstairs half is not a room of its own");
   const plank = rows.find((m) => m.name === "Plank" && m.at?.option === "Buy-plank");
-  assert.deepEqual([plank.kind, plank.xp, plank.outputs, plank.at.menu], ["make", 0, ["Plank"], "Logs"]);
+  assert.deepEqual([plank.kind, plank.xp, plank.outputs, plank.at.menu], ["make", 0, ["Plank"], "Wood - 100gp"]);
+  // Every plank's `menu` is the line the operator's menu shows, its price with it, not the log's own name.
+  const menus = rows.filter((m) => m.at?.option === "Buy-plank").map((m) => m.at.menu);
+  assert.ok(menus.includes("Oak - 250gp") && menus.includes("Rosewood - 7,500gp"), menus.join(", "));
   assert.deepEqual(plank.inputs.map((i) => [i.name, i.count]), [["Logs", 1], ["Coins", 100]]);
   assert.ok(plank.at.npcs.includes("Sawmill operator"));
   assert.ok(rows.some((m) => m.name === "Oak plank" && m.at?.option === "Buy-plank"));
@@ -533,6 +540,8 @@ test("skillMethods: a food is cooked where the game cooks it: Camdozaal's fish a
   assert.ok(bot.sdk.data.cache.objectSites({ name: table[0], limit: 1 }).length, table[0] + " is on the map");
   assert.equal(Cookers.filter((row) => row.facility).length, 4, "guppy, cavefish, tetra and catfish");
   assert.deepEqual(["Cavefish", "Tetra", "Catfish"].map((name) => food(name).at.locs), [table, table, table]);
+  // Cut up with a knife, in the ruins Below Ice Mountain opens.
+  for (const name of ["Guppy", "Cavefish", "Tetra", "Catfish"]) assert.deepEqual([food(name).tools, food(name).quests], [[["Knife"]], ["Below Ice Mountain"]], name);
   assert.deepEqual([food("Roast bird meat").at.locs, food("Roast bird meat").skills], [["Fire"], { Firemaking: 20 }]);
   assert.deepEqual(food("Shrimps").at.locs, ["Range", "Cooking range", "Fire"]);
   assert.equal(food("Karambwanji").duringQuest, "Tai Bwo Wannai Trio");

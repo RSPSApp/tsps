@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: a dropped drunk parrot flies away and a dropped troll or dried thistle withers, as the Wiki says; they lay on the ground. Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+}

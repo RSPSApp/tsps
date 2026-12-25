@@ -349,6 +349,9 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     "GT5Pn9",
   ]);
   const GNOME_AGREE_OPTION = "toad crunchies and being tickled";
+  // The gnome's own lines: beaten by the feather, and asking to be let up once he hears that the player has it all.
+  const GNOME_BEATEN_LINE = "Alright... alright! I'm beaten! Bring me some soft leather and some magic logs and I'll see what I can do.";
+  const GNOME_READY_LINE = "Well let me up off of this rack and I'll get started, I can't do anything while I'm all tied up.";
   const START_HOOK = "quest:mourning-s-end-part-i:start";
 
   let quest;
@@ -430,7 +433,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     return true;
   }
 
-  /** 1 the bargain, 2 tickled, 3 told that the player has everything he asked for. */
+  /** 1 the bargain, 2 tickled, 3 told that the player has everything he asked for (Quest Helper's order; he is released only after 3). */
   function gnomeState(player) {
     return Number(player.getAttribute(GNOME_STATE_ATTRIBUTE)) || 0;
   }
@@ -635,6 +638,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       case "t1l8Is": {
         // "You release the gnome and hand him the magic logs, soft leather and
         // the strange device along with some toad crunchies."
+        if (!readyToRelease(player)) {
+          event.handled = true;
+          event.end = true;
+          return;
+        }
         if (held(player, MAGIC_LOGS)) take(player, MAGIC_LOGS, 1);
         if (held(player, LEATHER)) take(player, LEATHER, 1);
         takeToadCrunchies(player);
@@ -677,8 +685,23 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     }
   }
 
+  /** The talk with the gnome counts once its line has been read on from, not when it starts. */
+  function gnomeLine(event) {
+    const { player, text } = event;
+    if (text !== GNOME_BEATEN_LINE && text !== GNOME_READY_LINE) return;
+    const previous = event.after;
+    event.after = () => {
+      previous?.();
+      const stage = quest.getStage(player);
+      if (stage < STAGE_RECRUIT || stage >= STAGE_FIXED_DEVICE) return;
+      if (text === GNOME_BEATEN_LINE) setGnomeState(player, 2);
+      else if (gnomeState(player) >= 2 && hasGnomeMaterials(player)) setGnomeState(player, 3);
+    };
+  }
+
   function handleDialogueLine(event) {
     const { player, npcId, step, text } = event;
+    if (player && GNOME_IDS.has(npcId)) gnomeLine(event);
     if ((!ARIANWYN_IDS.has(npcId) && !ELUNED_IDS.has(npcId))
       || step?.player !== BRIEFING_END_LINE || text !== BRIEFING_END_LINE
       || quest.getStage(player) !== STAGE_STARTED) return;
@@ -853,10 +876,8 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       syncVarbits(player);
       return "earning-their-trust-it-s-a-deal-talking-to-the-gnome-again";
     }
-    if (gnomeState(player) >= 1) {
-      if (gnomeState(player) >= 2 && hasGnomeMaterials(player)) setGnomeState(player, 3); // "I have it all here."
-      return "earning-their-trust-torture-chamber-talking-to-the-gnome-again";
-    }
+    // "...but please don't tickle me any more": the talk of one who has been tickled.
+    if (gnomeState(player) >= 2) return "earning-their-trust-torture-chamber-talking-to-the-gnome-again";
     return "earning-their-trust-torture-chamber-bargains-and-bluffs";
   }
 
@@ -1066,12 +1087,15 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     }
   }
 
-  /** The agreed bargain: hand over the device, logs, leather and crunchies. */
+  /** Told that the player has it all, with the device, logs, leather and crunchies still there to hand over. */
+  function readyToRelease(player) {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_RECRUIT && stage < STAGE_FIXED_DEVICE && gnomeState(player) >= 3
+      && held(player, BROKEN_DEVICE) && hasGnomeMaterials(player) && hasToadCrunchies(player);
+  }
+
   function releaseGnome(player) {
-    if (quest.getStage(player) >= STAGE_FIXED_DEVICE) return false;
-    if (gnomeState(player) < 1) return false;
-    if (!held(player, BROKEN_DEVICE)) return false;
-    if (!hasGnomeMaterials(player) || !hasToadCrunchies(player)) return false;
+    if (!readyToRelease(player)) return false;
     play(player, GNOME_CHATHEAD, "earning-their-trust-it-s-a-deal-releasing-the-gnome");
     return true;
   }
@@ -1091,7 +1115,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
         return true;
       }
       if (hasToadCrunchies(player)) {
-        setGnomeState(player, 2);
         play(player, GNOME_CHATHEAD, "earning-their-trust-torture-chamber-tickling-the-gnome-s-feet-with-a-feather");
         return true;
       }
@@ -1197,7 +1220,8 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     const { player, itemId, objectId, location } = event;
     if (!player) return;
     if (GNOME_RACK_IDS.has(objectId)) {
-      event.handled = gnomeItem(player, itemId);
+      // Once released he stands beside it, and the rack is empty.
+      event.handled = quest.getStage(player) < STAGE_FIXED_DEVICE && gnomeItem(player, itemId);
       return;
     }
     if (itemId === BARREL || itemId === BARREL_2) {
@@ -1281,11 +1305,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     player.moveTo(new Location(location.x, inside ? location.y + 1 : location.y, from.getZ()));
     return true;
   }
-  /** Rack clicks talk to the gnome; Release is the same hand-in as the device. */
+  /** Rack clicks talk to the gnome while he lies on it; Release is the same hand-in as the device. */
   function rackGnome(event) {
     const { player } = event;
     const stage = quest.getStage(player);
-    if (stage < STAGE_RECRUIT || stage >= STAGE_COMPLETE) return false;
+    if (stage < STAGE_RECRUIT || stage >= STAGE_FIXED_DEVICE) return false;
     const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
     if (option === "Release" && releaseGnome(player)) {
       event.handled = true;

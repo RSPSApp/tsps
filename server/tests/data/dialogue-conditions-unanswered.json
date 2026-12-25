@@ -1582,12 +1582,6 @@
     "If the player is male:": 1
    }
   },
-  "Eadgar": {
-   "items": {
-    "If the player does not have any logs:": 1,
-    "If the player has a set of logs:": 1
-   }
-  },
   "Eblis": {
    "scene": {
     "If the player does not have 80,000 coins:": 1,

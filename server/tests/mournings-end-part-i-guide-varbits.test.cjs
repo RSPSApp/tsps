@@ -2,7 +2,7 @@
 //
 // Mourning's End Part I tells the client how far each errand is: varp 518 "mourning_quest_bits". The gnome's rack (8794) and
 // his world spawn (6287) both transform on varbit 799, and accounts past the quest log in with 799 = 9, 805 = 4, 9155 = 1
-// (rsprox 2, 303, 304, 310). Real clicks and items; the quest stage is set directly.
+// (rsprox 2, 303, 304, 310). The quest stage is set directly. The gnome himself: mournings-end-part-i-gnome.test.cjs.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -14,9 +14,9 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
-const GNOME = 799, AMMO = 804, ELENA = 805, DYE_CHAT = 9155, STORES = [806, 807, 808];
+const AMMO = 804, ELENA = 805, DYE_CHAT = 9155, STORES = [806, 807, 808];
 const RACK = { id: 8794, x: 2035, y: 4629 };
-const RECRUIT = 6, FIXED_DEVICE = 7, ELENA_STAGE = 10, TOXIN = 11;
+const FIXED_DEVICE = 7, ELENA_STAGE = 10, TOXIN = 11;
 let core, I, next = 8900;
 
 before(async () => {
@@ -52,31 +52,6 @@ const useOn = (player, itemId, objectId) => {
   PM.emitItemOnObject(event);
   return event.handled;
 };
-const click = (player, clickType) => {
-  const object = rack(RACK.id);
-  const event = { player, object, objectId: RACK.id, clickType, definition: core.ObjectDefinition.forPlayer(RACK.id, player), location: object.getLocation(), handled: false };
-  PM.emitObjectInteraction(event);
-  return event.handled;
-};
-
-test("the gnome's varbit follows the bargain, the tickling, the errand and his release", (t) => {
-  const p = actor(t, RECRUIT, I.FEATHER, I.TOAD_CRUNCHIES, I.BROKEN_DEVICE);
-  assert.equal(bit(p, GNOME), 0);
-  PM.emitCustomEvent("npc-dialogue:choice", { player: p, npcId: 5309, option: "You talked about toad crunchies and being tickled." });
-  assert.equal(bit(p, GNOME), 3, "his weaknesses are known");
-  assert.equal(useOn(p, I.FEATHER, 8794), true, "the feather is used on the rack he lies on");
-  assert.equal(bit(p, GNOME), 5, "tickled");
-  click(p, 1);
-  assert.equal(bit(p, GNOME), 5, "not everything yet");
-  p.getInventory().adds(I.MAGIC_LOGS, 1);
-  p.getInventory().adds(I.LEATHER, 1);
-  click(p, 1);
-  assert.equal(bit(p, GNOME), 6, "told that it has everything");
-  quest().setStage(p, FIXED_DEVICE);
-  assert.equal(bit(p, GNOME), 9, "released, the device mended");
-  assert.equal(core.ObjectDefinition.forPlayer(RACK.id, p).getName(), "Empty rack");
-  assert.equal(bit(p, DYE_CHAT), 0, "nothing said of toads yet");
-});
 
 test("the toad's colour, Elena's sieve and each poisoned store are shown", (t) => {
   const p = actor(t, FIXED_DEVICE);

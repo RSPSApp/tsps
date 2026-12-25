@@ -58,6 +58,8 @@
  * helmet, a recolour or a scroll imbue, a marked helmet isn't taken apart, and a marked mask's Uncharge gives no
  * scroll. A Nightmare Zone imbue was paid for in points, so those still come back.
  */
+const { ImbueRefunds } = require("./ImbueRefunds");
+
 const CRAFTING_LEVEL = 55;
 const MELEE_NUMERATOR = 7;
 const MELEE_DENOMINATOR = 6;
@@ -86,8 +88,8 @@ const IMBUED_BY_NMZ_META = "slayer-helmet:nmz-imbued";
 /** A Porcine of Interest: from its completion on, the goggles are a component of the helmet. */
 const GOGGLES_QUEST = "a_porcine_of_interest";
 
-/** Victim -> the imbues a PvP death took from their black masks, given back once the death returns kept items. */
-const pendingDeathRefunds = new WeakMap();
+/** The imbues a PvP death took from its victim's black masks and helmets. */
+const deathRefunds = new ImbueRefunds();
 /** Victim -> the recolour heads of the helmets a PvP death took, handed to the death's untradeables. */
 const pendingDeathHeads = new WeakMap();
 /** Recolours whose head a PvP death loses with the helmet's other parts (Wiki, Items Kept on Death). */
@@ -685,9 +687,7 @@ function loseHelmetOnPvpDeath(event, helm) {
     pendingDeathHeads.set(player, heads);
   }
   if (!helm.imbued) return;
-  const owed = pendingDeathRefunds.get(player) ?? [];
-  owed.push({ base: helm.base, nmz: item.getMetaValue?.(IMBUED_BY_NMZ_META) === true, zeal: helm.zeal });
-  pendingDeathRefunds.set(player, owed);
+  deathRefunds.owe(player, { base: helm.base, nmz: item.getMetaValue?.(IMBUED_BY_NMZ_META) === true, zeal: helm.zeal });
 }
 
 /**
@@ -718,9 +718,7 @@ function loseImbueOnPvpDeath(event) {
     event.extraDrops.push(item);
     event.handled = true;
   }
-  const owed = pendingDeathRefunds.get(player) ?? [];
-  owed.push({ base, nmz, zeal });
-  pendingDeathRefunds.set(player, owed);
+  deathRefunds.owe(player, { base, nmz, zeal });
 }
 
 /**
@@ -735,60 +733,9 @@ function returnRecolourHeads({ player, untradeables }) {
   for (const head of heads) untradeables.push(new pluginApi.core.Item(head, 1));
 }
 
-/**
- * "player:died" (after the kept items are back): the imbues a PvP death took. A Nightmare Zone imbue is refunded in
- * points, a Soul Wars one in Zeal Tokens; any other, or one whose points would pass the cap (ours: the Wiki says
- * nothing of the cap) or whose shop gives nothing back, as a scroll of imbuing (deliverScroll).
- */
+/** "player:died" (after the kept items are back): the imbues a PvP death took. */
 function refundPvpDeathImbues({ player }) {
-  const owed = pendingDeathRefunds.get(player);
-  if (!owed) return;
-  pendingDeathRefunds.delete(player);
-  for (const { base, nmz, zeal } of owed) {
-    if (zeal != null) {
-      const request = { player, imbuedItemId: zeal, refunded: null };
-      pluginApi.emitCustomEvent("soul-wars:refund-imbue", request);
-      if (request.refunded != null) continue;
-    } else if (nmz) {
-      const request = { player, baseItemId: base, refunded: null };
-      pluginApi.emitCustomEvent("nightmare-zone:refund-imbue", request);
-      if (request.refunded != null) continue;
-    }
-    deliverScroll(player);
-  }
-}
-
-/**
- * Ours (the Wiki doesn't say where it goes): the refunded scroll goes to the inventory, else the bank (none for an
- * Ultimate Ironman), else on the floor where the victim stands a tick later, past the respawn's move, so it never
- * lies on the death tile for the killer.
- */
-function deliverScroll(player) {
-  const { Item, Bank, ItemOnGroundManager, TaskManager, Task } = pluginApi.core;
-  const id = ItemIdentifiers.SCROLL_OF_IMBUING;
-  const scroll = new Item(id, 1);
-  const inventory = player.getInventory();
-  if (inventory.getAddableAmount(scroll) >= 1) {
-    inventory.add(scroll);
-    return;
-  }
-  const mode = { player, mode: "none" };
-  pluginApi.emitCustomEvent("ironman:mode", mode);
-  if (mode.mode !== "ultimate") {
-    const bank = player.getBank(Bank.getTabForItem(player, id));
-    if (bank.getAddableAmount(scroll) >= 1) {
-      bank.add(scroll, false);
-      return;
-    }
-  }
-  TaskManager.submit(new (class extends Task {
-    constructor() { super(1, player, false); }
-    execute() {
-      this.stop();
-      if (player.isRegistered?.() === false) return;
-      ItemOnGroundManager.registerLocation(player, scroll, player.getLocation().clone());
-    }
-  })());
+  deathRefunds.pay(pluginApi, player);
 }
 
 /** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: only a Wilderness PvP death takes the imbue. */

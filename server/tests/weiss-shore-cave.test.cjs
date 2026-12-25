@@ -160,3 +160,15 @@ test("after the quest the cliff path is climbed both ways", async (t) => {
     assert.deepEqual(tile(f), [...to, 0], `down at ${id}`);
   }
 });
+
+// Quest Helper has 195 with Snowflake's notes in hand ("Read the Weiss fire notes") and 196 with them read ("Talk to Snowflake to finish").
+test("the notes from Snowflake show as 195, and as 196 once read", async (t) => {
+  const NOTES = 22591, STATUS = 6528;
+  const f = h.actor(t, { stage: 190, at: [2872, 3935, 0], done: [], items: [NOTES] });
+  assert.equal(h.quest().varbitValue(190), 195);
+  const sent = [], sender = f.player.getPacketSender(), send = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value, ...rest) => { if (id === STATUS) sent.push(value); return send(id, value, ...rest); };
+  const slot = f.player.getInventory().getSlotForItemId(NOTES);
+  await h.dispatch(f, { type: "inventory_action", itemId: NOTES, slot, widgetId: 149 << 16, option: "Read" });
+  assert.deepEqual([h.stage(f), sent.at(-1)], [195, 196]);
+});

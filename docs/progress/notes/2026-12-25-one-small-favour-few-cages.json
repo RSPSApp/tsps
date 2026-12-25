@@ -1,0 +1,7 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, Horvik's option for fewer than five pigeon cages, and the line said on it, give the number carried; the Wiki's blanks \"[a single/X] pigeon cage[s]\" and \"[number]\" were shown as they are. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/onesmallfavour/Dialogue.OneSmallFavour.js"
+  ]
+}

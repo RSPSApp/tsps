@@ -53,3 +53,19 @@ test("a closed light door is no way", async (t) => {
   assert.equal(shut.walked.reason, "needs_requirements", said(shut));
   assert.deepEqual(shut.at, MIDDLE);
 });
+
+test("a click on the altar's light door lands on the tile beyond it, whichever of its three is clicked", async (t) => {
+  for (const y of [4638, 4639, 4640]) {
+    for (const [from, to] of [[1866, 1864], [1864, 1866]]) {
+      const bot = await scenario(t, { at: [from, y, 0], quests: { [QUEST]: PUZZLE } });
+      const { result, why } = await bot.run(async (sdk) => {
+        const { read, write, actions } = sdk.client, start = read.getPlayer();
+        write.interactLoc(1865, start.y, 9788, "Pass-through");
+        for (let i = 0; i < 10 && read.getPlayer().x === start.x; i++) await actions.waitForTicks(1);
+        const { x, y } = read.getPlayer();
+        return [x, y];
+      }, { maxTicks: 20 });
+      assert.deepEqual(result, [to, y], why ?? "");
+    }
+  }
+});

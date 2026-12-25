@@ -51,7 +51,7 @@
  * item on the floor), "patch" (a farming patch), "npc" or "player"; `at.menu` the entry to pick in the menu it opens; `at.area` the only place it
  * works, `{ x1, y1, x2, y2 }`. `inputs` are the most one cast uses. `skills`: levels of other skills it needs. A combat spell row with
  * `at.cast` "self" is primed on the caster, not cast at a target.
- * A sawmill plank row: `at.npcs` with `at.option` "Buy-plank", and `at.menu` the log picked from its make menu.
+ * A sawmill plank row: `at.npcs` with `at.option` "Buy-plank", and `at.menu` the line picked from its make menu ("Oak - 250gp").
  * `duringQuest`: the quest that must be under way, started and not done. `skills`: levels of other skills it needs (`{ Firemaking: 20 }`).
  * `members`: a free world refuses it, for its skill, an item it takes or makes, or its place (FreeToPlay.plugin.js; the plugin's own data).
  * The combat rows, which aren't built here, don't say it yet.
@@ -262,6 +262,8 @@ function build(core) {
       // Karambwan comes out poisoned until Tinsay has taught the cooking (Cookers.Cooking untrainedKarambwan).
       ...(food.raw === "tbwt_raw_karambwan" ? { quests: questNamesOf(["tai_bwo_wannai_trio"]), unlocks: ["cooked_karambwan"] } : {}),
       ...(food.rumours ? { unlocks: [`hunter_rumours:${food.rumours}`] } : {}),
+      // Camdozaal's fish are cut up at its table with a knife, in the ruins its quest opens (Fish.Camdozaal).
+      ...(food.facility === "camdozaal_preparation_table" ? { tools: [[named("knife")]], quests: questNamesOf(["below_ice_mountain"]) } : {}),
       members: food.members === true || [food.raw, food.cooked].some((item) => membersItem(typeof item === "number" ? item : idOf(item))), ...(food.firemaking ? { skills: { Firemaking: food.firemaking } } : {}), ...(food.duringQuest ? { duringQuest: questNamesOf([food.duringQuest])[0] } : {}) });
   }
 
@@ -360,12 +362,13 @@ function build(core) {
   // Pickpocket.Thieving refuses a target whose quest is not done ("You need to complete The Dig Site before you can do that.", by the
   // target's `quest.key`), so the row lists that quest by the name the data gives it. A target with `ids` claims only those NPCs of its
   // name (the H.A.M. storeroom guards, not Varrock's), so the row names them in `at.npcIds`. Two targets that share a name (guard, knight,
-  // elf) are told apart by their data key, as a row's name is its identity.
+  // elf) are told apart by their data key, as a row's name is its identity. `option`: the Digsite workman's is Steal-from and the Desert
+  // Phoenix's Grab-feather.
   const pickpockets = require("../plugins/skills/data/pickpocketing.json").targets ?? [];
   const shared = (name) => pickpockets.filter((target) => target.name === name).length > 1;
   for (const target of pickpockets) {
     add({ skill: "thieving", kind: "gather", name: shared(target.name) ? target.key.replace(/_/g, " ") : target.name, level: target.level ?? null,
-      xp: target.xp ?? null, at: { locs: [], npcs: target.npcs ?? [], option: "Pickpocket", ...(target.ids ? { npcIds: target.ids } : {}) },
+      xp: target.xp ?? null, at: { locs: [], npcs: target.npcs ?? [], option: target.option ?? "Pickpocket", ...(target.ids ? { npcIds: target.ids } : {}) },
       members: true, ...(target.quest?.name ? { quests: [target.quest.name] } : {}) });
   }
   // The stalls (Stalls.Thieving: level, XP, what a theft gives), each a loc clicked with Steal-from. `at.locIds`: the locs that give this
@@ -765,16 +768,17 @@ function build(core) {
       inputs: [{ name: itemName(core.ItemIdentifiers?.COINS ?? 995) ?? "Coins", count: room.cost }],
       at: { house: true, room: { id: room.id, key: room.key }, outdoors: room.outdoors === true, basement: room.basement === true } });
   }
-  // The sawmill (npcs/Sawmill.plugin, data/sawmill.json): an operator's Buy-plank opens a make menu of logs (`at.menu`, the log to
+  // The sawmill (npcs/Sawmill.plugin, data/sawmill.json): an operator's Buy-plank opens a make menu of logs (`at.menu`, the priced line to
   // pick); each plank costs its log and its fee in coins. No XP: it supplies the furniture rows. Members' too, the
   // plain plank included: on a free world the operators don't trade (Wiki, Sawmill operator).
   const sawmill = require("../plugins/npcs/data/sawmill.json");
+  const { priceLabel } = require("../plugins/npcs/Sawmill.plugin");
   for (const plank of sawmill.planks ?? []) {
     const log = itemName(plank.log), made = itemName(plank.plank);
     if (!log || !made) continue;
     add({ skill: "construction", kind: "make", name: made, level: null, xp: 0, tools: [], outputs: [made],
       inputs: [{ name: log, count: 1 }, { name: itemName(core.ItemIdentifiers?.COINS ?? 995) ?? "Coins", count: plank.cost }],
-      at: { npcs: sawmill.operators ?? ["Sawmill operator"], option: "Buy-plank", menu: log } });
+      at: { npcs: sawmill.operators ?? ["Sawmill operator"], option: "Buy-plank", menu: priceLabel(plank) } });
   }
 
   const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};

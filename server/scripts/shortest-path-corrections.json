@@ -1318,7 +1318,7 @@
     {
       "table": "transports",
       "from": [1866, 4638, 0],
-      "to": [1861, 4638, 0],
+      "to": [1864, 4638, 0],
       "menu": "Pass-through Light door",
       "id": 9788,
       "added": { "varbits": "1158=1", "ticks": 2 }
@@ -1326,7 +1326,7 @@
     {
       "table": "transports",
       "from": [1864, 4638, 0],
-      "to": [1869, 4638, 0],
+      "to": [1866, 4638, 0],
       "menu": "Pass-through Light door",
       "id": 9788,
       "added": { "varbits": "1158=1", "ticks": 2 }
@@ -1334,7 +1334,7 @@
     {
       "table": "transports",
       "from": [1866, 4639, 0],
-      "to": [1861, 4639, 0],
+      "to": [1864, 4639, 0],
       "menu": "Pass-through Light door",
       "id": 9788,
       "added": { "varbits": "1158=1", "ticks": 2 }
@@ -1342,7 +1342,7 @@
     {
       "table": "transports",
       "from": [1864, 4639, 0],
-      "to": [1869, 4639, 0],
+      "to": [1866, 4639, 0],
       "menu": "Pass-through Light door",
       "id": 9788,
       "added": { "varbits": "1158=1", "ticks": 2 }
@@ -1350,7 +1350,7 @@
     {
       "table": "transports",
       "from": [1866, 4640, 0],
-      "to": [1861, 4640, 0],
+      "to": [1864, 4640, 0],
       "menu": "Pass-through Light door",
       "id": 9788,
       "added": { "varbits": "1158=1", "ticks": 2 }
@@ -1358,7 +1358,7 @@
     {
       "table": "transports",
       "from": [1864, 4640, 0],
-      "to": [1869, 4640, 0],
+      "to": [1866, 4640, 0],
       "menu": "Pass-through Light door",
       "id": 9788,
       "added": { "varbits": "1158=1", "ticks": 2 }
@@ -1474,6 +1474,30 @@
       "menu": "Climb-down Staircase",
       "id": 10018,
       "added": { "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [2866, 9674, 0],
+      "to": [2860, 9647, 0],
+      "menu": "Enter Cave Entrance",
+      "id": 32198,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2867, 9674, 0],
+      "to": [2860, 9647, 0],
+      "menu": "Enter Cave Entrance",
+      "id": 32198,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2860, 9647, 0],
+      "to": [2867, 9674, 0],
+      "menu": "Enter Tunnel",
+      "id": 32169,
+      "added": { "varbits": "6104>16", "ticks": 2 }
     }
   ]
 }

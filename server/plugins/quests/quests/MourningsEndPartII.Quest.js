@@ -143,7 +143,6 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const ALTAR_LIGHT_DOOR = 9788; // cache loc 9788 "Pass" at 1865,4638-4640 (no identifier)
   const ALTAR_DOOR_X = 1865;
   const ALTAR_DOOR_Y = [4638, 4639, 4640];
-  const ALTAR_DOOR_OFFSET = 4;
   const MIDDLE_LIGHT_DOOR = 9787; // cache loc 9787 "Pass" at 1885,4639,0: the room before the altar's door, from the stairs
   const MIDDLE_DOOR = { x: 1885, y: 4639 };
   const ALTAR_TUNNEL = 9977; // the way from the altar to the dwarves' camp (loc-teleports.json)
@@ -931,7 +930,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       return;
     }
     const fromWest = player.getLocation().getX() < location.x;
-    const offset = fromWest ? ALTAR_DOOR_OFFSET : -ALTAR_DOOR_OFFSET;
+    const offset = fromWest ? 1 : -1;
     syncThorgelAppearance(player);
     markLightDoorPassed(player);
     player.moveTo(new Location(location.x + offset, location.y, 0));

@@ -1724,6 +1724,70 @@
       "menu": "Walk-into Beam",
       "id": 38848,
       "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1565, 3483, 0],
+      "to": [1567, 3483, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1565, 3493, 0],
+      "to": [1567, 3493, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1576, 3483, 0],
+      "to": [1574, 3483, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1576, 3493, 0],
+      "to": [1574, 3493, 1],
+      "menu": "Climb-up Rope ladder",
+      "id": 28857,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1567, 3483, 1],
+      "to": [1565, 3483, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1567, 3493, 1],
+      "to": [1565, 3493, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1574, 3483, 1],
+      "to": [1576, 3483, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1574, 3493, 1],
+      "to": [1576, 3493, 0],
+      "menu": "Climb-down Rope ladder",
+      "id": 28858,
+      "added": { "ticks": 2 }
     }
   ]
 }

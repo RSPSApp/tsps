@@ -56,7 +56,7 @@ module.exports = function registerTheFeudQuest(api) {
   const house = createHouse(api, ids, state, script, scenes, stay);
   const poison = createPoison(api, ids, state, script, scenes, stay);
   const flute = createFlute(api, ids, scenes);
-  const fights = createFights(api, ids, state, script, scenes);
+  const fights = createFights(api, ids, state, script, scenes, stay);
 
   function journal(player, handle) {
     const facts = { fullBasket: player.getInventory().getAmount(ITEM.BASKET_FULL) > 0 ? 1 : 0 };

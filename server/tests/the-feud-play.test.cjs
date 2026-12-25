@@ -5,6 +5,7 @@ process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -343,6 +344,7 @@ test("the whole quest, in the recording's order", async (t) => {
   // The bandits' (t4814-5092).
   await f.talk(6139, "Okay, I'll get to it.");
   assert.deepEqual([f.attr("talk-villager"), f.varbits.get(varb().BANDIT_BOSS_VIS)], [1, 1]);
+  f.player.setLocation(new core.Location(3353, 2998, 0)); // his words are for whoever is still there
   assert.equal(f.click(f.place(1974)), true);
   await f.talkOn();
   assert.equal(f.attr("bandit-boss"), 1);
@@ -616,6 +618,19 @@ test("a fighter left behind is sent again by his leader, and the reward is paid 
   assert.deepEqual([pack.stage(), pack.carried(I.COINS), pack.carried(I.OAK_BLACKJACK), pack.carried(I.DESERT_DISGUISE)], [28, 500, 1, 1]);
   assert.equal(quest.complete(pack.player), false);
   assert.equal(pack.carried(I.COINS), 500);
+});
+
+test("a fighter who has left the world on his own is sent again too", async (t) => {
+  const f = character(t, { stage: 24, at: [3334, 2954, 0] });
+  const leader = f.place(6136);
+  f.click(leader);
+  await f.talkOn();
+  const first = f.spawned(core.NpcIdentifiers.TOUGH_GUY);
+  core.World.getNpcs().remove(first);
+  first.setRegistered(false);
+  f.click(leader);
+  const second = f.spawned(core.NpcIdentifiers.TOUGH_GUY);
+  assert.ok(second && second !== first);
 });
 
 test("the snake charm's Play opens the flute before Ratcatchers, and the two notes read", async (t) => {

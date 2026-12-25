@@ -492,6 +492,42 @@ test("a seventh turn of the dial under any other box or window: it stays, and th
     else assert.deepEqual([box(f), f.player.getInterfaceId()], [other, 330], how);
     assert.equal(f.said.some(({ text }) => text.startsWith("A rather loud clank")), false, how);
     assert.equal(f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === VARBIT.SAFE_DIGIT).at(-1).args[1], 0, how);
+  });
+});
+
+test("the champion dead: his words are for whoever stands there, with no other box up", async () => {
+  const words = "I have defeated your champion, now get out of town.";
+  for (const [how, leave] of [["there", null], ["a forced movement", AWAY["a forced movement"]], ...Object.entries({ ...BOXES, ...WINDOWS })]) await each(async (t) => {
+    const f = actor(t, { stage: 25, set: { talkVillager: 1, banditBoss: 1 } });
+    await h.talk(f, h.spawn(f, BOSS, [TOWN[0] + 1, TOWN[1], 0]));
+    const champion = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === CHAMPION);
+    assert.ok(champion, "sent");
+    champion.setLocation(at(f).clone()); // he comes up by his leader, out of the reach of the words
+    const stays = how in WINDOWS ? openWindow(f, how) : await leave?.(f);
+    const other = box(f);
+    h.PM.emitNpcDeath({ npc: champion, npcId: CHAMPION, killer: f.player, player: f.player });
+    h.tick(f);
+    assert.equal(h.stage(f), 26, how);
+    assert.equal(f.said.some(({ text }) => text === words), !leave, how);
+    if (how in BOXES) assert.deepEqual(box(f), other, how);
+    if (how in WINDOWS) stays(how);
+  });
+});
+
+test("the Tough Guy dead: the operator's words are for whoever has no other box or window up", async () => {
+  for (const [how, leave] of [["there", null], ...Object.entries({ ...BOXES, ...WINDOWS })]) await each(async (t) => {
+    const f = actor(t, { stage: 24 });
+    await h.talk(f, h.spawn(f, LEADER, [TOWN[0] + 1, TOWN[1], 0]));
+    for (let i = 0; i < 40 && h.shown(f); i++) await h.continueLine(f);
+    const toughGuy = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === TOUGH_GUY);
+    assert.ok(toughGuy, "sent");
+    h.PM.emitNpcDeath({ npc: toughGuy, npcId: TOUGH_GUY, killer: f.player, player: f.player });
+    assert.equal(h.stage(f), 25, how);
+    const stays = how in WINDOWS ? openWindow(f, how) : await leave?.(f);
+    const other = box(f);
+    h.ticks(f, 15);
+    assert.equal(f.said.some(({ text }) => text.startsWith("No doubt I haven't seen")), !leave, how);
+    if (how in BOXES) assert.deepEqual(box(f), other, how);
     if (how in WINDOWS) stays(how);
   });
 });

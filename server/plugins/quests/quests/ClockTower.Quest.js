@@ -615,13 +615,16 @@ module.exports = function registerClockTowerQuest(api) {
     }
     const { player } = event;
     event.handled = true;
-    if (!questActive(player) || hasBit(player, BIT_COOLED) || carryingCog(player)) return;
-    if (!hasBlackCogSpace(player)) return;
     const manager = api.getItemOnGroundManager();
     const location = new Location(event.location.x, event.location.y, event.location.z);
     // The cog Take would pick up: the player's own or the spawn, never one they can't see.
-    const groundItem = manager.getOperableGroundItem(player, BLACK_COG_ITEM_ID, location, manager.takeOperation(BLACK_COG_ITEM_ID));
-    if (groundItem) openBlackCogBox(player, groundItem);
+    const cog = () => manager.getOperableGroundItem(player, BLACK_COG_ITEM_ID, location, manager.takeOperation(BLACK_COG_ITEM_ID));
+    if (!cog()) return;
+    // Walked to and answered like Take.
+    player.getMovementQueue().walkToGroundItem(location, () => {
+      const groundItem = !player.busy() && cog();
+      if (groundItem) handleGroundItemPickup({ player, groundItemId: BLACK_COG_ITEM_ID, groundItem });
+    });
   }
 
   /** The one-cog limit, the quest gates and the black cog's heat. */

@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const lab = require("./fremennik-trials-interrupts.cjs");
-const { h, INTERRUPTIONS, LUMBRIDGE, at, near, each, logout, send, clicks, actor, carried, banked, onGround, saved } = lab;
+const { h, INTERRUPTIONS, LUMBRIDGE, at, near, each, logout, send, clicks, actor, carried, banked, onGround, saved, OVERLAYS, layOver } = lab;
 
 const packet = (name) => (f) => send(f, clicks(f)[name]);
 /** Exit -> how. `away`: the player ends in Lumbridge. The clicks close the chat instead, and are held in a scene. */
@@ -114,6 +114,25 @@ async function leave(setup, node, name, { run, away }) {
   });
 }
 
+/** Another's box over the line, continued at once: nothing of the talk goes on, and the box stays. */
+async function laidOver(setup, node, name, group) {
+  await each(async (t) => {
+    const f = await open(t, setup);
+    assert.ok(await replay(f, node.steps));
+    const what = `${name} over "${node.text}"`, sender = f.player.getPacketSender(), manager = f.player.getDialogueManager();
+    assert.ok(untilLine(f), what);
+    const was = saved(f), pack = carried(f), bank = banked(f), ground = onGround(f), place = at(f), said = f.said.length;
+    const under = await layOver(f, group);
+    h.ticks(f, 3);
+    assert.deepEqual([saved(f), carried(f), banked(f), onGround(f), at(f)], [was, pack, bank, ground, place], what);
+    assert.equal(sender.getChatboxGroupId(), under ? group : -1, `${what}: the box`);
+    assert.equal(sender.getChatboxOwner(), undefined, `${what}: whose`);
+    if (group !== 219) assert.equal(manager.isActive(), false, `${what}: the talk under it`);
+    if (group !== 219) assert.deepEqual(f.said.slice(said), [], what);
+    assert.equal(f.player.getInterfaceId() > 0, false, `${what}: an interface`);
+  });
+}
+
 async function logOut(setup, node, name, first) {
   await each(async (t) => {
     const f = await open(t, setup);
@@ -137,7 +156,7 @@ const turn = (exits, index) => FULL ? exits : [exits[index % exits.length]];
 /** One test for each talk. `lines`: how many lines and options it has at least, so that a talk that does not open fails. */
 function sweep(talks) {
   for (const [name, make] of Object.entries(talks)) {
-    test(`${name}: left at any line by any exit, it gives, moves on and opens nothing`, async () => {
+    test(`${name}: left at any line by any exit or under another's box, it gives, moves on and opens nothing`, async () => {
       const setup = make(), all = await nodes(setup);
       assert.ok(all.length >= (setup.lines ?? 2), `${all.length} lines: ${all.map(({ text }) => text)}`);
       if (setup.says) assert.ok(all.some(({ text }) => text.includes(setup.says)), `"${setup.says}" in ${JSON.stringify(all.map(({ text }) => text))}`);
@@ -145,9 +164,10 @@ function sweep(talks) {
         for (const [exit, how] of turn(Object.entries(EXITS).filter(([, { away }]) => away), index)) await leave(setup, node, exit, how);
         for (const [exit, how] of turn(Object.entries(EXITS).filter(([, { away }]) => !away), index)) await leave(setup, node, exit, how);
         for (const [exit, first] of turn(Object.entries(LOGOUTS), index)) await logOut(setup, node, exit, first);
+        if (node.pick === undefined) for (const [over, group] of turn(Object.entries(OVERLAYS), index)) await laidOver(setup, node, over, group);
       }
     });
   }
 }
 
-module.exports = { sweep, open, replay, nodes, untilLine, answer, EXITS };
+module.exports = { sweep, laidOver, open, replay, nodes, untilLine, answer, EXITS };

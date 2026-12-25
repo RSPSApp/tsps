@@ -16,7 +16,7 @@
  *   trial passes and Peer says so.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { endTalk } = require("./Talk.FremennikTrials");
+const { closeOwn, displaced, playTalk } = require("./Talk.FremennikTrials");
 
 module.exports = function attachFremennikTrialsSeer(api, ctx) {
   const { Location, GameObject, ObjectManager, ObjectIdentifiers: O, NpcIdentifiers, Animation, Bank, CacheDefinitions } = api.core;
@@ -338,23 +338,26 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
 
   /**
    * Message boxes one after another, then `then` once the last is continued. A player taken away meanwhile (a
-   * teleport, a death, any other move) reads no further, and `then` never runs.
+   * teleport, a death, any other move) reads no further, and `then` never runs; nor
+   * does it for a box continued with another's chatbox over it, which stays.
    */
   function mesboxes(player, pages, then = () => {}) {
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder();
     const manager = player.getDialogueManager();
     const here = ctx.staying(player);
+    const owner = {};
     pages.forEach((text, page) => {
       chain.add(new StatementDialogue(page * 2, text));
       chain.add(new ActionDialogue(page * 2 + 1, { execute() {
-        if (!here()) return endTalk(player);
+        if (!here() || displaced(player)) return closeOwn(player);
         if (page < pages.length - 1) return manager.advance();
         manager.reset();
         then();
+        closeOwn(player, owner);
       } }));
     });
-    manager.startDialogues(chain);
+    manager.startDialogues(chain, owner);
   }
 
   // ---- the entrance lock ---------------------------------------------------------------------------
@@ -533,7 +536,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     if (ctx.quest.getStage(player) < ctx.STAGE_STARTED) {
       // Data/Wiki only: Peer shouts at a player who tries his door before the quest.
       const peer = [...NPC.PEER][0];
-      api.emitCustomEvent("npc-dialogue:start", { player, npcId: peer, variant: { page: PEER_PAGE, variant: PEER_DOOR_VARIANT } });
+      playTalk(api, player, peer, PEER_PAGE, PEER_DOOR_VARIANT);
       return;
     }
     if (trialState(player, T.SEER) !== 1) {
@@ -597,7 +600,7 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
     ctx.laterStaying(player, 1, () => {
       player.sendMessage(TEXT.passed);
       const peer = [...NPC.PEER][0];
-      ctx.play(player, peer, V.unlock, (steps) => steps.filter((step) => step.type === "line"));
+      ctx.playNext(player, peer, V.unlock, (steps) => steps.filter((step) => step.type === "line"));
     });
   }
 

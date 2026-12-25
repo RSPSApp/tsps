@@ -277,13 +277,32 @@ test("Koschei's changes: no click of the client does anything until his line is 
 });
 
 test("Koschei's changes broken off: he is gone, the player free, and he says no more", async () => {
-  for (const wanted of [2, 4]) for (let tick = 0; tick < 5; tick++) for (const name of ["teleport", "tablet", "move"]) await each(async (t) => {
+  for (const wanted of [2, 4]) for (let tick = 0; tick < 5; tick++) for (const name of ["teleport", "tablet", "move", "a forced move"]) await each(async (t) => {
     const f = await form(t, wanted);
     worldTicks(f, tick);
     const line = h.shown(f)?.text ?? null;
     await leaves(f, INTERRUPTIONS[name], `${name}, form ${wanted}, tick ${tick}`, { tick: worldTick, line, ticks: 12 });
     assert.equal(koschei(f), undefined);
     assert.equal(trial(f, "WARRIOR"), 1);
+  });
+});
+
+test("Koschei's changes with the player forced a tile aside in the arena: nothing plays before the landing, then he fights on and holds nobody", async () => {
+  for (const wanted of [2, 4]) for (let tick = 0; tick < 5; tick++) await each(async (t) => {
+    const f = await form(t, wanted), what = `form ${wanted}, tick ${tick}`;
+    worldTicks(f, tick);
+    const [x, y, z] = at(f), said = f.said.length;
+    lab.shove(f, [x + 1, y], 3);
+    for (let i = 0; i < 12 && koschei(f).getCombat().getTarget() !== f.player; i++) {
+      worldTick(f);
+      if (f.player.getForceMovement()) assert.ok(koschei(f).getCombat().getTarget() !== f.player, `${what}: fights in the move`);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${what}: held`);
+    }
+    assert.deepEqual(at(f), [x + 1, y, z], what);
+    assert.ok(koschei(f).getCombat().getTarget() === f.player, what);
+    assert.equal(koschei(f).isUntargetable(), false, what);
+    assert.deepEqual(f.said.slice(said), [], what);
+    assert.equal(trial(f, "WARRIOR"), 1, what);
   });
 });
 
@@ -318,9 +337,11 @@ test("the kneeling pass broken off on any tick: the vote kept, and nothing of it
     const f = await pass(t), what = `${name} on tick ${tick}`;
     worldTicks(f, tick);
     await leaves(f, interrupt, what, { tick: worldTick, ticks: 16 });
-    assert.equal(koschei(f), undefined, what);
+    assert.ok(!koschei(f), what);
     assert.equal(trial(f, "WARRIOR"), 2, what);
-    assert.ok(f.player.getHitpoints() > 1, `${what}: ${f.player.getHitpoints()} HP`);
+    // Healed at the balcony only, five ticks after it (the scene's own end); the fourth form had taken the prayer.
+    assert.ok(f.player.getHitpoints() >= 1 && f.player.getHitpoints() < 10, `${what}: ${f.player.getHitpoints()} HP`);
+    assert.equal(f.player.getSkillManager().getCurrentLevel(h.core.Skill.PRAYER), 0, `${what}: prayer`);
   });
 });
 

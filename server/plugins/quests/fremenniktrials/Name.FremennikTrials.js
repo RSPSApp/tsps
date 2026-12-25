@@ -22,9 +22,7 @@ module.exports = function attachFremennikTrialsName(api, ctx) {
   const NAMING_VARIANT = "post-quest-dialogue";
   /** Rellekka's Brundt as the longhall shows him (viking_brundt 3926 resolves to viking_brundt_child). */
   const BRUNDT = api.core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_6;
-  const SCROLL_GROUP = 153;
-  /** Ticks to wait for the scroll to close before Brundt names the player anyway. */
-  const SCROLL_WAIT = 200;
+  const { afterCompletionScroll } = require("../QuestRuntime");
 
   /** The saved name (1-based index into prefix x suffix; 0 none yet). */
   function nameIndex(player) {
@@ -61,42 +59,18 @@ module.exports = function attachFremennikTrialsName(api, ctx) {
   }
 
   /**
-   * Brundt names the player once the quest scroll is closed. A completion without the scroll (a
-   * quest pack, ::quest) only rolls the name: no longhall, no Brundt dialogue wherever they stand. Ours: the same for
-   * a player who is taken away (a teleport, a death, any other move) with the scroll still open.
+   * Brundt names the player as they close the quest scroll; the reward's level-ups wait for that line's continue, as for
+   * any talk's (rsprox 1002313 t7538 -> t7546). A completion without the scroll (a quest pack, ::quest) only rolls the
+   * name: no longhall, no Brundt dialogue wherever they stand. Ours: the same for a player who is taken away (a teleport,
+   * a death, any other move) or walks off with the scroll still open, or has another chat open as it closes.
    */
   function nameAfterScroll(event) {
     if (event?.key !== "fremennik_trials" || !event.player) return;
     const { player } = event;
     fremennikName(player);
     if (event.options?.scroll === false) return;
-    const naming = { played: false };
-    namings.set(player, naming);
-    let waited = 0;
     const here = ctx.staying(player);
-    const wait = () => {
-      if (player.isRegistered?.() === false) return;
-      if (!here()) {
-        naming.played = true;
-        return;
-      }
-      if (player.getInterfaceId?.() === SCROLL_GROUP && waited++ < SCROLL_WAIT) {
-        ctx.later(player, 1, wait);
-        return;
-      }
-      naming.played = true;
-      ctx.play(player, BRUNDT, NAMING_VARIANT);
-    };
-    ctx.later(player, 1, wait);
-  }
-
-  /** The reward's level-ups wait for the naming line to be continued (rsprox 1002313 t7538 -> t7546). */
-  const namings = new WeakMap();
-  function holdLevelUps(request) {
-    const naming = request?.player ? namings.get(request.player) : undefined;
-    if (!naming) return;
-    if (!naming.played || request.player.getDialogueManager?.()?.isActive?.()) request.hold = true;
-    else namings.delete(request.player);
+    afterCompletionScroll(player, () => { if (here()) ctx.playNext(player, BRUNDT, NAMING_VARIANT); });
   }
 
   /** Jarvald's "If the player's Fremennik name is also Jarvald:" (his after-the-Trials talk). */
@@ -112,6 +86,5 @@ module.exports = function attachFremennikTrialsName(api, ctx) {
   api.onCustomEvent("fremennik-trials:name", answerName);
   api.onCustomEvent("npc-dialogue:line", fillName);
   api.onCustomEvent("quest:completed", nameAfterScroll);
-  api.onCustomEvent("skill-level-up:hold", holdLevelUps);
   api.onNpcDialogueCondition(answerSameName);
 };

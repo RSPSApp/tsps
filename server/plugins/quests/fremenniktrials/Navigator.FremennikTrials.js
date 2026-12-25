@@ -149,7 +149,7 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
     const { player, npcId, npc } = event;
     if (!NPC.SWENSEN.has(npcId) || event.clickType !== 1 || !finished(player)) return;
     event.handled = true;
-    api.emitCustomEvent("npc-dialogue:start", { player, npcId, npc, variant: INSIDE, select: branch(FINISH_BRANCH) });
+    ctx.play(player, npcId, INSIDE, branch(FINISH_BRANCH), npc);
   }
 
   function climb(player, landing, then, onLanding) {
@@ -180,7 +180,7 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
   }
 
   function leaveByRope(player) {
-    const lines = state(player) === 1 ? () => ctx.play(player, SWENSEN, INSIDE, branch(ROPE_BRANCH)) : null;
+    const lines = state(player) === 1 ? () => ctx.playNext(player, SWENSEN, INSIDE, branch(ROPE_BRANCH)) : null;
     climb(player, ROPE_LANDING, lines);
   }
 
@@ -190,7 +190,7 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
       return;
     }
     // Saved with the landing, so a relog before "Thanks!" still lets Swensen finish it on a talk.
-    climb(player, EXIT_LANDING, () => ctx.play(player, SWENSEN, INSIDE, branch(FINISH_BRANCH)),
+    climb(player, EXIT_LANDING, () => ctx.playNext(player, SWENSEN, INSIDE, branch(FINISH_BRANCH)),
       () => ctx.setFlag(player, FLAG.NAVIGATOR, true));
   }
 

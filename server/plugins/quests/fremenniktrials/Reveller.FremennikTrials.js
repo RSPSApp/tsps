@@ -27,7 +27,8 @@
  */
 module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const { Animation, HitDamage, HitMask, Location, ObjectIdentifiers, Skill } = api.core;
-  const { startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { endTalk } = require("./Talk.FremennikTrials");
+  const { loadTranscripts } = require("../QuestRuntime");
   const { holdSceneClicks } = require("../QuestScenes");
   const CameraShake = require("../../interface/CameraShake.plugin");
   const { I, T, FLAG, NPC, STAGE_STARTED, STAGE_COMPLETE } = ctx;
@@ -103,7 +104,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
 
   /**
    * The contest a player is in, from "As you wish" until its shake is over: { drinking (held, before the talk goes
-   * on), competing() (not taken away since), shaking (the camera), playing (the talk after it) }.
+   * on), competing() (not taken away since), shaking (the camera), chat (the talk after it) }.
    */
   const contests = new WeakMap();
   /** Players between the pipe's click and the object going in. */
@@ -176,18 +177,23 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     return (steps) => find(steps) ?? [];
   }
 
-  /** Lets go of the player and of their camera, whatever ended the contest. */
-  function endContest(player, contest) {
-    if (contests.get(player) !== contest) return;
+  /** Lets go of the player and of their camera, whatever ended the contest; its talk is left as it is. */
+  function leaveContest(player, contest) {
+    if (contests.get(player) !== contest) return false;
     contests.delete(player);
     if (contest.drinking) ctx.release(player);
     if (contest.shaking) player.getPacketSender().sendCameraReset();
+    return true;
   }
 
-  /** Every tick: it is off once the player is taken away, or closes the talk that would still the camera. */
-  function watchContest(player, contest) {
-    if (contests.get(player) !== contest) return false;
-    if (contest.competing() && (contest.drinking || player.getDialogueManager().isActive())) return true;
+  function endContest(player, contest) {
+    if (leaveContest(player, contest)) contest.chat.close();
+  }
+
+  /** Every tick, and as the chat closes or changes: it is off once the player is taken away, or its talk is not what is on screen. */
+  function watchContest(player, contest = contests.get(player)) {
+    if (!contest || contests.get(player) !== contest) return false;
+    if (contest.competing() && !contest.chat.lost()) return true;
     endContest(player, contest);
     return false;
   }
@@ -197,35 +203,24 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     return contest?.drinking === true && contest.competing();
   };
 
-  /** Another talk on screen than the contest's own: that one is over. */
-  function otherTalk(event) {
-    const contest = event.player && contests.get(event.player);
-    if (!contest || contest.drinking) return;
-    contest.playing ??= event.playing;
-    if (event.playing !== contest.playing) endContest(event.player, contest);
-  }
-
   /**
    * The drinking scene after "As you wish ..." (1002236 t3285-3300 lost, t5836-5848 won): the
    * chatbox closes, both drink, the keg goes, then the rest of the talk plays. Live ignores clicks
-   * meanwhile (t5839), so the player is held where they stand. One who dies, is moved or no longer has
-   * the keg is let go at once and the contest is off: no more drinks, no vote, no shaking camera.
+   * meanwhile (t5839), so the player is held where they stand. One who dies, is moved, no longer has the keg or
+   * gets another chat on screen is let go at once and the contest is off: no more drinks, no vote, no shaking camera.
    */
   function startDrinking(player, npc, npcId) {
     if (isDrinking(player) || !ctx.held(player, I.KEG_OF_BEER)) return false;
     const win = switched(player);
     if (contests.has(player)) endContest(player, contests.get(player));
-    const contest = { drinking: true, competing: ctx.staying(player), shaking: false, playing: null };
+    endTalk(player);
+    const contest = { drinking: true, competing: ctx.staying(player), shaking: false, chat: ctx.sceneChat(player) };
     contests.set(player, contest);
-    player.getPacketSender().sendInterfaceRemoval();
-    player.getDialogueManager().reset();
     npc?.performAnimation?.(new Animation(SEQ_TANKARD_DRINK));
     player.getMovementQueue().reset().setBlockMovement(true);
     ctx.everyTick(player, () => watchContest(player, contest));
     const stop = () => endContest(player, contest);
-    const step = (ticks, fn) => ctx.later(player, ticks, () => {
-      if (contests.get(player) === contest && contest.competing()) fn();
-    });
+    const step = (ticks, fn) => ctx.later(player, ticks, () => { if (watchContest(player, contest)) fn(); });
     step(SCENE.MESSAGE, () => player.sendMessage(MSG.manniDrinks));
     step(SCENE.DRINK, () => {
       if (!ctx.held(player, I.KEG_OF_BEER)) return stop();
@@ -244,8 +239,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
       contest.drinking = false;
       ctx.release(player);
       const live = npc?.isRegistered?.() === true ? npc : null;
-      startTranscript(api, player, npcId, ctx.PAGE, win ? V.win : V.again,
-        tailAfter("As you wish"), live);
+      contest.chat.speak(() => ctx.play(player, npcId, win ? V.win : V.again, tailAfter("As you wish"), live));
     });
     return true;
   }
@@ -266,8 +260,9 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
       event.after = () => startDrinking(player, npc, npcId);
     } else if (text.startsWith("Come back if'n you fanshy a rematch!")) {
       event.before = () => {
+        // The camera is still again as he goes on.
         const contest = contests.get(player);
-        if (contest) endContest(player, contest);
+        if (contest) leaveContest(player, contest);
       };
     } else if (text.startsWith("I jusht can't (hic) believe it!")) {
       // Live sends it as this line opens; the trial is passed on its continue (KrSm12).
@@ -609,7 +604,6 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   ctx.condition(manniCondition);
   ctx.condition(poisonCondition);
   ctx.conditionStep("KniVWy", offerAccepted);
-  ctx.line(otherTalk);
   ctx.line(manniLine);
   ctx.line(poisonLine);
   ctx.line(pipeLine);
@@ -626,6 +620,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   api.onGroundItemPickup(takeKeg, { atCast: true });
   api.onNpcInteraction(blockTalkWhileDrinking);
   holdSceneClicks(api, isDrinking, (player) => endContest(player, contests.get(player)));
+  ctx.watchScene(isDrinking, watchContest);
   api.onCustomEvent("npc-dialogue:menu", poisonMenu);
   api.onItemOnNpc(workmanDrink);
   api.onItemOnItem("Tinderbox", "Strange object", lightStrangeObject);

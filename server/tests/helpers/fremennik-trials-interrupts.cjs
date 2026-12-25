@@ -135,6 +135,23 @@ function startTalk(f, npcId, variant) {
   h.tick(f);
 }
 
+/** What another plugin can lay over a talk's chatbox, by its interface: the chat heads' own two, a message box, an item box, a menu. */
+const OVERLAYS = { "an NPC's line": 231, "a player's line": 217, "a message box": 229, "an item box": 193, "a menu": 219 };
+/**
+ * Lays one over the talk and has it continued on the same tick. Whether the talk was still under it: a scene ends as the box
+ * opens, and then the box is on its own and closes with its continue.
+ */
+async function layOver(f, group) {
+  const sender = f.player.getPacketSender();
+  if (group === 193) h.core.ItemStatementDialogue.send(f.player, h.core.ItemIdentifiers.LOBSTER, "Another item.");
+  else if (group === 219) h.MultiChatboxPrompt.showPrompt("test", f.player, "Another menu", ["One", () => {}, "Two", () => {}]);
+  else sender.sendChatboxInterface(group).sendString("Another's words.", (group << 16) | 1);
+  assert.equal(sender.getChatboxGroupId(), group);
+  const under = group === 219 || f.player.getDialogueManager().isActive();
+  if (group !== 219) await send(f, { type: "dialogue_continue", widgetId: (group << 16) | (group === 229 ? 4 : group === 193 ? 0 : 5), childIndex: -1 });
+  return under;
+}
+
 const amount = (f, id) => f.player.getInventory().getAmount(id);
 const itemsOf = (container) => container.getItems().filter((item) => item && item.getId() > 0 && item.getAmount() > 0).map((item) => `${item.getId()}x${item.getAmount()}`).sort();
 const carried = (f) => itemsOf(f.player.getInventory());
@@ -149,4 +166,4 @@ const saved = (f) => ({
   charges: f.player.getAttribute("enchanted-lyre:charges") ?? null,
 });
 
-module.exports = { h, KEY, TRIAL, LUMBRIDGE, RELLEKKA, REGIONS, INTERRUPTIONS, die, shove, at, near, each, logout, send, clicks, equip, state, clicksDoNothing, actor, trial, bits, clickObject, useOnObject, useOnItem, startTalk, amount, carried, banked, onGround, saved, widget };
+module.exports = { h, KEY, TRIAL, LUMBRIDGE, RELLEKKA, REGIONS, INTERRUPTIONS, die, shove, at, near, each, logout, send, clicks, equip, state, clicksDoNothing, actor, trial, bits, clickObject, useOnObject, useOnItem, startTalk, OVERLAYS, layOver, amount, carried, banked, onGround, saved, widget };

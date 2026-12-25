@@ -20,7 +20,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
   const { Skill } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const { createFremennikTrialsState } = require("../fremenniktrials/State.FremennikTrials");
-  const { createTalkGuard } = require("../fremenniktrials/Talk.FremennikTrials");
+  const { createTalkGuard, startTalk } = require("../fremenniktrials/Talk.FremennikTrials");
 
   const ctx = createFremennikTrialsState(api);
   const { NPC, T, STAGE_STARTED, STAGE_COMPLETE, VOTES_REQUIRED } = ctx;
@@ -188,7 +188,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
     if (event.clickType !== 1 || !NPC.BRUNDT.has(npcId)) return;
     if (ctx.votesFor(player) < VOTES_REQUIRED || ctx.quest.isComplete(player)) return;
     event.handled = true;
-    api.emitCustomEvent("npc-dialogue:start", { player, npcId, variant: BRUNDT_PROGRESS, select: BRUNDT_GREETING_THEN_ACCEPT });
+    startTalk(api, { player, npcId, variant: BRUNDT_PROGRESS, select: BRUNDT_GREETING_THEN_ACCEPT });
   }
 
   /** Thieving asks before a theft ("thieving:stall-access"); Rellekka's traders refuse outerlanders. */
@@ -250,6 +250,7 @@ module.exports = function registerFremennikTrialsQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleConditionStep);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", talk.holdLine);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onNpcInteraction(handleNpcInteraction);
   api.onCustomEvent("thieving:stall-access", refuseStall);

@@ -193,7 +193,7 @@ test("the entrance message of the battleground is not said to one who has left i
     assert.equal(at(f)[2], 2, "in the arena");
     h.ticks(f, tick);
     interrupt(f);
-    let left = false;
+    let left = exit === "a forced move"; // from its start
     for (let i = 0; i < 12; i++) {
       const heard = f.messages.length;
       left ||= at(f)[2] !== 2;

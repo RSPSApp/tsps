@@ -1443,7 +1443,15 @@ test('Fremennik Exiles celebration plays through real NpcDialogues/DialogueManag
 
 const TRIALS = 'quest.fremennik_trials.trials';
 const trial = (h, index) => (h.attrs.get(TRIALS) >>> (index * 3)) & 7;
-const fremennik = () => setup('../plugins/quests/quests/FremennikTrials.Quest', 'fremennik_trials', { waterbirth: true });
+const fremennik = () => {
+  const h = setup('../plugins/quests/quests/FremennikTrials.Quest', 'fremennik_trials', { waterbirth: true });
+  // NpcDialogues, which plays npc-dialogue:start in the server, is not loaded here.
+  h.api.onCustomEvent('npc-dialogue:start', (request) => {
+    const { player, npcId, variant, select } = request;
+    request.handled = runtime.startTranscript(h.api, player, npcId, variant.page, variant.variant, select);
+  });
+  return h;
+};
 // The trials themselves (merchant chain, bouncer door and stage, maze, Peer's house) are covered against the rsprox
 // captures with real packets in tests/fremennik-trials-*.test.cjs (issue 4886).
 const SEER_RIDDLE = 'quest.fremennik_trials.seer_riddle';
@@ -1529,7 +1537,10 @@ test('Fremennik Trials: Peer offers and performs his bank spell when talked to a
     getBank: () => ({ contains: () => false, getFreeSlots: () => 800, refreshItems() {} }),
     isSearchingBank: () => false, getCurrentBankTab: () => 0,
   });
-  chain.find((entry) => entry.constructor.name === 'ActionDialogue').send(h.player);
+  // The talk's own check follows the line, and the spell comes after it.
+  const act = (entries) => entries.find((entry) => entry.constructor.name === 'ActionDialogue').send(h.player);
+  act(chain);
+  act([...h.player.getDialogueManager().getCurrent().getDialogues().values()]);
   assert.deepEqual(moved, [I.COINS], 'Yes deposits what the player carries');
 });
 

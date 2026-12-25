@@ -1,0 +1,17 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: Another talk, message box, menu or item box that opened in the Bard's performance, Manni's contest, Koschei's changes or the pass was taken for the scene's own: continuing it could win the vote, and leaving the performance left the lyre's animation (1321) looping. Ours (no public recording): each scene now follows its own chat only. Any other one ends it, untouched, with nothing advanced and the animation, camera, hold and varbit 12393 undone; Koschei stands by and goes on once it is closed. The bouncer, Peer, Swensen and Brundt's naming do not open over a chat that is already up, and level-ups wait for a scene's end.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Chat.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/State.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Talk.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Reveller.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Warrior.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Seer.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Navigator.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Name.FremennikTrials.js",
+    "server/tests/fremennik-trials-scene-chats.test.cjs",
+    "server/tests/fremennik-trials-completion.test.cjs"
+  ]
+}

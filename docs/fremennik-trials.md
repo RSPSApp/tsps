@@ -30,6 +30,9 @@ share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, b
 - Ours (no public recording): a held scene has its own chat (`Chat.FremennikTrials.js`). Another talk, message box, menu or
   item box that opens during it ends it and stays as it is, with nothing of the scene advanced; a talk that comes by itself
   (the bouncer, Peer, Swensen, Brundt's naming) does not open over a chat that is already up. Level-ups wait for a scene's end.
+- Ours (no public recording): every talk and message box of the quest, by Talk-to or by itself, has a chatbox owner of its own
+  (`Talk.FremennikTrials.js`). Continued with another's box laid over it, it ends with nothing advanced, and the other's
+  box, a bank or any other window stays. An overhead line has no chatbox, so what follows it still comes.
 - Ours: a talk that takes something over several boxes looks for it again at the box that takes it, and ends there without
   the thanks when it is gone (the Merchant's links, Sigmund, Sigli, Lalli's sale, Askeladden on Waterbirth).
 
@@ -48,8 +51,9 @@ share ("Great!", "Hello there!", ...) are in `PlayerHeads.FremennikTrials.js`, b
   both.
 - The scroll's helm sits at 74,128 (1002313 t7531, if_setposition), at zoom 400.
 - The reward's level-ups wait until the naming line is continued (1002313: scroll closed t7538, Brundt's line, the Fishing
-  level-up at t7546). SkillLevelUp holds an announcement while a plugin answers `skill-level-up:hold`; the Name unit does
-  from the completion until the naming line closes.
+  level-up at t7546): the line opens on the tick the scroll closes, and SkillLevelUp waits for any talk.
+- Ours (no public recording): a player who leaves the scroll another way (a walk, a teleport, a death), or has another
+  chat open as it closes, is named without the line.
 - Brundt with no votes: "I don't have any votes yet." and the "Go and speak to the twelve members..." line, without the
   "Remember:" line (1002313 t692, t782; data condition 61Mzn_).
 
@@ -118,8 +122,9 @@ the win), 1001364 (rev 241).
   - A loss sends cam_reset as "Come back if'n..." opens (t3309).
   - Talk-to on Manni does nothing while the scene plays (t5839): live has the player busy from his first
     line to the end of the talk (varbit 12393, t3267-3314 and t5818-5868). No click does
-    anything through the drinking. Ours: a player who dies, teleports, is moved or no longer has the keg is let go
-    at once and the contest is off, with no vote; the shaking camera is reset however the player leaves.
+    anything through the drinking. Ours (no public recording): a player who dies, teleports, is moved, no longer has the
+    keg or gets another chat on screen is let go at once and the contest is off, with no vote; the shaking camera is
+    reset however the player leaves.
 - **The win.** "Congratulations! You have completed the Revellers' trial." is sent once, as
   "I jusht can't..." opens. The trial passes on that line's continue (KrSm12, varp 347 +1, t5868). The
   hidden LOW_ALCOHOL flag is cleared then. The win menu's "No" has a dangling jump in the data, so it
@@ -207,8 +212,8 @@ Ours:
 - Askeladden: the lost-rock branch hands the rock over as "Sure thing buddy!..." shows (1002313 t119); after the Bard's
   trial he plays his own talk (t2883).
 - The performance holds the player: no walk, Escape, orb, prayer, worn item, emote, spell or tablet does anything until
-  Olaf's last line is continued. A player who dies, teleports or is moved is let go at once: nothing more of it plays,
-  no vote, and the lyre stays enchanted.
+  Olaf's last line is continued. A player who dies, teleports, is moved or gets another chat on screen is let go at once: the
+  lyre's animation stops, nothing more of it plays, no vote, and the lyre stays enchanted.
 - The cut and the carving look at the level, the axe or knife and the player again on the tick they are done.
 - Not sent: tracking_logs_chopped +1 and the loot-tracker scripts on the branch.
 
@@ -302,6 +307,10 @@ rev 241, 1002250):
 - Wrong portals 4157: a random portal tile of a random dark dead-end room (B1 D1 A2 C2 B3 C3 A4
   B4), which can be the room the player is in (1001646 t2792-2804). Only the escape rope gets
   out of a dead end.
+- A tick after each landing on a portal the player walks one tile into the room by themselves: south after 4150 and
+  4153, east after 4151, west after 4152 and 4155, north after 4154, and inwards from a dead end's four portals. 4156
+  lands in mid-room, with no step (rsprox.com 6cbc3414 t2163-2197, b1a6e22d t5787-5819, d6aa7129 t6720-6762, 8178bcaa
+  t2792-2805).
 - Escape rope 4161: seq 828, next tick to 2647,3658, then Swensen's "Decided you could not solve
   my labyrinth..." lines (branch N8Oic4) start on their own (1001646 t2807-2811).
 - Exit ladder 4160: seq 828, next tick to 2649,3661, then "Outerlander! You have finished my
@@ -309,10 +318,6 @@ rev 241, 1002250):
   past "Thanks!", with no game message (1002236 t6761-6779, 1001646 t2860-2866).
 - Flag `NAVIGATOR` (bit 7 of `quest.fremennik_trials.flags`) is set on the exit ladder and
   cleared on "Thanks!": a player who relogs before then, or an old save that finished the maze on
-- A tick after each landing on a portal the player walks one tile into the room by themselves: south after 4150 and
-  4153, east after 4151, west after 4152 and 4155, north after 4154, and inwards from a dead end's four portals. 4156
-  lands in mid-room, with no step (rsprox.com 6cbc3414 t2163-2197, b1a6e22d t5787-5819, d6aa7129 t6720-6762, 8178bcaa
-  t2792-2805).
   the old code, hears TyXhH2 on the next Talk-to Swensen and passes then.
 
 After passing, Swensen's talk opens with the player's "Hello!" (1002313 t6885).
@@ -497,7 +502,11 @@ Live (rsprox 1002236 rev 242 t8254-9696; 1001646 rev 241 t2279-2722):
   with a random overhead from the data's random list, smokepuff 86 + area sound 1930 (range 10)
   on his tile, varbit 14192 = 7 and the NPC hint arrow. He attacks first (t8415).
 - Ours: no click of the client does anything in a form's change or in the pass; only the arena, and the balcony while the
-  pass lasts, are safe from death.
+  pass lasts, are safe from death. Another chat that opens in a change lets the player go, and he stands by until it is
+  closed; one that opens in the pass ends it, with the vote kept.
+- Ours (no public recording): level-up pop-ups from the last blow are left alone. Koschei changes, and the player kneels,
+  once the last of them (every skill's and the combat level's) is continued. The pass counts at once, and nothing can
+  hit either of them while it waits.
 - **Forms**: one NPC. At 0 HP (onNpcBeforeDeath, preventDeath) the player is locked (varbit
   12393, movement, combat); +1 seq 1057, transformation 3898/3899/3900, healed to 50/70/255;
   +2 the new form's chat line from data h5yzdR / mY4kck / Liuu-2. Form 4 with prayer > 0: the

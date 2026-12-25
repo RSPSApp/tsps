@@ -169,3 +169,67 @@ for (const [name, place, start] of [
     escapes(it);
   });
 }
+
+const CRYSTAL_LINE = 'Your escape crystal saves you and is destroyed in the process.';
+const raids = {
+  'the Tombs of Amascut': [[3359, 9113], (t, it) => {
+    const party = plugin('minigames/toa/Parties.TombsOfAmascut').createParty(it);
+    const raid = plugin('minigames/toa/RaidState.TombsOfAmascut').begin(it);
+    t.after(() => { raid.dispose(); party.disband?.(); });
+    raid.enterRoom(it, 'MAIN_HALL', { leaderOnly: false });
+    return raid.area;
+  }],
+  'the Theatre of Blood': [[3663, 3219], (t, it) => {
+    plugin('minigames/tob/Parties.TheatreOfBlood').create(it);
+    const raid = plugin('minigames/tob/RaidState.TheatreOfBlood').begin(it);
+    t.after(() => raid.dispose());
+    raid.enter(it);
+    return raid.area;
+  }],
+  'the Chambers of Xeric': [[1233, 3567], (t, it) => {
+    const Parties = plugin('minigames/cox/Parties.ChambersOfXeric');
+    const party = Parties.create(it, { key: it.getUsername() });
+    const raid = party.raid = new (plugin('minigames/cox/RaidState.ChambersOfXeric').Raid)(party);
+    t.after(() => { raid.destroy('empty'); Parties.disband(party); });
+    raid.enter(it);
+    return raid.map;
+  }],
+};
+for (const [name, [place, enter]] of Object.entries(raids)) {
+  test(`${name}: an escape crystal takes its wearer out alone, over a few ticks; the ring, cape or necklace isn't used up too`, (t) => {
+    const crystal = plugin('items/escapecrystal/Common.EscapeCrystal').crystalId();
+    for (const [worn, setting, hitpoints, hit, held = 0] of [
+      ['RING_OF_LIFE', 'afk', 30, 22],
+      ['RING_OF_LIFE', 'afk', 9, 0],
+      ['DEFENCE_CAPE', 'ring', 30, 22],
+      ['DEFENCE_CAPE', 'ring', 30, 22, 5], // held as it fires, and past the way out (Ba-Ba's banana peel)
+      ['PHOENIX_NECKLACE', 'afk', 9, 0],
+      ['PHOENIX_NECKLACE', 'afk', 9, 3], // this one takes Hitpoints in the first two raids, and heals there as before
+    ]) {
+      const it = World.player(t, place);
+      World.wear(it, worn);
+      const area = enter(t, it);
+      assert.ok(World.until(() => it.getPrivateArea() === area && !it.isNeedsPlacement(), 20), 'inside');
+      World.tick(10);
+      it.setAttribute(`tob:crystal-${setting}`, true); // one configuration serves every raid
+      it.getInventory().adds(crystal, 1);
+      if (setting === 'ring') core.EquipPacketListener.equip(it, crystal, it.getInventory().getSlotForItemId(crystal), core.Inventory.INTERFACE_ID);
+      it.lastInputCycle = -1000;
+      it.setHitpoints(hitpoints);
+      it.messages.length = 0;
+      const what = `${worn}, ${hit} at ${hitpoints}, held ${held}`;
+      for (let tick = 0; tick < 12; tick++) {
+        it.getMovementQueue().setBlockMovement(tick < held);
+        // Nothing lands on the way out of the Tombs: a 0 there answers nothing either.
+        if (tick === 0 || (tick === 1 && name.includes('Tombs'))) it.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(hit, core.HitMask.RED)]);
+        World.tick();
+        assert.ok(!it.isTeleportingReturn(), `${what}: no teleport of the ring's`);
+      }
+      assert.notEqual(it.getPrivateArea() ?? null, area, `${what}: out`);
+      const heals = worn === 'PHOENIX_NECKLACE' && hit > 0 && !name.includes('Chambers');
+      assert.equal(it.messages.filter((line) => line === CRYSTAL_LINE).length, 1, what);
+      assert.equal(it.messages.filter((line) => /saves you|necklace heals/.test(line)).length, heals ? 2 : 1, what);
+      assert.equal(it.getEquipment().contains(ids[worn]), !heals, `${what}: still worn`);
+    }
+  });
+}

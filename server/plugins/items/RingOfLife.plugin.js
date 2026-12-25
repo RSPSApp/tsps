@@ -14,7 +14,8 @@
  * bleeds a player goes on carrying (`isStatusDamage`) don't set it off: no source says they do.
  *
  * The ring goes, and the line comes, as the wearer lands, three ticks after the hit (01503 t534, 00832 t25).
- * Someone the hit's script also moves or holds (a fall, a push) is judged once it lets go of them (ours).
+ * Someone the hit's script also moves or holds (a fall, a push) is judged once it lets go of them (ours). The hit
+ * that set off an escape crystal (`isEscaped`) doesn't set off this too (ours); any other hit counts.
  *
  * The teleport works up to level 30 Wilderness, but Tele Block stops it and the effect never cures
  * poison. Where teleports are refused, "ring-of-life:can-escape" { player, allowed, refused } lets content
@@ -75,7 +76,7 @@ function setArdougneRespawn(player, ardougne) {
 
 /** "combat:hit-landed" { target, hit }: every hit that reached someone, once its damage is off their Hitpoints. */
 function onHitLanded({ target, hit }) {
-  if (!target?.isPlayer?.() || hit.isStatusDamage()) {
+  if (!target?.isPlayer?.() || hit.isStatusDamage() || hit.isEscaped()) {
     return;
   }
   judge(target.getAsPlayer(), hit);
@@ -95,9 +96,8 @@ function judge(player, hit, waited = 0) {
   }
 
   // A script that moves or holds the wearer as it hurts them (a fall, a push): nobody can teleport until it lets go.
-  // Not after a hit made 0: that was another escape, which has moved them (the escape crystal).
   if (player.isNeedsPlacement() || player.getForceMovement() != null || player.getMovementQueue().isMovementBlocked()) {
-    if (waited < MOVED_TICKS && hit.getDamage() > 0) {
+    if (waited < MOVED_TICKS) {
       pluginApi.getTaskManager().submit(new core.CountdownTask(player, 1, () => judge(player, hit, waited + 1)));
     }
     return;

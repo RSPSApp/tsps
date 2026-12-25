@@ -3,9 +3,10 @@
  *
  * When a hit leaves the wearer alive at 20% of their maximum Hitpoints or less, a hit for 0 on one
  * already that low included (Wiki: Passive effect), the necklace heals 30% of their base Hitpoints
- * level (rounded down: 29 at level 99) and is destroyed - its one use. It also clears the attacks still on their way in (delayed spells and arrows, the
- * rest of a multi-hit special), and it fires before a ring of life or Redemption could (the
- * Wiki says the necklace activates first, and the Redemption prayer is then not used).
+ * level (rounded down: 29 at level 99) and is destroyed - its one use. It also clears the attacks
+ * still on their way in (delayed spells and arrows, the rest of a multi-hit special), and it fires
+ * before a ring of life or Redemption could (the Wiki says the necklace activates first, and the
+ * Redemption prayer is then not used).
  *
  * It does nothing where food cannot be eaten (a duel with No Food, the Tombs of Amascut's On a
  * Diet invocation, answered by `onCanEat`) or in the Bounty Hunter arena (it answers
@@ -47,11 +48,11 @@ function onHitLanded({ target, hit }) {
   if (!target?.isPlayer?.()) {
     return;
   }
-  const player = target.getAsPlayer();
-  // A hit made 0 by an escape that has moved them (the escape crystal): they are safe already.
-  if (hit.getDamage() === 0 && player.isNeedsPlacement()) {
+  // The 0 an escape crystal has answered, by taking them out (ours).
+  if (hit.getDamage() === 0 && hit.isEscaped()) {
     return;
   }
+  const player = target.getAsPlayer();
   const necklace = wornNecklace(player);
   const skills = player.getSkillManager();
   const max = skills.getMaxLevel(Skill.HITPOINTS);

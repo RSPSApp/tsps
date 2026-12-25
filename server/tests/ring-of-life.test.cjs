@@ -91,7 +91,7 @@ function createPlayer({ hp = 100, max = 100, ring = -1, cape = -1, teleblocked =
 /** A hit for `damage` lands: the ring hears of it once its Hitpoints are gone. */
 function hit(player, damage) {
   player.lose(damage);
-  RingOfLife._test.onHitLanded({ target: player, hit: { isStatusDamage: () => false, dropAttack() {} } });
+  RingOfLife._test.onHitLanded({ target: player, hit: { isStatusDamage: () => false, isEscaped: () => false, dropAttack() {} } });
 }
 
 /** The teleport last started comes down. */

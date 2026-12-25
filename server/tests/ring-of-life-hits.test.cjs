@@ -334,12 +334,12 @@ test('a push that hurts does it once the wearer is let go; one held for longer i
   assert.ok(World.until(() => it.isTeleportingReturn(), 4));
   saved();
 
-  const held = (ticks) => {
+  const held = (ticks, damage = 1) => {
     World.wear(it, 'RING_OF_LIFE');
     it.messages.length = 0;
     it.getMovementQueue().setBlockMovement(true);
     it.getPacketSender().sendInterface(84);
-    queue(red(1));
+    queue(red(damage));
     World.tick(ticks);
     assert.deepEqual([it.isTeleportingReturn(), wearsRing(), it.messages, it.getInterfaceId()], [false, true, [], 84], 'nothing yet');
     it.getMovementQueue().setBlockMovement(false);
@@ -352,6 +352,8 @@ test('a push that hurts does it once the wearer is let go; one held for longer i
   held(8);
   assert.ok(!it.isTeleportingReturn());
   notSaved();
+  held(2, 0); // a 0 waits as well
+  assert.ok(it.isTeleportingReturn());
 });
 
 test('poison, venom, burns, bleeds and disease do not do it (no source says they do)', () => {
@@ -572,9 +574,42 @@ test("the escape crystal's save uses up the crystal alone, not a worn cape's eff
     queue(red(3));
     World.tick();
     assert.ok(standsAt(LUMBRIDGE), 'out at once');
-    World.tick(5);
+    World.tick(8);
     assert.deepEqual([said(RING_LINE), said(CAPE_LINE), it.getInventory().contains(crystal), it.getEquipment().contains(crystal)], [0, 0, false, false], worn);
     assert.equal(said('Your escape crystal saves you and is destroyed in the process.'), 1);
     assert.ok(it.getEquipment().contains(ids[worn]));
   }
+});
+
+test('an escape crystal answers its own hit only: attacks still on their way to its wearer set off the ring, as before', (t) => {
+  const crystal = plugin('items/escapecrystal/Common.EscapeCrystal').crystalId();
+  const { CombatFactory, PendingHit } = core;
+  it = fresh(t, WILDERNESS_30);
+  const guard = monster(t, 'GUARD', WILDERNESS_30);
+  for (const auto of [false, true]) {
+    it = fresh(t, WILDERNESS_30);
+    crystalSet = { player: it, set: { afk: auto, delay: 0 } };
+    it.getInventory().adds(crystal, 1);
+    World.tick();
+    it.setHitpoints(20);
+    const now = core.World.getProcessCycle();
+    const attacks = auto ? [5, 13, 8] : [13, 8]; // the first sets off Auto-afk
+    if (!auto) plugin('items/escapecrystal/Activation.EscapeCrystal').teleport({ player: it });
+    attacks.forEach((damage, i) => it.getCombat().getHitQueue().addPendingHit(
+      new PendingHit(guard, it, CombatFactory.getMethod(guard), { delay: 1, rollAccuracy: false, damage }), now + (auto ? 1 : 2) + i));
+    World.tick(attacks.length + 6);
+    assert.deepEqual([it.getInventory().contains(crystal), it.getHitpoints(), wearsRing(), said(RING_LINE)], [false, 7, false, 1], `Auto-afk: ${auto}`);
+  }
+});
+
+test('a hit that still takes Hitpoints on the tick the crystal goes sets off a phoenix necklace, as before', () => {
+  World.wear(it, 'PHOENIX_NECKLACE');
+  it.moveTo(new core.Location(...WILDERNESS_30));
+  World.tick(2);
+  crystalSet = { player: it, set: { afk: true, delay: 0 } };
+  it.getInventory().adds(plugin('items/escapecrystal/Common.EscapeCrystal').crystalId(), 1);
+  it.setHitpoints(9);
+  queue(red(3), red(2));
+  World.tick();
+  assert.deepEqual([standsAt(LUMBRIDGE), it.getHitpoints(), it.getEquipment().contains(ids.PHOENIX_NECKLACE)], [true, 9 - 2 + 29, false]);
 });

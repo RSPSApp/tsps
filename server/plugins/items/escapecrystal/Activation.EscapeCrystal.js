@@ -141,7 +141,9 @@ function damageApplied({ target, hit }) {
   const settings = Common.settingsOf(player);
   const cause = Common.afkFires(player, settings) ? "afk" : Common.ringFires(player, damage, settings) ? "ring" : null;
   if (!cause) return;
-  if (activate(player, cause, damage)) hit?.setDamage?.(0);
+  if (!activate(player, cause, damage)) return;
+  hit?.setDamage?.(0);
+  hit?.markEscaped?.();
 }
 
 function loggedIn({ player }) {

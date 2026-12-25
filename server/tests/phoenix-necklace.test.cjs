@@ -32,7 +32,6 @@ function createPlayer({ hp = 100, max = 99, necklace = "Phoenix necklace" } = {}
   const player = {
     state,
     isPlayer: () => true,
-    isNeedsPlacement: () => state.moved === true,
     getAsPlayer() { return this; },
     getEquipment: () => ({
       get: (slot) => (slot === Equipment.AMULET_SLOT ? amulet : null),
@@ -50,7 +49,9 @@ function createPlayer({ hp = 100, max = 99, necklace = "Phoenix necklace" } = {}
   return player;
 }
 
-const damaged = (player, damage = 5) => listeners.get("combat:hit-landed")({ target: player, hit: { getDamage: () => damage } });
+const damaged = (player, damage = 5, escaped = false) => listeners.get("combat:hit-landed")({
+  target: player, hit: { getDamage: () => damage, isEscaped: () => escaped },
+});
 
 test("dropping to 20% heals 30% of the base level (29 at 99) and destroys the necklace", () => {
   canEat = null;
@@ -63,14 +64,15 @@ test("dropping to 20% heals 30% of the base level (29 at 99) and destroys the ne
   assert.match(player.state.messages[0], /phoenix necklace/);
 });
 
-test("a hit for 0 activates it too (Wiki: Passive effect), not one an escape made 0 as it moved the wearer", () => {
+test("a hit for 0 activates it too (Wiki: Passive effect), unless an escape crystal has answered that hit", () => {
   const player = createPlayer({ hp: 19 });
   damaged(player, 0);
   assert.deepEqual([player.state.hp, player.state.deleted], [48, [[11090, 1]]]);
-  const away = createPlayer({ hp: 9 });
-  away.state.moved = true;
-  damaged(away, 0);
-  assert.deepEqual([away.state.hp, away.state.deleted], [9, []]);
+  const away = createPlayer({ hp: 15 });
+  damaged(away, 0, true);
+  assert.deepEqual([away.state.hp, away.state.deleted], [15, []]);
+  damaged(away, 3, true);
+  assert.deepEqual([away.state.hp, away.state.deleted], [44, [[11090, 1]]], 'one that took Hitpoints still does');
 });
 
 test("20% exactly activates it; 21% and death do not", () => {

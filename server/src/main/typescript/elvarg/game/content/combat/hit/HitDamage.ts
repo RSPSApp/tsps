@@ -238,6 +238,17 @@ export class HitDamage {
         return this.statusDamage || this.startHitmask === HitMask.GREEN;
     }
 
+    private escaped = false;
+
+    /** The target has got away from this hit (an escape crystal took them out), so no other escape they wear answers it. */
+    public markEscaped(): void {
+        this.escaped = true;
+    }
+
+    public isEscaped(): boolean {
+        return this.escaped;
+    }
+
     /** Every splat of the ordinary attack this one belongs to, itself included; empty for damage queued by itself. */
     private attackSplats: readonly HitDamage[] = [];
     private landed = false;

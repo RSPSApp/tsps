@@ -44,7 +44,7 @@ module.exports = function registerTheFeudQuest(api) {
   const scenes = createQuestScenes(api);
   const stay = createStay(api);
   const script = createScript(api, stay);
-  const villagers = createVillagers(api, ids, state, script, scenes);
+  const villagers = createVillagers(api, ids, state, script, scenes, stay);
   const talk = createTalk(api, ids, state, script, {
     complete: (player) => { if (state.getStage(player) === STAGE.MAYOR_TOLD) quest.complete(player); },
     isPollnivneachBandit: (event) => TOWN_BANDIT_IDS.has(event.npc?.getId?.() ?? event.npcId) || TOWN_BANDIT_IDS.has(event.npcId),
@@ -53,8 +53,8 @@ module.exports = function registerTheFeudQuest(api) {
     distractionAgain: villagers.distractionAgain,
   });
   villagers.hooks.urchinAgain = talk.urchinAgain;
-  const house = createHouse(api, ids, state, script, scenes);
-  const poison = createPoison(api, ids, state, script, scenes);
+  const house = createHouse(api, ids, state, script, scenes, stay);
+  const poison = createPoison(api, ids, state, script, scenes, stay);
   const flute = createFlute(api, ids, scenes);
   const fights = createFights(api, ids, state, script, scenes);
 

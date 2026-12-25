@@ -268,6 +268,7 @@ test("the whole quest, in the recording's order", async (t) => {
   f.useOn(I.KEYS, 6240, 3370, 2970);
   f.turn(2);
   assert.equal(f.attr("mayors-door"), 1);
+  f.player.getMovementQueue().reset(); // this test's player never walks: a step still waiting would keep the safe shut
   f.operate(6275, 3367, 2966, 0, "Search");
   await f.talkOn();
   assert.equal(f.carried(I.NOTE_2), 1);

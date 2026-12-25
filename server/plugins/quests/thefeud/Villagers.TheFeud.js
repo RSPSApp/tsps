@@ -32,7 +32,7 @@ const KNOCK_OUT_CHART = [80, 240];
 const URCHIN_LINES = Object.freeze(["Hey you, camel features! Come here.", "???"]);
 const VILLAGER_LINES = Object.freeze(["I know your game, guttersnipe.", "You won't fool anyone with that trick again."]);
 
-module.exports = function createVillagers(api, ids, state, script, scenes) {
+module.exports = function createVillagers(api, ids, state, script, scenes, stay) {
   const { core } = api;
   const { NPC, SEQ, SOUND, SPOTANIM } = ids;
   /** npc -> the player who knocked it out. */
@@ -45,8 +45,9 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
   const animate = (actor, id, delay = 0) => actor.performAnimation(new core.Animation(id, delay));
   const sound = (player, id, delay = 0) => player.getPacketSender().sendSound(id, 1, delay);
-  /** Still at the villager when a delay ends: a teleport in between ends it. */
-  const near = (player, npc) => player.getHitpoints() > 0 && player.getLocation().isWithinDistance(npc.getLocation(), 3);
+  /** As far as a walk may take the player from an attempt still under way, and from the villager as it ends. */
+  const REACH = 3;
+  const near = (player, npc) => player.getLocation().isWithinDistance(npc.getLocation(), REACH);
   const isUnconscious = (npc) => unconscious.has(npc);
 
   function nearestVillager(player, from, reach) {
@@ -80,15 +81,16 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     const works = out || stage === STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
     player.setPositionToFace(npc.getLocation());
     pocketing.add(player);
+    const there = stay.act(player, { reach: REACH, boxes: false });
     if (works) {
       player.getMovementQueue().reset();
       player.getMovementQueue().setBlockMovement(true); // held from t1895 to t1897
       scenes.later(player, PICK_TICKS, () => {
         player.getMovementQueue().setBlockMovement(false);
-        if (near(player, npc)) picked(player, npc, out);
+        if (there() && near(player, npc)) picked(player, npc, out);
       });
     }
-    else caught(player, npc);
+    else caught(player, npc, there);
     scenes.later(player, works ? PICK_TICKS : CAUGHT_HITS, () => pocketing.delete(player));
   }
 
@@ -107,14 +109,15 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
   }
 
   /** t1925-1931. */
-  function caught(player, npc) {
+  function caught(player, npc, there) {
     scenes.later(player, CAUGHT_SAYS, () => {
+      if (!there()) return;
       player.sendMessage("You fail to pick the villager's pocket.");
       npc.forceChat("I know your tricks, thief.");
     });
-    scenes.later(player, CAUGHT_THREATENS, () => npc.forceChat("You won't get my purse."));
+    scenes.later(player, CAUGHT_THREATENS, () => there() && npc.forceChat("You won't get my purse."));
     scenes.later(player, CAUGHT_HITS, () => {
-      if (!alive(npc) || !near(player, npc)) return;
+      if (!alive(npc) || !there() || !near(player, npc)) return;
       npc.setPositionToFace(player.getLocation());
       animate(npc, SEQ.VILLAGER_PUNCH);
       animate(player, SEQ.PLAYER_STUNNED);
@@ -153,14 +156,19 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     return [
       playerSays("Hey there!"), npcSays("Hi! Do you want to go rob some more people? I could do with some more money."),
       playerSays("Okay, let's do it again."),
-      S.wait((player, resume) => {
+      S.wait((player, resume, talk) => {
         const villager = nearestVillager(player, urchin.getLocation(), URCHIN_REACH);
         if (!villager) return resume();
         state.set(player, "closestVillager", 2);
         state.set(player, "urchinAgain", 0);
         const exchange = (at) => { urchin.forceChat(URCHIN_LINES[at]); villager.forceChat(VILLAGER_LINES[at]); };
         exchange(0);
-        scenes.later(player, 2, () => { exchange(1); resume(); });
+        const going = stay.going(talk);
+        scenes.later(player, 2, () => {
+          if (!going()) return;
+          exchange(1);
+          resume();
+        });
       }),
       pick((player) => (state.get(player, "closestVillager") === 2
         ? [playerSays("I think I need to try a different tactic. Sorry, kid!"), npcSays("Well do you need any information then?"), hooks.urchinAgain()]
@@ -233,7 +241,9 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     unconscious.set(npc, player);
     npc.getMovementQueue().setBlockMovement(true);
     state.varbit(player, VARBIT.SAPPED, 1);
+    const there = stay.act(player, { reach: REACH, boxes: false });
     scenes.later(player, 1, () => {
+      if (!there()) return;
       player.sendMessage("You smack the villager over the head and render them unconscious.");
       npc.forceChat("Zzzzzz");
       player.getSkillManager().addExperiences(core.Skill.THIEVING, THIEVING_XP);

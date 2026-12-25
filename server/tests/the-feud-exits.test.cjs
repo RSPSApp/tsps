@@ -350,7 +350,187 @@ test("a window over the urchin's pause: he says no more, and it stays", async ()
   });
 });
 
+/**
+ * The acts of some ticks: how each starts, how long until it is over, and what the control run changes. `ends`: the ways aside
+ * that end it, beside a logout; under every other it goes on to its end (a held player can't step). `boxes`: another box or
+ * window ends it, too.
+ */
 const clickLoc = (f, id, x, y) => h.dispatch(f, { type: "object_option", id, x, y, clickType: 1 });
 const useOnLoc = (f, itemId, id, x, y) => h.dispatch(f, { type: "item_on_object", itemId, objectId: id, x, y, widgetId: 149 << 16,
   slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId) });
 const until = (f, done, most = 25) => { for (let i = 0; i < most && !done(); i++) h.tick(f); };
+const ACTS = {
+  "hiding behind the cactus": { ticks: 4, boxes: true, ends: ["a step"], stage: 13, at: [3364, 2966, 0], async start(f) {
+    wear(f, "HANDS_SLOT", GLOVES);
+    wear(f, "HEAD_SLOT", DISGUISE);
+    await clickLoc(f, 6277, 3363, 2967);
+    until(f, () => f.player.getMovementQueue().size() === 0, 6);
+  }, done: (f) => h.stage(f) === 14 },
+  "the safe opening": { ticks: 9, ends: ["a step", "Escape"], stage: 14, set: { mayorsDoor: 1 }, at: [3374, 2975, 1], async start(f) {
+    await clickLoc(f, 6276, 3374, 2974);
+    until(f, () => h.shown(f));
+    await h.continueLine(f);
+    until(f, () => f.player.getInterfaceId() === 330);
+    for (const digit of [1, 1, 2, 3, 5, 8]) { await send(f, widget(330, digit + 2)); if (digit !== 8) h.ticks(f, 3); }
+  }, done: (f) => f.player.getInventory().getAmount(JEWELS) === 1 },
+  "a pocket picked": { ticks: 3, stage: 6, start: (f) => clickNpc(f, VILLAGER, 3), done: (f) => h.stage(f) === 7 },
+  "a villager knocked out": { ticks: 1, stage: 10, at: FIELD, start: (f) => knockOut(f), done: (f) => h.stage(f) === 11 },
+  "the pocket of one knocked out": { ticks: 3, stage: 10, at: FIELD, async start(f) {
+    const villager = await knockOut(f);
+    until(f, () => h.stage(f) === 11, 4);
+    await f.connection.dispatch([{ type: "npc_option", index: villager.getIndex(), clickType: 3 }]);
+    h.tick(f);
+  }, done: (f) => h.stage(f) === 12 },
+  "the keys in the villa's door": { ticks: 1, boxes: true, ends: ["a step"], stage: 14, items: [4589], at: [3369, 2970, 0], async start(f) {
+    await useOnLoc(f, 4589, 6240, 3370, 2970);
+    until(f, () => state(f).fields.mayorsDoor === 1, 4);
+    assert.deepEqual([state(f).fields.mayorsDoor, at(f).getX()], [1, 3370], "unlocked, and still outside");
+  }, done: (f) => state(f).fields.mayorsDoor === 1 && at(f).getX() >= 3371 && at(f).getX() <= 3373 && at(f).getY() === 2970 },
+  "a pocket caught": { ticks: 5, stage: 7, start: (f) => clickNpc(f, VILLAGER, 3), done: (f) => f.player.getTimers().has(h.core.TimerKey.STUN) },
+  "charming a snake": { ticks: 13, boxes: true, ends: ["a step"], stage: 17, at: FIELD, items: [CHARM, BASKET], async start(f) {
+    h.tick(f);
+    const snake = h.spawn(f, SNAKE, [FIELD[0] + 1, FIELD[1], 0]);
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: snake.getIndex(), itemId: CHARM, widgetId: 149 << 16,
+      slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === CHARM) });
+    until(f, () => f.animations.some(({ id }) => id === 1878));
+  }, done: (f) => f.player.getInventory().getAmount(BASKET_FULL) === 1 },
+};
+async function knockOut(f) {
+  wear(f, "WEAPON_SLOT", BLACKJACK);
+  const villager = h.spawn(f, VILLAGER, [FIELD[0] + 1, FIELD[1], 0]);
+  await f.connection.dispatch([{ type: "npc_option", index: villager.getIndex(), clickType: 5 }]);
+  h.tick(f);
+  assert.ok(f.animations.some(({ id }) => id === 401), "swung");
+  return villager;
+}
+async function clickNpc(f, id, clickType) {
+  const npc = h.spawn(f, id, [TOWN[0] + 1, TOWN[1], 0]);
+  await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+  h.ticks(f, 1);
+}
+const started = (t, act, first) => lucky(async () => {
+  if (act.dice) rigged = () => act.dice;
+  const f = actor(t, act);
+  await first?.(f);
+  await act.start(f);
+  return f;
+});
+const held = (f) => f.player.getMovementQueue().isMovementBlocked();
+
+for (const [name, act] of Object.entries(ACTS)) {
+  test(`${name}: broken off on any tick, nothing comes of it`, async () => {
+    for (const [how, first] of [["on the spot"], ...Object.entries(BOXES)]) await each(async (t) => {
+      const f = await started(t, act, first);
+      const from = f.tick;
+      const play = () => until(f, () => act.done(f), act.ticks + 4);
+      if (name === "charming a snake") await lucky(play); // judged at the end of the tune
+      else play();
+      if (!first) assert.equal(f.tick - from, act.ticks, "and when it should");
+      assert.ok(act.done(f), `played ${how}${first ? " open before it" : ""}, it ends as it should`);
+    });
+    for (const [how, aside] of Object.entries(ASIDE)) {
+      for (let on = 0; on < act.ticks; on++) await each(async (t) => {
+        const f = await started(t, act);
+        await lucky(() => h.ticks(f, on));
+        const where = `${how} on tick ${on}`;
+        assert.equal(act.done(f), false, `${where}: not over yet`);
+        const was = state(f), carried = pack(f), ends = how === "a logout" || Boolean(act.ends?.includes(how));
+        const step = [at(f).getX(), at(f).getY() - 1];
+        await aside(f);
+        await lucky(() => h.ticks(f, act.ticks + 6));
+        assert.equal(act.done(f), !ends, `${where}: ${ends ? "it ends" : "it goes on"}`);
+        if (ends) assert.deepEqual([state(f), pack(f)], [was, carried], where);
+        if (name === "a snake that won't be charmed" && how === "a step") assert.deepEqual([at(f).getX(), at(f).getY()], step, `${where}: where they walked`);
+        assert.equal(held(f), false, `${where}: free to walk`);
+      });
+    }
+    for (const [how, leave] of [...Object.entries(AWAY), ...(act.boxes ? [...Object.entries(BOXES), ...Object.entries(WINDOWS)] : [])]) {
+      for (let on = 0; on < act.ticks; on++) {
+        await each(async (t) => {
+          const f = await started(t, act);
+          await lucky(() => h.ticks(f, on));
+          const where = `${how} on tick ${on}`;
+          assert.equal(act.done(f), false, `${where}: not over yet`);
+          const was = state(f), carried = pack(f);
+          const stays = how in WINDOWS ? openWindow(f, how) : null;
+          if (!stays) await leave(f);
+          const other = how in BOXES ? box(f) : null;
+          await lucky(() => h.ticks(f, act.ticks + 6));
+          // A held player, and one with a window open, can't teleport: the act goes on.
+          if (/teleport|tablet/.test(how) && at(f).isWithinDistance(new h.core.Location(...act.at ?? TOWN), 5)) return void assert.equal(act.done(f), true, where);
+          assert.equal(act.done(f), false, where);
+          const dead = how === "a death";
+          assert.deepEqual({ ...state(f), floor: dead ? was.floor : state(f).floor }, was, where);
+          if (!dead) assert.deepEqual(pack(f), carried, where);
+          if (stays) stays(where);
+          else if (other) assert.deepEqual(box(f), other, `${where}: the other box stays`);
+          else if (!dead) assert.equal(f.player.getInterfaceId(), -1, where);
+          if (!dead) assert.equal(held(f), false, `${where}: free to walk`);
+        });
+      }
+    }
+  });
+}
+
+/** The safe under a window that doesn't take its place. */
+const under = (how) => (WINDOW_OF[how]?.endsWith(`on ${MAIN_MODAL}`) ? [] : [`330 on ${MAIN_MODAL}`]);
+
+test("a seventh turn of the dial under any other box or window: it stays, and the dial starts again", async () => {
+  for (const [how, open] of Object.entries({ ...BOXES, ...WINDOWS })) await each(async (t) => {
+    const act = ACTS["the safe opening"], f = actor(t, act);
+    await clickLoc(f, 6276, 3374, 2974);
+    until(f, () => h.shown(f));
+    await h.continueLine(f);
+    until(f, () => f.player.getInterfaceId() === 330);
+    for (const digit of [1, 1, 2, 3, 5, 7]) { await send(f, widget(330, digit + 2)); h.ticks(f, 3); }
+    const stays = how in WINDOWS ? openWindow(f, how, under(how)) : await open(f);
+    const other = box(f);
+    // The bank takes the safe's place: nothing of the safe is there to click.
+    await send(f, widget(330, 3));
+    h.ticks(f, 2);
+    if (how in WINDOWS) stays(how);
+    else assert.deepEqual([box(f), f.player.getInterfaceId()], [other, 330], how);
+    assert.equal(f.said.some(({ text }) => text.startsWith("A rather loud clank")), false, how);
+    assert.equal(f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === VARBIT.SAFE_DIGIT).at(-1).args[1], 0, how);
+    if (how in WINDOWS) stays(how);
+  });
+});
+
+/** These go on under another box or window, or, the safe, stay shut: it must stay as it was opened. */
+for (const [name, act] of Object.entries(ACTS).filter(([, { boxes }]) => !boxes)) {
+  test(`${name}: another box or window opened on any tick stays`, async () => {
+    for (const how of Object.keys(WINDOWS)) for (let on = 0; on < act.ticks; on++) await each(async (t) => {
+      const f = await started(t, act), safe = name === "the safe opening";
+      h.ticks(f, on);
+      assert.equal(act.done(f), false, `${how} on tick ${on}: not over yet`);
+      const stays = openWindow(f, how, safe ? under(how) : []);
+      h.ticks(f, act.ticks + 6);
+      stays(`${how} on tick ${on}`);
+      if (safe) assert.deepEqual([act.done(f), h.stage(f)], [false, 14], `${how} on tick ${on}: no jewels`);
+    });
+    for (const [how, open] of Object.entries(BOXES)) {
+      for (let on = 0; on < act.ticks; on++) {
+        await each(async (t) => {
+          const f = await started(t, act);
+          h.ticks(f, on);
+          assert.equal(act.done(f), false, `${how} on tick ${on}: not over yet`);
+          await open(f);
+          const other = box(f);
+          h.ticks(f, act.ticks + 6);
+          assert.deepEqual(box(f), other, `${how} on tick ${on}`);
+          if (name !== "the safe opening") return;
+          assert.deepEqual([act.done(f), f.player.getInterfaceId()], [false, 330], "the safe stays shut");
+        });
+        if (name === "the safe opening" && on < 5) await each(async (t) => {
+          const f = await started(t, act);
+          h.ticks(f, on);
+          await open(f);
+          h.ticks(f, 6 - on); // up as the safe would open, gone before it would be emptied
+          await h.continueLine(f);
+          h.ticks(f, act.ticks + 6);
+          assert.equal(act.done(f), false, `${how} on tick ${on}, closed again`);
+        });
+      }
+    }
+  });
+}

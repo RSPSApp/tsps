@@ -17,7 +17,7 @@ const POISONED_TICKS = 4; // t4488 to t4492
 /** The Wiki's chart (from Jagex): by Agility level, 100/230 out of 256. */
 const CHARM_CHART = [100, 230];
 
-module.exports = function createPoison(api, ids, state, script, scenes) {
+module.exports = function createPoison(api, ids, state, script, scenes, stay) {
   const { core } = api;
   const { ITEM, LOC, NPC, SEQ, SOUND, SPOTANIM, JINGLE } = ids;
   let random = Math.random;
@@ -88,9 +88,9 @@ module.exports = function createPoison(api, ids, state, script, scenes) {
     npc.performGraphic(new core.Graphic(SPOTANIM.CHARM, 0, 1));
     animate(npc, SEQ.SNAKE_CHARMED);
     player.getPacketSender().sendJingle(JINGLE.CHARM);
-    const started = player.getLocation().clone();
+    const there = stay.act(player);
     // On the snake, not the player: it is let go whatever becomes of its charmer.
-    core.TaskManager.submit(new core.CountdownTask(npc, CHARMED_TICKS, () => endCharm(player, npc, started)));
+    core.TaskManager.submit(new core.CountdownTask(npc, CHARMED_TICKS, () => endCharm(player, npc, there)));
   }
 
   function release(npc) {
@@ -98,9 +98,14 @@ module.exports = function createPoison(api, ids, state, script, scenes) {
     npc.getMovementQueue().setBlockMovement(false);
   }
 
-  function endCharm(player, npc, started) {
-    const stayed = player.isRegistered() && player.getHitpoints() > 0 && player.getLocation().equals(started);
-    if (!npc.isRegistered() || !stayed) return release(npc);
+  /** Its charmer has gone, or is busy with something else: the snake is itself again. */
+  function leave(npc) {
+    release(npc);
+    if (npc.isRegistered()) animate(npc, -1);
+  }
+
+  function endCharm(player, npc, there) {
+    if (!npc.isRegistered() || !there()) return leave(npc);
     if (!carries(player, ITEM.BASKET)) return escape(player, npc, "You have nowhere to put the snake.");
     const [low, high] = CHARM_CHART;
     const level = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
@@ -110,7 +115,7 @@ module.exports = function createPoison(api, ids, state, script, scenes) {
     animate(npc, SEQ.SNAKE_CAUGHT);
     core.TaskManager.submit(new core.CountdownTask(npc, CAUGHT_TICKS - CHARMED_TICKS, () => {
       release(npc);
-      if (!player.isRegistered() || !npc.isRegistered() || !carries(player, ITEM.BASKET)) return;
+      if (!npc.isRegistered() || !there() || !carries(player, ITEM.BASKET)) return leave(npc);
       animate(player, SEQ.SCOOP);
       player.getInventory().deleteNumber(ITEM.BASKET, 1);
       player.getInventory().adds(ITEM.BASKET_FULL, 1);
@@ -159,7 +164,9 @@ module.exports = function createPoison(api, ids, state, script, scenes) {
     state.advance(player, STAGE.POISON_MADE, STAGE.POISONED);
     player.getInventory().deleteNumber(ITEM.POISON, 1);
     giveReward(player, ITEM.VIAL, 1);
+    const there = stay.act(player, { reach: 3, boxes: false });
     scenes.later(player, POISONED_TICKS, () => {
+      if (!there()) return;
       player.sendMessage("You poison the drink.");
       packets.sendObjectAnimation(object, new core.Animation(SEQ.TABLE_POURED));
     });

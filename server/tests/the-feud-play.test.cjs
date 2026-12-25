@@ -268,7 +268,6 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.equal(f.stage(), 14);
   f.useOn(I.KEYS, 6240, 3370, 2970);
   assert.equal(f.attr("mayors-door"), 1);
-  f.player.getMovementQueue().reset(); // this test's player never walks: a step still waiting would keep the safe shut
   f.operate(6275, 3367, 2966, 0, "Search");
   await f.talkOn();
   assert.equal(f.carried(I.NOTE_2), 1);
@@ -277,7 +276,6 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.equal(f.carried(I.NOTE), 1);
   f.operate(6276, 3374, 2974, 1, "Search");
   await f.talkOn();
-  f.turn(1);
   assert.equal(f.player.getInterfaceId(), 330);
   for (const digit of [1, 1, 2, 3, 5, 8]) { f.press(330, digit + 2); f.turn(1); f.press(330, digit + 2); f.turn(2); } // the second is too soon
   assert.equal(f.varbits.get(varb().SAFE_DIGIT), 6);

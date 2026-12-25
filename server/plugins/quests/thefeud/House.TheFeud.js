@@ -150,9 +150,9 @@ module.exports = function createHouse(api, ids, state, script, scenes, stay) {
     event.handled = true;
     boxes(event.player,
       statement("On the wall hangs a rather nondescript picture. On closer inspection you notice that it's covering something: a safe."),
-      run((player) => { // the box closes the main interface with itself
-        const there = stay.act(player, { boxes: false });
-        scenes.later(player, 1, () => { if (there() && !player.getPacketSender().hasModalInterface()) openSafe(player); });
+      S.wait((player) => { // as the box closes (rsprox.com 32902c15, t31447), which ends the talk
+        player.getDialogueManager().reset();
+        openSafe(player);
       }));
   }
 

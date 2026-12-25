@@ -191,3 +191,14 @@ test("behind the cactus: the words as the player gets there, the box a tick on (
   h.tick(f);
   assert.deepEqual([h.shown(f)?.text, h.stage(f)], ["The coast is clear, nobody's home.", 14]);
 });
+
+test("the safe opens as the box about the picture closes (R1 t31447; R2 t267)", async (t) => {
+  const f = actor(t, { stage: 14, set: { mayorsDoor: 1 }, at: [3374, 2975, 1] });
+  await f.connection.dispatch([{ type: "object_option", id: 6276, x: 3374, y: 2974, clickType: 1 }]);
+  assert.ok(until(f, () => h.shown(f)));
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  f.connection.processTurnPackets();
+  assert.deepEqual([f.player.getInterfaceId(), f.player.getPacketSender().getChatboxGroupId()], [330, -1]);
+  h.ticks(f, 3);
+  assert.equal(f.player.getInterfaceId(), 330);
+});

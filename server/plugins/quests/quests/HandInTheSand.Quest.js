@@ -1798,6 +1798,8 @@ module.exports = function registerHandInTheSandQuest(api) {
       { skillId: Skill.THIEVING.getIndex(), amount: 1000, label: "Thieving" },
     ],
     scrollItemId: ItemIdentifiers.SANDY_HAND,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     // t9032: the scroll's lines after the experience, as live words them.
     otherRewards: [
       "Wizards' Guild Rune",

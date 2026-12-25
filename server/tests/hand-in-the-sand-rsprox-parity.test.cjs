@@ -330,3 +330,19 @@ test("a lens made after the quest takes varbit 1532 from 6 back to 4, as on rspr
     assert.deepEqual([f.player.getAttribute(T.SERUM), f.player.getPacketSender().getVarbit(1532)], [left, left], `${stage}, ${serum}`);
   });
 });
+
+// --- The reward scroll (t9032) ---
+
+test("the reward scroll shows the sandy hand at zoom 400, at (78,128)", async (t) => {
+  const f = await open(t, TALKS["the head"], { begin: false }), sender = f.player.getPacketSender(), sent = [];
+  for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(sender))) {
+    if (!/^send(InterfaceModel|ItemOnInterfaces|InterfaceItem|InterfacePosition|.*Position|.*Object)$/.test(name)) continue;
+    const real = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push([name, ...args]); return real(...args); };
+  }
+  await h.clickObject(f, BELL, BELL_AT);
+  await play(f);
+  assert.equal(h.stage(f), 160);
+  assert.ok(sent.some((row) => row.includes(I.SANDY_HAND) && row.includes(400)), JSON.stringify(sent));
+  assert.ok(sent.some((row) => row.includes(78) && row.includes(128)), JSON.stringify(sent));
+});

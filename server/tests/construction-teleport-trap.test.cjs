@@ -274,7 +274,7 @@ test("two equal oubliettes: the later in the grid when it is the last built", (t
   assert.deepEqual(failInto(t, (house, room) => { house.placeRoom(EARLY, room); house.placeRoom(LATE, room); }), LATE);
 });
 
-test("moving, rotating and furnishing an oubliette doesn't make it the last built", (t) => {
+test("moving and rotating an oubliette doesn't make it the last built", (t) => {
   const moved = { plane: 0, x: 6, y: 6 };
   assert.deepEqual(failInto(t, (house, room) => {
     house.placeRoom(LATE, room);

@@ -131,7 +131,7 @@ function shown(f) {
   if (menu) return { who: "menu", text: menu.options.join(" | "), title: menu.title };
   const current = f.player.getDialogueManager().getCurrent?.();
   if (!current || typeof current.getText !== "function") return null;
-  return { who: current.constructor.name, text: current.getText(), npcId: current.getNpcId?.() };
+  return { who: current.constructor.name, text: current.getText().replace(/(\s|<br>)+/g, " "), npcId: current.getNpcId?.() };
 }
 
 async function talk(f, npc) {

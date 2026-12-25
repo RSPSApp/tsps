@@ -11,9 +11,21 @@
  * `holdAll`), whose events share `playing` and `startedOn`.
  */
 const { died } = require("../../world/Landing");
+const RECORDED = require("./data/chatheads.json");
 
 const PAGE = "Recruitment Drive";
 const EVENTS = ["line", "menu", "choice", "hook", "action", "condition"].map((name) => `npc-dialogue:${name}`);
+
+/** A line's words without its breaks, as the transcript has it. */
+const plain = (text) => String(text).replace(/(\s|<br>)+/g, " ").trim();
+/** The recorded lines, by speaker and plain words: { text (with live's breaks), head }. */
+const LINES = Object.fromEntries(["player", "npc"].map((speaker) => [speaker,
+  new Map(Object.entries(RECORDED[speaker]).map(([text, head]) => [plain(text), { text, head }]))]));
+
+/** The line as live sends it; one no recording shows keeps its words, the default head and the chatbox's own breaks. */
+function recorded(speaker, text) {
+  return LINES[speaker].get(plain(text)) ?? { text, head: undefined };
+}
 
 module.exports = function createTalks(api) {
   const { ActionDialogue, CountdownTask, DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, TaskManager } = api.core;
@@ -121,8 +133,9 @@ module.exports = function createTalks(api) {
 
   function entryDialogue(player, entry, index) {
     if (entry.statement !== undefined) return new StatementDialogue(index, named(player, entry.statement));
-    if (entry.player !== undefined) return new PlayerDialogue(index, named(player, entry.player));
-    return new NpcDialogue(index, entry.npc, named(player, entry.text));
+    const { text, head } = entry.player !== undefined ? recorded("player", entry.player) : recorded("npc", entry.text);
+    if (entry.player !== undefined) return new PlayerDialogue(index, named(player, text), head);
+    return new NpcDialogue(index, entry.npc, named(player, text), undefined, head);
   }
 
   /**
@@ -272,6 +285,18 @@ module.exports = function createTalks(api) {
     drop(event.player, transcriptOf(event));
   }
 
+  /** The transcripts' lines with live's breaks and heads. */
+  function animate(event) {
+    if (event.playing?.page !== PAGE || !event.step) return;
+    const { step } = event, words = step.player ?? step.npc ?? step.text;
+    // Another quest's handler may have filled in the player's name already (A Kingdom Divided's does, on every page).
+    const same = plain(event.text) === plain(named(event.player, words));
+    const { text, head } = recorded(typeof step.player === "string" ? "player" : "npc", same ? words : event.text);
+    if (head === undefined) return;
+    event.expression = head;
+    event.boxes = [text];
+  }
+
   /** A line's event comes a few lines early, so its check waits until the line shows and again until it is continued. */
   function guard(event, name) {
     if (!event.player) return;
@@ -303,6 +328,7 @@ module.exports = function createTalks(api) {
     },
     /** Registered once, after the quest's own. */
     holdAll() {
+      api.onCustomEvent("npc-dialogue:line", animate);
       for (const name of EVENTS) api.onCustomEvent(name, (event) => guard(event, name));
       api.onInterfaceActionClick(beforeContinue);
     },

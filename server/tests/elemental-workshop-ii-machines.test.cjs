@@ -32,6 +32,18 @@ for (const [name, loc, at, bits, table, held = Math.max(...Object.keys(table))] 
   });
 }
 
+test("the cart lever: the cart off a tick after the pull, with twelve rounds of its rumble, and the player free (t1123-1124)", async (t) => {
+  const f = await e.below(t, { bits: READY });
+  e.stand(f, 1956, 5152);
+  f.log.length = 0;
+  await e.click(f, ...CART);
+  const start = e.until(f, "anim 4909", 10);
+  assert.equal(start - e.lastStep(f), 2);
+  assert.deepEqual(shown(f, start), [...pull(1953, 5151), "busy=1"].sort());
+  e.tick(f);
+  assert.deepEqual(shown(f, start + 1), ["busy=0", "jig_pos=1", "sound 3167 loops 12"]);
+});
+
 test("every lever waits two ticks after the last step, busy from the pull; the corkscrew and the valves go at once", async (t) => {
   for (const [name, loc, at, bits, table, held = Math.max(...Object.keys(table))] of MACHINES) {
     const f = await e.below(t, { bits });

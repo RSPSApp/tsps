@@ -210,11 +210,11 @@ const MACHINES = [
     0: swing, 1: [`loc_anim ${DOOR} shape 10: 4876`, "sound 70", "sound 3185 delay 5"], 3: ["water_door=3", `loc ${DOOR}: 18654`],
   }],
   ["the water in, over the hot bar (t1184-1188)", INLET, [1949, 5160], { ...READY, water_door: 3, jig_pos: 2, jig_state: 6 }, {
-    0: ["valve_1=1", "water_level=1", `loc ${TANK}: 18660`, "sound 3185"], 1: [`loc_anim ${TANK} shape 10: 4902`, "sound 3183"],
+    0: ["valve_1=1", "water_level=1", `loc ${TANK}: 18660`, "sound 3185"], 1: [`loc_anim ${TANK} shape 10: 4902`, "sound 3183 loops 2"],
     4: [OPENED, "water_door=6", `loc ${TANK}: 18661`, `loc ${DOOR}: 18657`, "sound 3168"],
   }],
   ["the water out (t1207-1210)", DRAIN, [1957, 5160], { ...READY, water_door: 6, jig_pos: 2, jig_state: 6, valve_1: 1, water_level: 1 }, {
-    0: ["valve_2=1", `loc_anim ${TANK} shape 10: 4903`, "sound 3183", "sound 3185"], 3: [OPENED, `loc ${TANK}: 18660`],
+    0: ["valve_2=1", `loc_anim ${TANK} shape 10: 4903`, "sound 3183 loops 2", "sound 3185"], 3: [OPENED, `loc ${TANK}: 18660`],
   }],
   ["the fan on, drying the bar (t1272-1273)", FAN, [1958, 5154], { ...READY, jig_pos: 3, jig_state: 4 }, {
     0: pull(1959, 5154),

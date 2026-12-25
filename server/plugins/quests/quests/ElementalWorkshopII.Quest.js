@@ -193,6 +193,8 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     press: 3180, doorOpen: 71, doorClose: 70, valve: 3185, waterFlow: 3183, coolBar: 3168, screw: 3182, rack: 3184,
     placeBar: 3177, mindControl: 3176, zap: 3173, anvil: 2721,
   };
+  const CART_LOOPS = 12; // the cart's rumble (rsprox.com a1475de8 t1124, t1145, t1262, t1291; f0b763e5 t1346, t1377, t1507, t1542)
+  const WATER_LOOPS = 2; // rsprox.com a1475de8 t1185, t1207; f0b763e5 t1426, t1439
   const CHAIR_SPOTANIM = 807;
   const PRIME_TIME = 202; // music track
 
@@ -255,7 +257,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   const stage = (player) => quest.getStage(player);
   const has = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-  const sound = (player, id, delay = 0) => player.getPacketSender().sendSound(id, 1, delay);
+  const sound = (player, id, delay = 0, loops = 1) => player.getPacketSender().sendSoundEffect(id, loops, delay, 1);
   const animate = (mob, id) => mob.performAnimation(new Animation(id));
 
   function varbitDef(id) {
@@ -846,7 +848,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const start = STOP_INDEX[from];
     const end = STOP_INDEX[to] === 0 ? CART_PATH.length : STOP_INDEX[to];
     setMachine(player, VARBIT.JIG_POS, to);
-    sound(player, SOUND.cartLoop);
+    sound(player, SOUND.cartLoop, 0, CART_LOOPS);
     const step = (n) => {
       const [x, y] = CART_PATH[(start + n) % CART_PATH.length];
       // Live moves it with a plain teleport (jump flag clear), which clients walk the cart over.
@@ -1107,7 +1109,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   function startFilling(player) {
     locAnim(player, TANK_TILE, TANK_IDS, ANIM.tankFill);
-    sound(player, SOUND.waterFlow);
+    sound(player, SOUND.waterFlow, 0, WATER_LOOPS);
   }
 
   /** Valves (ticks 878-910, 1164-1179): open/close lines, the tank's water and the cooling. */
@@ -1142,7 +1144,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     }
     if (opening) {
       if (flowing) locAnim(player, TANK_TILE, TANK_IDS, ANIM.tankEmpty);
-      sound(player, SOUND.waterFlow);
+      sound(player, SOUND.waterFlow, 0, WATER_LOOPS);
       work(player, busyAfter, [[3, () => { showTank(player); messageBox(player, openLine); }]]);
       return;
     }

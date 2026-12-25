@@ -25,7 +25,7 @@ module.exports = function registerSongOfTheElves(api) {
   const RESISTANCE_MEMBERS = "quest.song_of_the_elves.resistance-members";
   const RESISTANCE_BRIEFING = "quest.song_of_the_elves.resistance-briefing";
   const HEADQUARTERS_WARNING_HEARD = "song-of-the-elves:headquarters-warning-heard";
-  const HEADQUARTERS_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38;
+  const HEADQUARTERS_DOOR = 2036, HEADQUARTERS_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_38;
   const BATTLE_TRAPDOOR = ObjectIdentifiers.TRAPDOOR_95; // mourning_hideout_trap_door_battle
   const WEST_BATTLE_KILLS = "quest.song_of_the_elves.west-battle-kills";
   const KING_SCENE_PROGRESS = "song-of-the-elves:king-scene-progress";
@@ -3305,12 +3305,28 @@ module.exports = function registerSongOfTheElves(api) {
       spawnBattleWave(player, area, 1);
     };
   }
+  /**
+   * The headquarters in the battle (rsprox 911323 tick 2724): the front door is an invisible wall that is
+   * walked through, the back one a door without options. In the town both stay as they are, with Biohazard's mourner behind them.
+   */
+  const HEADQUARTERS_BATTLE_DOORS = [
+    { x: 2551, y: 3320, face: 1, id: 27122 }, // inviswall_active
+    { x: 2551, y: 3328, face: 3, id: 34932 }, // poordoor_noop. Ours: which door without options it is
+  ];
+  function openHeadquarters(area) {
+    for (const { x, y, face, id } of HEADQUARTERS_BATTLE_DOORS) {
+      const at = new Location(x, y, 0);
+      ObjectManager.deregister(new GameObject(HEADQUARTERS_DOOR, at, 0, face, area), true);
+      ObjectManager.register(new GameObject(id, at, 0, face, area), true);
+    }
+  }
   function startBattle(player, battle) {
     const existing = player.getAttribute(BATTLE_AREA);
     if (existing && existing.isDestroyed?.() !== true) return;
     const area = new ArdougneBattleArea(battle, player.getUsername?.());
     player.setAttribute(BATTLE_AREA, area);
     area.enter(player);
+    if (battle === "west") openHeadquarters(area);
     const wave = battle === "west" && Number(player.getAttribute(WEST_BATTLE_KILLS)) >= 10 ? 1 : 0;
     const start = battle === "west" ? (wave === 0 ? new Location(2547,3314,0) : new Location(2039,4637,0)) : new Location(2583,3287,0);
     player.moveTo(start);

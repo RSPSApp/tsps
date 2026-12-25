@@ -224,7 +224,8 @@ test("a melee Vanguard lured far away stands up on its spot all the same, and ne
       if (!reached.has(next.toString()) && raid.roomAt(next) === room && RegionManager.canMovestart(tile, next, 1, 1, raid.map)) reached.set(next.toString(), next);
     }
     const wrong = [];
-    for (let shuffles = 0; shuffles < 10; shuffles++) {
+    // Which spot comes next is chance. In version 1 about one walk in four takes longer than 13 ticks: on until one has.
+    for (let shuffles = 0; shuffles < 10 || (variant === 1 && latest <= 13 && shuffles < 80); shuffles++) {
       // As far from the melee one's spots as the room goes, it after them; they shuffle when it is there or has had the time.
       const away = (tile) => Math.min(...room.spots.map((spot) => spot.getDistance(tile)));
       const far = [...reached.values()].sort((a, b) => away(b) - away(a)).slice(0, 12);

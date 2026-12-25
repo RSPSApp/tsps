@@ -3,6 +3,7 @@
 // The temple's dark room as rsprox.com 545344dee44043a1aa9cb3153306871d (4012-4057, a lit candle carried) and
 // 7471478c65284343bc2a59e9b52ddf2f (4960-5027, no light) show it: real clicks, every plugin.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 
@@ -13,6 +14,8 @@ let I;
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3114, 9308]], { definitions: true });
   I = h.core.ItemIdentifiers;
 });

@@ -3,6 +3,7 @@
 // The temple's pedestal, braziers, fountain and rubble are the cache's own multilocs: each player sees their own
 // progress on them (rsprox.com 545344dee44043a1aa9cb3153306871d, ticks 3895-4057 and 4198).
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 
@@ -12,6 +13,8 @@ const PEDESTAL_VARBIT = 1575;
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3104, 9312], [3114, 9306], [3091, 9307], [3108, 9295]]);
 });
 after(() => h.teardown());

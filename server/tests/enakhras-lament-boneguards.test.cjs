@@ -3,6 +3,7 @@
 // Enakhra's Lament's spell puzzles and boneguards as rsprox.com 545344dee44043a1aa9cb3153306871d (3971-4278) and
 // 7471478c65284343bc2a59e9b52ddf2f (4949-5372) show them. Real packets, the world's own NPC rows, every plugin.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 const temple = require('./enakhras-lament-temple.cjs');
@@ -14,6 +15,8 @@ const NORTH_OF_GUARD = [3104, 9314, 2], BY_BIG_ONE = [3103, 9296, 1];
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3104, 9312], [3115, 9320], [3091, 9307], [3104, 9292]], { definitions: true });
   temple.spawnTemple();
 });

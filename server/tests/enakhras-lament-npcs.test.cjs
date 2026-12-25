@@ -3,6 +3,7 @@
 // Who stands where in Enakhra's temple, as public recordings on normal worlds show them
 // (docs/quests/enakhras-lament/README.md lists them). The world's own spawn rows, every plugin.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 const temple = require('./enakhras-lament-temple.cjs');
@@ -15,6 +16,8 @@ const LAZIMS = [[LAZIM, 3191, 2926, 0], [LAZIM, 3127, 9325, 0], [LAZIM, 3102, 93
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3104, 9312], [3128, 9326], [3191, 2925]], { definitions: true });
   temple.spawnTemple();
 });

@@ -3,6 +3,7 @@
 // The chat heads of Enakhra's Lament's talks as the public recordings show them
 // (docs/quests/enakhras-lament/README.md lists them). Real packets, every plugin, the real transcripts.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
@@ -18,6 +19,8 @@ const [KG1, KG2, KG5, KG10] = [6971, 6973, 6975, 6977];
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3190, 2925], [3104, 9312], [3127, 9324], [3091, 9322]], { definitions: true });
   temple.spawnTemple();
 });

@@ -4,6 +4,7 @@
 // by spell or tablet, or dying, and then the line continued or the option picked. Nothing may follow: no stage, no item
 // given or taken, no scene, no further line. The clicks that close a chat are tried the same way. Real packets, every plugin.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const { h, LUMBRIDGE, VARROCK, CLICKS, TELEPORTS, where, near, send, equip, moveTo, die, logout, each } = require('./helpers/enakhras-lament-exits.cjs');
 const temple = require('./enakhras-lament-temple.cjs');
@@ -19,6 +20,8 @@ let I;
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3190, 2925], [3128, 9326], [3079, 9335], [3079, 9297], [3128, 9287], [3104, 9312], [3104, 9292], [3090, 9307], LUMBRIDGE, VARROCK], { definitions: true });
   temple.spawnTemple();
   I = h.core.ItemIdentifiers;

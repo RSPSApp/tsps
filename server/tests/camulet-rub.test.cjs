@@ -7,6 +7,7 @@
 // native inventory resolver's Rub option and a 1-based subOpId, as the packet delivers it.
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
@@ -18,6 +19,8 @@ const { ItemActionPacketListener } = require('../dist/net/packet/impl/ItemAction
 
 let core, next = 2800;
 before(async () => {
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins')); core = PM.getCoreApi();
   PM.emitServerStartup({});

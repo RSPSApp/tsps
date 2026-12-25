@@ -4,6 +4,7 @@
 // in the pack, the bank, on the ground or in their gravestone. Ours, no public recording shows it. Real drops, a real
 // death, real talks, every plugin.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const { h, LUMBRIDGE, send, moveTo, die, each } = require('./helpers/enakhras-lament-exits.cjs');
 const temple = require('./enakhras-lament-temple.cjs');
@@ -16,6 +17,8 @@ let I;
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3190, 2925], [3128, 9326], [3104, 9312], [3104, 9292], LUMBRIDGE], { definitions: true });
   temple.spawnTemple();
   I = h.core.ItemIdentifiers;

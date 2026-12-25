@@ -2,6 +2,7 @@
 //
 // Lazim after Enakhra's Lament, as rsprox.net 3021 shows him (rev 231, 3693-5713). Real packets, every plugin.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 const temple = require('./enakhras-lament-temple.cjs');
@@ -11,6 +12,8 @@ const AGAIN = { 'quest.enakhras_lament.post-quest': 1 };
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3104, 9312]], { definitions: true });
   temple.spawnTemple();
 });

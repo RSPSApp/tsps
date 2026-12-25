@@ -3,6 +3,7 @@
 // Enakhra's Lament's fall, pedestal scene and last scene as public recordings on normal worlds play them
 // (docs/quests/enakhras-lament/README.md lists them). Real packets, every plugin, the real transcripts.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 const temple = require('./enakhras-lament-temple.cjs');
@@ -16,6 +17,8 @@ const HEAD_PLACED = 1 << 12, FREED = 1 << 29;
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3191, 2925], [3128, 9326], [3104, 9312], [3104, 9292]], { definitions: true });
   temple.spawnTemple();
 });

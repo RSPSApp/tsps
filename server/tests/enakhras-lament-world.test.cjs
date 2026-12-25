@@ -10,6 +10,7 @@
 // - the magic barrier is crossed on foot both ways and stays solid otherwise.
 // Run from server/: node --test tests/enakhras-lament-world.test.cjs
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 
@@ -21,6 +22,8 @@ const STATUE_TILE = [3189, 2925, 0];
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([
     [DOOR_X, DOOR_Y], [3190, 2925], [3148, 2937], [3194, 2925], [3189, 2888], [3146, 2908],
     [3124, 9329], [3087, 9333], [3120, 9289], [3081, 9306], [3104, 9312], [3104, 9319],

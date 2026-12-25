@@ -3,6 +3,7 @@
 // Handing Lazim the sandstone and splitting blocks, as rsprox.com 545344dee44043a1aa9cb3153306871d (2755-3325),
 // 7471478c65284343bc2a59e9b52ddf2f (3824-4086) and 83712eb7ebc848708a2dd6e982931bbd (930-1500) show them.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { before, after, test } = require('node:test');
 const h = require('./quest-capture-harness.cjs');
 
@@ -13,6 +14,8 @@ let I;
 
 before(async () => {
   h.key = 'enakhras_lament';
+  // The world's noticeboard save stays as it was.
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   await h.setup([[3190, 2925]], { definitions: true });
   I = h.core.ItemIdentifiers;
 });

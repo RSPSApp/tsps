@@ -11,6 +11,7 @@
 // prove handler contracts and the stage graph, not a live playthrough or the
 // visual Quest Helper overlay.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { test } = require('node:test');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
@@ -251,6 +252,7 @@ function setup() {
     sendConfig() { return sender; },
     sendJingle() { return sender; },
     getChatboxGroupId: () => -1,
+    withChatboxOwner: (owner, show) => show(),
     sendSound(id) { synths.push(id); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const inventoryApi = {
@@ -341,18 +343,20 @@ function setup() {
     isTeleportingReturn: () => false,
     isPlayer: () => true,
   };
-  const fire = (name, event = {}) => api.emitCustomEvent(name, { player, ...event });
+  /** What every event of a transcript's talk carries, one object of a tile for all of a talk's. */
+  const talk = (step = {}) => ({ player, step, startedOn: location, playing: { page: "Enakhra's Lament", variant: 'a variant' } });
+  const fire = (name, event = {}) => api.emitCustomEvent(name, { ...talk({ id: event.stepId }), ...event });
   const variant = (npcId) => hooks.variants.map((fn) => fn({ player, npcId })).find(Boolean) ?? null;
   const condition = (stepId, npcId, extra = {}) => hooks.conditions
     .map((fn) => fn({ player, npcId, stepId, ...extra }))
     .find((value) => value !== null && value !== undefined);
   const choice = (npcId, option, stepId) => fire('npc-dialogue:choice', { npcId, option, stepId });
   const line = (npcId, text) => {
-    const request = { player, npcId, text };
+    const request = { ...talk({ npc: text }), npcId, text };
     api.emitCustomEvent('npc-dialogue:line', request);
     request.after?.();
   };
-  const action = (stepId, npcId) => fire('npc-dialogue:action', { npcId, npc: { performAnimation() {}, performGraphic() {} }, stepId, handled: false });
+  const action = (stepId, npcId) => fire('npc-dialogue:action', { npcId, npc: { isRegistered: () => true, getLocation: () => location, getSize: () => 1, performAnimation() {}, performGraphic() {} }, stepId, handled: false });
   const itemOnItem = (usedItemId, usedWithItemId) => {
     for (const fn of hooks.itemOnItem) fn({ player, usedItemId, usedWithItemId });
   };
@@ -378,7 +382,7 @@ function setup() {
   /** Fits a sigil and continues its box. */
   const fitSigil = (objectId) => {
     const event = door(objectId);
-    const box = { player, stepId: 'EGt0Xb', kind: 'message', handled: false };
+    const box = { ...talk({ id: 'EGt0Xb' }), stepId: 'EGt0Xb', kind: 'message', handled: false };
     api.emitCustomEvent('npc-dialogue:action', box);
     box.after();
     return event;
@@ -419,7 +423,7 @@ function setup() {
   };
   return {
     player, quest, attrs, inventory, messages, xp, varbits, varbitWrites, hiddenMapCalls, spawned, removed, transcripts, hooks, startRequests,
-    fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb, fitSigil,
+    fire, talk, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb, fitSigil,
     line, namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
     api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks, areaObjects,
     logout() {
@@ -1394,7 +1398,7 @@ test('a carved head unlike the promised one reaches the Lazim mismatch branch, a
   h.quest.setStage(h.player, 8);
   h.choice(N.LAZIM, 'I think it should have your head.');
   h.inventory.set(I.GRANITE_5KG_, 1);
-  const pick = { player: h.player, npcId: N.LAZIM, option: 'The head of a camel' };
+  const pick = { ...h.talk(), npcId: N.LAZIM, option: 'The head of a camel' };
   h.api.emitCustomEvent('npc-dialogue:choice', pick);
   assert.equal(pick.end, true, "the option's emptied steps must not replace the player's line");
   assert.equal(conditionValue(h, '_TJLa8', N.LAZIM), true,

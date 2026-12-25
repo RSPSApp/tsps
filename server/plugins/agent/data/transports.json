@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "90836c03cd9f76a6e7d3c867c289558cb5c544f4128ff905404e79cc8b49a302"
+      "sha256": "ab115ed991a53e057bd47936552cae104b5dd3e0228500dec94c6785f5ff74de"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6774,7 +6774,19 @@
       [[1866,4640,0],[1861,4640,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2],
       [[1864,4640,0],[1869,4640,0],"Pass-through Light door",9788,null,null,null,"1158=1",null,2],
       [[1884,4639,0],[1886,4639,0],"Pass-through Light door",9787,null,null,null,"1157=1",null,2],
-      [[1886,4639,0],[1884,4639,0],"Pass-through Light door",9787,null,null,null,"1157=1",null,2]
+      [[1886,4639,0],[1884,4639,0],"Pass-through Light door",9787,null,null,null,"1157=1",null,2],
+      [[1905,4638,0],[1901,4638,1],"Climb-up Staircase",10015,null,null,null,null,null,1],
+      [[1901,4638,1],[1905,4638,0],"Climb-down Staircase",10016,null,null,null,null,null,1],
+      [[1886,4638,0],[1890,4638,1],"Climb-up Staircase",10015,null,null,null,null,null,1],
+      [[1890,4638,1],[1886,4638,0],"Climb-down Staircase",10016,null,null,null,null,null,1],
+      [[1890,4638,1],[1890,4634,2],"Climb-up Staircase",10015,null,null,null,null,null,1],
+      [[1890,4634,2],[1890,4638,1],"Climb-down Staircase",10016,null,null,null,null,null,1],
+      [[1890,4640,1],[1890,4644,2],"Climb-up Staircase",10015,null,null,null,null,null,1],
+      [[1890,4644,2],[1890,4640,1],"Climb-down Staircase",10016,null,null,null,null,null,1],
+      [[1896,4620,1],[1892,4620,2],"Climb-up Staircase",10017,null,null,null,null,null,1],
+      [[1892,4620,2],[1896,4620,1],"Climb-down Staircase",10018,null,null,null,null,null,1],
+      [[1896,4658,1],[1892,4658,2],"Climb-up Staircase",10017,null,null,null,null,null,1],
+      [[1892,4658,2],[1896,4658,1],"Climb-down Staircase",10018,null,null,null,null,null,1]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

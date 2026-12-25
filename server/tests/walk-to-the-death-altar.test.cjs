@@ -2,7 +2,7 @@
 //
 // Mourning's End Part II: from the crystal dispenser the way to the Death Altar is down the stairs, through the light door into the temple's
 // middle (9787, varbit 1157) and through the altar's own (9788, varbit 1158). The quest never opened the first, so nobody could walk there,
-// and the route data had neither.
+// and the route data had neither, nor any of the temple's stairs (10015-10018; their landings are those of plugins/objects/ClimbLinks.js).
 "use strict";
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
@@ -12,10 +12,10 @@ const QUEST = "Mourning's End Part II", DISPENSER = [1912, 4639, 1], MIDDLE = [1
 
 const walk = async (bot, [x, y, z]) => {
   const { result, why } = await bot.run(async (sdk) => {
-    const walked = await sdk.client.actions.walkTo(x, y, 0, { z, timeoutTicks: 300 });
+    const walked = await sdk.client.actions.walkTo(x, y, 0, { z, timeoutTicks: 700 });
     const me = sdk.client.read.getPlayer();
     return { walked, at: [me.x, me.y, me.z] };
-  }, { maxTicks: 340 });
+  }, { maxTicks: 760 });
   assert.ok(result, why);
   return result;
 };

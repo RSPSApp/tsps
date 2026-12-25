@@ -155,6 +155,7 @@ module.exports = function registerTheFeudQuest(api) {
     xpRewards: [{ skillId: core.Skill.THIEVING.getIndex(), amount: THIEVING_XP, label: "Thieving" }],
     scrollItemId: ITEM.OAK_BLACKJACK,
     scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     completionJingleId: ids.JINGLE.COMPLETE, // rsprox.com 32902c15, t33468
     otherRewards: ["An Oak Blackjack", "A Desert Disguise"],
     buildJournal: journal,

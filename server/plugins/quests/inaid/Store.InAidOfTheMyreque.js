@@ -69,7 +69,7 @@ module.exports = function attachStore(context) {
   const CRATE_TINDERBOXES = { varbit: VARBIT.CRATE_TINDERBOXES, needed: 3, ids: [TINDERBOX], one: "tinderbox", many: "tinderboxes", full: "tinderboxes" };
   const CRATE_AXES = { varbit: VARBIT.CRATE_AXES, needed: 10, ids: [BRONZE_AXE], one: "bronze axe", many: "bronze axes", full: "bronze axes" };
   const CRATE_SNAILS = { varbit: VARBIT.CRATE_FOOD, needed: 10, ids: SNAILS, one: "snail", many: "snails", full: "food", asked: "snails of any type" };
-  const CRATE_MACKEREL = { varbit: VARBIT.CRATE_FOOD, needed: 10, ids: MACKEREL, one: "mackerel", many: "mackerel", full: "food", asked: "raw mackerel" };
+  const CRATE_MACKEREL = { varbit: VARBIT.CRATE_FOOD, needed: 10, ids: MACKEREL, one: "mackerel", many: "mackerel", full: "food", asked: "mackerel" }; // f46dc501, 2bfb1300 t5498
   const FOOD_SNAILS = 1;
   const FOOD_MACKEREL = 2;
   /** Which food Aurel asked for (the Wiki: randomly snails or mackerel, rerolled until the crate is handed over). */
@@ -444,7 +444,9 @@ module.exports = function attachStore(context) {
     if (text === TEXT.agreed && npcId === AUREL && inRange(player, STAGE.CELLAR_CLEARED, STAGE.STORE_AGREED)) {
       request.before = () => state.advance(player, STAGE.STORE_AGREED);
     } else if (text === TEXT.stockLine && inRange(player, STAGE.WALL_FIXED, STAGE.STORE_STOCKED)) {
-      const asked = foodChoice(player) === FOOD_MACKEREL ? CRATE_MACKEREL.asked : CRATE_SNAILS.asked;
+      const mackerel = foodChoice(player) === FOOD_MACKEREL;
+      const asked = mackerel ? CRATE_MACKEREL.asked : CRATE_SNAILS.asked;
+      request.before = () => state.set(player, VARBIT.MACKEREL_ASKED, mackerel ? 1 : 0); // with the line (2bfb1300 t5498)
       request.text = text.replace("snails of any type/raw mackerel", asked);
     } else if (text === TEXT.stockAgain && inRange(player, STAGE.CRATE_GIVEN, STAGE.STORE_STOCKED)) {
       request.text = text.replace("[snails of any type/raw mackerel]", savedFood(player).asked);

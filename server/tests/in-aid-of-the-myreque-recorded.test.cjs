@@ -96,3 +96,19 @@ test("route 1: through Canifis, on its own ground, with two level 75 juvinates (
   for (const juvinate of own(f, 4442)) { juvinate.setHitpoints(0); juvinate.appendDeath(); }
   await until(f, () => h.shown(f)?.text === "You manage to slay the last of the vampyre juvinates and continue on your journey.", "won");
 });
+
+test("mackerel: Aurel's request names them as live does and notes the choice (2bfb1300 t5498)", async (t) => {
+  const asked = new Set();
+  for (let i = 0; i < 60 && asked.size < 2; i++) {
+    const f = actor(t, { stage: 160, at: [3516, 3241, 0] });
+    await talk(f, 4445);
+    await toMenu(f);
+    await h.choose(f, "What should I do now?");
+    for (let n = 0; n < 5 && !/^I need 3/.test(h.shown(f)?.text ?? ""); n++) await h.continueLine(f);
+    const { text } = h.shown(f), mackerel = text === "I need 3 tinderboxes, 10 mackerel and 10 bronze axes.";
+    assert.ok(mackerel || text === "I need 3 tinderboxes, 10 snails of any type and 10 bronze axes.", text);
+    assert.equal(varbit(f, VARBIT.MACKEREL_ASKED), mackerel ? 1 : 0);
+    asked.add(text);
+  }
+  assert.equal(asked.size, 2, "both foods are asked for");
+});

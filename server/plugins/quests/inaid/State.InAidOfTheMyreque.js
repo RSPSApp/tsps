@@ -69,6 +69,7 @@ const VARBIT = Object.freeze({
   PLAQUE_READ: 1973, // burgh_wall_plaque_read
   STORE_ROOF: 1974, // burgh_store_roof: multiloc 12751
   STORE_WALL: 1975, // burgh_store_wall: multiloc 12752
+  MACKEREL_ASKED: 1976, // 1 once Aurel has asked for mackerel rather than snails
   BANK_BOOTH: 1977, // burgh_bank_booth_open: multiloc 12759
   BANK_WALL: 1978, // burgh_bank_wall: multiloc 12760
   BANK_TELLER: 1979, // burgh_bank_teller: multinpcs 6214/6215

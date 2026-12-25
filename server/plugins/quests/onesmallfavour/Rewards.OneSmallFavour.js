@@ -123,14 +123,14 @@ module.exports = function attachRewards(api, osf) {
   // --------------------------------------------------------------------------
 
   function reward(player) {
-    if (state.getStage(player) !== STAGE.MAHOGANY) return;
-    take(player, ITEM.RED_MAHOGANY_LOG, 1);
+    if (state.getStage(player) !== STAGE.MAHOGANY || !take(player, ITEM.RED_MAHOGANY_LOG, 1)) return false;
     const lampsUsed = state.field(player, BIT.LAMPS_USED, 2);
     osf.quest.complete(player);
     // complete() writes the end state, and with it the "both lamps used" bits an end state implies; the finish is 280
     // (t8486) with no lamp used yet, and the lamps move it on (t8529).
     state.setStage(player, STAGE.REWARDED);
     state.setField(player, BIT.LAMPS_USED, 2, lampsUsed);
+    return true;
   }
 
   /** Lamps still owed: two, less those used and those owned (carried or banked). */

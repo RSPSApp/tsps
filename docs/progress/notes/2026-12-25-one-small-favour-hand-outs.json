@@ -1,0 +1,4 @@
+{
+  "item": "Quests/One Small Favour",
+  "note": "2026-12-25, branch fix/one-small-favour-rsprox-parity: the blunt axe, the herbal tincture, the weather report (given and handed in) and the sharpened axe change hands as their box is continued, with the stage, not as it shows (e7f12737 t527, t1375; c5626bac t909, t1014, t2315); an item gone before the box that takes it ends the talk with nothing changed (ours). Verified by server/tests/one-small-favour-rsprox-parity.test.cjs. Task statuses unchanged."
+}

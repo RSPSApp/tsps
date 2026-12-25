@@ -62,6 +62,64 @@ async function menuOf(f) {
   return h.shown(f)?.text.split("|") ?? [];
 }
 
+// ------------------------------------------------------------------ hand-outs come with the continue
+
+/** The box, what goes with its continue (item, how many before, how many after), and the stage before and after. */
+const HANDED = [
+  ["the forester, first", ["I need to talk to you about red mahogany.", "Okay, I'll take your axe to get it sharpened."], "The Jungle Forester hands you the blunt axe.", [5, 10], [[I.BLUNT_AXE, 0, 1]]],
+  ["the Apothecary, first", ["Talk about One Small Favour."], "The Apothecary shows you the herbal tincture.", [60, 62], [[I.TINCTURE, 0, 1]]],
+  ["Phantuwti, the vane fixed", ["I've fixed the weather vane!"], "Phantuwti starts compiling a weather report for you.", [185, 190], [[I.REPORT, 0, 1]]],
+  ["Arhein, the report", ["What did you want me to do again?"], "You show the weather report to Arhein.", [190, 195], [[I.REPORT, 1, 0]]],
+  ["Seth, five cages", [], "You show Seth the chicken cages.", [250, 255], [[I.CHICKEN_CAGE, 5, 0]]],
+  ["Brian, the good news", ["I've returned with good news."], "Brian hands you the sharpened axe.", [265, 270], [[I.SHARP_AXE, 0, 1]]],
+  ["the forester, the axe sharp", ["Good news, I have your sharpened axe!"], "The jungle forester shows you the red mahogany log.", [270, 275], [[I.SHARP_AXE, 1, 0], [I.LOG, 0, 1]]],
+];
+for (const [talk, picks, box, [from, to], changes] of HANDED) test(`"${box}" hands over with its continue, not before`, async () => {
+  const f = await playTo(TALKS[talk], picks, box);
+  assert.deepEqual([h.stage(f), changes.map(([id]) => count(f, id))], [from, changes.map(([, was]) => was)], "as the box shows");
+  await answer(f);
+  assert.deepEqual([h.stage(f), changes.map(([id]) => count(f, id))], [to, changes.map(([, , is]) => is)], "with the continue");
+  f.leave();
+  // Closed there instead, it leaves the quest and the pack as they were, and the talk can be had again.
+  const g = await playTo(TALKS[talk], picks, box);
+  await escape(g);
+  assert.deepEqual([h.stage(g), changes.map(([id]) => count(g, id))], [from, changes.map(([, was]) => was)], "after Escape");
+  await h.talk(g, partners.get(TALKS[talk].npc));
+  assert.ok(h.shown(g));
+  g.leave();
+});
+
+/** What a talk takes was there when it began: taken away at the box or line that uses it, nothing is given or moved. */
+const TAKES = [
+  ["Horvik, first", ["Hi, I need to talk to you about chicken cages!"], "Oh, no, not another favour!", "Ok, I guess one good turn deserves another.", I.STEEL_BAR],
+  ["Brian, first", ["Do you sharpen axes?", "Look, can you sharpen this cursed axe or what?", "Ok, ok, I'll do it! I'll go and see Aggie."], "Ok, ok, I'll do it!", null, I.BLUNT_AXE],
+  ["Bleemadge, the tea", ["I have a special tea here for you from Sanfew!"], "You hand over the cup", null, I.TEA],
+  ["Rantz, the lights on", ["Ok, I've helped that Gnome, he shouldn't bother you anymore."], "Yous creature dun a gud fing", null, I.STODGY],
+  ["Tindel, the mattress filled", ["I have the mattress."], "Great! Let's have a look then.", null, I.COMFY],
+  ["Cromperty, the oxide", ["I have that iron oxide you asked for!"], "After some time, he comes back", null, I.OXIDE],
+  ["Arhein, the report", ["What did you want me to do again?"], "You show the weather report", null, I.REPORT],
+  ["the Apothecary, the airtight pot", ["Talk about One Small Favour."], "That's great! Many thanks friend", null, I.AIRTIGHT_POT],
+  ["Horvik, the medicine", ["I have the tincture and the breathing salts."], "Great! Let's have a look at them then!", null, I.SALTS],
+  ["Horvik, five pigeon cages", ["I have the five pigeon cages you asked for!"], "Horvik works for sometime", null, I.PIGEON_CAGE],
+  ["Seth, five cages", [], "You show Seth the chicken cages", null, I.CHICKEN_CAGE],
+  ["the forester, the axe sharp", ["Good news, I have your sharpened axe!"], "The jungle forester shows you", null, I.SHARP_AXE],
+  ["Yanni, the finish", ["Here's the red mahogany you asked for."], "Yanni offers you two unusual", null, I.LOG],
+];
+for (const [talk, picks, text, option, id] of TAKES) test(`with item ${id} gone by "${text}", ${talk.split(",")[0]} gives nothing for it`, async () => {
+  const f = await playTo(TALKS[talk], picks, text);
+  f.player.getInventory().deleteNumber(id, count(f, id));
+  const was = [h.stage(f), items(f)];
+  const said = f.said.length;
+  await answer(f, option);
+  const box = /^(You hand|After some|You show|The jungle forester shows|Horvik works|Yanni offers)/.test(text);
+  if (!box) for (let i = 0; i < 6 && h.shown(f); i++) await answer(f); // an NPC's or the player's words up to the box that would take it
+  assert.deepEqual([h.shown(f), f.player.getPacketSender().getChatboxGroupId()], [null, -1], "the talk is over");
+  h.ticks(f, 4);
+  if (box) assert.deepEqual(f.said.slice(said).map(({ text: line }) => line), [], "and nothing more is said");
+  assert.deepEqual([h.stage(f), items(f)], was);
+  f.leave();
+});
+
 // ------------------------------------------------------------------ the Apothecary, Sanfew, Cromperty
 
 /** Plays on from here: each line with the ticks the empty box before it stood, and what the partner's body did. */
@@ -160,6 +218,13 @@ test("Arhein introduces himself to a player he hasn't met, once (a21ec6db t7439-
   await escape(f);
   await h.talk(f, partners.get(N.ARHEIN));
   assert.equal(h.shown(f).text, "Hello again!");
+  f.leave();
+});
+
+test("Phantuwti writes as the report's box shows and again as he hands it over (c5626bac t905, t909)", async () => {
+  const f = await playTo(TALKS["Phantuwti, the vane fixed"], ["I've fixed the weather vane!"], "Oh, thanks so much");
+  const { moves } = await hear(f, partners.get(N.FARSIGHT), 2);
+  assert.deepEqual(moves.map(([id]) => id), [909, 909]);
   f.leave();
 });
 

@@ -630,10 +630,8 @@ module.exports = function attachDialogue(api, osf) {
     [NPC.HAMMERSPIKE, "Ok then, fair enough....I'll leave her alone",
       STAGE.GANG_THREE, STAGE.HAMMERSPIKE_YIELDS],
     // t7571: Horvik takes the tincture and the salts with this line (two slots emptied, 240 to 245).
-    [NPC.HORVIK, "Great! Let's have a look at them then!", STAGE.SALTS, STAGE.MEDICINE, (player) => {
-      take(player, ITEM.HERBAL_TINCTURE, 1);
-      take(player, ITEM.BREATHING_SALTS, 1);
-    }],
+    [NPC.HORVIK, "Great! Let's have a look at them then!", STAGE.SALTS, STAGE.MEDICINE,
+      (player) => has(player, ITEM.BREATHING_SALTS) && take(player, ITEM.HERBAL_TINCTURE, 1) && take(player, ITEM.BREATHING_SALTS, 1)],
     [NPC.JOHANHUS, "Good...I have things to do and I've had enough of people messing me about.", STAGE.CAGES_DELIVERED, STAGE.JIMMY_FREED],
     [NPC.PETRA, "Oh, right, yes, well I guess I'd better go back there", STAGE.SECOND_CAST, STAGE.PETRA_FREED],
     [NPC.SHANKS, "Well...the choice is yours! Do like me and never do favours", STAGE.AXE, STAGE.SHANKS],
@@ -679,7 +677,7 @@ module.exports = function attachDialogue(api, osf) {
       // continue, when advance re-reads it; the scene a stage line plays is set up only when it applies now.
       then(() => {
         if (state.getStage(player) !== from) return;
-        effect?.(player);
+        if (effect?.(player) === false) return endTalk(player);
         state.advance(player, from, to);
       });
       if (stage === from) osf.onStageLine?.(event, to);
@@ -723,6 +721,7 @@ module.exports = function attachDialogue(api, osf) {
    * (the box after it). Tindel's quarrel (t4118-4136, anger1-4 on whoever speaks), the Apothecary picking up the salts
    * and stumbling are behind his empty boxes (EMPTY_BOXES), Farsight compiling the report (t6205).
    */
+  const COMPILING = 909; // human_mapping
   const LINE_ANIMATIONS = [
     [NPC.TINDEL, "I'm not paying you 100 coins for that stinky mattress.", "player", 1743, "show"],
     [NPC.TINDEL, "Okay, then I won't.", "player", 1744, "show"],
@@ -731,7 +730,7 @@ module.exports = function attachDialogue(api, osf) {
     [NPC.TINDEL, "Get out!", "npc", 1745, "show"],
     [NPC.TINDEL, "GLADLY!", "player", 1746, "show"],
     [NPC.TINDEL, "Grrrr!", "npc", 1746, "show"],
-    [NPC.FARSIGHT, "Oh, thanks so much...you can't believe how helpful it is", "npc", 909, "continue"],
+    [NPC.FARSIGHT, "Oh, thanks so much...you can't believe how helpful it is", "npc", COMPILING, "continue"],
   ];
   /** What the Apothecary does behind each empty box, by the step it follows and by the box. */
   const APOTHECARY_PAUSES = new Map([
@@ -750,11 +749,15 @@ module.exports = function attachDialogue(api, osf) {
 
   /**
    * Message steps by id: the box live showed (objectbox with its item, objectbox_double, or messagebox) and what the
-   * step does. `stage: [from, to]` moves varp 416 when the box is continued, as the capture does.
+   * step does. `stage: [from, to]` moves varp 416 when the box is continued, as the capture does, and what the box
+   * `takes` and `hands` over goes with it: a box closed before its continue leaves the quest and the pack as they were
+   * (e7f12737 t527 and t1375, c5626bac t909, t1014, t1894, t2315 and t2622). `take` and `give` go as the box shows. A thing
+   * given is one the player has nowhere; got back since the talk began, it is neither given nor paid for. A tool (`tool`) need
+   * only be carried, and clay (`more`) is given whatever they have.
    */
   const MESSAGES = new Map([
-    ["RzuWDD", { box: item(ITEM.BLUNT_AXE), give: ITEM.BLUNT_AXE, stage: [STAGE.STARTED, STAGE.AXE] }],
-    ["ZnDUL6", { box: item(ITEM.HERBAL_TINCTURE), give: ITEM.HERBAL_TINCTURE, stage: [STAGE.HORVIK, STAGE.TINCTURE] }],
+    ["RzuWDD", { box: item(ITEM.BLUNT_AXE), hands: ITEM.BLUNT_AXE, stage: [STAGE.STARTED, STAGE.AXE] }],
+    ["ZnDUL6", { box: item(ITEM.HERBAL_TINCTURE), hands: ITEM.HERBAL_TINCTURE, stage: [STAGE.HORVIK, STAGE.TINCTURE] }],
     ["qbL14u", { box: item(ITEM.BREATHING_SALTS) }],
     // From 80 as well: a tea bought or brewed before Sanfew's recipe still serves once he has told it.
     // t3297: the tea leaves the inventory as this box is continued, with 86; its action step (30_mgi) comes after.
@@ -770,11 +773,14 @@ module.exports = function attachDialogue(api, osf) {
     // t5284: the oxide becomes the scroll in its slot, with 145, as the second box is continued; an Escape before it
     // keeps the oxide and stage 140.
     ["TVeRFq", { box: item(ITEM.IRON_OXIDE) }],
-    ["Bza02G", { box: item(ITEM.ANIMATE_ROCK_SCROLL), stage: [STAGE.IRON_OXIDE, STAGE.SCROLL],
-      onContinue: (player) => { if (take(player, ITEM.IRON_OXIDE, 1)) add(player, ITEM.ANIMATE_ROCK_SCROLL); } }],
-    ["J0bzxQ", { box: item(ITEM.WEATHER_REPORT), give: ITEM.WEATHER_REPORT, stage: [STAGE.VANE_FIXED, STAGE.REPORT] }],
-    ["uMblPY", { box: item(ITEM.WEATHER_REPORT), take: ITEM.WEATHER_REPORT, stage: [STAGE.REPORT, STAGE.REPORT_SHOWN] }],
-    ["r-WDZ7", { box: item(ITEM.SOFT_CLAY), give: ITEM.SOFT_CLAY, now: [STAGE.HAMMERSPIKE_YIELDS, STAGE.POT_LIDS] }],
+    ["Bza02G", { box: item(ITEM.ANIMATE_ROCK_SCROLL), takes: [ITEM.IRON_OXIDE, 1], hands: ITEM.ANIMATE_ROCK_SCROLL,
+      stage: [STAGE.IRON_OXIDE, STAGE.SCROLL] }],
+    // He writes as the box shows and once more as he hands the report over (c5626bac t905, t909).
+    ["J0bzxQ", { box: item(ITEM.WEATHER_REPORT), hands: ITEM.WEATHER_REPORT, stage: [STAGE.VANE_FIXED, STAGE.REPORT],
+      onContinue: (_player, event) => { event.npc?.performAnimation?.(new api.core.Animation(COMPILING)); } }],
+    ["uMblPY", { box: item(ITEM.WEATHER_REPORT), takes: [ITEM.WEATHER_REPORT, 1], stage: [STAGE.REPORT, STAGE.REPORT_SHOWN] }],
+    // 7f3bb30e t5320: a second one for a player who carries some.
+    ["r-WDZ7", { box: item(ITEM.SOFT_CLAY), give: ITEM.SOFT_CLAY, more: true, now: [STAGE.HAMMERSPIKE_YIELDS, STAGE.POT_LIDS] }],
     ["CNZzA5", { box: item(ITEM.SOFT_CLAY) }],
     ["HwUNbQ", { box: item(ITEM.AIRTIGHT_POT) }],
     ["RWoHyM", { box: STATEMENT }],
@@ -787,9 +793,9 @@ module.exports = function attachDialogue(api, osf) {
     ["fdhnse", { box: STATEMENT }],
     ["mLqEi5", { box: STATEMENT }],
     ["do1_2-", { box: item(ITEM.CHICKEN_CAGE) }],
-    ["QI-MkK", { box: item(ITEM.CHICKEN_CAGE), stage: [STAGE.CHICKEN_CAGES, STAGE.CAGES_DELIVERED] }],
-    ["unKHdm", { box: item(ITEM.SHARPENED_AXE), give: ITEM.SHARPENED_AXE, stage: [STAGE.WITNESS, STAGE.SHARP_AXE] }],
-    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), stage: [STAGE.WITNESS, STAGE.MAHOGANY] }],
+    ["QI-MkK", { box: item(ITEM.CHICKEN_CAGE), takes: [ITEM.CHICKEN_CAGE, 5], stage: [STAGE.CHICKEN_CAGES, STAGE.CAGES_DELIVERED] }],
+    ["unKHdm", { box: item(ITEM.SHARPENED_AXE), hands: ITEM.SHARPENED_AXE, stage: [STAGE.WITNESS, STAGE.SHARP_AXE] }],
+    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), takes: [ITEM.SHARPENED_AXE, 1], hands: ITEM.RED_MAHOGANY_LOG, stage: [STAGE.WITNESS, STAGE.MAHOGANY] }],
     ["0DCnZC", { box: item(ITEM.RED_MAHOGANY_LOG), pay: 200, give: ITEM.RED_MAHOGANY_LOG }],
     ["-A_EOB", { box: item(ITEM.STEEL_KEY_RING) }],
     ["YJ8qFw", { box: pair(ITEM.ANTIQUE_LAMP, ITEM.ANTIQUE_LAMP) }],
@@ -826,6 +832,7 @@ module.exports = function attachDialogue(api, osf) {
       }
       event.text = fillCages(String(event.text), missing);
     }
+    if (entry.take && !has(player, entry.take)) return talks.endAt(event); // gone since the talk began: nothing is given for it
     if (entry.pay && !take(player, ITEM.COINS, entry.pay)) {
       event.text = NOT_ENOUGH_COINS;
       return;
@@ -840,11 +847,19 @@ module.exports = function attachDialogue(api, osf) {
       const after = event.after;
       event.after = () => {
         after?.();
-        if (state.getStage(player) >= from && state.getStage(player) < to) entry.onContinue?.(player);
+        const stage = state.getStage(player);
+        if (stage < from || stage >= to) return;
+        // What it takes was there when the talk began; gone since, the talk ends with nothing changed.
+        if (entry.takes && !take(player, ...entry.takes)) return endTalk(player);
+        if (entry.onContinue?.(player, event) === false) return endTalk(player);
+        if (entry.hands && !has(player, entry.hands)) add(player, entry.hands);
         state.advance(player, from, to);
       };
     }
   }
+
+  /** Ends the talk from inside one of its steps: no more of it plays. */
+  const endTalk = (player) => talks.end(player);
 
   /** Gnormadium's sale (t4629): 500 coins for the gem the player needs, counted against his supply of it. */
   function sellGem(event) {
@@ -872,37 +887,31 @@ module.exports = function attachDialogue(api, osf) {
     }
     switch (stepId) {
       case "xC0PO1": // Brian keeps the axe (t925)
-        take(player, ITEM.BLUNT_AXE, 1);
+        if (!take(player, ITEM.BLUNT_AXE, 1)) return endTalk(player);
         state.advance(player, STAGE.AXE, STAGE.BRIAN);
         return;
       case "bR3mg_": // Horvik takes the bars (t2053)
-        take(player, ITEM.STEEL_BAR, 3);
+        if (!take(player, ITEM.STEEL_BAR, 3)) return endTalk(player);
         state.advance(player, STAGE.SETH, STAGE.HORVIK);
         return;
       case "30_mgi": // the tea is taken with the box before it (AL3iNH)
         return;
       case "rEm3R4": { // Horvik's cages (t7581-7582)
-        const swaps = Math.min(5, amount(player, ITEM.PIGEON_CAGE));
-        take(player, ITEM.PIGEON_CAGE, swaps);
-        add(player, ITEM.CHICKEN_CAGE, swaps);
+        if (!take(player, ITEM.PIGEON_CAGE, 5)) return endTalk(player);
+        add(player, ITEM.CHICKEN_CAGE, 5);
         state.advance(player, STAGE.MEDICINE, STAGE.CHICKEN_CAGES);
         return;
       }
-      case "0hbmgc": // Seth takes the cages (t7701)
-        take(player, ITEM.CHICKEN_CAGE, 5);
+      case "0hbmgc": // Seth takes the cages with the box before it (QI-MkK)
+      case "f0A05v": // the forester takes the sharpened axe and gives the log with the box before them (pQ4G8_)
+      case "tY7TjH":
         return;
       case "HIa9CW": // Brian's spare sharpened axe
         if (!has(player, ITEM.SHARPENED_AXE)) add(player, ITEM.SHARPENED_AXE);
         return;
-      case "f0A05v": // the forester takes the sharpened axe (t8280)
-        take(player, ITEM.SHARPENED_AXE, 1);
-        return;
-      case "tY7TjH":
-        if (!has(player, ITEM.RED_MAHOGANY_LOG)) add(player, ITEM.RED_MAHOGANY_LOG);
-        return;
       case "_KicpJ":
         event.handled = true;
-        osf.reward(player);
+        if (!osf.reward(player)) endTalk(player);
         return;
       default:
         osf.onAction?.(event);

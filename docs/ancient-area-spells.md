@@ -148,10 +148,10 @@ spell's.
   impact or splash graphic and sound.
 
 - Ice Bursts on large monsters are timed to the south-west tile, in three recordings and with every cast where
-  that differs from the nearest tile: rsprox.net 3273 (revision 234, a Grid Master event world, the Inferno), 17 casts on monsters of size 2
-  to 4 (tick 1897: 86 cycles, 4 tiles to a Jal-ImKot's south-west tile, where the nearest gives 56); rsprox.com
-  `4356f05d60654a6da6a829269c3b77e4` (revision 243), ticks 2317, 2322 and 2327 on a Nechryarch (2x2,
-  66 cycles, not 56, the hits 3 ticks later, not 2); and `6b833ac5b1b2445d84ece8d8e5d3e9f5` (revision 241),
+  that differs from the nearest tile: rsprox.net 3273 (revision 234, a Grid Master event world, the Inferno),
+  17 casts on monsters of size 2 to 4 (tick 1897: 86 cycles, 4 tiles to a Jal-ImKot's south-west tile, where the nearest gives 56); rsprox.com
+  `4356f05d60654a6da6a829269c3b77e4` (revision 243, normal world 342), ticks 2317, 2322 and 2327 on a Nechryarch (2x2,
+  66 cycles, not 56, the hits 3 ticks later, not 2); and `6b833ac5b1b2445d84ece8d8e5d3e9f5` (revision 241, normal world 344),
   ticks 6511 to 6531, five casts on a Pest Control Brawler (2x2, 136, not 126).
 
 ## Left out

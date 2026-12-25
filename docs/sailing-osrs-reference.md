@@ -694,7 +694,8 @@ the Wiki's Sea charting page mentions a right-click "Take all" for these tools, 
 revision 243 client doesn't have one. Script 8877, which draws the tools (943:18), gives
 each only option 1, "Take"; no hold object and no other part of the window has it; and live
 enables only that option (`if_setevents_v2` com=943:18, 0 to 4, `[OP1]`: rsprox.com
-`de12e37fd309499aaeb451714b86cd9c` tick 322, `f4cc2ba806c445faa5322ec1ed829fe5` tick 379).
+`de12e37fd309499aaeb451714b86cd9c` tick 322, normal world 378, and
+`f4cc2ba806c445faa5322ec1ed829fe5` tick 379, normal world 426).
 
 Active revision-242 script 9138 confirms the unlocks: captain's log always; spyglass needs
 varbit 18314 >= 50; duck also 18282 >= 40; crowbar also 18317 >= 20; diving gear also

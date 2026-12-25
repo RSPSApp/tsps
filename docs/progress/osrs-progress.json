@@ -21874,7 +21874,7 @@
               "loc:5164",
               "text:Creature of Fenkenstrain"
             ],
-            "verifiedCommit": "27804656be43439b65af8e4b96cbff3d240b545a",
+            "verifiedCommit": "43934a8bc3b4155e31d0f3ba5634db6d33536e29",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22164,11 +22164,11 @@
                   "A full pack at a grave, a bookcase, the chest, the chimney or for the tower key, a lost tower key, the repair without a conductor and the locked lines of the tower and mausoleum doors are our own (no public recording).",
                   "No second tower, shed or cavern key while one is carried, banked, on the ground, in a grave or at Death's Office is our own rule (no public recording). Live's cupboard drops another brush at every search with a full pack (rsprox.net 369 t2716, t2721); that is not carried over to the shed key.",
                   "Body parts, amulets, mould and letter are given again to a player who carries none, even with one in the bank: our own (no public recording).",
-                  "No mould after the quest, the brush's refusals and its 20 Crafting, the empty compartment's line and the shed key on the ground for a full pack follow the Wiki.",
+                  "No mould after the quest, the brush's refusals and its 20 Crafting, the empty compartment's line and the shed key on the ground for a full pack follow the Wiki; how long the shed or tower key lies there is not recorded and is the ordinary drop's.",
                   "After a part grave's own Dig varbit 197 is set a tick later than live's. The mausoleum's bridges cannot be built.",
                   "No public recording digs an empty grave from the north, east or west, or winds the clock again after losing the letter."
                 ],
-                "notes": "A dig takes 6 ticks from \"You start digging...\"; a part grave's own Dig walks to its tile first and has the looped sound alone. The conductor is broken again 4 ticks after the repair. After the quest, which clears varp 400, the star's memorial and the shed stay open. The clock's letter and the cupboard's brush fall to the ground for a full pack, each with its box. The letter's 101 texts are the recorded ones. The cupboard and the chest shut and open with their reach and sound, the loc a tick later."
+                "notes": "A dig takes 6 ticks from \"You start digging...\"; a part grave's own Dig walks to its tile first and has the looped sound alone. The conductor is broken again 4 ticks after the repair. After the quest, which clears varp 400, the star's memorial and the shed stay open. The clock's letter and the cupboard's brush fall to the ground for a full pack, each with its box; they and the Experiment's cavern key are the player's alone and gone after 200 ticks. The letter's 101 texts are the recorded ones. The cupboard and the chest shut and open with their reach and sound, the loc a tick later."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

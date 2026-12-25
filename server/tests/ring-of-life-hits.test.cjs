@@ -163,7 +163,7 @@ test('hits of one tick that only together leave 10% or less do it', () => {
 });
 
 test('the rest of the attack that set it off does not land (Wiki: Sulphur Nagua)', (t) => {
-  const npc = monster(t, 'SULPHUR_NAGUA');
+  const npc = monster(t, 'SULPHUR_NAGUA_2');
   it.setHitpoints(14);
   dice = { npc, damage: 6 };
   npc.getCombat().attack(it);

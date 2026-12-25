@@ -1,5 +1,5 @@
 {
-  "$comment": "The recorded chat heads by speaker and exact transcript text, from the recordings docs/quests/eadgars-ruse/README.md lists. A line no recording read shows is not here and keeps the default head.",
+  "$comment": "The recorded chat heads by speaker and exact transcript text, from the recordings docs/quests/eadgars-ruse/README.md lists. \"You'll never want to leave!\" is inferred from his three other greetings. Any other line no recording read shows is not here and keeps the default head.",
   "player": {
     "Have you any more work for me, to help reclaim the circle?": 589,
     "And what exactly do you want me to do?": 588,
@@ -43,7 +43,10 @@
     "Thank you... and how's the stew?": 588,
     "So, where can I get some goutweed?": 588,
     "That's some well-guarded secret alright. I'll just be off on my way now.": 568,
-    "I have some goutweed!": 567
+    "I have some goutweed!": 567,
+    "Why do you live so close to the trolls? Isn't it dangerous?": 576,
+    "What do you have to offer?": 575,
+    "I'd like some mountain goat stew, please.": 588
   },
   "Sanfew": {
     "What can I do for you young 'un?": 554,
@@ -87,7 +90,14 @@
     "You'll have to dry it in a fire, then grind it and mix it into a potion with Ranarr weed.": 589,
     "Excellent, thank you. Now just go fetch that poor parrot back, it's probably had enough by now.": 568,
     "Hand it here...there we go! Can you tell this isn't a bona fide human being? I sure can't!": 568,
-    "Welcome to Mad Eadgar's! Serving all day, every day!": 567
+    "Welcome to Mad Eadgar's! Serving all day, every day!": 567,
+    "Welcome to Mad Eadgar's! We don't serve trolls!": 567,
+    "Welcome to Mad Eadgar's! You'll never want to leave!": 567,
+    "Well, I suppose I do keep getting captured by the trolls and thrown in prison...But they always release me in the end, I'm far too old and skinny for their tastes.": 569,
+    "In any case, this is my home, and I'm not leaving it. And this area has the tastiest goats!": 568,
+    "The chef's recommendation for today is mountain goat stew. I'll give some stew in exchange for logs for my fire. They're hard to come by around here.": 569,
+    "You don't have any logs! I may be mad, but I'm not stupid!": 615,
+    "Here you go! Enjoy!": 567
   },
   "Burntmeat": {
     "Hmm? What human do in troll kitchen? Burntmeat tired of cooking goats. Human look tasty.": 568,

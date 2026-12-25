@@ -1,6 +1,6 @@
 {
   "item": "Quests/Eadgar's Ruse",
-  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: the quest's recorded lines have live's chat heads, on which four public recordings agree (rsprox.com ecddac52ebfe4430917c02d771fcb34f, bf3b46f2ea5a4bee9c8b8d35a2f84f63, 0938ca90e1c54e09abfbf0d21f3526e2, a1475de85bcb4b23befb314fd5aed33f). Lines no public recording read shows keep the default head. Verified by server/tests/eadgars-ruse-recorded-talks.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: the quest's recorded lines have live's chat heads, on which four public recordings agree (rsprox.com ecddac52ebfe4430917c02d771fcb34f, bf3b46f2ea5a4bee9c8b8d35a2f84f63, 0938ca90e1c54e09abfbf0d21f3526e2, a1475de85bcb4b23befb314fd5aed33f), and rsprox.net 739 has those of Eadgar's reasons for living there and his stew. Lines no public recording read shows keep the default head. Verified by server/tests/eadgars-ruse-recorded-talks.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/data/eadgars-ruse-chatheads.json"
   ]

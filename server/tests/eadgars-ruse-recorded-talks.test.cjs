@@ -17,6 +17,17 @@ const MESSAGE_BOX = 229, PLAYER_BOX = 217, NPC_BOX = 231, MENU = 219;
 before(setup);
 after(h.teardown);
 
+const USUAL_MENU = "Why do you live so close to the trolls?|What do you have to offer?|No thanks, Eadgar.";
+const USUAL_START = [["player", "Hi!", 567], ["Eadgar", GREETING, 567], ["Eadgar", "Would you care to sample our delicious home cooking?", 567]];
+const STEW_ASKED = [
+  ["player", "What do you have to offer?", 575],
+  ["Eadgar", "The chef's recommendation for today is mountain goat stew. I'll give some stew in exchange for logs for my fire. They're hard to come by around here.", 569],
+  ["menu", "I'd like some mountain goat stew, please.|No thanks, Eadgar.", { pick: 1 }],
+  ["player", "I'd like some mountain goat stew, please.", 588],
+];
+/** Head 567 with each: 0938ca90 t3725 and rsprox.net 739 t370, ecddac52 t815, a1475de8 t2164; "You'll never ..." by the others (ours). */
+const GREETINGS = ["Happiness in a bowl!", "Serving all day, every day!", "We don't serve trolls!", "You'll never want to leave!"];
+
 /** [speaker, words, head, what else came with it], or ["menu", options, { pick }], ["box", words], ["closed"]. */
 const TALKS = {
   // t411-452
@@ -204,7 +215,40 @@ const TALKS = {
     ["player", "That's some well-guarded secret alright. I'll just be off on my way now.", 568],
     ["closed"],
   ]],
-  // t3752-3769
+  // From here on rsprox.net 739 (revision 233), after the quest: t50-212
+  "Eadgar, why he lives there": [{ stage: 110, npc: "EADGAR" }, [
+    ...USUAL_START,
+    ["menu", USUAL_MENU, { pick: 1 }],
+    ["player", "Why do you live so close to the trolls? Isn't it dangerous?", 576],
+    ["Eadgar", "Well, I suppose I do keep getting captured by the trolls and thrown in prison...But they always release me in the end, I'm far too old and skinny for their tastes.", 569],
+    ["Eadgar", "In any case, this is my home, and I'm not leaving it. And this area has the tastiest goats!", 568],
+    ["closed"],
+  ]],
+  // t368-382
+  "Eadgar's stew, without logs": [{ stage: 110, npc: "EADGAR" }, [
+    ...USUAL_START,
+    ["menu", USUAL_MENU, { pick: 2 }],
+    ...STEW_ASKED,
+    ["Eadgar", "You don't have any logs! I may be mad, but I'm not stupid!", 615],
+    ["closed"],
+  ]],
+  // t830-850: yew logs in an earlier slot than ordinary ones
+  "Eadgar's stew": [{ stage: 110, npc: "EADGAR", items: ["YEW_LOGS", "LOGS"] }, [
+    ...USUAL_START,
+    ["menu", USUAL_MENU, { pick: 2 }],
+    ...STEW_ASKED,
+    ["Eadgar", "Here you go! Enjoy!", 567, { pack: ["LOGS"] }],
+    ["closed"],
+  ]],
+  // t601-616
+  "Eadgar, turned down": [{ stage: 110, npc: "EADGAR" }, [
+    ...USUAL_START,
+    ["menu", USUAL_MENU, { pick: 3 }],
+    ["player", "No thanks, Eadgar.", 588],
+    ["Eadgar", "Your loss!", 567],
+    ["closed"],
+  ]],
+  // ecddac52 t3752-3769
   "Sanfew, given the goutweed": [{ stage: 100, npc: "SANFEW", items: ["GOUTWEED"] }, [
     ["Sanfew", "What can I do for you young 'un?", 554],
     ["player", "I have some goutweed!", 567, { pack: [] }],
@@ -249,13 +293,33 @@ for (const [name, [start, lines]] of Object.entries(TALKS)) {
   });
 }
 
-test("Eadgar's greeting is one of his four, as Transcript:Eadgar has them", async (t) => {
-  const said = new Set();
-  for (let i = 0; i < 60 && said.size < 4; i++) {
-    const f = await open(t, { stage: i % 2 ? 110 : 10, npc: "EADGAR" });
-    await goOn(f);
-    said.add(h.shown(f).text);
+test("Eadgar's greeting is one of his four, with the same head, on the quest's page and on his own", async (t) => {
+  // Whichever of the four his own page rolls first, the one he says decides the head.
+  const random = Math.random;
+  const all = new Set();
+  for (const stage of [0, 10, 110]) for (const i of GREETINGS.keys()) for (const rolled of [0, 0.3, 0.6, 0.9]) {
+    const f = await open(t, { stage, npc: "EADGAR" });
+    const seen = watch(f);
+    let calls = 0;
+    // The roll of the page comes first, then his own; the order in GREETINGS is not the plugin's, so all four are looked for below.
+    Math.random = () => (calls++ === 0 ? rolled : i / 4 + 0.1);
+    try { await goOn(f); } finally { Math.random = random; }
+    all.add(h.shown(f).text);
+    assert.equal(seen.head(), 567, `stage ${stage}: ${h.shown(f).text}, rolled ${rolled}`);
   }
-  assert.deepEqual([...said].sort(), ["Happiness in a bowl!", "Serving all day, every day!", "We don't serve trolls!", "You'll never want to leave!"]
-    .map((words) => `${GREETING} ${words}`));
+  assert.deepEqual([...all].sort(), GREETINGS.map((words) => `${GREETING} ${words}`));
+});
+
+test("every head in the data is one a talk above plays, and the other way round", () => {
+  const heads = {};
+  const put = (who, words, head) => { (heads[who] ??= {})[words] = head; };
+  // The transcript's own words for the line the plugin fills in.
+  const SUPPLIES_LINE = "I have [no/the] logs, [no/one/two/three/four/five] [chicken/chickens], [no/one/two/three/four/five/six/seven/eight/nine/ten] [bundle/bundles] of grain and [no/the] dirty clothes.";
+  for (const [, lines] of Object.values(TALKS)) for (const [who, words, head] of lines) {
+    if (typeof head !== "number" || words === GREETING) continue;
+    put(who, words.startsWith("I have the logs, five chickens") ? SUPPLIES_LINE : words, head);
+  }
+  for (const words of GREETINGS) put("Eadgar", `${GREETING} ${words}`, 567);
+  const { $comment, ...data } = require("../plugins/quests/data/eadgars-ruse-chatheads.json");
+  assert.deepEqual(data, heads);
 });

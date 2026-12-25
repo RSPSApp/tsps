@@ -894,8 +894,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
 
   /** The recorded chat heads, by speaker and transcript text; a line no public recording shows keeps the default. */
   function animateHead(event) {
-    if (!HEAD_PAGES.has(event.playing?.page)) return;
-    const words = event.step?.player ?? event.step?.npc ?? event.step?.text;
+    if (typeof event.text !== "string" || !HEAD_PAGES.has(event.playing?.page)) return;
+    // The greeting he picks takes the place of the transcript's own words.
+    const words = event.text.startsWith(GREETING_PREFIX) ? event.text : event.step?.player ?? event.step?.npc ?? event.step?.text;
     const speaker = event.step?.player === undefined ? event.step?.speaker ?? event.definition?.getName?.() : "player";
     const head = CHATHEADS[speaker]?.[words];
     if (head !== undefined) event.expression = head;

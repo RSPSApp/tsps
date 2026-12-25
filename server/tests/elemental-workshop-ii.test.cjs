@@ -299,6 +299,7 @@ test('the junction box: three pipes, the line, and the press only with the right
   assert.equal(varbit(p, V.PIPE_2), 13);
   click(42); click(37); // b - c
   assert.equal(varbit(p, V.PIPE_3), 6);
+  ticks(1);
   assert.equal(text(p), 'I hope I got that right.');
   close(p);
 
@@ -307,6 +308,7 @@ test('the junction box: three pipes, the line, and the press only with the right
   op(wrong, 18641, at(wrong, 1943, 5153, 3), 'Open');
   const w = (child) => PM.emitInterfaceActionClick({ player: wrong, buttonId: (262 << 16) | child, action: 1, handled: false });
   w(41); w(42); w(37); w(38); w(39); w(40); // a-b, c-1, 2-3
+  ticks(1);
   close(wrong);
   pull(wrong, 18640, 1950, 5153, 2);
   assert.equal(text(wrong), 'You pull the lever but nothing happens. Maybe the pipes are connected the wrong way round.');

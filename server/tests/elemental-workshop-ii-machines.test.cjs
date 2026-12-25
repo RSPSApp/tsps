@@ -266,6 +266,83 @@ test("the press and the fan work on a cart still on its way (a1475de8 t1123-1134
   assert.deepEqual([spot(fan).getX(), spot(fan).getY()], [1961, 5158], "three tiles short of the tunnel");
 });
 
+/** The junction box open with two of its pipes in; `third` puts in the last. */
+const junction = async (t) => {
+  const f = await e.below(t, { bits: { pipe_1: 5, pipe_2: 6 } });
+  e.stand(f, 1943, 5152, 3);
+  await e.click(f, 18641, 1943, 5153);
+  e.until(f, "open 262", 3);
+  assert.equal(f.p.getInterfaceId(), 262);
+  const press = (childId) => ({ type: "widget_action", widgetId: (262 << 16) | childId, groupId: 262, childId, buttonNum: 1, slot: -1, itemId: -1 });
+  f.third = async () => {
+    f.log.length = 0;
+    await f.connection.dispatch([press(38), press(39)], true);
+    return f.clock;
+  };
+  return f;
+};
+
+test("the junction box closes and the player speaks a tick after the third pipe (t783-784, f0b763e5 t983-984)", async (t) => {
+  for (const closed of [false, true]) { // the client may close the box by itself
+    const f = await junction(t), put = await f.third();
+    assert.deepEqual(shown(f, put), ["pipe_3=13", "sound 3179"]);
+    assert.equal(f.p.getInterfaceId(), 262);
+    if (closed) await f.connection.dispatch([{ type: "interface_close" }], true);
+    e.tick(f);
+    assert.deepEqual(shown(f, put + 1).filter((line) => !/^(chat|busy)/.test(line)), ["box I hope I got that right.", "head 588"]);
+    assert.notEqual(f.p.getInterfaceId(), 262);
+  }
+});
+
+test("a player who has left the box, or has anything else open, a tick after the third pipe says nothing, and what is open stays", async (t) => {
+  const said = (f) => f.log.some(([, line]) => line === "box I hope I got that right.");
+  const close = (f) => f.connection.dispatch([{ type: "interface_close" }], true);
+  const LEAVE = {
+    ...Object.fromEntries(["death", "teleport", "being moved", "a forced move"].map((exit) => [exit, EXITS[exit]])),
+    "a walk": async (f) => { const at = e.tile(f, 1944, 5152, 3); await f.connection.dispatch([{ type: "interface_close" }, { type: "move", worldX: at.getX(), worldY: at.getY(), modifierFlags: 0 }], true); },
+    "a move to Varrock": (f) => { f.p.moveTo(new core.Location(3213, 3424, 0)); },
+  };
+  for (const [exit, leave] of Object.entries(LEAVE)) {
+    const f = await junction(t);
+    await f.third();
+    await leave(f);
+    e.tick(f, 2);
+    assert.equal(said(f), false, exit);
+  }
+  for (const [window, [show, isUp]] of Object.entries(e.WINDOWS)) {
+    for (const closed of [true, false]) {
+      const f = await junction(t);
+      await f.third();
+      if (closed) await close(f);
+      show(f);
+      e.tick(f, 2);
+      assert.deepEqual([said(f), isUp(f)], [false, true], `${window}, the box ${closed ? "closed" : "open"}`);
+    }
+  }
+  const f = await junction(t);
+  await f.third();
+  await close(f);
+  e.FOREIGN[229](f);
+  e.tick(f, 2);
+  assert.deepEqual([said(f), e.mounted(f)], [false, 229], "another's box");
+});
+
+test("the junction box's inlets do nothing once it is closed, or for a player who is no longer at it", async (t) => {
+  const AWAY = {
+    closed: (f) => f.connection.dispatch([{ type: "interface_close" }], true),
+    "closed and in Varrock": async (f) => { await AWAY.closed(f); f.p.moveTo(new core.Location(3213, 3424, 0)); },
+    "still open in Varrock": (f) => { f.p.moveTo(new core.Location(3213, 3424, 0)); },
+    "a forced move": EXITS["a forced move"], teleport: EXITS.teleport, death: EXITS.death,
+  };
+  for (const [name, leave] of Object.entries(AWAY)) {
+    const f = await junction(t);
+    await leave(f);
+    await f.third();
+    e.tick(f, 2);
+    assert.deepEqual(f.log.filter(([, line]) => /^(pipe|box)/.test(line)), [], name);
+  }
+});
+
 const { HAT, magic, seated } = e;
 
 test("the extractor: each tick of its scene, the player busy from the second to the last (t1349-1360)", async (t) => {

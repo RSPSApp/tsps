@@ -196,6 +196,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   };
   const CART_LOOPS = 12; // the cart's rumble (rsprox.com a1475de8 t1124, t1145, t1262, t1291; f0b763e5 t1346, t1377, t1507, t1542)
   const WATER_LOOPS = 2; // rsprox.com a1475de8 t1185, t1207; f0b763e5 t1426, t1439
+  const HAPPY_HEAD = 588; // the chat head of the one line the player says (rsprox.com a1475de8 t784, f0b763e5 t984)
   const CHAIR_SPOTANIM = 807;
   const PRIME_TIME = 202; // music track
 
@@ -248,7 +249,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   /** Per player while on the machine floor: the cart and what is moving. */
   const floors = new WeakMap();
-  /** Per player: a junction-box inlet clicked, waiting for its other end (0 none, 1-6). */
+  /** Per player at the junction box: { pick, at, serial }, the inlet clicked and waiting for its other end (0 none, 1-6), and where they stood. */
   const junctionPick = new WeakMap();
   /** Per player: workbench crafting in progress ({ left, task }). */
   const crafting = new WeakMap();
@@ -315,7 +316,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   const messageBox = (player, text, then) => Boxes.show(player, new StatementDialogue(0, text), then);
   const itemBox = (player, itemId, text, then) => Boxes.show(player, new ItemStatementDialogue(0, itemId, text), then);
-  const playerLine = (player, text) => Boxes.show(player, new PlayerDialogue(0, text));
+  const playerLine = (player, text) => Boxes.show(player, new PlayerDialogue(0, text, HAPPY_HEAD));
   /** What a machine says when it is done. Ours: anything that has opened meanwhile stays, and the machine says nothing. */
   const report = (player, text, then) => { if (Boxes.clear(player)) messageBox(player, text, then); };
 
@@ -876,6 +877,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   /** Pair index of two inlets in the order a, b, c, 1, 2, 3 (a-b 1 ... 2-3 15): the pipe varbits' values. */
   const INLET_NAMES = ["a", "b", "c", "1", "2", "3"];
   const INLET_COMPONENTS = { 41: 1, 42: 2, 37: 3, 38: 4, 39: 5, 40: 6 }; // inletam, inletbm, inletcm, inlet1m-3m
+  const JUNCTION_WINDOW = 262; // elem_magicpress_pipes
   const PIPE_VARBITS = [VARBIT.PIPE_1, VARBIT.PIPE_2, VARBIT.PIPE_3];
   /** Live's working connections: a-3, b-c and 1-2 (capture ticks 526-535; the Wiki's only working layout). */
   const SOLVED = new Set([5, 6, 13]);
@@ -921,42 +923,57 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       const uid = connectionComponent(index);
       if (uid !== null) packet.sendInterfaceDisplayState(uid, !fitted.includes(index));
     }
-    junctionPick.set(player, 0);
+    junctionPick.set(player, { pick: 0, at: player.getLocation().clone(), serial: player.getTeleportSerial() });
     packet.sendConfig(261, 0);
     packet.sendConfig(262, 3 - fitted.length);
     packet.sendInterfaceScript(2524, [2299666, 200]);
-    packet.sendInterface(262);
+    packet.sendInterface(JUNCTION_WINDOW);
   }
 
-  /** Ticks 526-536: an inlet, then its other end; the third pipe closes the box with the player's line. */
+  /** Ticks 526-536: an inlet, then its other end. */
   function clickJunction(event) {
     const { player, buttonId } = event;
-    if ((buttonId >>> 16) !== 262) return;
+    if ((buttonId >>> 16) !== JUNCTION_WINDOW) return;
     const inlet = INLET_COMPONENTS[buttonId & 0xffff];
     if (!inlet) return;
     event.handled = true;
+    // Ours: only with the box open, by a player who is still at it.
+    const visit = junctionPick.get(player);
+    if (!visit || !atJunction(player, visit) || player.getInterfaceId() !== JUNCTION_WINDOW) return;
     const fitted = pipes(player);
     const used = new Set(fitted.flatMap((index) => pairInlets(index)));
     if (fitted.length >= 3 || used.has(inlet)) return;
     const packet = player.getPacketSender();
-    const first = junctionPick.get(player) ?? 0;
+    const first = visit.pick;
     if (!first || first === inlet) {
-      junctionPick.set(player, first === inlet ? 0 : inlet);
+      visit.pick = first === inlet ? 0 : inlet;
       packet.sendConfig(261, first === inlet ? 0 : inlet);
       return;
     }
     const index = pairIndex(first, inlet);
     setMachine(player, PIPE_VARBITS[fitted.length], index);
-    junctionPick.set(player, 0);
+    visit.pick = 0;
     packet.sendConfig(261, 0);
     packet.sendConfig(262, 2 - fitted.length);
     sound(player, SOUND.placePipe);
     const uid = connectionComponent(index);
     if (uid !== null) packet.sendInterfaceDisplayState(uid, false);
-    if (fitted.length + 1 === 3) {
-      packet.sendInterfaceRemoval();
-      playerLine(player, line("into-the-workshop-connecting-the-junction-box-pipes"));
-    }
+    if (fitted.length + 1 !== 3) return;
+    const opens = packet.getInterruptibleInterfaceOpens();
+    later(player, 1, () => closeJunctionBox(player, visit, opens));
+  }
+
+  /** Whether the player is still where they opened the junction box, and nothing has them. */
+  const atJunction = (player, { at, serial }) => scene(player) && !away(player) && serial === player.getTeleportSerial() && player.getLocation().equals(at);
+
+  /** The box goes and the player speaks a tick after the third pipe (rsprox.com a1475de8 t783-784, f0b763e5 t983-984). */
+  function closeJunctionBox(player, visit, opens) {
+    const packet = player.getPacketSender();
+    // The client may have closed it by itself: it sends its close on this tick in both. Anything opened since (a window, a menu,
+    // a prompt, a chatbox) stays, and a player who has left the box, or is walking off, says nothing.
+    if (!atJunction(player, visit) || player.getMovementQueue().hasPendingWork() || packet.getInterruptibleInterfaceOpens() !== opens || !Boxes.clear(player, JUNCTION_WINDOW)) return;
+    if (player.getInterfaceId() === JUNCTION_WINDOW) packet.sendInterfaceRemoval();
+    playerLine(player, line("into-the-workshop-connecting-the-junction-box-pipes"));
   }
 
   /**

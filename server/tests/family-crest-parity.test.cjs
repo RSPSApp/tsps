@@ -448,3 +448,128 @@ test("the Blasts count for the life of his they hit: a new Chronozon needs all f
   assert.equal(next.getHitpoints(), next.getMaxHitpoints(), "back to full");
   assert.deepEqual(texts(f), ["Chronozon regenerates..."]);
 });
+
+// --- The levers of the Witchaven Dungeon -----------------------------------------------------------------
+
+const LEVER_AT = [2722, 9710];
+const LEVERS = "family-crest:witchaven-levers";
+const pull = (f, id) => f.connection.dispatch([{ type: "object_option", id, x: LEVER_AT[0], y: LEVER_AT[1], clickType: 1 }]);
+const pulls = (f) => texts(f).filter((text) => text.startsWith("The lever is now"));
+/** Ticks until the lever's message, with the player's step before what they walked to do, as World.process has it. */
+function ticksToPull(f, most = 12) {
+  for (let i = 1; i <= most; i++) {
+    h.worldTick(f);
+    if (pulls(f).length) return i;
+  }
+  return null;
+}
+
+/** A player on `tile` who has been there two ticks, so nothing of the arrival is left. */
+async function idleAt(t, tile) {
+  const f = actor(t, { at: [...tile, 0], stage: S.BOOT });
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.worldTick(f);
+  h.worldTick(f);
+  h.worldTick(f);
+  clear(f);
+  return f;
+}
+
+test("8a4df274 t1400-1403, 4e067f43 t3140-3142: a lever turns two ticks after the last step of a player who walks up", async (t) => {
+  const f = await idleAt(t, [2722, 9709]);
+  let stepped = null;
+  await pull(f, h.core.ObjectIdentifiers.LEVER_11);
+  for (let i = 1; i <= 12 && !pulls(f).length; i++) {
+    const from = f.player.getLocation().clone();
+    h.worldTick(f);
+    if (!f.player.getLocation().equals(from)) stepped = f.tick;
+  }
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], LEVER_AT, "on the lever's own tile, as recorded");
+  assert.deepEqual([pulls(f), f.tick - stepped], [["The lever is now up."], 2]);
+});
+
+test("8a4df274 t1480-1482, t1508-1510, 4e067f43 t3220-3222, t3248-3250: standing on its tile, the player faces the lever on the first tick and it turns on the second", async (t) => {
+  const O = h.core.ObjectIdentifiers, f = await idleAt(t, LEVER_AT);
+  for (const [id, way] of [[O.LEVER_11, "up"], [O.LEVER_12, "down"], [O.LEVER_11, "up"]]) {
+    const faced = [], face = f.player.setDirection;
+    f.player.setDirection = function (direction) { faced.push([f.tick, direction.getY()]); return face.call(this, direction); };
+    const clicked = f.tick;
+    await pull(f, id);
+    assert.equal(ticksToPull(f), 2, way);
+    assert.deepEqual(pulls(f), [`The lever is now ${way}.`]);
+    assert.deepEqual(faced.map(([tick, y]) => [tick - clicked, y]), [[1, 1]], "faced once, north to 2722,9711, on click+1");
+    delete f.player.setDirection;
+    for (let i = 0; i < 3; i++) h.worldTick(f);
+    clear(f);
+  }
+});
+
+test("8a4df274 t1483, t1511: a second click on the lever as it stood before the pull does nothing", async (t) => {
+  const O = h.core.ObjectIdentifiers, f = await idleAt(t, LEVER_AT);
+  await pull(f, O.LEVER_11);
+  assert.equal(ticksToPull(f), 2);
+  await pull(f, O.LEVER_11);
+  for (let i = 0; i < 4; i++) h.worldTick(f);
+  assert.deepEqual([pulls(f), f.player.getAttribute(LEVERS)], [["The lever is now up."], 1]);
+});
+
+test("8a4df274 t1483, t1511: a pull that comes to nothing holds nothing up: the next tick's walk goes ahead", async (t) => {
+  const O = h.core.ObjectIdentifiers, at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+  const walk = (f, y) => f.connection.dispatch([{ type: "move", worldX: LEVER_AT[0], worldY: y, modifierFlags: 0, run: false }]);
+  const stale = await idleAt(t, LEVER_AT);
+  await pull(stale, O.LEVER_11);
+  assert.equal(ticksToPull(stale), 2);
+  for (let i = 0; i < 2; i++) h.worldTick(stale);
+  await pull(stale, O.LEVER_11);
+  h.worldTick(stale);
+  await walk(stale, 9709);
+  h.worldTick(stale);
+  assert.deepEqual(at(stale), [2722, 9709], "after a click on the lever as it stood before");
+  const left = await idleAt(t, LEVER_AT);
+  await pull(left, O.LEVER_11);
+  h.worldTick(left);
+  left.player.setLocation(new h.core.Location(2722, 9709, 0)); // `moveTo` drops that tick's walk by itself, pull or no pull
+  await walk(left, 9708);
+  h.worldTick(left);
+  assert.deepEqual([at(left), pulls(left)], [[2722, 9708], []], "after a pull left before the lever turned");
+  const turning = await idleAt(t, LEVER_AT);
+  await pull(turning, O.LEVER_11);
+  h.worldTick(turning);
+  await walk(turning, 9709);
+  h.worldTick(turning);
+  assert.deepEqual([at(turning), pulls(turning)], [LEVER_AT, ["The lever is now up."]], "the tick the lever turns is the lever's");
+});
+
+test("a lever left on the tick before it turns stays as it was, for a player who walked up and for one who stood there", async (t) => {
+  const O = h.core.ObjectIdentifiers;
+  for (const [how, from] of [["walked up", [2722, 9709]], ["stood there", LEVER_AT]]) {
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      const f = await idleAt(t, from);
+      await pull(f, O.LEVER_11);
+      for (let i = 0; i < 6 && f.player.getLocation().getY() !== LEVER_AT[1]; i++) h.worldTick(f);
+      h.worldTick(f);
+      assert.deepEqual(pulls(f), [], "not yet");
+      await leave(f);
+      for (let i = 0; i < 4; i++) h.worldTick(f);
+      assert.deepEqual([pulls(f), f.player.getAttribute(LEVERS) ?? 0], [[], 0], `${how}, ${way}`);
+    }
+    const stays = await idleAt(t, from);
+    await pull(stays, O.LEVER_11);
+    assert.ok(ticksToPull(stays), `${how}: it turns for a player who stays`);
+  }
+});
+
+test("8a4df274 t1438-1440: a door the levers keep shut answers the tick after the last step, with no delay of its own", async (t) => {
+  const O = h.core.ObjectIdentifiers;
+  const f = actor(t, { at: [2723, 9669, 0], stage: S.BOOT });
+  f.player.setAttribute(LEVERS, 3);
+  h.worldTick(f);
+  h.worldTick(f);
+  let stepped = null;
+  await f.connection.dispatch([{ type: "object_option", id: O.DOOR_75, x: 2722, y: 9671, clickType: 1 }]);
+  for (let i = 1; i <= 12 && !texts(f).length; i++) {
+    const from = f.player.getLocation().clone();
+    h.worldTick(f);
+    if (!f.player.getLocation().equals(from)) stepped = f.tick;
+  }
+  assert.deepEqual([texts(f), f.tick - stepped], [["This door is locked."], 1]);
+});

@@ -79,6 +79,11 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
   life of his they hit.
 - **The Witchaven Dungeon** (1210-1356): "This door is locked." from a door the levers keep shut; a lever pull
   is `macro_lever_switch_up`/`_down`, synth 2400, the lever's other loc and "The lever is now up."/"down.".
+  The player faces the lever on the tick after the click and it turns on the next, on its tile already (rsprox.com 8a4df274 ticks
+  1480-1482, 1508-1510; 4e067f43 3220-3222, 3248-3250) or two ticks after the last step up to it (8a4df274 1401-1403, 4e067f43
+  3140-3142). A second click on the lever as it stood before does nothing (8a4df274 1483, 1511). The doors have no such delay
+  (8a4df274 1439-1440, 1447-1448). **Ours:** a player who dies, is moved, or begins a teleport or a forced move before it turns
+  leaves it as it was. Input is ignored on the tick the lever turns, and not after a pull that comes to nothing.
   An open door swaps to `inviswall` on the doorway and its leaf one tile on, turned a quarter
   (`inactiveposhdoor`; `famcrest_doori2h1_open` for the gold room's door), plays door_open (62), lets the
   player walk over and is back two ticks later.
@@ -100,7 +105,6 @@ Completion plays jingle 152 (`quest complete 1`), and the scroll shows the steel
 
 ## Recorded differences and Ours
 
-- The lever and door clicks resolve on arrival; live answers one tick later (1215 -> 1217).
 - **Ours:** Caleb's "Good luck with that then." (never picked on live) is the player saying it and the talk
   ending.
 - **Ours:** holding goldsmith gauntlets, Dimintheis names them (3800); for cooking or chaos gauntlets no

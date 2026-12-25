@@ -18,7 +18,9 @@ const { questNamed } = require("../plugins/quests/QuestRuntime");
 
 const HOME = [3222, 3218, 0];
 const INVENTORY_WIDGET = 149 << 16;
-const NOTHING = "Nothing interesting happens.";
+const NOTHING = "engine: Nothing interesting happens.";
+/** Whether that line came, on any channel. */
+const saysNothing = ({ messages }) => messages.some((line) => line.endsWith("Nothing interesting happens."));
 const FULL_STACK = 2147483647;
 const plain = (text) => String([text].flat().join(" ")).replace(/<br>/g, " ").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 
@@ -45,13 +47,15 @@ function actor(t, { at = HOME, items = [], stages = {}, attributes = {} } = {}) 
   assert.ok(core.World.getPlayers().add(p), "in the world");
   p.needsPlacement = false;
   p.setRegistered(true);
+  // A line on another channel than the game's has the channel before it. Not the copy that a page of talk leaves in the chat history.
   const messages = [];
+  const { GAME, MESBOX, DIALOGUE } = core.ChatType;
+  const channelName = (type) => Object.keys(core.ChatType).find((name) => core.ChatType[name] === type)?.toLowerCase() ?? type;
+  const note = (type, text) => { if (![MESBOX, DIALOGUE].includes(type)) messages.push(`${type === GAME ? "" : `${channelName(type)}: `}${plain(text)}`); };
   const sender = p.getPacketSender();
-  for (const name of ["sendMessage", "sendTypedMessage"]) {
-    const real = sender[name].bind(sender);
-    // Not the copy that a page of talk leaves in the chat history (MESBOX, DIALOGUE).
-    sender[name] = (...args) => { if (name === "sendMessage" || ![114, 115].includes(args[0])) messages.push(plain(args.at(-1))); return real(...args); };
-  }
+  const { sendMessage, sendTypedMessage } = sender;
+  sender.sendMessage = (text) => { note(GAME, text); return sendMessage.call(sender, text); };
+  sender.sendTypedMessage = (type, text, from) => { note(type, text); return sendTypedMessage.call(sender, type, text, from); };
   PM.emitPlayerLogin({ player: p, username: p.getUsername() });
   for (const [name, stage] of Object.entries(stages)) questNamed(name).setStage(p, stage);
   const pack = p.getInventory();
@@ -125,9 +129,11 @@ function npcAt(t, id, at) {
   return npc;
 }
 
-/** An item of the player's on the floor. */
-function floorAt(t, { p }, id, at) {
-  const item = core.ItemOnGroundManager.registerLocation(p, new core.Item(id, 1), new core.Location(...at));
+/** An item of the player's on the floor, or one of nobody's that all can see. */
+function floorAt(t, { p }, id, at, { unowned = false } = {}) {
+  const tile = new core.Location(...at), lying = new core.Item(id, 1);
+  const item = unowned ? core.ItemOnGroundManager.register(new core.ItemOnGround(core.GroundItemState.SEEN_BY_EVERYONE, undefined, tile, lying, false, -1, null))
+    : core.ItemOnGroundManager.registerLocation(p, lying, tile);
   t.after(() => { if (core.World.getItems().includes(item)) core.ItemOnGroundManager.deregister(item); });
   return item;
 }
@@ -152,18 +158,22 @@ test("a use that never arrives says nothing", async (t) => {
   const ways = {
     "a step elsewhere": (f) => f.send({ type: "move", worldX: 3222, worldY: 3214, modifierFlags: 0, run: false }, 0),
     "the item is gone": (f) => f.p.getInventory().deleteAtSlot(0, 1),
+    "one just like it is in its slot": (f) => f.send({ type: "inventory_move", from: 0, to: 1 }, 0),
     "the player died": (f) => f.p.setHitpoints(0),
     "a teleport": (f) => f.p.moveTo(new core.Location(3208, 3220, 2)),
     "the NPC left": (f, hans) => core.World.getNpcs().remove(hans),
   };
-  for (const [name, leave] of Object.entries(ways)) {
-    const f = actor(t, { items: [[I.LOGS]] });
-    const hans = npcAt(t, N.HANS, [3222, 3225, 0]);
-    await f.send(f.use(0, hans), 1);
-    assert.ok(f.p.getMovementQueue().size() > 0, `${name}: still on the way`);
-    await leave(f, hans);
-    f.ticks(8);
-    assert.equal(f.messages.includes(NOTHING), false, name);
+  for (const onPlayer of [false, true]) {
+    for (const [name, leave] of Object.entries(ways)) {
+      if (onPlayer && name === "the NPC left") continue;
+      const f = actor(t, { items: [[I.LOGS], [I.LOGS]] });
+      const target = onPlayer ? actor(t, { at: [3222, 3225, 0] }).p : npcAt(t, N.HANS, [3222, 3225, 0]);
+      await f.send(f.use(0, target), 1);
+      assert.ok(f.p.getMovementQueue().size() > 0, `${name}: still on the way`);
+      await leave(f, target);
+      f.ticks(8);
+      assert.equal(saysNothing(f), false, `${name}, ${onPlayer ? "a player" : "an NPC"}`);
+    }
   }
 });
 
@@ -189,24 +199,45 @@ test("a use on a floor item that never arrives says nothing", async (t) => {
   const ways = {
     "a step elsewhere": (f) => f.send({ type: "move", worldX: 3222, worldY: 3222, modifierFlags: 0, run: false }, 0),
     "the item is gone": (f) => f.p.getInventory().deleteAtSlot(0, 1),
+    "one just like it is in its slot": (f) => f.send({ type: "inventory_move", from: 0, to: 1 }, 0),
     "the floor item is gone": (f, pot) => core.ItemOnGroundManager.deregister(pot),
     "it is gone and another lies there": (f, pot) => { floorAt(t, f, I.POT, [3222, 3211, 0]); core.ItemOnGroundManager.deregister(pot); },
     "the player died": (f) => f.p.setHitpoints(0),
     "a teleport": (f) => f.p.moveTo(new core.Location(3208, 3220, 2)),
   };
   for (const [name, leave] of Object.entries(ways)) {
-    const f = actor(t, { items: [[I.LOGS]] });
+    const f = actor(t, { items: [[I.LOGS], [I.LOGS]] });
     const pot = floorAt(t, f, I.POT, [3222, 3211, 0]);
     await f.send(f.useOnFloor(0, pot), 1);
     assert.ok(f.p.getMovementQueue().size() > 0, `${name}: still on the way`);
     await leave(f, pot);
     f.ticks(10);
-    assert.equal(f.messages.includes(NOTHING), false, name);
+    assert.equal(saysNothing(f), false, name);
   }
   const f = actor(t, { items: [[I.LOGS]] });
   const pot = floorAt(t, f, I.POT, HOME);
   await f.send({ ...f.useOnFloor(0, pot), groundItemId: I.JUG }, 2);
   assert.deepEqual(f.messages, [], "no such item there");
+});
+
+test("a use on a floor item is for the one that was clicked, not for one that comes to lie on it", async (t) => {
+  for (const [name, used, id, at, { stages, done }] of [
+    ["water on the cog", I.BUCKET_OF_WATER, I.BLACK_COG, [3222, 3214, 0], { stages: { "Clock Tower": 1 }, done: (f) => f.read() }],
+    ["a tinderbox on logs", I.TINDERBOX, I.LOGS, [3221, 3214, 0], { done: (f) => f.ticks(12) }],
+    ["a tinderbox on dynamite", I.TINDERBOX, CacheDefinitions.getObjId("lovakengj_dynamite_poison"), [3223, 3214, 0], { done: (f) => f.ticks(12) }],
+  ]) {
+    const f = actor(t, { items: [[used]], stages });
+    f.p.getSkillManager().setMaxLevels(core.Skill.FIREMAKING, 99, false).setCurrentLevels(core.Skill.FIREMAKING, 99, false);
+    // Nobody's, as a spawn is; the player's own comes second, which a click on both would choose.
+    const clicked = floorAt(t, f, id, at, { unowned: true });
+    await f.send(f.useOnFloor(0, clicked), 1);
+    assert.notDeepEqual(f.at(), at.slice(0, 2), `${name}: still on the way`);
+    const own = floorAt(t, f, id, at);
+    f.ticks(4);
+    await done(f);
+    const lying = core.World.getItems().filter((item) => [clicked, own].includes(item) && !item.isPendingRemoval());
+    assert.deepEqual([lying.length, lying[0] === own], [1, true], name);
+  }
 });
 
 test("a use that does something on a floor item has no second line", async (t) => {
@@ -215,7 +246,7 @@ test("a use that does something on a floor item has no second line", async (t) =
   await camper.send(camper.useOnFloor(0, floorAt(t, camper, I.YEW_LOGS, [3222, 3215, 0])), 5);
   assert.deepEqual([camper.at(), camper.messages.splice(0)], [[3222, 3215], ["You need a Firemaking level of 60 to burn Yew logs."]]);
   await camper.send(camper.useOnFloor(0, floorAt(t, camper, I.LOGS, [3222, 3216, 0])), 2);
-  assert.deepEqual(camper.messages, ["You attempt to light the logs."]);
+  assert.deepEqual(camper.messages, ["spam: You attempt to light the logs."]);
 
   // Clock Tower: water on the red-hot cog is the quest's; once the cog is cool it does nothing.
   const cog = (f) => floorAt(t, f, I.BLACK_COG, [3222, 3215, 0]);
@@ -232,7 +263,7 @@ test("a use that does something on a floor item has no second line", async (t) =
   assert.equal(helper.page(), undefined, "not from where the player stood");
   helper.ticks(4);
   assert.equal(helper.page(), "You pour water over the cog. It quickly cools down enough to take.");
-  assert.deepEqual([helper.at(), helper.messages.includes(NOTHING)], [[3222, 3215], false]);
+  assert.deepEqual([helper.at(), saysNothing(helper)], [[3222, 3215], false]);
 
   // Zogre Flesh Eaters: Sithik's tea stands on his drawers, so the potion goes in from the tile beside them.
   const guest = actor(t, { at: [2590, 3104, 1], items: [[I.STRANGE_POTION]], stages: { "Zogre Flesh Eaters": 4 } });
@@ -267,7 +298,7 @@ test("an NPC that wants an item only at one point of a quest says at every other
     npc.setOwner(f.p);
     if (first) {
       await f.send(f.use(1, npc), 3);
-      assert.equal(f.messages.includes(NOTHING), false, `${name}: the first one`);
+      assert.equal(saysNothing(f), false, `${name}: the first one`);
       assert.equal(f.held(item), 1, `${name}: the first one is taken`);
       await f.read();
       f.messages.length = 0;
@@ -289,7 +320,7 @@ test("Tindel Marchant asks for his fee when a rusty weapon is used on him withou
     const pack = f.pack();
     await f.send(f.use(0, npcAt(t, TINDEL, [3223, 3218, 0])), 3);
     if (expected) assert.deepEqual([f.messages, f.page(), f.pack()], [[], expected, pack]);
-    else assert.deepEqual([f.held(weapon), f.messages.includes(NOTHING)], [0, false]);
+    else assert.deepEqual([f.held(weapon), saysNothing(f)], [0, false]);
   }
 });
 
@@ -324,7 +355,7 @@ test("Big Chompy Bird Hunting: filled bellows on a toad say their own line, or s
   await catching.send(catching.use(0, toad), 1);
   // A second click while the first toad fills up.
   await catching.send(catching.use(0, toad), 12);
-  assert.equal(catching.messages.includes(NOTHING), false, catching.messages.join(" / "));
+  assert.equal(saysNothing(catching), false, catching.messages.join(" / "));
   assert.equal(catching.held(I.BLOATED_TOAD), 1);
 });
 

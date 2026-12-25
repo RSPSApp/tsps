@@ -4,11 +4,22 @@ import { MapObjects } from "../../../game/entity/impl/object/MapObjects";
 import { World } from "../../../game/World";
 import { Location } from "../../../game/model/Location";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { ChatType } from "../../protocol/ClientProtocol";
 
 export class UseItemPacketListener {
   /** Plugins can veto any item-on-X use (e.g. members items on a free-to-play world). */
   private static canUse(player: any, ...itemIds: number[]): boolean {
     return itemIds.every((itemId) => PluginManager.emitCanUseItem(player, itemId, "use") !== false);
+  }
+
+  /** Whether the slot still has the very item that was used. One just like it, moved there on the way, doesn't count. */
+  private static stillHeld(player: any, slot: number, item: any, itemId: number): boolean {
+    return player.getInventory().getItems()[slot] === item && item.getId() === itemId && item.getAmount() > 0;
+  }
+
+  /** No plugin took an item used on an NPC, a player or a floor item. Live sends this line on the engine channel. */
+  private static nothingInteresting(player: any): void {
+    player.getPacketSender().sendTypedMessage(ChatType.ENGINE, "Nothing interesting happens.");
   }
 
   /**
@@ -144,19 +155,19 @@ export class UseItemPacketListener {
       // As for an object: a trade or another window that opened on the way ends the use.
       if (player.busy()) return;
       // Either item can be gone by now: used up, moved, or taken by somebody else. No other one on the tile takes its place.
-      if (player.getInventory().getItems()[slot]?.getId() !== inventoryItemId
-          || !ItemOnGroundManager.canSee(player, floorItem)) return;
+      if (!this.stillHeld(player, slot, inventoryItem, inventoryItemId) || !ItemOnGroundManager.canSee(player, floorItem)) return;
       player.setPositionToFace(position);
       const handled = PluginManager.emitItemOnGroundItem({
         player,
         inventoryItem,
         inventoryItemId,
+        groundItem: floorItem,
         groundItemId,
         location: { x, y, z: position.getZ() },
         handled: false,
       });
       // rsprox.com 2a829bf8edd8456d8be2fd037d3ea0a7 ticks 10492-10493 (revision 242, normal world 368).
-      if (!handled) player.sendMessage("Nothing interesting happens.");
+      if (!handled) this.nothingInteresting(player);
     });
   }
 
@@ -179,7 +190,7 @@ export class UseItemPacketListener {
       // As for an object: a trade, a teleport or a death on the way ends the use.
       if (player.busy()) return;
       // The use stops when the item is no longer in its slot.
-      if (player.getInventory().getItems()[slot]?.getId() !== itemId) return;
+      if (!this.stillHeld(player, slot, item, itemId)) return;
       player.setPositionToFace(target.getLocation());
       const handled = PluginManager.emitItemOnPlayer({
         player,
@@ -192,7 +203,7 @@ export class UseItemPacketListener {
         handled: false,
       });
       // rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 tick 806 (revision 241, normal world 305).
-      if (!handled) player.sendMessage("Nothing interesting happens.");
+      if (!handled) this.nothingInteresting(player);
     });
   }
 
@@ -233,8 +244,8 @@ export class UseItemPacketListener {
       // As for an object: a trade, a teleport or a death on the way ends the use.
       if (player.busy()) return;
       // Inventory rearrangement and NPC removal can happen while walking to the target.
-      if (player.getInventory().getItems()[slot] !== item || item.getId() !== itemId ||
-          item.getAmount() <= 0 || World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;
+      if (!this.stillHeld(player, slot, item, itemId) ||
+          World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;
       player.setPositionToFace(target.getLocation());
       const handled = PluginManager.emitItemOnNpc({
         player,
@@ -249,7 +260,7 @@ export class UseItemPacketListener {
         handled: false,
       });
       // rsprox 1637 tick 4405; Leagues V: 90 tick 3707, 102 tick 3187, 1846 tick 7427, 1885 tick 1639.
-      if (!handled) player.sendMessage("Nothing interesting happens.");
+      if (!handled) this.nothingInteresting(player);
     }, routeEvent.range, routeEvent.ignoreProjectileClip === true, true);
   }
 

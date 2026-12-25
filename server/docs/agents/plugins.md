@@ -206,7 +206,8 @@ An item used on an NPC, a player or an item on the floor that no handler took ge
 core. An `onItemOnNpc`, `onItemOnPlayer` or `onItemOnGroundItem` handler that did or said anything sets
 `event.handled = true`, or that line follows; one that has no use for the item at this point returns before it sets
 that, or the player reads nothing at all. Core walks the player to the floor item before `onItemOnGroundItem` runs, so
-its handlers don't walk themselves.
+its handlers don't walk themselves. They act on `event.groundItem`, the stack that was clicked, and don't look one up by
+its id and tile: another can lie there by then.
 
 `onObjectInteraction(name, actions, { fallback: true })` sorts after every object handler
 registered without it, whatever the load order: a family's plain answer that any plugin's own

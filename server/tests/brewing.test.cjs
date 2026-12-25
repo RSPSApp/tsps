@@ -1334,7 +1334,7 @@ test("the tutors: coins gone before the purchase step sell nothing, then the men
   lines(g);
   UseItemPacketListener.itemOnNpc(g.p, 0, gate.getIndex(), I.POT, g.p.getInventory().getSlotForItemId(I.POT));
   tick(2);
-  assert.deepEqual([showing(g), lines(g), count(g, I.POT)], ["", ["Nothing interesting happens."], 1], "the gate Vasile sells no yeast");
+  assert.deepEqual([showing(g), lines(g), count(g, I.POT)], ["", ["4: Nothing interesting happens."], 1], "the gate Vasile sells no yeast");
 });
 
 test("the coin tutors: after the purchase or \"No, that's too much\", from a talk or a pot, and after a refusal from a pot, their menu again", (t) => {

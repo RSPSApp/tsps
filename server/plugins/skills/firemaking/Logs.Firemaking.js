@@ -842,7 +842,7 @@ function handleItemOnItem(event, activeSessions) {
 }
 
 function handleItemOnGroundItem(event, activeSessions) {
-  const { player, inventoryItemId, groundItemId, location } = event;
+  const { player, inventoryItemId, groundItem, groundItemId, location } = event;
   if (inventoryItemId !== TINDERBOX_ID) {
     return;
   }
@@ -852,15 +852,8 @@ function handleItemOnGroundItem(event, activeSessions) {
     return;
   }
 
-  const position = new Location(location.x, location.y, location.z);
-  // The player's own log before anybody else's, as their Take picks it.
-  const groundItem = ItemOnGroundManager.getOperableGroundItem(
-    player,
-    groundItemId,
-    position,
-    ItemOnGroundManager.takeOperation(groundItemId)
-  );
-  if (!groundItem) {
+  // The log that was clicked, when the player may take it: never another on its tile.
+  if (!ItemOnGroundManager.canOperate(player, groundItem, ItemOnGroundManager.takeOperation(groundItemId))) {
     return;
   }
 
@@ -872,7 +865,7 @@ function handleItemOnGroundItem(event, activeSessions) {
     log,
     {
       mode: SESSION_MODE.GROUND,
-      location: position,
+      location: new Location(location.x, location.y, location.z),
       groundItem,
     },
     activeSessions

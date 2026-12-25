@@ -613,12 +613,10 @@ module.exports = function registerClockTowerQuest(api) {
     if (!WATER_CONTAINERS.has(event.inventoryItemId) || event.groundItemId !== BLACK_COG_ITEM_ID) {
       return;
     }
-    const { player } = event;
+    const { player, groundItem } = event;
     const manager = api.getItemOnGroundManager();
-    const location = new Location(event.location.x, event.location.y, event.location.z);
-    // The cog Take would pick up: the player's own or the spawn, never one they can't see.
-    const groundItem = manager.getOperableGroundItem(player, BLACK_COG_ITEM_ID, location, manager.takeOperation(BLACK_COG_ITEM_ID));
-    if (!groundItem) return;
+    // The cog that was clicked, when the player may take it: never another on its tile.
+    if (!manager.canOperate(player, groundItem, manager.takeOperation(BLACK_COG_ITEM_ID))) return;
     // Answered like Take. A cog that is cool already has no use for water.
     const take = { player, groundItemId: BLACK_COG_ITEM_ID, groundItem, handled: false };
     handleGroundItemPickup(take);

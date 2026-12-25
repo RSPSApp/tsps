@@ -105,6 +105,7 @@ function makePlayer() {
     }),
     getPacketSender: () => sender,
     getDialogueManager: () => dialogue,
+    getPrayerActive: () => [], getQuickPrayers: () => ({ setEnabled: noop }),
     getLocation: () => location,
     moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     setPositionToFace: noop,

@@ -1053,6 +1053,8 @@ module.exports = function registerMeatAndGreetQuest(api) {
       if (!staying() || talks.foreign(player, emptyBoxes.get(player))) return letGo(player);
       moving.delete(player);
       const scene = openScene(player, "arena", ARENA_BOUNDS);
+      // Live drops every prayer with the way in, without a sound (d53c688b24434f6e8f477502f0e8de91@2359, 464c82fd0640467b905888cfb0ad4607@728).
+      PrayerHandler.deactivatePrayers(player, false);
       controls(player, true, true);
       hideOps(player, true);
       scene.tabsHidden = true;
@@ -1213,6 +1215,9 @@ module.exports = function registerMeatAndGreetQuest(api) {
       endScene(player, false, true);
       player.moveTo(new Location(...LOBBY_TILE));
       face(player, [LOBBY_TILE[0], LOBBY_TILE[1] + 1]);
+      // Every prayer goes off with the way back, without a sound (d53c688b24434f6e8f477502f0e8de91@2491,
+      // 464c82fd0640467b905888cfb0ad4607@1263, c610ddfe5d614d4bb1d40b25b10f4007@6017).
+      PrayerHandler.deactivatePrayers(player, false);
       const back = talks.staying(player);
       later(player, 1, () => back() || letGo(player));
       later(player, 2, () => {

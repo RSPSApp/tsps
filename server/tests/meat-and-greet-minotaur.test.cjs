@@ -104,6 +104,25 @@ test("killed before its warning, it says nothing more", async (t) => {
   assert.deepEqual([said(f, "Moo!"), rows(f, "sendAreaSound", (id) => id === 370)], [[], []]);
 });
 
+test("the way into the advert and the way back after the kill turn every prayer off, without a sound; the way into the fight does not", async (t) => {
+  const { PrayerHandler } = h.core, on = (f) => f.player.getPrayerActive().flatMap((active, id) => active ? [id] : []);
+  const melee = PrayerHandler.PROTECT_FROM_MELEE, sounds = (f, from) => rows(f, "sendSound").concat(rows(f, "sendSoundEffect")).filter((row) => row.tick >= from && row.args[0] === 2663);
+  const g = m.join(t, { stage: 18, at: [1820, 9485, 0], items: [29899] });
+  PrayerHandler.activatePrayerPrayerId(g.player, melee);
+  h.PM.emitCustomEvent("npc-dialogue:action", { player: g.player, npcId: LELIA, stepId: "8544ms" });
+  m.tick(g);
+  assert.deepEqual(on(g), [melee]);
+  m.tick(g);
+  assert.deepEqual([m.where(g)[1] < 9000, on(g), sounds(g, 0)], [true, [], []]);
+  const f = await fight(t);
+  PrayerHandler.activatePrayerPrayerId(f.player, melee);
+  play(f, 14);
+  assert.deepEqual(on(f), [melee], "the fight keeps it");
+  m.reflect(minotaur(f), 240);
+  m.until(f, () => { const still = on(f).length > 0, back = m.where(f)[1] > 9000; assert.notEqual(still, back); return back; }, "the lobby");
+  assert.deepEqual(sounds(f, f.start), []);
+});
+
 test("a magic swing already due goes before the shout", async (t) => {
   const f = await fight(t);
   play(f, 32, (tick) => { if (tick === 19) m.hit(f, minotaur(f), 125); });

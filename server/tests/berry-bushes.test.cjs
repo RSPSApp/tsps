@@ -8,6 +8,8 @@ const REDBERRIES = 1951;
 const log = [];
 const tasks = [];
 const hooks = {};
+/** The loc on the bush's tile. */
+let standing = REDBERRY[0];
 
 /** Like the real CountdownTask: a key, a delay, and the callback run once it is due. */
 class CountdownTask {
@@ -27,7 +29,8 @@ const location = { getX: () => 3272, getY: () => 3375, getZ: () => 0, clone() { 
 BerryBushes.register({
     core: {
         CountdownTask, GameObject,
-        ObjectManager: { register: (o) => log.push(`add ${o.getId()}`), deregister: (o) => log.push(`remove ${o.getId()}`) },
+        MapObjects: { stillStands: (_player, id) => id === standing },
+        ObjectManager: { register: (o) => { standing = o.getId(); log.push(`add ${standing}`); }, deregister: (o) => log.push(`remove ${o.getId()}`) },
         ObjectIdentifiers: { REDBERRY_BUSH_12: 23628, REDBERRY_BUSH_13: 23629, REDBERRY_BUSH_14: 23630, CADAVA_BUSH: 23625, CADAVA_BUSH_2: 23626, CADAVA_BUSH_3: 23627 },
         ItemIdentifiers: { REDBERRIES, CADAVA_BERRIES: 753 },
         Sounds: { sendSound: (_p, sound) => log.push(`sound ${sound}`) },
@@ -70,7 +73,7 @@ function runTask(expectedDelay) {
     return [...log];
 }
 
-test('two picks empty the bush; berries grow back one at a time, 200 ticks apart', () => {
+test('two picks empty the bush; 200 ticks after the last one it is full again, in one step', () => {
     const full = new GameObject(REDBERRY[0], location);
     assert.deepEqual(click(full), ['anim 2282']);
     assert.deepEqual(click(full), [], 'one pick at a time per bush');
@@ -83,8 +86,7 @@ test('two picks empty the bush; berries grow back one at a time, 200 ticks apart
 
     assert.deepEqual(click(new GameObject(REDBERRY[2], location)), ['There are no berries on this bush at the moment.']);
     assert.equal(tasks.length, 1);
-    assert.deepEqual(runTask(200), [`remove ${REDBERRY[2]}`, `add ${REDBERRY[1]}`]);
-    assert.deepEqual(runTask(200), [`remove ${REDBERRY[1]}`, `add ${REDBERRY[0]}`]);
+    assert.deepEqual(runTask(200), [`remove ${REDBERRY[2]}`, `add ${REDBERRY[0]}`]);
     assert.equal(tasks.length, 0);
     assert.equal(BerryBushes._test.bushStates.size, 0);
 });

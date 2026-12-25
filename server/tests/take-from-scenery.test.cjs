@@ -15,9 +15,9 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 
-const APPLE = 1955, ROTTEN = 1984, TAR = 1939, SEAWEED = 401, PICKAXE = 1265, KNIFE = 946, BERRY = 30937, PINEAPPLE = 2114, WIRE = 10981;
+const APPLE = 1955, ROTTEN = 1984, TAR = 1939, SEAWEED = 401, PICKAXE = 1265, KNIFE = 946, BERRY = 30937, PINEAPPLE = 2114, WIRE = 10981, REDBERRIES = 1951, CADAVA = 753;
 const ITEMS = { [APPLE]: "apple", [ROTTEN]: "rotten apple", [TAR]: "swamp tar", [SEAWEED]: "seaweed", [PICKAXE]: "pickaxe",
-  [KNIFE]: "knife", [BERRY]: "berry", [PINEAPPLE]: "pineapple", [WIRE]: "wire" };
+  [KNIFE]: "knife", [BERRY]: "berry", [PINEAPPLE]: "pineapple", [WIRE]: "wire", [REDBERRIES]: "redberries", [CADAVA]: "cadava berries" };
 /** loc, its tile, a tile beside it, the emptied loc, what it gives. */
 const APPLES = { name: "the Lady Zay's apples", loc: 16885, at: [2216, 3796, 2], by: [2216, 3797, 2], empty: 16886, item: "apple" };
 const BARRELS = [APPLES,
@@ -32,6 +32,9 @@ const CAERULA = [[1698, 3290, 1698, 3289], [1696, 3285, 1696, 3286], [1702, 3288
   [1717, 3278, 1717, 3277]].map(([x, y, bx, by]) => ({ name: `the caerula bush at ${x},${y}`, loc: 56449, at: [x, y, 0], by: [bx, by, 0], item: "berry" }));
 const PLANTS = [[2804, 2807, 2804, 2806], [2694, 2774, 2694, 2773], [2750, 2761, 2750, 2760], [2775, 2748, 2775, 2747], [2726, 2728, 2725, 2728],
   [2780, 2713, 2780, 2712]].map(([x, y, bx, by]) => ({ name: `the pineapple plant at ${x},${y}`, loc: 4827, at: [x, y, 0], by: [bx, by, 0], empty: 1413, item: "pineapple" }));
+const WILD_BUSHES = [
+  { name: "a redberry bush", locs: [23628, 23629, 23630], at: [3277, 3371, 0], by: [3277, 3370, 0], item: "redberries" },
+  { name: "a cadava bush", locs: [23625, 23626, 23627], at: [3271, 3367, 0], by: [3271, 3366, 0], item: "cadava berries" }];
 const SPOOL = { name: "the wire machine", loc: 22730, at: [2716, 5274, 0], by: [2715, 5274, 0], empty: 22731, item: "wire" };
 const BARE = "There are no pineapples left on this plant.";
 const EMPTIED = "The barrel became empty.";
@@ -310,6 +313,93 @@ for (const plant of PLANTS) {
     await once(g, plant);
     assert.deepEqual(g.of("item"), ["pineapple"]);
     refill(g, 502);
+  });
+}
+
+test("a pineapple plant of Karamja is full again five minutes after its last pick, and not a stage at a time before", async (t) => {
+  const plant = { loc: 1408, at: [2760, 3157, 0], by: [2760, 3156, 0] };
+  const stage = () => core.MapObjects.getObjectsAt(new core.Location(...plant.at), null).map((object) => object.getId()).find((id) => id >= 1408 && id <= 1413);
+  const [f, g] = [actor(t, plant), actor(t, plant)];
+  await once(f, plant, 2);
+  assert.equal(stage(), 1409);
+  worldTick([f, g], 300);
+  assert.equal(stage(), 1409, "300 ticks on it still has four");
+  await once(g, { ...plant, loc: 1409 }, 2);
+  assert.equal(stage(), 1410);
+  worldTick([f, g], 495);
+  assert.equal(stage(), 1410, "just before the five minutes since the last pick");
+  worldTick([f, g], 6);
+  assert.equal(stage(), 1408, "full in one step");
+  for (let id = 1408; id < 1413; id++) await once(f, { ...plant, loc: id }, 2);
+  assert.equal(stage(), 1413, "bare");
+  worldTick([f, g], 495);
+  assert.equal(stage(), 1413);
+  worldTick([f, g], 6);
+  assert.equal(stage(), 1408);
+  assert.deepEqual([f.of("item").length, g.of("item").length], [6, 1]);
+});
+
+test("a click on a part-picked pineapple plant as it grows back takes nothing, and leaves one plant that still fills up", async (t) => {
+  // One plant a stage, for two players who click on the same tick: the pick lands a tick after the click.
+  const plants = [[2752, 3170, 2752, 3169], [2753, 3163, 2753, 3162], [2760, 3157, 2760, 3156], [2752, 3154, 2752, 3153]]
+    .map(([x, y, bx, by], n) => ({ at: [x, y, 0], by: [bx, by, 0], picks: n + 1 }));
+  const stands = ({ at }) => core.MapObjects.getObjectsAt(new core.Location(...at), null).map((object) => object.getId()).filter((id) => id >= 1408 && id <= 1413);
+  const all = plants.flatMap((plant) => plant.pickers = [actor(t, plant), actor(t, plant)]);
+  const pick = async (who, plant) => { for (const f of who) await press(f, { loc: stands(plant).at(-1), at: plant.at }); };
+  const had = ({ pickers }) => pickers[0].of("item").length + pickers[1].of("item").length;
+  // The plant grows back on tick 500; a click that comes on it is still one on the part-picked plant.
+  for (const [clicked, taken] of [[498, 1], [499, 0], [500, 0], [501, 1]]) {
+    for (let n = 1; n <= 4; n++) {
+      // The plants with more to pick start first, so that the last pick of all four is on the same tick.
+      for (const plant of plants) if (plant.picks > 4 - n) await pick([plant.pickers[0]], plant);
+      worldTick(all, 2);
+    }
+    assert.deepEqual(plants.map(stands), [[1409], [1410], [1411], [1412]]);
+    worldTick(all, clicked - 1);
+    const before = plants.map(had);
+    for (const plant of plants) await pick(plant.pickers, plant);
+    worldTick(all, 2);
+    assert.deepEqual(plants.map((plant, n) => had(plant) - before[n]), [taken, taken, taken, taken], `a click on tick ${clicked}`);
+    assert.deepEqual(plants.map(stands), clicked === 498 ? [[1410], [1411], [1412], [1413]] : plants.map(() => [1408 + taken]));
+    worldTick(all, 500);
+    assert.deepEqual(plants.map(stands), plants.map(() => [1408]), `full again after a click on tick ${clicked}`);
+  }
+  for (let n = 0; n < 5; n++) {
+    for (const plant of plants) await pick([plant.pickers[0]], plant);
+    worldTick(all, 2);
+  }
+  assert.deepEqual(plants.map(stands), plants.map(() => [1413]), "five each, as before");
+  worldTick(all, 500);
+  assert.deepEqual(plants.map(stands), plants.map(() => [1408]));
+});
+
+for (const bush of WILD_BUSHES) {
+  test(`${bush.name}: a click on its last berry as it fills up takes nothing, and leaves one bush; an emptied one is full again in one step`, async (t) => {
+    const [full, one, none] = bush.locs;
+    const [f, g] = [actor(t, bush), actor(t, bush)];
+    const stands = () => core.MapObjects.getObjectsAt(new core.Location(...bush.at), null).map((object) => object.getId()).filter((id) => bush.locs.includes(id));
+    const had = () => f.of("item").length + g.of("item").length;
+    const pick = async (who) => { for (const each of who) await press(each, { loc: stands().at(-1), at: bush.at }); worldTick([f, g], 2); };
+    // The bush is full again on tick 200; a click that comes on it is still one on the one-berry bush.
+    for (const [clicked, taken, left] of [[198, 1, none], [199, 0, full], [200, 0, full], [201, 1, one]]) {
+      await pick([f]);
+      assert.deepEqual(stands(), [one]);
+      worldTick([f, g], clicked - 1);
+      const before = had();
+      await pick([f, g]);
+      assert.equal(had() - before, taken, `a click on tick ${clicked}`);
+      assert.deepEqual(stands(), [left], `after a click on tick ${clicked}`);
+      worldTick([f, g], 400);
+      assert.deepEqual(stands(), [full], `full again after a click on tick ${clicked}`);
+    }
+    await pick([f]);
+    await pick([g]);
+    assert.deepEqual(stands(), [none], "two berries, as before");
+    worldTick([f, g], 198);
+    assert.deepEqual(stands(), [none]);
+    worldTick([f, g], 2);
+    assert.deepEqual(stands(), [full], "both berries at once");
+    assert.deepEqual([...new Set([...f.of("item"), ...g.of("item")])], [bush.item]);
   });
 }
 

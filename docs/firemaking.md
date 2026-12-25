@@ -126,7 +126,7 @@ one and the refusal "You need a Firemaking level of 50 to make that." are ours.
 - The worn weapon gives the accuracy roll and the damage type, so what a monster is immune to counts: a kurask needs a
   leaf-bladed weapon. A serpentine helm adds no venom. The level and gear count at the blast ("swap to an accurate weapon before the
   dynamite explodes", [Skill pure](https://oldschool.runescape.wiki/w/Skill_pure)).
-- One hit in four that does damage poisons it, from 6, unless it is immune. The kill stays the player's however long the poison takes.
+- One hit in four that does damage poisons it, from 6, unless it is immune. A kill by the poison is the player's.
 - [Lizardman shamans](https://oldschool.runescape.wiki/w/Lizardman_shaman) can't be hurt with it.
 - The Fight Caves refuse it from the inventory and on a monster, but not lit on the ground (event `firemaking:dynamite`). The Basement
   of Doom and one-tile spaces refuse it. On a free world the player kneels and it never lights.
@@ -145,7 +145,8 @@ only one can be active on a square.
 No recording shows the pot. Ours: the 3-tick kneel, with the item lying on the ground, and the tile rules, all as for logs; the light
 and fuse sounds, which are blast mining's (`areas/BlastMine.plugin.js`), and the recorded blast's for the pot; 1 to the most being
 equally likely; no hitsplat for any blast that does no damage, a miss and an immune monster alike, and no fight back for it; the
-nearest monster being the one hit; the XP coming as it is lit or used, with the pyromancer outfit's bonus; and no poison from the
+nearest monster being the one hit; the poison's kill being the player's even when the monster is back at full health before the
+first poison hit, where the Wiki says credit may be lost; the XP coming as it is lit or used, with the pyromancer outfit's bonus; and no poison from the
 weapon and no special attack. The Wiki quotes only the Fight Caves' message, so the other refusals are ours: "You need a Firemaking
 level of 50 to light that.", "You need a tinderbox to light that.", "You already have some dynamite lit.", "You can't light that
 here.", "You can't use that on them now." and "That only works on something at full health."

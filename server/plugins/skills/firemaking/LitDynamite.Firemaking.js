@@ -89,7 +89,7 @@ function onItemOnItem(event) {
   const pair = [event.usedItemId, event.usedWithItemId];
   if (!pair.includes(ITEM) || !pair.includes(core.ItemIdentifiers.TINDERBOX)) return;
   event.handled = true;
-  light(event.player, "inventory", event.player.getLocation().clone());
+  light(event.player, event.player.getLocation().clone());
 }
 
 function onItemOnGroundItem(event) {
@@ -98,23 +98,21 @@ function onItemOnGroundItem(event) {
   event.handled = true;
   const tile = new core.Location(location.x, location.y, location.z);
   player.getMovementQueue().walkToGroundItem(tile, () => {
-    const item = lying(player, tile);
+    const ground = api.getItemOnGroundManager();
+    const item = ground.getOperableGroundItem(player, ITEM, tile, ground.takeOperation(ITEM));
     if (player.busy() || !item) return;
     const permission = { player, groundItem: item, allow: true };
     api.emitCustomEvent("ground-item:can-store", permission);
     if (!permission.allow) return;
     player.setPositionToFace(tile);
-    light(player, "ground", tile);
+    light(player, tile, item);
   });
 }
 
-const lying = (player, tile) =>
-  api.getItemOnGroundManager().getGroundItem(player.getUsername(), ITEM, tile, player.getPrivateArea());
-
-/** Kneels at `tile`; one from the inventory is put down first and lit there, as a log is. */
-function light(player, way, tile) {
+/** Kneels at `tile` for `item`, lying there; without one, the inventory's is put down first and lit there, as a log is. */
+function light(player, tile, item = null) {
   const { Animation, CacheDefinitions, Item, TaskManager, WorldDefinition } = core;
-  if (player.getForceMovement() != null || !allowed(player, way)) return;
+  if (player.getForceMovement() != null || !allowed(player, item ? "ground" : "inventory")) return;
   if (lit.has(player)) {
     player.sendMessage("You already have some dynamite lit.");
     return;
@@ -130,19 +128,18 @@ function light(player, way, tile) {
   player.performAnimation(new Animation(CacheDefinitions.getSeqId(KNEEL)));
   // Wiki: on a free world players can try, "however it will never light".
   if (!WorldDefinition.isMembersWorld()) return;
-  if (way === "inventory") {
+  if (!item) {
     if (!player.getInventory().contains(ITEM)) return;
     player.getInventory().deleteNumber(ITEM, 1);
-    api.getItemOnGroundManager().registerLocation(player, new Item(ITEM, 1), tile, player.getPrivateArea());
+    item = api.getItemOnGroundManager().registerLocation(player, new Item(ITEM, 1), tile, player.getPrivateArea());
   }
   const from = player.getLocation().clone();
-  after(KNEEL_TICKS, () => { if (player.getLocation().equals(from)) catchLight(player, tile); }, player.getIndex());
+  after(KNEEL_TICKS, () => { if (player.getLocation().equals(from)) catchLight(player, tile, item); }, player.getIndex());
 }
 
-function catchLight(player, tile) {
+function catchLight(player, tile, item) {
   const { Animation, GameObject, Sounds } = core;
-  const item = lying(player, tile);
-  if (!alive(player) || !item || lit.has(player) || !player.getInventory().contains(core.ItemIdentifiers.TINDERBOX)) return;
+  if (!alive(player) || !core.World.getItems().includes(item) || item.isPendingRemoval() || lit.has(player) || !player.getInventory().contains(core.ItemIdentifiers.TINDERBOX)) return;
   if (!canLightFireAt(player, tile, player.getPrivateArea())) return;
   api.getItemOnGroundManager().deregister(item);
   const area = player.getPrivateArea();
@@ -216,8 +213,11 @@ function canHurt(player, npc) {
   if (SHAMANS.has(npc.getId()) || !npc.isRegistered() || !atFullHealth(npc) || !npc.getCurrentDefinition(player)?.isAttackable()) return false;
   // Asked before canAttackPermission, which would tell the player so.
   if (npc.getOwner() != null && npc.getOwner() !== player) return false;
-  return withoutSpecial(player, () =>
-    CombatFactory.canAttackPermission(player, npc, false, CombatFactory.getMethod(player))) === CanAttackResponse.CAN_ATTACK;
+  return withoutSpecial(player, () => {
+    // The blast spends none of the weapon's runes or tar, so it isn't asked for them.
+    const method = Object.create(CombatFactory.getMethod(player), { canPursue: { value: () => true } });
+    return CombatFactory.canAttackPermission(player, npc, false, method);
+  }) === CanAttackResponse.CAN_ATTACK;
 }
 
 /** How far `tile` is from the nearest tile under `npc`. */

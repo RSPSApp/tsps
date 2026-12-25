@@ -301,6 +301,26 @@ test("the worn weapon decides the style; its special, its poison and a serpentin
   assert.equal(f.rolls.at(-1).style, C.RANGED);
 });
 
+test("autocasting without runes, or a salamander without tar: the weapon's own supplies aren't asked for", async (t) => {
+  for (const [weapon, spell] of [[I.STAFF_OF_AIR, core.CombatSpells.WIND_STRIKE.getSpell()], [I.SWAMP_LIZARD, null]]) {
+    const f = player(t, { pots: 2 });
+    f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(weapon, 1));
+    core.WeaponInterfaceManager.assign(f.player);
+    f.player.getCombat().setAutocastSpell(spell);
+    const giant = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
+    await useOn(f, giant);
+    ticks(f, 7);
+    assert.deepEqual([giant.splats.length, held(f), text(f)], [1, 1, []], `used on it, ${weapon}`);
+    core.World.getNpcs().remove(giant);
+    const beside = monster(f, N.HILL_GIANT, [3201, 3290, 0]);
+    await lit(f);
+    ticks(f, 6);
+    assert.deepEqual([beside.splats.length, text(f)], [1, []], `beside the pot, ${weapon}`);
+    core.World.getNpcs().remove(beside);
+    t.mock.restoreAll();
+  }
+});
+
 test("a kurask takes damage only with a leaf-bladed weapon worn", async (t) => {
   const f = player(t, { pots: 2 });
   f.player.getSkillManager().setMaxLevels(core.Skill.SLAYER, 99);

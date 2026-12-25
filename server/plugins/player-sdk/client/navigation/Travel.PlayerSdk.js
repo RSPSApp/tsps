@@ -27,6 +27,7 @@ const NOWHERE_MS = 60 * 1000;
 const SYNC_NEW_AREAS = 400;
 // What NPC boats offer before a quest renames the option (Travel -> "Port Sarim").
 const TRAVEL_OPTIONS = ["travel", "pay-fare", "take-boat", "board", "sail"];
+const WAY_THROUGH = /^(?:use|enter|exit|climb|walk|jump|dive)\b/i;
 
 let transportIndex = null;
 // Bumped when the transports change (setTransports): every coarse map built from the old ones is built again.
@@ -83,6 +84,14 @@ function createTravel(core) {
     if (!down && !up) return undefined;
     const options = (thing.options ?? []).filter((option) => new RegExp(`^(go|climb)-${down ? "down" : "up"}$`, "i").test(option));
     return options.length === 1 ? options[0] : undefined;
+  };
+  // The row's own object under another name for the same way: "Enter Portal" on the rune altars' portals, which offer Use. Only its one
+  // option, only when that is a way through, never an item's row ("Use Rope -> Boulder") nor up for down.
+  const onlyWay = (transport, thing) => {
+    const [option, ...others] = (thing.options ?? []).filter(Boolean);
+    if (thing.id !== transport.id || !option || others.length || transport.menu.includes("->") || !WAY_THROUGH.test(option)) return undefined;
+    const turn = (words) => /\b(up|down)\b/i.exec(words)?.[1].toLowerCase();
+    return turn(option) && turn(transport.menu) && turn(option) !== turn(transport.menu) ? undefined : option;
   };
 
   // Missing map squares are off the map, not open floor.
@@ -419,7 +428,7 @@ function createTravel(core) {
     if (!candidates.length) return { error: `no "${transport.menu}" (id ${transport.id}) within ${CLICK_RADIUS} tiles` };
     for (const candidate of candidates) {
       const option = optionFor(candidate.thing, candidate.kind === "npc")
-        ?? (candidate.kind === "object" ? descent(transport, candidate.thing) : undefined);
+        ?? (candidate.kind === "object" ? descent(transport, candidate.thing) ?? onlyWay(transport, candidate.thing) : undefined);
       if (option) return { ...candidate, option, renamed: `${option} ${candidate.thing.name}`.toLowerCase() !== menu };
     }
     // The live data's loc is the open one (a trapdoor's Climb-down): open the closed one first.

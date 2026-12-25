@@ -4114,7 +4114,32 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1788",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-12-04",
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: Wesley's price, \"I charge 50 coins per item.\" (t17634)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1788"
+                  },
+                  {
+                    "id": "1834",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-12-06",
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: his menu \"Crush 1: 50 coins|Crush X...|Crush 250: 12,500 coins\" (t3969, t4160)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1834"
+                  }
+                ],
                 "uncovered": [
                   "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
                 ],
@@ -4462,7 +4487,7 @@
             "searchHints": [
               "text:Thieving"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -4476,14 +4501,45 @@
               {
                 "id": "implement-training-actions",
                 "name": "Implement training actions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9673",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "462",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-11",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Rogues' Castle chest: Search for traps (t178), the trap disabled (t180) and the chest open (t182), with the trap's own lines when it is opened unsearched (t171). The coin and nature rune chests take their lines, animations and ticks from it."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/462"
+                  },
+                  {
+                    "id": "907",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-27",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The three market guards of Port Roberts (npcs 14881-14883) walk one round of the stalls every 90 ticks: each is on the same tile at the same tick of every round (t911-10499)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/907"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording opens a 10 coins, nature rune or 50 coins chest: the Rogues' Castle chest is their template, and the two coin chests' damage and loot lines are ours.",
+                  "No public recording shows an arrest at Port Roberts or its cell.",
+                  "Pickpocketing, the other stalls, blackjacking, the Pyramid Plunder and house robbery were not compared with a qualifying recording here."
+                ],
+                "notes": "The cited behaviour was merged in #9673 (trapped chests) and #10286 (the market guards)."
               },
               {
                 "id": "implement-levels-xp-and-success-formulas",
@@ -4512,14 +4568,42 @@
               {
                 "id": "connect-client-feedback",
                 "name": "Connect client feedback",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9270",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:669231df71e54e08b040dac9666a414d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 354",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rogue outfit's \"Your rogue clothing allows you to steal twice as much loot!\" follows \"You pick the guard's pocket.\" on the same tick (t7031)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032"
+                  },
+                  {
+                    "id": "1105",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-16",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: asking again about a house already told is answered at once, \"Already forgotten? Head over to Caius's house.\" (t10442-10450)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1105"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the rogue outfit's doubled-loot line and the answer to a repeated house lookup were compared. The other Thieving messages, sounds and animations were not."
+                ]
               }
             ]
           }
@@ -5729,7 +5813,7 @@
             "searchHints": [
               "text:Construction"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -5743,14 +5827,94 @@
               {
                 "id": "implement-training-actions",
                 "name": "Implement training actions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10273",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "688",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-22",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Removing the League hall with its rug built is refused: \"You must remove your Trailblazer Rug before removing the room itself.\" (t3093)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/688"
+                  },
+                  {
+                    "id": "2635",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Trailblazer rug is drawn as locs from 41131 on, each at rotation 0 (t91)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2635"
+                  },
+                  {
+                    "id": "2803",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-04-05",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"You can't remove the tip jar while there's money in it.\" (t120); emptying it (t162)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2803"
+                  },
+                  {
+                    "id": "2793",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-04-03",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A menagerie holding pets is not removed: \"You must remove all pets from the room before removing the room itself.\" (t62); its pet house neither: \"You can't remove the pet house while there are pets in it.\" (t94)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2793"
+                  },
+                  {
+                    "id": "2779",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-04-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same refusal on the pet house (t1122).",
+                      "A pet used on the menagerie arena sets its pet-house list bit, varbit 4362 (t407-408, t429-431); picking it up clears the bit (t418)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2779"
+                  },
+                  {
+                    "id": "2626",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-18",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A boss head offers \"Accept the combat XP?\" with \"Accept XP.\", \"Decline XP\" and \"Cancel.\" (t7876, t8556, t8594)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2626"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The recordings cited here show refusals, one rug, one pet arena and one boss head. Building and removing the other furniture and rooms, plank and nail use, and the flatpack, servant and contract work were not compared with a recording here.",
+                  "The achievement gallery's refusal while a cape hangs in it is taken from other storage furniture; no public recording shows it.",
+                  "Guest refusals in the League hall are ours."
+                ],
+                "notes": "The cited behaviour was merged in #9579 (League hall), #9612 (tip jar), #9656 (menagerie) and #10273 (the other house changes)."
               },
               {
                 "id": "implement-levels-xp-and-success-formulas",
@@ -5779,14 +5943,396 @@
               {
                 "id": "connect-client-feedback",
                 "name": "Connect client feedback",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10273",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "2529",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-02-26",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "An item a guest drops asks first, \"Are you sure you want to put that down in <owner>'s house? If you are expelled you will not be able to recover it.\" (t2696), then \"Put it down.\" or \"Don't put it down.\" (t2698)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2529"
+                  },
+                  {
+                    "id": "2530",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-02-26",
+                    "worldActivity": "Nightmare of Ashihama",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration: the same warning, t936 and t1828-1832."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2530"
+                  },
+                  {
+                    "id": "257",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-10",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Sitting: the player is placed on the seat with sequence 4104 (delay 17) and an exactmove, then sequence 4074 while the seat becomes loc 26217 (t114-115, t3536-3539); getting up plays 4106 and restores the seat (t3544)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/257"
+                  },
+                  {
+                    "id": "2857",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-14",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Pull raises the steel cage: lever sequence 3611, lever loc animation 3612 and sound 945 on one tick (t1659); a later cage-menu choice pulls the lever again (t1899)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2857"
+                  },
+                  {
+                    "id": "2858",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-14",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"The trapdoor opens!\" on the lever's tick, the pit shown until seven ticks later (t1432-1439), and again at t2152."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2858"
+                  },
+                  {
+                    "id": "2859",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-14",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The greater cage's \"Teleport to...\" list with \"(Previous)\" and the two portal destinations of that house (t2380, t2509); Previous reopens the lever menu (t2511)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2859"
+                  },
+                  {
+                    "id": "2873",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The greater magic cage rises with sound 934 (t1139, t1207), then the menu \"Release|Drop into oubliette|Expel from house|Teleport to...\" (t1140, t1208); dropping opens the trapdoor (t1142)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2873"
+                  },
+                  {
+                    "id": "2860",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The lever's menu \"Challenge mode|PvP challenge mode\" (t130, t142) with \"Challenge mode is on.\" (t131), \"Challenge mode has ended.\" (t138) and \"PvP Challenge mode is on.\" (t143)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2860"
+                  },
+                  {
+                    "id": "2877",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same menu (t183, t473, t618, t1154, t1562)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2877"
+                  },
+                  {
+                    "id": "2904",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-22",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same menu (t2305, t2621, t2750)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2904"
+                  },
+                  {
+                    "id": "2874",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-15",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Challenge mode puts one oubliette monster (npc 143) in the oubliette, not one for each floor tile (t1336-1347)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2874"
+                  },
+                  {
+                    "id": "2885",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-17",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Teleport traps: a dodge plays sequence 3627 with a jump to one side (t2857, t3912, t5064, t5069); a fail hangs in sequence 1950 and drops into the oubliette (t4167-4172)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2885"
+                  },
+                  {
+                    "id": "2899",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A scrying pool view: message box without a continue line, overlay 404 and the side tabs changed on one tick (t1036)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2899"
+                  },
+                  {
+                    "id": "2901",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The portal nexus's Scry Mode: the same view, with the viewer's appearance resent on the view's tick (t552)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2901"
+                  },
+                  {
+                    "id": "2890",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-19",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Script 2524 (-1, -1) runs before a house teleport menu's modal opens (t6, t22)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2890"
+                  },
+                  {
+                    "id": "2966",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-06-05",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same script before the menus (t44, t83)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2966"
+                  },
+                  {
+                    "id": "4248",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-06-17",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same script before the nexus menu, revision 238 (t27)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4248"
+                  },
+                  {
+                    "id": "4260",
+                    "visibility": "public",
+                    "revision": 239,
+                    "captureDate": "2026-06-27",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Adding Boat to the nexus without the runes: \"To use Boat as a destination:\" and three rune lines (t45)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4260"
+                  },
+                  {
+                    "id": "2914",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-24",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Read on the achievement gallery's quest list opens interface 473 through script 5997 (t19). The reader is the owner."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2914"
+                  },
+                  {
+                    "id": "261",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-10",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Fireplaces: \"You can't light the fire in building mode.\" (t86) and \"Only ordinary logs can be used to light the fireplace.\" (t145)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/261"
+                  },
+                  {
+                    "id": "2822",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-04-09",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Release-bees: \"You release the bees...\" with npc 9504 (t459).",
+                      "A visit to a named friend's house loads it (t435-437)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2822"
+                  },
+                  {
+                    "id": "2770",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Boxing gloves: attack 3678 and block 3679 (t9719-9761).",
+                      "Climbing into the ring turns the player on one tick and jumps on the next (t8112-8113)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2770"
+                  },
+                  {
+                    "id": "2772",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Climbing the ring side northward uses angle 1024 (t1244) and southward 0 (t1253). Climbing in shows Attack as a player option (t1253) and climbing out clears it (t1244)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2772"
+                  },
+                  {
+                    "id": "2773",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A death on the balance beam: \"Oh dear, you are dead!\" and jingle 90, with no sequence 836 (t8615-8623)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2773"
+                  },
+                  {
+                    "id": "2567",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-04",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A refused visit: \"That player is offline, or has privacy mode enabled.\" as an engine line (t309, t327)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2567"
+                  },
+                  {
+                    "id": "2568",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-04",
+                    "worldActivity": "normal world 368",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A visit by name loads the house (t1784-1785)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2568"
+                  },
+                  {
+                    "id": "272",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-03-12",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"Their house is in Rellekka.\" (t28)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/272"
+                  },
+                  {
+                    "id": "1579",
+                    "visibility": "public",
+                    "revision": 225,
+                    "captureDate": "2024-09-23",
+                    "worldActivity": "Clan Recruitment",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration: \"Their house is in Prifddinas.\" (t996)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1579"
+                  },
+                  {
+                    "id": "727",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-19",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Swap puts the bruma torch's off-hand version in the same pack slot on the click's tick (t4439)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/727"
+                  },
+                  {
+                    "id": "rsprox.com:5b9207d6c0634e9f9c5525b89a48e311",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-13",
+                    "worldActivity": "normal world 330",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The owner logs out: \"The house owner has logged out.\" in a message box as the guests are put outside the portal (t1255)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5b9207d6c0634e9f9c5525b89a48e311/?from=1253&to=1257"
+                  },
+                  {
+                    "id": "rsprox.com:8b2796bbe2c94e4bb5f6819a0a3e44a9",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-04",
+                    "worldActivity": "normal world 442",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The off-hand Imcando hammer in use: sequence 8947 with delay 10 (t142, t146)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8b2796bbe2c94e4bb5f6819a0a3e44a9/?from=138&to=150"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Interactions are recorded piece by piece in many houses. No public recording cited here shows a guest in a teleport trap, a trap with no oubliette or with two, a death on a ring mat, a guest reading the quest list, or the refusal of a Wilderness destination at the greater magic cage.",
+                  "The off-hand hammer and saw follow the torch's recorded swap; their own Swap was not seen.",
+                  "Teleport to Boat and Last Boat from the nexus are not built.",
+                  "Dining seats facing other ways are rotated from the one recorded."
+                ],
+                "notes": "The cited behaviour was merged in #9542 (guest drops), #9640 (throne room, challenge mode, menus), #9671 (sitting), #9829 (scrying), #9891 (Rocnar), #10273 (the other house interactions) and #10325 (the off-hand tools)."
               }
             ]
           }
@@ -12427,7 +12973,7 @@
             "searchHints": [
               "text:Goblin Diplomacy"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -12463,12 +13009,54 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9365",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "1694",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"You dye the goblin mail black.\" with sound 2392 (t1001); yellow (t1724), blue (t1755), orange (t1789) and purple (t1822)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1694"
+                  },
+                  {
+                    "id": "rsprox.com:d197c6b7bed8405f839e1481e466a95e",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 556",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Blue and orange dye on goblin mail: the message and sound 2392 one tick after the click or on it (t1501, t1503)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d197c6b7bed8405f839e1481e466a95e/?from=1499&to=1505"
+                  },
+                  {
+                    "id": "rsprox.com:d6cfc3ea671d48f8b9c212de8c00dd2c",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-25",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Blue (t489) and orange (t494) dye, with the same message and sound."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d6cfc3ea671d48f8b9c212de8c00dd2c/?from=487&to=496"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only the dyeing of goblin mail was compared with a recording. The generals' errands, handing over the armours and the mail's other sources were not.",
+                  "That red, green and pink dye do nothing, and that mail already of that colour keeps the dye, is not recorded."
                 ]
               },
               {
@@ -35123,7 +35711,7 @@
             "searchHints": [
               "text:Shadow of the Storm"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -35159,12 +35747,43 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10230",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6fda120df59944eb819955286a075c63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"Evil Dave escorts you into the demonic throne room.\" opens without a continue line (t2726) and nothing opens or closes in the chat until \"Master! This person wants to join us!\" takes its place (t2764)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=2715&to=2770"
+                  },
+                  {
+                    "id": "rsprox.com:db1de8c79abf40dcbc4a6e81251646b3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 312",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same box from t13132 to t13169."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/db1de8c79abf40dcbc4a6e81251646b3/?from=13125&to=13175"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only the message box of the escort into the throne room was compared. The rest of the quest's talks, items, incantation and the fight with Agrith-Naar were not compared with a recording here.",
+                  "What a continue click does during the escort, and what happens to the box when the player is taken out of the room: no public recording.",
+                  "Live fades back in three or four ticks after the box and ours after two, so our escort is 36 ticks long."
                 ]
               },
               {
@@ -42971,7 +43590,7 @@
             "searchHints": [
               "text:Contact!"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -43009,14 +43628,30 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9937",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "331",
+                    "visibility": "public",
+                    "revision": 230,
+                    "captureDate": "2025-05-12",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest, the trapdoor 20275 in the Temple of the Lesser Gods leads to the Sophanem bank at 2799,5160 (t15005-15010, t15163-15165), and the way back lands at 3315,2796 (t15161)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/331"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the ladder to the bank after the quest was compared. Where it leads during the quest, the dungeon, its traps and the Giant Scarab fight were not compared with a recording here."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -43162,7 +43797,7 @@
             "searchHints": [
               "text:Darkness of Hallowvale"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -43200,14 +43835,31 @@
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9653",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "395",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-28",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The buckets around Meiyerditch are items 9660 and 9659 (t0), and Take answers \"You really do not want to go anywhere near that! It stinks!\" (t5321-5322)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/395"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the buckets were compared, and no quest step uses one. The walls and jumps, the laboratory, the messages between the guards and the hide-out were not compared with a recording here.",
+                  "Telekinetic Grab's refusal is the Wiki's."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -43980,7 +44632,7 @@
             "searchHints": [
               "text:Dragon Slayer I"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -43994,35 +44646,177 @@
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9127",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:9105ee12712c45c9a9b914fc02b94c1b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 350",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The hunt starts with Oziach's last line, not with the player's question: varp 176 goes from 1 to 2 on its tick (t2419)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9105ee12712c45c9a9b914fc02b94c1b/?from=2361&to=2419"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only this one change of stage was compared. The start, the requirement of 32 Quest points and the later stages were not compared with a recording here.",
+                  "A player who turns Oziach down: no public recording."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9127",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:9105ee12712c45c9a9b914fc02b94c1b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 350",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Expressions and line breaks of Oziach's talk (t2361-2419), the Oracle's riddle in two speeches (t2788, t2792), Thalzar's inscription in its boxes (t2911-2924), the Guildmaster's second talk with \"About my quest to kill the dragon...\" (t3213-3277) and Duke Horacio's talk about the shield (t3843-3878)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9105ee12712c45c9a9b914fc02b94c1b/?from=2361&to=3886"
+                  },
+                  {
+                    "id": "rsprox.com:654dcbf7620f4d91ac9750ce95749130",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Wormbrain's sale of the map piece for 10,000 coins (t11176-11206) and Klarense's sale of the Lady Lumbridge for 2,000 (t11242-11299), with their expressions."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/654dcbf7620f4d91ac9750ce95749130/?from=11160&to=11302"
+                  },
+                  {
+                    "id": "rsprox.com:ad3d17b3bc2a41959eb0c3ca0f646ab4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The bought map piece in an item box before Wormbrain's thanks (t19583, t19586).",
+                      "Ned recruited in Draynor (t19742-19803).",
+                      "Captain Ned's prompt on the ship, head 818 and expression 569 (t20004), answered with expression 567 (t20012).",
+                      "The voyage's 13 spoken lines (t20035-20099)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=19571&to=20115"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Replies the recordings did not choose, refusals and repeat visits were not seen: among them Klarense's and Captain Ned's refusals, Wormbrain's other answers and Oziach's \"Yer a coward.\".",
+                  "Some of the Guildmaster's and Oziach's other answers follow recordings that are not public."
+                ],
+                "notes": "The cited behaviour was merged in #9111 (Oracle), #9089 (Thalzar's chest), #9107 (Klarense), #9117 (Duke Horacio), #9123 and #9073 (Wormbrain), #9103 and #9106 (Ned), #9093 (the voyage) and #9127 (Guildmaster and Oziach)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10229",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ad3d17b3bc2a41959eb0c3ca0f646ab4",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Melzar's Maze: hit, attack and death sounds of the key rat (713, 711; t19126, t19128), ghost (3757, 3755, 3756; t19164-19169), skeleton (779, 2548, 777; t19200-19233), zombie (3765, 3763, 3764; t19293-19302) and lesser demon (3748, 3746, 3747; t19371-19416), and Melzar's hit, kick and death sounds (513, 2565, 512; t19329-19346).",
+                      "The red, orange, yellow and green key carriers disappear 6, 4, 5 and 6 ticks after their death animations (t19128-19134, t19169-19173, t19233-19238, t19416-19422).",
+                      "The three map parts joined, with the map's box (t19594).",
+                      "Each plank: sequence 3676 with sound 938, the box two ticks later (t19697-19699, t19702-19704, t19708-19710).",
+                      "\"Clouds surround the ship.\" stays open from t20055 to Jenkins's line (t20060).",
+                      "The low wall: sequence 839 and sound 2453, both with delay 30 (t20286).",
+                      "\"Your shield absorbs most of the dragon fire.\" as a spam line (t20291).",
+                      "Elvarg's bite sound 408 (t20323), and sounds 409 and 3752 as she dies (t20350)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ad3d17b3bc2a41959eb0c3ca0f646ab4/?from=19123&to=20356"
+                  },
+                  {
+                    "id": "rsprox.com:654dcbf7620f4d91ac9750ce95749130",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The clouds' box, open without a continue line for five ticks (t11602-11607)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/654dcbf7620f4d91ac9750ce95749130/?from=11598&to=11610"
+                  },
+                  {
+                    "id": "rsprox.com:31ae2e183e8f41c5b7bbb6367b949c67",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The clouds' box again (t12751-12756).",
+                      "The wake-up on Crandor waits for Continue, which releases the camera and the map (t12806-12810)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/31ae2e183e8f41c5b7bbb6367b949c67/?from=12750&to=12813"
+                  },
+                  {
+                    "id": "rsprox.com:16c1d6cf2fa84959841941cf644cad53",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The clouds' box again (t5324-5329)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/16c1d6cf2fa84959841941cf644cad53/?from=5323&to=5330"
+                  },
+                  {
+                    "id": "rsprox.com:7746f46d78154600ae6a04453de1c1a0",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The clouds' box again (t557-562)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7746f46d78154600ae6a04453de1c1a0/?from=556&to=563"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Elvarg's stats, accuracy, choice of attack and damage were not compared, nor the odds of any drop.",
+                  "Each key carrier was seen killed once. The maze's other monsters keep their own timing and sounds.",
+                  "A click in the clouds' box, a player taken out of the voyage, and a wake-up left without a click: no public recording.",
+                  "The way back over the low wall follows a recording that is not public.",
+                  "How Lozar's and Thalzar's pieces are guarded, the secret wall and the anti-dragon shield's replacement were not compared here."
+                ],
+                "notes": "The cited behaviour was merged in #9081 (planks), #9037 (map), #10229 (the clouds' box), #9091 (the wake-up), #9003 (the wall), #9006 (the shield's line), #8996 (Elvarg's sounds), #9026 (key timing) and #9010, #9014, #9018, #9019, #9021 and #9024 (Melzar's Maze sounds)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -49964,7 +50758,7 @@
             "searchHints": [
               "text:Beneath Cursed Sands"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -49990,14 +50784,31 @@
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9520",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "3170",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-22",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Selim's first talk after the quest: he introduces himself (t4452-4454), varbit 13852 goes to 1 (t4456) and he asks for sq'irk juice (t4461); the next talk opens with \"Do you need something?\" (t4465)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3170"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only Selim's first talk after the quest was compared. The quest's own conversations were not.",
+                  "The first talk of a player Osman already asked for juice: no public recording."
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -62170,7 +62981,20 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "67",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-11-27",
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: the crop circle is laid as locs 24984-24988 (t10); a glimpse of it moves the camera (t11-23), puts the player back (t30) and resets the camera (t32)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/67"
+                  }
+                ],
                 "uncovered": [
                   "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
                 ],
@@ -71634,7 +72458,20 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1856",
+                    "visibility": "public",
+                    "revision": 227,
+                    "captureDate": "2024-12-10",
+                    "worldActivity": "Leagues V",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only (Leagues V): Climb-up lands at 1912,4367 on the click's tick with no climbing animation or message (t3814)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1856"
+                  }
+                ],
                 "uncovered": [
                   "Task marked in-progress; normal-world ladder entry, slayer lair, aggression ranges, and 150-tick respawn need a live capture (3433/89/1863 are Grid Master/Leagues V)."
                 ],
@@ -76888,7 +77725,20 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1161",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-22",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: \"You enter the Smokey Cave.\" (t5807), then the boss is seen as npc 499 (t5808) and as \"Thermonuclear Smoke Devil (Echo)\" (t5811)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1161"
+                  }
+                ],
                 "uncovered": [
                   "Smoke gear requirement and 15-tick respawn need normal-world capture confirmation (1161/1158 are Leagues VI)."
                 ],
@@ -92900,7 +93750,32 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "3315",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-10-27",
+                    "worldActivity": "Grid Master:Raids",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: \"You lack the requirements to cast a demonbane spell!\" turns the special attack off (t2832-2834), and \"You can't use this special attack against non-demon enemies.\" (t2863, t2915)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3315"
+                  },
+                  {
+                    "id": "3323",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-10-28",
+                    "worldActivity": "Grid Master:Forestry",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: Dark Demonbane cast by the special attack (t6414)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3323"
+                  }
+                ],
                 "uncovered": [
                   "The dogsword, thunder khopesh and Sunlight spear get theirs from Weapons.GridMaster.js, for one item id each. The dragonfire shield, ward and wyvern shield activations exist in their own plugin and were not compared."
                 ]
@@ -94167,7 +95042,32 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "1159",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-21",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: corrupting asks 1,900 or 900 shards, and the dark song is sung (t178-194)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1159"
+                  },
+                  {
+                    "id": "1104",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-16",
+                    "worldActivity": "Leagues VI",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "Corroboration only: Conwenna's talk about singing (t17627-17630)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1104"
+                  }
+                ],
                 "uncovered": [
                   "Seeds, shards, levels and Song of the Elves at the bowl and Revert are present. Singing by Conwenna or Reese for 60 extra shards is not built."
                 ]
@@ -97634,7 +98534,7 @@
             "searchHints": [
               "text:Charged jewellery"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -97670,12 +98570,55 @@
               {
                 "id": "implement-effects-and-expiry",
                 "name": "Implement effects and expiry",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10125",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "907",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-27",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Inspecting the Sailors' Marker at Port Roberts sets varbit 19540 with \"After inspecting the marker, you get the feeling that you could get back here with your sailors' amulet.\" (t1431-1432).",
+                      "Two teleports to Port Roberts: sequence 714 and graphic 111, the landing three ticks later (t6490-6493, t10004-10007)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/907"
+                  },
+                  {
+                    "id": "935",
+                    "visibility": "public",
+                    "revision": 235,
+                    "captureDate": "2025-11-30",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Deepfin Point marker sets varbit 19543 with the same box (t639)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/935"
+                  },
+                  {
+                    "id": "4152",
+                    "visibility": "public",
+                    "revision": 238,
+                    "captureDate": "2026-05-21",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Red Rock marker sets varbit 19541 with the same box (t508)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/4152"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Only the sailors' amulet was compared. The amulets of glory, games necklaces, rings of dueling and the other charged jewellery were not compared with a recording here.",
+                  "The sailors' amulet's last charge and its refusal for a dock not yet found: no public recording."
                 ]
               },
               {
@@ -101154,7 +102097,7 @@
             "searchHints": [
               "text:NPC dialogue"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -101180,14 +102123,31 @@
               {
                 "id": "implement-interactions-and-routing",
                 "name": "Implement interactions and routing",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10278",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "1703",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-31",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Catalytic Guardian's ride back into the Scar: the fade starts as his last line closes (t8235) and the player is moved three ticks later (t8238), with no title."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1703"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Only the Catalytic Guardian's ride was compared. The other quick options follow each character's own talk and were not seen in a recording.",
+                  "Several right-click options are still without an action, among them Istoria's Teleport and Skully's Value."
+                ]
               },
               {
                 "id": "connect-dialogue-animation-and-ui",
@@ -105128,7 +106088,7 @@
             "searchHints": [
               "text:Inventory & equipment"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -105178,14 +106138,30 @@
               {
                 "id": "handle-interruption-and-abuse-cases",
                 "name": "Handle interruption and abuse cases",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/7691",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "365",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-23",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A Wield in the middle of a fight ends the attack: the player's target facing is cleared on the click's tick (t8188) and the fight goes on only after a new Attack click (t8190)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/365"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "One Wield in one fight was compared. That Remove does not end an attack, which the note takes from another recording, was not found again there; other interruptions were not compared with a recording."
+                ]
               }
             ]
           }
@@ -113008,7 +113984,7 @@
             "searchHints": [
               "text:Halloween events"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -113033,23 +114009,58 @@
               {
                 "id": "quest-mini-quest-or-activity-content",
                 "name": "Quest, mini-quest or activity content",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10323",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "1686",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-24",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The 2024 event, \"Pumpkin by numbers\", from start to finish: Marika's talk (t161-185), sixteen pumpkins harvested (t255-452), the head put on the scarecrow (t543) and sixteen planted (t671-798)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1686"
+                  }
+                ],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                  "Only the 2024 event is recorded here, once. The Halloween events of other years were not compared.",
+                  "What the recording does not settle is listed in server/docs/halloween-2024-source.md; the map's window and the changed ground are not built in RuneLite."
                 ]
               },
               {
                 "id": "rewards-and-cosmetics",
                 "name": "Rewards and cosmetics",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/10323",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "1686",
+                    "visibility": "public",
+                    "revision": 226,
+                    "captureDate": "2024-10-24",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Completion of the 2024 event: three holiday items and the event's end on one tick (t927); the scarecrow's refusal outside a house garden (t986)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/1686"
+                  }
+                ],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                  "Only the 2024 event's rewards are recorded here; those of other years were not compared."
                 ]
               },
               {

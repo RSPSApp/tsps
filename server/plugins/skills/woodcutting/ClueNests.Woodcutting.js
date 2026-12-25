@@ -40,6 +40,16 @@ function ownsClue(player, tier) {
   return Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab)).some(contains);
 }
 
+/**
+ * Wiki (Bird nest (egg); Clue nest: "All birds' nests now despawn after 2 minutes"). Live sends 200 with an ordinary nest and
+ * with the empty one beside a scroll box (rsprox.com, revision 241, normal worlds 662 and 550).
+ */
+const NEST_DESPAWN_TICKS = 200;
+
+function dropNest(player, itemId) {
+  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, 1), player.getLocation().clone(), undefined, { despawnDelay: NEST_DESPAWN_TICKS });
+}
+
 function rollClueNests(player, tree) {
   if (!tree.petBase) {
     return;
@@ -76,8 +86,8 @@ function rollClueNests(player, tree) {
     pluginApi?.emitCustomEvent?.("treasure-trails:clue-item", reward);
     if (reward.box) {
       player.getInventory().forceAdd(player, new core.Item(reward.itemId, 1));
-      if (core.WorldDefinition.isMembersWorld()) core.ItemOnGroundManager.registers(player, new core.Item(core.ItemIdentifiers.BIRD_NEST_6, 1));
-    } else core.ItemOnGroundManager.registers(player, new core.Item(tier.nestId, 1));
+      if (core.WorldDefinition.isMembersWorld()) dropNest(player, core.ItemIdentifiers.BIRD_NEST_6);
+    } else dropNest(player, tier.nestId);
     player.sendMessage("<col=ff0000>A bird's nest falls out of the tree.");
     // "woodcutting:clue-nest" { player }: a clue nest, or a scroll box and its empty nest, fell. Not
     // "woodcutting:nest-drop", whose listeners may take the nest.
@@ -133,4 +143,4 @@ function attach(api) {
   }
 }
 
-module.exports = { attach, rollClueNests };
+module.exports = { attach, rollClueNests, NEST_DESPAWN_TICKS };

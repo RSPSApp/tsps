@@ -125,7 +125,7 @@
     {"raw":"hunting_antelopesun_meat","cooked":"antelopesun_cooked","burnt":"burnt_antelope","level":68,"xp":175,"chance":{"fire":[8,254],"range":[8,265]},"name":"sunlight antelope","rumours":50},
     {"raw":"huntingbeast_speedy2_meat","cooked":"dashingkebbit_cooked","burnt":"burnt_kebbit","level":82,"xp":215,"chance":{"fire":[1,194],"range":[1,224]},"name":"dashing kebbit","rumours":50},
     {"raw":"hunting_antelopemoon_meat","cooked":"antelopemoon_cooked","burnt":"burnt_antelope","level":92,"xp":220,"chance":{"fire":[1,185],"range":[1,200]},"name":"moonlight antelope","rumours":50},
-    {"raw":"potato","cooked":"potato_baked","burnt":"potato_burnt","level":7,"xp":15,"chance":{"range":[108,472]},"name":"potato","rangeOnly":true,"message":"You successfully bake a potato."},
+    {"raw":"potato","cooked":"potato_baked","burnt":"potato_burnt","level":7,"xp":15,"chance":{"range":[108,472]},"name":"potato","members":true,"rangeOnly":true,"message":"You successfully bake a potato."},
     {"raw":"bowl_egg_raw","cooked":"bowl_egg_scrambled","burnt":"bowl_egg_burnt","level":13,"xp":50,"chance":{"range":[90,438],"fire":[90,438]},"name":"egg"},
     {"raw":"uncooked_stew","cooked":"stew","burnt":"burnt_stew","level":25,"xp":117,"chance":{"fire":[68,392],"range":[68,392],"lumbridge":[78,412]},"name":"stew"},
     {"raw":"sweetcorn","cooked":"sweetcorn_cooked","burnt":"sweetcorn_burnt","level":28,"xp":104,"chance":{"fire":[78,412],"range":[78,412]},"name":"sweetcorn"},
@@ -218,6 +218,7 @@
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["cooked_ugthanki_meat","bowl_oniontomato"],"tools":["knife"]},
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["tomato","bowl_ugthankionion"],"tools":["knife"]},
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["onion","bowl_ugthankitomato"],"tools":["knife"]},
+    {"product":1885,"level":1,"xp":40,"ingredients":["bowl_oniontomugthanki","pitta_bread"],"failed":{"product":1883,"chance":[118,492]}},
     {"product":"bowl_spicytomato","level":1,"ingredients":["bowl_tomato",["spicespot",0]],"productSlot":"bowl_tomato","instant":true},
     {"product":"bowl_spicytomato","level":1,"ingredients":["bowl_tomato",["gnome_spice",0]],"productSlot":"bowl_tomato","instant":true},
     {"product":"bowl_spicymeat","level":1,"ingredients":["bowl_carne",["spicespot",0]],"productSlot":"bowl_carne","instant":true},
@@ -256,7 +257,8 @@
       {"input": "pot_of_not_garlic_butter", "name": "butter"},
       {"input": "pot_of_butter", "name": "butter"},
       {"input": "pot_of_cream", "name": "cream"},
-      {"input": "bucket_milk", "name": "milk", "returns": "bucket_empty"}
+      {"input": "bucket_milk", "name": "milk", "returns": "bucket_empty"},
+      {"input": "bottomless_milk_bucket_filled", "name": "milk", "usesOf": "bucket_milk"}
     ],
     "products": [
       {"input": "bucket_milk", "product": "pot_of_cream", "name": "cream", "level": 21, "xp": 18, "ticks": 10, "seq": "player_churns_milk_short"},

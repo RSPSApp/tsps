@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: a pendant or the Staff of Armadyl in a grave, at Death's Office, in item retrieval or dropped by the player on the ground counts as owned, so no second one is given; a dropped staff can be picked up again; and Lucien's first pendant falls to the floor when the inventory is full instead of being lost, for the ordinary 300 ticks (no public recording). Verified by server/tests/temple-of-ikov-hand-outs.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "server/plugins/quests/OwnedItems.Quests.js"
+  ]
+}

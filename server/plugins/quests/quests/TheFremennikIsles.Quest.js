@@ -89,7 +89,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, afterCompletionScroll } = require("../QuestRuntime");
   const createPerformance = require("../fremennikisles/Performance.FremennikIsles");
   const createCaveEntry = require("../fremennikisles/CaveEntry.FremennikIsles");
   const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
@@ -808,6 +808,31 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return !!play(player, BORK_SIGMUNDSON, borkVariant(player));
   }
 
+  /**
+   * Thakkrad's "Craft-goods" is the only way to his curing after the quest (public rsprox recording 3027, ticks
+   * 7305-8229). It starts where the quest first sends the player to him for yak-hide armour (Wiki).
+   */
+  const CURING = { page: "Thakkrad Sigmundson", variant: "speaking-to-thakkrad-about-curing-hides" };
+  const CURING_NO_HIDES_ID = "83Kt6e";
+  const CURING_TOO_POOR_ID = "z3yOfa";
+  const CURING_ID = "yyk6t2";
+  const CURING_PRICE = 5;
+
+  function askToCure({ player, npc, npcId }) {
+    if (stageOf(player) < STAGE_DECREE_DELIVERED && !quest.isComplete(player)) return false;
+    const request = { player, npc, npcId, variant: CURING, exact: true, select: curingMenu };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
+  }
+
+  /** The Wiki's page nests "Nothing, thanks." under the first option; the recording shows one menu of both. */
+  function curingMenu([menu]) {
+    const [cure] = menu.options;
+    const nested = cure.steps.at(-1);
+    if (nested?.type !== "choice") return [menu];
+    return [{ ...menu, options: [{ ...cure, steps: cure.steps.slice(0, -1) }, ...nested.options] }];
+  }
+
   function taxVariant(player, npcId) {
     const stage = stageOf(player);
     if (npcId === ERIC) {
@@ -1269,9 +1294,14 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "xcVcnH":
         return hasItem(player, ROYAL_DECREE);
       // Yakhide curing and crafting.
+      case CURING_NO_HIDES_ID:
+        return !hasItem(player, YAK_HIDE);
+      case CURING_TOO_POOR_ID:
+      case CURING_ID:
       case "lzWMaS": {
         const hides = player.getInventory().getAmount(YAK_HIDE);
-        return player.getInventory().getAmount(COINS) < hides * 5;
+        const canPay = player.getInventory().getAmount(COINS) >= hides * CURING_PRICE;
+        return stepId === CURING_ID ? hides > 0 && canPay : !canPay;
       }
       case "FPmCig":
         return yakHideCraftingLevel(player) < 43;
@@ -1432,14 +1462,13 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       if (!cureAll && !cureOne) return;
       const held = player.getInventory().getAmount(YAK_HIDE);
       const count = cureAll ? held : Math.min(1, held);
-      if (count <= 0 || player.getInventory().getAmount(COINS) < count * 5) {
+      if (count <= 0 || player.getInventory().getAmount(COINS) < count * CURING_PRICE) {
         player.sendMessage("You don't have enough gold to pay me!");
         return;
       }
-      player.getInventory().deleteNumber(COINS, count * 5);
+      player.getInventory().deleteNumber(COINS, count * CURING_PRICE);
       player.getInventory().deleteNumber(YAK_HIDE, count);
       player.getInventory().adds(CURED_YAK_HIDE, count);
-      player.sendMessage(`Thakkrad cures ${count === 1 ? "the yak-hide" : `${count} yak-hides`} for ${count * 5} coins.`);
       return;
     }
     if (MAWNIS_IDS.has(npcId) && option === "Very well, I accept.") {
@@ -2057,19 +2086,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     // `prompts: false` (::quest all): no choice pop-ups, so no combat XP either.
     if (options.experience === false || options.prompts === false) return;
     player.setAttribute(COMBAT_XP_ATTRIBUTE, 2);
-    // NpcDialogues sends sendInterfaceRemoval right after the final action, which
-    // would wipe a prompt opened now: open it on the next tick instead.
-    const { CountdownTask, TaskManager } = api.core;
-    if (!CountdownTask || !TaskManager) {
-      offerCombatXp(player);
-      return;
-    }
-    TaskManager.submit(
-      new CountdownTask(player, 1, () => {
-        if (player.isRegistered?.() === false) return;
-        offerCombatXp(player);
-      })
-    );
+    // The scroll first: a menu opened now would take the chatbox from its rating box. A player who walks off picks the
+    // skills with Mawnis.
+    if (options.scroll !== false) afterCompletionScroll(player, () => offerCombatXp(player));
   }
 
   // ==========================================================================
@@ -2132,6 +2151,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.onNpcInteraction("Kjedelig Uppsen", { "Talk-to": talkToKjedelig });
   api.onNpcInteraction("Trogen Konungarde", { "Talk-to": talkToKjedelig });
   api.onNpcInteraction("Bork Sigmundson", { "Request-supplies": requestBorkSupplies });
+  api.onNpcInteraction("Thakkrad Sigmundson", { "Craft-goods": askToCure });
   api.onNpcInteraction(handleSpecialTalk);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

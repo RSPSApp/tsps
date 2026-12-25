@@ -12,7 +12,6 @@
  *
  * Ours: in 1001646 Brundt said "Raktin" while the journal read "Raklak" on the same tick, so
  * live seems to roll the spoken suffix again. We say the saved name both times.
- * Ours: the quest_rating interface (983) that live opens after Brundt's line is not shown.
  */
 module.exports = function attachFremennikTrialsName(api, ctx) {
   const NAME_ATTRIBUTE = "quest.fremennik_trials.name";

@@ -1,0 +1,13 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-24, branch fix/leviathan-edge-rows: the Leviathan's rocks fall on the arena's edge rows as recorded, and no longer out in the water to the east. The arena's floor is every tile a player can walk to from the brain holds (320). Rocks that aren't aimed fall on the 303 of them that got one of 17,976 recorded rocks; the roar's own rock and the smoke attack's boulders fall on the player wherever they stand, and a kill's loot lies there too. After a kill the rowboat's Travel works from the whole floor, its west side (2070,6370 to 6372) included. The ordinary boss, the awakened one and Desert Treasure II's share the floor. Sources: rsprox 100, 550, 555, 1750, 1751 and 1754 (Leagues V), 788 and 3285 (Grid Master) and 1703 (the quest). Remains: no recorded player fought from the edge rows or the 17 tiles outside the 303, so that aimed rocks fall there too is assumed from the Wiki's rule that they fall on the player's location; so is that the lightning attack's side orbs and debris keep to the 303; the awakened boss's shattering rocks still aren't drawn. Verified by server/tests/leviathan-arena-edge.test.cjs, server/tests/leviathan-specials.test.cjs and server/tests/dt2-leviathan-fight.test.cjs and in the ordinary and the awakened fight on a local server. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/data/leviathan.json",
+    "server/plugins/bosses/leviathan/Hazards.Leviathan.js",
+    "server/plugins/bosses/leviathan/Site.Leviathan.js",
+    "server/tests/dt2-leviathan-fight.test.cjs",
+    "server/tests/leviathan-arena-edge.test.cjs",
+    "server/tests/leviathan-rewards.test.cjs",
+    "server/tests/leviathan-specials.test.cjs"
+  ]
+}

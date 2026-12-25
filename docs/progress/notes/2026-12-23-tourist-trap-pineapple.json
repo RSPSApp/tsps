@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the Tenti pineapple is shown to the guard in an item box and goes as it is continued (rsprox.com recording c4d5249a (rev 243) tick 16500). Verified by server/tests/tourist-trap-mine.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/tests/tourist-trap-mine.test.cjs"
+  ]
+}

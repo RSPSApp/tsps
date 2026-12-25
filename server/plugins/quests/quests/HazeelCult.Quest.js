@@ -19,7 +19,7 @@ module.exports = function registerHazeelCultQuest(api) {
     TimedObjectReplacementTask, ChatTextLayout } = api.core;
   const ArriveDelay = require("../../objects/ArriveDelay");
   const PassThroughLoc = require("../../objects/PassThroughLoc");
-  const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, restoreAtCompletion, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const { onTheWay } = require("../../world/Landing");
 
   const CERIL_IDS = new Set([NpcIdentifiers.CERIL_CARNILLEAN]);
@@ -1456,6 +1456,7 @@ module.exports = function registerHazeelCultQuest(api) {
       packet.sendString(String(text ?? ""), uid);
     };
     packet.sendInterfaceRemoval();
+    restoreAtCompletion(api, player);
     packet.sendJingle(PARTIAL_SCROLL_JINGLE, 0);
     packet.sendInterface(COMPLETED_GROUP);
     packet.sendInterfaceFlagsRange((COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD, -1, -1, 1 << 1);

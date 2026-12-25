@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: the message box at the unhinged gate says \"loose of its hinges\", as all eight public recordings do (rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61 tick 715); the Wiki transcript leaves out \"of\". Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

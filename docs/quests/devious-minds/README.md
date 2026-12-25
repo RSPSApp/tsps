@@ -74,7 +74,7 @@ such packet.
   Entrana monk (t831). Shared: `UseItemPacketListener.itemOnNpc`.
 - **open** Entrana's monks heal without "You feel a little better." (t841), and the altar writes "Prayer points" where
   live has "Prayer Points" (t796). Shared code.
-- **open** No quest-rating box (interface 983) opens with the scroll (t1471). Shared by every quest.
+- **fixed** The quest rating box (interface 983) opens with the scroll (t1471; [quest completion](../../quest-completion.md)).
 - **open** Sir Tiffy: "Something else." then "Do you have any jobs for me yet?" closes the chat when Wanted! is done
   and The Slug Menace is not; his transcript page points on to that quest.
 - **fixed** The monk's first talk went on into his second greeting before the start menu.

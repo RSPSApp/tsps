@@ -8,12 +8,27 @@
  * "Attacks against Slash Bash will only hit up to 25% of their normal max hit", brutal arrows 100%,
  * Crumble Undead 50%. Each rolled hit is scaled before protection and the hitsplat.
  * Ours: only a player's own attacks are scaled (the pages don't say how thralls or a cannon fare).
+ *
+ * Their own attacks can disease (Wiki, Disease: initial hitsplat 10, Slash Bash's 15), as the zombie
+ * with the ruined backpack's can. The varp is five times the hitsplat: rsprox.com
+ * e56637e7af85445dae01523129a7e314 tick 1824 sets 75 with Slash Bash's hit, a 0 through Protect from
+ * Missiles (Wiki, Slash Bash: "though he may still disease the player"). Ours: a new infection puts the value back up
+ * without starting the 30-tick drain over (`keepClock`), or several zogres would drain less than one.
  */
 const ZOGRE_NAMES = new Set(["Zogre", "Skogre", "Slash Bash"]);
 const NORMAL_DIVISOR = 4;
 const CRUMBLE_UNDEAD_DIVISOR = 2;
 /** Zogre / Skogre: Crumble Undead's "damage is halved, for a maximum of 7"; Slash Bash's page states no cap. */
 const CRUMBLE_UNDEAD_CAP = new Map([["Zogre", 7], ["Skogre", 7]]);
+/** Name -> the disease varp its attacks can give. */
+const DISEASE = new Map([["Zogre", 50], ["Skogre", 50], ["Slash Bash", 75]]);
+/** The Jiggig zombie shares its name with every other zombie, so it goes by id. */
+const JIGGIG_ZOMBIE_DISEASE = 50;
+/**
+ * Ours: one landed attack in 8 diseases. No page or recording gives a chance; the recording above has
+ * one of one for Slash Bash and none of nine for the zombie.
+ */
+const DISEASE_ONE_IN = 8;
 const BRUTAL_NAME = /\bbrutal$/i;
 
 let core = null;
@@ -48,12 +63,27 @@ function scaleZogreHit({ attacker, target, hit, combatType, damage, accurate }) 
   damage.setDamage(Math.floor(damage.getDamage() / NORMAL_DIVISOR));
 }
 
+function diseaseOf(npc) {
+  if (npc.getId() === core.NpcIdentifiers.ZOMBIE_44) return JIGGIG_ZOMBIE_DISEASE;
+  return DISEASE.get(npc.getCurrentDefinition?.()?.getName?.()) ?? 0;
+}
+
+/** An attack that reached a player, blocked or not, may disease them. */
+function maybeDisease({ attacker, target }) {
+  if (!attacker?.isNpc?.() || !target?.isPlayer?.() || target.getHitpoints() <= 0) return;
+  const value = diseaseOf(attacker);
+  if (value > 0 && core.Misc.getRandom(DISEASE_ONE_IN - 1) === 0) {
+    core.PluginManager.emitCustomEvent("disease:inflict", { player: target, value, keepClock: true });
+  }
+}
+
 module.exports = {
   name: "Zogres",
-  description: "Zogres, skogres and Slash Bash take a quarter of most damage, half from Crumble Undead and full from brutal arrows.",
+  description: "Zogres, skogres and Slash Bash take a quarter of most damage, half from Crumble Undead and full from brutal arrows, and their attacks can disease.",
   members: true,
   register(api) {
     core = api.core;
     api.onCombatHitDamage(scaleZogreHit);
+    api.onCombatHitResolved(maybeDisease);
   },
 };

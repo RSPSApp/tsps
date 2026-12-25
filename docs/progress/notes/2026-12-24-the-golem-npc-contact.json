@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: a clay golem reached by NPC Contact's Random speaks as \"Clay Golem\" with the repaired golem's head, as the spell's own data (the Wiki's Transcript:Astral Contact) has it; the quest gave it the name and head of the player's golem in Uzer, \"Broken clay golem\" before the quest. Verified by server/tests/the-golem-capture.test.cjs. Task statuses unchanged."
+}

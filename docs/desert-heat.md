@@ -74,4 +74,4 @@ Five water runes per charge, up to 500,000 (Wiki). The charges are kept on the i
 - **Check:** "Your circlet has 190 charges left."
 - **Uncharge:** "Are you sure you want to fully uncharge your circlet?" with "Yes." / "No.", then an objectbox: "You fully uncharge your circlet.<br>You regain 950 water runes in the process." With no room for the runes, at once: "You don't have enough room to uncharge your circlet."
 - **Worn:** `buff_water_circlet_charges` (14191) holds its charges, 0 when it's taken off.
-- **Ours:** a circlet that spends its last charge turns uncharged with no message; the bank's Configure-Charges isn't done.
+- **Ours:** a circlet that spends its last charge turns uncharged with no message. The bank's Configure-Charges is in [bank-configure-charges.md](bank-configure-charges.md).

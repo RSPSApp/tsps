@@ -9,6 +9,7 @@ process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
+require('./helpers/clean-hook-log.cjs');
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
@@ -28,6 +29,7 @@ const V = { DIRECTIONS: 185, ARMS: 186, LEGS: 187, TORSO: 188, HEAD: 189, NEEDLE
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests();
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
   PM.emitServerStartup({});
@@ -606,7 +608,7 @@ test('the shed: the gardener\'s key, the door takes it once, the cupboard\'s bru
   assert.equal(g.amount(I().CONDUCTOR_MOULD), 1);
 });
 
-test('the conductor: repaired and struck, stage 4, melted as the box goes; then beyond repair (ticks 1819-1827)', async (t) => {
+test('the conductor: repaired and struck, stage 4, melted 4 ticks later; then beyond repair (ticks 1819-1827)', async (t) => {
   const f = fixture(t, [3548, 3538, 2]);
   setStage(f, 3);
   f.give(I().CONDUCTOR);
@@ -621,7 +623,7 @@ test('the conductor: repaired and struck, stage 4, melted as the box goes; then 
   assert.ok(f.since(from).some((e) => e[1] === 'sendSoundEffect' && e[2] === 1471));
   assert.equal(f.read()[0], 'box');
   await f.cont();
-  f.step(2);
+  f.step(4);
   const back = f.since(from).filter((e) => e[1] === 'sendObject').at(-1);
   assert.equal(back[2].getId(), stand, 'broken again');
   from = f.tick();
@@ -754,13 +756,14 @@ test('from the Wiki: the signpost, the clock and its letter, the zombie head, a 
   let lines = await s.talk([1]);
   assert.equal(lines[0][0], 'options');
   assert.equal(lines.find((l) => l[0] === 'box')[2].startsWith('The signpost has a note pinned onto it.'), true);
-  assert.equal(quest.getStage(s.p), 1);
+  assert.equal(quest.isStarted(s.p), true, 'started, with the interview still to come (creature-of-fenkenstrain-signpost)');
+  assert.equal(quest.getStage(s.p), 0);
   quest.setStage(s.p, 7);
   await s.clickLoc(locId('fenk_signpost'), 3488, 3485, 1);
   s.step(2);
   assert.deepEqual(s.read(), ['box', null, "The signpost has a note pinned onto it. The note says:<br>'AAARRGGGHHHHH!!!!!'"]);
 
-  // The clock: the letter once, then just a wind; the letter reads in the long scroll.
+  // The clock: the letter once, then just a wind; the letter reads in the letter scroll.
   const c = fixture(t, [3541, 3545, 1]);
   setStage(c, 1);
   await c.clickLoc(locId('fenk_clock'), 3540, 3545, 1);
@@ -774,7 +777,7 @@ test('from the Wiki: the signpost, the clock and its letter, the zombie head, a 
   assert.equal(c.amount(I().LETTER), 1);
   await c.itemOption(I().LETTER, 'Read');
   c.step();
-  assert.equal(c.p.getInterfaceId(), 625, 'the long scroll');
+  assert.equal(c.p.getInterfaceId(), 70, 'the letter scroll (creature-of-fenkenstrain-letter)');
 
   // A zombie head on him, a needle alone, and no Thieving.
   const f = fixture(t, [3552, 3551, 0]);

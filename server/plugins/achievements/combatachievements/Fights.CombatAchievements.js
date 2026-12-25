@@ -154,6 +154,11 @@ function noteDefence(npc, player) {
   defence.set(npc, { level, by });
 }
 
+/** "combat:defence-lowered" { npc, player }: a worn item's drain that lands after onHitResolved has looked at this hit. */
+function defenceLowered({ npc, player }) {
+  if (watched(npc)) noteDefence(npc, player);
+}
+
 /**
  * Before a hit resolves: the level a drain is measured from. Restoration only raises Defence, so
  * a level above the last one seen is caught up, and a later drain isn't hidden by it.
@@ -381,6 +386,7 @@ module.exports = function attachFights(api) {
   api.onCustomEvent("combat-achievements:felled", felledNpc);
   api.onPlayerDealtDamage(onDealt);
   api.onCombatHitResolved(onHitResolved);
+  api.onCustomEvent("combat:defence-lowered", defenceLowered);
 };
 
 Object.assign(module.exports, { onKill, onFelled, onDealt, onHitResolved, onNpcDeath, summary, rules, _test: { taken, defence } });

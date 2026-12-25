@@ -2,8 +2,8 @@
 //
 // Xarth's burn stacks and bind (#8585). Wiki (The Fractured Archive/Strategies, oldid 15437710): burn gives "8% more
 // damage taken for each active burn stack with a maximum of 8", the blast "inflicting 3 stacks of burn"; Burn (oldid
-// 15410099): each phase one magic attack "resets the duration and increases the stack by 1"; his AoE is the tormented
-// demons' special, "binding all players in the arena". A real player in Xarth's room with every plugin loaded; his
+// 15410099): each phase one magic attack "resets the duration and increases the stack by 1"; his AoE is the
+// tormented demons' special, "binding all players in the arena". A real player in Xarth's room with every plugin loaded; his
 // hits land through the player's own hit hook, and the walk is a real move packet.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -72,14 +72,17 @@ test("burn: each magic attack adds a stack, 8% more damage a stack, at most 8; t
   const { f, player, room } = xarthRoom(t);
   const landed = [];
   for (let i = 0; i < 10; i++) landed.push(magicLands(player, room.boss, 20));
-  // 20 raised by 0..8 stacks: 20, 21 (21.6), 23 (23.2), 24 (24.8), 26 (26.4), 28, 29 (29.6), 31 (31.2), then 32 (32.8) capped.
+  // 20 raised by 0..8 stacks: 20, 21.6, 23.2, 24.8, 26.4, 28, 29.6, 31.2, 32.8, each rounded down; then capped.
   assert.deepEqual(landed, [20, 21, 23, 24, 26, 28, 29, 31, 32, 32]);
-  assert.equal(room.burnStacks(player), 8, "capped at 8");
+  assert.equal(room.burnStacks(player), 8, "his magic stacks to 8");
 
   t.mock.method(Shared, "random", (min, max) => max);
+  room.burns.clear();
+  room.addBurn(player, 6);
   const hp = player.getHitpoints();
   room.hitOn([Shared.tileOf(player)], Xarth.DAMAGE.WAVE, Xarth.BURN.BLAST);
-  assert.equal(hp - player.getHitpoints(), Math.floor(45 * 1.64), "the blast's 45, raised by 8 stacks");
+  assert.equal(hp - player.getHitpoints(), 66, "the blast's 45, raised by 6 stacks (66.6)");
+  assert.equal(room.burnStacks(player), 8, "the blast takes them to 8, no further");
 
   player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
   room.burns.clear();

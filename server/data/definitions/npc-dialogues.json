@@ -684557,6 +684557,7 @@
             },
             {
               "text": "What did I agree to do for delphinium seeds?",
+              "condition": "If the player does not have marigolds:",
               "steps": [
                 {
                   "player": "What did I agree to do for delphinium seeds?"
@@ -684572,7 +684573,8 @@
                 {
                   "type": "end"
                 }
-              ]
+              ],
+              "id": "w5P_6n"
             },
             {
               "text": "Would you look after my crops for me?"
@@ -685018,22 +685020,44 @@
       ],
       "talking-to-lyra-talking-to-lyra-again": [
         {
-          "type": "condition",
-          "text": "If the player has planted the onion seeds:",
-          "steps": [
+          "type": "choice",
+          "options": [
             {
-              "type": "choice",
-              "options": [
+              "text": "What did you ask me to do?",
+              "condition": "If the player has not grown the onions:",
+              "steps": [
                 {
-                  "text": "What did you ask me to do?",
+                  "player": "What did you ask me to do?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Lyra",
+                  "text": "I need you to grow some onions in one of these vegetable patches, from seed until they are fully grown - then I will give you some orchid seeds.",
+                  "speaker_ids": [
+                    2666
+                  ]
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "s1WMt6"
+            },
+            {
+              "text": "Okay, I've grown those onions like you asked.",
+              "condition": "If the player has grown the onions:",
+              "steps": [
+                {
+                  "player": "Okay, I've grown those onions like you asked."
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player does not have inventory space:",
                   "steps": [
-                    {
-                      "player": "What did you ask me to do?"
-                    },
                     {
                       "type": "line",
                       "speaker": "Lyra",
-                      "text": "I need you to grow some onions in one of these vegetable patches, from seed until they are fully grown - then I will give you some orchid seeds.",
+                      "text": "Yes, you have demonstrated that you have some moderate skills as a farmer, but I fear that you would not have the space to carry them.",
                       "speaker_ids": [
                         2666
                       ]
@@ -685041,73 +685065,41 @@
                     {
                       "type": "end"
                     }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "ofpllR"
-        },
-        {
-          "type": "condition",
-          "text": "If the player fully grown the onion seeds:",
-          "steps": [
-            {
-              "player": "Okay, I've grown those onions like you asked."
-            },
-            {
-              "type": "condition",
-              "text": "If the player does not have inventory space:",
-              "steps": [
-                {
-                  "type": "line",
-                  "speaker": "Lyra",
-                  "text": "Yes, you have demonstrated that you have some moderate skills as a farmer, but I fear that you would not have the space to carry them.",
-                  "speaker_ids": [
-                    2666
-                  ]
+                  ],
+                  "id": "Sge5aQ"
                 },
                 {
-                  "type": "end"
-                }
-              ],
-              "id": "Y4dNZC"
-            },
-            {
-              "type": "condition",
-              "text": "If the player has inventory space:",
-              "steps": [
-                {
-                  "type": "line",
-                  "speaker": "Lyra",
-                  "text": "Yes, you have demonstrated that you have some moderate skills as a farmer. Take these seeds, and do with them what you will.",
-                  "speaker_ids": [
-                    2666
-                  ]
-                },
-                {
-                  "type": "message",
-                  "text": "Lyra gives you some orchid seeds.",
-                  "id": "hLjGgR"
-                },
-                {
-                  "type": "action",
-                  "action": "receive",
-                  "text": "3 pink and 3 yellow orchid seeds",
-                  "id": "_FjB0S"
-                },
-                {
-                  "type": "end"
+                  "type": "condition",
+                  "text": "If the player has inventory space:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Lyra",
+                      "text": "Yes, you have demonstrated that you have some moderate skills as a farmer. Take these seeds, and do with them what you will.",
+                      "speaker_ids": [
+                        2666
+                      ]
+                    },
+                    {
+                      "type": "message",
+                      "text": "Lyra gives you some orchid seeds.",
+                      "id": "IAsiew"
+                    },
+                    {
+                      "type": "action",
+                      "action": "receive",
+                      "text": "3 pink and 3 yellow orchid seeds",
+                      "id": "xtrEsF"
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "hncNtW"
                 }
               ],
-              "id": "NCs4Fo"
-            }
-          ],
-          "id": "gwlRoy"
-        },
-        {
-          "type": "choice",
-          "options": [
+              "id": "wx_3LL"
+            },
             {
               "text": "Would you look after my crops for me?"
             },
@@ -685564,117 +685556,86 @@
       "talking-to-kragen-talking-to-kragen-again": [
         {
           "type": "choice",
-          "options": []
-        },
-        {
-          "type": "condition",
-          "text": "If the player has not grown the seeds:",
-          "steps": [
+          "options": [
             {
-              "type": "choice",
-              "options": [
+              "text": "What did you ask me to do?",
+              "condition": "If the player has not grown the seeds:",
+              "steps": [
                 {
-                  "text": "What did you ask me to do?",
+                  "player": "What did you ask me to do?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Kragen",
+                  "text": "You said that you would grow me some cabbages in one of these allotments. When they're ready for harvest come and talk to me, and I'll give you those snowdrop seeds that you're after.",
+                  "speaker_ids": [
+                    2665
+                  ]
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "XwTZSa"
+            },
+            {
+              "text": "Okay, I've grown those cabbages like you asked.",
+              "condition": "If the player has fully grown the seeds:",
+              "steps": [
+                {
+                  "player": "Okay, I've grown those cabbages like you asked."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Kragen",
+                  "text": "Yes, I saw - what fine farming prowess! Nobody has ever done anything like that for me before; here you go, these are the seeds you were after I believe.",
+                  "speaker_ids": [
+                    2665
+                  ]
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player does not have inventory space:",
                   "steps": [
                     {
-                      "player": "What did you ask me to do?"
-                    },
+                      "type": "call",
+                      "branch": "J4E77O"
+                    }
+                  ],
+                  "id": "IgOElB"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has inventory space:",
+                  "steps": [
                     {
                       "type": "line",
                       "speaker": "Kragen",
-                      "text": "You said that you would grow me some cabbages in one of these allotments. When they're ready for harvest come and talk to me, and I'll give you those snowdrop seeds that you're after.",
+                      "text": "Yes, here you go - I hope they grow for you.",
                       "speaker_ids": [
                         2665
                       ]
+                    },
+                    {
+                      "type": "message",
+                      "text": "Kragen gives you some snowdrop seeds.",
+                      "id": "r0mWtP"
+                    },
+                    {
+                      "type": "action",
+                      "action": "receive",
+                      "text": "4 Snowdrop seeds",
+                      "id": "3TZclu"
                     },
                     {
                       "type": "end"
                     }
-                  ]
+                  ],
+                  "id": "7RruxQ"
                 }
-              ]
-            }
-          ],
-          "id": "RSBD4A"
-        },
-        {
-          "type": "condition",
-          "text": "If the player has fully grown the seeds:",
-          "steps": [
-            {
-              "type": "choice",
-              "options": [
-                {
-                  "text": "Okay, I've grown those cabbages like you asked.",
-                  "steps": [
-                    {
-                      "player": "Okay, I've grown those cabbages like you asked."
-                    },
-                    {
-                      "type": "line",
-                      "speaker": "Kragen",
-                      "text": "Yes, I saw - what fine farming prowess! Nobody has ever done anything like that for me before; here you go, these are the seeds you were after I believe.",
-                      "speaker_ids": [
-                        2665
-                      ]
-                    },
-                    {
-                      "type": "condition",
-                      "text": "If the player does not have inventory space:",
-                      "steps": [
-                        {
-                          "type": "line",
-                          "speaker": "Kragen",
-                          "text": "I would give you some, but you don't appear to have room to carry them.",
-                          "speaker_ids": [
-                            2665
-                          ]
-                        },
-                        {
-                          "type": "end"
-                        }
-                      ],
-                      "id": "vE8Hfw"
-                    },
-                    {
-                      "type": "condition",
-                      "text": "If the player has inventory space:",
-                      "steps": [
-                        {
-                          "type": "line",
-                          "speaker": "Kragen",
-                          "text": "Yes, here you go - I hope they grow for you.",
-                          "speaker_ids": [
-                            2665
-                          ]
-                        },
-                        {
-                          "type": "message",
-                          "text": "Kragen gives you some snowdrop seeds.",
-                          "id": "1ewWmi"
-                        },
-                        {
-                          "type": "action",
-                          "action": "receive",
-                          "text": "4 Snowdrop seeds",
-                          "id": "b3RCCp"
-                        },
-                        {
-                          "type": "end"
-                        }
-                      ],
-                      "id": "oCcygL"
-                    }
-                  ]
-                }
-              ]
-            }
-          ],
-          "id": "jGaiJa"
-        },
-        {
-          "type": "choice",
-          "options": [
+              ],
+              "id": "4pRyBG"
+            },
             {
               "text": "Would you look after my crops for me?"
             },
@@ -685743,9 +685704,8 @@
                   "text": "If the player does not have inventory space:",
                   "steps": [
                     {
-                      "type": "jump",
-                      "reference": "above",
-                      "id": "hLJTh5"
+                      "type": "call",
+                      "branch": "J4E77O"
                     }
                   ],
                   "id": "747GEi"
@@ -686283,15 +686243,8 @@
               "text": "If the player does not have inventory space:",
               "steps": [
                 {
-                  "type": "line",
-                  "speaker": "Bernald",
-                  "text": "I would give you some, but you don't appear to have room to carry them.",
-                  "speaker_ids": [
-                    1389
-                  ]
-                },
-                {
-                  "type": "end"
+                  "type": "call",
+                  "branch": "zUKTRn"
                 }
               ],
               "id": "ZyMUXw"
@@ -686350,9 +686303,8 @@
               "text": "If the player does not have inventory space:",
               "steps": [
                 {
-                  "type": "jump",
-                  "reference": "above",
-                  "id": "a2KRdl"
+                  "type": "call",
+                  "branch": "zUKTRn"
                 }
               ],
               "id": "MjQth1"
@@ -694164,6 +694116,32 @@
         {
           "type": "call",
           "branch": "jump-82e9a5da00287602"
+        }
+      ],
+      "J4E77O": [
+        {
+          "type": "line",
+          "speaker": "Kragen",
+          "text": "I would give you some, but you don't appear to have room to carry them.",
+          "speaker_ids": [
+            2665
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "zUKTRn": [
+        {
+          "type": "line",
+          "speaker": "Bernald",
+          "text": "I would give you some, but you don't appear to have room to carry them.",
+          "speaker_ids": [
+            1389
+          ]
+        },
+        {
+          "type": "end"
         }
       ]
     }
@@ -1189266,8 +1189244,91 @@
               "text": "Do you know anything about the King's favourite dish?",
               "steps": [
                 {
-                  "type": "missing",
-                  "id": "9FBxVj"
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "How do you know about that - It's top secret information you know.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "Well, I am also on a top secret mission."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Ah I see, can you tell me what the mission is?",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "Well, it's on a strict need to know basis. I'm sure you understand."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Of course, of course.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "However, I think I can trust you with sensitive material."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Iwazaru",
+                  "text": "(Iwazaru raises an eyebrow dubiously.  You give him a wink.)",
+                  "speaker_ids": [
+                    2977
+                  ]
+                },
+                {
+                  "player": "(You whisper in Mizaru's ear) I've been charged with organising a secret party to celebrate the king's birthday, keep it quiet though, don't let a single monkey know."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Well, in that case, you definitely do need to know the recipe.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "The King has a real soft spot for Roasted Giant Snake stuffed with sliced banana and monkey nut paste.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Iwazaru",
+                  "text": "GGHHMM! (Iwazaru starts jumping up and down)",
+                  "speaker_ids": [
+                    2977
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Yup, you need to find some bananas, and some monkey nuts and stuff a Giant snake with them, It's as simple as that.  Stop hassling me Iwazaru.",
+                  "speaker_ids": [
+                    2975
+                  ]
+                },
+                {
+                  "player": "Where do I find this stuff then?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Mizaru",
+                  "text": "Every monkey knows where to get hold of nuts and bananas, but I believe that the snakes live on a nearby island.  Never seen one myself.",
+                  "speaker_ids": [
+                    2975
+                  ]
                 }
               ]
             }

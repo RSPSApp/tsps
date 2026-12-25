@@ -436,7 +436,9 @@ test('"Begin the raid." asks again whether the raid may start: someone who enter
   try {
     RaidUnit.startRaid({ player: leader });
     assert.equal(checks.at(-1).confirms, true, "the question that follows confirms, so a warning doesn't refuse");
-    raid.players.add(fakePlayer('Outsider'));
+    const outsider = fakePlayer('Outsider');
+    outsider.moveTo(leader.getLocation());
+    raid.players.add(outsider);
     leader.prompts.at(-1).args[1]();
     assert.equal(raid.stage, RaidModule.STAGE.WAITING, 'not begun');
     assert.equal(checks.length, 2, 'asked again at Begin');

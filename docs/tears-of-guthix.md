@@ -136,8 +136,7 @@ was immediately eligible to retry.
 Limits: the recordings pin the animations, message, landings, the six/seven-tick
 approach and the max(|dx|, |dy|) + 5 float; the glide is a straight-line
 ForceMovement, so its path has not been compared frame by frame with the
-recorded per-tile walk. The rock step does not play the 2050 climb animation
-yet. Non-PB drink chat wording and 0-tear exit drink behaviour were not present
+recorded per-tile walk. Non-PB drink chat wording and 0-tear exit drink behaviour were not present
 in either rev 243 capture (both runs set a new personal best), so only new-PB
 runs emit the `"Tears collected: N (new personal best)"` line. Live crosses Juna's
 tail as one two-tile step; here it is two single steps that land on the same tick.

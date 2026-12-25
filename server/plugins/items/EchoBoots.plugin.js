@@ -9,6 +9,8 @@
  * league's combo drop, or boots held before this plugin) hold one crystal's worth, as made boots do.
  * One crystal a use; live's way of using several at once is not recorded.
  */
+const BankCharges = require("./BankCharges");
+
 const CHARGES_META_KEY = "echo-boots:charges";
 const DISABLED_ATTRIBUTE = "echo-boots:recoil-disabled";
 const CHARGES_PER_CRYSTAL = 6000;
@@ -98,6 +100,11 @@ function useCrystal(event) {
   refresh(player);
 }
 
+const BANK_CHARGES = {
+  group: 4355, attribute: "bank-charges:echo-boots", max: MAX_CHARGES, step: CHARGES_PER_CRYSTAL,
+  materials: [["ECHO_CRYSTAL", 1]], read: charges, write: setCharges,
+};
+
 module.exports = {
   name: "EchoBoots",
   description: "Echo boots: made and charged with echo crystals, 1 recoil damage to adjacent attackers, Check, Toggle-activity and Revert.",
@@ -105,6 +112,7 @@ module.exports = {
   register(api) {
     core = api.core;
     api.persistAttribute(DISABLED_ATTRIBUTE, false);
+    BankCharges.register(api, BANK_CHARGES);
     api.onCombatHitResolved(onHitResolved);
     api.onItemAction("Echo boots", { Check: check, "Toggle-activity": toggle, Revert: revert });
     api.onItemOnItem("Echo crystal", "Guardian boots", useCrystal);

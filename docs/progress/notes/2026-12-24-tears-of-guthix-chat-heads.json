@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tears of Guthix",
+  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: Juna and the player use the recorded chat heads in the quest's talks and on a visit after it: 40 lines from eight runs of the quest, three visits and rsprox.net 960, which never disagree. Before, every line but the player's \"Okay...\" had the default head (589). Lines in no public recording are unchanged. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/tears-of-guthix-chatheads.json",
+    "server/tests/tears-of-guthix-chat-heads.test.cjs"
+  ]
+}

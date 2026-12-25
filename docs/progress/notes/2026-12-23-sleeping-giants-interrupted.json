@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Sleeping Giants",
-  "note": "2026-12-23, branch fix/sleeping-giants-rsprox-parity: A player who teleports, dies or logs out during the follow into the cave, the introduction, the cave's own fades, the leave for the commission or a repair is let go: not pulled back, not left behind a black screen or an open chat, and a repair they left uses nothing. Taken out of the introduction, they can follow Kovac in again, and until they do a login leaves them where they logged out; only a logout inside the introduction plays it again at the login. Escape does not close the introduction's talk, which left the player held there. Cancelling the player's tasks does not stop a scene: it plays on to its end, and a repair is finished with its materials used. Verified by server/tests/sleeping-giants-interrupted.test.cjs (15 of its 30 tests fail without the change). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SleepingGiants.Quest.js",
-    "server/tests/sleeping-giants-interrupted.test.cjs"
-  ]
-}

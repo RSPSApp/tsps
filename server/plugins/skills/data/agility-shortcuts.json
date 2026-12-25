@@ -2426,8 +2426,9 @@
       "at": [2947,3678,0],
       "level": 64,
       "steps": [
-        {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60]},
-        {"move":[2949,3681],"anim":"CLIMB_ROCKS","speed":[0,30]},
+        {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60],"ticks":0},
+        {"wait":1},
+        {"move":[2949,3681],"from":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,30]},
         {"anim":-1}
       ]
     },
@@ -2439,10 +2440,18 @@
       "xp": 0,
       "between": {
         "ends": [[2946,3678,0],[2949,3679,0]],
-        "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
-          {"anim":-1}
-        ]
+        "cross": {
+          "forward": [
+            {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60],"ticks":0},
+            {"wait":1},
+            {"move":[2949,3681],"from":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,30]},
+            {"anim":-1}
+          ],
+          "back": [
+            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
+            {"anim":-1}
+          ]
+        }
       }
     },
     {

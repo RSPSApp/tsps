@@ -85,3 +85,75 @@ for (const state of [1, 2]) {
     assert.ok(result.state >= 3, "the first flight is made: " + result.state);
   });
 }
+
+/** From this stage of A Kingdom Divided (varbit akd) Cabin Boy Herbert has the ship, at both docks and for good. */
+const HERBERT = { akd: "akd", from: 12, complete: 150, sarim: [11126, 3053, 3245], piscarilius: [11125, 1824, 3691] };
+
+test("once Cabin Boy Herbert has Veos' ship, Great Kourend is sailed to and from with him", async (t) => {
+  const plans = async (akd, at, goals) => {
+    const ids = await scenario(t, { at });
+    const bot = await scenario(t, { at, varbits: { [varbit(ids, KOUREND.name)]: 1, [varbit(ids, HERBERT.akd)]: akd } });
+    return goals.map(({ x, y }) => menus(bot.sdk.client.queries.planTravel(x, y, 0)));
+  };
+  const there = [KOUREND.landing, LANDS_END], back = [{ x: KOUREND.dock[0], y: KOUREND.dock[1] }], port = [KOUREND.landing.x, KOUREND.landing.y, 0];
+  assert.deepEqual(await plans(HERBERT.from - 2, KOUREND.dock, there), [["Port Piscarilius Veos"], ["Land's End Veos"]]);
+  assert.deepEqual(await plans(HERBERT.from - 2, port, back), [["Port Sarim Veos"]]);
+  for (const akd of [HERBERT.from, HERBERT.complete]) {
+    assert.deepEqual(await plans(akd, KOUREND.dock, there), [["Port Piscarilius Cabin Boy Herbert"], ["Land's End Cabin Boy Herbert"]]);
+    assert.deepEqual(await plans(akd, port, back), [["Port Sarim Cabin Boy Herbert"]]);
+  }
+});
+
+for (const [name, sail] of [["Veos", { varbits: { [KOUREND.name]: 1 }, dock: KOUREND.npc }], ["Cabin Boy Herbert", { quests: { "A Kingdom Divided": "complete" }, dock: HERBERT.sarim }]]) {
+  test(`walkTo sails to Port Piscarilius with ${name}: landing on the ship's deck is no failed leg, and the gangplank comes next`, async (t) => {
+    const ids = await scenario(t, { at: KOUREND.dock });
+    const varbits = Object.fromEntries(Object.entries(sail.varbits ?? {}).map(([key, value]) => [varbit(ids, key), value]));
+    const bot = await scenario(t, { at: KOUREND.dock, varbits, ...(sail.quests ? { quests: sail.quests } : {}) });
+    place(bot, t, ...sail.dock);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+    const { result, why } = await bot.run((sdk) => sdk.client.actions.walkTo(KOUREND.landing.x, KOUREND.landing.y, 3, { timeoutTicks: 200 }), { maxTicks: 260 });
+    assert.ok(result, why);
+    assert.equal(result.success, true, JSON.stringify(result).slice(0, 900));
+    assert.deepEqual(result.legs.filter((leg) => leg.transport).slice(0, 2), [{ transport: `Port Piscarilius ${name}` }, { transport: "Cross Gangplank" }]);
+  });
+}
+
+// Cabin Boy Colin's boat to Corsair Cove lands on its deck too (CorsairCurse.Quest.js, COVE_LANDING). The route table had no row for the gangplank
+// there, so a player who sailed over had "No route" to anywhere.
+const COVE = { deck: [2578, 2837, 1], dock: { x: 2578, y: 2840 }, shore: { x: 2567, y: 2857 }, colin: [7967, 2910, 3226] };
+
+test("the gangplank at Corsair Cove is in the route table, both ways", async (t) => {
+  const aboard = await scenario(t, { at: COVE.deck, quests: { "The Corsair Curse": "complete" } });
+  assert.deepEqual(menus(aboard.sdk.client.queries.planTravel(COVE.shore.x, COVE.shore.y, 0)), ["Cross Gangplank"]);
+  const ashore = await scenario(t, { at: [COVE.dock.x, COVE.dock.y, 0], quests: { "The Corsair Curse": "complete" } });
+  assert.deepEqual(menus(ashore.sdk.client.queries.planTravel(COVE.deck[0], COVE.deck[1], 1)), ["Cross Gangplank"]);
+});
+
+test("walkTo sails to Corsair Cove with Cabin Boy Colin and leaves the ship over its gangplank", async (t) => {
+  const bot = await scenario(t, { at: [2909, 3226, 0], quests: { "The Corsair Curse": "complete" } });
+  place(bot, t, ...COVE.colin);
+  PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+  const { result, why } = await bot.run((sdk) => sdk.client.actions.walkTo(COVE.shore.x, COVE.shore.y, 3, { timeoutTicks: 200 }), { maxTicks: 260 });
+  assert.ok(result, why);
+  assert.equal(result.success, true, JSON.stringify(result).slice(0, 900));
+  assert.deepEqual(result.legs.filter((leg) => leg.transport), [{ transport: "Travel Cabin Boy Colin" }, { transport: "Cross Gangplank" }]);
+});
+
+test("a sail that runs out of time ends then, before the ship's box, behind it and on deck", async (t) => {
+  const reasons = new Set();
+  for (let budget = 1; budget <= 14; budget++) {
+    const bot = await scenario(t, { at: [2909, 3226, 0], quests: { "The Corsair Curse": "complete" } });
+    place(bot, t, ...COVE.colin);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+    const { result, why } = await bot.run(async (sdk) => {
+      const start = sdk.client.read.tick();
+      const walked = await sdk.client.actions.walkTo(COVE.shore.x, COVE.shore.y, 3, { timeoutTicks: budget });
+      return { walked, ticks: sdk.client.read.tick() - start };
+    }, { maxTicks: 100 });
+    assert.ok(result, why);
+    assert.equal(result.walked.reason, "timeout", JSON.stringify(result.walked).slice(0, 400));
+    assert.equal(result.ticks, budget, `${budget} ticks to sail in`);
+    reasons.add(result.walked.legs?.at(-1)?.transport ?? "none");
+  }
+  assert.ok(reasons.has("Travel Cabin Boy Colin"), [...reasons].join());
+});

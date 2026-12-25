@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: digging the soil with a full pack says \"You don't have enough space in your inventory to do that.\" and does nothing; it dug and dropped the find on the ground. Recording f363cd11 (revision 243, normal world) ticks 2668, 2745, 2836, 2927, 3008, 3100 and 3209, all at a level 3 dig; the other digs share the check. Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Finds.DigSite.js"
+  ]
+}

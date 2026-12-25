@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Nature Spirit",
-  "note": "2026-12-23, branch fix/nature-spirit-rsprox-parity: Using the fungus or the spell on its stone bends the player down a tick later; the tick after, the item leaves the pack with its line and lies on the stone for two ticks, as in rsprox.com b63de824bdba4e69aa92d65753388aa8 t3488-3500 and bf485a952c0e4e8f80e94685235f2e6e t2030-2040. Filliman's \"Aha, yes, that seems right well done!\" comes only when he is there. One who steps away, dies or drops the item first offers nothing. Verified by server/tests/nature-spirit-rsprox-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/NatureSpirit.Quest.js",
-    "server/tests/nature-spirit-rsprox-parity.test.cjs",
-    "server/tests/nature-spirit-capture.test.cjs"
-  ]
-}

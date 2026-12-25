@@ -192,6 +192,7 @@ function onLogout({ player }) {
 }
 
 module.exports = {
+  SPELLS,
   name: "Teleother",
   description: "The standard-spellbook Teleother Lumbridge, Falador and Camelot spells, and the window Tele Group spells ask with.",
   members: true,

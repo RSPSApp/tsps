@@ -40,8 +40,6 @@ module.exports = function registerFishingContestQuest(api) {
   const VARBIT_PASSED = 2053; // on from Morris's whitefish answer until the gate opens (rsprox.net 1694 t1479-1480)
   const VARBIT_STRANGER_MOVED = 2054; // fishingcompo_stranger: which of 4070 and 4071 the Stranger (6185) is
   const COMPLETION_SCROLL = 153;
-  const COMPLETION_CHATBOX = 983;
-  const FINISH_CLOSE = (COMPLETION_CHATBOX << 16) | 14;
   const finishingDialogues = new WeakMap();
 
   const STAGE_STARTED = 1;
@@ -801,10 +799,6 @@ module.exports = function registerFishingContestQuest(api) {
         player.getDialogueManager().reset();
         player.getInventory().deleteNumber(FISHING_TROPHY_ITEM_ID, 1);
         quest.complete(player);
-        const sender = player.getPacketSender();
-        sender.sendChatboxInterface(COMPLETION_CHATBOX);
-        sender.sendString(PAGE, (COMPLETION_CHATBOX << 16) | 2);
-        sender.sendInterfaceFlagsRange(FINISH_CLOSE, -1, -1, 1 << 1);
         finishingDialogues.set(player, resume);
       };
     }
@@ -1349,12 +1343,6 @@ module.exports = function registerFishingContestQuest(api) {
     });
   }
 
-  function closeFinishBox({ player }) {
-    if (finishingDialogues.has(player) && player.getInterfaceId() === COMPLETION_SCROLL) {
-      player.getPacketSender().sendInterfaceRemoval();
-    }
-  }
-
   function interruptFinish({ player }) {
     finishingDialogues.delete(player);
   }
@@ -1392,7 +1380,6 @@ module.exports = function registerFishingContestQuest(api) {
   api.onPlayerLogout(interruptFinish);
   api.onCustomEvent("player:world-input", interruptFinish);
   api.onCustomEvent("interface:closed", finishScrollClosed);
-  api.onInterfaceActionButton([FINISH_CLOSE], closeFinishBox);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.persistAttribute(GARLIC_ATTRIBUTE);

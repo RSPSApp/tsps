@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: crushing the black mushroom reads \"You crush the mushroom and create some black dye.\"; the dye, the phoenix quill pen and the program land in the first free slot instead of the slot of what they were made from; and the program is written with the click, not a tick later. All four runs on rsprox.com show it (slots: 2f3fc822b4a345fd88cc7589a334cd2e ticks 16953 and 17806, 27244c3571ca431f87a34e7dd54baf61 tick 7969; same tick: db46b08213964334883a408cc92786b7 tick 1470, f1a43838868e42339fcbd3f91e5d80e9 tick 2281). The dye is Land of the Goblins' too. Preset copies still give preset items. Verified by server/tests/the-golem-capture.test.cjs and server/tests/land-of-the-goblins-preset-materials.test.cjs. Task statuses unchanged."
+}

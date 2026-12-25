@@ -32,6 +32,8 @@ async function build() {
   PM.loadFromDirectory(path.join(ROOT, "plugins"));
   PM.emitServerStartup({});
   RegionManager.init();
+  // What is undead or a demon is not the cache's: Crumble Undead's and the demonbane spells' targets need the monsters' own definitions.
+  await new (require(path.join(ROOT, "dist/game/definition/loader/impl/NpcDefinitionLoader")).NpcDefinitionLoader)().load();
   const core = PM.getCoreApi();
   const sdk = path.join(ROOT, "plugins", "player-sdk");
   const req = (file) => require(path.join(ROOT, "plugins", file));

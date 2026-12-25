@@ -4,11 +4,9 @@
  * pickled brain. Facts with capture ticks are in docs/quests/creature-of-fenkenstrain.
  */
 
-const { died } = require("../../world/Landing");
-
 module.exports = function registerGraves(api, { state, common, guide }) {
   const { STAGE, FIELD } = state;
-  const { PAGE, NPC, ITEM, LOC, SEQ, SOUND, held, box, later, hold, release, at } = common;
+  const { PAGE, NPC, ITEM, LOC, SEQ, SOUND, held, box, later, holdFor, at } = common;
   const { Animation, Location } = api.core;
   const { startTranscript } = require("../QuestRuntime");
 
@@ -24,6 +22,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   ];
   /** Digging takes 6 ticks from "You start digging..." (ticks 928-934; rsprox.net 366, 370). */
   const DIG_TICKS = 6;
+  /** Dig is the graves' second option (oploc2). */
+  const GRAVE_DIG_CLICK = 2;
 
   /**
    * Inscriptions. From the capture (the mausoleum, ticks 1137-1163), rsprox.net 366 (3541,3471) and the
@@ -82,22 +82,21 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   // ------------------------------------------------------------------------------------------
 
   function dig(player, part) {
-    if (common.busy(player)) return;
+    if (common.busy(player) || common.inChat(player)) return; // a chat opened on the way here (ours)
     if (!hasSpade(player)) {
       player.sendMessage("You don't have anything to dig with.");
       return;
     }
-    const token = hold(player);
-    const sender = player.getPacketSender();
     const finds = part && state.stage(player) === STAGE.PARTS && !partHeld(player, part) && !state.get(player, part.field);
-    if (finds) state.set(player, FIELD.DIG_RESULT, part.result);
+    // An empty grave clears the last part's value as the dig starts (f7b90a48 tick 1290).
+    state.set(player, FIELD.DIG_RESULT, finds ? part.result : 0);
     player.sendMessage("You start digging...");
     player.performAnimation(new Animation(SEQ.DIG));
-    sender.sendSoundEffect(SOUND.DIG, 1, 0);
-    sender.sendSoundEffect(SOUND.DIG, 3, 25);
-    later(player, DIG_TICKS, () => {
-      release(player, token);
+    // The spade's own Dig sounds once before this (Spade.plugin); a grave's Dig has the looped sound alone.
+    player.getPacketSender().sendSoundEffect(SOUND.DIG, 3, 25);
+    holdFor(player, DIG_TICKS, () => {
       player.performAnimation(new Animation(-1));
+      if (!hasSpade(player)) return; // gone during the dig (ours)
       if (!finds) {
         player.sendMessage("... but the grave is empty.");
         return;
@@ -109,8 +108,10 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       }
       player.getInventory().adds(part.itemId, 1);
       const gone = part.field === FIELD.HEAD ? guide.atGrave(player) : null;
-      // The box first, the same words in the chat as it is continued (ticks 934-937).
-      box(player, part.text, part.itemId, () => {
+      // The box first, the same words in the chat as it is continued (ticks 934-937); none when something else
+      // closes the box, such as the next dig (f7b90a48 ticks 1289-1290).
+      box(player, part.text, part.itemId, (continued) => {
+        if (!continued) return;
         player.sendMessage(part.text);
         gone?.();
       });
@@ -125,6 +126,11 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   function partByGrave(location) {
     const [x, y] = tileOf(location);
     return PARTS.find(({ grave: [gx, gy] }) => gx === x && gy === y) ?? null;
+  }
+
+  /** Dig again during a dig does nothing at all (f7b90a48 tick 1022). */
+  function refuseSecondDig(event) {
+    if (common.busy(event.player)) event.refused = true;
   }
 
   /** The spade's Dig, standing on a part's tile; anywhere else is someone else's dig (return false). */
@@ -142,6 +148,16 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     return objectId === LOC.GRAVE || objectId === LOC.GRAVE_POOR;
   }
 
+  /**
+   * A part's grave is dug from its tile, wherever the player clicks it from: they walk there first (6358fd9e ticks
+   * 10030-10039, 062f9a69 7100-7109, 7339-7350 and 7717-7739, 4a4ce68a 10622-10632).
+   */
+  function routeToDigTile(event) {
+    const digging = event.itemId === undefined ? event.clickType === GRAVE_DIG_CLICK : ITEM.SPADES.includes(event.itemId);
+    const part = digging && isQuestGrave(event.objectId) ? partByGrave(event.object.getLocation()) : null;
+    if (part) event.destination = { x: part.dig[0], y: part.dig[1], z: 0 };
+  }
+
   function digGrave(event) {
     const { player, objectId, location } = event;
     if (!isQuestGrave(objectId)) return false;
@@ -152,7 +168,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   function spadeOnGrave(event) {
     if (!ITEM.SPADES.includes(event.itemId) || !isQuestGrave(event.objectId)) return false;
     event.handled = true;
-    dig(event.player, partByGrave(event.location));
+    dig(event.player, partByGrave(event.location)); // ours: no recording uses the spade on a grave
     return true;
   }
 
@@ -171,14 +187,10 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   // ------------------------------------------------------------------------------------------
 
   function openMemorial(player, object, destination) {
-    if (common.busy(player)) return;
-    const token = hold(player);
+    if (common.busy(player) || common.inChat(player)) return; // a chat opened on the way here (ours)
     if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(SEQ.CAPSTONE));
     player.getPacketSender().sendSoundEffect(SOUND.SCRAPE, 1, 0);
-    later(player, PUSH_TICKS, () => {
-      release(player, token);
-      if (!died(player)) player.moveTo(new Location(...destination));
-    });
+    holdFor(player, PUSH_TICKS, () => player.moveTo(new Location(...destination)));
   }
 
   function pushMemorial(event) {
@@ -188,7 +200,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
       openMemorial(player, object, BELOW_ISLAND);
       return true;
     }
-    if (at(location, ...STAR_MEMORIAL) && state.get(player, FIELD.COFFIN)) {
+    // Completion clears the star's varbit, and the memorial opens all the same (rsprox.net 370 ticks 2130-2135, 2597-2602).
+    if (at(location, ...STAR_MEMORIAL) && (state.get(player, FIELD.COFFIN) || state.stage(player) >= STAGE.COMPLETE)) {
       openMemorial(player, object, BELOW_STAR);
       return true;
     }
@@ -201,7 +214,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     if (objectId !== LOC.MEMORIAL) return false;
     player.sendMessage(at(location, ...STAR_MEMORIAL)
       ? "You find a depression in the memorial stone in the shape of a six-pointed star."
-      : "You find nothing remarkable about the memorial stone.");
+      : "You find nothing remarkable about the memorial stone. "); // the space is live's (rsprox.net 370 ticks 1922, 4313)
     return true;
   }
 
@@ -229,14 +242,20 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     if (request.itemId !== ITEM.CAVERN_KEY) return;
     const stage = request.player ? state.stage(request.player) : STAGE.NOT_STARTED;
     request.allowed = request.npcId === NPC.KEY_EXPERIMENT && stage >= STAGE.PARTS && stage < STAGE.COMPLETE
-      && !held(request.player, ITEM.CAVERN_KEY) && !state.get(request.player, FIELD.UNLOCKED_CAVERN);
+      && !state.get(request.player, FIELD.UNLOCKED_CAVERN) && !common.keeps(request.player, ITEM.CAVERN_KEY);
+  }
+
+  /** Where it falls it is the killer's alone, for 200 ticks (all five rsprox.com runs, f7b90a48 tick 1183). */
+  function cavernKeyLies({ npcId, drops }) {
+    if (npcId !== NPC.KEY_EXPERIMENT) return;
+    for (const drop of drops) if (drop.itemId === ITEM.CAVERN_KEY) drop.ground = common.OWN_DROP;
   }
 
   const SPARE_MESSAGE = "You don't have the heart to kill the poor creature again.";
 
-  /** Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and Cavern key). */
+  /** Spared once a key is carried, has been used on the gate, or the quest is done (Wiki, Experiment and Cavern key); one kept elsewhere counts too (ours). */
   function experimentSpared(player) {
-    return held(player, ITEM.CAVERN_KEY) || !!state.get(player, FIELD.UNLOCKED_CAVERN) || state.stage(player) >= STAGE.COMPLETE;
+    return !!state.get(player, FIELD.UNLOCKED_CAVERN) || state.stage(player) >= STAGE.COMPLETE || common.keeps(player, ITEM.CAVERN_KEY);
   }
 
   /** The Attack option: refused with the Wiki's line. */
@@ -317,11 +336,11 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     if (player) pendingDoorCrossings.delete(player);
   }
 
-  /** The chest by the mausoleum's ladder holds another key (tick 1117), and is empty while one is carried (Wiki). */
+  /** The chest by the mausoleum's ladder holds another key (tick 1117), and is empty while one is carried (Wiki) or kept elsewhere (ours). */
   function searchChest(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.CHEST_OPEN) return false;
-    if (held(player, ITEM.CAVERN_KEY)) {
+    if (common.keeps(player, ITEM.CAVERN_KEY)) {
       player.sendMessage("The chest is empty.");
       return true;
     }
@@ -345,7 +364,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
 
   /** "I'll buy one, please.": 50 coins for the brain, as the player's line shows (tick 240). */
   function buyBrain(event) {
-    if (String(event.text ?? "").toLowerCase() !== "pickled brain" || event.kind === "message") return;
+    if (event.end || String(event.text ?? "").toLowerCase() !== "pickled brain" || event.kind === "message") return;
     if (!(event.pages ?? []).some((page) => page.page === PAGE)) return;
     const { player } = event;
     event.handled = true;
@@ -379,12 +398,15 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     return true;
   }
 
+  api.onCustomEvent("spade:before-dig", refuseSecondDig);
   api.onItemAction("Spade", { Dig: digWithSpade });
+  api.onObjectRoute(routeToDigTile);
   api.onObjectInteraction("Grave", { Dig: digGrave, Read: readGrave });
   api.onItemOnObject(spadeOnGrave, { noted: false });
   api.onObjectInteraction("Memorial", { Push: pushMemorial, Search: searchMemorial });
   api.onItemOnObject(starOnMemorial, { noted: false });
   api.onCustomEvent("npc-drops:quest-item", cavernKeyDrop);
+  api.onCustomEvent("npc-drops:roll", cavernKeyLies);
   api.onNpcAttackOption(spareExperiment);
   api.onCanAttack(spareExperimentFromAnyAttack);
   api.onObjectInteraction("Entrance", { Open: mausoleumDoor });

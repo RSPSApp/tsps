@@ -8,8 +8,9 @@
  * - Finds: the lost items, panning, cupboards, sacks, specimen trays and the talisman dig.
  * - Shafts: Terry, the invitation, the winches, Doug, the blast and the stone tablet.
  * - Chemicals: the chest, the barrel, the compound and its mishaps.
+ * - ChatHeads: the head animation of each recorded line.
  *
- * Not built: the training, level 1 and level 2 digs. Showing a certificate to the curator
+ * Showing a certificate to the curator
  * takes it, and a level 3 certificate is a chocolate cake or a fruit blast.
  */
 const S = require("../digsite/State.DigSite");
@@ -17,6 +18,7 @@ const Exams = require("../digsite/Exams.DigSite");
 const Finds = require("../digsite/Finds.DigSite");
 const Shafts = require("../digsite/Shafts.DigSite");
 const Chemicals = require("../digsite/Chemicals.DigSite");
+const ChatHeads = require("../digsite/ChatHeads.DigSite");
 const { journalLines } = require("../digsite/Journal.DigSite");
 
 const { STAGE } = S;
@@ -25,6 +27,10 @@ const VARP_DIG_SITE = 131;
 const GOLD_BARS = 2;
 const MINING_XP = 15300;
 const HERBLORE_XP = 2000;
+const SCROLL_ITEM_ID = 9628; // the cache's own model for this scroll
+const SCROLL_ITEM_ZOOM = 400;
+const SCROLL_ITEM_POSITION = [78, 128];
+const COMPLETION_JINGLE = 152;
 const ARCENIA_RESPAWN_TICKS = 100; // Wiki: Arcenia root
 /** Arcenia root in the walled-off temple and the opened one 64 tiles south (RSProx 232/03231, tick 363). */
 const ARCENIA_TILES = [[3368, 9770], [3364, 9764], [3347, 9754], [3350, 9759]];
@@ -77,7 +83,7 @@ function answerCondition(event) {
 
 module.exports = function registerDigSiteQuest(api) {
   const { registerQuest } = require("../QuestRuntime");
-  const { ItemIdentifiers, Skill } = api.core;
+  const { Skill } = api.core;
   api.persistAttribute(S.VERSION_ATTRIBUTE, 0);
   api.persistAttribute(S.DELIVERED_ATTRIBUTE, false);
   S.init(api, registerQuest(api, {
@@ -92,17 +98,27 @@ module.exports = function registerDigSiteQuest(api) {
       { skillId: Skill.HERBLORE.getIndex(), amount: HERBLORE_XP, label: "Herblore" },
     ],
     rewardItemLabel: "2 Gold Bars",
-    scrollItemId: ItemIdentifiers.ANCIENT_TALISMAN,
+    // The scroll and its jingle: rsprox.com f363cd11 tick 4311 and 97746f92 tick 1222.
+    scrollItemId: SCROLL_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     journalAsSent: true,
     onReward: grantReward,
   }));
+  // A talk left behind: before the units' handlers, and after them for the lines they fill.
+  for (const step of ["choice", "action"]) api.onCustomEvent(`npc-dialogue:${step}`, S.refuseStaleStep);
+  api.onCustomEvent("npc-dialogue:menu", S.refuseStaleMenu);
   Exams.attach(api);
   Finds.attach(api);
   Shafts.attach(api);
   Chemicals.attach(api);
+  ChatHeads.attach(api);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.registerDefinitionSource("ground_items", { name: "dig-site", load: arceniaSpawns });
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("npc-dialogue:line", S.holdLine);
+  api.onCustomEvent("player:death-began", S.endTalkOnDeath);
 };

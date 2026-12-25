@@ -134,7 +134,10 @@ export class NPCDeathTask extends Task {
                     PluginManager.emitNpcDeath(event);
                     if (event.remains && event.remains.ticks > 0) this.remains = event.remains;
                     const charged = this.lastDamager;
-                    if (charged?.isRegistered() && ArceuusSpells.useDeathCharge(charged, this.npc)) {
+                    // Content can say that this creature's death doesn't set a Death Charge off (the charge stays).
+                    const spark = { player: charged, npc: this.npc, allowed: true };
+                    if (charged?.isRegistered()) PluginManager.emitCustomEvent("death-charge:kill", spark);
+                    if (charged?.isRegistered() && spark.allowed && ArceuusSpells.useDeathCharge(charged, this.npc)) {
                         charged.setSpecialPercentage(Math.min(100, charged.getSpecialPercentage() + 15));
                         CombatSpecial.updateBar(charged);
                     }

@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Firemaking",
+  "note": "2026-12-24, branch fix/firemaking-ground-logs: Lighting logs burns the stack that was clicked or put down; a tinderbox on a tile with several players' logs lights the player's own first. An Ironman's Light and tinderbox on another player's logs get the line their Take gets (rsprox.net 1613 t265-283, rev 225, normal members' world). A Group Ironman may light a group mate's (ours). Verified by server/tests/ground-log-owners.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/ground-log-owners.test.cjs"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: the completion scroll shows the Ring of Charos at zoom 400, placed at 78,128, and plays live's jingle 152. From rsprox.com recordings f7b90a4870f943268c4ce094d791a998 (tick 2097), 90c11a149529499885bd2ed3740537b8 (tick 2337) and 062f9a696a544b7aaf2d622c1e1929ff (tick 8545), revision 243, normal worlds. Verified by server/tests/creature-of-fenkenstrain-scroll.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-scroll.test.cjs"
+  ]
+}

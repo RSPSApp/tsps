@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: the golem's skull shuts by itself 11 ticks after the strange implement opens it, with the program carried or not, or once the talk, box or window up by then has closed; before, it stayed open for good with the program and shut after a tick without it. \"You can't see a way to put the instructions in the golem's skull.\" has its full stop. Recorded on rsprox.com in db46b08213964334883a408cc92786b7 (ticks 1527 to 1538, and 1544 to 1566), the other three runs fitting it. Verified by server/tests/the-golem-capture.test.cjs. Task statuses unchanged."
+}

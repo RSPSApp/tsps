@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Sleeping Giants",
-  "note": "2026-12-23, branch fix/sleeping-giants-rsprox-parity: The completion scroll shows the sword preform at its recorded size (zoom 400) instead of filling the scroll. Its place and jingle (154) already matched. Verified by server/tests/sleeping-giants-scroll.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SleepingGiants.Quest.js",
-    "server/tests/sleeping-giants-scroll.test.cjs"
-  ]
-}

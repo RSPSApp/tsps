@@ -222,6 +222,17 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 - **Moon key** (Wiki: Moon key): the moon key's loop and tooth halves (the same names as the
   crystal key's) used on each other make a moon key, with "You join the two halves of the key
   together." No sound: the join isn't captured. Halves from different keys don't join.
+- **Finding the loop half** (Wiki: Loop half of key (moon key), Mod Ash): mining, crashed stars included, chopping trees and
+  fishing in Varlamore, above ground and below, 1 in floor(base / 150), where base is what the same rock, tree or fish has
+  for its skill's pet: 1/1,928 from a willow, 1/482 from a magic tree, 1/3,477 from a star. "You find a key half!" comes in
+  the same tick as the ore or fish, in the chat's game filter (rsprox 1102 t6172, 1161 t35025), and with a full inventory the
+  half falls at the player's feet (Wiki). Civitas illa Fortis's park pond and
+  the Stranglewood's dock have it on their own tables ([fishing](fishing.md)). Hunter, the Vale Totems and Neypotzli's bream
+  give none (Wiki). `keychests/LoopHalf.KeyChests.js`. Varlamore (`skills/Varlamore.js`, which the ent seeds use too) ends in the
+  north at the Border Guard's bridge, and leaves out Vatrachos Island. Ours: a big net's catch rolls for each kind of fish it
+  lands, as the heron does.
+- **The tooth half** drops from the Hueycoatl, Amoxliatl, Doom of Mokhaiotl and the creatures of the Ruins of Tapoyauik
+  (`npc-drops.json`).
 
 ## Crystal keys
 
@@ -238,10 +249,7 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 
 ## Not built
 
-- The moon key's halves as drops (the loop half from Varlamore skilling, built only at the
-  Civitas illa Fortis park pond, and the tooth half from the Ruins of Tapoyauik's creatures; Doom
-  of Mokhaiotl already drops one), and the Wiki's The Heart of Darkness requirement for the chest
-  (the chest page itself lists none).
+- The Wiki's The Heart of Darkness requirement for the moon key chest (the chest page itself lists none).
 
 - The locker on free-to-play worlds (the Wiki: it no longer opens there; the plugin is members
   only, so nothing answers Open), and the zombie pirates' "How many times have I opened your
@@ -249,4 +257,3 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 
 - Larran's big chest announcing the opener and loot around the ship, and the "Valuable drop"
   messages and client script 7192 the captures show after a Slayer chest's loot.
-- Conwenna and Reese singing the enhanced key for 15 shards.

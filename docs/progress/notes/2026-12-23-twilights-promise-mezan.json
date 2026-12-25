@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: Mezan attacks a tick after the arena loads, the boss health bar shows him, and his protection prayers are heard and come a tick after the fourth blow lands, not after its swing (rsprox.com 7c529e18b1744143a8164121b6fd38dc t1329-1333, t1355, t1382, t1408-1409; f767aa458f0b47af80738e5efb4eedd6 t8715). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-mezan.test.cjs"
+  ]
+}

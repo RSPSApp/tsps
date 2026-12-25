@@ -35,8 +35,8 @@
  *   1694 anchors and 2x2/1x1 sizes, persist their positions per player, push one tile
  *   away from the player, and validate room clipping/other monoliths. Each chest is
  *   gated on the captured position/order and the previous chest; Reset restores the
- *   anchors without relooting. Unlocking the strongroom removes the shared base-map
- *   gate instead of swapping it, and login/region load reconcile that earned state.
+ *   anchors without relooting. The strongroom gate opens for the player who may pass and
+ *   shuts behind them (Doors.plugin), so every player unlocks it for themselves.
  * - the chests hand out the Quest Helper shape sets. Yewnock's machine and exchanger are in
  *   pathofglouphrie/Machine.PathOfGlouphrie.js.
  * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
@@ -57,15 +57,18 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Area,
     Boundary,
     GameObject,
+    DialogueChainBuilder,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
-    MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
     ObjectManager,
     RegionManager,
     Skill,
+    Sound,
+    Sounds,
     Task,
     TaskManager,
   } = api.core;
@@ -180,7 +183,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_TUNNEL_ENTRY_OBJECT_ID = ObjectIdentifiers.TUNNEL_59; // 49619
   const STOREROOM_TUNNEL_EXIT_OBJECT_ID = ObjectIdentifiers.TUNNEL_61; // 49623
   const STRONGROOM_GATE_OBJECT_ID = ObjectIdentifiers.GATE_283; // 49657
-  const STRONGROOM_GATE_OPEN_OBJECT_ID = ObjectIdentifiers.GATE_284; // 49658
   const MACHINE_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_MACHINE_2; // 49662
   const EXCHANGER_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_EXCHANGER; // 49663
   const LECTERN_OBJECT_ID = ObjectIdentifiers.LECTERN_16; // 49673
@@ -299,6 +301,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
   const GATE_TILE = new Location(2782, 4255, 0);
+  const GATE_UNLOCK_SOUND = 2419;
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
   // rsprox 1694 tick 4075: where the three stand in the recording's copy of the chamber.
   const TERRORBIRD_TILES = [
@@ -336,7 +339,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const WARPED_DEPTHS_ZONE = { minX: 1495, maxX: 1525, minY: 4305, maxY: 4350, levels: [1] };
 
   let quest;
-  let gateUnlocked = false;
   const cuteByPlayer = new Map();
   const evilByPlayer = new Map();
   const monolithsByPlayer = new Map();
@@ -943,8 +945,22 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     if (hasBit(player, bit)) {
+      // A chest key kept from before the chest took it goes now: the guide sends whoever holds one back here.
+      if (key === GOLDEN_CHEST && held(player, CHEST_KEY_ITEM_ID)) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
+      // A key lost before it was used is in its chest again: without it there is no way on.
+      const lostKey = key === KEY_CHEST && !hasBit(player, CHEST_BITS[GOLDEN_CHEST]) ? CHEST_KEY_ITEM_ID
+        : key === GOLDEN_CHEST && !hasBit(player, BIT_GATE) ? STRONGROOM_KEY_ITEM_ID : null;
+      if (lostKey && !ownsAnywhere(player, lostKey)) {
+        if (player.getInventory().getFreeSlots() < 1) {
+          player.sendMessage("You need more inventory space.");
+          return true;
+        }
+        player.getInventory().adds(lostKey, 1);
+        player.sendMessage("You search the chest and find some old elven artefacts.");
+        return true;
+      }
       // Golden storeroom chest: QH says the crystal chime can be replaced here after loss.
-      if (key === "2789,4258" &&
+      if (key === GOLDEN_CHEST &&
           !ownsAnywhere(player, CRYSTAL_CHIME_SEED_ITEM_ID) &&
           !ownsAnywhere(player, CRYSTAL_CHIME_ITEM_ID)) {
         if (player.getInventory().getFreeSlots() < 1) {
@@ -963,16 +979,26 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     const loot = CHEST_LOOT.get(key);
-    if (player.getInventory().getFreeSlots() < loot.length) {
+    // The golden chest is unlocked with the chest key, which is used up: the strongroom key comes in its slot
+    // (rsprox 1694 t3010: slot 21, 28573 -> 28574).
+    const keyUsed = key === GOLDEN_CHEST;
+    if (keyUsed && !held(player, CHEST_KEY_ITEM_ID)) {
+      player.sendMessage("The chest is locked; you need a key."); // ours: no recording has it
+      return true;
+    }
+    if (player.getInventory().getFreeSlots() + (keyUsed ? 1 : 0) < loot.length) {
       player.sendMessage("You need more inventory space.");
       return true;
     }
+    if (keyUsed) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
     for (const itemId of loot) player.getInventory().adds(itemId, 1);
     setBit(player, bit);
     player.sendMessage("You search the chest and find some old elven artefacts.");
     return true;
   }
 
+  const KEY_CHEST = "2785,4261";
+  const GOLDEN_CHEST = "2789,4258";
   const CHEST_LOOT = new Map([
     ["2791,4249", [RED_CIRCLE_ITEM_ID, RED_TRIANGLE_ITEM_ID, RED_SQUARE_ITEM_ID]],
     ["2788,4262", [GREEN_SQUARE_ITEM_ID, ORANGE_SQUARE_ITEM_ID, YELLOW_TRIANGLE_ITEM_ID]],
@@ -984,30 +1010,20 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ],
   ]);
 
-  function strongroomGateObjects() {
-    RegionManager.loadMapFiles(GATE_TILE.getX(), GATE_TILE.getY());
-    const gateHash = MapObjects.getHash(GATE_TILE.getX(), GATE_TILE.getY(), GATE_TILE.getZ());
-    return [...(MapObjects.mapObjects.get(gateHash) ?? [])].filter(
-      (object) =>
-        object.getId() === STRONGROOM_GATE_OBJECT_ID ||
-        object.getId() === STRONGROOM_GATE_OPEN_OBJECT_ID
-    );
+  /**
+   * Whether the player may pass: those inside leave freely, those outside once they have unlocked it. It opens for them and
+   * shuts again (Doors.plugin), so the next player unlocks it too.
+   */
+  function mayPassGate(player) {
+    if (hasBit(player, BIT_GATE) || player.getLocation().getX() < GATE_TILE.getX()) return true;
+    unlockGate(player);
+    return false;
   }
 
-  /** Removes the shared base-map gate and its wall clipping. Safe to call repeatedly. */
-  function removeStrongroomGate() {
-    const objects = strongroomGateObjects();
-    if (gateUnlocked && objects.length === 0) return;
-    // The gate is a base-map loc, so it is not in ObjectManager.objectsAt (which only holds
-    // runtime objects). Pull it out of MapObjects and deregister it: that removes its wall
-    // clipping, sends the DESPAWN removal to nearby scenes, and records it in
-    // World.getRemovedObjects so ObjectManager.onRegionChange re-sends the removal on scene
-    // rebuilds (the same pattern DesertTreasureI uses for its ice cave).
-    for (const object of objects) ObjectManager.deregister(object, true);
-    MapObjects.clear(GATE_TILE, -1);
-    gateUnlocked = true;
-  }
-
+  /**
+   * The first click, or the key used on the gate, unlocks it and uses the key up; the next Open goes through (rsprox 1694
+   * t3047: 12 to 14, slot 21 emptied, the box and the sound; t3051: the second Open).
+   */
   function unlockGate(player) {
     if (!held(player, STRONGROOM_KEY_ITEM_ID)) {
       player.sendMessage("The gate is locked; you need a key.");
@@ -1017,23 +1033,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("The way to the gate is still blocked by a monolith.");
       return;
     }
-    const alreadyEarned = hasBit(player, BIT_GATE);
-    if (!alreadyEarned) {
-      setBit(player, BIT_GATE);
-      sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
-      if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
-    }
-    // Reconcile the shared world to the earned state: the live map may have been rebuilt
-    // since the key was used (login/region reload), which put the solid gate back.
-    removeStrongroomGate();
-    player.sendMessage(alreadyEarned ? "The strongroom gate is already open." : "You unlock the strongroom gate.");
+    player.getInventory().deleteNumber(STRONGROOM_KEY_ITEM_ID, 1);
+    setBit(player, BIT_GATE);
+    sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
+    if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
+    Sounds.sendSound(player, new Sound(GATE_UNLOCK_SOUND, 1, 0, 0));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, STRONGROOM_KEY_ITEM_ID, "You use the key to unlock the gate.")));
   }
 
   function handleGateToggle(event) {
-    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID) return;
-    const { player } = event;
-    if (!held(player, STRONGROOM_KEY_ITEM_ID)) return;
-    unlockGate(player);
+    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID || mayPassGate(event.player)) return;
     event.handled = true;
   }
 
@@ -1163,7 +1173,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (objectId === STRONGROOM_GATE_OBJECT_ID) {
       if (itemId !== STRONGROOM_KEY_ITEM_ID) return;
-      unlockGate(player);
+      event.handled = true;
+      if (mayPassGate(player)) api.emitCustomEvent("door:open", { player, object: event.object, handled: false });
       return;
     }
     if (objectId === MACHINE_OBJECT_ID) {
@@ -1756,7 +1767,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     migrateSave(player);
     migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
-    if (hasBit(player, BIT_GATE)) removeStrongroomGate();
     refreshQuestList(player);
     syncVarbits(player);
     if (stage >= STAGE_STARTED && stage < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);
@@ -1770,13 +1780,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   function handleLogout({ player }) {
     finishCutscene(player);
     despawnQuestNpcs(player);
-  }
-
-  function handleRegionLoaded({ absX, absY }) {
-    if (!gateUnlocked) return;
-    if (GATE_TILE.getX() < absX || GATE_TILE.getX() >= absX + 64) return;
-    if (GATE_TILE.getY() < absY || GATE_TILE.getY() >= absY + 64) return;
-    removeStrongroomGate();
   }
 
   quest = registerQuest(api, {
@@ -1846,5 +1849,4 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onZoneEnter(WARPED_DEPTHS_ZONE, handleWarpedDepthsZone);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onRegionLoaded(handleRegionLoaded);
 };

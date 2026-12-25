@@ -30,7 +30,6 @@ const SPLASH_RADIUS = 1;
 const RECENT_CAST_TICKS = 6;
 
 let core = null;
-let attackMagicIndex = 0;
 let voidMageHelms = new Set();
 /** spellId -> CombatSpells name, so a cast resolves to its element and tier by name. */
 const spellNames = new Map();
@@ -195,8 +194,9 @@ function clearsRow(player, kind, spell = selectedSpell(player) ?? recentSpell(pl
   return tier === "surge" || tier === "wave" || tier === "blast";
 }
 
-function magicBonus(player) {
-  return player.getBonusManager().getAttackBonus()[attackMagicIndex] ?? 0;
+/** The magic attack bonus this cast counts: Tumeken's shadow multiplies its own spell only. */
+function magicBonus(player, target, spell) {
+  return core.BonusManager.against(player, target, spell).getAttackBonus()[core.BonusManager.ATTACK_MAGIC] ?? 0;
 }
 
 function wearingVoidMage(player) {
@@ -228,7 +228,7 @@ function elementalAccuracy(roll) {
     roll.forceAccurate = true;
     return;
   }
-  let chance = magicBonus(attacker) + Shared.ELEMENTAL_HIT_BONUS;
+  let chance = magicBonus(attacker, target, spell) + Shared.ELEMENTAL_HIT_BONUS;
   if (wearingVoidMage(attacker)) chance *= VOID_MAGE_SET_MULTIPLIER;
   chance = Math.max(Shared.ELEMENTAL_HIT_MIN, Math.min(100, chance));
   if (Math.random() * 100 >= chance) return;
@@ -444,7 +444,6 @@ function tickSession(session) {
 function attach(api) {
   core = api.core;
   const { ItemIdentifiers, CombatSpells } = core;
-  attackMagicIndex = api.getBonusManager().ATTACK_MAGIC;
   voidMageHelms = new Set([ItemIdentifiers.VOID_MAGE_HELM, ItemIdentifiers.VOID_MAGE_HELM_OR_]);
   for (const [name, spell] of Object.entries(CombatSpells)) {
     if (typeof spell?.spellId === "function") spellNames.set(spell.spellId(), name);

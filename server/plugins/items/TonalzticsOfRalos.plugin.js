@@ -12,6 +12,8 @@
  * with Wield, Check, Charge and Uncharge, so an uncharged one is charged by using splinters on
  * it. Its special, Division, is in combat/specials/TonalzticsOfRalos.SpecialAttack.js.
  */
+const BankCharges = require("./BankCharges");
+
 const CHARGES_META_KEY = "tonalztics-of-ralos:charges";
 const SHOT_EVENT = "tonalztics:shot";
 const MAX_CHARGES = 20000;
@@ -314,6 +316,11 @@ function scaleAttackRoll() {
   return null;
 }
 
+const BANK_CHARGES = {
+  group: 4353, attribute: "bank-charges:tonalztics-of-ralos", max: MAX_CHARGES, materials: [["SUNFIRE_SPLINTERS", 1]],
+  read: charges, write: (item, count, player, api) => setCharges(api, player, item, count),
+};
+
 module.exports = {
   name: "TonalzticsOfRalos",
   description: "Adds Tonalztics of Ralos, a thrown weapon charged with Sunfire splinters, one charge per throw, with Check, Charge and Uncharge.",
@@ -325,6 +332,7 @@ module.exports = {
     api.onItemOnItem("Sunfire splinters", "Tonalztics of Ralos (uncharged)", chargeWithSplinters.bind(null, api), { noted: false });
     api.onItemOnItem("Sunfire splinters", "Tonalztics of Ralos", chargeWithSplinters.bind(null, api), { noted: false });
     api.onCustomEvent(SHOT_EVENT, handleShot.bind(null, api));
+    BankCharges.register(api, BANK_CHARGES);
     api.onPlayerLogout(clearShot);
     api.registerWeaponProfile({
       itemIds: [api.core.ItemIdentifiers.TONALZTICS_OF_RALOS_UNCHARGED_],

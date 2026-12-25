@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: a parrot, robe or key in the bank, on the ground, in a grave or at Death's Office counts as owned, and with a full pack the parrot, the robe and the goutweed land under the player (Wiki) instead of being lost. Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+}

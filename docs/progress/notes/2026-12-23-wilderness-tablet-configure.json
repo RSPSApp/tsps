@@ -1,9 +1,0 @@
-{
-  "item": "Consumables/Tablets & teleport items",
-  "note": "2026-12-23, branch fix/small-item-options-3: Configure on the seven Wilderness teleport tablets turns the warning asked before Break off, or on again, as their All Settings rows do (Wiki, Annakarl teleport (tablet), revision 15186388). Squash on the grand seed pod takes the player to the Grand Tree for the pod and five Farming levels, from up to level 30 Wilderness (Wiki, Grand seed pod, revision 15435059), with the royal seed pod's recorded teleport. None of them did anything before. Not done: the pod's Launch, which the Wiki describes (Captain Lamdoo flies the player to the top of the Grand Tree, outdoors only, for 100 Farming experience) and which needs his flight. Verified by server/tests/small-item-options.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/combat/SpellTeleports.plugin.js",
-    "server/plugins/quests/quests/MonkeyMadnessII.Quest.js",
-    "server/tests/small-item-options.test.cjs"
-  ]
-}

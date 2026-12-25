@@ -64,7 +64,7 @@ const xy = (location) => [location.getX(), location.getY()];
 const crashSite = (key) => Controls.data().crashSites[key];
 const taverley = () => Common.data.stations.find((entry) => entry.key === 'taverley');
 
-function fakePlayer({ stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
+function fakePlayer({ firemaking = 20, stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
   let tile = loc(2808, 3354);
   const inventory = new Map([[I.LOGS, logs], [I.TINDERBOX, 1]]);
   const equipment = Array.from({ length: 14 }, () => new core.Item(-1, 0));
@@ -79,7 +79,7 @@ function fakePlayer({ stage = BALLOON_READY, logs = 10, stored = 0 } = {}) {
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
     sendMessage: (m) => player.messages.push(m),
-    getSkillManager: () => ({ addExperience: (skill, amount) => { player.xp += amount; } }),
+    getSkillManager: () => ({ getCurrentLevel: () => firemaking, addExperience: (skill, amount) => { player.xp += amount; } }),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
       delete: (id, n) => inventory.set(id, (inventory.get(id) ?? 0) - n),
@@ -133,7 +133,7 @@ function playThrough(player) {
 
 /** Auguste's "fly" pick (the transcript's open_interface steps); the balloon takes off a tick later. */
 function fly(player, stepId = '_G1qps') {
-  const event = { player, npcId: AUGUSTE, stepId, handled: false };
+  const event = { player, startedOn: player.getLocation(), npcId: AUGUSTE, step: { id: stepId }, playing: { page: 'Enlightened Journey' }, stepId, handled: false };
   for (const fn of bus.get('npc-dialogue:action')) fn(event);
   assert.equal(atControls(player), false, 'not while the conversation closes');
   tick(1);
@@ -208,7 +208,15 @@ test('the recorded flight lands on Taverley: zep_quest 100 and Auguste there, as
   fly(player);
   flySolution(player, RECORDED, 1);
   assert.equal(atControls(player), false);
-  tick(5);
+  // The controls close at 2686 in rsprox bcc1c3e9; zep_quest and zep_multi_piccard at 2687, the teleport at 2690.
+  assert.equal(player.attributes[STAGE_KEY], BALLOON_READY);
+  tick(1);
+  assert.equal(player.attributes[STAGE_KEY], LANDED, 'a tick after the controls close');
+  assert.equal(player.varbits[PICCARD_VARBIT], 1);
+  assert.deepEqual(xy(player.getLocation()), [2808, 3354], 'still behind the black screen on Entrana');
+  tick(2);
+  assert.equal(player.messages.includes('You arrive safely in Taverley.'), false);
+  tick(2);
   assert.ok(player.messages.includes('You arrive safely in Taverley.'));
   assert.deepEqual(xy(player.getLocation()), [2941, 3420], 'the recorded landing tile');
   assert.equal(player.attributes[STAGE_KEY], LANDED);
@@ -333,6 +341,14 @@ test('a crash on the final screen comes down in the woods; the dirt leads out ea
   assert.deepEqual(xy(player.getLocation()), crashSite('falador'));
   assert.ok(leaving.some((w) => w.includes("I'm near Falador!")), leaving.join(' / '));
   assert.equal(player.attributes[STAGE_KEY], BALLOON_READY);
+});
+
+test("the first flight needs level 20 Firemaking (Wiki), checked as Auguste's offer is taken: the logs stay", () => {
+  const player = fakePlayer({ firemaking: 19 });
+  fly(player);
+  assert.equal(atControls(player), false);
+  assert.equal(player.inventory.get(I.LOGS), 10);
+  assert.ok(player.messages.includes('You need a Firemaking level of 20 to fly there.'), player.messages.join(' | '));
 });
 
 test("the crash sites' Auguste talks about the crash, not a flight", () => {

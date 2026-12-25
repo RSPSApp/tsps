@@ -432,7 +432,9 @@ function eat(event) {
   // "food:confirm": a quest may ask first (Recipe for Disaster's fishcake); it sets `held` and calls
   // `eat()` on a yes, which eats as this click would have.
   if (!event.confirmed) {
-    const request = { player, itemId, slot, held: false, eat: () => eat({ ...event, confirmed: true }) };
+    // The food may have been moved while the question was open: eat it where it is now.
+    const now = () => (inventory.getItems()[slot]?.getId?.() === itemId ? slot : inventory.getSlotForItemId(itemId));
+    const request = { player, itemId, slot, held: false, eat: () => eat({ ...event, slot: now(), confirmed: true }) };
     pluginApi.emitCustomEvent("food:confirm", request);
     if (request.held) return;
   }

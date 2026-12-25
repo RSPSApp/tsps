@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Fairytale I - Growing Pains",
-  "note": "2026-12-24, branch fix/fairytale-i-rsprox-parity: Malignius and the journal name six more of the nature items as live does (a Mort Myre stem, a Mort Myre mushroom, a Nature talisman, a bucket of supercompost, some Volencia moss, some baby dragon bones; a Mort Myre pear is inferred). \"some Jogre bones\" and \"a kingworm\" are from a note in the Wiki's transcript. From rsprox.com recordings on normal worlds: e0026b105b1d48278e5baae56c8e26da ticks 2024 and 2072, 6b502198734e43458c1b37e78a9d117d ticks 4069 and 4127. Verified by server/tests/fairytale-i-items.test.cjs. Task statuses are unchanged.",
-  "implementedIn": ["server/tests/fairytale-i-items.test.cjs"]
-}

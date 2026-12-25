@@ -30,6 +30,8 @@ function getDefinition(itemId) {
   return definitions.get(itemId) ?? null;
 }
 
+const getDefinitions = () => [...new Set(definitions.values())];
+
 function getEquipped(player) {
   const item = player.getEquipment().getItems()[core.Equipment.SHIELD_SLOT];
   if (!item || item.getAmount() < 1) return null;
@@ -44,7 +46,7 @@ function refresh(player) {
 }
 
 module.exports = {
-  initialize, getDefinition, getEquipped, refresh,
+  initialize, getDefinition, getDefinitions, getEquipped, refresh,
   read:State.read, set:State.set, wholePages:State.wholePages,
   META_KEY, MAX_CHARGES, CHARGES_PER_PAGE,
   get core() { return core; },

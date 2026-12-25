@@ -1,7 +1,7 @@
 {
   "meta": {
     "about": "Gryphons' knockback (docs/gryphons.md). `recorded` values are from an rsprox recording of a normal-world session of October 2026: seven throws by ordinary gryphons (14858), five by the Shellbane gryphon (14860), one of them after its stun. The Shellbane gryphon's own numbers are in plugins/bosses/data/shellbane-gryphon.json.",
-    "ids": "the two ordinary gryphons (14857, 14858). The dire gryphon (14859) has no recording and the quest's gryphon (15009) was recorded without a knockback, so neither is one of these."
+    "ids": "the two ordinary gryphons (14857, 14858). The quest's gryphon (15009) was recorded without a knockback. The dire gryphon (14859) has its own numbers under dire; no recording of it was found."
   },
   "knockback": {
     "_attacksBetween": "recorded: 5, 6, 5, 6, 6 and 6 ordinary attacks between throws, 4 before the first; the even spread over 4-6 is ours",
@@ -12,6 +12,16 @@
     "damage": [10, 20],
     "_stunTicks": "Wiki: the player may click it within 2 ticks of the stun",
     "stunTicks": 2
+  },
+  "dire": {
+    "_source": "Wiki (Dire gryphon): 40 kg equipped or more; the messages; max hit 20, '25+ (without tortugan shield)'; a missed counter throws the player anyway. The throw, the stun and their timing are taken from the Shellbane gryphon's, which does the same (docs/gryphons.md). Ours: attacksBetween (the ordinary gryphon's), damage (the Shellbane gryphon's knockback) and unshieldedMax (the Wiki's 25, with no upper end given).",
+    "attacksBetween": [4, 6],
+    "weight": 40,
+    "damage": [15, 30],
+    "stunTicks": 2,
+    "unshieldedMax": 25,
+    "missedMessage": "<col=ff3045>The gryphon manages to recover and throws you backwards despite your weight!",
+    "devastatingMessage": "<col=ff3045>The gryphon's attacks are devastating! You need some sort of protection!</col>"
   },
   "throw": {
     "tiles": 3,

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Nature Spirit",
-  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: The reveal that spends the druid pouch's last charge adds \"You have nothing left in your druid pouch!\" after \"The druid pouch makes the Ghast visible.\", as in rsprox.com b63de824bdba4e69aa92d65753388aa8 t3768 and d30354628ae147f1862ab1a8685d2e2a t342; a charge left adds nothing (t3683, t3734; t27, t186). Verified by server/tests/mort-myre-ghasts.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/NatureSpirit.Quest.js",
-    "server/tests/mort-myre-ghasts.test.cjs"
-  ]
-}

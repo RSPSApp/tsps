@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-24, branch fix/tourist-trap-rsprox-parity: the way out of Captain Siad's cell has live's ticks, sounds, moves, camera and busy, and a slip on the cliff costs 2 hitpoints but still ends on top (rsprox.com recording 8292afa5 (rev 243) ticks 4980-5041). A slip 1 time in 4 is a guess of ours, with no Wiki or recorded source. Verified by server/tests/tourist-trap-cell.test.cjs, server/tests/tourist-trap-camp.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/touristtrap/Cell.TouristTrap.js",
+    "server/tests/tourist-trap-cell.test.cjs"
+  ]
+}

@@ -1047,6 +1047,7 @@ export class CombatSpells {
 
     public static MAGIC_DART = new CombatNormalSpell({
         members: true,
+        projectileFollowsRoll: true, // White from a Slayer's staff (e), but green on a splash (SlayersStaff.plugin.js).
         castAnimation() {
             return new Animation(1576);
         },

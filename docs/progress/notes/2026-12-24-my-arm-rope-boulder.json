@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Making Friends with My Arm",
+  "note": "2026-12-24, the client is sent 45 once the rope is tied (the cache's Tree 33327 shows its rope from 45) and 50 after Boulder's talk, and a player back on the shore climbs by the rope already tied. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MakingFriendsWithMyArm.Quest.js",
+    "server/tests/mfwma-larrys-boat.test.cjs"
+  ]
+}

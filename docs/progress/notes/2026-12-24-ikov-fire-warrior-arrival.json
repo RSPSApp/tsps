@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: the smoke and the camera at the Fire Warrior's door come a tick before he appears, and his lines, his blast and the knock-back a tick later than before, counted from the click (rsprox.com 20d69018 ticks 920-930, 7746f46d ticks 2037-2047, a147ceb3 ticks 1779-1789); he appeared with the camera. However the scene ends (a teleport, a death, a step away, a knock-back cut short), the camera comes back (ours: no public recording). Verified by server/tests/temple-of-ikov-recordings.test.cjs and server/tests/temple-of-ikov-interrupts.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js",
+    "docs/quests/temple-of-ikov/README.md",
+    "server/tests/wilderness-chests.test.cjs"
+  ]
+}

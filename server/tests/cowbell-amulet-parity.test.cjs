@@ -34,7 +34,7 @@ function scene() {
   const api = {
     core: { ...core, TeleportHandler: { checkReqs: () => canTeleport, confirm: (player, destination, go, level, { item } = {}) => go(item), teleport: (...args) => teleports.push(args) }, World: { getNpcsNear: () => [] } },
     onItemAction: (_name, handlers) => { actions = handlers; }, onItemOnItem: handler => { useItem = handler; },
-    onCustomEvent: noop, onPlayerLogin: noop,
+    onCustomEvent: noop, onPlayerLogin: noop, persistAttribute: noop,
     emitCustomEvent: (name, request) => events.push([name, request]),
   };
   require('../plugins/quests/quests/ides-of-milk/CowbellAmulet.Quest')(api);

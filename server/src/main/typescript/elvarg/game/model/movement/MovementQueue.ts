@@ -755,6 +755,8 @@ export class MovementQueue {
                 this.syncWildernessStateForMovedPlayer();
                 // Live OSRS: only a tick that covered two tiles is a run tick; a lone step is a walk.
                 this.drainRunEnergy(stepsMoved);
+                // Not a step a scene takes for them (stepWhileHeld, setScriptedRun).
+                if (!heldStep && !this.scriptedRun) this.player?.endHeldPose();
             }
         }
 

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: the cultist battle is ordinary NPC combat: hits can miss, guards can fall, and a fighter left without an opponent takes another; the five Neltas of the Teomat walk about (rsprox.com 7c529e18b1744143a8164121b6fd38dc t2558-2700, c01f812a6820446b8548e7fba08ddf07 t2967-3120). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-battle.test.cjs"
+  ]
+}

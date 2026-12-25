@@ -158,6 +158,13 @@ test("Morytania diary: the five new actions emit their catalogue tasks", () => {
   t.barehandShark({ player: fisher, skill: core.Skill.FISHING, itemId: core.ItemIdentifiers.RAW_SHARK, barehand: true });
 
   for (const task of Object.values(t.TASKS)) assert.ok(emitted.includes(task), `emitted ${task}`);
+  // A shark counts wherever Burgh de Rott's spots move to.
+  const { sites } = require("../plugins/skills/data/fishing-spot-sites.json");
+  for (const [x, y] of sites.filter(({ id }) => id === 4476 || id === 4477).flatMap(({ tiles }) => tiles)) {
+    const before = emitted.length;
+    t.barehandShark({ player: playerAt(x, y), skill: core.Skill.FISHING, itemId: core.ItemIdentifiers.RAW_SHARK, barehand: true });
+    assert.deepEqual(emitted.slice(before), [t.TASKS.barehandShark], `a shark from the spot on ${x}, ${y}`);
+  }
   assert.equal(emitted.filter((task) => task === t.TASKS.snelm).length, 1, "dedupe is left to the Progress store");
   assert.equal(t.swampBoaty({ player, from: "mortton" }), undefined);
 

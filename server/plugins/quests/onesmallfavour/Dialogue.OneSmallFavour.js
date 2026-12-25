@@ -338,6 +338,11 @@ module.exports = function attachDialogue(api, osf) {
       .replace("[X]", String(100 * missing));
   }
 
+  /** The option for too few cages, "[a single/X] pigeon cage[s]", and the player's line on it, "[number] pigeon cages". */
+  function fillFew(text, cages) {
+    return text.replace(/\[(?:a single\/X|number)\] pigeon cage(?:\[s\]|s)/, cages === 1 ? "a single pigeon cage" : `${cages} pigeon cages`);
+  }
+
   function cagesMissing(player) {
     return Math.max(0, 5 - amount(player, ITEM.CHICKEN_CAGE));
   }
@@ -399,6 +404,12 @@ module.exports = function attachDialogue(api, osf) {
     if (cageOption) {
       const missing = cagesMissing(player);
       notice.options = options.map((option) => (option === cageOption ? fillWith(option, (text) => fillCages(text, missing)) : option));
+      return;
+    }
+    const fewOption = options.find((option) => String(option.text).includes("[a single/X] pigeon cage[s]"));
+    if (fewOption) {
+      const cages = amount(player, ITEM.PIGEON_CAGE);
+      notice.options = options.map((option) => (option === fewOption ? fillWith(option, (text) => fillFew(text, cages)) : option));
       return;
     }
     const gemOption = options.find((option) => String(option.text).includes("[opal/jade/red topaz]"));

@@ -1,6 +1,8 @@
 "use strict";
 
 const Progress=require('./Progress.ChristmasDinner');
+const Rewards=require('./Rewards.ChristmasDinner');
+const Room=require('./Room.SeasonalEvents');
 const PAGE='2025 Christmas event';
 const SOURCE=require('../../../data/definitions/event-dialogues.json')[PAGE];
 const BARTENDER_PAGE='Bartender (Blue Moon Inn)';
@@ -88,11 +90,12 @@ function condition(api,event){
   const session=context(event);if(!session)return;
   if(!valid(event.player,session))return false;
   const state=Progress.read(event.player),free=event.player.getInventory().getFreeSlots(),held=Progress.held(api,event.player),text=event.text.toLowerCase();
+  const full=session.variant==='completing-the-event-sitting-at-the-table'&&Rewards.fullStacks(api,event.player).length>0;
   const known={a4Cd_9:!held&&free===0,tDOH9m:!held&&free>=1,UBCMDT:free===0,
     jSVtqj:!['ingredients','cooked','ready'].includes(state.phase),QLFnhF:['ingredients','cooked'].includes(state.phase),PKCyjm:state.customer===3,
     Utvt5v:state.customer<3,Ev729v:state.customer===3,hHfv3V:state.phase==='drink'&&!state.drinkHeld,z1J2ZK:state.drinkHeld,
     a6ElNN:state.phase==='ingredients'&&state.gathered.length<4,JpGMyh:state.phase==='ingredients'&&state.gathered.length===4,'1xU3U5':state.phase==='cooked',
-    Nt1rHh:free<=10,LVNkCf:free===11,uSR1LP:free>=12};
+    Nt1rHh:free<=10||full,LVNkCf:free===11&&!full,uSR1LP:free>=12&&!full};
   if(Object.hasOwn(known,event.stepId))return known[event.stepId];
   if(text==='if the player needs to find another beverage:')return state.phase==='drink'&&state.drink!==session.drink;
   if(text.startsWith('if the player needs to find '))return state.phase==='drink'&&state.drink===session.drink&&!state.drinkHeld;
@@ -154,8 +157,8 @@ function action(api,event){
   if(event.kind==='message'){
     const text=String(event.text??'');
     if(['V0Ww8s','fiWwXq'].includes(event.stepId)){
-      const missing=12-event.player.getInventory().getFreeSlots();
-      event.player.sendMessage(`You need ${missing} more free inventory slot${missing===1?'':'s'} to receive your Christmas event rewards.`);
+      const short={slots:Rewards.REQUIRED_FREE_SLOTS-event.player.getInventory().getFreeSlots(),stacks:Rewards.fullStacks(api,event.player)};
+      event.player.sendMessage(Room.refusal(api,short,'Christmas','You need [x] more free inventory slots to receive your Christmas event rewards.'));
       event.handled=true;return;
     }
     if(text.startsWith('You grab ')&&session.variant.startsWith('serving-the-customers-searching-the-bar-'))result=transition(api,event.player,session,'takeDrink',session.drink);

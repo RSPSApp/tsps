@@ -6,6 +6,7 @@
 // from Fred later. All-or-nothing on an inventory copy, then one write.
 const Progress = require("./Progress.HalloweenEvents");
 const EventEnding = require("./EventEnding");
+const Room = require("./Room.SeasonalEvents");
 const { rewards, previousRewards, eventRewards } = require("./data/halloween-2025-scene.json");
 const { STAGE } = Progress;
 const TITLE = "Spook-a-thon Decoration Contest";
@@ -66,49 +67,19 @@ function rows(api, player, { cosmetics, tradeables }) {
   return list;
 }
 
-/** Plans the additions on a copy of the inventory; null when any of it would not fit. */
-function plan(api, player, list) {
-  const copy = new api.core.Inventory(player).setItems(player.getInventory().getCopiedItems());
-  for (const row of list) {
-    const item = new api.core.Item(row.id, row.amount);
-    if (copy.getAddableAmount(item) !== row.amount) return null;
-    copy.add(item, false);
-  }
-  return copy.getItems();
-}
-
 function completionRows(api, player) {
   const state = Progress.read(player);
   return rows(api, player, { cosmetics: true, tradeables: !state.tradeableClaimed && eligibleForTradeables(api, player) });
 }
 
 function canClaim(api, player) {
-  return Progress.read(player).stage === STAGE.JUDGED && plan(api, player, completionRows(api, player)) !== null;
+  return Progress.read(player).stage === STAGE.JUDGED && !Room.shortage(api, player, completionRows(api, player));
 }
 
-/**
- * Free slots the rewards still need: the source's "[1-9] free inventory [slot/slots]".
- * A reward that stacks onto a held stack needs none; one blocked by a stack at its
- * cap is not a slot shortfall. Planned on a copy of the real inventory.
- */
-function missingSlots(api, player, list) {
-  const copy = new api.core.Inventory(player).setItems(player.getInventory().getCopiedItems());
-  let missing = 0;
-  for (const row of list) {
-    const item = new api.core.Item(row.id, row.amount);
-    if (copy.getAddableAmount(item) === row.amount) { copy.add(item, false); continue; }
-    const stacks = api.core.ItemDefinition.forId(row.id)?.isStackable?.() && copy.getAmount(row.id) > 0;
-    if (!stacks) missing++;
-  }
-  return missing;
-}
-
-/** The refusal when the rewards do not fit: the slot count, or plain space when slots are not the cause. */
+/** The refusal when the rewards do not fit: the source's "[1-9] free inventory [slot/slots]", or the stack that is full. */
 function refuse(api, player, list = completionRows(api, player)) {
-  const missing = missingSlots(api, player, list);
-  player.sendMessage(missing > 0
-    ? `You need ${missing} free inventory slot${missing === 1 ? "" : "s"} to receive your Halloween event rewards.`
-    : "You don't have enough inventory space to receive your Halloween event rewards.");
+  const short = Room.shortage(api, player, list);
+  if (short) player.sendMessage(Room.refusal(api, short, "Halloween", "You need [x] free inventory slots to receive your Halloween event rewards."));
 }
 
 function announce(api, player, list) {
@@ -148,7 +119,7 @@ function claim(api, player) {
   if (!player.isRegistered() || player.getHitpoints() <= 0 || state.stage !== STAGE.JUDGED) return false;
   const tradeables = !state.tradeableClaimed && eligibleForTradeables(api, player);
   const list = rows(api, player, { cosmetics: true, tradeables });
-  if (!plan(api, player, list)) return false;
+  if (Room.shortage(api, player, list)) return false;
   // EventScheduler's grant re-plans on the live inventory, unlocks Diango's catalogue (the
   // whole unlock is validated first) and records the once-per-account completion in one commit.
   const result = grant(api, player, COMPLETION, list, [...eventRewards]);
@@ -174,7 +145,7 @@ function claimTradeables(api, player) {
   const state = Progress.read(player);
   if (state.stage !== STAGE.COMPLETE || state.tradeableClaimed || !eligibleForTradeables(api, player)) return false;
   const list = rows(api, player, { cosmetics: false, tradeables: true });
-  if (!plan(api, player, list)) {
+  if (Room.shortage(api, player, list)) {
     refuse(api, player, list);
     return true;
   }

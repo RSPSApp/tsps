@@ -55,8 +55,8 @@ pinned reference-table CRCs. The importer asserts:
   set, so there the row joins the Leagues payload (`league:content-rows`). A wrong code gives the
   transcript's chat line, "That didn't seem to work."
 - Completion needs room for Archibald, plus the two noted Easter eggs at 25 hours of play
-  (`player:lifetime-seconds`). Without room the transcript's line says how many slots are missing
-  and nothing changes. Completion hands over the runaway egg, unlocks every Easter reward from
+  (`player:lifetime-seconds`). Without room the transcript's line says how many slots are missing,
+  or a line of ours that the stack of noted eggs is full, and nothing changes. Completion hands over the runaway egg, unlocks every Easter reward from
   2013-2026 at Diango (`holiday-rewards:unlock`), and opens the event scroll after the closing line.
 
 ## Known gaps

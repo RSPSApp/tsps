@@ -52,6 +52,7 @@ const BOX_PICTURE = new Set(["You find a wooden egg that needs to be unlocked.",
 const sessions = new WeakMap();
 let enabled = false;
 const Rewards = require("./Rewards.EasterEvents");
+const Room = require("./Room.SeasonalEvents");
 // Players who were refused their rewards for space this login hear the shorter return line.
 const refused = new WeakSet();
 let lock = null;
@@ -212,7 +213,7 @@ function condition(api, event) {
   if (text === "if the player isn't holding the scribbled notes:") return !hasNotes(api, player);
   if (text === "if the player is holding the scribbled notes:") return hasNotes(api, player);
   if (text === "if the player has insufficient inventory space:") {
-    const short = Rewards.missingSlots(api, player) > 0;
+    const short = Rewards.shortage(api, player) !== null;
     if (short) refused.add(player); else refused.delete(player);
     return short;
   }
@@ -258,8 +259,7 @@ function message(api, event) {
   if (!session || event.kind !== "message") return;
   const { player } = event, original = String(event.text ?? "");
   if ((session.variant === V.complete || session.variant === V.unclaimed) && original.startsWith("You need [1/2] more free inventory")) {
-    const missing = Rewards.missingSlots(api, player);
-    event.text = `You need ${missing} more free inventory ${missing === 1 ? "slot" : "slots"} to receive your Easter event rewards.`;
+    return Room.refuse(api, event, Rewards.shortage(api, player), "Easter", "You need [x] more free inventory slots to receive your Easter event rewards.");
   }
   const advance = ADVANCE[original];
   if (advance) {

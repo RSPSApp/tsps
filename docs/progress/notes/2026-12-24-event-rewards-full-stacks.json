@@ -1,0 +1,8 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-24, branch fix/leftover-event-rewards: at the end of the 2025 and 2026 Halloween and Christmas events, the 2026 Easter event and the 25th Anniversary, a stack of a noted reward that can't take two more is named. Before, the 2026 events and Easter asked for free slots the player already had, the 2025 Halloween event did not say which stack it was, and the 2025 Christmas event's table said nothing. The anniversary's line for too few slots gives the number where it read \"[number]\". The 2024 Halloween event already worked this way and now shares the code. The words for a full stack are ours; the Wiki has none. Verified by server/tests/event-rewards-room.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/seasonal/Room.SeasonalEvents.js",
+    "server/tests/event-rewards-room.test.cjs"
+  ]
+}

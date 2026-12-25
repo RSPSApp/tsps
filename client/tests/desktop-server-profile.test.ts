@@ -38,7 +38,7 @@ assert.equal(restored.serverTransport, "websocket");
 assert.equal(restored.serverSignalUrl, undefined, "saved WebRTC settings cannot leak into the configured starting world");
 let workerRegistrations = 0;
 (globalThis as any).window.addEventListener = () => workerRegistrations++;
-Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serviceWorker: {} } });
+Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serviceWorker: { ready: new Promise(() => {}) } } });
 process.env.NODE_ENV = "production";
 registerServiceWorker();
 assert.equal(workerRegistrations, 0, "browser workers must not serve stale assets over native updates");
@@ -69,7 +69,7 @@ runInNewContext(builtRegistration, {
     exports: builtExports,
     require: () => ({ getClientConfig: () => ({ useServiceWorker: true }) }),
     window: { addEventListener: (_event: string, onLoad: () => void) => onLoad() },
-    navigator: { serviceWorker: { register: async (url: string) => { registered.push(url); return { update: async () => {} }; } } },
+    navigator: { serviceWorker: { ready: new Promise(() => {}), register: async (url: string) => { registered.push(url); return { update: async () => {} }; } } },
 });
 builtExports.registerServiceWorker!();
 assert.deepEqual(registered, ["/play/service-worker.js?v=6"], "a deployed build registers its worker under the path it is served from");

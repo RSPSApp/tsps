@@ -1,5 +1,7 @@
 import type { ConfigChanged } from "@runelite/api/events";
 
+import { serviceWorkerReady } from "../../serviceWorkerRegistration";
+
 /** Where RuneLite's Notifier sends a notification here: the game's chat and the browser. */
 type NotifierClient = { addGameMessage(message: string): void };
 
@@ -9,6 +11,8 @@ type ConfigSource = { addListener(listener: (event: ConfigChanged) => void): () 
 /** ChatColorType.HIGHLIGHT for a console message (opaque chatbox). */
 const HIGHLIGHT = "ff0000";
 const APP_NAME = "RuneLite";
+/** How long an alert waits for a new visitor's worker; after that it is old news. */
+const WORKER_WAIT_MS = 10_000;
 /**
  * Keys of settings that turn a notification on: Ground Items' notify*, Chat Notifications'
  * notifyOn*, Boosts, Regen Meter and Idle Notifier's *Notification. Thresholds, word lists and
@@ -84,6 +88,12 @@ export function watchNotificationSettings(config: ConfigSource): () => void {
     });
 }
 
+/** Browser notifications are for a game that is hidden or unfocused, once allowed. */
+function wantsNotification(): boolean {
+    // Another desktop window can take focus without making this page hidden.
+    return Notification.permission === "granted" && (document.hidden || !document.hasFocus());
+}
+
 /**
  * Shows the browser notification; a click brings this tab forward. Android Chrome refuses
  * `new Notification()`, so there the service worker shows it. The worker gets the text as a
@@ -98,10 +108,11 @@ async function show(message: string): Promise<void> {
         };
         return;
     } catch {}
-    try {
-        const registration = await navigator.serviceWorker.getRegistration();
-        registration?.active?.postMessage({ title: APP_NAME, body: message });
-    } catch {}
+    const registration = await Promise.race([
+        serviceWorkerReady,
+        new Promise<undefined>((resolve) => setTimeout(resolve, WORKER_WAIT_MS)),
+    ]);
+    if (wantsNotification()) registration?.active?.postMessage({ title: APP_NAME, body: message });
 }
 
 /**
@@ -120,8 +131,6 @@ export class Notifier {
             askPermissionOnNextClick();
             return;
         }
-        // Another desktop window can take focus without making this page hidden.
-        if (Notification.permission !== "granted" || (!document.hidden && document.hasFocus())) return;
-        void show(message);
+        if (wantsNotification()) void show(message);
     }
 }

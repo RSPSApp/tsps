@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { mock } from "node:test";
 import { runInNewContext } from "node:vm";
 
 import { Notifier } from "../runelite/client/Notifier";
+import { registerServiceWorker } from "../serviceWorkerRegistration";
 
 // The real service worker, with two tabs of the game open. The one that notifies isn't the first in its list.
 const listeners = new Map<string, (event: any) => void>();
@@ -41,15 +43,37 @@ class PageNotification {
     close() {}
 }
 const registration = {
-    active: { postMessage: (data: object) => void deliver("message", { data, source: tabs[1] }) },
+    active: undefined as object | undefined,
     showNotification: async (_title: string, options: { body: string }) => { shown.push({ data: "", ...options, close() {} }); },
 };
+const page = { hidden: true, hasFocus: () => !page.hidden };
+const serviceWorker = { getRegistration: async () => registration, ready: undefined as unknown, register: undefined as unknown };
 for (const [name, value] of Object.entries({
     Notification: PageNotification,
-    document: { hidden: true, hasFocus: () => false },
-    window: { focus: () => focused.push("notifying tab's own window") },
-    navigator: { serviceWorker: { getRegistration: async () => registration } },
+    document: page,
+    window: {
+        location: { pathname: "/play/" },
+        focus: () => focused.push("notifying tab's own window"),
+        addEventListener: (_event: string, onLoad: () => void) => onLoad(),
+    },
+    navigator: { serviceWorker },
 })) Object.defineProperty(globalThis, name, { configurable: true, value });
+
+/** Registers the worker as a deployed build does; the browser answers when the test says so. */
+function install(): { activate(): void; refuse(): void } {
+    registration.active = undefined;
+    let activate!: () => void, refuse!: () => void;
+    serviceWorker.ready = new Promise((resolve) => {
+        activate = () => {
+            registration.active = { postMessage: (data: object) => void deliver("message", { data, source: tabs[1] }) };
+            resolve(registration);
+        };
+    });
+    serviceWorker.register = () => new Promise((_resolve, reject) => { refuse = () => reject(new Error("not allowed")); });
+    process.env.NODE_ENV = "production";
+    registerServiceWorker();
+    return { activate, refuse };
+}
 
 async function main(): Promise<void> {
     const notifier = new Notifier({ addGameMessage: () => {} });
@@ -61,8 +85,57 @@ async function main(): Promise<void> {
     pageNotifications[0].onclick!();
     assert.deepEqual(focused, ["notifying tab's own window"]);
 
-    // Chrome on Android.
+    // Chrome on Android, first in a build that registers no worker.
     refuses = true;
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const alerts = async () => { await settle(); return shown.splice(0).map(({ body }) => body); };
+    notifier.notify("no worker");
+    await settle();
+
+    // A new visitor's worker is still installing.
+    let worker = install();
+    notifier.notify("one");
+    notifier.notify("two");
+    assert.deepEqual(await alerts(), []);
+    worker.activate();
+    assert.deepEqual(await alerts(), ["one", "two"], "alerts wait for the first worker");
+    notifier.notify("three");
+    assert.deepEqual(await alerts(), ["three"]);
+
+    worker = install();
+    notifier.notify("seen in the game");
+    page.hidden = false;
+    worker.activate();
+    assert.deepEqual(await alerts(), [], "the player came back meanwhile");
+    page.hidden = true;
+
+    worker = install();
+    notifier.notify("not allowed any more");
+    PageNotification.permission = "denied";
+    worker.activate();
+    assert.deepEqual(await alerts(), [], "the player took the permission back meanwhile");
+    PageNotification.permission = "granted";
+
+    worker = install();
+    notifier.notify("old");
+    await settle();
+    mock.timers.tick(10_000);
+    await settle();
+    notifier.notify("new");
+    worker.activate();
+    assert.deepEqual(await alerts(), ["new"], "an alert waits ten seconds at most");
+
+    const warn = mock.method(console, "warn", () => {});
+    worker = install();
+    notifier.notify("refused");
+    worker.refuse();
+    await settle();
+    worker.activate();
+    assert.deepEqual(await alerts(), [], "no alert waits for a worker the browser refused");
+    assert.equal(warn.mock.callCount(), 1);
+
+    worker = install();
+    worker.activate();
     focused.length = 0;
     notifier.notify("You are out of prayer points!");
     await settle();

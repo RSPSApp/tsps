@@ -262,6 +262,8 @@ function build(core) {
       // Karambwan comes out poisoned until Tinsay has taught the cooking (Cookers.Cooking untrainedKarambwan).
       ...(food.raw === "tbwt_raw_karambwan" ? { quests: questNamesOf(["tai_bwo_wannai_trio"]), unlocks: ["cooked_karambwan"] } : {}),
       ...(food.rumours ? { unlocks: [`hunter_rumours:${food.rumours}`] } : {}),
+      // Camdozaal's fish are cut up at its table with a knife, in the ruins its quest opens (Fish.Camdozaal).
+      ...(food.facility === "camdozaal_preparation_table" ? { tools: [[named("knife")]], quests: questNamesOf(["below_ice_mountain"]) } : {}),
       members: food.members === true || [food.raw, food.cooked].some((item) => membersItem(typeof item === "number" ? item : idOf(item))), ...(food.firemaking ? { skills: { Firemaking: food.firemaking } } : {}), ...(food.duringQuest ? { duringQuest: questNamesOf([food.duringQuest])[0] } : {}) });
   }
 

@@ -540,6 +540,8 @@ test("skillMethods: a food is cooked where the game cooks it: Camdozaal's fish a
   assert.ok(bot.sdk.data.cache.objectSites({ name: table[0], limit: 1 }).length, table[0] + " is on the map");
   assert.equal(Cookers.filter((row) => row.facility).length, 4, "guppy, cavefish, tetra and catfish");
   assert.deepEqual(["Cavefish", "Tetra", "Catfish"].map((name) => food(name).at.locs), [table, table, table]);
+  // Cut up with a knife, in the ruins Below Ice Mountain opens.
+  for (const name of ["Guppy", "Cavefish", "Tetra", "Catfish"]) assert.deepEqual([food(name).tools, food(name).quests], [[["Knife"]], ["Below Ice Mountain"]], name);
   assert.deepEqual([food("Roast bird meat").at.locs, food("Roast bird meat").skills], [["Fire"], { Firemaking: 20 }]);
   assert.deepEqual(food("Shrimps").at.locs, ["Range", "Cooking range", "Fire"]);
   assert.equal(food("Karambwanji").duringQuest, "Tai Bwo Wannai Trio");

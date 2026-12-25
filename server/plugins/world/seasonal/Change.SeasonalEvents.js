@@ -15,10 +15,11 @@ const PUT_BACK = "put-back";
 /** Map objects a closed scene hid whose tile something else has: { object, repair }. */
 const hiddenStill = [];
 /**
- * Ground tiles that an event's opening or closing closes in, for a player who logs in on one: [x, y, toX, toY], the last two
- * the nearest tile they could have walked to before (tests/event-window-restores-world.test.cjs works them out).
+ * Ground tiles that an event's opening or closing closes in, for a player who was away meanwhile: [x, y, toX, toY], the last
+ * two the nearest tile they could have walked to before (tests/event-window-restores-world.test.cjs works them out).
  */
 const closedInTiles = require("./data/closed-in-tiles.json");
+const closedInKeys = new Set(closedInTiles.map(([x, y]) => `${x},${y}`));
 let keeping = false;
 
 /** The tiles a player can walk to within REACH, nearest first, stopping past `most`. */
@@ -77,6 +78,15 @@ function freeAtLogin(api, { player }) {
   if (!closedIn(core, at)) return;
   const free = rows.map(([, , x, y]) => new core.Location(x, y, 0)).find((tile) => clear(core, tile));
   if (free) player.moveTo(free);
+}
+/**
+ * The same for a player put back on such a tile from elsewhere, as a random event does when it ends. A tick later, when a
+ * private area they came from has let them go.
+ */
+function freeOnReturn(api, { player, location }) {
+  if (location.getZ() !== 0 || !closedInKeys.has(`${location.getX()},${location.getY()}`)) return;
+  const { CountdownTask, TaskManager } = api.core;
+  TaskManager.submit(new CountdownTask(player, 1, () => { if (player.isRegistered()) freeAtLogin(api, { player }); }));
 }
 /** Whether the latest load of its square still had a hidden map object; if not (the square has another map now), it is let go. */
 function stillHidden(core, object) {
@@ -237,4 +247,4 @@ function replay(api, rows, regionId, repair) {
   fillIn(api, here, repair);
 }
 
-module.exports = { change, covered, freeAtLogin, keepPlayersFree, layOut, occupied, regionLoaded, replay, stopWaiting, takeAway, taken, tryAgain };
+module.exports = { change, covered, freeAtLogin, freeOnReturn, keepPlayersFree, layOut, occupied, regionLoaded, replay, stopWaiting, takeAway, taken, tryAgain };

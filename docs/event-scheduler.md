@@ -45,7 +45,8 @@ reason, and activates no content. Dates are not extrapolated into future years.
   independently idempotent and tested through their own failure/cleanup paths.
 - `seasonal/Change.SeasonalEvents.js` holds what every scene shares:
   - The scheduler runs each transition through `keepPlayersFree`: a player whom new scenery closes in is moved to the
-    nearest tile they could have walked to before it. Someone who logs in on such a tile is moved the same way:
+    nearest tile they could have walked to before it. Someone who logs in on such a tile, or is put back on it from
+    elsewhere (the end of a random event), is moved the same way:
     `seasonal/data/closed-in-tiles.json` lists the tiles, and the test below prints the new list when an event changes it.
     Only the ground floor is looked at.
   - `change` opens or closes a scene, and tries again every 10 ticks while it can't be done yet. Each reason is logged once.

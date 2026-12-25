@@ -17,7 +17,13 @@ let enabled=false,epoch=0;
 function activate(event){if(event.key!=='christmas-2025')return;enabled=event.active===true;epoch++;}
 function active(){return enabled;}
 function clear({player,completion}){const session=sessions.get(player);if(completion&&session?.completion!==completion)return;session?.cancel?.();sessions.delete(player);}
-function cancelAll(api){for(const player of api.core.World.getPlayers())if(player&&sessions.has(player))clear({player});}
+/** The event's own talks end with it. The bartender's usual one, which his greeting led to, goes on without the event. */
+function cancelAll(api){
+  for(const player of api.core.World.getPlayers()){
+    if(sessions.get(player)?.page===BARTENDER_PAGE)sessions.delete(player);
+    else if(player&&sessions.has(player))clear({player});
+  }
+}
 function valid(player,session){return enabled&&session.epoch===epoch&&sessions.get(player)===session&&player.isRegistered()&&Progress.read(player).revision===session.revision&&(!session.guard||session.guard());}
 function context(event){
   const session=sessions.get(event.player);

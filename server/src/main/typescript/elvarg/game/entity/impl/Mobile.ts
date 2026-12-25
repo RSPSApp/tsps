@@ -936,6 +936,8 @@ export abstract class Mobile extends Entity {
         if (hit.getHealthLost() > 0) {
             getPluginManager().emitCustomEvent("combat:damage-applied", { target: this, hit });
         }
+        // Every hit that reached the target, a 0 too, once what reacts to lost health has run.
+        getPluginManager().emitCustomEvent("combat:hit-landed", { target: this, hit });
         return hit;
     }
     /**

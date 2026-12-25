@@ -222,6 +222,39 @@ export class HitDamage {
         return this.reflected;
     }
 
+    private statusDamage = false;
+
+    /**
+     * A tick of something the target already carries (poison, venom, a burn, a bleed, disease), not a hit on it:
+     * PendingHit's isStatusDamage, for damage queued by itself.
+     */
+    public markStatusDamage(): HitDamage {
+        this.statusDamage = true;
+        return this;
+    }
+
+    public isStatusDamage(): boolean {
+        return this.statusDamage;
+    }
+
+    /** Every splat of the attack this one belongs to, itself included; empty for damage queued by itself. */
+    private attackSplats: readonly HitDamage[] = [];
+    private dropped = false;
+
+    public setAttackSplats(splats: readonly HitDamage[]): HitDamage {
+        this.attackSplats = splats;
+        return this;
+    }
+
+    /** The other splats of this one's attack that haven't landed yet no longer do (HitQueue skips them). */
+    public dropRestOfAttack(): void {
+        for (const splat of this.attackSplats) if (splat !== this) splat.dropped = true;
+    }
+
+    public isDropped(): boolean {
+        return this.dropped;
+    }
+
     private attack = false;
 
     /**
@@ -282,6 +315,7 @@ export class HitDamage {
     public withoutSource(): HitDamage {
         const copy = Object.assign(Object.create(HitDamage.prototype), this) as HitDamage;
         copy.appliedObservers = [];
+        copy.attackSplats = [];
         copy.source = null;
         return copy;
     }

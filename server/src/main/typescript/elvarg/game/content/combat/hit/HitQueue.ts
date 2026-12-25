@@ -171,6 +171,8 @@ export class HitQueue {
         const ownHeld = this.ownHeldUntil > currentCycle;
         while (this.pendingDamage.length > 0) {
             const damage = this.pendingDamage.shift()!;
+            // An earlier splat of its attack ended the attack (HitDamage.dropRestOfAttack).
+            if (damage.isDropped()) continue;
             if (ownHeld || (stalled && HitQueue.incomingFromOther(damage, character))) {
                 held.push(damage);
                 continue;

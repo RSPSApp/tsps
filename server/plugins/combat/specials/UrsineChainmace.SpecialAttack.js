@@ -106,7 +106,7 @@ module.exports = function registerUrsineChainmaceSpecialAttack(api) {
   function hurtPlayer({ attacker, target, credited }) {
     const combat = target.getCombat();
     if (credited) combat.addDamage(attacker, Math.min(BLEED.damage, target.getHitpoints()));
-    combat.getHitQueue().addPendingDamage([new HitDamage(BLEED.damage, HitMask.RED).onApplied((taken) => {
+    combat.getHitQueue().addPendingDamage([new HitDamage(BLEED.damage, HitMask.RED).markStatusDamage().onApplied((taken) => {
       if (taken > 0) PlayerHitSounds.playHurtSoundFrom(attacker, target);
     })]);
   }

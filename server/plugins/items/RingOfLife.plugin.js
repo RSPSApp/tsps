@@ -1,16 +1,26 @@
 /**
  * Ring of life and Defence cape (https://oldschool.runescape.wiki/w/Ring_of_life).
  *
- * When a combat hit leaves the wearer at 10% or less of their maximum Hitpoints
- * (but not dead), the ring teleports them to their respawn point and crumbles;
- * a worn Defence cape (or max cape) does the same without being destroyed, unless its
- * effect is toggled off, and goes to the Ardougne marketplace when its respawn is set there
- * (the Skillcapes plugin's "skillcape:ring-of-life"). The teleport works up to level 30
- * Wilderness, but Tele Block stops it and the effect never cures poison. Where teleports are
- * refused, "ring-of-life:can-escape" { player, allowed, refused } lets content allow it anyway (Group
- * Ironman: a Hardcore Group Ironman in the minigames of the 2 March 2022 update): only the place,
- * so a busy or held player still isn't saved. `refused` keeps the effect off without asking about the
- * teleport, for a place whose refusal would otherwise come back with every hit (the Dream World).
+ * When a hit leaves the wearer at 10% or less of their maximum Hitpoints (but not dead), the ring
+ * teleports them to their respawn point and crumbles; a worn Defence cape (or max cape) does the
+ * same without being destroyed, unless its effect is toggled off, and goes to the Ardougne
+ * marketplace when its respawn is set there (the Skillcapes plugin's "skillcape:ring-of-life").
+ *
+ * Which hits: any that lands ("combat:hit-landed"), whatever gave it (an attack, a boss's scripted hit,
+ * a trap), judged on the Hitpoints it left. The Wiki counts a hit for 0 on a wearer already that low
+ * (Passive effect) and self-inflicted damage (Ring of life: a rock cake, a locator orb; rsprox 224/01503
+ * t531, 234/00832 t22). The rest of a multi-hit attack no longer lands (Wiki: Sulphur Nagua). Poison,
+ * venom, burns, bleeds and disease (`isStatusDamage`) don't set it off: no source says they do.
+ *
+ * The ring goes, and the line comes, as the wearer lands, three ticks after the hit (01503 t534, 00832 t25).
+ * Someone the hit's script also moves (a fall, a push) is judged once they come to rest (ours).
+ *
+ * The teleport works up to level 30 Wilderness, but Tele Block stops it and the effect never cures
+ * poison. Where teleports are refused, "ring-of-life:can-escape" { player, allowed, refused } lets content
+ * allow it anyway (Group Ironman: a Hardcore Group Ironman in the minigames of the 2 March 2022 update):
+ * only the place, so a busy or held player still isn't saved. `refused` keeps the effect off without
+ * asking about the teleport (the Dream World). A refusal is silent (ours): the wearer asked for nothing,
+ * and it would come back with every hit.
  *
  * The ring's own "Toggle-respawn" (Wiki): after the medium Ardougne Diary its teleport can be switched to East
  * Ardougne, the marketplace tile the Defence cape's option uses. The refusal line and option labels are TSPS wording.
@@ -24,6 +34,8 @@ let ringIds = new Set();
 
 const ARDOUGNE_ATTRIBUTE = "ring-of-life:ardougne-respawn";
 const ARDOUGNE_MARKET = [2662, 3305, 0];
+/** How long a hit waits for someone being moved to come to rest (ours). */
+const MOVED_TICKS = 5;
 
 function ardougneDiaryDone(player) {
   const request = { player, diary: "ardougne", tier: "medium", complete: false };
@@ -59,34 +71,41 @@ function setArdougneRespawn(player, ardougne) {
     : `Your respawn location has been left as ${place}.`);
 }
 
-function onIncomingDamage(entity, hitDamage) {
-  if (!entity?.isPlayer?.() || !(hitDamage?.getDamage?.() > 0)) {
+/** "combat:hit-landed" { target, hit }: every hit that reached someone, once its damage is off their Hitpoints. */
+function onHitLanded({ target, hit }) {
+  if (!target?.isPlayer?.() || hit.isStatusDamage()) {
     return;
   }
-  const player = entity.getAsPlayer();
-  const hitpoints = player.getSkillManager();
-  const current = hitpoints.getCurrentLevel(Skill.HITPOINTS);
-  const max = hitpoints.getMaxLevel(Skill.HITPOINTS);
-  const remaining = current - hitDamage.getDamage();
-  if (remaining <= 0 || remaining > Math.floor(max / 10)) {
+  judge(target.getAsPlayer(), hit);
+}
+
+function judge(player, hit, waited = 0) {
+  const skills = player.getSkillManager();
+  const remaining = skills.getCurrentLevel(Skill.HITPOINTS);
+  if (remaining <= 0 || remaining > Math.floor(skills.getMaxLevel(Skill.HITPOINTS) / 10)) {
     return;
   }
 
-  // A phoenix necklace that is about to heal the wearer goes first, and the ring stays on.
+  // A script that moves the wearer as it hurts them (a fall, a push): nobody can teleport until they come to rest.
+  // Not after a hit made 0: that was another escape, which has moved them (the escape crystal).
+  if (player.isNeedsPlacement() || player.getForceMovement() != null) {
+    if (waited < MOVED_TICKS && hit.getDamage() > 0) {
+      pluginApi.getTaskManager().submit(new core.CountdownTask(player, 1, () => judge(player, hit, waited + 1)));
+    }
+    return;
+  }
+
+  // A phoenix necklace goes first, and the ring stays on. It has healed the wearer by now if the hit took
+  // Hitpoints; it doesn't react to a hit for 0, which is left to it all the same.
   const phoenix = { player, remaining, active: false };
   pluginApi?.emitCustomEvent("phoenix-necklace:will-trigger", phoenix);
   if (phoenix.active) {
     return;
   }
 
-  saveFromDeath(player);
+  if (saveFromDeath(player)) hit.dropRestOfAttack();
 }
 
-/**
- * The ring's (or a Defence cape's) escape once the hit has been judged dangerous: true when it
- * teleported the wearer. Wintertodt asks for it through "ring-of-life:activate" when warmth
- * drops below 10% (Wiki), as combat does at 10% Hitpoints.
- */
 /** The player's respawn point (RespawnPoints.plugin.js), else the world's spawn. */
 function respawnPoint(player) {
   const request = { player, location: null };
@@ -94,19 +113,52 @@ function respawnPoint(player) {
   return request.location ?? core.GameConstants.DEFAULT_LOCATION;
 }
 
-/** Players whose ring or cape teleport is under way: a later hit before it lands does not trigger it again. */
-const saving = new WeakSet();
-
-function saveFromDeath(player) {
-  // Decision approved 2026-11-15: only the repeat is suppressed. A hit landing mid-teleport still counts
-  // (OSRS queued hits can), but the ring is not used up, nor the cape's teleport started, a second time.
-  if (saving.has(player)) {
-    if (player.isTeleportingReturn?.()) return false;
-    saving.delete(player);
+/**
+ * Asks whether the wearer may teleport with the answer's line or box held back; they show only on a yes
+ * (what leaving costs the player, such as an artefact).
+ */
+function askQuietly(player, question) {
+  const held = [];
+  const hold = (owner, method) => {
+    const own = Object.getOwnPropertyDescriptor(owner, method);
+    owner[method] = (...args) => {
+      held.push(() => owner[method](...args));
+      return owner;
+    };
+    return () => (own ? Object.defineProperty(owner, method, own) : delete owner[method]);
+  };
+  const release = [hold(player.getPacketSender(), "sendMessage"), hold(player.getDialogueManager(), "startDialogues")];
+  let answer = false;
+  try {
+    answer = question();
+  } finally {
+    for (const restore of release) restore();
   }
-  const equipment = player.getEquipment();
-  const ringItem = equipment.get(Equipment.RING_SLOT);
-  const ringId = ringItem?.getId?.();
+  if (answer) for (const show of held) show();
+  return answer;
+}
+
+/** The wearer has landed: the ring is used up. A death or a logout on the way never gets here, and keeps it. */
+function landed(player, ringId) {
+  if (!ringId) {
+    player.sendMessage("Your cape saves you.");
+    return;
+  }
+  player.getEquipment().deleteNumber(ringId, 1);
+  player.getEquipment().refreshItems();
+  player.sendMessage("Your ring of life saves you and is destroyed in the process.");
+}
+
+/**
+ * The ring's (or a Defence cape's) escape once the hit has been judged dangerous: true when it
+ * teleports the wearer. Wintertodt asks for it through "ring-of-life:activate" when warmth
+ * drops below 10% (Wiki), as combat does at 10% Hitpoints.
+ */
+function saveFromDeath(player) {
+  // Decision approved 2026-11-15: a hit landing mid-teleport still counts (OSRS queued hits can), but it
+  // starts no second teleport.
+  if (player.isTeleportingReturn()) return false;
+  const ringId = player.getEquipment().get(Equipment.RING_SLOT)?.getId?.();
   const hasRing = ringIds.has(ringId);
   const cape = { player, active: false, destination: null };
   if (!hasRing) pluginApi?.emitCustomEvent("skillcape:ring-of-life", cape);
@@ -125,22 +177,14 @@ function saveFromDeath(player) {
   const escape = { player, allowed: false, refused: false };
   pluginApi?.emitCustomEvent("ring-of-life:can-escape", escape);
   if (escape.refused) return false;
-  const free = escape.allowed === true
+  const free = askQuietly(player, () => (escape.allowed === true
     ? core.TeleportHandler.playerReqs(player, 30)
-    : core.TeleportHandler.checkReqs(player, destination, 30);
+    : core.TeleportHandler.checkReqs(player, destination, 30)));
   if (!free) {
     return false;
   }
 
-  if (hasRing) {
-    equipment.deleteNumber(ringId, 1);
-    equipment.refreshItems();
-    player.sendMessage("Your ring of life saves you and is destroyed in the process.");
-  } else {
-    player.sendMessage("Your Defence cape saves you.");
-  }
-  saving.add(player);
-  core.TeleportHandler.teleport(player, destination, core.TeleportType.NORMAL, false, () => saving.delete(player));
+  core.TeleportHandler.teleport(player, destination, core.TeleportType.NORMAL, false, () => landed(player, hasRing ? ringId : null));
   return true;
 }
 
@@ -157,15 +201,14 @@ module.exports = {
   name: "RingOfLife",
   description: "Teleports the wearer to their respawn point and breaks the ring when a hit leaves 10% Hitpoints or less, with the Defence cape doing the same.",
   members: true,
-  _test: { onIncomingDamage, onLowWarmth, toggleRespawn, ARDOUGNE_ATTRIBUTE, ARDOUGNE_MARKET },
+  _test: { onHitLanded, onLowWarmth, toggleRespawn, ARDOUGNE_ATTRIBUTE, ARDOUGNE_MARKET },
   register(api) {
     core = api.core;
     pluginApi = api;
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     ringIds = new Set([core.ItemIdentifiers.RING_OF_LIFE]);
     api.persistAttribute(ARDOUGNE_ATTRIBUTE, false);
-    // Once every plugin has loaded: it judges the hit after other reductions (Deadman sigils).
-    api.onServerStartup(() => api.registerIncomingDamageModifier(onIncomingDamage));
+    api.onCustomEvent("combat:hit-landed", onHitLanded);
     api.onCustomEvent("ring-of-life:activate", onLowWarmth);
     api.onItemAction("Ring of life", { "Toggle-respawn": toggleRespawn });
   },

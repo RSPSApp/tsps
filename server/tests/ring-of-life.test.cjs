@@ -33,8 +33,6 @@ RingOfLife.register({
     TeleportType: { NORMAL: "NORMAL" },
     Location: class { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } getX() { return this.x; } getY() { return this.y; } getZ() { return this.z; } },
   },
-  registerIncomingDamageModifier() {},
-  onServerStartup() {},
   persistAttribute() {},
   onCustomEvent(name, handler) { customHandlers[name] = handler; },
   onItemAction() {},
@@ -64,6 +62,12 @@ function createPlayer({ hp = 100, max = 100, ring = -1, cape = -1, teleblocked =
     deleted,
     isPlayer: () => true,
     getAsPlayer() { return this; },
+    isTeleportingReturn() { return this.teleporting === true; },
+    isNeedsPlacement: () => false,
+    getForceMovement: () => null,
+    getPacketSender: () => ({ sendMessage: (message) => messages.push(message) }),
+    getDialogueManager: () => ({ startDialogues() {} }),
+    lose(damage) { hp -= damage; },
     getEquipment: () => ({
       get: (slot) => equipment[slot],
       deleteNumber: (id, amount) => deleted.push([id, amount]),
@@ -82,13 +86,28 @@ function createPlayer({ hp = 100, max = 100, ring = -1, cape = -1, teleblocked =
   return player;
 }
 
+/** A hit for `damage` lands: the ring hears of it once its Hitpoints are gone. */
+function hit(player, damage) {
+  player.lose(damage);
+  RingOfLife._test.onHitLanded({ target: player, hit: { isStatusDamage: () => false, dropRestOfAttack() {} } });
+}
+
+/** The teleport last started comes down. */
+function land() {
+  const { player, onArrival } = teleports.at(-1);
+  player.teleporting = false;
+  onArrival();
+}
+
 test("a hit leaving 10% HP procs the ring and destroys it", () => {
   teleports.length = 0;
   const player = createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE });
-  RingOfLife._test.onIncomingDamage(player, { getDamage: () => 95 });
+  hit(player, 95);
   assert.equal(teleports.length, 1);
+  assert.deepEqual([player.deleted, player.messages], [[], []], "not before the wearer lands");
+  land();
   assert.deepEqual(player.deleted, [[ItemIds.RING_OF_LIFE, 1]]);
-  assert.equal(player.messages[0], "Your ring of life saves you and is destroyed in the process.");
+  assert.deepEqual(player.messages, ["Your ring of life saves you and is destroyed in the process."]);
 });
 
 test("where teleports are refused the ring works only if content allows it (ring-of-life:can-escape)", () => {
@@ -96,16 +115,17 @@ test("where teleports are refused the ring works only if content allows it (ring
   teleportsAllowed = false;
   try {
     const stuck = createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE });
-    RingOfLife._test.onIncomingDamage(stuck, { getDamage: () => 95 });
+    hit(stuck, 95);
     assert.deepEqual([teleports.length, stuck.deleted], [0, []], "a minigame's refusal stands");
     const allowed = createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE });
     allowed.mayEscape = true;
-    RingOfLife._test.onIncomingDamage(allowed, { getDamage: () => 95 });
+    hit(allowed, 95);
+    land();
     assert.deepEqual([teleports.length, allowed.deleted], [1, [[ItemIds.RING_OF_LIFE, 1]]]);
     // Content allows the place, not a busy or held player (checkReqs' own checks still apply).
     const held = createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE });
     Object.assign(held, { mayEscape: true, held: true });
-    RingOfLife._test.onIncomingDamage(held, { getDamage: () => 95 });
+    hit(held, 95);
     assert.deepEqual([teleports.length, held.deleted], [1, []], "not saved");
   } finally {
     teleportsAllowed = true;
@@ -114,26 +134,24 @@ test("where teleports are refused the ring works only if content allows it (ring
 
 test("the ring does not save a lethal hit or a hit above the 10% threshold", () => {
   teleports.length = 0;
-  RingOfLife._test.onIncomingDamage(createPlayer({ hp: 15, ring: ItemIds.RING_OF_LIFE }), { getDamage: () => 15 });
+  hit(createPlayer({ hp: 15, ring: ItemIds.RING_OF_LIFE }), 15);
   assert.equal(teleports.length, 0, "a hit to zero is not saved");
-  RingOfLife._test.onIncomingDamage(createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE }), { getDamage: () => 89 });
+  hit(createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE }), 89);
   assert.equal(teleports.length, 0, "89 damage leaves 11 HP, above 10%");
-  RingOfLife._test.onIncomingDamage(createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE }), { getDamage: () => 90 });
+  hit(createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE }), 90);
   assert.equal(teleports.length, 1, "exactly 10 HP procs");
 });
 
 test("a Defence cape saves without being destroyed, and Tele Block stops both", () => {
   teleports.length = 0;
   const caped = createPlayer({ hp: 100, cape: ItemIds.DEFENCE_CAPE });
-  RingOfLife._test.onIncomingDamage(caped, { getDamage: () => 95 });
+  hit(caped, 95);
   assert.equal(teleports.length, 1);
+  land();
   assert.equal(caped.deleted.length, 0);
-  assert.match(caped.messages[0], /Defence cape saves you/);
+  assert.deepEqual(caped.messages, ["Your cape saves you."]);
 
-  RingOfLife._test.onIncomingDamage(
-    createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE, teleblocked: true }),
-    { getDamage: () => 95 }
-  );
+  hit(createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE, teleblocked: true }), 95);
   assert.equal(teleports.length, 1, "a teleblocked ring does not activate");
 });
 
@@ -141,7 +159,7 @@ test("a phoenix necklace that will heal the wearer leaves the ring of life alone
   teleports.length = 0;
   const player = createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE });
   player.phoenix = true;
-  RingOfLife._test.onIncomingDamage(player, { getDamage: () => 95 });
+  hit(player, 95);
   assert.equal(teleports.length, 0);
   assert.equal(player.deleted.length, 0);
 });
@@ -160,7 +178,7 @@ test("Toggle-respawn: after the medium Ardougne Diary the ring takes its wearer 
   assert.equal(label, "Ardougne");
   choose();
   teleports.length = 0;
-  RingOfLife._test.onIncomingDamage(player, { getDamage: () => 95 });
+  hit(player, 95);
   assert.deepEqual([teleports[0].destination.getX(), teleports[0].destination.getY()], RingOfLife._test.ARDOUGNE_MARKET.slice(0, 2));
 });
 
@@ -171,6 +189,7 @@ test("Wintertodt asks for the ring when warmth drops below 10%: the ring is dest
   customHandlers["ring-of-life:activate"](request);
   assert.equal(request.activated, true);
   assert.equal(teleports.length, 1);
+  land();
   assert.deepEqual(player.deleted, [[ItemIds.RING_OF_LIFE, 1]]);
 
   const bare = { player: createPlayer({ hp: 99 }), activated: false };
@@ -209,7 +228,7 @@ test("the ring sends the wearer to their own respawn point", () => {
   teleports.length = 0;
   const player = createPlayer({ hp: 100, ring: ItemIds.RING_OF_LIFE });
   player.respawnPoint = { getX: () => 3094, getY: () => 3469, getZ: () => 0 };
-  RingOfLife._test.onIncomingDamage(player, { getDamage: () => 95 });
+  hit(player, 95);
   assert.equal(teleports.length, 1);
   assert.deepEqual([teleports[0].destination.getX(), teleports[0].destination.getY()], [3094, 3469], "Edgeville, not Lumbridge");
 });
@@ -220,21 +239,19 @@ test("a second hit or cold hit during the ring's or cape's teleport does not tri
   for (const worn of [{ cape: ItemIds.DEFENCE_CAPE }, { ring: ItemIds.RING_OF_LIFE }]) {
     teleports.length = 0;
     const player = createPlayer({ hp: 100, ...worn });
-    player.isTeleportingReturn = () => player.teleporting === true;
-    RingOfLife._test.onIncomingDamage(player, { getDamage: () => 95 });
+    hit(player, 95);
     assert.equal(teleports.length, 1);
-    RingOfLife._test.onIncomingDamage(player, { getDamage: () => 95 });
+    hit(player, 1);
     const cold = { player, activated: false };
     customHandlers["ring-of-life:activate"](cold);
     assert.equal(teleports.length, 1, "no second teleport mid-teleport");
     assert.equal(cold.activated, false, "the cold hit is not absorbed: it still lands");
+    land();
     assert.equal(player.messages.length, 1, "one save message");
     assert.equal(player.deleted.length, worn.ring ? 1 : 0, "one ring used up");
     // Landed: the next dangerous hit is a new trigger (the cape is still worn).
-    player.teleporting = false;
-    teleports[0].onArrival();
     if (worn.cape) {
-      RingOfLife._test.onIncomingDamage(player, { getDamage: () => 95 });
+      hit(player, 1);
       assert.equal(teleports.length, 2, "after landing the cape saves again");
     }
   }

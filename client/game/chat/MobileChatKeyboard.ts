@@ -30,6 +30,18 @@ function isNewWord(word: string, old: string): boolean {
     return word.length === 1 ? !sameStart || old.length > 2 : !sameStart && word.length !== old.length;
 }
 
+/**
+ * A line, with the text the keyboard's keys left in it. Once anything else has changed the line it is another
+ * one, and so is the next prompt: what was typed for one is not the other's, however alike their texts are.
+ */
+type Line = { text: string };
+
+/** A letter in the field: the line it was for, and what it added there, nothing if it was refused or picked an option. */
+type Letter = { line: Line; text: string };
+
+/** The line of letters that are in none. */
+const NO_LINE: Line = { text: "" };
+
 export type MobileChatKeyboardDeps = {
     inputManager: InputManager;
     varManager: VarManager;
@@ -44,13 +56,16 @@ export type MobileChatKeyboardDeps = {
 export class MobileChatKeyboard {
     private input?: HTMLInputElement;
     private open = false;
+    /** The field's text as the game last took it, letter by letter. */
+    private typed = { field: "", letters: [] as Letter[] };
+    /** The lines the field may have letters of, by varc. */
+    private readonly known = new Map<number | undefined, Line>();
+    /** True while the game handles a key of an edit. Anything that changes a line at another time makes it another one. */
+    private typing = false;
     /**
-     * The field's text as the game last took it, and its place in the game's line: `before`, then what each
-     * letter `added` to it, which is nothing for one that was refused or picked an option. The letters up to
-     * `own` are another line's (sent by Enter, or composed before a prompt opened or closed).
+     * The line that takes the keys, if a key has shown its varc or a script told its `text`. The varc is
+     * missing while that isn't the text of the line that seems to take them.
      */
-    private typed = { field: "", added: [] as string[], own: 0, before: "" };
-    /** The line that takes the keys, if it isn't the prompt's or the chat's: its varc, or its text until a key tells the varc. */
     private taker?: { place: string; varc?: number; text?: string };
     /** The word the phone's keyboard is composing. Changing the field then could make it enter the word twice. */
     private word?: string;
@@ -58,12 +73,14 @@ export class MobileChatKeyboard {
     private refocusing = false;
 
     constructor(private readonly deps: MobileChatKeyboardDeps) {
+        deps.varManager.varcStringChangeListeners.add((varc) => { if (!this.typing) this.known.delete(varc); });
+        deps.varManager.varcIntChangeListeners.add((varc) => { if (varc === MESLAYERMODE) this.known.delete(MESLAYERINPUT); });
         deps.inputManager.onKeysProcessed = () => {
             if (!this.open) return;
             // Nothing tells that a search box has closed, but an empty one may have.
             if (this.taker?.varc !== undefined && !this.gameLine()) this.taker = undefined;
-            this.follow();
-            if (this.word === undefined) this.setField(this.gameLine());
+            this.line(); // notices that a custom interface's search box has closed, which no listener tells
+            if (this.word === undefined) this.setField();
         };
     }
 
@@ -83,9 +100,11 @@ export class MobileChatKeyboard {
         this.ensureInput();
         // Without a text it is a tap: the last box may have closed with its text left in. If it is still
         // open, the next key finds it again.
-        if (text === undefined) this.taker = undefined;
-        else if (text !== this.gameLine()) this.taker = { place: this.place(), text };
-        if (this.word === undefined) this.setField(this.gameLine());
+        const varc = text === this.gameLine() ? this.varc() : undefined;
+        // It may be another box with the same text. In the middle of a word that box doesn't have the field's letters.
+        const isTold = varc === undefined || this.word === undefined;
+        this.taker = text === undefined ? undefined : { place: this.place(), varc, text: isTold ? text : undefined };
+        if (this.word === undefined) this.setField();
         this.open = true;
         this.focusInput(false);
     }
@@ -99,8 +118,8 @@ export class MobileChatKeyboard {
         if (!this.canShow()) return;
         this.initToggle();
         this.ensureInput();
-        if (this.taker?.varc !== undefined) this.taker = undefined; // as in show(), but a script's text may be there first
-        this.setField(this.gameLine());
+        if (this.taker?.text === undefined) this.taker = undefined; // as in show(), but a script's text may be there first
+        this.setField();
         this.open = true;
         this.focusInput(true);
     }
@@ -111,114 +130,131 @@ export class MobileChatKeyboard {
         return [vars.getVarcInt(MESLAYERMODE), vars.getVarcInt(SNAPSHOT_OPEN), this.deps.getSearchText() !== undefined].join();
     }
 
-    /** The text of the line the keys go to, as far as is known before one is pressed. */
+    /** The varc of the line the keys go to, as far as is known before one is pressed. */
+    private varc(): number | undefined {
+        if (this.taker?.place === this.place()) return this.taker.varc;
+        if (this.deps.varManager.getVarcInt(MESLAYERMODE) > 0) return MESLAYERINPUT;
+        return this.deps.getSearchText() === undefined ? CHATINPUT : SEARCH_BOX;
+    }
+
     private gameLine(): string {
-        const vars = this.deps.varManager;
-        const { place, varc, text } = this.taker ?? {};
-        if (place === this.place()) return (varc === undefined ? text : vars.getVarcString(varc)) ?? "";
-        const prompt = vars.getVarcInt(MESLAYERMODE) > 0;
-        return (prompt ? undefined : this.deps.getSearchText()) ??
-            vars.getVarcString(prompt ? MESLAYERINPUT : CHATINPUT) ?? "";
+        const varc = this.varc();
+        if (varc === undefined) return this.taker!.text!;
+        return (varc === SEARCH_BOX ? this.deps.getSearchText() : this.deps.varManager.getVarcString(varc)) ?? "";
+    }
+
+    /** The line the keys go to: the one it was before, unless something else has changed it. */
+    private line(text = this.gameLine()): Line {
+        if (this.deps.getSearchText() === undefined) this.known.delete(SEARCH_BOX);
+        let line = this.known.get(this.varc());
+        if (line?.text !== text) this.known.set(this.varc(), line = { text });
+        return line!;
     }
 
     /** The field starts again from the game's line, once that has every edit. */
-    private setField(text: string): void {
+    private setField(): void {
         if (this.deps.inputManager.keyEvents.some((key) => key.edit)) return;
         const input = this.input!;
-        if (input.value !== text) {
-            const behindCaret = input.value.slice(input.selectionEnd!);
-            input.value = text;
-            if (behindCaret && text.endsWith(behindCaret)) {
-                const caret = text.length - behindCaret.length;
+        const line = this.line();
+        if (input.value !== line.text) {
+            const behindCaret = this.typed.letters.slice(input.selectionEnd!);
+            input.value = line.text;
+            if (behindCaret.length && behindCaret.every((letter) => letter.line === line)) {
+                const caret = line.text.length - behindCaret.reduce((length, { text }) => length + text.length, 0);
                 input.setSelectionRange(caret, caret);
             }
         }
         this.word = undefined; // changing the field drops the word, without a compositionend
-        this.typed = { field: text, added: text.split(""), own: 0, before: "" };
-    }
-
-    /**
-     * Where the line isn't what the edits made of it, the field's text is another line's, up to the part
-     * that is this one's.
-     */
-    private follow(line = this.gameLine()): void {
-        const { field, added, before } = this.typed;
-        if (line === before + added.join("")) return;
-        const mine = field.endsWith(line) ? line : "";
-        const own = field.length - mine.length;
-        this.typed = { field, added: [...Array<string>(own).fill(""), ...mine.split("")], own, before: mine ? "" : line };
+        this.typed = { field: line.text, letters: line.text.split("").map((text) => ({ line, text })) };
     }
 
     /**
      * The keys that bring an edit of the field into the game's line, wherever it was made. The game takes
-     * them one by one, so each follows from what the line really is after the one before.
+     * them one by one, so each follows from what the line really is after the one before. `again` is that
+     * line when they are worked out anew in the middle of an edit.
      */
-    private *keysFor(next: string, word?: string, again = false): Generator<KeyEvent> {
-        if (!again) this.follow();
-        let { field, added, own, before } = this.typed;
-        let [from, end, to] = changed(field, next);
-        let backspaces = 0;
-        if (from < own) {
-            const start = next.length - (word?.length ?? 0);
-            const newWord = !!word && start < own && next.endsWith(word) && isNewWord(word, field.slice(start, own));
-            if (newWord || from < next.length) {
-                // A correction of another line's text, such as a message that is already sent, is left out. What
-                // stands behind that text is for this line, and so is a new word in the place of its last one.
-                const corrected = newWord ? start : end < own ? own + to - end : Math.min(own, next.length);
-                field = next.slice(0, corrected) + field.slice(own);
-                added = [...Array<string>(corrected).fill(""), ...added.slice(own)];
-                own = corrected;
-                [from, end, to] = changed(field, next);
-            } else {
-                if (!again) backspaces = own - from; // even if the line seems empty: it may be the wrong one
-                before = before.slice(0, from - own);
-                own = from;
-            }
+    private *keysFor(next: string, word = "", again?: Line): Generator<KeyEvent> {
+        const line = again ?? this.line();
+        let { field, letters } = this.typed;
+        const start = next.length - word.length;
+        const others = letters.findLastIndex((letter) => letter.line !== line) + 1;
+        if (word && start < others && next.endsWith(word) && isNewWord(word, field.slice(start))) {
+            // The word before went to another line, or is in a message that is already sent. It stays there.
+            field = field.slice(0, start) + field.slice(others);
+            letters = [...letters.slice(0, start), ...letters.slice(others)];
         }
-        const letters = [
-            ...before.split(""),
-            ...added.slice(0, from),
-            ...next.slice(from, to).split("").map((letter) => (isPrintableChar(letter.charCodeAt(0)) ? letter : "")),
-            ...added.slice(end),
+        const [from, end, to] = changed(field, next);
+        const isOther = (i: number) => i < letters.length && letters[i].line !== line;
+        const mine = letters.map((letter) => (letter.line === line ? letter.text : "")).join("");
+        const before = line.text.slice(0, line.text.length - mine.length);
+        const now: Letter[] = [
+            ...before.split("").map((text) => ({ line, text })),
+            ...letters.slice(0, from),
+            ...next.slice(from, to).split("").map((text, i) => {
+                // A correction of what another line has is left out, but not what it adds behind that.
+                const corrects = from + i < end ? isOther(from + i) : isOther(end) && (end === 0 || isOther(end - 1));
+                if (corrects) return { line: NO_LINE, text };
+                return { line, text: isPrintableChar(text.charCodeAt(0)) ? text : "" };
+            }),
+            ...letters.slice(end),
         ];
+        // One letter less at the end is a Backspace, which takes back what this line ends with, whoever has the letter.
+        const isBackspace = from === next.length && end === from + 1 && isOther(from);
+        if (isBackspace) {
+            const last = now.findLastIndex((letter) => letter.line === line && letter.text);
+            if (last >= 0) now[last] = { ...now[last], line: NO_LINE };
+        }
 
-        const wanted = letters.join("");
-        let line = this.gameLine();
+        const texts = now.map((letter) => (letter.line === line ? letter.text : ""));
+        const wanted = texts.join("");
+        let text = this.gameLine();
         let same = 0;
-        while (same < line.length && line[same] === wanted[same]) same++;
-        backspaces = Math.max(backspaces, line.length - same);
+        while (same < text.length && text[same] === wanted[same]) same++;
+        // Even if the line seems empty: it may be the wrong one.
+        const backspaces = Math.max(isBackspace && !again ? 1 : 0, text.length - same);
         // One key is a key press, and a number picks an option. More of them, such as the letters behind
         // an edit entered again, only change the text.
-        const textOnly = again || backspaces + wanted.length - same > 1;
+        const textOnly = !!again || backspaces + wanted.length - same > 1;
         let length = 0;
         let lost = 0;
-        for (let i = -backspaces; i < letters.length; i++) {
-            const letter = letters[i] ?? ""; // none for the Backspaces, which come first
+        for (let i = -backspaces; i < texts.length; i++) {
+            const letter = texts[i] ?? ""; // none for the Backspaces, which come first
             length += letter.length;
             if (i >= 0 && (!letter || length <= same)) continue;
-            line = this.gameLine();
+            text = this.gameLine();
             const lines = this.lines();
+            this.typing = true;
             yield letter
                 ? { keyTyped: -1, keyPressed: letter.charCodeAt(0), code: "Unidentified", textOnly }
                 : { keyTyped: OSRS_KEY_BACKSPACE, keyPressed: 0, code: "Backspace", textOnly };
-            const now = this.gameLine();
-            if (now === line && this.findTaker(lines, letter)) {
-                yield* this.keysFor(next, word, true);
+            this.typing = false;
+            const after = this.gameLine();
+            const taker = after === text && this.findTaker(lines, letter, line);
+            if (taker) {
+                yield* this.keysFor(next, word, taker);
                 return;
             }
-            if (letter) letters[i] = now.startsWith(line) ? now.slice(line.length) : "";
-            if (letter && !letters[i] && i >= before.length + to) lost++;
+            if (letter) texts[i] = after.startsWith(text) ? after.slice(text.length) : "";
+            if (letter && !texts[i] && i >= before.length + to) lost++;
         }
         if (lost && to > from) {
             // A full line takes as much of an insertion as fits, not at the cost of the text behind it:
             // the last letters it took make room.
             let fits = to;
-            while (fits > from && lost > 0) if (letters[before.length + --fits]) lost--;
-            yield* this.keysFor(next.slice(0, fits) + next.slice(to), word, true);
+            while (fits > from && lost > 0) if (texts[before.length + --fits]) lost--;
+            yield* this.keysFor(next.slice(0, fits) + next.slice(to), word, line);
             return;
         }
-        added = letters.splice(before.length);
-        this.typed = { field: next, added, own, before: letters.join("") };
+        // Another line still has the letters that the edit took out of the field, so the rest isn't its text any more.
+        const count = (of: Letter[], other: Line) => of.filter((letter) => letter.line === other).length;
+        for (const [varc, other] of this.known) {
+            if (other !== line && count(now, other) < count(this.typed.letters, other)) this.known.delete(varc);
+        }
+        line.text = texts.join("");
+        this.typed = {
+            field: next,
+            letters: now.map((letter, i) => (letter.line === line ? { line, text: texts[i] } : letter)).slice(before.length),
+        };
     }
 
     /** Whatever a key may have changed. */
@@ -226,19 +262,23 @@ export class MobileChatKeyboard {
         return new Map(this.deps.varManager.varcStrings).set(SEARCH_BOX, this.deps.getSearchText() ?? "");
     }
 
-    /** Whether the key changed another line than the expected one: that line is followed from here on. */
-    private findTaker(before: Map<number, string>, letter: string): boolean {
+    /** The other line than the expected one that the key changed, if any: that is followed from here on. */
+    private findTaker(before: Map<number, string>, letter: string, expected: Line): Line | undefined {
         const prompt = this.deps.varManager.getVarcInt(MESLAYERMODE) > 0 && before.get(MESLAYERINPUT);
         for (const [varc, text] of this.lines()) {
             const old = before.get(varc) ?? "";
             if (text === old || text !== (letter ? old + letter : old.slice(0, -1))) continue;
             // A search behind a prompt takes the keys as well, and some that the prompt refuses.
             if (prompt && varc !== MESLAYERINPUT && varc !== CHATINPUT) continue;
-            this.taker = varc === SEARCH_BOX ? undefined : { place: this.place(), varc };
-            this.follow(old);
-            return true;
+            if (this.taker?.text === old) {
+                // The script that opened the keyboard told this line's text, so the field started with that.
+                this.known.delete(this.varc());
+                this.known.set(varc, expected);
+            }
+            this.taker = { place: this.place(), varc };
+            return this.line(old);
         }
-        return false;
+        return undefined;
     }
 
     private canShow(): boolean {

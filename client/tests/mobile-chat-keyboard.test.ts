@@ -45,6 +45,8 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
                     return varc;
                 },
                 varcStrings: new Map(),
+                varcStringChangeListeners: new Set(),
+                varcIntChangeListeners: new Set(),
             },
         } as any);
         const focusArgs: Array<FocusOptions | undefined> = [];
@@ -198,7 +200,16 @@ async function phoneChat(run: (phone: {
         const { processWidgetKeyboardInput } = await import("../game/widgets/input/widgetKeyboardInput");
         const { isPrintableChar } = await import("../rs/cs2/handlers/StringOps");
         const { Opcodes } = await import("../rs/cs2/Opcodes");
-        const vars = new Map<number, number | string>([[335, ""], [359, ""], [363, ""], [417, ""]]);
+        const varcStringChangeListeners = new Set<(id: number) => void>(), varcIntChangeListeners = new Set<(id: number) => void>();
+        const vars = new (class extends Map<number, number | string> {
+            override set(id: number, value: number | string) {
+                if (this.get(id) === value) return this;
+                super.set(id, value);
+                for (const listener of typeof value === "string" ? varcStringChangeListeners : varcIntChangeListeners) listener(id);
+                return this;
+            }
+        })();
+        for (const id of [335, 359, 363, 417]) vars.set(id, "");
         const search: { text?: string } = {};
         const sent: string[] = [];
         let group = 0, picked = "", keys = 0;
@@ -213,7 +224,7 @@ async function phoneChat(run: (phone: {
             setVarcInt: (id: number, value: number) => vars.set(id, value),
             getVarcString: (id: number) => vars.get(id),
             setVarcString: (id: number, text: string) => vars.set(id, text),
-            getVarbit: () => 0,
+            getVarbit: () => 0, varcStringChangeListeners, varcIntChangeListeners,
             get varcStrings() { return new Map([...vars].filter(([, value]) => typeof value === "string")); },
         };
         const inputManager = new InputManager();
@@ -584,15 +595,180 @@ test("a letter changed into one the prompt refuses can be corrected in the middl
     assert.deepEqual([line(), field()], ["el", "el"]);
 }));
 
-test("a prompt that closes in the middle of a word leaves the unsent message alone", () => phoneChat(({ keyboard, vars, compose, change, commit, frame, field, line }) => {
-    vars.set(335, "hello ").set(5, 2).set(216, 12);
-    keyboard.show("");
-    compose("bob");
+test("a prompt that closes in the middle of a word leaves the unsent message alone", () => phoneChat(({ keyboard, vars, compose, word, commit, frame, field, line }) => {
+    keyboard.show();
+    for (const [draft, name, corrected] of [
+        ["hello ", "bob", "rob"],
+        ["ok", "book", "boot"], // the message ends as the name does
+    ]) {
+        vars.set(335, draft).set(5, 2).set(216, 12);
+        frame();
+        compose(name);
+        vars.set(5, 0).set(359, "");
+        frame();
+        word(corrected);
+        commit();
+        assert.deepEqual([line(), field()], [draft, draft]);
+    }
+}));
+
+type Vars = Map<number, number | string>;
+const nothing = (vars: Vars) => vars.set(5, 0).set(11, 0).set(190, 0);
+const prompt = (text: string) => (vars: Vars) => nothing(vars).set(5, 2).set(216, 12).set(359, text);
+const allSettings = (text: string) => (vars: Vars) => nothing(vars).set(11, 1).set(417, text);
+const worldMap = (text: string) => (vars: Vars) => nothing(vars).set(190, 1).set(363, text);
+for (const [what, unsent, typedIn, opens] of [
+    ["a prompt that opens with text in it", "", nothing, prompt("ok")],
+    ["the next prompt", "", prompt(""), prompt("ok")],
+    ["the next prompt, which opens with the same text", "", prompt(""), prompt("book")],
+    ["a prompt after a search", "", allSettings(""), prompt("ok")],
+    ["the unsent message after All Settings' search", "ok", allSettings(""), nothing],
+    ["the unsent message after the World Map's search", "ok", worldMap(""), nothing],
+    ["All Settings' search", "", nothing, allSettings("ok")],
+    ["the World Map's search", "", nothing, worldMap("ok")],
+    ["a line that a script has changed", "", nothing, (vars: Vars) => vars.set(335, "ook")],
+] as const) {
+    test(`a word typed for another line isn't corrected in ${what}`, () => phoneChat(({ keyboard, vars, compose, word, commit, frame, field, line }) => {
+        const texts = () => [335, 359, 363, 417].map((id) => vars.get(id));
+        keyboard.show();
+        typedIn(vars.set(335, unsent));
+        frame();
+        compose("book");
+        assert.equal(line(), "book");
+        opens(vars);
+        frame();
+        const [text, before] = [line(), texts()];
+        word("boot");
+        frame();
+        assert.deepEqual(texts(), before);
+        word("boots"); // what follows is for the line that is open now
+        commit();
+        assert.deepEqual([line(), field()], [`${text}s`, `${text}s`]);
+    }));
+}
+
+test("a word typed for another line isn't corrected in a custom interface's search, or in the chat after one", () => phoneChat(({ keyboard, vars, search, compose, word, commit, frame, field, line }) => {
+    keyboard.show();
+    compose("book");
+    search.text = "ok";
+    frame();
+    word("boot");
+    commit();
+    assert.deepEqual([search.text, field(), line()], ["ok", "ok", "book"]);
+
+    vars.set(335, "ok");
+    compose("book");
+    assert.equal(search.text, "okbook");
+    search.text = undefined;
+    frame();
+    word("boot");
+    commit();
+    assert.deepEqual([line(), field()], ["ok", "ok"]);
+}));
+
+test("a word that was sent, or whose line was emptied, isn't corrected in the next text", () => phoneChat(({ keyboard, vars, sent, compose, word, commit, enter, frame, field, line }) => {
+    keyboard.show();
+    compose("book");
+    enter();
+    frame();
+    vars.set(335, "ok");
+    word("boot");
+    commit();
+    assert.deepEqual([sent, line(), field()], [["book"], "ok", "ok"]);
+
+    for (const wait of [frame, () => {}]) {
+        vars.set(335, "");
+        frame();
+        compose("book");
+        vars.set(335, "");
+        wait();
+        vars.set(335, "book");
+        word("boot");
+        commit();
+        assert.deepEqual([line(), field()], ["book", "book"]);
+    }
+}));
+
+test("a word that goes on in the chat after its prompt closed is one word", () => phoneChat(({ keyboard, vars, compose, word, commit, frame, field, line }) => {
+    keyboard.show();
+    vars.set(5, 2).set(216, 12);
+    frame();
+    compose("boo");
     vars.set(5, 0);
     frame();
-    change("rob"); // autocorrect
+    word("book");
+    frame();
+    assert.equal(line(), "k");
+    word("look"); // the b went to the prompt
+    frame();
+    assert.equal(line(), "k");
+    word("loot");
     commit();
-    assert.deepEqual([line(), field()], ["hello ", "hello "]);
+    assert.deepEqual([line(), field()], ["t", "t"]);
+}));
+
+test("a word changed while a prompt was open isn't corrected in the chat, which still has it as it was", () => phoneChat(({ keyboard, vars, compose, word, commit, frame, field, line }) => {
+    keyboard.show();
+    compose("hel");
+    vars.set(5, 2).set(216, 12);
+    frame();
+    word("he");
+    frame();
+    vars.set(5, 0);
+    frame();
+    word("ha");
+    commit();
+    assert.deepEqual([line(), field()], ["hel", "hel"]);
+}));
+
+test("the caret isn't put into another line's text because that ends alike", () => phoneChat(({ keyboard, vars, type, frame, field }) => {
+    keyboard.show();
+    const input = document.querySelector("input")!;
+    vars.set(335, "ok").set(5, 2).set(216, 12);
+    frame();
+    type("book");
+    input.setSelectionRange(2, 2); // bo|ok
+    vars.set(5, 0);
+    frame();
+    assert.deepEqual([field(), input.selectionStart], ["ok", 2]);
+}));
+
+test("a Backspace after the prompt that refused the last letter closed is for the chat", () => phoneChat(({ keyboard, vars, compose, word, commit, frame, field, line }) => {
+    vars.set(335, "gz").set(5, 7).set(216, 10);
+    keyboard.show();
+    compose("ho");
+    word("h"); // the amount never had the letters
+    frame();
+    vars.set(5, 0);
+    frame();
+    assert.equal(line(), "gz");
+    word("");
+    commit();
+    assert.deepEqual([line(), field()], ["g", "g"]);
+}));
+
+test("a search that opens with the unsent message's text is corrected as itself, not as the word typed there", () => phoneChat(({ keyboard, vars, edit, compose, word, commit, field, line }) => {
+    vars.set(335, "ok").set(11, 1).set(417, "ok");
+    keyboard.show("ok");
+    edit("oh");
+    assert.deepEqual([line(), field(), vars.get(335)], ["oh", "oh", "ok"]);
+
+    vars.set(11, 0).set(335, "");
+    keyboard.show("");
+    compose("ok");
+    vars.set(11, 1).set(417, "ok");
+    keyboard.show("ok");
+    word("oh");
+    commit();
+    assert.deepEqual([line(), field(), vars.get(335)], ["ok", "ok", "ok"]);
+
+    // The same box told twice before a key has shown which it is.
+    compose("hi");
+    vars.set(11, 0).set(190, 1).set(363, "");
+    for (let i = 0; i < 2; i++) keyboard.show("");
+    word("hip");
+    commit();
+    assert.deepEqual([line(), field()], ["p", "p"]);
 }));
 
 test("a prompt that opens in the middle of a word gets only the rest of it", () => phoneChat(({ keyboard, vars, compose, word, commit, field, line }) => {

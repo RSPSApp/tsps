@@ -352,6 +352,19 @@ test("a full inventory: the leaf goes to the ground (Wiki), and the box still sh
   assert.match(h.shown(f)?.text ?? "", /You pull a smooth leaf off the bush\./);
 });
 
+test("each of Fox's lines has the head of the multinpc, 13400, and his name, in every talk the recordings have", async (t) => {
+  const lines = [];
+  for (const [stageAt, items] of [[4, []], [5, [[I.MAKESHIFT_POULTICE, 1]]], [9, [[I.TRIMMED_FUR, 1]]]]) {
+    const f = actor(t, { tile: TILE.FOX, stage: stageAt, items, attributes: { "at-first-light:stage-version": 1 } });
+    const fox = npcAt(f, NPC.FOX_MULTI, [1623, 2982, 0]);
+    clear(f);
+    const own = (await play(f, () => h.talk(f, fox))).filter((line) => line.startsWith("Guild Hunter Fox: "));
+    assert.deepEqual(heads(f), own.map(() => NPC.FOX_MULTI), `stage ${stageAt}`);
+    lines.push(...own);
+  }
+  assert.equal(lines.length, 19, "as many as in each of the three public recordings");
+});
+
 // --- Wolf after the poultice ------------------------------------------------------------------
 
 test("t859-861: the first Wolf talk after the poultice is the single captured line and sets afl_wolf_dialogue; then 'How's the Fox situation?'", async (t) => {

@@ -128,6 +128,7 @@ run it with real packets, map and plugins.
   grave, at Death's Office or on the ground. Ours, no public recording.
 - **fixed** The completion scroll drew the fur at zoom 1 with the unlock on one line, and played jingle 238.
 - **fixed** Atza's line about her chores played `tol_homonculus_crying` (3424), the sound of a stamina potion running out.
+- **fixed** Fox's lines had the head of 12932; all 19 in each public recording have the multinpc's, 13400.
 - **open** Between the bed's repair and the end of the quest, Atza may have nothing to say: neither of the Wiki's two
   conditions holds once the fur is used up.
 - **open** Without catspeak, Kiko's "Do you mind? I'm trying to sleep here." (the bed before the mouse) and

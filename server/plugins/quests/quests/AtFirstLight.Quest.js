@@ -76,9 +76,12 @@ module.exports = function registerAtFirstLightQuest(api) {
   const KIKO_NPC_ID = NpcIdentifiers.GUILD_HUNTER_KIKO; // 12934
   const ATZA_NPC_ID = NpcIdentifiers.ATZA; // 12933
   const FOX_NPC_ID = NpcIdentifiers.GUILD_HUNTER_FOX; // 12932, the injured Fox
+  /** afl_hunter_fox_multi, the spawn that shows as 12932: the head live sends with each of his lines. */
+  const FOX_MULTI_NPC_ID = 13400;
   const APATURA_NPC_NAME = "Guildmaster Apatura";
   const ATZA_NPC_NAME = "Atza";
   const KIKO_NPC_NAME = "Guild Hunter Kiko";
+  const FOX_NPC_NAME = "Guild Hunter Fox";
   const VERITY_NPC_NAME = "Guild Scribe Verity";
   const WOLF_NPC_NAME = "Guild Hunter Wolf (Master)";
 
@@ -471,6 +474,10 @@ module.exports = function registerAtFirstLightQuest(api) {
       if (stage >= STAGE_FOX_FOUND && WOLF_FOX_FOUND_LINES.has(text)) event.before = () => setSub(player, "wolfDialogue", 1);
     }
     if (npcId === FOX_NPC_ID) {
+      if (event.step?.speaker === FOX_NPC_NAME) {
+        event.speakerId = FOX_MULTI_NPC_ID;
+        event.speakerName ??= FOX_NPC_NAME;
+      }
       if (stage === STAGE_PYRE_FOXES) at(FOX_TRAPS_LINE, () => advance(player, STAGE_FOX_FOUND));
       if (stage === STAGE_POULTICE) at(FOX_SAMPLE_LINE, () => advance(player, STAGE_SAMPLE));
     }

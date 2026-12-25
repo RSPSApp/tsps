@@ -58,6 +58,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
+  const { holdSceneClicks } = require("../QuestScenes");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { buildLines } = require("../fairytaleii/Journal.FairytaleIICureAQueen");
   const talks = require("../fairytaleii/Talk.FairytaleIICureAQueen")(api);
@@ -167,6 +168,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   const QUEEN_BED_OBJECT_ID = 16316; // fairy_queen_sleeping_multi2 (2415)
   const RIGHT_SHELF = { x: 2389, y: 4470 }; // the potion shelf a lost certificate's copy hides in
   const NUFFS_ROOM = { minX: 2384, maxX: 2389, minY: 4470, maxY: 4474, levels: [0] };
+  const GROTTO_WAY = { minX: 2391, maxX: 2392, minY: 4465, maxY: 4466, levels: [0] }; // two deep, for a runner
   const ROOM_PAN_ATTRIBUTE = "quest.fairytale-ii-cure-a-queen:nuff-room-pan";
 
   const START_HOOK = "quest:fairytale-ii-cure-a-queen:start";
@@ -825,11 +827,16 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   // ==========================================================================
 
   function startRoomPan({ player }) {
-    if (quest.getStage(player) !== STAGE_INVESTIGATING || roomPanSeen(player) || Scenes.isPanning(player)) return;
+    if (quest.getStage(player) !== STAGE_INVESTIGATING || roomPanSeen(player)) return;
     Scenes.startRoomPan(player, () => {
       player.setAttribute(ROOM_PAN_ATTRIBUTE, true);
       advance(player, STAGE_GROTTO_SEEN);
     });
+  }
+
+  /** The way up to the grotto: before the wreckage has been seen, the player is walked in from here (31ae2e18 t9714). */
+  function walkIntoGrotto({ player }) {
+    if (quest.getStage(player) === STAGE_INVESTIGATING && !roomPanSeen(player)) Scenes.walkIn(player);
   }
 
   /** Take on the broken frame (317-318): the certificate and its box, 2327 to 2. */
@@ -1327,7 +1334,9 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
       STAR_PLANE_ZONE.levels[0],
     ),
   ]));
+  api.onZoneEnter(GROTTO_WAY, walkIntoGrotto);
   api.onZoneEnter(NUFFS_ROOM, startRoomPan);
+  holdSceneClicks(api, Scenes.isHeld);
   api.onZoneEnter(GORAK_PLANE_ZONE, handleGorakPlaneZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

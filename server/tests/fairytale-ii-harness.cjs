@@ -126,7 +126,13 @@ function heldScene(test, name, scene) {
       h.ticks(f, scene.ticks);
       assert.equal(blocked(f), true, `${how}: held before`);
       out(f);
-      h.ticks(f, 25);
+      h.tick(f);
+      if (how.includes("teleport")) {
+        assert.equal(f.player.isTeleportingReturn(), true);
+        assert.equal(varbit(f, BUSY), 1, how);
+        assert.deepEqual(of(f, BUSY).filter(([, value]) => !value), [], how);
+      }
+      h.ticks(f, 24);
       if (how !== "logged out") assert.equal(blocked(f), false, `${how}: free`);
       assert.equal(varbit(f, BUSY), 0, `${how}: not busy`);
       if (scene.camera && how !== "logged out") assert.ok(f.sent.some(([, kind]) => kind === "sendCameraReset"), `${how}: the camera is back`);
@@ -195,6 +201,28 @@ const WINDOWS = {
   "a text prompt": [(f) => { f.player.setEnteredSyntaxAction({ execute() {} }); f.player.getPacketSender().sendEnterInputPrompt("Who?"); }, (f) => f.player.getPacketSender().hasInputPrompt()],
 };
 
+function busyWindows(test, name, open) {
+  test(name + ": a bank, busy modal or teleport keeps busy without an intervening clear", async (t) => {
+    for (const [how, replace] of Object.entries({
+      bank: WINDOWS["the bank"][0],
+      equipment: (f) => f.player.getPacketSender().setBusyModal(true).sendSubInterface(MAIN_MODAL, 84, 0),
+      spell: LEFT["in a teleport"], tablet: LEFT["in a tablet's teleport"],
+    })) {
+      const f = await open(t);
+      assert.equal(varbit(f, BUSY), 1);
+      f.varbits.length = 0;
+      replace(f);
+      h.tick(f);
+      if (how === "bank" || how === "equipment") {
+        h.ticks(f, 30);
+        assert.ok(f.player.getPacketSender().isSubInterfaceOpen(how === "bank" ? 12 : 84));
+      } else assert.equal(f.player.isTeleportingReturn(), true);
+      assert.equal(varbit(f, BUSY), 1, how);
+      assert.deepEqual(of(f, BUSY).filter(([, value]) => !value), [], how);
+    }
+  });
+}
+
 async function answerPrompt(f, kind, ...more) {
   const sender = f.player.getPacketSender(), answers = [];
   const action = { execute: (value) => answers.push(value) };
@@ -213,7 +241,7 @@ async function answerPrompt(f, kind, ...more) {
 }
 
 module.exports = {
-  answerPrompt,
+  busyWindows, answerPrompt,
   h, PLACES, HOME, ATTR, CERTIFICATE, DONE, BUSY, FADE, FADE_GROUP, LEFT, OTHERS, WINDOWS, setup, watchHooks, enter, npc, talkTo, bringUp, until, ticksUntil,
   id, count, varbit, of, at, blocked, walk, faded, texts, slotOf, use, rolled, setLevel: level_, heldScene,
 };

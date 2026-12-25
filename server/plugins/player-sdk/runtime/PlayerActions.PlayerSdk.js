@@ -634,8 +634,8 @@ class PlayerActions {
   }
 
   /** Click through what is only said (no choice to make) and return the question that follows, or null when none is asked. */
-  async _throughStatements() {
-    for (let i = 0; i < 10; i++) {
+  async _throughStatements(ticks = 10) {
+    for (let i = 0; i < Math.min(10, ticks); i++) {
       const dialog = this.sdk.client.read.getDialog();
       if (!dialog || dialog.kind === "options") return dialog ?? null;
       this.sdk.client.write.continueDialog();
@@ -813,63 +813,73 @@ class PlayerActions {
       const now = this.sdk.client.read.getPlayer();
       return transport.type === SHIPS && now.z > arrive.z && chebyshev(now, arrive) <= TRIP_DECK_REACH;
     };
-    const ride = Math.min(Math.max(1, deadline - this.sdk.client.read.tick()), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
+    // Every wait and click here ends with the walk's own time: one more try is no more of it.
+    const budget = () => Math.max(0, deadline - this.sdk.client.read.tick());
+    const ride = () => Math.min(budget(), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
+    const outOfTime = (clicked) => fail("timeout", `Ran out of time at ${transport.menu}`, { clicked });
+    let last;
     for (let click = 0; click < 2; click++) {
+      if (click && !budget()) return outOfTime(last);
       const clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
+      last = clicked;
       // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
       // and a script that means to go answers it (answerWarning).
       const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
       const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks();
-      let ends = this.sdk.client.read.tick() + ride;
-      const left = () => Math.max(1, ends - this.sdk.client.read.tick());
+      let ends = this.sdk.client.read.tick() + ride();
+      const left = () => Math.max(0, ends - this.sdk.client.read.tick());
       if (from.z === arrive.z && chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {
         let dropped = false; // a click that did nothing is made once more; a second one is the way's answer
         for (let tries = 1; tries < HOP_TRIES; tries++) {
           const idle = await this._idleAt(from, over, left());
-          if (!idle || (idle === "still" && dropped)) break;
+          if (!idle || (idle === "still" && dropped) || !budget()) break;
           dropped = idle === "still";
           this.sdk.client.actions.clickTransport(transport);
-          ends = this.sdk.client.read.tick() + ride;
+          ends = this.sdk.client.read.tick() + ride();
         }
       }
       await this._waitUntil(over, left());
       if (asks()) {
         if (!this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
-          await this.dismissBlockingUI();
+          await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
           return fail("blocked", `${clicked.name} shows a warning that walkTo leaves to the script (answerWarning)`, { clicked });
         }
+        if (!budget()) return outOfTime(clicked);
         await this.sdk.client.actions.answerWarning(true);
-        await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
+        await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride());
       }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
       const answers = TRIPS_ASKED_FOR.get(transport.menu);
       if (answers) {
         const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
-        await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, Math.max(1, deadline - this.sdk.client.read.tick())));
+        await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, budget()));
         if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: !landed() });
       }
       if (GATES_TALKED_THROUGH.has(transport.id)) {
-        await this._askForTrip([], landed, Math.min(TRIP_TALK_TICKS, Math.max(1, deadline - this.sdk.client.read.tick())));
+        await this._askForTrip([], landed, Math.min(TRIP_TALK_TICKS, budget()));
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
-      const dialog = stopOnQuestion ? await this._throughStatements() : this.sdk.client.read.getDialog();
+      const dialog = stopOnQuestion ? await this._throughStatements(budget()) : this.sdk.client.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
+      if (!budget()) return outOfTime(clicked);
       if (dialog) {
-        await this.dismissBlockingUI();
+        await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
         // "The ship sails to Corsair Cove...": the ship is under way behind its box.
-        if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride);
+        if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride());
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
         if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
+        if (!budget()) return outOfTime(clicked);
       }
       // An opened door leaves the player in front of it: step through.
       if (arrive.z === from.z && chebyshev(arrive, from) <= 1 && !clicked.opensFirst) {
         this.sdk.client.write.walk(arrive.x, arrive.y);
-        await this.sdk.client.actions.waitForSettle(5, arrive);
+        await this.sdk.client.actions.waitForSettle(Math.min(5, budget()), arrive);
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
+      if (!budget()) return outOfTime(clicked);
       if (clicked.opensFirst && await this._pickLock(clicked, deadline) === false) return fail("blocked", `Could not pick the lock of ${clicked.name}`, { clicked });
       if (!clicked.opensFirst) return fail("blocked", `Nothing happened after ${clicked.option} on ${clicked.name}`, { clicked });
     }

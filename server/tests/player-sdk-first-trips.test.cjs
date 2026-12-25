@@ -138,3 +138,22 @@ test("walkTo sails to Corsair Cove with Cabin Boy Colin and leaves the ship over
   assert.equal(result.success, true, JSON.stringify(result).slice(0, 900));
   assert.deepEqual(result.legs.filter((leg) => leg.transport), [{ transport: "Travel Cabin Boy Colin" }, { transport: "Cross Gangplank" }]);
 });
+
+test("a sail that runs out of time ends then, before the ship's box, behind it and on deck", async (t) => {
+  const reasons = new Set();
+  for (let budget = 1; budget <= 14; budget++) {
+    const bot = await scenario(t, { at: [2909, 3226, 0], quests: { "The Corsair Curse": "complete" } });
+    place(bot, t, ...COVE.colin);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+    const { result, why } = await bot.run(async (sdk) => {
+      const start = sdk.client.read.tick();
+      const walked = await sdk.client.actions.walkTo(COVE.shore.x, COVE.shore.y, 3, { timeoutTicks: budget });
+      return { walked, ticks: sdk.client.read.tick() - start };
+    }, { maxTicks: 100 });
+    assert.ok(result, why);
+    assert.equal(result.walked.reason, "timeout", JSON.stringify(result.walked).slice(0, 400));
+    assert.equal(result.ticks, budget, `${budget} ticks to sail in`);
+    reasons.add(result.walked.legs?.at(-1)?.transport ?? "none");
+  }
+  assert.ok(reasons.has("Travel Cabin Boy Colin"), [...reasons].join());
+});

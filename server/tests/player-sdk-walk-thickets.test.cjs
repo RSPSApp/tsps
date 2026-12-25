@@ -22,3 +22,21 @@ for (const [way, from, to] of [["west", EAST, WEST], ["east", WEST, EAST]]) {
     assert.ok(result.ticks <= 50, `${result.ticks} ticks for three thickets`);
   });
 }
+
+// The tries after the first had a waiting time of their own, so a walk with a few ticks left went on past them.
+for (const held of [true, false]) {
+  test(`a walk that runs out of time at a thicket ends then, ${held ? "held where it stands" : "on its way through"}`, async (t) => {
+    for (const budget of [1, 2, 4, 6, 7, 8, 11, 14]) {
+      const bot = await scenario(t, { at: EAST, skills: { agility: 70 }, quests: { Regicide: "complete" } });
+      if (held) bot.player.getMovementQueue().setBlockMovement(true);
+      const { result, why } = await bot.run(async (sdk) => {
+        const start = sdk.client.read.tick();
+        const walked = await sdk.client.actions.walkTo(2265, 3192, 0, { z: 0, timeoutTicks: budget });
+        return { walked, ticks: sdk.client.read.tick() - start };
+      }, { maxTicks: 100 });
+      assert.ok(result, why);
+      assert.equal(result.walked.reason, "timeout", JSON.stringify(result.walked).slice(0, 400));
+      assert.equal(result.ticks, budget, `${budget} ticks to walk in`);
+    }
+  });
+}

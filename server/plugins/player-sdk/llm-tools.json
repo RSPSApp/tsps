@@ -155,8 +155,8 @@
     "section": "Banks and shops"
   },
   "actions_dismissBlockingUI": {
-    "signature": "sdk.client.actions.dismissBlockingUI()",
-    "description": "Close whatever stands in the way: dialogues are clicked through, modals closed.",
+    "signature": "sdk.client.actions.dismissBlockingUI({ timeoutTicks = 10 } = {})",
+    "description": "Close whatever stands in the way: dialogues are clicked through, modals closed, a tick each, for at most `timeoutTicks`.",
     "section": "Getting about"
   },
   "actions_dropItem": {

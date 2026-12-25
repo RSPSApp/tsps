@@ -188,6 +188,47 @@ test("two players' machines run side by side, and one leaving stops neither the 
   assert.equal(e.bit(two, "jig_pos"), 0, "the first player's cart is their own");
 });
 
+test("a cog goes on from the tile west of its pin: at once there, a tick later with the step for a player beside it", async (t) => {
+  const PINS = [["cog_1", I.SMALL_COG, 18722, 5157, 1], ["cog_2", I.MEDIUM_COG, 3429, 5157, 2], ["cog_3", I.LARGE_COG, 18721, 5156, 3]];
+  for (const [cog, item, pin, y, value] of PINS) {
+    // Standing there (a1475de8 t1047), beside it (a1475de8 t857-858, t1027-1028, f0b763e5 t1107-1108, t1262-1263) and from across the floor.
+    for (const [from, wait] of [[[1958, y], 1], [[1959, y === 5157 ? 5158 : 5155], 2], [[1951, 5158], null]]) {
+      const f = await e.below(t, { items: [[item]] });
+      e.stand(f, ...from);
+      const clicked = f.clock;
+      await e.use(f, item, pin, 1959, y);
+      const put = e.until(f, `${cog}=${value}`, 10);
+      if (wait) assert.equal(put - clicked, wait, `${cog} from ${from}`);
+      assert.equal(e.where(f), `1958,${y},2`, `${cog} from ${from}`);
+      assert.equal(f.p.getInventory().getAmount(item), 0);
+      assert.ok(e.on(f, put).includes("sound 3178"));
+    }
+  }
+});
+
+test("a player carried off between the click and the cog keeps the cog; of two in the pack the clicked one goes", async (t) => {
+  for (const exit of ["death", "teleport", "being moved", "a forced move"]) {
+    const f = await e.below(t, { items: [[I.SMALL_COG]] });
+    e.stand(f, 1959, 5158);
+    await e.use(f, I.SMALL_COG, 18722, 1959, 5157);
+    e.tick(f);
+    await EXITS[exit](f);
+    e.tick(f, 3);
+    assert.equal(e.bit(f, "cog_1"), 0, exit);
+  }
+  // With the clicked one gone by then, neither.
+  for (const gone of [false, true]) {
+    const f = await e.below(t, { items: [[I.SMALL_COG], [I.SMALL_COG]] });
+    e.stand(f, 1959, 5158);
+    await e.useSlot(f, 1, 18722, 1959, 5157);
+    e.tick(f);
+    if (gone) f.p.getInventory().deleteAtSlot(1, 1);
+    e.tick(f);
+    assert.deepEqual([0, 1].map((slot) => f.p.getInventory().getItems()[slot]?.getId() === I.SMALL_COG), [true, false]);
+    assert.equal(e.bit(f, "cog_1"), gone ? 0 : 1);
+  }
+});
+
 const { HAT, magic, seated } = e;
 
 test("the extractor: each tick of its scene, the player busy from the second to the last (t1349-1360)", async (t) => {

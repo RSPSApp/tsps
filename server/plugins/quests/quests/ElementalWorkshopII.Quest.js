@@ -105,6 +105,8 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     [3429, VARBIT.COG_2], [18664, VARBIT.COG_2], // low pin: the medium cog's
     [18721, VARBIT.COG_3], [18666, VARBIT.COG_3], // left pin: the large cog's
   ]);
+  /** The tile west of each cog's pin, where live has it put on from. */
+  const PIN_TILES = { [VARBIT.COG_1]: [1958, 5157, 2], [VARBIT.COG_2]: [1958, 5157, 2], [VARBIT.COG_3]: [1958, 5156, 2] };
   /** The cog locs a placed cog shows as (Take): low/left/high x small/medium/large, with and without spin. */
   const COG_LOCS = new Map();
   for (const [base, varbit] of [[18667, VARBIT.COG_2], [18670, VARBIT.COG_3], [18673, VARBIT.COG_1], [18676, VARBIT.COG_2], [18679, VARBIT.COG_3], [18682, VARBIT.COG_1]]) {
@@ -480,6 +482,14 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     animate(player, ANIM.lever);
     if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(ANIM.leverLoc));
     sound(player, SOUND.lever, 10);
+  }
+
+  /** Takes the item out of the slot it was used from, and no other: false once that slot no longer holds it. */
+  function takeUsed(player, itemId, slot) {
+    const items = player.getInventory();
+    if (items.getItems()[slot]?.getId() !== itemId) return false;
+    items.deleteAtSlot(slot, 1);
+    return true;
   }
 
   // ==========================================================================
@@ -1159,13 +1169,31 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   const COG_LINES = { [I.SMALL_COG]: "small", [I.MEDIUM_COG]: "medium", [I.LARGE_COG]: "large" };
 
-  function placeCog(player, pinVarbit, itemId) {
+  /**
+   * A cog goes on from the tile west of its pin: at once for a player who stands there (rsprox.com a1475de8 t1047, f0b763e5
+   * t1073-1074), and a tick later for one beside it, who steps
+   * onto it as they do (a1475de8 t857-858, t1027-1028, f0b763e5 t1107-1108).
+   */
+  function placeCog(player, pinVarbit, itemId, itemSlot) {
     if (machineValue(player, VARBIT.AIR_STATE)) {
       messageBox(player, line("into-the-workshop-trying-to-remove-a-cog-while-the-fan-is-on"));
       return;
     }
     if (machineValue(player, pinVarbit)) return;
-    player.getInventory().deleteNumber(itemId, 1);
+    const at = player.getLocation(), beside = tile(player, PIN_TILES[pinVarbit]);
+    if (at.equals(beside)) return void putCog(player, pinVarbit, itemId, itemSlot);
+    hold(player, [[1, () => putCog(player, pinVarbit, itemId, itemSlot)]], {
+      busyAfter: 1,
+      then() {
+        const queue = player.getMovementQueue();
+        if (at.getX() !== beside.getX() && at.getY() !== beside.getY()) queue.addSteps(new Location(beside.getX(), at.getY(), at.getZ()));
+        queue.addSteps(beside);
+      },
+    });
+  }
+
+  function putCog(player, pinVarbit, itemId, itemSlot) {
+    if (!takeUsed(player, itemId, itemSlot)) return;
     setMachine(player, pinVarbit, COG_ITEMS.indexOf(itemId));
     sound(player, SOUND.placeCog);
     itemBox(player, itemId, line(`into-the-workshop-placing-cogs-on-the-shafts-${COG_LINES[itemId]}`));
@@ -1667,7 +1695,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       return;
     }
     if (PIPING_IDS.has(objectId) && itemId === PIPE) return void (event.handled = true, repairPiping(player));
-    if (PINS.has(objectId) && COG_LINES[itemId]) return void (event.handled = true, placeCog(player, PINS.get(objectId), itemId));
+    if (PINS.has(objectId) && COG_LINES[itemId]) return void (event.handled = true, placeCog(player, PINS.get(objectId), itemId, itemSlot));
     if (EXTRACTOR_GUN_IDS.has(objectId) && itemId === PRIMED_BAR) return void (event.handled = true, placePrimedBar(player));
   }
 
@@ -1694,9 +1722,19 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     action(player);
   }
 
-  /** The cart's route assist: the pins and the crane sit in blocking scenery (no walkable tile of their own). */
+  /** A pin is worked from beside the tile west of it, or from that tile. */
+  function routeToPin(event) {
+    const pin = scene(event.player) && PINS.get(event.objectId);
+    if (!pin) return;
+    const at = event.player.getLocation(), beside = tile(event.player, PIN_TILES[pin]);
+    const near = at.getZ() === beside.getZ() && Math.max(Math.abs(at.getX() - beside.getX()), Math.abs(at.getY() - beside.getY())) <= 1;
+    const to = near ? at : beside;
+    event.destination = { x: to.getX(), y: to.getY(), z: to.getZ() };
+  }
+
+  /** The crane and the piping sit in blocking scenery (no walkable tile of their own). */
   function routeAdjacentObjectUse(event) {
-    if (!PINS.has(event.objectId) && !CRANE_IDS.has(event.objectId) && !PIPING_IDS.has(event.objectId)) return;
+    if (!CRANE_IDS.has(event.objectId) && !PIPING_IDS.has(event.objectId)) return;
     const at = event.player.getLocation();
     const object = event.object?.getLocation?.();
     const size = Math.max(event.object?.getDefinition?.()?.getSizeX?.() ?? 1, event.object?.getDefinition?.()?.getSizeY?.() ?? 1);
@@ -1741,6 +1779,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   api.onCustomEvent("ladders:climb", claimClimb);
   api.onCustomEvent("door:toggle", mindDoorToggle);
   api.onObjectRoute(routeAdjacentObjectUse);
+  api.onObjectRoute(routeToPin);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnNpc(handleItemOnNpc);

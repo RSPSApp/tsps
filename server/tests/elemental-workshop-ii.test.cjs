@@ -392,6 +392,7 @@ test('the wind tunnel: the cogs, the fan dries the bar, and the dry bar comes of
   use(p, I.MEDIUM_COG, 3429, at(p, 1959, 5157, 2));
   close(p);
   use(p, I.LARGE_COG, 18721, at(p, 1959, 5156, 2));
+  ticks(3); // a step to the tile beside that pin, and at rest there
   close(p);
   assert.equal(varbit(p, V.COG_2), 2);
   assert.equal(varbit(p, V.COG_3), 3);

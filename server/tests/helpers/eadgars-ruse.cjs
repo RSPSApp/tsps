@@ -1,6 +1,8 @@
 // Eadgar's Ruse's people, places and packets, for eadgars-ruse-*.test.cjs: real players, NPCs, maps and every plugin.
 const assert = require("node:assert/strict");
 const h = require("../quest-capture-harness.cjs");
+// The ticks run far enough for a star to land: the noticeboard stays in memory and writes no save.
+require("../../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
 
 const IN_MENU = 219;
 /** NPC -> where the player and the NPC stand. */

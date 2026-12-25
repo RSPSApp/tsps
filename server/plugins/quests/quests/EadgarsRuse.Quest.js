@@ -1075,9 +1075,22 @@ module.exports = function registerEadgarsRuseQuest(api) {
     }
   }
 
-  function releaseDrunkParrot(event) {
-    event.player.getInventory().deleteNumber(DRUNK_PARROT, 1);
-    event.player.sendMessage("You release the parrot, and it flies away.");
+  const WITHERS = "The Troll Thistle withers away as soon as it hits the ground.";
+  /** What these say as they are dropped, in place of lying on the ground (Wiki: Drunk parrot, Troll and Dried thistle). */
+  const GONE_WHEN_DROPPED = new Map([
+    [DRUNK_PARROT, "You release the parrot, and it flies away."],
+    [TROLL_THISTLE, WITHERS],
+    [DRIED_THISTLE, WITHERS],
+  ]);
+
+  function dropQuestItem(event) {
+    const { player, itemId, slot } = event;
+    const message = GONE_WHEN_DROPPED.get(itemId);
+    if (!message || event.handled || event.dropToGround === false) return;
+    event.handled = true;
+    event.dropToGround = false;
+    player.getInventory().setItem(slot, new Item(-1, 0)).refreshItems();
+    player.sendMessage(message);
   }
 
   function handleLogin({ player }) {
@@ -1117,6 +1130,6 @@ module.exports = function registerEadgarsRuseQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
-  api.onItemAction("Drunk parrot", { Release: releaseDrunkParrot });
+  api.onItemDropPolicy(dropQuestItem);
   api.onPlayerLogin(handleLogin);
 };

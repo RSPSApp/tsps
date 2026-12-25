@@ -25,6 +25,20 @@ const drop = (f, name) => h.dispatch(f, { type: "inventory_action", slot: f.play
 
 const WORK = ["?Ask general questions.", "Have you any more work for me, to help reclaim the circle?"];
 
+// ---- Dropped
+
+test("a dropped parrot flies away and a dropped thistle withers; the ground thistle and the potion lie there", async (t) => {
+  const WITHERS = "The Troll Thistle withers away as soon as it hits the ground.";
+  for (const [name, words] of [["DRUNK_PARROT", "You release the parrot, and it flies away."], ["TROLL_THISTLE", WITHERS],
+    ["DRIED_THISTLE", WITHERS], ["GROUND_THISTLE", null], ["TROLL_POTION", null]]) {
+    const f = player(t, { stage: 80, at: BY_FIRE, items: ["LOGS", name] });
+    await drop(f, name);
+    assert.deepEqual(pack(f), ["LOGS"], name);
+    assert.equal(dropped(f, name).length, words ? 0 : 1, name);
+    if (words) assert.ok(said(f).includes(words), name);
+  }
+});
+
 // ---- The reward
 
 test("the reward: jingle 152, the goutweed at zoom 400 and its place, and the three recorded lines (t3769)", async (t) => {

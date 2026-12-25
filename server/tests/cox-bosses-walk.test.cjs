@@ -440,7 +440,7 @@ test("Vasa's special takes a raider outside beside the fire too, in any version 
     cox.until(() => room.fire, 60);
     const doorstep = sides(raid, { getLocation: () => room.fire.getLocation(), getSize: () => 2 }).sort((a, b) => b.getDistance(middle) - a.getDistance(middle))[0];
     outside.player.moveTo(doorstep);
-    assert.ok(!joined(raid, middle).has(doorstep.toString()) || doorstep.getDistance(middle) > 9, "outside");
+    assert.ok(!joined(raid, middle).has(doorstep.toString()), "on the fire's far side");
     cox.until(() => room.teleports === 1, 20);
     assert.ok([...room.near, ...room.far].includes(outside.player), `version ${variant} heading ${entry}`);
     cox.Parties.disband(party);

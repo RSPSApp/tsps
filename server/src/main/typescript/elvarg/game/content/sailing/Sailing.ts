@@ -6,7 +6,7 @@ import type { Boat } from "./Boat";
 import { BoatManager } from "./BoatManager";
 import type { BoatDeckArea } from "./BoatDeckArea";
 import type { BoatPlacement, BoatSpec } from "./BoatSpec";
-import { baseParts, type BoatName, type OwnedBoat } from "./SailingState";
+import { baseParts, type BoatName, type GuestHop, type OwnedBoat } from "./SailingState";
 
 /** OSRS lets a player own up to 5 boats (more slots unlock with Sailing level). */
 const MAX_BOATS = 5;
@@ -42,6 +42,15 @@ export type GuestRefusal = "aboard" | "not-aboard" | "not-here" | "full";
 
 /** How far from a dock's landing (a mooring point's own tile) a boat still counts as moored there, in tiles. */
 const MOORED_RANGE = 15;
+/** Where a guest lands on Limbo after hopping worlds off somebody else's boat: the walkable tile south of Junior Jim (ours). */
+const LIMBO_LANDING = { x: 2018, y: 2666, z: 0 };
+/** TSPS is one world; the client's World Switcher numbers its single/unlisted server world 1 (ours). */
+const LIMBO_BOAT_WORLD = 1;
+/** Limbo's island bounds, used to tell a logout on the island (the hop back) from one elsewhere. */
+function onLimbo(location: Location): boolean {
+    return location.getZ() === 0 && location.getX() >= 2008 && location.getX() <= 2036
+        && location.getY() >= 2658 && location.getY() <= 2676;
+}
 
 type SailingEvent = "sailing:boarded" | "sailing:left" | "sailing:guest-boarded" | "sailing:guest-left" | "sailing:boat-sunk";
 
@@ -190,6 +199,16 @@ export class Sailing {
         return (BoatManager.getDeck(instance)?.getPlayers() ?? []).filter((aboard) => aboard !== owner);
     }
 
+    /** A guest who hopped worlds off another player's boat, while they are away from it. */
+    public static guestHop(player: Player): GuestHop | undefined {
+        return player.getSailing().guestHop;
+    }
+
+    /** Forgets the boat a guest hopped away from (they left Limbo another way). */
+    public static clearGuestHop(player: Player): void {
+        player.getSailing().guestHop = undefined;
+    }
+
     /**
      * Why `guest` can't board `owner`'s boat at `dockId`, or null: the boat has to be moored
      * there with its owner aboard (a boat left moored has nobody aboard and takes no guests) and
@@ -217,6 +236,7 @@ export class Sailing {
         const deck = BoatManager.getDeck(instance)!;
         const spec = BoatManager.getSpec(instance)!;
         guest.getSailing().returnPoint = { ...dock.landing };
+        guest.getSailing().guestHop = undefined;
         deck.enter(guest);
         Sailing.moveExpected(guest, new Location(
             instance.deckBaseX + spec.boardingTile.x, instance.deckBaseY + spec.boardingTile.y, 0));
@@ -447,11 +467,23 @@ export class Sailing {
      */
     public static onLogout(player: Player): void {
         Sailing.clearMoored(player);
-        // A guest leaves the deck they were visiting and logs out ashore.
+        const state = player.getSailing();
+        // A guest hopping worlds off somebody else's boat lands on Limbo on the new world
+        // (Wiki: Limbo). TSPS's World Switcher reaches a server as a logout, so that logout is
+        // the hop; the boat's world, owner and entity index are kept for the way back (ours).
         const visited = Sailing.guestBoat(player);
         if (visited) {
+            state.guestHop = {
+                world: LIMBO_BOAT_WORLD,
+                owner: Sailing.ownerOf(visited)?.getUsername() ?? "",
+                boat: visited.entityIndex,
+                landed: false,
+            };
             Sailing.removeGuest(player, visited, "logout");
-            player.setLocation(Sailing.returnLocation(player));
+            player.setLocation(new Location(LIMBO_LANDING.x, LIMBO_LANDING.y, LIMBO_LANDING.z));
+        } else if (state.guestHop && (!state.guestHop.landed || !onLimbo(player.getLocation()))) {
+            // Leaving Limbo another way (or a stale save off the island) ends the boat hop.
+            state.guestHop = undefined;
         }
         // A player visiting a static ship has stepped off their own boat's deck without
         // disposing it; log that boat out too so it cannot leak an instance.
@@ -463,8 +495,52 @@ export class Sailing {
         player.setLocation(Sailing.returnLocation(player));
     }
 
-    /** Puts a player who logged out at sea back aboard their boat. */
+    /**
+     * The hop back to the boat's world: TSPS's one server is that world, so if the boat the
+     * guest left is still at sea with its owner, they stand on its deck again. Otherwise they
+     * stay on Limbo (ours).
+     */
+    private static rejoinGuest(player: Player, hop: GuestHop): boolean {
+        if (!hop.owner) return false;
+        const { World } = require("../../World") as typeof import("../../World");
+        let owner: Player | undefined;
+        const wanted = hop.owner.toLowerCase();
+        for (const candidate of World.getPlayers()) {
+            if (candidate.getUsername?.()?.toLowerCase() === wanted) {
+                owner = candidate;
+                break;
+            }
+        }
+        const instance = owner && Sailing.instanceAboard(owner);
+        const active = instance && Sailing.instances.get(instance);
+        const spec = instance && BoatManager.getSpec(instance);
+        const deck = instance && BoatManager.getDeck(instance);
+        if (!instance || instance.entityIndex !== hop.boat || !active || !spec || !deck
+            || deck.getPlayers().includes(player)) return false;
+        deck.enter(player);
+        Sailing.moveExpected(player, new Location(
+            instance.deckBaseX + spec.boardingTile.x, instance.deckBaseY + spec.boardingTile.y, 0));
+        emit("sailing:guest-boarded", { player, boat: instance, owner: active.player, owned: active.owned });
+        player.getSailing().guestHop = undefined;
+        return true;
+    }
+
+    /** Puts a player who logged out at sea back aboard their boat, or a hopped guest back on Limbo or the boat. */
     public static onLogin(player: Player): void {
+        const state = player.getSailing();
+        const hop = state.guestHop;
+        if (hop) {
+            if (!hop.landed) {
+                player.setLocation(new Location(LIMBO_LANDING.x, LIMBO_LANDING.y, LIMBO_LANDING.z));
+                hop.landed = true;
+                return;
+            }
+            if (!onLimbo(player.getLocation())) {
+                state.guestHop = undefined;
+            } else if (Sailing.rejoinGuest(player, hop)) {
+                return;
+            }
+        }
         const boat = Sailing.activeBoat(player);
         if (boat?.location.kind === "at_sea") {
             const { fineX, fineY, level, angle, dock } = boat.location;
@@ -512,6 +588,7 @@ export class Sailing {
         // Boarding any boat takes the one left at a dock out of the world (rsprox: the Skiff's
         // world entity is deleted on the tick its owner chooses the Sloop to board).
         Sailing.clearMoored(player);
+        player.getSailing().guestHop = undefined;
         Sailing.instances.set(instance, { player, owned: boat });
         player.getSailing().activeBoatSlot = boat.slot;
         boat.location = Sailing.atSea(instance, dockId);

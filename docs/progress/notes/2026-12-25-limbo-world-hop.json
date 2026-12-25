@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-25, branch coverage/wiki-18-king-worm-molch-island-scene-20261225: a guest on another player's boat who logs out (TSPS's world hop, the World Switcher reaching a server as a logout) now lands on Limbo (2018,2666, the walkable tile south of Junior Jim; ours, no recording gives the landing tile), and hopping back returns them to the same boat's deck while its owner is still aboard at sea (Wiki: Limbo, revision 15212072). Junior Jim again offers \"I want to get back on the boat.\", naming the boat's world (rsprox 229/00699 tick 209; TSPS is one world, numbered 1; ours), and Yes opens the client's World Switcher in the logout tab (packet order ours). Taking Jim's trip to The Pandemonium ends the hop. Verified by server/tests/limbo-junior-jim.test.cjs and server/tests/sailing.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/ferries/Limbo.Ferries.js",
+    "server/tests/limbo-junior-jim.test.cjs"
+  ]
+}

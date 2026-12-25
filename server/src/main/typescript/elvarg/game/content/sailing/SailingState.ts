@@ -21,6 +21,21 @@ export type BoatLocation =
     /** Lost after a teleport, Escape or death at sea; a shipwright must recover it. */
     | { kind: "sunk" };
 
+/**
+ * A guest hopping worlds off somebody else's boat: the world its boat was on, which boat it
+ * was (owner and entity index), and whether they have landed on Limbo yet.
+ */
+export interface GuestHop {
+    /** The world the boat was on. TSPS serves one world, numbered 1 (ours). */
+    world: number;
+    /** The boat owner's username, to find their boat on the hop back. */
+    owner: string;
+    /** The boat's entity index in that world. */
+    boat: number;
+    /** True once the guest has landed on Limbo; a later logout is the hop back. */
+    landed?: boolean;
+}
+
 /** One slot of a boat's cargo hold. */
 export interface CargoSlot {
     id: number;
@@ -92,6 +107,8 @@ export interface SailingState {
     lastMooringPoint?: string | null;
     /** Docks at which this player has actually moored; absent on older saves. */
     mooredDocks?: string[];
+    /** A guest who hopped worlds off another player's boat, until they land on Limbo and hop back. */
+    guestHop?: GuestHop;
 }
 
 export function emptySailingState(): SailingState {
@@ -188,11 +205,18 @@ export function normalizeSailingState(raw: any): SailingState {
     const mooredDocks = Array.isArray(raw.mooredDocks)
         ? [...new Set<string>(raw.mooredDocks.filter((id: unknown): id is string => typeof id === "string" && id.length > 0))]
         : [];
+    const hop = raw.guestHop;
+    const guestHop: GuestHop | undefined = hop && Number.isInteger(hop.world) && hop.world > 0
+        && typeof hop.owner === "string" && hop.owner.length > 0
+        && Number.isInteger(hop.boat) && hop.boat >= 0
+        ? { world: hop.world, owner: hop.owner, boat: hop.boat, ...(hop.landed === true && { landed: true }) }
+        : undefined;
     return {
         boats, activeBoatSlot: active, returnPoint, tools,
         ...(missingToolParts.length > 0 && { missingToolParts }),
         lastDock: dockId(raw.lastDock), lastStandardDock: dockId(raw.lastStandardDock),
         ...(typeof raw.lastMooringPoint === "string" && { lastMooringPoint: raw.lastMooringPoint }),
         ...(mooredDocks.length > 0 && { mooredDocks }),
+        ...(guestHop && { guestHop }),
     };
 }

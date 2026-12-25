@@ -292,7 +292,7 @@ From rsprox captures 697 and 698 (the Sailing beta, where Board asked "What kind
   - "The player is not on their own boat, so you cannot join them.", "There's no space for you on that boat." and "That player does not have a boat for you to board right now." as a message box (229), each also a game message (type 115).
 - Success: the fade (174 on 164:1, minimap state 2) on the reply's tick, and the boat's varps, camera target and world entity on the next. No game message.
 - 698 opens with "You find yourself back on shore." (type 0) at login, after a session on another player's boat.
-- 698 ends with the guest hopping worlds, which is what sends a player to Limbo (Wiki).
+- 698 ends with the guest hopping worlds, which is what sends a player to Limbo (Wiki). TSPS's guest logout lands on Limbo and logs the hop back to the boat (docs/sailing.md).
 
 ## Recovery (every shipwright)
 

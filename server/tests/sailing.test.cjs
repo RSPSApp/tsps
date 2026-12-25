@@ -1094,9 +1094,15 @@ test("a guest who teleports or logs out leaves the boat without sinking it", () 
       Sailing.onLogout(guest);
       assert.deepEqual(emitted.map(([name, payload]) => [name, payload.reason]), [["sailing:guest-left", "logout"]]);
     });
-    assert.deepEqual(tileOf(guest), [DOCK.landing.x, DOCK.landing.y, DOCK.landing.z], "saved ashore, not on a deck");
+    assert.deepEqual(tileOf(guest), [2018, 2666, 0], "a guest hopping worlds logs out on Limbo, not on a deck");
+    assert.deepEqual(Sailing.guestHop(guest), { world: 1, owner: "alice", boat: instance.entityIndex, landed: false });
+    assert.equal(guest.getSailing().returnPoint.x, DOCK.landing.x);
     assert.deepEqual(Sailing.guestsOf(instance), []);
     assert.equal(BoatManager.getBoat(instance.entityIndex), instance);
+    // Cleaning up off Limbo forgets the hop; the owner still has their boat.
+    guest.setLocation(new Location(3222, 3218, 0));
+    Sailing.onLogout(guest);
+    assert.equal(Sailing.guestHop(guest), undefined);
   } finally {
     Sailing.onLogout(owner);
   }

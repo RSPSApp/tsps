@@ -149,6 +149,8 @@ module.exports = function registerTheGolemQuest(api) {
   // The letter (3479,3092) and the strange implement (2713,4913) are world spawns (ground-items.json).
   const UZER_RUINS_ZONE = { minX: 2706, maxX: 2738, minY: 4881, maxY: 4918, levels: [0] };
   const COMPLETED_SCROLL_GROUP = 153;
+  const COMPLETION_JINGLE_ID = 152; // "quest complete 1"
+  const SCROLL_ITEM_ZOOM = 400;
 
   /**
    * The chat heads of the page's recorded lines, by who speaks: rsprox.com 2f3fc822b4a345fd88cc7589a334cd2e,
@@ -1234,8 +1236,11 @@ module.exports = function registerTheGolemQuest(api) {
       { skillId: Skill.CRAFTING.getIndex(), amount: 1000, label: "Crafting" },
       { skillId: Skill.THIEVING.getIndex(), amount: 1000, label: "Thieving" },
     ],
+    // Jingle 152 and the statuette at zoom 400 on 78,126, in all four runs (rsprox.com db46b082 tick 1564).
+    completionJingleId: COMPLETION_JINGLE_ID,
     scrollItemId: STATUETTE_ITEM_ID,
-    scrollItemPosition: [78, 126], // tick 1438
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: [78, 126],
     buildJournal,
     onReward: grantReward,
   });

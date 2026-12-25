@@ -126,8 +126,8 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   `db46b082` ticks 1527-1538), or once a talk, box or window that is up by then has closed (1544-1566). The program on the
   shut skull: "You can't see a way to put the instructions in the golem's skull." (1538).
 - **Completion** (1434-1442): the program plays synth sound 1849 and three lines. Continuing the last takes the
-  program and completes: 1 quest point, 1,000 Crafting and 1,000 Thieving XP, the scroll with the statuette
-  at 78,126. Closing the scroll shuts the skull with "The golem's skull shuts automatically."
+  program and completes: 1 quest point, 1,000 Crafting and 1,000 Thieving XP, jingle 152 ("quest complete 1"), the
+  scroll with the statuette at zoom 400 on 78,126 (rsprox.com `db46b082` 1564). The skull shuts as the scroll closes.
 - **Rewards and unlocks** (Wiki): the carpet between Shantay Pass and Uzer opens with completion
   (`MagicCarpets.plugin.js`; the capture rides it at 1485-1505). The quest is required for Shadow of the
   Storm, the Medium Desert Diary and Recipe for Disaster.

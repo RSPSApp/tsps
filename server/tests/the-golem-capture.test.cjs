@@ -805,16 +805,26 @@ test("t1429-1447: the implement opens the skull, the program completes once, the
   assert.deepEqual(f.said.slice(-3).map((s) => s.text), ["New instructions... Updating program...", "Task complete!", "Thank you. Now my mind is at rest."]);
   assert.equal(stage(f), S.CONVINCE, "not yet: the last line is still open");
   assert.equal(count(f, I.GOLEM_PROGRAM), 1);
+  const sent = { jingles: [], places: [] };
+  const sender = f.player.getPacketSender(), jingle = sender.sendJingle.bind(sender), place = sender.sendInterfacePosition.bind(sender);
+  t.mock.method(sender, "sendJingle", (...args) => { sent.jingles.push(args[0]); return jingle(...args); });
+  t.mock.method(sender, "sendInterfacePosition", (...args) => { sent.places.push(args); return place(...args); });
   await h.continueLine(f);
   h.ticks(f, 3);
   assert.equal(stage(f), S.COMPLETE);
+  assert.deepEqual(sent.jingles, [152], "quest complete 1 (all four runs, rsprox.com db46b082 t1564)");
+  assert.deepEqual(sent.places, [[(153 << 16) | 5, 78, 126]]);
+  const rows = new Map(f.calls.filter((c) => c.name === "sendString").map((c) => [c.args[1], c.args[0]]));
+  assert.equal(rows.get((153 << 16) | 4), "You have completed The Golem!");
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map((child) => rows.get((153 << 16) | child)),
+    ["1 Quest Point", "1,000 Crafting XP", "1,000 Thieving XP", "", "", "", ""]);
   assert.equal(varbit(f, V.STAGE), S.COMPLETE);
   assert.equal(count(f, I.GOLEM_PROGRAM), 0, "the program goes at completion (tick 1438)");
   assert.equal(skills.getExperience(h.core.Skill.CRAFTING) - xp[0], 1000);
   assert.equal(skills.getExperience(h.core.Skill.THIEVING) - xp[1], 1000);
   assert.ok(texts(f).some((text) => /^Congratulations, you've completed a quest: .*The Golem/.test(text)));
   const scroll = f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
-  assert.deepEqual(scroll.map((c) => c.args[1]), [I.STATUETTE]);
+  assert.deepEqual(scroll.map((c) => c.args.slice(1, 3)), [[I.STATUETTE, 400]]);
   assert.equal(varbit(f, V.HEAD), 1, "the skull is still open under the scroll");
   void qp;
   h.ticks(f, 12);

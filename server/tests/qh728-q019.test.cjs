@@ -1,6 +1,6 @@
 // From server/: node --test tests/qh728-q019.test.cjs (no build needed; plugins load from source).
-// QH q019 The Depths of Despair: its handlers against a fake player: the varbits a login sends, the requirements, whose
-// the people it shares with A Kingdom Divided are, the hand-in and the memoir page. The quest itself is played with
+// QH q019 The Depths of Despair: its handlers against a fake player: the varbits a login sends, the requirements, and
+// whose the people it shares with A Kingdom Divided are. The quest itself is played with
 // packets in depths-of-despair-capture.test.cjs.
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
@@ -17,7 +17,6 @@ const N = core.NpcIdentifiers;
 const VARBIT_STAGE = 6027;
 const VARBIT_REWARD = 6028;
 const VARBIT_ARTUR_HOME = 12153;
-const VARBIT_PAGE_ADDED = 7918;
 const QUEST_STAGE_ATTRIBUTE = 'quest.the_depths_of_despair.stage';
 // The native wire (Quest Helper's loadSteps keys) names the next action: 4 enter
 // the caves, 6 descend them, 7 speak to Artur, 8 kill the snake, 9 search the
@@ -172,36 +171,6 @@ function npcAt(x, y, z = 0) {
   return { getLocation: () => new core.Location(x, y, z) };
 }
 
-function questIdOf(player) {
-  return H.quest.getStage(player);
-}
-
-test('Lord hand-in completes on canonical varbit 6027 = 11 and rewards once', () => {
-  const p = makePlayer();
-  H.player = p;
-  H.quest.setStage(p, 8);
-  p.items.set(I.ROYAL_ACCORD_OF_TWILL, 1);
-  p.sends.length = 0;
-
-  const action = { player: p, npcId: N.LORD_KANDUR_HOSIDIUS, stepId: '2AuI1C', handled: false };
-  H.call('npc-dialogue:action', action);
-
-  assert.equal(action.handled, true);
-  assert.equal(questIdOf(p), 9, 'durable stage 9');
-  assert.equal(p.varbits.get(VARBIT_STAGE), 11, 'cache completion threshold is 11');
-  assert.equal(p.varbits.get(VARBIT_REWARD), 1, 'reward flag 6028 is sent');
-  assert.equal(p.items.get(I.ROYAL_ACCORD_OF_TWILL) ?? 0, 0, 'the Accord is taken');
-  assert.equal(p.items.get(I.COINS) ?? 0, 4000);
-  assert.equal(p.items.get(I.LUNCH_BY_THE_LANCALLIUMS) ?? 0, 1);
-  assert.deepEqual(p.xp, [[core.Skill.AGILITY.getIndex(), 1500]]);
-  assert.equal(p.getAttribute(runtime.QUEST_POINTS_ATTRIBUTE), 1);
-
-  H.call('npc-dialogue:action', { player: p, npcId: N.LORD_KANDUR_HOSIDIUS, stepId: '2AuI1C', handled: false });
-  assert.equal(p.items.get(I.COINS) ?? 0, 4000, 'repeat adds no coins');
-  assert.equal(p.items.get(I.LUNCH_BY_THE_LANCALLIUMS) ?? 0, 1, 'repeat adds no page');
-  assert.equal(p.xp.length, 1, 'repeat adds no XP');
-});
-
 test('login replays canonical wire values for every existing durable stage', () => {
   for (let stage = 0; stage <= 9; stage++) {
     const p = makePlayer();
@@ -214,27 +183,19 @@ test('login replays canonical wire values for every existing durable stage', () 
   }
 });
 
-test('requirements gate the start hook and its prose conditions', () => {
-  const p = makePlayer({ levels: new Map([[core.Skill.AGILITY.getIndex(), 18]]), clientOfKourend: false });
-  H.player = p;
-  const start = () => H.call('npc-dialogue:hook', { player: p, npcId: N.LORD_KANDUR_HOSIDIUS, hook: 'quest:the-depths-of-despair:start' });
-
-  start();
-  assert.equal(questIdOf(p), 0, 'missing Client of Kourend cannot start');
-  p.clientOfKourend = true;
-  p.getSkillManager = () => ({ getMaxLevel: () => 17, getCurrentLevel: () => 17, addExperiences: noop });
-  start();
-  assert.equal(questIdOf(p), 0, '17 Agility cannot start');
-  p.getSkillManager = () => ({ getMaxLevel: () => 18, getCurrentLevel: () => 18, addExperiences: (skill, amount) => p.xp.push([skill.getIndex(), amount]) });
-  start();
-  assert.equal(questIdOf(p), 1, '18 Agility plus Client of Kourend starts');
-
+test('the start asks for Client of Kourend and an unboosted 18 Agility, and the hand-in for the Accord', () => {
   const condition = H.hooks.onNpcDialogueCondition.at(-1).fn;
-  assert.equal(condition({ player: p, stepId: 'TrbpPj' }), true);
-  assert.equal(condition({ player: p, stepId: 'Kac5Aj' }), false);
+  const skills = (max, current) => () => ({ getMaxLevel: () => max, getCurrentLevel: () => current });
+  for (const [clientOfKourend, max, current, meets] of [[false, 18, 18, false], [true, 17, 20, false], [true, 18, 1, true]]) {
+    const p = makePlayer({ clientOfKourend });
+    H.player = p;
+    p.getSkillManager = skills(max, current);
+    assert.deepEqual(['TrbpPj', 'Kac5Aj'].map((stepId) => condition({ player: p, stepId })), [meets, !meets]);
+  }
+  const p = makePlayer();
+  assert.deepEqual(['AsCy-M', 'ke_p6B'].map((stepId) => condition({ player: p, stepId })), [false, true]);
   p.items.set(I.ROYAL_ACCORD_OF_TWILL, 1);
-  assert.equal(condition({ player: p, stepId: 'AsCy-M' }), true);
-  assert.equal(condition({ player: p, stepId: 'ke_p6B' }), false);
+  assert.deepEqual(['AsCy-M', 'ke_p6B'].map((stepId) => condition({ player: p, stepId })), [true, false]);
 });
 
 test('shared Hosidius NPCs yield to A Kingdom Divided and use its post-quest variants', () => {
@@ -311,55 +272,4 @@ test('without the public A Kingdom Divided responder, the Lord uses its public s
   p.attrs.set('quest.a_kingdom_divided.stage', 110);
   assert.equal(select({ player: p, npcId: N.LORD_KANDUR_HOSIDIUS, npc: house }), null,
     'Depths ignores another plugin\'s private player attribute when no public responder is registered');
-});
-
-test('completed Lord dialogue uses standard-dialogue and reclaims a lost page only before it is added to the memoirs', () => {
-  const p = makePlayer();
-  H.player = p;
-  H.quest.setStage(p, 9);
-  p.items.set(I.KHAREDSTS_MEMOIRS, 1);
-  const lord = npcAt(1782, 3571, 0);
-  const select = H.hooks.onNpcDialogueVariant.at(-1).fn;
-  const line = { player: p, npcId: N.LORD_KANDUR_HOSIDIUS, npc: lord, text: "I assume you're after that reward I promised you. Here you go." };
-
-  assert.equal(select({ player: p, npcId: N.LORD_KANDUR_HOSIDIUS, npc: lord }),
-    'if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir');
-  H.call('npc-dialogue:line', line);
-  assert.equal(p.items.get(I.LUNCH_BY_THE_LANCALLIUMS) ?? 0, 1, 'the lost page is replaced');
-
-  const use = { player: p, usedItemId: I.LUNCH_BY_THE_LANCALLIUMS, usedWithItemId: I.KHAREDSTS_MEMOIRS, handled: false };
-  H.call('onItemOnItem', use);
-  assert.equal(use.handled, true);
-  assert.equal(p.items.get(I.LUNCH_BY_THE_LANCALLIUMS) ?? 0, 0, 'the page is consumed by the memoir');
-  assert.equal(p.varbits.get(VARBIT_PAGE_ADDED), 1);
-  p.varbits.delete(VARBIT_PAGE_ADDED);
-  for (const hook of H.hooks.onPlayerLogin ?? []) hook.fn?.({ player: p });
-  assert.equal(p.varbits.get(VARBIT_PAGE_ADDED), 1, 'the memoir page unlock survives login');
-
-  assert.equal(select({ player: p, npcId: N.LORD_KANDUR_HOSIDIUS, npc: lord }), 'standard-dialogue');
-  H.call('npc-dialogue:line', line);
-  assert.equal(p.items.get(I.LUNCH_BY_THE_LANCALLIUMS) ?? 0, 0, 'a recorded page is not replaced again');
-});
-
-test('lost memoir page recovery waits for inventory space and can be retried', () => {
-  const p = makePlayer();
-  H.player = p;
-  H.quest.setStage(p, 9);
-  p.items.set(I.KHAREDSTS_MEMOIRS, 1);
-  const lord = npcAt(1782, 3571, 0);
-  const line = {
-    player: p,
-    npcId: N.LORD_KANDUR_HOSIDIUS,
-    npc: lord,
-    text: "I assume you're after that reward I promised you. Here you go.",
-  };
-
-  p.setFull();
-  H.call('npc-dialogue:line', line);
-  assert.equal(p.items.get(I.LUNCH_BY_THE_LANCALLIUMS) ?? 0, 0, 'the full bag does not silently lose the page');
-  assert.ok(p.messages.some((message) => message.includes('free inventory slot')));
-
-  p.setFreeSlots(1);
-  H.call('npc-dialogue:line', line);
-  assert.equal(p.items.get(I.LUNCH_BY_THE_LANCALLIUMS), 1, 'the page is available after making room');
 });

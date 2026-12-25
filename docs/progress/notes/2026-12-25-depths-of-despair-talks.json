@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Depths of Despair",
+  "note": "2026-12-25, branch fix/the-depths-of-despair-rsprox-parity: each step of the quest comes with its recorded line: the start with Lord Hosidius's thanks and the start message, then Olivia's, Galana's and Artur's, as on rsprox.com d174517363d44f45a4cc72e23763a6b9 (ticks 1592-2318) and 8d60194028b5415c94bb8c95f77d07ad (ticks 302-1124); and \"Is there anything else I can do for you?\" comes as the reward scroll is closed (ticks 2547 and 1276). Before, the start came with the pick and without its message, and Galana's step a line late. A talk whose player was moved away, teleports, dies or leaves goes no further, and a window, creation menu, prompt (answered at once or not) or other chatbox opened over a talk ends it and stays open (ours, no public recording), and a memoir page or an Accord kept anywhere is not lost. Verified by server/tests/depths-of-despair-capture.test.cjs and server/tests/depths-of-despair-exits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/depthsofdespair/Talk.DepthsOfDespair.js"
+  ]
+}

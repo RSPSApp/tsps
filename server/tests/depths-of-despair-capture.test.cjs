@@ -809,3 +809,174 @@ test("the snake's sounds are the recorded ones (A t2337-2377, B t1142-1173), and
   assert.deepEqual(npcs[SNAKE], { hit: [[793, 0]], attack: [[791, 0]], death: [[792, 0]] });
   assert.ok(require("../plugins/items/dwarfcannon/Data.DwarfCannon").NO_CANNON_NPCS.includes(h.core.NpcDefinition.forId(SNAKE).getName()));
 });
+
+// --- The talks -----------------------------------------------------------------------------------------------
+
+const [LORD, OLIVIA, JARVIS, ELENA, ARTUR_AT_HOME] = [11143, 7901, 7900, 11144, 7925];
+const HOUSE = { [LORD]: [1782, 3571, 0], [OLIVIA]: [1776, 3566, 0], [JARVIS]: [1780, 3566, 1], [ELENA]: [1779, 3567, 2], [ARTUR_AT_HOME]: [1776, 3577, 0], [GALANA]: [1652, 3826, 0] };
+const beside = (id) => { const [x, y, z] = HOUSE[id]; return [x, y - 1, z]; };
+const REWARD = 6028;
+const SCROLL = 153;
+
+/** Plays a talk out, answering its menus with `picks`, and notes the quest's varbit as each box shows. */
+async function talk(f, start, picks = []) {
+  const queue = [...picks], out = [];
+  await start();
+  for (let i = 0; i < 60; i++) {
+    const line = h.shown(f);
+    if (!line) break;
+    out.push([`${line.who}: ${line.text}`, varbit(f, V.STAGE)]);
+    if (line.who !== "menu") await h.continueLine(f);
+    else if (queue.length) await h.choose(f, queue.shift());
+    else break;
+  }
+  return out;
+}
+const talkTo = (f, id) => () => h.talk(f, h.spawn(f, id, HOUSE[id]));
+/** The first line of a talk shown with this value of the varbit. */
+const firstWith = (said, value) => said.find(([, varbitValue]) => varbitValue === value)?.[0];
+
+test("A t1568-1596, B t272-306: the Lord's talk starts the quest with his thanks, not with the pick", async (t) => {
+  const f = actor(t, { tile: beside(LORD), stage: S.UNSTARTED });
+  const said = await talk(f, talkTo(f, LORD), ["Anything I can help you with?", "Yes."]);
+  assert.deepEqual(said, [
+    ["PLAYER: Hello.", 0], ["Lord Kandur Hosidius: Hello there.", 0], ["menu: Who are you?|Anything I can help you with?|Goodbye.", 0],
+    ["PLAYER: Anything I can help you with?", 0],
+    ["Lord Kandur Hosidius: Our family is in dire need of assistance. My eldest son, Artur, has gone missing and we could desperately use some help in finding him.", 0],
+    ["Lord Kandur Hosidius: Would you be willing to assist us? You will be rewarded if you bring him home safe.", 0], ["menu: Yes.|No.", 0],
+    ["PLAYER: I can help. What do you need me to do?", 0],
+    ["Lord Kandur Hosidius: Thank you friend. I suggest you begin your search by talking to my family and servants. One of them might know where Artur has gone.", 1],
+  ]);
+  assert.equal(texts(f).filter((text) => /^You've started a new quest: .*The Depths of Despair/.test(text)).length, 1);
+  assert.equal(h.shown(f), null);
+});
+
+test("the Lord turns away who has not done Client of Kourend or has under 18 Agility, a boost included (Wiki)", async (t) => {
+  for (const [what, prepare] of [
+    ["Client of Kourend", (f) => h.quest("client_of_kourend").setStage(f.player, 1)],
+    ["Agility", (f) => { f.player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 17); f.player.getSkillManager().setCurrentLevel(h.core.Skill.AGILITY, 20, false); }],
+  ]) {
+    const f = actor(t, { tile: beside(LORD), stage: S.UNSTARTED });
+    prepare(f);
+    const said = await talk(f, talkTo(f, LORD), ["Anything I can help you with?"]);
+    assert.equal(said.at(-1)[0], "Lord Kandur Hosidius: Our family is in dire need of assistance. Alas, I do not feel I can trust you enough to involve you in this.", what);
+    assert.equal(stage(f), S.UNSTARTED, what);
+  }
+});
+
+test("A t1608-1657, B t321-377: Olivia's talk moves the quest on as she names the library", async (t) => {
+  const f = actor(t, { tile: beside(OLIVIA), stage: S.STARTED });
+  const said = await talk(f, talkTo(f, OLIVIA));
+  assert.equal(said.length, 15);
+  assert.equal(firstWith(said, 2), "Chef Olivia: He's been spending a lot of time in the Arceuus Library recently, researching the Accord. He mentioned a librarian called Galana. Maybe she can help you.");
+});
+
+test("A t1790-1836, B t485-531: Galana's moves it on as she names the book", async (t) => {
+  layOut(LAYOUT_A);
+  const f = actor(t, { tile: beside(GALANA), stage: S.OLIVIA });
+  const said = await talk(f, talkTo(f, GALANA));
+  assert.equal(said.length, 12);
+  assert.equal(firstWith(said, 3), "Galana: Many have tried and failed. You would likely have no better luck. However, if it interests you, you might wish to read The Envoy to Varlamore, by Deryk Paulson.");
+  assert.equal(said[10][0], "Galana: Try the top floor, central area.");
+});
+
+test("A t2276-2321, B t1078-1127: Artur's moves it on as the player gives in, and then he waits", async (t) => {
+  const f = await descend(t, { stage: S.READ });
+  const artur = chamberNpc(f, ARTUR);
+  const by = (npc) => { const l = npc.getLocation(); return new h.core.Location(l.getX(), l.getY() - 1, 0); };
+  f.player.moveTo(by(artur));
+  h.ticks(f, 2);
+  const said = await talk(f, () => h.talk(f, artur));
+  assert.equal(said.length, 14);
+  assert.equal(said[3][0], `PLAYER: I'm ${f.player.getDisplayName()}. Your father sent me to find you. He's worried about you.`);
+  assert.equal(firstWith(said, 8), "PLAYER: Typical. Fine, I'll kill the snake. Just wait here.");
+  assert.deepEqual((await talk(f, () => h.talk(f, artur))).map(([line]) => line), ["Artur Hosidius: Have you killed that snake yet?", "PLAYER: Not yet.", "Artur Hosidius: The sooner you kill it, the sooner I can head home."]);
+  h.quest(KEY).setStage(f.player, S.SNAKE);
+  assert.equal((await talk(f, () => h.talk(f, artur)))[0][0], "PLAYER: It's dead.");
+  h.quest(KEY).setStage(f.player, S.ACCORD);
+  const told = await talk(f, () => h.talk(f, artur), ["I won't. Now let's get going."]);
+  assert.deepEqual([told[0][0], told.at(-1)[0], stage(f)], ["PLAYER: I've emptied that chest.", "PLAYER: I won't. Now let's get going.", S.ACCORD]);
+});
+
+const HAND_IN = [
+  "PLAYER: Hello.", "Lord Kandur Hosidius: Hello there. Artur is safely back home again. I hear we have you to thank for that.", "PLAYER: All in a days work.",
+  "Lord Kandur Hosidius: He also said that you managed to recover the original copy of the Royal Accord of Twill.",
+];
+
+test("A t2526-2552, B t1253-1278: the Lord takes the Accord, pays, and goes on as the scroll is closed", async (t) => {
+  for (const value of [S.ACCORD, S.HOME]) {
+    const f = actor(t, { tile: beside(LORD), stage: value, items: [[I.ROYAL_ACCORD_OF_TWILL], [I.COINS, 20000]] });
+    const skills = f.player.getSkillManager(), xp = skills.getExperience(h.core.Skill.AGILITY);
+    const said = await talk(f, talkTo(f, LORD));
+    assert.deepEqual(said.map(([line]) => line), [...HAND_IN, "PLAYER: I did. I assume you'll be wanting it.",
+      "Lord Kandur Hosidius: Yes. I'll make sure it's well looked after. Now as for that reward I promised."]);
+    assert.deepEqual([stage(f), varbit(f, V.STAGE), varbit(f, REWARD)], [S.COMPLETE, 11, 1]);
+    assert.deepEqual([I.ROYAL_ACCORD_OF_TWILL, I.COINS, I.LUNCH_BY_THE_LANCALLIUMS].map((id) => count(f, id)), [0, 24000, 1]);
+    assert.equal(skills.getExperience(h.core.Skill.AGILITY) - xp, 1500);
+    assert.equal(f.player.getInterfaceId(), SCROLL);
+    h.ticks(f, 3);
+    assert.equal(h.shown(f), null, "nothing over the scroll");
+    await f.connection.dispatch([{ type: "interface_close" }]);
+    h.tick(f);
+    assert.equal(h.shown(f)?.text, "Is there anything else I can do for you?");
+    await h.continueLine(f);
+    assert.equal(h.shown(f)?.text, "Tell me about yourself.|Tell me about Hosidius.|Tell me about your plans.|Goodbye.");
+    await h.choose(f, "Goodbye.");
+    assert.equal(h.shown(f)?.text, "Goodbye.");
+    assert.deepEqual([I.COINS, I.LUNCH_BY_THE_LANCALLIUMS].map((id) => count(f, id)), [24000, 1], "paid once");
+  }
+});
+
+test("without the Accord he sends the player for it (Wiki); one gone in the middle of the talk is not paid for", async (t) => {
+  const f = actor(t, { tile: beside(LORD), stage: S.ACCORD });
+  assert.deepEqual((await talk(f, talkTo(f, LORD))).map(([line]) => line), [...HAND_IN, "PLAYER: I did. I don't have it with me though.", "Lord Kandur Hosidius: Well go fetch it and bring it here."]);
+  const g = actor(t, { tile: beside(LORD), stage: S.ACCORD, items: [[I.ROYAL_ACCORD_OF_TWILL]] });
+  await h.talk(g, h.spawn(g, LORD, HOUSE[LORD]));
+  while (!h.shown(g).text.startsWith("Yes. I'll make sure")) await h.continueLine(g);
+  g.player.getInventory().deleteNumber(I.ROYAL_ACCORD_OF_TWILL, 1);
+  await h.continueLine(g);
+  assert.deepEqual([stage(g), count(g, I.COINS), count(g, I.LUNCH_BY_THE_LANCALLIUMS), h.shown(g)], [S.ACCORD, 0, 0, null]);
+});
+
+test("closing the scroll after leaving, or with another chat up, brings no talk back", async (t) => {
+  let opensOnClose = null;
+  h.PM.createApi("DepthsOfDespairScroll").onCustomEvent("interface:closed", ({ player }) => {
+    if (player !== opensOnClose) return;
+    opensOnClose = null;
+    player.getPacketSender().afterInterfaceRemoval(() => player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Something else."))));
+  });
+  for (const [what, before, left = null] of [
+    ["moved away", (f) => f.player.moveTo(new h.core.Location(...FAR))],
+    ["another chat opened as it closes", (f) => { opensOnClose = f.player; }, "Something else."],
+  ]) {
+    const f = actor(t, { tile: beside(LORD), stage: S.ACCORD, items: [[I.ROYAL_ACCORD_OF_TWILL]] });
+    await talk(f, talkTo(f, LORD));
+    assert.equal(f.player.getInterfaceId(), SCROLL);
+    before(f);
+    await f.connection.dispatch([{ type: "interface_close" }]);
+    h.ticks(f, 2);
+    assert.equal(h.shown(f)?.text ?? null, left, what);
+  }
+});
+
+test("the family after the chest and after the quest: Artur home, thanks all round, and the lost memoir page", async (t) => {
+  const says = async (id, value, items = []) => {
+    const f = actor(t, { tile: beside(id), stage: value, items });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    return { f, said: (await talk(f, talkTo(f, id))).map(([line]) => line) };
+  };
+  assert.equal((await says(OLIVIA, S.ACCORD)).said[0], "Chef Olivia: Thank you for bringing Artur home safe.");
+  assert.match((await says(JARVIS, S.ACCORD)).said[0], /^Butler Jarvis: Good day .* I thank you for bringing Artur home\.$/);
+  assert.equal((await says(ELENA, S.ACCORD)).said[0], "Elena Hosidius: Thank you for finding our son. You've done this kingdom a great service.");
+  assert.equal((await says(ARTUR_AT_HOME, S.ACCORD)).said.at(-1), "Artur Hosidius: You should talk to my father. He will probably want to reward you.");
+  assert.equal((await says(ARTUR_AT_HOME, S.COMPLETE)).said.at(-1), "menu: Why is the Accord important?|Goodbye.");
+  const PAGE = I.LUNCH_BY_THE_LANCALLIUMS, GIVEN = "Lord Kandur Hosidius: I assume you're after that reward I promised you. Here you go.";
+  const lost = await says(LORD, S.COMPLETE, [[I.KHAREDSTS_MEMOIRS]]);
+  assert.deepEqual([lost.said.includes(GIVEN), count(lost.f, PAGE)], [true, 1]);
+  const full = await says(LORD, S.COMPLETE, [[I.KHAREDSTS_MEMOIRS], ...Array.from({ length: 27 }, () => [I.BUCKET])]);
+  assert.deepEqual([full.said.includes(GIVEN), count(full.f, PAGE)], [true, 0]);
+  assert.ok(texts(full.f).includes("You need a free inventory slot to take the memoir page."));
+  const kept = actor(t, { tile: beside(LORD), stage: S.COMPLETE, items: [[I.KHAREDSTS_MEMOIRS]] });
+  kept.player.getBank(0).add(new h.core.Item(PAGE, 1), false);
+  assert.ok(!(await talk(kept, talkTo(kept, LORD))).some(([line]) => line === GIVEN), "one in the bank is not lost");
+});

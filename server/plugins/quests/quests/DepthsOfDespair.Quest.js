@@ -69,10 +69,13 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     PlayerDialogue,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, openBook, bookPagesFromSpreads } = require("../QuestRuntime");
+  const {
+    registerQuest, refreshQuestList, openBook, bookPagesFromSpreads, startTranscript, loadTranscripts, questStartMessage,
+    afterCompletionScroll,
+  } = require("../QuestRuntime");
+  const createTalks = require("../depthsofdespair/Talk.DepthsOfDespair");
 
   const PAGE = "The Depths of Despair";
-  const START_HOOK = "quest:the-depths-of-despair:start";
   const AKD_KEY = "a_kingdom_divided";
   const AKD_STAGE_COMPLETE = 150;
 
@@ -174,6 +177,20 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const ENVOY_PAGES = bookPagesFromSpreads(require("../data/varlamore-envoy-book.json"));
 
   let quest;
+  /** Everyone's own pages, for the talks the quest's page does not have. */
+  const OWN_PAGES = new Map([
+    ...[...LORD_NPC_IDS].map((id) => [id, "Lord Kandur Hosidius"]),
+    ...[...ELENA_NPC_IDS].map((id) => [id, "Elena Hosidius"]),
+    ...[...ARTUR_NPC_IDS].map((id) => [id, "Artur Hosidius"]),
+    [BUTLER_NPC_ID, "Butler Jarvis"],
+    [OLIVIA_NPC_ID, "Chef Olivia"],
+    [GALANA_NPC_ID, "Galana"],
+  ]);
+  const talks = createTalks(api, {
+    startTranscript,
+    guards: ({ playing, npcId }) => QUEST_SPEAKER_NPC_IDS.has(npcId) && (playing?.page === PAGE || playing?.page === OWN_PAGES.get(npcId)),
+  });
+
   const chamber = createChamber(api, {
     arturId: CHAMBER_ARTUR_NPC_ID,
     snakeId: SAND_SNAKE_NPC_ID,
@@ -188,27 +205,17 @@ module.exports = function registerDepthsOfDespairQuest(api) {
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
-  function bankHasItem(player, itemId) {
-    if (typeof player.getBanks === "function") {
-      const banks = player.getBanks() ?? [];
-      if (banks.some((bank) => bank?.getAmount?.(itemId) > 0)) return true;
-    }
-    return (player.getBank?.()?.getAmount?.(itemId) ?? 0) > 0;
-  }
-
-  const ownsItem = (player, itemId) => held(player, itemId) || bankHasItem(player, itemId);
-
   function pageAddedToMemoir(player) {
     return Number(player.getAttribute(MEMOIR_PAGE_ADDED_ATTRIBUTE)) > 0 ||
       (player.getPacketSender().getVarbit?.(VARBIT_PAGE_ADDED) ?? 0) !== 0;
   }
 
-  /** The lost-page branch only applies before the page is recorded in the memoir. */
+  /** The lost-page branch only applies before the page is recorded in the memoir; a page kept anywhere is not lost. */
   function lostLunchPage(player) {
     return quest.getStage(player) >= STAGE_COMPLETE &&
-      !ownsItem(player, LANCALLIUMS_PAGE_ITEM_ID) &&
-      ownsItem(player, MEMOIRS_ITEM_ID) &&
-      !pageAddedToMemoir(player);
+      !pageAddedToMemoir(player) &&
+      !ownsAnywhere(api, player, LANCALLIUMS_PAGE_ITEM_ID) &&
+      ownsAnywhere(api, player, MEMOIRS_ITEM_ID);
   }
 
   function tileOf(value) {
@@ -277,7 +284,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
         ? "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir"
         : "standard-dialogue";
     }
-    if (stage >= STAGE_ACCORD_LOOTED) return "finishing-up-returning-to-lord-hosidius";
+    if (stage >= STAGE_ACCORD_LOOTED) return HAND_IN_VARIANT;
     return "starting-off-talking-to-lord-hosidius-again";
   }
 
@@ -394,49 +401,59 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
-  function handleStartHook({ player, hook }) {
-    if (hook !== START_HOOK) return;
-    if (quest.getStage(player) !== 0 || !meetsRequirements(player)) return;
-    quest.setStage(player, STAGE_STARTED);
+  /** Talk-to: the quest plays its people's talks itself, for their chatboxes to have an owner. */
+  function handleNpcInteraction(event) {
+    if (event.handled || !QUEST_SPEAKER_NPC_IDS.has(event.npcId)) return;
+    const actions = event.definition?.getActions?.() ?? [];
+    if (String(actions[event.clickType - 1] ?? "").toLowerCase() !== "talk-to") return;
+    const { player, npcId, npc } = event;
+    const variant = selectVariant({ npcId, player, npc });
+    if (!variant) return;
+    const page = loadTranscripts(api)[PAGE].variants[variant] ? PAGE : OWN_PAGES.get(npcId);
+    event.handled = talks.play(player, npcId, page, variant, npc ?? null) === true;
   }
+
+  /**
+   * What moves the quest on: a line as it shows, each on the tick of the Continue before it. The start comes with the Lord's thanks
+   * (A tick 1592, B tick 302), Olivia's step with the library (1649, 366), Galana's with the book's name (1819, 512) and Artur's
+   * with the player's promise (2318, 1124).
+   */
+  const STEPS = [
+    ["Lord Kandur Hosidius", /^Thank you friend\. I suggest you begin your search/, 0, (player) => {
+      if (!meetsRequirements(player)) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, quest.name));
+    }],
+    ["Chef Olivia", /^He's been spending a lot of time in the Arceuus Library recently/, STAGE_STARTED, (player) => quest.setStage(player, STAGE_OLIVIA)],
+    ["Galana", /^Many have tried and failed\./, STAGE_OLIVIA, (player) => quest.setStage(player, STAGE_GALANA)],
+    ["Artur Hosidius", /^Typical\. Fine, I'll kill the snake\./, STAGE_READ_BOOK, (player) => {
+      quest.setStage(player, STAGE_MET_ARTUR);
+      chamber.needSnake(player);
+    }],
+  ];
+  const HAND_IN_VARIANT = "finishing-up-returning-to-lord-hosidius";
+  const HAND_IN_STEP = "2AuI1C"; // Congratulations! Quest complete!
+  const LOST_PAGE_LINE = /^I assume you're after that reward I promised you/;
 
   function handleDialogueLine(event) {
     const { player, npcId } = event;
+    if (!QUEST_SPEAKER_NPC_IDS.has(npcId)) return;
     let text = String(event.text ?? "");
-    if (QUEST_SPEAKER_NPC_IDS.has(npcId) && text.includes("[player name]")) {
+    if (text.includes("[player name]")) {
       text = text.replace(/\[player name\]/gi, String(player.getDisplayName()));
       event.text = text;
     }
-    if (LORD_NPC_IDS.has(npcId) &&
-      text.includes("I assume you're after that reward I promised you") &&
-      lostLunchPage(player)) {
-      const inventory = player.getInventory();
-      if (inventory.getFreeSlots() < 1) {
-        player.sendMessage("You need a free inventory slot to take the memoir page.");
-      } else {
-        inventory.adds(LANCALLIUMS_PAGE_ITEM_ID, 1);
-      }
-    }
-    if (npcId === OLIVIA_NPC_ID) {
-      if (text.includes("He's been spending a lot of time in the Arceuus Library recently") &&
-        quest.getStage(player) === STAGE_STARTED) {
-        quest.setStage(player, STAGE_OLIVIA);
-      }
-      return;
-    }
-    if (npcId === GALANA_NPC_ID) {
-      if (text.includes("It details how the original Accord was lost")) {
-        if (quest.getStage(player) === STAGE_OLIVIA) quest.setStage(player, STAGE_GALANA);
-        return;
-      }
-      event.text = whereTheEnvoyIs(text);
-      return;
-    }
-    if (chamber.isArtur(player, event.npc) && text.startsWith("Typical. Fine, I'll kill the snake")
-      && quest.getStage(player) === STAGE_READ_BOOK) {
-      quest.setStage(player, STAGE_MET_ARTUR);
-      chamber.needSnake(player);
-    }
+    if (npcId === GALANA_NPC_ID) event.text = whereTheEnvoyIs(text);
+    const step = event.playing?.page === PAGE && STEPS.find(([who, line]) => who === OWN_PAGES.get(npcId) && line.test(text));
+    if (step) event.before = () => { if (talks.holds(event) && quest.getStage(player) === step[2]) step[3](player); };
+    if (LORD_NPC_IDS.has(npcId) && LOST_PAGE_LINE.test(text)) event.before = () => { if (talks.holds(event)) giveLostPage(player); };
+  }
+
+  function giveLostPage(player) {
+    if (!lostLunchPage(player)) return;
+    const inventory = player.getInventory();
+    if (inventory.getFreeSlots() < 1) player.sendMessage("You need a free inventory slot to take the memoir page.");
+    else inventory.adds(LANCALLIUMS_PAGE_ITEM_ID, 1);
   }
 
   // ==========================================================================
@@ -471,21 +488,28 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   function handleAction(event) {
-    const { player, stepId } = event;
-    switch (stepId) {
-      case "2AuI1C": // Congratulations! Quest complete!
-        handInAccord(player);
-        event.handled = true;
-        return;
-      default:
-    }
+    if (event.stepId !== HAND_IN_STEP) return;
+    event.handled = true;
+    event.end = true;
+    if (talks.holds(event)) handInAccord(event.player, event.npcId, event.npc);
   }
 
-  function handInAccord(player) {
-    if (!held(player, ROYAL_ACCORD_ITEM_ID)) return;
+  /** The Lord takes the Accord as his promise is continued (A tick 2544, B tick 1274); one gone since gets nothing for it. */
+  function handInAccord(player, npcId, npc) {
+    if (quest.isComplete(player) || quest.getStage(player) < STAGE_ACCORD_LOOTED || !held(player, ROYAL_ACCORD_ITEM_ID)) return;
     player.getInventory().deleteNumber(ROYAL_ACCORD_ITEM_ID, 1);
-    player.getPacketSender().sendVarbit(VARBIT_HOSIDIUS_REWARD, 1);
     quest.complete(player);
+    player.getPacketSender().sendVarbit(VARBIT_HOSIDIUS_REWARD, 1);
+    // "Is there anything else I can do for you?" comes as the scroll is closed (A tick 2547, B tick 1276).
+    const stillHere = talks.waitHere(player);
+    afterCompletionScroll(player, () => {
+      if (stillHere()) talks.play(player, npcId, PAGE, HAND_IN_VARIANT, npc, afterTheReward);
+    });
+  }
+
+  function afterTheReward(steps) {
+    const withAccord = steps.find((step) => step.id === "AsCy-M").steps;
+    return withAccord.slice(withAccord.findIndex((step) => step.id === HAND_IN_STEP) + 1);
   }
 
   function handleObjectInteraction(event) {
@@ -732,9 +756,15 @@ module.exports = function registerDepthsOfDespairQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onNpcInteraction(handleNpcInteraction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", talks.holdLine); // last: it wraps what the line's other handlers set
+  api.onCustomEvent("npc-dialogue:hook", talks.holdChoice);
+  api.onCustomEvent("npc-dialogue:choice", talks.holdChoice);
+  api.onCustomEvent("npc-dialogue:menu", talks.holdMenu);
+  api.onCustomEvent("interface:opened", talks.windowOpened);
+  api.onCustomEvent("player:input", talks.beforeInput);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", claimRopeClimb);
   api.onItemAction(handleItemAction);

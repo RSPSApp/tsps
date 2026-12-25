@@ -162,3 +162,21 @@ test("a waiting Gadderhammer is never the one Aurel sells: a full pack with 3,00
   assert.deepEqual([held(f, I.COINS), held(f, I.GADDERHAMMER), varbit(f, VARBIT.WARHAMMER_GIVEN)], [COINS, 0, 0]);
   assert.ok(said(f).includes(NO_SPACE));
 });
+
+test("the lost Gadderhammer's sale: the coins, his box and thanks, and the floor for a full pack (rsprox.net 3060 t3665-3669)", async (t) => {
+  for (const [coins, full] of [[COINS, false], [COINS + 5, true], [COINS, true]]) {
+    const [config, what, picks] = TALKS["a lost Gadderhammer"];
+    const f = await open(t, [{ ...config, items: () => [[I.COINS, coins]] }, what, picks], full ? fill : null), left = [...picks], lines = [];
+    do lines.push(h.shown(f)?.text); while (await goOn(f, left) && lines.at(-1) !== "A good deal I'm sure!");
+    assert.equal(lines.at(-1), "A good deal I'm sure!");
+    assert.equal(h.shown(f).text, "Aurel sells you Gadderanks' Warhammer.");
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), 193);
+    assert.equal(held(f, I.COINS), coins - COINS);
+    // The slot of the last coin is the hammer's; with coins left there is none.
+    if (full && coins > COINS) { assert.equal(held(f, I.GADDERHAMMER), 0); ownersAlone(f, I.GADDERHAMMER); } else assert.equal(held(f, I.GADDERHAMMER), 1);
+    await h.continueLine(f);
+    assert.equal(h.shown(f).text, "Thanks for your business!");
+    await h.continueLine(f);
+    assert.equal(h.shown(f), null);
+  }
+});

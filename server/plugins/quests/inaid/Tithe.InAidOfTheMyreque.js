@@ -46,7 +46,7 @@ const STEP = Object.freeze({
   GADDERANKS_FIRST: "c4DZLI", GADDERANKS_AGAIN: "4mjtys", JUVINATE_FIRST: "a-RBs3", JUVINATE_AGAIN: "dV-Otl",
   ATTACK: "p2YbVD", ONE_DOWN: "3SyWCq", AFTERMATH: "s-bYSS", PASSES_AWAY: "GHoygq", HAMMER_GIVEN: "G9lEti",
   VELIAF_LEAVES: "OCv2XT",
-  NOT_ENOUGH_COINS: "HxmbYb", ENOUGH_COINS: "Z1JkRV", HAMMER_BOUGHT: "6qLnJV",
+  NOT_ENOUGH_COINS: "HxmbYb", ENOUGH_COINS: "Z1JkRV", HAMMER_BOUGHT: "6qLnJV", HAMMER_SOLD: "in-aid-aurel-hammer-sold",
 });
 
 // Animations, sounds, music (capture ticks).
@@ -647,19 +647,14 @@ module.exports = function attachTithe(context) {
     event.box = { items: [ITEM.GADDERHAMMER] }; // t2610
   }
 
-  /** The lost-hammer page's purchase (6qLnJV). */
+  /** The lost-hammer page's purchase (6qLnJV; rsprox.net 3060 t3665-3669): his box and thanks, and with a full pack the hammer on the floor. */
   function buyHammer(event) {
     const { player } = event;
     event.handled = true;
-    const inventory = player.getInventory();
-    if (inventory.getAmount(ITEM.COINS) < HAMMER_PRICE) return;
-    // Ours: a full bag with more coins than the price keeps them (the old plugin's check).
-    if (common.freeSlots(player) < 1 && inventory.getAmount(ITEM.COINS) > HAMMER_PRICE) {
-      player.sendMessage("You don't have enough inventory space.");
-      return;
-    }
-    inventory.deleteNumber(ITEM.COINS, HAMMER_PRICE);
-    inventory.adds(ITEM.GADDERHAMMER, 1);
+    if (!common.held(player, ITEM.COINS, HAMMER_PRICE)) return;
+    player.getInventory().deleteNumber(ITEM.COINS, HAMMER_PRICE);
+    common.give(player, ITEM.GADDERHAMMER);
+    event.steps = [{ type: "message", id: STEP.HAMMER_SOLD, text: "Aurel sells you Gadderanks' Warhammer." }, { npc: "Thanks for your business!" }];
   }
 
   // ---------------------------------------------------------------------------
@@ -849,6 +844,9 @@ module.exports = function attachTithe(context) {
         return;
       case STEP.HAMMER_BOUGHT:
         buyHammer(event);
+        return;
+      case STEP.HAMMER_SOLD:
+        event.box = { items: [ITEM.GADDERHAMMER] };
         return;
       case STEP.VELIAF_LEAVES:
         if (varbit(player, VARBIT.BLOOD_TITHE) === 2) veliafLeaves(event);

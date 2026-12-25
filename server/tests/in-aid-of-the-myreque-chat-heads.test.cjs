@@ -45,6 +45,7 @@ const HEADS = {
       "Very well.",
       "I'm Aurel, the village store owner.",
       "A good deal I'm sure!",
+      "Thanks for your business!",
       "I need 3 tinderboxes, 10 mackerel and 10 bronze axes.",
       "Oh, that's good to know.",
       "There you go. You can put them in that.",

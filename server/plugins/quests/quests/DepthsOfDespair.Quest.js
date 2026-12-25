@@ -4,13 +4,13 @@
  * The words come from the "The Depths of Despair" transcript page (plus the
  * QuestRuntime's transcript replay for the cave obstacles). This plugin supplies
  * the per-stage variant selector for the family and Galana, the start hook, the
- * prose-condition answers, the Arceuus Library book search, the Crabclaw Caves
+ * prose-condition answers, where Galana sends the player for the book, the Crabclaw Caves
  * traversal, the Sand Snake fight and the completion reward.
  *
  * Stages (varp 1671 "hosidiusquest_main", varbit 6027 "hosidiusquest" bits 0-5,
  * from scripts/lookup-gameval.ts; the wiki publishes no numeric stage values, this
  * is the natural transcript order and fits the 6-bit field):
- *   1 started, 2 spoke to Chef Olivia, 3 spoke to Galana (book bay assigned),
+ *   1 started, 2 spoke to Chef Olivia, 3 spoke to Galana (the library gives the book),
  *   4 read the Envoy to Varlamore - the Read action alone sets this and it is
  *   what opens the Crabclaw Caves (finding the book does not advance the stage),
  *   5 met Artur in the caves, 6 killed the Sand Snake, 7 looted the Royal
@@ -41,9 +41,6 @@
  * are owner-only plugin spawns, so nobody else sees or fights them.
  *
  * Gaps/approximations:
- * - OSRS pins one random bookshelf per player; here Galana names a random floor
- *   and quadrant and any shelf in it works. Wrong-shelf searches use the generic
- *   lines from "Transcript:Bookcase" (the quest pack has no ordinary-search text).
  * - Crossing the stepping stones and climbing the rocks always succeed at the
  *   quest's 18 Agility requirement; the wiki's fall branches are answered but
  *   cannot be reached without the starting requirement.
@@ -170,7 +167,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const STEPPING_STONE_OBJECT_ID = ObjectIdentifiers.STEPPING_STONE_38; // 31699
   const CHEST_OBJECT_ID = ObjectIdentifiers.CHEST_109; // 31703
 
-  const BOOK_BAY_ATTRIBUTE = "quest.the-depths-of-despair.book-bay";
+  const ENVOY_PLACEHOLDER = "[top/middle/bottom] floor, [north/south] [eastern/western] bay";
 
   const HOSIDIUS_HOUSE_ZONE = { minX: 1770, maxX: 1800, minY: 3555, maxY: 3585, levels: [0, 1, 2] };
   const LIBRARY_ZONE = { minX: 1600, maxX: 1665, minY: 3780, maxY: 3835, levels: [0, 1, 2] };
@@ -178,10 +175,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   // The lower chamber (Artur, the Sand Snake and the chest); the Quest Helper's
   // "downstairs in the caves" zone, which is where the native wire is 7.
   const CAVE_CHAMBER_ZONE = { minX: 1670, maxX: 1701, minY: 9742, maxY: 9763, levels: [0, 1] };
-
-  // Library shelf bounds: x 1607-1658, y 3784-3831, planes 0-2.
-  const LIBRARY_CENTER_X = 1633;
-  const LIBRARY_CENTER_Y = 3808;
 
   const CAVE_ENTRY_TILE = { x: 1646, y: 9848 }; // agent transports.json: the tile the sand pile is climbed from
   const CAVE_SURFACE_TILE = { x: 1644, y: 3448 };
@@ -197,12 +190,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const UPPER_ROCKS_EAST_TILE = { x: 1690, y: 9801 };
   const LOWER_ROCKS_WEST_TILE = { x: 1684, y: 9754 };
   const LOWER_ROCKS_EAST_TILE = { x: 1692, y: 9752 };
-
-  const WRONG_SHELF_LINES = [
-    "None of them look very interesting.",
-    "You find nothing to interest you.",
-    "You don't find anything you'd ever want to read.",
-  ];
 
   // Transcript:Varlamore Envoy, kept verbatim (one message box per paragraph).
   const BOOK_PARAGRAPHS = [
@@ -417,11 +404,8 @@ module.exports = function registerDepthsOfDespairQuest(api) {
       case "AsCy-M":
       case "eYGFOA":
         return held(player, ROYAL_ACCORD_ITEM_ID);
-      case "VGsYqW":
       case "5rX0VQ":
         return player.getInventory().isFull();
-      case "WQKVh4":
-        return held(player, VARLAMORE_ENVOY_ITEM_ID);
       case "EUo3pD":
       case "ksSr_q":
         return canCross(player);
@@ -433,49 +417,15 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     }
   }
 
-  // ==========================================================================
-  // Book bay
-  // ==========================================================================
-
-  /** The bays with a Bookshelf in them: all but the bottom floor's south eastern one, by the cache's map. */
-  const BOOK_BAYS = [0, 1, 2].flatMap((floor) => [[true, true], [true, false], [false, true], [false, false]]
-    .map(([north, east]) => ({ floor, north, east }))).filter(({ floor, north, east }) => floor !== 0 || north || !east);
-
-  function randomBookBay() {
-    return BOOK_BAYS[Math.floor(Math.random() * BOOK_BAYS.length)];
-  }
-
-  function storeBookBay(player, bay) {
-    player.setAttribute(BOOK_BAY_ATTRIBUTE, `${bay.floor}|${bay.north ? "n" : "s"}|${bay.east ? "e" : "w"}`);
-  }
-
-  function loadBookBay(player) {
-    const raw = String(player.getAttribute(BOOK_BAY_ATTRIBUTE) ?? "");
-    const [floor, northSouth, eastWest] = raw.split("|");
-    const stored = BOOK_BAYS.find((bay) => String(bay.floor) === floor && (bay.north ? "n" : "s") === northSouth && (bay.east ? "e" : "w") === eastWest);
-    if (stored) return stored;
-    const bay = randomBookBay();
-    storeBookBay(player, bay);
-    return bay;
-  }
-
-  function assignBookBay(player) {
-    storeBookBay(player, randomBookBay());
-    if (quest.getStage(player) === STAGE_OLIVIA) quest.setStage(player, STAGE_GALANA);
-  }
-
-  function shelfMatchesBay(location, player) {
-    const bay = loadBookBay(player);
-    if (location.z !== bay.floor) return false;
-    const north = location.y >= LIBRARY_CENTER_Y;
-    const east = location.x >= LIBRARY_CENTER_X;
-    return north === bay.north && east === bay.east;
-  }
-
-  function bookBayHint(player) {
-    const bay = loadBookBay(player);
-    const floor = bay.floor === 0 ? "bottom" : bay.floor === 1 ? "middle" : "top";
-    return { floor, northSouth: bay.north ? "north" : "south", eastWest: bay.east ? "eastern" : "western" };
+  /**
+   * Galana sends the player where the library keeps the Envoy now, in her own words: "Try the top floor, central area." and
+   * "Try the bottom floor, south western bay." (rsprox.com d174517363d44f45a4cc72e23763a6b9 tick 1831, 8d60194028b5415c94bb8c95f77d07ad tick 524).
+   */
+  function whereTheEnvoyIs(text) {
+    const request = { itemId: VARLAMORE_ENVOY_ITEM_ID, spot: null };
+    api.emitCustomEvent("arceuus-library:locate", request);
+    if (!request.spot) return text;
+    return text.replace(ENVOY_PLACEHOLDER, `${request.spot.floor} floor, ${request.spot.area.replace("-", " ")}`);
   }
 
   // ==========================================================================
@@ -514,16 +464,10 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     }
     if (npcId === GALANA_NPC_ID) {
       if (text.includes("It details how the original Accord was lost")) {
-        assignBookBay(player);
+        if (quest.getStage(player) === STAGE_OLIVIA) quest.setStage(player, STAGE_GALANA);
         return;
       }
-      if (text.includes("[top/middle/bottom]")) {
-        const hint = bookBayHint(player);
-        event.text = text
-          .replace("[top/middle/bottom]", hint.floor)
-          .replace("[north/south]", hint.northSouth)
-          .replace("[eastern/western]", hint.eastWest);
-      }
+      event.text = whereTheEnvoyIs(text);
       return;
     }
     if (ARTUR_NPC_IDS.has(npcId) && inZone(CAVE_ZONE, tileOf(event.npc?.getLocation?.()))) {
@@ -629,12 +573,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
           if (stepId === "Y4ZprR") ensureCaveNpcs(player);
         }
         return;
-      case "r7iI2i": { // You take a copy.
-        if (!held(player, VARLAMORE_ENVOY_ITEM_ID) && !player.getInventory().isFull()) {
-          player.getInventory().adds(VARLAMORE_ENVOY_ITEM_ID, 1);
-        }
-        return;
-      }
       case "b_bfNd": { // You search the chest and find the original Accord.
         if (!held(player, ROYAL_ACCORD_ITEM_ID) && !player.getInventory().isFull()) {
           player.getInventory().adds(ROYAL_ACCORD_ITEM_ID, 1);
@@ -735,20 +673,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     // fetched again (Lord Hosidius: "Well go fetch it and bring it here.").
     // The transcript's own conditions still report an Accord already held.
     startTranscript(api, player, CAVE_SON_NPC_ID, PAGE, "the-envoy-to-varlamore-looting-the-chest");
-  }
-
-  /** The library shelves; the assigned floor and quadrant hold the Envoy. */
-  function searchBookshelf(event) {
-    const { player, location } = event;
-    if (event.handled) return;
-    if (quest.getStage(player) !== STAGE_GALANA) return false;
-    if (!inZone(LIBRARY_ZONE, location)) return false;
-    if (!shelfMatchesBay(location, player)) {
-      player.sendMessage("You search the books.");
-      player.sendMessage(WRONG_SHELF_LINES[Math.floor(Math.random() * WRONG_SHELF_LINES.length)]);
-      return;
-    }
-    startTranscript(api, player, GALANA_NPC_ID, PAGE, "the-envoy-to-varlamore-searching-the-appropriate-bookshelf");
   }
 
   // ==========================================================================
@@ -959,7 +883,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     giveReward(player, COINS_ITEM_ID, 4000);
   }
 
-  api.persistAttribute(BOOK_BAY_ATTRIBUTE);
   api.persistAttribute(MEMOIR_PAGE_ADDED_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
@@ -988,7 +911,6 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectRoute(routeSteppingStone);
   api.onCustomEvent("ladders:climb", claimRopeClimb);
-  api.onObjectInteraction("Bookshelf", { Search: searchBookshelf });
   api.onItemAction(handleItemAction);
   api.onItemOnItem(useLunchPageOnMemoirs);
   api.onNpcDeath(handleNpcDeath);

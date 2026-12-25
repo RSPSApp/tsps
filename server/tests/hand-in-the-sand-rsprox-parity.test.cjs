@@ -319,6 +319,7 @@ test("the vial gone before \"I have one here!\" is continued gives no bottle", a
   await h.continueLine(f);
   assert.equal(amount(f, I.BOTTLED_WATER), 0);
   assert.equal(Number(f.player.getAttribute(T.SERUM)) || 0, 0);
+  assert.equal(h.shown(f), null, "the talk ends there");
 });
 
 test("a lens made after the quest takes varbit 1532 from 6 back to 4, as on rsprox.net 1698 t2800; during it nothing goes back", async () => {
@@ -461,4 +462,64 @@ test("the Guard Captain gives a lost hand back, not one that is in the bank, and
     assert.ok(!said(await play(f), "No good if you don' have space"));
     assert.equal(amount(f, I.BEER_SOAKED_HAND), 1);
   });
+});
+
+// --- An item gone in the middle of a hand-over (Ours: no public recording) ---
+
+/**
+ * Talk -> the items it takes, each removed at every line, box and menu before the stage moves. Zavistic has words of his own
+ * for an orb already lost when he asks ("I got the whole story from Sandy... but I lost the orb."), and goes on.
+ */
+const TAKEN = {
+  "the Captain's beer": () => [I.SANDY_HAND, I.BEER], "the bell": () => [I.BEER_SOAKED_HAND], "Zavistic in the guild": () => [I.BEER_SOAKED_HAND],
+  "the scroll at the bell": () => [I.A_MAGIC_SCROLL], "the scroll": () => [I.SANDYS_ROTA, I.BERTS_ROTA], "the sand": () => [I.SAND], "the full orb": () => [I.MAGICAL_ORB_A_],
+  "the head": () => [I.WIZARDS_HEAD],
+};
+for (const [talk, items] of Object.entries(TAKEN)) test(`${talk}: what it takes, gone at any line before, moves nothing on`, async () => {
+  const { stage, picks = [] } = TALKS[talk];
+  for (const item of items()) for (let depth = 0, more = true; more; depth++) await each(async (t) => {
+    const f = await open(t, TALKS[talk]), left = [...picks];
+    const next = async () => {
+      for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+      const up = h.shown(f);
+      if (!up) return false;
+      if (up.who === "menu") await h.choose(f, left.shift()); else await h.continueLine(f);
+      return true;
+    };
+    for (let i = 0; i < depth; i++) if (!await next()) { more = false; return; }
+    for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+    // Once it is handed over there is nothing left to lose.
+    if (h.stage(f) !== stage || !h.shown(f) || !amount(f, item)) { more = false; return; }
+    f.player.getInventory().deleteNumber(item, 1);
+    const what = `${item} gone at "${h.shown(f).text}"`;
+    for (let i = 0; i < 40 && await next(); i++) if (h.shown(f)?.text.endsWith("but I lost the orb.")) return; else assert.equal(h.stage(f), stage, what);
+    assert.equal(h.stage(f), stage, what);
+    for (const given of [I.BEER_SOAKED_HAND, I.MAGICAL_ORB, I.A_MAGIC_SCROLL]) if (!items().includes(given)) assert.equal(amount(f, given), 0, what);
+  });
+});
+
+test("Zavistic's teleport: the vial gone at any line before, nobody is sent and the one teleport is kept", async () => {
+  const picks = ["Can you help me more?", "Yes, that would be great!"], LAST = "Off you go then, break a leg!";
+  // Before he asks for it the page has its own answer ("Bring me a vial..."), so from the player's offer of it on.
+  for (const start of ["I have a vial here for you.", "Ok, would you like me to transport you", "Yes, that would be great!", LAST]) await each(async (t) => {
+    const f = await open(t, TALKS["the offer of a teleport"]), left = [...picks];
+    const go = async () => { if (h.shown(f)?.who === "menu") await h.choose(f, left.shift()); else if (h.shown(f)) await h.continueLine(f); else h.tick(f); };
+    for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith(start); i++) await go();
+    assert.ok(h.shown(f)?.text.startsWith(start), start);
+    f.player.getInventory().deleteNumber(I.VIAL, 1);
+    for (let i = 0; i < 20 && h.shown(f); i++) await go();
+    h.ticks(f, 8);
+    assert.deepEqual(at(f), T.AT_THE_BELL.slice(0, 2), start);
+    assert.notEqual(f.player.getAttribute(T.TELEPORTED), 1, start);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, start);
+  });
+});
+
+test("the lens gone while its walk to the doorway is made, the counter's box never opens", async (t) => {
+  const f = await open(t, { stage: 70, serum: 4, npc: "BETTY", items: () => [I.ROSE_TINTED_LENS], attributes: { [T.COUNTER]: true } }, { begin: false });
+  f.player.getPacketSender().sendVarbit(1537, 1);
+  await used(f, I.ROSE_TINTED_LENS, { kind: "loc", id: T.COUNTER_LOC, x: T.COUNTER_AT[0], y: T.COUNTER_AT[1] });
+  f.player.getInventory().deleteNumber(I.ROSE_TINTED_LENS, 1);
+  assert.deepEqual(await play(f), []);
+  assert.deepEqual([f.player.getAttribute(T.SERUM), amount(f, I.TRUTH_SERUM)], [4, 0]);
 });

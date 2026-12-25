@@ -906,7 +906,11 @@ module.exports = function registerHandInTheSandQuest(api) {
     if (stepId === BEER_GIVEN_MESSAGE) {
       // t7316: the beer goes, and he gulps, once the box is continued.
       event.after = () => {
-        if (held(player, BEER)) player.getInventory().deleteNumber(BEER, 1);
+        if (!held(player, BEER)) {
+          Talk.giveUp(event);
+          return;
+        }
+        player.getInventory().deleteNumber(BEER, 1);
         sound(player, SOUND.GULP);
       };
       return;
@@ -942,12 +946,6 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
     if (stepId === SCROLL_EXCHANGE_MESSAGE) {
-      // Bert hands out a replacement scroll, so only exchange when carrying one.
-      if (!held(player, MAGIC_SCROLL)) {
-        event.handled = true;
-        event.box = undefined;
-        return;
-      }
       player.getInventory().deleteNumber(MAGIC_SCROLL, 1);
       if (!held(player, MAGICAL_ORB)) player.getInventory().adds(MAGICAL_ORB, 1);
       if (quest.getStage(player) < STAGE_MAKE_SERUM) quest.setStage(player, STAGE_MAKE_SERUM);
@@ -1083,11 +1081,35 @@ module.exports = function registerHandInTheSandQuest(api) {
     setCounter(player, true);
   }
 
+  /**
+   * What the player must still carry when a hand-over's box opens: the talk ends there, with nothing made of it, when the item
+   * went while the lines before it played. Ours (no public recording).
+   */
+  const NEEDED = new Map([
+    [BEER_GIVEN_MESSAGE, [BEER, SANDY_HAND]],
+    [HAND_DELIVERED_MESSAGE, [SANDY_HAND]],
+    [HAND_WAVED_MESSAGE, [BEER_SOAKED_HAND]],
+    [HAND_HANDED_OVER_MESSAGE, [BEER_SOAKED_HAND]],
+    [SCROLL_EXCHANGE_MESSAGE, [MAGIC_SCROLL]],
+    [BETTY_TELEPORT_ACTION, [VIAL]],
+    [LENS_COUNTER_MESSAGE, [ROSE_TINTED_LENS]],
+    [SERUM_SAND_MESSAGE, [SAND]],
+    [ORB_HANDED_MESSAGE, [MAGICAL_ORB_ACTIVE]],
+    [SHOW_HEAD_MESSAGE, [WIZARDS_HEAD]],
+    [COMPLETE_ACTION_ID, [WIZARDS_HEAD]],
+  ]);
+  const lacks = (player, stepId) => (NEEDED.get(stepId) ?? []).some((itemId) => !held(player, itemId));
+
   /** Message and action steps that hand items over, consume them or advance the quest. */
   function handleAction(event) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
     if (Talk.ours(event) && Talk.endsAt(event)) return;
+    if (lacks(player, stepId)) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
 
     // `message` steps fire twice: once as an action, once with kind "message".
     if (event.kind === "message") {
@@ -1150,7 +1172,7 @@ module.exports = function registerHandInTheSandQuest(api) {
       if (!quest.isComplete(player)) {
         player.getPacketSender().sendVarbit(VARBIT_SANDY, SANDY_GONE).sendVarbit(VARBIT_COFFEE, 1);
         quest.complete(player);
-        if (held(player, WIZARDS_HEAD)) player.getInventory().deleteNumber(WIZARDS_HEAD, 1);
+        player.getInventory().deleteNumber(WIZARDS_HEAD, 1);
       }
       event.handled = true;
       event.end = true;
@@ -1260,8 +1282,8 @@ module.exports = function registerHandInTheSandQuest(api) {
     }],
     // t7881-7882: 60, the scroll and both rotas gone as Bert's "O'course" line opens.
     ["A scroll appeared? Can I take a look at it while you look at the rotas?", (player) => {
-      if (quest.getStage(player) !== STAGE_CONFRONT_BERT || !held(player, SANDYS_ROTA)) return false;
-      if (held(player, BERTS_ROTA)) player.getInventory().deleteNumber(BERTS_ROTA, 1);
+      if (quest.getStage(player) !== STAGE_CONFRONT_BERT || !held(player, SANDYS_ROTA) || !held(player, BERTS_ROTA)) return false;
+      player.getInventory().deleteNumber(BERTS_ROTA, 1);
       player.getInventory().deleteNumber(SANDYS_ROTA, 1);
       player.getInventory().adds(MAGIC_SCROLL, 1);
       quest.setStage(player, STAGE_DELIVER_SCROLL);
@@ -1299,7 +1321,11 @@ module.exports = function registerHandInTheSandQuest(api) {
       // t8059-8060: the vial for the bottle on the continue of "I have one here!".
       if (quest.getStage(player) === STAGE_MAKE_SERUM && serumLevel(player) < SERUM_MADE) {
         event.after = () => {
-          if (serumLevel(player) >= SERUM_MADE || !held(player, VIAL)) return;
+          if (serumLevel(player) >= SERUM_MADE) return;
+          if (!held(player, VIAL)) {
+            Talk.end(player);
+            return;
+          }
           player.getInventory().deleteNumber(VIAL, 1);
           setSerum(player, SERUM_BOTTLE);
           player.getInventory().adds(BOTTLED_WATER, 1);
@@ -1354,7 +1380,7 @@ module.exports = function registerHandInTheSandQuest(api) {
 
   /** t8033-8037: the vial and 1531 on the continue, the cast two ticks on, Betty's shop two after that. */
   function teleportToBetty(player) {
-    if (held(player, VIAL)) player.getInventory().deleteNumber(VIAL, 1);
+    player.getInventory().deleteNumber(VIAL, 1);
     player.setAttribute(TELEPORTED_ATTRIBUTE, 1);
     player.getPacketSender().sendVarbit(VARBIT_TELEPORTED, 1);
     player.getPacketSender().sendInterfaceRemoval();

@@ -40,6 +40,12 @@ function createTalkGuard({ pages, inScene }) {
     player.getPacketSender().sendInterfaceRemoval();
   }
 
+  /** Ends a talk at a box's continue, after which the page would go on: none of its later lines or boxes play. */
+  function giveUp({ player, startedOn }) {
+    if (startedOn) talks.set(startedOn, null);
+    end(player);
+  }
+
   /** Wraps what the event's handlers set to follow the continue of its line or box: a talk that has lost its player ends there. */
   function holdContinue(event) {
     const { after } = event;
@@ -64,7 +70,7 @@ function createTalkGuard({ pages, inScene }) {
     return true;
   }
 
-  return { ours, lost, carried, end, holdContinue, skips, endsAt };
+  return { ours, lost, carried, end, giveUp, holdContinue, skips, endsAt };
 }
 
 module.exports = { createTalkGuard, forced };

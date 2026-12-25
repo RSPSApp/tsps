@@ -1448,7 +1448,10 @@ export class OsrsClient {
                 const constructionOpen = this.widgetManager?.rootInterface === 458 ||
                     [...(this.widgetManager?.interfaceParents.values() ?? [])]
                         .some((parent) => parent.group === 458);
-                if (this.isLoggedIn() && constructionOpen &&
+                // A phone's text field takes letters and Backspace itself: they go where its caret is.
+                const editsField = !!(event.target as HTMLElement | null)?.dataset?.mobileChatInput &&
+                    (event.key.length === 1 || event.key === "Backspace");
+                if (this.isLoggedIn() && constructionOpen && !editsField &&
                     (event.key.length === 1 || ["Enter", "Backspace", "Escape", "Tab", "PageUp", "PageDown"].includes(event.key))) {
                     this.inputManager.onKeyDown(event, true);
                     this.widgetInputController.handleConstructionKeyboardInput();

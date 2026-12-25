@@ -143,10 +143,15 @@ export class MobileChatKeyboard {
         const next = input.maxLength > 0 ? taken.slice(0, input.maxLength) : taken;
         let same = 0;
         while (same < next.length && next[same] === this.line[same]) same++;
+        // One key is a key press, and a number picks an option. More of them, such as the letters behind
+        // an edit entered again, only change the text.
+        const textOnly = this.line.length + next.length - 2 * same > 1;
         for (let i = this.line.length; i > same; i--) {
-            this.deps.inputManager.enqueueOsrsKeyPress(OSRS_KEY_BACKSPACE, "Backspace");
+            this.deps.inputManager.enqueueOsrsKeyPress(OSRS_KEY_BACKSPACE, "Backspace", textOnly);
         }
-        for (let i = same; i < next.length; i++) this.deps.inputManager.enqueueTypedChar(next.charCodeAt(i));
+        for (let i = same; i < next.length; i++) {
+            this.deps.inputManager.enqueueTypedChar(next.charCodeAt(i), undefined, textOnly);
+        }
         this.line = next;
     }
 

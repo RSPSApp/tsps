@@ -1,6 +1,7 @@
 import { processWidgetShortcutInput } from "./widgetShortcutInput";
 import { chatHistory } from "../../../rs/cs2/ChatHistory";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
+import { Opcodes } from "../../../rs/cs2/Opcodes";
 import { VARBIT_KEYBINDING_ESC_TO_CLOSE } from "../../../common/vars";
 import { collectWidgetsWithKeyHandlers } from "../../../widgets/menu/utils";
 import { ClientPacket, createPacket, queuePacket } from "../../../network/packet";
@@ -11,6 +12,16 @@ import { ENTERED_AMOUNT, parseEnteredAmount } from "./enteredAmount";
 
 /** chatbox:0, whose key listener (script 73) types into the chat line and sends it. */
 const CHATBOX_TYPING_UID = (162 << 16) | 0;
+
+/** Puts a typed key into a line of text, for the chat, the chatbox prompts and most search boxes. */
+const TYPE_KEY_SCRIPT = 74;
+
+/** Whether a key listener types the key. Every other one acts on it, as dialogue options and menus do. */
+function typesText(deps: WidgetInputControllerDeps, w: any): boolean {
+    const script = deps.getCs2Vm().context.loadScript(w.eventHandlers?.onKey?.scriptId ?? w.onKey?.[0]);
+    return !!script?.instructions.some((opcode, i) => opcode === Opcodes.APPEND_CHAR ||
+        (opcode === Opcodes.INVOKE && script.intOperands[i] === TYPE_KEY_SCRIPT));
+}
 
 /** The dynamic child holding a build menu option's number, "1:", which script 1631 writes. */
 const BUILD_OPTION_NUMBER_SLOT = 6;
@@ -74,7 +85,7 @@ export function processConstructionKeyboardInput(
                     vars.setVarcString(335, "");
                     vm.context?.hideMobileKeyboard?.(); // As script 73 does.
                 }
-            } else if (!text && pickBuildMenuOption(deps, widgetManager, keyEvent)) {
+            } else if (!text && !keyEvent.textOnly && pickBuildMenuOption(deps, widgetManager, keyEvent)) {
                 // With a message already started, digits are part of it.
                 continue;
             } else if (keyEvent.keyPressed >= 32 && text.length < 80) {
@@ -235,6 +246,7 @@ export function processWidgetKeyboardInput(
             for (const w of keyWidgetsByUid.values()) {
                 // WASD camera mode: dialogues and other listeners still get the key.
                 if (keyEvent.chatBlocked && ((w.uid ?? 0) | 0) === CHATBOX_TYPING_UID) continue;
+                if (keyEvent.textOnly && !typesText(deps, w)) continue;
                 const keyCtx: Partial<ScriptEvent> = {
                     mouseX: mx - (w._absX ?? w.x ?? 0),
                     mouseY: my - (w._absY ?? w.y ?? 0),

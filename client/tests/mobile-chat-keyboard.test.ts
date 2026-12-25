@@ -160,6 +160,7 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
 async function phoneChat(run: (phone: {
     keyboard: import("../game/chat/MobileChatKeyboard").MobileChatKeyboard;
     vars: Map<number, number | string>;
+    inputManager: import("../game/InputManager").InputManager;
     sent: string[];
     /** The text field as a browser leaves it after an edit; `edit` lets the game handle the keys, `change` doesn't yet. */
     edit(value: string): void;
@@ -219,7 +220,7 @@ async function phoneChat(run: (phone: {
         const composition = (type: string) => input().dispatchEvent(new dom.window.CompositionEvent(type));
         let composed: { before: string; field: string } | undefined;
         run({
-            keyboard, vars, sent, line, frame, change,
+            keyboard, vars, inputManager, sent, line, frame, change,
             compose: (word) => {
                 for (let i = 1; i <= word.length; i++) {
                     // As in Chromium: a field changed in the middle of a word takes the whole word again.
@@ -495,3 +496,54 @@ test("a word that is never finished doesn't stop the field from following the ga
     keyboard.showFromGesture();
     cleared("the field was replaced");
 }));
+
+test("letters entered again by an edit pick no option, and a number typed on an empty line does", async () => {
+    const { processWidgetKeyboardInput } = await import("../game/widgets/input/widgetKeyboardInput");
+    const { Opcodes } = await import("../rs/cs2/Opcodes");
+    await phoneChat(({ keyboard, vars, inputManager, change, line }) => {
+        let picked = "";
+        const buildOption = { uid: (458 << 16) | 5, children: [{ childIndex: 6, text: "2:" }], eventHandlers: { onKey: { scriptId: 1632 } } };
+        const typing = { instructions: [Opcodes.INVOKE], intOperands: [74] };
+        const deps: any = {
+            getVarManager: () => ({
+                getVarcInt: (id: number) => vars.get(id) ?? -1,
+                getVarcString: (id: number) => vars.get(id),
+                setVarcString: (id: number, text: string) => vars.set(id, text),
+            }),
+            getCs2Vm: () => ({
+                context: { loadScript: (id: number) => (id === 73 ? typing : { instructions: [], intOperands: [] }) },
+                invokeEventHandler: (_w: unknown, _type: string, key: any) => { picked += String.fromCharCode(key.keyPressed); },
+            }),
+            executeScriptListener: (_w: unknown, [script]: number[], key: any) => {
+                if (script === 57) picked += key.keyTyped === 85 ? "<" : String.fromCharCode(key.keyPressed);
+                else if (key.keyTyped === 85) vars.set(335, line().slice(0, -1));
+                else vars.set(335, line() + String.fromCharCode(key.keyPressed));
+            },
+            getPendingInputDialogAction: () => null, getPendingTradeQuantityAction: () => null,
+            setPendingInputDialogAction: () => {}, setPendingTradeQuantityAction: () => {},
+            getCustomInterfaces: () => ({ handleSearchKeyEvents: () => false }),
+        };
+        // The house's build menu with its option 2, then a dialogue's options (script 57) next to the chat line (73).
+        for (const [group, allRoots] of [[458, []], [219, [{ uid: 162 << 16, onKey: [73] }, { uid: (219 << 16) | 1, onKey: [57] }]]] as const) {
+            const manager: any = {
+                rootInterface: 161, interfaceParents: new Map([[1, { group }]]), findWidget: () => undefined, getAllGroupRoots: () => [],
+                getGroup: () => ({ widgetsByUid: new Map([[buildOption.uid, buildOption]]) }),
+                isEffectivelyHidden: () => false, getActiveShortcutWidgets: () => [],
+            };
+            const edit = (value: string) => {
+                picked = "";
+                change(value);
+                processWidgetKeyboardInput(deps, { input: inputManager, mx: 0, my: 0, allRoots, visibleMap: new Map(), getStaticChildren: () => [] } as any, manager);
+                inputManager.onFrameEnd();
+                return [picked, line()];
+            };
+            vars.set(335, "a2 chairs");
+            keyboard.show("a2 chairs", 80);
+            assert.deepEqual(edit("2 chairs"), ["", "2 chairs"], "only the a is deleted");
+            assert.deepEqual(edit(""), ["", ""]);
+            assert.deepEqual(edit("2 chairs"), ["", "2 chairs"], "words a suggestion puts in at once");
+            edit("");
+            assert.equal(edit("2")[0], "2");
+        }
+    });
+});

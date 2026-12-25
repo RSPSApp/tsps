@@ -221,22 +221,59 @@ test("clicks sent from one picture of the screen, in one tick, take in only the 
   assert.deepEqual([names(party.members), names(party.applicants)], [[leader.name, member.name, first.name, third.name], [second.name]]);
 });
 
-for (const [what, happens] of [
-  ["withdrawn", (applicant) => world.logout(applicant)],
-  ["gone in with a party of their own", async (applicant) => { await makeParty(applicant); await goIn(applicant); }],
-]) {
-  test(`"Yes." for an applicant who has ${what} meanwhile changes nothing`, async (t) => {
-    const { party, leader, member, first, second } = await partyWithTwoApplicants(t);
-    const [third] = await lobby(t, 1);
-    await applyTo(party, third);
-    await world.logout(first);
-    await press(leader, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.ACCEPT_FIRST);
-    await happens(second);
-    await choose(leader, 1);
-    assert.deepEqual([names(party.members), names(party.applicants), leader.lines], [[leader.name, member.name], [third.name], [CHANGED]]);
-    assert.equal(leader.player.getInterfaceId(), Shared.id("iface", "PARTY_DETAILS"), "the screen is back");
-  });
+/** Opens the party from the list and presses its main button, for an applicant: Withdraw. */
+const withdraw = applyTo;
+
+for (const button of ["ACCEPT_FIRST", "REJECT_FIRST"]) {
+  for (const [what, happens, again] of [
+    ["logged out", (applicant) => world.logout(applicant), false],
+    ["gone in with a party of their own", async (applicant) => { await makeParty(applicant); await goIn(applicant); }, false],
+    ["withdrawn and applied again", async (applicant, party) => {
+      await withdraw(party, applicant);
+      assert.ok(!party.applicants.includes(applicant.player));
+      await applyTo(party, applicant);
+    }, true],
+  ]) {
+    test(`"Yes." to ${button === "ACCEPT_FIRST" ? "Accept" : "Reject"} for an applicant who has ${what} meanwhile changes nothing`, async (t) => {
+      const { party, leader, member, first, second } = await partyWithTwoApplicants(t);
+      const [third] = await lobby(t, 1);
+      await applyTo(party, third);
+      await world.logout(first);
+      await press(leader, "DETAILS_BUTTONS", Board.DETAILS_BUTTON[button]);
+      await happens(second, party);
+      second.lines.length = 0;
+      await choose(leader, 1);
+      assert.deepEqual([names(party.members), names(party.applicants), leader.lines, second.lines],
+        [[leader.name, member.name], again ? [third.name, second.name] : [third.name], [CHANGED], []]);
+      assert.equal(leader.player.getInterfaceId(), Shared.id("iface", "PARTY_DETAILS"), "the screen is back");
+    });
+  }
 }
+
+test("a click for an application that has been withdrawn isn't taken for a new one by the same player", async (t) => {
+  const { party, leader, second } = await partyWithTwoApplicants(t);
+  const asked = watchQuestions(leader);
+  await withdraw(party, second);
+  assert.ok(!party.applicants.includes(second.player));
+  await applyTo(party, second);
+  await press(leader, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.REJECT_FIRST + 1);
+  assert.deepEqual([names(party.applicants).includes(second.name), asked], [true, [`Reject the application of ${second.name}?`]]);
+});
+
+test("\"Yes.\" to Remove for a member who has left and applied again leaves the new application", async (t) => {
+  const { party, leader, member, first, second } = await partyWithTwoApplicants(t);
+  await accept(party, leader, first);
+  await world.logout(member);
+  await press(leader, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.KICK_FIRST + 1);
+  await click(first, board, "Inspect");
+  await press(first, "LIST_CONTENTS", Board.LIST_BUTTON.MY_PARTY);
+  await press(first, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.PRIMARY); // leaves
+  assert.ok(!party.has(first.player));
+  await applyTo(party, first);
+  first.lines.length = 0;
+  await choose(leader, 1);
+  assert.deepEqual([names(party.members), names(party.applicants), leader.lines, first.lines], [[leader.name], [second.name, first.name], [CHANGED], []]);
+});
 
 test("on a screen where nobody has moved up, Accept, Reject and Remove act at once", async (t) => {
   const { party, leader, member, first, second } = await partyWithTwoApplicants(t);
@@ -313,6 +350,61 @@ for (const [answer, numbers, quits] of [["Yes.", [1, 2], true], ["No.", [2, 1], 
     assert.deepEqual([own.has(player.player), names(wanted.applicants)], quits ? [false, [player.name]] : [true, []]);
   });
 }
+
+test("Apply to a party that somebody else leads by now names the new leader first", async (t) => {
+  const [leader, member, player] = await lobby(t, 3);
+  const party = await makeParty(leader);
+  await applyTo(party, member);
+  await accept(party, leader, member);
+  const asked = watchQuestions(player);
+  await click(player, board, "Inspect");
+  await press(player, "LIST_ROWS", Parties.listed().indexOf(party));
+  await world.logout(leader);
+  world.ticks(10);
+  await press(player, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.PRIMARY);
+  assert.deepEqual([names(party.applicants), asked], [[], [`Apply to the party of ${member.name}?`]]);
+  await choose(player, 1);
+  assert.deepEqual(names(party.applicants), [player.name]);
+});
+
+for (const [what, happens] of [
+  ["somebody else leads the other party", async ({ wanted, other, next }) => {
+    await applyTo(wanted, next);
+    await accept(wanted, other, next);
+    return () => world.logout(other);
+  }],
+  // As a player group's leader does for its members.
+  ["they are in another party of their own", async ({ own, player, next }) => () => {
+    own.remove(player.player);
+    const brought = Parties.create(next.player);
+    assert.ok(brought.apply(player.player) && brought.accept(player.player));
+  }],
+]) {
+  test(`"Quit that one and apply to this one.", and ${what} meanwhile: they stay where they are`, async (t) => {
+    const [player, other, next] = await lobby(t, 3);
+    const wanted = await makeParty(other);
+    const own = await makeParty(player);
+    const now = await happens({ wanted, own, player, other, next });
+    await applyTo(wanted, player);
+    await now();
+    const party = Parties.partyOf(player.player);
+    player.lines.length = 0;
+    await choose(player, 2);
+    assert.ok(party && Parties.partyOf(player.player) === party);
+    assert.deepEqual([names(wanted.applicants), player.lines], [[], [CHANGED]]);
+  });
+}
+
+test("a preferred size typed after the lead has passed on changes nothing", async (t) => {
+  const { party, leader, member } = await partyWithTwoApplicants(t);
+  await press(leader, "DETAILS_BUTTONS", Board.DETAILS_BUTTON.SIZE);
+  const typed = leader.player.getEnteredAmountAction();
+  leader.player.moveTo(new world.core.Location(3222, 3218, 0));
+  world.ticks(2);
+  assert.ok(party.isLeader(member.player));
+  typed.execute(7);
+  assert.equal(party.preferredSize, 4);
+});
 
 test("the question answered after a move out of the lobby applies to nothing", async (t) => {
   const [leader, player, other] = await lobby(t, 3);

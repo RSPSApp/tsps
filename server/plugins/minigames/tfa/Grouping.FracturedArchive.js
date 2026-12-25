@@ -202,17 +202,19 @@ function openDetails(player, party) {
 
 /**
  * A click on the details screen carries only its button's number, and may be on its way as somebody leaves and the rows move
- * up. So it is kept what the main button (by the viewer's rights) and each member's and applicant's row have stood for since
- * the player opened the screen. A click on one that hasn't always stood for the same is answered by a question that names
- * what it does now: see `clickDetails`.
+ * up. So it is kept what the main button (by the viewer's rights) and each member's and applicant's row (by `placeOf`, so
+ * not only the name) have stood for since the player opened the screen. A click on one that hasn't always stood for the
+ * same is answered by a question that names what it does now: see `clickDetails`.
  */
 function noteShown(player, party) {
   const before = player.getAttribute(ATTR.SHOWN);
-  const nameAt = (players) => (_, row) => players[row]?.getUsername() ?? null;
+  const placeAt = (players) => (_, row) => (players[row] ? party.placeOf(players[row]) : null);
+  const rights = party.rightsOf(player);
   const buttons = [
-    party.rightsOf(player),
-    ...Array.from({ length: Shared.MAX_PARTY_SIZE }, nameAt(party.members)),
-    ...Array.from({ length: Parties.APPLICANT_ROWS }, nameAt(party.applicants)),
+    // An Apply is to the leader on the screen: it isn't drawn again for someone who has yet to apply.
+    rights === RIGHTS.CAN_APPLY ? `apply ${party.placeOf(party.leader)}` : rights,
+    ...Array.from({ length: Shared.MAX_PARTY_SIZE }, placeAt(party.members)),
+    ...Array.from({ length: Parties.APPLICANT_ROWS }, placeAt(party.applicants)),
   ];
   const shown = {
     party: party.id,
@@ -279,10 +281,17 @@ function primaryAction(player, party) {
     refreshParty(party);
     openDetails(player, party);
   } else if (rights === RIGHTS.CAN_APPLY) {
-    if (Parties.partyOf(player)) {
+    const own = Parties.partyOf(player);
+    if (own) {
+      const { leader } = party;
       ask(player, "You are already in a party.",
         "Stay in my existing party.", () => openPartyOrList(player, party),
-        "Quit that one and apply to this one.", () => quitAndApply(player, party));
+        "Quit that one and apply to this one.", () => {
+          // Their group may have brought them into another party meanwhile, or somebody else may lead this one.
+          const now = Parties.partyOf(player);
+          if ((now && now !== own) || (Parties.byId(party.id) && party.leader !== leader)) tellChanged(player, party);
+          else quitAndApply(player, party);
+        });
       return;
     }
     apply(player, party);
@@ -371,10 +380,11 @@ function choiceFor(player, party, slot) {
     const row = slot - DETAILS_BUTTON.KICK_FIRST;
     const member = party.members[row];
     if (member === player) return primaryChoice(player, party, 1 + row);
+    const place = member && party.placeOf(member);
     return member && {
       index: 1 + row,
       question: `Remove ${Shared.displayName(member)} from your party?`,
-      stands: () => party.isLeader(player) && party.has(member),
+      stands: () => party.isLeader(player) && party.placeOf(member) === place,
       act: () => removeMember(party, member),
     };
   }
@@ -383,10 +393,11 @@ function choiceFor(player, party, slot) {
     const row = slot - (accept ? DETAILS_BUTTON.ACCEPT_FIRST : DETAILS_BUTTON.REJECT_FIRST);
     const applicant = party.applicants[row];
     const name = applicant && Shared.displayName(applicant);
+    const place = applicant && party.placeOf(applicant);
     return applicant && {
       index: 1 + Shared.MAX_PARTY_SIZE + row,
       question: accept ? `Accept ${name} into your party?` : `Reject the application of ${name}?`,
-      stands: () => party.isLeader(player) && party.applicants.includes(applicant),
+      stands: () => party.isLeader(player) && party.placeOf(applicant) === place,
       act: () => answerApplicant(player, party, applicant, accept),
     };
   }
@@ -397,16 +408,22 @@ function primaryChoice(player, party, index) {
   const rights = party.rightsOf(player);
   const leader = Shared.displayName(party.leader);
   const own = Parties.partyOf(player);
+  const place = party.placeOf(player);
   // Quitting is part of this question: a second one right after it could take an answer that was meant for the first.
   const quits = rights === RIGHTS.CAN_APPLY && own;
   const question = quits ? `Quit your party and apply to the party of ${leader}?` : PRIMARY_QUESTION[rights]?.(leader);
   return question && {
     index,
     question,
-    stands: () => party.rightsOf(player) === rights && Parties.partyOf(player) === own,
+    stands: () => party.rightsOf(player) === rights && party.placeOf(player) === place && Parties.partyOf(player) === own,
     act: () => primaryAction(player, party),
     confirmed: quits ? () => quitAndApply(player, party) : null,
   };
+}
+
+function tellChanged(player, party) {
+  player.sendMessage("The party has changed. Check the list and try again.");
+  openPartyOrList(player, party);
 }
 
 function askFirst(player, party, { question, stands, act, confirmed }) {
@@ -414,8 +431,7 @@ function askFirst(player, party, { question, stands, act, confirmed }) {
   ask(player, question,
     "Yes.", () => {
       if (!Parties.byId(party.id) || party.leader !== leader || !stands()) {
-        player.sendMessage("The party has changed. Check the list and try again.");
-        openPartyOrList(player, party);
+        tellChanged(player, party);
         return;
       }
       player.setAttribute(ATTR.VIEWING, party.id);
@@ -444,11 +460,13 @@ function clickDetails(player, slot) {
     refreshParty(party);
   } else if (slot === DETAILS_BUTTON.SIZE && leader) {
     promptNumber(player, "Set a preferred party size (or 0 to clear it)", Shared.MAX_PARTY_SIZE, (value) => {
+      if (!party.isLeader(player)) return;
       party.preferredSize = value;
       refreshParty(party);
     });
   } else if (slot === DETAILS_BUTTON.COMPLETIONS && leader) {
     promptNumber(player, "Set a preferred number of completions (or 0 to clear it)", 9999, (value) => {
+      if (!party.isLeader(player)) return;
       party.preferredCompletions = value;
       refreshParty(party);
     });

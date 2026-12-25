@@ -466,6 +466,9 @@ class Raid {
     this.id = nextRaidId++;
     this.party = party;
     party.raid = this;
+    // Ours: the party is settled as its leader goes in. The board takes no applications for it from here on
+    // (Parties' rightsOf), so the ones still waiting end too.
+    party.applicants = [];
     /** The client's tfa_mycontroller while inside (an opaque number on live). */
     this.controller = 0x3000000 + this.id;
     this.players = [];

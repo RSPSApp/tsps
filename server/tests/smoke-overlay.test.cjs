@@ -12,20 +12,45 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const ATMOSPHERE = (161 << 16) | 1;
 let core;
 let Smoke;
+let AreaManager;
+let Area;
+/** Custom event handlers by name, as the plugins under test registered them. */
+const events = new Map();
 const hooks = {};
+const startup = [];
+let api;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PluginManager.getCoreApi();
-  require("../plugins/skills/slayer/State.Slayer").init({ core, emitCustomEvent() {} });
-  Smoke = require("../plugins/world/SmokeOverlay.plugin");
-  Smoke.register({
+  ({ AreaManager } = require("../dist/game/model/areas/AreaManager"));
+  AreaManager.areas = [];
+  api = new Proxy({
     core,
-    persistAttribute() {},
-    onPlayerProcess: (handler) => (hooks.process = handler),
+    registerArea: (area) => AreaManager.areas.push(area),
+    onServerStartup: (handler) => startup.push(handler),
     onObjectInteraction: (name, actions) => (hooks[name] = actions),
-  });
+    onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
+    emitCustomEvent: (name, event) => (events.get(name) ?? []).forEach((handler) => handler(event)),
+    onPlayerProcess: () => assert.fail("no hook that runs for every player"),
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  Smoke = require("../plugins/world/SmokeOverlay.plugin");
+  Smoke.register(api);
+  require("../plugins/bosses/thermonuclear/Common.ThermonuclearSmokeDevil").init(api);
+  Area = require("../plugins/bosses/thermonuclear/Area.ThermonuclearSmokeDevil");
+  Area.attach(api);
+  for (const handler of startup) handler();
 });
+
+/** The Slayer plugin's side: its varbit state. The first test runs before it, on a world without Slayer. */
+let slayerOn = false;
+function enableSlayer() {
+  if (slayerOn) return;
+  slayerOn = true;
+  const State = require("../plugins/skills/slayer/State.Slayer");
+  State.init(api);
+  State.attach(api);
+}
 
 function player(x, y) {
   const varbits = new Map();
@@ -33,6 +58,7 @@ function player(x, y) {
   const mounts = new Map();
   const dialogues = [];
   let location = new core.Location(x, y, 0);
+  let area = null;
   const sender = {
     getVarbit: (id) => varbits.get(id) ?? 0,
     sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
@@ -46,13 +72,22 @@ function player(x, y) {
     getLocation: () => location,
     moveTo: (to) => (location = to),
     getPacketSender: () => sender,
+    isPlayer: () => true,
+    isNpc: () => false,
+    getAsPlayer: () => self,
+    getIndex: () => 1,
+    getArea: () => area,
+    setArea: (to) => (area = to),
+    getMultiIcon: () => 0,
+    setMultiIcon: () => {},
+    getEquipment: () => ({ getItems: () => [] }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain) }),
     overlay: () => mounts.get(ATMOSPHERE)?.groupId ?? null,
     mounts,
     dialogues,
-    tick: () => hooks.process({ player: self }),
+    tick: () => AreaManager.process(self),
   };
   return self;
 }
@@ -64,20 +99,75 @@ function menu(player) {
   return { title: dialogue.getTitle(), options: dialogue.getOptions(), pick: (option) => dialogue.execute(option) };
 }
 
+test("without the Slayer plugin the cave's Smoke option still hides and brings back the smoke, and Breive still warns", () => {
+  assert.equal(events.has("slayer:smoke-toggle"), false, "no Slayer on this world");
+  const someone = player(2411, 3061);
+  hooks["Smoky cave"].Smoke({ player: someone });
+  menu(someone).pick(1);
+  assert.equal(someone.getAttribute(Smoke.SMOKE_DEVIL_HIDDEN), true);
+  someone.moveTo(new core.Location(2404, 9415, 0));
+  someone.tick();
+  assert.equal(someone.overlay(), null, "hidden");
+  hooks["Smoky cave"].Smoke({ player: someone });
+  assert.equal(menu(someone).title, Smoke.TURN_ON.title);
+  menu(someone).pick(1);
+  someone.tick();
+  assert.equal(someone.overlay(), Smoke.SMOKE_OVERLAY, "back on");
+
+  const wearing = (id) => ({ getEquipment: () => ({ getItems: () => [new core.Item(id)] }) });
+  assert.equal(Area.smokeProtected(wearing(core.ItemIdentifiers.BRONZE_FULL_HELM)), false);
+  assert.equal(Area.smokeProtected(wearing(core.ItemIdentifiers.FACEMASK)), true);
+});
+
 test("the smoke shows in either dungeon and goes as the player leaves; the boss room and the surface have none", () => {
-  assert.equal(Smoke.placeAt(new core.Location(3206, 9379, 0))?.name, "Smoke Dungeon", "the well's landing");
-  assert.equal(Smoke.placeAt(new core.Location(2404, 9415, 0))?.name, "Smoke Devil Dungeon", "the cave's landing");
-  assert.equal(Smoke.placeAt(new core.Location(2360, 9450, 0)), null, "the Thermonuclear boss room");
-  assert.equal(Smoke.placeAt(new core.Location(3310, 2962, 0)), null, "the well on the surface");
-  const devil = player(2404, 9415);
+  enableSlayer();
+  const devil = player(2404, 9415); // the cave's landing
   devil.tick();
   assert.equal(devil.overlay(), Smoke.SMOKE_OVERLAY);
+  assert.equal(devil.getArea().isMulti(), true, "the boss plugin's area keeps the dungeon, multicombat and task rule");
+  devil.moveTo(new core.Location(2360, 9450, 0));
+  devil.tick();
+  assert.equal(devil.overlay(), null, "the Thermonuclear boss room");
+  devil.moveTo(new core.Location(2379, 9452, 0));
+  devil.tick();
+  assert.equal(devil.overlay(), Smoke.SMOKE_OVERLAY, "back out of the crevice");
   devil.moveTo(new core.Location(2411, 3061, 0));
   devil.tick();
   assert.equal(devil.overlay(), null, "out of the cave");
-  const desert = player(3206, 9379);
+  const desert = player(3206, 9379); // the well's landing
   desert.tick();
   assert.equal(desert.overlay(), Smoke.SMOKE_OVERLAY);
+  desert.moveTo(new core.Location(3310, 2962, 0));
+  desert.tick();
+  assert.equal(desert.overlay(), null, "up the well");
+});
+
+test("without the boss plugin the Smoke Devil Dungeon has the smoke from this plugin's own area", () => {
+  const all = AreaManager.areas;
+  AreaManager.areas = all.filter((area) => !(area.getName() === "Smoke Devil Dungeon" && area.isMulti()));
+  try {
+    const someone = player(2404, 9415);
+    someone.tick();
+    assert.equal(someone.overlay(), Smoke.SMOKE_OVERLAY);
+  } finally {
+    AreaManager.areas = all;
+  }
+});
+
+test("members content, and the Smoke Dungeon keeps a PvP world's rules", () => {
+  assert.equal(Smoke.members, true, "the free-to-play loader skips it");
+  events.set("wilderness:rules", [(request) => (request.rules = {
+    process() {}, postEnter() {}, postLeave() {}, canAttack: () => true, canTeleport: () => false, npcAggressionTolerance: () => true,
+  })]);
+  try {
+    const someone = player(3206, 9379);
+    someone.tick();
+    assert.equal(someone.getArea().canAttack(someone, someone), true);
+    assert.equal(someone.getArea().canTeleport(someone, 20), false);
+    assert.equal(someone.overlay(), Smoke.SMOKE_OVERLAY);
+  } finally {
+    events.delete("wilderness:rules");
+  }
 });
 
 test("a transition's fade in the slot is left alone; the smoke follows once it closes", () => {
@@ -91,6 +181,7 @@ test("a transition's fade in the slot is left alone; the smoke follows once it c
 });
 
 test("the Smoke option asks as live does and hides or brings back the smoke, for each dungeon on its own", () => {
+  enableSlayer();
   const someone = player(2411, 3061);
   hooks["Smoky cave"].Smoke({ player: someone });
   let asked = menu(someone);
@@ -104,6 +195,7 @@ test("the Smoke option asks as live does and hides or brings back the smoke, for
   menu(someone).pick(1);
   const toggle = core.CacheDefinitions.getVarbitId("slayer_smoke_toggle");
   assert.equal(someone.getPacketSender().getVarbit(toggle), 1, "slayer_smoke_toggle set, as 1161 records it");
+  assert.equal(someone.getAttribute(Smoke.SMOKE_DEVIL_HIDDEN), false, "Slayer keeps the choice");
   someone.tick();
   assert.equal(someone.overlay(), null, "hidden");
   someone.moveTo(new core.Location(3206, 9379, 0));
@@ -125,9 +217,6 @@ test("the Smoke option asks as live does and hides or brings back the smoke, for
 
 // Leagues VI 1161 tick 9489-9495 (and rev 226 1654): Breive's warning at an unprotected Enter.
 test("Breive warns an unprotected player at the Smoky cave; Enter anyway goes in, Stay outside does not; a mask goes straight past", () => {
-  require("../plugins/skills/slayer/Equipment.Slayer").init({ core, emitCustomEvent() {} });
-  require("../plugins/bosses/thermonuclear/Common.ThermonuclearSmokeDevil").init({ core });
-  const Area = require("../plugins/bosses/thermonuclear/Area.ThermonuclearSmokeDevil");
   const cave = { getId: () => core.CacheDefinitions.getLocId("smokedevil_cave_entrance") };
   const visitor = (head) => {
     const someone = player(2411, 3061);

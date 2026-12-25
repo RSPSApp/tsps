@@ -109,6 +109,15 @@ function dungeonAreaClass() {
       return "Smoke Devil Dungeon";
     }
 
+    /** The smoke on the screen (world/SmokeOverlay.plugin.js) has no area of its own here: an actor holds one. */
+    process(character) {
+      if (character?.isPlayer?.()) Common.api.emitCustomEvent("smoke-overlay:process", { player: character.getAsPlayer() });
+    }
+
+    postLeave(character) {
+      if (character?.isPlayer?.()) Common.api.emitCustomEvent("smoke-overlay:leave", { player: character.getAsPlayer() });
+    }
+
     /**
      * Wiki (Smoke devil): they reside in a multicombat area. Live (rsprox 1510, rev 224): the
      * multiway icon comes on as the player lands at the entrance (2404, 9415) and stays on to the room.
@@ -153,11 +162,16 @@ const SMOKE_WARNING = {
   options: ["Enter anyway.", "Stay outside."],
 };
 
-/** Whether the player wears what keeps the smoke out (data/slayer-gear.json's smoke devil protection). */
+/** What keeps the smoke out: the smoke devils' protection in slayer-gear.json, every Slayer helmet recolour included. */
+const SMOKE_PROTECTION = /^(facemask|gas mask)|slayer helmet/i;
+
+/** Whether the player wears it, or content gives them a Slayer helmet's effects ("slayer:helmet"). Works without Slayer. */
 function smokeProtected(player) {
-  const Equipment = require("../../skills/slayer/Equipment.Slayer");
-  const gear = Equipment.GEAR.monsters.find((monster) => monster.names.includes("Smoke devil"));
-  return Equipment.protectedFrom(player, gear);
+  const worn = player.getEquipment().getItems();
+  if (worn.some((item) => item?.getId() > 0 && SMOKE_PROTECTION.test(Common.core.ItemDefinition.forId(item.getId())?.getName() ?? ""))) return true;
+  const helmet = { player, worn: null };
+  Common.api.emitCustomEvent("slayer:helmet", helmet);
+  return helmet.worn !== null;
 }
 
 /** onBeforeObjectInteraction: Breive stops an unprotected Enter with his warning. */

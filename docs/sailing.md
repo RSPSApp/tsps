@@ -25,7 +25,7 @@ Later PRs: the cargo hold, skiff and sloop, shipbuilding facilities and hull upg
 | Boat types | Raft (1x3, 1 facility slot), skiff (2x5, 7 slots), sloop (3x10, 9-11 slots); bought from shipwrights | Wiki: Sailing, Boat |
 | Boats owned | 1 at level 1, 2 at 15, 3 at 50, 4 at 78, 5 at 91 | Wiki: Boat |
 | Location | A boat is at a single port (or mooring point) at a time. Disembarking there sets it | Wiki: Boat, Mooring point |
-| Hitpoints | From hull and keel; no natural regeneration. Repaired by upgrades, a shipwright (50 coins per HP) or repair kits | Wiki: Boat |
+| Hitpoints | From hull and keel; no natural regeneration. Repaired in full by a new hull or keel, and by a shipwright (50 coins per HP) or repair kits | Wiki: Boat |
 | Logging out at sea | You log back in on your boat, at sea | live-checked |
 | Teleporting from the boat | The boat disappears (is **sunk**). No gangplank can board it until a shipwright recovers it | live-checked |
 | Escape | A helm option for a stuck boat with no teleport. The boat sinks, same as teleporting | live-checked |

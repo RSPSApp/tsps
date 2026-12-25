@@ -2337,6 +2337,7 @@ module.exports = function registerDesertTreasureII(api) {
         owned.kasonde = null;
       }
       endRuinsCamera(p);
+      ghorrock.reopen(p); // left before the scene's own fade-in tick: the screen opens all the same
       return;
     }
     // Something other than the player's own clicks closed the chat (a random event's, say): the scene starts over.
@@ -3080,7 +3081,7 @@ module.exports = function registerDesertTreasureII(api) {
       stillComing = onTheWay(p); // asked anew after the scene's own move, as above
       startSucellusArena(p, area);
       syncNativeProgress(p);
-      nextTicks(p, 2, () => { if (stillComing()) ghorrock.fadeIn(p); });
+      nextTicks(p, 2, () => { if (stillComing()) ghorrock.fadeIn(p); else ghorrock.reopen(p); });
     });
   }
 
@@ -4708,6 +4709,15 @@ module.exports = function registerDesertTreasureII(api) {
     if (inDt2Scene(p)) {
       p.setAttribute("desert-treasure-ii:vault-scene", false);
       p.setAttribute("desert-treasure-ii:final-altar-scene", false);
+      // An abandoned first-medallion meeting: its pending flag would hold every later chat, and
+      // its figure would wait by the door for a player who died. A death inside its fade opens it.
+      if (p.getAttribute("desert-treasure-ii:first-medallion-meeting-pending") === true) {
+        p.setAttribute("desert-treasure-ii:first-medallion-meeting-pending", false);
+        const meeting = spawned.get(p);
+        if (meeting?.meetingFigure) { api.removeNpc(meeting.meetingFigure); meeting.meetingFigure = null; }
+        ghorrock.reopen(p);
+      }
+      if (ruinsStarted.has(p)) ghorrock.reopen(p); // died before the ruins scene's fade-in tick
       p.__dt2BoardingScene = null;
       stranglewood?.leaveCutscene?.(p); // with its chat: the argument can open while the player is dying
       setCutsceneInterface(p, false);
@@ -4858,6 +4868,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
     if (owned?.lassarOddFigure) api.removeNpc(owned.lassarOddFigure);
     if (owned?.meetingFigure) api.removeNpc(owned.meetingFigure);
+    p.setAttribute("desert-treasure-ii:first-medallion-meeting-pending", false); // a logout abandons the meeting too
     if (owned?.arenaSceneVardorvis) api.removeNpc(owned.arenaSceneVardorvis);
     for (const key of [ATTR_VAULT_AREA, FINAL_ROOM, ATTR_WAR_ROOM, ATTR_STRANGLEWOOD_HIDEOUT, ATTR_STRANGLEWOOD_TEMPLE, ATTR_VARDORVIS_AREA, ATTR_SCAR_AREA, ATTR_SCAR_MAZE_ONE, ATTR_SCAR_MAZE_TWO, ATTR_SCAR_MAZE_THREE, ATTR_LEVIATHAN_AREA, SUCELLUS_AREA, WHISPERER_AREA]) {
       const area = p.getAttribute(key);
@@ -7997,6 +8008,7 @@ module.exports = function registerDesertTreasureII(api) {
       || inRuinsScene(p)
       || p.getAttribute("desert-treasure-ii:final-altar-scene") === true
       || p.getAttribute("desert-treasure-ii:first-medallion-meeting-pending") === true // Stranglewood's meeting
+      || finale.holdsCutscene(p) === true // the finale's betrayal, horn-room and aftermath chats (Finale)
       || p.getAttribute(SUCELLUS_AREA)?.enteringAsylum === true;
   }
   function inVaultCopy(p) {

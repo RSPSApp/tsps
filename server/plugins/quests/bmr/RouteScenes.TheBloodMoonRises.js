@@ -8,8 +8,16 @@
  * quest file) and by explicit entry calls. Every way out (finish, dialogue step replayed,
  * logout, death, login) removes its actors and gives controls/camera back; quest state changes
  * stay with the quest file's existing handlers and the `castleArrived`/`siegeStart` callbacks.
+ *
+ * These scenes wait on transcript steps, so the talk closing underneath one (Escape, a
+ * world click) ends it through the watchdog in `begin`: no dialogue or menu open for 3
+ * ticks releases controls, camera and actors, and the portal/lineup callbacks still run.
+ * Scene locs are owner-only (the portal replaces the map's return portal for this
+ * player alone, which comes back when it goes). The lineup teleports the player to the
+ * bridge as captured (p2 ticks 1902-1903); it ends there, where the siege begins.
  */
 
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // a captured walk steps as captured, whatever the map clips
 const RATES = { rate: 232, rate2: 100 };
 // Portal swirl overlay (Portal.TheBloodMoonRises.js; same ids, rsprox 239/4269 and p1 tick 3366).
 const SWIRL = Object.freeze({ interface: 634, open: 2893, model: 35737, colour: 4194304, sound: 3952 });
@@ -82,11 +90,29 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
     if (npc?.isRegistered?.()) api.removeNpc(npc);
   }
 
+  // The map's return portal on the arrival tile; the cutscene portal (61222) replaces
+  // it for the owner alone, and it comes back for them when the cutscene portal goes.
+  const MAP_RETURN_PORTAL = 61221;
+
   function spawnLoc(player, state, id, x, y, z, rotation) {
-    const object = new GameObject(id, new Location(x, y, z), 10, rotation, player.getPrivateArea?.() ?? null);
-    api.core.ObjectManager.register(object, true);
+    const { ObjectManager, OperationType } = api.core;
+    const object = new GameObject(id, new Location(x, y, z), 10, rotation, null).setOwner(player);
+    if (id === PORTAL_LOC) ObjectManager.suppressShared(player, new GameObject(MAP_RETURN_PORTAL, new Location(x, y, z), 10, 0, null), true);
+    ObjectManager.perform(object, OperationType.SPAWN);
     state.locs.push(object);
     return object;
+  }
+
+  function removeLoc(player, object) {
+    const { MapObjects, ObjectManager, OperationType } = api.core;
+    const online = player?.isRegistered?.() !== false;
+    try {
+      if (online) ObjectManager.perform(object, OperationType.DESPAWN);
+      else MapObjects.remove(object);
+    } catch { /* already gone */ }
+    if (object.getId?.() === PORTAL_LOC) {
+      ObjectManager.suppressShared(player, new GameObject(MAP_RETURN_PORTAL, object.getLocation(), 10, 0, null), false, online);
+    }
   }
 
   function steps(player, state, npc, tiles, run = false) {
@@ -98,10 +124,31 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
   }
 
   function walkPlayer(player, state, tiles, run = false) {
+    const queue = player.getMovementQueue?.();
     const wasRunning = player.isRunningReturn?.() === true;
     if (run) player.setRunning?.(true);
-    steps(player, state, player, tiles, run);
-    at(player, state, tiles.length * (run ? 1 : 1), () => { if (!run && wasRunning) player.setRunning?.(true); if (run) player.setRunning?.(wasRunning); });
+    const finish = () => { player.removeFlag?.(IGNORE_CLIPPING_FLAG); if (!run && wasRunning) player.setRunning?.(true); if (run) player.setRunning?.(wasRunning); };
+    if (!queue || !queue.isMovementBlocked()) {
+      steps(player, state, player, tiles, run);
+      at(player, state, Math.max(1, tiles.length), finish);
+      return;
+    }
+    // Held by the scene: addCheckpoint would drop these steps, so drive one held step
+    // per tick toward the queued tiles (the hold stays on, so no click intervenes).
+    if (state.heldWalk) { state.heldWalk.tiles.push(...tiles); return; }
+    const held = state.heldWalk = { tiles: [...tiles] };
+    player.setFlag?.(IGNORE_CLIPPING_FLAG);
+    const stepHeld = () => {
+      if (active.get(player) !== state) return;
+      const atLoc = player.getLocation();
+      while (held.tiles.length && held.tiles[0][0] === atLoc.getX() && held.tiles[0][1] === atLoc.getY()) held.tiles.shift();
+      const target = held.tiles[0];
+      if (!target) { state.heldWalk = null; finish(); return; }
+      const dx = Math.sign(target[0] - atLoc.getX()), dy = Math.sign(target[1] - atLoc.getY());
+      if (dx || dy) queue.stepWhileHeld?.(dx, dy);
+      at(player, state, 1, stepHeld);
+    };
+    at(player, state, 1, stepHeld);
   }
 
   function face(mobile, x, y, z = 0) { mobile?.setPositionToFace?.(new Location(x, y, z)); }
@@ -110,12 +157,33 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
     Scenes.later(player, ticks, () => { if (active.get(player) === state && player.isRegistered?.() !== false) fn(); });
   }
 
+  /**
+   * Every scene here waits on a transcript step: if the talk is closed underneath it
+   * (Escape, a world click) and no dialogue or menu has been open for 3 ticks, the
+   * scene ends itself — controls, camera and actors go back, and the portal/lineup
+   * callbacks still run. A scene already playing its own finish (`finishing`) is left
+   * to end itself. A reopened talk begins a fresh scene, whose watchdog replaces this one.
+   * A scene with its own timed finish (the lineup's 191-tick incineration, the portal
+   * growl's poll) sets `timedFinish`/`finishing` and is left to that finish.
+   */
+  function watch(player, state) {
+    const poll = () => {
+      if (active.get(player) !== state) return;
+      const open = Scenes.chatOpen?.(player) ?? player.getDialogueManager?.()?.isActive?.() === true;
+      if (state.finishing || state.timedFinish || open) state.closedTicks = 0;
+      else if (++state.closedTicks >= 3) { end(player, "finish"); return; }
+      Scenes.later(player, 1, poll);
+    };
+    Scenes.later(player, 1, poll);
+  }
+
   function begin(player, name) {
     end(player, "interrupt");
-    const state = { name, actors: [], locs: [], callbacksDone: false };
+    const state = { name, actors: [], locs: [], callbacksDone: false, closedTicks: 0, finishing: false, heldWalk: null };
     active.set(player, state);
     // A stand-in player without a movement queue (unit tests) has no controls to hold.
     if (typeof player.getMovementQueue === "function") Scenes.controls(player, true, true);
+    watch(player, state);
     return state;
   }
 
@@ -123,12 +191,14 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
     const state = player && active.get(player);
     if (!state) return;
     active.delete(player);
+    state.heldWalk = null;
     for (const npc of state.actors.splice(0)) if (npc?.isRegistered?.()) api.removeNpc(npc);
-    for (const object of state.locs.splice(0)) {
-      try { api.core.ObjectManager.deregister(object, true); } catch { /* already gone */ }
-    }
+    for (const object of state.locs.splice(0)) removeLoc(player, object);
+    player.getMovementQueue?.()?.clearHeldStep?.();
     if (player.isRegistered?.() === false) return;
+    player.removeFlag?.(IGNORE_CLIPPING_FLAG);
     try {
+      if (state.name === "portal") sender(player).closeSubInterface?.(OVERLAY_UID);
       Scenes.controls(player, false);
       sender(player).sendCameraReset?.();
     } catch { /* offline player: login defaults restore the client */ }
@@ -140,7 +210,8 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
   function reset(player) { if (player) end(player, "interrupt"); }
 
   // No click hold: these scenes play around dialogue talks that live closes by Escape, a world
-  // click or a step and reopens (the closed-talks contract); the movement hold alone is the capture's.
+  // click or a step and reopens (the closed-talks contract); the movement hold alone is the
+  // capture's, and the watchdog above ends the scene when the talk stays closed.
   api.onPlayerLogout?.(({ player }) => { if (player) end(player, "logout"); });
   api.onPlayerDeath?.(({ player }) => { if (player) end(player, "death"); });
   api.onPlayerLogin?.(({ player }) => { if (player) end(player, "logout"); });
@@ -206,6 +277,7 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
     face(player, 2321, 7364); face(st.ivan, 2321, 7364); face(st.veliaf, 2321, 7364);
     const v5 = spawn(player, st, VENATOR_5, 2313, 7364, 0, [2313, 7363, 0]);
     st.venator5 = v5;
+    st.finishing = true;
     camRotateTo(player, 2312, 7366, 40, 120, "linear");
     steps(player, st, v5, [[2315, 7364], [2317, 7364], [2319, 7364], [2321, 7364]], true);
     walkPlayer(player, st, [[2327, 7369], [2326, 7367], [2326, 7366]], true);
@@ -228,6 +300,7 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
 
   function portalFinish(player, st) {
     if (active.get(player) !== st) return;
+    st.finishing = true;
     walkPlayer(player, st, [[2327, 7364], [2327, 7362], [2327, 7361]], true);
     steps(player, st, st.venator5, [[2323, 7364], [2325, 7364], [2327, 7363], [2327, 7361]], true);
     steps(player, st, st.venator2, [[2321, 7367], [2321, 7365], [2323, 7363], [2324, 7361], [2325, 7361]], true);
@@ -241,7 +314,7 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
       if (was === st) {
         active.delete(player);
         for (const npc of st.actors.splice(0)) if (npc?.isRegistered?.()) api.removeNpc(npc);
-        for (const object of st.locs.splice(0)) { try { api.core.ObjectManager.deregister(object, true); } catch { /* gone */ } }
+        for (const object of st.locs.splice(0)) removeLoc(player, object);
         if (typeof player.getMovementQueue === "function") Scenes.controls(player, false);
         sender(player).sendCameraReset?.();
         player.moveTo(new Location(2341, 7372, 0));
@@ -299,14 +372,15 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
   function ambushEnd(player) {
     const st = active.get(player);
     if (!st || st.name !== "ambush") return;
+    st.finishing = true;
     Scenes.fade(player, true, 50);
     at(player, st, 2, () => {
       for (const npc of [...(st.aranei ?? [])]) removeActor(st, npc);
       if (st.lowerniel) removeActor(st, st.lowerniel);
       // The reveal scene (hallowed preparations) opens on the palace steps.
-      const reveal = { name: "reveal", actors: [], locs: [], callbacksDone: true };
+      const reveal = { name: "reveal", actors: [], locs: [], callbacksDone: true, closedTicks: 0, finishing: false, heldWalk: null };
       active.set(player, reveal);
-      st.reveal = reveal;
+      watch(player, reveal);
       player.moveTo(new Location(2975, 7713, 0));
       face(player, 2975, 7720);
       camTo(player, 2970, 7698, 1230); camLook(player, 2978, 7709, 410);
@@ -327,6 +401,11 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
   function bridgeLineup(player) {
     if (!player || active.get(player)?.name === "lineup") return;
     const st = begin(player, "lineup");
+    // p2 ticks 1902-1903 teleport the player to the bridge (2975,7680) for the lineup;
+    // the scene ends there, where the siege starts.
+    player.moveTo(new Location(2975, 7680, 0));
+    // Timed finish: the incineration plays out whether or not its narration talk is open.
+    st.timedFinish = true;
     song(player, 877);
     camTo(player, 2963, 7692, 1000); camLook(player, 2975, 7678, 200);
     at(player, st, 1, () => {
@@ -474,6 +553,7 @@ module.exports = function registerRouteScenes({ api, Scenes, castleArrived = () 
   function fallbackBarrierDone(player) {
     const st = active.get(player);
     if (!st || st.name !== "fallback") return;
+    st.finishing = true;
     at(player, st, 5, () => end(player, "finish"));
   }
 

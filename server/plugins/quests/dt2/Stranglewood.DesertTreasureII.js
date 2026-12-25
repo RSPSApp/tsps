@@ -489,6 +489,7 @@ module.exports = function createStranglewood(api, ctx) {
     p.getMovementQueue?.().reset?.();
     ghorrock.fadeOut(p);
     nextTicks(p, 2, () => {
+      if (!p.getAttribute(MEETING_PENDING)) return; // died in the fade: the quest has abandoned the meeting
       setCutscene(p, true);
       const figure = api.spawnNpc?.({ id: FIGURE, x: FIGURE_TILE[0], y: FIGURE_TILE[1], z: FIGURE_TILE[2], wanderRadius: 0, owner: p, ownerOnly: true });
       owned(p).meetingFigure = figure;

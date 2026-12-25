@@ -1,11 +1,11 @@
 /** Wiki Surok encounter; warriors and elemental spell targets use the live cache models. */
-const {createQuestScenes}=require('../QuestScenes');
+const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
 module.exports=function registerSurok({api,stage,advance,held,give,play}){
  const {PrivateArea,Boundary,Location,HitDamage,HitMask,Animation,Graphic,CombatFactory,CombatType,CombatSpells,Item,ItemOnGroundManager,Projectile,World}=api.core;
  const Scenes=createQuestScenes(api);
  const sender=p=>p.getPacketSender();
  const introCam=new WeakSet();
- function releaseIntroCam(p){if(!introCam.delete(p))return;Scenes.cancel(p);Scenes.controls(p,false);sender(p).sendCameraReset();}
+function releaseIntroCam(p){if(!introCam.delete(p))return;Scenes.cancel(p);try{Scenes.closeFade(p)}catch{}Scenes.controls(p,false);sender(p).sendCameraReset();}
 /** The room taken over (rsprox 1698 ticks 4771-4795): fade out as the ladder is climbed, the camera in the rebuilt room, fade in, then the slow look to the Dark Squall; the fight's start fades out and gives the camera back. */
  function startIntroCam(p){
   introCam.add(p);Scenes.fade(p,true);Scenes.controls(p,true,true);
@@ -169,6 +169,7 @@ function start(f){if(f.started)return;endIntroCam(f.player);remove(f,f.intro);f.
  api.onCustomEvent('magic:telekinetic-grab',telegrab);
  api.onCustomEvent('magic:alchemy-policy',alchemy);
  api.onCustomEvent('magic:alchemy-completed',alchemised);
+holdSceneClicks(api,p=>introCam.has(p),player=>releaseIntroCam(player));
  api.onPlayerLogin(login);
  return {hit,hitRoll,spellEffects,pickup,telegrab,alchemy,alchemised,climb,guardCondition,line,climbing,fights,targets,SurokArea};
 };

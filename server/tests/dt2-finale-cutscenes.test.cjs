@@ -128,6 +128,9 @@ function fixture() {
   const fixtureSpawned = new Map();
   require("../plugins/quests/QuestScenes").init(core);
   const finale = require("../plugins/quests/dt2/Finale.DesertTreasureII")(api, dt2);
+  // The quest's close guard, wired as DesertTreasureII.Quest wires it over inDt2Scene: while a
+  // finale chat holds the camera, Escape and world clicks do nothing.
+  require("../plugins/quests/QuestScenes").holdSceneClicks(api, (p) => finale.holdsCutscene(p) && p.getDialogueManager()?.isActive?.() === true);
   const tick = (count = 1) => {
     for (let i = 0; i < count; i++) {
       now++;
@@ -275,4 +278,52 @@ test("aftermath: a death during Sliske's speech releases the camera", () => {
   assert.equal(f.varbit(542), 1);
   f.finale.handleDeath(f.player);
   assert.ok(f.released(), "death gives camera and tabs back");
+});
+
+test("betrayal, horn room and aftermath: Escape and world clicks cannot close a chat that holds the camera", () => {
+  const held = (f, label) => {
+    assert.equal(f.finale.holdsCutscene(f.player), true, `${label}: the chat holds the cutscene`);
+    for (const name of ["interface:close", "player:world-input"]) {
+      const event = { player: f.player, handled: false };
+      f.fire(name, event);
+      assert.equal(event.handled, true, `${label}: ${name} is held, so the chat cannot be dropped mid-scene`);
+    }
+  };
+  const free = (f, label) => {
+    assert.equal(f.finale.holdsCutscene(f.player), false, `${label}: the cutscene is released`);
+    for (const name of ["interface:close", "player:world-input"]) {
+      const event = { player: f.player, handled: false };
+      f.fire(name, event);
+      assert.equal(event.handled, false, `${label}: ${name} is ordinary again`);
+    }
+  };
+  { // betrayal: held through Smith's lines, free from the smoke bomb's landing
+    const f = fixture();
+    f.finale.startBetrayal(f.player);
+    f.tick(9);
+    assert.equal(f.transcripts.length, 1, "betrayal: Smith's lines are playing");
+    held(f, "betrayal");
+    f.fire("npc-dialogue:action", { player: f.player, stepId: "lnBBaf" });
+    f.tick(15);
+    free(f, "betrayal after the smoke bomb");
+  }
+  { // horn room: held through the Mahjarrat arrivals
+    const f = fixture();
+    f.finale.resumeHornRoom(f.player);
+    f.tick(18);
+    assert.equal(f.transcripts.length, 1, "horn room: the talk is playing");
+    held(f, "horn room");
+    f.finale.handleDeath(f.player);
+    free(f, "horn room after a death");
+  }
+  { // aftermath: held through Sliske's speech
+    const f = fixture();
+    f.player.privateArea = f.finalArea;
+    f.finale.wightsDefeated(f.player);
+    f.tick(4);
+    assert.equal(f.talks.length, 1, "aftermath: Sliske's speech is playing");
+    held(f, "aftermath");
+    f.finale.handleDeath(f.player);
+    free(f, "aftermath after a death");
+  }
 });

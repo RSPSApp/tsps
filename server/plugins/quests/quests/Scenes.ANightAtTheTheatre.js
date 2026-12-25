@@ -308,11 +308,20 @@ module.exports = function createTheatreMemories(api) {
   /** Puts the player back where they stood talking to the Stranger and gives the room back. */
   function leave(player, scene) {
     const back = scene.backTile;
-    Scenes.end(player, false);
+    // Controls stay on until next tick's tasks have run: the zone hooks for the move back
+    // run after this tick's tasks, and the Ver Sinhaza lobby must still see a scene player
+    // then, or it mounts its party panel (slot 161:1, the fade's own slot) over the
+    // fade-in booked for this same tick.
+    Scenes.end(player, false, { release: false });
     // Any cast member end()'s actors list no longer holds still goes with the room.
     for (const npc of Object.values(scene.parts ?? {})) Scenes.removeActor(scene, npc);
     if (back && (player.getHitpoints?.() ?? 1) > 0) player.moveTo?.(new api.core.Location(back[0], back[1], back[2]));
     music(player, RETURN_MUSIC);
+    Scenes.later(player, 1, () => {
+      if (Scenes.get(player)) return;
+      Scenes.controls(player, false);
+      player.getPacketSender().sendCameraReset();
+    });
   }
 
   function cameraAt(player, scene, [move, look, moveRates, lookRates], delay) {

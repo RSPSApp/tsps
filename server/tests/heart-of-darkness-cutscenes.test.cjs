@@ -74,3 +74,37 @@ test("leaving the tower mid-scene restores the camera and controls and keeps the
   assert.equal(Number(sender.getVarbit(MINIMAP_STATE)) || 0, 0);
   assert.equal(h.stage(f), TRAITOR);
 });
+
+test('"Goodbye." at the fourth trial gives the controls and camera back and keeps the traitor stage', async (t) => {
+  const f = await inFourth(t);
+  for (let i = 0; i < 60 && h.shown(f)?.who !== "menu"; i++) {
+    const line = h.shown(f);
+    if (line?.text) await h.continueLine(f); else h.tick(f);
+  }
+  assert.equal(h.shown(f)?.who, "menu", "Janus asks whether the player is ready");
+  await h.choose(f, "Goodbye.");
+  h.ticks(f, 5);
+  assert.ok(f.resets() >= 1, "the camera was reset");
+  const sender = f.player.getPacketSender();
+  assert.equal(Number(sender.getVarbit(CUTSCENE_STATUS)) || 0, 0, "cutscene_status restored");
+  assert.equal(Number(sender.getVarbit(MINIMAP_STATE)) || 0, 0, "the minimap is back");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "controls released");
+  assert.equal(h.stage(f), TRAITOR, "the traitor stage stands: the duel can be begun again");
+  assert.ok(!actors(f).some((npc) => npc.getId() === OPPONENT), "no duel began");
+});
+
+test("Escape and a world click on the fourth trial's first line keep it up", async (t) => {
+  const f = await inFourth(t);
+  for (let i = 0; i < 40 && !h.shown(f)?.text; i++) h.tick(f);
+  const line = h.shown(f);
+  assert.ok(line?.text, "a line of the opening talk is up");
+  const at = f.player.getLocation().clone();
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, line.text, "Escape did not close the line");
+  await f.connection.dispatch([{ type: "move", worldX: at.getX() + 2, worldY: at.getY(), modifierFlags: 0 }]);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, line.text, "a world click did not close the line");
+  assert.ok(f.player.getLocation().equals(at), "the player did not walk off");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "still held under the scene camera");
+});

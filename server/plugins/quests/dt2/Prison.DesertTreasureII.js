@@ -105,6 +105,9 @@ const FROZEN_ENDING = {
   const JHALLAN_HP = 1500;
   const JHALLAN_LINES = ["There you are!", "You won't escape me!", "Did you think I wouldn't find you?", "Going somewhere?"];
   const defences = new WeakMap();
+  /** Players whose frozen ending is playing: its record is deleted at the ending's second tick,
+   * eleven ticks before the quest step moves, so the per-tick process must not start it again. */
+  const endings = new WeakSet();
   const rationCrates = new WeakMap();
 
   api.persistAttribute?.(PROGRESS);
@@ -737,12 +740,14 @@ const FROZEN_ENDING = {
     sender.sendVarbit?.(6100, 0);
     sender.sendVarbit?.(12401, 0);
     fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    endings.add(player);
     let frozen = null;
     let interfaceOn = false;
     let done = false;
     const cleanup = () => {
       if (done) return;
       done = true;
+      endings.delete(player);
       if (frozen) removeOwnedNpc(area, frozen);
       frozen = null;
       if (interfaceOn) {
@@ -832,6 +837,7 @@ const FROZEN_ENDING = {
     const [x, y, z] = worldTile(player, area);
     processJhallanPursuit(player, area, progress, x, y, z);
     if (progress !== 54) return false;
+    if (endings.has(player)) return true; // the frozen ending is playing out its ticks
     const storedStart = player.getAttribute(DEFENCE_START);
     let started = Number(storedStart);
     if (storedStart == null || !Number.isFinite(started)) {

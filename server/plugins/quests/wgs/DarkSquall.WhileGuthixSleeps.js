@@ -8,16 +8,18 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  const mendSounds=(p)=>{sender(p).sendSoundEffect(9128,1,83,255);sender(p).sendSoundEffect(9118,1,93,255);sender(p).sendSoundEffect(9136,1,293,255);sender(p).sendSoundEffect(2469,1,315,255);};
  const development=new WeakMap();
  function ownedActor(p,id){return [...World.getNpcs()].find(n=>n&&n.isRegistered()&&n.getOwner?.()===p&&n.getId()===id)||null;}
- function restoreDevelopment(p){
-  const s=development.get(p);development.delete(p);if(!s)return;
-  if(s.akrisae){s.akrisae.setNpcTransformationId(AKRISAE);s.akrisae.moveTo(new Location(2989,3342,0));}
-  if(s.thaerisk){s.thaerisk.setNpcTransformationId(13511);s.thaerisk.moveTo(new Location(2990,3342,0));}
- }
+function restoreDevelopment(p){
+ const s=development.get(p);development.delete(p);if(!s)return;
+ if(!s.fadeIn)try{Scenes.closeFade(p)}catch{}
+ api.emitCustomEvent('wgs:refresh-castle-group',{player:p});
+}
 /** The development taken over (rsprox 1698 ticks 3822-3910): fade out on "Hang on... did you hear that?", the workshop staging (Akrisae 13544, Thaerisk 13513), camera, fade in; the knock, Hazelmere's entrance and mind-meld, the whisper shots and the exit walks follow from the dialogue lines. */
  function startDevelopment(p){
   if(Scenes.get(p))return;Scenes.fade(p,true);Scenes.controls(p,true,true);
   const scene=Scenes.open(p,'wgs-dark-squall-development',[[2984,2993,3338,3348,0]],{canTeleport:()=>false});
-  const state={scene,akrisae:ownedActor(p,AKRISAE),thaerisk:ownedActor(p,13511),hazelmere:null};
+ const akrisae=ownedActor(p,AKRISAE),thaerisk=ownedActor(p,13511);
+ for(const n of [akrisae,thaerisk])if(n)api.removeNpc(n);
+ const state={scene,akrisae:Scenes.actor(scene,AKRISAE,[2989,3342,0],[2987,3343,0]),thaerisk:Scenes.actor(scene,13511,[2990,3342,0],[2988,3342,0]),hazelmere:null};
   development.set(p,state);
   Scenes.loc(scene,{id:54059,x:2985,y:3341,type:0,face:2},0);
   Scenes.loc(scene,{id:54059,x:2991,y:3341,type:0,face:0},0);
@@ -30,17 +32,19 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   });
   Scenes.later(scene,3,()=>Scenes.fade(p,false));
  }
+function knockShot(p,state){
+ if(state.hazelmere)return;
+ sender(p).sendSoundEffect(1735,1,0,255);
+ sender(p).sendCameraLookAt(2982,3342,210,{cycles:90,easing:'ease_out_sine'});
+ sender(p).sendCameraMoveTo(2990,3340,310,{cycles:90,easing:'ease_out_sine',ignoreTerrain:true});
+ state.hazelmere=Scenes.actor(state.scene,13564,[2985,3341,0],[2987,3341,0]);
+ if(state.hazelmere)Scenes.walk(state.hazelmere,[2986,3342,0]);
+}
  function developmentLine(e){
   const {player:p,text}=e,state=development.get(p);
  if(text==='Hang on... did you hear that?'&&stage(p)>=340&&stage(p)<490){startDevelopment(p);return;}
   if(!state)return;
-  if(text==='*knock knock knock*'){
-   sender(p).sendSoundEffect(1735,1,0,255);
-   sender(p).sendCameraLookAt(2982,3342,210,{cycles:90,easing:'ease_out_sine'});
-   sender(p).sendCameraMoveTo(2990,3340,310,{cycles:90,easing:'ease_out_sine',ignoreTerrain:true});
-   state.hazelmere=Scenes.actor(state.scene,13564,[2985,3341,0],[2987,3341,0]);
-   if(state.hazelmere)Scenes.walk(state.hazelmere,[2986,3342,0]);
-  }
+  if(text==='*knock knock knock*')knockShot(p,state);
   else if(text==='Er... come in?')e.after=()=>{
    p.performAnimation(new Animation(11407));
    state.hazelmere?.performAnimation(new Animation(11406));mendSounds(p);
@@ -58,7 +62,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   else if(text==='Blah blah!')e.after=()=>{
    if(state.thaerisk)Scenes.walk(state.thaerisk,[2993,3341,0]);
    if(state.hazelmere)Scenes.walk(state.hazelmere,[2992,3341,0]);
-   Scenes.later(state.scene,8,()=>{Scenes.fade(p,true);Scenes.later(state.scene,2,()=>Scenes.end(p,false));});
+   Scenes.later(state.scene,8,()=>{Scenes.fade(p,true);Scenes.later(state.scene,2,()=>{state.fadeIn=true;Scenes.end(p,false);Scenes.fade(p,false);});});
   };
  }
  const TILE=53349,TRAPDOOR=53350,TILE_PARENT=54076;
@@ -213,7 +217,8 @@ function cleanup({player}){if(Scenes.get(player)?.name==='wgs-dark-squall-develo
   e.handled=feed(p,itemId);
  }
 function line(e){developmentLine(e);if(active(e.player)&&e.text==='Very well. I\'m right behind you.'&&[JAIL_SILIF,ARMOURED_SILIF].includes(e.npcId))e.after=()=>follow(e.player);}
- function action({player:p,stepId}){
+function action({player:p,stepId}){
+  if(stepId==='CLZNsQ'){const state=development.get(p);if(state)knockShot(p,state);return;}
   if(!active(p))return;
   if(stepId==='V0u4qK'&&!val(p,FOOD_ATTRIBUTE)){const item=p.getInventory().getItems().find(i=>i?.getId()>=0&&api.core.CacheDefinitions.getItem(i.getId())?.inventoryActions?.includes('Eat'));if(item)feed(p,item.getId());}
   if(stepId==='Fe1qbj'&&!val(p,POTION_ATTRIBUTE)){const item=p.getInventory().getItems().find(i=>/^Restore potion\([1-4]\)$/.test(i?.getDefinition().getName()||''));if(item)feed(p,item.getId());}

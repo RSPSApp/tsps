@@ -74,7 +74,7 @@ module.exports=function registerTemple({api,stage,open,advance,held,give,val,rep
   constructor(p){super([new Boundary(4032,4159,4352,4543,0)]);this.player=p;this.cast=[];}
   canAttack(a,b){return DRUIDS.includes(b.getId?.())?false:null;}
   process(m){if(m===this.player&&stage(m)>=800&&stage(m)<900&&m.getLocation().getX()>4100&&m.getLocation().getY()<4410)api.emitCustomEvent('wgs:approach-stone',{player:m});}
-  postLeave(m,logout){if(m===this.player){camReset(m);try{Scenes.closeFade(m)}catch{}for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout)m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){camReset(m);try{Scenes.closeFade(m)}catch{}senderOf(m)?.sendVarbit?.(6719,0);for(const n of this.cast)api.removeNpc(n);sessions.delete(m);if(logout)m.moveTo(loc(3229,9527,2));}super.postLeave(m,logout);}
  }
  function refreshStatue(p,i){const s=state(p),[x,y,face]=SITES[i],recipe=RECIPES[s.types[i]];scenery(p,recipe[1]+((s.finished>>i)&1),x,y,10,face);}
  function enter({player:p}){

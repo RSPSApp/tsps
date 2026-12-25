@@ -23,6 +23,9 @@ before(async () => {
 });
 after(() => h.teardown());
 
+const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+const SLOT_161_1 = (161 << 16) | 1;
+
 function actor(t, options) {
   const f = h.actor(t, { done: ["taste_of_hope"], at: AT, ...options });
   const sender = f.player.getPacketSender();
@@ -30,6 +33,13 @@ function actor(t, options) {
   for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendSong"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.cameras.push({ tick: f.tick, name, args }); return original(...args); };
+  }
+  // Interface slot 161:1 carries both the memory fades (174) and the ToB lobby party panel:
+  // record every mount and close on it, in tick order.
+  f.slot = [];
+  for (const name of ["mountSubInterface", "closeSubInterface", "closeSubInterfaceMount", "sendSubInterface"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { f.slot.push({ tick: f.tick, name, args }); return original(...args); };
   }
   h.spawn(f, STRANGER, [3673, 3223, 0]);
   return f;
@@ -201,6 +211,8 @@ test("an interrupted memory releases the player at the hand-in stage", async (t)
     f.player.getDialogueManager().reset();
     f.player.getPacketSender().sendInterfaceRemoval();
     for (let i = 0; i < 20 && sourceTile(f)[0] !== AT[0]; i++) h.tick(f);
+    // Controls release a tick after the move back, so the lobby's zone hook still sees the scene.
+    for (let i = 0; i < 3; i++) h.tick(f);
     assert.deepEqual(xyz(f.player.getLocation()), AT, "let out beside the Stranger");
     assert.equal(h.stage(f), 14, "the memory's closing step never ran");
     assert.equal(f.player.getPacketSender().getVarbit(542), 0, "cutscene_status restored");
@@ -209,4 +221,63 @@ test("an interrupted memory releases the player at the hand-in stage", async (t)
     assert.equal(owned(f).filter((npc) => npc.__questSceneOwner === f.player).length, 0, "the scene's actors are gone");
     return "stop";
   });
+});
+
+test("a memory keeps the lobby party and its fades survive leaving and re-entering Ver Sinhaza", async (t) => {
+  const f = actor(t, { stage: 10, items: [I.RANIS_HEAD] });
+  const party = Parties.create(f.player);
+  t.after(() => party.dispose());
+  const slot = () => f.slot.filter((e) => e.args[0] === SLOT_161_1);
+  const fades = () => slot().filter((e) => e.name === "mountSubInterface" && e.args[1] === 174);
+  await talkHead(f, (shown) => {
+    if (!shown?.text?.startsWith("Do you have them?")) return;
+    assert.equal(Parties.partyOf(f.player), party, "still in the party while the memory plays");
+  });
+  // Let the return fade finish and the lobby panel come back.
+  for (let i = 0; i < 15; i++) h.tick(f);
+  assert.equal(h.stage(f), 20);
+  assert.equal(Parties.partyOf(f.player), party, "the party survives the memory");
+  assert.ok(!f.messages.some((m) => String(m.text).includes("removed from your party")), "no lobby-leave removal line");
+  const fadeOut = fades().find((e) => e.args[3]?.postScripts?.[0]?.args?.[1] === 200);
+  const fadeIn = fades().find((e) => e.args[3]?.postScripts?.[0]?.args?.[3] === 170);
+  assert.ok(fadeOut && fadeIn, `both fades mounted: ${JSON.stringify(fades())}`);
+  const closedUnderFade = slot().filter((e) =>
+    e.name === "closeSubInterface" && e.tick >= fadeOut.tick && e.tick <= fadeIn.tick);
+  assert.deepEqual(closedUnderFade, [], "the lobby never closes the fade slot under a memory fade");
+  const hudAfterFadeIn = slot().filter((e) =>
+    e.name === "sendSubInterface" && e.args[1] === 28 && e.tick >= fadeIn.tick);
+  assert.ok(hudAfterFadeIn.length, "the party panel is restored after the return fade");
+  assert.ok(hudAfterFadeIn[0].tick >= fadeIn.tick + 3,
+    `the panel waits for the fade-in to close (mounted tick ${hudAfterFadeIn[0].tick}, fade-in tick ${fadeIn.tick})`);
+});
+
+test("an interrupted fourth memory (stage 48) replays from the bark hand-in", async (t) => {
+  const f = actor(t, { stage: 48 });
+  let fourth = false, fifth = false;
+  await h.talk(f, f.npcs[0]);
+  await converse(f, ["I found a hespori.", "Nothing, thanks."], (shown) => {
+    if (shown?.text?.startsWith("Power over the Shadow Realm")) {
+      fourth = true;
+      assert.deepEqual(sourceTile(f), [3273, 4326, 0]);
+    }
+    if (shown?.text?.startsWith("The last King of the yarasa")) fifth = true;
+  });
+  assert.ok(fourth && fifth, "both bark memories replay");
+  assert.equal(h.stage(f), 56);
+  assert.deepEqual(xyz(f.player.getLocation()), AT);
+});
+
+test("an interrupted fifth memory (stage 50) replays the fifth memory", async (t) => {
+  const f = actor(t, { stage: 50 });
+  let fifth = false;
+  await h.talk(f, f.npcs[0]);
+  await converse(f, ["I found a hespori.", "Nothing, thanks."], (shown) => {
+    if (shown?.text?.startsWith("The last King of the yarasa")) {
+      fifth = true;
+      assert.deepEqual(sourceTile(f), [3170, 4384, 1]);
+    }
+  });
+  assert.ok(fifth, "the fifth memory replays");
+  assert.equal(h.stage(f), 56);
+  assert.deepEqual(xyz(f.player.getLocation()), AT);
 });

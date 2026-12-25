@@ -68,11 +68,38 @@ const HARD_LOCKED = "Everyone in your party must have completed the Theatre of B
 const GROUPING_ACTIVITY = "Theatre of Blood";
 const pendingApplicantHud = new WeakMap();
 const pendingPartyHandover = new WeakMap();
+/** cutscene_status: on while a quest scene plays, whatever quest owns it. */
+const CUTSCENE_STATUS_VARBIT = 542;
+/** Players with a delayed party-panel restore booked (see enterVerSinhaza). */
+const hudRestores = new WeakSet();
+
+/** Inside a quest scene: the lobby stands aside. Its teleport out of Ver Sinhaza is not a
+ * lobby leave (no party removal, no application withdrawn) and its return is not an arrival
+ * (the party panel shares overlay slot 161:1 with the scene's fades, so mounting it on
+ * entry would wipe the fade-in the player is looking at). */
+function inQuestScene(player) {
+  return player?.getPacketSender?.()?.getVarbit?.(CUTSCENE_STATUS_VARBIT) === 1;
+}
+
+/** The panel goes back on once the scene's fade has closed: booked a few ticks after the
+ * skipped entry, and rebooked while the scene still plays. */
+function restoreHudSoon(player) {
+  if (hudRestores.has(player)) return;
+  hudRestores.add(player);
+  Shared.later(player, 5, () => {
+    hudRestores.delete(player);
+    if (player.isRegistered?.() === false) return;
+    if (!Shared.inVerSinhaza(player.getLocation())) return;
+    if (inQuestScene(player)) { restoreHudSoon(player); return; }
+    enterVerSinhaza({ player });
+  });
+}
 
 // ---------------------------------------------------------------- the HUD in Ver Sinhaza
 
 /** The HUD lists the party's names (component 12) and varbit 6440 (tob_client_partystatus) says 1. */
 function refreshHud(player) {
+  if (inQuestScene(player)) return;
   const party = Parties.partyOf(player);
   if (party && pendingApplicantHud.get(player) === party) return;
   const sender = player.getPacketSender();
@@ -97,6 +124,9 @@ function refreshParty(party, deferHudFor = null) {
 
 function enterVerSinhaza({ player }) {
   if (Raid.raidOf(player)) return;
+  // Back from a quest scene: the fade-in still owns slot 161:1, so the panel waits
+  // until it has closed instead of replacing it on this tick.
+  if (inQuestScene(player)) { restoreHudSoon(player); return; }
   refreshHud(player);
   Shared.fade(player, 200);
 }
@@ -113,7 +143,7 @@ function isRaiding(player) {
 
 /** Leaving Ver Sinhaza (other than into the theatre) leaves a party or withdraws an application. */
 function leaveVerSinhaza({ player }) {
-  if (isRaiding(player)) return;
+  if (isRaiding(player) || inQuestScene(player)) return;
   leaveParty(player, { leftLobby: true });
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
   player.getPacketSender().sendVarbit(VARBIT.PARTY_STATE, 0);

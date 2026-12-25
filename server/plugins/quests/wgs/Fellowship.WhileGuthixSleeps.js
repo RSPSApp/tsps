@@ -6,7 +6,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  const Scenes=createQuestScenes(api,{onEnd:(p,scene)=>{if(scene.name==='wgs-interrogation')restoreInterrogation(p);}});
  const sender=p=>p.getPacketSender();
  const woodIntro=new WeakSet();
- function releaseWoodIntro(p,resetCamera=false){if(!woodIntro.delete(p))return;Scenes.cancel(p);Scenes.controls(p,false);if(resetCamera)sender(p).sendCameraReset();}
+function releaseWoodIntro(p,resetCamera=false){if(!woodIntro.delete(p))return;Scenes.cancel(p);try{Scenes.closeFade(p)}catch{}Scenes.controls(p,false);if(resetCamera)sender(p).sendCameraReset();}
 /** The McGrubor pan (rsprox 1698 ticks 2017-2021, cam_reset ~2037): fade out, the battle already staging, camera over it, fade back and free the player. No cutscene_status (542 stays 0); only the minimap goes. */
  function woodPan(p){
   woodIntro.add(p);Scenes.fade(p,true);Scenes.controls(p,true,false);sender(p).sendSong(799);
@@ -19,17 +19,18 @@ const talkSpots=new WeakMap();
 /** Where a talk is had, as its scene moved the player: keyed by the talk's startedOn, so a later talk is unaffected. */
 function talkFrom(event){return {npc:event.npc,from:(event.startedOn&&talkSpots.get(event.startedOn))||event.startedOn};}
  function interrogationActor(p,id){return (actors.get(p)||[]).find(n=>n.getId()===id)||null;}
- function restoreInterrogation(p){
-  const s=interrogation.get(p);interrogation.delete(p);if(!s)return;
-  if(s.thaerisk){s.thaerisk.setNpcTransformationId(THAERISK);s.thaerisk.moveTo(new Location(2990,3342,0));}
- if(s.captive&&!s.captiveScene){s.captive.setNpcTransformationId(CAPTIVE);s.captive.moveTo(new Location(2987,3343,0));}
- }
+function restoreInterrogation(p){
+ const s=interrogation.get(p);interrogation.delete(p);if(!s)return;
+ if(!s.fadeIn)try{Scenes.closeFade(p)}catch{}
+ mapChange({player:p});
+}
 /** The cell taken over (rsprox 1698 ticks 2343-2388): fade out on "Over to you, Thaerisk.", the interrogation staging (Thaerisk 13513, stranger 13547, gate and walls), camera, fade in; the druid's entrance, transform and the end fade follow from the dialogue lines. */
 function startInterrogation(p,startedOn){
   if(Scenes.get(p))return;Scenes.fade(p,true);Scenes.controls(p,true,true);
   const scene=Scenes.open(p,'wgs-interrogation',[[2984,2992,3339,3348,0]],{canTeleport:()=>false});
- const captiveActor=interrogationActor(p,CAPTIVE);
- const state={scene,thaerisk:interrogationActor(p,THAERISK),captive:captiveActor||Scenes.actor(scene,CAPTIVE,[2987,3343,0],[2988,3343,0]),captiveScene:!captiveActor,druid:null};
+ const thaerisk=interrogationActor(p,THAERISK),captive=interrogationActor(p,CAPTIVE);
+ for(const n of [thaerisk,captive])if(n)api.removeNpc(n);
+ const state={scene,thaerisk:Scenes.actor(scene,THAERISK,[2990,3342,0],[2988,3342,0]),captive:Scenes.actor(scene,CAPTIVE,[2987,3343,0],[2988,3343,0]),druid:null};
   interrogation.set(p,state);
   Scenes.loc(scene,{id:54059,x:2985,y:3341,type:0,face:2},0);
   Scenes.loc(scene,{id:54059,x:2991,y:3341,type:0,face:0},0);
@@ -58,7 +59,7 @@ function startInterrogation(p,startedOn){
    sender(p).sendSoundEffect(2589,1,2,255);sender(p).sendSoundEffect(512,1,5,255);
   };
   else if(text==='The potion!')sender(p).sendCameraLookAt(2990,3346,150,{rate:1,rate2:0});
-  else if(text==='Someone get a healer over here, quickly!')e.after=()=>{Scenes.fade(p,true);Scenes.later(state.scene,2,()=>Scenes.end(p,false));};
+  else if(text==='Someone get a healer over here, quickly!')e.after=()=>{Scenes.fade(p,true);Scenes.later(state.scene,2,()=>{state.fadeIn=true;Scenes.end(p,false);Scenes.fade(p,false);});};
  }
  const MERCENARIES_ATTRIBUTE='while-guthix-sleeps:mercenaries-defeated', RECRUITS_ATTRIBUTE='while-guthix-sleeps:recruits';
  const SEED_ATTRIBUTE='while-guthix-sleeps:seed-on-counter',FREE_SEED_ATTRIBUTE='while-guthix-sleeps:free-seed',HERB_PICKED_ATTRIBUTE='while-guthix-sleeps:herb-picked';
@@ -117,7 +118,7 @@ function startInterrogation(p,startedOn){
    });
    if(val(p,MERCENARIES_ATTRIBUTE)===7){advance(p,210);p.sendMessage('The mercenaries have been defeated. Speak to Idria.');this.leave(p,false);p.moveTo(new Location(2657,3501,0));mapChange({player:p});}
   }
-  postLeave(m,logout){if(m===this.player){releaseWoodIntro(m);for(const n of this.enemies)if(n)api.removeNpc(n);if(this.idria)api.removeNpc(this.idria);for(const n of this.cast||[])api.removeNpc(n);battles.delete(m);}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){releaseWoodIntro(m,true);for(const n of this.enemies)if(n)api.removeNpc(n);if(this.idria)api.removeNpc(this.idria);for(const n of this.cast||[])api.removeNpc(n);battles.delete(m);}super.postLeave(m,logout);}
  }
 function ambush(p){
  if(battles.has(p))return;const area=new MercenaryBattle(p);battles.set(p,area);area.enter(p);
@@ -208,7 +209,7 @@ function ambush(p){
   if(stepId==='M-1iYQ'&&s===210){advance(player,220);mapChange({player});}
   if(stepId==='-nHiI-'&&s===220&&give(player,TELEORB))advance(player,230);
   if(stepId==='uTUT10'&&!val(player,DRAYNOR_ATTRIBUTE)&&talkMaySetOff(event,talkFrom(event))){mark(player,DRAYNOR_ATTRIBUTE,1);player.moveTo(new Location(3093,3248,0));mapChange({player});}
-  if(stepId==='IEZmjv'&&s===240){advance(player,250);mapChange({player});}
+  if(stepId==='IEZmjv'&&s===240){advance(player,250);if(!interrogation.has(player))mapChange({player});}
   if(stepId==='z_F_Aq'&&!val(player,FREE_SEED_ATTRIBUTE)&&give(player,SEED))mark(player,FREE_SEED_ATTRIBUTE,1);
   if(['PZqoXK','wgs-sarim-after-seed'].includes(stepId)&&!val(player,SARIM_ATTRIBUTE)&&talkMaySetOff(event,talkFrom(event))){mark(player,SARIM_ATTRIBUTE,1);player.moveTo(new Location(3013,3258,0));}
   if(stepId==='1fOFAG'&&held(player,SEED)){player.getInventory().deleteNumber(SEED,1);mark(player,SEED_ATTRIBUTE,1);sync(player);}
@@ -296,9 +297,10 @@ function ambush(p){
  function drawers({player,objectId}){if(!DRAWERS.includes(objectId)||stage(player)<250)return false;give(player,PAPYRUS);give(player,CHARCOAL);return true;}
  function cell({player,objectId}){if(objectId!==CELL||stage(player)<220)return false;if(stage(player)<300){player.sendMessage('The gate is securely locked.');return true;}const l=player.getLocation();player.moveTo(new Location(l.getX()<2988?2989:2987,3343,0));return true;}
  function killed({npc,killer}){const p=npc.getOwner?.()||killer?.getAsPlayer?.(),i=MERCENARIES.indexOf(npc.getId());if(p&&i>=0&&battles.has(p))p.setAttribute(MERCENARIES_ATTRIBUTE,val(p,MERCENARIES_ATTRIBUTE)|(1<<i));}
-function logout({player}){releaseWoodIntro(player);if(Scenes.get(player))Scenes.end(player,true);removeActors(player);}
+function logout({player}){releaseWoodIntro(player,true);if(Scenes.get(player))Scenes.end(player,true);removeActors(player);}
  api.registerArea(new McGruborArrival());
  api.onPlayerMapSquareChange(mapChange);
+api.onCustomEvent('wgs:refresh-castle-group',({player})=>mapChange({player}));
  api.onPlayerLogin(mapChange);
  api.onPlayerLogout(logout);
  for(const name of ['Idria','Akrisae','Thaerisk','Shady stranger','Suspicious outsider','Druid'])api.onNpcInteraction(name,{'Talk-to':talk});

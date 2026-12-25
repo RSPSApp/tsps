@@ -24,6 +24,40 @@ function recordCamera(f) {
 }
 const moves = (f) => f.cameras.filter((c) => c[0] === "sendCameraMoveTo").map((c) => c.slice(1, 4));
 const resets = (f) => f.cameras.filter((c) => c[0] === "sendCameraReset").length;
+const FADE_UID = (161 << 16) | 1;
+const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()].join(); };
+
+/** Tracks whether fade overlay 174 on slot 161:1 is mounted, from the sender calls. */
+function recordFade(f) {
+  f.fadeMounted = false;
+  const sender = f.player.getPacketSender();
+  const mount = sender.mountSubInterface?.bind(sender);
+  if (mount) sender.mountSubInterface = (uid, ifId, ...rest) => {
+    const r = mount(uid, ifId, ...rest);
+    if (uid === FADE_UID && ifId === 174) f.fadeMounted = true;
+    return r;
+  };
+  const close = sender.closeSubInterface?.bind(sender);
+  if (close) sender.closeSubInterface = (uid) => {
+    const r = close(uid);
+    if (uid === FADE_UID) f.fadeMounted = false;
+    return r;
+  };
+  const closeMount = sender.closeSubInterfaceMount?.bind(sender);
+  if (closeMount) sender.closeSubInterfaceMount = (m) => {
+    const r = closeMount(m);
+    if (m?.targetUid === FADE_UID) f.fadeMounted = false;
+    return r;
+  };
+  return f;
+}
+
+/** Fires a quest dialogue line at the handler the way the dialogue manager does. */
+function fireLine(f, variant, text, speaker) {
+  const line = { player: f.player, text, step: { speaker }, pages: [{ page: "The Blood Moon Rises", variants: [variant] }] };
+  h.PM.emitCustomEvent("npc-dialogue:line", line);
+  line.after?.();
+}
 const blocked = (f) => f.player.getMovementQueue().isMovementBlocked() === true;
 const login = (f) => {
   const event = { player: f.player, username: f.player.getUsername() };
@@ -38,6 +72,7 @@ before(async () => {
   const squares = [];
   for (let x = 2304; x < 2624; x += 64) squares.push([x + 5, 7365], [x + 5, 7429]);
   squares.push([3597, 9617]);
+  squares.push([3669, 3219], [3166, 7972], [2633, 7827], [2974, 7454]);
   await h.setup(squares, { definitions: true });
   rooms = require("../plugins/quests/bmr/CastleDoors.TheBloodMoonRises")(h.core.ItemIdentifiers).CASTLE_ROOM;
 });
@@ -79,4 +114,74 @@ test("a logout inside the hideout shrine shot releases the camera and nothing re
   h.ticks(f, 60);
   assert.equal(moves(f).filter((m) => m[0] === 3597 && m[1] === 9617).length, 1,
     "no stale shot camera after the relogin");
+});
+
+test("the hideout shot fades back in: the overlay is closed long after it ends", async (t) => {
+  const f = h.actor(t, { at: [3601, 9613, 0], stage: 10 });
+  recordCamera(f);
+  recordFade(f);
+  await h.dispatch(f, { type: "examine_object", id: 61174 });
+  h.ticks(f, 60);
+  assert.equal(f.fadeMounted, false, "fade overlay 174 closed after the shot");
+  assert.equal(blocked(f), false, "controls released");
+  assert.ok(resets(f) >= 1, "camera reset sent");
+  h.ticks(f, 140);
+  assert.equal(f.fadeMounted, false, "still closed 200 ticks on");
+});
+
+test("logging out mid-fade closes the overlay instead of leaving the screen black", async (t) => {
+  const f = h.actor(t, { at: [2570, 7368, 0], stage: 40, items: [h.core.ItemIdentifiers.NEW_MOON_KEY],
+    attributes: { [`${Q}castle-room`]: rooms.BASEMENT_HALL, [`${Q}castle-native-stage`]: 74 } });
+  recordFade(f);
+  await h.dispatch(f, { type: "object_option", id: 61584, x: 2570, y: 7369, clickType: 1 });
+  h.ticks(f, 1);
+  assert.equal(f.fadeMounted, true, "the opening fade-out is mounted");
+  login(f);
+  h.ticks(f, 10);
+  assert.equal(f.fadeMounted, false, "release closed the fade");
+});
+
+test("the theatre plan shot stages the player at the Theatre entrance and returns them", async (t) => {
+  const f = h.actor(t, { at: [3669, 3219, 0], stage: 80 });
+  recordCamera(f);
+  recordFade(f);
+  fireLine(f, "another-night-at-the-theatre-talking-to-veliaf-and-sugadinti-in-burgh-de-rott",
+    "The situation here in Hallowvale is... delicate, my child. To avoid attention, I would suggest we travel to Ver Sinhaza separately.",
+    "Sugadinti Vitur");
+  h.ticks(f, 3);
+  assert.equal(at(f), "3166,7972,0", "p3 tick 2856 teleports the player to the Theatre entrance");
+  h.ticks(f, 40);
+  assert.equal(at(f), "3669,3219,0", "the shot puts the player back in Burgh de Rott");
+  assert.equal(blocked(f), false, "controls released");
+  assert.equal(f.fadeMounted, false, "fade closed");
+  assert.ok(resets(f) >= 1, "camera reset sent");
+});
+
+test("the Wyrd 10% shot is camera-only and does not release the quest's hold", async (t) => {
+  const f = h.actor(t, { at: [2974, 7454, 0], stage: 90 });
+  recordCamera(f);
+  recordFade(f);
+  const shotsApi = h.PM.createApi("BloodMoonShotsTest");
+  const Scenes2 = require("../plugins/quests/QuestScenes").createQuestScenes(shotsApi);
+  const shots2 = require("../plugins/quests/bmr/Shots.TheBloodMoonRises")({ api: shotsApi, Scenes: Scenes2 });
+  Scenes2.controls(f.player, true, true); // startWyrdEnding's mandatory hold
+  shots2.playBeat(f.player, "wyrdTenPercent");
+  h.ticks(f, 80);
+  assert.equal(blocked(f), true, "the quest hold survives the shot's end");
+  assert.equal(f.fadeMounted, false, "fade closed");
+  assert.ok(resets(f) >= 1, "camera reset sent");
+  Scenes2.controls(f.player, false);
+});
+
+test("the first fight's start step stops the bridge shot instead of freezing the player in it", async (t) => {
+  const f = h.actor(t, { at: [2635, 7825, 0], stage: 50, attributes: {
+    [`${Q}blood-hunt`]: { drawbridgeRepaired: true, nativeStage: 88 } } });
+  recordCamera(f);
+  fireLine(f, "blood-hunt-crossing-the-bridge", "We shouldn't waste any more time here.", "Vanescula Drakan");
+  h.ticks(f, 3);
+  assert.equal(blocked(f), true, "the bridge shot holds");
+  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "sw9z49" });
+  h.ticks(f, 3);
+  assert.ok(f.player.getAttribute(`${Q}first-blood-area`), "the fight area exists");
+  assert.equal(blocked(f), false, "the shot was stopped at the fight's start");
 });

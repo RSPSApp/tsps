@@ -1,5 +1,5 @@
 /** Wiki's Balance Elemental and quest demon encounters, with a checkpoint between them. */
-module.exports=function registerStone({api,stage,advance,play,replace,strike}){
+module.exports=function registerStone({api,quest,stage,advance,play,replace,strike}){
  const {PrivateArea,Boundary,Location,Skill,Animation,Graphic,HitDamage,HitMask,CombatType,PrayerHandler,RegionManager,World}=api.core;
  const BALANCE=13528,INTRO=13530,MOVARIO=13569,DARVE=13571,LUCIEN=13526,IDRIA=13582,GUARDIAN=13577,DEMONS=[13601,13602];
  const STONE=53823,PLINTH=53826,STYLES=[CombatType.MELEE,CombatType.RANGED,CombatType.MAGIC];
@@ -10,7 +10,7 @@ module.exports=function registerStone({api,stage,advance,play,replace,strike}){
  const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
  const Scenes=createQuestScenes(api);
  const heldScenes=new WeakSet(),epilogues=new WeakSet();
- const EpiScenes=createQuestScenes(api,{onEnd:(player,scene)=>{if(scene?.name==='wgs-epilogue'&&!scene.finished){heldScenes.delete(player);epilogues.delete(player);}}});
+const EpiScenes=createQuestScenes(api,{onEnd:(player,scene)=>{if(scene?.name==='wgs-epilogue'&&!scene.finished){heldScenes.delete(player);epilogues.delete(player);try{EpiScenes.closeFade(player)}catch{}}}});
  const senderOf=p=>{try{return p.getPacketSender()}catch{return null}};
  function camShot(p,[mx,my,mh],[lx,ly,lh],rates=Scenes.CAMERA_RATES){const s=senderOf(p);if(typeof s?.sendCameraMoveTo!=='function')return;s.sendCameraMoveTo(mx,my,mh,rates);s.sendCameraLookAt?.(lx,ly,lh,rates);}
  function camCycles(p,[x,y,h],cycles,easing='linear'){senderOf(p)?.sendCameraMoveTo?.(x,y,h,{cycles,easing,ignoreTerrain:true});}
@@ -82,26 +82,33 @@ module.exports=function registerStone({api,stage,advance,play,replace,strike}){
   later(p,44,()=>{if(live()&&!a.started)play(p,INTRO,'into-the-chasm-the-balance-elemental');});
  }
  function afterBalance(a){a.started=false;a.pending=[];a.boss=null;spawn(a,MOVARIO,4134,4386);spawn(a,DARVE,4133,4386);}
- function startBalance(a){if(a.started)return;const p=a.player;Scenes.fade(p,true);release(p);remove(a,a.boss);a.boss=spawn(a,BALANCE,4135,4383,750);a.boss.getMovementQueue().setBlockMovement(true);a.boss.setFlag('combat:smart-pathing');a.started=true;advance(p,805);p.sendMessage?.('You have unlocked a new music track: <col=e00a19>Temple Desecrated</col>');later(p,2,()=>{if(sessions.get(p)===a)Scenes.fade(p,false);});}
- // rsprox 1696 t1773-1807, the touching transcript's action steps: fade (t1773), V and the
- // four kin appear (t1775), camera on V (t1776), fade in (t1777); V steps west (t1781-1783);
- // Demonic Ruins shot (t1785), Lithkren Vault shot (t1791), back at the Stone (t1798);
- // fade to black and the cutscene ends (t1807). Live's coloured fade (script 5151) is
- // played here as the standard fade; the shots keep the captured tiles and heights.
- function visionStart(a){
-  if(a.vision)return;a.vision=true;const p=a.player;hold(p,true);Scenes.fade(p,true);
-  const far=api.spawnNpc?.({id:13593,x:4013,y:4771,z:0,wanderRadius:0,owner:p,ownerOnly:true});far?.setScriptedMovement?.(true);far?.setPositionToFace?.(loc(4004,4771));
-  a.visionActors=[far,spawn(a,13597,4133,4383),spawn(a,13596,4134,4381),spawn(a,13598,4134,4385),spawn(a,13594,4136,4383)].filter(Boolean);
-  for(const n of a.visionActors.slice(1))n.setPositionToFace?.(loc(4139,4383));
-  later(p,1,()=>{if(sessions.get(p)===a)camShot(p,[4012,4778,600],[4004,4767,200]);});
-  later(p,2,()=>{if(sessions.get(p)===a)Scenes.fade(p,false);});
- }
- function visionScene(a,move,look){const p=a.player;Scenes.fade(p,true);later(p,2,()=>{if(sessions.get(p)!==a)return;camShot(p,move,look);Scenes.fade(p,false);});}
- function visionEnd(a){
-  const p=a.player;Scenes.fade(p,true);
-  later(p,1,()=>{if(sessions.get(p)!==a)return;release(p);for(const n of a.visionActors??[])remove(a,n);a.visionActors=[];a.vision=false;p.getMovementQueue?.().setBlockMovement?.(true);});
-  later(p,2,()=>{if(sessions.get(p)===a)Scenes.fade(p,false);});
- }
+function startBalance(a){if(a.started)return;const p=a.player;release(p);Scenes.fade(p,true);remove(a,a.boss);a.boss=spawn(a,BALANCE,4135,4383,750);a.boss.getMovementQueue().setBlockMovement(true);a.boss.setFlag('combat:smart-pathing');a.started=true;advance(p,805);p.sendMessage?.('You have unlocked a new music track: <col=e00a19>Temple Desecrated</col>');later(p,2,()=>{if(sessions.get(p)===a)Scenes.fade(p,false);});}
+// rsprox 1696 t1773-1807, the touching transcript's action steps: fade (t1773), V and the
+// four kin appear (t1775), camera on V (t1776), fade in (t1777); V steps west (t1781-1783);
+// Demonic Ruins shot (t1785), Lithkren Vault shot (t1791), back at the Stone (t1798);
+// fade to black and the cutscene ends (t1807). Live teleports the player with each shot
+// (t1775-1776 to (4013,4777) by V, t1784 to (3302,3886), t1790 to (3545,10392), t1797 to
+// (4122,4383), t1807 to (4137,4383)) because the client streams the map around the player,
+// not the camera; the far boxes join the chamber's boundaries for the vision only, so the
+// player (and V) stay in this area at each shot. Live's coloured fade (script 5151) is
+// played here as the standard fade; the shots keep the captured tiles and heights.
+const FAR_BOXES=[[4008,4020,4765,4785],[3295,3310,3880,3895],[3540,3555,10388,10400]];
+const FAR_BOUNDARIES=FAR_BOXES.map(([minX,maxX,minY,maxY])=>new Boundary(minX,maxX,minY,maxY,0));
+function visionBoundaries(a,on){const bs=a.getBoundaries?.();if(!bs)return;for(const b of FAR_BOUNDARIES){const i=bs.indexOf(b);if(on&&i<0)bs.push(b);else if(!on&&i>=0)bs.splice(i,1);}}
+function visionStart(a){
+ if(a.vision)return;a.vision=true;const p=a.player;hold(p,true);Scenes.fade(p,true);visionBoundaries(a,true);
+ const far=spawn(a,13593,4013,4771);far.setPositionToFace?.(loc(4004,4771));
+ a.visionActors=[far,spawn(a,13597,4133,4383),spawn(a,13596,4134,4381),spawn(a,13598,4134,4385),spawn(a,13594,4136,4383)].filter(Boolean);
+ for(const n of a.visionActors.slice(1))n.setPositionToFace?.(loc(4139,4383));
+ later(p,1,()=>{if(sessions.get(p)===a){p.moveTo(loc(4013,4777));camShot(p,[4012,4778,600],[4004,4767,200]);}});
+ later(p,2,()=>{if(sessions.get(p)===a)Scenes.fade(p,false);});
+}
+function visionScene(a,move,look,at){const p=a.player;Scenes.fade(p,true);later(p,2,()=>{if(sessions.get(p)!==a)return;if(at)p.moveTo(loc(at[0],at[1]));camShot(p,move,look);Scenes.fade(p,false);});}
+function visionEnd(a){
+ const p=a.player;Scenes.fade(p,true);
+ later(p,1,()=>{if(sessions.get(p)!==a)return;p.moveTo(loc(4137,4383));visionBoundaries(a,false);release(p);for(const n of a.visionActors??[])remove(a,n);a.visionActors=[];a.vision=false;p.getMovementQueue?.().setBlockMovement?.(true);});
+ later(p,2,()=>{if(sessions.get(p)===a)Scenes.fade(p,false);});
+}
  function touch({player:p,objectId,definition}){const id=definition?.id??objectId;if(id!==STONE||stage(p)!==820||!sessions.has(p))return false;const a=sessions.get(p);if(a.viewing)return true;a.viewing=true;p.getCombat().reset();p.getMovementQueue().setBlockMovement(true);play(p,MOVARIO,'into-the-chasm-touching-the-stone-of-jas');return true;}
  function startDemons(a){
   const p=a.player;advance(p,850);a.started=false;p.getMovementQueue().setBlockMovement(false);
@@ -133,16 +140,27 @@ module.exports=function registerStone({api,stage,advance,play,replace,strike}){
   }
  }
  function death({npc}){const p=npc.getOwner?.(),a=p&&sessions.get(p);if(a&&npc===a.boss){advance(p,820);afterBalance(a);p.sendMessage('The Balance Elemental falls. Touch the Stone of Jas.');}}
- function action({player:p,stepId}){const a=sessions.get(p);if(!a)return;if(stepId==='KzHwbD')startBalance(a);if(stepId==='hgivty')spawn(a,LUCIEN,4144,4383);if(stepId==='JXzCsk')startDemons(a);if(stepId==='8jJyHQ'&&stage(p)===880)p.moveTo(loc(2989,3343));if(stepId==='Y-n6z1')visionStart(a);if(stepId==='ZtR-p7'){const v=a.visionActors?.[0];try{v&&Scenes.walk(v,[4010,4771,0])}catch{}}if(stepId==='F4FKdy'){visionScene(a,[3303,3886,1150],[3288,3886,450]);a.visionActors?.[0]?.performAnimation?.(new Animation(11312));}if(stepId==='YuNZKa')visionScene(a,[3545,10393,1000],[3549,10396,20]);if(stepId==='Cpkvyf')visionScene(a,[4120,4383,1100],[4139,4383,500]);if(stepId==='A23r3O')visionEnd(a);}
- // rsprox 1696 t2153-2314, the epilogue after "And the world will be safe once more." in
- // Falador: fade (t2153) to the dragonkin tubes at 1557/1573,5101 (t2155), camera (t2156),
- // the "Meanwhile" title (t2161-2175), the long cycles move (t2184), the arc to the right
- // tube (t2236), the tubes hatch (t2261 seq 11434, t2271 seq 11435, t2281 the kin emerge:
- // Sithaph 13583, Strisath 13585 at t2283, Sakirth 13584 at t2292), the kin speak overhead
- // (t2301-2307), fade at alpha 200 (t2308), back in Falador (t2310), fade in (t2312); the
- // wrapped line's own completion then lands at t2314 (stage 900). An interrupted epilogue
- // leaves the stage at 880 with the player back in Falador, free to talk to the group again.
- function epilogueLine(e){if(e?.text!=='And the world will be safe once more.'||stage(e.player)!==880||epilogues.has(e.player))return;const after=e.after;e.after=()=>startEpilogue(e.player,after);}
+function action({player:p,stepId}){const a=sessions.get(p);if(!a)return;if(stepId==='KzHwbD')startBalance(a);if(stepId==='hgivty')spawn(a,LUCIEN,4144,4383);if(stepId==='JXzCsk')startDemons(a);if(stepId==='8jJyHQ'&&stage(p)===880)p.moveTo(loc(2989,3343));if(stepId==='Y-n6z1')visionStart(a);if(stepId==='ZtR-p7'){const v=a.visionActors?.[0];try{v&&Scenes.walk(v,[4010,4771,0])}catch{}}if(stepId==='F4FKdy'){visionScene(a,[3303,3886,1150],[3288,3886,450],[3302,3886]);a.visionActors?.[0]?.performAnimation?.(new Animation(11312));}if(stepId==='YuNZKa')visionScene(a,[3545,10393,1000],[3549,10396,20],[3545,10392]);if(stepId==='Cpkvyf')visionScene(a,[4120,4383,1100],[4139,4383,500],[4122,4383]);if(stepId==='A23r3O')visionEnd(a);}
+// rsprox 1696 t2153-2314, the epilogue after "And the world will be safe once more." in
+// Falador, only with Dragon Slayer II complete (the transcript's own condition): fade
+// (t2153) to the dragonkin tubes at 1557/1573,5101 (t2155), camera (t2156), the
+// "Meanwhile" title (t2161-2175), the long cycles move (t2184), the arc to the right
+// tube (t2236), the tubes hatch (t2261 seq 11434, t2271 seq 11435, t2281 the kin emerge:
+// Sithaph 13583, Strisath 13585 at t2283, Sakirth 13584 at t2292), the kin speak overhead
+// (t2301-2307), fade at alpha 200 (t2308), back in Falador (t2310), fade in (t2312); the
+// quest completes as the scene ends (t2314, stage 900). Without DS2 the transcript ends
+// at that line and Alliance completes the quest on its continue, with no epilogue. The
+// chat copies of the kin lines are skipped here: the epilogue speaks them overhead. An
+// interrupted epilogue leaves the stage at 880 with the player back in Falador, free to
+// talk to the group again.
+const KIN_LINES=new Set(['Zorgoth?','Dead.','Then we are free at last!','And a strength grows within us!','The Stone has been uncovered. The mortals try to claim its power.','Then let us bring terror and pain to them!','Yes! The dragonkin will rise once more!']);
+function ds2Complete(p){const r={player:p,key:'dragon_slayer_ii',complete:false};api.emitCustomEvent?.('quest:is-complete',r);return r.complete;}
+function epilogueLine(e){
+ if(!e?.player||stage(e.player)!==880)return;
+ if(KIN_LINES.has(e.text)){if(ds2Complete(e.player))e.skip=true;return;}
+ if(e.text!=='And the world will be safe once more.'||epilogues.has(e.player)||!ds2Complete(e.player))return;
+ const after=e.after;e.after=()=>startEpilogue(e.player,after);
+}
  function startEpilogue(p,after){
   if(epilogues.has(p))return;epilogues.add(p);hold(p,true);Scenes.fade(p,true);
   const scene=EpiScenes.open(p,'wgs-epilogue',[[1540,1585,5055,5110,0]],{},{at:[1571,5086,0]});
@@ -169,10 +187,10 @@ module.exports=function registerStone({api,stage,advance,play,replace,strike}){
   at(153,()=>Scenes.fade(p,true,50,200));
   at(155,()=>{scene.finished=true;EpiScenes.end(p,false);p.moveTo(loc(2989,3341));});
   later(p,157,()=>Scenes.fade(p,false));
-  later(p,159,()=>{epilogues.delete(p);heldScenes.delete(p);after?.();});
+ later(p,159,()=>{epilogues.delete(p);heldScenes.delete(p);after?.();quest?.complete?.(p);});
  }
  function idria({player:p,npcId}){if(npcId!==IDRIA||stage(p)!==880||!sessions.has(p))return false;play(p,npcId,'into-the-chasm-talking-to-idria-after-killing-the-tormented-demons');return true;}
- function login({player:p}){release(p);epilogues.delete(p);const l=p.getLocation();if(stage(p)<900&&l.getX()>=1540&&l.getX()<=1585&&l.getY()>=5055&&l.getY()<=5110)p.moveTo(loc(2989,3343));else if(stage(p)<900&&l.getX()>=4096&&l.getX()<=4159&&l.getY()>=4352&&l.getY()<=4419)p.moveTo(new Location(3229,9527,2));}
+function login({player:p}){release(p);epilogues.delete(p);const l=p.getLocation();const far=FAR_BOXES.some(([minX,maxX,minY,maxY])=>l.getX()>=minX&&l.getX()<=maxX&&l.getY()>=minY&&l.getY()<=maxY);if(stage(p)<900&&l.getX()>=1540&&l.getX()<=1585&&l.getY()>=5055&&l.getY()<=5110)p.moveTo(loc(2989,3343));else if(stage(p)<900&&far||stage(p)<900&&l.getX()>=4096&&l.getX()<=4159&&l.getY()>=4352&&l.getY()<=4419)p.moveTo(new Location(3229,9527,2));}
 function logout({player:p}){try{Scenes.cancel(p)}catch{}try{if(EpiScenes.get(p))EpiScenes.end(p,true)}catch{}release(p);epilogues.delete(p);const a=sessions.get(p);if(a){for(const n of a.cast)api.removeNpc(n);sessions.delete(p);}}
 api.onPlayerLogout?.(logout);
  // shortcut: use the shared floor-loot death system at the rim until server deaths support gravestones.

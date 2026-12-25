@@ -6257,6 +6257,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (event.stepId === "sw9z49" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 90);
       startFirstBloodEncounter(player);
+      // A fast click-through can reach the fight while the bridge shot still runs:
+      // stop it, or its hold would freeze the player inside the live fight.
+      shots.stop(player);
     }
     if (event.stepId === "Ysx_tX" && stage(player) === STAGE.BLOOD_HUNT &&
       !player.getAttribute(HUNT_ATTRIBUTE)?.firstBloodThresholdReached) {
@@ -6487,7 +6490,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       publishHelperVarbits(player);
     }
     if (next) advance(player, next);
-    if (event.stepId === "4G5OZg") startWyrdBattle(player);
+    if (event.stepId === "4G5OZg") { shots.stop(player); startWyrdBattle(player); }
     if (event.stepId === "t7FMNM" && stage(player) === STAGE.FINAL) {
       event.handled = true;
       if (!player.getAttribute(DRAKAN_SUPPLY_ATTRIBUTE) ||

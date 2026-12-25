@@ -8,7 +8,7 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
  // The ambush is an instance in live: the player teleports from (2947,3822,1) to (4065,4267,0) (rsprox 1698 tick 6341), so the captured camera tiles translate by (-1118,-445).
  const S=([x,y])=>[x-1118,y-445];
  const lucienCam=new WeakSet();
- function releaseLucienCam(p){if(!lucienCam.delete(p))return;Scenes.cancel(p);Scenes.controls(p,false);sender(p).sendCameraReset();}
+function releaseLucienCam(p){if(!lucienCam.delete(p))return;Scenes.cancel(p);try{Scenes.closeFade(p)}catch{}Scenes.controls(p,false);sender(p).sendCameraReset();}
  function camShot(p,move,look,rates){const[mx,my]=S(move),[lx,ly]=S(look);sender(p).sendCameraMoveTo(mx,my,move[2],rates||{rate:232,rate2:100}).sendCameraLookAt(lx,ly,look[2],rates||{rate:232,rate2:100});}
  function camCycles(p,move,look,cycles,easing='ease_out_sine'){const[mx,my]=S(move),[lx,ly]=S(look);sender(p).sendCameraMoveTo(mx,my,move[2],{cycles,easing,ignoreTerrain:true}).sendCameraLookAt(lx,ly,look[2],{cycles,easing});}
  function camArc(p,centre,dest,height,cycles,easing='ease_out_sine'){const[cx,cy]=S(centre),[dx,dy]=S(dest);sender(p).sendCameraMoveArc(cx,cy,dx,dy,height,cycles,easing,true);}
@@ -41,7 +41,12 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
   else if(text==='What wonderful devastation! Now, I have things to attend to.'){sender(p).sendSoundEffect(9143,1,0,255);sender(p).sendSoundEffect(9157,1,0,255);camShot(p,[4075,4258,500],[4077,4265,400]);Scenes.later(p,6,()=>camShot(p,[4067,4263,680],[4081,4276,15],{rate:100,rate2:100}));}
   else if(text==='Hazelmere... Cyrisus... What have I done? Lucien will pay for this!')camShot(p,[4074,4266,625],[4070,4267,200]);
  }
- function endLucienCam(p){if(!lucienCam.has(p))return;Scenes.fade(p,true);Scenes.later(p,2,()=>{releaseLucienCam(p);Scenes.fade(p,false);});}
+// The stage moves with the player: a logout during the fade leaves the ambush to be played again.
+ function endLucienCam(p){
+  const finish=()=>{advance(p,650);const f=scenes.get(p);if(f)f.leave(p,false);p.moveTo(new Location(...ROOF));};
+  if(!lucienCam.has(p))return finish();
+  Scenes.fade(p,true);Scenes.later(p,2,()=>{finish();Scenes.fade(p,false);});
+ }
  const GROUP=[13540,13543,13511],SILIF=13519,SUROK=13548,STRANGE_ORB=29535,ROBES=[29566,29568,29570];
  const CELL=53281,ICE_WALL=53607,ICE_WALL_TOP=53608,LEDGE=53288,ROOF_LEDGE=53289,LADDER=53370,LADDER_TOP=53371;
  // The camp's temple roof, where live puts the player down after the ambush (rev 226 6529), and the ledge on its edge.
@@ -78,7 +83,7 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
  function swap(p){if(stage(p)!==620)return;if(!dressed(p)){p.sendMessage('Put on the Dark Squall robes before exchanging places with Surok.');return;}advance(p,630);p.getCombat().reset();p.moveTo(new Location(4136,4849,2));p.sendMessage('Akrisae swaps your location with Surok’s.');}
  function cell({player:p,objectId,definition}){if((definition?.id??objectId)!==CELL||stage(p)!==620)return false;play(p,13543,'the-dark-squall-talking-to-akrisae-again');return true;}
  function action(event){const {player:p,stepId,npcId}=event;if(stepId==='h_h2X8'&&npcId===SILIF&&stage(p)>=900&&atCastle(p))reclaimRobes(p);if(stepId==='Wfq-j9'&&talkMaySetOff(event))swap(p);if(stepId==='MvBtiO'&&scenes.has(p)){const f=scenes.get(p);for(const n of f.cast)if([13618,13622,13559,13613,13616,13564].includes(n.getId()))api.removeNpc(n);}
-  if(stepId==='MWB2tX'&&scenes.has(p)){endLucienCam(p);advance(p,650);scenes.get(p).leave(p,false);p.moveTo(new Location(...ROOF));}}
+  if(stepId==='MWB2tX'&&scenes.has(p))endLucienCam(p);}
  function ladder({player:p,objectId,definition}){const n=definition?.id??objectId;if(stage(p)<630||stage(p)>=700||![LADDER,LADDER_TOP].includes(n))return false;p.moveTo(new Location(4142,4854,n===LADDER?2:1));return true;}
  class TeleorbRunes extends Spell{
   spellId(){return -1;}levelRequired(){return 0;}itemsRequired(){return [new Item(563,1),new Item(560,1)];}equipmentRequired(){return [];}startCast(){}baseExperience(){return 0;}

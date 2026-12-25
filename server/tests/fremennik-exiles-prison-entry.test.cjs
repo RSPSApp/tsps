@@ -196,3 +196,44 @@ test("a real kill of Typhor: 8501, then Vritra falls at +10 and is gone at +15 f
   assert.ok(fall, "Vritra fell");
   assert.deepEqual([fall[2] - death[2], gone - death[2]], [10, 15], "counted from Typhor's death animation");
 });
+
+test("typhor aftermath: Escape and a world click cannot close its talk", (t) => {
+  const { player } = enter(t, 100, {});
+  walkIn(player);
+  player.getDialogueManager().reset();
+  const [typhor] = owned(player, core.NpcIdentifiers.TYPHOR_2);
+  PM.emitNpcDeath({ npc: typhor, npcId: core.NpcIdentifiers.TYPHOR_2, killer: player });
+  const close = { player, handled: false };
+  PM.emitCustomEvent("interface:close", close);
+  assert.equal(close.handled, true, "Escape is held mid-aftermath");
+  const click = { player, handled: false };
+  PM.emitCustomEvent("player:world-input", click);
+  assert.equal(click.handled, true, "a world click is held mid-aftermath");
+  ticks(4);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true, "still held as the aftermath opens");
+  const manager = player.getDialogueManager();
+  for (let i = 0; i < 30 && manager.isActive() && player.getMovementQueue().isMovementBlocked(); i++) { manager.advance(); ticks(1); }
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false, "controls released at the challenge");
+});
+
+test("typhor aftermath: teleporting as he dies drops the staging instead of applying it elsewhere", (t) => {
+  const { player } = enter(t, 100, {});
+  walkIn(player);
+  player.getDialogueManager().reset();
+  const sent = [];
+  const sender = player.getPacketSender();
+  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "closeSubInterface"]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push([name, ...args]); return send(...args); };
+  }
+  const [typhor] = owned(player, core.NpcIdentifiers.TYPHOR_2);
+  PM.emitNpcDeath({ npc: typhor, npcId: core.NpcIdentifiers.TYPHOR_2, killer: player });
+  player.moveTo(new core.Location(3222, 3218, 0));
+  sent.length = 0;
+  ticks(20);
+  assert.deepEqual(xy(player.getLocation()), [3222, 3218, 0], "still where the teleport landed");
+  assert.equal(sent.filter(([name]) => name === "sendCameraMoveTo" || name === "sendCameraLookAt").length, 0, "no prison camera sent after the teleport");
+  assert.ok(sent.some(([name, uid]) => name === "closeSubInterface" && uid === ((161 << 16) | 1)), "the fade overlay was closed");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false, "not held at the destination");
+  assert.equal(player.isUntargetable(), false, "targetable at the destination");
+});

@@ -135,3 +135,42 @@ test("prison entry interrupted by logout mid-walk keeps the run setting and rese
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "controls released on logout");
   assert.equal(cutsceneVarbit(f), 0, "cutscene_status restored on logout");
 });
+
+test("exile report: Escape and a world click cannot close the scene's talk", async (t) => {
+  const f = actor(t, 20, [2657, 3670, 0], { "quest.the_fremennik_exiles.letter-read": true });
+  const brundt = h.spawn(f, LONGHALL_BRUNDT, [2659, 3670, 0]);
+  await h.talk(f, brundt);
+  await play(f, "Ask about the investigation.", (g) => calls(g, "sendCameraMoveTo").length > 0 && !!h.shown(g)?.text);
+  const line = h.shown(f);
+  const at = f.player.getLocation().clone();
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, line.text, "Escape did not close the line");
+  await f.connection.dispatch([{ type: "move", worldX: at.getX() + 2, worldY: at.getY(), modifierFlags: 0 }]);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, line.text, "a world click did not close the line");
+  assert.ok(f.player.getLocation().equals(at), "the player did not walk off");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "still held under the scene camera");
+  await play(f, "Ask about the investigation.", (g) => h.stage(g) === 35 && !h.shown(g) && calls(g, "sendCameraReset").length > 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "controls released at the scene's end");
+});
+
+test("prison entry: Escape and a world click cannot close the entry talk", async (t) => {
+  const f = actor(t, 95, [2465, 4010, 0]);
+  await clickCave(f);
+  for (let i = 0; i < 60 && !h.shown(f)?.text; i++) h.tick(f);
+  const line = h.shown(f);
+  assert.ok(line?.text, "the entry talk is up");
+  const at = f.player.getLocation().clone();
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, line.text, "Escape did not close the line");
+  await f.connection.dispatch([{ type: "move", worldX: at.getX() + 2, worldY: at.getY(), modifierFlags: 0 }]);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, line.text, "a world click did not close the line");
+  assert.ok(f.player.getLocation().equals(at), "the player did not walk off");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "still held under the scene camera");
+  assert.equal(f.player.isUntargetable(), true, "still untargetable in the staged entry");
+  await play(f, "", (g) => h.stage(g) === 100 && !h.shown(g) && calls(g, "sendCameraReset").length > 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "controls released on Brundt's charge");
+});

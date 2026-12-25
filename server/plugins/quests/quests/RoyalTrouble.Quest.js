@@ -80,7 +80,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   } = api.core;
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, { onEnd: handleThroneSceneEnd, recoveryAttribute: "royal-trouble:throne-recovery" });
 
   const PAGE = "Royal Trouble";
@@ -1073,6 +1073,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     // held roughly as long as the capture takes to say it.
     if (Scenes.get(player)?.name === THRONE_SCENE_NAME) {
       event.holdTicks = 3 + Math.ceil(text.length / 16);
+      event.advance = true;
     }
     if (!event.text.includes("[Fremennik name]") && !event.text.includes("Dalkar") &&
       !event.text.includes("[dear/dear friend]") && !event.text.includes("[dear/[Fremennik name]]")) {
@@ -1967,6 +1968,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  // The throne talk goes on only from its lines, so no click may close one mid-scene.
+  holdSceneClicks(api, (player) => THRONE_PLAYERS.has(player), (player) => THRONE_PLAYERS.delete(player));
   api.onNpcInteraction("Guard", { "Talk-to": handleHoleGuardTalk });
   api.onNpcInteraction(handleNpcInteraction);
   api.onObjectInteraction(handleObjectInteraction);

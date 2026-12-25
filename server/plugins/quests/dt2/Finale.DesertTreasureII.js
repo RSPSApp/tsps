@@ -1369,8 +1369,9 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     }
     // A death in the betrayal, horn-room or aftermath dialogue (the scenes' steps are long gone
     // by then): the camera and cutscene interface come back, and the scene does not resume.
+    // A death inside those scenes' own steps also takes their fade down, or the screen stays black.
     releaseCutscene(player);
-    if (playing === "aftermath" || playing === "static-room") closeFade(player);
+    if (["betrayal", "smoke", "horn", "aftermath", "static-room"].includes(playing)) closeFade(player);
   }
   function handleLogout(player) {
     lockpicking.cancel(player);
@@ -1402,5 +1403,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   return {
     markRingOwed, setLampsOwed, startKnockout, startBetrayal, enterOpenedVault, handleObject, handleGateToggle, processCell, leaveCell, figurePrays,
     figureDefeated, wightsDefeated, handleLogin, handleLogout, handleDeath, resumeHornRoom: climbVaultSteps, rubLamp, syncVarbits, leaveHornRoom, inScene, lockpicking, placeFightLocs, clearFightLocs,
+    /** Whoever holds the cutscene camera and tabs (the quest's close guard reads this). */
+    holdsCutscene: (p) => cutsceneHeld.has(p),
   };
 };

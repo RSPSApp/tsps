@@ -7584,6 +7584,36 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
   } finally { runtime.startTranscript = original; }
 });
 
+test('DT2 ruins scene torn down before its fade-in tick reopens the screen', () => {
+  const { api, handlers } = mockApi(), runtime = require('../plugins/quests/QuestRuntime');
+  const original = runtime.startTranscript, played = [], packets = [];
+  const sender = new Proxy({}, { get: (_t, name) => name === 'getSubInterfaceAt' ? () => ({ groupId: 174 }) : (...args) => { packets.push([name, ...args]); return sender; } });
+  runtime.startTranscript = (...args) => { played.push(args[4]); return true; };
+  try {
+    require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+    const quest = runtime.getRegisteredQuests().at(-1), attrs = new Map([['desert-treasure-ii:vardorvis-progress',6]]);
+    const player = { getAttribute:key=>attrs.get(key), setAttribute:(key,value)=>attrs.set(key,value),
+      getPacketSender:()=>sender, getMovementQueue:()=>({reset(){}}),
+      getWeapon:()=>null,
+      getSpellbook:()=>({getInterfaceId:()=>218}),
+      getInventory:()=>({refreshItems(){}}), getEquipment:()=>({refreshItems(){}}),
+      getPrivateArea:()=>null, moveTo(tile){this.tile=tile;},
+      getLocation(){ return this.tile ?? new api.core.Location(1201,3396,0); },
+      getCombat:()=>({reset(){}}), setFollowing(){}, setMobileInteraction(){},
+      sendMessage(){}, getUsername:()=>'ruins-fade-check', getDisplayName:()=>'ruins-fade-check' };
+    quest.setStage(player,7);
+    const actor = {isPlayer:()=>true,getAsPlayer:()=>player}, area = handlers.area[0];
+    area.postEnter(actor);
+    assert.equal(played.length, 1, 'ruins: the scene opened');
+    const fadeIns = () => packets.filter(([, mount, group, , opts]) => mount === ((161 << 16) | 1) && group === 174 && opts?.postScripts?.[0]?.args?.[1] === 0).length;
+    assert.equal(fadeIns(), 0, 'ruins: black, with the fade-in still four ticks out');
+    player.moveTo(new api.core.Location(1300,3400,0)); // out of the ruins and the building beside them
+    handlers.playerProcess.filter(h => h.name === 'handleLassarProcess').forEach(h => h({ player }));
+    for (let i = 0; i < 4; i++) api.core.TaskManager.process();
+    assert.equal(fadeIns(), 1, 'ruins: torn down before tick 4, the screen opens all the same and stays open');
+  } finally { runtime.startTranscript = original; }
+});
+
 test('Desert Treasure II requires Kasonde dialogue and the full three-minute hideout defence', () => {
   const { api: base, handlers } = mockApi();
   const interactions = [], objectHooks = [], namedObjects = [], chunks = [], chats = [], registered = [], deregistered = [], hits = [];
@@ -8890,6 +8920,88 @@ test('Desert Treasure II plays the first-medallion ambush before re-entering the
     assert.equal(attrs.get('desert-treasure-ii:ancient-vault'), undefined, 'the player is left outside the vault');
     assert.deepEqual([player.location.getX(), player.location.getY()], [3499, 2971]);
     assert.ok(camPackets.some(([m]) => m === 'sendCameraReset'), 'meeting: camera reset as she leaves [4296]');
+  } finally {
+    runtime.startTranscript = startTranscript;
+  }
+});
+
+test('Desert Treasure II a death or logout mid-meeting abandons it, so later chats close normally', () => {
+  const { api: base } = mockApi();
+  const objectHooks = [], customEvents = [], deaths = [], logouts = [];
+  class TestInstance {
+    constructor(width, height) { this.width = width; this.height = height; this.entities = []; }
+    setChunk() {}
+    enter() {}
+    leave() {}
+    postLeave() {}
+    getBaseX() { return 8192; }
+    getBaseY() { return 1600; }
+    tile(x, y, z) { return { x: 8192 + x, y: 1600 + y, z }; }
+    add(npc) { this.entities.push(npc); }
+    isDestroyed() { return false; }
+    destroy() {}
+  }
+  const core = { ...base.core, TemplatedInstanceArea: TestInstance,
+    NPC: { create: (id, location) => ({ id, location, setOwner() {}, setOwnerOnly() {} }) },
+    World: { getAddNPCQueue: () => [], getRemoveNPCQueue: () => [] } };
+  const api = new Proxy(base, {
+    get: (target, prop) => prop === 'core' ? core
+      : prop === 'onObjectInteraction' ? (handler) => objectHooks.push(handler)
+        : prop === 'onCustomEvent' ? (name, handler) => customEvents.push({ name, handler })
+          : prop === 'onPlayerDeath' ? (handler) => deaths.push(handler)
+            : prop === 'onPlayerLogout' ? (handler) => logouts.push(handler)
+              : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
+  });
+  const runtime = require('../plugins/quests/QuestRuntime');
+  const startTranscript = runtime.startTranscript;
+  const transcripts = [];
+  runtime.startTranscript = (_api, _player, npcId, page, variant) => { transcripts.push({ npcId, page, variant }); };
+  try {
+    require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+    const quest = runtime.getRegisteredQuests().at(-1);
+    const attrs = new Map();
+    const counts = new Map([[core.ItemIdentifiers.VARDORVIS_MEDALLION, 1]]);
+    const camPackets = [];
+    const camSender = new Proxy({}, { get: (_t, name) => (...args) => { camPackets.push([name, ...args]); return camSender; } });
+    const player = {
+      getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
+      getUsername: () => 'dt2-meeting-death-test', getDisplayName: () => 'dt2-meeting-death-test',
+      getSkillManager: () => ({ getMaxLevel: () => 99 }),
+      getInventory: () => ({ getAmount: (id) => counts.get(id) ?? 0, refreshItems() {} }),
+      getEquipment: () => ({ refreshItems() {} }),
+      getPacketSender: () => camSender,
+      getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
+      getDialogueManager: () => ({ isActive: () => true, reset() {} }),
+      getPrivateArea: () => null, getMovementQueue: () => ({ reset() {} }),
+      moveTo(location) { this.location = location; }, getLocation() { return this.location; }, sendMessage() {},
+    };
+    quest.setStage(player, 7);
+    const door = { player, objectId: core.ObjectIdentifiers.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } };
+    const ticks = (n) => { for (let i = 0; i < n; i++) base.core.TaskManager.process(); };
+    const figures = [];
+    base.spawnNpc = (spec) => { const npc = { ...spec, isRegistered: () => true, performAnimation() {}, performGraphic() {} }; figures.push(npc); return npc; };
+    base.removeNpc = (npc) => { npc.removed = true; };
+    const closeHeld = () => {
+      const event = { player, handled: false };
+      customEvents.filter(({ name }) => name === 'interface:close').forEach(({ handler }) => handler(event));
+      return event.handled;
+    };
+    assert.equal(objectHooks[0](door), true);
+    ticks(2);
+    assert.deepEqual(figures.map((npc) => npc.id), [12298], 'the meeting is playing');
+    assert.equal(attrs.get('desert-treasure-ii:first-medallion-meeting-pending'), true);
+    assert.equal(closeHeld(), true, 'Escape is held while the meeting chat is up');
+    deaths.forEach((handler) => handler({ player }));
+    assert.equal(attrs.get('desert-treasure-ii:first-medallion-meeting-pending'), false, 'a death abandons the meeting');
+    assert.equal(figures[0].removed, true, 'and takes its figure away');
+    assert.equal(closeHeld(), false, 'the next unrelated chat closes normally');
+    assert.equal(objectHooks[0](door), true, 'the meeting plays again on the next visit');
+    ticks(2);
+    assert.equal(figures.length, 2, 'a second figure waits by the door');
+    assert.equal(attrs.get('desert-treasure-ii:first-medallion-meeting-pending'), true);
+    logouts.forEach((handler) => handler({ player }));
+    assert.equal(attrs.get('desert-treasure-ii:first-medallion-meeting-pending'), false, 'a logout abandons it too');
+    assert.equal(closeHeld(), false, 'and chats close normally after that');
   } finally {
     runtime.startTranscript = startTranscript;
   }
@@ -12391,9 +12503,10 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
   };
   const runtime = require('../plugins/quests/QuestRuntime');
   require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
+  require('../plugins/bosses/dukesucellus/Common.DukeSucellus').init(api);
   const quest = runtime.getRegisteredQuests().at(-1);
   const attrs = new Map(), varbits = new Map(), packets = [];
-  const sender = new Proxy({}, { get: (_t, name) => (...args) => { packets.push([name, ...args]); if (name === 'sendVarbit') varbits.set(args[0], args[1]); return sender; } });
+  const sender = new Proxy({}, { get: (_t, name) => name === 'getSubInterfaceAt' ? () => ({ groupId: 174 }) : (...args) => { packets.push([name, ...args]); if (name === 'sendVarbit') varbits.set(args[0], args[1]); return sender; } });
   const player = {
     isPlayer: () => true, getAsPlayer() { return this; }, getUsername: () => 'dt2-asylum-test', getDisplayName: () => 'dt2-asylum-test',
     getIndex: () => 1, isRegistered: () => true, getHitpoints: () => 99, getTeleportSerial: () => serial,
@@ -12412,6 +12525,7 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
     getBank: () => ({ getAmount: () => 0, getItems: () => [] }),
     getBanks: () => [],
     setPositionToFace() {},
+    getNpcViewDistance: () => null, setNpcViewDistance() {},
   };
   const source = (x, y, z = 0) => new core.Location(5000 + x - 2872, 6000 + y - 6336, z);
   const at = () => [player.location.getX() - 5000 + 2872, player.location.getY() - 6000 + 6336, player.location.getZ()];
@@ -12443,7 +12557,21 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
   assert.ok(packets.some(([m]) => m === 'sendCameraReset'), 'asylum: camera reset after leaving');
   assert.equal(area.enteringAsylum, false, 'asylum: the gate can play again');
   assert.deepEqual([player.location.getX(), player.location.getY()], landed, 'asylum: nothing more moves them');
+  // Left in the two ticks after the scene hands the tabs back: its own fade-in is skipped then,
+  // so the black overlay has to be reopened or the screen stays black.
+  player.moveTo(source(3039, 6432));
+  interact(49138, 3039, 6433);
+  tick(41);
+  assert.equal(area.enteringAsylum, false, 'asylum: the scene handed the gate back at its last step');
+  assert.equal(varbits.get(542), 0, 'asylum: tabs back at the last step');
+  const fadeIns = () => packets.filter(([, mount, group, , opts]) => mount === ((161 << 16) | 1) && group === 174 && opts?.postScripts?.[0]?.args?.[1] === 0).length;
+  const fadeInsBefore = fadeIns();
+  serial++;
+  player.moveTo(new core.Location(2927, 10353, 0));
+  tick(3);
+  assert.equal(fadeIns(), fadeInsBefore + 1, 'asylum: leaving at the last step reopens the screen');
   assert.ok(handlers, 'handlers stay registered');
+  require('../plugins/bosses/dukesucellus/Common.DukeSucellus').init(base);
 });
 
 

@@ -156,7 +156,7 @@ const TALKS = {
       until(f, () => text(f));
       return f;
     },
-    first: "Veliaf!", held: true, // the lab-reveal shot holds the player (p4 ticks 1424-1500)
+    first: "Veliaf!", // not held: the lab-reveal shot stops at the fight's start step (4G5OZg)
     leads(f) { turn(f, 6); return !text(f) && wyrdAttacks(f); },
   },
   "Lowerniel's words at the gathering": {
@@ -250,9 +250,9 @@ test("a teleport out of a held talk is refused while the cutscene holds, works a
   assert.equal(h.stage(siege), 70);
 
   const wyrd = await TALKS["the Wyrd breaking free"].open(t);
-  await teleport(wyrd); // the lab-reveal shot holds the player: the tablet is refused
-  assert.ok(!VARROCK(wyrd), at(wyrd));
-  while (held(wyrd)) turn(wyrd);
+  // The lab-reveal shot stopped when the fight began, so the tablet is not refused:
+  // the player is in the live fight, not frozen under the shot.
+  assert.equal(held(wyrd), false, "the shot does not hold the player through the fight");
   assert.deepEqual(await teleport(wyrd), []);
   assert.ok(VARROCK(wyrd), at(wyrd));
   assert.equal(h.stage(wyrd), 90);
@@ -266,7 +266,7 @@ test("a teleport out of a held talk is refused while the cutscene holds, works a
 
   const woods = await TALKS["the ambush after the forest"].open(t);
   await teleport(woods); // the ambush scene holds the player: the tablet is refused
-  assert.equal(at(woods), "2991,7828,0", "still at the ambush");
+  assert.equal(at(woods), "2991,7822,0", "still at the ambush, where its walk ends");
   login(woods); // a logout ends the scene, and the ambush opens again on the way back in
   assert.ok(text(woods)?.startsWith("I must confess human"), "the ambush opens again after the login");
   woods.player.setAttribute(`${Q}slepe-story`, { refineryComplete: true });

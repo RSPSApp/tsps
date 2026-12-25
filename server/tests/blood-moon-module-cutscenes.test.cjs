@@ -25,10 +25,10 @@ function recordCams(f) {
   f.cams = [];
   const sender = f.player.getPacketSender();
   for (const kind of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraMoveArc", "sendCameraRotateBy",
-    "sendCameraRotateToCoordinate", "sendCameraReset", "sendCameraShake", "sendCameraUnlock"]) {
+    "sendCameraRotateToCoordinate", "sendCameraReset", "sendCameraShake", "sendCameraUnlock", "sendCameraSkybox", "sendObject"]) {
     const real = sender[kind]?.bind(sender);
     if (!real) continue;
-    sender[kind] = (...args) => { f.cams.push([kind, ...args]); return real(...args); };
+    sender[kind] = (...args) => { f.cams.push([kind, ...args.map((a) => a && typeof a === "object" && typeof a.getId === "function" ? { id: a.getId() } : a)]); return real(...args); };
   }
   return f;
 }
@@ -153,4 +153,93 @@ test("bridge lineup (114->116): aranei draw, Lowerniel incinerates them, siege s
   assert.equal(h.stage(f), 70, "the siege start runs after the incineration");
   assert.equal(held(f), false, "controls given back");
   assert.deepEqual(mine(f).filter((n) => n.getId() === 15932 || n.getId() === 15933), [], "Lowerniel's cutscene body removed");
+});
+
+const escapeTalk = async (f) => { await f.connection.dispatch([{ type: "interface_close" }]); turn(f, 2); };
+const portalHero = (t) => hero(t, { at: [3162, 7710, 0], stage: 40, attributes: {
+  [`${Q}slepe-story`]: { refineryComplete: true }, [`${Q}castle-native-stage`]: 70 } });
+async function openPortal(f) {
+  const portal = new h.core.GameObject(61216, new h.core.Location(3161, 7710, 0), 10, 0, null);
+  assert.equal(h.PM.emitObjectInteraction({ player: f.player, object: portal, objectId: 61216, location: { x: 3161, y: 7710, z: 0 }, clickType: 1, option: "Enter", handled: false }), true, "the portal transcript opens");
+  for (let i = 0; i < 50 && h.shown(f)?.who !== "menu"; i++) { if (text(f)) await h.continueLine(f); else turn(f); }
+  await h.choose(f, "Yes.");
+}
+const doorsHero = (t) => hero(t, { at: [3167, 7860, 1], stage: 60, items: [h.core.ItemIdentifiers.HALLOWED_FLAIL, h.core.ItemIdentifiers.BLISTERWOOD_STAKE], attributes: {
+  [`${Q}preparations`]: PREPARED, [`${Q}preparations-complete`]: true } });
+async function openDoors(f) {
+  const doors = new h.core.GameObject(h.core.ObjectIdentifiers.DOORS_46, new h.core.Location(3167, 7860, 1), 10, 0, null);
+  assert.equal(h.PM.emitObjectInteraction({ player: f.player, object: doors, objectId: h.core.ObjectIdentifiers.DOORS_46, location: { x: 3167, y: 7860, z: 1 },
+    definition: h.core.ObjectDefinition.forId(h.core.ObjectIdentifiers.DOORS_46), clickType: 1, option: "Enter", handled: false }), true, "the going-outside talk opens");
+}
+
+test("portal arrival: the scripted walk happens while held, Escape before the growl ends the scene, the portal loc is the owner's", async (t) => {
+  const f = portalHero(t);
+  await openPortal(f);
+  for (let i = 0; i < 200 && at(f) !== "2327,7371,0"; i++) { if (text(f)) await h.continueLine(f); else turn(f); }
+  assert.equal(at(f), "2327,7371,0", "the tick-14 walk east happened under the hold");
+  assert.equal(held(f), true, "still held mid-scene");
+  const owned = h.core.MapObjects.ownerObjectsOf(f.player);
+  assert.ok(owned.some((o) => o.getId() === 61222), "the cutscene portal is an owner object");
+  assert.ok(!h.core.World.getObjects().some((o) => o.getId() === 61222), "and not a world object for everyone");
+  await escapeTalk(f);
+  turn(f, 30);
+  assert.equal(held(f), false, "Escape before the growl released the player");
+  assert.deepEqual(mine(f).filter((n) => [15858, 15881, 15883].includes(n.getId())), [], "scene actors removed");
+  assert.ok(!h.core.MapObjects.ownerObjectsOf(f.player).some((o) => o.getId() === 61222), "the cutscene portal is gone");
+  assert.ok(f.cams.some((c) => c[0] === "sendObject" && c[1]?.id === 61221), "the map return portal was re-sent to the owner");
+  const before = at(f);
+  await h.dispatch(f, { type: "move", worldX: f.player.getLocation().getX() + 2, worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false });
+  turn(f, 12);
+  assert.notEqual(at(f), before, "the player can walk again");
+});
+
+test("forest ambush walks the player off the spawn row while held", async (t) => {
+  const f = hero(t, { at: [2991, 7828, 0], stage: 50, attributes: { [`${Q}first-blood-defeated`]: true,
+    [`${Q}blood-hunt`]: { drawbridgeRepaired: true, cogHandedIn: true, nativeStage: 96, firstBloodThresholdReached: true, firstBloodDefeated: true } } });
+  until(f, () => text(f)?.startsWith("I must confess human"));
+  until(f, () => at(f) === "2991,7822,0", 60);
+  assert.equal(held(f), true, "held, but walked south as captured");
+});
+
+test("going outside: Escape after the Veliaf cut ends the scene", async (t) => {
+  const f = doorsHero(t);
+  await openDoors(f);
+  for (let i = 0; i < 300 && !camCall(f, "sendCameraMoveTo", 3168, 7836, 250); i++) {
+    if (text(f)) await h.continueLine(f); else turn(f);
+  }
+  assert.ok(camCall(f, "sendCameraMoveTo", 3168, 7836, 250), "the Veliaf cut played (uGa_sw)");
+  assert.equal(held(f), true, "held in the outside scene");
+  await escapeTalk(f);
+  turn(f, 40);
+  assert.equal(held(f), false, "Escape ended the outside scene");
+});
+
+test("bridge fall-back: Escape after the barrier falls releases the player in the hall", async (t) => {
+  const f = hero(t, { at: [3168, 7855, 1], stage: 70, items: [h.core.ItemIdentifiers.HALLOWED_FLAIL, h.core.ItemIdentifiers.BLISTERWOOD_STAKE], attributes: {
+    [`${Q}preparations`]: PREPARED, [`${Q}preparations-complete`]: true,
+    [`${Q}siege-defence`]: { phase: "fall-back", integrity: 0, qualified: true } } });
+  until(f, () => text(f)?.startsWith("It's no use!"));
+  for (let i = 0; i < 300 && !f.said.some((s) => s.text.includes("not the day you die")); i++) {
+    if (text(f)) await h.continueLine(f); else turn(f);
+  }
+  assert.ok(f.said.some((s) => s.text.includes("not the day you die")), "the barrier has fallen (vqg4qO)");
+  assert.equal(held(f), true, "held in the fall-back scene");
+  await escapeTalk(f);
+  turn(f, 60);
+  assert.equal(held(f), false, "Escape after the barrier released the player");
+  assert.equal(at(f), "3168,7855,1", "still in the hall");
+});
+
+test("bridge lineup teleports the player to the bridge as captured", async (t) => {
+  const f = doorsHero(t);
+  await openDoors(f);
+  for (let i = 0; i < 400 && !mine(f).some((n) => n.getId() === 15932); i++) {
+    if (text(f)) await h.continueLine(f); else turn(f);
+  }
+  assert.ok(mine(f).some((n) => n.getId() === 15932), "the lineup scene is playing");
+  assert.equal(at(f), "2975,7680,0", "p2 ticks 1902-1903 put the player on the bridge");
+  const pl = f.player.getLocation();
+  assert.ok(mine(f).filter((n) => n.getId() >= 16064 && n.getId() <= 16081)
+    .some((n) => Math.abs(n.getLocation().getX() - pl.getX()) <= 16 && Math.abs(n.getLocation().getY() - pl.getY()) <= 16),
+    "lineup actors are in the player's own area");
 });

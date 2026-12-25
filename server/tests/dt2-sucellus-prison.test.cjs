@@ -400,32 +400,39 @@ test("the firecrackers bring Jhallan's defence, its freezes and copies, then the
   t.setCycle(start + 106);
   process();
   assert.equal(t.createdNpcs.filter((value) => value.getId() === 12354).length, 5, "four copies join him");
-  t.setCycle(start + 200);
-  process();
-  t.tick(2);
+  // The area process runs every tick, through the ending as well: it must not start it again
+  // (the defence record is gone from the ending's second tick, eleven ticks before 56).
+  const tickProcess = (elapsed) => { t.setCycle(start + elapsed); process(); t.tick(1); };
+  const frozenCount = () => t.messages.filter((m) => m === "<col=e00a19>You have been frozen!</col>").length;
+  tickProcess(200);
+  tickProcess(201);
   assert.equal(t.state(), 54, "1703 10130: the cutscene opens before 56");
   assert.equal(t.varbits.get(542), 1, "cutscene_status on");
   assert.deepEqual(t.source(t.player.getLocation()), [2985, 6358, 2]);
   const frozen = t.createdNpcs.find((value) => value.getId() === 12355);
   assert.ok(frozen, "the frozen Jhallan of the cutscene");
   assert.deepEqual(t.source(frozen.getLocation()), [2977, 6368, 2]);
-  t.tick(1);
+  assert.equal(frozenCount(), 7, "seven freezes, once");
+  assert.equal(t.createdNpcs.filter((value) => value.getId() === 12354).length, 5, "Jhallan and his four copies, once");
+  tickProcess(202);
   const moveTile = t.at(2985, 6362), lookTile = t.at(2976, 6365);
   assert.deepEqual(t.cameras, [
     ["move", moveTile.getX(), moveTile.getY(), 470, { rate: 232, rate2: 100 }],
     ["look", lookTile.getX(), lookTile.getY(), 370, { rate: 232, rate2: 100 }],
   ], "1703 10131: the frozen ending camera");
-  t.tick(2);
+  tickProcess(203);
   assert.equal(frozen.checkpoints.length, 1, "1703 10132: Jhallan walks south");
   assert.deepEqual(t.source(frozen.checkpoints[0]), [2978, 6364, 2]);
-  t.tick(1);
+  tickProcess(204);
   assert.ok(t.projectiles.some((args) => args[4] === 368), "projectile 368 at 10133");
-  t.tick(7);
+  for (let elapsed = 205; elapsed <= 214; elapsed++) tickProcess(elapsed);
   assert.equal(t.state(), 56, "1703 10141: 56 with the second fade");
-  t.tick(2);
   assert.equal(t.varbits.get(542), 0, "the cutscene releases at 10143");
   assert.ok(t.cameras.some((entry) => entry[0] === "reset"), "camera reset");
   assert.deepEqual(t.source(t.player.getLocation()), [2978, 6370, 2]);
+  assert.equal(frozenCount(), 7, "the process ticks through the ending replayed nothing");
+  assert.equal(t.createdNpcs.filter((value) => value.getId() === 12354).length, 5, "no second set of copies");
+  assert.equal(t.createdNpcs.filter((value) => value.getId() === 12355).length, 1, "one frozen Jhallan");
   const assassin = t.createdNpcs.find((value) => value.getId() === 12413);
   assert.deepEqual(t.source(assassin.getLocation()), [2978, 6371, 2]);
 

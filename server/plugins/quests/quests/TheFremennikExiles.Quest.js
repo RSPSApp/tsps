@@ -87,7 +87,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   } = api.core;
   const { loadTranscripts, registerQuest, startTranscript } = require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { altarTalk } = require("../fremenniktrials/Altar.FremennikTrials");
   const Scenes = createQuestScenes(api, { onEnd: handleSceneEnd });
 
@@ -2537,12 +2537,18 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     Scenes.fade(player, true);
     Scenes.later(player, 2, () => {
       if (!TYPHOR_AFTERMATH_STAGED.has(player)) return;
+      if (!fightingInPrison(player)) { releaseTyphorAftermath(player); return; }
       Scenes.controls(player, true, true);
       Scenes.camera(player, TYPHOR_AFTERMATH_CAMERA[0], TYPHOR_AFTERMATH_CAMERA[1]);
     });
-    Scenes.later(player, 3, () => { if (TYPHOR_AFTERMATH_STAGED.has(player)) Scenes.fade(player, false); });
+    Scenes.later(player, 3, () => {
+      if (!TYPHOR_AFTERMATH_STAGED.has(player)) return;
+      if (!fightingInPrison(player)) { releaseTyphorAftermath(player); return; }
+      Scenes.fade(player, false);
+    });
     Scenes.later(player, 14, () => {
       if (!TYPHOR_AFTERMATH_STAGED.has(player)) return;
+      if (!fightingInPrison(player)) { releaseTyphorAftermath(player); return; }
       const sender = player.getPacketSender();
       sender.sendCameraLookAt(TYPHOR_AFTERMATH_LOOK[0], TYPHOR_AFTERMATH_LOOK[1], TYPHOR_AFTERMATH_LOOK[2], { rate: 1, rate2: 0 });
     });
@@ -3225,6 +3231,13 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", sealMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  // The exile report, prison entry and Typhor aftermath go on only from their lines, so no
+  // click may close one mid-scene. A death drops every staging record, as the logouts do.
+  holdSceneClicks(api, (player) => EXILE_SCENE_PLAYERS.has(player) || PRISON_ENTRY_STAGED.has(player) || TYPHOR_AFTERMATH_STAGED.has(player), (player) => {
+    EXILE_SCENE_PLAYERS.delete(player);
+    PRISON_ENTRY_STAGED.delete(player);
+    TYPHOR_AFTERMATH_STAGED.delete(player);
+  });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);

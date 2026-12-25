@@ -46,6 +46,14 @@ async function play(f, stop) {
   }
   assert.fail(`talk never ended; stage=${h.stage(f)} said=${JSON.stringify(f.said.slice(-4))}`);
 }
+/** Ticks with no click at all: the throne talk must play itself out. */
+function noClick(f, stop, limit = 900) {
+  for (let i = 0; i < limit; i++) {
+    if (stop(f)) return;
+    h.tick(f);
+  }
+  assert.fail(`the talk never played itself out; stage=${h.stage(f)} said=${JSON.stringify(f.said.slice(-4))} shown=${JSON.stringify(h.shown(f))}`);
+}
 
 test("quest start: the throne room is restaged under the captured camera and ends at stage 20", async (t) => {
   const f = actor(t);
@@ -83,4 +91,31 @@ test("quest start interrupted by logout: stage stays 10, camera and controls com
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "controls released on logout");
   assert.equal(h.stage(f), 10, "an interrupted start leaves the stage where it was");
   assert.deepEqual(xy(f.player.getLocation()), [2501, 3861, 1], "saved at the scene exit");
+});
+
+test("quest start: the throne talk plays itself out with no click", async (t) => {
+  const f = actor(t);
+  await h.talk(f, h.spawn(f, ASTRID, [2503, 3869, 1]));
+  await play(f, (g) => calls(g, "sendCameraMoveTo").length > 0);
+  noClick(f, (g) => h.stage(g) === 20 && !h.shown(g) && calls(g, "sendCameraReset").length > 0);
+  assert.ok(f.calls.some((c) => c.name === "sendString" && String(c.args[0]).includes("What has happened while I've been away?")), "the opening throne line was spoken");
+  assert.equal(cutsceneVarbit(f), 0, "cutscene_status restored");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "controls released");
+  assert.deepEqual(xy(f.player.getLocation()), [2501, 3861, 1], "back on the throne tile");
+});
+
+test("quest start: Escape and a world click cannot close the throne talk mid-scene", async (t) => {
+  const f = actor(t);
+  await h.talk(f, h.spawn(f, ASTRID, [2503, 3869, 1]));
+  await play(f, (g) => calls(g, "sendCameraMoveTo").length > 0);
+  const at = f.player.getLocation().clone();
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "Escape did not drop the scene's hold");
+  await f.connection.dispatch([{ type: "move", worldX: at.getX() + 2, worldY: at.getY(), modifierFlags: 0 }]);
+  h.ticks(f, 2);
+  assert.ok(f.player.getLocation().equals(at), "a world click did not walk the player off");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "still held under the scene camera");
+  noClick(f, (g) => h.stage(g) === 20 && !h.shown(g) && calls(g, "sendCameraReset").length > 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "controls released at the scene's end");
 });

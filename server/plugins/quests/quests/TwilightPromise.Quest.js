@@ -40,10 +40,12 @@ module.exports = function registerTwilightPromiseQuest(api) {
     NpcIdentifiers,
     ObjectIdentifiers,
     ObjectManager,
+    PathFinder,
     PrayerHandler,
     Skill,
     StatementDialogue,
     TaskManager,
+    World,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
@@ -114,6 +116,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // generic name lookup would play the unrelated "Knight of Varlamore" page.
   const KNIGHT_CONTENT_IDS = [ARRUN_NPC_ID, CLAUDIA_NPC_ID, NEL_NPC_ID, VELAM_NPC_ID,
     AZALI_SOBER_NPC_ID, AZALI_DRUNK_NPC_ID, MEZAN_NPC_ID];
+  const MEZAN_LOBBY_ROOT_ID = 13396; // vmq2_knight_6_colosseum
+  /** He walks a tile about his place, beside the player's landing. */
+  const MEZAN_NEAR = 3;
   const RENU_FEED_NPC_ID = NpcIdentifiers.RENU_2; // 13349
   const AZALI_FOLLOWER_ROOT_ID = 13393; // vmq2_knight_5_follower, shown while Azali follows
   const AZALI_PUB_ROOT_ID = 13392; // vmq2_knight_5_pub
@@ -1583,8 +1588,22 @@ module.exports = function registerTwilightPromiseQuest(api) {
       Scenes.fade(player, true);
       Scenes.controls(player, true);
       ownChat.delete(player);
-      beat(scene, 2, () => land(player, COLOSSEUM_LOBBY_TILE, () => play(player, MEZAN_NPC_ID, V.MEZAN_DEFEATED)));
+      beat(scene, 2, () => land(player, COLOSSEUM_LOBBY_TILE, () => hearMezan(player)));
     });
+  }
+
+  /**
+   * His words after the match. He walks about the lobby, and the player goes up to him as he speaks: a tile to 1804,9521 with
+   * him on 1805,9521 (rsprox.com f767aa45 tick 8743, c01f812a tick 1809), none with him beside them (7c529e18 tick 1415,
+   * 5cf2495e tick 12533).
+   */
+  function hearMezan(player) {
+    const mezan = World.getNpcsNear(player.getLocation(), MEZAN_NEAR).find((npc) => npc.getId() === MEZAN_LOBBY_ROOT_ID);
+    if (mezan) {
+      PathFinder.calculateEntityRoute(player, mezan);
+      player.setPositionToFace(mezan.getLocation());
+    }
+    play(player, MEZAN_NPC_ID, V.MEZAN_DEFEATED, null, mezan ?? null);
   }
 
   function leaveArena(event) {

@@ -100,6 +100,10 @@ name a recording by its first eight characters.
   after his fall (t1409). Ours (no public recording): a player who dies before that tick has none, and one who dies,
   teleports or is moved after it keeps it and hears his words when they next speak to him. Open: as he falls live also runs
   the script 5931, turns his options off and sets his level to 81.
+- **fixed** Back in the lobby the player goes up to Mezan as he speaks, wherever he has walked: with him on 1805,9521, a tile
+  from 1803,9521 to 1804,9521 on the tick of his first line (f767aa45 t8743, c01f812a t1809); with him on 1803,9520 or
+  1803,9522 they are beside him and stay (7c529e18 t1415, 5cf2495e t12533). They stood still, on his own tile at times
+  (#5738). Inferred: the way to his other tiles.
 - **fixed** The battle at the Teomat is ordinary combat. Before, scripted pairs traded blows that always hurt, from the
   fourth tick on, and the guards never fell. Now the cultists strike as the screen comes back, two ticks after the copy
   loads, and the allies answer two ticks later (7c529e18 t2558-2562); hits can miss; guards have 28 hitpoints, Itzla 80

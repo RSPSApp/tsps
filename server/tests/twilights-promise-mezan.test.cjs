@@ -214,6 +214,34 @@ test("the win and his words come to a player who stays", async (t) => {
   assertFree(f, "won");
 });
 
+test("the player goes up to him as he speaks, wherever he has walked in the lobby", async (t) => {
+  // His tile and the player's: the four recordings' (f767aa45 t8743, c01f812a t1809; 7c529e18 t1415; 5cf2495e t12533).
+  const RECORDED = [[[1805, 9521], [1804, 9521]], [[1803, 9520], [1803, 9521]], [[1803, 9522], [1803, 9521]]];
+  const beside = ([x, y], [px, py]) => Math.abs(x - px) + Math.abs(y - py) === 1;
+  // Ours: his other tiles, where the player ends beside him too, off his own tile (#5738) and off his corner.
+  const OTHERS = [[1804, 9521], [1804, 9520], [1804, 9522], [1805, 9520], [1805, 9522], [1803, 9521]].map((tile) => [tile, null]);
+  for (const [tile, expected] of [...RECORDED, ...OTHERS]) {
+    const f = await arena(t);
+    ticks(f, 5);
+    f.mezan.setHitpoints(0);
+    for (let i = 0; i < 10 && at(f)[0] !== LOBBY[0]; i++) tick(f);
+    assert.deepEqual(at(f), LOBBY);
+    const [root, ...rest] = [...core.World.getNpcs()].filter((npc) => npc?.getId() === MEZAN_ROOT);
+    for (const npc of rest) core.World.getNpcs().remove(npc);
+    root.moveTo(new core.Location(...tile, 0));
+    const path = [];
+    for (let i = 0; i < 8 && !praised(f); i++) { tick(f); path.push(at(f).slice(0, 2)); }
+    assert.ok(praised(f), `${tile}`);
+    assert.ok(path.slice(0, -1).every(([x, y]) => x === LOBBY[0] && y === LOBBY[1]), `${tile}: not before he speaks`);
+    if (expected) assert.deepEqual(path.at(-1), expected, `${tile}: on the tick of his words`);
+    ticks(f, 3);
+    const end = at(f).slice(0, 2);
+    assert.ok(beside(tile, end), `${tile}: beside him (${end})`);
+    if (expected) assert.deepEqual(end, expected);
+    assert.ok(h.shown(f)?.text.startsWith("You fought well"), "and he goes on speaking");
+  }
+});
+
 test("a player who dies, teleports or is moved as the match fades in does not start it", async (t) => {
   for (const [name, leave] of [["death", die], ["teleport", teleport], ["move", (f) => f.player.moveTo(new core.Location(...ELSEWHERE))]]) {
     const f = await atHisWord(t);

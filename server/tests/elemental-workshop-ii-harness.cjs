@@ -127,6 +127,11 @@ e.useOnCart = (f, itemId) => f.connection.dispatch([{
   type: "inventory_use_on", slot: f.p.getInventory().getSlotForItemId(itemId), itemId, target: { kind: "npc", id: e.cart(f).getIndex() },
 }]);
 e.takeFromCart = (f) => f.connection.dispatch([{ type: "npc_option", index: e.cart(f).getIndex(), clickType: 1 }]);
+/** Run the close through the whole turn, including afterInterfaceRemoval, without advancing a tick. */
+e.closeWindow = async (f) => {
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  f.connection.processTurnPackets();
+};
 /** The Continue of the open box, or a menu's choice. */
 e.next = (f, choice = -1) => {
   const group = f.p.getPacketSender().getChatboxGroupId();

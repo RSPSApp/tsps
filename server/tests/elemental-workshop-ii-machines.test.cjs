@@ -22,13 +22,24 @@ for (const [name, loc, at, bits, table, held = Math.max(...Object.keys(table))] 
     await e.click(f, ...loc);
     const start = e.until(f, started(table), 4);
     e.tick(f, 7);
+    const box = Object.values(table).flat().some((line) => line.startsWith("box"));
     for (let n = 0; n <= 6; n++) {
       const want = [...(table[n] ?? [])];
-      if (n === 1 && held > 1) want.push("busy=1"); // standing: told a tick later (t1090-1091, t1114-1115)
-      if (n === held && held > 1) want.push("busy=0");
+      if (n === 1) want.push("busy=1"); // standing: told a tick later (t1090-1091, t1114-1115, t1278-1279)
+      if (n === held && !box) want.push("busy=0");
       assert.deepEqual(shown(f, start + n), want.sort(), `+${n}`);
     }
     assert.equal(e.held(f), false);
+    if (!box) return;
+    // Busy until the last box is answered (t1132-1137, t1185-1190, t1208-1212, t1279-1283), through the fan's two (t1272-1277).
+    f.log.length = 0;
+    for (let n = 0; n < 3 && e.mounted(f) !== undefined; n++) {
+      assert.equal(e.bit(f, "busy"), 1);
+      e.tick(f);
+      await e.next(f);
+    }
+    assert.deepEqual(f.log.filter(([, line]) => line.startsWith("busy")).map(([, line]) => line), ["busy=0"]);
+    assert.equal(e.mounted(f), undefined);
   });
 }
 
@@ -182,6 +193,24 @@ test("a click whose arrive delay comes to nothing holds up no walk: moved away, 
   assert.equal(e.where(cart), `${at[0]},${at[1] - 1},2`, "the cart");
 });
 
+test("busy while the quest's own windows are open: the note and the lever schematic at once, the junction box a tick later (t278-281, t836-840, t768-784)", async (t) => {
+  for (const [item, group] of [[I.SCROLL_3, 222], [I.LEVER_SCHEMATIC, 466]]) {
+    const f = await e.below(t, { items: [[item]] });
+    f.log.length = 0;
+    await e.pack(f, item, "Read");
+    assert.deepEqual([f.p.getInterfaceId(), e.bit(f, "busy")], [group, 1]);
+    e.tick(f, 2);
+    await e.closeWindow(f);
+    assert.deepEqual(f.log.filter(([, line]) => line.startsWith("busy")).map(([, line]) => line), ["busy=1", "busy=0"]);
+  }
+  const f = await junction(t);
+  const open = f.log.findLast(([, line]) => line === "open 262")[0];
+  e.tick(f);
+  assert.deepEqual(f.log.filter(([tick, line]) => tick >= open && line.startsWith("busy")), [[open + 1, "busy=1"]]);
+  await e.closeWindow(f);
+  assert.equal(e.bit(f, "busy"), 0);
+});
+
 test("two players' machines run side by side, and one leaving stops neither the other's crane nor their cart", async (t) => {
   const one = await e.below(t, { bits: READY });
   const two = await e.below(t, { bits: { ...READY, fire_pos: 1, jig_state: 1 } });
@@ -290,6 +319,7 @@ test("the junction box closes and the player speaks a tick after the third pipe 
     if (closed) await f.connection.dispatch([{ type: "interface_close" }], true);
     e.tick(f);
     assert.deepEqual(shown(f, put + 1).filter((line) => !/^(chat|busy)/.test(line)), ["box I hope I got that right.", "head 588"]);
+    assert.equal(e.bit(f, "busy"), 1);
     assert.notEqual(f.p.getInterfaceId(), 262);
   }
 });
@@ -398,3 +428,10 @@ for (const climb of ["hatch", "basement"]) {
     }
   });
 }
+
+test("no busy pulse on death as the junction box opens", async (t) => {
+  const f = await junction(t);
+  await EXITS.death(f);
+  e.tick(f, 2);
+  assert.deepEqual(f.log.filter(([, line]) => line.startsWith("busy")), []);
+});

@@ -138,7 +138,7 @@ for (const [name, from, items, title, button] of [
     assert.deepEqual(h.since(f, clicked, /^anim/), []);
     await f.connection.dispatch([{ type: "dialogue_continue", widgetId: MENU_BUTTON + button, childIndex: 2 }]);
     h.tick(f);
-    assert.deepEqual(on(f, f.clock), ["anim 896", "sound 2721"]);
+    assert.deepEqual(on(f, f.clock), ["varbit 12393=0", "anim 896", "sound 2721"], "and varbit busy off with the menu, as recorded (t724, t905)");
     for (const [ticks, claws] of [[2, 0], [1, 1], [3, 1], [1, 2]]) {
       h.tick(f, ticks);
       assert.equal(h.count(f, I.CRANE_CLAW), claws);

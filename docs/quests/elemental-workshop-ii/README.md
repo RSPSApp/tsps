@@ -85,7 +85,8 @@ and Escape's, which neither recording tries.
 | Stairs 18598 and 18597 | 2 | - |
 | Extractor hat | 1 | +11 (a t1349-1360) |
 
-Live says busy with the action for a player who walked up, a tick after it for one who stood there (a t1090-1091, t1114-1115).
+Live says busy with the action for a player who walked up, a tick after it for one who stood there (a t1090-1091, t1114-1115). When
+the machine ends in a box, busy stays on until the box is answered ("Boxes and menus" below).
 What becomes of a machine whose player dies, teleports or is moved off half way is ours: the state it had reached stays, the
 rest doesn't happen, and the player is free. A window, box, menu or prompt that something else opens while a machine runs stays: the
 machine goes on to its end and says nothing.
@@ -99,10 +100,15 @@ machine goes on to its end and says nothing.
   - **No menu:** the item comes four ticks after the click is acted on. A player already at the bench hammers at once (mind helmet, f0b763e5 t1668, t1672); one who has just walked up hammers a tick later, three ticks before the item (a1475de8 last step t1396, click t1397, hammering t1398, helmet t1401; the elemental shield in the four recordings of [Elemental Workshop I](../elemental-workshop-i/README.md)).
   - **From the menu:** the first item comes three ticks after the choice (claw, a1475de8 t724, t727 and f0b763e5 t905, t908). Later items of a batch keep the Wiki's 4.
   - **The menu** also waits a tick for a player who has just walked up (a1475de8 last step t715, menu t717). It opens when there is a choice or more than one bar: with two bars and only the claw to make it asks "How many would you like to smith?" (f0b763e5 t897; the two bars came at t636 and t839). All six public uses with one bar (the four shields and the two mind helmets) go without it. Inferred: the menu for two bars and only a shield, the mind shield or a helmet (after the quest, two mind bars with the slashed book and no beaten book can make only the mind shield), and no menu for one bar and only the claw or the mind shield; the mind shield made without the menu follows the mind helmet's four ticks.
-  - **Not modelled:** live has varbit busy (12393) on while the menu is open (a1475de8 t717-723, f0b763e5 t898-904) and while the scroll is (a1475de8 t1401-1403, f0b763e5 t1672-1673).
+  - **Busy:** varbit 12393 is on while the menu is open (a1475de8 t717-724, f0b763e5 t898-905).
 - The bench's product goes to the first free slot (the helmet at 1454 into slot 8, freed at 1446, while the bar came from slot 9).
 
 ## Boxes and menus
+
+Varbit busy (12393) is on from each box, menu and window of the quest to its answer or close, and through it when another follows:
+the start's menu and box (a1475de8 t264-270), the bookmark, the book and the note (t272-281, f0b763e5 t444-453), the schematics (t692-699), the
+lever schematic (t836-840), the junction box (t769-784), the machines' boxes (t1132-1137, t1185-1190, t1208-1212, t1272-1277, t1279-1283). It
+comes with the box, or a tick after one that a click on a loc opens at once.
 
 Ours, as no public recording shows them: a Continue or a choice counts only while its box is still up and its player is where it
 found them. A death, a teleport, a forced move, another feature's box, a window, a creation menu or an input prompt ends the box
@@ -119,6 +125,9 @@ stage 7, so opening them before the bar is primed skips nothing. Magic 20 is loo
 hammer and the book as each bench item is made. A teleport spell's cast doesn't stop the hammering, its landing does.
 
 ## Not modelled
+
+The crates' seed, varbit 2664 (5 in a1475de8 t267, 6 in f0b763e5 t438). For every quest: busy while the reward scroll is open and client
+script 4871 (a1475de8 t1401-1404).
 
 The full-inventory lines (the Wiki marks them missing), the press with a cold bar, an east valve
 before the pipe, the fan with cogs missing and a crate's item after the quest are ours, as noted in

@@ -125,6 +125,47 @@ test("a window, creation menu or prompt over a box ends the box and stays", asyn
   }
 });
 
+test("busy from each box to its answer: a tick after one a loc opens, with one the pack opens, and on through the next (t263-270, t272-281, t691-699)", async (t) => {
+  const busy = (f) => f.log.filter(([, line]) => line.startsWith("busy")).map(([, line]) => line);
+  const start = await BOXES["the quest's start"].open(t);
+  const [opened] = start.log.find(([, line]) => line === "open 219");
+  e.tick(start);
+  assert.deepEqual(start.log.filter(([, line]) => line.startsWith("busy")), [[opened + 1, "busy=1"]]);
+  await answerOf(start, 1)();
+  assert.equal(chatbox(start), 193);
+  await answerOf(start)();
+  assert.deepEqual(busy(start), ["busy=1", "busy=0"]);
+
+  const book = await BOXES["the book's bookmark"].open(t);
+  assert.deepEqual(busy(book), ["busy=1"]);
+  await answerOf(book)();
+  assert.deepEqual([book.p.getInterfaceId(), e.bit(book, "busy")], [392, 1], "through to the book");
+  await e.closeWindow(book);
+  assert.equal(e.bit(book, "busy"), 0);
+
+  // However else it goes: another's box in its place, a click in the pack, a walk, a death.
+  for (const leave of [FOREIGN[229], (f) => e.pack(f, I.BRONZE_DAGGER, "Drop"), (f) => e.walk(f, 1952, 5150), EXITS.death]) {
+    const f = await BOXES["the schematics"].open(t);
+    f.p.getInventory().adds(I.BRONZE_DAGGER, 1);
+    e.tick(f);
+    assert.equal(e.bit(f, "busy"), 1);
+    await leave(f);
+    e.tick(f, 2);
+    assert.equal(e.bit(f, "busy"), 0);
+  }
+});
+
+test("a last box with nothing after it closes no window opened over it", async (t) => {
+  const f = await e.below(t);
+  e.stand(f, 1949, 5160);
+  await e.click(f, ...e.LOCS.INLET);
+  e.until(f, "box You open the valve");
+  const answer = answerOf(f);
+  f.p.getBank(0).open();
+  await answer();
+  assert.ok(WINDOWS["the bank"][1](f));
+});
+
 test("a walk or Escape closes a box, and its answer then gives nothing", async (t) => {
   for (const leave of [(f) => e.walk(f, 1952, 5150), (f) => f.connection.dispatch([{ type: "interface_close" }])]) {
     const f = await BOXES["the schematics"].open(t), answer = answerOf(f, 1);
@@ -167,6 +208,16 @@ async function making(t) {
   return f;
 }
 const made = (f) => holds(f, I.CRANE_CLAW) > 0 || f.log.some(([, line]) => line === "anim 896");
+
+test("the workbench's menu is busy from a tick after it to the choice, and makes the item (f0b763e5 t897-908)", async (t) => {
+  const f = await making(t), [opened] = f.log.find(([, line]) => line === "open 270");
+  e.tick(f, 2);
+  assert.deepEqual(f.log.filter(([, line]) => line.startsWith("busy")), [[opened + 1, "busy=1"]]);
+  await f.choose();
+  assert.equal(e.bit(f, "busy"), 0);
+  e.tick(f, 3);
+  assert.equal(holds(f, I.CRANE_CLAW), 1);
+});
 
 test("a box, window, menu or prompt over the workbench's menu ends it: a choice left over makes nothing and closes nothing", async (t) => {
   const COVERS = { ...Object.fromEntries(Object.entries(FOREIGN).map(([group, send]) => [group, [send, (f) => e.mounted(f) === Number(group) && chatbox(f) === Number(group)]])), ...WINDOWS };
@@ -245,4 +296,84 @@ for (const [name, { open, pick, came }] of Object.entries(interactions)) {
       }
     });
   }
+}
+
+const busyPackets = (f) => f.log.filter(([, line]) => line.startsWith("busy")).map(([, line]) => line);
+
+test("busy stays on from bookmark to book to note (a t272-281, b t444-453)", async (t) => {
+  const f = await BOXES["the book's bookmark"].open(t);
+  await answerOf(f)();
+  assert.equal(f.p.getInterfaceId(), 392);
+  await e.pack(f, I.SCROLL_3, "Read");
+  e.tick(f);
+  assert.deepEqual([f.p.getInterfaceId(), e.bit(f, "busy")], [222, 1]);
+  assert.deepEqual(busyPackets(f), ["busy=1"]);
+  await e.closeWindow(f);
+  assert.deepEqual(busyPackets(f), ["busy=1", "busy=0"]);
+});
+
+async function pressing(t) {
+  const f = await e.below(t, { bits: { ...READY, jig_pos: 1, jig_state: 2 } });
+  e.stand(f, 1951, 5153);
+  await e.click(f, ...e.LOCS.PRESS);
+  e.until(f, "busy=1");
+  assert.ok(e.held(f));
+  return f;
+}
+
+for (const [name, open] of Object.entries({ box: BOXES["the quest's start"].open, workbench: making, press: pressing })) {
+  test(`the ${name} leaves another feature's busy modal, menu, bank and teleport busy`, async (t) => {
+    const covers = {
+      modal: (f) => sender(f).sendSubInterface((161 << 16) | 16, 259, 0),
+      floater: (f) => sender(f).sendSubInterface((161 << 16) | 18, 259, 3),
+      box: (f) => f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Another box.")), {}),
+      menu: WINDOWS["a creation menu"][0],
+      bank: (f) => f.p.getBank(1).open(),
+      teleport: EXITS.teleport,
+    };
+    for (const [kind, show] of Object.entries(covers)) {
+      const f = await open(t);
+      if (open !== pressing) e.tick(f);
+      assert.equal(e.bit(f, "busy"), 1);
+      f.log.length = 0;
+      await show(f);
+      if (kind !== "bank" && kind !== "teleport") sender(f).setBusyModal(true);
+      e.tick(f);
+      assert.equal(e.bit(f, "busy"), 1, kind);
+      assert.ok(!busyPackets(f).includes("busy=0"), kind);
+      if (kind === "teleport") {
+        e.tick(f, 8);
+        assert.equal(e.bit(f, "busy"), 0);
+      } else {
+        e.tick(f, 4);
+        assert.equal(e.bit(f, "busy"), 1, kind);
+        assert.ok(!busyPackets(f).includes("busy=0"), kind);
+        if (kind === "menu") assert.ok(WINDOWS["a creation menu"][1](f));
+      }
+    }
+  });
+}
+
+test("a non-busy main window over a box leaves busy off", async (t) => {
+  const f = await BOXES["the quest's start"].open(t);
+  e.tick(f);
+  assert.equal(e.bit(f, "busy"), 1);
+  sender(f).sendInterface(259);
+  e.tick(f);
+  assert.equal(e.bit(f, "busy"), 0);
+  sender(f).closeSubInterface((161 << 16) | 16);
+  assert.equal(e.bit(f, "busy"), 0);
+});
+
+for (const [name, open] of Object.entries({ box: BOXES["the quest's start"].open, workbench: making })) {
+  test(`no busy pulse when the ${name} is interrupted before the next tick`, async (t) => {
+    for (const stop of [EXITS.death, EXITS["a forced move"], (f) => f.p.moveTo(f.p.getLocation().clone()),
+      WINDOWS["an amount prompt"][0], (f) => sender(f).sendSubInterface((161 << 16) | 18, 259, 0)]) {
+      const f = await open(t);
+      assert.ok(f.p.getCreationMenu() || f.p.getDialogueManager().isActive());
+      await stop(f);
+      e.tick(f, 2);
+      assert.deepEqual(busyPackets(f), []);
+    }
+  });
 }

@@ -14,7 +14,7 @@ const { holdSceneClicks } = require("../QuestScenes");
  *
  * `idle(player)` runs as a hold ends, to take busy off unless a box or window of the quest keeps it on.
  */
-module.exports = function createHold(api, { idle }) {
+module.exports = function createHold(api, { idle, busy }) {
   const { Task, TaskManager } = api.core;
   const held = new WeakMap();
   const isHeld = (player) => held.has(player);
@@ -77,7 +77,7 @@ module.exports = function createHold(api, { idle }) {
 
   /** This tick's steps, then the player's freedom if none is left. */
   function advance(job, busyAfter) {
-    if (job.ticks === busyAfter && job.steps.at(-1)?.[0] > job.ticks) job.player.getPacketSender().setBusyModal(true);
+    if (job.ticks === busyAfter && job.steps.at(-1)?.[0] > job.ticks) busy(job.player);
     while (job.steps.length && job.steps[0][0] <= job.ticks) {
       job.steps.shift()[1]();
       if (held.get(job.player) !== job) return;

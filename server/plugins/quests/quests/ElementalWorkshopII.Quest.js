@@ -33,10 +33,10 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   const { holdsHammer } = require("../../items/Hammers");
   const { ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const { died } = require("../../world/Landing");
-  const Hold = require("../elementalworkshopii/Hold.ElementalWorkshopII")(api, { idle: (player) => player.getPacketSender().setBusyModal(false) });
+  const Hold = require("../elementalworkshopii/Hold.ElementalWorkshopII")(api, { idle: (player) => Boxes.idle(player), busy: (player) => Boxes.claim(player) });
   const { hold, isHeld, away } = Hold;
   const { ownsAnywhere } = require("../OwnedItems.Quests");
-  const Boxes = require("../elementalworkshopii/Boxes.ElementalWorkshopII")(api);
+  const Boxes = require("../elementalworkshopii/Boxes.ElementalWorkshopII")(api, { isHeld });
   const I = api.core.ItemIdentifiers;
   const O = api.core.ObjectIdentifiers;
 
@@ -541,7 +541,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   function openHelmBook(player) {
     player.sendMessage(MESSAGE.bookIntro);
-    openBook(player, DATA.bookTitle, BOOK_PAGES);
+    Boxes.openWindow(player, () => openBook(player, DATA.bookTitle, BOOK_PAGES, null, { manageBusy: false }));
   }
 
   /** messagescroll_handwriting (222), lines 1-11 (tick 85); the first read reveals the key. */
@@ -549,7 +549,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const packet = player.getPacketSender();
     DATA.note.forEach((text, index) => packet.sendString(text, (222 << 16) | (index + 1)));
     packet.sendInterfaceScript(2524, [-1, -1]);
-    packet.sendInterface(222);
+    Boxes.openWindow(player, () => player.getPacketSender().sendInterface(222));
     if (stage(player) === STAGE.BOOK_READ) {
       setMachine(player, VARBIT.HIDE_KEY, 1);
       quest.setStage(player, STAGE.NOTE_READ);
@@ -563,7 +563,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   /** elem2_maintenance_scroll (466), as tick 1340 opens it. */
   function readLeverSchematic(player) {
     player.getPacketSender().sendInterfaceScript(2524, [-1, -1]);
-    player.getPacketSender().sendInterface(466);
+    Boxes.openWindow(player, () => player.getPacketSender().sendInterface(466));
   }
 
   // ==========================================================================
@@ -940,7 +940,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     packet.sendConfig(261, 0);
     packet.sendConfig(262, 3 - fitted.length);
     packet.sendInterfaceScript(2524, [2299666, 200]);
-    packet.sendInterface(JUNCTION_WINDOW);
+    Boxes.openWindow(player, () => player.getPacketSender().sendInterface(JUNCTION_WINDOW));
   }
 
   /** Ticks 526-536: an inlet, then its other end. */
@@ -1797,10 +1797,10 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   api.onCustomEvent("door:toggle", mindDoorToggle);
   api.onObjectRoute(routeAdjacentObjectUse);
   api.onObjectRoute(routeToPin);
-  api.onObjectInteraction(handleObjectInteraction);
-  api.onItemOnObject(handleItemOnObject);
-  api.onItemOnNpc(handleItemOnNpc);
-  api.onNpcInteraction(handleNpcInteraction);
+  api.onObjectInteraction(Boxes.fromClick(handleObjectInteraction));
+  api.onItemOnObject(Boxes.fromClick(handleItemOnObject));
+  api.onItemOnNpc(Boxes.fromClick(handleItemOnNpc));
+  api.onNpcInteraction(Boxes.fromClick(handleNpcInteraction));
   api.onItemAction(handleItemAction);
   api.onInterfaceActionClick(clickJunction);
   Boxes.register();

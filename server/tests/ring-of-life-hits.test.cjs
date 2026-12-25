@@ -173,7 +173,7 @@ test('the rest of the attack that set it off does not land (Wiki: Sulphur Nagua)
   assert.equal(it.getHitpoints(), 8);
 });
 
-test("a special's splats still on their way go with it; another attacker's hit lands", (t) => {
+test("a special's splats still on their way go with it; a hit a script queued lands", (t) => {
   const victim = it = fresh(t, WILDERNESS_30);
   const attacker = World.player(t, [WILDERNESS_30[0] + 1, WILDERNESS_30[1]]);
   World.wear(attacker, 'DRAGON_CLAWS');

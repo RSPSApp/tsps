@@ -10,7 +10,7 @@
  * a trap), judged on the Hitpoints it left. The Wiki counts a hit for 0 on a wearer already that low
  * (Passive effect) and self-inflicted damage (Ring of life: a rock cake, a locator orb; rsprox 224/01503, a
  * normal world, t531; 234/00832, a Grid Master world, t22). The rest of a multi-hit attack no longer lands
- * (Wiki: Sulphur Nagua), nor do other ordinary attacks due with it. Poison, venom, disease and the burns and
+ * (Wiki: Sulphur Nagua), nor does the damage of other ordinary attacks due with it. Poison, venom, disease and the burns and
  * bleeds a player goes on carrying (`isStatusDamage`) don't set it off: no source says they do.
  *
  * The ring goes, and the line comes, as the wearer lands, three ticks after the hit (01503 t534, 00832 t25).

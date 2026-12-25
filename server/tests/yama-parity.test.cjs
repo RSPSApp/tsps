@@ -923,12 +923,12 @@ test("the burn hits at once and every 4 ticks with its own splat, the varbit cou
   const damage = [];
   const varbits = [];
   Common.core.HitMask = { RED: "red", BLUE: "blue" };
-  Common.core.HitDamage = class { constructor(value) { this.value = value; } setSplatTypes(mine, others) { this.splat = [mine, others]; return this; } };
+  Common.core.HitDamage = class { constructor(value) { this.value = value; } setSplatTypes(mine, others) { this.splat = [mine, others]; return this; } markStatusDamage() { this.status = true; return this; } };
   const fight = fakeFight([0, 0]);
   fight.stopped = false;
   fight.player.isRegistered = () => true;
   fight.player.getPacketSender = () => ({ sendVarbit: (id, value) => varbits.push([fight.tick, id, value]) });
-  fight.player.getCombat = () => ({ getHitQueue: () => ({ addPendingDamage: ([part]) => damage.push([fight.tick, part.value, part.splat]) }) });
+  fight.player.getCombat = () => ({ getHitQueue: () => ({ addPendingDamage: ([part]) => damage.push([fight.tick, part.value, part.splat, part.status]) }) });
   const keep = Hits.damage;
   // Hits.damage is mocked in this file; the burn uses the module's own, so restore nothing: it goes through the fake HitQueue.
   Hits.burn(fight, 10);
@@ -938,7 +938,7 @@ test("the burn hits at once and every 4 ticks with its own splat, the varbit cou
   Hits.damage = keep;
   const { splat } = Common.data.burn;
   assert.deepEqual(damage.map(([tick]) => tick - 100), [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40]);
-  assert.ok(damage.every(([, value, shown]) => value === 1 && shown[0] === splat.mine && splat.mine === 74));
+  assert.ok(damage.every(([, value, shown, status]) => value === 1 && shown[0] === splat.mine && splat.mine === 74 && status));
   const counts = varbits.filter(([, id]) => id === 10964).map(([tick, , value]) => [tick - 100, value]);
   assert.deepEqual(counts, [[0, 10], [4, 9], [8, 8], [12, 7], [16, 6], [20, 5], [24, 4], [28, 3], [32, 2], [36, 1], [40, 0]]);
 });

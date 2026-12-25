@@ -12,9 +12,9 @@
     { "key": "craft", "label": "the Crafting Guild", "button": "btn_craft", "basket": [2924, 3301], "land": [2923, 3302], "log": "oak", "journey": "crafting", "place": "the Crafting Guild", "logName": "oak", "level": 30, "varbit": "zep_multi_craft", "unlockLogs": 10 },
     { "key": "varrock", "label": "Varrock", "button": "btn_varr", "basket": [3296, 3481], "land": [3299, 3482], "log": "willow", "journey": "varrock", "place": "Varrock", "logName": "willow", "level": 40, "varbit": "zep_multi_varr", "unlockLogs": 10 },
     { "key": "castle", "label": "Castle Wars", "button": "btn_cast", "basket": [2461, 3109], "land": [2459, 3110], "log": "yew", "journey": "castlewars", "place": "Castle Wars", "logName": "yew", "level": 50, "varbit": "zep_multi_cast", "unlockLogs": 10 },
-    { "key": "gnome", "label": "the Grand Tree", "button": "btn_gno", "basket": [2481, 3457], "land": [2478, 3456], "log": "magic", "journey": "grandtree", "place": "the Gnome Stronghold", "logName": "magic", "level": 60, "varbit": "zep_multi_gno", "pilotVarbit": "mm2_zep_gnome_pilot", "unlockLogs": 3 }
+    { "key": "gnome", "label": "the Grand Tree", "button": "btn_gno", "basket": [2481, 3457], "land": [2478, 3456], "log": "magic", "journey": "grandtree", "place": "the Gnome Stronghold", "logName": "magic", "level": 60, "varbit": "zep_multi_gno", "pilotVarbit": "mm2_zep_gnome_pilot", "pilotReplacedBy": "monkey_madness_ii", "unlockLogs": 3 }
   ],
-  "_pilotVarbit": "mm2_zep_gnome_pilot: shows Assistant Le Smith at the Grand Tree's balloon (his multinpc 4730).",
+  "_pilotVarbit": "mm2_zep_gnome_pilot: shows Assistant Le Smith at the Grand Tree's balloon (his multinpc 4730) while its route is open and Monkey Madness II has not started; once that quest starts (varbit mm2_progress >= 5) Assistant Lori's placeholder 7179 shows her, and this is cleared to 0 so Le Smith is hidden.",
   "_storage": "OSRS Wiki: Log_storage and its transcript (Transcript:Log_storage). The crates at the six stations share one stock of up to 100 of each log type, noted logs too; stored logs can't be taken back out and pay for trips. Members only (19 July 2018). The cache's zep_storage (Store, Preferences, Check), shown by each station's zep_multi_storage_* multiloc. No rsprox recording.",
   "storage": {
     "loc": "Log storage",

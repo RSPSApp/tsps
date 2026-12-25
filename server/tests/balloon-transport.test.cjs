@@ -15,7 +15,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const core = PluginManager.getCoreApi();
 
-let Common, Travel, Controls, tasks, questDone, pets;
+let Common, Travel, Controls, tasks, questDone, questStarted, pets;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -32,6 +32,7 @@ before(async () => {
     onCustomEvent(name, handler) { if (name === 'entrana:check-items') entranaCheck = handler; },
     emitCustomEvent(name, event) {
       if (name === 'quest:is-complete') event.complete = questDone;
+      if (name === 'quest:is-started') event.started = questStarted;
       if (name === 'entrana:check-items') entranaCheck(event);
     },
   }, { get: (target, key) => target[key] ?? (() => {}) });
@@ -43,6 +44,7 @@ before(async () => {
 beforeEach(() => {
   tasks = [];
   questDone = true;
+  questStarted = false;
   pets = [];
 });
 
@@ -376,6 +378,17 @@ test('no more than 40kg, the log aside, and no pet out', () => {
   owner.attributes['pets:current'] = { isRegistered: () => true };
   Travel.travel(owner, station('entrana'), station('taverley'));
   assert.equal(lastLine(owner), 'You need to put your pet into your inventory before the flight.');
+});
+
+test('Le Smith is hidden at the Grand Tree balloon once Monkey Madness II has started (Wiki: Assistant Le Smith)', () => {
+  const player = fakePlayer();
+  player.attributes[Common.ROUTES_ATTRIBUTE] = station('gnome').bit;
+  questStarted = false;
+  Common.sendRoutes(player);
+  assert.deepEqual([player.varbits[2870], player.varbits[5032]], [1, 1], 'route open before the quest: Le Smith shows');
+  questStarted = true;
+  Common.sendRoutes(player);
+  assert.deepEqual([player.varbits[2870], player.varbits[5032]], [1, 0], 'route stays open, Le Smith hidden');
 });
 
 test('login sends the opened routes; logging out mid-flight lands the player; dying ends it', () => {

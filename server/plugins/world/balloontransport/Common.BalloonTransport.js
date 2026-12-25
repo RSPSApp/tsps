@@ -103,6 +103,12 @@ function questComplete(player) {
   return request.complete === true;
 }
 
+function questStarted(player, key) {
+  const request = { player, key, started: null };
+  api.emitCustomEvent("quest:is-started", request);
+  return request.started === true;
+}
+
 function routes(player) {
   return Number(player.getAttribute?.(ROUTES_ATTRIBUTE)) || 0;
 }
@@ -112,7 +118,12 @@ function opened(player, station) {
   return station.byQuest ? questComplete(player) : (routes(player) & station.bit) !== 0;
 }
 
-/** Each opened station's basket and assistant (their multilocs and multinpcs read these). */
+/**
+ * Each opened station's basket and assistant (their multilocs and multinpcs read these). The Grand
+ * Tree's pilot placeholder (mm2_zep_gnome_pilot) is cleared once Monkey Madness II has started:
+ * Assistant Lori replaces Le Smith then (Wiki: Assistant Le Smith), on her own mm2_progress
+ * placeholder, so Le Smith must not stay shown beside her.
+ */
 function sendRoutes(player) {
   const sender = player.getPacketSender();
   const value = routes(player);
@@ -120,7 +131,10 @@ function sendRoutes(player) {
     if (!station.varbit) continue;
     const open = (value & station.bit) !== 0 ? 1 : 0;
     sender.sendVarbit(station.varbitId, open);
-    if (station.pilotVarbitId) sender.sendVarbit(station.pilotVarbitId, open);
+    if (station.pilotVarbitId) {
+      const pilot = open && !(station.pilotReplacedBy && questStarted(player, station.pilotReplacedBy));
+      sender.sendVarbit(station.pilotVarbitId, pilot ? 1 : 0);
+    }
   }
 }
 

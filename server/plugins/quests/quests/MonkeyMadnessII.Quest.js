@@ -157,6 +157,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const VARBIT_TROLL_DEFEATED = 5035; // mm2_troll_defeated: 1 once Kob is beaten
   const VARBIT_NIEVE_AT_TREE = 5038; // mm2_nieve_at_tree: 1 shows Nieve 7108
   const VARBIT_LE_SMITH_POS = 5040; // mm2_le_smith_pos: 1-4 show Le Smith 6806
+  const VARBIT_ZEP_GNOME_PILOT = 5032; // mm2_zep_gnome_pilot: shows Le Smith 4722 at the Grand Tree balloon
+  const VARBIT_ZEP_MULTI_GNO = 2870; // zep_multi_gno: the Grand Tree balloon route is open
   const VARBIT_FOUND_HANDKERCHIEF = 5039; // 1 tree branch, 2 found
   const VARBIT_KOB_CHALLENGE = 5067; // 1 hides the non-combat Kob (1452)
   const VARBIT_KEEF_CHALLENGE = 5066; // 1 hides the non-combat Keef (1451)
@@ -656,6 +658,12 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   function syncSideVarps(player) {
     const stage = stageOf(player);
     const sender = player.getPacketSender();
+    // Le Smith is replaced by Assistant Lori at the Grand Tree balloon once MM2 starts (Wiki:
+    // Assistant Le Smith). The balloon plugin owns the pilot placeholder while the route is open,
+    // so clear it here on every stage change and login; after the quest it stays cleared (Lori's
+    // placeholder 7179 follows mm2_progress through 200).
+    const grandTreeRouteOpen = Number(sender.getVarbit(VARBIT_ZEP_MULTI_GNO) ?? 0) === 1;
+    sender.sendVarbit(VARBIT_ZEP_GNOME_PILOT, stage < STAGE_STARTED && grandTreeRouteOpen ? 1 : 0);
     sender.sendVarbit(VARBIT_NIEVE_AT_TREE, stage >= STAGE_KING_TOLD_2 && stage < STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_LE_SMITH_POS, stage >= STAGE_SMITH_HUNT && stage < STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_KOB_CHALLENGE, stage === STAGE_KOB_CHALLENGE ? 1 : 0);
@@ -2289,6 +2297,11 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     if (key === "monkey_madness_ii") releaseAwowogei(player);
   }
 
+  /** Another path changed the stage (::quest, a quest pack): keep the side varbits with it. */
+  function handleStageChanged({ player, key }) {
+    if (key === "monkey_madness_ii" && player) syncSideVarps(player);
+  }
+
   // ==========================================================================
   // Rewards and journal
   // ==========================================================================
@@ -2705,6 +2718,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   api.onCustomEvent("loc-teleports:arrived", handleRecordedCavernArrival);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("quest:completed", handleQuestCompleted);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);

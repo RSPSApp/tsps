@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-25, branch coverage/wiki-18-king-worm-molch-island-scene-20261225: the Grand Tree balloon's pilot placeholder (mm2_zep_gnome_pilot 5032) now clears when Monkey Madness II has started, so Assistant Le Smith (4722) is hidden and Assistant Lori (7154, shown by her own placeholder 7179 through mm2_progress 5027) stands alone at the balloon (Wiki: Assistant Le Smith, Assistant Lori; both assistants' paths checked). Verified by server/tests/balloon-transport.test.cjs and server/tests/mm2-live-stage.test.cjs. Existing task statuses unchanged."
+}

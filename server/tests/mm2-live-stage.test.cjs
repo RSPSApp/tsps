@@ -25,3 +25,20 @@ test("each saved stage is sent as live's value for that point, with who has been
     assert.equal(h.stage(f), stage);
   }
 });
+
+test("Assistant Le Smith at the Grand Tree balloon is replaced by Assistant Lori once Monkey Madness II starts (Wiki: Assistant Le Smith)", (t) => {
+  const stations = require("../plugins/world/data/balloon-transport.json").stations;
+  const gnomeRoute = 1 << stations.findIndex((station) => station.key === "gnome");
+  const varbits = (player) => [2870, 5032].map((id) => player.getPacketSender().getVarbit(id) ?? 0);
+
+  const before = h.actor(t, { at: [3222, 3218, 0], stage: 0, attributes: { "balloon-transport:routes": gnomeRoute }, done: [] });
+  h.PM.emitPlayerLogin({ player: before.player, username: before.player.getUsername(), isNewAccount: false });
+  assert.deepEqual(varbits(before.player), [1, 1], "route open before the quest: the Grand Tree basket and Le Smith");
+
+  const started = h.actor(t, { at: [3222, 3218, 0], stage: 5, attributes: { "balloon-transport:routes": gnomeRoute }, done: [] });
+  h.PM.emitPlayerLogin({ player: started.player, username: started.player.getUsername(), isNewAccount: false });
+  assert.deepEqual(varbits(started.player), [1, 0], "started: the route stays open and Le Smith's placeholder is hidden; Lori's 7179 follows mm2_progress 5");
+
+  h.quest("monkey_madness_ii").setStage(before.player, 5);
+  assert.deepEqual(varbits(before.player), [1, 0], "starting the quest clears Le Smith at once");
+});

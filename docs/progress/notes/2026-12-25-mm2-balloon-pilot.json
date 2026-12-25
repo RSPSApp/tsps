@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-25, branch coverage/wiki-18-king-worm-molch-island-scene-20261225: the side varbits now clear the Grand Tree balloon pilot placeholder (mm2_zep_gnome_pilot 5032) as soon as the quest starts and keep it clear after completion, on stage changes and at login, so Assistant Le Smith is replaced by Assistant Lori there (Wiki: Assistant Le Smith). Verified by server/tests/mm2-live-stage.test.cjs. Existing task statuses unchanged."
+}

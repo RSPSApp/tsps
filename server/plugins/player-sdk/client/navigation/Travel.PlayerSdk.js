@@ -412,6 +412,10 @@ function createTravel(core) {
     ];
     // The plant in the way is a stump until it grows back: another one near is no way there.
     if (CUT_THROUGH.test(transport.menu) && !objectMatches.some(crosses)) return { error: `nothing to cut for "${transport.menu}" now: it is down or not there`, down: true };
+    // A wall to push over stands where the way's own floor will be (Meiyerditch, 18131 and 18132): push it first.
+    const push = (thing) => (thing.options ?? []).find((o) => o.toLowerCase() === "push");
+    const wall = shortHop && !objectMatches.some((o) => o.options?.length) ? objects.find((o) => push(o) && inTheWay(o, from, to)) : undefined;
+    if (wall) return { kind: "object", thing: wall, option: push(wall), opensFirst: true };
     if (!candidates.length) return { error: `no "${transport.menu}" (id ${transport.id}) within ${CLICK_RADIUS} tiles` };
     for (const candidate of candidates) {
       const option = optionFor(candidate.thing, candidate.kind === "npc")

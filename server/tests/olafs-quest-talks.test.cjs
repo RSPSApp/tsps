@@ -445,10 +445,76 @@ test("ours: a puzzle left behind by a teleport turns nothing and takes no key", 
   assert.deepEqual([has(gate, I.KEY), gate.getLocation().getX(), gate.getInterfaceId()], [1, FAR[0], -1]);
 });
 
+// OE t8145-8149: the player walks up, and the planks go two ticks after the last step.
+test("the fire: planks used from a few tiles off go in two ticks after the last step, and a boost that runs out leaves them unlit", async (t) => {
+  const p = visitor(t, [2723, 3732, 0], 40, [I.PLANKS, I.TINDERBOX]);
+  const skills = p.getSkillManager();
+  skills.setMaxLevel(core.Skill.FIREMAKING, 39); skills.setCurrentLevel(core.Skill.FIREMAKING, 40, false);
+  await useOn(p, I.PLANKS, 14172, 2724, 3728);
+  let last = 0, ticks = 0, tile = p.getLocation().clone();
+  for (; ticks < 15 && has(p, I.PLANKS); ticks++) {
+    World.tick();
+    if (!tile.equals(p.getLocation())) { last = ticks; tile = p.getLocation().clone(); }
+  }
+  assert.equal(ticks - 1 - last, 2, "two ticks after the last step");
+  skills.setCurrentLevel(core.Skill.FIREMAKING, 39, false);
+  World.tick(3);
+  assert.deepEqual([stage(p), has(p, I.PLANKS), p.messages.at(-1)], [40, 1, "You need a Firemaking level of 40 to light this fire."]);
+  skills.setCurrentLevel(core.Skill.FIREMAKING, 40, false);
+  await useOn(p, I.PLANKS, 14172, 2724, 3728);
+  World.tick(4);
+  assert.deepEqual([stage(p), has(p, I.PLANKS), line(p)], [50, 0, "You managed to get the fire going!"]);
+});
+
+test("the windswept tree: a boost that runs out, or a teleport, brings no logs; after the quest the Wiki's line", async (t) => {
+  for (const [spoil, says] of [
+    [(p) => p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 49, false), "You need a Woodcutting level of 50 to chop this tree."],
+    [(p) => p.moveTo(new core.Location(...FAR)), null],
+  ]) {
+    const p = visitor(t, [2748, 3732, 0], 10, [I.AXE]);
+    p.getSkillManager().setMaxLevel(core.Skill.WOODCUTTING, 49); p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 50, false);
+    await clickLoc(p, 18137, 2748, 3734);
+    assert.ok(World.until(() => p.messages.includes("You swing your axe at the tree."), 8));
+    spoil(p);
+    World.tick(6);
+    assert.equal(has(p, I.LOGS), 0);
+    if (says) assert.equal(p.messages.at(-1), says);
+  }
+  const done = visitor(t, [2748, 3732, 0], 80, [I.AXE]);
+  await clickLoc(done, 18137, 2748, 3734);
+  World.tick(8);
+  assert.deepEqual([done.messages.at(-1), has(done, I.LOGS)], ["Olaf Hradson has all the logs he needs for now.", 0]);
+});
+
 // 8178bcaa8c4b4d9f9894032732487ada t3598: between the Trials and this quest.
 test("Volf's greeting before the quest has its recorded head", async (t) => {
   const p = visitor(t, [2661, 3698, 0], 0);
   getRegisteredQuests().filter((entry) => entry.key === "fremennik_trials").at(-1).setStage(p, 1 << 20);
   await talk(p, VOLF);
   assert.deepEqual([line(p), p.heads.at(-1)], ["Hello there. Enjoying the view?", 588]);
+});
+
+test("the fire takes the planks that were used on it, from their own slot, and a teleport's cast stops it", async (t) => {
+  const pack = (p) => p.getInventory().getItems().slice(0, 4).map((item) => item.getId());
+  const use = (p, slot) => World.send(p, { type: "item_on_object", objectId: 14172, x: 2724, y: 3728, itemId: I.PLANKS, slot, widgetId: core.Inventory.INTERFACE_ID });
+  const lighter = (items) => {
+    const p = visitor(t, [2723, 3728, 0], 40, items);
+    p.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 40, false);
+    return p;
+  };
+  const p = lighter([I.PLANKS, I.TINDERBOX, I.PLANKS]);
+  await use(p, 2);
+  World.tick(4);
+  assert.deepEqual([stage(p), pack(p)], [50, [I.PLANKS, I.TINDERBOX, -1, -1]]);
+  for (const type of ["NORMAL", "TELE_TAB"]) {
+    const gone = lighter([I.PLANKS, I.TINDERBOX]);
+    await use(gone, 0);
+    World.tick(1);
+    assert.equal(has(gone, I.PLANKS), 0);
+    cast(type)(gone);
+    World.tick(2);
+    assert.deepEqual([stage(gone), gone.getMovementQueue().getMobility().canMove()], [40, false], type);
+    World.tick(8);
+    assert.deepEqual([stage(gone), gone.getMovementQueue().getMobility().canMove()], [40, true], type);
+  }
 });

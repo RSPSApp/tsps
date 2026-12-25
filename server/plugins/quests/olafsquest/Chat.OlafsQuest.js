@@ -174,7 +174,7 @@ module.exports = function createChats(api, { page, scenes }) {
   /** A plain text box; `then` runs once the player continues past it. None opens over a chat that has come meanwhile. */
   function textBox(player, text, then = null) {
     const sender = player.getPacketSender();
-    if (sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt?.() === true || creationMenuUp(player)) return;
+    if (sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt?.() === true || creationMenuUp(player)) return false;
     const chat = open(player);
     chat.owner = Object.freeze({});
     const next = new ActionDialogue(1, {
@@ -186,6 +186,7 @@ module.exports = function createChats(api, { page, scenes }) {
     });
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)).add(next), chat.owner);
     watch(chat);
+    return true;
   }
 
   /** Whether the player's last text box is still up. */

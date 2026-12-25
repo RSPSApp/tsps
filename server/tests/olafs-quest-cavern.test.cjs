@@ -396,6 +396,65 @@ test("ours: a map left in the player's grave by a real death is not lost, so Ola
   assert.deepEqual([line(p), has(p, I.MAP)], ["Hey! I'm trying to carve and you're standing in my light! Move it!", 0]);
 });
 
+// OE t8236-8246 and OA t2425, OB t11149, OG t21746: "Rising Damp" as the screen is back; OE t8436-8445 and OB t11364, OG t21954 the coast's.
+test("the dig and the fall mark the player busy, and the song of the place waits for their end", async (t) => {
+  dice(t, 0);
+  const p = caver(t, [2748, 3732, 0], { stage: 60, agility: 1, items: [I.SPADE] });
+  p.hears = true;
+  p.getSession().setPlayer(p);
+  tick(p, 3);
+  p.log.length = 0; p.now = 0;
+  await World.clickItem(p, I.SPADE, "Dig");
+  tick(p, 12);
+  assert.deepEqual([when(p, "said", "...and fall into a dark and slimy pit!"), when(p, `varbit ${V.BUSY}`, 1), when(p, `varbit ${V.BUSY}`, 0)], [[8], [1], [11]]);
+  const damp = when(p, "song", 274);
+  assert.equal(damp[0], 11, `Rising Damp: ${JSON.stringify(p.log.filter(([, what]) => what === "song"))}`);
+
+  p.setLocation(new core.Location(2720, 10167, 0));
+  tick(p, 2);
+  p.log.length = 0; p.now = 0;
+  await walk(p, 2720, 10168);
+  tick(p, 13);
+  assert.deepEqual([when(p, `varbit ${V.BUSY}`, 1), when(p, `varbit ${V.BUSY}`, 0), when(p, "said", WASHED)], [[3], [12], [12]]);
+  assert.deepEqual([...new Set(when(p, "song"))], [12]);
+});
+
+test("ours: a teleport, a death or a logout on any tick of the dig, the fall, the repair or the rise leaves nobody held", async (t) => {
+  dice(t, 0);
+  const FADE = (161 << 16) | 1;
+  const scenes = [
+    ["the dig", 10, [2748, 3732, 0], { stage: 60, items: [I.SPADE] }, (p) => World.clickItem(p, I.SPADE, "Dig")],
+    ["the fall", 11, [2720, 10167, 0], { agility: 1 }, (p) => walk(p, 2720, 10168)],
+    ["the repair", 4, [2721, 10168, 0], { items: [I.BARREL, I.ROPE, I.ROPE, I.ROPE] }, (p) => useOn(p, I.BARREL, 23213, 2722, 10168)],
+    ["the rise", 8, [2740, 10163, 0], {}, (p) => clickLoc(p, 14197, 2740, 10164)],
+  ];
+  const exits = {
+    teleport: (p) => p.moveTo(new core.Location(...FAR)),
+    death: (p) => { p.setHitpoints(0); p.appendDeath(); },
+    logout: (p) => { PM.emitPlayerLogout({ player: p, username: p.getUsername() }); p.setRegistered(false); },
+  };
+  for (const [name, last, place, options, begin] of scenes) for (const [how, leave] of Object.entries(exits)) for (let on = 1; on <= last; on++) {
+    const p = caver(t, place, options);
+    const was = quest().getStage(p);
+    await begin(p);
+    tick(p, on);
+    const landed = at(p)[1] > 10000;
+    leave(p);
+    tick(p, 1);
+    const label = `${name}, ${how} on tick ${on}`;
+    assert.equal(p.getMovementQueue().getMobility().canMove() || how === "death", true, label);
+    assert.notEqual(p.log.findLast(([, what]) => what === `varbit ${V.BUSY}`)?.[2], 1, `${label}: busy`);
+    assert.notEqual(p.getAttribute("music:hold"), true, `${label}: the music`);
+    assert.equal(p.getPacketSender().getSubInterfaceAt(FADE)?.groupId === 174, false, `${label}: the fade`);
+    assert.deepEqual(ulfrics(p), [], label);
+    if (how === "logout") assert.ok(at(p)[1] !== 10170, `${label}: not left in the water`);
+    tick(p, 12);
+    assert.equal(p.getMovementQueue().getMobility().canMove(), true, label);
+    assert.equal(quest().getStage(p), name === "the dig" && landed ? 70 : was, label);
+    assert.equal((p.getAttribute(BITS) ?? 0) & WALKWAY_1, when(p, "varbit 3547", 1).length ? WALKWAY_1 : 0, label);
+  }
+});
+
 /** Everything that takes a player away, as the game does it. */
 const TAKEN = {
   "a spell": (p) => core.TeleportHandler.teleport(p, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false),
@@ -529,4 +588,81 @@ test("the treasure marks the player busy from the note until the scroll is close
   await World.send(p, { type: "interface_close" });
   tick(p, 2);
   assert.deepEqual([p.getInterfaceId(), p.log.findLast(([, what]) => what === `varbit ${V.BUSY}`)[2]], [-1, 0]);
+});
+
+test("ours: the dig, the chest and the scenes are dropped by whatever takes the player, from a teleport's cast on", async (t) => {
+  dice(t, 0);
+  for (const [how, take] of Object.entries(TAKEN)) for (const on of [3, 5]) {
+    const digger = caver(t, [2748, 3732, 0], { stage: 60, items: [I.SPADE] });
+    await World.clickItem(digger, I.SPADE, "Dig");
+    tick(digger, on);
+    take(digger);
+    tick(digger, 14);
+    assert.deepEqual([quest().getStage(digger), at(digger)[1] < 10000, digger.getMovementQueue().getMobility().canMove()], [60, true, true], `the dig, ${how} on tick ${on}`);
+    assert.equal(digger.log.findLast(([, what]) => what === `varbit ${V.BUSY}`)[2], 0);
+  }
+  for (const [how, take] of Object.entries(TAKEN)) {
+    const p = caver(t, [2743, 10164, 0]);
+    await clickLoc(p, 14197, 2740, 10164);
+    for (let i = 0; i < 12 && !(at(p)[0] === 2740 && at(p)[1] === 10163); i++) tick(p);
+    tick(p);
+    take(p);
+    tick(p, 4);
+    assert.deepEqual([when(p, "sound", 52), ulfrics(p).length], [[], 0], `the chest, ${how} during the arrive delay`);
+  }
+});
+
+for (const [name, start, id, x, y] of [
+  ["wall", [2707, 10144, 0], 23156, 2707, 10147],
+  ["gate", [2722, 10168, 0], 23216, 2725, 10168],
+]) {
+  test("ours: no busy pulse when another box prevents the " + name + " prompt", async (t) => {
+    for (const cover of [false, true]) {
+      const p = caver(t, start, { items: [I.KEY] });
+      await clickLoc(p, id, x, y);
+      tick(p);
+      if (cover) core.StatementDialogue.send(p, "Something else.");
+      tick(p, 8);
+      assert.equal(p.getPacketSender().getChatboxGroupId(), 229);
+      assert.deepEqual(busyChanges(p), cover ? [] : [1]);
+      if (!cover) assert.match(line(p), /disks|locks/);
+    }
+  });
+}
+
+// OE t8331-8356 beside the wall, t8853-8860 walked up to the gate.
+test("the puzzles mark the player busy from their box to their end", async (t) => {
+  dice(t, 0.9999);
+  const wall = caver(t, [2707, 10147, 0]);
+  await clickLoc(wall, 23156, 2707, 10147);
+  tick(wall);
+  assert.ok(line(wall));
+  tick(wall, 3);
+  assert.deepEqual(wall.log.filter(([, what]) => what === `varbit ${V.BUSY}`), [[2, `varbit ${V.BUSY}`, 1]]);
+  await resume(wall);
+  tick(wall);
+  for (const lever of [8, 11, 9, 10, 12]) {
+    await World.click(wall, 253, lever, -1);
+    tick(wall, 3);
+  }
+  const [solved] = when(wall, "varbit 3545", 1);
+  assert.deepEqual(wall.log.filter(([, what]) => what === `varbit ${V.BUSY}`).slice(1), [[solved + 1, `varbit ${V.BUSY}`, 0]]);
+
+  const gate = caver(t, [2723, 10168, 0], { items: [I.KEY], bits: WALKWAY_1 | WALKWAY_2 });
+  await clickLoc(gate, 23216, 2725, 10168);
+  for (let i = 0; i < 8 && !line(gate); i++) tick(gate);
+  const box = gate.now;
+  await resume(gate);
+  tick(gate, 2);
+  await World.click(gate, 252, 10, -1);
+  tick(gate);
+  assert.deepEqual(gate.log.filter(([, what]) => what === `varbit ${V.BUSY}`).map(([now, , value]) => [now, value]), [[box, 1], [gate.now, 0]]);
+
+  tick(gate, 4); // the gate is shut again
+  const left = caver(t, [2725, 10168, 0], { items: [I.KEY] });
+  await clickLoc(left, 23216, 2725, 10168);
+  tick(left, 3);
+  await walk(left, 2724, 10168);
+  tick(left, 2);
+  assert.equal(left.log.findLast(([, what]) => what === `varbit ${V.BUSY}`)[2], 0, "a box walked away from lets go too");
 });

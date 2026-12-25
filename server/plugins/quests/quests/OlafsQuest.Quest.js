@@ -563,40 +563,46 @@ module.exports = function registerOlafsQuestQuest(api) {
     return true;
   }
 
-  /** OA t1876-1880, OB t10571-10575. */
+  /** The axe to chop with, or null with the reason said. */
+  function choppingAxe(player) {
+    const refuse = (text) => {
+      player.sendMessage(text);
+      return null;
+    };
+    const axe = woodcutting.findBestUsableAxe(player);
+    if (!axe) return refuse("You need an axe to chop down this tree.");
+    if (skillLevel(player, Skill.WOODCUTTING) < 50) return refuse("You need a Woodcutting level of 50 to chop this tree.");
+    if (held(player, WINDSWEPT_LOGS_ITEM_ID)) return refuse("You already have some windswept logs.");
+    if (player.getInventory().getFreeSlots() <= 0) return refuse("Your inventory is too full to hold any more logs."); // ours
+    return axe;
+  }
+
+  /** OA t1876-1880, OB t10571-10575, OE t7780-7784. */
+  function chop(player) {
+    const axe = choppingAxe(player);
+    if (!axe) return;
+    const place = chats.placeOf(player);
+    player.performAnimation(new Animation(axe.animationId));
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You swing your axe at the tree.");
+    // Keyed to the player's action: walking away stops the chop.
+    TaskManager.submit(new CountdownTask(player.getIndex(), CHOP_TICKS, () => {
+      if (chats.gone(player, place)) return;
+      scenes.stopAnimation(player);
+      if (!choppingAxe(player)) return; // a boost ran out, or the axe or the room is gone
+      player.getInventory().adds(WINDSWEPT_LOGS_ITEM_ID, 1);
+      player.sendMessage("You get some logs from the windswept tree.");
+    }));
+  }
+
   function handleChop(event) {
     const { player } = event;
     if (event.objectId !== WINDSWEPT_TREE_OBJECT_ID && event.definition?.id !== WINDSWEPT_TREE_OBJECT_ID) {
       return false;
     }
-    const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || quest.isComplete(player)) return false;
-    const axe = woodcutting.findBestUsableAxe(player);
-    if (!axe) {
-      player.sendMessage("You need an axe to chop down this tree.");
-      return true;
-    }
-    if (skillLevel(player, Skill.WOODCUTTING) < 50) {
-      player.sendMessage("You need a Woodcutting level of 50 to chop this tree.");
-      return true;
-    }
-    if (held(player, WINDSWEPT_LOGS_ITEM_ID)) {
-      player.sendMessage("You already have some windswept logs.");
-      return true;
-    }
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.sendMessage("Your inventory is too full to hold any more logs."); // ours
-      return true;
-    }
-    player.performAnimation(new Animation(axe.animationId));
-    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You swing your axe at the tree.");
-    // Keyed to the player's action: walking away stops the chop.
-    TaskManager.submit(new CountdownTask(player.getIndex(), CHOP_TICKS, () => {
-      scenes.stopAnimation(player);
-      if (held(player, WINDSWEPT_LOGS_ITEM_ID) || player.getInventory().getFreeSlots() <= 0) return;
-      player.getInventory().adds(WINDSWEPT_LOGS_ITEM_ID, 1);
-      player.sendMessage("You get some logs from the windswept tree.");
-    }));
+    if (quest.getStage(player) < STAGE_STARTED) return false;
+    // The Wiki's line, "Windswept tree".
+    if (quest.isComplete(player)) player.sendMessage("Olaf Hradson has all the logs he needs for now.");
+    else if (choppingAxe(player)) chats.arrive(player, () => chop(player));
     return true;
   }
 
@@ -632,6 +638,8 @@ module.exports = function registerOlafsQuestQuest(api) {
       },
       10: () => scenes.closeFade(player),
     }, {
+      busy: [0, 10], // OE t8236-8246
+      music: true, // the cavern's song starts as the screen is back (OA t2425, OB t11149, OE t8246)
       cancel: () => {
         scenes.closeFade(player);
         if (landed) reachCave(); // leaving the tick after landing must not lose the way out
@@ -640,35 +648,38 @@ module.exports = function registerOlafsQuestQuest(api) {
     return true;
   }
 
-  function lightOlafFire(player) {
+  /** Whether the player can light the fire, saying why not. */
+  function canLightFire(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_PLANKS_GIVEN || stage >= STAGE_FIRE_LIT) {
-      player.sendMessage("You have no reason to do that.");
-      return;
-    }
-    if (!held(player, TINDERBOX_ITEM_ID)) {
-      player.sendMessage("You need a tinderbox to light the fire.");
-      return;
-    }
-    if (skillLevel(player, Skill.FIREMAKING) < 40) {
-      player.sendMessage("You need a Firemaking level of 40 to light this fire.");
-      return;
-    }
-    if (scenes.isPlaying(player)) return;
+    let refusal = null;
+    if (stage < STAGE_PLANKS_GIVEN || stage >= STAGE_FIRE_LIT) refusal = "You have no reason to do that.";
+    else if (!held(player, TINDERBOX_ITEM_ID)) refusal = "You need a tinderbox to light the fire.";
+    else if (skillLevel(player, Skill.FIREMAKING) < 40) refusal = "You need a Firemaking level of 40 to light this fire.";
+    if (refusal) player.sendMessage(refusal);
+    return !refusal;
+  }
+
+  function lightOlafFire(player, slot) {
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== DAMP_PLANKS_ITEM_ID || !canLightFire(player)) return;
     // OA t2304-2306. A relog between the two ticks leaves the planks gone; Olaf has more.
     scenes.play(player, {
       0: () => {
-        player.getInventory().deleteNumber(DAMP_PLANKS_ITEM_ID, 1);
+        inventory.deleteAtSlot(slot, 1);
         scenes.animate(player, FIRE_ANIMATION_ID);
       },
       2: () => {
         scenes.stopAnimation(player);
+        if (!canLightFire(player)) { // ours: a boost ran out
+          giveOnce(player, DAMP_PLANKS_ITEM_ID);
+          return;
+        }
         sendVarbit(player, OLAF_EMBERS_VARBIT, 0);
         quest.setStage(player, STAGE_FIRE_LIT);
         scenes.sound(player, FIRE_SOUND);
         chats.textBox(player, "You managed to get the fire going!");
       },
-    });
+    }, { cancel: () => scenes.stopAnimation(player) });
   }
 
   function handleItemOnObject(event) {
@@ -676,7 +687,7 @@ module.exports = function registerOlafsQuestQuest(api) {
     const objectId = resolvedObjectId(event);
     if (itemId === DAMP_PLANKS_ITEM_ID && FIRE_OBJECT_IDS.has(objectId)) {
       event.handled = true;
-      lightOlafFire(player);
+      if (canLightFire(player)) chats.arrive(player, () => lightOlafFire(player, event.itemSlot)); // walked up to: OB t11042-11044, OE t8145-8147
       return;
     }
     cavern.itemOnObject(event, objectId);

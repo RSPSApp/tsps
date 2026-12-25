@@ -153,6 +153,12 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     TaskManager.submit(watch);
   }
 
+  /**
+   * The player is busy from the box before a puzzle to the end of it: from the tick after a click beside it (OE t8331-8356),
+   * at once for one who walked up (t8853-8860).
+   */
+  const busyAtPuzzle = (player, delayed) => scenes.busyWhile(player, () => chats.textBoxUp(player) || puzzles.has(player), !delayed);
+
   /** "interface:opened": a window over the puzzle ends it on the spot. */
   function coverPuzzle(event) {
     if (puzzles.has(event.player) && chats.isWindow(event)) leavePuzzle(event.player);
@@ -182,11 +188,13 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
   function searchPictureWall(event) {
     const { player, object } = event;
     if (event.objectId !== PICTURE_WALL_ID || quest().getStage(player) < stages.IN_CAVE) return false;
-    // The text box shows at once, but the solved wall takes a tick more to swing (OA t2533-2535, OB t11290-11292,
-    // OL t736-738).
+    // The text box shows at once, or two ticks after the last step, but the solved wall takes a tick more to swing even
+    // for a player already there (OA t2533-2535, OB t11290-11292, OL t736-738).
     if (bits.has(player, bits.WALL_OPEN)) {
       scenes.play(player, { 1: () => walkThrough(player, object, PICTURE_WALL_OPEN_ID) });
-    } else chats.textBox(player, WALL_TEXT, () => openWallPuzzle(player));
+    } else chats.arrive(player, (delayed) => {
+      if (chats.textBox(player, WALL_TEXT, () => openWallPuzzle(player))) busyAtPuzzle(player, delayed);
+    });
     return true;
   }
 
@@ -218,6 +226,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
           for (const disk of DISKS) varbit(player, disk.varbit, 0);
           player.setAttribute(WALL_ATTRIBUTE, WALL_INITIAL);
           if (atPuzzle(player, WALL_INTERFACE_ID)) leavePuzzle(player);
+          scenes.freeBusy(player);
         });
       }
       sender.sendInterfaceAnimation(buttonId, -1);
@@ -500,12 +509,12 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     }
     const key = usedKey ?? keyInPack(player);
     if (key === null) player.sendMessage("The gate is locked. One of the skeletons here must carry a key."); // ours
-    else chats.arrive(player, () => showLocks(player, gate, key)); // OB t11784-11786, OL t772-774, OE t8851-8853
+    else chats.arrive(player, (delayed) => showLocks(player, gate, key, delayed)); // OB t11784-11786, OL t772-774, OE t8851-8853
   }
 
-  function showLocks(player, gate, key) {
+  function showLocks(player, gate, key, delayed) {
     if (!inSlot(player, key)) return;
-    chats.textBox(player, GATE_TEXT, () => {
+    const opened = chats.textBox(player, GATE_TEXT, () => {
       if (!inSlot(player, key)) return;
       const uid = (GATE_INTERFACE_ID << 16) | GATE_KEY_COMPONENT;
       gateByPlayer.set(player, { gate, key });
@@ -515,6 +524,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
         .sendInterfaceScript(OPEN_SCRIPT_ID, GATE_OPEN_SCRIPT_ARGS);
       openPuzzle(player, GATE_INTERFACE_ID);
     });
+    if (opened) busyAtPuzzle(player, delayed);
   }
 
   /** The matching lock takes the key and the gate swings open at once, without a word (OB t11794-11797). */
@@ -529,6 +539,7 @@ module.exports = function createCavern(api, { quest, scenes, chats, bits, stages
     gateByPlayer.delete(player);
     player.getInventory().deleteAtSlot(attempt.key.slot, 1);
     leavePuzzle(player);
+    scenes.freeBusy(player);
     walkThrough(player, attempt.gate, GATE_OPEN_ID);
   }
 

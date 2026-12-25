@@ -9,10 +9,14 @@
  * so the seven take the first seven in the Wiki's order; and every source that has a token gives it for certain (the Wiki
  * names conditions, never a chance).
  */
+const { randomUUID } = require("node:crypto");
 const { VARLAMORE_NICE_TOKENS: RED, NASTY_TOKENS: NASTY, FINAL_TOKENS: PURPLE } = require("../data/varlamore-tokens.json");
 
 /** The Wiki's table: a one-letter name's sources from Monday on; each letter more has them a day later. */
 const SOURCES = ["colosseum", "buffalo", "digging", "mining", "pickpocketing", "fishing", "bones"];
+
+/** Each token found gets a value of its own here: the bank stacks only what is alike, and these never stack (Wiki). */
+const COPY_META = "varlamore-tokens:copy";
 
 let api = null;
 
@@ -35,10 +39,12 @@ function hasToken(player, source) {
   return sourceFor(player.getDisplayName().length) === source && !carries(player, tokenOf(source));
 }
 
+const newCopy = () => ({ [COPY_META]: randomUUID() });
+
 /** Hands over the source's token with its line; with no room it lands at the player's feet (ours). */
 function find(player, source, message) {
   if (!hasToken(player, source)) return false;
-  player.getInventory().forceAdd(player, new api.core.Item(tokenOf(source), 1));
+  player.getInventory().forceAdd(player, new api.core.Item(tokenOf(source), 1, newCopy()));
   if (message) player.sendMessage(message);
   return true;
 }
@@ -47,5 +53,5 @@ function find(player, source, message) {
 const different = (player, tokens) => tokens.filter((id) => carries(player, id)).length;
 
 module.exports = {
-  RED, NASTY, PURPLE, init, api: () => api, core: () => api.core, sourceFor, tokenOf, hasToken, find, different,
+  RED, NASTY, PURPLE, init, api: () => api, core: () => api.core, sourceFor, tokenOf, newCopy, hasToken, find, different,
 };

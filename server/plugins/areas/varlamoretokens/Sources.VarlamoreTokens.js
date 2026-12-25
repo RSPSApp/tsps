@@ -48,7 +48,7 @@ function wearsPartyhat(player) {
 
 function onColosseumLoot({ player, source, wave, drops }) {
   if (source !== COLOSSEUM || wave !== TOKEN_WAVE || !wearsPartyhat(player) || !Common.hasToken(player, "colosseum")) return;
-  drops.push({ id: Common.tokenOf("colosseum"), amount: 1 });
+  drops.push({ id: Common.tokenOf("colosseum"), amount: 1, meta: Common.newCopy() });
 }
 
 /** "npc-drops:add": the token lies with the buffalo's other drops. */
@@ -58,7 +58,7 @@ function onBuffaloDrops({ player, npc, drops }) {
   const gloves = { player, protects: false };
   Common.api().emitCustomEvent("nettles:gloves-worn", gloves);
   if (!gloves.protects) return;
-  drops.push({ itemId: Common.tokenOf("buffalo"), amount: 1 });
+  drops.push({ itemId: Common.tokenOf("buffalo"), amount: 1, meta: Common.newCopy() });
   player.sendMessage("The buffalo drops a small token.");
 }
 

@@ -162,7 +162,10 @@ test("the buffalo: its pen's own, in gloves that keep nettles off, killed by a r
     assert.equal(heard(f, "The buffalo drops a small token."), expected ? 1 : 0);
     const others = Common.RED.filter((red) => red !== token("buffalo"));
     assert.deepEqual(others.filter((red) => core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), red, at, null)), [], "nor another source's");
-    if (dropped) core.ItemOnGroundManager.deregister(dropped);
+    if (dropped) {
+      assert.ok(dropped.getItem().getMetaValue("varlamore-tokens:copy"), "one of its own in the bank");
+      core.ItemOnGroundManager.deregister(dropped);
+    }
   }
 });
 
@@ -237,6 +240,46 @@ test("fishing: bream with the quest list sorted by Storyline", async (t) => {
     assert.equal(has(f, token("fishing")), expected);
     assert.equal(heard(f, "You find a small token while fishing."), expected);
   }
+});
+
+/** The bank's slots that hold the item: one amount for each. */
+const bankSlots = (f, itemId) => Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => tab)
+  .filter((tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX)
+  .flatMap((tab) => f.player.getBank(tab).getValidItems().filter((item) => item.getId() === itemId).map((item) => item.getAmount()));
+
+test("a source gives another once the first is banked, and the bank never stacks them", async (t) => {
+  onDayOf(t, "digging");
+  const f = h.actor(t, { at: [1500, 3064, 0], items: [I.SPADE] });
+  for (let i = 0; i < 3; i++) {
+    await items(f, I.SPADE, "Dig");
+    h.ticks(f, 3);
+    await h.continueLine(f);
+    f.player.getBank(0).open();
+    await h.dispatch(f, { type: "widget_action", widgetId: (15 << 16) | 3, groupId: 15, childId: 3,
+      slot: f.player.getInventory().getSlotForItemId(token("digging")), itemId: token("digging"), buttonNum: 2, opId: 2 });
+    assert.equal(has(f, token("digging")), 0, "banked");
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 1);
+  }
+  assert.deepEqual(bankSlots(f, token("digging")), [1, 1, 1]);
+});
+
+test("the Colosseum's chest banks its token as one of its own, too", async (t) => {
+  onDayOf(t, "colosseum");
+  const Loot = require("../plugins/minigames/colosseum/Loot.Colosseum");
+  const Rewards = require("../plugins/minigames/colosseum/Rewards.Colosseum");
+  const f = h.actor(t, { at: [1500, 3064, 0] });
+  wear(f, core.Equipment.HEAD_SLOT, I.RED_PARTYHAT);
+  for (const [i, button] of [15, 15, 17].entries()) {
+    const run = { player: f.player, wave: 3, random: () => 0.9999, chest: {}, modifiers: { activeMask: () => 0 }, loot: { rewards: [], future: Loot.roll(3, f.player, () => 0.9999), previous: [] } };
+    t.mock.method(require("../plugins/minigames/colosseum/Run.Colosseum"), "runOf", () => run);
+    Rewards.echoCompleted(run, []);
+    Rewards.openChest({ player: f.player });
+    const widgetId = (864 << 16) | button;
+    await h.dispatch(f, { type: "widget_action", widgetId, groupId: 864, childId: button, ...(i === 2 ? { slot: 1, itemId: token("colosseum") } : { slot: -1, itemId: -1 }), buttonNum: 1, opId: 1 });
+    assert.deepEqual([bankSlots(f, token("colosseum")), has(f, token("colosseum"))], [[[1], [1, 1], [1, 1]][i], i === 2 ? 1 : 0]);
+  }
+  assert.ok(f.player.getInventory().getById(token("colosseum")).getMetaValue("varlamore-tokens:copy"), "taken by hand, too");
 });
 
 // ------------------------------------------------------------------ the Collector

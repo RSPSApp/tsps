@@ -248,7 +248,7 @@ function dropBoost(player) {
   };
 }
 
-/** The items a wave adds, as [{ id, amount }]. */
+/** The items a wave adds, as [{ id, amount }]; one that "drops:rolled" adds may bring its `meta`. */
 function roll(wave, player, random = Math.random) {
   if (wave <= 1) return [{ id: SUNFIRE_SPLINTERS, amount: 80 }];
   const [id, quantity] = pickWeighted(TABLES[Math.min(wave, 12)], random, player ? dropBoost(player) : null);

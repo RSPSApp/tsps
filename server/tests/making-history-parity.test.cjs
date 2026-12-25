@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
 
 const JORRAL = [3490, [2437, 3347]], ERIN = [8722, [2658, 3316]], BLANIN = [3496, [2674, 3670]], DRON = [3495, [2656, 3698]];
 const DROALAK = [6128, [3658, 3470]], MELINA = [6127, [3671, 3481]], LATHAS = [9228, [2578, 3293, 1]];
@@ -29,6 +30,8 @@ before(async () => {
   h.PM.createApi("HistoryOpens").onCustomEvent("interface:opened", ({ player, groupId }) => {
     if (groupId === CREATION_MENU) menuOpens.set(player, (menuOpens.get(player) ?? 0) + 1);
   });
+  new (require("../dist/game/definition/loader/impl/ShopDefinitionLoader").ShopDefinitionLoader)().load();
+  ShopManager.initialize();
 });
 after(() => h.teardown());
 
@@ -552,4 +555,48 @@ test("577cff7c tick 1645, 98a0c03b 1661, d189294a 28657: the scroll's model, pla
   assert.equal(lines.get(4), "You have completed Making History!");
   assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map((child) => lines.get(child)), ["3 Quest Points", "1,000 Prayer XP", "1,000 Crafting XP", "750 Coins", "The Enchanted Key", "", ""]);
   assert.deepEqual([count(f, I.COINS), count(f, I.LETTER_5), count(f, I.ENCHANTED_KEY)], [750, 0, 1]);
+});
+
+// --- Erin -----------------------------------------------------------------------------------------------------
+
+test("Erin calls the guards while he remembers a theft, and talks again once he has forgotten it", async (t) => {
+  const f = actor(t, { at: beside(ERIN) }), { player } = f;
+  const skill = h.core.Skill.THIEVING;
+  player.getSkillManager().setMaxLevels(skill, 99);
+  player.getSkillManager().setCurrentLevel(skill, 99, false);
+  let stall;
+  for (let x = 2653; x <= 2663 && !stall; x++) {
+    for (let y = 3310; y <= 3321 && !stall; y++) {
+      stall = h.core.MapObjects.getObjectsAt(new h.core.Location(x, y, 0), null)
+        .find((o) => o.getDefinition().getName() === "Silver stall");
+    }
+  }
+  assert.ok(stall);
+  const tile = stall.getLocation(), clickType = stall.getDefinition().getActions().indexOf("Steal-from") + 1;
+  await h.dispatch(f, { type: "object_option", id: stall.getId(), x: tile.getX(), y: tile.getY(), clickType });
+  const stolen = () => player.getAttribute("thieving:stall-thefts")?.silver !== undefined;
+  for (let n = 0; n < 12 && !stolen(); n++) h.tick(f);
+  assert.ok(stolen(), JSON.stringify(texts(f)));
+  assert.ok([I.SILVER_ORE, I.SILVER_BAR, I.TIARA].some((id) => count(f, id)));
+  const erin = h.spawn(f, ...ERIN);
+  await h.talk(f, erin);
+  assert.equal(h.shown(f), null);
+  h.ticks(f, 500);
+  const event = { player, username: player.getUsername() };
+  h.PM.emitPlayerLogout(event);
+  h.PM.emitPlayerLogin(event);
+  h.ticks(f, 999);
+  assert.ok(stolen(), "logging back in restarted the wait");
+  h.tick(f);
+  assert.equal(stolen(), false);
+  await until(f, (g) => h.talk(g, erin), "Why not. I can't use it anyway.", ["Ask about the outpost."]);
+});
+
+test("Erin's stall is open to a player on the quest", async (t) => {
+  for (const attributes of [{}, { [TRADER]: 1 }, { [TRADER]: 3 }]) {
+    const f = actor(t, { at: beside(ERIN), attributes, items: attributes[TRADER] === 3 ? ["JOURNAL_4"] : ["ENCHANTED_KEY"] });
+    const said = await h.converse(f, () => h.talk(f, h.spawn(f, ...ERIN)), ["Yes please."]);
+    assert.ok(said.at(-1).includes("Yes please."));
+    assert.equal(ShopManager.isOpen(f.player), true, "his shop opens");
+  }
 });

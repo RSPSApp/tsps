@@ -148,9 +148,6 @@ module.exports = function registerMakingHistoryQuest(api) {
 
   // Persisted progress.
   const TRADER_ATTRIBUTE = "quest.making_history.trader";
-  const ERIN_STALL_ATTRIBUTE = "quest.making_history.erin-stall";
-  /** The East Ardougne silver merchant. His stall is the one beside him. */
-  const ERIN_STALL = { x: 2658, y: 3316, reach: 8 };
   /** Stalls.Thieving.js's record of the stalls whose owners still remember a theft, by kind of stall. */
   const STALL_THEFTS_ATTRIBUTE = "thieving:stall-thefts";
   const SILVER_THEFT = "silver";
@@ -224,6 +221,7 @@ module.exports = function registerMakingHistoryQuest(api) {
   const GIVE_KEY_PRICE_STEP = "57gscX";
   const RECEIVE_ENCHANTED_KEY_STEP = "uDpunX";
   const KEY_PRICE = 500;
+  const SHOP_OPTION = "Yes please.";
 
   // Enchanted key "Feel" conditions, in variant order.
   const ABSOLUTE_STEP_IDS = ["wPalrl", "LkzTaF", "ylnnaL", "nRVZPr", "tBNM2n", "P2_Key"];
@@ -612,8 +610,10 @@ module.exports = function registerMakingHistoryQuest(api) {
 
   function answerErinCondition(player, stepId) {
     switch (stepId) {
+      // His own stall's thieves never get this far (questTalk): Stalls.Thieving.js has him call the guards, for as long as he
+      // remembers it.
       case "ZWK7Se":
-        return player.getAttribute(ERIN_STALL_ATTRIBUTE) === true;
+        return false;
       case "hkJriY":
         return true;
       case "m0t7Hg":
@@ -1057,9 +1057,19 @@ module.exports = function registerMakingHistoryQuest(api) {
     setTrader(player, TRADER_KEY);
   }
 
+  /** "Yes please." to his silver: the quest's page leaves it blank, his own page has the line and the shop. */
+  function shopSteps() {
+    const menu = loadTranscripts(api)?.[SILVER_MERCHANT_PAGE]?.variants?.["after-making-history"]?.find((step) => step?.type === "choice");
+    return menu?.options?.find((option) => option?.text === SHOP_OPTION)?.steps ?? [];
+  }
+
   function handleDialogueChoice(event) {
     const { player, npcId, option } = event;
     if (!SILVER_MERCHANT_NPC_IDS.has(npcId)) return;
+    if (option === SHOP_OPTION && event.playing?.page === PAGE) {
+      event.steps = shopSteps();
+      return;
+    }
     if (!/ask about the outpost/i.test(String(option ?? ""))) return;
     if (trader(player) < TRADER_KEY || ownsKey(player)) return;
     lendKey(player);
@@ -1434,17 +1444,7 @@ module.exports = function registerMakingHistoryQuest(api) {
     Scenes.drop(player);
   }
 
-  function noteErinStall({ player, method, stall, location }) {
-    if (!player || method !== "stall" || stall !== "Silver stall" || !location) return;
-    const x = location.getX?.() ?? location.x;
-    const y = location.getY?.() ?? location.y;
-    if (Math.abs(x - ERIN_STALL.x) > ERIN_STALL.reach || Math.abs(y - ERIN_STALL.y) > ERIN_STALL.reach) return;
-    player.setAttribute(ERIN_STALL_ATTRIBUTE, true);
-  }
-
   api.persistAttribute(TRADER_ATTRIBUTE);
-  api.persistAttribute(ERIN_STALL_ATTRIBUTE, false);
-  api.onCustomEvent("thieving:success", noteErinStall);
   api.persistAttribute(GHOST_ATTRIBUTE);
   api.persistAttribute(WARR_ATTRIBUTE);
   api.persistAttribute(BITS_ATTRIBUTE);

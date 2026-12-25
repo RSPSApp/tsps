@@ -1,9 +1,0 @@
-{
-  "item": "Consumables/Food",
-  "note": "2026-12-25, branch fix/inedible-items-say-why: 17 items with an Eat or Drink option that can't be eaten or drunk now say why; they did nothing before. In chat: the rotten apple, the three Tithe Farm fruits, the fishlike thing, seaweed sandwich, sacred eel and reduced cadava potion. In a message box: the shrunk ogleroot (rsprox.net 3249 tick 7591, revision 233, normal world 367). Said by the player: dirty blast, blamish oil, inversion, sulphur and shielding potion, and the camel milk, hot sauce and hot kebab of past Easter events. The words are from the Wiki, each item's page; ours is the window of the sacred eel, sulphur and shielding potion. They are listed as inedible in food.json and don't count as food. Verified by server/tests/inedible-items.test.cjs and server/tests/food-effects.test.cjs. Statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/Food.plugin.js",
-    "server/plugins/items/data/food.json",
-    "server/tests/inedible-items.test.cjs"
-  ]
-}

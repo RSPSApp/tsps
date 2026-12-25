@@ -214,6 +214,7 @@ for (const [what, id, at, from, to] of [
 ]) {
   test(`after the quest the caves' ${what} still crosses`, async (t) => {
     const f = actor(t, from);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 18, false); // an 18 Agility shortcut (Wiki)
     complete(f.player, "the_depths_of_despair");
     await click(f, id, at);
     assert.ok(to(xyz(f.player)[1]), `at ${xyz(f.player)}`);

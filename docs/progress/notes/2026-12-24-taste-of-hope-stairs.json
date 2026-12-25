@@ -1,9 +1,0 @@
-{
-  "item": "Quests/A Taste of Hope",
-  "note": "2026-12-24, The first climb down Serafina's stairs lands north of them, as recorded, instead of in the walled strip behind them. After Safalaan's talk in the new base the quest value is Quest Helper's 120, talk to Vertida: at 115 its guide sent the player back to him. No recording of that talk was found. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TasteOfHope.Quest.js",
-    "server/tests/qh728-q112.test.cjs",
-    "server/tests/taste-of-hope-rubble.test.cjs"
-  ]
-}

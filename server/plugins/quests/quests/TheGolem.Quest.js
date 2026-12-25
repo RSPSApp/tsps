@@ -890,7 +890,7 @@ module.exports = function registerTheGolemQuest(api) {
     if (event.itemId === SOFT_CLAY_ITEM_ID && repairGolem(player, GOLEM_NPC_ID)) return;
     if (event.itemId === STRANGE_IMPLEMENT_ITEM_ID && useImplement(player)) return;
     if (event.itemId === PROGRAM_ITEM_ID && useProgram(player, GOLEM_NPC_ID)) return;
-    // Anything else, as the statuette at tick 1081 (the engine has no item-on-NPC default).
+    // Anything else, as the statuette at tick 1081.
     player.sendMessage("Nothing interesting happens.");
   }
 

@@ -1,9 +1,0 @@
-{
-  "item": "Quests/The Great Brain Robbery",
-  "note": "2026-12-24, branch fix/harmony-flooded-tunnel: the flooded tunnel under Harmony plays as recorded (rsprox 3032, revision 231, normal world 367): the water over the screen from the landing to the way out, run switched off on the way in, no fade, and the diving gear can't be taken off or swapped under water. From the Wiki: it stays on past the water too, no pet goes down, and a player who never started the quest is sent off the island by the statue and the windmill. The statue's hole works after the quest and without the gear (the same recording). Ours: the same for the Medallion of the Deep. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/HarmonyTunnel.plugin.js",
-    "server/tests/harmony-tunnel.test.cjs",
-    "server/tests/harmony-tunnel-pvp.test.cjs"
-  ]
-}

@@ -4,15 +4,19 @@
  * docs/quests/rag-and-bone-man-i/README.md says what comes from where.
  *
  * Its units, in ragandboneman/, also serve Rag and Bone Man II, and are registered here:
- * - Common: both quests' bones, progress and client variables; Talk: the conversations and hand-ins;
+ * - Common: both quests' bones, progress and client variables; Talk: the conversations and hand-ins; Hold: when a
+ *   conversation ends for a player taken out of it;
  * - Vinegar: pouring, adding and polishing; Journal: the journals and the Wish-list (loc 14010 at 3361,3507).
  *
- * The bones drop from npc-drops.json's rows, always, while their quest wants them (`npc-drops:quest-item`).
+ * The bones drop from npc-drops.json's rows, always, while their quest wants them (`npc-drops:quest-item`);
+ * quest I's lie there for their killer alone (OWN_DROP).
  * Rewards (tick 1451): 1 Quest Point, 500 Cooking and 500 Prayer XP; the scroll shows the goblin skull in vinegar.
  */
-const { common: createCommon, ATTRIBUTE, STAGE_COMPLETE, STAGE_STARTED, VARP_I } = require("../ragandboneman/Common.RagAndBoneMan");
+const { common: createCommon, ATTRIBUTE, OWN_DROP, STAGE_COMPLETE, STAGE_STARTED, VARP_I } = require("../ragandboneman/Common.RagAndBoneMan");
 const { createJournal } = require("../ragandboneman/Journal.RagAndBoneMan");
+const { answered, boxClosed, windowOpened } = require("../ragandboneman/Hold.RagAndBoneMan");
 const { createTalk } = require("../ragandboneman/Talk.RagAndBoneMan");
+const { ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 const { createVinegar } = require("../ragandboneman/Vinegar.RagAndBoneMan");
 
 /** A bone in vinegar that a save from before the update left in the pot-boiler. */
@@ -36,6 +40,11 @@ module.exports = function registerRagAndBoneManIQuest(api) {
     const bone = common.byRaw.get(event.itemId);
     if (!bone) return;
     event.allowed = bone.collection.active(event.player) && !bone.collection.handed(event.player, bone);
+  }
+
+  /** Quest II's bones keep the ordinary untradeable drop's time: no recording read for this shows one fall. */
+  function bonesLie({ drops }) {
+    for (const drop of drops) if (common.byRaw.get(drop.itemId)?.collection === common.first) drop.ground = OWN_DROP;
   }
 
   function login({ player }) {
@@ -78,13 +87,19 @@ module.exports = function registerRagAndBoneManIQuest(api) {
   api.onCustomEvent("npc-dialogue:line", talk.dialogueLine);
   api.onCustomEvent("npc-dialogue:action", talk.dialogueAction);
   api.onCustomEvent("npc-dialogue:choice", talk.dialogueChoice);
-  api.onCustomEvent("npc-dialogue:menu", talk.warnBeforeSecond);
+  api.onCustomEvent("npc-dialogue:menu", talk.dialogueMenu);
   api.onCustomEvent("quest:completed-scroll-closed", talk.scrollClosed);
+  api.onCustomEvent("player:input", answered);
+  api.onCustomEvent("interface:opened", windowOpened.bind(null, api));
+  api.onCustomEvent("interface:closed", boxClosed);
   api.onItemOnItem(vinegar.itemOnItem);
   api.onItemOnObject(vinegar.itemOnObject, { noted: false });
   api.onCustomEvent("player:interaction-cleared", vinegar.stop);
+  api.onCustomEvent("interface:opened", vinegar.windowOpened);
   api.onPlayerDisconnect(vinegar.stop);
+  ignoreInputWhenDue(api);
   api.onObjectInteraction("Wish-list", { Read: journal.readWishList });
   api.onCustomEvent("npc-drops:quest-item", questItem);
+  api.onCustomEvent("npc-drops:roll", bonesLie);
   api.onPlayerLogin(login);
 };

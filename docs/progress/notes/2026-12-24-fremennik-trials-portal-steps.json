@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: The maze's portals left the player standing on the landing portal. On live they walk one tile into the room a tick later, by themselves (rsprox.com 6cbc3414 t2163-2197, b1a6e22d t5787-5819, d6aa7129 t6720-6762, and a dead end in 8178bcaa t2792-2805). They now do, from 4150 to 4155 and from all four portals of a dead end; 4156 lands in mid-room, with no step. Ours (no public recording): a walk the player clicked by then is followed instead.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Navigator.FremennikTrials.js",
+    "server/tests/fremennik-trials-navigator.test.cjs",
+    "server/tests/fremennik-trials-step-interrupts.test.cjs"
+  ]
+}

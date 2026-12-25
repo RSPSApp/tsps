@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Scorpion Catcher",
-  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: the Old wall opens the tick after the player arrives and they step through on that same tick (rsprox 3f36c1561aa94790844c8031213e9995 t1128-1129, 5fbe0e5802594c26bc370ccee2875537 t831-832); before, it opened on the arrival and the step came a tick later. This closes the first known difference of the 22 December entry. Verified by server/tests/scorpion-catcher-capture.test.cjs; no client was opened."
-}

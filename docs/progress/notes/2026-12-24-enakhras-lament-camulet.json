@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: Akthanakos gives the Camulet as his talk ends, before the last scene plays, as both recordings show; the completion scroll still shows it, and only one is ever given. Task statuses unchanged."
+}

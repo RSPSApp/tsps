@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-24, branch fix/horror-from-the-deep-rsprox-parity: the lighthouse's spiral stairs land on the recorded tiles from whichever side they are climbed (rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14437, 14441, 14465 and 14469, 1a591ab3cbb643cba9f693cd25873639 tick 928, c3e724855b63454b9477ec92b5ecc275 tick 6302), and the ladders down to the cave play human_reachforladder (828) as the ones up do (5d4fad13 ticks 14475 and 14582, and three more recordings). ladders:climbDown takes an `animation` id for that. Inferred: the landings coming down from another side, and the real lighthouse's from its quest copy's. Verified by server/tests/horror-from-the-deep-climbs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/data/climb-links.json"
+  ]
+}

@@ -301,6 +301,11 @@ function endBurns(target) {
   for (const task of running) task.stop();
 }
 
+/** `combat:clear-burn` { target }: whatever puts out the target's other burns (Burns.plugin.js) ends this one too. */
+function clearBurns({ target }) {
+  endBurns(target);
+}
+
 /**
  * "league-pacts:burn" { target, allow }: whether this burn takes hold of the target. Answered by content that has a
  * reason to refuse it (the Moons of Peril, Wiki: immune to strong burns); nothing else is refused, as no page or
@@ -508,6 +513,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("combat:hit-rolled", rolled);
   api.onCustomEvent("magic:cast-committed", castCommitted);
   api.onCustomEvent("league:pact-regenerated", regenerated);
+  api.onCustomEvent("combat:clear-burn", clearBurns);
   api.onCustomEvent("elemental-spells:element", elementOverride);
   api.onCustomEvent("elemental-spells:second-spell", secondSpell);
   api.onCombatHitDamage(hitDamage);

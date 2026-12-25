@@ -1902,8 +1902,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (itemId !== BONES_ITEM && itemId !== COOKED_MEAT_ITEM && itemId !== ALANS_BONES_ITEM && !RAW_MEAT_IDS.has(itemId)) {
         return;
       }
-      event.handled = true;
       if (hasBit(player, BIT_DOG_CALMED)) return;
+      event.handled = true;
       player.getInventory().deleteNumber(itemId, 1);
       setBit(player, BIT_DOG_CALMED);
       if (stage >= STAGE_HOME) setStage(player, STAGE_DOG);

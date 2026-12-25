@@ -34,7 +34,6 @@ const LIGHT_ATTEMPT_INTERVAL_TICKS = 4;
 const FIRST_LIGHT_ROLL_TICKS = 3;
 const FIRE_CATCH_DELAY_TICKS = 1;
 const TEND_INTERVAL_TICKS = 9;
-const MAX_ACTION_DISTANCE = 25;
 // Ground logs are "Take" (op3) and "Light" (op4) in the cache.
 const LIGHT_GROUND_OPTION = 4;
 
@@ -843,7 +842,7 @@ function handleItemOnItem(event, activeSessions) {
 }
 
 function handleItemOnGroundItem(event, activeSessions) {
-  const { player, inventoryItemId, groundItemId, location } = event;
+  const { player, inventoryItemId, groundItem, groundItemId, location } = event;
   if (inventoryItemId !== TINDERBOX_ID) {
     return;
   }
@@ -853,43 +852,24 @@ function handleItemOnGroundItem(event, activeSessions) {
     return;
   }
 
-  if (
-    Math.abs(player.getLocation().getX() - location.x) > MAX_ACTION_DISTANCE ||
-    Math.abs(player.getLocation().getY() - location.y) > MAX_ACTION_DISTANCE
-  ) {
-    player.getMovementQueue().reset();
+  // The log that was clicked, when the player may take it: never another on its tile.
+  if (!ItemOnGroundManager.canOperate(player, groundItem, ItemOnGroundManager.takeOperation(groundItemId))) {
     return;
   }
 
-  const position = new Location(location.x, location.y, location.z);
-  player.getMovementQueue().walkToGroundItem(position, () => {
-    // A trade that opened, a teleport or a death on the way ends the use, as for a log's own Light.
-    if (player.busy()) return;
-    // The player's own log before anybody else's, as their Take picks it.
-    const groundItem = ItemOnGroundManager.getOperableGroundItem(
-      player,
-      groundItemId,
-      position,
-      ItemOnGroundManager.takeOperation(groundItemId)
-    );
-    if (!groundItem) {
-      return;
-    }
-
-    event.handled = true;
-    player.setPositionToFace(position);
-    if (!mayBurn(player, groundItem)) return;
-    startFiremakingAttempt(
-      player,
-      log,
-      {
-        mode: SESSION_MODE.GROUND,
-        location: position,
-        groundItem,
-      },
-      activeSessions
-    );
-  });
+  // A refusal says why itself.
+  event.handled = true;
+  if (!mayBurn(player, groundItem)) return;
+  startFiremakingAttempt(
+    player,
+    log,
+    {
+      mode: SESSION_MODE.GROUND,
+      location: new Location(location.x, location.y, location.z),
+      groundItem,
+    },
+    activeSessions
+  );
 }
 
 function handleGroundItemLight(event, activeSessions) {

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: The completion scroll lists the recorded rewards in the recorded order, with the Camulet at zoom 400 placed at 77,128 (rsprox.com 545344dee44043a1aa9cb3153306871d tick 4366, 7471478c65284343bc2a59e9b52ddf2f tick 5465); a line about the camel mask that live does not have is gone. Its jingle is 152, as all five recordings send, not 238. Verified by server/tests/enakhras-lament-scenes.test.cjs. Task statuses unchanged."
+}

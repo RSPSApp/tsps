@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Tears of Guthix",
-  "note": "2026-12-24, branch fix/tears-of-guthix-rsprox-parity: on the way across the chasm the player floats: from the float-up tick to the float-down's every stance is tog_player_float_across (2048), as all eight recorded crossings send (rsprox.com 55eb951085de40f1bdfe8a34ded7649e t5780-5810, 100229f78e154250b51397f255f5b133 t471-496, 97d9f5be173a4026a085bbd28ea1b14d t585-613, effb000732a746e581cd5cf6c8002369 t20433-20462). Before, they glided standing. Task statuses unchanged."
-}

@@ -636,13 +636,14 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     const { player, npcId, itemId } = event;
     if (!player || !MY_ARM_NPC_IDS.has(npcId)) return;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
-    event.handled = true;
+    if (stage >= STAGE_COMPLETE) return;
     if (itemId === GOUTWEEDY_LUMP_ITEM_ID && stage === STAGE_LUMP_OBTAINED) {
+      event.handled = true;
       play(player, "starting-off-giving-the-goutweedy-lump-to-my-arm");
       return;
     }
     if (stage < STAGE_TOOLS) return;
+    event.handled = true;
     if (itemId === RAKE_ITEM_ID) {
       giveRake(player);
       return;

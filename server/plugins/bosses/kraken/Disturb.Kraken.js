@@ -167,23 +167,19 @@ function wakePending(target) {
 }
 
 /** Fishing explosive on the large whirlpool. Cave krakens still only surface via Disturb. */
-function explosive({ player, target, item, itemId, slot }) {
+function explosive(event) {
+  const { player, target, item, itemId, slot } = event;
   const { BOSS, BOSS_WHIRLPOOL } = Shared.ids();
   const { Animation, Graphic, Projectile, ItemIdentifiers } = Shared.core();
   const { FISHING_EXPLOSIVE, FISHING_EXPLOSIVE_2 } = ItemIdentifiers;
   if (itemId !== FISHING_EXPLOSIVE && itemId !== FISHING_EXPLOSIVE_2) return;
   if (!target?.isNpc?.() || !Shared.alive(target) || !Shared.alive(player)) return;
   if (!sameArea(player, target)) return;
-  if (target.getId?.() !== BOSS_WHIRLPOOL) {
-    if (Shared.surfacedFor(target.getId?.()) != null || Shared.isMagicOnlyId(target.getId?.())) {
-      player.sendMessage("Nothing interesting happens.");
-      return true;
-    }
-    return;
-  }
-  if (wakePending(target)) return true;
+  if (target.getId?.() !== BOSS_WHIRLPOOL) return;
+  event.handled = true;
+  if (wakePending(target)) return;
   const inventory = player.getInventory();
-  if (!item || inventory.get(slot) !== item || item.getId() !== itemId || item.getAmount() < 1) return true;
+  if (!item || inventory.get(slot) !== item || item.getId() !== itemId || item.getAmount() < 1) return;
 
   const startingRoom = target.getPrivateArea?.();
   const startingArea = player.getArea();
@@ -218,7 +214,6 @@ function explosive({ player, target, item, itemId, slot }) {
       }
     });
   });
-  return true;
 }
 
 function npcRoute(event) {

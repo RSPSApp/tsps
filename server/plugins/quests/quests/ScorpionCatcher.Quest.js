@@ -506,6 +506,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (scorpionBit === undefined) return;
     const currentMask = CAGE_MASK_BY_ITEM.get(event.itemId);
     if (currentMask === undefined) return;
+    event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < requiredStageForScorpion()) {
       player.sendMessage("You do not know where this scorpion belongs.");

@@ -12,12 +12,13 @@
  * washes over you." (+10 points). Repair: `human_poh_build`, sound 938, "You repair the mast."
  * and without a hammer the mesbox "You need a hammer to repair the mast.".
  * Wiki: a rope or the full spirit angler outfit tethers; each site breaks 15-25% of waves,
- * scaling with the storm; repairing gives 40 points and 4 x Construction level XP.
+ * scaling with the storm; repairing gives 40 points and 4 x Construction level XP, the XP only to the owner of a house.
  */
 
 const Shared = require("./Shared.Tempoross");
 const CombatAchievements = require("./CombatAchievements.Tempoross");
 const { coveOf } = require("./Cove.Tempoross");
+const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 
 const { DATA, ITEM, VARBIT, ANIM, GFX, SOUND, SCRIPT } = Shared;
 const F = DATA.fight;
@@ -124,7 +125,7 @@ class Tethers {
     Shared.spam(player, `You repair the ${site.data.kind}.`);
     this.fight.addPoints(player, DATA.points.repair);
     CombatAchievements.repaired(player);
-    Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));
+    if (Shared.ownsHouse(player)) Shared.addXp(player, "CONSTRUCTION", 4 * Shared.baseLevel(player, "CONSTRUCTION"));
   }
 }
 
@@ -187,13 +188,13 @@ function repairSite(event) {
     player.sendMessage("You're already repairing that.");
     return true;
   }
-  if (!player.getInventory().contains(ITEM.HAMMER)) {
+  if (!holdsHammer(Shared.core(), player)) {
     Shared.statement(player, `You need a hammer to repair the ${site.data.kind}.`);
     return true;
   }
   Shared.stopAction(player);
   player.setPositionToFace(object.getLocation());
-  Shared.animate(player, ANIM.REPAIR);
+  Shared.animate(player, holdsImcandoHammer(Shared.core(), player) ? ANIM.REPAIR_IMCANDO : ANIM.REPAIR);
   player.getPacketSender().sendSound(SOUND.REPAIR, 100, 0);
   Shared.startAction(player, "repair", (ticks) => {
     if (!site.broken) return false;

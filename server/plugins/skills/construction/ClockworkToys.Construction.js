@@ -20,7 +20,7 @@ const House = require("./House.Construction");
 //   (unwound, area sound 941 at the toy); everyone else sees the 0op form with no options.
 // Ours: how long a walk lasts (uniform over the captured 3-75 ticks), when the doll turns and
 // pauses, the mouse's diagonal choice, turning at walls, and a toy whose owner logs out or
-// leaves going back to their inventory.
+// leaves going back to their inventory, where every save has a walking toy.
 const TOYS = [
   { kind: "soldier", unwound: "poh_toy_soldier_unwound", wound: "poh_toy_soldier_wound", npc: "poh_toy_soldier",
     stepSound: true, startDelay: 0, ahead: true, diagonal: false, turnChance: 0, pauseChance: 0, fall: "poh_toy_soldier_fallover" },
@@ -232,12 +232,18 @@ function ownerLogout({ player }) {
   for (const [npc, entry] of [...released]) if (entry.owner === player) returnToOwner(npc);
 }
 
+/** "persistence:window-items": a walking toy is its owner's in every save, a server stop's too (no logout runs then). */
+function savedToys({ player, items }) {
+  for (const { toy, owner } of released.values()) if (owner === player) items.push(new Item(toy.unwoundId, 1));
+}
+
 function attachClockworkToys(api) {
   for (const name of ["Toy soldier", "Toy doll", "Toy mouse"]) api.onItemAction(name, { Wind: wind });
   for (const name of ["Toy soldier (wound)", "Toy doll (wound)", "Toy mouse (wound)"]) api.onItemAction(name, { Release: release });
   api.onItemAction("Clockwork suit", { Wind: wind, Release: release });
   api.onNpcsInteraction(["Toy Soldier", "Toy Doll", "Toy Mouse", "Penguin suit"], { "Pick-up": pickUp });
   api.onPlayerLogout(ownerLogout);
+  api.onCustomEvent("persistence:window-items", savedToys);
 }
 
 Object.assign(module.exports, { attachClockworkToys, TOYS, BY_NPC, released });

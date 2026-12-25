@@ -1941,8 +1941,8 @@
       "fail": {"baseChance": 50, "neverFailLevel": 100, "fromLevel": 1, "xp": 0.7},
       "script": "rellekkaBrokenBridge",
       "params": {"westEnd":[2596,3608],"eastEnd":[2598,3608]},
-      "unverified": "the dive's success chance (one capture, a failure at level 73; the Wiki gives the XP and damage only)",
-      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398"
+      "unverified": "the jump's success chance (four captures: good at levels 60 and 59, bad at 73 and 65; the Wiki gives the XP and damage only)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398; rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14045-14052, 062f9a696a544b7aaf2d622c1e1929ff ticks 3386-3392, bddf481588aa420ea6249abd7f2f843b ticks 1218-1224"
     },
     {
       "name": "Rope bridge (Neitiznot)",
@@ -2682,6 +2682,46 @@
       "object": 29729,
       "level": 40,
       "between": {"ends":[[1610,3570,0],[1614,3570,0]],"cross":[{"use":"hops","args":["object","to"]}]}
+    },
+    {
+      "name": "Crevice (Crabclaw Caves)",
+      "object": [31695,31696],
+      "level": 18,
+      "busy": true,
+      "script": "crabclawCrevice",
+      "params": {"ends":[[1711,9824,0],[1711,9820,0]]},
+      "unverified": "the way back north (no recording; it mirrors the way south)",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
+    },
+    {
+      "name": "Stepping stones (Crabclaw Caves)",
+      "object": 31699,
+      "level": 18,
+      "busy": true,
+      "fail": {"low":90,"high":130},
+      "script": "crabclawStones",
+      "params": {"ends":[[1708,9800,0],[1702,9800,0]],"via":[[1706,9800,0],[1704,9800,0]],"water":[1706,9799,0],"ashore":[1708,9799]},
+      "unverified": "the chance of a slip: 8 of the 14 recorded tries on these stones and rocks slip, by players of Agility 57 and 68 at the reward, and the Wiki has no chart; this one is flat around that; the way back east",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
+    },
+    {
+      "name": "Rocks (Crabclaw Caves)",
+      "object": 31697,
+      "level": 18,
+      "busy": true,
+      "fail": {"low":90,"high":130},
+      "script": "crabclawRocks",
+      "unverified": "the chance of a slip: 8 of the 14 recorded tries on these stones and rocks slip, by players of Agility 57 and 68 at the reward, and the Wiki has no chart; this one is flat around that",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
+    },
+    {
+      "name": "Rocks (Sand Snake's chamber, Crabclaw Caves)",
+      "object": 31698,
+      "level": 18,
+      "busy": true,
+      "script": "crabclawRocks",
+      "unverified": "whether these can be slipped on (two recorded climbs, no slip)",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
     },
     {
       "name": "Rocks (Mount Karuulm, lower, up)",

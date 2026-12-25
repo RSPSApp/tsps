@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Scorpion Catcher",
-  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: Taverley Dungeon's cells and dusty gate are walked through and shut behind the player, with \"You unlock the door.\", \"The door locks shut behind you.\" and \"You unlock the gate.\" and sound 71, all on the tick of the step (rsprox 5fbe0e5802594c26bc370ccee2875537 t655-657, t694-696, t776-778); before, they swung open, stayed open and said nothing. While a door stands open for one player, Open on its leaf takes another straight through the doorway from the doorway's inner tile only: out of a cell without a key, through the dusty gate with one; from a tile beside it nothing moves, and from outside it can't be reached (ours, not recorded). The northern cell, a cell opened with Open from outside and the gate from the dragons' side were not recorded and follow the same rule. Verified by server/tests/taverley-key-doors.test.cjs and taverley-dungeon.test.cjs; no client was opened.",
-  "implementedIn": [
-    "server/plugins/areas/TaverleyDungeon.plugin.js",
-    "server/tests/taverley-key-doors.test.cjs"
-  ]
-}

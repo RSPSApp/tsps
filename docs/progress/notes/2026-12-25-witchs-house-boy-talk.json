@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Witch's House",
+  "note": "2026-12-25, branch fix/witchs-house-rsprox-parity: every chatbox of the quest (the Boy's talks, the lines, the message and item boxes) has an owner of its own and is over once its player is moved, teleporting, in a forced move or dead, another chatbox replaces it, or a window (a main interface, a make menu, a prompt) opens over it: a stale continue neither starts the quest nor hands the ball in, and the other chatbox or window stays and works. The rule is ours; no public recording has a talk cut short. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WitchsHouse.Quest.js",
+    "server/plugins/quests/witchshouse/Talk.WitchsHouse.js",
+    "server/tests/witchs-house-capture.test.cjs"
+  ]
+}

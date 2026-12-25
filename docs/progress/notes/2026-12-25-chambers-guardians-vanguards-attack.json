@@ -1,9 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-25, branch fix/raid-bosses-that-never-attack (https://github.com/RSPSApp/tsps/issues/10380): the two Guardians and the ranged and magic Vanguards attack. Their combat methods refused to pursue anyone, which the combat asks before every attack, so they never had since the raid was added. They still keep to their places: their movement is blocked, as other rooted NPCs' is. A Guardian's swing strikes everyone beside it (rsprox 234/00820; Wiki strategy page). The Vanguards' max hits are the Wiki's in Challenge Mode too (27 melee, 33 ranged and magic, before scaling), the melee one's three hits land with its swing (rsprox 234/00843, 235/03389, Grid Master worlds), and a hit on a shell no longer stops its walk to its next spot: they stand up once all are there. \"Dancing with Statues\" has to be earned now. Not verified: how much the prayers take off a Vanguard's hits, the stomp's own max hit. Details: docs/chambers-of-xeric.md; tests: server/tests/cox-bosses-attack.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/cox/Guardians.ChambersOfXeric.js",
-    "server/plugins/minigames/cox/Vanguards.ChambersOfXeric.js",
-    "server/tests/cox-bosses-attack.test.cjs"
-  ]
-}

@@ -1,0 +1,12 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-24, branch fix/the-fremennik-trials-rsprox-parity: The pet rock, the golden fleece, Sigli's new talisman and Askeladden's promissory note were lost, or never came, when the pack had filled up. They now lie at the player's feet (ours; no public recording shows a full pack).",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Bard.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Hunter.FremennikTrials.js",
+    "server/plugins/quests/fremenniktrials/Merchant.FremennikTrials.js",
+    "server/tests/fremennik-trials-bard.test.cjs",
+    "server/tests/fremennik-trials-hunter.test.cjs",
+    "server/tests/fremennik-trials-merchant.test.cjs"
+  ]
+}

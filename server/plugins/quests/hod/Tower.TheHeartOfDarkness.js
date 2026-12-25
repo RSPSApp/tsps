@@ -524,6 +524,7 @@ module.exports = function tower(shared) {
     const npc = event.target ?? event.npc;
     const scene = active(player);
     if (!scene || scene.itzla !== npc || itemId !== BANDAGE || !held(player, BANDAGE)) return false;
+    event.handled = true;
     player.getInventory().deleteNumber(BANDAGE, 1); npc.heal(18); return true;
   }
 

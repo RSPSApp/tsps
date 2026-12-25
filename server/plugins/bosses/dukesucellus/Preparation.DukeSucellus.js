@@ -365,9 +365,12 @@ function feed(event) {
     return false;
   if (event.itemId != null && ![Common.data.items.poison, Common.data.items.arderPowder, Common.data.items.muscaPowder].includes(event.itemId))
     return false;
+  const awake = session.fight.active || session.fight.over;
+  if (awake && event.itemId != null)
+    return false;
   event.handled = true;
   Common.core.TaskManager.cancelTasks(event.player.getIndex());
-  if (session.fight.active || session.fight.over)
+  if (awake)
     return true;
   const inventory = event.player.getInventory(), { items } = Common.data;
   const powder = inventory.getItems().find(held => held && held.getAmount() > 0 && [items.arderPowder, items.muscaPowder].includes(held.getId()))?.getId();

@@ -43,6 +43,34 @@
       "downLanding": { "x": 2572, "y": 3242, "z": 1 }
     },
     {
+      "name": "Lighthouse, ground to first floor (rsprox.com c3e724855b63454b9477ec92b5ecc275 tick 6302: up from 2507,3639 lands on 2505,3641,1; down as in the quest's copy of it, below)",
+      "up": { "id": 4568, "x": 2506, "y": 3640, "z": 0 },
+      "down": { "id": 4569, "x": 2506, "y": 3640, "z": 1 },
+      "landing": { "x": 2505, "y": 3641, "z": 1 },
+      "downLanding": { "x": 2506, "y": 3642, "z": 0 }
+    },
+    {
+      "name": "Lighthouse, first to top floor (as in the quest's copy of it)",
+      "up": { "id": 4569, "x": 2506, "y": 3640, "z": 1 },
+      "down": { "id": 4570, "x": 2506, "y": 3641, "z": 2 },
+      "landing": { "x": 2505, "y": 3641, "z": 2 },
+      "downLanding": { "x": 2506, "y": 3642, "z": 1 }
+    },
+    {
+      "name": "Horror from the Deep's lighthouse, ground to first floor (rsprox.com, four recordings: up lands on 2441,4601,1 from 2443,4599 and 2441,4600, 5d4fad13f5f447e281cab63cdba12507 tick 14437 and 1a591ab3cbb643cba9f693cd25873639 tick 928; down lands on 2442,4602,0, 5d4fad13 tick 14469)",
+      "up": { "id": 4568, "x": 2442, "y": 4600, "z": 0 },
+      "down": { "id": 4569, "x": 2442, "y": 4600, "z": 1 },
+      "landing": { "x": 2441, "y": 4601, "z": 1 },
+      "downLanding": { "x": 2442, "y": 4602, "z": 0 }
+    },
+    {
+      "name": "Horror from the Deep's lighthouse, first to top floor (the same recordings: up lands on 2441,4601,2, 5d4fad13 tick 14441; down on 2442,4602,1, tick 14465)",
+      "up": { "id": 4569, "x": 2442, "y": 4600, "z": 1 },
+      "down": { "id": 4570, "x": 2442, "y": 4601, "z": 2 },
+      "landing": { "x": 2441, "y": 4601, "z": 2 },
+      "downLanding": { "x": 2442, "y": 4602, "z": 1 }
+    },
+    {
       "name": "Wizards' Tower basement ladder",
       "up": { "id": 2148, "x": 3103, "y": 9576, "z": 0 },
       "down": { "id": 2147, "x": 3104, "y": 3162, "z": 0 }

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: After the quest Lazim's first talk repeats until he refuses to teach (varbit 1573), the Camulet comes back in its own box, and unlimited charges are bought with the recorded boxes and sounds, all with the recorded chat heads, Pentyn's included, 164 lines in all (rsprox.net 3021, 3693-5713 and 7972-7978). Task statuses unchanged."
+}

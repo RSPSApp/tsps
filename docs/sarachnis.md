@@ -109,7 +109,9 @@ over 65 kills, while the player never touches a sang staff) plus the magenta spl
 - **Spawns:** at 66% and 33% of 400 HP (Wiki, NR and ReasonPS; submission 3932 sampled
 the waves a little lower, around half and a quarter - likely tick attribution against her
 constant self-healing - so the Wiki wins), one 8714 + one 8715 per player in the room
-on random walkable lair tiles, attacking that player; they die with her (8318 each).
+on random lair tiles that can be walked to, attacking that player; they die with her (8318 each).
+The niches in the lair's walls (y 9911 and others) are not blocked, but no player can get into them, and a
+spawn there could attack from where no melee weapon reaches it.
 A threshold is only consumed when its wave actually appears (crossing it with an empty
 room keeps the wave), and a room left empty for a while resets to a fresh fight so the
 next group is not met by stale minions plus full new waves.

@@ -75,6 +75,10 @@ const KARUULM_LEVER_ANIMATION = 798; // rev242 human_boxlever
 const KARUULM_LEVER_SOUND = 2400;
 const KARUULM_DESCEND_SOUND = 1541;
 const elevatorRuns = new WeakMap();
+/** MovementQueue.IGNORE_CLIPPING_FLAG: the walk out of a landing inside the rock (`walkOut`). */
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+/** Players being walked out of the rock they landed in -> the tile it ends on. */
+const walkingOut = new Map();
 
 let core = null;
 let pluginApi = null;
@@ -338,6 +342,38 @@ function useKaruulmElevator(player, entry, destination) {
 }
 
 /**
+ * A landing inside the rock (`walkOut`: `{ to, tick }`): from `tick` ticks after the move on the player is walked to `to`,
+ * a tile a tick, through the clipping and without a click (the Waterbirth dungeon's ladder to the Lighthouse,
+ * 227/01851.txt ticks 20145-20150).
+ */
+function walkOut(player, { to, tick }, from, moveTick, at) {
+  const [dx, dy] = [Math.sign(to[0] - from[0]), Math.sign(to[1] - from[1])];
+  const length = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
+  const landed = () => player.getLocation().equals(new core.Location(...from));
+  at(moveTick, () => {
+    if (!landed()) return;
+    player.setFlag(IGNORE_CLIPPING_FLAG, true);
+    walkingOut.set(player, to);
+  });
+  for (let step = 0; step < length; step++) at(moveTick + tick + step, () => walkingOut.has(player) && player.getMovementQueue().stepWhileHeld(dx, dy));
+  at(moveTick + tick + length, () => endWalkOut(player));
+}
+
+function endWalkOut(player) {
+  if (!walkingOut.delete(player)) return;
+  player.removeFlag(IGNORE_CLIPPING_FLAG);
+  player.getMovementQueue().clearHeldStep();
+}
+
+/** A logout on the way out: the player is saved where the walk ends, not inside the rock. */
+function finishWalkOut({ player }) {
+  const to = walkingOut.get(player);
+  if (!to) return;
+  endWalkOut(player);
+  if (player.getHitpoints() > 0) player.setLocation(new core.Location(...to));
+}
+
+/**
  * A loc teleport: animation and sound (and the fade out) on the animation's tick, the minimap
  * off a tick later, the move, then the fade back in a tick after it (`fadeInTicks` after it when
  * given) and the overlay closed two ticks later.
@@ -400,7 +436,9 @@ function travel(player, entry, destination, answer = null) {
       overlayOpen = false;
     });
   }
+  if (entry.walkOut) walkOut(player, entry.walkOut, destination, moveTick, at);
   runSteps(player, steps, moveTick, release, () => {
+    if (entry.walkOut) endWalkOut(player);
     if (!player.isRegistered()) return;
     if (minimapOff) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
     if (overlayOpen) player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
@@ -808,6 +846,7 @@ module.exports = {
     api.persistAttribute(WARNINGS_OFF_ATTRIBUTE);
     api.persistAttribute(TOGGLED_ATTRIBUTE);
     api.onPlayerLogin(onLogin);
+    api.onPlayerLogout(finishWalkOut);
     api.onObjectInteraction(useLoc);
     api.onBeforeObjectInteraction(useMapWarp);
     api.onObjectRoute(routeToLoc);

@@ -417,3 +417,16 @@ test("a rose-tinted lens can be made until this quest and While Guthix Sleeps ar
     assert.equal(messages(f).includes("You have no need for a rose-tinted lens right now."), !made);
   });
 });
+
+// --- Betty's other matters (Ours: her standard page; no recording picks it) ---
+
+test("Betty's other matters are her own talk, at every step she offers them", async () => {
+  for (const talk of ["Betty's vial", "Betty waits for the lens", "the vial on the counter", "the sand", "Betty, the serum not tried", "Betty after the coffee"]) await each(async (t) => {
+    const f = await open(t, TALKS[talk]);
+    await play(f);
+    await h.choose(f, "Talk to Betty about other matters.");
+    const lines = await play(f, ["I'm good, thanks."]);
+    assert.equal(lines[0]?.text, "Hello again. What can I do for you?", talk);
+    assert.equal(h.stage(f), TALKS[talk].stage);
+  });
+});

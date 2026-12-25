@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-24, branch fix/the-hand-in-the-sand-rsprox-parity: \"Talk to Betty about other matters.\" goes on with Betty's standard page; it closed the chat. Ours: the transcript marks the option as outside the quest, and no public recording picks it. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/helpers/hand-in-the-sand-talks.cjs",
+    "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"
+  ]
+}

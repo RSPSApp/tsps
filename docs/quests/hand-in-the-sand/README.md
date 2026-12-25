@@ -90,6 +90,7 @@ The Wiki transcript states these lines; live words them differently, and the que
 - The orb records Sandy within three tiles of him. The Wiki says "beside" him and gives the refusal, "Nothing interesting
   happens!"; the recordings rub it a tile or two away.
 - After Zavistic's one teleport (Wiki: "just once") his menu leaves "Can you help me more?" out.
+- "Talk to Betty about other matters." goes on with her standard page.
 - Bert's refusal when 17 Thieving or 49 Crafting is missing, on "Yes.": "You do not meet all of the requirements to start
   The Hand in the Sand quest." The recordings met the requirements. The levels are the player's own: neither can be boosted
   (Wiki).

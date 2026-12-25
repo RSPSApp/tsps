@@ -272,6 +272,9 @@ module.exports = function registerHandInTheSandQuest(api) {
   /** Betty's second option: the Wiki's words -> live's (t8045, t8121). */
   const BETTYS_SHOP_OPTION = "Talk to Betty about her shop.";
   const BETTYS_OTHER_OPTION = "Talk to Betty about other matters.";
+  /** Ours: that option goes on with her standard page; the transcript marks it as outside the quest and no recording picks it. */
+  const BETTYS_OWN_TALK = Object.freeze({ page: "Betty", variant: "standard-dialogue" });
+  const BETTYS_OWN_TALK_STEP = Object.freeze({ type: "action", action: "talk", text: "Betty's own talk", id: "hand-in-the-sand:betty-other-matters" });
   /** Sounds a box plays as it opens. */
   const BOX_SOUNDS = new Map([
     [HAND_DELIVERED_MESSAGE, SOUND.DROP_HAND],
@@ -1094,6 +1097,12 @@ module.exports = function registerHandInTheSandQuest(api) {
       return;
     }
 
+    if (stepId === BETTYS_OWN_TALK_STEP.id) {
+      event.handled = true;
+      startTranscript(api, player, BETTY_NPC_ID, BETTYS_OWN_TALK.page, BETTYS_OWN_TALK.variant, undefined, event.npc);
+      return;
+    }
+
     if (event.action === "receive") {
       if (stepId === BERT_LOST_HAND_ACTION) {
         if (ownsTheHand(player)) return;
@@ -1205,7 +1214,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
     const texts = notice.options.map((option) => option?.text);
     if (npcId === BETTY_NPC_ID && notice.playing?.page === PAGE && texts.includes(BETTYS_SHOP_OPTION)) {
-      notice.options = notice.options.map((option) => (option?.text === BETTYS_SHOP_OPTION ? { ...option, text: BETTYS_OTHER_OPTION } : option));
+      notice.options = notice.options.map((option) => (option?.text === BETTYS_SHOP_OPTION ? { ...option, text: BETTYS_OTHER_OPTION, steps: [BETTYS_OWN_TALK_STEP] } : option));
       return;
     }
     if (npcId === ZAVISTIC_NPC_ID && texts.includes(ZOGRE_OPTION) && !zogreStarted(player)) {

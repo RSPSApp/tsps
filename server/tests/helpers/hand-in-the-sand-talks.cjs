@@ -85,6 +85,7 @@ const TALKS = {
   "a lost head": { stage: 150, npc: "MAZION", picks: ["I've lost my head!"] },
   "the head": { stage: 150, bell: true, items: () => [I().WIZARDS_HEAD] },
   "Zavistic after the quest": { stage: 160, bell: true },
+  "Betty's other matters": { stage: 70, npc: "BETTY", picks: ["Talk to Betty about other matters.", "I'm good, thanks."] },
 };
 
 /** The player at the talk's place with what it needs, and the talk opened. */

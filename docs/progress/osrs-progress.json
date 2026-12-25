@@ -36406,38 +36406,29 @@
             "searchHints": [
               "text:Scorpion Catcher"
             ],
-            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
+            "verifiedCommit": "4518d1abf91350cb01d86bfad7bdf52ea0b74eec",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Scorpion Catcher core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Thormac before Alfred Grimhand's Barcrawl; answer No to his quest; take the cage with a full inventory; talk to him again after destroying the cage.",
+                "Use the cage on a scorpion and search the Old wall before talking to a Seer; catch the same scorpion twice.",
+                "Stay by a caught scorpion until it is back.",
+                "Ask the Seer about the other two scorpions, and Peksa about his.",
+                "Ask Abbot Langley to join below 31 Prayer, and use the south-western ladder before joining.",
+                "Read the journal at every step.",
+                "After the quest, have Thormac enchant a battlestaff, and use the Barbarian Outpost guard's options."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "https://github.com/RSPSApp/tsps/pull/9344",
-                  "date": "2026-12-24"
-                },
                 "rsprox": [
                   {
                     "id": "rsprox.com:3f36c1561aa94790844c8031213e9995",
@@ -36447,49 +36438,9 @@
                     "worldActivity": "normal world 515",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Thormac hands over the cage with his line on the village of Seers: \"Thormac gives you a cage.\" on that line's tick (t744)."
+                      "The start: varp 76 to 1 and the start message as Yes is picked (t751)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=740&to=760"
-                  }
-                ],
-                "uncovered": [
-                  "Only the handing over of the cage was read again here. The Seer's mirror and the other talks were not.",
-                  "The refusal under 31 Prayer, and the refusals for using the cage or the wall early: no public recording."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "rsprox-partial",
-                "provenance": "audited",
-                "targetMode": "normal",
-                "audit": {
-                  "ref": "https://github.com/RSPSApp/tsps/pull/9344",
-                  "date": "2026-12-24"
-                },
-                "rsprox": [
-                  {
-                    "id": "rsprox.com:3f36c1561aa94790844c8031213e9995",
-                    "visibility": "public",
-                    "revision": 243,
-                    "captureDate": "2026-11-25",
-                    "worldActivity": "normal world 515",
-                    "qualifiesForTargetMode": true,
-                    "covered": [
-                      "Completion: varp 76 goes to 6 and varp 77 back to 0 on one tick (t1352), three ticks after \"Aha, my little scorpions home at last!\" (t1349)."
-                    ],
-                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=1345&to=1356"
+                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=749&to=753"
                   },
                   {
                     "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
@@ -36499,15 +36450,179 @@
                     "worldActivity": "normal world 513",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The same: t1278, four ticks after the line (t1274)."
+                      "The same (t272)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=1272&to=1282"
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=268&to=275"
                   }
                 ],
                 "uncovered": [
-                  "The scroll's item and the journal's pages were not read again here.",
-                  "The Barbarian Outpost guard's menu after the quest is inferred from the cache."
-                ]
+                  "The refusal without Alfred Grimhand's Barcrawl: no public recording found. The requirement and the words are the Wiki's.",
+                  "Script 4871, sent at the start (3f36c156 t751, 5fbe0e58 t272), is not sent.",
+                  "Varp 76 = 3 after the Seer's second hint is taken from Quest Helper, not recorded."
+                ],
+                "audit": {
+                  "ref": "docs/quests/scorpion-catcher/README.md",
+                  "date": "2026-12-25"
+                },
+                "notes": "Varp 76 is 1 from Yes, with \"You've started a new quest: Scorpion Catcher\" (3f36c156 t751, 5fbe0e58 t272), 2 as the Seer names the crack in the wall (t897, t361) and 6 at the end (t1352, t1278)."
+              },
+              {
+                "id": "implement-dialogue-branches",
+                "name": "Implement dialogue branches",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "docs/quests/scorpion-catcher/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3f36c1561aa94790844c8031213e9995",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Thormac's start (t718-753) and hand-in (t1343-1349), the Seer's first talk with the mirror (t858-907) and Abbot Langley at his ladder (t1210-1222): every box, chat head and menu."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=718&to=1349"
+                  },
+                  {
+                    "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks (t232-275, t320-370, t949-965, t1266-1274), and Velrak's with the dusty key (t660-691)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=232&to=1274"
+                  }
+                ],
+                "uncovered": [
+                  "No public recording found of: Thormac turned down, asked again or after the quest, the Seer's second hint, Peksa, a lost cage or a full pack at the hand-out, the refusal below 31 Prayer, the monk at the south-western ladder, and Velrak's \"Do I get a reward?\". The words are the Wiki's and the heads the server's default.",
+                  "A box continued after a death, a teleport or a move or during a forced move, or another box or menu opened over a talk: no public recording found. Ours is the smallest safe behaviour: the talk ends and gives nothing, and the other box stays and takes its own Continue.",
+                  "Varbit 12393 (busy), on from the first box of a talk (3f36c156 t718), is not sent."
+                ],
+                "notes": "Thormac hands the cage over with his line on the village of Seers (3f36c156 t744, 5fbe0e58 t263). The Seer's mirror plays with the chatbox closed, a message every four ticks (t880-892, t345-357). Varbit 4907 comes with Abbot Langley's \"You may join.\" (t1218, t962). Velrak has his recorded words, option and heads, and the key comes with his item box (5fbe0e58 t660-691). After the quest Thormac names the price the player pays (Wiki: Thormac, 21 April 2016)."
+              },
+              {
+                "id": "implement-objectives-and-world-interactions",
+                "name": "Implement objectives and world interactions",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3f36c1561aa94790844c8031213e9995",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The three catches (t954, t1135, t1236), the Old wall (t1128-1131) and the monastery ladder (t1226-1228)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=946&to=1236"
+                  },
+                  {
+                    "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The three catches in another order (t844, t984, t1164), the Old wall (t831-834), Velrak's cell in and out (t655-657, t694-696), the dusty gate (t775-778) and the monastery ladder (t975-977)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=645&to=1164"
+                  },
+                  {
+                    "id": "rsprox.com:41b45f22d0cc4629a80c3d544dcaea0c",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dusty gate again: the same message (t897), and the same locs, sound and step (t898-900)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=895&to=900"
+                  },
+                  {
+                    "id": "469",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-12",
+                    "worldActivity": "normal members world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Picking the third scorpion up three times after the quest: the message (t2625, t2708, t2712), and a tick later 3 damage with the player's own hurt sound, 520 or 518 with a delay of 20 (t2626, t2709, t2713), with no poison. It does not play the quest."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/469"
+                  }
+                ],
+                "uncovered": [
+                  "How soon a caught scorpion comes back: no public recording found. The NPC definition's respawn time is used.",
+                  "The sting is recorded for the third scorpion after the quest only; the other two, and the time before it, follow it (Wiki: always 3 damage).",
+                  "The refusals for using the cage or searching the Old wall before the Seer's hint, and for a scorpion already caught, are ours.",
+                  "The northern cell and the dusty gate from the dragons' side: no public recording found. They follow the recorded doors.",
+                  "In 41b45f22 the player first stops beside the dusty gate (t896) and has the message as they step onto its tile (t897); the sound, the open leaf and the step across come a tick later (t898). Ours walks to the gate's own tile, where all four come on one tick, as in 5fbe0e58.",
+                  "The jailer's fight and his key's \"Untradeable drop\" line (5fbe0e58 t603-634) were not compared.",
+                  "Open on a door's leaf while it stands open for another player: no public recording found. Ours: only from the doorway's inner tile, and straight through it, out of a cell without a key and through the dusty gate with one. The dusty gate's leaf refuses a player without the key; from a tile beside a leaf nothing else happens, and from outside it can't be reached."
+                ],
+                "audit": {
+                  "ref": "docs/quests/scorpion-catcher/README.md",
+                  "date": "2026-12-25"
+                },
+                "notes": "The Old wall opens the tick after the player arrives and they step through on that tick, with sound 62, and it shuts two ticks later (3f36c156 t1128-1131, 5fbe0e58 t831-834). The filled cage takes the used cage's slot and the scorpion leaves the world with the message. Taverley Dungeon's cells and dusty gate unlock, open and are stepped through on one tick, with a message and sound 71, and are back two ticks later. The scorpions can be caught in any order after the Seer's first hint. A scorpion picked up stings a tick after its message, for 3 with the player's own hurt sound (469 t2625-2626, t2708-2709, t2712-2713)."
+              },
+              {
+                "id": "implement-journal-rewards-and-completion",
+                "name": "Implement journal, rewards and completion",
+                "state": "rsprox-partial",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "docs/quests/scorpion-catcher/README.md",
+                  "date": "2026-12-25"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:3f36c1561aa94790844c8031213e9995",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-25",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion on one tick (t1352): varp 76 to 6, varp 77 to 0, the cage taken, jingle 154, the scroll and 6,625 Strength XP."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3f36c1561aa94790844c8031213e9995/?from=1349&to=1352"
+                  },
+                  {
+                    "id": "rsprox.com:5fbe0e5802594c26bc370ccee2875537",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1278)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=1274&to=1278"
+                  }
+                ],
+                "uncovered": [
+                  "The journal's pages: no public recording found of them open; the words are ours.",
+                  "Thormac's enchanting: no public recording found. Prices are the Wiki's, the screen is the cache's, and the messages are ours.",
+                  "Scripts 917 and 4871 (3f36c156 t1352, 5fbe0e58 t1278) are not sent.",
+                  "The Barbarian Outpost guard's menu after the quest is inferred from the cache: with varp 77 back at 0 he loses his Toggle-vials option."
+                ],
+                "notes": "The hand-in completes the quest as \"Aha, my little scorpions home at last!\" is continued (3f36c156 t1352, 5fbe0e58 t1278): jingle 154, and a scroll with the caged scorpion (457) at zoom 400 and (78,128), \"1 Quest Point\" and \"6,625 Strength XP\". Thormac's enchanting screen closes for a player who has left him."
               }
             ]
           }

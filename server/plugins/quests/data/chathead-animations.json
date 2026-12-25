@@ -1910,6 +1910,7 @@
     "Aren't you going to do anything about your men?": 575,
     "But they're threatening to hurt the shopkeepers if they don't cooperate!": 572,
     "Are you planning to take over all of Al Kharid's shops?": 554,
+    "So... do you know anywhere good to explore?": 554,
     "What do you need assistance with?": 554,
     "How would I go about catching them?": 554,
     "Okay, I will do it then.": 567,
@@ -4855,6 +4856,11 @@
     "If you pass this way again, I'll be glad if you drop my next load of work off with my family.": 589,
     "That or bring me some food before I starve. Whichever.": 589,
     "Okay, okay, I was only asking.": 588
+  },
+  "Velrak the explorer": {
+    "Thank you for rescuing me! It isn't very comfy in this cell.": 568,
+    "Well, this dungeon was quite good to explore ...until I got captured, anyway. I was given a key to an inner part of this dungeon by a mysterious cloaked stranger!": 612,
+    "It's rather tough for me to get that far into the dungeon however... I just keep getting captured! Would you like to give it a go?": 612
   },
   "Volf Olafson": {
     "Yes. Do I know you?": 588,

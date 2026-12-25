@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Scorpion Catcher",
+  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: \"You've started a new quest: Scorpion Catcher\" comes with varp 76 = 1 as Yes is picked (rsprox 3f36c1561aa94790844c8031213e9995 t751, 5fbe0e5802594c26bc370ccee2875537 t272). Verified by server/tests/scorpion-catcher-capture.test.cjs; no client was opened.",
+  "implementedIn": [
+    "server/tests/scorpion-catcher-capture.test.cjs"
+  ]
+}

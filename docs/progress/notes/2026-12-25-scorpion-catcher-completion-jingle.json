@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Scorpion Catcher",
+  "note": "2026-12-25, branch fix/scorpion-catcher-rsprox-parity: the completion plays jingle 154, not the default 238 (rsprox 3f36c1561aa94790844c8031213e9995 t1352, 5fbe0e5802594c26bc370ccee2875537 t1278). Verified by server/tests/scorpion-catcher-capture.test.cjs; no client was opened."
+}

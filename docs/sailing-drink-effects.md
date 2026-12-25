@@ -43,6 +43,9 @@ recover them, preserve ordinary cargo, and never relocate a host's boat for a gu
 Quest prerequisites and boat-specific safe-dock fallback are checked before relocation.
 A refused relocation still blacks out and wakes at the original position at +6. Banker and
 endless-night recollections reflect the account mode and Throne of Miscellania completion.
+The endless night also takes 24 off Miscellania's approval (of 127) with its wake-up lines at +3
+(recording 948, tick 9690: 32 to 8), or makes a value below 24 32 (the Wiki, marked "citation
+needed"); without Throne of Miscellania, and for an Ultimate Ironman, it takes nothing.
 Those uncaptured alternatives use Wiki transcript wording; the UIM line starts "You have"
 while the captured ordinary-account line starts "You get". No-house travel skips the tablet
 handler and silently falls back to Rimmington.

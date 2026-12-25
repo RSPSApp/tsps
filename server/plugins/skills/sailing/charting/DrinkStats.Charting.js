@@ -104,15 +104,23 @@ function clue(player) {
     common.api().emitCustomEvent('treasure-trails:clue-item', award);
     reward(player, award.itemId);
 }
+/**
+ * The night the bottle of the endless night skips: whether the player spent it on Miscellania, which then thinks less of
+ * them by 24 of 127. In rsprox 948 (rev 235, world 367, tick 9690, after Royal Trouble) approval goes from 32 to 8 with
+ * the wake-up lines; the days owed to the kingdom come after that, there in the same tick, here with the next visit.
+ * The Wiki has the rest: nothing without Throne of Miscellania, 32 from a value below 24 (its own "citation needed"),
+ * and an Ultimate Ironman, who takes nothing from the kingdom, remembers nothing. Ours: they lose nothing either.
+ */
 function night(player) {
-    const completed = { player, key: 'throne_of_miscellania', complete: null };
-    common.api().emitCustomEvent('quest:is-complete', completed);
-    if (completed.complete !== true)
-        return;
-    const request = { player, value: 0 };
-    common.api().emitCustomEvent('miscellania:get-approval', request);
-    // Wiki documents subtraction24 and retail's low-approval reset32; exact UI percent is truncated.
-    common.api().emitCustomEvent('miscellania:set-approval', { player, value: request.value >= 24 ? request.value - 24 : 32 });
+    const throne = { player, key: 'throne_of_miscellania', complete: null }, account = { player, mode: 'none' };
+    common.api().emitCustomEvent('quest:is-complete', throne);
+    common.api().emitCustomEvent('ironman:mode', account);
+    if (throne.complete !== true || account.mode === 'ultimate')
+        return false;
+    const approval = { player, value: 0 };
+    common.api().emitCustomEvent('miscellania:get-approval', approval);
+    common.api().emitCustomEvent('miscellania:set-approval', { player, value: approval.value >= 24 ? approval.value - 24 : 32 });
+    return true;
 }
 function lunarshine(player) {
     const { CacheDefinitions: C, Appearance } = common.core();
@@ -186,4 +194,4 @@ const HANDLERS = {
 };
 function apply(player, spot) { const key = spot.key.replace(/^drink_crate_/, ''); HANDLERS[key]?.(player); }
 function attach(api) { common.init(api); api.persistAttribute(SOUL_ATTRIBUTE, ''); }
-module.exports = { attach, apply, HANDLERS, heads, damage, healthFraction, reward, randomOf, item, base };
+module.exports = { attach, apply, HANDLERS, heads, night, damage, healthFraction, reward, randomOf, item, base };

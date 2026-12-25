@@ -1,0 +1,8 @@
+{
+  "item": "Armour & jewellery/Amulets & necklaces",
+  "note": "2026-12-25, branch fix/giantsoul-rows-night-bottle: the rows under the giantsoul amulet's Rub (Bryophyta, Obor, Branda and Eldric) teleport straight there instead of opening Rub's menu. Source: the cache's submenu and the OSRS Wiki's Giantsoul amulet page; no recording of a row was found. Checked by server/tests/giantsoul-amulet-rows.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/GiantsoulAmulet.plugin.js",
+    "server/tests/giantsoul-amulet-rows.test.cjs"
+  ]
+}

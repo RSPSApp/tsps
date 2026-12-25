@@ -365,15 +365,10 @@ function apply(player, spot) {
         // These old recorded loss lines contradict the preserved-cargo safe-docking route.
         if (['slug_balm', 'sea_shandy'].includes(key) && line.startsWith('You abandon your boat')) continue;
         later(s, delay, () => {
-            if (key === 'endless_night' && line.startsWith('You remember spending')) {
-                const request = { player, key: 'throne_of_miscellania', complete: null };
-                common.api().emitCustomEvent('quest:is-complete', request);
-                if (request.complete !== true) {
-                    player.sendMessage("Try as you might, you can't remember what you did. You just know it was bad.");
-                    return;
-                }
-            }
-            player.sendMessage(line);
+            if (key === 'endless_night' && line.startsWith('You remember spending') && !Stats.night(player))
+                player.sendMessage("Try as you might, you can't remember what you did. You just know it was bad.");
+            else
+                player.sendMessage(line);
         });
     }
     if (TRAVEL_KEYS.has(key)) {

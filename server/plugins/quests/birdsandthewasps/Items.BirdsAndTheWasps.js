@@ -7,7 +7,9 @@
  *   cycles late, 1 damage) or may grow agitated (red line, swarm_buzz 12855) and move to another slot (Wiki: the
  *   agitation "also causes the box to move to a random position in the inventory"). Shake calms an agitated box
  *   (green line, baw_bee_box_shake_01 12858, item box) and stings otherwise (12856, 519, item box, 1 damage). The
- *   Wiki: the sting can kill. Ours: the chance of agitation (1 in 2; the capture agitated on 5 of 9 cycles).
+ *   Wiki: the sting can kill. A quiet cycle can move the box too, with no line and no sound (rsprox.com 40b873ba t2628,
+ *   105 ticks after the hand-over at t2523). Ours: the chance of agitation (1 in 2; the capture agitated on 5 of 9
+ *   cycles, 40b873ba on 1 of 4) and of a quiet move (1 in 3, the one of its three quiet cycles).
  * - The crate (baw_equipment_crate, Equipment crate from baw 21): Take-from asks "What would you like to take?" and
  *   each pick hands over its item with pick2 (2582) and an item box (853, 861, 863); Take everything hands all three
  *   with a double box of the net and the hat (865). Take-all is that last option without the menu (ours).
@@ -23,6 +25,8 @@
  * full-inventory line, Inspect on a killer wasp dart saying the wasp dart's line.
  */
 const AGITATE_TICKS = 35;
+const AGITATE_CHANCE = 1 / 2;
+const QUIET_MOVE_CHANCE = 1 / 3;
 const SOUND = { AGITATE: 12855, STING: 12856, HIT: 519, SHAKE: 12858, PICK: 2582 };
 const DART_ANIM = { wasp: 15176, killer: 15177 };
 
@@ -80,10 +84,12 @@ function createItems(api, common) {
       line(player, `<col=ef1020>${words("getting-the-bees-if-the-bees-are-agitated-too-long")}</col>`);
       sender(player).sendSound(SOUND.STING, 1, 0).sendSound(SOUND.HIT, 1, 20);
       sting(player);
-    } else if (Math.random() < 0.5) {
+    } else if (Math.random() < AGITATE_CHANCE) {
       state.agitated = true;
       line(player, `<col=ef1020>${words("getting-the-bees-when-the-bees-get-agitated")}</col>`);
       sender(player).sendSound(SOUND.AGITATE, 1, 0);
+      moveBox(player);
+    } else if (Math.random() < QUIET_MOVE_CHANCE) {
       moveBox(player);
     }
     return true;

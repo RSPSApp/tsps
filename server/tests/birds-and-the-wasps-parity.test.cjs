@@ -7,7 +7,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const BEA_AT = [3313, 3376, 0], BESIDE_SWARM = [3316, 3366, 0], SWARM_AT = [3315, 3366, 0];
 const NPC = { BEA: 3216, SWARM: 16475, KILLER_SWARM: 16478 };
-const ITEM = { HAT: 34777, STING: 34779, KILLER_STING: 34781, NET: 10010, REPELLENT: 28 };
+const ITEM = { BEE_BOX: 34775, HAT: 34777, STING: 34779, KILLER_STING: 34781, NET: 10010, REPELLENT: 28 };
 const VAR = { WASP_1: 16841, KILLER_1: 16844 };
 const SOUND = { FLY: [818, 819], ENRAGE: 12856, SPRAY: 1277 };
 /** The model on the completion scroll (153:5). */
@@ -58,6 +58,11 @@ function rolls(t, value) {
 function seeded(t, seed = 7) {
   let state = seed;
   rolls(t, () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; });
+}
+/** As `rolls`, one after the other, for the quest file `name` alone; everything else rolls 0.9. */
+function rollsOf(t, name, values) {
+  const left = [...values];
+  rolls(t, () => (left.length && new Error().stack.includes(name) ? left.shift() : 0.9));
 }
 const boxLines = (f, text) => f.messages.filter((message) => message.text === text && message.type === MESBOX).length;
 
@@ -274,4 +279,20 @@ test("the completion scroll shows the insect net at zoom 400 on 78,128 (t3665)",
   const item = f.calls.findLast((call) => call.name === "sendItemOnInterfaces" && call.args[0] === SCROLL_ITEM);
   assert.deepEqual(item?.args, [SCROLL_ITEM, ITEM.NET, 400]);
   assert.deepEqual(placed, [[SCROLL_ITEM, 78, 128]]);
+});
+
+// --- The bee box ----------------------------------------------------------------------------------------
+
+test("a cycle of the bee box that agitates nothing can still move it, with no line and no sound (t2628)", async (t) => {
+  const slotAfter = (quietRoll) => {
+    const f = actor(t, 15, { items: [[ITEM.BEE_BOX]] });
+    rollsOf(t, "Items.BirdsAndTheWasps", [0.9, quietRoll, 0.5]); // not agitated; the quiet move; the slot, 14 of 28
+    h.ticks(f, 34);
+    assert.equal(f.player.getInventory().getSlotForItemId(ITEM.BEE_BOX), 0);
+    h.tick(f);
+    assert.deepEqual([f.messages.filter((message) => /insects/.test(message.text)), sounds(f)], [[], []]);
+    return f.player.getInventory().getSlotForItemId(ITEM.BEE_BOX);
+  };
+  assert.equal(slotAfter(0.3), 14);
+  assert.equal(slotAfter(0.4), 0);
 });

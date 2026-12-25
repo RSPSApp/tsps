@@ -118,6 +118,15 @@ Captured at stages 2 (100, 135, 333, 522), 3 (689), 4 (1121), 6 (1209) and 7 (12
 lines. The lines for stage 1, golem_b 2 before the notes are read, stage 3 before the statuette is taken,
 stage 5 and the completed quest are ours: no capture opens the journal there.
 
+## Leaving half-way
+
+Ours (no public recording). A talk, a menu or a box with something behind it counts only for a living player on the
+tile it opened on. Moved away, dead or gone, they get nothing from the line, option or box still on their screen: no
+stage, item, reward, next line or menu. The bookcase's find and the statuette's box, two ticks after the click, don't
+follow a player who has left; the statuette is theirs already. `server/tests/the-golem-exits.test.cjs` leaves every
+talk of the quest's page at each line and menu by a move, a teleport spell and tablet, death, a logout, a walk, Escape,
+the run orb and an emote.
+
 ## Recorded differences
 
 The Wiki's wording is kept; the capture says:

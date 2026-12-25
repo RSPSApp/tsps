@@ -255,6 +255,33 @@ module.exports = function registerTheGolemQuest(api) {
     setVarbit(player, VARBIT_SEEN_UNDERGROUND, player.getAttribute(SEEN_ATTRIBUTE) ? 1 : 0);
   }
 
+  // --- A talk or a box continued elsewhere (Ours: no public recording) -------------------------
+
+  const tileOf = (player) => player.getLocation().clone();
+
+  /** Still in the world, alive and on the tile the talk or box opened on. */
+  function stillOn(player, tile) {
+    if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0) return false;
+    return !tile || player.getLocation().equals(tile);
+  }
+
+  function endTalk(player) {
+    reprogramming.delete(player);
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** A line continued by a player who was moved away, died or left leads to nothing: no stage, line, menu or action. */
+  function holdLine(event) {
+    const { player, startedOn, after } = event;
+    event.after = () => (stillOn(player, startedOn) ? after?.() : endTalk(player));
+  }
+
+  /** An option picked after such a move ends the talk (npc-dialogue:hook and npc-dialogue:choice). */
+  function endStaleChoice(event) {
+    if (event.playing?.page === PAGE && !stillOn(event.player, event.startedOn)) event.end = true;
+  }
+
   function schedule(player, ticks, run) {
     const { CountdownTask, TaskManager } = api.core;
     TaskManager.submit(new CountdownTask(player, ticks, () => {
@@ -263,11 +290,14 @@ module.exports = function registerTheGolemQuest(api) {
     }));
   }
 
-  /** An item box (objectbox 193), as live shows a hand-out; `then` runs once it is continued. */
+  /** An item box (objectbox 193), as live shows a hand-out; `then` runs once it is continued on the same tile. */
   function itemBox(player, itemId, text, then) {
     const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = api.core;
     const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text));
-    if (then) chain.add(new ActionDialogue(1, { execute: () => then() }));
+    if (then) {
+      const tile = tileOf(player);
+      chain.add(new ActionDialogue(1, { execute: () => (stillOn(player, tile) ? then() : endTalk(player)) }));
+    }
     player.getDialogueManager().startDialogues(chain);
   }
 
@@ -493,7 +523,13 @@ module.exports = function registerTheGolemQuest(api) {
 
   /** Ticks 1934 and 1940: after the quest Elissa's menu is "What do you do here?|What is this place?|Sorry, I need to go." */
   function handleMenu(notice) {
-    if (notice.npcId !== ELISSA_NPC_ID || !notice.player) return;
+    if (notice.playing?.page !== PAGE) return;
+    if (!stillOn(notice.player, notice.startedOn)) {
+      notice.handled = true;
+      endTalk(notice.player);
+      return;
+    }
+    if (notice.npcId !== ELISSA_NPC_ID) return;
     // Ours before the letter is read (no capture talks to her then); tick 1934 after the quest.
     if (!quest.isComplete(notice.player) && letterProgress(notice.player) >= LETTER_READ) return;
     if (!notice.options.some((option) => option.text === LETTER_OPTION)) return;
@@ -505,8 +541,13 @@ module.exports = function registerTheGolemQuest(api) {
     if (request?.player) request.active = curatorStepActive(request.player);
   }
 
-  function handleStartHook({ player, npcId, hook }) {
+  function handleStartHook(event) {
+    const { player, npcId, hook, startedOn } = event;
     if (!GOLEM_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+    if (!stillOn(player, startedOn)) {
+      event.end = true;
+      return;
+    }
     if (stageOf(player) >= STAGE_REPAIR_GOLEM) return;
     quest.setStage(player, STAGE_REPAIR_GOLEM);
     // Tick 28: the start line comes as "Yes." is picked, before the player's line.
@@ -515,6 +556,11 @@ module.exports = function registerTheGolemQuest(api) {
 
   /** Lines whose Continue moves the quest on (`after` runs once the player continues past it). */
   function handleDialogueLine(event) {
+    moveQuestOn(event);
+    if (event.playing?.page === PAGE) holdLine(event);
+  }
+
+  function moveQuestOn(event) {
     const { player } = event;
     const text = String(event.text ?? "");
     const chain = (run) => {
@@ -774,7 +820,10 @@ module.exports = function registerTheGolemQuest(api) {
       setVarbit(player, VARBIT_RETRIEVED_STATUETTE, 1);
     }
     giveOrDrop(player, STATUETTE_ITEM_ID);
-    schedule(player, CASE_BOX_TICKS, () => itemBox(player, STATUETTE_ITEM_ID, "You open the cabinet and retrieve the statuette."));
+    const tile = tileOf(player);
+    schedule(player, CASE_BOX_TICKS, () => {
+      if (stillOn(player, tile)) itemBox(player, STATUETTE_ITEM_ID, "You open the cabinet and retrieve the statuette.");
+    });
   }
 
   function openDisplayCase(player) {
@@ -937,9 +986,11 @@ module.exports = function registerTheGolemQuest(api) {
   function searchBookcase(player) {
     if (searching.has(player)) return;
     searching.add(player);
+    const tile = tileOf(player);
     player.sendMessage("You search the bookcase...");
     schedule(player, BOOKCASE_SEARCH_TICKS, () => {
       searching.delete(player);
+      if (!stillOn(player, tile)) return; // Ours: gone before the find, nothing is found.
       if (held(player, NOTES_ITEM_ID) || onFloorHere(player, NOTES_ITEM_ID)) {
         player.sendMessage("You already have Varmen's expedition notes, so you find nothing of interest.");
         return;
@@ -1081,6 +1132,7 @@ module.exports = function registerTheGolemQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("the-golem:curator-step", answerCuratorStep);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:choice", endStaleChoice);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onItemAction(handleItemAction);

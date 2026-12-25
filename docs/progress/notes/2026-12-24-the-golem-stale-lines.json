@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Golem",
+  "note": "2026-12-24, branch fix/the-golem-rsprox-parity: a player who is moved away, dies or leaves while a talk or box of the quest is up gets nothing from it: no further line, menu, stage or reward, whichever line is continued or option picked. The bookcase's find and the statuette's box, two ticks after the click, don't follow a player who has left either. Our own rule (no public recording). Verified by server/tests/the-golem-exits.test.cjs, which leaves every talk of the quest's page at each line and menu in eleven ways. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/the-golem-exits.test.cjs"
+  ]
+}

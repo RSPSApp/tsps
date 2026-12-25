@@ -32,6 +32,7 @@ const TALKS = {
   "Jossik in the cave": { stage: 4, flags: REPAIRED | FLAG.WALL, at: H.JOSSIK, open: talk(NPC.JOSSIK_HURT) },
   "Jossik and the mother": { stage: 5, flags: REPAIRED | FLAG.WALL, at: H.JOSSIK, open: talk(NPC.JOSSIK_HURT) },
   "Jossik's casket": { stage: 10, items: ["RUSTY_CASKET"], at: H.UPSTAIRS, open: talk(NPC.JOSSIK), picks: ["Zamorak", "I wish it were one of the other gods.", "Zamorak", "Zamorak"] },
+  "Jossik's Rewards": { stage: 10, items: ["RUSTY_CASKET"], at: H.UPSTAIRS, open: talk(NPC.JOSSIK, 4), picks: ["Saradomin", "Saradomin"] },
   "Jossik without the casket": { stage: 10, at: H.UPSTAIRS, open: talk(NPC.JOSSIK), picks: ["Guthix"] },
 };
 const give = (f, item, amount) => f.player.getInventory().adds(H.idOf(item), amount);

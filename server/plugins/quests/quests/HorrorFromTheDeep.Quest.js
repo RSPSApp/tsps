@@ -42,6 +42,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   const createTalks = require("../horrorfromthedeep/Talk.HorrorFromTheDeep");
   const { taken } = require("../../world/Landing");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { setRecordedHead } = require("../horrorfromthedeep/Chatheads.HorrorFromTheDeep");
   const { motherCombat } = require("../horrorfromthedeep/Mother.HorrorFromTheDeep");
 
   const LARRISSA_NPC_IDS = new Set([NpcIdentifiers.LARRISSA, NpcIdentifiers.LARRISSA_2]);
@@ -178,6 +179,8 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   /** Plays one of the page's talks that no Talk-to begins, with an owner of its own. */
   const play = (player, npcId, variant, select) =>
     require("../QuestRuntime").startTranscript(api, player, npcId, PAGE, variant, select, null, { scoped: true });
+  /** The pages whose lines were recorded: the quest's, and Jossik's with the casket. */
+  const HEAD_PAGES = new Set([PAGE, "Jossik"]);
   const CASKET_VARIANT = "initial-dialogue-after-horror-from-the-deep";
   /** What Rewards opens on in place of that talk's two greetings; its own variant in the data is only this line. */
   const REWARDS_LINE = "Ah yes, I wanted to talk to you about the casket you found on that monster's corpse...";
@@ -609,8 +612,15 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   /** human_reachforladder: live plays it down these ladders too, not human_pickupfloor (rsprox.com
    * 5d4fad13f5f447e281cab63cdba12507 ticks 14475 and 14582, and the other three recordings). */
   const CLIMB_ANIMATION = 828;
+  /** The first talk opens on the player's "Hello there.", which the Wiki leaves out (rsprox.com
+   * 5d4fad13f5f447e281cab63cdba12507 tick 13605, and the other three recordings). */
   function talkToLarrissa(event) {
-    return LARRISSA_NPC_IDS.has(event.npcId) && !quest.isComplete(event.player) && openTalk(event);
+    const { player, npc, npcId } = event;
+    if (!LARRISSA_NPC_IDS.has(npcId) || quest.isComplete(player)) return false;
+    if (quest.isStarted(player)) return openTalk(event);
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: larrissaVariant(player, npcId),
+      select: (steps) => [{ player: "Hello there." }, ...steps] });
+    return true;
   }
 
   function talkToJossik(event) {
@@ -1578,6 +1588,7 @@ module.exports = function registerHorrorFromTheDeepQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", Talk.holdChoice);
   api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead.bind(null, HEAD_PAGES));
   api.onCustomEvent("npc-dialogue:line", handleLarrissaLine);
   api.onCustomEvent("npc-dialogue:line", Talk.holdLine); // the last of them: it holds what the others set
   api.onCustomEvent("ladders:climb", handleLadderClaim);

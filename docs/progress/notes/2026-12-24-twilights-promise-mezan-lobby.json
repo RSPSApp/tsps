@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-24, branch fix/twilights-promise-rsprox-parity: after the match the player goes up to Mezan in the lobby as he speaks (rsprox.com f767aa458f0b47af80738e5efb4eedd6 t8743, c01f812a6820446b8548e7fba08ddf07 t1809). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/twilights-promise-mezan.test.cjs"
+  ]
+}

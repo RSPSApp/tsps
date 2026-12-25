@@ -30,6 +30,19 @@ const CHILDREN_OF_THE_SUN = 'children_of_the_sun';
 
 const I = core.ItemIdentifiers;
 
+/** The transcript step with these words, or this id, as the engine puts it in a dialogue event. */
+function stepOf(page, matches) {
+  const find = (steps) => {
+    for (const step of steps ?? []) {
+      const found = matches(step) ? step : find(step.steps) ?? find(step.options?.flatMap((option) => option.steps ?? []));
+      if (found) return found;
+    }
+    return null;
+  };
+  const { variants = {}, branches = {} } = runtime.loadTranscripts({ core })[page] ?? {};
+  return find([...Object.values(variants), ...Object.values(branches)].flat());
+}
+
 let transcriptCalls = [];
 runtime.startTranscript = (_api, _player, npcId, page, variant) => {
   transcriptCalls.push({ npcId, page, variant });
@@ -50,12 +63,13 @@ function makePlayer() {
   const tasks = [];
   let inventoryFull = false;
   let location = new core.Location(1687, 3141, 0);
-  let dialogue = null;
+  let dialogue = null, dialogueOwner;
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { configs.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
     getVarp(id) { return configs.get(id) ?? 0; },
+    getChatboxGroupId: () => -1,
   }, { get: (target, key) => target[key] ?? ((..._args) => sender) });
   const inventory = {
     getAmount: id => items.get(id) ?? 0,
@@ -85,8 +99,9 @@ function makePlayer() {
     getDialogueManager: () => ({
       isActive: () => Boolean(dialogue),
       getCurrent: () => dialogue,
-      startDialogues: chain => { dialogue = chain; },
-      reset: () => { dialogue = null; },
+      getOwner: () => dialogueOwner,
+      startDialogues: (chain, owner) => { dialogue = chain; dialogueOwner = owner; },
+      reset: () => { dialogue = null; dialogueOwner = undefined; },
     }),
     setInventoryFull(value) { inventoryFull = value; },
   };
@@ -182,12 +197,16 @@ function harness({ registerFinalDawn = false } = {}) {
   events.set('quest:get-stage', getStage);
 
   const line = (player, text, npcId) => {
-    const event = { player, npcId, text, handled: false };
+    const step = stepOf(PAGE, (entry) => (entry.player ?? entry.text ?? entry.npc) === text) ?? { npc: text };
+    const event = { player, npc: null, startedOn: player.getLocation().clone(), npcId, step, text,
+      pages: [{ page: PAGE }], playing: { page: PAGE }, skip: false };
     for (const handler of events.get('npc-dialogue:line') ?? []) handler(event);
     return event;
   };
   const action = (player, stepId) => {
-    const event = { player, stepId, pages: [{ page: PAGE }], handled: false };
+    const step = stepOf(PAGE, (entry) => entry.id === stepId) ?? { id: stepId };
+    const event = { player, npc: null, startedOn: player.getLocation().clone(), step, stepId, text: step.text,
+      ...(step.type === 'message' ? { kind: 'message' } : {}), pages: [{ page: PAGE }], playing: { page: PAGE }, handled: false };
     for (const handler of events.get('npc-dialogue:action') ?? []) handler(event);
     return event;
   };
@@ -315,7 +334,7 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   const welcomed = [];
   h.api.onCustomEvent('quetzal:first-trip-welcomed', event => welcomed.push(event.player));
   for (const handler of h.events.get('npc-dialogue:hook') ?? []) {
-    handler({ player: p, npcId: 12892, hook: 'quest:twilight-s-promise:start' });
+    handler({ player: p, npc: null, startedOn: p.getLocation().clone(), npcId: 12892, hook: 'quest:twilight-s-promise:start' });
   }
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.varbits.get(STAGE_VARBIT), 2);
@@ -324,7 +343,7 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   assert.equal(h.variants[0]({ player: p, npcId: 12892 }), 'with-friends-like-these-talking-to-either-ennius-or-furia-tullus-talking-to-either-again-after-starting-the-quest');
 
   // 2 -> 4 -> 6 -> 8 -> 10 -> 12: the temple, Metzli, crypt and Prince lines.
-  h.line(p, 'On the other side of the bazaar, south of here.', 12892).before();
+  h.line(p, 'Okay. Guess I should get going then.', 12892).before();
   assert.equal(h.quest.getStage(p), 4);
   assert.equal(h.variants[0]({ player: p, npcId: 12894, npc: { getLocation: () => new core.Location(1698, 3088, 0) } }), 'with-friends-like-these-talking-to-metzli-teokan-of-ranul');
   h.line(p, 'Yes. As Teokan of Ranul, I lead the Sect of Ranul. My counterpart, Servius, leads the Church of Ralos.', 12894).before();
@@ -399,6 +418,7 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   const correctChest = 50866;
   transcriptCalls = [];
   assert.equal(openChest({ player: p, objectId: correctChest, definition: { id: correctChest }, object }), true);
+  h.tasks.findLast((task) => task.ticks === 1).run(); // the letter is found a tick after the chest is opened
   assert.equal(transcriptCalls.at(-1).variant, 'oh-brother-judgement-searching-the-correct-chest');
   h.action(p, 'nUVL01');
   assert.equal(h.quest.getStage(p), 26);
@@ -445,10 +465,12 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   assert.equal(h.quest.getStage(p), 44);
   assert.equal(h.variants[0]({ player: p, npcId: 12894, npc: { getLocation: () => new core.Location(1451, 3194, 0) } }), 'the-twilight-emissaries-talking-to-metzli');
 
-  // Fixture: the aftermath has played to the guard's departure. The registered action and final line are real.
+  // The guard's departure is the aftermath's: without its scene (a line left over from it) it moves nothing.
   h.quest.setStage(p, 46);
   h.action(p, 'rp2e-K');
-  assert.equal(h.quest.getStage(p), 48);
+  assert.equal(h.quest.getStage(p), 46);
+  // Fixture: the aftermath has played to it (twilights-promise-leaving.test.cjs plays it). The final line is real.
+  h.quest.setStage(p, 48);
   const unmetEnding = h.line(p, "Thank you, iknami. Timoiva for now, and may the sun light your way.", ITZLA);
   unmetEnding.before?.();
   assert.equal(h.quest.getStage(p), 48, 'the last line shows before the quest completes');

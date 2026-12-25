@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-23, branch fix/twilights-promise-rsprox-parity: Arrun and Claudia, Velam and Azali, and Velam at the judgement each speak with their own chat head (rsprox.com 7c529e18b1744143a8164121b6fd38dc t742-802, t1069-1116, t1729-1743). Recordings: docs/quests/twilights-promise/README.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/twilights-promise-knights.json",
+    "server/tests/twilights-promise-knights.test.cjs"
+  ]
+}

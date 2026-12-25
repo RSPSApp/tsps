@@ -1,6 +1,7 @@
 // Real NPC/dialogue packets using the imported Eadgar's Ruse transcript.
 const assert=require('node:assert/strict');
 const {before,after,test,mock}=require('node:test');
+require('./helpers/clean-hook-log.cjs');
 const h=require('./quest-capture-harness.cjs');
 const OPTIONS=["Sanfew won't be happy...","You'll give me those robes right now..."];
 before(async()=>{
@@ -28,12 +29,20 @@ test('declining Tegid at stage60 grants no robe',async t=>{
  const f=actor(t);await h.converse(f,()=>h.talk(f,f.npc),['Fine.']);
  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.DIRTY_ROBE),0);
 });
-test('robe choices cannot bypass earlier quest progress or clothes already delivered',t=>{
+/** Tegid's "receives dirty robe" step on its own, as NpcDialogues sends it. */
+function giveRobe(f){
+ const step={type:'action',action:'receive',text:'dirty robe',id:'rn5F_V'};
+ h.PM.emitCustomEvent('npc-dialogue:action',{player:f.player,npc:f.npc,npcId:h.core.NpcIdentifiers.TEGID,startedOn:f.player.getLocation().clone(),step,stepId:step.id,action:step.action,text:step.text,
+  playing:{page:"Eadgar's Ruse",variant:'obtaining-the-robes-talking-to-tegid-about-the-robes'},handled:false});
+}
+test('the robe step hands one over at stage60 and cannot bypass earlier quest progress or clothes already delivered',t=>{
+ const due=actor(t,60);giveRobe(due);
+ assert.equal(due.player.getInventory().getAmount(h.core.ItemIdentifiers.DIRTY_ROBE),1,'the step itself works');
  for(const stage of [0,50,110]){
-  const f=actor(t,stage);h.PM.emitCustomEvent('npc-dialogue:choice',{player:f.player,npcId:h.core.NpcIdentifiers.TEGID,option:OPTIONS[0]});
+  const f=actor(t,stage);giveRobe(f);
   assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.DIRTY_ROBE),0);
  }
- const f=actor(t,60,{clothes:true});h.PM.emitCustomEvent('npc-dialogue:choice',{player:f.player,npcId:h.core.NpcIdentifiers.TEGID,option:OPTIONS[0]});
+ const f=actor(t,60,{clothes:true});giveRobe(f);
  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.DIRTY_ROBE),0);
 });
 

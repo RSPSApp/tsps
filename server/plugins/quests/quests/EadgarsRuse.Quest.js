@@ -19,8 +19,10 @@
  * hook is gated on this quest's stages.
  *
  * The recorded quest: rsprox.com ecddac52ebfe4430917c02d771fcb34f, bf3b46f2ea5a4bee9c8b8d35a2f84f63 (revision 243) and
- * 0938ca90e1c54e09abfbf0d21f3526e2 (241); docs/quests/eadgars-ruse/README.md has the rest. The three talks the
- * transcript lacks are the Wiki's dialogue data (https://chisel.weirdgloop.org/dialogue/npcs/Eadgar).
+ * 0938ca90e1c54e09abfbf0d21f3526e2 (241); docs/quests/eadgars-ruse/README.md has the rest. A talk's stage moves and items
+ * come as the line that brings them is shown: every line waits for its own continue (holdLine), so its event is that
+ * moment. The three talks the transcript lacks are the Wiki's dialogue data
+ * (https://chisel.weirdgloop.org/dialogue/npcs/Eadgar).
  * Also: https://github.com/LostCityRS/Content/tree/65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe/scripts/quests/quest_eadgar
  * The storeroom guards (patrols and the sleeping guard's knockout) are in
  * ../eadgarsruse/Storeroom.EadgarsRuse.js. Trollheim Teleport's quest lock is in SpellTeleports.
@@ -36,8 +38,14 @@ module.exports = function registerEadgarsRuseQuest(api) {
   } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { onTheWay, taken } = require("../../world/Landing");
+  const { createTalkGuard } = require("../enlightenedjourney/Talk.EnlightenedJourney");
 
   const PAGE = "Eadgar's Ruse";
+  const EADGAR_PAGE = "Eadgar";
+  /** Every talk of the quest, and of Eadgar outside it, ends once the player has been taken out of it. */
+  const PAGES = new Set([PAGE, EADGAR_PAGE]);
+  const ours = ({ playing }) => PAGES.has(playing?.page);
+  const Talk = createTalkGuard({ pages: PAGES, inScene: () => null });
   const SANFEW_PAGE_VARIANT = "after-eadgar-s-ruse";
   const GOUTWEED_TRADE_OPTION = "I have some more goutweed for you.";
 
@@ -162,6 +170,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const RECEIVE_BURNT_MEAT_ACTION_ID = "fQ3BHD";
   /** "No. I lost it.": Eadgar hands over another. */
   const REPLACE_FAKE_MAN_ACTION_ID = "EraMq9";
+  /** Tegid's robe, at the end of either way of asking. */
+  const RECEIVE_ROBE_ACTION_IDS = ["rn5F_V", "KTbe3V"];
+  const TAKE_PARROT_ACTION_ID = "mWPmDR";
   /** The transcript's "missing" talk: Eadgar while he waits for what the player hasn't done yet. */
   const MISSING_TALK_ACTION_ID = "K0qZqG";
   const CAUGHT_PARROT_ACTION_ID = "ZoqeJ3";
@@ -737,11 +748,20 @@ module.exports = function registerEadgarsRuseQuest(api) {
   // ---------------------------------------------------------------------------
 
   /** "If the player has the requirements ..." leads to the offer; a boosted Herblore level will do (Wiki). */
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== SANFEW_NPC_ID || hook !== START_HOOK) return;
+  function handleStartHook(event) {
+    const { player, npcId, hook } = event;
+    if (npcId !== SANFEW_NPC_ID || hook !== START_HOOK || Talk.endsAt(event)) return;
     if (quest.getStage(player) < STAGE_STARTED && hasBaseRequirements(player) && hasHerblore(player)) {
       quest.setStage(player, STAGE_STARTED);
     }
+  }
+
+  /** The talk goes no further: an item it needs has gone since it began. */
+  function breakOff(event) {
+    event.before = () => {
+      event.player.getDialogueManager().reset();
+      event.player.getPacketSender().sendInterfaceRemoval();
+    };
   }
 
   function handleEadgarLine(event) {
@@ -751,12 +771,13 @@ module.exports = function registerEadgarsRuseQuest(api) {
       text = text.replace(/\{\{[^}]*\}\}/g, "");
       event.text = text;
     }
+    if (!ours(event)) return;
     const stage = quest.getStage(player);
-    if (event.playing?.page === PAGE && text.startsWith(GREETING_PREFIX)) {
+    if (text.startsWith(GREETING_PREFIX)) {
       event.text = `${GREETING_PREFIX} ${GREETINGS[Math.floor(Math.random() * GREETINGS.length)]}`;
       return;
     }
-    if (event.playing?.page === PAGE && text === ANYTHING_ELSE) {
+    if (text === ANYTHING_ELSE) {
       // Only his talk about hiding the parrot goes back to the scarecrow's questions.
       if (stage !== STAGE_PLAN_EXPLAINED) event.steps = usualMenu();
       return;
@@ -771,7 +792,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       if (stage === STAGE_STARTED) quest.setStage(player, STAGE_TOLD_ABOUT_COOK);
       return;
     }
-    if (text.startsWith("At the zoo, where else?")) {
+    if (text.startsWith("Yes! It's bound to work.")) {
       if (stage < STAGE_NEEDS_PARROT) quest.setStage(player, STAGE_NEEDS_PARROT);
       return;
     }
@@ -784,7 +805,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       else if (!ownsAnywhere(api, player, DRUNK_PARROT)) hand(player, DRUNK_PARROT);
       return;
     }
-    if (text.startsWith("I hid the parrot under the rack in the troll prison.")) {
+    if (text.startsWith("Good work. How about those other items?")) {
       if (stage < STAGE_NEEDS_ITEMS) quest.setStage(player, STAGE_NEEDS_ITEMS);
       return;
     }
@@ -792,10 +813,23 @@ module.exports = function registerEadgarsRuseQuest(api) {
       if (stage === STAGE_NEEDS_ITEMS && suppliesGiven(player)) quest.setStage(player, STAGE_NEEDS_POTION);
       return;
     }
-    if (text.startsWith("I've got the troll truth potion.")) {
-      if (held(player, TROLL_POTION)) player.getInventory().deleteNumber(TROLL_POTION, 1);
+    if (text.startsWith("Excellent, thank you.")) {
+      if (!held(player, TROLL_POTION)) return breakOff(event);
+      player.getInventory().deleteNumber(TROLL_POTION, 1);
       if (stage < STAGE_NEEDS_PARROT_BACK) quest.setStage(player, STAGE_NEEDS_PARROT_BACK);
     }
+  }
+
+  /** The talks in which Sanfew has taken the goutweed: he completes the quest at their end. */
+  const goutweedTaken = new WeakSet();
+
+  /** He has it as the player says so (ecddac52 t3755, bf3b46f2 t10789). */
+  function handleSanfewLine(event) {
+    const { player, startedOn } = event;
+    if (!ours(event) || event.text !== "I have some goutweed!") return;
+    if (quest.getStage(player) !== STAGE_STOREROOM_OPEN || !held(player, GOUTWEED)) return breakOff(event);
+    player.getInventory().deleteNumber(GOUTWEED, 1);
+    goutweedTaken.add(startedOn);
   }
 
   function handleBurntmeatLine(event) {
@@ -812,6 +846,15 @@ module.exports = function registerEadgarsRuseQuest(api) {
     else if (speaker === "Fake man" && FAKE_MAN_SPEAKER_NPC_IDS.has(event.npcId)) event.speakerId = FAKE_MAN_CHATHEAD_NPC_ID;
     if (event.npcId === EADGAR_NPC_ID) return handleEadgarLine(event);
     if (event.npcId === BURNTMEAT_NPC_ID) return handleBurntmeatLine(event);
+    if (event.npcId === SANFEW_NPC_ID) return handleSanfewLine(event);
+  }
+
+  /** Last of the line handlers. A box goes on to its next line without asking, so a line asks before it shows as well. */
+  function holdLine(event) {
+    if (!ours(event)) return;
+    Talk.holdLine(event);
+    const { before } = event;
+    event.before = () => Talk.goOn(event, before);
   }
 
   /** One for whoever carries none: a dropped or banked one doesn't count (Wiki: Fake man, "drop tricking"). */
@@ -819,74 +862,74 @@ module.exports = function registerEadgarsRuseQuest(api) {
     if (!held(player, FAKE_MAN)) hand(player, FAKE_MAN);
   }
 
-  function handleAction(event) {
-    const { player, npcId, stepId } = event;
-    if (BOX_ACTION_IDS.has(stepId)) event.box = { statement: true };
-    if (stepId === CAUGHT_PARROT_ACTION_ID) {
-      player.getPacketSender().sendSound(CATCH_PARROT_SOUND, 1, 0);
-      return;
-    }
-    if (stepId === MISSING_TALK_ACTION_ID) {
-      event.steps = waitingTalk(quest.getStage(player));
-      return;
-    }
-    if (stepId === COMPLETE_ACTION_ID && npcId === SANFEW_NPC_ID) {
-      if (quest.getStage(player) < STAGE_STOREROOM_OPEN || quest.isComplete(player) || !held(player, GOUTWEED)) return;
-      player.getInventory().deleteNumber(GOUTWEED, 1);
-      quest.complete(player);
-      event.handled = true;
-      event.end = true;
-      return;
-    }
-    if (stepId === RECEIVE_PARROT_ACTION_ID) {
-      if (!ownsAnywhere(api, player, DRUNK_PARROT)) hand(player, DRUNK_PARROT);
-      event.handled = true;
-      return;
-    }
-    if (stepId === GIVE_PINEAPPLE_ACTION_ID) {
-      player.getInventory().deleteNumber(PINEAPPLE_CHUNKS, 1);
-      event.handled = true;
-      return;
-    }
-    if (stepId === GIVE_PARROT_ACTION_ID) {
-      player.getInventory().deleteNumber(DRUNK_PARROT, 1);
-      event.handled = true;
-      return;
-    }
-    if (stepId === RECEIVE_FAKE_MAN_ACTION_ID) {
-      player.getInventory().deleteNumber(DRUNK_PARROT, 1);
-      giveFakeMan(player);
-      if (quest.getStage(player) < STAGE_GOT_FAKE_MAN) quest.setStage(player, STAGE_GOT_FAKE_MAN);
-      event.handled = true;
-      return;
-    }
-    if (stepId === REPLACE_FAKE_MAN_ACTION_ID) {
-      giveFakeMan(player);
-      event.handled = true;
-      return;
-    }
-    if (stepId === GIVE_FAKE_MAN_ACTION_ID) {
-      player.getInventory().deleteNumber(FAKE_MAN, 1);
-      event.handled = true;
-      return;
-    }
-    if (stepId === RECEIVE_BURNT_MEAT_ACTION_ID) {
-      if (!held(player, BURNT_MEAT)) hand(player, BURNT_MEAT);
-      if (quest.getStage(player) < STAGE_GOT_BURNT_MEAT) quest.setStage(player, STAGE_GOT_BURNT_MEAT);
-      event.handled = true;
-    }
+  function giveRobe(player) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_PARROT_HIDDEN && stage < STAGE_COMPLETE && needsRobe(player)) hand(player, DIRTY_ROBE);
   }
 
-  function handleChoice({ player, npcId, option }) {
-    const value = String(option ?? "").toLowerCase();
-    if (npcId === TEGID_NPC_ID) {
-      const stage = quest.getStage(player);
-      if (stage < STAGE_PARROT_HIDDEN || stage >= STAGE_COMPLETE) return;
-      if (value.includes("sanfew won't be happy") || value.includes("give me those robes")) {
-        if (needsRobe(player)) hand(player, DIRTY_ROBE);
-      }
+  /** What the transcripts' action and message steps do; true ends the talk there. */
+  const ACTIONS = {
+    [MISSING_TALK_ACTION_ID]: (player, event) => {
+      event.steps = waitingTalk(quest.getStage(player));
+    },
+    [CAUGHT_PARROT_ACTION_ID]: (player) => {
+      if (!held(player, ALCO_CHUNKS)) return true;
+      player.getInventory().deleteNumber(ALCO_CHUNKS, 1);
+      player.getPacketSender().sendSound(CATCH_PARROT_SOUND, 1, 0);
+    },
+    [RECEIVE_PARROT_ACTION_ID]: (player) => {
+      if (!ownsAnywhere(api, player, DRUNK_PARROT)) hand(player, DRUNK_PARROT);
+    },
+    [GIVE_PINEAPPLE_ACTION_ID]: (player) => {
+      player.getInventory().deleteNumber(PINEAPPLE_CHUNKS, 1);
+    },
+    [TAKE_PARROT_ACTION_ID]: (player) => {
+      if (quest.getStage(player) !== STAGE_NEEDS_PARROT_BACK) return;
+      hand(player, DRUNK_PARROT);
+      quest.setStage(player, STAGE_GOT_PARROT_BACK);
+    },
+    [GIVE_PARROT_ACTION_ID]: (player) => {
+      player.getInventory().deleteNumber(DRUNK_PARROT, 1);
+    },
+    [RECEIVE_FAKE_MAN_ACTION_ID]: (player) => {
+      if (quest.getStage(player) !== STAGE_GOT_PARROT_BACK) return true;
+      giveFakeMan(player);
+      quest.setStage(player, STAGE_GOT_FAKE_MAN);
+    },
+    [REPLACE_FAKE_MAN_ACTION_ID]: giveFakeMan,
+    [GIVE_FAKE_MAN_ACTION_ID]: (player) => {
+      if (quest.getStage(player) !== STAGE_GOT_FAKE_MAN || !held(player, FAKE_MAN)) return true;
+      player.getInventory().deleteNumber(FAKE_MAN, 1);
+    },
+    [RECEIVE_BURNT_MEAT_ACTION_ID]: (player) => {
+      if (quest.getStage(player) !== STAGE_GOT_FAKE_MAN) return;
+      hand(player, BURNT_MEAT);
+      quest.setStage(player, STAGE_GOT_BURNT_MEAT);
+    },
+  };
+  for (const id of RECEIVE_ROBE_ACTION_IDS) ACTIONS[id] = giveRobe;
+
+  function handleAction(event) {
+    const { player, npcId, stepId } = event;
+    if (!ours(event) || Talk.endsAt(event)) return;
+    if (stepId === COMPLETE_ACTION_ID && npcId === SANFEW_NPC_ID) {
+      event.handled = true;
+      event.end = true;
+      if (goutweedTaken.delete(event.startedOn)) quest.complete(player);
       return;
     }
+    if (BOX_ACTION_IDS.has(stepId)) event.box = { statement: true };
+    const act = ACTIONS[stepId];
+    if (!act) return;
+    if (act(player, event) === true) event.end = true;
+    // A message step's own words are still said, unless the talk ends there.
+    if (event.kind !== "message" || event.end) event.handled = true;
+  }
+
+  function handleChoice(event) {
+    if (!ours(event) || Talk.endsAt(event)) return;
+    const { player, npcId } = event;
+    const value = String(event.option ?? "").toLowerCase();
     if (npcId === PARROTY_PETE_NPC_ID) {
       if (value.includes("when did you add it")) setPeteBit(player, PETE_WHEN_BIT);
       if (value.includes("what do you feed them")) setPeteBit(player, PETE_FEED_BIT);
@@ -939,12 +982,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
         player.sendMessage("You've already caught one.");
         return;
       }
-      // LostCity eadgar_catch_parrot: once Eadgar has seen the parrot the hatch only says it flew
-      // off, and the chunks are kept.
-      const catches = quest.getStage(player) < STAGE_PLAN_EXPLAINED;
-      if (catches) player.getInventory().deleteNumber(ALCO_CHUNKS, 1);
-      const played = playVariant(player, PARROTY_PETE_NPC_ID, "visiting-ardougne-using-alco-chunks-on-the-hatch");
-      if (catches && !played && !held(player, DRUNK_PARROT)) player.getInventory().adds(DRUNK_PARROT, 1);
+      // The chunks go as the parrot is caught. Once Eadgar has seen the parrot the hatch only says it flew off, and
+      // they are kept (LostCity eadgar_catch_parrot).
+      playVariant(player, PARROTY_PETE_NPC_ID, "visiting-ardougne-using-alco-chunks-on-the-hatch");
       return;
     }
     if (itemId === PINEAPPLE_CHUNKS) {
@@ -1094,8 +1134,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       return;
     }
     if (stage === STAGE_NEEDS_PARROT_BACK) {
-      hand(player, DRUNK_PARROT);
-      quest.setStage(player, STAGE_GOT_PARROT_BACK);
+      // The parrot comes at the end of it (TAKE_PARROT_ACTION_ID).
       playVariant(player, PARROT_NPC_ID, "returning-to-eadgar-with-supplies-taking-the-parrot-from-under-the-rack");
       return;
     }
@@ -1249,7 +1288,9 @@ module.exports = function registerEadgarsRuseQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", holdLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);
   api.onCustomEvent("npc-dialogue:menu", shapeSanfewMenu);
   api.onCustomEvent("npc-dialogue:menu", guardGoutweedOption);
   api.onCustomEvent("door:toggle", guardStoreroomDoor);

@@ -257,6 +257,32 @@ test("with a full pack the parrot, the robe and the goutweed land under the play
   assert.deepEqual([count(crate, "GOUTWEED"), dropped(crate, "GOUTWEED").length], [0, 1]);
 });
 
+test("a talk goes no further without the item it is about, and gives no robe to who has banked one since", async (t) => {
+  const robe = await open(t, { stage: 60, npc: "TEGID" });
+  for (let i = 0; i < 6; i++) await goOn(robe);
+  await goOn(robe, 2);
+  ELSEWHERE["in the bank"](robe, "DIRTY_ROBE");
+  await play(robe);
+  assert.equal(count(robe, "DIRTY_ROBE"), 0);
+
+  const take = (f, name) => f.player.getInventory().deleteNumber(id(name), 1);
+  const potion = await open(t, { stage: 80, npc: "EADGAR", items: ["TROLL_POTION"] });
+  take(potion, "TROLL_POTION");
+  await play(potion);
+  assert.equal(h.stage(potion), 80);
+
+  const meat = await open(t, { stage: 87, npc: "BURNTMEAT", items: ["FAKE_MAN"] });
+  await goOn(meat);
+  take(meat, "FAKE_MAN");
+  await play(meat);
+  assert.deepEqual([h.stage(meat), pack(meat)], [87, []]);
+
+  const goutweed = await open(t, { stage: 100, npc: "SANFEW", items: ["GOUTWEED"] });
+  take(goutweed, "GOUTWEED");
+  await play(goutweed);
+  assert.equal(h.stage(goutweed), 100);
+});
+
 // ---- The hand-in's words
 
 test("Eadgar counts what he is given in words, and says what is missing", async (t) => {

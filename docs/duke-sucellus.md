@@ -1,6 +1,6 @@
 # Postquest Duke Sucellus
 
-The members-only plugin implements the repeatable normal encounter after Desert Treasure II. Completed players can skip Ghorrock Prison through the heavy door and enter an owner-only asylum. Leaving, disconnecting or dying clears temporary supplies; login recovery returns abandoned instance characters outside the gate. An Awakener's orb offers one awakened kill: 1,697 hitpoints, bile pools (olm_acid_pool, poison), the Orb of Darkness (y 6451, every 12 ticks; rsprox 1000277), 1/30 uniques, its own kill count and best time (varp 3974), no Slayer task credit.
+The members-only plugin implements the repeatable normal encounter after Desert Treasure II. Completed players can skip Ghorrock Prison through the heavy door, which fades to black and lands them on 3039,6417 by the stairs (rsprox 3285 ticks 19761 to 19768, revision 234, a Grid Master world), and enter an owner-only asylum. Leaving, disconnecting or dying clears temporary supplies; login recovery returns abandoned instance characters outside the gate. An Awakener's orb offers one awakened kill: 1,697 hitpoints, bile pools (olm_acid_pool, poison), the Orb of Darkness (y 6451, every 12 ticks; rsprox 1000277), 1/30 uniques, its own kill count and best time (varp 3974), no Slayer task credit.
 
 ## Current behavior
 

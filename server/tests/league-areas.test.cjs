@@ -1364,6 +1364,20 @@ test("Misthalin's northeast Lumbridge path and Chasm do not inherit the Desert s
   assert.equal(denied.allow, false, "Demonic Pacts still excludes Misthalin");
 });
 
+// Wiki Dorgesh-Kaan South Dungeon and Molanisk: leagueRegion Misthalin. The dungeon's ten molanisks hang all over its square.
+test("the Dorgesh-Kaan South Dungeon is Misthalin's, as the city above it", () => {
+  const { walls } = require("../plugins/skills/data/molanisks.json");
+  for (const league of [2, 4, 5, 6]) {
+    for (const [x, y] of [[2700, 5284], ...walls]) assert.equal(areaAt(x, y, { league }), MISTHALIN, `${league}: ${x},${y}`);
+  }
+  const pacts = character("molanisk-pacts", "league", { login: false });
+  pacts.setAttribute("league:type", 6);
+  pacts.setAttribute("league:areas", [VARLAMORE]);
+  const teleport = { player: pacts, destination: at(2735, 5221), allow: null };
+  hooks.onCanTeleport(teleport);
+  assert.equal(teleport.allow, false, "a Demonic Pacts character can't go there");
+});
+
 /** Native producer setup: a real registered Player, real collision and movement/World/hooks.
  * Inventory/profile/location are supplied fixture state, not gameplay acquisition proof.
  */

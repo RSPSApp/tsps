@@ -328,6 +328,8 @@ the molanisk has them, for 8 ticks at most.
 - **Ours:** a ring calls none while one is already out for that player; below 39 Slayer nothing comes
   down; the 8 ticks above; it climbs back 20 ticks after it was last fought, and is on its wall again
   20 ticks after it died or left (Wiki: "relatively quickly").
+- **In a league** the dungeon is Misthalin's (Wiki, `league-areas.json`), so a master gives Molanisks only to a
+  character with that area.
 
 ### Wall beasts
 

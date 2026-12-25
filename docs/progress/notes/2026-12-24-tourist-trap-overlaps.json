@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-24, branch review/tourist-trap-r3: a guard's call-out and a scene that holds the player never overlap: a call-out does not start while one runs, ends as one begins, and jails nobody in one, so the ride out, the cave and the winch play to their end. Ours, as no recording shows either. Verified by server/tests/tourist-trap-overlaps.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/touristtrap/Guards.TouristTrap.js",
+    "server/tests/tourist-trap-overlaps.test.cjs"
+  ]
+}

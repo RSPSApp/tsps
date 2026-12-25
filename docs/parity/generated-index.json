@@ -2544,7 +2544,7 @@
       }
     },
     "Quests/The Tourist Trap": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Tourist_Trap",
         "revid": 15438146,
@@ -2552,12 +2552,12 @@
         "latestChangeDate": "2018-08-02"
       },
       "publicArchive": {
-        "query": "text:The Tourist Trap",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "3792",
-        "newestQualifyingDate": "2025-11-26",
-        "newestQualifyingRevision": 235,
+        "query": "varp:197 OR varbit:2802 OR varbit:2803 OR varbit:2808 OR varbit:2809 OR npc:4632 OR npc:4635 OR npc:4637 OR npc:6233 OR text:The Tourist Trap",
+        "totalHits": 21,
+        "qualifyingHits": 8,
+        "newestQualifyingId": "1203",
+        "newestQualifyingDate": "2026-05-06",
+        "newestQualifyingRevision": 238,
         "newestQualifyingWorldActivity": "-"
       }
     },

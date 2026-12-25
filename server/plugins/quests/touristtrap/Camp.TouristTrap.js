@@ -5,6 +5,7 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { createGuards } = require("./Guards.TouristTrap");
 const { createCell } = require("./Cell.TouristTrap");
 const { createPrisonMine } = require("./PrisonMine.TouristTrap");
+const { onTalk } = require("./Talks.TouristTrap");
 const { CAMP, MINE } = require("./Places.TouristTrap");
 
 /**
@@ -145,8 +146,8 @@ function createCamp(api, { ana, startTranscript, wearingSlaveClothes, isComplete
     api.onObjectInteraction("Rock", { Climb: cell.climbRock });
     api.onObjectInteraction("Cliff", { "Climb-up": cell.climbCliff, "Climb-down": cell.dropOutside });
     api.onNpcDialogueCondition(prisonMine.answerCondition);
-    api.onCustomEvent("npc-dialogue:line", prisonMine.letOut);
-    api.onCustomEvent("npc-dialogue:action", jailedByTalk);
+    onTalk(api, "line", prisonMine.letOut);
+    onTalk(api, "action", jailedByTalk);
   }
 
   return { attach, guards };

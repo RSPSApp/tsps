@@ -1,0 +1,10 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap-rsprox-parity: the experimental anvil takes three strikes, the feathers show their boxes, and Al Shabim takes the dart, the plans and the key and gives six bronze darts (rsprox.com recording c4d5249a (rev 243) ticks 16119-16319). Verified by server/tests/tourist-trap-forge.test.cjs, server/tests/tourist-trap-dart.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/plugins/quests/touristtrap/Dart.TouristTrap.js",
+    "server/tests/tourist-trap-dart.test.cjs",
+    "server/tests/tourist-trap-forge.test.cjs"
+  ]
+}

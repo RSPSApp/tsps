@@ -524,7 +524,9 @@ function guardianImmune(event) {
   const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
   const melee = combatType === Common.core.CombatType.MELEE;
   const sheltered = !fight || !fight.vulnerable(npc);
-  const outOfReach = player && melee && (echo ? npc === fight.dawn : !dusk) && !isHalberd(player);
+  // The eldritch nightmare staff's special does no more than its melee without an autocast spell (Wiki).
+  const staysLow = melee || event.hit.getCombatMethod?.()?.reachesFlyers?.(player) === false;
+  const outOfReach = player && staysLow && (echo ? npc === fight.dawn : !dusk) && !isHalberd(player);
   const armoured = player && !echo && dusk && !melee;
   if (!sheltered && !outOfReach && !armoured) return;
   event.immune = true;

@@ -129,7 +129,9 @@ function reachesFlyers(player) {
 function flyingTooHigh(event) {
   const { attacker, target, method } = event;
   if (!attacker?.isPlayer?.() || !target?.isNpc?.() || target.getId() !== core.NpcIdentifiers.ARMADYLEAN_GUARD) return;
-  if (method?.type?.() !== core.CombatType.MELEE || reachesFlyers(attacker.getAsPlayer())) return;
+  // The eldritch nightmare staff's special reaches it only with an autocast spell (Wiki), which the special answers.
+  if (method?.type?.() !== core.CombatType.MELEE && method?.reachesFlyers?.(attacker.getAsPlayer()) !== false) return;
+  if (reachesFlyers(attacker.getAsPlayer())) return;
   event.allow = false;
   event.message = TOO_HIGH_MESSAGE;
 }

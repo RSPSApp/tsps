@@ -31,7 +31,7 @@ function due(player) {
   const finished = Object.values(data.challenges)
     .filter(({ complete: done, claimed, rewards }) => rewards && Common.saved(player, done) && !Common.saved(player, claimed))
     .map(({ rewards, claimed }) => ({ rewards, claimed, to: 1 }));
-  const earned = Common.saved(player, vouchers.earned);
+  const earned = Math.min(vouchers.most, Common.saved(player, vouchers.earned));
   const left = earned - Common.saved(player, vouchers.claimed);
   return left > 0 ? [...finished, { rewards: [[vouchers.item, left]], claimed: vouchers.claimed, to: earned }] : finished;
 }

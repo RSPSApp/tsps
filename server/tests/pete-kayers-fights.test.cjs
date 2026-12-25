@@ -1113,3 +1113,49 @@ test("the wins and vouchers are kept across a login", (t) => {
   const text = JSON.stringify(saved);
   for (const name of [data.challenges[EXPERT].wins, data.challenges[EXPERT].complete, fights.vouchers.earned]) assert.ok(text.includes(Common.savedKey(name)), name);
 });
+
+test("a damaged count in the save is none, or as many as there can be, and costs nothing else", (t) => {
+  const { complete, wins, claimed } = data.challenges[EXPERT];
+  const { earned, claimed: handedOut, most, item } = fights.vouchers;
+  const bits = (name) => {
+    const { startBit, endBit } = core.CacheDefinitions.getVarbit(core.CacheDefinitions.getVarbitId(name));
+    return endBit - startBit + 1;
+  };
+  // Making a number of the first one throws, since neither of the two is a function.
+  const none = [{ toString: 1, valueOf: 1 }, [{ toString: 1 }], {}, [], [3], "3", "x", "", true, null, 2.5, -3];
+  const sound = { [complete]: 1, [wins]: 7, [earned]: 12, [handedOut]: 5, [claimed]: 0 };
+  const loggedIn = (values) => {
+    const save = PlayerSave.fromPlayer(actor(t).p);
+    for (const [name, value] of Object.entries(values)) save.attributes[Common.savedKey(name)] = JSON.parse(JSON.stringify(value));
+    const f = actor(t);
+    save.applyToPlayer(f.p);
+    for (const skill of core.Skill.values()) f.p.getSkillManager().setMaxLevel?.(skill, 60);
+    PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+    return f;
+  };
+  const claim = (f) => {
+    Completion.claim(f.p);
+    return [f.inv.getAmount(id(item)), f.inv.getAmount(id("pvptut_fabric"))];
+  };
+  assert.deepEqual(claim(loggedIn(sound)), [7, 1], "control");
+
+  const told = [complete, wins, earned, handedOut];
+  for (const name of [...told, claimed]) {
+    for (const value of [...none, 1e9, 1e21]) {
+      const what = `${name}: ${JSON.stringify(value)}`;
+      const high = typeof value === "number" && value > 1e8;
+      const f = loggedIn({ ...sound, [name]: value });
+      const read = (other) => (other !== name ? sound[other] : high ? 2 ** bits(name) - 1 : 0);
+      assert.deepEqual(told.map((other) => varbit(f, other)), told.map(read), `${what}: the login sends the others`);
+
+      const left = Math.max(0, Math.min(most, read(earned)) - read(handedOut));
+      const fabric = (name === claimed ? !high : read(complete) > 0) ? 1 : 0;
+      assert.deepEqual(claim(f), [left, fabric], what);
+      Completion.win(f.p, EXPERT);
+      assert.deepEqual([varbit(f, wins), varbit(f, complete)], [Math.min(65535, read(wins) + 1), 1], `${what}: a win counts`);
+      const [vouchers] = claim(f);
+      assert.ok(vouchers <= most, `${what}: ${vouchers} vouchers`);
+      assert.deepEqual(claim(f)[0], vouchers, `${what}: once`);
+    }
+  }
+});

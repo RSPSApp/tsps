@@ -31,8 +31,18 @@ function saveVarbit(player, name, value) {
   varbit(player, name, value);
 }
 
+/** The most a kept value can be: what its varbit holds, or 1 for what the client has none for. */
+function mostOf(name) {
+  const id = cache().getVarbitId(name);
+  if (id === null) return 1;
+  const { startBit, endBit } = cache().getVarbit(id);
+  return 2 ** (endBit - startBit + 1) - 1;
+}
+
+/** Checked before it is counted with: a damaged save can hold a value that throws when it is made a number. */
 function saved(player, name) {
-  return Number(player.getAttribute(savedKey(name))) || 0;
+  const value = player.getAttribute(savedKey(name));
+  return Number.isInteger(value) ? Math.min(mostOf(name), Math.max(0, value)) : 0;
 }
 
 /** A challenge's pvp_tutorial row, with the columns the server needs. */

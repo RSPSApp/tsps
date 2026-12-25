@@ -218,6 +218,10 @@ module.exports = function registerEadgarsRuseQuest(api) {
   const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
   const NOTHING_TO_GIVE = "I don't have anything.";
 
+  const CHATHEADS = require("../data/eadgars-ruse-chatheads.json");
+  /** The quest's page, and the own pages of three of its people, for the words they share with it (inferred there). */
+  const HEAD_PAGES = new Set([PAGE, EADGAR_PAGE, "Burntmeat", "Tegid"]);
+
   let quest;
   const storeroom = require("../eadgarsruse/Storeroom.EadgarsRuse")(api);
 
@@ -860,6 +864,15 @@ module.exports = function registerEadgarsRuseQuest(api) {
     quest.setStage(event.player, stage >= STAGE_TOLD_ABOUT_COOK ? STAGE_COOK_SECOND : STAGE_COOK_FIRST);
   }
 
+  /** The recorded chat heads, by speaker and transcript text; a line no public recording shows keeps the default. */
+  function animateHead(event) {
+    if (!HEAD_PAGES.has(event.playing?.page)) return;
+    const words = event.step?.player ?? event.step?.npc ?? event.step?.text;
+    const speaker = event.step?.player === undefined ? event.step?.speaker ?? event.definition?.getName?.() : "player";
+    const head = CHATHEADS[speaker]?.[words];
+    if (head !== undefined) event.expression = head;
+  }
+
   function handleDialogueLine(event) {
     if (typeof event.text !== "string") return;
     const speaker = event.step?.speaker;
@@ -1319,6 +1332,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:line", holdLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", Talk.holdMenu);

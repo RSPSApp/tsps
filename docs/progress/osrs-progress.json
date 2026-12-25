@@ -24573,64 +24573,347 @@
             "searchHints": [
               "text:Eadgar's Ruse"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "41682fdbbb9fd19a66f7d5a43167ff82feea23f1",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/quests/eadgars-ruse/README.md"
+            ],
+            "wikiConflicts": [
+              "OSRS Wiki Transcript:Eadgar's Ruse has a \"How are you getting on?\" talk before \"That's everything!\"; with everything in the pack at the first asking, the recordings go on to \"That's everything!\" at once (rsprox.com ecddac52 t2533-2537, bf3b46f2 t9735-9741).",
+              "OSRS Wiki Troll potion gives 77.5 Herblore experience; the recordings show the stat message's whole number, 77 (rsprox.com ecddac52 t2661)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Eadgar's Ruse core flows, refusal/failure states, and logout/recovery edge cases."
+                "Refuse Sanfew's offer, ask him for a reminder, about the robes and, with Zogre Flesh Eaters started, about his serum; trade him goutweed after the quest.",
+                "Talk to Eadgar between every two steps, with a part of the supplies, after dropping the drunk parrot (before and after the rack) and the fake man, and with a full pack.",
+                "Buy Eadgar's stew below full Hitpoints, and with ordinary logs in an earlier slot than yew logs.",
+                "Ask Tegid the second way, and ask him again with the robe in the bank; take the robe, the rack's parrot and goutweed with a full pack.",
+                "Use plain pineapple, vodka and alco-chunks on the hatch at every stage, and any item on Eadgar's own fire.",
+                "Open the quest journal at every stage and after completion.",
+                "Walk away, teleport and log out in the middle of Sanfew's last talk, of the hatch's talk and of the rack's.",
+                "Die to a storeroom guard's rock, and log out while it is on its way."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/eadgars-ruse/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ecddac52ebfe4430917c02d771fcb34f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 335: 10 (t446), 15 (t835), 25 (t1002), 30 (t1157), 50 (t1680), 60 (t1843), 70 (t2529), 80 (t2570), 85 (t2697), 86 (t2975), 87 (t3130), 90 (t3301), 100 (t3381), 110 (t3769)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=446&to=3769"
+                  },
+                  {
+                    "id": "rsprox.com:bf3b46f2ea5a4bee9c8b8d35a2f84f63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 335: 10 (t7378), 15 (t7884), 25 (t8073), 30 (t8240), 50 (t8921), 60 (t9084), 70 (t9731), 80 (t9784), 85 (t9955), 86 (t10141), 87 (t10298), 90 (t10467), 100 (t10531), 110 (t10812)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bf3b46f2ea5a4bee9c8b8d35a2f84f63/?from=7378&to=10812"
+                  },
+                  {
+                    "id": "rsprox.com:0938ca90e1c54e09abfbf0d21f3526e2",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 335: 10 (t3275), 15 (t3741), 25 (t3908), 30 (t4060), 50 (t4728), 60 (t4875), 70 (t5537), 80 (t5582), 85 (t5813), 86 (t5977), 87 (t6136), 90 (t6287), 100 (t6351), 110 (t6508)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0938ca90e1c54e09abfbf0d21f3526e2/?from=3275&to=6508"
+                  },
+                  {
+                    "id": "rsprox.com:d1791ab639074e9097ad5c8c5e7ed878",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 335: 10 (t494)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d1791ab639074e9097ad5c8c5e7ed878/?from=470&to=500"
+                  },
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 335: 15 (t2182), 25 (t2353), 30 (t2502), 50 (t3015), 60 (t3186), 70 (t4117), 80 (t4155), 85 (t4283), 86 (t4706), 87 (t4848), 90 (t5023), 100 (t5111), 110 (t5608)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=2182&to=5608"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Stage 20, the cook seen before Eadgar, follows the Wiki's transcript: no public recording.",
+                  "The requirements (Druidic Ritual, Troll Stronghold, 31 Herblore, boosts allowed) follow the Wiki: no public recording of a refusal or of a boosted start.",
+                  "Busy (varbit 12393) and client script 4871, which live sends with the talks and the start, are shared by all quests and not sent."
+                ],
+                "notes": "Varp 335 takes every recorded value with the recorded line or act (server/tests/eadgars-ruse-recorded-talks.test.cjs). The supplies handed in and Parroty Pete's two answers are kept in saved attributes."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/eadgars-ruse/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ecddac52ebfe4430917c02d771fcb34f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line of the quest's fifteen talks, with its chat head and menu (Sanfew t411-451, t3752-3769; Eadgar t811-839, t1140-1181, t1613-1694, t2524-2587, t2693-2701, t3122-3144; Burntmeat t970-1006, t3279-3334; Parroty Pete t1241-1274; the hatch t1286-1319; Tegid t2186-2218; the rack t2960-2975)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=411&to=3769"
+                  },
+                  {
+                    "id": "rsprox.com:bf3b46f2ea5a4bee9c8b8d35a2f84f63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines, heads and menus, but for the cook's last answers (he is left at the menu, t10487)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bf3b46f2ea5a4bee9c8b8d35a2f84f63/?from=7336&to=10812"
+                  },
+                  {
+                    "id": "rsprox.com:0938ca90e1c54e09abfbf0d21f3526e2",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with Eadgar's greeting \"We don't serve trolls!\" (t3725)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0938ca90e1c54e09abfbf0d21f3526e2/?from=3238&to=6508"
+                  },
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same from Eadgar's first talk on, with the greeting \"Serving all day, every day!\" (t2164)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=2160&to=5608"
+                  },
+                  {
+                    "id": "739",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Eadgar's reasons for living there (t209-t211), his stew offered (t375-t376, t842-t843), refused without logs (t380-t381) and bought (t847-t848), and turned down (t614-t615), each with its chat head and menu, and three of his four greetings (t51, t370, t832)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/739"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "No public recording read here shows these lines; their words are the Wiki's transcript's, and for three talks (Eadgar before the cook is seen, before the parrot is fetched, and with the parrot lost) the Wiki's dialogue data at chisel.weirdgloop.org. They keep the default chat head, 589, or the shared table's: Sanfew's refusals, reminder, robe advice, serum and later talks; Tegid's second way; Eadgar's zoo, part hand-ins, the potion's recipe again, the lost parrot and fake man and the storeroom; Burntmeat asked again; \"Isn't it just?\"; the parrot found too soon.",
+                  "That only a player who has started Zogre Flesh Eaters is asked about Sanfew's serum follows the Wiki; the recordings show the players who are not asked.",
+                  "The recorded heads on Eadgar's, Burntmeat's and Tegid's own pages, and the head of \"You'll never want to leave!\", are inferred from the same words and from the three other greetings.",
+                  "Our own, no public recording: a line, box or option answered after the player was moved away, teleported, died or logged out ends the talk and gives nothing; a Herblore boost that runs out before \"Yes.\" ends Sanfew's; without room for the lost parrot Eadgar's ends; and at stage 86 a parrot kept elsewhere gets \"Did you get that parrot back?\"."
+                ],
+                "notes": "The recorded talks are word for word and head for head as in the four runs, which agree with each other, and Eadgar's own as in rsprox.net 739. Every line waits for its own continue, so a stage or an item comes with the line that brings it."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/eadgars-ruse/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ecddac52ebfe4430917c02d771fcb34f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The chunks (t1277) and the catch with sound 1498 (t1286), the rack (t1843, t2961-2975), the robe as Tegid's line closes (t2218), the whole hand-in (t2533), the thistle picked (t2625), dried (t2651), ground (t2656) and mixed for 77 Herblore experience (t2661), the drawers (t3345-3351), the storeroom door (t3381), goutweed's item box (t3444), three patrolling guards (t3548-3552, t3593-3597, t3609-3613), the sleeping guard (t3448-3453, t3501-3506), his snore (t3366-3375, t3410-3434), and a teleport out of a knockout (t3665-3670)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=1277&to=3670"
+                  },
+                  {
+                    "id": "rsprox.com:bf3b46f2ea5a4bee9c8b8d35a2f84f63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps; the thistle dried at a cave's fire (t9858); eight patrolling guards (t10554-10654) that catch the player on their own tile and one and two tiles ahead; the sleeping guard woken as the player drinks a stamina potion, which closes the item box (t10679)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bf3b46f2ea5a4bee9c8b8d35a2f84f63/?from=8362&to=10691"
+                  },
+                  {
+                    "id": "rsprox.com:0938ca90e1c54e09abfbf0d21f3526e2",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps; the key (t6317-6318), the door (t6351), the crate and the sleeping guard (t6381-6390)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0938ca90e1c54e09abfbf0d21f3526e2/?from=4170&to=6393"
+                  },
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps; six patrolling guards (t5201-5443), and a teleport begun on the tick of the wake-up, which does not come (t5505-5510)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=2619&to=5510"
+                  },
+                  {
+                    "id": "738",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the troll thistle picked with sound 2581, moving to 2902,3674 (t258-t259); one dropped withers with a game message and sound 2739 on the Drop's tick, and none lies on the ground (t1457)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/738"
+                  },
+                  {
+                    "id": "739",
+                    "visibility": "public",
+                    "revision": 233,
+                    "captureDate": "2025-09-20",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: the stew's logs gone as \"Here you go! Enjoy!\" opens, yew logs in slot 4 ahead of ordinary ones in slot 8 (t848), the bowl's game message with animation 829 and sound 2393 (t850), the spam line of the eating (t852) and none of healing at 99 of 99 Hitpoints; the kitchen drawers opened, closed and searched (t3122-t3151) and shut by themselves (t3650); the storeroom door (t3751-t3753, t4921-t4923); the eight patrols' loops and 100 snores 8 to 16 ticks apart (t3751-t4920)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/739"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Not recorded, from the Wiki: the hatch with pineapple or a spirit, any item on Eadgar's own fire, the dropped parrot, the potion's level 31, a full pack at the rack, Tegid and the crate, 0 to 6 damage as the whole range (0 to 6 were each seen but not counted for odds). The dried thistle and the parrot dropped are the Wiki's alone.",
+                  "The stew's 20 Hitpoints follow the Wiki. Not recorded: a hurt player's \"It heals some health.\", here a spam line with the eating's, and logs other than yew. rsprox.net 739 does not tell whether the earliest slot or the kind of logs decides; ours is the first slot with any.",
+                  "Our own, no public recording: with a full pack the thistle stays where it grows; the words of the potion's level refusal; a parrot, robe or key on the ground, in a grave or at Death's Office counts as owned; a talk broken off after Sanfew has taken the goutweed costs that goutweed; the drawers give nothing to a player who was moved, died or teleported in the tick of the search; the sleeping guard wakes to a walk or Escape that closes the item box, and sleeps on when another dialogue, box or menu has taken its place; a caught player moved to the corridor stays there.",
+                  "The patrols' loops and how far a guard sees come from LostCityRS/Content and agree with every catch in rsprox.com ecddac52 and bf3b46f2.",
+                  "Not sent: script 2249 and the hidden 303:5 with the storeroom's fade; the cooking success count (varbit 10648) with the dried thistle. The fade closes as a teleport begins instead of as it lands (rsprox.com ecddac52 t3667-3670)."
+                ],
+                "notes": "Catching, hiding, handing in, brewing, the drawers, the door and the storeroom play as recorded, tick for tick in the storeroom (server/tests/eadgars-ruse-storeroom.test.cjs)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "audit": {
+                  "ref": "docs/quests/eadgars-ruse/README.md",
+                  "date": "2026-12-24"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:ecddac52ebfe4430917c02d771fcb34f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-11",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Jingle 152 over song 147, the scroll with goutweed at zoom 400 on 78,128, \"1 Quest Point\", \"11,000 Herblore XP\" and \"The Trollheim Teleport Spell\", the rating box, run energy to 100%, 11,000 Herblore experience (t3769) and the level-up once the scroll is closed (t3772)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ecddac52ebfe4430917c02d771fcb34f/?from=3764&to=3773"
+                  },
+                  {
+                    "id": "rsprox.com:bf3b46f2ea5a4bee9c8b8d35a2f84f63",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 395",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t10812)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bf3b46f2ea5a4bee9c8b8d35a2f84f63/?from=10804&to=10820"
+                  },
+                  {
+                    "id": "rsprox.com:0938ca90e1c54e09abfbf0d21f3526e2",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 513",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle (t6508)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/0938ca90e1c54e09abfbf0d21f3526e2/?from=6500&to=6515"
+                  },
+                  {
+                    "id": "rsprox.com:a1475de85bcb4b23befb314fd5aed33f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 507",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t5608)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=5604&to=5613"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The journal's words are not compared: no public recording read here opens it.",
+                  "Client script 5931 and varp 456 to -50 and back on the reward tick are sent only to a player who is diseased or bleeding; client script 4871 is not sent. Shared by all quests."
+                ],
+                "notes": "The reward is paid once, as Sanfew's last line closes (server/tests/eadgars-ruse-items.test.cjs, eadgar-sanfew-completion-native.test.cjs)."
               }
             ]
           }

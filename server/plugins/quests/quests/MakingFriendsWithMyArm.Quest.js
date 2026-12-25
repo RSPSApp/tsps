@@ -336,10 +336,12 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   // What the client is sent where OSRS's value is not the stage's own. 5 is still the talk with Burntmeat, 10 My Arm on the roof,
   // 20 Larry, 25 Larry again, 30 his boat: the cache stands My Arm on the roof (8412) for 5-24 and by the boat (8413) for 25-34.
   // The cache's Tree by the ledge (33327) shows the rope from 45, where Quest Helper sends the player to Boulder; it has the broken
-  // fence from 50. Snowflake stands by her mother from 80, not 76.
+  // fence from 50. Snowflake stands by her mother from 80, not 76. Quest Helper reads the notes at 195 and takes the player back
+  // to Snowflake at 196.
   const SENT_STAGES = Object.freeze({
     [STAGE_STARTED]: 10, [STAGE_MY_ARM]: 20, [STAGE_LARRY]: 25, [STAGE_LARRY_AGAIN]: 30,
     [STAGE_ROPED]: 45, [STAGE_BOULDER]: 50, [STAGE_MINED]: 80,
+    [STAGE_NOTES]: 195, [STAGE_NOTES_READ]: 196,
   });
 
   // Persisted sub-state.

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/A Taste of Hope",
+  "note": "2026-12-25, the climb up the rubble by the bank ends on the ledge that leads to the theatre roof; it ended on the blocked tile of the roof loc, from which a step east led into a closed room. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TasteOfHope.Quest.js",
+    "server/tests/taste-of-hope-rubble.test.cjs",
+    "server/tests/taste-of-hope-roof.test.cjs"
+  ]
+}

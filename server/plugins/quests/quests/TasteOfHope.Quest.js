@@ -284,7 +284,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // Tiles
   // ---------------------------------------------------------------------------
 
-  const WALL_TOP_TILE = { x: 3642, y: 3207, z: 1 };
+  const WALL_TOP_TILE = { x: 3641, y: 3207, z: 1 }; // the ledge that leads to the vents: the roof loc fills 3642, and east of it is a closed room
   const HOUSE_STAIRS_LANDING = { x: 3593, y: 9674, z: 0 }; // RSProx 395 tick 21742 (9670 is walled in behind the stairs)
   const SERAFINA_HOUSE_TILE = { x: 3594, y: 9674, z: 0 };
   const NEW_BASE_TILE = { x: 3600, y: 9615, z: 0 };

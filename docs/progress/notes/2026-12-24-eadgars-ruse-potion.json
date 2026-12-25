@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Eadgar's Ruse",
+  "note": "2026-12-24, branch fix/eadgars-ruse-rsprox-parity: the troll potion gives 77.5 Herblore experience and needs level 31, boosts allowed (Wiki; 77 in rsprox.com ecddac52ebfe4430917c02d771fcb34f t2661), and a player boosted to 31 can start the quest. The refusal's words are ours. Verified by server/tests/eadgars-ruse-items.test.cjs. Task statuses unchanged."
+}

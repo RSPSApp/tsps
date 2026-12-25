@@ -36,6 +36,11 @@ runtime.startTranscript = (...args) => {
   return startTranscript(...args);
 };
 
+/** The quest's own talks start through NpcDialogues' named playback. */
+const recordTalks = () => PM.createApi("Q061Talks").onCustomEvent("npc-dialogue:start", ({ npcId, variant }) => {
+  if (variant?.page) transcripts.push({ npcId, page: variant.page, variant: variant.variant });
+});
+
 const STAGE_KEY = "quest.in_aid_of_the_myreque.stage";
 const PAGE = "In Aid of the Myreque";
 let core, I, N;
@@ -44,6 +49,7 @@ let next = 9400;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  recordTalks();
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   N = core.NpcIdentifiers;

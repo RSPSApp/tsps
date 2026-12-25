@@ -494,7 +494,7 @@ test("a fight re-challenged after a mid-fight save (250, 1999 = 2) starts from n
   const gadderanks = f.spawn(6218, 3515, 3241);
   assert.equal(talk(f.player, gadderanks), true);
   continueUntilHeld(f.player);
-  for (let i = 0; i < 12 && fightNpcs(f.player).length === 0; i++) { cont(f.player); tick(1); }
+  for (let i = 0; i < 12 && fightNpcs(f.player).length === 0; i++) { if (!held(f.player)) cont(f.player); tick(1); }
   tick(2);
   assert.ok(fightNpcs(f.player).length > 0, "the fight copy");
   assert.equal(saved(f.player, VARBIT.JUVINATE_DEATHS), 0);

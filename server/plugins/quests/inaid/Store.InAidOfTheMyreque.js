@@ -22,11 +22,9 @@
  *   is varbit 1980 = 2 only.
  */
 module.exports = function attachStore(context) {
-  const { api, state, common, STAGE, VARBIT, PAGE } = context;
-  const { ItemIdentifiers: I, NpcIdentifiers: N, Skill, Item } = api.core;
+  const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
+  const { ItemIdentifiers: I, NpcIdentifiers: N, Skill, Item, StatementDialogue } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
-  const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
   // Ids (cache gamevals in comments)
@@ -145,22 +143,18 @@ module.exports = function attachStore(context) {
     return amount - left;
   }
 
-  /** Repairs under way (player -> varbits), so a second Yes in the two ticks repairs nothing more. */
-  const repairing = new WeakMap();
-
   /**
-   * Live's repair: Yes plays the hammering, the result lands two ticks later (capture t1323 -> t1325).
-   * `varbit` is the repair's own: once it is set (or one is under way) a stale menu's Yes does nothing.
+   * Live's repair: Yes plays the hammering, the result lands two ticks later (capture t1323 -> t1325) and the player is
+   * held until then (`busy` 1). `varbit` is the repair's own: once it is set a stale menu's Yes does nothing.
    */
   function repair(player, { varbit, hammer = HAMMER_WOOD, has, take, done, box }) {
-    const pending = repairing.get(player) ?? new Set();
-    if (state.get(player, varbit) || pending.has(varbit) || !has(player)) return;
-    pending.add(varbit);
-    repairing.set(player, pending);
+    if (state.get(player, varbit) || !has(player)) return;
+    const hold = Held.begin(player, () => common.anim(player, -1));
+    if (!hold) return;
     common.anim(player, PEST_REPAIR);
     for (const delay of HAMMER_DELAYS) common.sound(player, hammer, delay);
-    common.later(player, REPAIR_TICKS, (p) => {
-      pending.delete(varbit);
+    Held.step(hold, REPAIR_TICKS, (p) => {
+      Held.finish(hold);
       if (state.get(p, varbit) || !has(p)) return common.anim(p, -1);
       take(p);
       done(p);
@@ -175,7 +169,7 @@ module.exports = function attachStore(context) {
   function inspectThenAsk(player, text, title, has, missing, onYes) {
     common.mesbox(player, text, (p) => common.menu(p, title, [
       ["Yes.", (q) => (has(q) ? onYes(q) : common.mesbox(q, missing))],
-      ["No.", (q) => q.getPacketSender().sendInterfaceRemoval()],
+      ["No."],
     ]));
   }
 
@@ -270,7 +264,10 @@ module.exports = function attachStore(context) {
     return true;
   }
 
-  function addToCrate(player, part, used, wanted) {
+  function addToCrate(player, part, used, asked) {
+    // Asked again here: the menu may have stood open while the crate changed or went.
+    if (!inRange(player, STAGE.CRATE_GIVEN, STAGE.STORE_STOCKED) || !common.held(player, CRATE)) return;
+    const wanted = Math.min(asked, part.needed - crateCount(player, part));
     const added = removeAcross(player, part.ids, Math.min(wanted, countOf(player, part.ids)), used);
     if (added <= 0) return;
     const total = crateCount(player, part) + added;
@@ -278,7 +275,7 @@ module.exports = function attachStore(context) {
     const words = added === 1 ? `You add a ${part.one} to the crate.` : `You add ${added} ${part.many} to the crate.`;
     const left = part.needed - total;
     const after = left <= 0 ? `The crate is now full of ${part.full}.` // z8ah6T
-      : wanted > 1 ? `You need another ${left} ${left === 1 ? part.one : part.many} to fill this crate.` // dh_zZJ
+      : asked > 1 ? `You need another ${left} ${left === 1 ? part.one : part.many} to fill this crate.` // dh_zZJ
         : null; // MnQgIR/WrMlsj: no line after adding one
     common.chain(player, after ? [{ item: used, text: words }, { text: after }] : [{ item: used, text: words }]);
   }
@@ -333,13 +330,22 @@ module.exports = function attachStore(context) {
   /** "Cornelius gets changed...": fade out with the mesbox (t2088), 1979 and 200 two ticks on, fade in a tick later. */
   function recruitCornelius(event) {
     const { player } = event;
-    event.box = { statement: true, holdTicks: 3 };
-    Scenes.fade(player, true);
-    common.later(player, 2, (p) => {
+    const text = String(event.text ?? "");
+    event.handled = true;
+    event.end = true;
+    const hold = Held.begin(player);
+    if (!hold) return;
+    Held.show(hold, () => StatementDialogue.send(player, text, false));
+    Held.fade(hold, true);
+    Held.step(hold, 2, (p) => {
       state.set(p, VARBIT.BANK_TELLER, 1);
       state.advance(p, STAGE.BANKER);
     });
-    common.later(player, 3, (p) => Scenes.fade(p, false));
+    Held.step(hold, 3, (p) => {
+      Held.fade(hold, false);
+      Held.finish(hold);
+      common.mesbox(p, text);
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -370,11 +376,17 @@ module.exports = function attachStore(context) {
 
   /** t2193: pickup-table anim, the coal goes, m2_fillcoal; t2194: 1980 = 2 and the coal box. No stage change. */
   function refuel(player) {
+    if (state.get(player, VARBIT.FURNACE) !== 1 || !common.held(player, COAL)) return;
+    // The coal is in from here on, whatever takes the player away in that tick.
+    const fuelled = () => state.set(player, VARBIT.FURNACE, 2);
+    const hold = Held.begin(player, fuelled);
+    if (!hold) return;
     common.anim(player, PICKUP_TABLE);
     player.getInventory().deleteNumber(COAL, 1);
     common.sound(player, FILL_COAL);
-    common.later(player, 1, (p) => {
-      state.set(p, VARBIT.FURNACE, 2);
+    Held.step(hold, 1, (p) => {
+      Held.finish(hold);
+      fuelled();
       common.itemBox(p, COAL, TEXT.fuelled);
     });
   }
@@ -574,7 +586,7 @@ module.exports = function attachStore(context) {
   api.onNpcDialogueCondition(answer);
   api.onCustomEvent("bank:booth-closed", bankBoothClosed);
   api.onCustomEvent("npc-dialogue:line", onLine);
-  api.onCustomEvent("npc-dialogue:action", onAction);
-  api.onCustomEvent("npc-dialogue:condition", onChosen);
+  api.onCustomEvent("npc-dialogue:action", guarded(onAction));
+  api.onCustomEvent("npc-dialogue:condition", guarded(onChosen));
   api.onCustomEvent("npc-dialogue:menu", onMenu);
 };

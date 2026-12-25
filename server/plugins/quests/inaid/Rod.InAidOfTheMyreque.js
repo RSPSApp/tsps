@@ -21,12 +21,12 @@
  *   Darkness of Hallowvale's start (t4963).
  */
 
-const { died } = require("../../world/Landing");
+const { staying } = require("./Talk.InAidOfTheMyreque");
 
 module.exports = function attachRod(context) {
-  const { api, state, common, STAGE, VARBIT, PAGE } = context;
+  const { api, state, common, held: Held, guarded, STAGE, VARBIT, PAGE } = context;
   const { ItemIdentifiers: I, ObjectIdentifiers: O, NpcIdentifiers: N, Location, Skill, Equipment } = api.core;
-  const { openBook, bookPagesFromSpreads, giveReward, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { openBook, bookPagesFromSpreads, giveReward, loadTranscripts } = require("../QuestRuntime");
   const LIBRARY_BOOKS = require("../data/in-aid-of-the-myreque-books.json");
 
   // --- Ids (cache gamevals)
@@ -91,8 +91,6 @@ module.exports = function attachRod(context) {
     [MODERN_DAY, "burgh_book_moderndaymorytania"],
   ].map(([itemId, key]) => [itemId, { title: LIBRARY_BOOKS[key].title, pages: bookPagesFromSpreads(LIBRARY_BOOKS[key].spreads) }]));
 
-  /** Players crawling into the tomb (Ours: a second Enter meanwhile does nothing). */
-  const crawling = new WeakSet();
   /** Players whose enchant is under way (live ignores a second cast meanwhile, t4569). */
   const enchanting = new WeakSet();
   /** Players whose completion scroll leads on to Darkness of Hallowvale, with the Veliaf they spoke to. */
@@ -180,8 +178,9 @@ module.exports = function attachRod(context) {
   function breakBoards(player, hammerId) {
     common.anim(player, BOARDS_ANIM);
     common.sound(player, BOARDS_SOUND);
-    for (let tick = 1; tick < BOARDS_TICKS; tick++) common.later(player, tick, (p) => common.anim(p, BOARDS_ANIM));
-    common.later(player, BOARDS_TICKS, (p) => {
+    for (let tick = 1; tick < BOARDS_TICKS; tick++) common.atSpot(player, tick, (p) => common.anim(p, BOARDS_ANIM));
+    common.atSpot(player, BOARDS_TICKS, (p) => {
+      if (state.get(p, VARBIT.TOMB_BOARDS) === 1 || !common.held(p, hammerId)) return;
       state.set(p, VARBIT.TOMB_BOARDS, 1);
       common.anim(p, -1);
       common.itemBox(p, hammerId, words("rod-of-ivandis-making-a-new-rod-ivandis-tomb-removing-the-boards", "o_HD4c"));
@@ -203,24 +202,33 @@ module.exports = function attachRod(context) {
 
   /** Live's crawl into the tomb (t4489-4494): 380 on the crawl, the move two ticks on, no message. */
   function crawlIntoTomb(player) {
-    if (crawling.has(player)) return;
-    crawling.add(player);
+    let mount = null;
+    const close = (p) => { if (mount) p.getPacketSender().closeSubInterfaceMount(mount); };
+    const release = (p) => p.getMovementQueue().setBlockMovement(false);
+    // Ours: broken off, the player is where the teleport or the death has them, and sees it.
+    const hold = Held.begin(player, (logout) => {
+      if (logout) return;
+      release(player);
+      common.anim(player, -1);
+      close(player);
+    });
+    if (!hold) return;
     state.advance(player, STAGE.TOMB_ENTERED);
-    const movement = player.getMovementQueue();
-    movement.reset().setBlockMovement(true);
+    player.getMovementQueue().setBlockMovement(true);
     common.anim(player, CRAWL_ANIM);
-    fade(player, true);
+    mount = fade(player, true);
     player.getPacketSender().sendSoundEffect(CRAWL_SOUND, 3, 4, 255);
-    common.later(player, CRAWL_TELEPORT_TICKS, (p) => {
-      crawling.delete(p);
-      p.getMovementQueue().setBlockMovement(false);
-      if (died(p)) return;
+    Held.step(hold, CRAWL_TELEPORT_TICKS, (p) => {
+      release(p);
       p.moveTo(new Location(...TOMB_TILE));
+      Held.moved(hold);
       common.anim(p, -1);
     });
-    let mount = null;
-    common.later(player, FADE_IN_TICKS, (p) => { mount = fade(p, false); });
-    common.later(player, FADE_CLOSE_TICKS, (p) => { if (mount) p.getPacketSender().closeSubInterfaceMount(mount); });
+    Held.step(hold, FADE_IN_TICKS, (p) => {
+      Held.finish(hold);
+      mount = fade(p, false);
+      common.later(p, FADE_CLOSE_TICKS - FADE_IN_TICKS, close, close);
+    });
   }
 
   function enterTomb({ player, objectId }) {
@@ -282,7 +290,7 @@ module.exports = function attachRod(context) {
       common.sound(p, ENCHANT_SOUND);
       p.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
       common.itemBox(p, ENCHANTED_ROD, words("rod-of-ivandis-making-a-new-rod-empowering-the-rod-enchanting-the-rod", "ET0SD9"));
-    });
+    }, (p) => enchanting.delete(p));
   }
 
   // --- The Salve well (t4706-4710)
@@ -303,8 +311,8 @@ module.exports = function attachRod(context) {
     }
     common.anim(player, WELL_ANIM);
     common.sound(player, WELL_SOUND);
-    common.later(player, WELL_TICKS, (p) => {
-      if (!common.replaceInSlot(p, ENCHANTED_ROD, ROD_OF_IVANDIS)) return;
+    common.atSpot(player, WELL_TICKS, (p) => {
+      if (!common.held(p, ROPE) || !common.replaceInSlot(p, ENCHANTED_ROD, ROD_OF_IVANDIS)) return;
       state.advance(p, STAGE.ROD_BLESSED);
       common.itemBox(p, ROD_OF_IVANDIS, words(variant, "SaJL9k"));
     });
@@ -453,7 +461,7 @@ module.exports = function attachRod(context) {
     event.handled = true;
     event.end = true;
     if (!handedIn(player)) return;
-    continuingToDarkness.set(player, event.npc ?? null);
+    continuingToDarkness.set(player, { npc: event.npc ?? null, still: staying(player) });
     state.own(player, () => context.quest().complete(player));
   }
 
@@ -477,10 +485,11 @@ module.exports = function attachRod(context) {
   /** The scroll closed (t4963): Veliaf goes on with Darkness of Hallowvale's "So what now?". */
   function scrollClosed({ player, interfaceId }) {
     if (interfaceId !== COMPLETED_SCROLL || !continuingToDarkness.has(player)) return;
-    const npc = continuingToDarkness.get(player);
+    const { npc, still } = continuingToDarkness.get(player);
     continuingToDarkness.delete(player);
+    if (!still()) return; // teleported away or logged out over the scroll: he goes on when they talk to him again
     continuingTalk.add(player);
-    startTranscript(api, player, VELIAF, DARKNESS_PAGE, DARKNESS_START, undefined, npc);
+    common.play(player, VELIAF, DARKNESS_START, undefined, DARKNESS_PAGE, npc);
   }
 
   /**
@@ -508,7 +517,7 @@ module.exports = function attachRod(context) {
   api.onItemOnObject("Soft clay", "Coffin", clayOnCoffin);
   api.onCustomEvent("crafting:made", rodCrafted);
   api.onCustomEvent("in-aid-of-the-myreque:continuing", answerContinuing);
-  api.onCustomEvent("npc-dialogue:condition", continuationTaken);
+  api.onCustomEvent("npc-dialogue:condition", guarded(continuationTaken));
   api.onCustomEvent("magic:enchant-item", enchantRod);
   api.onItemOnObject("Silvthrill rod", "Well", rodInWell);
   api.onItemAction("Silvthrill rod", { Inspect: inspectRod });
@@ -517,6 +526,6 @@ module.exports = function attachRod(context) {
   api.onNpcInteraction("Polmafi Ferdygris", { "Talk-to": talkPolmafi });
   api.onItemOnNpc(rodOnVeliaf);
   api.onNpcDialogueCondition(answerRodCondition);
-  api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+  api.onCustomEvent("npc-dialogue:action", guarded(handleDialogueAction));
   api.onCustomEvent("interface:closed", scrollClosed);
 };

@@ -6,6 +6,8 @@
  * continues. `chain` plays several in a row, with the callback as the chain's last entry (an
  * ActionDialogue mid-chain stalls the client).
  */
+const { staying, onSpot, createTalkGuard } = require("./Talk.InAidOfTheMyreque");
+
 const PAGE = "In Aid of the Myreque";
 
 function createCommon(api, state) {
@@ -13,12 +15,11 @@ function createCommon(api, state) {
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
     PlayerDialogue, ActionDialogue, TaskManager, CountdownTask, Animation, Graphic,
   } = api.core;
-  const { startTranscript } = require("../QuestRuntime");
 
-  /** Plays a variant of the quest's transcript page (or `page`). */
-  function play(player, npcId, variant, select, page = PAGE, npc = null) {
-    return startTranscript(api, player, npcId, page, variant, select, npc);
-  }
+  const Talk = createTalkGuard(api, new Set([PAGE, "Aurel"]));
+
+  /** Plays a variant of the quest's transcript page (or `page`), with an owner of its own. */
+  const play = (player, npcId, variant, select, page = PAGE, npc = null) => Talk.play(player, npcId, page, variant, select, npc);
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
 
@@ -43,44 +44,59 @@ function createCommon(api, state) {
    * `{ items: [a, b], text }` objectbox_double, `{ npc, text, expression }`, `{ player: text, expression }`.
    */
   function chain(player, entries, then) {
-    const builder = new DialogueChainBuilder();
-    let index = 0;
-    for (const entry of entries) {
-      if (entry.items) builder.add(new DoubleItemStatementDialogue(index++, entry.items[0], entry.items[1], entry.text));
-      else if (entry.item !== undefined) builder.add(new ItemStatementDialogue(index++, entry.item, entry.text));
-      else if (entry.npc !== undefined) builder.add(new NpcDialogue(index++, entry.npc, entry.text, entry.expression));
-      else if (entry.player !== undefined) builder.add(new PlayerDialogue(index++, entry.player, entry.expression));
-      else builder.add(new StatementDialogue(index++, entry.text));
-    }
-    if (then) builder.add(new ActionDialogue(index++, { execute: () => then(player) }));
-    player.getDialogueManager().startDialogues(builder);
+    const box = (entry) => {
+      if (entry.items) return new DoubleItemStatementDialogue(0, entry.items[0], entry.items[1], entry.text);
+      if (entry.item !== undefined) return new ItemStatementDialogue(0, entry.item, entry.text);
+      if (entry.npc !== undefined) return new NpcDialogue(0, entry.npc, entry.text, entry.expression);
+      if (entry.player !== undefined) return new PlayerDialogue(0, entry.player, entry.expression);
+      return new StatementDialogue(0, entry.text);
+    };
+    // One at a time, so each continue asks first whether the player is still there for it.
+    Talk.own(player, (talk) => {
+      const show = (index) => {
+        const builder = new DialogueChainBuilder().add(box(entries[index]));
+        builder.add(new ActionDialogue(1, { execute: () => {
+          if (Talk.over(talk)) return Talk.end(talk);
+          if (index + 1 < entries.length) return show(index + 1);
+          then?.(player);
+          Talk.end(talk);
+        } }));
+        player.getDialogueManager().startDialogues(builder, talk.owner);
+      };
+      show(0);
+    });
   }
 
   const mesbox = (player, text, then) => chain(player, [{ text }], then);
   const itemBox = (player, item, text, then) => chain(player, [{ item, text }], then);
   const doubleBox = (player, items, text, then) => chain(player, [{ items, text }], then);
 
-  /** A titled option menu: `options` is `[[text, (player) => {}], ...]`. */
+  /** A titled option menu: `options` is `[[text, (player) => {}], ...]`; an option without an action only closes it. */
   function menu(player, title, options) {
-    player.getDialogueManager().reset?.();
-    const pairs = [];
-    for (const [text, action] of options) pairs.push(text, () => action(player));
-    api.sendMultiChatboxPrompt(player, title, ...pairs);
+    Talk.own(player, (talk) => {
+      const pairs = options.flatMap(([text, action]) => [text, () => { if (!talk.over && talk.still()) action?.(player); }]);
+      player.getPacketSender().withChatboxOwner(talk.owner, () => api.sendMultiChatboxPrompt(player, title, ...pairs));
+    });
   }
 
   /** Live's yes/no prompts ("Fix the roof?" with "Yes.|No.", capture t1323). */
-  function confirm(player, title, onYes) {
-    menu(player, title, [["Yes.", onYes], ["No.", (p) => p.getPacketSender().sendInterfaceRemoval()]]);
-  }
+  const confirm = (player, title, onYes) => menu(player, title, [["Yes.", onYes], ["No."]]);
 
-  /** Runs `fn` `ticks` ticks from now, unless the player has logged out by then. */
-  function later(player, ticks, fn) {
+  /**
+   * Runs `fn` `ticks` ticks from now if `check` (made now) still holds then: the player is in the world, alive and not
+   * moved by anything but their own feet. Otherwise `lost` runs, but never for a player who has logged out.
+   */
+  function later(player, ticks, fn, lost = null, check = staying(player)) {
     if (ticks <= 0) return fn(player);
     TaskManager.submit(new CountdownTask({ player, unit: "in-aid-of-the-myreque" }, ticks, () => {
       if (player.isRegistered?.() === false) return;
-      fn(player);
+      if (check()) fn(player);
+      else lost?.(player);
     }));
   }
+
+  /** The same for work at one spot: the player must still be on the tile they started from. */
+  const atSpot = (player, ticks, fn, lost = null) => later(player, ticks, fn, lost, onSpot(player));
 
   const anim = (mobile, id) => mobile.performAnimation(new Animation(id));
   // Graphic(id, delay, height) reads heights 0-2 as a Priority, so a ground-level one passes no height.
@@ -98,7 +114,7 @@ function createCommon(api, state) {
   const cameraReset = (player) => player.getPacketSender().sendCameraReset();
 
   return {
-    PAGE, play, held, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later,
+    PAGE, play, held, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, confirm, later, atSpot, Talk,
     anim, gfx, sound, message, camera, cameraReset, state,
   };
 }

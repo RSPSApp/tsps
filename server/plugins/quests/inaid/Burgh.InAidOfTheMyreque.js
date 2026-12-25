@@ -37,10 +37,11 @@
  *   Ours: before the quest is complete it says that too, as it is the only recorded line for no garlic.
  */
 
-const { died, landing } = require("../../world/Landing");
+const { landing } = require("../../world/Landing");
+const { onSpot, crossing } = require("./Talk.InAidOfTheMyreque");
 
 module.exports = function attachBurgh(context) {
-  const { api, state, common, STAGE, VARBIT, PAGE } = context;
+  const { api, state, common, held: Held, STAGE, VARBIT, PAGE } = context;
   const core = api.core;
   const { ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O, Location, Skill } = core;
   const { loadTranscripts, openLongScroll } = require("../QuestRuntime");
@@ -295,7 +296,6 @@ module.exports = function attachBurgh(context) {
   const stage = (player) => state.stage(player);
   const inRange = (player, from, until) => { const s = stage(player); return s >= from && s < until; };
   const ownsPage = (pages) => !Array.isArray(pages) || pages.some((entry) => entry?.page === PAGE);
-  const dialogueOpen = (player) => !!player.getDialogueManager().getCurrent?.() || !!core.MultiChatboxPrompt?.getPending?.(player);
   const tileOf = (location) => location?.getX ? { x: location.getX(), y: location.getY(), z: location.getZ() } : location;
   const npcIdOf = (event) => event.npc?.getCurrentDefinition?.(event.player)?.getId?.() ?? event.definition?.getId?.() ?? event.npcId;
 
@@ -360,7 +360,7 @@ module.exports = function attachBurgh(context) {
     common.sound(player, THROWN);
     common.sound(player, APPLE_SPLAT, end);
     // trigger_ondialogabort + if_closesub (t280, t290)
-    if (dialogueOpen(player)) player.getPacketSender().sendInterfaceRemoval();
+    common.Talk.close(player); // Ours: another's box stays
     state.set(player, VARBIT.FOOD_PELT, Math.min(PELT.cap, state.get(player, VARBIT.FOOD_PELT) + 1));
     scheduleDecay(player);
     common.later(player, Math.max(1, Math.floor(end / 30)), (p) =>
@@ -565,13 +565,12 @@ module.exports = function attachBurgh(context) {
   function searchGarlicChest(player) {
     if (searchingGarlic.has(player)) return true;
     searchingGarlic.add(player);
-    const at = player.getLocation().clone();
     common.anim(player, CLOSE_CHEST);
     common.sound(player, CHEST_CLOSE);
-    common.later(player, GARLIC_TICKS, () => {
-      searchingGarlic.delete(player);
-      if (player.getLocation().equals(at)) takeGarlic(player);
-    });
+    common.atSpot(player, GARLIC_TICKS, (p) => {
+      searchingGarlic.delete(p);
+      takeGarlic(p);
+    }, () => searchingGarlic.delete(player));
     return true;
   }
 
@@ -587,19 +586,18 @@ module.exports = function attachBurgh(context) {
     player.getInventory().add(new core.Item(GARLIC, 1));
   }
 
-  /** Florin's chest line, held without a continue while the camera looks at him (t373-384). */
+  /** Florin's chest line, held without a continue while the camera looks at him (t373-384; f46dc501 t2771-2782). */
   function florinThanks(player) {
     const male = player.getAppearance?.()?.isMale?.() !== false;
     const text = TEXT.blimey().replace(/\[He\/She\]/g, male ? "He" : "She");
+    const hold = Held.begin(player, (logout) => !logout && common.cameraReset(player));
+    if (!hold) return;
     common.message(player, LIVE_TEXT.nothing);
     common.camera(player, [3487, 3250, 500], [3483, 3242, 100]);
-    const line = new core.ActionDialogue(0, {
-      execute: () => new core.NpcDialogue(0, FLORIN, text, "Florin", CHAT_HAPPY).sendHeld(player),
-    }, true);
-    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(line));
-    common.later(player, CHEST_LINE_TICKS, (p) => {
+    Held.show(hold, () => new core.NpcDialogue(0, FLORIN, text, "Florin", CHAT_HAPPY).sendHeld(player));
+    Held.step(hold, CHEST_LINE_TICKS, (p) => {
       common.cameraReset(p);
-      if (p.getDialogueManager().getCurrent?.() === line) p.getPacketSender().sendInterfaceRemoval();
+      Held.finish(hold, { box: true });
     });
   }
 
@@ -630,8 +628,12 @@ module.exports = function attachBurgh(context) {
     const from = new Location(wall.x, north ? wall.y : wall.y + 1, wall.z);
     if (Math.abs(here.getX() - from.getX()) > 1 || Math.abs(here.getY() - from.getY()) > 1) return true;
     if (!here.equals(from)) player.moveTo(from.clone());
-    core.TaskManager.submit(landing(new core.ForceMovementTask(player, CLIMB_TICKS,
-      new core.ForceMovement(from.clone(), new Location(0, north ? 1 : -1, 0), 0, 30 * CLIMB_TICKS, north ? 0 : 2, CRUMBLED_WALL_WALK)), player));
+    const still = crossing(player);
+    const climb = landing(new core.ForceMovementTask(player, CLIMB_TICKS,
+      new core.ForceMovement(from.clone(), new Location(0, north ? 1 : -1, 0), 0, 30 * CLIMB_TICKS, north ? 0 : 2, CRUMBLED_WALL_WALK)), player);
+    const land = climb.execute;
+    climb.execute = () => (still() ? land() : climb.stop());
+    core.TaskManager.submit(climb);
     common.sound(player, CLIMB_WALL);
     if (stage(player) === STAGE.TOLD_INN) state.advance(player, STAGE.WALL_CLIMBED);
     return true;
@@ -665,12 +667,11 @@ module.exports = function attachBurgh(context) {
       noPickaxe(player);
       return true;
     }
-    const token = beginAction(player);
-    const start = player.getLocation().clone();
+    const acting = beginAction(player);
     common.message(player, TEXT.swingWall());
     player.performAnimation(pickaxe.animation);
     common.later(player, WALL_BREAK_TICKS, (p) => {
-      if (!stillActing(p, token, start)) return;
+      if (!acting() || !pickaxeFor(p) || state.get(p, VARBIT.INN_WALL) !== 0) return;
       state.set(p, VARBIT.INN_WALL, 1);
       state.advance(p, STAGE.RUBBLE_MINED);
       common.message(p, TEXT.brokeWall());
@@ -705,11 +706,11 @@ module.exports = function attachBurgh(context) {
     common.anim(player, PICKUP_FLOOR);
     if (stage(player) >= STAGE.CELLAR_CLEARED) {
       const cellar = bloodMoonRisesComplete(player) ? BREWERY_CELLAR : CLEARED_CELLAR;
-      common.later(player, 1, (p) => !died(p) && p.moveTo(new Location(cellar.x, cellar.y, cellar.z)));
+      common.atSpot(player, 1, (p) => p.moveTo(new Location(cellar.x, cellar.y, cellar.z)));
       return;
     }
     state.advance(player, STAGE.CELLAR_ENTERED);
-    common.later(player, 1, enterCellar);
+    common.atSpot(player, 1, enterCellar);
   }
 
   function bloodMoonRisesComplete(player) {
@@ -729,13 +730,12 @@ module.exports = function attachBurgh(context) {
   // ---------------------------------------------------------------------------
 
   const actions = new WeakMap();
+  /** Starts a swing or a scoop, the last one ending: returns whether it still goes on, on the tile it began. */
   function beginAction(player) {
     const token = {};
+    const here = onSpot(player);
     actions.set(player, token);
-    return token;
-  }
-  function stillActing(player, token, start) {
-    return actions.get(player) === token && player.isRegistered?.() !== false && player.getLocation().equals(start);
+    return () => actions.get(player) === token && here();
   }
 
   /** The cellar's rubble: what is left is derived from 1972 (Ours: the first removed are the first listed). */
@@ -782,19 +782,18 @@ module.exports = function attachBurgh(context) {
       noPickaxe(player);
       return true;
     }
-    const token = beginAction(player);
-    const start = player.getLocation().clone();
+    const acting = beginAction(player);
     common.message(player, LIVE_TEXT.swing);
     player.performAnimation(pickaxe.animation);
     // Live swings again the tick before each step (t819 swing, t821 / t824 / t827 swings, steps t822 / t825 / t828).
     const swingThenStep = (p) => {
       common.later(p, MINE_STEP_TICKS - 1, (q) => {
-        if (stillActing(q, token, start) && Scenes.get(q) === scene && entry.object) q.performAnimation(pickaxe.animation);
+        if (acting() && Scenes.get(q) === scene && entry.object) q.performAnimation(pickaxe.animation);
       });
       common.later(p, MINE_STEP_TICKS, next);
     };
     const next = (p) => {
-      if (!stillActing(p, token, start) || Scenes.get(p) !== scene || !entry.object) return;
+      if (!acting() || Scenes.get(p) !== scene || !entry.object || !pickaxeFor(p)) return;
       setRubbleStep(scene, entry, entry.step + 1);
       common.sound(p, MINE_ORE);
       p.getSkillManager().addExperiences(Skill.MINING, RUBBLE_MINING_XP);
@@ -829,17 +828,16 @@ module.exports = function attachBurgh(context) {
       common.message(player, OUR_TEXT.noBucket);
       return true;
     }
-    const token = beginAction(player);
-    const start = player.getLocation().clone();
+    const acting = beginAction(player);
     common.message(player, tool === SPADE ? TEXT.scoopSpade() : TEXT.scoopPot());
     common.anim(player, HUMAN_DIG);
     common.sound(player, DIG_SPADE);
     common.later(player, SCOOP_TICKS[0], (p) => {
-      if (!stillActing(p, token, start) || Scenes.get(p) !== scene) return;
+      if (!acting() || Scenes.get(p) !== scene) return;
       common.anim(p, HUMAN_DIG);
       common.sound(p, DIG_SPADE);
       common.later(p, SCOOP_TICKS[1] - SCOOP_TICKS[0], (q) => {
-        if (!stillActing(q, token, start) || Scenes.get(q) !== scene || !entry.object) return;
+        if (!acting() || Scenes.get(q) !== scene || !entry.object || !common.held(q, tool)) return;
         const bucket = bucketFor(q);
         if (!bucket) return;
         common.replaceInSlot(q, bucket, FILLS[FILLS.indexOf(bucket) + 1]);
@@ -893,16 +891,15 @@ module.exports = function attachBurgh(context) {
     state.advance(player, STAGE.CELLAR_CLEARED);
     common.mesbox(player, TEXT.cleared(), (p) => {
       const text = TEXT.plaqueSeen();
-      const held = new core.ActionDialogue(0, { execute: () => core.StatementDialogue.send(p, text, false) }, true);
-      p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(held));
+      // The camera comes back however the last box goes: continued (f46dc501 t3583-3584), walked off or replaced.
+      const hold = Held.begin(p, (logout) => !logout && common.cameraReset(p));
+      if (!hold) return;
+      Held.show(hold, () => core.StatementDialogue.send(p, text, false));
       Scenes.camera(p, [3494, 9628, 400], [3494, 9633, 100], { rate: 100, rate2: 100 });
-      common.later(p, 2, (q) => Scenes.camera(q, [3494, 9631, 300], [3494, 9633, 100], { rate: 3, rate2: 3 }));
-      common.later(p, 7, (q) => {
-        if (q.getDialogueManager().getCurrent?.() !== held) {
-          common.cameraReset(q);
-          return;
-        }
-        common.mesbox(q, text, common.cameraReset);
+      Held.step(hold, 2, (q) => Scenes.camera(q, [3494, 9631, 300], [3494, 9633, 100], { rate: 3, rate2: 3 }));
+      Held.step(hold, 7, (q) => {
+        Held.follow(hold, () => common.mesbox(q, text, () => Held.breakOff(hold)));
+        Held.free(hold);
       });
     });
   }
@@ -917,8 +914,7 @@ module.exports = function attachBurgh(context) {
   /** The cellar ladder (t1142-1149): human_reachforladder, and a tick later back up by the trapdoor. */
   function climbCellarLadder(player) {
     common.anim(player, REACH_FOR_LADDER);
-    common.later(player, 1, (p) => {
-      if (died(p)) return;
+    common.atSpot(player, 1, (p) => {
       if (Scenes.get(p)) Scenes.end(p, false);
       p.moveTo(new Location(CELLAR.exit[0], CELLAR.exit[1], CELLAR.exit[2]));
     });
@@ -964,7 +960,7 @@ module.exports = function attachBurgh(context) {
   function askToEmpty(player) {
     common.menu(player, LIVE_TEXT.emptyPrompt, [
       ["Yes.", emptyBuckets],
-      ["No.", (p) => p.getPacketSender().sendInterfaceRemoval()],
+      ["No."],
     ]);
   }
 

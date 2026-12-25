@@ -55,7 +55,7 @@ function player(t, stage, vars = {}, at = GATE_SOUTH) {
   p.setAttribute(STAGE, stage);
   p.getSkillManager().setLevel(core.Skill.MINING, 73);
   PM.emitPlayerLogin({ player: p, username: p.getUsername() });
-  const seen = { strings: [], chatbox: [], sounds: [], anims: [], gfx: [], messages: [], items: [], cameras: [], resets: 0, removals: 0 };
+  const seen = { strings: [], chatbox: [], sounds: [], anims: [], gfx: [], messages: [], items: [], cameras: [], resets: 0 };
   const sender = p.getPacketSender();
   const spy = (method, record) => {
     const original = sender[method].bind(sender);
@@ -67,7 +67,6 @@ function player(t, stage, vars = {}, at = GATE_SOUTH) {
   spy("sendItemOnInterfaces", (id, item) => seen.items.push(item));
   spy("sendCameraMoveTo", (x, y, h, rates) => seen.cameras.push(["move", x, y, h, rates?.rate]));
   spy("sendCameraReset", () => { seen.resets++; });
-  spy("sendInterfaceRemoval", () => { seen.removals++; });
   const anim = p.performAnimation.bind(p);
   p.performAnimation = (animation) => { seen.anims.push(animation.getId()); return anim(animation); };
   const graphic = p.performGraphic.bind(p);
@@ -190,11 +189,10 @@ test("a throw closes an open chatbox (t280: Florin's own talk is cut short)", (t
   const { p, seen } = player(t, 20, {}, { x: 3485, y: 3244, z: 0 });
   talk(p, core.NpcIdentifiers.FLORIN);
   assert.ok(p.getDialogueManager().getCurrent(), "Florin's talk is open");
-  const removals = seen.removals;
   PM.emitPlayerMapSquareChange({ player: p, previous: null, location: p.getLocation() });
   tick();
   assert.equal(varbit(p, V.PELT), 1);
-  assert.ok(seen.removals > removals, "the chatbox is closed by the throw");
+  assert.ok(!p.getDialogueManager().getCurrent(), "the talk is closed by the throw");
   // 3 tiles: lands at 61 (t280), so the splash is delayed 61.
   assert.deepEqual(seen.gfx.at(-1), [31, 61]);
 });

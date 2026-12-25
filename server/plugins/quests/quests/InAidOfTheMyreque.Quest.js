@@ -26,11 +26,16 @@ module.exports = function registerInAidOfTheMyrequeQuest(api) {
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
   const { createState, STAGE, VARBIT } = require("../inaid/State.InAidOfTheMyreque");
   const { createCommon, PAGE } = require("../inaid/Common.InAidOfTheMyreque");
+  const { createHeld } = require("../inaid/Held.InAidOfTheMyreque");
 
   let quest;
   const state = createState(api, () => quest);
   const common = createCommon(api, state);
-  const context = { api, state, common, STAGE, VARBIT, PAGE, quest: () => quest };
+  const held = createHeld(api, common.Talk);
+  const { Talk } = common;
+  /** A unit's choice, action and condition handlers: a talk that has lost its player ends before they run. */
+  const guarded = (handler) => (event) => (Talk.endsAt(event) ? undefined : handler(event));
+  const context = { api, state, common, held, guarded, STAGE, VARBIT, PAGE, quest: () => quest };
 
   const REQUIRED_QUESTS = [
     { key: "in_search_of_the_myreque", name: "In Search of the Myreque" },
@@ -267,9 +272,12 @@ module.exports = function registerInAidOfTheMyrequeQuest(api) {
   api.onNpcDialogueCondition(answerCitizenCondition);
   api.onPlayerLogin(handleLogin);
 
+  for (const name of ["choice", "hook", "action", "condition"]) api.onCustomEvent(`npc-dialogue:${name}`, Talk.endsAt);
   require("../inaid/Burgh.InAidOfTheMyreque")(context);
   require("../inaid/Store.InAidOfTheMyreque")(context);
   require("../inaid/Tithe.InAidOfTheMyreque")(context);
   require("../inaid/Escort.InAidOfTheMyreque")(context);
   require("../inaid/Rod.InAidOfTheMyreque")(context);
+  // After the units, so that what they set on an event waits for the check as well.
+  Talk.holdAll();
 };

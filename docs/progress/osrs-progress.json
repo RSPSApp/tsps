@@ -50025,60 +50025,315 @@
             "searchHints": [
               "text:Enakhra's Lament"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "16889551ee0df2c38f35d56856bd94dddd0ec59b",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "docs": [
+              "docs/quests/enakhras-lament/README.md"
+            ],
+            "wikiConflicts": [
+              "OSRS Wiki Enakhra's Lament lists a lit candle for the fifth brazier; rsprox.com 7471478c t4995 lights it with an unlit candle, \"You place the candle in the brazier, and carefully light it.\". Both work here."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Enakhra's Lament core flows, refusal/failure states, and logout/recovery edge cases."
+                "Try to start Enakhra's Lament without one of its four levels, and answer \"No.\" to the start question.",
+                "Open the quest journal at every stage and after completion.",
+                "Choose each of the other heads for the statue, carve one unlike the one promised, and ask Lazim about it.",
+                "Talk to the second boneguard without Protect from Melee, and to the first boneguard twice before casting Crumble Undead.",
+                "Stand in the dark brazier room without a light source for over a minute, then leave it while it is dark.",
+                "Leave the fall, the pedestal's scene and the last scene by logging out; lose the Camulet before and after the last scene.",
+                "Answer \"Sure, sign me up!\" to Lazim after the quest, and ask for a lost Camulet with a full inventory; teleport with it and recharge it."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:545344dee44043a1aa9cb3153306871d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbit 1560 from the start question (t2736) to 65 as the last scene starts (t4304) and 70 at completion (t4366); 1561, 1562, 1566, 1617 and 1618 as Lazim's talks go on (1561 at t2765, 1562 at t3018, 1566 at t3492, 1618 at t3890, 1617 at t2807-2995 for the base and t3089-3324 for the body); 1604 = 1, 2 and 3 (t3435, t3949, t4147)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/545344dee44043a1aa9cb3153306871d/?from=2690&to=4420"
+                  },
+                  {
+                    "id": "rsprox.com:7471478c65284343bc2a59e9b52ddf2f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 402",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same values (t3793-5465), and 1567 = 1 as Lazim hands over the statue's head (t4422)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7471478c65284343bc2a59e9b52ddf2f/?from=3740&to=5520"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A refused start for a missing level: no public recording.",
+                  "The recent-quest varps (6230 to 6234, 6237 and 6238) are not sent by the server, and busy varbit 12393 not in ordinary talks."
+                ],
+                "notes": "The start question and the varbits above follow both recordings. The levels (50 Crafting, 45 Firemaking, 43 Prayer, 39 Magic) are the Wiki's."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:545344dee44043a1aa9cb3153306871d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole main line with its chat heads (t2690-4300), Lazim's stone hand-ins with only the blocks that fit (t2782-2995, t3284-3324)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/545344dee44043a1aa9cb3153306871d/?from=2690&to=4420"
+                  },
+                  {
+                    "id": "rsprox.com:7471478c65284343bc2a59e9b52ddf2f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 402",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole main line with its chat heads (t3740-5402), the statue's head handed over (t4411-4422)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7471478c65284343bc2a59e9b52ddf2f/?from=3740&to=5520"
+                  },
+                  {
+                    "id": "rsprox.com:83712eb7ebc848708a2dd6e982931bbd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 582",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole main line with its chat heads (t675-2653), with 1 kg and 2 kg blocks for the body."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/83712eb7ebc848708a2dd6e982931bbd/?from=660&to=2810"
+                  },
+                  {
+                    "id": "rsprox.com:835c79e45b2b4b4780a9079678645039",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-25",
+                    "worldActivity": "normal world 338",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole main line with its chat heads (t1530-3846)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=1530&to=3960"
+                  },
+                  {
+                    "id": "rsprox.com:83b96692b86049ed8052092dd0697aa1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The main line from t10370 on with its chat heads (t10370-12106)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/83b96692b86049ed8052092dd0697aa1/?from=10370&to=12180"
+                  },
+                  {
+                    "id": "3021",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": null,
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lazim after the quest: the first talk, left and repeated (t3693-3709, t3857-4120), the lost Camulet (t4625-4634), one in the bank (t4197-4206), the price, both refusals, no coins and the million paid (t4797-5713), unlimited charges (t6063-6069); Pentyn after the quest (t7972-7978)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The other heads for the statue, food Pentyn refuses, his hints, the first boneguard's and Enakhra's talks, \"Sure, sign me up!\" and a lost Camulet with a full inventory are the Wiki's words with the default chat head: no public recording."
+                ],
+                "notes": "The transcript lines these recordings show have the chat head they agree on."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:545344dee44043a1aa9cb3153306871d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The fall (t3424-3447), the step through four unlocked doors, each shut two ticks later (t3627, t3707, t3785, t3884), the pedestal's scene (t3920-3949), the dark room with a lit candle (t4015-4057), a splash (t4096), both boneguards (t4096-4147, t4275-4278), the first one's five big bones with 100 ticks to themselves and 200 in all (t4107), the climb over it, across with the click (t4124-4130), the wall and rubble (t4198-4255), the last scene (t4304-4364)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/545344dee44043a1aa9cb3153306871d/?from=2690&to=4420"
+                  },
+                  {
+                    "id": "rsprox.com:7471478c65284343bc2a59e9b52ddf2f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 402",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps (t4206-4229, t4836-4866, t4961-5011 without a light and with the minimap hidden at level 3, t5082-5181, t5260-5350, t5369-5372, t5403-5463), four doors walked through (t4501, t4592, t4688, t4739), the bones and the climb (t5093, t5104-5110), and an unlit candle in its brazier (t4995)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7471478c65284343bc2a59e9b52ddf2f/?from=3740&to=5520"
+                  },
+                  {
+                    "id": "rsprox.com:83712eb7ebc848708a2dd6e982931bbd",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 582",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dark room with a lit candle (t2424-2465), the second boneguard's three blocked blows (t2545-2550)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/83712eb7ebc848708a2dd6e982931bbd/?from=660&to=2810"
+                  },
+                  {
+                    "id": "rsprox.com:835c79e45b2b4b4780a9079678645039",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-25",
+                    "worldActivity": "normal world 338",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The second boneguard's three blocked blows (t3658-3665)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=1530&to=3960"
+                  },
+                  {
+                    "id": "rsprox.com:83b96692b86049ed8052092dd0697aa1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The last brazier and the ice (t11617-11648), the first boneguard (t11696-11708), the second one's three blocked blows (t11775-11786), its talk left halfway and taken up again after the wall (t11814-11980), the rubble and the wall (t11824-11907), the last scene (t12055-12115)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/83b96692b86049ed8052092dd0697aa1/?from=10370&to=12180"
+                  },
+                  {
+                    "id": "3021",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": null,
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The rubble's five stones and its last message (t3330-3406), Lazim's place on the top floor (t3693)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  }
+                ],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
+                  "The second boneguard's blow at a player without Protect from Melee, and its talk between the first one and the finished wall: no public recording read.",
+                  "Leaving a scene, and the insects in the dark room: no public recording, so what a death, a move, a logout or another chat leaves is ours; the insects are the Wiki's, with the timing of the server's other dark areas.",
+                  "A brighter light than a candle in the dark room: two or three levels less is the Wiki's (Light sources), no public recording carries one there.",
+                  "A limb lost before its lock is opened: the Wiki's words, no public recording. That nothing lost is handed out again while the player has it on the ground or in a gravestone is our own choice (no public recording).",
+                  "A line or menu continued after a teleport, a death or another move took the player out of the talk goes on to nothing: our own choice (no public recording).",
+                  "The four limb doors' scenes were checked before this branch against other recordings the docs name."
+                ],
+                "notes": "Scenes, puzzles, scenery and NPC forms follow the recordings tick by tick where they are listed."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:545344dee44043a1aa9cb3153306871d",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 506",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Camulet with the last scene's start (t4304) and the completion scroll with its lines, zoom 400, position 77,128 and jingle 152 (t4366)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/545344dee44043a1aa9cb3153306871d/?from=2690&to=4420"
+                  },
+                  {
+                    "id": "rsprox.com:7471478c65284343bc2a59e9b52ddf2f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 402",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, the jingle included (t5403, t5465)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7471478c65284343bc2a59e9b52ddf2f/?from=3740&to=5520"
+                  },
+                  {
+                    "id": "rsprox.com:835c79e45b2b4b4780a9079678645039",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-25",
+                    "worldActivity": "normal world 338",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and jingle (t3910)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/835c79e45b2b4b4780a9079678645039/?from=1530&to=3960"
+                  },
+                  {
+                    "id": "rsprox.com:83b96692b86049ed8052092dd0697aa1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 311",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The Camulet, varbit 1574 = 4 (t12055) and the same scroll and jingle (t12117)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/83b96692b86049ed8052092dd0697aa1/?from=10370&to=12180"
+                  },
+                  {
+                    "id": "3021",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": null,
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Unlimited charges bought: varbit 1574 = 7, the coins, the box and both sounds (t5708-5709)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The quest journal at any stage was not compared.",
+                  "How varbit 1574 changes as a teleport or dung changes the charges: no public recording read.",
+                  "The recordings' recent-quest varps (6230 to 6234, 6237 and 6238), client script 4871 and busy varbit 12393 at completion are not sent by the server for any quest (docs/quest-completion.md)."
+                ],
+                "notes": "Rewards on the scroll: 2 Quest Points, 7,000 Crafting, Magic, Mining and Firemaking XP and a Camulet."
               }
             ]
           }

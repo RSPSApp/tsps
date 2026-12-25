@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: A limb of the statue lost before its lock is opened comes back with Lazim's last word on it, not as the player asks, with a word about a full inventory, and never for a limb that is banked or in its lock already (once all four doors were open he handed out all four again). The words are the Wiki's; no public recording shows it. Task statuses unchanged."
+}

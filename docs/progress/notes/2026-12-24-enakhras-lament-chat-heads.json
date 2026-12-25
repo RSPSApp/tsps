@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: Every line of the quest's talks that a public recording shows has its recorded chat head (129 lines; 588 or 589 before). Task statuses unchanged."
+}

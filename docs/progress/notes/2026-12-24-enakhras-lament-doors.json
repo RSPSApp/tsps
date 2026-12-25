@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Enakhra's Lament",
+  "note": "2026-12-24, branch fix/enakhras-lament-rsprox-parity: A click on one of the temple's eight unlocked doors walks its player one tile through it, and the door is shut again two ticks later; it stood open for 500 ticks and nobody was moved (rsprox.com 545344dee44043a1aa9cb3153306871d ticks 3627, 3707, 3785 and 3884, 7471478c65284343bc2a59e9b52ddf2f ticks 4501, 4592, 4688 and 4739). Verified by server/tests/enakhras-lament-world.test.cjs. Task statuses unchanged."
+}

@@ -1362,6 +1362,22 @@
       "menu": "Pass-through Light door",
       "id": 9788,
       "added": { "varbits": "1158=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1884, 4639, 0],
+      "to": [1886, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9787,
+      "added": { "varbits": "1157=1", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1886, 4639, 0],
+      "to": [1884, 4639, 0],
+      "menu": "Pass-through Light door",
+      "id": 9787,
+      "added": { "varbits": "1157=1", "ticks": 2 }
     }
   ]
 }

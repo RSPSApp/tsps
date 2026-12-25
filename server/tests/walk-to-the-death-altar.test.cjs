@@ -1,14 +1,14 @@
 // Run from server/: node --test tests/walk-to-the-death-altar.test.cjs
 //
-// Mourning's End Part II: with the light door (9788, varbit 1158) open, the way from the crystal dispenser to the Death Altar is down to the
-// temple's middle and through the door (MourningsEndPartII.Quest.js passAltarDoor). The route data had no row for the door, so a walk to the
-// altar found "No route", and so did one back.
+// Mourning's End Part II: from the crystal dispenser the way to the Death Altar is down the stairs, through the light door into the temple's
+// middle (9787, varbit 1157) and through the altar's own (9788, varbit 1158). The quest never opened the first, so nobody could walk there,
+// and the route data had neither.
 "use strict";
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 
-const QUEST = "Mourning's End Part II", DISPENSER = [1912, 4639, 1], MIDDLE = [1867, 4639, 0], ALTAR = [1862, 4639, 0], PUZZLE = 6, CRYSTAL_MADE = 5;
+const QUEST = "Mourning's End Part II", DISPENSER = [1912, 4639, 1], MIDDLE = [1867, 4639, 0], ALTAR = [1862, 4639, 0], STAIRS = [1886, 4639, 0], PUZZLE = 6, CRYSTAL_MADE = 5;
 
 const walk = async (bot, [x, y, z]) => {
   const { result, why } = await bot.run(async (sdk) => {
@@ -34,6 +34,18 @@ test("walkTo passes the open light door to the Death Altar, and back", async (t)
   const out = await walk(bot, MIDDLE);
   assert.ok(out.walked.success, said(out));
   assert.deepEqual(out.at, MIDDLE);
+});
+
+test("walkTo passes the middle's light door back to the stairs", async (t) => {
+  const out = await walk(await scenario(t, { at: MIDDLE, quests: { [QUEST]: PUZZLE } }), STAIRS);
+  assert.ok(out.walked.success, said(out));
+  assert.deepEqual(out.at, STAIRS);
+});
+
+test("the middle's light door is closed before the dispenser is used", async (t) => {
+  const shut = await walk(await scenario(t, { at: STAIRS, quests: { [QUEST]: CRYSTAL_MADE } }), MIDDLE);
+  assert.equal(shut.walked.reason, "needs_requirements", said(shut));
+  assert.deepEqual(shut.at, STAIRS);
 });
 
 test("a closed light door is no way", async (t) => {

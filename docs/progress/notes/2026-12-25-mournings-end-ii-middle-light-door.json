@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Mourning's End Part II",
+  "note": "2026-12-25, The light door between the stairs from the crystal dispenser and the temple's middle (loc 9787, varbit 1157) opens with the altar's own (9788, varbit 1158), so a player can walk to the Death Altar. The light puzzle is still not simulated, and neither crossing is captured. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MourningsEndPartII.Quest.js",
+    "server/tests/walk-to-the-death-altar.test.cjs"
+  ]
+}

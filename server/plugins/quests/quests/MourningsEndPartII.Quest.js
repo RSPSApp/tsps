@@ -49,7 +49,9 @@
  * Gaps / approximations:
  *  - The light-mirror puzzle itself is not simulated. The dispenser's transcript
  *    variant is `missing` in the dump, so resetting it sends two original game
- *    messages and opens the altar door via varbit 1158. Pillar of Light
+ *    messages and opens the altar door via varbit 1158, and via varbit 1157 the door 9787 at
+ *    1885,4639,0 between the stairs down from the dispenser and the altar door's room. Neither
+ *    crossing is captured (rsprox local and rsprox.com). Pillar of Light
  *    searches/uses replay the wiki crystal lines for flavour only.
  *  - The wiki's chisel and "searching the crystal" message text is an image alt
  *    ("Blackened crystal detail.png") in the dump; the chisel's line is the
@@ -142,12 +144,15 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const ALTAR_DOOR_X = 1865;
   const ALTAR_DOOR_Y = [4638, 4639, 4640];
   const ALTAR_DOOR_OFFSET = 4;
+  const MIDDLE_LIGHT_DOOR = 9787; // cache loc 9787 "Pass" at 1885,4639,0: the room before the altar's door, from the stairs
+  const MIDDLE_DOOR = { x: 1885, y: 4639 };
   const ALTAR_TUNNEL = 9977; // the way from the altar to the dwarves' camp (loc-teleports.json)
 
   const VARP_MOURNINGS_END_PART_II = 574; // mourning_quest_part2
   const VARBIT_STAGE = 1103; // mourning_quest_main, base varp 574 bits 0-7
   const VARBIT_ARIANWYN_TOLD = 1104; // mourning_arianwyn_told; 1 = he explained what the new crystal is for
   const VARBIT_ALTAR_DOOR = 1158; // mourning_door_1_c, base varp 579 bit 9; 1 = light door open
+  const VARBIT_MIDDLE_DOOR = 1157; // base of loc 9787; 1 = light door open
   const VARBIT_THORGEL_APPEARS = 8467; // varp 594 bits 27-28; 1 = altar dwarf 6184 is Thorgel
   const VARBIT_LIGHT_DOOR_PASSED = 1330; // mourning_light_door_1_c_first_time; 1 = the dwarf camp's cave (9974) shows
 
@@ -359,6 +364,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   function syncAltarDoor(player) {
     const open = stageOf(player) >= STAGE_PUZZLE ? 1 : 0;
     player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR, open);
+    player.getPacketSender().sendVarbit(VARBIT_MIDDLE_DOOR, open);
     const passed = player.getAttribute(LIGHT_DOOR_PASSED_ATTRIBUTE) === true || stageOf(player) >= STAGE_ALTAR;
     player.getPacketSender().sendVarbit(VARBIT_LIGHT_DOOR_PASSED, passed ? 1 : 0);
   }
@@ -931,6 +937,19 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     player.moveTo(new Location(location.x + offset, location.y, 0));
   }
 
+  function isMiddleDoor(location) {
+    return !!location && location.z === 0 && location.x === MIDDLE_DOOR.x && location.y === MIDDLE_DOOR.y;
+  }
+
+  function passMiddleDoor({ player }) {
+    if (stageOf(player) < STAGE_PUZZLE) {
+      player.sendMessage("The light barrier blocks your way."); // original line, as at the altar's door
+      return;
+    }
+    const step = player.getLocation().getX() < MIDDLE_DOOR.x ? 1 : -1;
+    player.moveTo(new Location(MIDDLE_DOOR.x + step, MIDDLE_DOOR.y, 0));
+  }
+
   function handleObjectInteraction(event) {
     const { player, objectId, location } = event;
     if (CRYSTAL_DISPENSERS.has(objectId)) {
@@ -959,6 +978,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       if (claim.claimed) return;
       event.handled = true;
       searchPillar(player);
+      return;
+    }
+    if (objectId === MIDDLE_LIGHT_DOOR || isMiddleDoor(location)) {
+      event.handled = true;
+      passMiddleDoor(event);
       return;
     }
     if (objectId === ALTAR_LIGHT_DOOR || isAltarDoor(location)) {

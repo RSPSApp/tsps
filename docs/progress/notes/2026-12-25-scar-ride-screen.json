@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-25, branch fix/scar-ride-screen: on the Catalytic Guardian's ride the screen fades first, the black stays up until two ticks after the landing, and \"The Scar\" shows on it from the 5th to the 13th tick; the minimap is hidden from the tick after the fade until the black lifts, as in rsprox 1703 (rev 226, world 367, ticks 4856-4876 and 8235-8242). Ours: the player's clicks do nothing meanwhile (in the recording the two mouse clicks in that time, on 4871 and 4874, led to no action), a request to trade lapses as the ride starts, and whoever leaves the ride (moved elsewhere, a death) gets the screen back on the next tick. Checked by server/tests/dt2-scar-ride-screen.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js",
+    "server/plugins/quests/dt2/Scar.DesertTreasureII.js",
+    "server/tests/dt2-scar-ride-screen.test.cjs"
+  ]
+}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-25, Prince Itzla's first translation in the Tower of Ascension's first trial sends varbit 11171, as recorded in RSProx 1140 at tick 6315; the client was never told and a quest guide could not go on to the north-west chest. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/hod/Tower.TheHeartOfDarkness.js",
-    "server/tests/heart-of-darkness-first-translation.test.cjs"
-  ]
-}

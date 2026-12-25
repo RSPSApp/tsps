@@ -36,7 +36,6 @@ module.exports = function tower(shared) {
     FOURTH: PREFIX + 'fourth-trial', YIELDED: PREFIX + 'speaking-to-forebearer-janus-after-defeating-prince-itzla',
   };
   const pick = values => values[Math.floor(Math.random() * values.length)];
-  const shuffled = values => { const result = [...values]; for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; };
   const active = player => Scenes.get(player)?.name === 'tower' ? Scenes.get(player) : null;
   const locks = new WeakMap();
   /** Where every way out of the tower lands: the trial exit's tile in the lobby. */
@@ -45,7 +44,7 @@ module.exports = function tower(shared) {
   function state(player) {
     let value = player.getAttribute(STATE_ATTRIBUTE);
     if (!value || typeof value !== 'object') {
-      value = { letters: pick(['DAWN', 'RALO', 'RANI']), directions: shuffled([0, 1, 2, 3]), phrase: WORDS.map(pick), traitor: Math.floor(Math.random() * 4) };
+      value = { letters: pick(['DAWN', 'RALO', 'RANI']), directions: Array.from({ length: 4 }, () => Math.floor(Math.random() * 4)), phrase: WORDS.map(pick), traitor: Math.floor(Math.random() * 4) };
       player.setAttribute(STATE_ATTRIBUTE, value);
     }
     return value;
@@ -267,11 +266,11 @@ module.exports = function tower(shared) {
     const data = state(player), sender = player.getPacketSender();
     if (SCRAPS.includes(itemId)) {
       if (SCRAPS.every(id => held(player, id))) { for (const id of SCRAPS) player.getInventory().deleteNumber(id, 1); player.getInventory().adds(NOTE, 1); box(player, 'You combine the scraps of paper together.', [NOTE]); }
-      else paper(player, '', [data.phrase[SCRAPS.indexOf(itemId)]]);
-    } else if (itemId === NOTE) paper(player, '', [data.phrase.join(' ')]);
+      else box(player, "The paper seems to be part of a larger note that has been ripped up. There are some letters on the paper, but without the other pieces, you can't work out what it's meant to say.", [itemId]);
+    } else if (itemId === NOTE) paper(player, '', [data.phrase.join(' - ')], 11);
     else if (itemId === POEM) {
       change(player, { readPoem: 1 });
-      paper(player, 'Twilight', data.directions.map((dir, i) => `<col=faf9f6>${DIRECTIONS[dir]}</col>, ${["the dawn whispers light's embrace.", "twilight's hues paint the sky's face.", 'echoes tales of ancient lore.', 'where dreams soar evermore.'][i]}`));
+      paper(player, '<col=faf9f6>Twilight</col>', data.directions.map((dir, i) => `<col=faf9f6>${DIRECTIONS[dir]}</col>, ${["the dawn whispers light's embrace.", "twilight's hues paint the sky's face.", 'echoes tales of ancient lore.', 'where dreams soar evermore.'][i]}`));
     } else {
       const word = data.letters;
       require('../QuestRuntime').openBook(player, 'The Recruit', [{
@@ -292,11 +291,12 @@ module.exports = function tower(shared) {
     return true;
   }
 
-  function paper(player, title, lines) {
+  /** The scroll, its lines two apart from `from` (RSProx 1140: a poem's from line 6, the completed note on line 7). */
+  function paper(player, title, lines, from = 10) {
     const sender = player.getPacketSender();
     for (let i = 5; i <= 18; i++) sender.sendString('', (PAPER_INTERFACE << 16) | i);
     sender.sendString(title, (PAPER_INTERFACE << 16) | 7);
-    lines.forEach((line, i) => sender.sendString(line, (PAPER_INTERFACE << 16) | (10 + i * 2)));
+    lines.forEach((line, i) => sender.sendString(line, (PAPER_INTERFACE << 16) | (from + i * 2)));
     player.setInterfaceId(PAPER_INTERFACE); sender.sendSubInterface(MAIN_MODAL, PAPER_INTERFACE, 0);
   }
 

@@ -12,6 +12,7 @@
 
 const Shared = require("./Shared.FracturedArchive");
 const Grouping = require("./Grouping.FracturedArchive");
+const Parties = require("./Parties.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 
 const GENERAL_MONTOYA = "General Montoya";
@@ -57,6 +58,11 @@ function leaveLobby(player, logout) {
   Grouping.leaveLobby(player);
 }
 
+/** A logout in the tick that puts them in the lobby comes before the lobby has them. A raid keeps the place of its own. */
+function leaveOnLogout({ player }) {
+  if (!Parties.partyOf(player)?.raid) Grouping.leaveLobby(player);
+}
+
 /** "[his/her]" in Montoya's lines, by the player's appearance. */
 function fillPronoun(request) {
   if (request.definition?.getName?.() !== GENERAL_MONTOYA || !String(request.text ?? "").includes(PRONOUN)) return;
@@ -67,6 +73,7 @@ function fillPronoun(request) {
 module.exports = function registerLobby(api) {
   Shared.bind(api);
   api.registerArea(createLobbyArea(api));
+  api.onPlayerLogout(leaveOnLogout);
   api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onCustomEvent("npc-dialogue:line", fillPronoun);
 };

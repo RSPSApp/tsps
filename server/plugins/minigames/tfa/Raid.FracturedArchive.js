@@ -39,7 +39,7 @@ function enterArchive({ player }) {
     return true;
   }
   if (!party.raid && !party.isLeader(player)) {
-    Shared.mesbox(player, `Your leader, ${Shared.displayName(party.leader)}, must enter first.`);
+    sayLeaderFirst(player, party);
     return true;
   }
   if (party.raid && !party.raid.hasMember(player) && !party.raid.canJoin()) {
@@ -60,10 +60,19 @@ function enterArchive({ player }) {
   return true;
 }
 
+function sayLeaderFirst(player, party) {
+  Shared.mesbox(player, `Your leader, ${Shared.displayName(party.leader)}, must enter first.`);
+}
+
 function goIn(player) {
   const party = Parties.partyOf(player);
   if (!party || Entering.refused(player)) return;
-  const raid = party.raid ?? (party.isLeader(player) ? Raid.begin(player) : null);
+  if (!party.raid && !party.isLeader(player)) {
+    // Asked while their party's raid was on, answered after its end.
+    sayLeaderFirst(player, party);
+    return;
+  }
+  const raid = party.raid ?? Raid.begin(player);
   if (!raid) return;
   if (!raid.enter(player) && !raid.hasMember(player)) Shared.mesbox(player, LATE_MESSAGE);
 }

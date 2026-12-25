@@ -258,10 +258,11 @@ for him as well.
 Ice Barrage and Blood Barrage cost no runes in a fight, and Vengeance none once Taste Vengeance is complete (Wiki).
 A mithril seed can be planted with Pete on the same tile: `mithril-seeds:npc-on-tile` { player, npc, allow } is the seeds'
 hook for that. Elsewhere an NPC on the tile is still in the way. The room's whole floor is decoration without clipping,
-which no longer stops a seed anywhere, as it doesn't stop a fire. On live, rsprox.net recordings 468 (tick 4455, tile
-2954,3224) and 1604 (tick 191, in the old PvP Arena) each have a seed planted on such decoration. In 1604 the game also put
-a clipped one under the player, and at ticks 339 and 341 refused the seed with "You can't plant your flowers here.", though
-the walls it put round the duellists may be the reason as well. Along this room's walls no seed takes, the player's or
+which no longer stops a seed anywhere, as it doesn't stop a fire. On live, two rsprox.net recordings each have a seed
+planted on such decoration: 468 (revision 233, normal members' world 367, tick 4455, tile 2954,3224) and 1604 (revision
+225, world 479, PvP Arena (Legacy Duels), tick 191). In 1604 the game also put a clipped one under the player, and at
+ticks 339 and 341 refused the seed with "You can't plant your flowers here.", though the walls it put round the duellists
+may be the reason as well. Along this room's walls no seed takes, the player's or
 Pete's: a wall on the tile is scenery like any other.
 
 Each win earns 2 of Pete's vouchers, or 5 for the Final, up to 25 in all. He hands them over when asked about rewards, with
